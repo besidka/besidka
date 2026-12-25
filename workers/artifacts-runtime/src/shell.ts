@@ -22,6 +22,9 @@ body {
   font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   overflow-wrap: anywhere;
 }
+table {
+  overflow-wrap: break-word;
+}
 a {
   color: var(--besidka-accent);
 }
@@ -55,6 +58,10 @@ a {
   color: var(--besidka-muted);
   border-left: 4px solid var(--besidka-rule);
 }
+.besidka-table {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 .besidka-markdown table {
   border-collapse: collapse;
 }
@@ -62,6 +69,13 @@ a {
 .besidka-markdown td {
   padding: 6px 12px;
   border: 1px solid var(--besidka-rule);
+}
+.besidka-markdown .besidka-long-cell {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+.besidka-markdown tr:has(> :nth-child(4)) > .besidka-long-cell {
+  min-width: 11rem;
 }
 .besidka-markdown img,
 .besidka-svg svg,

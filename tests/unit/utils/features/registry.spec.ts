@@ -42,6 +42,7 @@ const RELEASED_FEATURE_KEYS = [
   'besidka-tools',
   'auto-web-search.feedback',
   'voice-input',
+  'voice-chat',
   'feedback',
 ] as const
 

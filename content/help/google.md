@@ -1,6 +1,6 @@
 ---
 title: Google Drive, Gmail and Calendar
-order: 6
+order: 7
 description: Attach Drive files, or let the model read Gmail and Calendar and write drafts, through connections you control.
 updatedAt: '2026-11-30'
 ---

@@ -5,9 +5,9 @@ BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
 **State:** the server part, the browser part, the settings, the cost and the
-public legal texts are built. The `voice-chat` flag is
-`internalFeature` (off, admins only, with a Labs opt-in because it spends the
-user's key). The owner decides when users get it.
+public legal texts are built. The `voice-chat` flag is `releasedFeature`:
+every account can use it after a Labs opt-in, because it spends the user's
+key. The notice `2026-12-voice-chats` went out with the change that opened it.
 
 ## How it works
 
@@ -139,6 +139,9 @@ when, `progress.ts` what:
   answer has just come. Only an answer that is being spoken can be interrupted.
   Grok and Gemini know which text they speak (`VoiceTextKind`). GPT-Live does
   not say it, so `guessVoiceKind` compares its words with the answer.
+- The same goes for the silence after a first sentence, later than 2 s after
+  the voice. So "stop, that is enough" said there does not stop the answer
+  either: the stop button does.
 - OpenAI and xAI report an opened page as one more search. `getSearchKind`
   tells them apart, so the numbers are right.
 - Grok gets an update as `response.create`, which xAI does not bill as a text.
@@ -401,7 +404,7 @@ own badge), in "Chat total" of the message menu, in `/cost` and in
 `get_chat_cost`. The end route returns the new sum, so the menu is right
 without a reload. `/stats` counts the calls of the period with their time and
 cost. A shared chat never shows what the owner's calls cost. MCP neither
-shows nor changes the voice setting while the flag is internal.
+shows nor changes the voice setting.
 
 ## Logging
 
