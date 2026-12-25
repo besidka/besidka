@@ -80,6 +80,16 @@ for (const call of plan.calls ?? []) {
   const entry = { name: call.name, errors: [], log: [] }
   let slug = null
 
+  const network = []
+  const isLogged = url => /\/api\/v1\/(?:chats|voice-chat)/.test(url)
+
+  callPage.on('request', request => isLogged(request.url()) && network.push({
+    at: Date.now(), kind: 'request', method: request.method(), path: new URL(request.url()).pathname,
+  }))
+  callPage.on('response', response => isLogged(response.url()) && network.push({
+    at: Date.now(), kind: 'response', status: response.status(), path: new URL(response.url()).pathname,
+  }))
+  entry.network = network
   await callPage.addInitScript({ path: 'scripts/voice-live/call-hooks.js' })
   await callPage.route(/\/api\/v1\/chats\/[^/?]+$/, async (route) => {
     const request = route.request()
@@ -153,10 +163,11 @@ for (const call of plan.calls ?? []) {
     await callPage.getByTestId('voice-call-end').click({ timeout: 5_000 })
     await callPage.waitForTimeout(3_000)
   } catch (exception) {
-    entry.errors.push(String(exception).slice(0, 400))
+    entry.errors.push(String(exception).slice(0, 2_500))
     slug ??= new URL(callPage.url()).pathname.match(/^\/chats\/([^/]+)$/)?.[1] ?? null
   }
 
+  entry.timeOrigin = await callPage.evaluate(() => performance.timeOrigin).catch(() => 0)
   entry.log = await callPage.evaluate(() => window.__voice?.log ?? []).catch(() => [])
 
   if (slug && slug !== 'new') {

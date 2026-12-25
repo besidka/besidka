@@ -1,36 +1,486 @@
 {
  "pullRequest": 1603,
- "calls": [
+ "voices": [
   {
-   "name": "uk-haiku",
-   "model": "claude-haiku-5-5",
-   "steps": [
+   "voice": "yomna",
+   "lines": [
     {
-     "say": "caller-hi",
-     "reply": true
+     "name": "yomna-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
     },
     {
-     "say": "caller-q1",
-     "reply": true
+     "name": "yomna-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "nader",
+   "lines": [
+    {
+     "name": "nader-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
     },
     {
-     "say": "caller-thanks",
-     "reply": true
+     "name": "nader-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "pearl",
+   "lines": [
+    {
+     "name": "pearl-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
     },
     {
-     "say": "caller-long",
-     "untilVoiceMs": 5000
+     "name": "pearl-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "quartz",
+   "lines": [
+    {
+     "name": "quartz-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
     },
     {
-     "say": "caller-stop",
-     "reply": true
+     "name": "quartz-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "ripple",
+   "lines": [
+    {
+     "name": "ripple-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
     },
     {
-     "say": "caller-thanks",
-     "reply": true
+     "name": "ripple-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "halo",
+   "lines": [
+    {
+     "name": "halo-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "halo-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "vesper",
+   "lines": [
+    {
+     "name": "vesper-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "vesper-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "aabha",
+   "lines": [
+    {
+     "name": "aabha-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "aabha-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "willow",
+   "lines": [
+    {
+     "name": "willow-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "willow-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "stone",
+   "lines": [
+    {
+     "name": "stone-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "stone-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "meridian",
+   "lines": [
+    {
+     "name": "meridian-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "meridian-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "bossa",
+   "lines": [
+    {
+     "name": "bossa-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "bossa-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "tempo",
+   "lines": [
+    {
+     "name": "tempo-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "tempo-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "beacon",
+   "lines": [
+    {
+     "name": "beacon-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "beacon-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "delta",
+   "lines": [
+    {
+     "name": "delta-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "delta-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "cinder",
+   "lines": [
+    {
+     "name": "cinder-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "cinder-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "calandria",
+   "lines": [
+    {
+     "name": "calandria-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "calandria-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "compas",
+   "lines": [
+    {
+     "name": "compas-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "compas-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "hornero",
+   "lines": [
+    {
+     "name": "hornero-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "hornero-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "luciernaga",
+   "lines": [
+    {
+     "name": "luciernaga-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "luciernaga-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "destello",
+   "lines": [
+    {
+     "name": "destello-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "destello-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "senda",
+   "lines": [
+    {
+     "name": "senda-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "senda-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "lino",
+   "lines": [
+    {
+     "name": "lino-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "lino-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "nuri",
+   "lines": [
+    {
+     "name": "nuri-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "nuri-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "juni",
+   "lines": [
+    {
+     "name": "juni-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "juni-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "flitz",
+   "lines": [
+    {
+     "name": "flitz-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "flitz-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "brise",
+   "lines": [
+    {
+     "name": "brise-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "brise-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "sillage",
+   "lines": [
+    {
+     "name": "sillage-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "sillage-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "nira",
+   "lines": [
+    {
+     "name": "nira-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "nira-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "harema",
+   "lines": [
+    {
+     "name": "harema-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "harema-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "shida",
+   "lines": [
+    {
+     "name": "shida-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "shida-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "noeul",
+   "lines": [
+    {
+     "name": "noeul-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "noeul-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "sandeul",
+   "lines": [
+    {
+     "name": "sandeul-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "sandeul-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "bailin",
+   "lines": [
+    {
+     "name": "bailin-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "bailin-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "tanyang",
+   "lines": [
+    {
+     "name": "tanyang-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "tanyang-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "yaz",
+   "lines": [
+    {
+     "name": "yaz-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "yaz-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "orkun",
+   "lines": [
+    {
+     "name": "orkun-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "orkun-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
     }
    ]
   }
- ],
- "run": 3
+ ]
 }

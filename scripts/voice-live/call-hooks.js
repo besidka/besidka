@@ -92,8 +92,13 @@
     if (!loud && isVoice && performance.now() - lastVoiceAt > 700) { isVoice = false; log.push({ at: Math.round(lastVoiceAt), type: 'voice-end' }) }
   }, 20)
   let label = ''
+  let replyLength = 0
   new MutationObserver(() => {
     const next = document.querySelector('[data-testid="voice-call-label"]')?.textContent?.trim() ?? ''
+    const reply = [...document.querySelectorAll('[data-role="assistant"], [data-testid="chat-message-assistant"], .chat-start')].at(-1)?.textContent?.trim().length ?? 0
+    if (replyLength === 0 && reply > 0) log.push({ at: at(), type: 'reply-visible' })
+    if (reply < replyLength) log.push({ at: at(), type: 'reply-replaced' })
+    replyLength = reply
     if (next !== label) { label = next; log.push({ at: at(), type: 'label', text: next }) }
   }).observe(document, { subtree: true, childList: true, characterData: true })
 })()
