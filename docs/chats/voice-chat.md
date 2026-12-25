@@ -4,8 +4,8 @@ Voice chat lets the user talk with the chat model out loud (BES-702, parent
 BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
-**State:** the server part, the browser part, the settings and the cost are
-built. The public legal texts are not. The `voice-chat` flag is
+**State:** the server part, the browser part, the settings, the cost and the
+public legal texts are built. The `voice-chat` flag is
 `internalFeature` (off, admins only, with a Labs opt-in because it spends the
 user's key). The owner decides when users get it.
 
@@ -218,6 +218,6 @@ a restore.
 
 ## Not built yet
 
-- The Privacy Policy, Terms and notice texts. They must be live before the
-  flag opens to users
+- The notice about the new legal texts. The change that opens the flag to
+  users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
 - Gemini Live (BES-703), and the turn-based chain for other keys (BES-704)

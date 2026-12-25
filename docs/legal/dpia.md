@@ -1640,6 +1640,33 @@ without a lawful reason. (g) **Google data.** The start is refused in a chat
 that holds it. (h) **Measures.** `docs/custom-research.md`,
 `docs/research-orchestrator.md`, `docs/legal/prechecks/research.md`.
 
+### 3.21 Voice chat (two-way) -- built behind `voice-chat` (`internal`)
+
+(a) **Purpose.** Let the user talk with the chat model out loud, at the user's
+request each time. (b) **Flow.** After a first-use notice the server creates a
+live session with the user's own OpenAI key; the sound then goes between the
+browser and OpenAI over WebRTC and never reaches Besidka, so OpenAI also sees
+the IP address. The server sends fixed instructions, the starting language and
+the end of the chat (text of at most 20 messages and 4,000 estimated tokens; no
+files, tool results, memory or project instructions). OpenAI returns the
+transcript; a question goes to the chat model as a normal message, and the
+browser sends the answer to OpenAI to be read aloud, also when the chat model
+is of another provider (risk 132). (c) **Stored.** No audio. The text as
+messages of the chat; one `voice_calls` row per call (provider, model, voice,
+session id, start, end, reason, seconds, estimated cost), deleted with the chat
+and the account; the settings in `user_settings.voice_chat`. (d)
+**Recipients.** OpenAI as an independent controller under the user's own
+account, and the provider or gateway of the chat as for a typed message. A chat
+with Google data passes the same recipient check as a message. (e) **Art. 9.**
+Not biometric processing: no voiceprint, speaker identification, diarization or
+inference. The presentation of the voice (female or male) is a choice about
+the voice, not data about the user. Special categories the user says are
+covered by the chat consent. (f) **Measures.** One call per user, a visible
+state, mute, an end after silence, after 30 minutes, on leaving the chat and
+after 30 s in the background; `store: false`; the browser cannot change the
+instructions; no approval by voice; logs with counts only. Detail:
+`docs/chats/voice-chat.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -1918,6 +1945,8 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 128 | A run spends on the user's keys after the tab is closed | Medium | Medium | Started per run on a card with the estimate and the cap, after one request for clarifying questions; with an unknown price no cap, only limits of searches, page reads and time; reservation before each call and a reserve for the report; time limit; Cancel ends the spending, Stop still pays for the report; a paid step never runs twice, though the plan, the report and a rate-limited search can send one more request inside their step; a push notification at the end when the user allowed it | built | Low, a provider that reports no cost cannot be counted |
 | 129 | The search provider's terms limit storing or sharing its results (Brave, Exa) | Medium | Low | Result text is not stored; the report keeps links and short quotes; the user's own agreement applies, said in the Terms; risk accepted by the owner on 2026-12-24 without waiting for the providers' written answers | built | Medium, accepted |
 | 130 | The internal step route is called by someone else, or a D1 restore revives a finished run | Low | Medium | Random token per run, only its hash stored; the route checks the job's state and step; a lost run ends after one hour; the evidence prefix is swept | built | Low |
+| 131 | The open microphone of a voice chat picks up bystanders' voices and words for the whole call and sends them to OpenAI without their knowledge (BES-702) | Medium | Medium | A start only by the user after a first-use notice; a visible state and a mute button; an end after silence, after 30 minutes, on leaving the chat and in the background; nothing stored by Besidka as sound; the Terms duty and the Privacy Policy paragraph | built | Medium, the user controls the room |
+| 132 | A voice chat gives OpenAI text of a chat with another provider, which the user may not expect (BES-702) | Medium | Medium | The first-use notice names it, and the server refuses a call without it; only text parts of the last messages and the answers read aloud, no files, tool results or memory; the Google data recipient check; the user's own OpenAI key | built | Low to medium |
 
 ## 6. Residual risks
 
