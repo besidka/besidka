@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CustomResearchJobView } from '#shared/types/research-custom.d'
 import {
-  isCustomResearchModel,
   RESEARCH_PRESET_CAPS,
 } from '#shared/utils/research-custom'
 import {
