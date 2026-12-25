@@ -5,6 +5,9 @@ const CHECK_INTERVAL_MS = 250
 /** GPT-Live says "let me check" by itself about 0.8 s after its signal. */
 const LEAD_IN_AFTER_MS = 1_200
 
+/** Gemini often says "let me check" before it passes the question on. */
+const OWN_LEAD_IN_MS = 1_500
+
 /** Silence before the voice tells about a new step or a new number. */
 const NEWS_AFTER_MS = 5_000
 
@@ -35,12 +38,16 @@ function describeUpdate(input: {
   const { step, facts } = input.progress ?? { step: 'thinking', facts: [] }
   const done = facts.length
     ? `So far: ${facts.join('; ')}.`
-    : `The user has waited ${Math.round(input.waitedMs / 1_000)} seconds.`
+    : `The user has waited ${Math.round(input.waitedMs / 1_000)} seconds, `
+      + 'and there is nothing to count yet.'
+  const detail = facts.length
+    ? 'with the most interesting of these numbers'
+    : 'without any number or detail of the work'
 
   return 'This is not the answer yet, only the progress of the work. Now: '
     + `${step}. ${done} Tell the user about it in one short, natural `
-    + 'sentence with the most interesting number, if there is one, and in '
-    + `other words than the last time. ${COMMON_RULES}`
+    + `sentence ${detail}, and in other words than the last time. `
+    + COMMON_RULES
 }
 
 function describeKey(progress: VoiceReplyProgress | null): string {
@@ -65,6 +72,7 @@ export function createPauseFiller(input: {
   let startedAt = 0
   let quietSince = 0
   let userSpokeAt = 0
+  let voiceSpokeAt = 0
   let hasSpoken = false
   let toldKey = ''
 
@@ -119,8 +127,9 @@ export function createPauseFiller(input: {
       clearInterval(timer)
       startedAt = Date.now()
       quietSince = startedAt
+      hasSpoken = voiceSpokeAt > userSpokeAt
+        && startedAt - voiceSpokeAt < OWN_LEAD_IN_MS
       userSpokeAt = 0
-      hasSpoken = false
       toldKey = ''
       timer = setInterval(check, CHECK_INTERVAL_MS)
     },
@@ -130,7 +139,8 @@ export function createPauseFiller(input: {
     /** The voice speaks, or it has just got something to say. */
     onVoice(): void {
       hasSpoken = true
-      quietSince = Date.now()
+      voiceSpokeAt = Date.now()
+      quietSince = voiceSpokeAt
     },
     onUserWords(): void {
       userSpokeAt = Date.now()

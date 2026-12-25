@@ -120,13 +120,16 @@ work goes (BES-722, owner decision, 2026-12-25). `pause-filler.ts` decides
 when, `progress.ts` what:
 
 - 1.2 s after the question a short lead-in, "one second, let me look that up".
-  GPT-Live says one by itself, and then the app adds none.
+  GPT-Live says one by itself, and Gemini often does before it passes the
+  question on. Then the app adds none.
 - After that an update in the silence: after 5 s when there is a new step or
   number, after 8 s in any case, half as often after two minutes. The seconds
   count from the last word of the voice.
 - An update names the kind of step and counts: searches, pages found, slides or
   pages of a document written, images, code runs. The voice model words it in
-  the language of the talk. It never gets a query, a name or a result.
+  the language of the talk. It never gets a query, a name or a result. With
+  nothing to count the note forbids numbers: asked for one "if there is one",
+  Gemini made up "hundreds of thousands of records".
 - Nothing is said while the user speaks, while an approval waits, after the
   user has stopped the answer, and once the rest of the answer is only for the
   screen.
@@ -140,8 +143,9 @@ when, `progress.ts` what:
   tells them apart, so the numbers are right.
 - Grok gets an update as `response.create`, which xAI does not bill as a text.
   GPT-Live gets it like any text of the answer. Gemini gets it as an app note:
-  the first one is the result of the function call, and the answer then comes
-  in text turns.
+  the first one is the result of the function call, marked "not ready yet", as
+  Gemini at times answered by itself without the mark, and the answer comes
+  later in text turns.
 
 **Interruptions.** The voice model stops speaking by itself. A new question
 stops the reply that is still being written. A question that a correction

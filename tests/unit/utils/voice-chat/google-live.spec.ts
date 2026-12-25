@@ -153,7 +153,7 @@ describe('Gemini Live transport', () => {
     transport.fill('c1', 'Say that you search.')
     expect(channel.sent.at(-1)).toMatchObject({
       event_type: 'function_result',
-      result: { note: 'Say that you search.' },
+      result: { answer: 'not ready yet', note: 'Say that you search.' },
     })
 
     status('in_progress')

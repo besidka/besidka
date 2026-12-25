@@ -533,6 +533,23 @@ describe('voice call', () => {
       expect(log).toHaveLength(2)
     })
 
+    it('counts a lead-in from before the question came', async () => {
+      const { fillers, user, voice, signal } = setup()
+
+      user('What is new in the world')
+      await vi.advanceTimersByTimeAsync(100)
+      voice('Let me check.')
+      await vi.advanceTimersByTimeAsync(200)
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(4_000)
+
+      expect(fillers).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(6_000)
+
+      expect(fillers).toEqual([['q1', expect.stringContaining('progress')]])
+    })
+
     it('leaves out the lead-in when the voice said one itself', async () => {
       const { fillers, voice } = await asked()
 
@@ -572,12 +589,21 @@ describe('voice call', () => {
       expect(fillers[2]![1]).toContain('web pages found: 20')
     })
 
-    it('names the time when there is nothing to count', async () => {
-      const { fillers } = await asked()
+    it('asks for no number when there is nothing to count', async () => {
+      const { fillers, reply } = await asked()
 
       await vi.advanceTimersByTimeAsync(9_500)
 
       expect(fillers.at(-1)![1]).toContain('has waited 9 seconds')
+      expect(fillers.at(-1)![1]).toContain('without any number')
+
+      reply.progress = {
+        step: 'searching the web',
+        facts: ['web pages found: 8'],
+      }
+      await vi.advanceTimersByTimeAsync(9_500)
+
+      expect(fillers.at(-1)![1]).not.toContain('without any number')
     })
 
     it('speaks half as often in a very long wait', async () => {
