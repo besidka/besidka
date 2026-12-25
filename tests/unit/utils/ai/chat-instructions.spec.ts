@@ -311,3 +311,18 @@ describe('create_document instruction (BES-655)', () => {
       .not.toContain('create_document')
   })
 })
+
+describe('spoken reply', () => {
+  it('stands after the stable part and before the date', () => {
+    const instructions = buildChatInstructions({
+      ...baseInput,
+      projectSystemPrompt: 'Project prompt.',
+      spokenReplyInstruction: 'Spoken style.',
+    })
+
+    expect(instructions.endsWith(
+      `Spoken style.\n\n${baseInput.currentDateInstruction}`,
+    )).toBe(true)
+    expect(buildChatInstructions(baseInput)).not.toContain('Spoken style.')
+  })
+})

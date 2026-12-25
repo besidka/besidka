@@ -1,0 +1,511 @@
+import type { VoiceCallSeconds } from '#shared/types/voice-chat.d'
+import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
+import type {
+  VoiceLocalTurn,
+  VoiceTranscriptDelta,
+} from '~/utils/voice-chat/bridge'
+import {
+  createVoiceBridge,
+  isInterruption,
+  NEW_TURN_PAUSE_MS,
+} from '~/utils/voice-chat/bridge'
+import { createSpeechText } from '~/utils/voice-chat/speech-text'
+import type {
+  VoiceTransport,
+  VoiceTransportEvent,
+} from '~/utils/voice-chat/transport'
+
+/** Words from before the signal can arrive this much later. */
+const LATE_WORDS_WAIT_MS = 250
+
+/** Without new words for this long, the voice has finished speaking. */
+const VOICE_QUIET_MS = 1_200
+
+/** An answer longer than this is read on the screen, not listened to. */
+const MAX_SPOKEN_CHARACTERS = 1_500
+
+/** Words this soon after the signal still belong to the question. */
+const QUESTION_TAIL_MS = 1_500
+
+const NOTICE = {
+  approval: 'The answer needs the user\'s permission for a tool. Tell the user '
+    + 'in one short sentence that the permission waits on the screen. A '
+    + 'spoken yes does not count.',
+  failed: 'The chat model could not answer. Tell the user in one short '
+    + 'sentence that the details are on the screen.',
+  onScreen: 'The rest of the answer is on the screen.',
+  skipped: 'Code or a table from this answer is on the screen.',
+  silent: 'The chat model finished without a text. The result is on the '
+    + 'screen. Tell the user so in one short sentence.',
+  unheard: 'No question was heard. Ask the user in one short sentence to '
+    + 'repeat it.',
+}
+
+export type VoiceCallState
+  = 'connecting' | 'listening' | 'thinking' | 'speaking' | 'standby' | 'ended'
+
+export interface VoiceCallOptions {
+  limits: { maxCallSeconds: number, maxStandbySeconds: number }
+  /**
+   * Sends the question to the chat model as a normal message. It resolves
+   * when the message is on its way, not when the reply is complete: nothing
+   * is spoken before that.
+   */
+  ask: (question: string) => void | Promise<void>
+  /** Stops the reply that is still being written. */
+  stopReply: () => void | Promise<void>
+  /**
+   * Saves the small talk. Runs before the next question is sent. Turns that
+   * it refuses come again with the next ones; the question never waits.
+   */
+  saveTurns: (turns: VoiceLocalTurn[]) => void | Promise<void>
+  /** A short sound: the question was heard and went to the chat model. */
+  playHeardSound: () => void
+  onState: (state: VoiceCallState) => void
+  onSeconds: (seconds: VoiceCallSeconds) => void
+  onEnd: (reason: VoiceChatEndReason) => void
+}
+
+/** `id` moves to the newest signal of the provider for the same question. */
+interface AskedQuestion {
+  id: string
+  text: string
+  offsetMs: number
+}
+
+interface RunningAnswer {
+  question: AskedQuestion
+  speech: ReturnType<typeof createSpeechText>
+  consumedLength: number
+  spokenLength: number
+  isMutedByUser: boolean
+  hasNamedApproval: boolean
+}
+
+/**
+ * The rules of one voice call: what goes to the chat model, what is spoken
+ * and when the call ends. It knows neither the provider nor the screen.
+ */
+export function createVoiceCall(options: VoiceCallOptions) {
+  const bridge = createVoiceBridge()
+  let transport: VoiceTransport | null = null
+  let state: VoiceCallState = 'connecting'
+  let answer: RunningAnswer | null = null
+  let isAsking = false
+  let waitingQuestions = 0
+  let unsavedTurns: VoiceLocalTurn[] = []
+  let isVoiceActive = false
+  let isVoiceDue = false
+  let interruption = { text: '', endMs: 0 }
+  let unsentText = ''
+  let endReason: VoiceChatEndReason | null = null
+  let isEnded = false
+  let questionQueue: Promise<void> = Promise.resolve()
+  let latestQuestion: AskedQuestion | null = null
+  let lateWordsTimer: ReturnType<typeof setTimeout> | undefined
+  let voiceQuietTimer: ReturnType<typeof setTimeout> | undefined
+  let standbyTimer: ReturnType<typeof setTimeout> | undefined
+  let callTimer: ReturnType<typeof setTimeout> | undefined
+
+  function setState(next: VoiceCallState): void {
+    if (state === next || state === 'ended') {
+      return
+    }
+
+    state = next
+    options.onState(next)
+  }
+
+  function clearTimers(): void {
+    clearTimeout(lateWordsTimer)
+    clearTimeout(voiceQuietTimer)
+    clearTimeout(standbyTimer)
+    clearTimeout(callTimer)
+  }
+
+  function speak(id: string, text: string): void {
+    isVoiceDue = true
+    transport?.speak(id, text)
+  }
+
+  /**
+   * After the last word of an answer the next exchange can be small talk
+   * again. The voice may start a while after it got the text, so an answer
+   * that was handed over but not heard yet is still open.
+   */
+  function closeSpokenAnswer(): void {
+    if (!answer && !waitingQuestions && !isVoiceDue && !isVoiceActive) {
+      bridge.closeAnswer()
+    }
+  }
+
+  /**
+   * The reply that the caller reports now. The end of a stopped reply can
+   * come when the next question is already on its way, and must not touch it.
+   */
+  function getCurrentAnswer(): RunningAnswer | null {
+    return !isAsking && answer?.question === latestQuestion ? answer : null
+  }
+
+  function speakPieces(running: RunningAnswer, pieces: string[]): void {
+    for (const piece of pieces) {
+      if (running.isMutedByUser) {
+        transport?.inform(running.question.id, piece)
+
+        continue
+      }
+
+      if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
+        return
+      }
+
+      running.spokenLength += piece.length
+      speak(running.question.id, piece)
+
+      if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
+        speak(running.question.id, NOTICE.onScreen)
+      }
+    }
+  }
+
+  async function saveSmallTalk(isFinal: boolean = false): Promise<void> {
+    const turns = [...unsavedTurns, ...bridge.takeLocalTurns(isFinal)]
+
+    unsavedTurns = []
+
+    if (turns.length === 0) {
+      return
+    }
+
+    try {
+      await options.saveTurns(turns)
+    } catch {
+      unsavedTurns = [...turns, ...unsavedTurns]
+    }
+  }
+
+  /**
+   * Stops the old reply, saves the small talk and asks. A question that a
+   * newer one overtook before it was sent goes out together with it: the
+   * chat model must see what the correction corrects.
+   */
+  async function sendQuestion(asked: AskedQuestion): Promise<void> {
+    unsentText = `${unsentText} ${asked.text}`.trim()
+
+    if (isEnded || asked !== latestQuestion) {
+      return
+    }
+
+    if (answer) {
+      answer = null
+      await options.stopReply()
+    }
+
+    await saveSmallTalk()
+
+    if (isEnded || asked !== latestQuestion) {
+      return
+    }
+
+    answer = {
+      question: asked,
+      speech: createSpeechText(),
+      consumedLength: 0,
+      spokenLength: 0,
+      isMutedByUser: false,
+      hasNamedApproval: false,
+    }
+    isAsking = true
+
+    const question = unsentText
+
+    unsentText = ''
+
+    try {
+      await options.ask(question)
+    } finally {
+      isAsking = false
+    }
+  }
+
+  function dispatchQuestion(): void {
+    clearTimeout(lateWordsTimer)
+
+    const question = bridge.takeQuestion()
+
+    if (!question) {
+      return
+    }
+
+    interruption = { text: '', endMs: 0 }
+
+    if (!question.text) {
+      if (latestQuestion && (answer || waitingQuestions)) {
+        latestQuestion.id = question.delegationId
+
+        return
+      }
+
+      speak(question.delegationId, NOTICE.unheard)
+
+      return
+    }
+
+    const asked: AskedQuestion = {
+      id: question.delegationId,
+      text: question.text,
+      offsetMs: question.offsetMs,
+    }
+
+    latestQuestion = asked
+    waitingQuestions += 1
+    setState('thinking')
+    questionQueue = questionQueue.then(async () => {
+      try {
+        await sendQuestion(asked)
+      } catch {
+        failQuestion(asked)
+      } finally {
+        waitingQuestions -= 1
+      }
+    })
+  }
+
+  function onUserText(delta: VoiceTranscriptDelta): void {
+    if (
+      !answer
+      || answer.isMutedByUser
+      || delta.startMs - answer.question.offsetMs < QUESTION_TAIL_MS
+    ) {
+      return
+    }
+
+    const isSameTurn = delta.startMs - interruption.endMs < NEW_TURN_PAUSE_MS
+
+    interruption = {
+      text: isSameTurn ? interruption.text + delta.text : delta.text,
+      endMs: delta.endMs,
+    }
+
+    if (isInterruption(interruption.text)) {
+      answer.isMutedByUser = true
+      isVoiceDue = false
+    }
+  }
+
+  function onVoiceText(): void {
+    isVoiceActive = true
+    isVoiceDue = false
+    setState('speaking')
+    clearTimeout(voiceQuietTimer)
+    voiceQuietTimer = setTimeout(() => {
+      isVoiceActive = false
+      setState(answer ? 'thinking' : 'listening')
+      closeSpokenAnswer()
+    }, VOICE_QUIET_MS)
+  }
+
+  function finish(reason: VoiceChatEndReason): void {
+    if (isEnded) {
+      return
+    }
+
+    isEnded = true
+    answer = null
+    clearTimers()
+
+    saveSmallTalk(true)
+    setState('ended')
+    options.onEnd(reason)
+  }
+
+  /** Every event of the transport goes here. */
+  function onTransportEvent(event: VoiceTransportEvent): void {
+    if (isEnded) {
+      return
+    }
+
+    switch (event.type) {
+      case 'ready':
+        setState('listening')
+        callTimer = setTimeout(() => {
+          end('limit')
+        }, options.limits.maxCallSeconds * 1_000)
+
+        return
+      case 'user-text':
+        if (bridge.addUserDelta(event.delta)) {
+          onUserText(event.delta)
+        }
+
+        if (bridge.isQuestionComplete()) {
+          dispatchQuestion()
+        }
+
+        return
+      case 'voice-text':
+        bridge.addVoiceDelta(event.delta)
+        onVoiceText()
+
+        return
+      case 'question':
+        if (endReason) {
+          return
+        }
+
+        bridge.startDelegation(event.id, event.offsetMs)
+        options.playHeardSound()
+
+        if (bridge.isQuestionComplete()) {
+          dispatchQuestion()
+
+          return
+        }
+
+        clearTimeout(lateWordsTimer)
+        lateWordsTimer = setTimeout(dispatchQuestion, LATE_WORDS_WAIT_MS)
+
+        return
+      case 'usage':
+        options.onSeconds(event.seconds)
+
+        return
+      case 'standby':
+        setState('standby')
+        clearTimeout(standbyTimer)
+        standbyTimer = setTimeout(() => {
+          end('idle')
+        }, options.limits.maxStandbySeconds * 1_000)
+
+        return
+      case 'active':
+        clearTimeout(standbyTimer)
+
+        if (state === 'standby') {
+          setState('listening')
+        }
+
+        return
+      case 'closed':
+        finish(endReason ?? (event.isLost ? 'connection-lost' : 'provider'))
+    }
+  }
+
+  /**
+   * The whole visible text of the current reply. A recovered reply can
+   * start again from an earlier point: the part already spoken is skipped.
+   */
+  function updateReply(text: string): void {
+    const current = getCurrentAnswer()
+
+    if (!current || text.length <= current.consumedLength) {
+      return
+    }
+
+    const added = text.slice(current.consumedLength)
+
+    current.consumedLength = text.length
+    speakPieces(current, current.speech.add(added))
+  }
+
+  function finishReply(): void {
+    const finished = getCurrentAnswer()
+
+    if (!finished) {
+      return
+    }
+
+    speakPieces(finished, finished.speech.finish())
+    answer = null
+
+    if (finished.isMutedByUser) {
+      if (state === 'thinking') {
+        setState('listening')
+      }
+
+      closeSpokenAnswer()
+
+      return
+    }
+
+    if (finished.spokenLength === 0) {
+      speak(finished.question.id, NOTICE.silent)
+
+      return
+    }
+
+    if (finished.speech.hasSkippedContent()) {
+      transport?.inform(finished.question.id, NOTICE.skipped)
+    }
+
+    closeSpokenAnswer()
+  }
+
+  /** A newer question speaks for itself, so an older failure stays silent. */
+  function failQuestion(asked: AskedQuestion): void {
+    if (isEnded || asked !== latestQuestion) {
+      return
+    }
+
+    answer = null
+    speak(asked.id, NOTICE.failed)
+    setState('listening')
+  }
+
+  function failReply(): void {
+    const failed = getCurrentAnswer()
+
+    if (failed) {
+      failQuestion(failed.question)
+    }
+  }
+
+  /** The reply waits for a tap. A spoken yes must never approve a tool. */
+  function requestApproval(): void {
+    const waiting = getCurrentAnswer()
+
+    if (!waiting || waiting.hasNamedApproval) {
+      return
+    }
+
+    waiting.hasNamedApproval = true
+    speak(waiting.question.id, NOTICE.approval)
+  }
+
+  async function end(reason: VoiceChatEndReason): Promise<void> {
+    if (isEnded || endReason) {
+      return
+    }
+
+    endReason = reason
+
+    if (transport) {
+      await transport.close()
+    }
+
+    finish(reason)
+  }
+
+  function attach(voiceTransport: VoiceTransport): void {
+    transport = voiceTransport
+  }
+
+  return {
+    attach,
+    onTransportEvent,
+    updateReply,
+    finishReply,
+    failReply,
+    requestApproval,
+    end,
+    /** The user stopped the reply on the screen: nothing more is spoken. */
+    dropReply() {
+      answer = null
+      isVoiceDue = false
+      closeSpokenAnswer()
+    },
+    hasRunningAnswer: () => answer !== null,
+  }
+}
+
+export type VoiceCall = ReturnType<typeof createVoiceCall>

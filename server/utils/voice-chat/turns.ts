@@ -26,7 +26,7 @@ function createTurnConflictError(why: string) {
   })
 }
 
-function assertCallTakesTurns(call: VoiceCallRow): void {
+export function assertCallTakesTurns(call: VoiceCallRow): void {
   if (!call.endedAt) {
     return
   }
@@ -42,7 +42,7 @@ function assertCallTakesTurns(call: VoiceCallRow): void {
   }
 }
 
-async function linkCallToChat(
+export async function linkCallToChat(
   db: DbClient,
   call: VoiceCallRow,
   chatId: string,
