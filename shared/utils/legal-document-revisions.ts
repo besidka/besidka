@@ -13,8 +13,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
     hash: 'a4fe747275aeed84ca355c0810fb6f4d63c491419b80cd594d74294beb7328ba',
     classification: 'material',
-    noticeId: '2026-12-voice-input-providers',
-    note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
+    noticeId: '2026-12-deep-research',
+    note: 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
+      + 'is unchanged. The notice 2026-12-deep-research (banner and change '
+      + 'history, no email) announces the sections below. The owner asked to '
+      + 'open the feature on 2026-12-25; the wording rests on the standing '
+      + 'approval of 2026-12-24. Voice chats are still closed and have '
+      + 'no notice. No consent version bump. '
+      + 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
       + 'logging says what the logs hold about a run (model, provider, search '
       + 'provider, counts, time, cost, cost limit, export format, error '
       + 'code), never the request, a query, a page or the report, and that '
@@ -74,8 +80,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
       + 'research with your search key and its lines in the legal basis, '
       + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
-      + '(a new purpose). The feature is behind an internal flag, and no '
-      + 'notice was added yet: one is needed before the release. '
+      + '(a new purpose), announced by 2026-12-deep-research. '
       + 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
       + 'Running a skill\'s scripts, a skill is deleted also when its copy at '
       + 'Anthropic cannot be deleted; the copy then stays there and Besidka '
@@ -261,8 +266,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'terms-of-use': {
     hash: 'd6bdbabe200a9f080c417a207497cd0098c3f7f7093996366eac57bc7436c594',
     classification: 'material',
-    noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
+    noticeId: '2026-12-deep-research',
+    note: 'Deep research opens to everyone (BES-503, 2026-12-25): the text '
+      + 'is unchanged; the notice 2026-12-deep-research announces it. '
+      + 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
       + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '
       + 'Voice chats with Google (BES-703, 2026-12-25): the '
       + 'provider-terms line names OpenAI or Google; judged minor. '
@@ -275,8 +282,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
       + 'the user\'s keys, no research on private persons without a lawful '
       + 'reason, the search provider\'s own rules for its results. Judged '
-      + 'MATERIAL. No notice was added yet: one is needed before the '
-      + 'release. '
+      + 'MATERIAL, announced by 2026-12-deep-research. '
       + 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
       + 'minor: the provider bills it on the user\'s key, transcripts can be '
       + 'wrong, the existing Other people\'s data duty applied to '

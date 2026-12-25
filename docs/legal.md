@@ -1530,8 +1530,8 @@ Engineer-drafted, not lawyer-reviewed. Pre-check:
   new recipient or purpose, so its paragraph in the Privacy Policy is minor.
 - **Material, not announced.** A new purpose is material (WP260), so the hash
   is recorded as `material`. No `LEGAL_NOTICES` entry was added, because
-  nobody can use the feature yet. An entry is needed before the flag leaves
-  `internal` (a condition of BES-503); the owner decides on its date and form.
+  nobody can use the feature yet. The entry came with
+  the release (BES-503, below).
   `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 row 5a, DPIA 3.20 with its risk rows and residual item,
   breach runbook 2.2.
@@ -1581,6 +1581,24 @@ standing approval for the legal text they need (2026-12-24).
   recipients (Cloudflare and Axiom) and retention (30 days). No
   `LEGAL_NOTICES` entry and no consent version bump.
 - **Records.** Art. 30 row 15.
+
+## 2026-12-25 Deep research opens to everyone (BES-503): decisions
+
+- **Notice `2026-12-deep-research`.** On 2026-12-25 the owner asked in chat to
+  open the feature, which includes this notice. The final wording was posted to
+  the owner before the merge and rests on the standing approval of legal
+  changes of 2026-12-24. A banner and a change-history entry only: no email
+  approval in `/admin/legal`, `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off.
+  `publishedAt` and `sendFrom` are
+  `2026-12-25T15:00:00Z`, `effectiveAt` is `2027-01-28` (33 days with the
+  buffer), and `alreadyAvailable` is true.
+- **It names** the user's own keys, the background run, the estimate and the
+  cost limit, the recipients (the picked model, Exa, Brave, Anthropic), what
+  is kept, and the new rule of the Terms about private persons.
+- **The page texts did not change.** Both revisions now name this notice.
+  `CURRENT_CONSENT_VERSION` is unchanged.
+- **Off until the user turns it on in Labs**, because it spends their keys.
+- **Records.** The status in Art. 30 row 5a and DPIA 3.20.
 
 ## 2026-12-25 Voice chats (BES-702): decisions
 

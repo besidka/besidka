@@ -479,10 +479,10 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
   for the cost-comparison utility.
 - **One content file per feature.** `content/help/<id>.md` (the `help`
   collection in `content.config.ts`) is rendered as a section with the anchor
-  `/help#<id>`: `artifacts`, `documents`, `run-code`, `connectors`, `google`,
-  `google-data`, `skills`, `context-panel`, `labs`. A file can later be
-  promoted to its own indexable page if Search Console shows real demand for
-  it. Bodies have no Markdown headings, so heading ids cannot clash across
+  `/help#<id>`: `artifacts`, `documents`, `run-code`, `deep-research`,
+  `connectors`, `google`, `google-data`, `skills`, `context-panel`, `labs`. A
+  file can later be promoted to its own indexable page if Search Console shows
+  real demand for it. Bodies have no Markdown headings, so heading ids cannot clash across
   sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
   no closed feature is named).
 - **A section is published only when its feature is rolled out** to users.
@@ -557,6 +557,13 @@ November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
   temporary-chat URL parameter. `priceDate` was not bumped, because the
   existing cells were not re-checked.
 
+- **Custom deep research on 2026-12-25 (BES-310).** New row "Deep research on
+  models from several companies", from pages that are already in
+  `comparison.sources`: ChatGPT and Gemini run it on their own models, and
+  Claude Research always runs on Claude Opus. `priceDate` was not bumped,
+  because the other cells were not re-checked. The costs in the FAQ come from
+  live runs of the smallest size (60 sources) on 2026-12-24; the numbers are
+  in the ticket BES-284.
 - **Full re-check and six capability rows on 2026-11-30.** Every competitor
   cell was fetched again from the vendors' own pages (four parallel Sonnet
   verifiers, one per vendor family) and `priceDate` is now `2026-11-30`. New

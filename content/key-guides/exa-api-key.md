@@ -5,7 +5,7 @@ description: Create an Exa API key and add it to Besidka for web search in chat.
 provider: exa
 keyUrl: https://dashboard.exa.ai/api-keys
 keyUrlLabel: Open Exa API keys page
-updatedAt: '2026-10-26'
+updatedAt: '2026-12-25'
 checkedAt: '2026-10-20'
 summary: The free tier needs no card. Create a key and add web search to your chats.
 video:
@@ -59,3 +59,5 @@ requirements:
 7. Ask a question that needs current information. The answer shows **Searched with Exa**.
 
 **Costs.** The free tier gives $10 every month, and the allowance resets monthly. A one-time $10 bonus comes on top. After that, search starts at $4 per 1,000 requests.
+
+**Deep research.** The same key also powers deep research on almost any chat model: switch it on in Labs, then turn it on in the **+** menu. With an Exa key, the model searches and also reads full pages. You see an estimate and set a cost limit before it starts.

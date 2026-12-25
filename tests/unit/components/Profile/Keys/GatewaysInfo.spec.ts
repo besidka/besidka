@@ -42,7 +42,9 @@ describe('Profile/Keys/GatewaysInfo', () => {
 
     expect(text).toContain('the gateway sees your prompts too')
     expect(text).toContain('may add its own fees or credit markup')
-    expect(text).toContain('deep research is direct-provider only')
+    expect(text).toContain('Google\'s own Deep Research agents need a '
+      + 'Google key')
+    expect(text).not.toContain('direct-provider only')
     expect(text).toContain('Cloudflare\'s gateway lists Workers AI '
       + 'models only')
     expect(privacyLink.text()).toBe('Privacy Policy')

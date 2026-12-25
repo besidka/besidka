@@ -96,7 +96,7 @@ From January 12, 2027, Google charges 1.25 times the input price for the tokens 
 
 - **Web search.** A model's built-in web search is billed by the provider. If you add your own Brave Search or Exa key, those searches are billed by Brave or Exa.
 - **Image generation.** Billed by the provider at its published image prices.
-- **Deep research.** Runs on Google's deep research agent with your Google key and is billed by Google.
+- **Deep research.** On a chat model you pick, the model bills its tokens to your AI key and each search to your Brave Search or Exa key. Without such a key, a Claude model searches the web itself, and Anthropic bills those searches to your Anthropic key. You see an estimate and set a cost limit before it starts. Google's own Deep Research agents run on your Google key and are billed by Google.
 - **Smart checks.** Only if you add a TypeSafe AI key, see below. Each check is billed by TypeSafe AI to your own account.
 
 ## Where your keys are stored

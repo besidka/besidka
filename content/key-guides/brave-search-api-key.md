@@ -5,7 +5,7 @@ description: Create a Brave Search API key and add it to Besidka for web search 
 provider: brave
 keyUrl: https://api-dashboard.search.brave.com/app/keys
 keyUrlLabel: Open Brave Search API keys page
-updatedAt: '2026-10-26'
+updatedAt: '2026-12-25'
 checkedAt: '2026-10-20'
 summary: Activate the Search plan, create a key, and add web search to your chats.
 video:
@@ -61,3 +61,5 @@ requirements:
 7. Ask a question that needs current information. The answer shows **Searched with Brave**.
 
 **Costs.** Search costs $5 per 1,000 requests, and Brave gives $5 of free credit every month per plan. Using the free credit requires attribution to Brave. To cap spending, open the Usage limits page and set **Monthly usage limit** to $5.
+
+**Deep research.** The same key also powers deep research on almost any chat model: switch it on in Labs, then turn it on in the **+** menu. With a Brave key, the model works from longer extracts of the search results and does not open full pages. You see an estimate and set a cost limit before it starts.
