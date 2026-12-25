@@ -139,6 +139,9 @@ when, `progress.ts` what:
   answer has just come. Only an answer that is being spoken can be interrupted.
   Grok and Gemini know which text they speak (`VoiceTextKind`). GPT-Live does
   not say it, so `guessVoiceKind` compares its words with the answer.
+- The same goes for the silence after a first sentence, later than 2 s after
+  the voice. So "stop, that is enough" said there does not stop the answer
+  either: the stop button does.
 - OpenAI and xAI report an opened page as one more search. `getSearchKind`
   tells them apart, so the numbers are right.
 - Grok gets an update as `response.create`, which xAI does not bill as a text.
