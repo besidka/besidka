@@ -1,6 +1,9 @@
 import { createError } from 'evlog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import type {
+  VoiceCallOffer,
+  VoiceChatSettings,
+} from '#shared/types/voice-chat.d'
 import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
 import type { ChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
 import { createChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
@@ -155,11 +158,25 @@ async function call(route: string, body: unknown, id?: string) {
   return await handler(createEvent(body, id))
 }
 
-function start(chatSlug: string | null = CHAT_SLUG) {
-  return call('start', {
-    chatSlug,
-    transport: { type: 'webrtc', sdp: SDP },
-  })
+function start(
+  chatSlug: string | null = CHAT_SLUG,
+  transport: VoiceCallOffer = { type: 'webrtc', sdp: SDP },
+) {
+  return call('start', { chatSlug, transport })
+}
+
+function pickGatewayModel() {
+  testDb.sqlite.exec(
+    'INSERT INTO keys (user_id, provider) VALUES (7, \'vercel-gateway\')',
+  )
+  mocks.settings = {
+    ...mocks.settings,
+    model: 'vercel:openai/gpt-live-1.2',
+    noticeAckProviders: ['vercel'],
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    return Response.json({ token: 'gateway-token' })
+  }))
 }
 
 function startWithGoogle() {
@@ -173,7 +190,7 @@ function startWithGoogle() {
   }
   mocks.createGoogleSession.mockResolvedValue({
     sessionId: 'interaction-1',
-    sdp: 'v=0\r\nanswer',
+    answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
   })
 
   return start()
@@ -209,7 +226,7 @@ beforeEach(() => {
   mocks.hangUp.mockResolvedValue(true)
   mocks.createSession.mockResolvedValue({
     sessionId: 'live_1',
-    sdp: 'v=0\r\nanswer',
+    answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
   })
   mocks.settings = {
     model: null,
@@ -411,6 +428,48 @@ describe('POST /voice-chat/calls', () => {
     ])
   })
 
+  it('starts a picked gateway model over a socket', async () => {
+    pickGatewayModel()
+
+    const response = await start(CHAT_SLUG, { type: 'websocket' })
+
+    expect(response.transport).toMatchObject({
+      type: 'websocket',
+      protocols: ['ai-gateway-realtime.v1', 'ai-gateway-auth.gateway-token'],
+    })
+    expect(JSON.stringify(response)).not.toContain('user-key')
+    expect(mocks.googleGuard).toHaveBeenCalledWith(expect.objectContaining({
+      recipient: {
+        providerId: 'openai',
+        gatewayId: 'vercel',
+        modelId: 'openai/gpt-live-1.2',
+      },
+      gatewaySafeguardsSent: false,
+    }))
+    expect(readCalls()).toEqual([
+      expect.objectContaining({
+        provider: 'openai',
+        gateway: 'vercel',
+        model: 'vercel:openai/gpt-live-1.2',
+        provider_session_id: null,
+      }),
+    ])
+
+    await start(CHAT_SLUG, { type: 'websocket' })
+    expect(mocks.hangUp).not.toHaveBeenCalled()
+  })
+
+  it('refuses the connection of another model', async () => {
+    pickGatewayModel()
+
+    await expect(start()).rejects.toMatchObject({
+      status: 409,
+      code: 'voice-chat-model-changed',
+    })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(readCalls()).toEqual([])
+  })
+
   it('never moves to another provider when the key is missing', async () => {
     mocks.settings = { ...mocks.settings, model: 'gemini-live-1' }
 
@@ -432,7 +491,10 @@ describe('POST /voice-chat/calls', () => {
 
   it('closes and hangs up the call that was still open', async () => {
     await start()
-    mocks.createSession.mockResolvedValue({ sessionId: 'live_2', sdp: 'v=0' })
+    mocks.createSession.mockResolvedValue({
+      sessionId: 'live_2',
+      answer: { type: 'webrtc', sdp: 'v=0' },
+    })
     await start()
 
     expect(readCalls()).toEqual([
@@ -449,7 +511,10 @@ describe('POST /voice-chat/calls', () => {
     mocks.createSession.mockImplementationOnce(async () => {
       await start()
 
-      return { sessionId: 'live_late', sdp: 'v=0' }
+      return {
+        sessionId: 'live_late',
+        answer: { type: 'webrtc', sdp: 'v=0' },
+      }
     })
 
     await expect(start()).rejects.toMatchObject({

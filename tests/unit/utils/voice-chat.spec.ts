@@ -3,6 +3,7 @@ import {
   clampVoiceCallSeconds,
   computeVoiceCallCost,
   describeVoiceChatPrice,
+  describeVoiceChatRecipients,
   DEFAULT_VOICE_CHAT_SETTINGS,
   findVoiceChatModel,
   listVoiceChatVoices,
@@ -128,6 +129,42 @@ describe('resolveVoiceChatModel', () => {
   it('returns nothing without a key', () => {
     expect(resolveVoiceChatModel(null, () => false)).toBeNull()
     expect(resolveVoiceChatModel('gpt-live-1.2', () => false)).toBeNull()
+  })
+})
+
+describe('voice chats through a gateway', () => {
+  const gatewayModel = findVoiceChatModel('vercel:openai/gpt-live-1.2')!
+
+  it('uses a gateway only for the model picked under it', () => {
+    const hasGatewayKey = (key: string) => key === 'vercel-gateway'
+
+    expect(resolveVoiceChatModel(null, hasGatewayKey)).toBeNull()
+    expect(resolveVoiceChatModel(gatewayModel.id, hasGatewayKey))
+      .toBe(gatewayModel)
+    expect(resolveVoiceChatModel(gatewayModel.id, key => key === 'openai'))
+      .toBeNull()
+  })
+
+  it('names both companies that get the voice', () => {
+    expect(describeVoiceChatRecipients(gatewayModel))
+      .toBe('Vercel AI Gateway and on to OpenAI')
+  })
+})
+
+describe('a price for each text', () => {
+  const { price } = findVoiceChatModel('grok-voice-3.0')!
+
+  it('adds the texts to the minutes', () => {
+    expect(computeVoiceCallCost(price, {
+      activeSeconds: 60,
+      standbySeconds: 0,
+      tokens: { textInputs: 10 },
+    })).toBe(0.12)
+  })
+
+  it('names both prices', () => {
+    expect(describeVoiceChatPrice(price))
+      .toBe('$0.08 a minute and $0.004 for each text it reads aloud')
   })
 })
 

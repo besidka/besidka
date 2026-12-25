@@ -1,34 +1,15 @@
 import { z } from 'zod'
+import { ASK_FUNCTION } from '~~/server/utils/voice-chat/instructions'
 import { requestVoiceProvider } from '~~/server/utils/voice-chat/provider-request'
 import type {
   VoiceSession,
-  VoiceSessionInput,
+  WebRtcVoiceSessionInput,
 } from '~~/server/utils/voice-chat/sessions'
 
 const INTERACTIONS_URL
   = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 
 const CREATE_TIMEOUT_MS = 15_000
-
-/** The browser answers this function call with text of the chat model. */
-const ASK_FUNCTION = {
-  type: 'function',
-  name: 'ask_besidka',
-  description: 'Sends the question of the user to the chat model, which '
-    + 'answers it. Use it for every question of substance and for every '
-    + 'correction of one. Never use it for greetings, thanks or goodbyes.',
-  parameters: {
-    type: 'object',
-    properties: {
-      question: {
-        type: 'string',
-        description: 'The complete question in the language of the user, '
-          + 'with the context needed to understand it.',
-      },
-    },
-    required: ['question'],
-  },
-}
 
 const interactionSchema = z.object({
   id: z.string().min(1).max(200),
@@ -49,7 +30,7 @@ const answerSchema = z.object({
  * the function. Neither the key nor the token reaches the browser.
  */
 export async function createGoogleLiveSession(
-  input: VoiceSessionInput,
+  input: WebRtcVoiceSessionInput,
 ): Promise<VoiceSession> {
   const signal = AbortSignal.timeout(CREATE_TIMEOUT_MS)
   const headers = { 'x-goog-api-key': input.apiKey }
@@ -99,5 +80,8 @@ export async function createGoogleLiveSession(
     body: { offer_sdp: input.sdp },
   })
 
-  return { sessionId: interaction.id, sdp: answer.answer_sdp }
+  return {
+    sessionId: interaction.id,
+    answer: { type: 'webrtc', sdp: answer.answer_sdp },
+  }
 }

@@ -1,4 +1,8 @@
-import type { VoiceTransportOptions } from '~/utils/voice-chat/transport'
+import type {
+  VoiceConnection,
+  VoiceExchange,
+  VoiceTransportOptions,
+} from '~/utils/voice-chat/transport'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
 
 const ICE_GATHERING_WAIT_MS = 2_000
@@ -16,21 +20,6 @@ export interface WebRtcSessionOptions extends VoiceTransportOptions {
   /** Gemini is ready with the open channel, GPT-Live says so in an event. */
   isReadyWhenOpen: boolean
   onServerEvent: (event: Record<string, unknown>) => void
-}
-
-/**
- * The part of a WebRTC voice session that is the same for every provider:
- * the peer connection, the channel with JSON events and the end of both.
- */
-export interface WebRtcSession {
-  connect: (exchange: (offer: string) => Promise<string>) => Promise<void>
-  markReady: () => void
-  send: (event: Record<string, unknown>) => void
-  setMicrophoneMuted: (isMuted: boolean) => void
-  /** The provider confirmed the end: closes at once, and not as lost. */
-  confirmClosed: () => void
-  /** Sends the last event and waits a moment for the confirmation. */
-  close: (lastEvent: Record<string, unknown>) => Promise<void>
 }
 
 async function waitForIceGathering(peer: RTCPeerConnection): Promise<void> {
@@ -59,9 +48,10 @@ function readMessage(data: unknown): string {
     : new TextDecoder().decode(data as ArrayBuffer)
 }
 
+/** The peer connection of a call and its channel with the events. */
 export function createWebRtcSession(
   options: WebRtcSessionOptions,
-): WebRtcSession {
+): VoiceConnection {
   const { microphone, speaker, onEvent } = options
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel(options.channelLabel)
@@ -159,9 +149,7 @@ export function createWebRtcSession(
     peer.addTrack(track, microphone)
   }
 
-  async function connect(
-    exchange: (offer: string) => Promise<string>,
-  ): Promise<void> {
+  async function connect(exchange: VoiceExchange): Promise<void> {
     const ready = new Promise<void>((resolve, reject) => {
       settleReady = (error) => {
         settleReady = null
@@ -183,13 +171,20 @@ export function createWebRtcSession(
       await peer.setLocalDescription(await peer.createOffer())
       await waitForIceGathering(peer)
 
-      const answer = await exchange(peer.localDescription?.sdp ?? '')
+      const answer = await exchange({
+        type: 'webrtc',
+        sdp: peer.localDescription?.sdp ?? '',
+      })
 
       if (isClosed) {
         throw new VoiceTransportError('closed')
       }
 
-      await peer.setRemoteDescription({ type: 'answer', sdp: answer })
+      if (answer.type !== 'webrtc') {
+        throw new VoiceTransportError('connection-failed')
+      }
+
+      await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
       readyTimer = setTimeout(() => {
         settleReady?.(new VoiceTransportError('timeout'))
       }, READY_TIMEOUT_MS)
@@ -204,7 +199,7 @@ export function createWebRtcSession(
     }
   }
 
-  async function close(lastEvent: Record<string, unknown>): Promise<void> {
+  async function close(lastEvent?: Record<string, unknown>): Promise<void> {
     if (isClosed || isClosing) {
       return
     }
@@ -212,7 +207,7 @@ export function createWebRtcSession(
     isClosing = true
     speaker.muted = true
 
-    if (!isReady || channel.readyState !== 'open') {
+    if (!lastEvent || !isReady || channel.readyState !== 'open') {
       release()
 
       return

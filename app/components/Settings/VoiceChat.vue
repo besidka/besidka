@@ -107,7 +107,7 @@
       <template v-if="isWithoutKey">
         Add a key from {{ neededProviderNames }} on
         <NuxtLink
-          :to="`/profile/keys?provider=${shownModel.provider}`"
+          :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
           class="link"
           data-testid="voice-chat-settings-add-key"
         >API Keys</NuxtLink>
@@ -139,6 +139,8 @@ import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
   describeVoiceChatPrice,
   findVoiceChatModel,
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
   listVoiceChatVoices,
   resolveVoiceChatVoice,
   VOICE_CHAT_PROVIDER_NAMES,
@@ -211,7 +213,9 @@ const neededProviderNames = computed<string>(() => {
 })
 
 function hasKey(option: VoiceChatModel): boolean {
-  return savedKeyProviderIds.value?.includes(option.provider) ?? false
+  return savedKeyProviderIds.value?.includes(
+    getVoiceChatKeyProviderId(getVoiceChatRoute(option)),
+  ) ?? false
 }
 
 const voices = computed<VoiceChatVoice[]>(() => {
@@ -275,7 +279,7 @@ async function toggleSample(): Promise<void> {
   }
 
   const audio = new Audio(getVoiceSampleUrl(
-    shownModel.value.id,
+    shownModel.value.samplesFolder,
     selectedVoice.value.id,
     voiceInput.value.language ?? navigator.language,
   ))

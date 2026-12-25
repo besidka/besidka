@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '5daab54351b51b53eefaff9ae53c95751469cc54825855e46fbeb7ae441863a1',
+    hash: 'be3dad7cf9bb23d426358eddda09e174be54d87021da2bc93595ce24372a3d1e',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'VOICE CHATS WITH GOOGLE (BES-703, 2026-12-25): the Voice chats '
+    note: 'VOICE CHATS WITH XAI AND VERCEL (BES-711, 2026-12-25): the Voice '
+      + 'chats section and its lines add xAI and OpenAI through Vercel AI '
+      + 'Gateway, what each of them keeps, the short-lived token the browser '
+      + 'gets, and that Vercel is refused in a chat with Google data. Both '
+      + 'were already recipients of chats and voice input, so no new '
+      + 'purpose, basis or country. Same internal flag: no user can open it '
+      + 'yet. Part of the MATERIAL change below, whose notice must name all '
+      + 'of them. No LEGAL_NOTICES entry and no consent version bump. '
+      + 'Covered by the standing approval of the owner of 2026-12-24. '
+      + 'VOICE CHATS WITH GOOGLE (BES-703, 2026-12-25): the Voice chats '
       + 'section and its lines name OpenAI or Google, the provider the user '
       + 'picked, with what Google does with a session and a free key, and '
       + 'the check of the Gemini key in a chat with Google data. Google was '
@@ -234,10 +243,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '07cc0985bfcb75c4ebc577228a960330bed77deaeeb2e6f94fae61a54f4e4538',
+    hash: '38a52ddd411f21695887e2f3771a4e3e5d601128e5b2357e4dfa61ac0149396f',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice chats with Google (BES-703, 2026-12-25): the '
+    note: 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
+      + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '
+      + 'Voice chats with Google (BES-703, 2026-12-25): the '
       + 'provider-terms line names OpenAI or Google; judged minor. '
       + 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
       + 'output-accuracy and other-people\'s-data lines for the two-way '

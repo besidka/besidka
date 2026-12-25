@@ -1644,8 +1644,10 @@ that holds it. (h) **Measures.** `docs/custom-research.md`,
 
 (a) **Purpose.** Let the user talk with the chat model out loud, at the user's
 request each time. (b) **Flow.** After a first-use notice the server creates a
-live session with the user's own OpenAI or Google key, as the user picked; the
-sound then goes between the browser and that provider over WebRTC and never
+live session with the user's own OpenAI, Google, xAI or Vercel AI Gateway key, as
+the user picked (xAI and Vercel since BES-711: the server gets a short-lived
+token and the browser opens the session with it); the sound then goes between the
+browser and that provider or gateway over WebRTC or an encrypted WebSocket and never
 reaches Besidka, so the provider also sees the IP address. The server sends fixed instructions, the starting language and
 the end of the chat (text of at most 20 messages and 4,000 estimated tokens; no
 files, tool results, memory or project instructions). The voice provider returns
@@ -1653,21 +1655,22 @@ the transcript; a question goes to the chat model as a normal message, and the
 browser sends the answer to the voice provider to be read aloud (OpenAI also gets
 the rest of an interrupted answer, unspoken), also when the chat model
 is of another provider (risk 132). (c) **Stored.** No audio. The text as
-messages of the chat; one `voice_calls` row per call (provider, model, voice,
+messages of the chat; one `voice_calls` row per call (provider, gateway, model, voice,
 session id, start, end, reason, seconds, token counts, estimated cost), deleted with the chat
 and the account, or only with the account when the call never got a chat; the settings in `user_settings.voice_chat`. (d)
-**Recipients.** OpenAI or Google as an independent controller under the user's
-own account, and the provider or gateway of the chat as for a typed message. A chat
+**Recipients.** OpenAI, Google, xAI, or Vercel and behind it OpenAI, as independent
+controllers under the user's own account, and the provider or gateway of the chat as for a typed message. A chat
 with Google data passes the same recipient check as a message, for the voice
-provider too (Gemini only with a key confirmed as paid); that provider then gets
+provider too (Gemini only with a key confirmed as paid, Vercel never,
+because a live session cannot ask for zero data retention); that provider then gets
 text made from that data, which the Privacy Policy names. (e) **Art. 9.**
 Not biometric processing: no voiceprint, speaker identification, diarization or
 inference. The presentation of the voice (female or male) is a choice about
 the voice, not data about the user. Special categories the user says are
 covered by the chat consent. (f) **Measures.** One call per user, a visible
 state, mute, an end after silence, after 30 minutes, on leaving the chat and
-after 30 s in the background; `store: false`; the browser cannot change the
-instructions; no approval by voice; logs with counts only. Detail:
+after 30 s in the background; `store: false` where the provider has it (not xAI,
+which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
 `docs/chats/voice-chat.md`.
 
 ## 4. Necessity and proportionality

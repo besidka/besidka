@@ -7,6 +7,7 @@ import type { VoiceCallChat, VoiceCallReply } from '~/types/voice-call'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
 import type {
   VoiceTransportEvent,
+  VoiceExchange,
   VoiceTransportOptions,
 } from '~/utils/voice-chat/transport'
 
@@ -79,8 +80,8 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
     let isClosed = false
 
     return {
-      connect: async (exchange: (sdp: string) => Promise<string>) => {
-        await exchange('v=0\r\noffer')
+      connect: async (exchange: VoiceExchange) => {
+        await exchange({ type: 'webrtc', sdp: 'v=0\r\noffer' })
 
         if (isClosed) {
           throw new VoiceTransportError('closed')
@@ -242,7 +243,7 @@ describe('useVoiceCall', () => {
 
       expect(call.notice.value).toEqual({
         kind: 'first-use',
-        providerName: 'OpenAI',
+        recipients: 'OpenAI',
       })
 
       keyProviders.value = []

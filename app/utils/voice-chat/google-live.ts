@@ -4,6 +4,7 @@ import {
   VOICE_CHAT_NOTE_MARK,
 } from '#shared/utils/voice-chat'
 import { isInterruption } from '~/utils/voice-chat/bridge'
+import { createSilenceWatch } from '~/utils/voice-chat/silence-watch'
 import type {
   VoiceTransport,
   VoiceTransportOptions,
@@ -12,9 +13,6 @@ import { createWebRtcSession } from '~/utils/voice-chat/webrtc-session'
 
 /** The label that Google expects for the channel with the events. */
 const DATA_CHANNEL_LABEL = 'events'
-
-/** Gemini has no standby of its own: silence this long counts as one. */
-const STANDBY_AFTER_MS = 60_000
 
 /** The transcript can run ahead of the voice, which is still speaking. */
 const VOICE_PULSE_MS = 500
@@ -130,12 +128,15 @@ export function createGoogleLiveTransport(
   let reading: ReadingPart | null = null
   let isTurnRunning = false
   let isAnswerDropped = false
-  let isStandby = false
   let printedCallCount = 0
   let userStartMs = 0
   let userEndMs = 0
-  let standbyTimer: ReturnType<typeof setTimeout> | undefined
   let voicePulse: ReturnType<typeof setInterval> | undefined
+
+  const silence = createSilenceWatch({
+    onEvent: options.onEvent,
+    isAnswerDue: () => openCall !== null && !isAnswerDropped,
+  })
 
   const session = createWebRtcSession({
     ...options,
@@ -145,11 +146,11 @@ export function createGoogleLiveTransport(
     onEvent(event) {
       if (event.type === 'ready') {
         readyAt = Date.now()
-        watchSilence()
+        silence.restart()
       }
 
       if (event.type === 'closed') {
-        clearTimeout(standbyTimer)
+        silence.stop()
         clearInterval(voicePulse)
         reportUsage()
       }
@@ -175,26 +176,6 @@ export function createGoogleLiveTransport(
         ...(tokens ? { tokens } : {}),
       },
     })
-  }
-
-  function watchSilence(): void {
-    clearTimeout(standbyTimer)
-
-    if (isStandby) {
-      isStandby = false
-      options.onEvent({ type: 'active' })
-    }
-
-    standbyTimer = setTimeout(() => {
-      if (openCall && !isAnswerDropped) {
-        watchSilence()
-
-        return
-      }
-
-      isStandby = true
-      options.onEvent({ type: 'standby' })
-    }, STANDBY_AFTER_MS)
   }
 
   function sendVoiceText(text: string): void {
@@ -307,7 +288,7 @@ export function createGoogleLiveTransport(
     parts = []
     reading = null
     isAnswerDropped = false
-    watchSilence()
+    silence.restart()
     options.onEvent({ type: 'question', id, offsetMs: userEndMs, text })
   }
 
@@ -331,7 +312,7 @@ export function createGoogleLiveTransport(
       return
     }
 
-    watchSilence()
+    silence.restart()
 
     if (source === 'user') {
       if (event.transcription_type === 'interim') {

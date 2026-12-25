@@ -1,7 +1,9 @@
 import type {
   VoiceChatEndReason,
+  VoiceChatGatewayId,
   VoiceChatPresentation,
   VoiceChatProviderId,
+  VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
 
 export interface VoiceChatVoice {
@@ -28,6 +30,8 @@ export interface VoiceChatMinutePrice {
   standbyPerMinute: number
   /** Seconds the provider bills as active even for a shorter call. */
   minimumActiveSeconds: number
+  /** USD for each text that the app sends to the voice model. */
+  perTextInput?: number
 }
 
 /** USD per one million tokens. */
@@ -45,10 +49,24 @@ export interface VoiceChatTokenPrice {
 
 export type VoiceChatPrice = VoiceChatMinutePrice | VoiceChatTokenPrice
 
+/**
+ * How the sound travels. Both ways connect the browser with the provider or
+ * the gateway, never with Besidka.
+ */
+export type VoiceChatTransportType = 'webrtc' | 'websocket'
+
 export interface VoiceChatModel {
+  /** `<gateway>:<gateway model id>` for a model under a gateway. */
   id: string
+  /** The model id for the API of the provider or the gateway. */
+  apiId: string
+  /** Whose voice model it is. */
   provider: VoiceChatProviderId
+  /** Only for a model that the user's own gateway account runs. */
+  gateway?: VoiceChatGatewayId
+  /** Whose key the model needs: the provider's name, or the gateway's. */
   providerName: string
+  transport: VoiceChatTransportType
   name: string
   description: string
   default?: boolean
@@ -57,6 +75,8 @@ export interface VoiceChatModel {
   priceCheckedAt: string
   voices: VoiceChatVoice[]
   voicesSource: string
+  /** The folder with the recorded samples of these voices. */
+  samplesFolder: string
   /** What the user must know about the voices of this model. */
   voicesNote: string
   /** What the provider may do with the voice, when it needs saying. */
@@ -72,8 +92,8 @@ export interface VoiceChatSettings {
   model: string | null
   presentation: VoiceChatPresentation
   voices: Partial<Record<VoiceChatProviderId, VoiceChatProviderVoices>>
-  /** Providers whose "your voice goes to ..." notice the user accepted. */
-  noticeAckProviders: VoiceChatProviderId[]
+  /** Routes whose "your voice goes to ..." notice the user accepted. */
+  noticeAckProviders: VoiceChatRouteId[]
 }
 
 export type VoiceChatSettingsPatch = Partial<VoiceChatSettings>
@@ -85,8 +105,8 @@ export interface VoiceCallSeconds {
 }
 
 /**
- * Token counts of a voice provider that bills by tokens, cumulative since the
- * start of the call. Input counts leave out the cached tokens.
+ * What a voice provider bills besides the time, cumulative since the start
+ * of the call. Input counts leave out the cached tokens.
  */
 export interface VoiceCallTokenUsage {
   inputAudioTokens?: number
@@ -95,12 +115,34 @@ export interface VoiceCallTokenUsage {
   inputTextTokens?: number
   cachedInputTextTokens?: number
   outputTextTokens?: number
+  /** Texts sent to a voice model that costs money for each of them. */
+  textInputs?: number
 }
 
 export interface VoiceCallUsage extends VoiceCallSeconds {
-  /** Only from a provider that bills by tokens. */
+  /** Only from a provider that bills more than the time. */
   tokens?: VoiceCallTokenUsage
 }
+
+/** What the browser sends to open the connection of a call. */
+export type VoiceCallOffer
+  = | { type: 'webrtc', sdp: string }
+    | { type: 'websocket' }
+
+/**
+ * What the browser needs to finish the connection. The subprotocols of a
+ * socket hold a token of the provider that opens one session and expires in
+ * minutes, never the user's key.
+ */
+export type VoiceCallAnswer
+  = | { type: 'webrtc', sdp: string }
+    | {
+      type: 'websocket'
+      url: string
+      protocols: string[]
+      /** The settings of the session. The browser sends them as they are. */
+      openingEvents: Record<string, unknown>[]
+    }
 
 export interface VoiceCallStartResponse {
   call: {
@@ -111,10 +153,7 @@ export interface VoiceCallStartResponse {
     voice: string
     voiceName: string
   }
-  transport: {
-    type: 'webrtc'
-    sdp: string
-  }
+  transport: VoiceCallAnswer
   price: VoiceChatPrice
   limits: {
     maxCallSeconds: number

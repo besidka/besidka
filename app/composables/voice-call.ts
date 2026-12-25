@@ -1,6 +1,7 @@
 import { parseError } from 'evlog'
 import type {
   VoiceCallEndResponse,
+  VoiceCallStartResponse,
   VoiceCallUsageResponse,
   VoiceCallUsage,
   VoiceChatModel,
@@ -8,7 +9,9 @@ import type {
 } from '#shared/types/voice-chat.d'
 import {
   computeVoiceCallCost,
+  describeVoiceChatRecipients,
   findVoiceChatModel,
+  getVoiceChatRoute,
   resolveVoiceChatModel,
   VOICE_CHAT_FEATURE_KEY,
   VOICE_CHAT_MAX_TURN_CHARACTERS,
@@ -17,7 +20,7 @@ import {
 import type {
   VoiceChatClientEndReason,
   VoiceChatEndReason,
-  VoiceChatProviderId,
+  VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
 import { ulid } from 'ulid'
 import type {
@@ -162,8 +165,8 @@ export function useVoiceCall() {
   })
 
   const model = computed<VoiceChatModel | null>(() => {
-    return resolveVoiceChatModel(settings.value.model, (provider) => {
-      return savedKeyProviderIds.value?.includes(provider) ?? false
+    return resolveVoiceChatModel(settings.value.model, (keyProviderId) => {
+      return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
     })
   })
 
@@ -531,7 +534,7 @@ export function useVoiceCall() {
     if (code === 'voice-chat-notice-required' && model.value) {
       notice.value = {
         kind: 'first-use',
-        providerName: model.value.providerName,
+        recipients: describeVoiceChatRecipients(model.value),
         dataNote: model.value.dataNote,
       }
 
@@ -544,7 +547,9 @@ export function useVoiceCall() {
       kind: 'failed',
       message: message || 'The voice chat could not start',
       fix: fix ?? '',
-      keyProvider: isKeyProblem ? model.value?.provider ?? null : null,
+      keyProvider: isKeyProblem && model.value
+        ? getVoiceChatRoute(model.value)
+        : null,
     }
   }
 
@@ -599,7 +604,7 @@ export function useVoiceCall() {
       notice.value = {
         kind: 'no-key',
         model: savedModel && {
-          provider: savedModel.provider,
+          route: getVoiceChatRoute(savedModel),
           providerName: savedModel.providerName,
         },
       }
@@ -607,13 +612,14 @@ export function useVoiceCall() {
       return
     }
 
+    const route = getVoiceChatRoute(voiceModel)
     const isAcknowledged = isNoticeAccepted
-      || settings.value.noticeAckProviders.includes(voiceModel.provider)
+      || settings.value.noticeAckProviders.includes(route)
 
     if (!isAcknowledged) {
       notice.value = {
         kind: 'first-use',
-        providerName: voiceModel.providerName,
+        recipients: describeVoiceChatRecipients(voiceModel),
         dataNote: voiceModel.dataNote,
       }
 
@@ -639,7 +645,7 @@ export function useVoiceCall() {
 
     try {
       if (isNoticeAccepted) {
-        await setVoiceChat({ noticeAckProviders: [voiceModel.provider] })
+        await setVoiceChat({ noticeAckProviders: [route] })
       }
 
       if (attempt !== startAttempt) {
@@ -671,7 +677,7 @@ export function useVoiceCall() {
     }
 
     await connect({
-      provider: voiceModel.provider,
+      route,
       microphone,
       audioContext,
       speaker,
@@ -679,7 +685,7 @@ export function useVoiceCall() {
   }
 
   async function connect(input: {
-    provider: VoiceChatProviderId
+    route: VoiceChatRouteId
     microphone: MediaStream
     audioContext: AudioContext
     speaker: HTMLAudioElement
@@ -706,9 +712,10 @@ export function useVoiceCall() {
       onUsage,
       onEnd: reason => onEnd(started, reason),
     })
-    const transport = createVoiceTransport(input.provider, {
+    const transport = createVoiceTransport(input.route, {
       microphone,
       speaker,
+      audioContext,
       onEvent: (event) => {
         if (event.type === 'error' && event.code === 'playback-blocked') {
           playSoundAfterTap(speaker)
@@ -746,14 +753,11 @@ export function useVoiceCall() {
     }
 
     try {
-      await transport.connect(async (sdp) => {
+      await transport.connect(async (offer) => {
         const response = await $fetch(CALLS_URL, {
           method: 'POST',
-          body: {
-            chatSlug: started.chatSlug,
-            transport: { type: 'webrtc', sdp },
-          },
-        })
+          body: { chatSlug: started.chatSlug, transport: offer },
+        }) as VoiceCallStartResponse
 
         started.id = response.call.id
 
@@ -765,7 +769,7 @@ export function useVoiceCall() {
         voiceName.value = response.call.voiceName
         Object.assign(limits, response.limits)
 
-        return response.transport.sdp
+        return response.transport
       })
     } catch (exception) {
       isStarting.value = false

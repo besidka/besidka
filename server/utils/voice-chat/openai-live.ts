@@ -3,9 +3,10 @@ import {
   requestVoiceProvider,
   VoiceChatProviderError,
 } from '~~/server/utils/voice-chat/provider-request'
+import type { VoiceChatSeedMessage } from '~~/server/utils/voice-chat/seed'
 import type {
   VoiceSession,
-  VoiceSessionInput,
+  WebRtcVoiceSessionInput,
 } from '~~/server/utils/voice-chat/sessions'
 
 const OPENAI_LIVE_SESSIONS_URL = 'https://api.openai.com/v1/live/sessions'
@@ -33,6 +34,20 @@ const createdSessionSchema = z.object({
   transport: z.object({ sdp: z.string().min(1) }),
 })
 
+/** The end of the chat as the first messages of a GPT-Live session. */
+export function buildLiveSeed(seed: VoiceChatSeedMessage[]) {
+  return seed.map((message) => {
+    return {
+      type: 'message',
+      role: message.role,
+      content: [{
+        type: message.role === 'assistant' ? 'output_text' : 'input_text',
+        text: message.text,
+      }],
+    }
+  })
+}
+
 /**
  * Creates a GPT-Live session for the browser's WebRTC offer with the user's
  * own key. The key stays on the server; the browser gets only the answer.
@@ -40,7 +55,7 @@ const createdSessionSchema = z.object({
  * cheaper standby rate after a minute without speech.
  */
 export async function createOpenAiLiveSession(
-  input: VoiceSessionInput,
+  input: WebRtcVoiceSessionInput,
 ): Promise<VoiceSession> {
   const created = await requestVoiceProvider({
     url: OPENAI_LIVE_SESSIONS_URL,
@@ -51,18 +66,7 @@ export async function createOpenAiLiveSession(
       session: {
         model: input.model,
         instructions: input.instructions,
-        input: input.seed.map((message) => {
-          return {
-            type: 'message',
-            role: message.role,
-            content: [{
-              type: message.role === 'assistant'
-                ? 'output_text'
-                : 'input_text',
-              text: message.text,
-            }],
-          }
-        }),
+        input: buildLiveSeed(input.seed),
         audio: { output: { voice: input.voice } },
         speech_eagerness: 'medium',
         delegation: { type: 'client' },
@@ -79,7 +83,7 @@ export async function createOpenAiLiveSession(
 
   return {
     sessionId: created.session.id,
-    sdp: created.transport.sdp,
+    answer: { type: 'webrtc', sdp: created.transport.sdp },
   }
 }
 

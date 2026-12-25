@@ -4152,7 +4152,7 @@ calendar, and nothing told the user why. When the user has Google candidates
 | Code | When | Note (collapsed line) |
 | --- | --- | --- |
 | `model_may_not_receive_google_data` | `mayReceiveGoogleData` refused the model (for example a Gemini key not confirmed as paid) | "Google tools were not offered to this model." |
-| `voice_may_not_receive_google_data` | the chat model may receive the data, but the voice provider of the running voice chat may not (a Gemini key not confirmed as paid, `docs/chats/voice-chat.md`) | "Google tools were not offered in this voice chat." |
+| `voice_may_not_receive_google_data` | the chat model may receive the data, but the voice provider of the running voice chat may not (a Gemini key not confirmed as paid, or a voice model under a gateway, `docs/chats/voice-chat.md`) | "Google tools were not offered in this voice chat." |
 | `provider_tool_not_removable` | a provider-run tool stays callable (`hasUnremovableProviderTool`) and the chat holds no Google data yet | "Google tools were not offered with a built-in provider tool." |
 
 There is no code for a user without candidates, nor for a model without tool

@@ -14,7 +14,7 @@ describe('ChatInput VoiceCall Notice', () => {
   it('asks before the first voice chat goes to a provider', async () => {
     const wrapper = await mountNotice({
       kind: 'first-use',
-      providerName: 'OpenAI',
+      recipients: 'OpenAI',
     })
 
     expect(wrapper.text()).toContain('Your voice goes to OpenAI with your own')
@@ -50,7 +50,7 @@ describe('ChatInput VoiceCall Notice', () => {
 
     const picked = await mountNotice({
       kind: 'no-key',
-      model: { provider: 'google', providerName: 'Google' },
+      model: { route: 'google', providerName: 'Google' },
     })
 
     expect(picked.text()).toContain('needs a key from Google')

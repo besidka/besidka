@@ -39,7 +39,7 @@
         </button>
         <NuxtLink
           v-if="notice.kind === 'no-key'"
-          :to="`/profile/keys?provider=${notice.model?.provider ?? 'openai'}`"
+          :to="`/profile/keys?provider=${notice.model?.route ?? 'openai'}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-add-key"
         >
@@ -109,7 +109,7 @@ const text = computed<string>(() => {
 
   switch (notice.kind) {
     case 'first-use':
-      return `Your voice goes to ${notice.providerName} with your own key, `
+      return `Your voice goes to ${notice.recipients} with your own key, `
         + 'together with the last messages of this chat and the answers it '
         + 'reads aloud. Besidka does not keep the audio.'
         + (notice.dataNote ? ` ${notice.dataNote}` : '')

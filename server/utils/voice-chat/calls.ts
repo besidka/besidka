@@ -48,6 +48,7 @@ export async function claimVoiceCall(
       userId: input.userId,
       ...(input.chatId ? { chatId: input.chatId } : {}),
       provider: input.model.provider,
+      ...(input.model.gateway ? { gateway: input.model.gateway } : {}),
       model: input.model.id,
       voice: input.voice,
       startedAt: new Date(),
@@ -66,7 +67,7 @@ export async function claimVoiceCall(
 export async function attachVoiceCallSession(
   db: DbClient,
   call: VoiceCallRow,
-  providerSessionId: string,
+  providerSessionId: string | null,
 ): Promise<boolean> {
   const model = findVoiceChatModel(call.model)
   const row = await db.update(schema.voiceCalls)
@@ -193,10 +194,13 @@ export async function saveVoiceCallUsage(
  * lost tab stops costing the user money. Never throws.
  */
 export async function hangUpVoiceCall(
-  call: Pick<VoiceCallRow, 'userId' | 'provider' | 'providerSessionId'>,
+  call: Pick<
+    VoiceCallRow,
+    'userId' | 'provider' | 'gateway' | 'providerSessionId'
+  >,
   logger: LoggerLike,
 ): Promise<void> {
-  if (!call.providerSessionId) {
+  if (!call.providerSessionId || call.gateway) {
     return
   }
 

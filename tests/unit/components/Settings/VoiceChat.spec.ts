@@ -131,16 +131,18 @@ describe('Settings VoiceChat', () => {
       .attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=openai')
-    expect(wrapper.text()).toContain('Add a key from OpenAI or Google on')
+    expect(wrapper.text()).toContain('Add a key from '
+      + 'OpenAI, Google, xAI or Vercel AI Gateway on')
   })
 
   it('offers the models of the providers with a key', async () => {
-    keyProviders.value = ['openai', 'google']
+    keyProviders.value = ['openai', 'google', 'xai', 'vercel-gateway']
 
     const wrapper = await mountSuspended(VoiceChat)
     const select = wrapper.get('[data-testid="voice-chat-settings-model"]')
 
-    expect(select.findAll('option:disabled')).toHaveLength(0)
+    expect(select.findAll('option:disabled').map(option => option.text()))
+      .toEqual([])
     await select.setValue('gemini-live-1')
     await nextTick()
 

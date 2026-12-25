@@ -5,7 +5,7 @@ const SAMPLE_LANGUAGES = ['en', 'uk'] as const
 
 /** The sample in the user's language when there is one, else in English. */
 export function getVoiceSampleUrl(
-  modelId: string,
+  folder: string,
   voiceId: string,
   language: string,
 ): string {
@@ -14,5 +14,5 @@ export function getVoiceSampleUrl(
     return candidate === base
   }) ?? 'en'
 
-  return `${SAMPLES_PATH}/${modelId}/${voiceId}-${sampleLanguage}.mp3`
+  return `${SAMPLES_PATH}/${folder}/${voiceId}-${sampleLanguage}.mp3`
 }
