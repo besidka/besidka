@@ -223,11 +223,14 @@ exists.
 
 ## The landing footer logos are in the client bundle too
 
-The landing page (footer and `content/index.md`) uses three
-`streamline-logos:` icons: `github-logo-2-solid`, `linkedin-logo-block` and
-`twitter-logo-1-solid`. `@iconify-json/streamline-logos` is a dev-only
-dependency and `icon.clientBundle.icons` lists all three (about 1 KB), so the
-landing page never calls `/api/_nuxt_icon/streamline-logos.json`.
+The landing page (footer and `content/index.md`) uses five
+`streamline-logos:` icons: `github-logo-2-solid`, `instagram-logo-2-solid`,
+`linkedin-logo-block`, `twitter-logo-1-solid` and `youtube-clip-logo-solid`.
+`@iconify-json/streamline-logos` is a dev-only dependency and
+`icon.clientBundle.icons` lists all five (about 2 KB), so the landing page never
+calls `/api/_nuxt_icon/streamline-logos.json`.
+`tests/unit/config/client-icons.spec.ts` fails when a social icon of the footer
+is missing from the list.
 
 Why: `serverBundle.remote: 'jsdelivr'` makes the Worker fetch the whole
 collection from jsDelivr on the first request (`createRemoteCollection` in
