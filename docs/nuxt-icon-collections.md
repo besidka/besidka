@@ -253,6 +253,15 @@ Any icon used on a page that must load without extra requests follows the same
 route as `thesvg:zhipu`: install the `@iconify-json/<prefix>` package as a dev
 dependency and list the icon in `icon.clientBundle.icons`.
 
+The same holds for the provider logos next to the key guide links of the footer
+(BES-735). `@iconify-json/simple-icons` and `@iconify-json/bxl` are dev-only
+dependencies, and `icon.clientBundle.icons` lists the logo of every provider
+with a guide in `content/key-guides/`. Exa and TypeSafe AI are in neither
+collection, so `ProviderIcon.vue` renders them from `app/assets/icons`. A new
+key guide needs its provider's logo in one of the two places:
+`tests/unit/config/client-icons.spec.ts` fails without it. The other logos of
+`ProviderIcon.vue` still come from the icon route.
+
 ## Icons of client-only Google components are in the client bundle (BES-449)
 
 The cards on the Google tab of API Keys (`Profile/Google/Connection.vue`,

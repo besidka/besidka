@@ -575,3 +575,13 @@ DashScope key is available in this environment:
   confirmed** one way or the other; nothing in this pass's research
   established whether the two Responses API shapes are actually compatible,
   only that `@ai-sdk/alibaba` itself doesn't implement either one.
+
+## Deep research search (BES-725)
+
+The search of chat completions returns no addresses, so a report would have no
+sources. Custom deep research therefore runs its searches through DashScope's
+Responses API (`useQwenResponses()`), with `@ai-sdk/openai`, because that API
+copies the one of OpenAI. Only the models in `QWEN_RESPONSES_SEARCH_MODEL_IDS`
+have its `web_search` tool. **Not tested live:** no Qwen key was available on
+2026-12-25, so the event format comes from Alibaba's documentation. See
+[`../custom-research.md`](../custom-research.md), "The search of the model".

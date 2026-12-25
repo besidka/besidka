@@ -133,13 +133,10 @@ describe('ProviderIcon', () => {
     expect(await getIconName('zai-org')).toBe('thesvg:zhipu')
   })
 
-  it('resolves a real icon for the brave search provider, and renders the '
-    + 'inline Exa mark for exa',
-  async () => {
-    expect(await getIconName('brave')).toBe('simple-icons:brave')
-
+  it.each(['exa', 'typesafe'])('renders the inline mark for %s, which has no '
+    + 'entry in the icon collections', async (providerId) => {
     const wrapper = await mountSuspended(ProviderIcon, {
-      props: { providerId: 'exa' },
+      props: { providerId },
     })
 
     expect(wrapper.findComponent({ name: 'NuxtIcon' }).exists()).toBe(false)

@@ -76,14 +76,22 @@
               v-for="link in section.links"
               :key="link.to"
               :to="link.to"
-              class="link link-hover text-sm py-1 pointer-coarse:min-h-12
-                pointer-coarse:content-center"
+              class="link link-hover flex items-center gap-2 text-sm py-1
+                pointer-coarse:min-h-12"
               @click="track('footer_link_click', { target: link.target })"
             >
-              {{ link.label }}<span
-                v-if="link.hiddenLabel"
-                class="sr-only"
-              >{{ ` ${link.hiddenLabel}` }}</span>
+              <ProviderIcon
+                v-if="link.providerId"
+                :provider-id="link.providerId"
+                class="!size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span class="min-[360px]:whitespace-nowrap">
+                {{ link.label }}<span
+                  v-if="link.hiddenLabel"
+                  class="sr-only"
+                >{{ ` ${link.hiddenLabel}` }}</span>
+              </span>
             </NuxtLink>
           </nav>
         </details>
@@ -110,14 +118,22 @@
               :key="link.to"
               :to="link.to"
               :data-testid="`landing-footer-${link.testId}`"
-              class="link link-hover text-sm py-1 pointer-coarse:min-h-12
-                pointer-coarse:content-center"
+              class="link link-hover flex items-center gap-2 text-sm py-1
+                pointer-coarse:min-h-12"
               @click="track('footer_link_click', { target: link.target })"
             >
-              {{ link.label }}<span
-                v-if="link.hiddenLabel"
-                class="sr-only"
-              >{{ ` ${link.hiddenLabel}` }}</span>
+              <ProviderIcon
+                v-if="link.providerId"
+                :provider-id="link.providerId"
+                class="!size-3.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                {{ link.label }}<span
+                  v-if="link.hiddenLabel"
+                  class="sr-only"
+                >{{ ` ${link.hiddenLabel}` }}</span>
+              </span>
             </NuxtLink>
           </nav>
         </div>
@@ -205,6 +221,7 @@ interface FooterLink {
   to: string
   label: string
   hiddenLabel?: string
+  providerId?: string
   target: string
   testId: string
 }
@@ -285,7 +302,11 @@ const sections = computed<FooterSection[]>(() => {
       continue
     }
 
-    keyLinks.push({ ...link, hiddenLabel: 'API key' })
+    keyLinks.push({
+      ...link,
+      hiddenLabel: 'API key',
+      providerId: keyGuide.provider,
+    })
   }
 
   const result: FooterSection[] = [

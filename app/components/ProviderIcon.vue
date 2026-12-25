@@ -3,6 +3,10 @@
     v-if="resolvedProviderId === 'exa'"
     class="text-current"
   />
+  <SvgoTypesafe
+    v-else-if="resolvedProviderId === 'typesafe'"
+    class="text-current"
+  />
   <Icon
     v-else-if="iconName"
     :name="iconName"
@@ -20,8 +24,9 @@ import { cloudflareVendorIconOverrides } from '#shared/utils/gateway-model-id'
 import { providerMeta } from '#shared/utils/provider-meta'
 
 /**
- * Iconify names per provider, resolved at runtime through
- * `icon.serverBundle.remote` — no local asset ships for these.
+ * Iconify names per provider. The providers with a key guide are in the
+ * landing footer, so `icon.clientBundle.icons` in `nuxt.config.ts` lists their
+ * icons. The others resolve at runtime through `icon.serverBundle.remote`.
  *
  * `simple-icons` is the default collection because every icon body in it
  * ships with an explicit `fill="currentColor"`. `@nuxt/icon`'s `css` mode

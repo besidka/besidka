@@ -60,6 +60,9 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
       anthropicWebSearchCostPerThousandSearchesUsd: '10',
       openaiWebSearchCostPerThousandCallsUsd: '10',
       deepseekSearchCostPerThousandRequestsUsd: '0.75',
+      xaiWebSearchCostPerThousandCallsUsd: '5',
+      moonshotSearchCostPerThousandRequestsUsd: '3',
+      qwenWebSearchCostPerThousandCallsUsd: '10',
     }
 
     const wrapper = await mountSuspended(SearchProvidersInfo)
@@ -78,6 +81,9 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
       'Anthropic built-in',
       'OpenAI built-in',
       'DeepSeek built-in',
+      'xAI built-in',
+      'Kimi built-in (deep research)',
+      'Qwen built-in',
     ])
     expect(prices).toEqual([
       '$5',
@@ -89,6 +95,9 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
       '$10',
       '$10',
       '$0.75',
+      '$5',
+      '$3',
+      '$10',
     ])
   })
 
@@ -110,7 +119,7 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
     const rows = wrapper.findAll('tbody tr')
     const prices = rows.map(row => row.findAll('td')[1]?.text())
 
-    expect(prices).toEqual(Array(9).fill('—'))
+    expect(prices).toEqual(Array(12).fill('—'))
   })
 
   it('shows the verified free-tier allowance for each search provider',
@@ -122,7 +131,7 @@ describe('Profile/Keys/SearchProvidersInfo', () => {
       expect(text).toContain('$5 credit / month (card required)')
       expect(text).toContain('$10 credit / month (no card)')
       expect(text).toContain(
-        'DeepSeek charges only for searches that return results.',
+        'DeepSeek and Kimi charge only for searches that return results.',
       )
       expect(text).toContain(
         'Paid billing only (not on the free tier). Documented: 5,000 '

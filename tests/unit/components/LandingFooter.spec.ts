@@ -226,6 +226,38 @@ describe('LandingFooter.vue', () => {
       wrapper.unmount()
     })
 
+    it('puts the provider logo before every API key link, the same in the '
+      + 'column and in the phone section, and none before other guides',
+    async () => {
+      mocks.keyGuides = guides
+
+      const wrapper = await mountSuspended(LandingFooter, {
+        global: { stubs: linkStub },
+      })
+
+      for (const prefix of ['landing-footer', 'landing-footer-mobile']) {
+        const keys = wrapper.get(`[data-testid="${prefix}-keys"]`)
+        const logos = keys.findAllComponents({ name: 'ProviderIcon' })
+
+        expect(logos.map((logo: any) => logo.props('providerId')))
+          .toEqual(['google', 'openai'])
+
+        for (const link of keys.findAll('a')) {
+          const logo = link.element.firstElementChild
+
+          expect(logo?.getAttribute('aria-hidden')).toBe('true')
+          expect(logo?.textContent).toBe('')
+        }
+
+        expect(
+          wrapper.get(`[data-testid="${prefix}-guides"]`)
+            .findAllComponents({ name: 'ProviderIcon' }),
+        ).toHaveLength(0)
+      }
+
+      wrapper.unmount()
+    })
+
     it('keeps the phone sections closed until they are opened', async () => {
       mocks.keyGuides = guides
 
