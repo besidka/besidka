@@ -36,12 +36,24 @@ protocol v2 live next to v1.
 
    ```text
    sandbox allow-scripts; default-src 'none';
-   script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline';
-   img-src 'self' data: blob:; font-src 'self' data:; media-src data: blob:;
+   script-src 'self' <runtime origin> 'unsafe-inline' blob:;
+   style-src 'self' <runtime origin> 'unsafe-inline';
+   img-src 'self' <runtime origin> data: blob:;
+   font-src 'self' <runtime origin> data:; media-src data: blob:;
    connect-src 'none'; form-action 'none'; frame-src 'none';
    base-uri 'none'; webrtc 'block';
    frame-ancestors https://besidka.com https://*.chernenko.workers.dev
    ```
+
+   `<runtime origin>` is the exact origin that serves the runtime: the
+   production Worker, the PR preview or the local server. It allows nothing
+   that `'self'` does not, and it must stay: Safari 26.5 and older compare
+   `'self'` with the opaque origin of the sandboxed document, match nothing
+   and block `main-*.js`, so every artifact ended with "The artifact runtime
+   took too long to start" (BES-721,
+   [WebKit bug 316847](https://bugs.webkit.org/show_bug.cgi?id=316847)). The
+   WebKit of Playwright has the fix, so the e2e suites cannot catch this. A
+   new host for the runtime needs a change of `PRODUCTION_ORIGIN`.
 
    There is no third-party host in it. `'unsafe-eval'` is not needed: Sucrase
    emits text that is loaded as a module from a `blob:` URL, and Pele
@@ -926,8 +938,9 @@ runtime anywhere.
 
 1. Decide the production host (pre-check owner item 1: a custom user-content
    domain, possibly in a separate Cloudflare account, rather than
-   `besidka-artifacts.chernenko.workers.dev`). Update `PRODUCTION_FRAME_ANCESTORS`
-   and `NUXT_PUBLIC_ARTIFACTS_ORIGIN` accordingly.
+   `besidka-artifacts.chernenko.workers.dev`). Update
+   `PRODUCTION_FRAME_ANCESTORS`, `PRODUCTION_ORIGIN` and
+   `NUXT_PUBLIC_ARTIFACTS_ORIGIN` accordingly.
 2. Make sure the `CLOUDFLARE_API_TOKEN` used by the `production` environment
    may create and deploy a new Worker and its previews.
 3. Deploy once by hand (`pnpm --filter artifacts-runtime deploy`) or set the
