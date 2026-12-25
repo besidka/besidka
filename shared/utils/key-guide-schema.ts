@@ -146,6 +146,14 @@ export const keyGuideSchema = z.object({
       + ' with no provider card; its own deep link is set in'
       + ' shared/utils/key-guide-subjects.ts.',
     ),
+  shortTitle: z
+    .string()
+    .min(1)
+    .max(20)
+    .describe(
+      'Short name for the site footer, e.g. "Claude" or "Vercel AI'
+      + ' Gateway". Without "How to get" and "API key".',
+    ),
   description: z
     .string()
     .describe('SEO meta description and social share text'),

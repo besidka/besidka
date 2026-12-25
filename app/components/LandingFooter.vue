@@ -1,66 +1,41 @@
 <template>
   <footer class="px-3 sm:px-4 pb-8 pt-2">
-    <div class="bubble max-w-3xl mx-auto rounded-2xl px-6 py-8">
-      <div class="flex flex-col gap-8">
-        <div class="grid items-start grid-cols-1 sm:grid-cols-3 gap-8">
-          <div class="flex flex-col gap-3 sm:col-span-3 md:col-span-2 max-md:items-center">
-            <NuxtLink
-              to="/"
-              class="btn btn-ghost btn-ghost-legacy btn-sm md:self-start -translate-x-4 rounded-full"
-              aria-label="Besidka home"
-            >
-              <Logo class="h-7 w-auto" />
-            </NuxtLink>
-            <p class="text-sm text-base-content/70 max-w-xs leading-relaxed max-md:text-center">
-              Your digital besidka for all AI chats. Bring your API key.
-              Open-source and private.
-            </p>
-          </div>
-
-          <div class="flex items-center justify-center md:justify-end sm:max-md:col-span-3 gap-3">
+    <div class="bubble max-w-3xl mx-auto rounded-2xl px-5 sm:px-6 pt-5 pb-4">
+      <div
+        class="grid md:grid-cols-[12rem_1fr_2.1fr] md:items-start gap-2 md:gap-6"
+      >
+        <div
+          class="flex flex-wrap items-center justify-between
+            md:flex-col md:flex-nowrap md:items-start"
+        >
+          <NuxtLink
+            to="/"
+            class="btn btn-ghost btn-ghost-legacy btn-sm -mx-3.25 md:my-1
+              rounded-full hitslop"
+            aria-label="Besidka home"
+          >
+            <Logo class="h-7 w-auto" />
+          </NuxtLink>
+          <p
+            class="hidden md:block mt-1 text-sm leading-relaxed
+              text-base-content/70"
+          >
+            Your digital besidka for all AI chats. Open-source and private.
+          </p>
+          <div class="flex items-center -mx-3">
             <a
-              href="https://github.com/besidka/besidka"
+              v-for="social in socials"
+              :key="social.target"
+              :href="social.href"
               target="_blank"
               rel="noopener noreferrer"
               class="btn btn-ghost btn-circle"
-              aria-label="Besidka on GitHub"
-              @click="track('footer_link_click', { target: 'github' })"
+              :aria-label="social.label"
+              @click="track('footer_link_click', { target: social.target })"
             >
               <Icon
-                name="streamline-logos:github-logo-2-solid"
-                size="24"
-                aria-hidden="true"
-              />
-              <span class="sr-only">(opens in new tab)</span>
-            </a>
-            <a
-              href="https://x.com/besidka_ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-ghost btn-circle"
-              aria-label="Besidka on X (formerly Twitter)"
-              @click="track('footer_link_click', { target: 'twitter' })"
-            >
-              <Icon
-                name="streamline-logos:twitter-logo-1-solid"
-                size="24"
-                aria-hidden="true"
-              />
-              <span class="sr-only">(opens in new tab)</span>
-            </a>
-            <a
-              href="https://www.linkedin.com/company/besidka"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-ghost btn-circle"
-              aria-label="Besidka on LinkedIn"
-              @click="track('footer_link_click', {
-                target: 'linkedin',
-              })"
-            >
-              <Icon
-                name="streamline-logos:linkedin-logo-block"
-                size="24"
+                :name="social.icon"
+                size="22"
                 aria-hidden="true"
               />
               <span class="sr-only">(opens in new tab)</span>
@@ -68,176 +43,148 @@
           </div>
         </div>
 
-        <div
-          class="grid items-start gap-8"
-          :class="isHomePage
-            ? 'grid-cols-1 sm:grid-cols-3'
-            : 'grid-cols-1 sm:grid-cols-2'"
+        <details
+          v-for="section in sections"
+          :key="`mobile-${section.id}`"
+          class="group md:hidden rounded-2xl bg-base-100/50
+            open:bg-base-100/70 transition-colors"
+          :data-testid="`landing-footer-mobile-${section.id}`"
         >
-          <div v-if="isHomePage" class="flex flex-col gap-3 items-start max-sm:items-center">
-            <h3
-              class="text-sm font-black text-base-content uppercase
-                tracking-wide"
+          <summary
+            class="flex items-center justify-between gap-4 min-h-12 px-4 py-3
+              cursor-pointer list-none text-base font-medium
+              text-base-content select-none rounded-2xl
+              focus-visible:outline-2 focus-visible:outline-primary
+              focus-visible:outline-offset-2"
+          >
+            <span>{{ section.title }}</span>
+            <Icon
+              name="lucide:chevron-down"
+              class="w-4 h-4 shrink-0 text-base-content/40
+                transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <nav
+            :aria-label="section.title"
+            class="grid grid-cols-2 gap-x-4 px-4 pb-2"
+          >
+            <NuxtLink
+              v-for="link in section.links"
+              :key="link.to"
+              :to="link.to"
+              class="link link-hover text-sm py-1 pointer-coarse:min-h-12
+                pointer-coarse:content-center"
+              @click="track('footer_link_click', { target: link.target })"
             >
-              On this page
-            </h3>
-            <nav
-              class="flex flex-col gap-2 items-start max-sm:items-center"
-              aria-label="Sections on this page"
+              {{ link.label }}<span
+                v-if="link.hiddenLabel"
+                class="sr-only"
+              >{{ ` ${link.hiddenLabel}` }}</span>
+            </NuxtLink>
+          </nav>
+        </details>
+
+        <div
+          v-for="section in sections"
+          :key="section.id"
+          class="hidden md:block pt-3.5"
+          :data-testid="`landing-footer-${section.id}`"
+        >
+          <h3
+            class="mb-2 text-sm font-black text-base-content uppercase
+              tracking-wide"
+          >
+            {{ section.title }}
+          </h3>
+          <nav
+            :aria-label="section.title"
+            class="grid gap-x-5"
+            :class="{ 'grid-cols-2': section.isWide }"
+          >
+            <NuxtLink
+              v-for="link in section.links"
+              :key="link.to"
+              :to="link.to"
+              :data-testid="`landing-footer-${link.testId}`"
+              class="link link-hover text-sm py-1 pointer-coarse:min-h-12
+                pointer-coarse:content-center"
+              @click="track('footer_link_click', { target: link.target })"
             >
-              <a
-                v-for="section in sections"
-                :key="section.hash"
-                :href="section.hash"
-                class="link link-hover text-sm"
-                @click="track('footer_link_click', { target: section.hash })"
-              >
-                {{ section.label }}
-              </a>
-            </nav>
-          </div>
-
-          <div class="flex flex-col gap-8">
-            <div class="flex flex-col gap-3 items-start max-sm:items-center">
-              <h3
-                class="text-sm font-black text-base-content uppercase
-                  tracking-wide"
-              >
-                Guides
-              </h3>
-              <nav
-                aria-label="Guides"
-                class="flex flex-col gap-2 items-start max-sm:items-center"
-              >
-                <NuxtLink
-                  to="/help"
-                  data-testid="landing-footer-help-link"
-                  class="link link-hover text-sm"
-                  @click="track('footer_link_click', { target: 'help' })"
-                >
-                  Help
-                </NuxtLink>
-                <NuxtLink
-                  to="/byok"
-                  data-testid="landing-footer-byok-link"
-                  class="link link-hover text-sm"
-                  @click="track('footer_link_click', { target: 'byok' })"
-                >
-                  BYOK guide
-                </NuxtLink>
-                <NuxtLink
-                  to="/memory"
-                  data-testid="landing-footer-memory-link"
-                  class="link link-hover text-sm"
-                  @click="track('footer_link_click', { target: 'memory' })"
-                >
-                  Memory guide
-                </NuxtLink>
-                <NuxtLink
-                  v-for="keyGuide in keyGuides"
-                  :key="keyGuide.path"
-                  :to="keyGuide.path"
-                  :data-testid="`landing-footer-guide-link-${
-                    resolveGuideSlug(keyGuide.path)}`"
-                  class="link link-hover text-sm"
-                  @click="track('footer_link_click', {
-                    target: resolveGuideSlug(keyGuide.path),
-                  })"
-                >
-                  {{ keyGuide.title }}
-                </NuxtLink>
-              </nav>
-            </div>
-
-            <div class="flex flex-col gap-3 items-start max-sm:items-center">
-              <h3
-                class="text-sm font-black text-base-content uppercase
-                  tracking-wide"
-              >
-                Legal
-              </h3>
-              <nav
-                aria-label="Legal links"
-                class="flex flex-col gap-2 items-start max-sm:items-center"
-              >
-                <NuxtLink
-                  to="/terms-of-use"
-                  class="link link-hover text-sm"
-                >
-                  Terms of Use
-                </NuxtLink>
-                <NuxtLink
-                  to="/privacy-policy"
-                  data-testid="landing-footer-privacy-link"
-                  class="link link-hover text-sm"
-                >
-                  Privacy Policy
-                </NuxtLink>
-                <NuxtLink
-                  to="/cookie-policy"
-                  class="link link-hover text-sm"
-                >
-                  Cookie Policy
-                </NuxtLink>
-                <button
-                  type="button"
-                  class="link link-hover text-sm"
-                  aria-haspopup="dialog"
-                  data-testid="footer-cookie-settings"
-                  @click="openCookieSettings"
-                >
-                  Cookie settings
-                </button>
-              </nav>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-3 items-start max-sm:items-center">
-            <h3
-              class="text-sm font-black text-base-content uppercase
-                tracking-wide"
-            >
-              Open Source
-            </h3>
-            <div class="flex flex-col gap-2 items-start max-sm:items-center">
-              <address class="not-italic">
-                <a
-                  href="https://github.com/besidka/besidka"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link link-hover text-sm"
-                  @click="track('footer_link_click', { target: 'github' })"
-                >
-                  GitHub
-                  <span class="sr-only">(opens in new tab)</span>
-                </a>
-              </address>
-              <p class="text-sm text-base-content/70">
-                MIT License
-              </p>
-              <LandingGithubStarsBadge :show-label="false" class="self-start" />
-            </div>
-          </div>
+              {{ link.label }}<span
+                v-if="link.hiddenLabel"
+                class="sr-only"
+              >{{ ` ${link.hiddenLabel}` }}</span>
+            </NuxtLink>
+          </nav>
         </div>
       </div>
 
       <div
-        class="mt-10 pt-6 border-t border-base-300 flex flex-col sm:flex-row
-          items-center justify-between gap-2 text-xs text-base-content/70"
+        class="mt-1 md:mt-3.5 md:pt-2.5 md:border-t border-base-300
+          flex flex-col md:flex-row md:items-center md:justify-between
+          md:gap-x-6"
       >
-        <p>© {{ year }} Besidka. All rights reserved.</p>
-        <p class="text-center">
+        <nav
+          aria-label="Legal links"
+          class="grid grid-cols-2 gap-x-4 items-center
+            md:flex md:gap-x-6"
+        >
+          <NuxtLink
+            to="/terms-of-use"
+            class="link link-hover text-sm py-1 pointer-coarse:min-h-12
+              pointer-coarse:content-center"
+          >
+            Terms of Use
+          </NuxtLink>
+          <NuxtLink
+            to="/privacy-policy"
+            data-testid="landing-footer-privacy-link"
+            class="link link-hover text-sm py-1 pointer-coarse:min-h-12
+              pointer-coarse:content-center"
+          >
+            Privacy Policy
+          </NuxtLink>
+          <NuxtLink
+            to="/cookie-policy"
+            class="link link-hover text-sm py-1 pointer-coarse:min-h-12
+              pointer-coarse:content-center"
+          >
+            Cookie Policy
+          </NuxtLink>
+          <button
+            type="button"
+            class="link link-hover text-sm text-start py-1
+              pointer-coarse:min-h-12"
+            aria-haspopup="dialog"
+            data-testid="footer-cookie-settings"
+            @click="openCookieSettings"
+          >
+            Cookie settings
+          </button>
+        </nav>
+        <div class="flex items-center min-h-12 md:min-h-0 -mx-2">
+          <LandingGithubStarsBadge />
+        </div>
+      </div>
+
+      <div
+        class="mt-2 pt-3.5 max-md:border-t border-base-300 md:mt-0 md:pt-1.5
+          flex flex-wrap items-center justify-between gap-x-4 gap-y-1
+          text-xs text-base-content/70"
+      >
+        <p>© {{ year }} Besidka. MIT License.</p>
+        <p>
           Made by
           <NuxtLink
             v-if="authorGithubProfile"
             :to="authorGithubProfile"
-            class="link"
+            class="link hitslop"
             target="_blank"
           >
             Serhii Chernenko
           </NuxtLink>
           <template v-else>Serhii Chernenko</template>
-          with care for the open-source community.
         </p>
       </div>
     </div>
@@ -245,33 +192,66 @@
 </template>
 
 <script setup lang="ts">
+import { isGuideOnlySubjectId } from '#shared/utils/key-guide-subjects'
+
+interface FooterLink {
+  to: string
+  label: string
+  hiddenLabel?: string
+  target: string
+  testId: string
+}
+
+interface FooterSection {
+  id: 'guides' | 'keys'
+  title: string
+  isWide: boolean
+  links: FooterLink[]
+}
+
 const year = useState('footer-year', () => new Date().getFullYear())
 const { authorGithubProfile } = useRuntimeConfig().public
-
-// One entry per heading id in content/index.md, and the only place that has to
-// stay in sync with them.
-const sections = [
-  { hash: '#community', label: 'Community' },
-  { hash: '#subscriptions', label: 'The subscription trap' },
-  { hash: '#benefits', label: 'Why Besidka' },
-  { hash: '#how-it-works', label: 'How it works' },
-  { hash: '#features', label: 'Features' },
-  { hash: '#use-cases', label: 'Who it is for' },
-  { hash: '#pricing', label: 'Pricing' },
-  { hash: '#self-hosting', label: 'Self-hosting' },
-  { hash: '#about-the-name', label: 'The name' },
-  { hash: '#faq', label: 'FAQ' },
-]
 const { track } = useLandingAnalytics()
-const route = useRoute()
+
+const socials = [
+  {
+    target: 'github',
+    href: 'https://github.com/besidka/besidka',
+    icon: 'streamline-logos:github-logo-2-solid',
+    label: 'Besidka on GitHub',
+  },
+  {
+    target: 'twitter',
+    href: 'https://x.com/besidka_ai',
+    icon: 'streamline-logos:twitter-logo-1-solid',
+    label: 'Besidka on X (formerly Twitter)',
+  },
+  {
+    target: 'linkedin',
+    href: 'https://www.linkedin.com/company/besidka',
+    icon: 'streamline-logos:linkedin-logo-block',
+    label: 'Besidka on LinkedIn',
+  },
+]
+
+const mainGuideLinks: FooterLink[] = [
+  { to: '/help', label: 'Help', target: 'help', testId: 'help-link' },
+  { to: '/byok', label: 'BYOK guide', target: 'byok', testId: 'byok-link' },
+  {
+    to: '/memory',
+    label: 'Memory guide',
+    target: 'memory',
+    testId: 'memory-link',
+  },
+]
 
 const { data: keyGuides } = await useAsyncData(
   'footer-key-guides',
   async () => {
     try {
       return await queryCollection('keyGuides')
-        .select('path', 'title')
-        .order('path', 'ASC')
+        .select('path', 'shortTitle', 'provider')
+        .order('shortTitle', 'ASC')
         .all()
     } catch {
       return []
@@ -280,11 +260,46 @@ const { data: keyGuides } = await useAsyncData(
   { default: () => [] },
 )
 
+const sections = computed<FooterSection[]>(() => {
+  const guideLinks = [...mainGuideLinks]
+  const keyLinks: FooterLink[] = []
+
+  for (const keyGuide of keyGuides.value) {
+    const slug = resolveGuideSlug(keyGuide.path)
+    const link: FooterLink = {
+      to: keyGuide.path,
+      label: keyGuide.shortTitle,
+      target: slug,
+      testId: `guide-link-${slug}`,
+    }
+
+    if (isGuideOnlySubjectId(keyGuide.provider)) {
+      guideLinks.push(link)
+      continue
+    }
+
+    keyLinks.push({ ...link, hiddenLabel: 'API key' })
+  }
+
+  const result: FooterSection[] = [
+    { id: 'guides', title: 'Guides', isWide: false, links: guideLinks },
+  ]
+
+  if (keyLinks.length) {
+    result.push({
+      id: 'keys',
+      title: 'API keys',
+      isWide: true,
+      links: keyLinks,
+    })
+  }
+
+  return result
+})
+
 function resolveGuideSlug(path: string): string {
   return path.split('/').filter(Boolean).pop() ?? ''
 }
-
-const isHomePage = computed<boolean>(() => route.path === '/')
 
 function openCookieSettings(event: MouseEvent): void {
   useCookieConsentUi().expand({
