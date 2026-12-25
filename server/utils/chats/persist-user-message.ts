@@ -52,6 +52,7 @@ export interface PersistUserMessageInput {
   tools: Tools
   reasoning: 'off' | 'low' | 'medium' | 'high'
   voiceInput?: MessageVoiceInput[]
+  voiceCallId?: string | null
 }
 
 export function hasMeaningfulAssistantParts(
@@ -112,7 +113,7 @@ export async function persistUserMessage(
 ): Promise<void> {
   const {
     db, event, logger, userId, chat, previousMessages, newMessage, tools,
-    reasoning, voiceInput,
+    reasoning, voiceInput, voiceCallId,
   } = input
   const lastUserMessageIndex = previousMessages.findLastIndex((message) => {
     return message.role === 'user'
@@ -145,7 +146,10 @@ export async function persistUserMessage(
 
     if (persistedUserMessage) {
       await db.update(schema.messages)
-        .set({ publicId: newMessage.id })
+        .set({
+          publicId: newMessage.id,
+          ...(voiceCallId ? { voiceCallId } : {}),
+        })
         .where(eq(schema.messages.id, persistedUserMessage.id))
     }
 
@@ -164,6 +168,7 @@ export async function persistUserMessage(
         tools,
         reasoning,
         voiceInput: normalizeMessageVoiceInput(providers, voiceInput),
+        ...(voiceCallId ? { voiceCallId } : {}),
       },
       publicId: newMessage.id,
       ignoreConflict: true,

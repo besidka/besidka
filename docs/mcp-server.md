@@ -76,8 +76,8 @@ never data.
 
 | Scope | Tools |
 | --- | --- |
-| `chats:read` | `list_chats`, `get_chat`, `list_shared_chats`, `get_debug_info`, `get_chat_cost`, `get_usage_stats` |
-| `chats:write` | `update_chat`, `move_chats_to_project`, `revoke_chat_shares`, `branch_chat` |
+| `chats:read` | `list_chats`, `get_chat`, `list_shared_chats`, `get_debug_info`, `get_chat_cost`, `get_usage_stats`, `list_research_jobs`, `get_research_job` |
+| `chats:write` | `update_chat`, `move_chats_to_project`, `revoke_chat_shares`, `branch_chat`, `cancel_research_job` |
 | `projects:read` | `list_projects`, `get_project`, `read_project_knowledge_item` |
 | `projects:write` | `create_project`, `update_project_instructions`, `add_project_note`, `add_project_text`, `update_project`, `update_project_knowledge_item` |
 | `memory:read` | `list_memory` |
@@ -163,7 +163,7 @@ do and removes no user content. `update_skill` is on the list because it
 stages a replacement of the skill's files; `rename_skill`
 is not, because it writes a new version and keeps the old ones.
 
-Since 6.3.1 `delete_skills` always deletes the skill in Besidka and lists in `providerCopyFailed` the deleted skills whose copy may still be in the user's Anthropic workspace (BES-445), and `list_google_connections` calls the `byo` mode "your own Google client" (BES-516); no tool, input or scope changed. Since 6.3.0 `get_skill` and `update_skill` take the exact name of a skill in `id` too, and the `kind` input of `list_skills` says what it leaves out (BES-661); no tool or scope was added. Since 6.2.0 the server also answers MCP specification 2026-07-28 (see [Transport](#transport)), and `update_skill` asks the user in the app itself whether to use the new version, when the app can show a question (see [Questions to the user](#questions-to-the-user)) (BES-659); no tool, input or scope changed. Since 6.1.0 `update_skill` and `import_skill` with `asUpdateOf` leave the skill on or off as it was while the update waits for the user, `update_skill` returns `accepted`, and `reviewUrl` opens the update itself (`&review=1`) (BES-656); no tool, input or scope changed. Since 6.0.1 the `update_settings` description says `voiceInput.model: null` clears the voice model choice instead of meaning Automatic, which was removed (BES-629); no tool, input or scope changed. Since 6.0.0 the surface has 67 private tools: `send_feedback` under the new `feedback:write` scope sends feedback and an optional 1 to 5 star rating to the owner, see [Feedback](#feedback-600) (BES-603). A new scope, so a major bump. Since 5.10.0 `get_settings` returns a `voiceInput` block (the voice input model, language and hold-Space switch, plus the available voice models) and `update_settings` takes an optional `voiceInput` patch with the same three fields; `get_chat_cost` reports the voice input cost per transcription model. No tool transcribes, because MCP never spends the user's keys, and the voice notice acknowledgements cannot be set (BES-23, `docs/chats/voice-input.md`); no tool or scope was added. Since 5.9.0 the surface had 66 private tools: `set_profile_photo` (under `settings:write`, an owned image by `fileId` or base64 bytes, no crop) and `delete_profile_photo` (under `data:delete`, `confirm: true`) set and delete the profile photo, with the same size, type, storage and rate checks as the profile dialog; see `docs/profile-photo.md` (BES-590). Both reuse existing scopes. Since 5.8.0 the surface had 64 private tools: `import_skill` (under `skills:write`) imports a skill from a GitHub link or a base64 `.zip`/`.skill` archive, and `create_skill` and `update_skill` take an optional `command` (`update_skill` accepts a command alone, `baseVersion` is needed only with `changes`); see `docs/skills.md`, section 11, "Commands, imports and chats" (BES-520). The skill tools except `set_project_skills` are also offered in chats as Besidka tools. Since 5.7.0 `update_settings` takes three optional inputs, `imageUploadFormat` (`webp`, `png`, `jpeg` or `original`), `imageUploadMaxWidth` (800, 1600 or 2400) and `imageUploadQuality` (10 to 100), and `get_settings` returns them (null when unset) plus a read-only `plan` block in `storage` (BES-525); no tool or scope was added. Since 5.5.1 the `create_document` description and its image error say WebP files are accepted and converted at render time (BES-525); no tool, input or scope changed. Since 5.5.0 the surface has 63 private tools: `list_google_connections` (under `connectors:read`) and `disconnect_google` (under `connectors:write`, destructive) are the additions, see [Google connections](#google-connections-550). Both reuse existing scopes, so an app already approved for `connectors:read` or `connectors:write` gets them without a new consent screen. Since 5.4.1 the descriptions of `get_chat`, `list_chats`, `list_files`, `read_file`, `list_artifacts` and `get_artifact` say which Google content they leave out (`docs/google.md`, section 5.3); no tool, input or scope changed. Since 5.4.0 the surface has 61 private tools: `get_chat_cost` and `get_usage_stats` (the cost of one chat by model, and the user's usage stats for 7 days, 30 days or all time; see `docs/besidka-tools.md`, "Chat cost and usage stats") are the additions, under the existing `chats:read` scope; the counts of projects, artifacts, skills and connectors in `get_usage_stats` need the matching read scope too. Since 5.3.0 the surface had 59 private tools: `get_debug_info` (support and developer debug info, see `docs/besidka-tools.md`, "Debug info") is the only addition, under the existing `chats:read` scope. Since 5.2.0 the surface had 58 private tools: `delete_connector_images` (C-15) deletes every image connectors returned in chats, under the existing `data:delete` scope with `confirm: true`; those images are in no file list, so `list_files` does not show them. Since 5.1.0 the surface had 57 private tools (`set_project_skills`, S-15, is the only addition, with no new scope). Since 5.0.0 it had 56 private tools: six skill tools under the new
+Since 6.4.0 the surface has 70 private tools: `list_research_jobs` and `get_research_job` (under `chats:read`) and `cancel_research_job` (under `chats:write`, destructive, `confirm: true`) show and cancel deep research jobs, see [Research jobs](#research-jobs-640) (BES-279). All reuse existing scopes. Since 6.3.1 `delete_skills` always deletes the skill in Besidka and lists in `providerCopyFailed` the deleted skills whose copy may still be in the user's Anthropic workspace (BES-445), and `list_google_connections` calls the `byo` mode "your own Google client" (BES-516); no tool, input or scope changed. Since 6.3.0 `get_skill` and `update_skill` take the exact name of a skill in `id` too, and the `kind` input of `list_skills` says what it leaves out (BES-661); no tool or scope was added. Since 6.2.0 the server also answers MCP specification 2026-07-28 (see [Transport](#transport)), and `update_skill` asks the user in the app itself whether to use the new version, when the app can show a question (see [Questions to the user](#questions-to-the-user)) (BES-659); no tool, input or scope changed. Since 6.1.0 `update_skill` and `import_skill` with `asUpdateOf` leave the skill on or off as it was while the update waits for the user, `update_skill` returns `accepted`, and `reviewUrl` opens the update itself (`&review=1`) (BES-656); no tool, input or scope changed. Since 6.0.1 the `update_settings` description says `voiceInput.model: null` clears the voice model choice instead of meaning Automatic, which was removed (BES-629); no tool, input or scope changed. Since 6.0.0 the surface has 67 private tools: `send_feedback` under the new `feedback:write` scope sends feedback and an optional 1 to 5 star rating to the owner, see [Feedback](#feedback-600) (BES-603). A new scope, so a major bump. Since 5.10.0 `get_settings` returns a `voiceInput` block (the voice input model, language and hold-Space switch, plus the available voice models) and `update_settings` takes an optional `voiceInput` patch with the same three fields; `get_chat_cost` reports the voice input cost per transcription model. No tool transcribes, because MCP never spends the user's keys, and the voice notice acknowledgements cannot be set (BES-23, `docs/chats/voice-input.md`); no tool or scope was added. Since 5.9.0 the surface had 66 private tools: `set_profile_photo` (under `settings:write`, an owned image by `fileId` or base64 bytes, no crop) and `delete_profile_photo` (under `data:delete`, `confirm: true`) set and delete the profile photo, with the same size, type, storage and rate checks as the profile dialog; see `docs/profile-photo.md` (BES-590). Both reuse existing scopes. Since 5.8.0 the surface had 64 private tools: `import_skill` (under `skills:write`) imports a skill from a GitHub link or a base64 `.zip`/`.skill` archive, and `create_skill` and `update_skill` take an optional `command` (`update_skill` accepts a command alone, `baseVersion` is needed only with `changes`); see `docs/skills.md`, section 11, "Commands, imports and chats" (BES-520). The skill tools except `set_project_skills` are also offered in chats as Besidka tools. Since 5.7.0 `update_settings` takes three optional inputs, `imageUploadFormat` (`webp`, `png`, `jpeg` or `original`), `imageUploadMaxWidth` (800, 1600 or 2400) and `imageUploadQuality` (10 to 100), and `get_settings` returns them (null when unset) plus a read-only `plan` block in `storage` (BES-525); no tool or scope was added. Since 5.5.1 the `create_document` description and its image error say WebP files are accepted and converted at render time (BES-525); no tool, input or scope changed. Since 5.5.0 the surface has 63 private tools: `list_google_connections` (under `connectors:read`) and `disconnect_google` (under `connectors:write`, destructive) are the additions, see [Google connections](#google-connections-550). Both reuse existing scopes, so an app already approved for `connectors:read` or `connectors:write` gets them without a new consent screen. Since 5.4.1 the descriptions of `get_chat`, `list_chats`, `list_files`, `read_file`, `list_artifacts` and `get_artifact` say which Google content they leave out (`docs/google.md`, section 5.3); no tool, input or scope changed. Since 5.4.0 the surface has 61 private tools: `get_chat_cost` and `get_usage_stats` (the cost of one chat by model, and the user's usage stats for 7 days, 30 days or all time; see `docs/besidka-tools.md`, "Chat cost and usage stats") are the additions, under the existing `chats:read` scope; the counts of projects, artifacts, skills and connectors in `get_usage_stats` need the matching read scope too. Since 5.3.0 the surface had 59 private tools: `get_debug_info` (support and developer debug info, see `docs/besidka-tools.md`, "Debug info") is the only addition, under the existing `chats:read` scope. Since 5.2.0 the surface had 58 private tools: `delete_connector_images` (C-15) deletes every image connectors returned in chats, under the existing `data:delete` scope with `confirm: true`; those images are in no file list, so `list_files` does not show them. Since 5.1.0 the surface had 57 private tools (`set_project_skills`, S-15, is the only addition, with no new scope). Since 5.0.0 it had 56 private tools: six skill tools under the new
 `skills:read` and `skills:write` scopes were added to the
 50 of 4.0.0 (see [The skills scopes](#the-skills-scopes)).
 
@@ -565,11 +565,13 @@ no new prompt. That is why every deletion has its own scope (`data:delete`).
 A "Change" scope is not free of side effects: `update_chat` with
 `memoryExcluded: true` (`chats:write`) removes the extraction-only memory
 entries learned only from that chat, `revoke_chat_shares` removes share links,
+`cancel_research_job` ends a run for good and deletes its working notes in R2,
 `update_project` with `memoryEnabled: false` resets the project memory state,
 and edits replace old text (`update_project_knowledge_item`,
 `update_project_instructions` with `null`, `update_memory`, `rename_file`,
 `update_settings` favorites). Extending an existing scope must therefore
-involve no deletion or spend, though overwrites are possible. Under this
+delete no record and spend nothing, though overwrites and the end of
+something that runs are possible. Under this
 rule `projects:write` gained `update_project` and
 `update_project_knowledge_item`, and `chats:read` gained `list_shared_chats`
 and the share status (the share URL is returned only when the token also has
@@ -986,7 +988,7 @@ directly in `server/mcp/` is loaded as a named handler.
 
 ### The Besidka tools registry (BES-394 L7)
 
-The 64 private tools are not defined in `server/mcp/tools/`. Each has one
+The 70 private tools are not defined in `server/mcp/tools/`. Each has one
 transport-neutral entry in `server/utils/besidka-tools/tools/<name>.ts`
 (`defineBesidkaTool`), and the file in `server/mcp/tools/` is a three-line
 shim:
@@ -1037,6 +1039,7 @@ decide which wins.
 | excluded, admin | 3 | `list_feature_flags`, `list_feature_access`, `set_feature_access` |
 | excluded, connector management | 5 | `list_connectors`, `get_connector`, `add_connector`, `update_connector_tools`, `delete_connectors` |
 | excluded, skill management | 7 | `list_skills`, `get_skill`, `create_skill`, `update_skill`, `rename_skill`, `delete_skills`, `set_project_skills` |
+| excluded, research card | 3 | `list_research_jobs`, `get_research_job`, `cancel_research_job` |
 | excluded, native twin | 10 | `create_artifact`, `update_artifact`, `create_document`, `list_memory`, `add_memory`, `update_memory`, `delete_memory`, `reset_memory`, `list_chats`, `get_chat` |
 
 `summarize` is synchronous and sees only the parsed input, so it names things
@@ -1119,6 +1122,9 @@ text only and capped.
 | `delete_chat_message` | `data:delete` | yes | Delete one message and the files only it produced; the only message of a chat and a chat that is generating are refused | `deleteChatMessage`, `isChatGenerating` |
 | `revoke_chat_shares` | `chats:write` | yes | Revoke the public share links of chats; the chats stay | `revokeChatShares`. Up to 90 slugs (a D1 bound-parameter limit) |
 | `branch_chat` | `chats:write` | no | Copy a chat, or its start up to a message, into a new chat in the same project; a generating chat is refused | `branchChat` (`chats/branch`). The original is unchanged |
+| `list_research_jobs` | `chats:read` | no | Deep research jobs, newest first (since 6.4.0): `jobId`, `chatSlug`, `chatTitle`, `engine`, `preset` or `level`, `modelId`, `gatewayId`, `status`, `startedAt`, `completedAt`, `sources`, `costUsd` (the known part, `null` when nothing is known) and `hasUnknownCost`; filters `status` and `chatSlug` | `listMcpResearchJobs`. `limit` up to 50, `cursor` is the last job id. Needs `research.mcp` |
+| `get_research_job` | `chats:read` | no | One job with its limits (`caps`, `costCapUsd`), `progress` (phase and counters, live while it runs), `error` and `resultMessageId` | `readCustomResearchLiveView`. An unknown or foreign id is "Research job not found." |
+| `cancel_research_job` | `chats:write` | yes | Cancel a pending or running job, custom or hosted; returns `job` and `cancelled` (false when it had already ended) | `cancelResearchJob`, the same function as the button in the chat. `confirm: true` |
 | `list_projects` | `projects:read` | no | Projects by recent activity, optional `search` and `archived`; pinned, archived and memory state | `projects/cursor`. `limit` up to 50 |
 | `get_project` | `projects:read` | no | Name, instructions, pinned and archived state, knowledge mode, project memory state (enabled, status, `useAccountMemory`, entry count, and `autoUpdate` `inherit`/`on`/`off`, `effectiveAutoUpdate` and `autoUpdateSource` `project`/`account`), knowledge totals against the limits, knowledge items (id, kind, title, path, media type, sizes, status, `flagged`, `pinned`) | `listKnowledgeItems`. At most 500 items (`KNOWLEDGE_LIMITS.maxItemsPerProject`) |
 | `read_project_knowledge_item` | `projects:read` | no | Extracted text of one item, paged with `offset` and `nextOffset` | `getKnowledgeItemText`. 50,000 characters by default, 100,000 at most |
@@ -1524,6 +1530,19 @@ do not offer it at all; MCP keeps it in `tools/list` (like
 `create_document`) and the handler answers 404 `feature_unavailable`.
 Details in `docs/feedback.md`.
 
+#### Research jobs (6.4.0)
+
+`list_research_jobs`, `get_research_job` and `cancel_research_job`
+(`server/utils/mcp/private/research.ts`) cover custom research and the
+research agents of a provider. Canceling only ends spending, so it needs no
+scope of its own; it is marked destructive, because the user paid for a run
+that then has no report. The tools return counters, limits and states, never
+the topic, the search queries or the addresses of the sources: the report and
+its sources are read with `get_chat`, under its rules. A chat does not get the
+tools, because the research card shows and cancels the run there. While the
+`research.mcp` flag is off for the user, the tools stay in `tools/list` and
+the handler answers 404 `feature_unavailable`.
+
 ### Left out on purpose
 
 1. **Anything that spends the user's provider keys.** No `send_message`
@@ -1531,7 +1550,10 @@ Details in `docs/feedback.md`.
    [Sending messages](#sending-messages-not-built)), and the same boundary
    covers memory import, "Update memory now" (extract now), the instruct
    preview, memory backfill, project memory refresh, chat title generation,
-   the share personal-data check and deep research. `create_document` is not
+   the share personal-data check and deep research. A research run can be
+   listed, read and canceled, but neither started nor stopped with a report:
+   the report is written with the user's key, so "Write report now" stays in
+   the app. `create_document` is not
    an exception: Besidka never writes the spec with the user's key over MCP,
    the client supplies it and the Worker only renders it. Why: a tool call cannot
    prove that a human approved it, an injected prompt could drain the user's

@@ -3283,6 +3283,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/chats/history/search.spec.ts',
   ]
 
+  const researchMcpTests = [
+    'tests/unit/server/mcp/tools/research-jobs.spec.ts',
+    'tests/unit/server/utils/mcp/private/research.spec.ts',
+    'tests/integration/api/chats-research-cancel.spec.ts',
+    'tests/integration/api/research-custom.spec.ts',
+  ]
   const researchCustomTests = [
     'tests/unit/utils/research-custom.spec.ts',
     'tests/unit/utils/research/hosted-provider.spec.ts',
@@ -3346,10 +3352,19 @@ export function getAffectedTests(changedFiles) {
   const voiceChatServerTests = [
     'tests/unit/utils/voice-chat.spec.ts',
     'tests/unit/db/voice-calls-migration.spec.ts',
+    'tests/unit/server/utils/voice-chat/send.spec.ts',
     'tests/unit/server/utils/voice-chat/session.spec.ts',
     'tests/unit/server/utils/voice-chat/settings.spec.ts',
     'tests/unit/server/api/voice-chat-calls.spec.ts',
+    'tests/unit/utils/ai/chat-instructions.spec.ts',
+    'tests/integration/api/chats-project-instructions.spec.ts',
     'tests/integration/api/profile-settings.spec.ts',
+  ]
+  const voiceChatClientTests = [
+    'tests/unit/utils/voice-chat/bridge.spec.ts',
+    'tests/unit/utils/voice-chat/call.spec.ts',
+    'tests/unit/utils/voice-chat/openai-live.spec.ts',
+    'tests/unit/utils/voice-chat/speech-text.spec.ts',
   ]
   const voiceInputClientTests = [
     'tests/unit/utils/voice-input/vad.spec.ts',
@@ -5013,6 +5028,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
+    },
+    {
+      pattern:
+        /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider)|research\/custom\/(job|live-view|end)))\.ts$/,
+      tests: researchMcpTests,
     },
     {
       pattern: /^server\/utils\/ai\/model-price\.ts$/,
@@ -6890,6 +6910,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(shared\/utils\/voice-chat(-models)?\.ts|shared\/types\/voice-chat\.d\.ts|server\/db\/schemas\/(voice-calls|chats|user-settings)\.ts|server\/utils\/voice-chat\/[a-z-]+\.ts|server\/api\/v1\/voice-chat\/.+\.ts|\.drizzle\/migrations\/[^/]+_slow_whiplash\/.*)$/,
       tests: voiceChatServerTests,
+    },
+    {
+      pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json)$/,
+      tests: voiceChatClientTests,
     },
     {
       pattern: /^app\/composables\/voice-input-keys\.ts$/,

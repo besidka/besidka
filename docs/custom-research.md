@@ -162,6 +162,12 @@ while the run lasts. Afterwards only the report and its links stay.
   where `NUXT_RESEARCH_MOCK_ENABLED` is on) the app runs the steps itself
   (`runResearchLocally`). A `mock:` topic uses no key and no model.
 
+## MCP
+
+An app connected over MCP can list the runs, read the state of one and cancel
+it (`research.mcp`, `docs/mcp-server.md`, "Research jobs"). It cannot start a
+run or ask for the report: both spend the user's keys.
+
 ## Estimate
 
 `estimateResearchCost()` gives a low and a high price before the start: the

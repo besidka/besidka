@@ -36,7 +36,8 @@ key never goes through a gateway.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Server helpers | `server/utils/voice-chat/`: `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `openai-live.ts`, `provider-errors.ts`, `settings.ts` |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `openai-live.ts` (WebRTC and the events of GPT-Live), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `openai-live.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
 
@@ -66,6 +67,47 @@ Turns are taken for two minutes after the end of the call. The texts come
 from the browser, so they are stored as plain text parts only and carry
 `voice_call_id`. They repeat the tools and the reasoning level of the last
 question, because a reopened chat continues with those of its last message.
+
+## From speech to the chat model and back
+
+**The question.** The provider's signal carries no text, only a time. The
+question is what the user said since the last closed turn. A new turn starts
+when the user speaks after a reply and at least 0.7 s after their own last
+word. The transcript can run behind the signal, so the browser waits up to
+0.25 s for words from before it. Words that come later still are dropped,
+because they belong to a question that is already sent. The replay tests use
+the recorded events of real calls (`tests/fixtures/voice-chat/`).
+
+**The send route** takes `voiceCallId`. It stores the call with the user
+message and adds an instruction for a short spoken reply, also when the
+reply continues after an approval. A call that is closed, belongs to another
+user or another chat only drops the mark: the question is always answered.
+The same rule goes as a short reminder after the question, only in the
+request to the model: at the end of a long system prompt alone it was
+ignored in 6 of 8 first answers of Claude Haiku. Every spoken question of the
+chat keeps its reminder in later requests. If only the last one had it, the
+text of the previous question would change each time, the prompt cache would
+never match, and the user would pay for the whole chat with each question.
+
+**The reply** goes to the voice model sentence by sentence while it is
+written. Code, tables, images and addresses are left out, and so is
+everything after about 1,500 characters: they are on the screen.
+
+**Interruptions.** The voice model stops speaking by itself. A new question
+stops the reply that is still being written. A question that a correction
+overtook before it was sent goes out together with the correction. When the
+user says two words or more and asks nothing new ("no thanks, enough"), the
+rest of the reply is given to the voice as silent context. A single word is a
+sign of listening: it changes nothing, and what the voice says after it is
+still the answer and never small talk. Words in the first 1.5 s after the
+signal are the end of the question.
+
+**Approvals** are only given on the screen. The voice says that one is
+waiting; a spoken yes approves nothing.
+
+**The heard sound.** In the recorded calls the signal came 0.9 s after the
+end of speech and the voice 0.8 s after the signal. A soft tone of 0.22 s at
+the signal tells the user that they were heard.
 
 ## What the voice provider gets
 
@@ -122,9 +164,8 @@ a restore.
 
 ## Not built yet
 
-- The browser transport, the bridge to the send route and the short sound
-  while the chat model starts to answer
-- The call bar, the settings card, voice samples and the first-use notice
+- The link between the call and the chat page, the call bar, the settings card,
+  voice samples and the first-use notice
 - Call cost in the chat cost and the usage statistics
 - The Privacy Policy, Terms and notice texts. They must be live before the
   flag opens to users
