@@ -373,6 +373,15 @@ importers:
       mammoth:
         specifier: ^1.13.1
         version: 1.13.1
+      mdast-util-from-markdown:
+        specifier: ^2.0.3
+        version: 2.0.3(supports-color@10.2.2)
+      mdast-util-gfm:
+        specifier: ^3.1.0
+        version: 3.1.0(supports-color@10.2.2)
+      micromark-extension-gfm:
+        specifier: ^3.0.0
+        version: 3.0.0
       minisearch:
         specifier: ^7.3.0
         version: 7.3.0
@@ -485,6 +494,9 @@ importers:
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5

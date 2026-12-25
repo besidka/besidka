@@ -189,6 +189,27 @@ while the run lasts. Afterwards only the report and its links stay.
 - The saved size and search provider come back through
   `GET /api/v1/profiles/settings` (`research`).
 
+## Export
+
+"Export report" under a finished report (`app/components/Chat/ResearchExport.vue`,
+flag `research.export`) makes a Word document, a PDF document or an artifact.
+It works for every deep research report, custom or hosted, and only for the
+owner of the chat.
+
+- **No model takes part.** `server/utils/research/export/` reads the saved
+  message and converts its Markdown (`mdast-util-from-markdown`) to the same
+  document spec that the documents tools use. An export costs nothing on the
+  user's keys and never changes a word of the report.
+- Every export carries the line that AI wrote the text, with the model and the
+  date, and the full list of sources with their links.
+- A report over the limits of a document loses the end of its text, with a note
+  that says so. The sources always stay.
+- The document or artifact belongs to the report message, so a second press
+  returns the first one instead of a copy. It then lives in the chat context
+  panel like any other document or artifact.
+- Each format also needs the flag of its own feature: `documents` with
+  `documents.docx` or `documents.pdf`, or `artifacts`.
+
 ## Estimate
 
 `estimateResearchCost()` gives a low and a high price before the start: the
