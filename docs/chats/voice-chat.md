@@ -133,8 +133,9 @@ created. When the user opens any other chat or page, it ends after 2 s.
 **The start of a new chat.** The browser creates the chat with the normal
 route, and the chat page then sends its first question with `voiceCallId`.
 
-**Small talk** is saved when the chat model is not answering, and up to five
-more times after a refusal. The chat shows the pairs without a reload. A
+**Small talk** is saved in the silence after it, so that the next question
+does not wait for it, and only when the chat model is not answering. After a
+refusal it is sent up to five more times. The chat shows the pairs without a reload. A
 reopened chat skips them when it looks for the model of the last reply
 (`app/utils/last-reply-model.ts`), because no chat model wrote them. A
 branched chat keeps the texts and drops the mark of the call.

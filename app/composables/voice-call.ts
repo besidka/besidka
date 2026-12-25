@@ -85,6 +85,7 @@ let questionMessageId: string | null = null
 let isCreatingChat = false
 let onChatOpened: (() => void) | null = null
 let pendingTurns: VoiceCallSavedTurn[] = []
+let turnsFlush: Promise<boolean> = Promise.resolve(true)
 let settleTimer: ReturnType<typeof setTimeout> | undefined
 let pageChangeTimer: ReturnType<typeof setTimeout> | undefined
 let hiddenTimer: ReturnType<typeof setTimeout> | undefined
@@ -178,11 +179,20 @@ export function useVoiceCall() {
     }
   }
 
+  /** One request at a time, or two of them would send the same turns. */
+  function flushTurns(callId: string | null): Promise<boolean> {
+    turnsFlush = turnsFlush
+      .catch(() => false)
+      .then(() => sendTurns(callId))
+
+    return turnsFlush
+  }
+
   /**
    * Saves the small talk that waits. Returns false when it has to be sent
    * again later. A refusal for good drops it: it is only small talk.
    */
-  async function flushTurns(callId: string | null): Promise<boolean> {
+  async function sendTurns(callId: string | null): Promise<boolean> {
     const chatSlug = chat?.slug
 
     if (!pendingTurns.length || !callId) {
