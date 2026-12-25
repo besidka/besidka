@@ -408,6 +408,18 @@ export function createVoiceCall(options: VoiceCallOptions) {
     speakPieces(current, current.speech.add(added))
   }
 
+  /**
+   * Speaks the last words now, although the reply may still go on after a
+   * tool. A short answer without a line break would wait for the end.
+   */
+  function flushReply(): void {
+    const current = getCurrentAnswer()
+
+    if (current) {
+      speakPieces(current, current.speech.finish())
+    }
+  }
+
   function finishReply(): void {
     const finished = getCurrentAnswer()
 
@@ -494,6 +506,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     attach,
     onTransportEvent,
     updateReply,
+    flushReply,
     finishReply,
     failReply,
     requestApproval,
@@ -503,6 +516,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
       answer = null
       isVoiceDue = false
       closeSpokenAnswer()
+
+      if (state === 'thinking') {
+        setState('listening')
+      }
     },
     hasRunningAnswer: () => answer !== null,
   }

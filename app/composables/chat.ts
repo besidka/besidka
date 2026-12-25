@@ -12,6 +12,10 @@ import type { Chat, Message, Tools } from '#shared/types/chats.d'
 import type { FileMetadata } from '#shared/types/files.d'
 import type { AttachedArtifact } from '~/types/chat-input-tools'
 import type {
+  VoiceCallReply,
+  VoiceCallSavedTurn,
+} from '~/types/voice-call'
+import type {
   ToolApprovalAnswer,
   ToolApprovalController,
   ToolApprovalFailure,
@@ -1103,6 +1107,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const attachedArtifacts = ref<AttachedArtifact[]>([])
   const composerSkillInvocation = useComposerSkillInvocation()
   const composerVoiceInput = useComposerVoiceInput()
+  const voiceCall = useVoiceCall()
   const composerBuiltinCommand = useComposerBuiltinCommand()
   const pendingError = shallowRef<ChatErrorPayload | null>(null)
   const transportRequestId = shallowRef<string>()
@@ -1329,6 +1334,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
             ...startRequestedRun(lastMessage.id),
             ...getStoppedRunField(lastMessage?.id),
             ...getVoiceInputField(lastMessage),
+            ...getVoiceCallField(lastMessage),
             ...getClientTimeZoneField(),
           },
         }
@@ -2127,6 +2133,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       return
     }
 
+    await sendUserMessage(parts, voiceInput ? { voiceInput } : undefined)
+  }
+
+  /** Adds a message of the user and asks the model for the reply. */
+  async function sendUserMessage(
+    parts: UIMessage['parts'],
+    metadata?: { voiceInput?: MessageVoiceInput[], voiceCallId?: string },
+  ): Promise<void> {
     waitingForPreviousReplySince.value = 0
     isStopped.value = false
     isAwaitingGeneration.value = false
@@ -2147,11 +2161,28 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         parts,
         createdAt: new Date(),
         reasoning: reasoning.value,
-        ...(voiceInput ? { metadata: { voiceInput } } : {}),
+        ...(metadata ? { metadata } : {}),
       } as unknown as UIMessage,
     ]
 
     chatSdk.regenerate()
+  }
+
+  /** A question asked in a voice call. The typed draft stays as it is. */
+  async function askByVoice(
+    question: string,
+    voiceCallId: string,
+  ): Promise<void> {
+    if (
+      isClarifying.value
+      || isResearchJobActive.value
+      || isResearchModelSelected.value
+    ) {
+      throw new Error('This chat cannot take a question by voice now')
+    }
+
+    wakeLock.acquire()
+    await sendUserMessage([{ type: 'text', text: question }], { voiceCallId })
   }
 
   function reportSkippedInvalidRequest(): void {
@@ -2264,6 +2295,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     return metadata?.voiceInput?.length
       ? { voiceInput: metadata.voiceInput }
       : {}
+  }
+
+  function getVoiceCallField(
+    message: UIMessage | undefined,
+  ): { voiceCallId?: string } {
+    const metadata = message?.metadata as { voiceCallId?: string } | undefined
+    const voiceCallId = metadata?.voiceCallId
+      ?? voiceCall.getCallIdOfMessage(message?.id)
+
+    return voiceCallId ? { voiceCallId } : {}
   }
 
   async function waitForPendingStop(): Promise<void> {
@@ -2775,6 +2816,93 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   }
 
   provide(TOOL_APPROVAL_CONTROLLER_KEY, toolApprovalController)
+
+  const isReplyActive = computed<boolean>(() => {
+    return displayStop.value
+      || isAwaitingGeneration.value
+      || sendingApprovalIds.value.length > 0
+  })
+
+  const voiceTurnMessageIds = new Set<string>()
+
+  const voiceReply = computed<VoiceCallReply>(() => {
+    const messages = sdkMessages.value.filter((message) => {
+      return !voiceTurnMessageIds.has(message.id)
+    })
+    const questionIndex = messages.findLastIndex((message) => {
+      return message.role === 'user'
+    })
+    const parts = messages
+      .slice(questionIndex + 1)
+      .flatMap(message => message.parts)
+    const hasError = parts.some((part) => {
+      return isChatErrorTextPart(part)
+    }) || messages.some((message, index) => {
+      return index > questionIndex && message.parts.some((part) => {
+        return isPersistedFailureTextPart(message, part)
+      })
+    })
+    const text = hasError
+      ? ''
+      : parts
+        .flatMap(part => part.type === 'text' ? [part.text] : [])
+        .join('\n\n')
+
+    if (isReplyActive.value) {
+      return { phase: 'running', text }
+    }
+
+    if (toolApprovalController.pendingApprovalIds.value.length > 0) {
+      return { phase: 'approval', text }
+    }
+
+    return { phase: hasError ? 'failed' : 'done', text }
+  })
+
+  /** Small talk that the server saved goes under the last reply. */
+  async function showVoiceTurns(turns: VoiceCallSavedTurn[]): Promise<void> {
+    await until(isReplyActive).toBe(false)
+
+    for (const turn of turns) {
+      voiceTurnMessageIds.add(turn.userMessageId)
+      voiceTurnMessageIds.add(turn.assistantMessageId)
+    }
+
+    chatSdk.messages = [
+      ...chatSdk.messages,
+      ...turns.flatMap((turn) => {
+        return [
+          {
+            id: turn.userMessageId,
+            role: 'user',
+            parts: [{ type: 'text', text: turn.userText }],
+            createdAt: new Date(),
+          },
+          {
+            id: turn.assistantMessageId,
+            role: 'assistant',
+            parts: [{ type: 'text', text: turn.assistantText }],
+            createdAt: new Date(),
+          },
+        ] as unknown as UIMessage[]
+      }),
+    ]
+  }
+
+  if (import.meta.client && !isTestChat.value) {
+    onScopeDispose(voiceCall.bindChat({
+      slug: chatSlug,
+      reply: voiceReply,
+      lastUserMessageId: () => {
+        return sdkMessages.value.findLast((message) => {
+          return message.role === 'user'
+        })?.id ?? null
+      },
+      ask: askByVoice,
+      stop,
+      showTurns: showVoiceTurns,
+    }))
+  }
 
   const toolRoundController: ToolRoundController = {
     activeRound: activeToolRound,
