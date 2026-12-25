@@ -46,6 +46,14 @@
           Add a key
         </NuxtLink>
         <NuxtLink
+          v-if="notice.kind === 'pick-model'"
+          to="/profile/preferences"
+          class="btn btn-xs btn-primary min-h-8 hitslop"
+          data-testid="voice-call-notice-pick-model"
+        >
+          Open Preferences
+        </NuxtLink>
+        <NuxtLink
           v-if="notice.kind === 'failed' && notice.keyProvider"
           :to="`/profile/keys?provider=${notice.keyProvider}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
@@ -118,6 +126,9 @@ const text = computed<string>(() => {
         ? `Your voice chat model needs a key from ${
           notice.model.providerName}.`
         : `Voice chats need a key from ${VOICE_CHAT_PROVIDER_NAMES}.`
+    case 'pick-model':
+      return `Pick ${notice.modelName} (${notice.providerName}) in `
+        + 'Preferences to use voice chats with your key.'
     case 'denied':
       return isIosInstalledApp()
         ? 'Microphone access is blocked. Start the voice chat again: iOS '

@@ -51,6 +51,8 @@ export type VoiceCallNotice
   = | { kind: 'first-use', recipients: string, dataNote?: string }
     /** Without a model, no provider is picked and any of them will do. */
     | { kind: 'no-key', model: VoiceCallNoticeModel | null }
+    /** The saved key works only with a model that the user has to pick. */
+    | { kind: 'pick-model', modelName: string, providerName: string }
     | { kind: 'denied' }
     | { kind: 'unavailable' }
     | { kind: 'busy' }

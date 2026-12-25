@@ -1,8 +1,9 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import {
+  hasNativeResearchSearch,
   isCustomResearchGatewayModel,
   isCustomResearchModel,
-  RESEARCH_SEARCH_PROVIDERS,
+  RESEARCH_KEY_SEARCH_PROVIDERS,
 } from '#shared/utils/research-custom'
 
 export interface CustomResearchModelRequest {
@@ -42,10 +43,22 @@ export function useComposerDeepResearch() {
     return feature.value.active && isModelSupported.value
   })
 
-  const hasSearchKey = computed<boolean>(() => {
-    return RESEARCH_SEARCH_PROVIDERS.some((providerId) => {
-      return hasKeyForProvider(providerId)
-    })
+  /** The model's provider searches itself, so no search key is needed. */
+  const hasNativeSearch = computed<boolean>(() => {
+    const current = selection.value
+
+    if (current.source === 'gateway') {
+      return false
+    }
+
+    const { model, provider } = getModel(current.modelId)
+
+    return !!model && hasNativeResearchSearch(model, provider?.id)
+  })
+
+  const hasSearch = computed<boolean>(() => {
+    return hasNativeSearch.value
+      || RESEARCH_KEY_SEARCH_PROVIDERS.some(hasKeyForProvider)
   })
 
   /** Why the switch is shown but cannot be turned on. */
@@ -54,9 +67,9 @@ export function useComposerDeepResearch() {
       return 'Not available in a chat with Google data'
     }
 
-    return hasSearchKey.value
+    return hasSearch.value
       ? ''
-      : 'Needs an Exa or Brave Search key'
+      : 'Needs an Exa or Brave Search key, or Claude on an Anthropic key'
   })
 
   const isOn = computed<boolean>(() => {
@@ -81,7 +94,8 @@ export function useComposerDeepResearch() {
 
   return {
     isOffered,
-    hasSearchKey,
+    hasNativeSearch,
+    hasSearch,
     blockedReason,
     isOn,
     modelRequest,

@@ -1,5 +1,6 @@
 ---
 title: How to get a Vercel AI Gateway API key
+shortTitle: Vercel AI Gateway
 description: Create a Vercel AI Gateway API key with a monthly spend budget and add it to Besidka. One key for models from many providers.
 provider: vercel
 keyUrl: https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys%3FshowCreateKeyModal%3Dtrue

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { providers } from '~~/providers'
 import { DIRECT_MODEL_PROVIDER_ORDER } from '~~/server/utils/ai/resolve-cheapest-model'
+import { getModel } from '#shared/utils/model'
 import {
   RESEARCH_PRESETS,
   RESEARCH_PRESET_CAPS,
   getResearchCaps,
   getSuggestedResearchCostCapUsd,
+  hasNativeResearchSearch,
   isCustomResearchModel,
   resolveResearchSearchProvider,
   resolveResearchSettings,
@@ -25,8 +27,9 @@ describe('research presets', () => {
     }
   })
 
-  it('read no pages with Brave', () => {
+  it('read pages only with Exa', () => {
     expect(getResearchCaps('standard', 'brave').pageReads).toBe(0)
+    expect(getResearchCaps('standard', 'native').pageReads).toBe(0)
     expect(getResearchCaps('standard', 'exa').pageReads).toBe(40)
   })
 })
@@ -68,6 +71,27 @@ describe('resolveResearchSearchProvider', () => {
 
   it('has no provider without a key', () => {
     expect(resolveResearchSearchProvider('exa', new Set())).toBeNull()
+  })
+})
+
+describe('hasNativeResearchSearch', () => {
+  const claude = getModel('claude-haiku-5-5').model!
+
+  it('needs a direct Claude model that can search', () => {
+    expect(hasNativeResearchSearch(claude, 'anthropic')).toBe(true)
+    expect(hasNativeResearchSearch({ ...claude, tools: [] }, 'anthropic'))
+      .toBe(false)
+    expect(hasNativeResearchSearch(claude, null)).toBe(false)
+    expect(hasNativeResearchSearch(claude, 'openai')).toBe(false)
+  })
+
+  it('is the last choice, after the keys of the user', () => {
+    expect(resolveResearchSearchProvider(null, new Set(['native', 'brave'])))
+      .toBe('brave')
+    expect(resolveResearchSearchProvider(null, new Set(['native'])))
+      .toBe('native')
+    expect(resolveResearchSearchProvider('native', new Set(['exa'])))
+      .toBe('exa')
   })
 })
 

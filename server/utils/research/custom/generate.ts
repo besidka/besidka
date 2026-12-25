@@ -1,4 +1,9 @@
-import type { FinishReason, StopCondition, ToolSet } from 'ai'
+import type {
+  FinishReason,
+  StopCondition,
+  TextStreamPart,
+  ToolSet,
+} from 'ai'
 import { streamText } from 'ai'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
@@ -20,6 +25,8 @@ export interface GenerateResearchTextInput {
   signal: AbortSignal
   tools?: ToolSet
   stopWhen?: Array<StopCondition<ToolSet>>
+  /** Sees every part of the answer as it arrives. */
+  onPart?: (part: TextStreamPart<ToolSet>) => Promise<void> | void
 }
 
 /**
@@ -66,6 +73,8 @@ export async function generateResearchText(
     })
 
     for await (const part of result.stream) {
+      await input.onPart?.(part)
+
       if (part.type === 'start-step') {
         generation.text = ''
         request.state = 'answering'

@@ -74,6 +74,13 @@ describe('buildCustomResearchUsage', () => {
     })
   })
 
+  it('counts the search of the model for its provider', () => {
+    const job = { ...JOB, searchProvider: 'native' as const }
+
+    expect(buildCustomResearchUsage({ ...job, provider: 'anthropic' }, PROGRESS))
+      .toMatchObject({ searchProvider: 'anthropic', searchUnits: 3 })
+  })
+
   it('never shows an unknown cost as free', () => {
     const usage = buildCustomResearchUsage(JOB, {
       ...PROGRESS,

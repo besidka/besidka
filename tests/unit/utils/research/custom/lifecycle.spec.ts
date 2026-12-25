@@ -158,6 +158,35 @@ describe('the life of a custom research job', () => {
     })
   }
 
+  it('runs with the search of the model', async () => {
+    const jobId = await seedJob({
+      provider: 'anthropic',
+      gatewayId: null,
+      modelId: 'claude-haiku-5-5',
+      searchProvider: 'native',
+    })
+
+    await openResearchEvidence(jobId).writeBrief('mock: heat pumps')
+    await runResearchLocally({
+      db: testDb.db,
+      jobId,
+      vapid: VAPID,
+      waitUntil: () => undefined,
+    })
+
+    const [message] = await readMessages()
+
+    expect(await readJob(jobId)).toMatchObject({
+      status: 'completed',
+      progress: { segmentsDone: 3, searchCalls: 3, sources: 6 },
+    })
+    expect(message!.usage).toMatchObject({
+      provider: 'anthropic',
+      searchUnits: 3,
+      searchProvider: 'anthropic',
+    })
+  })
+
   it('runs from the brief to a report in the chat', async () => {
     const jobId = await seedJob()
 

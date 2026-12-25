@@ -111,6 +111,8 @@ const secondsSchema = z.number().finite().min(0).max(86_400)
 
 export const voiceCallStartSchema = z.object({
   chatSlug: z.ulid().nullable(),
+  /** The page speaks the protocol of this model. */
+  model: z.string().min(1).max(100),
   transport: z.discriminatedUnion('type', [
     z.object({
       type: z.literal('webrtc'),
@@ -273,6 +275,25 @@ export function resolveVoiceChatModel(
 
   return VOICE_CHAT_MODELS.find((model) => {
     return model.default && !model.gateway && isReady(model)
+  }) ?? null
+}
+
+/**
+ * A gateway model never starts on its own. So a user whose only key is one
+ * of a gateway gets the model to pick, not a request for another key.
+ */
+export function findVoiceChatModelToPick(
+  savedModelId: string | null,
+  hasKey: (keyProviderId: string) => boolean,
+): VoiceChatModel | null {
+  const isModelKnown = savedModelId && findVoiceChatModel(savedModelId)
+
+  if (isModelKnown || resolveVoiceChatModel(savedModelId, hasKey)) {
+    return null
+  }
+
+  return VOICE_CHAT_MODELS.find((model) => {
+    return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
   }) ?? null
 }
 

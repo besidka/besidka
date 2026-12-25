@@ -1,5 +1,6 @@
 import { createError } from 'evlog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resolveVoiceChatModel } from '#shared/utils/voice-chat'
 import type {
   VoiceCallOffer,
   VoiceChatSettings,
@@ -161,8 +162,9 @@ async function call(route: string, body: unknown, id?: string) {
 function start(
   chatSlug: string | null = CHAT_SLUG,
   transport: VoiceCallOffer = { type: 'webrtc', sdp: SDP },
+  model = resolveVoiceChatModel(mocks.settings.model, () => true)!.id,
 ) {
-  return call('start', { chatSlug, transport })
+  return call('start', { chatSlug, model, transport })
 }
 
 function pickGatewayModel() {
@@ -459,10 +461,13 @@ describe('POST /voice-chat/calls', () => {
     expect(mocks.hangUp).not.toHaveBeenCalled()
   })
 
-  it('refuses the connection of another model', async () => {
+  it.each<[string, VoiceCallOffer]>([
+    ['gpt-live-1.2', { type: 'webrtc', sdp: SDP }],
+    ['grok-voice-3.0', { type: 'websocket' }],
+  ])('refuses a page that speaks for %s', async (model, transport) => {
     pickGatewayModel()
 
-    await expect(start()).rejects.toMatchObject({
+    await expect(start(CHAT_SLUG, transport, model)).rejects.toMatchObject({
       status: 409,
       code: 'voice-chat-model-changed',
     })

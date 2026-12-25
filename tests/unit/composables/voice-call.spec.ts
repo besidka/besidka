@@ -250,6 +250,15 @@ describe('useVoiceCall', () => {
       await call.start(true)
 
       expect(call.notice.value).toEqual({ kind: 'no-key', model: null })
+
+      keyProviders.value = ['vercel-gateway']
+      await call.start(true)
+
+      expect(call.notice.value).toEqual({
+        kind: 'pick-model',
+        modelName: 'GPT-Live 1.2',
+        providerName: 'Vercel AI Gateway',
+      })
       expect(mocks.openMicrophone).not.toHaveBeenCalled()
       expect(requests).toEqual([])
 

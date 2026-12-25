@@ -177,6 +177,16 @@ describe('Settings VoiceChat', () => {
     expect(wrapper.text()).not.toContain('needs a key')
   })
 
+  it('asks to pick the gateway model when only its key is saved', async () => {
+    keyProviders.value = ['vercel-gateway']
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.text())
+      .toContain('Pick GPT-Live 1.2 (Vercel AI Gateway) above')
+    expect(wrapper.text()).not.toContain('Add a key from')
+  })
+
   it('names the key that the picked model needs', async () => {
     settings.value = resolveVoiceChatSettings({ model: 'gemini-live-1' })
 

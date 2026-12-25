@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   gateway: undefined as string | undefined,
   isMaxActive: true,
+  hasExaKey: true,
+  hasNativeSearch: false,
 }))
 
 const research = shallowRef<ResearchSettings>({
@@ -39,13 +41,16 @@ mockNuxtImport('useUserSetting', () => () => ({
   },
 }))
 mockNuxtImport('useUserKeys', () => () => ({
-  hasKeyForProvider: (providerId: string) => providerId === 'exa',
+  hasKeyForProvider: (providerId: string) => {
+    return mocks.hasExaKey && providerId === 'exa'
+  },
 }))
 mockNuxtImport('useSelectedModelInfo', () => () => ({
   name: computed(() => 'DeepSeek V4.1 Flash'),
   iconProviderId: computed(() => 'deepseek'),
 }))
 mockNuxtImport('useComposerDeepResearch', () => () => ({
+  hasNativeSearch: computed(() => mocks.hasNativeSearch),
   modelRequest: computed(() => ({
     model: 'deepseek-flash',
     ...(mocks.gateway ? { gateway: mocks.gateway } : {}),
@@ -93,6 +98,8 @@ describe('Chat/DeepResearchStart', () => {
     mocks.fetch.mockReset().mockResolvedValue(createEstimate())
     mocks.gateway = undefined
     mocks.isMaxActive = true
+    mocks.hasExaKey = true
+    mocks.hasNativeSearch = false
     research.value = { preset: 'standard', searchProvider: null }
   })
 
@@ -220,6 +227,46 @@ describe('Chat/DeepResearchStart', () => {
 
     expect(mocks.fetch.mock.lastCall?.[1].body.searchProvider).toBe('brave')
     expect(both.text()).not.toContain('Exa may use the search queries')
+  })
+
+  it('uses the search of the model when no search key exists', async () => {
+    mocks.hasExaKey = false
+    mocks.hasNativeSearch = true
+    mocks.fetch.mockResolvedValue(createEstimate({
+      searchProvider: 'native',
+      availableSearchProviders: ['native'],
+    }))
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.get('[data-testid="research-start-search"]').text())
+      .toBe('Model\'s built-in search')
+    expect(wrapper.get('[data-testid="research-start-cap-note"]').text())
+      .toContain('approximate')
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('start')?.[0]?.[0])
+      .toMatchObject({ searchProvider: 'native' })
+  })
+
+  it('offers the search of the model next to a saved key', async () => {
+    mocks.hasNativeSearch = true
+    mocks.fetch.mockResolvedValue(createEstimate({
+      availableSearchProviders: ['exa', 'native'],
+    }))
+
+    const wrapper = await mountCard()
+
+    expect(
+      wrapper.get<HTMLInputElement>('[data-testid="research-search-exa"]')
+        .element.checked,
+    ).toBe(true)
+
+    await wrapper.get('[data-testid="research-search-native"]').setValue()
+    await flushPromises()
+
+    expect(mocks.fetch.mock.lastCall?.[1].body.searchProvider).toBe('native')
   })
 
   it('starts without a limit when the price is unknown', async () => {

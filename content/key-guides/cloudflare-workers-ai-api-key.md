@@ -1,5 +1,6 @@
 ---
 title: How to get a Cloudflare Workers AI API key and Account ID
+shortTitle: Cloudflare
 description: Create a Cloudflare Workers AI API token and find your Account ID, then add both to Besidka. A free daily allowance is included.
 provider: cloudflare
 keyUrl: https://dash.cloudflare.com/?to=/:account/ai/workers-ai/api-quick-start

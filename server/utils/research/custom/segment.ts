@@ -12,6 +12,9 @@ import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type {
   ResearchSearchClient,
 } from '~~/server/utils/research/custom/search-provider'
+import type {
+  ResearchNativeSearch,
+} from '~~/server/utils/research/custom/native-search'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 import { createError } from 'evlog'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
@@ -21,6 +24,9 @@ import {
   buildSegmentInstructions,
   buildSegmentPrompt,
 } from '~~/server/utils/research/custom/prompts'
+import {
+  researchSegmentNatively,
+} from '~~/server/utils/research/custom/segment-native'
 import {
   createResearchSourceBook,
 } from '~~/server/utils/research/custom/sources'
@@ -36,7 +42,7 @@ const DIGEST_CHARACTERS = 60_000
 
 export interface ResearchSegmentInput {
   model: ResearchModel
-  client: ResearchSearchClient
+  client: ResearchSearchClient | ResearchNativeSearch
   tracker: ResearchTracker
   signal: AbortSignal
   brief: string
@@ -96,6 +102,11 @@ export async function researchSegment(
   input: ResearchSegmentInput,
 ): Promise<ResearchNotes> {
   const { allowance, brief, client, model, part, signal, tracker } = input
+
+  if (client.provider === 'native') {
+    return await researchSegmentNatively(input, client)
+  }
+
   const sources = createResearchSourceBook(allowance.sources)
   const searchSignal = AbortSignal.any([
     signal,

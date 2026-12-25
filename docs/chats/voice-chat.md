@@ -40,10 +40,14 @@ through a gateway.
 
 **Route.** A model has a `provider` (whose model it is) and sometimes a
 `gateway`. `getVoiceChatRoute` gives the gateway or the provider: whose key is
-used, whose notice the user accepted, which code speaks the protocol. When the
-user changes the model in another tab, the kind of connection may not fit any
-more. The start route then answers 409 `voice-chat-model-changed` before it
-spends anything.
+used, whose notice the user accepted, which code speaks the protocol. The page
+sends the id of the model whose protocol it speaks. When the user changed the
+model in another tab, the start route answers 409 `voice-chat-model-changed`
+before it spends anything.
+
+A gateway model never starts on its own, so a user whose only key is one of a
+gateway has no model yet. `findVoiceChatModelToPick` names the one to pick, in
+the chat and in Preferences.
 
 ## Files
 
@@ -210,7 +214,13 @@ Test calls on 2026-12-25 gave these rules (`xai-voice.ts`):
 - **Each text costs $0.004**, so the last messages of the chat go into the
   instructions, answers are sent in larger pieces, and silent context is not
   sent.
-- **Language.** `language_hint` takes the voice input language.
+- **Language.** `language_hint` takes the voice input language. xAI ignores a
+  bare `es` and `pt`, so these get a region.
+- **Errors.** A wrong key gets 400 with the cause only as a sentence, which
+  repeats a part of the key. `provider-request.ts` turns it into a code and
+  drops the sentence.
+- **Grok reads the whole answer.** GPT-Live leaves out what the question did
+  not ask for. The chat shows the whole answer with both.
 - **Time.** xAI bills every minute of an open connection.
 
 ## Vercel AI Gateway

@@ -3,7 +3,7 @@
     :href="`https://github.com/${props.repo}`"
     target="_blank"
     rel="noopener noreferrer"
-    class="btn btn-ghost btn-xs rounded-full"
+    class="btn btn-ghost btn-xs rounded-full hitslop"
     :aria-label="`${formattedStars} stars on GitHub for ${props.repo}`"
     @click="track('github_click', { target: 'stars-badge' })"
   >

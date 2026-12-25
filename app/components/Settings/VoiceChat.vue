@@ -76,7 +76,11 @@
       :class="descriptionClass"
       data-testid="voice-chat-settings-description"
     >
-      <template v-if="isWithoutKey">
+      <template v-if="modelToPick">
+        Pick {{ modelToPick.name }} ({{ modelToPick.providerName }}) above to
+        use voice chats with your key.
+      </template>
+      <template v-else-if="isWithoutKey">
         Add a key from {{ neededProviderNames }} on
         <NuxtLink
           :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
@@ -108,6 +112,7 @@ import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
   describeVoiceChatPrice,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
   getVoiceChatKeyProviderId,
   getVoiceChatRoute,
   VOICE_CHAT_PROVIDER_NAMES,
@@ -165,6 +170,12 @@ const savedModel = computed<VoiceChatModel | null>(() => {
 
 const shownModel = computed<VoiceChatModel>(() => {
   return model.value ?? savedModel.value ?? VOICE_CHAT_MODELS[0]!
+})
+
+const modelToPick = computed<VoiceChatModel | null>(() => {
+  return findVoiceChatModelToPick(voiceChat.value.model, (keyProviderId) => {
+    return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
+  })
 })
 
 const neededProviderNames = computed<string>(() => {
