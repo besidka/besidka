@@ -307,8 +307,8 @@ const featureList = [
     key: 'skills.scripts',
     title: 'Skill scripts',
     description: 'Let Claude models run the scripts of your skills in '
-      + 'Anthropic\'s code sandbox, on your own Anthropic key. Needs Run '
-      + 'code. Anthropic bills container time after its free monthly '
+      + 'Anthropic\'s code sandbox, on your own Anthropic key. Needs Code '
+      + 'execution on. Anthropic bills container time after its free monthly '
       + 'allowance.',
     parent: 'skills',
     spend: 'foreground',

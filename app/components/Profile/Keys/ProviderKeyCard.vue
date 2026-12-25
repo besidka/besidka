@@ -188,6 +188,10 @@ const {
 } = useUserKeys()
 const { ensureTransferConsent } = useLegalConsent()
 
+interface SavedKeyResult {
+  leftSkillCopies?: string[]
+}
+
 type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
 
 const apiKey = shallowRef<string>('')
@@ -241,17 +245,19 @@ async function updateKey() {
   pending.value = true
 
   try {
-    await $fetch(keyRoute.value, {
+    const result = await $fetch<SavedKeyResult | undefined>(keyRoute.value, {
       method: 'post',
       body: {
         apiKey: apiKey.value,
       },
     })
+
     await refreshUserKeys()
     apiKey.value = ''
     await nextTick()
     form.value?.resetValidation()
     keyCheckStatus.value = await checkSavedKey()
+    warnAboutLeftSkillCopies(result?.leftSkillCopies ?? [])
 
     if (keyCheckStatus.value === 'rejected') {
       useWarningMessage(
@@ -322,6 +328,26 @@ async function deleteKey() {
 
 const LIVE_UPLOAD_NAMES_SHOWN = 5
 
+function joinSkillNames(names: string[]): string {
+  const shown = names.slice(0, LIVE_UPLOAD_NAMES_SHOWN).join(', ')
+
+  return names.length > LIVE_UPLOAD_NAMES_SHOWN
+    ? `${shown} and ${names.length - LIVE_UPLOAD_NAMES_SHOWN} more`
+    : shown
+}
+
+function warnAboutLeftSkillCopies(names: string[]) {
+  if (names.length === 0) {
+    return
+  }
+
+  useWarningMessage(
+    'Copies of your skills are still in your earlier Anthropic workspace',
+    `Besidka could not delete them with the old key: ${joinSkillNames(names)}. `
+    + 'Delete them in the Anthropic Console, under Skills.',
+  )
+}
+
 async function describeLiveUploads(): Promise<string> {
   if (props.providerId !== 'anthropic') {
     return ''
@@ -336,16 +362,10 @@ async function describeLiveUploads(): Promise<string> {
       return ''
     }
 
-    const names = skills
-      .slice(0, LIVE_UPLOAD_NAMES_SHOWN)
-      .map(skill => skill.name)
-      .join(', ')
-    const more = skills.length > LIVE_UPLOAD_NAMES_SHOWN
-      ? ` and ${skills.length - LIVE_UPLOAD_NAMES_SHOWN} more`
-      : ''
+    const names = joinSkillNames(skills.map(skill => skill.name))
 
     return ` Skills you allowed scripts for are still uploaded to your `
-      + `Anthropic workspace (${names}${more}). Without the key Besidka `
+      + `Anthropic workspace (${names}). Without the key Besidka `
       + 'cannot delete those copies: turn scripts off for them first, or '
       + 'delete them in the Anthropic Console.'
   } catch {

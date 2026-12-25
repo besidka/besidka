@@ -326,6 +326,31 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       .toBe(true)
   })
 
+  it('names the skill copies that stay in the earlier workspace', async () => {
+    summaryFor([{ provider: 'anthropic', hasKey: true }])
+
+    const defaultFetch = mocks.fetch.getMockImplementation()!
+
+    mocks.fetch.mockImplementation((url: string, options?: unknown) => {
+      return url === '/api/v1/profiles/keys/anthropic'
+        ? Promise.resolve({ leftSkillCopies: ['data-report', 'bsk-c-api'] })
+        : defaultFetch(url, options)
+    })
+
+    const useWarningMessage = vi.spyOn(messagesComposable, 'useWarningMessage')
+    const wrapper = await mountCard('anthropic')
+
+    await apiKeyInput(wrapper).setValue('sk-ant-other-workspace')
+    await wrapper.get('form').trigger('submit')
+
+    await vi.waitFor(() => {
+      expect(useWarningMessage).toHaveBeenCalledWith(
+        expect.stringContaining('earlier Anthropic workspace'),
+        expect.stringContaining('data-report, bsk-c-api'),
+      )
+    })
+  })
+
   it('deletes the key only when the countdown ends', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
 

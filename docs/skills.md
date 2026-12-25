@@ -1974,8 +1974,8 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    as `<besidka current_version>:<anthropic version>` (for example
    `3:1759178010641129`) and read back only through
    `parseProviderSkillVersion`; a value it cannot parse counts as stale. The
-   copy is reused while the first number equals `current_version`, with no
-   request; otherwise it is replaced lazily on the next allowed send. The
+   copy is reused while the first number equals `current_version` and one
+   `GET /v1/skills/{id}` does not answer `not_found_error`; otherwise it is replaced lazily on the next allowed send. The
    container entry is `{ type: 'custom', providerReference: { anthropic: id },
    version: <anthropic version> }`, pinned, never `latest`.
 6. **Send.** `providerOptions.anthropic.container.skills` plus D-7's code
@@ -2072,11 +2072,15 @@ execution" otherwise.
   may be left at Anthropic.
 - The chat panel lists the chat grant as "Skill scripts"; "Reset" clears it
   like every other chat grant.
-- The earlier design said to re-upload "when the provider answers
-  not-found". That rule is not built: if the user deletes the copy in the
-  Anthropic Console, sends in a chat that holds a grant fail at Anthropic
-  until the user turns scripts off and on again for that skill (turning it off
-  treats the 404 as gone, and the next allowed send uploads a fresh copy).
+- A copy that the key no longer sees (deleted in the Anthropic Console, or
+  made with a key of another workspace) is forgotten and uploaded again on the
+  next allowed send (`readProviderSkillPresence`). Only a 404 with
+  `not_found_error` counts; on any other failure the stored copy is used.
+- Saving another Anthropic key (`releaseProviderCopiesForNewKey`): a copy that
+  the new key sees stays, any other copy is deleted with the old key before
+  the key is replaced. When that fails, for example because the old key is
+  revoked, the route answers `leftSkillCopies` and the key page names the
+  copies to delete in the Anthropic Console.
 - The cap of 8 skills per request is the lower of two figures and is not
   confirmed against a source.
 

@@ -7151,7 +7151,10 @@ page.
   suggestions and smart chips are lost, and the old content stays in the
   version history. The tool description tells the model to use it only
   when the change cannot be written as quoted edits and to say what it
-  loses first; the card lists the losses and the full new content.
+  loses first; the card lists the losses and the full new content. The
+  content follows the rule of a created Doc (`findMarkdownDocumentRefusal`):
+  no image, no HTML and only http, https and mailto links. The input schema,
+  the card and the run share it.
 
 Before every write, a live `files.get` check refuses anything that is not
 a Google Doc, not `ownedByMe: true`, not `shared: false`, on a shared drive,

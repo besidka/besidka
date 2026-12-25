@@ -8,6 +8,8 @@ import {
   setResponseStatus,
 } from 'nuxt/server'
 import { recordKeyEvent } from '~~/server/utils/analytics/key-events'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { releaseProviderCopiesForNewKey } from '~~/server/utils/skills/provider-upload'
 
 const RATE_LIMIT_RULE = { window: 60, max: 10 }
 const RATE_LIMIT_KEY_PREFIX = 'keys-rate-limit:anthropic:post'
@@ -50,6 +52,13 @@ export default defineEventHandler(async (event) => {
   const apiKey = await useEncryptText(body.data.apiKey)
 
   if (existingKey) {
+    const leftCopies = await releaseProviderCopiesForNewKey({
+      db,
+      userId: parseInt(session.user.id),
+      newApiKey: body.data.apiKey,
+      logger: useRequestLogger(event),
+    })
+
     await db.update(schema.keys).set({
       apiKey,
     }).where(and(
@@ -58,6 +67,12 @@ export default defineEventHandler(async (event) => {
     ))
 
     recordKeyEvent('anthropic', 'updated')
+
+    if (leftCopies.length > 0) {
+      return {
+        leftSkillCopies: leftCopies.map(copy => copy.name),
+      }
+    }
 
     return setResponseStatus(event, 204, 'Key updated successfully')
   }
