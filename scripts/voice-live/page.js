@@ -1,6 +1,6 @@
 /* eslint-disable */
 /** Runs in the browser page: one session per voice, one recording per line. */
-window.recordVoice = async ({ voice, lines }) => {
+window.recordVoice = async ({ voice, lines = [], hangUp = false }) => {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const ctx = new AudioContext()
   await ctx.resume()
@@ -72,6 +72,25 @@ window.recordVoice = async ({ voice, lines }) => {
       let binary = ''
       for (let index = 0; index < bytes.length; index += 32768) binary += String.fromCharCode(...bytes.subarray(index, index + 32768))
       out.clips.push({ name: line.name, spoke, transcript: text.trim(), audio: btoa(binary) })
+    }
+    if (hangUp) {
+      const eventsBefore = events.length
+      const from = performance.now()
+      const result = await fetch(`/api/v1/voice-chat/calls/${call.call.id}/end`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ activeSeconds: 0, standbySeconds: 0, reason: 'page-closed' }),
+      })
+      const ended = await until(() => closed || dc.readyState !== 'open' || ['closed', 'failed', 'disconnected'].includes(pc.connectionState), 20000)
+      out.hangUp = {
+        status: result.status,
+        ended,
+        afterMs: Math.round(performance.now() - from),
+        sessionClosedEvent: closed,
+        channel: dc.readyState,
+        connection: pc.connectionState,
+        eventsAfter: events.slice(eventsBefore),
+      }
     }
   } catch (exception) { out.errors.push(String(exception)) }
   if (dc.readyState === 'open') { dc.send(JSON.stringify({ type: 'session.close' })); await until(() => closed, 3000) }

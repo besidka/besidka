@@ -1,0 +1,61 @@
+{
+ "pullRequest": 1603,
+ "voices": [
+  {
+   "voice": "gleam",
+   "lines": [
+    {
+     "name": "gleam-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "gleam-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "meridian",
+   "lines": [
+    {
+     "name": "meridian-en",
+     "text": "Hi! Ask me anything, and I'll answer you out loud."
+    },
+    {
+     "name": "meridian-uk",
+     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+    }
+   ]
+  },
+  {
+   "voice": "meridian",
+   "lines": [
+    {
+     "name": "caller-hi",
+     "text": "Привіт! Як справи?"
+    },
+    {
+     "name": "caller-q1",
+     "text": "Яка столиця Австралії і скільки людей там живе?"
+    },
+    {
+     "name": "caller-long",
+     "text": "Розкажи докладно, як виник Київ і чим він відомий."
+    },
+    {
+     "name": "caller-stop",
+     "text": "Стоп, зачекай! Краще скажи, коли його заснували."
+    },
+    {
+     "name": "caller-thanks",
+     "text": "Дякую, зрозуміло."
+    }
+   ]
+  },
+  {
+   "voice": "gleam",
+   "lines": [],
+   "hangUp": true
+  }
+ ]
+}
