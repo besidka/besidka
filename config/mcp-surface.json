@@ -262,7 +262,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Cancel a deep research job that is pending or running, so it stops spending. The run ends without a report and cannot continue; what it already spent stays spent. To get a report from what is found so far, the user presses \"Write report now\" in the chat instead. Returns the job and `cancelled`, false when the job had already ended. Requires signing in (chats:write).",
+      "description": "Cancel a deep research job that is pending or running, so it stops spending. First tell the user the title of its chat and the model, and cancel only after they agree to cancel that one. The run ends without a report and cannot continue; what it already spent stays spent. To get a report from what is found so far, the user presses \"Write report now\" in the chat instead. Returns the job and `cancelled`, false when the job had already ended. Requires signing in (chats:write).",
       "inputSchema": {
         "properties": {
           "confirm": {
@@ -1204,7 +1204,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "One deep research job: its state, the phase, the counts of sources, searches and page reads, its limits, the estimated cost so far, the cost limit and the error of a failed run. When it is completed, read the report with get_chat and chatSlug; resultMessageId is the id of the message. A run takes minutes, so wait at least 30 seconds between two calls. Requires signing in (chats:read).",
+      "description": "One deep research job: its state, the phase, the counts of sources, searches and page reads, its limits, the estimated cost so far, the cost limit and the error of a failed run. When `hasUnknownCost` is true, a part had no known price and the real cost is higher than `costUsd`. When the job is completed, read the report with get_chat and chatSlug; resultMessageId is the id of the message. A run takes minutes, so wait at least 30 seconds between two calls. Requires signing in (chats:read).",
       "inputSchema": {
         "properties": {
           "jobId": {
@@ -1830,7 +1830,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List your deep research jobs in Besidka, newest first: the chat, the model, the size, the state, the number of sources and the estimated cost so far. Covers custom research and the research agents of a provider. Research starts only in the Besidka app, because it spends your provider keys: no tool can start it. Requires signing in (chats:read).",
+      "description": "List your deep research jobs in Besidka, newest first: the chat, the model, the size, the state, the number of sources and the estimated cost. When `hasUnknownCost` is true, a part had no known price and the real cost is higher than `costUsd`. The numbers of a running job can be a few minutes old or null: get_research_job reads the current ones. Covers custom research and the research agents of a provider. Research starts only in the Besidka app, because it spends your provider keys: no tool can start it. Requires signing in (chats:read).",
       "inputSchema": {
         "properties": {
           "chatSlug": {

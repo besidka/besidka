@@ -80,7 +80,10 @@ export interface McpResearchJobSummary {
   startedAt: string | null
   completedAt: string | null
   sources: number | null
+  /** The known part of the cost, `null` when no part of it is known. */
   costUsd: number | null
+  /** Something had no known price, so the real cost is higher. */
+  hasUnknownCost: boolean | null
 }
 
 export interface McpResearchProgress {
@@ -90,7 +93,8 @@ export interface McpResearchProgress {
   pageReads: number
   partsDone: number
   partsPlanned: number
-  costUsd: number
+  /** The known part of the cost, `null` when no part of it is known. */
+  costUsd: number | null
   /** Something had no known price, so the real cost is higher. */
   hasUnknownCost: boolean
 }
@@ -152,6 +156,8 @@ function toProgress(
     return null
   }
 
+  const costUsd = progress.tokenCostUsd + progress.searchCostUsd
+
   return {
     phase: progress.phase,
     sources: progress.sources,
@@ -159,7 +165,7 @@ function toProgress(
     pageReads: progress.pageReads,
     partsDone: progress.segmentsDone,
     partsPlanned: progress.segmentsPlanned,
-    costUsd: progress.tokenCostUsd + progress.searchCostUsd,
+    costUsd: costUsd === 0 && progress.hasUnknownCost ? null : costUsd,
     hasUnknownCost: progress.hasUnknownCost,
   }
 }
@@ -183,6 +189,7 @@ function toSummary(row: ResearchJobWithChat): McpResearchJobSummary {
     completedAt: toIsoTimestamp(job.completedAt),
     sources: progress?.sources ?? null,
     costUsd: progress?.costUsd ?? null,
+    hasUnknownCost: progress?.hasUnknownCost ?? null,
   }
 }
 

@@ -565,11 +565,13 @@ no new prompt. That is why every deletion has its own scope (`data:delete`).
 A "Change" scope is not free of side effects: `update_chat` with
 `memoryExcluded: true` (`chats:write`) removes the extraction-only memory
 entries learned only from that chat, `revoke_chat_shares` removes share links,
+`cancel_research_job` ends a run for good and deletes its working notes in R2,
 `update_project` with `memoryEnabled: false` resets the project memory state,
 and edits replace old text (`update_project_knowledge_item`,
 `update_project_instructions` with `null`, `update_memory`, `rename_file`,
 `update_settings` favorites). Extending an existing scope must therefore
-involve no deletion or spend, though overwrites are possible. Under this
+delete no record and spend nothing, though overwrites and the end of
+something that runs are possible. Under this
 rule `projects:write` gained `update_project` and
 `update_project_knowledge_item`, and `chats:read` gained `list_shared_chats`
 and the share status (the share URL is returned only when the token also has
@@ -1120,7 +1122,7 @@ text only and capped.
 | `delete_chat_message` | `data:delete` | yes | Delete one message and the files only it produced; the only message of a chat and a chat that is generating are refused | `deleteChatMessage`, `isChatGenerating` |
 | `revoke_chat_shares` | `chats:write` | yes | Revoke the public share links of chats; the chats stay | `revokeChatShares`. Up to 90 slugs (a D1 bound-parameter limit) |
 | `branch_chat` | `chats:write` | no | Copy a chat, or its start up to a message, into a new chat in the same project; a generating chat is refused | `branchChat` (`chats/branch`). The original is unchanged |
-| `list_research_jobs` | `chats:read` | no | Deep research jobs, newest first (since 6.4.0): `jobId`, `chatSlug`, `chatTitle`, `engine`, `preset` or `level`, `modelId`, `gatewayId`, `status`, `startedAt`, `completedAt`, `sources`, `costUsd`; filters `status` and `chatSlug` | `listMcpResearchJobs`. `limit` up to 50, `cursor` is the last job id. Needs `research.mcp` |
+| `list_research_jobs` | `chats:read` | no | Deep research jobs, newest first (since 6.4.0): `jobId`, `chatSlug`, `chatTitle`, `engine`, `preset` or `level`, `modelId`, `gatewayId`, `status`, `startedAt`, `completedAt`, `sources`, `costUsd` (the known part, `null` when nothing is known) and `hasUnknownCost`; filters `status` and `chatSlug` | `listMcpResearchJobs`. `limit` up to 50, `cursor` is the last job id. Needs `research.mcp` |
 | `get_research_job` | `chats:read` | no | One job with its limits (`caps`, `costCapUsd`), `progress` (phase and counters, live while it runs), `error` and `resultMessageId` | `readCustomResearchLiveView`. An unknown or foreign id is "Research job not found." |
 | `cancel_research_job` | `chats:write` | yes | Cancel a pending or running job, custom or hosted; returns `job` and `cancelled` (false when it had already ended) | `cancelResearchJob`, the same function as the button in the chat. `confirm: true` |
 | `list_projects` | `projects:read` | no | Projects by recent activity, optional `search` and `archived`; pinned, archived and memory state | `projects/cursor`. `limit` up to 50 |

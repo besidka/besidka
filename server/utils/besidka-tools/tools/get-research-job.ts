@@ -18,11 +18,12 @@ export const getResearchJobBesidkaTool = defineBesidkaTool({
   title: 'Get research job',
   description: 'One deep research job: its state, the phase, the counts of '
     + 'sources, searches and page reads, its limits, the estimated cost so '
-    + 'far, the cost limit and the error of a failed run. When it is '
-    + 'completed, read the report with get_chat and chatSlug; '
-    + 'resultMessageId is the id of the message. A run takes minutes, so '
-    + 'wait at least 30 seconds between two calls. Requires signing in '
-    + '(chats:read).',
+    + 'far, the cost limit and the error of a failed run. When '
+    + '`hasUnknownCost` is true, a part had no known price and the real cost '
+    + 'is higher than `costUsd`. When the job is completed, read the report '
+    + 'with get_chat and chatSlug; resultMessageId is the id of the message. '
+    + 'A run takes minutes, so wait at least 30 seconds between two calls. '
+    + 'Requires signing in (chats:read).',
   inputSchema,
   annotations: {
     readOnlyHint: true,

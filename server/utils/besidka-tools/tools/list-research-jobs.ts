@@ -38,7 +38,10 @@ export const listResearchJobsBesidkaTool = defineBesidkaTool({
   title: 'List research jobs',
   description: 'List your deep research jobs in Besidka, newest first: the '
     + 'chat, the model, the size, the state, the number of sources and the '
-    + 'estimated cost so far. Covers custom research and the research agents '
+    + 'estimated cost. When `hasUnknownCost` is true, a part had no known '
+    + 'price and the real cost is higher than `costUsd`. The numbers of a '
+    + 'running job can be a few minutes old or null: get_research_job reads '
+    + 'the current ones. Covers custom research and the research agents '
     + 'of a provider. Research starts only in the Besidka app, because it '
     + 'spends your provider keys: no tool can start it. Requires signing in '
     + '(chats:read).',

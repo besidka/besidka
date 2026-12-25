@@ -21,9 +21,10 @@ export const cancelResearchJobBesidkaTool = defineBesidkaTool({
   name: 'cancel_research_job',
   title: 'Cancel research job',
   description: 'Cancel a deep research job that is pending or running, so '
-    + 'it stops spending. The run ends without a report and cannot continue; '
-    + 'what it already spent stays spent. To get a report from what is '
-    + 'found so far, the user presses "Write report now" in the chat '
+    + 'it stops spending. First tell the user the title of its chat and the '
+    + 'model, and cancel only after they agree to cancel that one. The run '
+    + 'ends without a report and cannot continue; what it already spent stays '
+    + 'spent. To get a report from what is found so far, the user presses "Write report now" in the chat '
     + 'instead. Returns the job and `cancelled`, false when the job had '
     + 'already ended. Requires signing in (chats:write).',
   inputSchema,

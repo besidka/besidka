@@ -210,6 +210,38 @@ describe('research jobs over MCP', () => {
     expect(JSON.stringify(job)).not.toContain('private topic')
   })
 
+  it('never shows an unknown cost as free', async () => {
+    const progress = {
+      phase: 'writing',
+      sources: 12,
+      searchCalls: 4,
+      pageReads: 0,
+      segmentsDone: 2,
+      segmentsPlanned: 2,
+      tokenCostUsd: 0,
+      searchCostUsd: 0,
+      hasUnknownCost: true,
+    } as typeof schema.researchJobs.$inferInsert.progress
+    const { jobId } = await seedJob({ status: 'completed', progress })
+
+    await seedJob({
+      status: 'completed',
+      progress: { ...progress!, searchCostUsd: 0.04 },
+    })
+
+    const { jobs } = await listMcpResearchJobs(context(), {})
+
+    expect(jobs).toEqual([
+      expect.objectContaining({ costUsd: 0.04, hasUnknownCost: true }),
+      expect.objectContaining({ costUsd: null, hasUnknownCost: true }),
+    ])
+    expect(await getMcpResearchJob(context(), { jobId })).toMatchObject({
+      costUsd: null,
+      hasUnknownCost: true,
+      progress: { costUsd: null, hasUnknownCost: true },
+    })
+  })
+
   it('shows the error of a failed hosted run', async () => {
     const { jobId } = await seedJob({
       engine: null,
