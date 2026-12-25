@@ -42,7 +42,7 @@
             :key="option"
             type="button"
             :data-testid="`research-clarify-option-${question.id}-${option}`"
-            class="btn btn-sm hitslop pointer-coarse:min-h-12"
+            class="btn btn-sm hitslop h-auto min-h-8 max-w-full py-1 text-left whitespace-normal pointer-coarse:min-h-12"
             :class="{
               'btn-primary': isChoiceSelected(question.id, option),
               'btn-outline': !isChoiceSelected(question.id, option),

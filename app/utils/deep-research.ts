@@ -1,3 +1,4 @@
+import type { UIMessage } from 'ai'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type {
   CustomResearchJobView,
@@ -84,10 +85,20 @@ export function formatResearchEstimate(
   return low === high ? high : `${low} to ${high}`
 }
 
-export function parseResearchCostCap(value: string): number | null {
-  const amount = Number(value.trim().replace(',', '.'))
+/** The text of the message that a research job answers. */
+export function getResearchQuestion(
+  messages: UIMessage[],
+  userMessageId: string | undefined,
+): string {
+  const question = messages.find(message => message.id === userMessageId)
 
-  return value.trim() && Number.isFinite(amount) ? amount : null
+  return question?.parts.find(part => part.type === 'text')?.text ?? ''
+}
+
+export function parseResearchCostCap(value: string): number | null {
+  const amount = value.trim().replace(',', '.')
+
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(amount) ? Number(amount) : null
 }
 
 /** The first problem of a typed cost limit, or an empty string. */

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, shallowRef } from 'vue'
 import type {
   CustomResearchEstimateResponse,
+  CustomResearchStartOptions,
   ResearchSettings,
 } from '#shared/types/research-custom.d'
 import { getResearchCaps } from '#shared/utils/research-custom'
@@ -72,7 +73,10 @@ function createEstimate(
   }
 }
 
-async function mountCard(props: { isSubmitting?: boolean } = {}) {
+async function mountCard(props: {
+  isSubmitting?: boolean
+  lastOptions?: CustomResearchStartOptions
+} = {}) {
   const wrapper = await mountSuspended(DeepResearchStart, {
     props: { topic: 'Bees', answers: [], ...props },
   })
@@ -133,6 +137,26 @@ describe('Chat/DeepResearchStart', () => {
       searchProvider: 'exa',
       costCapUsd: 0.75,
     }]])
+  })
+
+  it('keeps the limit of a start that failed', async () => {
+    const lastOptions = {
+      preset: 'standard' as const,
+      searchProvider: 'exa' as const,
+      costCapUsd: 0.75,
+    }
+    const kept = await mountCard({ lastOptions })
+    const changed = await mountCard({
+      lastOptions: { ...lastOptions, preset: 'quick' },
+    })
+    const readCap = (wrapper: typeof kept) => {
+      return wrapper
+        .get<HTMLInputElement>('[data-testid="research-start-cap"]')
+        .element.value
+    }
+
+    expect(readCap(kept)).toBe('0.75')
+    expect(readCap(changed)).toBe('0.50')
   })
 
   it('refuses a limit below what the research needs', async () => {
@@ -215,6 +239,7 @@ describe('Chat/DeepResearchStart', () => {
     expect(wrapper.find('[data-testid="research-start-cap"]').exists())
       .toBe(false)
     expect(wrapper.text()).toContain('The price of this research is unknown')
+    expect(wrapper.text()).toContain('it has no cost limit')
 
     await wrapper.get('form').trigger('submit')
 

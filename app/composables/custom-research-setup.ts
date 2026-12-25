@@ -27,6 +27,7 @@ export function useCustomResearchSetup() {
   const answers = shallowRef<ResearchAnswer[] | null>(null)
   const isClarifying = shallowRef<boolean>(false)
   const isStarting = shallowRef<boolean>(false)
+  const lastOptions = shallowRef<CustomResearchStartOptions | null>(null)
   let messageId = ''
 
   const isOpen = computed<boolean>(() => {
@@ -39,6 +40,7 @@ export function useCustomResearchSetup() {
     answers.value = null
     isClarifying.value = false
     isStarting.value = false
+    lastOptions.value = null
     messageId = ''
   }
 
@@ -115,6 +117,7 @@ export function useCustomResearchSetup() {
     }
 
     isStarting.value = true
+    lastOptions.value = options
 
     const hasStarted = await run({
       messageId,
@@ -139,6 +142,7 @@ export function useCustomResearchSetup() {
     clarification,
     answers,
     isClarifying,
+    lastOptions,
     isOpen,
     begin,
     submitAnswers,

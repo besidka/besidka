@@ -63,6 +63,12 @@
         @dismiss="voiceInput.dismissNotice"
         @choose-model="chooseVoiceModel"
       />
+      <ChatInputVoiceCallNotice
+        v-if="voiceCall.notice.value && !voiceCall.isActive.value"
+        :notice="voiceCall.notice.value"
+        @start="voiceCall.start(true)"
+        @dismiss="voiceCall.notice.value = null"
+      />
     </div>
     <span
       class="sr-only"
@@ -111,7 +117,20 @@
             @retry="retryUpload"
             @cancel-all="cancelAllUploads"
           />
-          <div class="relative">
+          <ChatInputVoiceCallBar
+            v-if="voiceCall.isActive.value"
+            :status="voiceCall.status.value"
+            :is-muted="voiceCall.isMuted.value"
+            :is-sound-blocked="voiceCall.isSoundBlocked.value"
+            :elapsed-seconds="voiceCall.elapsedSeconds.value"
+            :cost="voiceCall.cost.value"
+            :voice-name="voiceCall.voiceName.value"
+            :read-level="voiceCall.readLevel"
+            @toggle-mute="voiceCall.toggleMute"
+            @stop-answer="voiceCall.stopAnswer"
+            @end="voiceCall.end()"
+          />
+          <div v-show="!voiceCall.isActive.value" class="relative">
             <LazyChatInputCommandMirror
               v-if="mirrorRanges.length > 0"
               :textarea="textarea"
@@ -152,7 +171,10 @@
               @blur="onTextareaBlur"
             />
           </div>
-          <div class="flex items-center justify-between gap-2 p-2 pb-0">
+          <div
+            v-show="!voiceCall.isActive.value"
+            class="flex items-center justify-between gap-2 p-2 pb-0"
+          >
             <ChatInputVoiceInputRecordingBar
               v-if="voiceInput.isActive.value"
               :status="voiceInput.status.value"
@@ -192,12 +214,18 @@
             </div>
             <div
               class="flex items-center"
-              :class="isMiniMicVisible ? 'gap-3' : 'gap-2'"
+              :class="isMiniMicVisible || isVoiceCallOffered
+                ? 'gap-3'
+                : 'gap-2'"
             >
               <ChatInputVoiceInputMiniButton
                 v-if="isMiniMicVisible"
                 :label="voiceButtonLabel"
                 @start="voiceInput.start('button')"
+              />
+              <ChatInputVoiceCallStartButton
+                v-if="isVoiceCallOffered"
+                @start="startVoiceCall"
               />
               <UiButton
                 v-show="displayStop"
@@ -1088,6 +1116,30 @@ watch(voiceInput.isActive, (isActive) => {
   }
 })
 
+const voiceCall = useVoiceCall()
+
+watch(voiceCall.isActive, (isActive) => {
+  if (isActive) {
+    openChatInputPopover.value = null
+  }
+})
+
+const isVoiceCallOffered = computed<boolean>(() => {
+  return voiceCall.isAvailable.value
+    && !voiceInput.isActive.value
+    && !hasMessage.value
+    && !props.displayStop
+    && !props.isSending
+    && !props.isClarifying
+    && !props.researchJobActive
+    && !isDeepResearchModel.value
+})
+
+function startVoiceCall(): void {
+  voiceInput.dismissNotice()
+  voiceCall.start()
+}
+
 const VOICE_SEND_GUARD_MS = 600
 let voiceStoppedAt = 0
 
@@ -1663,7 +1715,7 @@ const isChatInputVisibleOnScroll = computed<boolean>(() => {
     return false
   }
 
-  if (voiceInput.isActive.value) {
+  if (voiceInput.isActive.value || voiceCall.isActive.value) {
     return true
   }
 
@@ -2248,18 +2300,18 @@ function onStopClick() {
   props.stop()
 }
 
-/**
- * Sends the composer once per press. The checks below wait for link
- * detection and the transfer consent, and a second Enter or click in that
- * time used to send the same message again after the first one had cleared
- * the field, which posted a user message with no parts (BES-566).
- */
 const hasResearchAttachment = computed<boolean>(() => {
   return files.value.length > 0
     || attachedArtifacts.value.length > 0
     || skillInvocation.invocation.value !== null
 })
 
+/**
+ * Sends the composer once per press. The checks below wait for link
+ * detection and the transfer consent, and a second Enter or click in that
+ * time used to send the same message again after the first one had cleared
+ * the field, which posted a user message with no parts (BES-566).
+ */
 async function sendMessage() {
   if (isSendingMessage.value) {
     return

@@ -104,6 +104,7 @@ describe('useCustomResearchSetup', () => {
     expect(setup.isOpen.value).toBe(false)
     await started
     expect(setup.isOpen.value).toBe(true)
+    expect(setup.lastOptions.value).toEqual(options)
     expect(mocks.clear).not.toHaveBeenCalled()
 
     await setup.start(options, run)
@@ -117,6 +118,7 @@ describe('useCustomResearchSetup', () => {
     expect(run.mock.calls[1]?.[0].messageId)
       .toBe(run.mock.calls[0]?.[0].messageId)
     expect(setup.isOpen.value).toBe(false)
+    expect(setup.lastOptions.value).toBeNull()
     expect(mocks.clear).toHaveBeenCalledOnce()
   })
 

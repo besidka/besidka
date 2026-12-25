@@ -278,7 +278,8 @@ describe('chat detail API — activeResearchJob visibility', () => {
         progress: null,
         stopRequestedAt: null,
       } as unknown as ReturnType<typeof createJob>
-      const question = createMessage({ id: 'question', role: 'user' })
+      const question = createMessage({ id: 'user-message-1', role: 'user' })
+      const nextQuestion = createMessage({ id: 'next', role: 'user' })
       const read = async (messages: unknown[]) => {
         const { db } = createDb({ chat: createChat({ messages }), latestJob })
 
@@ -291,10 +292,14 @@ describe('chat detail API — activeResearchJob visibility', () => {
 
       const unanswered = await read([question])
       const answered = await read([question, createMessage()])
+      const continued = await read([question, nextQuestion])
 
       expect(unanswered.activeResearchJob)
         .toEqual(expect.objectContaining({ status }))
+      expect(unanswered.activeResearchJob?.userMessageId)
+        .toBe('user-message-1')
       expect(answered.activeResearchJob).toBeNull()
+      expect(continued.activeResearchJob).toBeNull()
     },
   )
 

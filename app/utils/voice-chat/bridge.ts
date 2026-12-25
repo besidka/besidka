@@ -13,6 +13,12 @@ export const NEW_TURN_PAUSE_MS = 700
 /** One word during an answer is a "yes" or "uh-huh", not an interruption. */
 const INTERRUPTION_WORDS = 2
 
+/** With fewer words a match with the spoken answer can be chance. */
+const MIN_COMPARED_WORDS = 4
+
+/** The voice changes some words of the text it speaks, such as numbers. */
+const SPOKEN_ANSWER_SHARE = 0.6
+
 export interface VoiceTranscriptDelta {
   text: string
   startMs: number
@@ -27,7 +33,6 @@ export interface VoiceLocalTurn {
 export interface VoiceQuestion {
   delegationId: string
   text: string
-  offsetMs: number
 }
 
 interface UserSegment {
@@ -41,10 +46,31 @@ function cleanTranscript(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
+function listWords(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
 export function isInterruption(text: string): boolean {
   const words = text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word))
 
   return words.length >= INTERRUPTION_WORDS
+}
+
+/**
+ * True when the voice only read out the answer of the chat model. That text
+ * is already in the chat, whatever the user said meanwhile.
+ */
+export function isSpokenAnswer(reply: string, spokenText: string): boolean {
+  const words = listWords(reply)
+
+  if (words.length < MIN_COMPARED_WORDS) {
+    return false
+  }
+
+  const spokenWords = new Set(listWords(spokenText))
+  const sharedWords = words.filter(word => spokenWords.has(word))
+
+  return sharedWords.length / words.length >= SPOKEN_ANSWER_SHARE
 }
 
 export function createVoiceBridge() {
@@ -137,7 +163,7 @@ export function createVoiceBridge() {
     closedSegments = [...closedSegments, ...segments.slice(0, -1)]
     segments = []
 
-    return { delegationId: id, text, offsetMs }
+    return { delegationId: id, text }
   }
 
   /**

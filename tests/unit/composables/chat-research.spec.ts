@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { UIMessage } from 'ai'
+import { reactive } from 'vue'
 import type { ResearchJobView } from '#shared/types/research.d'
 import { useChatResearch } from '../../../app/composables/chat-research'
 
@@ -16,6 +17,7 @@ function createJob(
     startedAt: Date.now(),
     error: null,
     resultMessageId: null,
+    userMessageId: 'user-msg-1',
     answers: null,
     ...overrides,
   }
@@ -139,6 +141,7 @@ describe('useChatResearch', () => {
       startedAt: null,
       error: null,
       resultMessageId: null,
+      userMessageId: 'user-msg-1',
       answers: null,
     })
 
@@ -808,6 +811,28 @@ describe('useChatResearch', () => {
       })
       research.dispose()
     })
+
+    it.each(['cancelled', 'failed'] as const)(
+      'keeps a %s run only while its question is the last message',
+      (status) => {
+        const chatSdk = reactive(createChatSdk())
+        const research = useChatResearch({ chatSlug: 'chat-1', chatSdk })
+
+        chatSdk.messages = [{ id: 'user-msg-1', role: 'user', parts: [] }]
+        research.seedActiveResearchJob(createJob({ status: 'running' }))
+        expect(research.currentResearchJob.value?.status).toBe('running')
+
+        research.seedActiveResearchJob(createJob({ status }))
+        expect(research.currentResearchJob.value?.status).toBe(status)
+
+        chatSdk.messages = [
+          ...chatSdk.messages,
+          { id: 'user-msg-2', role: 'user', parts: [] },
+        ]
+        expect(research.currentResearchJob.value).toBeNull()
+        research.dispose()
+      },
+    )
 
     it('takes the question back when the start fails', async () => {
       const chatSdk = createChatSdk()

@@ -63,20 +63,14 @@ export function createVoiceInputAudioContext(): AudioContext {
 }
 
 /**
- * Opens the microphone and streams about 30 ms frames to `onFrame`. Every
- * track is stopped and the context closed on `stop()`, so the browser's
- * microphone indicator goes off at once and no stream is kept warm.
+ * Asks for the microphone. The caller stops the tracks and then calls
+ * `releaseVoiceAudioSession`. Shared by dictation and voice chats.
  */
-export async function startVoiceInputCapture(
-  context: AudioContext,
-  options: VoiceInputCaptureOptions,
-): Promise<VoiceInputCaptureHandle> {
+export async function openVoiceMicrophone(): Promise<MediaStream> {
   setAudioSession('play-and-record')
 
-  let stream: MediaStream
-
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
+    return await navigator.mediaDevices.getUserMedia({
       audio: {
         channelCount: 1,
         echoCancellation: true,
@@ -86,7 +80,6 @@ export async function startVoiceInputCapture(
     })
   } catch (exception) {
     setAudioSession('auto')
-    await context.close().catch(() => {})
 
     const name = exception instanceof DOMException ? exception.name : ''
 
@@ -108,6 +101,30 @@ export async function startVoiceInputCapture(
       'No microphone was found',
       'unavailable',
     )
+  }
+}
+
+export function releaseVoiceAudioSession(): void {
+  setAudioSession('auto')
+}
+
+/**
+ * Opens the microphone and streams about 30 ms frames to `onFrame`. Every
+ * track is stopped and the context closed on `stop()`, so the browser's
+ * microphone indicator goes off at once and no stream is kept warm.
+ */
+export async function startVoiceInputCapture(
+  context: AudioContext,
+  options: VoiceInputCaptureOptions,
+): Promise<VoiceInputCaptureHandle> {
+  let stream: MediaStream
+
+  try {
+    stream = await openVoiceMicrophone()
+  } catch (exception) {
+    await context.close().catch(() => {})
+
+    throw exception
   }
 
   let isStopped = false

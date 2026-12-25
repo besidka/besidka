@@ -185,7 +185,10 @@ while the run lasts. Afterwards only the report and its links stay.
 - **After a run without a report** the job stays visible while its question is
   the last message (`isVisibleResearchJob` in the chat route). Otherwise the
   page would take the question for an unanswered message and send it to the
-  model. "Dismiss" hides it for the same reason without a new reply.
+  model. "Dismiss" hides it for the same reason without a new reply. The job
+  names its question in `userMessageId`. Once another message follows, the job
+  is history (`currentResearchJob`): the page hides it, recovery works again,
+  and "Retry" never takes a newer message for the topic.
 - The saved size and search provider come back through
   `GET /api/v1/profiles/settings` (`research`).
 
@@ -234,7 +237,7 @@ reads. The cap that the start card offers is the high end, rounded up to 5
 cents, from $0.05 to $25.
 
 - The token numbers in `server/utils/research/custom/estimate.ts` are
-  assumptions about the shape of a run. Real runs correct them (BES-284).
+  assumptions about the shape of a run. The live runs below confirm them.
 - An unknown price of the model or of a search gives no price, never 0. The
   other limits still hold.
 - A segment repeats what it found in every request, so the estimate grows with
@@ -242,3 +245,29 @@ cents, from $0.05 to $25.
 - Prompt caching is left out, so the estimate is rather too high.
 - The price of a model comes from `resolveModelPricePerMillion()`, for direct
   providers and for the catalogs of all three gateways.
+
+### Live runs (BES-284)
+
+Real runs on a preview, 2026-12-24 and 2026-12-25, with the prices of that
+day. "Cost" is what the run counted itself, tokens and searches together. It
+was not compared with the bills of the providers.
+
+| Model | Search | Sources | Time | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | Exa | 193 of 200 | 3 min 24 s | $0.43 |
+| Claude Haiku 5.5 | Exa | 120 of 120 | 2 min 16 s | $0.25 |
+| Claude Haiku 5.5 | Exa | 60 of 60 | 1 min 47 s | $0.14 |
+| Claude Sonnet 5.6 | Exa | up to 60 | under 3 min | $0.76 |
+| GPT-5.4 mini | Exa | up to 60 | 1 min 17 s | $0.21 |
+| Gemini 3.5 Flash Lite | Exa | up to 60 | 34 s | $0.07 |
+| Grok 4.3 | Exa | up to 60 | 1 min 30 s | $0.23 |
+| GPT-5.4 nano, Vercel AI Gateway | Exa | up to 60 | 1 min 7 s | $0.12 |
+| Gemini 3.5 Flash Lite, OpenRouter | Brave | up to 60 | 38 s | $0.04 |
+| gpt-oss-120b, Cloudflare AI Gateway | Exa | up to 60 | 5 min 14 s | $0.21 |
+
+- Every cost was inside the estimate. The two large Haiku runs were 1% and 8%
+  above the middle of their estimates ($0.17 to $0.32 and $0.28 to $0.51).
+- The 200 source run used 36 searches, 46 page reads and 8 steps, the 120
+  source run 22, 34 and 7. No limit was passed, and no step ran twice.
+- Gemini 3.5 Flash Lite made only 7 searches and read no page, so its report is
+  thinner than the others.

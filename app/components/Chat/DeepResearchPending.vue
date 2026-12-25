@@ -112,8 +112,8 @@
             </div>
             <div
               class="
-                timeline-end my-2.5 mx-2 flex w-full min-w-0 flex-col
-                gap-0.5 text-xs
+                timeline-end my-2.5 mx-2 flex w-[calc(100%-1rem)] min-w-0
+                flex-col gap-0.5 text-xs
               "
               :class="{
                 'opacity-50': index !== recentSteps.length - 1,
