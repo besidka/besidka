@@ -10,7 +10,21 @@ export interface GithubStars {
   updatedAt: string
 }
 
+export interface CachedGithubStars extends GithubStars {
+  /**
+   * Set when these are the last good numbers, because GitHub did not give new
+   * ones: `github-<status>` or `unreachable`. For the logs only.
+   */
+  refusal?: string
+}
+
 const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
+
+const GITHUB_TIMEOUT_MS = 10_000
+
+function getLastGoodKey(repo: string): string {
+  return `landing:github-stars-last-good:${repo}.json`
+}
 
 export async function fetchGithubStars(
   repo: string = 'besidka/besidka',
@@ -31,6 +45,7 @@ export async function fetchGithubStars(
         'Accept': 'application/vnd.github+json',
         'User-Agent': 'besidka-landing-cache',
       },
+      signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     },
   )
 
@@ -40,6 +55,7 @@ export async function fetchGithubStars(
     throw createError({
       message: 'GitHub stars fetch failed',
       status: 502,
+      code: `github-${response.status}`,
       why: `GitHub API returned ${response.status}: ${bodyExcerpt}`,
       fix: 'Check repo name and GitHub API status',
     })
@@ -62,9 +78,48 @@ export async function fetchGithubStars(
   }
 }
 
+/** The cause without the text of GitHub, which holds a part of our address. */
+export function readGithubRefusal(exception: unknown): string {
+  const code = (exception as { code?: unknown } | null)?.code
+
+  return typeof code === 'string' && code.startsWith('github-')
+    ? code
+    : 'unreachable'
+}
+
+/**
+ * GitHub allows 60 requests an hour without a token for one address, and the
+ * addresses of Workers are shared with other apps, so a 403 is normal and says
+ * nothing about Besidka (BES-694). Then the last numbers that GitHub gave are
+ * the answer. It throws only when there are none yet.
+ */
+export async function loadGithubStars(
+  repo: string = 'besidka/besidka',
+): Promise<CachedGithubStars> {
+  const cache = useStorage('cache')
+  const key = getLastGoodKey(repo)
+  let stars: GithubStars
+
+  try {
+    stars = await fetchGithubStars(repo)
+  } catch (exception) {
+    const lastGood = await cache.getItem<GithubStars>(key)
+
+    if (!lastGood) {
+      throw exception
+    }
+
+    return { ...lastGood, refusal: readGithubRefusal(exception) }
+  }
+
+  await cache.setItem(key, stars)
+
+  return stars
+}
+
 export const cachedGithubStars = defineCachedFunction(
   async (_event: RequestEvent | undefined, repo: string = 'besidka/besidka') => {
-    return fetchGithubStars(repo)
+    return loadGithubStars(repo)
   },
   {
     name: 'landing-github-stars',

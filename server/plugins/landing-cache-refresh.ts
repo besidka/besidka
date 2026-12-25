@@ -3,7 +3,10 @@ import {
   cachedStats,
   LANDING_STATS_CACHE_NAME,
 } from '~~/server/utils/landing/stats'
-import { cachedGithubStars } from '~~/server/utils/landing/github-stars'
+import {
+  loadGithubStars,
+  readGithubRefusal,
+} from '~~/server/utils/landing/github-stars'
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -64,8 +67,9 @@ export async function runLandingCacheRefreshJob(
     },
   })
 
-  // Invalidate cached entries so the next call fetches fresh data rather than
-  // serving the stale SWR value from the previous warm cycle.
+  // Invalidate the cached stats so the next call fetches fresh data rather than
+  // serving the stale SWR value from the previous warm cycle. The stars stay:
+  // GitHub may refuse the new fetch, and the cache renews them every hour.
   // Key format: {group}:{name}:{getKey()}.json — accessed via the 'cache' mount
   const cache = useStorage('cache')
 
@@ -73,14 +77,11 @@ export async function runLandingCacheRefreshJob(
     cache.removeItem(
       `landing:${LANDING_STATS_CACHE_NAME}:global.json`,
     ),
-    cache.removeItem(
-      'landing:landing-github-stars:besidka/besidka.json',
-    ),
   ])
 
   const [statsResult, githubStarsResult] = await Promise.allSettled([
     cachedStats(undefined),
-    cachedGithubStars(undefined, 'besidka/besidka'),
+    loadGithubStars('besidka/besidka'),
   ])
 
   logger.set({
@@ -94,8 +95,14 @@ export async function runLandingCacheRefreshJob(
         }
         : { error: exceptionMessage(statsResult.reason) },
       githubStars: githubStarsResult.status === 'fulfilled'
-        ? { updatedAt: githubStarsResult.value.updatedAt }
-        : { error: exceptionMessage(githubStarsResult.reason) },
+        ? {
+          updatedAt: githubStarsResult.value.updatedAt,
+          refusal: githubStarsResult.value.refusal,
+        }
+        : {
+          error: exceptionMessage(githubStarsResult.reason),
+          refusal: readGithubRefusal(githubStarsResult.reason),
+        },
     },
   })
 
