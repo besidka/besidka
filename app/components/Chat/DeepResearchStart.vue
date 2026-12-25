@@ -179,9 +179,8 @@
           models.
         </li>
         <li v-if="searchProvider === 'native'">
-          The provider of the model searches the web itself and bills each
-          search to your key. A part without sources is left out of the report.
-          Pages are not read in full.
+          The provider of the model searches the web and bills each search to
+          your key. A part without sources is left out of the report.
         </li>
         <li>Do not research private individuals.</li>
       </ul>
@@ -263,7 +262,11 @@ const fieldId = useId()
 const maxFeature = useFeature('research.custom.max')
 const { research, setResearch } = useUserSetting()
 const { hasKeyForProvider } = useUserKeys()
-const { hasNativeSearch, modelRequest } = useComposerDeepResearch()
+const {
+  hasNativeSearch,
+  isNativeSearchHosted,
+  modelRequest,
+} = useComposerDeepResearch()
 const { name: modelName, iconProviderId } = useSelectedModelInfo()
 
 const estimate = shallowRef<CustomResearchEstimateResponse | null>(null)
@@ -315,7 +318,7 @@ const searchIconProviderId = computed<string>(() => {
 })
 
 const costCapNote = computed<string>(() => {
-  return searchProvider.value === 'native'
+  return searchProvider.value === 'native' && isNativeSearchHosted.value
     ? NATIVE_COST_CAP_NOTE
     : COST_CAP_NOTE
 })

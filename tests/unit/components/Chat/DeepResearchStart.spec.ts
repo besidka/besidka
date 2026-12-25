@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   isMaxActive: true,
   hasExaKey: true,
   hasNativeSearch: false,
+  isNativeSearchHosted: true,
 }))
 
 const research = shallowRef<ResearchSettings>({
@@ -51,6 +52,7 @@ mockNuxtImport('useSelectedModelInfo', () => () => ({
 }))
 mockNuxtImport('useComposerDeepResearch', () => () => ({
   hasNativeSearch: computed(() => mocks.hasNativeSearch),
+  isNativeSearchHosted: computed(() => mocks.isNativeSearchHosted),
   modelRequest: computed(() => ({
     model: 'deepseek-flash',
     ...(mocks.gateway ? { gateway: mocks.gateway } : {}),
@@ -100,6 +102,7 @@ describe('Chat/DeepResearchStart', () => {
     mocks.isMaxActive = true
     mocks.hasExaKey = true
     mocks.hasNativeSearch = false
+    mocks.isNativeSearchHosted = true
     research.value = { preset: 'standard', searchProvider: null }
   })
 
@@ -248,6 +251,21 @@ describe('Chat/DeepResearchStart', () => {
 
     expect(wrapper.emitted('start')?.[0]?.[0])
       .toMatchObject({ searchProvider: 'native' })
+  })
+
+  it('keeps the exact limit when Besidka runs each search', async () => {
+    mocks.hasExaKey = false
+    mocks.hasNativeSearch = true
+    mocks.isNativeSearchHosted = false
+    mocks.fetch.mockResolvedValue(createEstimate({
+      searchProvider: 'native',
+      availableSearchProviders: ['native'],
+    }))
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.get('[data-testid="research-start-cap-note"]').text())
+      .not.toContain('approximate')
   })
 
   it('offers the search of the model next to a saved key', async () => {

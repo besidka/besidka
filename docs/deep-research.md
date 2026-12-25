@@ -126,8 +126,9 @@ shape of the abandoned v1 attempt, see `docs/deep-research-failed-attempt.md`.
   sources, holds the budget and decides when to stop, which is what v1 could
   not do. See `docs/research-orchestrator.md`.
 - **A provider's search inside one part of such a run is allowed** (BES-714,
-  owner's request of 2026-12-25), for users without a Brave or Exa key. The app
-  still plans the parts and rejects a part that has no search or no citation.
+  BES-725, owner's requests of 2026-12-25), for users without a Brave or Exa
+  key. The app still plans the parts and rejects a part that has no search or no
+  citation.
   See `docs/custom-research.md`, "The search of the model".
 - Re-enable OpenAI only if OpenAI ships a dedicated research agent. The
   OpenAI adapter (`server/utils/research/adapters/openai.ts`) is kept for

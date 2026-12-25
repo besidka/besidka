@@ -307,3 +307,11 @@ the generation guard for over two minutes with nothing streamed.
 - Not verified against a live queued request: the 120 s and 90 s values are
   a judgment between "show the error early" and "let a busy queue start".
   Revisit them with Axiom `stage: 'stream-timeout'` events.
+
+## Deep research search (BES-725)
+
+Custom deep research calls the same Search API as the chat
+(`executeDeepSeekSearch()`) with its own size: more results, and the text of
+each page up to 2,400 characters. A time window goes into the query as the
+operator `after:YYYY-MM-DD`, because the API has no field for it. See
+[`../custom-research.md`](../custom-research.md), "The search of the model".

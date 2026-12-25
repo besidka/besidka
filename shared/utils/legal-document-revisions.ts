@@ -11,10 +11,23 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a4fe747275aeed84ca355c0810fb6f4d63c491419b80cd594d74294beb7328ba',
+    hash: 'd1830dc20742aa4cbb39efbfcede51f0e8990f8c130ca92b863ba546b5cbc0a4',
     classification: 'material',
     noticeId: '2026-12-deep-research',
-    note: 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
+    note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
+      + '2026-12-25): the search of the model\'s own provider, until now only '
+      + 'Anthropic, now also OpenAI, Google, xAI, DeepSeek, Moonshot AI and '
+      + 'Qwen on the user\'s own key. The section says who runs the '
+      + 'searches, what comes back, that the links of Google lead through '
+      + 'Google, and that TypeSafe AI also screens the results of DeepSeek '
+      + 'and Moonshot AI, which come through Besidka. Judged MINOR (the '
+      + 'recipient is the provider the user picked for the run, no new '
+      + 'purpose, basis, country or retention). The text of the notice '
+      + '2026-12-deep-research now names it; its dates are unchanged, no '
+      + 'email, no consent version bump. The owner asked for it on '
+      + '2026-12-25; the wording rests on the standing approval of '
+      + '2026-12-24. '
+      + 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
       + 'is unchanged. The notice 2026-12-deep-research (banner and change '
       + 'history, no email) announces the sections below. The owner asked to '
       + 'open the feature on 2026-12-25; the wording rests on the standing '
@@ -264,10 +277,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: 'd6bdbabe200a9f080c417a207497cd0098c3f7f7093996366eac57bc7436c594',
+    hash: '9581a837d825a9e423e92ffe78c574e50df5626a543d7a52e3d1e04b0b2aa6dc',
     classification: 'material',
     noticeId: '2026-12-deep-research',
-    note: 'Deep research opens to everyone (BES-503, 2026-12-25): the text '
+    note: 'Deep research with the search of every direct provider (BES-725, '
+      + '2026-12-25): the provider of the model bills its searches, and the '
+      + 'cost limit is approximate for five of them; judged minor. '
+      + 'Deep research opens to everyone (BES-503, 2026-12-25): the text '
       + 'is unchanged; the notice 2026-12-deep-research announces it. '
       + 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
       + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '

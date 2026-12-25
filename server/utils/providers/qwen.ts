@@ -3,6 +3,7 @@ import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { Tools } from '#shared/types/chats.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { FormattedTools } from '~~/server/types/tools.d'
+import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   resolveReasoningLevelForModel,
@@ -12,6 +13,51 @@ import {
 const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
 const LEVELS_MODEL_TITLE_REASONING = 'minimal'
+
+async function readQwenApiKey(userId: number): Promise<string> {
+  const data = await useDb().query.keys.findFirst({
+    where: { userId, provider: 'qwen' },
+    columns: { apiKey: true },
+  })
+
+  if (!data?.apiKey) {
+    throw createError({
+      message: 'Qwen API key not found. Please set it up in the settings.',
+      status: 401,
+    })
+  }
+
+  return await useDecryptText(data.apiKey)
+}
+
+/**
+ * The same model through DashScope's Responses API. Only there a web search
+ * returns the addresses that it found, which custom deep research needs. The
+ * chat stays on chat completions, see `useQwen()`. The API copies the one of
+ * OpenAI, so the OpenAI package speaks to it: its options go under `openai`.
+ * Nothing is stored at Alibaba, and thinking is off, as for every model that
+ * researches.
+ * @see https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses
+ */
+export async function useQwenResponses(userId: number, modelId: string) {
+  const qwen = createOpenAI({
+    name: 'qwen',
+    apiKey: await readQwenApiKey(userId),
+    baseURL: QWEN_BASE_URL,
+  })
+
+  return {
+    instance: qwen.responses(modelId),
+    providerOptions: {
+      openai: {
+        store: false,
+        forceReasoning: true,
+        reasoningEffort: REASONING_EFFORT_DISABLED,
+        systemMessageMode: 'system',
+      },
+    },
+  }
+}
 
 /**
  * Alibaba's dedicated `qwen-ai-provider` package pins `zod@^3`, which
@@ -48,26 +94,9 @@ export async function useQwen(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'qwen',
-    },
-    columns: {
-      apiKey: true,
-    },
-  })
-
-  if (!data?.apiKey) {
-    throw createError({
-      message: 'Qwen API key not found. Please set it up in the settings.',
-      status: 401,
-    })
-  }
-
   const qwen = createOpenAICompatible({
     name: 'qwen',
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await readQwenApiKey(parseInt(userId)),
     baseURL: QWEN_BASE_URL,
   })
   const { model: modelData } = getModel(model)

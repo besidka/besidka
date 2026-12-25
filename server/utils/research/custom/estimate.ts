@@ -21,6 +21,10 @@ import {
 import {
   RESEARCH_WRITING_THRESHOLD,
 } from '~~/server/utils/research/custom/budget'
+import {
+  getNativeSearchCostUsd,
+  type NativeSearchPrice,
+} from '~~/server/utils/research/custom/native-price'
 
 const TOKENS_PER_MILLION = 1_000_000
 
@@ -39,11 +43,11 @@ const PRIOR_NOTES_TOKENS = 4000
 /** What the provider's own search puts into the context of the model. */
 const NATIVE_SEARCH_TOKENS = 7000
 
-/** The results of one search, with the extracts of their pages. */
+/** The results of one search that Besidka runs, with their extracts. */
 const SEARCH_RESULT_TOKENS: Record<ResearchSearchProvider, number> = {
   exa: 3000,
   brave: 6000,
-  native: NATIVE_SEARCH_TOKENS,
+  native: 5000,
 }
 
 const PAGE_TOKENS = 2000
@@ -75,11 +79,13 @@ type EstimateEnd = 'low' | 'high'
 export interface EstimateResearchCostInput {
   caps: ResearchBudgetCaps
   searchProvider: ResearchSearchProvider
+  /** The searches run inside the answers of the model. */
+  isHostedSearch: boolean
   searchLevel?: ExaSearchLevel | null
   rates: ExternalSearchRates
   pageReadUsd: number | undefined
-  /** The price of the provider's own search, `null` when it is unknown. */
-  nativeSearchUsd: number | null
+  /** The price of the search of the model's provider. */
+  nativeSearchPrice: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
   tokenFamily: KnowledgeTokenFamily
@@ -113,10 +119,12 @@ function estimateNativeSegmentInputTokens(
 function estimateNativeSegmentUsd(input: {
   searches: number
   briefTokens: number
-  perSearchUsd: number | null
+  price: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion
 }): number {
-  return input.searches * (input.perSearchUsd ?? 0) + getTokenCostUsd({
+  const searchUsd = getNativeSearchCostUsd(input.price, input.searches) ?? 0
+
+  return searchUsd + getTokenCostUsd({
     input: estimateNativeSegmentInputTokens(
       input.searches,
       input.briefTokens,
@@ -132,12 +140,12 @@ function estimateNativeSegmentUsd(input: {
 export function getAffordableNativeSearches(input: {
   /** `null` when the run has no cost cap. */
   shareUsd: number | null
-  perSearchUsd: number | null
+  price: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   briefTokens: number
   limit: number
 }): number {
-  const { briefTokens, perSearchUsd, pricePerMillion, shareUsd } = input
+  const { briefTokens, price, pricePerMillion, shareUsd } = input
   let searches = Math.max(input.limit, 1)
 
   if (shareUsd === null || !pricePerMillion) {
@@ -148,7 +156,7 @@ export function getAffordableNativeSearches(input: {
     return estimateNativeSegmentUsd({
       searches,
       briefTokens,
-      perSearchUsd,
+      price,
       pricePerMillion: pricePerMillion!,
     })
   }
@@ -165,14 +173,14 @@ export function getAffordableNativeSearches(input: {
  * carries half of the evidence.
  */
 function estimateResearchInputTokens(
-  caps: ResearchBudgetCaps,
-  searchProvider: ResearchSearchProvider,
+  input: EstimateResearchCostInput,
   briefTokens: number,
   end: EstimateEnd,
 ): number {
+  const { caps, isHostedSearch, searchProvider } = input
   const share = end === 'low' ? LOW_SHARE_OF_CAPS : 1
 
-  if (searchProvider === 'native') {
+  if (isHostedSearch) {
     return caps.segments * estimateNativeSegmentInputTokens(
       Math.ceil(share * caps.searchCalls / caps.segments),
       briefTokens,
@@ -205,13 +213,8 @@ function estimateTokens(
   briefTokens: number,
   end: EstimateEnd,
 ): { input: number, output: number } {
-  const { caps, searchProvider } = input
-  const researchInput = estimateResearchInputTokens(
-    caps,
-    searchProvider,
-    briefTokens,
-    end,
-  )
+  const { caps } = input
+  const researchInput = estimateResearchInputTokens(input, briefTokens, end)
 
   return {
     input: PLAN_INPUT_TOKENS
@@ -233,13 +236,20 @@ function getTokenCostUsd(
 }
 
 function getSearchCostUsd(input: EstimateResearchCostInput): number | null {
-  const { caps, rates, searchProvider } = input
+  const { caps, nativeSearchPrice, rates, searchProvider } = input
+
+  if (searchProvider === 'native' && nativeSearchPrice.unit === 'answer') {
+    return nativeSearchPrice.usd === null
+      ? null
+      : caps.segments * nativeSearchPrice.usd
+  }
+
   const perSearchUsd = {
     brave: rates.bravePerSearchUsd,
     exa: rates.exaPerSearchUsdByLevel[
       input.searchLevel ?? DEFAULT_EXA_SEARCH_LEVEL
     ],
-    native: input.nativeSearchUsd,
+    native: nativeSearchPrice.usd,
   }[searchProvider] ?? null
 
   if (perSearchUsd === null) {
@@ -317,13 +327,13 @@ export function estimateResearchWritingReserveUsd(
  * the searches, so a segment cannot start for less.
  */
 export function estimateNativeFirstRoundUsd(input: {
-  perSearchUsd: number | null
+  price: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
   tokenFamily: KnowledgeTokenFamily
   parallelSegments: number
 }): number {
-  const { parallelSegments, perSearchUsd, pricePerMillion } = input
+  const { parallelSegments, price, pricePerMillion } = input
 
   if (!pricePerMillion) {
     return 0
@@ -333,7 +343,7 @@ export function estimateNativeFirstRoundUsd(input: {
     * estimateNativeSegmentUsd({
       searches: 1,
       briefTokens: estimateMemoryTokens(input.brief, input.tokenFamily),
-      perSearchUsd,
+      price,
       pricePerMillion,
     })
 }

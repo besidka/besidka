@@ -194,7 +194,6 @@ export function createMockResearchSearchClient(
       const path = encodeURIComponent(query)
 
       return {
-        provider,
         costUsd: 0,
         results: Array.from({ length: resultCount }, (_value, index) => {
           return {
@@ -205,7 +204,7 @@ export function createMockResearchSearchClient(
         }),
       }
     },
-    readPage: provider === 'brave'
+    readPage: provider !== 'exa'
       ? null
       : async ({ title, url }) => {
         await wait()

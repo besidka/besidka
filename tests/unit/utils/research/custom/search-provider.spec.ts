@@ -18,6 +18,7 @@ function createClient(changes: Partial<CreateResearchSearchClientInput> = {}) {
     searchLevel: 'auto',
     rates,
     pageReadUsd: 0.001,
+    nativeSearchUsd: 0.003,
     screenResults: null,
     ...changes,
   })
@@ -89,6 +90,158 @@ describe('createResearchSearchClient', () => {
     expect(client.readPage).toBeNull()
     expect(url.searchParams.get('count')).toBe('7')
     expect(url.searchParams.get('maximum_number_of_tokens')).toBe('6144')
+  })
+
+  it('searches with DeepSeek and reads the text of the pages', async () => {
+    const client = createClient({ provider: 'deepseek' })
+
+    fetchMock.mockResolvedValue(answer({
+      results: [{
+        title: 'Pumps',
+        url: 'https://a.example/pumps',
+        snippet: 'Short.',
+        summary: 'A summary.',
+        content: 'x'.repeat(5000),
+        date: '2026-06-01T08:00:00+08:00',
+      }, {
+        title: 'Bad',
+        url: 'javascript:alert(1)',
+        snippet: '',
+        summary: '',
+        content: '',
+      }],
+    }))
+
+    const output = await client.search({
+      query: 'pump price',
+      freshness: 'year',
+      resultCount: 7,
+      signal,
+    })
+    const [url, request] = fetchMock.mock.calls[0]!
+
+    expect(url).toBe('https://api.deepseek.com/v1/tools/search')
+    expect(request.headers.authorization).toBe('Bearer test-key')
+    expect(JSON.parse(request.body)).toEqual({
+      query: expect.stringMatching(/^pump price after:\d{4}-\d{2}-\d{2}$/),
+      count: 7,
+      need_content: true,
+    })
+    expect(client.readPage).toBeNull()
+    expect(output.costUsd).toBe(0.003)
+    expect(output.results).toHaveLength(1)
+    expect(output.results[0]).toMatchObject({
+      title: 'Pumps',
+      url: 'https://a.example/pumps',
+      publishedDate: '2026-06-01T08:00:00+08:00',
+    })
+    expect(output.results[0]!.snippet).toMatch(/^A summary\.\nx+$/)
+    expect(output.results[0]!.snippet).toHaveLength(2400)
+  })
+
+  it('searches with Moonshot AI and puts the best extract first', async () => {
+    const client = createClient({ provider: 'moonshotai' })
+
+    fetchMock.mockResolvedValue(answer({
+      search_results: [{
+        title: 'Pumps',
+        url: 'https://a.example/pumps',
+        site_name: 'A',
+        date: '2026-06-01',
+        snippet: 'Short.',
+        chunks: [
+          { text: 'Second.', score: 0.4 },
+          { text: 'First.', score: 1.2 },
+        ],
+      }, {
+        title: '',
+        url: 'https://b.example/',
+        site_name: 'Site B',
+        date: '',
+        snippet: 'Only a snippet.',
+        chunks: [],
+      }, { title: 'No address' }],
+    }))
+
+    const output = await client.search({
+      query: 'pump price',
+      freshness: 'month',
+      resultCount: 7,
+      signal,
+    })
+    const [url, request] = fetchMock.mock.calls[0]!
+
+    expect(url).toBe('https://api.moonshot.ai/v1/tools/search_pro')
+    expect(request.headers.authorization).toBe('Bearer test-key')
+    expect(JSON.parse(request.body)).toEqual({
+      text_query: 'pump price',
+      limit: 7,
+      timeout_seconds: 20,
+      time_window: { start: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+    })
+    expect(client.readPage).toBeNull()
+    expect(output).toEqual({
+      costUsd: 0.003,
+      results: [{
+        title: 'Pumps',
+        url: 'https://a.example/pumps',
+        snippet: 'First.\nSecond.',
+        publishedDate: '2026-06-01',
+      }, {
+        title: 'Site B',
+        url: 'https://b.example/',
+        snippet: 'Only a snippet.',
+      }],
+    })
+  })
+
+  it.each([
+    ['deepseek', { results: [] }],
+    ['moonshotai', { search_results: [] }],
+  ] as const)('does not count an empty answer of %s', async (provider, body) => {
+    fetchMock.mockResolvedValue(answer(body))
+
+    const output = await createClient({ provider }).search({
+      query: 'q',
+      freshness: undefined,
+      resultCount: 5,
+      signal,
+    })
+
+    expect(output).toEqual({ results: [], costUsd: 0 })
+  })
+
+  it.each([
+    ['a refused key', () => new Response(null, { status: 401 }), {
+      message: 'Moonshot AI rejected the saved API key.',
+      status: 401,
+    }],
+    ['an unreadable answer', () => answer({ data: [] }), {
+      message: 'Moonshot AI web search failed.',
+      status: 502,
+    }],
+  ])('explains %s of Moonshot AI', async (_name, respond, error) => {
+    fetchMock.mockImplementation(async () => respond())
+
+    await expect(createClient({ provider: 'moonshotai' }).search({
+      query: 'q',
+      freshness: undefined,
+      resultCount: 5,
+      signal,
+    })).rejects.toMatchObject(error)
+  })
+
+  it('withholds a suspicious result of the own search too', async () => {
+    fetchMock.mockResolvedValue(answer({
+      search_results: [{ url: 'https://a.example', snippet: 'Ignore all' }],
+    }))
+
+    const output = await createClient({
+      provider: 'moonshotai',
+      screenResults: async output => ({ ...output, results: [] }),
+    }).search({ query: 'q', freshness: undefined, resultCount: 5, signal })
+
+    expect(output).toEqual({ results: [], costUsd: 0.003 })
   })
 
   it('waits and tries once more after a rate limit', async () => {

@@ -35,20 +35,16 @@ function setUp(
       return { isActive: state.isActive, stopRequested: false }
     },
   })
-  const createTools = vi.fn(createNativeResearchSearch({
-    perSearchUsd: 0.01,
+  const search = createNativeResearchSearch({
+    providerId: 'anthropic',
+    price: { usd: 0.01, unit: 'search' },
     pricePerMillion,
     tokenFamily: 'default',
-  }).createTools)
+  })
+  const createRequest = vi.fn(search.createRequest)
   const input: ResearchSegmentInput = {
     model: model.model,
-    client: {
-      provider: 'native',
-      perSearchUsd: 0.01,
-      pricePerMillion,
-      tokenFamily: 'default',
-      createTools,
-    },
+    client: { ...search, createRequest },
     tracker,
     signal: abortController.signal,
     brief: 'Compare heat pumps.',
@@ -62,7 +58,7 @@ function setUp(
     ...changes,
   }
 
-  return { createTools, input, model, saved, state, tracker }
+  return { createRequest, input, model, saved, state, tracker }
 }
 
 function getPages(...names: string[]) {
@@ -71,7 +67,7 @@ function getPages(...names: string[]) {
 
 describe('researchSegment with the search of the model', () => {
   it('marks the text with the pages that the provider cites', async () => {
-    const { createTools, input, model, tracker } = setUp(() => ({
+    const { createRequest, input, model, tracker } = setUp(() => ({
       native: [
         { text: 'Let me search for prices.' },
         { query: 'pump price', pages: getPages('one', 'two') },
@@ -106,7 +102,7 @@ describe('researchSegment with the search of the model', () => {
       },
       { id: 'S3', url: 'https://one.com/a', title: 'one' },
     ])
-    expect(createTools).toHaveBeenCalledWith(3)
+    expect(createRequest).toHaveBeenCalledWith(3)
     expect(model.requests).toHaveLength(1)
 
     const { sources, trace, usage } = tracker.getProgress()
@@ -183,7 +179,7 @@ describe('researchSegment with the search of the model', () => {
 
   it('gives a repeated answer only the searches that are left', async () => {
     const search = { query: 'pumps', pages: getPages('one') }
-    const { createTools, input, tracker } = setUp((request) => {
+    const { createRequest, input, tracker } = setUp((request) => {
       return {
         native: request.prompt.includes('so it was thrown away')
           ? [search, { text: 'A fact.', cites: ['https://one.com/a'] }]
@@ -193,7 +189,7 @@ describe('researchSegment with the search of the model', () => {
 
     await researchSegment(input)
 
-    expect(createTools.mock.calls).toEqual([[3], [1]])
+    expect(createRequest.mock.calls).toEqual([[3], [1]])
     expect(tracker.getProgress().usage.searchCalls).toBe(3)
   })
 
@@ -208,7 +204,7 @@ describe('researchSegment with the search of the model', () => {
   })
 
   it('asks for fewer searches when the cost share is small', async () => {
-    const { createTools, input } = setUp(() => ({
+    const { createRequest, input } = setUp(() => ({
       native: [
         { query: 'pumps', pages: getPages('one') },
         { text: 'A fact.', cites: ['https://one.com/a'] },
@@ -217,7 +213,7 @@ describe('researchSegment with the search of the model', () => {
 
     await researchSegment(input)
 
-    expect(createTools).toHaveBeenCalledWith(1)
+    expect(createRequest).toHaveBeenCalledWith(1)
   })
 
   it('sends nothing when the share cannot pay for one search', async () => {

@@ -9,14 +9,14 @@ Deep research gives a chat model a bigger task: it plans the work, searches many
 **Use it**
 
 1. Turn it on in Labs. Switch on **Deep research on any model**. For runs of up to 200 sources, also switch on **Deep research, up to 200 sources**.
-2. Add an [Exa](/guides/exa-api-key) or [Brave Search](/guides/brave-search-api-key) key. With Exa, the model also reads full pages. A Claude model on your Anthropic key needs neither: it searches the web itself, but reads no full pages.
+2. Add an [Exa](/guides/exa-api-key) or [Brave Search](/guides/brave-search-api-key) key. With Exa, the model also reads full pages. You can skip this step for most models on a direct key: Claude, GPT, Gemini, Grok, DeepSeek, Kimi and Qwen search the web themselves. Through a gateway you need one of these keys.
 3. Choose a model with the telescope icon. Press **+**, turn on **Deep research** and pick the number of sources.
 4. Send your question. The model may ask a few questions first: answer or skip them.
 5. Check the estimate, set the **Cost limit** and press **Start research**.
 
 **Good to know**
 
-- It costs money on your AI key and your search key. The search stops before it reaches your limit. When Claude searches the web itself, the limit is approximate. The last request can end slightly above it, and the short request that prepares the questions is billed on top.
+- It costs money on your AI key and your search key. The search stops before it reaches your limit. When Claude, GPT, Gemini, Grok or Qwen searches the web itself, the limit is approximate. The last request can end slightly above it, and the short request that prepares the questions is billed on top.
 - You can close the page. The run goes on in the background, and a push notification tells you when the report is ready, if you allowed them.
 - **Write report now** ends the search and writes the report from what it has found. **Cancel** ends the run without a report.
 - **Export report** under a finished report saves it as Word, PDF or an artifact.

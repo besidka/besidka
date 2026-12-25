@@ -79,8 +79,9 @@ describe('useComposerDeepResearch', () => {
     expect(useComposerDeepResearch().isOffered.value).toBe(false)
   })
 
-  it('needs a key of a search provider', () => {
+  it('needs a search key for a model without its own search', () => {
     state.keys = []
+    selection.value = { source: 'direct', modelId: 'qwen3.6-27b' }
 
     const deepResearch = useComposerDeepResearch()
 
@@ -88,24 +89,34 @@ describe('useComposerDeepResearch', () => {
 
     expect(deepResearch.hasSearch.value).toBe(false)
     expect(deepResearch.blockedReason.value)
-      .toBe('Needs an Exa or Brave Search key, or Claude on an Anthropic key')
+      .toBe('This model needs an Exa or Brave Search key')
     expect(deepResearch.isOn.value).toBe(false)
   })
 
-  it('needs no search key for a Claude model on its own key', () => {
+  it.each([
+    ['claude-haiku-5-5', true],
+    ['gpt-5.4-mini', true],
+    ['deepseek-flash', false],
+  ])('needs no search key for %s on its own key', (modelId, isHosted) => {
     state.keys = []
-    selection.value = { source: 'direct', modelId: 'claude-haiku-5-5' }
+    selection.value = { source: 'direct', modelId }
 
     const deepResearch = useComposerDeepResearch()
 
     expect(deepResearch.hasNativeSearch.value).toBe(true)
+    expect(deepResearch.isNativeSearchHosted.value).toBe(isHosted)
     expect(deepResearch.blockedReason.value).toBe('')
+  })
 
+  it('needs a search key for the same model through a gateway', () => {
+    state.keys = []
     selection.value = {
       source: 'gateway',
       gatewayId: 'openrouter',
       modelId: 'anthropic/claude-haiku-5.5',
     }
+
+    const deepResearch = useComposerDeepResearch()
 
     expect(deepResearch.hasNativeSearch.value).toBe(false)
     expect(deepResearch.blockedReason.value).not.toBe('')

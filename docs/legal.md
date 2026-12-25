@@ -1556,6 +1556,31 @@ gave standing approval for the legal text of this work (2026-12-24).
 - **The notice of the release** (BES-503) has to name this search too.
 - **Records.** Art. 30 row 5a, DPIA 3.20.
 
+## 2026-12-25 Deep research with the search of every direct provider (BES-725): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner asked for the change under the
+same notice and gave standing approval for its legal text (2026-12-24).
+
+- **Text.** The Privacy Policy names two ways. Anthropic, OpenAI, Google, xAI and
+  Qwen search inside the answer of the model: Besidka gets queries and addresses
+  back, cannot screen the results, and the cost limit is approximate. DeepSeek
+  and Moonshot AI have a separate search service: the server sends each query and
+  gets extracts back, as with Brave or Exa, and TypeSafe AI screens them when the
+  user left that check on. The Terms say who bills and where the limit is
+  approximate.
+- **Minor.** The queries go to the provider that the user picked for the run. It
+  gets the same request, results and notes anyway, so there is no new recipient,
+  purpose, basis, country or retention. The transfer consent for DeepSeek and
+  Qwen gates the start as before.
+- **The notice `2026-12-deep-research`** says "the built-in search of the model's
+  provider" instead of naming Claude and Anthropic. Its dates do not change, and
+  no email goes out. `CURRENT_CONSENT_VERSION` is unchanged.
+- **Google's terms.** Grounding with Google Search asks an app to show Google's
+  Search Suggestions with a grounded answer. Besidka does not, in a chat or in a
+  report. A known gap, told to the owner on 2026-12-25. Besidka does not open
+  Google's redirect links and keeps no interim results after the run.
+- **Records.** Art. 30 row 5a, DPIA 3.20.
+
 ## 2026-12-25 Log lines of deep research (BES-718): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner asked for the metrics and gave

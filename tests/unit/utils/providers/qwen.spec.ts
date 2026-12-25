@@ -1,6 +1,11 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { streamText } from 'ai'
 import qwenProvider from '../../../../providers/qwen'
+import {
+  createProviderFetch,
+  toResponsesEvents,
+} from '../../../setup/helpers/research-providers'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -580,4 +585,43 @@ describe('useQwen effort-level reasoning wiring', () => {
       expect(result.providerOptions).toEqual({})
       expect(result.reasoning).toBeUndefined()
     })
+})
+
+describe('useQwenResponses', () => {
+  it('asks the Responses API to store nothing and not to think', async () => {
+    vi.resetModules()
+    stubKeyLookup()
+
+    const { useQwenResponses } = await import(
+      '../../../../server/utils/providers/qwen'
+    )
+    const { instance, providerOptions } = await useQwenResponses(1, 'qwen4-max')
+    const { fetch, requests } = createProviderFetch(
+      toResponsesEvents('qwen4-max', [{ text: 'Hello.' }]),
+    )
+
+    vi.stubGlobal('fetch', fetch)
+
+    const text = await streamText({
+      model: instance,
+      providerOptions,
+      instructions: 'Be short.',
+      prompt: 'Hi',
+    }).text
+
+    vi.unstubAllGlobals()
+
+    expect(text).toBe('Hello.')
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({
+      url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/responses',
+      authorization: 'Bearer decrypted-key',
+      body: {
+        model: 'qwen4-max',
+        store: false,
+        reasoning: { effort: 'none' },
+        input: [{ role: 'system' }, { role: 'user' }],
+      },
+    })
+  })
 })

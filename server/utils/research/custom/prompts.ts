@@ -94,8 +94,17 @@ export function buildSegmentInstructions(input: {
 /** For a model whose provider searches and cites inside the answer. */
 export function buildNativeSegmentInstructions(input: {
   searchCalls: number
+  /** The marks come from the links that the model writes. */
+  citesWithLinks: boolean
   now: number
 }): string {
+  const linkRule = input.citesWithLinks
+    ? 'Put a Markdown link to the page right after every claim, like '
+    + '[example.com](https://example.com/page). Copy each address exactly '
+    + 'from the search results, never write one from memory, and add no list '
+    + 'of sources at the end.'
+    : 'Write no web addresses and no list of sources.'
+
   return [
     'You research one part of a larger report. Find facts, numbers, dates and '
     + 'positions that answer the questions of your part.',
@@ -113,8 +122,7 @@ export function buildNativeSegmentInstructions(input: {
     + 'points, in the language of the brief. Every bullet point must rest on '
     + 'the search results and cite them. Leave out what you only remember. '
     + 'Write facts in your own words, with exact numbers and dates. Say where '
-    + 'sources disagree and what you could not find. Write no web addresses '
-    + 'and no list of sources.',
+    + `sources disagree and what you could not find. ${linkRule}`,
     getToday(input.now),
   ].join('\n')
 }
