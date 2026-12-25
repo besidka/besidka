@@ -1536,6 +1536,50 @@ Engineer-drafted, not lawyer-reviewed. Pre-check:
 - **Records.** Art. 30 row 5a, DPIA 3.20 with its risk rows and residual item,
   breach runbook 2.2.
 
+## 2026-12-25 Voice chats (BES-702): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner gave standing approval for
+the legal changes that voice chats need (2026-12-24).
+
+- **Text before release.** The Privacy Policy section "Voice chats" and the
+  Terms go live while the `voice-chat` flag is `internal`. The section says
+  that voice chats open to accounts step by step.
+- **What is new compared with voice input.** The sound goes from the browser
+  straight to OpenAI, so OpenAI sees the IP address and Besidka never holds
+  the sound. The microphone stays open for the whole call. OpenAI also gets
+  text of the chat (the last messages, the answers to read aloud and the rest
+  of an answer the user interrupts), also when the chat model is of another
+  provider. Besidka keeps a record of each call (`voice_calls`).
+- **Google data.** A chat that holds Google data may start a voice chat,
+  because OpenAI is on the allowed list. OpenAI then gets text made from that
+  data, also when it is not the provider of the chat. "Where Google data
+  goes", Limited Use and Transfers in the Privacy Policy name it.
+- **A call without a chat** (started on the new chat page and ended before the
+  first question) keeps `chat_id` null, so its record stays until the account
+  is deleted. The retention table says so.
+- **Not Art. 9 biometric data**, for the reasons of voice input above.
+- **Basis.** Contract, Art. 6(1)(b), at the user's request each time, after a
+  first-use notice that the start route checks. Special categories: the chat
+  consent `2026-11-a`, because it names the AI providers whose keys the user
+  adds. `CURRENT_CONSENT_VERSION` stays unchanged. OpenAI needs no transfer
+  consent.
+- **Provider facts**, read on 2026-12-25 in OpenAI's "Your data" page: no
+  training on API data unless the account opts in; `/v1/live/sessions` has abuse-monitoring logs of 30
+  days and application state only for a stored session. Besidka sends
+  `store: false`.
+- **Classification (WP260).** Material once users can open the feature. No
+  user can open it now, so the text ships without a `LEGAL_NOTICES` entry.
+  **The change that opens the flag must add the notice** (banner and
+  change history, no email) with dates by "How to add a notice" and this text:
+  - "Voice chats. You can now talk with the assistant out loud with your own
+    OpenAI key. See the Privacy Policy."
+  - "Your voice goes straight from your browser to OpenAI, together with the
+    last messages of the chat and the answers during the voice chat, also when
+    your chat model is of another provider. Besidka never receives the sound."
+  - "The microphone stays open until you mute it or end the voice chat, so it
+    can pick up people near you. Your voice is never used to identify you."
+- **Records.** Art. 30 row 4b, DPIA section 3.21 and risks 131 and 132.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a
