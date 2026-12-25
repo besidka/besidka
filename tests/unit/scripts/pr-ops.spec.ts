@@ -121,10 +121,10 @@ describe('assertOwnerRules', () => {
   }
 
   it.each([
-    ['shared/utils/legal-notices.ts', '+// comment'],
+    ['shared/utils/legal-notices.ts', '+legal_notice_approvals'],
     [
       'server/utils/legal/consent.ts',
-      '+export const CURRENT_CONSENT_VERSION = \'2027\'',
+      '+CURRENT_CONSENT_VERSION = BASELINE_APPROVED_CONSENT_VERSION',
     ],
     ['wrangler.jsonc', '+"NUXT_LEGAL_NOTICE_SWEEP_ENABLED": "true"'],
     ['wrangler.jsonc', '-"NUXT_FEATURES_ROLLOUT_ENABLED": "false"'],
@@ -137,7 +137,7 @@ describe('assertOwnerRules', () => {
     [migration, '+INSERT INTO legal_notice_approvals VALUES (1);'],
   ])('leaves %s to the owner', (path, line) => {
     expect(() => check(createDiff(path, line), { isApproved: true }))
-      .toThrow('Only the owner merges a legal')
+      .toThrow('Only the owner merges a change of the legal approvals')
   })
 
   it('accepts documentation and tests about the same names', () => {
@@ -166,8 +166,26 @@ describe('assertOwnerRules', () => {
     })).toThrow('drops or rebuilds')
   })
 
+  it('refuses an approved notice next to a switch or a dropped table', () => {
+    const notice = createDiff('shared/utils/legal-notices.ts', '+x')
+    const emails = createDiff('wrangler.jsonc', '+legalNoticeSweepEnabled')
+    const drop = createDiff(migration, '+DROP TABLE users;')
+
+    expect(() => check(`${notice}\n${emails}`, { isApproved: true }))
+      .toThrow('Only the owner merges')
+    expect(() => check(`${notice}\n${drop}`, {
+      isApproved: true,
+      sql: 'DROP TABLE users;',
+    })).toThrow('drops or rebuilds')
+  })
+
   it.each([
     [migration, '+ALTER TABLE `files` ADD `kind` text;'],
+    ['shared/utils/legal-notices.ts', '+    summary: [\'New sentence\'],'],
+    [
+      'server/utils/legal/consent.ts',
+      '+export const CURRENT_CONSENT_VERSION = \'2027\'',
+    ],
     ['content/legal/privacy-policy.md', '+New sentence'],
     ['wrangler.jsonc', '+"migrations_dir": "elsewhere"'],
   ])('needs the approval of the owner for %s', (path, line) => {

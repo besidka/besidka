@@ -9,6 +9,7 @@ export const PUSH_SUBSCRIPTION_TTL_DAYS = 60
 
 const PUSH_SUBSCRIPTION_SWEEP_CRON = '0 * * * *'
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
+const PUSH_NOTICE_MAX_AGE_MS = 60 * 1000
 
 interface ScheduledControllerLike {
   cron: string
@@ -37,6 +38,10 @@ export default defineNitroPlugin((nitroApp) => {
   })
 })
 
+/**
+ * Deletes subscriptions that nobody opened for 60 days, and the held notices
+ * that a stopped Worker never took back (server/utils/push-notices.ts).
+ */
 export async function runPushSubscriptionSweepJob(
   input: RunPushSubscriptionSweepJobInput,
 ): Promise<void> {
@@ -74,10 +79,18 @@ export async function runPushSubscriptionSweepJob(
       ))
       .returning({ id: schema.pushSubscriptions.id })
 
+    const deletedNotices = await db.delete(schema.pushNotices)
+      .where(lt(
+        schema.pushNotices.createdAt,
+        new Date(input.controller.scheduledTime - PUSH_NOTICE_MAX_AGE_MS),
+      ))
+      .returning({ id: schema.pushNotices.id })
+
     logger.set({
       attributes: {
         pushSweep: {
           deleted: deletedRows.length,
+          deletedNotices: deletedNotices.length,
         },
       },
     })

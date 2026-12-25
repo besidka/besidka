@@ -1135,6 +1135,7 @@ describe('chat stream message ids', () => {
       expect.anything(),
       expect.anything(),
       'https://pr-304-besidka.chernenko.workers.dev',
+      { skipActiveDevices: true },
     )
   })
 

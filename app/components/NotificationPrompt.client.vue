@@ -32,4 +32,6 @@
 <script setup lang="ts">
 const { mounted, visible } = useAnimateAppear()
 const { isVisible, dismiss, enable } = useNotificationPrompt()
+
+usePushPresence()
 </script>

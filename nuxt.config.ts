@@ -799,6 +799,7 @@ export default defineNuxtConfig({
   modules,
   evlog: {
     redact: true,
+    exclude: ['/api/v1/push/presence'],
     sampling: {
       keep: [
         { status: 400 },

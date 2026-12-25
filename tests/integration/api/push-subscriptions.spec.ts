@@ -9,12 +9,28 @@ import {
 
 const mocks = vi.hoisted(() => ({
   loggerSet: vi.fn(),
+  takePushNotices: vi.fn(),
+  shipWideEventToAxiom: vi.fn(async () => undefined),
+}))
+
+vi.mock('~~/server/utils/push-notices', () => ({
+  holdPushNotice: vi.fn(),
+  takeBackPushNotice: vi.fn(),
+  takePushNotices: mocks.takePushNotices,
+}))
+
+vi.mock('~~/server/utils/evlog-drains', () => ({
+  shipWideEventToAxiom: mocks.shipWideEventToAxiom,
 }))
 
 vi.mock('evlog', () => ({
   useLogger: () => ({
     set: mocks.loggerSet,
     getContext: () => ({}),
+  }),
+  createRequestLogger: () => ({
+    set: mocks.loggerSet,
+    emit: (event: unknown) => event,
   }),
   createError: (input: {
     status?: number
@@ -46,7 +62,8 @@ function createDb(
 ) {
   const insertReturning = vi.fn(async () => [{ id: INSERTED_ID }])
   const insertValues = vi.fn(() => ({ returning: insertReturning }))
-  const updateSet = vi.fn(() => ({ where: vi.fn(async () => undefined) }))
+  const updateWhere = vi.fn(async (_condition: SQL) => undefined)
+  const updateSet = vi.fn(() => ({ where: updateWhere }))
   const returning = vi.fn(async () => deletedRows)
   const deleteWhere = vi.fn(() => ({ returning }))
   const findManyUserRows = vi.fn(async () => userRows)
@@ -65,6 +82,7 @@ function createDb(
     },
     insertValues,
     updateSet,
+    updateWhere,
     deleteWhere,
     returning,
     findManyUserRows,
@@ -843,6 +861,139 @@ describe('push subscription API', () => {
         },
       } as any)).rejects.toThrow('Unrecognized push subscription endpoint')
       expect(insertValues).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('presence', () => {
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/sub-1'
+
+    async function getHandler() {
+      const module = await import(
+        '../../../server/api/v1/push/presence.post'
+      )
+
+      return module.default
+    }
+
+    function createPresenceDb(updatedRows: { id: number }[]) {
+      const updateReturning = vi.fn(async () => updatedRows)
+      const updateWhere = vi.fn((_condition: SQL) => {
+        return { returning: updateReturning }
+      })
+      const updateSet = vi.fn(() => ({ where: updateWhere }))
+      const db = { update: vi.fn(() => ({ set: updateSet })) }
+
+      vi.stubGlobal('useDb', () => db)
+
+      return { db, updateSet, updateWhere, updateReturning }
+    }
+
+    beforeEach(() => {
+      mocks.takePushNotices.mockReset()
+      mocks.takePushNotices.mockResolvedValue([])
+      mocks.shipWideEventToAxiom.mockClear()
+    })
+
+    it('refreshes last seen of the own subscription only', async () => {
+      const { updateSet, updateWhere } = createPresenceDb([{ id: 31 }])
+      const handler = await getHandler()
+      const before = Date.now()
+
+      await handler({ body: { endpoint } } as any)
+
+      const [values] = updateSet.mock.calls[0] as unknown as [
+        { lastSeenAt: Date },
+      ]
+      const condition = renderCondition(updateWhere.mock.calls[0]![0])
+
+      expect(Object.keys(values)).toEqual(['lastSeenAt'])
+      expect(values.lastSeenAt.getTime()).toBeGreaterThanOrEqual(before)
+      expect(condition.sql).toContain('"endpoint" = ?')
+      expect(condition.sql).toContain('"user_id" = ?')
+      expect(condition.params).toEqual([endpoint, 7])
+    })
+
+    it('answers with the notices held for this device', async () => {
+      const notices = [{ title: 'Your research is ready', url: '/chats/a' }]
+      const { db } = createPresenceDb([{ id: 31 }])
+
+      mocks.takePushNotices.mockResolvedValue(notices)
+
+      const handler = await getHandler()
+
+      expect(await handler({ body: { endpoint } } as any)).toEqual({ notices })
+      expect(mocks.takePushNotices).toHaveBeenCalledExactlyOnceWith(db, 7, 31)
+    })
+
+    it('answers without notices for an unknown endpoint', async () => {
+      createPresenceDb([])
+
+      const handler = await getHandler()
+
+      expect(await handler({ body: { endpoint } } as any))
+        .toEqual({ notices: [] })
+      expect(mocks.takePushNotices).not.toHaveBeenCalled()
+    })
+
+    it('logs a database error, which the request log leaves out', async () => {
+      const { updateReturning } = createPresenceDb([])
+      const waitUntil = vi.fn()
+
+      updateReturning.mockRejectedValue(new Error('database is down'))
+
+      const handler = await getHandler()
+
+      await expect(handler({
+        body: { endpoint },
+        context: { cloudflare: { context: { waitUntil } } },
+      } as any)).rejects.toMatchObject({ status: 500 })
+      expect(mocks.shipWideEventToAxiom).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: 500 }),
+      )
+      expect(waitUntil).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(mocks.loggerSet.mock.calls)).not.toContain(endpoint)
+    })
+
+    it('rejects a cross-site request before the session lookup', async () => {
+      const { db, updateSet } = createDb(null)
+      const useUserSession = vi.fn().mockResolvedValue({ user: { id: '7' } })
+
+      vi.stubGlobal('useDb', () => db)
+      vi.stubGlobal('useUserSession', useUserSession)
+
+      const handler = await getHandler()
+
+      await expect(handler({
+        headers: { 'sec-fetch-site': 'cross-site' },
+        body: { endpoint },
+      } as any)).rejects.toMatchObject({ status: 403 })
+      expect(useUserSession).not.toHaveBeenCalled()
+      expect(updateSet).not.toHaveBeenCalled()
+    })
+
+    it('rejects a signed-out request', async () => {
+      const { db, updateSet } = createDb(null)
+
+      vi.stubGlobal('useDb', () => db)
+      vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue(null))
+
+      const handler = await getHandler()
+
+      await expect(handler({ body: { endpoint } } as any))
+        .rejects.toThrow('Unauthorized')
+      expect(updateSet).not.toHaveBeenCalled()
+    })
+
+    it('rejects a body without a valid endpoint', async () => {
+      const { db, updateSet } = createDb(null)
+
+      vi.stubGlobal('useDb', () => db)
+
+      const handler = await getHandler()
+
+      await expect(handler({ body: { endpoint: 'nope' } } as any))
+        .rejects.toMatchObject({ status: 400 })
+      expect(updateSet).not.toHaveBeenCalled()
     })
   })
 

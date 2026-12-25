@@ -170,6 +170,65 @@ function answerStillGenerating() {
   })
 }
 
+describe('chats the user has read', () => {
+  const readChats = () => {
+    return Object.keys(useState('push-presence:read-chats').value ?? {})
+  }
+
+  beforeEach(() => {
+    useState('push-presence:read-chats').value = {}
+  })
+
+  it('remembers a chat left with its last answer on screen', async () => {
+    const { wrapper } = await mountChatWithWrapper()
+
+    wrapper.unmount()
+
+    expect(readChats()).toEqual(['/chats/slug-1'])
+  })
+
+  it.each(['submitted', 'streaming'])(
+    'does not count a chat left while its answer is %s',
+    async (status) => {
+      const { wrapper } = await mountChatWithWrapper()
+
+      sdk.status!.value = status
+      wrapper.unmount()
+
+      expect(readChats()).toEqual([])
+    },
+  )
+
+  it('does not count a chat left while another run writes', async () => {
+    const { wrapper } = await mountChatWithWrapper()
+
+    answerStillGenerating()
+    wrapper.unmount()
+
+    expect(readChats()).toEqual([])
+  })
+
+  it('does not count a chat left while its research runs', async () => {
+    const { chat, wrapper } = await mountChatWithWrapper()
+
+    chat.seedActiveResearchJob({
+      publicId: 'job-1',
+      status: 'running',
+      provider: 'anthropic',
+      level: 'quick',
+      modelId: 'some-model',
+      startedAt: null,
+      error: null,
+      resultMessageId: null,
+      userMessageId: 'user-1',
+      answers: null,
+    })
+    wrapper.unmount()
+
+    expect(readChats()).toEqual([])
+  })
+})
+
 describe('recovery after a research run without a report', () => {
   function question(id: string): UIMessage {
     return { id, role: 'user', parts: [{ type: 'text', text: id }] }

@@ -20,8 +20,9 @@
  * it afterwards, so it needs `CLOUDFLARE_ACCOUNT_ID` and
  * `CLOUDFLARE_API_TOKEN` (a cloud session has both).
  *
- * `--owner-approved` is for a migration or the text of a legal page, and only
- * after the owner approved that exact change in chat.
+ * `--owner-approved` is for a migration, the text of a legal page, a legal
+ * notice or the consent version, and only after the owner approved that change
+ * in chat.
  *
  * The command waits for the workflow and exits with code 1 and the reason when
  * the operation is refused.

@@ -12,7 +12,20 @@
           class="shrink-0"
         />
         <div
-          v-if="message.description"
+          v-if="message.link"
+          class="flex min-w-0 flex-col items-start gap-2 wrap-anywhere"
+        >
+          <span class="font-bold">{{ messageTitle }}</span>
+          <UiButton
+            mode="accent"
+            size="xs"
+            class="hitslop"
+            :to="message.link.to"
+            :text="message.link.text"
+          />
+        </div>
+        <div
+          v-else-if="message.description"
           class="flex min-w-0 flex-col gap-0.5 wrap-anywhere"
         >
           <span class="font-bold">{{ messageTitle }}</span>
@@ -34,7 +47,7 @@
       </button>
     </div>
     <progress
-      v-show="progress"
+      v-show="isAutoRemoved && progress"
       :value="progress"
       max="100"
       class="progress block w-full h-1 bg-black/10"
@@ -63,6 +76,10 @@ const {
   autoRemoveTimeout,
 } = useAppConfig().messages
 
+const isAutoRemoved = computed<boolean>(() => {
+  return autoRemove && !props.message.link
+})
+
 const progress = shallowRef<number>(100)
 const interval = ref<NodeJS.Timeout | null>(null)
 const removeButton = ref<HTMLButtonElement | null>(null)
@@ -88,7 +105,7 @@ async function removeMessage() {
 }
 
 async function startInterval() {
-  if (!autoRemove) return
+  if (!isAutoRemoved.value) return
 
   interval.value = setInterval(() => {
     progress.value -= 0.25
@@ -102,22 +119,26 @@ async function startInterval() {
 }
 
 async function pauseInterval() {
-  if (!autoRemove || !interval.value) return
+  if (!isAutoRemoved.value || !interval.value) return
 
   clearInterval(interval.value)
   interval.value = null
 }
 
 watchPostEffect(() => {
+  if (props.message.link) {
+    return
+  }
+
   removeButton.value?.focus()
 })
 
 onMounted(async () => {
-  autoRemove && startInterval()
+  isAutoRemoved.value && startInterval()
 })
 
 onBeforeUnmount(() => {
-  autoRemove && pauseInterval()
+  isAutoRemoved.value && pauseInterval()
 })
 
 function getIcon(type: MessageType | undefined): string {

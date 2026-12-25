@@ -1810,6 +1810,13 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     )
   })
 
+  const isAnswerPending = computed<boolean>(() => {
+    return ['submitted', 'streaming'].includes(chatSdk.status)
+      || isAwaitingGeneration.value
+      || waitingForPreviousReplySince.value > 0
+      || isResearchJobActive.value
+  })
+
   const displayStop = computed<boolean>(() => {
     return (
       ['submitted', 'streaming'].includes(chatSdk.status)
@@ -1963,6 +1970,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   })
 
   onUnmounted(() => {
+    if (!isAnswerPending.value) {
+      rememberReadChat(chat.slug)
+    }
+
     stopGenerationOnLeave()
     document.removeEventListener('visibilitychange', handleVisibilityChange)
     window.removeEventListener('focus', recoverIfInterrupted)

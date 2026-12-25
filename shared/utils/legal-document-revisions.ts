@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'c9716f00dcf0b59d27643ed2aee60761a6080ba0b607eb6bdc88780c1168fc88',
+    hash: '0cf8731ec214c1e6b3dd90087fbbfe94f088ec58f42515bb955866ebc2fb5483',
     classification: 'material',
     noticeId: '2026-12-deep-research',
     note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
@@ -27,6 +27,17 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'email, no consent version bump. The owner asked for it on '
       + '2026-12-25; the wording rests on the standing approval of '
       + '2026-12-24. '
+      + 'PUSH ON A DEVICE IN USE (BES-724, 2026-12-25): Push notifications '
+      + 'says that a ready response or research report is announced only to '
+      + 'browsers where Besidka is not on screen, and that a browser with '
+      + 'Besidka on screen renews its last-open time every 15 seconds for '
+      + 'that. For such a browser the same fixed text and link are stored for '
+      + 'a few seconds, until the open page shows them. Judged MINOR (a time '
+      + 'that was already stored, one value per subscription, the text and '
+      + 'link the push already carried, same purpose, basis, recipients and '
+      + 'retention, and fewer notifications). No LEGAL_NOTICES entry, consent '
+      + 'version bump or approval was added; covered by the standing approval '
+      + 'of the owner of 2026-12-24. '
       + 'PROGRESS NOTES IN VOICE CHATS (BES-722, 2026-12-25): under What else '
       + 'the voice provider gets, the browser sends the voice provider short '
       + 'notes while the user waits: the kind of step of the chat model, '

@@ -85,5 +85,6 @@ export async function notifyResearchReady(input: {
     vapid,
     waitUntil,
     job.origin ?? undefined,
+    { skipActiveDevices: true },
   ))
 }
