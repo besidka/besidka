@@ -210,14 +210,16 @@ async function onSubmit() {
   isSubmitting.value = true
 
   try {
-    result.value = await $fetch('/api/v1/admin/artifact-takedowns', {
-      method: 'POST',
-      body: {
-        target: target.value.trim(),
-        scope: scope.value,
-        statement: statement.value.trim(),
-        legalHold: legalHold.value,
-      },
+    result.value = await withAdminStepUp(() => {
+      return $fetch('/api/v1/admin/artifact-takedowns', {
+        method: 'POST',
+        body: {
+          target: target.value.trim(),
+          scope: scope.value,
+          statement: statement.value.trim(),
+          legalHold: legalHold.value,
+        },
+      })
     }) as TakedownResult
 
     target.value = ''
@@ -247,9 +249,11 @@ async function onRestore(restoreTarget: RestoreTarget) {
   isRestoring.value = true
 
   try {
-    await $fetch('/api/v1/admin/artifact-takedowns/restore', {
-      method: 'POST',
-      body: restoreTarget,
+    await withAdminStepUp(() => {
+      return $fetch('/api/v1/admin/artifact-takedowns/restore', {
+        method: 'POST',
+        body: restoreTarget,
+      })
     })
 
     useSuccessMessage('Restored')

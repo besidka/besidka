@@ -1053,6 +1053,47 @@ work on the stable branch-level preview host and in production — never
 on a per-commit/per-version preview URL.** Test passkeys against the
 branch preview host or production, not a version-pinned preview link.
 
+## Fresh code before admin changes
+
+Two-factor authentication on the account says nothing about who holds the
+session now: passkey, Google and GitHub sign-ins skip the challenge (next
+section), and a stolen session cookie skips everything. So every admin write
+needs an authenticator code typed in the same session in the last 10 minutes
+(BES-615).
+
+- **What asks for it.** Every route under `server/api/v1/admin/` that is not a
+  `GET`, through `createFeatureAdminWriteContext`
+  (`server/utils/features/admin-request.ts`), which calls `assertAdminStepUp`.
+  `tests/integration/api/admin-features.spec.ts` fails for a new write route
+  that skips it. Reads do not ask: the users list and the panel open as before.
+- **Where the proof lives.** `sessions.stepped_up_at` in D1. It belongs to one
+  session, no cookie is added, and it ends with the session. The check reads D1
+  and not the cached session, so a revoked session is refused at once.
+- **What sets it.** An `after` hook on `/two-factor/verify-totp`, so a code
+  typed at sign-in counts too. A backup code does not: it is for getting back
+  in, and each one works once.
+- **Guessing.** Better Auth has no attempt limit on that endpoint for a caller
+  who already has a session, only the rate limit per IP address. A `before` hook
+  claims an attempt in one SQL statement (`sessions.step_up_attempts`) before
+  the code is checked. After five wrong codes the session can never confirm
+  again and answers `429 ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED`; a new sign-in gets a
+  new count. A right code sets it back to zero. Setting two-factor up is not
+  counted, because the account has no second factor yet.
+- **The app.** The refusal is a 403 with the code `admin_step_up_required`.
+  `withAdminStepUp` (`app/composables/admin-step-up.ts`) opens
+  `Admin/StepUpModal.vue` and then runs the same change once more, so a form
+  keeps what was typed. Wrap every new admin write in it.
+- **MCP.** `admin:features` lets an app change feature access where nobody can
+  type a code. So approving it needs the code (`/oauth2/consent` answers the
+  same 403), and `/oauth2/authorize` shows the consent page again instead of
+  reusing a stored consent. With `prompt=none` the permission is dropped.
+- **Not required in dev and CI**, like admin two-factor authentication itself
+  (`isAdminTwoFactorRequired`).
+
+Limit: somebody with the session **and** the password can turn two-factor
+authentication off and set up their own. The account gets an email when it is
+turned off.
+
 ## The 2FA requirement gates password sign-in only
 
 This app's two-factor requirement does not apply to every sign-in on a

@@ -174,7 +174,8 @@ describes the admin area; the GDPR records are in
 
 No rate limit: only the owner reaches these routes, and each is a handful of
 indexed reads. No MCP tool: account administration stays in the browser,
-behind 2FA.
+behind 2FA, and every change needs a code typed in the last 10 minutes
+(`docs/auth-security.md`, "Fresh code before admin changes").
 
 ## Restore
 
@@ -185,4 +186,5 @@ A D1 restore reverts plans; replay them from the ledger
 
 - A count cache when `COUNT(*)` over `users` gets slow on the list.
 - An index on `projects.user_id` if the counts statement gets slow.
-- A fresh TOTP step-up before plan and role changes (separate ticket).
+- A fresh code before the list and the panel open. Today only changes ask for
+  one (`docs/auth-security.md`, "Fresh code before admin changes").

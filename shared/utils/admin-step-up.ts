@@ -1,0 +1,8 @@
+export const ADMIN_STEP_UP_REQUIRED = 'admin_step_up_required'
+
+export const ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED
+  = 'ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED'
+
+export const ADMIN_STEP_UP_WINDOW_MINUTES = 10
+
+export const ADMIN_STEP_UP_MAX_FAILED_ATTEMPTS = 5

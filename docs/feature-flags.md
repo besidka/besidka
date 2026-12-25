@@ -368,9 +368,13 @@ and the secret in the previews base config. Without 2FA an admin is not even
 an `admin` for `allowRoles`. The owner must turn on TOTP before the first
 admin use.
 
-Known limits, accepted for v1: `twoFactorEnabled` is enrollment, not proof
-that this session passed a 2FA challenge (passkey and OAuth sign-ins skip the
-challenge, `docs/auth-security.md`); and a `CI=true` var or secret on a
+Every admin write also needs an authenticator code typed in the same session in
+the last 10 minutes (BES-615, `docs/auth-security.md`, "Fresh code before admin
+changes"), so an admin session that skipped the challenge (passkey and OAuth
+sign-ins do) can read but not change anything.
+
+Known limits, accepted for v1: for reads, `twoFactorEnabled` is enrollment, not
+proof that this session passed a 2FA challenge; and a `CI=true` var or secret on a
 deployed Worker would drop the 2FA rule, as it already drops email
 verification in `server/utils/auth.ts`. Never set `CI` on a deployed
 Worker.
