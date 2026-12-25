@@ -574,52 +574,56 @@ steps:
     title: 3. Start chatting
     body: Open a new chat, pick your model, and go. You pay your provider or gateway directly. Besidka adds nothing on top.
 video:
-  src: /videos/demo.mp4?v=9
+  src: /videos/demo.mp4?v=10
   poster: /promo/poster.webp?v=5
-  caption: A 77-second tour of Besidka
+  caption: A 98-second tour of Besidka
   qualities:
-    - src: /videos/demo-1080.mp4?v=9
+    - src: /videos/demo-1080.mp4?v=10
       size: 1080
       label: 1080p
-    - src: /videos/demo.mp4?v=9
+    - src: /videos/demo.mp4?v=10
       size: 720
       label: 720p
-    - src: /videos/demo-360.mp4?v=9
+    - src: /videos/demo-360.mp4?v=10
       size: 360
       label: 360p
   captions:
-    - src: /videos/demo.en.vtt?v=9
+    - src: /videos/demo.en.vtt?v=10
       label: English
       srclang: en
       default: true
   markers:
     - time: "0:00"
       label: Any model
-    - time: "0:06"
+    - time: "0:07"
       label: Desktop and phone
-    - time: "0:10"
-      label: Voice input
-    - time: "0:20"
-      label: Search and cost
-    - time: "0:26"
-      label: Images and files
-    - time: "0:31"
-      label: Projects
-    - time: "0:34"
-      label: Code and diagrams
-    - time: "0:37"
+    - time: "0:11"
       label: Reasoning
-    - time: "0:43"
+    - time: "0:15"
+      label: Search and cost
+    - time: "0:22"
+      label: Deep research
+    - time: "0:32"
+      label: Voice input
+    - time: "0:41"
+      label: Voice chats
+    - time: "0:51"
+      label: Images
+    - time: "0:54"
+      label: Documents
+    - time: "0:59"
       label: Artifacts
-    - time: "0:47"
-      label: Documents and code
-    - time: "0:55"
-      label: Connectors and approvals
-    - time: "1:01"
+    - time: "1:03"
+      label: Code and diagrams
+    - time: "1:11"
+      label: Projects and files
+    - time: "1:17"
       label: Google
-    - time: "1:07"
+    - time: "1:23"
+      label: Connectors and approvals
+    - time: "1:29"
       label: Skills and commands
-    - time: "1:13"
+    - time: "1:35"
       label: Get started
   thumbnails: true
 ---
