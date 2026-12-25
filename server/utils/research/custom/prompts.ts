@@ -29,16 +29,16 @@ const PRIVACY_RULE = 'Do not collect personal details about private '
  * A topic about Germany is not a request in German. Small models mix the two
  * up, so the rule names what does not decide the language.
  */
-export const RESEARCH_LANGUAGE_RULE = 'The language of the request is the '
-  + 'language of the user\'s own sentences in it. The countries, '
-  + 'companies, names, foreign terms and sources that it mentions do not '
-  + 'change it: a request in English about Germany is English, and one in '
-  + 'Ukrainian about the USA is Ukrainian. Only when the user asks for the '
-  + 'report in a certain language, use that one.'
+export const RESEARCH_LANGUAGE_RULE = 'The language of the report is the '
+  + 'one that the user asks for. When the user asks for none, it is the '
+  + 'language of the user\'s own sentences in the request. The countries, '
+  + 'companies, names, foreign terms and sources in the request do not decide '
+  + 'it: a request in English about Germany gets a report in English, and one '
+  + 'in Ukrainian about the USA gets a report in Ukrainian.'
 
 /** A plan without the name of a language leaves the choice to the model. */
 function getLanguageName(language: string | undefined): string {
-  return language ?? 'the language of the request'
+  return language ?? 'the language of the report'
 }
 
 function getLanguageRule(language: string | undefined): string {
@@ -63,11 +63,11 @@ export function buildPlanInstructions(maxParts: number, now: number): string {
     'For each part write 2 to 4 precise questions that a web search can '
     + 'answer.',
     PRIVACY_RULE,
-    'Name the language of the request first, in English, then write the title '
+    'First name the language of the report, in English. Then write the title '
     + `and all parts and questions in it. ${RESEARCH_LANGUAGE_RULE}`,
     getToday(now),
     'Answer with JSON only, in this shape:',
-    '{"language":"Language of the request","title":"Title of the report",'
+    '{"language":"Language of the report","title":"Title of the report",'
     + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')

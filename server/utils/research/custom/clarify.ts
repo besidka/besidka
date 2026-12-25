@@ -50,7 +50,7 @@ const INSTRUCTIONS = [
   + 'already precise.',
   'Give a question 3 to 5 short options when a small set of answers fits, '
   + 'else an empty list.',
-  `Write in the language of the request. ${RESEARCH_LANGUAGE_RULE}`,
+  `Write in the language of the report. ${RESEARCH_LANGUAGE_RULE}`,
   'Answer with JSON only, in this shape:',
   '{"questions":[{"question":"First question?","options":["One","Two"]}]}',
 ].join('\n')

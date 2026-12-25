@@ -71,7 +71,7 @@ describe('writeResearchReport', () => {
 
       expect(prompt).toContain(RESEARCH_LANGUAGE_RULE)
       expect(prompt)
-        .toContain('Write the report now, in the language of the request.')
+        .toContain('Write the report now, in the language of the report.')
       expect(prompt).not.toContain('undefined')
     })
 

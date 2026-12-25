@@ -96,7 +96,7 @@ describe('planResearch', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('asks for the language of the request before the plan', async () => {
+  it('asks for the language of the report before the plan', async () => {
     const { requests, result } = run(JSON.stringify(plan))
 
     await result
