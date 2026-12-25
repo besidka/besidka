@@ -1,12 +1,18 @@
 import { createError } from 'evlog'
 import {
+  NO_CREDIT_REASON,
+  REFUSED_KEY_REASON,
+  SPENDING_CAP_REASON,
   VoiceChatProviderError,
-} from '~~/server/utils/voice-chat/openai-live'
+} from '~~/server/utils/voice-chat/provider-request'
 
 const EXPIRED_KEY_REASONS = new Set(['expired_secret_key', 'expired_api_key'])
 
+/** Google and xAI answer 400 for a key that they do not know. */
+const REFUSED_KEY_REASONS = new Set(['API_KEY_INVALID', REFUSED_KEY_REASON])
+
 const NO_CREDIT_REASONS = new Set([
-  'insufficient_quota',
+  NO_CREDIT_REASON,
   'billing_hard_limit_reached',
 ])
 
@@ -46,6 +52,16 @@ export function createVoiceChatStartError(
     })
   }
 
+  if (reason === SPENDING_CAP_REASON) {
+    return createError({
+      message: `Your ${providerName} project reached its monthly spending cap`,
+      status: 502,
+      code: 'voice-chat-spending-cap',
+      fix: `Raise the cap in your ${providerName} account, or pick another `
+        + 'voice chat model in Preferences.',
+    })
+  }
+
   if (reason && EXPIRED_KEY_REASONS.has(reason)) {
     return createError({
       message: `Your ${providerName} key has expired`,
@@ -56,7 +72,11 @@ export function createVoiceChatStartError(
     })
   }
 
-  if (status === 401 || status === 403) {
+  if (
+    status === 401
+    || status === 403
+    || (reason && REFUSED_KEY_REASONS.has(reason))
+  ) {
     return createError({
       message: `Your ${providerName} key cannot start voice chats`,
       status: 502,

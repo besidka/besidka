@@ -1,5 +1,12 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
+import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import {
+  mergeVoiceChatSettings,
+  resolveVoiceChatModel,
+  resolveVoiceChatSettings,
+  VOICE_CHAT_FEATURE_KEY,
+} from '#shared/utils/voice-chat'
 import { computed, nextTick, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   refreshGatewayCatalog: vi.fn(),
   refreshUserKeys: vi.fn(),
   googleDataReasonFor: vi.fn(),
+  setVoiceChat: vi.fn(),
 }))
 
 mockNuxtImport('useGoogleDataRecipientReason', () => {
@@ -34,12 +42,24 @@ mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 
 const keyedProviderIds = shallowRef<string[]>([])
 
+const isVoiceChatOn = shallowRef<boolean>(false)
+const voiceChat = shallowRef<VoiceChatSettings>(resolveVoiceChatSettings(null))
+
 mockNuxtImport('useFeature', () => {
-  return () => computed(() => ({
+  return (key: string) => computed(() => ({
     enabled: true,
-    active: true,
+    active: key !== VOICE_CHAT_FEATURE_KEY || isVoiceChatOn.value,
     variant: null,
   }))
+})
+mockNuxtImport('useVoiceCall', () => {
+  return () => ({
+    model: computed(() => {
+      return resolveVoiceChatModel(voiceChat.value.model, (keyProviderId) => {
+        return keyedProviderIds.value.includes(keyProviderId)
+      })
+    }),
+  })
 })
 
 const baseModel = {
@@ -144,6 +164,14 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     mocks.googleDataReasonFor.mockReset()
     mocks.googleDataReasonFor.mockReturnValue('')
     keyedProviderIds.value = ['google', 'vercel']
+    isVoiceChatOn.value = false
+    voiceChat.value = resolveVoiceChatSettings(null)
+    mocks.setVoiceChat.mockReset()
+    mocks.setVoiceChat.mockImplementation(async (patch) => {
+      voiceChat.value = mergeVoiceChatSettings(voiceChat.value, patch)
+
+      return true
+    })
 
     mocks.getProviders.mockReturnValue({
       providers: [
@@ -177,6 +205,8 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         silenceNoticeSeen: false,
       }),
       setVoiceInput: vi.fn(async () => true),
+      voiceChat: computed(() => voiceChat.value),
+      setVoiceChat: mocks.setVoiceChat,
     })
     mocks.useUserKeys.mockReturnValue({
       pending: shallowRef(false),
@@ -698,6 +728,149 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
         wrapper.unmount()
       })
+
+    describe('voice chat models', () => {
+      async function mountVoiceChat() {
+        const wrapper = await mountVoice()
+
+        await wrapper.get('[data-testid="models-picker-voice-kind-chat"]')
+          .setValue(true)
+
+        return wrapper
+      }
+
+      beforeEach(() => {
+        isVoiceChatOn.value = true
+      })
+
+      it('has no switch while voice chats are off', async () => {
+        isVoiceChatOn.value = false
+
+        const wrapper = await mountVoice()
+
+        expect(wrapper.find('[data-testid="models-picker-voice-kind"]')
+          .exists()).toBe(false)
+        wrapper.unmount()
+      })
+
+      it('lists the live models apart from the dictation models', async () => {
+        const wrapper = await mountVoiceChat()
+
+        expect(wrapper.find('[data-testid="models-picker-voice-list"]')
+          .exists()).toBe(false)
+        expect(wrapper.find('[data-testid="voice-chat-model-gpt-live-1.2"]')
+          .exists()).toBe(true)
+        expect(wrapper.find(
+          '[data-testid="voice-chat-model-vercel:openai/gpt-live-1.2"]',
+        ).exists()).toBe(false)
+        expect(wrapper.get('[data-testid="models-picker-voice-banner"]').text())
+          .toContain('Voice chat · used only for voice chats')
+        expect(wrapper.find('[data-testid="models-picker-rail-anthropic"]')
+          .exists()).toBe(false)
+        wrapper.unmount()
+      })
+
+      it('chooses a model and then its voice', async () => {
+        const wrapper = await mountVoiceChat()
+
+        await wrapper.get('[data-testid="voice-chat-model-gemini-live-1"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenCalledWith({ model: 'gemini-live-1' })
+        expect(wrapper.emitted('close')).toBeUndefined()
+
+        await wrapper.get('[data-testid="voice-chat-model-masculine"]')
+          .setValue(true)
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenLastCalledWith({ presentation: 'masculine' })
+        expect(wrapper.get('[data-testid="voice-chat-settings-voice"]').text())
+          .toContain('Puck')
+        wrapper.unmount()
+      })
+
+      it('moves the highlight to the model that was clicked', async () => {
+        const wrapper = await mountVoiceChat()
+        const search = wrapper.get('[data-testid="models-picker-search"]')
+
+        await wrapper.get('[data-testid="voice-chat-model-gemini-live-1"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gemini-live-1')
+
+        await search.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenLastCalledWith({ model: 'gemini-live-1' })
+        wrapper.unmount()
+      })
+
+      it('chooses a model with the arrow keys and Enter', async () => {
+        const wrapper = await mountVoiceChat()
+        const search = wrapper.get('[data-testid="models-picker-search"]')
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gpt-live-1_2')
+
+        await search.trigger('keydown', { key: 'ArrowDown' })
+        await flushPromises()
+
+        expect(search.attributes('aria-activedescendant'))
+          .toBe('voice-chat-option-gemini-live-1')
+
+        await search.trigger('keydown', { key: 'Enter' })
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenLastCalledWith({ model: 'gemini-live-1' })
+        wrapper.unmount()
+      })
+
+      it('stops a voice sample when the picker closes', async () => {
+        const pause = vi.fn()
+
+        vi.stubGlobal('Audio', class extends EventTarget {
+          play = async () => {}
+          pause = pause
+        })
+
+        const wrapper = await mountVoiceChat()
+
+        await wrapper.get('[data-testid="voice-chat-settings-sample"]')
+          .trigger('click')
+        await wrapper.setProps({ isOpen: false })
+
+        expect(pause).toHaveBeenCalledOnce()
+        wrapper.unmount()
+        vi.unstubAllGlobals()
+      })
+
+      it('shows the models of a gateway, or says that it has none', async () => {
+        const wrapper = await mountVoiceChat()
+
+        await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find(
+          '[data-testid="voice-chat-model-vercel:openai/gpt-live-1.2"]',
+        ).exists()).toBe(true)
+
+        keyedProviderIds.value = ['openai', 'vercel-gateway', 'openrouter']
+        await wrapper.get('[data-testid="models-picker-gateway-openrouter"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(wrapper.get('[data-testid="models-picker-empty"]').text())
+          .toContain('No voice chat models under OpenRouter.')
+        wrapper.unmount()
+      })
+    })
 
     it('opens a gateway\'s voice list without a direct voice key',
       async () => {

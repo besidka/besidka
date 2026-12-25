@@ -11,10 +11,36 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '977e6ed468269d12c89e6a4d340c5b24ae6f714ee5b7c60dbc1a65ae183d697a',
+    hash: 'a4fe747275aeed84ca355c0810fb6f4d63c491419b80cd594d74294beb7328ba',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
+    note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
+      + 'logging says what the logs hold about a run (model, provider, search '
+      + 'provider, counts, time, cost, cost limit, export format, error '
+      + 'code), never the request, a query, a page or the report, and that '
+      + 'a refused start can hold the provider\'s error message. Judged '
+      + 'MINOR (facts the logs or the job already hold, same purpose, basis, '
+      + 'recipients and 30 days). No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'VOICE CHATS WITH XAI AND VERCEL (BES-711, 2026-12-25): the Voice '
+      + 'chats section and its lines add xAI and OpenAI through Vercel AI '
+      + 'Gateway, what each of them keeps, the short-lived token the browser '
+      + 'gets, and that Vercel is refused in a chat with Google data. Both '
+      + 'were already recipients of chats and voice input, so no new '
+      + 'purpose, basis or country. Same internal flag: no user can open it '
+      + 'yet. Part of the MATERIAL change below, whose notice must name all '
+      + 'of them. No LEGAL_NOTICES entry and no consent version bump. '
+      + 'Covered by the standing approval of the owner of 2026-12-24. '
+      + 'VOICE CHATS WITH GOOGLE (BES-703, 2026-12-25): the Voice chats '
+      + 'section and its lines name OpenAI or Google, the provider the user '
+      + 'picked, with what Google does with a session and a free key, and '
+      + 'the check of the Gemini key in a chat with Google data. Google was '
+      + 'already a recipient of chats and voice input, so no new purpose, '
+      + 'basis or country. Same internal flag: no user can open it yet. '
+      + 'Part of the MATERIAL change below, whose notice must name both '
+      + 'providers. No LEGAL_NOTICES entry and no consent version bump. '
+      + 'Covered by the standing approval of the owner of 2026-12-24. '
+      + 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
       + 'the section is now Deep research on a chat model. On a direct Claude '
       + 'model Anthropic can run the searches on the user\'s own key instead '
       + 'of Brave or Exa; its results cannot be screened, and the cost limit '
@@ -233,10 +259,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: 'f616a38518f459a501c2b674f0a41f12019baecd81a4a80b37189acc9e52a94c',
+    hash: 'd6bdbabe200a9f080c417a207497cd0098c3f7f7093996366eac57bc7436c594',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Deep research with Anthropic\'s web search (BES-714, 2026-12-25): '
+    note: 'Voice chats with xAI and Vercel (BES-711, 2026-12-25): the '
+      + 'provider-terms line names xAI and Vercel AI Gateway; judged minor. '
+      + 'Voice chats with Google (BES-703, 2026-12-25): the '
+      + 'provider-terms line names OpenAI or Google; judged minor. '
+      + 'Deep research with Anthropic\'s web search (BES-714, 2026-12-25): '
       + 'Anthropic bills each search, and the cost limit is approximate; '
       + 'judged minor. '
       + 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '

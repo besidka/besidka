@@ -8,6 +8,7 @@ export const GOOGLE_TOOLS_WITHHELD_PART_TYPE = 'data-google-tools-withheld'
 
 export const GOOGLE_TOOLS_WITHHELD_REASONS = [
   'model_may_not_receive_google_data',
+  'voice_may_not_receive_google_data',
   'provider_tool_not_removable',
 ] as const
 
@@ -23,6 +24,12 @@ export const GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION = 'The user has Google '
   + 'not available to this model. If the request needs them, say so and '
   + 'suggest switching to another model; do not suggest connecting a '
   + 'service.'
+
+export const GOOGLE_TOOLS_VOICE_REFUSED_INSTRUCTION = 'The user has Google '
+  + 'services connected in Besidka (Drive, Gmail, Calendar), but they are '
+  + 'not available while this voice reads the answers aloud. If the request '
+  + 'needs them, say so and suggest asking in writing after the voice chat; '
+  + 'do not suggest connecting a service.'
 
 const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
   besidka: 'The user\'s Google Drive connection in Besidka has expired, so '
@@ -67,6 +74,15 @@ export const GOOGLE_TOOLS_WITHHELD_NOTES: Record<
     detail: 'Besidka does not send Google data to a model that may use it '
       + 'for training. Pick another model, or confirm on the API Keys page '
       + 'that your Gemini key is a paid one.',
+    linkLabel: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
+  },
+  voice_may_not_receive_google_data: {
+    summary: 'Google tools were not offered in this voice chat.',
+    detail: 'The voice reads the answer aloud, and Besidka does not send '
+      + 'Google data to a voice provider that may use it for training. Ask '
+      + 'in writing after the voice chat, pick another voice in '
+      + 'Preferences, or confirm on the API Keys page that your Gemini key '
+      + 'is a paid one.',
     linkLabel: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
   },
   provider_tool_not_removable: {

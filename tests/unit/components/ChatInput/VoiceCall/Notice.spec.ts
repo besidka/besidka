@@ -14,7 +14,7 @@ describe('ChatInput VoiceCall Notice', () => {
   it('asks before the first voice chat goes to a provider', async () => {
     const wrapper = await mountNotice({
       kind: 'first-use',
-      providerName: 'OpenAI',
+      recipients: 'OpenAI',
     })
 
     expect(wrapper.text()).toContain('Your voice goes to OpenAI with your own')
@@ -32,7 +32,7 @@ describe('ChatInput VoiceCall Notice', () => {
   })
 
   it('leads to the key when it is missing or refused', async () => {
-    const missing = await mountNotice({ kind: 'no-key' })
+    const missing = await mountNotice({ kind: 'no-key', model: null })
 
     expect(missing.get('[data-testid="voice-call-notice-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=openai')
@@ -41,12 +41,35 @@ describe('ChatInput VoiceCall Notice', () => {
       kind: 'failed',
       message: 'OpenAI refused the key.',
       fix: 'Check it.',
-      isKeyProblem: true,
+      keyProvider: 'google',
     })
 
     expect(refused.text()).toContain('OpenAI refused the key. Check it.')
-    expect(refused.find('[data-testid="voice-call-notice-open-keys"]')
-      .exists()).toBe(true)
+    expect(refused.get('[data-testid="voice-call-notice-open-keys"]')
+      .attributes('to')).toBe('/profile/keys?provider=google')
+
+    const picked = await mountNotice({
+      kind: 'no-key',
+      model: { route: 'google', providerName: 'Google' },
+    })
+
+    expect(picked.text()).toContain('needs a key from Google')
+    expect(picked.get('[data-testid="voice-call-notice-add-key"]')
+      .attributes('to')).toBe('/profile/keys?provider=google')
+  })
+
+  it('leads to Preferences when a gateway model has to be picked', async () => {
+    const wrapper = await mountNotice({
+      kind: 'pick-model',
+      modelName: 'GPT-Live 1.2',
+      providerName: 'Vercel AI Gateway',
+    })
+
+    expect(wrapper.text()).toContain('Pick GPT-Live 1.2 (Vercel AI Gateway)')
+    expect(wrapper.find('[data-testid="voice-call-notice-add-key"]').exists())
+      .toBe(false)
+    expect(wrapper.get('[data-testid="voice-call-notice-pick-model"]')
+      .attributes('to')).toBe('/profile/preferences')
   })
 
   it.each<[VoiceCallNotice, string]>([

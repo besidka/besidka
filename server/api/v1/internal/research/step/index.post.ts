@@ -6,7 +6,7 @@ import {
   RESEARCH_STEP_ROUTE,
 } from '#shared/utils/research-workflow-protocol'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
 import {
   executeCustomResearchStep,
@@ -100,7 +100,7 @@ export default defineEventHandler(async (event) => {
       } catch (exception) {
         status = 500
         stepLogger.set({
-          attributes: { research: { error: exceptionMessage(exception) } },
+          attributes: { research: exceptionSummary(exception) },
         })
       }
 

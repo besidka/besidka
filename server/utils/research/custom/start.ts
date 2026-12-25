@@ -42,6 +42,7 @@ import {
   normalizeResearchAnswers,
 } from '~~/server/utils/research/job-claim'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 import { readResearchRuntime } from '~~/server/utils/research/runtime'
 import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
 
@@ -251,13 +252,23 @@ export async function startCustomResearch(
       message: 'Could not start the research job.',
     })
 
-    await db
+    const failed = await db
       .update(researchJobs)
       .set({ status: 'failed', error, completedAt: new Date() })
       .where(and(
         eq(researchJobs.id, jobId),
         inArray(researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
       ))
+      .returning()
+      .get()
+
+    if (failed) {
+      await logResearchRun(failed, {
+        outcome: 'failed',
+        errorCode: error.code,
+      })
+    }
+
     await clearResearchEvidence(openResearchEvidence(jobId), jobId, logger)
 
     throw createError({ ...error })

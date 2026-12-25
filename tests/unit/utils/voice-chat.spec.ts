@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   clampVoiceCallSeconds,
   computeVoiceCallCost,
+  describeVoiceChatPrice,
+  describeVoiceChatRecipients,
   DEFAULT_VOICE_CHAT_SETTINGS,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
   listVoiceChatVoices,
+  mergeVoiceCallTokens,
   mergeVoiceChatSettings,
   resolveVoiceChatModel,
   resolveVoiceChatSettings,
@@ -129,6 +133,42 @@ describe('resolveVoiceChatModel', () => {
   })
 })
 
+describe('voice chats through a gateway', () => {
+  const gatewayModel = findVoiceChatModel('vercel:openai/gpt-live-1.2')!
+
+  it('uses a gateway only for the model picked under it', () => {
+    const hasGatewayKey = (key: string) => key === 'vercel-gateway'
+
+    expect(resolveVoiceChatModel(null, hasGatewayKey)).toBeNull()
+    expect(resolveVoiceChatModel(gatewayModel.id, hasGatewayKey))
+      .toBe(gatewayModel)
+    expect(resolveVoiceChatModel(gatewayModel.id, key => key === 'openai'))
+      .toBeNull()
+  })
+
+  it('names both companies that get the voice', () => {
+    expect(describeVoiceChatRecipients(gatewayModel))
+      .toBe('Vercel AI Gateway and on to OpenAI')
+  })
+})
+
+describe('a price for each text', () => {
+  const { price } = findVoiceChatModel('grok-voice-3.0')!
+
+  it('adds the texts to the minutes', () => {
+    expect(computeVoiceCallCost(price, {
+      activeSeconds: 60,
+      standbySeconds: 0,
+      tokens: { textInputs: 10 },
+    })).toBe(0.12)
+  })
+
+  it('names both prices', () => {
+    expect(describeVoiceChatPrice(price))
+      .toBe('$0.08 a minute and $0.004 for each text it reads aloud')
+  })
+})
+
 describe('voice call seconds and cost', () => {
   it('bills active and standby time at their own rate', () => {
     expect(computeVoiceCallCost(model.price, {
@@ -165,24 +205,40 @@ describe('voice call seconds and cost', () => {
   })
 })
 
+describe('findVoiceChatModelToPick', () => {
+  it('names the gateway model when only the key of the gateway is saved', () => {
+    const hasGatewayKey = (id: string) => id === 'vercel-gateway'
+
+    expect(findVoiceChatModelToPick(null, hasGatewayKey)?.id)
+      .toBe('vercel:openai/gpt-live-1.2')
+    expect(findVoiceChatModelToPick('gemini-live-1', hasGatewayKey)).toBeNull()
+    expect(findVoiceChatModelToPick(null, () => true)).toBeNull()
+    expect(findVoiceChatModelToPick(null, () => false)).toBeNull()
+  })
+})
+
 describe('voice call request schemas', () => {
   it('takes a WebRTC offer and nothing else', () => {
     const transport = { type: 'webrtc', sdp: 'v=0\r\no=- 1 1 IN IP4 0.0.0.0' }
 
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport,
     }).success).toBe(true)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport: { ...transport, sdp: 'hello' },
     }).success).toBe(false)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport: { ...transport, sdp: `v=0\n${'a'.repeat(40_000)}` },
     }).success).toBe(false)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport,
       instructions: 'be someone else',
     }).success).toBe(false)
@@ -214,5 +270,46 @@ describe('voice call request schemas', () => {
         turns: [{ ...turn, userText }],
       }).success).toBe(isValid)
     }
+  })
+})
+
+describe('a price in tokens', () => {
+  const gemini = findVoiceChatModel('gemini-live-1')!
+
+  it('counts each kind of token at its own price', () => {
+    expect(computeVoiceCallCost(gemini.price, {
+      activeSeconds: 600,
+      standbySeconds: 0,
+      tokens: {
+        inputAudioTokens: 100_000,
+        cachedInputAudioTokens: 100_000,
+        outputAudioTokens: 100_000,
+        inputTextTokens: 100_000,
+        cachedInputTextTokens: 100_000,
+        outputTextTokens: 100_000,
+      },
+    })).toBe(2.04375)
+    expect(computeVoiceCallCost(gemini.price, {
+      activeSeconds: 600,
+      standbySeconds: 0,
+    })).toBe(0)
+  })
+
+  it('never lets a count go down', () => {
+    expect(mergeVoiceCallTokens(null, undefined)).toBeNull()
+    expect(mergeVoiceCallTokens(
+      { inputAudioTokens: 10, outputAudioTokens: 5 },
+      { inputAudioTokens: 7, outputAudioTokens: 8, inputTextTokens: 1 },
+    )).toEqual({
+      inputAudioTokens: 10,
+      outputAudioTokens: 8,
+      inputTextTokens: 1,
+    })
+  })
+
+  it('names a usual price for a minute', () => {
+    expect(describeVoiceChatPrice(gemini.price))
+      .toBe('about $0.03 to $0.08 a minute')
+    expect(describeVoiceChatPrice(model.price)).toBe('$0.05 a minute')
   })
 })

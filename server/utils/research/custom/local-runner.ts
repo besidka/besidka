@@ -4,7 +4,7 @@ import {
   RESEARCH_ADVANCE_STEP,
   RESEARCH_MAX_ROUNDS,
 } from '#shared/utils/research-workflow-protocol'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
   executeCustomResearchStep,
 } from '~~/server/utils/research/custom/execute'
@@ -59,7 +59,7 @@ export async function runResearchLocally(
   } catch (exception) {
     logger?.set({
       research: { phase: 'local-run', jobId },
-      attributes: { research: { error: exceptionMessage(exception) } },
+      attributes: { research: exceptionSummary(exception) },
     })
   }
 }

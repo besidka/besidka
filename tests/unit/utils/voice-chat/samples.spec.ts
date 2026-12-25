@@ -16,7 +16,7 @@ describe('getVoiceSampleUrl', () => {
     const missing = VOICE_CHAT_MODELS.flatMap((model) => {
       return model.voices.flatMap((voice) => {
         return ['en', 'uk'].map((language) => {
-          return getVoiceSampleUrl(model.id, voice.id, language)
+          return getVoiceSampleUrl(model.samplesFolder, voice.id, language)
         })
       })
     }).filter(url => !existsSync(join(process.cwd(), 'public', url)))

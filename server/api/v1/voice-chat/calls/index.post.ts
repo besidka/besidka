@@ -1,10 +1,12 @@
 import type { VoiceCallStartResponse } from '#shared/types/voice-chat.d'
 import {
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
   resolveVoiceChatModel,
   resolveVoiceChatVoice,
   VOICE_CHAT_MAX_CALL_SECONDS,
   VOICE_CHAT_MAX_STANDBY_SECONDS,
-  VOICE_CHAT_PROVIDER_IDS,
+  VOICE_CHAT_PROVIDER_NAMES,
   voiceCallStartSchema,
 } from '#shared/utils/voice-chat'
 import { createError } from 'evlog'
@@ -24,13 +26,13 @@ import {
   hangUpVoiceCall,
 } from '~~/server/utils/voice-chat/calls'
 import { buildVoiceChatInstructions } from '~~/server/utils/voice-chat/instructions'
-import { createOpenAiLiveSession } from '~~/server/utils/voice-chat/openai-live'
 import {
   createVoiceChatStartError,
   readVoiceChatErrorCode,
 } from '~~/server/utils/voice-chat/provider-errors'
 import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
 import { buildVoiceChatSeed } from '~~/server/utils/voice-chat/seed'
+import { createVoiceSession } from '~~/server/utils/voice-chat/sessions'
 import { readVoiceChatSettings } from '~~/server/utils/voice-chat/settings'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 
@@ -82,7 +84,7 @@ function createCallConflictError() {
  * data guard. Then the row is claimed (one open call per user), and only
  * after that the provider creates the session that costs money. The user's
  * key never leaves the server; the audio goes straight between the browser
- * and the provider. The wide event holds counts and codes, never the
+ * and the provider or gateway. The wide event holds counts and codes, never the
  * session description, the seed or the voice setting.
  */
 export default defineEventHandler(async (
@@ -107,32 +109,50 @@ export default defineEventHandler(async (
 
   const settings = await readVoiceChatSettings(db, userId)
   const savedKeys = await db.query.keys.findMany({
-    where: { userId, provider: { in: [...VOICE_CHAT_PROVIDER_IDS] } },
+    where: { userId },
     columns: { provider: true },
   })
-  const model = resolveVoiceChatModel(settings.model, (provider) => {
-    return savedKeys.some(key => key.provider === provider)
+  const model = resolveVoiceChatModel(settings.model, (keyProviderId) => {
+    return savedKeys.some(key => key.provider === keyProviderId)
   })
-  const apiKey = model
-    ? await getDecryptedProviderKey(userId, model.provider)
+  const route = model ? getVoiceChatRoute(model) : null
+  const apiKey = route
+    ? await getDecryptedProviderKey(userId, getVoiceChatKeyProviderId(route))
     : null
 
-  if (!model || !apiKey) {
+  if (!model || !route || !apiKey) {
     voiceLog.outcome = 'no-key'
 
     throw createError({
-      message: 'Voice chat needs an OpenAI key',
+      message: 'Voice chat needs a provider key',
       status: 422,
       code: 'voice-chat-no-key',
       why: 'No key with a two-way voice model is saved.',
-      fix: 'Add an OpenAI key in Profile, API keys.',
+      fix: `Add a key of ${VOICE_CHAT_PROVIDER_NAMES} in Profile, API keys, `
+        + 'or pick another voice model in Preferences.',
     })
   }
 
   voiceLog.provider = model.provider
+  voiceLog.gateway = model.gateway ?? null
   voiceLog.model = model.id
 
-  if (!settings.noticeAckProviders.includes(model.provider)) {
+  const isSameModel = model.id === body.data.model
+    && model.transport === body.data.transport.type
+
+  if (!isSameModel) {
+    voiceLog.outcome = 'model-changed'
+
+    throw createError({
+      message: 'Your voice chat model has changed',
+      status: 409,
+      code: 'voice-chat-model-changed',
+      why: 'It was changed in another tab or on another device.',
+      fix: 'Reload the page, then start the voice chat again.',
+    })
+  }
+
+  if (!settings.noticeAckProviders.includes(route)) {
     voiceLog.outcome = 'notice-required'
 
     throw createError({
@@ -152,9 +172,14 @@ export default defineEventHandler(async (
     holdsGoogleData: chat ? chatHoldsGoogleData(chat) : false,
     db,
     userId,
-    recipient: { providerId: model.provider, modelId: model.id },
+    recipient: {
+      providerId: model.provider,
+      gatewayId: model.gateway,
+      modelId: model.apiId,
+    },
     gatewaySafeguardsSent: false,
     site: 'voice-chat',
+    isVoiceChat: true,
     logger,
   })
 
@@ -184,20 +209,21 @@ export default defineEventHandler(async (
   }
 
   const startedAt = Date.now()
-  let session: Awaited<ReturnType<typeof createOpenAiLiveSession>>
+  let session: Awaited<ReturnType<typeof createVoiceSession>>
 
   try {
-    session = await createOpenAiLiveSession({
+    session = await createVoiceSession(route, {
       apiKey,
-      model: model.id,
+      model: model.apiId,
       voice: voice.id,
       instructions: buildVoiceChatInstructions({
+        provider: model.provider,
         language: voiceInputSettings.language,
         presentation: voice.presentation,
       }),
       seed,
-      sdp: body.data.transport.sdp,
-    })
+      language: voiceInputSettings.language,
+    }, body.data.transport)
   } catch (exception) {
     voiceLog.outcome = 'error'
     voiceLog.errorCode = readVoiceChatErrorCode(exception)
@@ -241,7 +267,7 @@ export default defineEventHandler(async (
       voice: voice.id,
       voiceName: voice.name,
     },
-    transport: { type: 'webrtc', sdp: session.sdp },
+    transport: session.answer,
     price: model.price,
     limits: {
       maxCallSeconds: VOICE_CHAT_MAX_CALL_SECONDS,

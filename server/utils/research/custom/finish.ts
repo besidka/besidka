@@ -29,6 +29,7 @@ import {
   buildResearchAssistantParts,
   notifyResearchReady,
 } from '~~/server/utils/research/report-message'
+import { logResearchRun } from '~~/server/utils/research/run-log'
 import { clampResearchTrace } from '~~/server/utils/research/trace'
 
 type DbClient = ReturnType<typeof useDb>
@@ -275,6 +276,12 @@ async function postReport(
     return false
   }
 
+  await logResearchRun(row, {
+    outcome: 'completed',
+    progress,
+    sourcesCited: report.sources.length,
+  }, input.waitUntil)
+
   await db.update(chats)
     .set({ activityAt: new Date() })
     .where(eq(chats.id, row.chatId))
@@ -313,6 +320,14 @@ export async function finishCustomResearch(
       },
     },
   })
+
+  if (isEnded && outcome.kind === 'failed') {
+    await logResearchRun(row, {
+      outcome: 'failed',
+      progress,
+      errorCode: outcome.error.code,
+    }, input.waitUntil)
+  }
 
   if (isEnded && outcome.kind === 'completed') {
     await notifyResearchReady({

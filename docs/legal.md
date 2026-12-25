@@ -1556,6 +1556,32 @@ gave standing approval for the legal text of this work (2026-12-24).
 - **The notice of the release** (BES-503) has to name this search too.
 - **Records.** Art. 30 row 5a, DPIA 3.20.
 
+## 2026-12-25 Log lines of deep research (BES-718): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner asked for the metrics and gave
+standing approval for the legal text they need (2026-12-24).
+
+- **Text.** "Operational logging" in the Privacy Policy gets a line about deep
+  research. Some of these facts were in the logs before and had no line.
+- **What is new in the logs.** One line for each ended run: outcome, provider,
+  gateway, model, size, search provider, number of sources, searches and page
+  reads, time, estimated cost, error code. Besidka already stores all of it
+  with the job. Never the request, a query, a page or the report.
+- **Named because they were in the logs already.** The cost limit of the user,
+  the number of clarifying questions, the format of an export.
+- **Error messages of a provider.** The code of a run logs the error name, the
+  code and the HTTP status, not the message, because a provider can repeat the
+  request in it. One path is left: a start or the clarifying questions that a
+  provider refuses answer the user with the provider's own reason, and the
+  request log keeps the error of that answer. The policy says so instead of
+  promising more than the code does.
+- **Voice chats.** The reports of a running call now name the provider and the
+  model, which the policy says already.
+- **Minor.** Same purpose (keeping the service working), basis (Art. 6(1)(f)),
+  recipients (Cloudflare and Axiom) and retention (30 days). No
+  `LEGAL_NOTICES` entry and no consent version bump.
+- **Records.** Art. 30 row 15.
+
 ## 2026-12-25 Voice chats (BES-702): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner gave standing approval for
@@ -1599,6 +1625,50 @@ the legal changes that voice chats need (2026-12-24).
   - "The microphone stays open until you mute it or end the voice chat, so it
     can pick up people near you. Your voice is never used to identify you."
 - **Records.** Art. 30 row 4b, DPIA section 3.21 and risks 131 and 132.
+
+### Google as a second voice provider (BES-703, 2026-12-25)
+
+- **New recipient of voice chats, no new recipient of Besidka.** The user can
+  pick Google (Gemini Live 1) with their own Gemini key. The sound, the last
+  messages of the chat and the answers then go to Google in place of OpenAI.
+  Google is already a recipient of chats and of voice input, so there is no new
+  country, purpose or basis, and `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Never a silent switch.** Without a choice OpenAI is used when it has a
+  key. The first-use notice is asked for each provider and names what Google
+  may do with a free key.
+- **Google data.** Google Gemini is a recipient only with a key confirmed as
+  paid. The guard runs at the start of a call, with each spoken question, and
+  before the Google tools are offered in a call.
+- **Provider facts**, read on 2026-12-25 in the Gemini API docs: Live sessions
+  require `store: false`; the state of a session is in memory for at most 24
+  hours and one hour after the last connection.
+- **Not told to users by a notice.** The flag is still `internal`. The notice
+  for the release (text above) must then say "with your own OpenAI or Google
+  key" and "straight from your browser to that provider".
+
+### xAI and Vercel AI Gateway for voice chats (BES-711, 2026-12-25)
+
+- **New recipients of voice chats, no new recipient of Besidka.** The user can
+  pick xAI (Grok Voice 3.0) with their own key, or OpenAI's GPT-Live under
+  their own Vercel AI Gateway account. Both are already recipients of chats and
+  of voice input, so there is no new country, purpose or basis, and
+  `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Two companies with a gateway.** Vercel passes the call on to OpenAI. The
+  first-use notice names both. A gateway is used only for a voice model picked
+  under it, never by default.
+- **Direct connection.** The sound goes over an encrypted WebSocket from the
+  browser to xAI or Vercel. Besidka exchanges the key for a short-lived token;
+  the browser never gets the key.
+- **Google data.** xAI is on the allowed list. Vercel is refused in a voice
+  chat, because a live session cannot ask for zero data retention.
+- **Provider facts**, read on 2026-12-25: xAI keeps API requests and answers 30
+  days for abuse checks, does not train on them without permission, and stores
+  no voice sound with zero data retention (docs.grok.com, security FAQ and
+  voice page); it watermarks the voice. Vercel deletes prompts and answers after
+  the request and sends `store: false` upstream, which "alone does not
+  establish zero data retention" (AI Gateway docs, ZDR and GPT-Live pages).
+- **Not told to users by a notice.** The flag is still `internal`. The notice
+  for the release must name all of them.
 
 ## Not legal advice
 
