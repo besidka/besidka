@@ -305,6 +305,29 @@ describe('LandingFooter.vue', () => {
       wrapper.unmount()
     })
 
+  it('links the profiles of the author under the name', async () => {
+    const wrapper = await mountSuspended(LandingFooter)
+    const links = wrapper
+      .get('[data-testid="landing-footer-author-socials"]')
+      .findAll('a')
+
+    expect(links.map(link => link.attributes('href'))).toEqual([
+      'https://github.com/serhii-chernenko',
+      'https://www.linkedin.com/in/serhiichernenko/',
+      'https://x.com/serhiichernenko',
+      'https://www.instagram.com/serhiichernenko.ua/',
+      'https://www.youtube.com/@serhii.chernenko',
+    ])
+
+    for (const link of links) {
+      expect(link.attributes('aria-label')).toMatch(/^Serhii Chernenko on /)
+      expect(link.attributes('rel')).toBe('noopener noreferrer')
+      expect(link.classes()).toContain('pointer-coarse:min-h-12')
+    }
+
+    wrapper.unmount()
+  })
+
   it('shows the GitHub stars', async () => {
     const wrapper = await mountSuspended(LandingFooter)
 
