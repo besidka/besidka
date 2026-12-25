@@ -165,6 +165,23 @@ voice input models and keeps everything else:
   between providers and a gateway. "Chat models" in the voice banner turns
   it off and keeps the gateway. Every open starts on chat models.
 
+**Dictation and Voice chat (BES-712).** The two jobs need different models, so
+the voice filter has a switch under its banner (`models-picker-voice-kind`).
+It shows only while the `voice-chat` feature is active for the user; without
+it the filter lists dictation models as before.
+
+- Dictation lists the speech-to-text models. Voice chat lists the live models
+  of `VOICE_CHAT_MODELS` (`VoiceChatModelList.vue`). Both use the same rails,
+  counts, gateways and search, which read `VoicePickerEntry`.
+- Each kind keeps its own choice: `voiceInput.model` and `voiceChat.model`.
+  Changing one never changes the other.
+- Choosing a live model does not close the picker. Its row opens the voice
+  choice: Female or Male, then the voices of that provider with a sample. The
+  same component is in Preferences (`Settings/VoiceChatVoice.vue`).
+- Live models have no favorites, because the list is short.
+- The switch starts on Dictation at each open. When only voice chats can be
+  used, the filter starts there and shows no switch.
+
 Voice models are not in the chat catalog (`provider.models`): direct ones are
 `transcriptionModels` and gateway ones are the static list in
 `shared/utils/voice-input-gateway-models.ts`. Voice favorites are stored in
