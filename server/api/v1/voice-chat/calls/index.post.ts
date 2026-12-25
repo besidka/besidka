@@ -137,7 +137,10 @@ export default defineEventHandler(async (
   voiceLog.gateway = model.gateway ?? null
   voiceLog.model = model.id
 
-  if (model.transport !== body.data.transport.type) {
+  const isSameModel = model.id === body.data.model
+    && model.transport === body.data.transport.type
+
+  if (!isSameModel) {
     voiceLog.outcome = 'model-changed'
 
     throw createError({

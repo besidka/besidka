@@ -6,6 +6,7 @@ import {
   describeVoiceChatRecipients,
   DEFAULT_VOICE_CHAT_SETTINGS,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
   listVoiceChatVoices,
   mergeVoiceCallTokens,
   mergeVoiceChatSettings,
@@ -204,24 +205,40 @@ describe('voice call seconds and cost', () => {
   })
 })
 
+describe('findVoiceChatModelToPick', () => {
+  it('names the gateway model when only the key of the gateway is saved', () => {
+    const hasGatewayKey = (id: string) => id === 'vercel-gateway'
+
+    expect(findVoiceChatModelToPick(null, hasGatewayKey)?.id)
+      .toBe('vercel:openai/gpt-live-1.2')
+    expect(findVoiceChatModelToPick('gemini-live-1', hasGatewayKey)).toBeNull()
+    expect(findVoiceChatModelToPick(null, () => true)).toBeNull()
+    expect(findVoiceChatModelToPick(null, () => false)).toBeNull()
+  })
+})
+
 describe('voice call request schemas', () => {
   it('takes a WebRTC offer and nothing else', () => {
     const transport = { type: 'webrtc', sdp: 'v=0\r\no=- 1 1 IN IP4 0.0.0.0' }
 
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport,
     }).success).toBe(true)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport: { ...transport, sdp: 'hello' },
     }).success).toBe(false)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport: { ...transport, sdp: `v=0\n${'a'.repeat(40_000)}` },
     }).success).toBe(false)
     expect(voiceCallStartSchema.safeParse({
       chatSlug: null,
+      model: 'gpt-live-1.2',
       transport,
       instructions: 'be someone else',
     }).success).toBe(false)

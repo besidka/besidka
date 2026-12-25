@@ -58,6 +58,20 @@ describe('ChatInput VoiceCall Notice', () => {
       .attributes('to')).toBe('/profile/keys?provider=google')
   })
 
+  it('leads to Preferences when a gateway model has to be picked', async () => {
+    const wrapper = await mountNotice({
+      kind: 'pick-model',
+      modelName: 'GPT-Live 1.2',
+      providerName: 'Vercel AI Gateway',
+    })
+
+    expect(wrapper.text()).toContain('Pick GPT-Live 1.2 (Vercel AI Gateway)')
+    expect(wrapper.find('[data-testid="voice-call-notice-add-key"]').exists())
+      .toBe(false)
+    expect(wrapper.get('[data-testid="voice-call-notice-pick-model"]')
+      .attributes('to')).toBe('/profile/preferences')
+  })
+
   it.each<[VoiceCallNotice, string]>([
     [{ kind: 'ended', reason: 'limit' }, '30-minute limit'],
     [{ kind: 'ended', reason: 'connection-lost' }, 'connection was lost'],

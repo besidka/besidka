@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createVoiceChatStartError } from '~~/server/utils/voice-chat/provider-errors'
 import {
   createVoiceSession,
   hangUpVoiceSession,
@@ -83,6 +84,30 @@ describe('Grok Voice session', () => {
     })
     expect(session.instructions).toMatch(/^Be kind\n/)
     expect(session.instructions).toContain(JSON.stringify(input.seed))
+  })
+
+  it('adds a region to a language that xAI ignores without one', async () => {
+    const { session } = await readAnswer('xai', { language: 'pt' })
+
+    expect(session.audio.input.transcription.language_hint).toBe('pt-BR')
+  })
+
+  it.each([
+    ['Incorrect API key provided: xa***ey.', 'voice-chat-key-refused'],
+    ['Your team has used all available credits.', 'voice-chat-no-credits'],
+    ['Something else.', 'voice-chat-provider-error'],
+  ])('reads the flat error "%s"', async (error, code) => {
+    fetchMock.mockResolvedValue(Response.json({
+      code: 'Client specified an invalid argument',
+      error,
+    }, { status: 400 }))
+
+    const exception = await createVoiceSession('xai', input, offer)
+      .catch((reason: unknown) => reason)
+    const shown = createVoiceChatStartError(exception, 'xAI')
+
+    expect(shown).toMatchObject({ code })
+    expect(JSON.stringify([exception, shown])).not.toContain('xa***ey')
   })
 
   it('adds nothing for a new chat and an unknown language', async () => {

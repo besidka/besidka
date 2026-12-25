@@ -118,8 +118,14 @@ export function createWebSocketSession(
 
     watchSocket()
 
-    if (event) {
-      options.onServerEvent(event)
+    if (!event) {
+      return
+    }
+
+    options.onServerEvent(event)
+
+    if (event.type === 'error') {
+      settleReady?.(new VoiceTransportError('refused'))
     }
   }
 

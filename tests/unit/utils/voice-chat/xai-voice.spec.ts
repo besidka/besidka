@@ -113,6 +113,24 @@ describe('Grok Voice transport', () => {
     expect(listTypes()).toEqual(['ready'])
   })
 
+  it('stops at once when the service refuses the session', async () => {
+    const transport = createXaiVoiceTransport({
+      microphone: { getAudioTracks: () => [] } as unknown as MediaStream,
+      speaker: createSpeaker() as unknown as HTMLAudioElement,
+      audioContext: new FakeAudioContext() as unknown as AudioContext,
+      onEvent: () => {},
+    })
+    const connecting = transport.connect(async () => ANSWER)
+    const refusal = expect(connecting).rejects
+      .toMatchObject({ code: 'refused' })
+
+    await vi.advanceTimersByTimeAsync(0)
+    FakeSocket.last.open()
+    FakeSocket.last.receive({ type: 'error', error: { code: 'bad_request' } })
+
+    await refusal
+  })
+
   it('sends the microphone as 24 kHz sound', async () => {
     const { socket } = await connected()
 

@@ -74,7 +74,9 @@ export interface VoiceTransport {
 
 /** Thrown when the browser and the provider cannot reach each other. */
 export class VoiceTransportError extends Error {
-  constructor(readonly code: 'timeout' | 'connection-failed' | 'closed') {
+  constructor(
+    readonly code: 'timeout' | 'connection-failed' | 'closed' | 'refused',
+  ) {
     super(`Voice connection failed: ${code}`)
     this.name = 'VoiceTransportError'
   }

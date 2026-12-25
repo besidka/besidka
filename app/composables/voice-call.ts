@@ -11,6 +11,7 @@ import {
   computeVoiceCallCost,
   describeVoiceChatRecipients,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
   getVoiceChatKeyProviderId,
   getVoiceChatRoute,
   resolveVoiceChatModel,
@@ -168,18 +169,18 @@ export function useVoiceCall() {
       || (status.value !== 'idle' && status.value !== 'ended')
   })
 
+  function hasSavedKey(keyProviderId: string): boolean {
+    return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
+  }
+
   const model = computed<VoiceChatModel | null>(() => {
-    return resolveVoiceChatModel(settings.value.model, (keyProviderId) => {
-      return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
-    })
+    return resolveVoiceChatModel(settings.value.model, hasSavedKey)
   })
 
   /** Voice chats work with some key, maybe not with the saved model. */
   const hasVoiceChatKey = computed<boolean>(() => {
     return VOICE_CHAT_ROUTE_IDS.some((route) => {
-      return savedKeyProviderIds.value?.includes(
-        getVoiceChatKeyProviderId(route),
-      )
+      return hasSavedKey(getVoiceChatKeyProviderId(route))
     })
   })
 
@@ -532,10 +533,16 @@ export function useVoiceCall() {
     }
 
     if (exception instanceof VoiceTransportError) {
+      const isRefused = exception.code === 'refused'
+
       notice.value = {
         kind: 'failed',
-        message: 'The voice connection could not be opened',
-        fix: 'Check your network or VPN, then try again.',
+        message: isRefused
+          ? 'The voice service refused the voice chat'
+          : 'The voice connection could not be opened',
+        fix: isRefused
+          ? 'Try again, or pick another voice chat model in Preferences.'
+          : 'Check your network or VPN, then try again.',
         keyProvider: null,
       }
 
@@ -610,6 +617,21 @@ export function useVoiceCall() {
     }
 
     const voiceModel = model.value
+
+    const modelToPick = findVoiceChatModelToPick(
+      settings.value.model,
+      hasSavedKey,
+    )
+
+    if (modelToPick) {
+      notice.value = {
+        kind: 'pick-model',
+        modelName: modelToPick.name,
+        providerName: modelToPick.providerName,
+      }
+
+      return
+    }
 
     if (!voiceModel) {
       const savedModel = findVoiceChatModel(settings.value.model ?? '')
@@ -691,6 +713,7 @@ export function useVoiceCall() {
 
     await connect({
       route,
+      modelId: voiceModel.id,
       microphone,
       audioContext,
       speaker,
@@ -699,6 +722,7 @@ export function useVoiceCall() {
 
   async function connect(input: {
     route: VoiceChatRouteId
+    modelId: string
     microphone: MediaStream
     audioContext: AudioContext
     speaker: HTMLAudioElement
@@ -774,7 +798,11 @@ export function useVoiceCall() {
       await transport.connect(async (offer) => {
         const response = await $fetch(CALLS_URL, {
           method: 'POST',
-          body: { chatSlug: started.chatSlug, transport: offer },
+          body: {
+            chatSlug: started.chatSlug,
+            model: input.modelId,
+            transport: offer,
+          },
         }) as VoiceCallStartResponse
 
         started.id = response.call.id
