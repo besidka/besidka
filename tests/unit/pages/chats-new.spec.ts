@@ -21,7 +21,9 @@ const {
 } = vi.hoisted(() => ({
   navigateToMock: vi.fn(),
   fetchMock: vi.fn(),
-  useUserKeysMock: vi.fn(),
+  useUserKeysMock: vi.fn<() => object>(() => {
+    return { savedKeyProviderIds: { value: [] } }
+  }),
   useChatFilesMock: vi.fn(),
   useDeviceMock: vi.fn(),
 }))

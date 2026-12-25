@@ -61,15 +61,21 @@
               />
             </ChatInputToolsMenuSection>
           </template>
-          <template v-if="isVoiceInputVisible">
+          <template v-if="isVoiceInputVisible || isVoiceChatVisible">
             <div class="h-px mx-2 my-1 bg-base-content/10" />
             <ChatInputToolsMenuSection
               id="voice-input"
-              title="Voice input"
+              :title="isVoiceChatVisible ? 'Voice' : 'Voice input'"
               icon="lucide:mic"
               :is-highlighted="highlightedSection === 'voice-input'"
             >
               <SettingsVoiceInput
+                v-if="isVoiceInputVisible"
+                inset
+                :disabled="!isSettingsLoaded"
+              />
+              <SettingsVoiceChat
+                v-if="isVoiceChatVisible"
                 inset
                 :disabled="!isSettingsLoaded"
               />
@@ -147,6 +153,11 @@ const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
 const { hasVoiceKey } = useVoiceInputKeys()
 const isVoiceInputVisible = computed<boolean>(() => {
   return voiceInputFeature.value.active && hasVoiceKey.value
+})
+const { isAvailable: isVoiceChatAvailable, model: voiceChatModel }
+  = useVoiceCall()
+const isVoiceChatVisible = computed<boolean>(() => {
+  return isVoiceChatAvailable.value && voiceChatModel.value !== null
 })
 const highlightedSection = shallowRef<QuickSettingsSection | null>(null)
 const lastInteraction = shallowRef<'keyboard' | 'pointer'>('keyboard')

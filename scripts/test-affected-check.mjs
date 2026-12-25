@@ -3364,7 +3364,16 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
+    'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
+  ]
+  const voiceChatScreenTests = [
+    'tests/unit/composables/voice-call.spec.ts',
+    'tests/unit/pages/chats-new.spec.ts',
+    'tests/unit/pages/chats/[slug].spec.ts',
+    'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
+    'tests/unit/components/ChatInput/VoiceCall/Notice.spec.ts',
+    'tests/e2e/chat/voice-call.spec.ts',
   ]
   const voiceInputClientTests = [
     'tests/unit/utils/voice-input/vad.spec.ts',
@@ -6913,7 +6922,18 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json)$/,
-      tests: voiceChatClientTests,
+      tests: [...voiceChatClientTests, ...voiceChatScreenTests],
+    },
+    {
+      pattern: /^(app\/composables\/(voice-call|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      tests: voiceChatScreenTests,
+    },
+    {
+      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      tests: [
+        'tests/unit/components/Settings/VoiceChat.spec.ts',
+        'tests/unit/utils/voice-chat/samples.spec.ts',
+      ],
     },
     {
       pattern: /^app\/composables\/voice-input-keys\.ts$/,
