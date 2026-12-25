@@ -152,6 +152,8 @@ export function buildReportInstructions(
     + 'things. End with what is uncertain, disputed or not found.',
     'Analyze: connect facts from different notes, explain what follows from '
     + 'them, weigh sources that disagree and give a clear conclusion.',
+    'The reader never sees the notes, so do not mention them or the '
+    + 'researchers. Say "no source was found" instead of "not in the notes".',
     'Use only facts from the notes. Put the number of the source after every '
     + 'claim, like [3] or [2][7], and use as many different sources as the '
     + 'claims need. Never write a web address, a list of sources or a number '

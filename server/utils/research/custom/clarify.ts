@@ -1,0 +1,177 @@
+import type { RequestEvent } from 'nuxt/server'
+import { z } from 'zod'
+import { createError } from 'evlog'
+import type { GatewayId } from '#shared/types/gateways.d'
+import type {
+  ResearchClarificationQuestion,
+  ResearchClarificationResponse,
+} from '#shared/types/research.d'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import { normalizeChatError } from '~~/server/utils/chats/errors'
+import { useChatProvider } from '~~/server/utils/chats/provider'
+import { isDirectModelProvider } from '~~/server/utils/ai/resolve-cheapest-model'
+import { createEmptyResearchUsage } from '~~/server/utils/research/custom/budget'
+import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import { resolveResearchModel } from '~~/server/utils/research/custom/model'
+import {
+  isResearchMockTopic,
+  requireCustomResearch,
+} from '~~/server/utils/research/custom/start'
+import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
+import type {
+  CustomResearchSelection,
+} from '~~/server/utils/research/custom/types.d'
+import {
+  MOCK_RESEARCH_CLARIFICATIONS,
+} from '~~/server/utils/research/mock-clarifications'
+
+const CLARIFY_TIMEOUT_MS = 45_000
+const CLARIFY_OUTPUT_TOKENS = 3000
+const MAX_QUESTIONS = 3
+const MAX_OPTIONS = 5
+const QUESTION_CHARACTERS = 300
+const OPTION_CHARACTERS = 80
+
+const questionsSchema = z.object({
+  questions: z.array(z.object({
+    question: z.string().trim().min(1),
+    options: z.array(z.string().trim().min(1)).default([]),
+  })),
+})
+
+const INSTRUCTIONS = [
+  'A user wants a deep web research report. Write the clarifying questions '
+  + 'whose answers would change the report the most, such as audience, time '
+  + 'frame, region, depth or angle.',
+  'Write between 1 and 3 short questions. Write none when the request is '
+  + 'already precise.',
+  'Give a question 3 to 5 short options when a small set of answers fits, '
+  + 'else an empty list.',
+  'Write in the language of the request.',
+  'Answer with JSON only, in this shape:',
+  '{"questions":[{"question":"First question?","options":["One","Two"]}]}',
+].join('\n')
+
+/** No question at all is a valid answer, so a text without JSON is one too. */
+export function parseResearchQuestions(
+  text: string,
+): ResearchClarificationQuestion[] {
+  let value: unknown
+
+  try {
+    value = JSON.parse(
+      text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1),
+    )
+  } catch {
+    return []
+  }
+
+  const parsed = questionsSchema.safeParse(value)
+
+  if (!parsed.success) {
+    return []
+  }
+
+  return parsed.data.questions
+    .slice(0, MAX_QUESTIONS)
+    .map(({ question, options }, index): ResearchClarificationQuestion => {
+      const id = `question-${index + 1}`
+      const text = question.slice(0, QUESTION_CHARACTERS)
+
+      if (options.length < 2) {
+        return { id, question: text, kind: 'text' }
+      }
+
+      return {
+        id,
+        question: text,
+        kind: 'choice',
+        options: options.slice(0, MAX_OPTIONS).map((option) => {
+          return option.slice(0, OPTION_CHARACTERS)
+        }),
+      }
+    })
+}
+
+function createIdleTracker(): ResearchTracker {
+  return {
+    recordRequest: () => undefined,
+    recordBrokenRequest: () => undefined,
+    recordSearch: () => undefined,
+    recordPageRead: () => undefined,
+    setSources: () => undefined,
+    addTrace: () => undefined,
+    getKnownCostUsd: () => 0,
+    getLastRequestCostUsd: () => 0,
+    getProgress: () => {
+      return { usage: createEmptyResearchUsage(), sources: 0, trace: [] }
+    },
+    save: async () => ({ isActive: true, stopRequested: false }),
+  }
+}
+
+function toSelection(
+  modelId: string,
+  gatewayId: GatewayId | null,
+): CustomResearchSelection {
+  if (gatewayId) {
+    return { providerId: null, gatewayId, modelId }
+  }
+
+  const { model, provider } = useChatProvider(modelId)
+
+  return {
+    providerId: isDirectModelProvider(provider.id) ? provider.id : null,
+    gatewayId: null,
+    modelId: model.id,
+  }
+}
+
+/** One request to the picked model, on the user's key. */
+export async function clarifyCustomResearch(input: {
+  event: RequestEvent
+  logger: LoggerLike
+  userId: number
+  modelId: string
+  gatewayId: GatewayId | null
+  topic: string
+}): Promise<ResearchClarificationResponse> {
+  const { event, gatewayId, logger, modelId, topic, userId } = input
+
+  await requireCustomResearch(event, 'standard')
+
+  logger.set({ userId, operation: 'research-clarify' })
+
+  if (isResearchMockTopic(topic)) {
+    return MOCK_RESEARCH_CLARIFICATIONS
+  }
+
+  const selection = toSelection(modelId, gatewayId)
+  const model = await resolveResearchModel(selection, userId, logger)
+  const { error, text } = await generateResearchText({
+    model,
+    instructions: INSTRUCTIONS,
+    prompt: `Request:\n${topic}`,
+    maxOutputTokens: CLARIFY_OUTPUT_TOKENS,
+    tracker: createIdleTracker(),
+    signal: AbortSignal.timeout(CLARIFY_TIMEOUT_MS),
+  })
+
+  if (error) {
+    throw createError({
+      ...normalizeChatError({
+        error,
+        event,
+        providerId: gatewayId ?? selection.providerId ?? undefined,
+        code: 'clarification-failed',
+        message: 'Could not prepare research questions.',
+      }),
+    })
+  }
+
+  const questions = parseResearchQuestions(text)
+
+  logger.set({ questionsCount: questions.length })
+
+  return { questions }
+}

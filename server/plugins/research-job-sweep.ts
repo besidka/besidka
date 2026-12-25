@@ -106,6 +106,7 @@ export async function runResearchJobSweepJob(
           stillRunningCount: result.stillRunningCount,
           failedCount: result.failedCount,
           erroredCount: result.erroredCount,
+          evidenceDeletedCount: result.evidenceDeletedCount,
           runtimeMs: result.runtimeMs,
         },
       },

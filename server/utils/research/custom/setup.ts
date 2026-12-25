@@ -1,0 +1,291 @@
+import type { GatewayModel } from '#shared/types/gateways.d'
+import type {
+  CustomResearchStartOptions,
+  ResearchBudget,
+  ResearchSearchProvider,
+} from '#shared/types/research-custom.d'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import type {
+  CustomResearchSelection,
+} from '~~/server/utils/research/custom/types.d'
+import type * as schema from '~~/server/db/schema'
+import { createError } from 'evlog'
+import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
+import { providerMeta } from '#shared/utils/provider-meta'
+import {
+  getResearchCaps,
+  isResearchSearchProvider,
+  RESEARCH_SEARCH_PROVIDERS,
+  resolveResearchSearchProvider,
+} from '#shared/utils/research-custom'
+import {
+  resolveExaPageReadUsd,
+  resolveExternalSearchRates,
+} from '~~/server/utils/ai/external-search-cost'
+import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
+import { isDirectModelProvider } from '~~/server/utils/ai/resolve-cheapest-model'
+import { useChatProvider } from '~~/server/utils/chats/provider'
+import {
+  findGatewayCatalogModel,
+  getCachedCloudflareGatewayCatalog,
+  getCachedGatewayCatalog,
+} from '~~/server/utils/gateways/catalog'
+import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
+import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
+import {
+  assertModelTransferConsent,
+  readLegalConsent,
+} from '~~/server/utils/legal/consent'
+import {
+  isTextGatewayModel,
+  isUsableMemoryCatalogModel,
+} from '~~/server/utils/memory/catalog-usability'
+import {
+  estimateResearchCost,
+  estimateResearchWritingReserveUsd,
+  getMinimumResearchCostCapUsd,
+  getResearchTokenFamily,
+} from '~~/server/utils/research/custom/estimate'
+
+type DbClient = ReturnType<typeof useDb>
+
+type KeyProviderId = typeof schema.keys.$inferSelect['provider']
+
+export interface CustomResearchSetupInput {
+  db: DbClient
+  userId: number
+  modelId: string
+  options: Pick<
+    CustomResearchStartOptions,
+    'gateway' | 'preset' | 'searchProvider'
+  >
+  brief: string
+  /** The research mock needs no key. */
+  isMock: boolean
+  logger?: LoggerLike
+}
+
+export interface CustomResearchSetup {
+  selection: CustomResearchSelection
+  /** The key provider of the model, as the statistics name it. */
+  keyProviderId: string
+  searchProvider: ResearchSearchProvider
+  availableSearchProviders: ResearchSearchProvider[]
+  budget: ResearchBudget
+  minCostCapUsd: number
+}
+
+function createUnsupportedModelError(modelName: string) {
+  return createError({
+    message: 'This model cannot run custom deep research.',
+    status: 400,
+    why: `${modelName} does not support tool calling.`,
+    fix: 'Pick a model with the deep research icon.',
+  })
+}
+
+async function loadGatewayModel(
+  input: CustomResearchSetupInput,
+): Promise<GatewayModel | undefined> {
+  const { logger, modelId, options, userId } = input
+  const { gateway } = options
+
+  return await findGatewayCatalogModel(async () => {
+    if (gateway !== 'cloudflare') {
+      return await getCachedGatewayCatalog(gateway!, { logger })
+    }
+
+    const credentials = await getCloudflareGatewayCredentials(String(userId))
+
+    return credentials
+      ? await getCachedCloudflareGatewayCatalog(credentials, { logger })
+      : []
+  }, modelId, logger)
+}
+
+async function resolveSelection(
+  input: CustomResearchSetupInput,
+): Promise<CustomResearchSelection> {
+  const { modelId, options } = input
+
+  if (options.gateway) {
+    const catalogModel = await loadGatewayModel(input)
+
+    if (!catalogModel) {
+      throw createError({
+        message: 'This model is not available right now.',
+        status: 400,
+        why: 'The catalog of the gateway does not list this model.',
+        fix: 'Try again in a minute or pick another model.',
+      })
+    }
+
+    if (catalogModel.toolCall !== true || !isTextGatewayModel(catalogModel)) {
+      throw createUnsupportedModelError(catalogModel.name)
+    }
+
+    return { providerId: null, gatewayId: options.gateway, modelId }
+  }
+
+  const { model, provider } = useChatProvider(modelId)
+
+  if (
+    !model.toolCall
+    || !isUsableMemoryCatalogModel(model)
+    || !isDirectModelProvider(provider.id)
+  ) {
+    throw createUnsupportedModelError(model.name)
+  }
+
+  return { providerId: provider.id, gatewayId: null, modelId: model.id }
+}
+
+async function readSavedKeyProviders(
+  db: DbClient,
+  userId: number,
+  providerIds: KeyProviderId[],
+): Promise<Set<string>> {
+  const saved = await db.query.keys.findMany({
+    where: { userId, provider: { in: providerIds } },
+    columns: { provider: true },
+  })
+
+  return new Set(saved.map(key => key.provider))
+}
+
+function resolveSearch(
+  input: CustomResearchSetupInput,
+  available: ReadonlySet<ResearchSearchProvider>,
+): ResearchSearchProvider {
+  const provider = resolveResearchSearchProvider(
+    input.options.searchProvider,
+    available,
+  )
+
+  if (!provider) {
+    throw createError({
+      message: 'Custom deep research needs an Exa or Brave Search API key.',
+      status: 400,
+      why: 'Neither key is saved for this account.',
+      fix: 'Add one at /profile/keys → Search Providers.',
+      link: '/profile/keys',
+    })
+  }
+
+  return provider
+}
+
+/**
+ * Checks everything that a run needs and estimates its price. The estimate
+ * and the start share it, so a run can never start on terms that the start
+ * card did not show.
+ */
+export async function resolveCustomResearchSetup(
+  input: CustomResearchSetupInput,
+): Promise<CustomResearchSetup> {
+  const { brief, db, isMock, options, userId } = input
+  const selection = await resolveSelection(input)
+  const keyProviderId = selection.gatewayId
+    ? keyProviderIdForGateway(selection.gatewayId)
+    : selection.providerId!
+
+  assertModelTransferConsent(await readLegalConsent(userId, db), selection)
+
+  const savedProviders = await readSavedKeyProviders(db, userId, [
+    keyProviderId as KeyProviderId,
+    ...RESEARCH_SEARCH_PROVIDERS,
+  ])
+
+  if (!isMock && !savedProviders.has(keyProviderId)) {
+    const label = selection.gatewayId
+      ? providerMeta[selection.gatewayId]?.label
+      : providerMeta[selection.providerId!]?.label
+
+    throw createError({
+      message: `${label ?? keyProviderId} API key not found.`,
+      status: 401,
+      why: 'No saved API key for this provider.',
+      fix: 'Add the key at /profile/keys, then try again.',
+      link: '/profile/keys',
+    })
+  }
+
+  const availableSearchProviders = isMock
+    ? [...RESEARCH_SEARCH_PROVIDERS]
+    : [...savedProviders].filter(isResearchSearchProvider)
+  const searchProvider = resolveSearch(
+    input,
+    new Set(availableSearchProviders),
+  )
+  const caps = getResearchCaps(options.preset, searchProvider)
+  const searchLevel = searchProvider === 'exa'
+    ? DEFAULT_EXA_SEARCH_LEVEL
+    : null
+  const config = useRuntimeConfig().public
+  const pricePerMillion = await resolveModelPricePerMillion(userId, selection)
+  const tokenFamily = getResearchTokenFamily(selection)
+  const estimate = estimateResearchCost({
+    caps,
+    searchProvider,
+    searchLevel,
+    rates: resolveExternalSearchRates(config),
+    pageReadUsd: resolveExaPageReadUsd(config),
+    pricePerMillion,
+    brief,
+    tokenFamily,
+  })
+
+  return {
+    selection,
+    keyProviderId,
+    searchProvider,
+    availableSearchProviders,
+    budget: {
+      preset: options.preset,
+      caps,
+      pricePerMillion,
+      searchLevel,
+      estimate,
+      ...(isMock ? { mock: true as const } : {}),
+    },
+    minCostCapUsd: getMinimumResearchCostCapUsd({
+      estimate,
+      writingReserveUsd: estimateResearchWritingReserveUsd({
+        caps,
+        pricePerMillion,
+        brief,
+        tokenFamily,
+      }),
+    }),
+  }
+}
+
+/** Refuses a cap that the user cannot mean or that buys no research. */
+export function assertResearchCostCap(
+  costCapUsd: number | null,
+  setup: Pick<CustomResearchSetup, 'budget' | 'minCostCapUsd'>,
+): void {
+  if (costCapUsd === null) {
+    if (setup.budget.estimate.highUsd === null) {
+      return
+    }
+
+    throw createError({
+      message: 'Set the most that this research may cost.',
+      status: 400,
+      why: 'The price of this run is known, so it needs a cost limit.',
+    })
+  }
+
+  if (costCapUsd < setup.minCostCapUsd) {
+    const minimum = setup.minCostCapUsd.toFixed(2)
+
+    throw createError({
+      message: 'This cost limit is too low.',
+      status: 400,
+      why: 'The report alone would use up the limit.',
+      fix: `Set at least $${minimum}, or pick a cheaper model or fewer`
+        + ' sources.',
+    })
+  }
+}

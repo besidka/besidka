@@ -11,10 +11,24 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'ebc1bd7a5753c7ab59ea3633f6707a3ca3674f3a58cff63d821dab6a18d00e47',
+    hash: '24a4750c74da5fd337945e584f5f032fb27dec6a2250eac8ae32c2188ca4c6fb',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
+    note: 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
+      + 'its lines under stored data, legal basis, recipients, transfers, '
+      + 'logs, retention and sensitive information. The sound goes from the '
+      + 'browser straight to OpenAI, which also gets text of the chat. The '
+      + 'feature is behind an internal flag and no user can open it yet, so '
+      + 'no LEGAL_NOTICES entry was added. It is MATERIAL once users can: '
+      + 'the change that opens the flag must add the notice drafted in '
+      + 'docs/legal.md. No consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
+      + 'research with your search key and its lines in the legal basis, '
+      + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
+      + '(a new purpose). The feature is behind an internal flag, and no '
+      + 'notice was added yet: one is needed before the release. '
+      + 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
       + 'Running a skill\'s scripts, a skill is deleted also when its copy at '
       + 'Anthropic cannot be deleted; the copy then stays there and Besidka '
       + 'says so. Judged MINOR (no new data, purpose, recipient, basis or '
@@ -197,10 +211,18 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '696501381d000b2f85cf200d191b71ba00aa1fb53eb4085b9ef0dff85bb12d57',
+    hash: '2cca21aaadb73e37e20f91e54f4edfeaaee36c53830e1838271a7ec6a792415c',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
+    note: 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
+      + 'output-accuracy and other-people\'s-data lines for the two-way '
+      + 'voice chat, like those of voice input; judged minor. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
+      + 'the user\'s keys, no research on private persons without a lawful '
+      + 'reason, the search provider\'s own rules for its results. Judged '
+      + 'MATERIAL. No notice was added yet: one is needed before the '
+      + 'release. '
+      + 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
       + 'minor: the provider bills it on the user\'s key, transcripts can be '
       + 'wrong, the existing Other people\'s data duty applied to '
       + 'recordings, and the transmission license naming recordings. '

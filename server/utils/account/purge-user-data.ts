@@ -23,6 +23,7 @@ import { deleteAutoWebSearchFeedbackForUser } from '~~/server/utils/chats/auto-w
 import { deleteVoiceCallsForUser } from '~~/server/utils/voice-chat/calls'
 import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
+import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
 
 const r2BatchDeleteLimit = 1000
@@ -112,6 +113,9 @@ export interface PurgeUserDataResult {
  *   - Google connections: the `google_connections` rows (no FK to `users`),
  *     after a best-effort revocation of every stored grant at Google under
  *     a ten-second deadline,
+ *   - custom research: active runs are canceled, and the page extracts that
+ *     they keep under `research/<jobId>/` in R2 are deleted; the job rows go
+ *     with their chats,
  *   - KV cache entries holding file bytes, storage quota and the usage
  *     stats of every period (`usage-stats-v2:<userId>:<period>`),
  *   - KV session records: `getSession` answers from `secondaryStorage` before
@@ -147,6 +151,9 @@ export async function purgeUserData(
   const { userId } = input
   const logger = resolveServerLogger(input.logger)
   const db = useDb()
+
+  await cancelCustomResearchRuns(db, { userId }, logger)
+
   const memoryEntries = await db
     .delete(schema.memoryEntries)
     .where(eq(schema.memoryEntries.userId, userId))

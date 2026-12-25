@@ -3292,12 +3292,15 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/cost.spec.ts',
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',
+    'tests/unit/utils/research/custom/lifecycle.spec.ts',
     'tests/unit/utils/research/custom/plan.spec.ts',
     'tests/unit/utils/research/custom/report-links.spec.ts',
     'tests/unit/utils/research/custom/report.spec.ts',
+    'tests/unit/utils/research/custom/run-parts.spec.ts',
     'tests/unit/utils/research/custom/run-step.spec.ts',
     'tests/unit/utils/research/custom/search-provider.spec.ts',
     'tests/unit/utils/research/custom/segment.spec.ts',
+    'tests/integration/api/research-custom.spec.ts',
   ]
 
   const deepResearchTests = [
@@ -5028,7 +5031,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider\.ts|custom\/.*\.ts)|server\/utils\/ai\/external-search-cost\.ts)$/,
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
     },
     {

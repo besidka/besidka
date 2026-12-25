@@ -12,6 +12,7 @@ const SKIPPED_SESSION_PATHS = [
   '/api/v1/stats*',
   '/api/v1/consents*',
   '/api/v1/internal/mail-alert',
+  '/api/v1/internal/research/**',
   '/mcp',
   '/.well-known/**',
   '/_nuxt/**',

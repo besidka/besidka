@@ -24,6 +24,15 @@ import { resolveBuiltinCommandPart } from '~~/server/utils/chats/builtin-command
 import { validateMessageFilePolicy } from '~~/server/utils/files/file-governance'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { trackLandingEvent } from '~~/server/utils/landing/analytics-events'
+import { assertNoGoogleDataForResearch } from '~~/server/utils/research/custom/google-data'
+import {
+  customResearchStartSchema,
+  researchAnswersSchema,
+} from '~~/server/utils/research/custom/request-schema'
+import {
+  prepareCustomResearch,
+  startCustomResearch,
+} from '~~/server/utils/research/custom/start'
 import {
   resolveResearchStartContext,
   startResearchJobForChat,
@@ -41,11 +50,8 @@ const rules = z.object({
   memoryExcluded: z.boolean().optional(),
   voiceInput: messageVoiceInputListSchema.optional(),
   research: z.object({
-    answers: z.array(z.object({
-      id: z.string().max(200),
-      question: z.string().max(500),
-      answer: z.string().max(2000),
-    })).max(12).optional(),
+    answers: researchAnswersSchema.optional(),
+    custom: customResearchStartSchema.optional(),
   }).optional(),
 })
 
@@ -97,7 +103,7 @@ export default defineEventHandler(async (event) => {
     body.data.parts,
   )
 
-  if (body.data.research && body.data.model) {
+  if (body.data.research && !body.data.research.custom && body.data.model) {
     await resolveResearchStartContext({
       userId,
       model: body.data.model,
@@ -163,6 +169,28 @@ export default defineEventHandler(async (event) => {
     ? activityAt
     : null
 
+  const customOptions = body.data.research?.custom
+  const customRequest = customOptions && body.data.model
+    ? {
+      db,
+      event,
+      logger,
+      userId,
+      model: body.data.model,
+      options: customOptions,
+      messageParts: parts as (TextUIPart | FileUIPart)[],
+      answers: body.data.research?.answers,
+    }
+    : undefined
+
+  if (customRequest) {
+    assertNoGoogleDataForResearch(sendGoogleContent.holdsGoogleContent)
+  }
+
+  const preparedCustom = customRequest
+    ? await prepareCustomResearch(customRequest)
+    : undefined
+
   let projectId: string | undefined
 
   if (body.data.projectId) {
@@ -224,23 +252,32 @@ export default defineEventHandler(async (event) => {
 
   if (body.data.research && body.data.model) {
     try {
-      await startResearchJobForChat({
-        db,
-        event,
-        logger,
-        userId,
-        chat: {
-          id: chat.id,
-          slug: chat.slug,
-          projectId: projectId ?? null,
-        },
-        userMessage: {
-          id: userMessagePublicId,
-          parts: parts as (TextUIPart | FileUIPart)[],
-        },
-        model: body.data.model,
-        answers: body.data.research.answers,
-      })
+      if (customRequest && preparedCustom) {
+        await startCustomResearch({
+          ...customRequest,
+          prepared: preparedCustom,
+          chatId: chat.id,
+          userMessageId: userMessagePublicId,
+        })
+      } else {
+        await startResearchJobForChat({
+          db,
+          event,
+          logger,
+          userId,
+          chat: {
+            id: chat.id,
+            slug: chat.slug,
+            projectId: projectId ?? null,
+          },
+          userMessage: {
+            id: userMessagePublicId,
+            parts: parts as (TextUIPart | FileUIPart)[],
+          },
+          model: body.data.model,
+          answers: body.data.research.answers,
+        })
+      }
     } catch (exception) {
       const researchFailure = extractResearchStartFailure(exception)
 

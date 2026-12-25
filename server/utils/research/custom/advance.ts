@@ -169,9 +169,24 @@ export function decideNextResearchRound(
     : { kind: 'fail', failedStep: null, reason: 'stopped' }
 }
 
+/** The user keeps what the finished segments found. */
+function decideWithoutSpending(
+  steps: readonly ResearchStepRow[],
+): ResearchDecision {
+  const hasNotes = steps.some((step) => {
+    return step.status === 'done'
+      && getResearchSegmentIndex(step.name) !== null
+  })
+
+  return hasNotes
+    ? { kind: 'deliver-notes' }
+    : { kind: 'fail', failedStep: null, reason: 'stopped' }
+}
+
 export function getResearchProgress(
   steps: readonly ResearchStepRow[],
   phase: ResearchPhase,
+  segmentsPlanned: number,
 ): ResearchProgress {
   const segments = steps.filter((step) => {
     return getResearchSegmentIndex(step.name) !== null
@@ -184,6 +199,7 @@ export function getResearchProgress(
       return total + (step.sources ?? 0)
     }, 0),
     segmentsDone: segments.filter(step => step.status === 'done').length,
+    segmentsPlanned,
   }
 }
 
@@ -283,6 +299,7 @@ export async function advanceResearch(input: {
   evidence: ResearchEvidenceStore
   writingReserveUsd: number
   now: number
+  isAllowed?: () => Promise<boolean>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -296,19 +313,24 @@ export async function advanceResearch(input: {
     readResearchSteps(db, job.id),
     evidence.readPlan(),
   ])
-  const decision = decideNextResearchRound({
+  const segmentsPlanned = plan?.parts.length ?? 0
+  const nextRound = decideNextResearchRound({
     job,
     steps,
     now,
-    segmentsPlanned: plan?.parts.length ?? 0,
+    segmentsPlanned,
     writingReserveUsd: input.writingReserveUsd,
   })
+  const isBlocked = nextRound.kind === 'run'
+    && input.isAllowed !== undefined
+    && !await input.isAllowed()
+  const decision = isBlocked ? decideWithoutSpending(steps) : nextRound
 
   if (decision.kind === 'run') {
     await saveResearchProgress(
       db,
       job.id,
-      getResearchProgress(steps, decision.phase),
+      getResearchProgress(steps, decision.phase, segmentsPlanned),
     )
 
     return {
@@ -326,7 +348,7 @@ export async function advanceResearch(input: {
 
   await input.finish(
     await resolveOutcome(decision, evidence, steps, plan),
-    getResearchProgress(steps, 'writing'),
+    getResearchProgress(steps, 'writing', segmentsPlanned),
   )
 
   return { state: 'finished' }

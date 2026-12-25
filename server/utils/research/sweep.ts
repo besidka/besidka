@@ -1,5 +1,10 @@
 import type { VapidKeys } from '~~/server/utils/push'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
+import {
+  settleCustomResearch,
+  sweepResearchEvidence,
+} from '~~/server/utils/research/custom/settle'
 import { finalizeResearchJob } from '~~/server/utils/research/finalize'
 
 export interface SweepResearchJobsInput {
@@ -16,6 +21,7 @@ export interface SweepResearchJobsResult {
   stillRunningCount: number
   failedCount: number
   erroredCount: number
+  evidenceDeletedCount: number
   runtimeMs: number
 }
 
@@ -46,13 +52,21 @@ export async function sweepResearchJobs(
     }
 
     try {
-      const { outcome } = await finalizeResearchJob({
-        db,
-        job,
-        vapid: input.vapid,
-        waitUntil: input.waitUntil,
-        logger: logger ?? { set: () => undefined },
-      })
+      const outcome = isCustomResearchJob(job)
+        ? await settleCustomResearch({
+          db,
+          row: job,
+          vapid: input.vapid,
+          waitUntil: input.waitUntil,
+          logger,
+        })
+        : (await finalizeResearchJob({
+          db,
+          job,
+          vapid: input.vapid,
+          waitUntil: input.waitUntil,
+          logger: logger ?? { set: () => undefined },
+        })).outcome
 
       if (outcome === 'finalized') {
         finalizedCount += 1
@@ -75,12 +89,29 @@ export async function sweepResearchJobs(
     }
   }
 
+  let evidenceDeletedCount = 0
+
+  try {
+    evidenceDeletedCount = await sweepResearchEvidence(useFileStorage())
+  } catch (exception) {
+    erroredCount += 1
+    logger?.set({
+      attributes: {
+        researchSweep: {
+          phase: 'evidence',
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+  }
+
   return {
     selectedCount: jobs.length,
     finalizedCount,
     stillRunningCount,
     failedCount,
     erroredCount,
+    evidenceDeletedCount,
     runtimeMs: Date.now() - startedAt,
   }
 }

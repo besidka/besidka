@@ -34,7 +34,7 @@ import { buildVoiceChatSeed } from '~~/server/utils/voice-chat/seed'
 import { readVoiceChatSettings } from '~~/server/utils/voice-chat/settings'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 
-const STARTS_PER_MINUTE = 30
+const STARTS_PER_MINUTE = 10
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -159,10 +159,7 @@ export default defineEventHandler(async (
   })
 
   const voiceInputSettings = await readVoiceInputSettings(db, userId)
-  const sampleVoice = model.voices.find((candidate) => {
-    return candidate.id === body.data.sampleVoice
-  })
-  const voice = sampleVoice ?? resolveVoiceChatVoice(model, settings)
+  const voice = resolveVoiceChatVoice(model, settings)
   const seed = buildVoiceChatSeed(chat?.messages ?? [])
   const replacedCalls = await closeOpenVoiceCalls(db, userId)
 
@@ -194,16 +191,10 @@ export default defineEventHandler(async (
       apiKey,
       model: model.id,
       voice: voice.id,
-      instructions: sampleVoice
-        ? 'You are a voice actor in a recording studio. Say only the lines '
-        + 'you are given, exactly and word for word, warmly and at a natural '
-        + 'pace, with the native pronunciation of the language of the line. '
-        + 'Say each line once. Never add a word, never greet, never comment '
-        + 'and never delegate.'
-        : buildVoiceChatInstructions({
-          language: voiceInputSettings.language,
-          presentation: voice.presentation,
-        }),
+      instructions: buildVoiceChatInstructions({
+        language: voiceInputSettings.language,
+        presentation: voice.presentation,
+      }),
       seed,
       sdp: body.data.transport.sdp,
     })

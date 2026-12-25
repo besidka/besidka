@@ -28,6 +28,7 @@ const OTHER_OBJECT_DELETE_SITES = [
   'server/utils/knowledge/pack.ts',
   'server/utils/platform/cloudflare/blob-store.ts',
   'server/utils/research/custom/evidence.ts',
+  'server/utils/research/custom/settle.ts',
   'server/utils/skills/import/stage.ts',
   'server/utils/skills/storage.ts',
   'server/utils/skills/sweep.ts',

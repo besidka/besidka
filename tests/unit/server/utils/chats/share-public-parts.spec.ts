@@ -557,4 +557,36 @@ describe('connector image parts in shares and branches', () => {
         .map(part => (part as { type: string }).type))
         .toContain('data-reply-stopped')
     })
+
+  it('shows the run behind a report without its spend and its usage', () => {
+    const [message] = filterPublicParts([{
+      parts: [
+        { type: 'text', text: '# Report' },
+        {
+          type: 'data-research',
+          data: {
+            provider: 'anthropic',
+            level: 'quick',
+            modelId: 'test-model',
+            durationMs: 90_000,
+            usage: { inputTokens: 1000, outputTokens: 200 },
+            custom: { searchProvider: 'exa', costUsd: 0.13 },
+          },
+        },
+      ],
+    }] as unknown as Array<{ parts: UIMessage['parts'] }>)
+
+    expect(message?.parts).toEqual([
+      { type: 'text', text: '# Report' },
+      {
+        type: 'data-research',
+        data: {
+          provider: 'anthropic',
+          level: 'quick',
+          modelId: 'test-model',
+          durationMs: 90_000,
+        },
+      },
+    ])
+  })
 })

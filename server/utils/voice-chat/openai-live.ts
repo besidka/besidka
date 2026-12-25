@@ -16,7 +16,6 @@ const PROVIDER_ERROR_TOKEN = /^[\w.-]{1,64}$/
  * voice and the tools stay under the control of the server.
  */
 const ALLOWED_CLIENT_EVENTS = [
-  'session.instructions.append',
   'session.commentary.append',
   'session.thinking.append',
   'session.input_audio.mute',

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryBucket } from '../../../setup/helpers/research-run'
 
 const mocks = vi.hoisted(() => ({
   finalizeResearchJob: vi.fn(),
@@ -25,6 +26,7 @@ function createDb(jobs: Array<{ id: string }>) {
 describe('sweepResearchJobs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubGlobal('useFileStorage', () => createMemoryBucket().bucket)
   })
 
   it('finalizes every selected pending/running job sequentially', async () => {
@@ -60,6 +62,7 @@ describe('sweepResearchJobs', () => {
       stillRunningCount: 1,
       failedCount: 1,
       erroredCount: 0,
+      evidenceDeletedCount: 0,
     }))
   })
 
