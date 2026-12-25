@@ -1610,6 +1610,32 @@ the search text (30 days). (d) **Recipients.** None new (Cloudflare, Axiom).
 data reach the page. (f) **Measures.** Art. 30 M16; detail in
 `docs/admin-users.md`.
 
+### 3.20 Custom deep research -- built behind `research.custom` (`internal`)
+
+(a) **Purpose.** Answer a research request with many searches and a cited
+report, on any chat model the user holds a key for. (b) **Flow.** The user
+turns on Deep research, may answer clarifying questions, and presses start on
+a card that names the model, the search provider, the estimate and the cost
+cap. The Worker `besidka-research` (a Cloudflare Workflow) only calls
+`POST /api/v1/internal/research/step`; the app plans, searches with the
+user's Brave or Exa key, reads pages through Exa, writes notes and then the
+report. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
+minutes. The run goes on after the tab is closed; stop writes the report from
+what is there, cancel ends it. (c) **Input.** Only the request and the
+answers, never chat history, memory, project knowledge or files. (d)
+**Stored.** Text of results and pages: never. Brief, plan, notes and draft:
+R2 `research/<jobId>/` until the run ends, leftovers older than 2 hours are
+swept. Job facts and progress lines in D1 with the chat. The report is a chat
+message. The Workflow keeps ids, the run's token and step names for at most 3
+days. (e) **Recipients.** The chosen provider or gateway, Brave or Exa on the
+user's account, TypeSafe AI when its screening is on, Cloudflare. No new
+company. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
+Art. 14(5)(b) through the Privacy Policy; the prompts forbid collecting
+personal details about private individuals and the Terms forbid such research
+without a lawful reason. (g) **Google data.** The start is refused in a chat
+that holds it. (h) **Measures.** `docs/custom-research.md`,
+`docs/research-orchestrator.md`, `docs/legal/prechecks/research.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -1882,6 +1908,12 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 122 | A plan change deletes or shortens the life of a user's files without warning (BES-614) | Low | Medium | A lower plan never touches existing files: a smaller allowance only blocks new files, a shorter retention applies to new files only; expiry is only ever extended; the form states both before saving | built | Low |
 | 123 | Voice recordings go to DeepSeek (China) or Qwen (Singapore), directly or through a gateway, where authorities may access them and the user cannot enforce EU rights (BES-608) | Medium | Medium | A separate explicit voice consent, Art. 49(1)(a), before the first recording to that provider, with the risks named in the dialog; the server refuses a phrase without it (403 `TRANSFER_CONSENT_REQUIRED`, purpose voice) and the client asks before the microphone opens; the chat consent never covers voice; withdraw on Privacy & consent or by deleting the key; DeepSeek and Qwen are used only when the user picks them (no "Automatic" since BES-629); no audio stored by Besidka | built | Medium (the derogation's known weak point for repeated transfers, as for chats, item 28) |
 | 124 | After the model reads the user's memory, project knowledge, past chats or a connector in a message, it puts some of that data into a web search query sent to Brave, Exa or the model provider's search, possibly steered by text from a page or file it read (BES-630) | Medium | Medium | A per-user setting "Search after reading your data" in Chat tool permissions: Needs approval by default (the card shows the exact query before a Brave or Exa search runs; the provider's own search stays off after such a read), Always allow only by the user's choice with a warning line, Blocked keeps the earlier refusal; after a Google read the search is always refused; outside Always allow the provider's own search is taken out of every later step on every route (on Anthropic an earlier search of the same request is kept only as a text note of its query and result links; the OpenRouter web plugin is switched off per step); Brave and Exa get only the query on the user's own key, the same recipients as any search (rows 22 and 87); with the `tool-approvals` flag or the Labs opt-in off there is no guard on a web search after a private read, as before BES-630 (residual risk for users without that opt-in) | built | Low (Needs approval), Medium (Always allow, user's choice) |
+| 125 | A user builds a dossier on a private person with custom deep research | Low | High | The prompts of the plan, the notes and the report forbid collecting personal details about private individuals; the Terms forbid such research without a lawful reason, next to the stalking and doxxing ban; no input from memory or past chats; no reuse or profile across runs | built | Medium, a model can ignore its instructions |
+| 126 | Special-category or other personal data of third parties in web pages ends up in the notes or the report | Medium | Medium | Page text only in memory of a step; notes in R2 until the run ends; the report is the user's own chat content and is deleted with it; objection and erasure through the Privacy Policy contact for public shares | built | Medium |
+| 127 | A web page carries instructions for the model of a run (prompt injection) | Medium | Medium | Closed tool set: search and read only, no write tool, no connector, no memory, no Google data in the run; sources framed as untrusted; optional TypeSafe AI screening of results and pages; only addresses that came from the run's own search results can be read | built | Low |
+| 128 | A run spends on the user's keys after the tab is closed | Medium | Medium | Started per run on a card with the estimate and the cap; reservation before each call and a reserve for the report; time limit; Stop and Cancel; no automatic retry of a paid step; a push notification at the end when the user allowed it | built | Low, a provider that reports no cost cannot be counted |
+| 129 | The search provider's terms limit storing or sharing its results (Brave, Exa) | Medium | Low | Result text is not stored; the report keeps links and short quotes; the user's own agreement applies, said in the Terms; risk accepted by the owner on 2026-12-24 without waiting for the providers' written answers | built | Medium, accepted |
+| 130 | The internal step route is called by someone else, or a D1 restore revives a finished run | Low | Medium | Random token per run, only its hash stored; the route checks the job's state and step; a lost run ends after one hour; the evidence prefix is swept | built | Low |
 
 ## 6. Residual risks
 
@@ -2229,8 +2261,9 @@ beta on the same account, treat row 54 as high and review this DPIA first.
 38. **Deep research in a flagged chat.** The provider's own research agent
     searches the web with queries it writes from the conversation; the
     allow-list checks the provider but not those searches (risk 103).
-    Disclosed in the Privacy Policy. Closes when custom research (Phase 3)
-    replaces the provider agent.
+    Disclosed in the Privacy Policy. Custom deep research (3.20) does not
+    start in such a chat, so the gap concerns only the hosted research
+    models and stays open while they are offered.
 39. **Third parties' special categories in mail and calendars.** No Art.
     9(2) condition applies; references-only persistence and memory
     exclusion reduce, not remove, it (risk 104). Disclosed openly. The
@@ -2263,6 +2296,17 @@ beta on the same account, treat row 54 as high and review this DPIA first.
     bystanders a recording picks up (risk 114). Art. 14(5)(b) and the
     household reading as for connector results and Google content (items 39
     and 43). Accepted and disclosed in the Privacy Policy and the Terms.
+
+45. **Custom deep research and people in sources.** A public page can name
+    anyone, and the instruction not to collect details about private persons
+    binds a model only as far as it follows it. Run-scoped notes, no page
+    text and no reuse reduce the risk. A shared report can publish such data:
+    the user promises a lawful basis when sharing, and a person can write to
+    the privacy address. The pre-check advised against public shares of
+    reports with quotes; the owner accepted that risk on 2026-12-24.
+    Materiality: judged material; no `LEGAL_NOTICES` entry is added and
+    `CURRENT_CONSENT_VERSION` is unchanged. Announcing is the owner's
+    decision before the flag leaves `internal`.
 
 ## 7. Consultation
 

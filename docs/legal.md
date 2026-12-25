@@ -1507,6 +1507,29 @@ Engineer-drafted, not lawyer-reviewed.
   Privacy Policy. `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 change log, DPIA section 6, item 34.
 
+## 2026-12-25 Custom deep research (BES-289): decisions
+
+Engineer-drafted, not lawyer-reviewed. Pre-check:
+`docs/legal/prechecks/research.md`.
+
+- **Text.** Privacy Policy, "Deep research with your search key": what the
+  model and the search provider get, what is kept, the background task and
+  people named in sources. Terms: background costs on the user's keys, no
+  research on private persons without a lawful reason, the search provider's
+  own rules for its results.
+- **Published before the release on purpose.** The flag `research.custom` is
+  `internal`, and the text says what the code does.
+- **Provider terms.** The owner accepted the open questions about the Brave
+  and Exa terms on 2026-12-24 instead of waiting for their answers. Result and
+  page text is never stored. Reports can be shared like any chat, against the
+  advice of the pre-check.
+- **Material, not announced.** A new purpose is material (WP260), so the hash
+  is recorded as `material`. No `LEGAL_NOTICES` entry was added and
+  `CURRENT_CONSENT_VERSION` is unchanged: the owner decides on a notice before
+  the flag leaves `internal`.
+- **Records.** Art. 30 row 5a, DPIA 3.20 with its risk rows and residual item,
+  breach runbook 2.2.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

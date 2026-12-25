@@ -11,10 +11,15 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'ebc1bd7a5753c7ab59ea3633f6707a3ca3674f3a58cff63d821dab6a18d00e47',
+    hash: '60ce1ae3aa34d12399ee8d9b7393adaf7db6a4534eb28aa23dd54d96ddc2fd5b',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
+    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
+      + 'research with your search key and its lines in the legal basis, '
+      + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
+      + '(a new purpose). The feature is behind an internal flag, and no '
+      + 'notice was added: the owner decides on one before the release. '
+      + 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
       + 'Running a skill\'s scripts, a skill is deleted also when its copy at '
       + 'Anthropic cannot be deleted; the copy then stays there and Besidka '
       + 'says so. Judged MINOR (no new data, purpose, recipient, basis or '
@@ -197,10 +202,15 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '696501381d000b2f85cf200d191b71ba00aa1fb53eb4085b9ef0dff85bb12d57',
+    hash: 'fba212dde55efc46be91bc0471a3676cdda85b98985ac350711fb9202e18b491',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
+    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
+      + 'the user\'s keys, no research on private persons without a lawful '
+      + 'reason, the search provider\'s own rules for its results. Judged '
+      + 'MATERIAL. No notice was added: the owner decides on one before the '
+      + 'release. '
+      + 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
       + 'minor: the provider bills it on the user\'s key, transcripts can be '
       + 'wrong, the existing Other people\'s data duty applied to '
       + 'recordings, and the transmission license naming recordings. '

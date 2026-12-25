@@ -75,6 +75,7 @@ This section applies to every key you enter: an AI provider key, an AI gateway k
 - Your key is stored encrypted (see the [Privacy Policy](/privacy-policy)), but you should still treat entering a key anywhere as a decision with risk. Use a key scoped and limited to what you need, and rotate it if you have any doubt.
 - You are responsible for the usage costs your key incurs, including costs from long conversations, large attachments, deep research runs and the AI requests of artifacts you confirm, also in artifacts other people made.
 - **A search provider key is a separate cost.** Every search your model runs with your Brave or Exa key is billed to your Brave or Exa account, separately from what your AI provider or AI gateway charges for the model usage. One message can run more than one search.
+- **Deep research spends on your keys in the background.** Deep research on a chat model uses your AI key and your Brave or Exa key, and goes on after you close the page. Before it starts you see an estimate and the cost limit of the run. The estimate is not a price. The run stops searching before the limit and writes the report with what is left, but a last request can end slightly above it, and a cost that your provider or gateway does not report cannot be counted. This limit works inside Besidka only, not in your provider's account. You can stop or cancel a run at any time and pay for what it used until then.
 - **TypeSafe AI is a separate cost too.** Every check you leave on is billed to your TypeSafe AI account, a fraction of a cent each, separately from your model usage. You can switch single checks off, or delete the key to stop all of them.
 - **An AI gateway bills you itself.** If you route a chat through a gateway, the model usage is charged through your gateway account, under the gateway's own pricing and terms.
 - I cannot see, refund or cap your spending with any of them. Set spending limits in your provider, gateway and search provider accounts if you want a ceiling.
@@ -192,6 +193,10 @@ I do not read your chats. What the app does with chat content beyond storing and
 If you put someone else's personal data into a chat, you are responsible for having a lawful reason to do that. The same goes for what a connector brings into your chat from a service you connected, such as the people named in your notes or tickets, and for what your model sends to the connector, and for what you bring in from Google, such as the people who write to you, the guests of your events and the people named in your documents, and for what you create in Google with it. If you then publish that chat with a share link, you are responsible for that publication too — see below. Memory never keeps sensitive information about anyone, you or other people; see the [Privacy Policy](/privacy-policy#memory).
 
 The same goes for voice input: record only your own message. If other people can be heard, you are responsible for having a lawful reason to send their voices and words to your provider. Do not use voice input to record a conversation you are not part of or to record people secretly; in Poland that can be a crime (Criminal Code, art. 267 § 3), and elsewhere other rules may apply.
+
+The same goes for deep research: do not use it to collect information about a private person unless you have a lawful reason to. [What you may not do](#what-you-may-not-do) already rules out stalking and doxxing, and that includes research for it.
+
+Results from Brave Search or Exa reach you under your own agreement with that company. Keep to its rules when you use them: do not build a database from the results, resell or republish them in bulk, or train an AI model on them.
 
 ## Your content
 
