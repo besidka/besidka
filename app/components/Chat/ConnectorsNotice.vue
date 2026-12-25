@@ -1,7 +1,12 @@
 <template>
   <ul
     v-if="lines.length > 0 || consentConnectors.length > 0"
-    class="mb-2 flex flex-col gap-0.5 text-xs text-base-content/60"
+    class="
+      flex flex-col gap-0.5 text-xs text-base-content/60
+      [--block-trim-bottom:0.125rem] [--block-trim-top:0.125rem]
+      has-[a]:[--block-trim-bottom:0.25rem]
+      pointer-coarse:has-[a]:[--block-trim-bottom:0.5rem]
+    "
     data-testid="connectors-notice"
   >
     <li
@@ -38,7 +43,11 @@
         </p>
         <NuxtLink
           :to="buildConnectorConsentPath(consentIds)"
-          class="btn btn-link btn-xs min-h-6 pointer-coarse:min-h-12 px-0 text-base-content/70"
+          class="
+            btn btn-link btn-xs min-h-6 px-0 text-base-content/70
+            pointer-coarse:-mt-2 pointer-coarse:min-h-12
+            pointer-coarse:items-end pointer-coarse:pb-2
+          "
           data-testid="connectors-notice-consent-link"
         >
           {{ CONNECTOR_CONSENT_ACTION_LABEL }}

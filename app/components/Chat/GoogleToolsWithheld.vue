@@ -1,14 +1,14 @@
 <template>
   <details
     v-if="note"
-    class="group collapse mb-2"
+    class="chat-row group collapse"
     data-testid="google-tools-withheld"
   >
     <summary
       :id="`google-tools-withheld-${message.id}-label`"
       :aria-controls="`google-tools-withheld-${message.id}-content`"
       class="
-        collapse-title flex items-center gap-1 p-0 text-xs
+        collapse-title chat-row-label flex items-center gap-1
         text-base-content/70
       "
       data-testid="google-tools-withheld-summary"

@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="messageId && (actions.length > 0 || copies.length > 0)"
-    class="mt-3"
+    class="grid gap-2"
     data-testid="research-export"
   >
     <details

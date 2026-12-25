@@ -7,7 +7,7 @@
   >
     <section
       ref="bubbleRoot"
-      class="js-tool-approval-bubble"
+      class="js-tool-approval-bubble [--block-trim-top:0.125rem]"
       :aria-labelledby="headingId"
       data-testid="tool-approval-bubble"
     >
@@ -27,7 +27,7 @@
         <li
           v-for="view in bubbleViews"
           :key="view.id"
-          class="py-2 first:pt-0 last:pb-0"
+          class="group/approval py-2 first:pt-0 last:pb-0"
         >
           <ChatReasoningApprovalStep
             variant="bubble"
