@@ -272,7 +272,26 @@ describe('the life of a custom research job', () => {
     expect(mocks.logResearchRun).toHaveBeenCalledWith(
       expect.objectContaining({ id: jobId, modelId: 'test/model' }),
       { outcome: 'completed', progress: PROGRESS, sourcesCited: 1 },
+      expect.any(Function),
     )
+  })
+
+  it('logs a run whose chat could not be updated after the end', async () => {
+    const jobId = await seedJob()
+    const update = testDb.db.update.bind(testDb.db)
+
+    vi.spyOn(testDb.db, 'update').mockImplementation(((table: never) => {
+      if (table === schema.chats) {
+        throw new Error('outage')
+      }
+
+      return update(table)
+    }) as never)
+
+    await expect(finish(jobId)).rejects.toThrow('outage')
+
+    expect((await readJob(jobId)).status).toBe('completed')
+    expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
   })
 
   it('posts one report when it broke off after the message', async () => {
@@ -340,9 +359,10 @@ describe('the life of a custom research job', () => {
       expect.objectContaining({ id: jobId }),
       {
         outcome: 'failed',
-        progress: null,
+        progress: expect.objectContaining({ searchCalls: 0, sources: 0 }),
         errorCode: 'research-start-failed',
       },
+      undefined,
     )
   })
 
@@ -487,6 +507,25 @@ describe('the life of a custom research job', () => {
       userId: otherUserId,
     })
 
+    await testDb.db.insert(schema.researchSteps).values([
+      {
+        jobId,
+        name: 'segment-1',
+        status: 'running',
+        sources: 15,
+        usage: {
+          inputTokens: 100,
+          outputTokens: 20,
+          cachedInputTokens: 0,
+          searchCalls: 6,
+          pageReads: 2,
+          tokenCostUsd: 0.2,
+          searchCostUsd: 0.05,
+          hasUnknownCost: false,
+        },
+      },
+    ])
+
     await openResearchEvidence(jobId).writeBrief('mine')
     await openResearchEvidence(otherJobId).writeBrief('other chat')
 
@@ -497,7 +536,15 @@ describe('the life of a custom research job', () => {
     expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
     expect(mocks.logResearchRun).toHaveBeenCalledWith(
       expect.objectContaining({ id: jobId, searchProvider: 'exa' }),
-      { outcome: 'canceled', progress: null },
+      {
+        outcome: 'canceled',
+        progress: expect.objectContaining({
+          sources: 15,
+          searchCalls: 6,
+          pageReads: 2,
+          tokenCostUsd: 0.2,
+        }),
+      },
     )
     expect((await readJob(jobId)).status).toBe('cancelled')
     expect((await readJob(otherJobId)).status).toBe('running')

@@ -6,7 +6,7 @@ import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import * as schema from '~~/server/db/schema'
 import { RESEARCH_ADVANCE_STEP } from '#shared/utils/research-workflow-protocol'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
 import {
   RESEARCH_EVIDENCE_PREFIX,
@@ -16,6 +16,9 @@ import {
   executeCustomResearchStep,
 } from '~~/server/utils/research/custom/execute'
 import { toCustomResearchJob } from '~~/server/utils/research/custom/job'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 
@@ -87,15 +90,17 @@ async function failJob(input: SettleCustomResearchInput): Promise<void> {
     .returning()
     .get()
 
-  await releaseCustomResearch(row, logger)
-
   if (failed) {
+    const { progress } = await readCustomResearchLiveView(db, failed)
+
     await logResearchRun(failed, {
       outcome: 'failed',
-      progress: failed.progress,
+      progress,
       errorCode: error.code,
-    })
+    }, input.waitUntil)
   }
+
+  await releaseCustomResearch(row, logger)
 }
 
 /**
@@ -133,7 +138,7 @@ export async function settleCustomResearch(
   } catch (exception) {
     logger?.set({
       research: { phase: 'settle', jobId: row.id },
-      attributes: { research: { error: exceptionMessage(exception) } },
+      attributes: { research: exceptionSummary(exception) },
     })
   }
 

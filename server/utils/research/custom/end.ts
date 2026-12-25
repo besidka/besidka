@@ -7,6 +7,9 @@ import { clearResearchEvidence } from '~~/server/utils/research/custom/finish'
 import {
   terminateResearchWorkflow,
 } from '~~/server/utils/research/custom/workflow'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 
@@ -45,11 +48,10 @@ export async function cancelCustomResearchRuns(
     .returning()
 
   for (const job of canceled) {
+    const { progress } = await readCustomResearchLiveView(db, job)
+
+    await logResearchRun(job, { outcome: 'canceled', progress })
     await releaseCustomResearch(job, logger)
-    await logResearchRun(job, {
-      outcome: 'canceled',
-      progress: job.progress,
-    })
   }
 
   return canceled.length

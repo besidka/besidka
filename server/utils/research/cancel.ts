@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
@@ -53,17 +54,14 @@ async function cancelHostedResearch(
   } catch (exception) {
     const exceptionDetails = describeResearchAdapterException(exception)
 
+    // Without the message: a provider can repeat the request in it.
     logger.set({
       research: {
         phase: 'cancel',
         jobId: job.id,
         errorStatus: exceptionDetails.status,
       },
-      attributes: {
-        research: {
-          error: exceptionDetails.message,
-        },
-      },
+      attributes: { research: exceptionSummary(exception) },
     })
   }
 }

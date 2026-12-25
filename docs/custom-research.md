@@ -222,8 +222,18 @@ because a sweep or a bulk delete ends several runs at once.
   a part.
 - `errorCode` of a failed run, `isMock` for a run without a real model.
 
-Never the request, a search query, a page or the report. A run that the
-provider refused at the start has only the error of its request.
+Never the request, a search query, a page or the report. For the same reason
+the other log lines of a run hold `exceptionSummary` (names and codes) and the
+HTTP status of a provider error, not its message, which can repeat the request.
+
+The event is written right after the end of the run is saved, and it goes to
+Axiom in `waitUntil`, so a slow Axiom never holds a cancel or a delete. A run
+ended by deleting its chat or the account is logged as canceled with what it had
+used until then. Exception: a run of a provider's research agent has no event
+when its chat is deleted, because its job row goes with the chat.
+
+Count events, not `research.jobId`: SQLite gives the id of a deleted job to the
+next one.
 
 The Axiom dashboard is
 [Besidka · Voice chats and deep research](https://app.axiom.co/besidka-tnqd/dashboards/uid/besidka-voice-research).

@@ -306,6 +306,33 @@ describe('finalizeResearchJob', () => {
     }))
   })
 
+  it('never logs the message of the provider, which can repeat the request', async () => {
+    mocks.getResearchAdapter.mockReturnValue({
+      status: vi.fn(async () => {
+        throw new ResearchAdapterError(500, {
+          message: 'Cannot answer "my private question"',
+        })
+      }),
+    })
+
+    const { finalizeResearchJob } = await importFinalize()
+    const logger = { set: vi.fn() }
+
+    await finalizeResearchJob({
+      db: createDb().db as any,
+      job: createJob(),
+      vapid: {},
+      logger,
+    })
+
+    expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
+      attributes: {
+        research: expect.objectContaining({ errorStatus: 500 }),
+      },
+    }))
+    expect(JSON.stringify(logger.set.mock.calls)).not.toContain('private')
+  })
+
   it('marks the job failed immediately when the status poll fails with a 404', async () => {
     mocks.getResearchAdapter.mockReturnValue({
       status: vi.fn(async () => {
@@ -609,7 +636,7 @@ describe('finalizeResearchJob', () => {
       outcome: 'completed',
       sourcesCited: 1,
       costUsd: 10 * 2 / 1_000_000 + 20 * 8 / 1_000_000,
-    })
+    }, waitUntil)
   })
 
   it('passes undefined as the target origin when the job has no origin', async () => {
@@ -839,7 +866,7 @@ describe('finalizeResearchJob', () => {
     expect(mocks.logResearchRun).toHaveBeenCalledWith(job, {
       outcome: 'failed',
       errorCode: 'research-start-failed',
-    })
+    }, undefined)
   })
 
   it('guards markJobTerminal writes so an already-terminal row cannot be overwritten', async () => {

@@ -162,4 +162,40 @@ describe('logResearchRun', () => {
     })
     expect(mocks.emitEvent).toHaveBeenCalledOnce()
   })
+  it('never holds a request while the event is on its way', async () => {
+    const waitUntil = vi.fn()
+
+    mocks.emitEvent.mockReturnValueOnce(new Promise(() => {}))
+
+    await logResearchRun(createRow(), { outcome: 'canceled' }, waitUntil)
+
+    expect(waitUntil).toHaveBeenCalledOnce()
+  })
+
+  it('takes waitUntil from the request when the caller has none', async () => {
+    const waitUntil = vi.fn()
+
+    vi.stubGlobal('useEvent', () => ({
+      context: { cloudflare: { context: { waitUntil } } },
+    }))
+    mocks.emitEvent.mockReturnValueOnce(new Promise(() => {}))
+
+    await logResearchRun(createRow(), { outcome: 'canceled' })
+
+    expect(waitUntil).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  it('waits for the event outside of a request', async () => {
+    let isShipped = false
+
+    mocks.emitEvent.mockImplementationOnce(async () => {
+      await Promise.resolve()
+      isShipped = true
+    })
+
+    await logResearchRun(createRow(), { outcome: 'canceled' })
+
+    expect(isShipped).toBe(true)
+  })
 })

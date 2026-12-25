@@ -18,12 +18,14 @@ import {
   normalizeChatError,
 } from '~~/server/utils/chats/errors'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
-import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import {
+  exceptionMessage,
+  exceptionSummary,
+} from '~~/server/utils/evlog-attributes'
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
-import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
 import {
   buildResearchAssistantParts,
@@ -74,7 +76,7 @@ export async function finalizeResearchJob(
   }
 
   if (!job.providerJobId) {
-    await markJobTerminal(db, job, 'failed', buildStartIncompleteError())
+    await markJobTerminal(input, 'failed', buildStartIncompleteError())
 
     return { outcome: 'failed' }
   }
@@ -83,8 +85,7 @@ export async function finalizeResearchJob(
 
   if (!apiKey) {
     await markJobTerminal(
-      db,
-      job,
+      input,
       'failed',
       buildKeyMissingError(providerId),
     )
@@ -105,6 +106,7 @@ export async function finalizeResearchJob(
   } catch (exception) {
     const exceptionDetails = describeResearchAdapterException(exception)
 
+    // Without the message: a provider can repeat the request in it.
     logger.set({
       research: {
         phase: 'poll',
@@ -113,15 +115,14 @@ export async function finalizeResearchJob(
       attributes: {
         research: {
           errorStatus: exceptionDetails.status,
-          error: exceptionDetails.message,
+          ...exceptionSummary(exception),
         },
       },
     })
 
     if (exceptionDetails.status === 404) {
       await markJobTerminal(
-        db,
-        job,
+        input,
         'failed',
         buildProviderJobGoneError(providerId),
       )
@@ -131,8 +132,7 @@ export async function finalizeResearchJob(
 
     if (exceptionDetails.status === 401 || exceptionDetails.status === 403) {
       await markJobTerminal(
-        db,
-        job,
+        input,
         'failed',
         mapResearchProviderError({
           error: exception,
@@ -146,7 +146,7 @@ export async function finalizeResearchJob(
     }
 
     if (hasExceededOverallCap(job)) {
-      await markJobTerminal(db, job, 'failed', buildTimeoutError())
+      await markJobTerminal(input, 'failed', buildTimeoutError())
 
       return { outcome: 'failed' }
     }
@@ -171,13 +171,13 @@ export async function finalizeResearchJob(
           attributes: {
             research: {
               errorStatus: exceptionDetails.status,
-              error: exceptionDetails.message,
+              ...exceptionSummary(exception),
             },
           },
         })
       }
 
-      await markJobTerminal(db, job, 'failed', buildTimeoutError())
+      await markJobTerminal(input, 'failed', buildTimeoutError())
 
       return { outcome: 'failed' }
     }
@@ -189,8 +189,7 @@ export async function finalizeResearchJob(
 
   if (statusResult.status === 'cancelled') {
     await markJobTerminal(
-      db,
-      job,
+      input,
       'cancelled',
       buildProviderCanceledError(),
     )
@@ -200,8 +199,7 @@ export async function finalizeResearchJob(
 
   if (statusResult.status !== 'completed') {
     await markJobTerminal(
-      db,
-      job,
+      input,
       'failed',
       buildProviderFailureError(providerId, statusResult.raw),
     )
@@ -224,7 +222,7 @@ export async function finalizeResearchJob(
       attributes: {
         research: {
           errorStatus: exceptionDetails.status,
-          error: exceptionDetails.message,
+          ...exceptionSummary(exception),
         },
       },
     })
@@ -339,7 +337,7 @@ export async function finalizeResearchJob(
     outcome: 'completed',
     sourcesCited: result.sources.length,
     costUsd: readUsageCostUsd(messageUsage),
-  })
+  }, input.waitUntil)
 
   return { outcome: 'finalized' }
 }
@@ -357,11 +355,11 @@ function readUsageCostUsd(usage?: MessageUsage): number | undefined {
 }
 
 async function markJobTerminal(
-  db: ReturnType<typeof useDb>,
-  job: ResearchJobRow,
+  input: FinalizeResearchJobInput,
   status: 'failed' | 'cancelled',
   error: ChatErrorPayload,
 ): Promise<void> {
+  const { db, job, waitUntil } = input
   const ended = await db.update(schema.researchJobs)
     .set({
       status,
@@ -379,7 +377,7 @@ async function markJobTerminal(
     await logResearchRun(job, {
       outcome: status === 'failed' ? 'failed' : 'canceled',
       errorCode: error.code,
-    })
+    }, waitUntil)
   }
 }
 

@@ -276,6 +276,12 @@ async function postReport(
     return false
   }
 
+  await logResearchRun(row, {
+    outcome: 'completed',
+    progress,
+    sourcesCited: report.sources.length,
+  }, input.waitUntil)
+
   await db.update(chats)
     .set({ activityAt: new Date() })
     .where(eq(chats.id, row.chatId))
@@ -315,6 +321,14 @@ export async function finishCustomResearch(
     },
   })
 
+  if (isEnded && outcome.kind === 'failed') {
+    await logResearchRun(row, {
+      outcome: 'failed',
+      progress,
+      errorCode: outcome.error.code,
+    }, input.waitUntil)
+  }
+
   if (isEnded && outcome.kind === 'completed') {
     await notifyResearchReady({
       db,
@@ -325,14 +339,4 @@ export async function finishCustomResearch(
   }
 
   await clearResearchEvidence(evidence, row.id, logger)
-
-  if (isEnded) {
-    await logResearchRun(row, {
-      outcome: outcome.kind,
-      progress,
-      ...(outcome.kind === 'completed'
-        ? { sourcesCited: outcome.report.sources.length }
-        : { errorCode: outcome.error.code }),
-    })
-  }
 }

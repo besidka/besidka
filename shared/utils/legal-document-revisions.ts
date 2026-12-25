@@ -11,14 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a4ef50d805f9504e5d2fdb62fe294d1192183e347bf7c30fc74faee6fcf6a528',
+    hash: '0847fed51e6d32c0bff1b1c2545fbc75542f2e8e4029582af21e2c00a71717c5',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
     note: 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
       + 'logging says what the logs hold about a run (model, provider, search '
-      + 'provider, counts, time, cost, error code), never the request, a '
-      + 'query, a page or the report. Judged MINOR (facts the job already '
-      + 'stores, same purpose, basis, recipients and 30 days). No '
+      + 'provider, counts, time, cost, cost limit, export format, error '
+      + 'code), never the request, a query, a page or the report, and that '
+      + 'a refused start can hold the provider\'s error message. Judged '
+      + 'MINOR (facts the logs or the job already hold, same purpose, basis, '
+      + 'recipients and 30 days). No '
       + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
       + 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
       + 'the section is now Deep research on a chat model. On a direct Claude '

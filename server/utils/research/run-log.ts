@@ -17,6 +17,8 @@ export interface ResearchRunEnd {
   errorCode?: string
 }
 
+type WaitUntil = (promise: Promise<unknown>) => void
+
 type ResearchRunLogRow = Pick<
   ResearchJobRow,
   | 'id'
@@ -80,15 +82,28 @@ export function buildResearchRunLog(
   }
 }
 
+/** Undefined outside of a request, for example in a cron job. */
+function readRequestWaitUntil(): WaitUntil | undefined {
+  try {
+    const context = useEvent().context.cloudflare?.context
+
+    return context?.waitUntil?.bind(context)
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Writes one event of its own for a run that ended, custom or hosted. The
  * event of the request cannot hold it: a sweep or a bulk delete ends several
  * runs in one request. Call it only after the change of the job's status is
- * saved, so each run is counted once. Never throws.
+ * saved, so each run is counted once. Never throws. The event goes to Axiom
+ * in the background, so a slow Axiom never holds the request of a user.
  */
 export async function logResearchRun(
   row: ResearchRunLogRow,
   end: ResearchRunEnd,
+  waitUntil: WaitUntil | undefined = readRequestWaitUntil(),
 ): Promise<void> {
   const logger = createRequestLogger({
     method: 'JOB',
@@ -103,5 +118,13 @@ export async function logResearchRun(
     attributes: { researchRun: buildResearchRunLog(row, end) },
   })
 
-  await emitScheduledJobEvent(logger, 200)
+  const shipping = emitScheduledJobEvent(logger, 200)
+
+  if (waitUntil) {
+    waitUntil(shipping)
+
+    return
+  }
+
+  await shipping
 }

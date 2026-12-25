@@ -1567,6 +1567,14 @@ standing approval for the legal text they need (2026-12-24).
   gateway, model, size, search provider, number of sources, searches and page
   reads, time, estimated cost, error code. Besidka already stores all of it
   with the job. Never the request, a query, a page or the report.
+- **Named because they were in the logs already.** The cost limit of the user,
+  the number of clarifying questions, the format of an export.
+- **Error messages of a provider.** The code of a run logs the error name, the
+  code and the HTTP status, not the message, because a provider can repeat the
+  request in it. One path is left: a start or the clarifying questions that a
+  provider refuses answer the user with the provider's own reason, and the
+  request log keeps the error of that answer. The policy says so instead of
+  promising more than the code does.
 - **Voice chats.** The reports of a running call now name the provider and the
   model, which the policy says already.
 - **Minor.** Same purpose (keeping the service working), basis (Art. 6(1)(f)),
