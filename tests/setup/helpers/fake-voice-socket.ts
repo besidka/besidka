@@ -12,10 +12,22 @@ export class FakeAudioContext {
   sampleRate = 48_000
   createdAt = Date.now()
   sources: FakeSource[] = []
+  silence = {
+    offset: { value: 1 },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  }
+
   audioWorklet = { addModule: vi.fn(async () => {}) }
 
   get currentTime() {
     return (Date.now() - this.createdAt) / 1_000
+  }
+
+  createConstantSource() {
+    return this.silence
   }
 
   createMediaStreamDestination() {
