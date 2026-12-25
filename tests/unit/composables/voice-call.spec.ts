@@ -1,0 +1,323 @@
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h, ref, shallowRef } from 'vue'
+import { resolveVoiceChatSettings } from '#shared/utils/voice-chat'
+import { useVoiceCall } from '~/composables/voice-call'
+import type { VoiceCallChat, VoiceCallReply } from '~/types/voice-call'
+import type {
+  VoiceTransportEvent,
+  VoiceTransportOptions,
+} from '~/utils/voice-chat/transport'
+
+const mocks = vi.hoisted(() => ({
+  options: null as unknown,
+  speak: vi.fn(),
+  setMuted: vi.fn(),
+  openMicrophone: vi.fn(),
+  setVoiceChat: vi.fn(async () => true),
+  fetch: vi.fn(),
+}))
+
+const settings = ref(resolveVoiceChatSettings({
+  noticeAckProviders: ['openai'],
+}))
+const keyProviders = ref<string[]>(['openai'])
+
+mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useFeature', () => {
+  return () => computed(() => ({ enabled: true, active: true, variant: null }))
+})
+mockNuxtImport('useUserSetting', () => {
+  return () => ({
+    voiceChat: computed(() => settings.value),
+    setVoiceChat: mocks.setVoiceChat,
+  })
+})
+mockNuxtImport('useUserKeys', () => {
+  return () => ({ savedKeyProviderIds: computed(() => keyProviders.value) })
+})
+mockNuxtImport('useLegalConsent', () => {
+  return () => ({ handleConsentError: async () => false })
+})
+mockNuxtImport('useWakeLock', () => {
+  return () => ({ acquire: async () => {}, release: async () => {} })
+})
+
+vi.mock('~/utils/voice-input/capture', async importActual => ({
+  ...await importActual<typeof import('~/utils/voice-input/capture')>(),
+  openVoiceMicrophone: mocks.openMicrophone,
+  releaseVoiceAudioSession: () => {},
+}))
+vi.mock('~/utils/voice-chat/level-meter', () => ({
+  createLevelMeter: () => ({
+    read: () => ({ level: 0, voice: false }),
+    stop: () => {},
+  }),
+}))
+vi.mock('~/utils/voice-chat/heard-sound', () => ({
+  playHeardSound: () => {},
+}))
+vi.mock('~/utils/voice-chat/openai-live', () => ({
+  createOpenAiLiveTransport: (options: VoiceTransportOptions) => {
+    mocks.options = options
+
+    return {
+      connect: async (exchange: (sdp: string) => Promise<string>) => {
+        await exchange('v=0\r\noffer')
+        options.onEvent({ type: 'ready' })
+      },
+      speak: mocks.speak,
+      inform: () => {},
+      setMuted: mocks.setMuted,
+      close: async () => {
+        options.onEvent({ type: 'closed', isLost: false })
+      },
+    }
+  },
+}))
+
+const requests: { url: string, body: any }[] = []
+let turnsStatus = 200
+
+function emit(event: VoiceTransportEvent): void {
+  (mocks.options as VoiceTransportOptions).onEvent(event)
+}
+
+function say(text: string, startMs: number): void {
+  emit({
+    type: 'user-text',
+    delta: { text, startMs, endMs: startMs + 500 },
+  })
+}
+
+async function askQuestion(text: string, startMs: number): Promise<void> {
+  say(text, startMs)
+  emit({ type: 'question', id: `q-${startMs}`, offsetMs: startMs + 600 })
+  await vi.advanceTimersByTimeAsync(300)
+}
+
+function createChat(slug: string | null, overrides: object = {}) {
+  const reply = shallowRef<VoiceCallReply>({ phase: 'done', text: '' })
+  const chat = {
+    slug,
+    reply: slug ? computed(() => reply.value) : null,
+    lastUserMessageId: () => 'message-1',
+    ask: vi.fn(async () => {}),
+    stop: vi.fn(),
+    showTurns: vi.fn(async () => {}),
+    ...overrides,
+  } satisfies VoiceCallChat
+
+  return { chat, reply }
+}
+
+async function mountCall() {
+  let call!: ReturnType<typeof useVoiceCall>
+  const wrapper = await mountSuspended(defineComponent({
+    setup() {
+      call = useVoiceCall()
+
+      return () => h('div')
+    },
+  }))
+
+  return { call, wrapper }
+}
+
+describe('useVoiceCall', () => {
+  beforeAll(async () => {
+    await mountCall()
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    requests.length = 0
+    turnsStatus = 200
+    keyProviders.value = ['openai']
+    settings.value = resolveVoiceChatSettings({
+      noticeAckProviders: ['openai'],
+    })
+    mocks.openMicrophone.mockResolvedValue({
+      getTracks: () => [],
+      getAudioTracks: () => [],
+    })
+    vi.stubGlobal('RTCPeerConnection', vi.fn())
+    vi.stubGlobal('AudioContext', class {
+      resume = async () => {}
+      close = async () => {}
+    })
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), {
+      mediaDevices: { getUserMedia: () => {} },
+    }))
+    mocks.fetch.mockImplementation(async (url: string, options: any) => {
+      requests.push({ url, body: options.body })
+
+      if (url.endsWith('/turns') && turnsStatus !== 200) {
+        throw Object.assign(new Error('Conflict'), {
+          statusCode: turnsStatus,
+          status: turnsStatus,
+          data: { status: turnsStatus },
+        })
+      }
+
+      return url.endsWith('/calls')
+        ? {
+          call: { id: 'call-1', voiceName: 'Gleam' },
+          transport: { type: 'webrtc', sdp: 'v=0' },
+          price: {
+            unit: 'minute',
+            activePerMinute: 0.05,
+            standbyPerMinute: 0.02,
+            minimumActiveSeconds: 15,
+          },
+          limits: { maxCallSeconds: 1_800, maxStandbySeconds: 300 },
+        }
+        : {}
+    })
+  })
+
+  afterEach(async () => {
+    const { call } = await mountCall()
+
+    await call.end()
+    await vi.advanceTimersByTimeAsync(120_000)
+    call.notice.value = null
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks before the first call, and starts nothing without a key',
+    async () => {
+      const { call } = await mountCall()
+
+      call.bindChat(createChat('CHAT').chat)
+      settings.value = resolveVoiceChatSettings(null)
+      await call.start()
+
+      expect(call.notice.value).toEqual({
+        kind: 'first-use',
+        providerName: 'OpenAI',
+      })
+
+      keyProviders.value = []
+      await call.start(true)
+
+      expect(call.notice.value).toEqual({ kind: 'no-key' })
+      expect(mocks.openMicrophone).not.toHaveBeenCalled()
+      expect(requests).toEqual([])
+
+      keyProviders.value = ['openai']
+      await call.start(true)
+
+      expect(mocks.setVoiceChat)
+        .toHaveBeenCalledWith({ noticeAckProviders: ['openai'] })
+      expect(call.status.value).toBe('listening')
+    })
+
+  it('sends the question to the chat and speaks its reply', async () => {
+    const { call } = await mountCall()
+    const { chat, reply } = createChat('CHAT')
+
+    call.bindChat(chat)
+    await call.start()
+    chat.ask.mockImplementation(async () => {
+      reply.value = { phase: 'running', text: '' }
+    })
+    await askQuestion('What is new today?', 1_000)
+
+    expect(chat.ask).toHaveBeenCalledWith('What is new today?', 'call-1')
+
+    reply.value = { phase: 'running', text: 'First part.\n\nSecond' }
+    await vi.advanceTimersByTimeAsync(10)
+    reply.value = { phase: 'done', text: 'First part.\n\nSecond part.' }
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(mocks.speak.mock.calls.map(([, text]) => text).join(' '))
+      .toBe('First part. Second part.')
+  })
+
+  it('goes on in the chat that its first question creates', async () => {
+    const { call } = await mountCall()
+    const created = createChat('CREATED')
+    const { chat } = createChat(null)
+    const unbind = call.bindChat(chat)
+
+    created.reply.value = { phase: 'running', text: '' }
+    chat.ask.mockImplementation(async () => {
+      unbind()
+      setTimeout(() => call.bindChat(created.chat), 4_000)
+    })
+    await call.start()
+    await askQuestion('Who are you exactly?', 1_000)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(call.isActive.value).toBe(true)
+    expect(call.getCallIdOfMessage('message-1')).toBe('call-1')
+    expect(call.getCallIdOfMessage('message-2')).toBeNull()
+
+    created.reply.value = { phase: 'done', text: 'A chat app.' }
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(mocks.speak).toHaveBeenCalledWith(expect.any(String), 'A chat app.')
+  })
+
+  it('ends when another chat or page opens', async () => {
+    const { call } = await mountCall()
+    const unbind = call.bindChat(createChat('CHAT').chat)
+
+    await call.start()
+    unbind()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(call.isActive.value).toBe(false)
+    expect(requests.at(-1)).toEqual({
+      url: '/api/v1/voice-chat/calls/call-1/end',
+      body: { activeSeconds: 0, standbySeconds: 0, reason: 'page-closed' },
+    })
+  })
+
+  it('sends refused small talk again after the call', async () => {
+    const { call } = await mountCall()
+    const { chat } = createChat('CHAT')
+
+    call.bindChat(chat)
+    await call.start()
+    say('Hello!', 1_000)
+    emit({
+      type: 'voice-text',
+      delta: { text: 'Hi there.', startMs: 1_800, endMs: 2_200 },
+    })
+    turnsStatus = 409
+    await call.end()
+    await vi.advanceTimersByTimeAsync(100)
+    turnsStatus = 200
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    const saves = requests.filter(request => request.url.endsWith('/turns'))
+
+    expect(saves.length).toBeGreaterThan(1)
+    expect(saves.at(-1)!.body).toEqual(saves[0]!.body)
+    expect(chat.showTurns).toHaveBeenCalledOnce()
+  })
+
+  it('stops speaking when the user stops the answer', async () => {
+    const { call } = await mountCall()
+    const { chat, reply } = createChat('CHAT')
+
+    call.bindChat(chat)
+    await call.start()
+    chat.ask.mockImplementation(async () => {
+      reply.value = { phase: 'running', text: '' }
+    })
+    await askQuestion('Tell me a long story', 1_000)
+    call.stopAnswer()
+    reply.value = { phase: 'done', text: 'Once upon a time.' }
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(chat.stop).toHaveBeenCalledOnce()
+    expect(mocks.speak).not.toHaveBeenCalled()
+    expect(call.status.value).toBe('listening')
+  })
+})

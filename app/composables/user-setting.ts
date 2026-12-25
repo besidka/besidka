@@ -18,6 +18,14 @@ import {
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
+import type {
+  VoiceChatSettings,
+  VoiceChatSettingsPatch,
+} from '#shared/types/voice-chat.d'
+import {
+  mergeVoiceChatSettings,
+  resolveVoiceChatSettings,
+} from '#shared/utils/voice-chat'
 import {
   VOICE_INPUT_FAVORITE_PREFIX,
   resolveVoiceInputSettings,
@@ -102,6 +110,10 @@ export function useUserSetting() {
   )
   const serverVoiceInput = useState<VoiceInputSettings | null>(
     'user-settings:voice-input',
+    () => null,
+  )
+  const serverVoiceChat = useState<VoiceChatSettings | null>(
+    'user-settings:voice-chat',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -291,6 +303,10 @@ export function useUserSetting() {
       quality: serverImageUploadQuality.value
         ?? DEFAULT_IMAGE_UPLOAD_PREFERENCES.quality,
     }
+  })
+
+  const voiceChat = computed<VoiceChatSettings>(() => {
+    return resolveVoiceChatSettings(serverVoiceChat.value)
   })
 
   const voiceInput = computed<VoiceInputSettings>(() => {
@@ -490,6 +506,7 @@ export function useUserSetting() {
       serverVoiceInput.value = response.voiceInput
         ? resolveVoiceInputSettings(response.voiceInput)
         : null
+      serverVoiceChat.value = response.voiceChat ?? null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -533,6 +550,7 @@ export function useUserSetting() {
       serverImageUploadQuality.value = null
       serverAllowExternalLinks.value = null
       serverVoiceInput.value = null
+      serverVoiceChat.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -844,6 +862,48 @@ export function useUserSetting() {
 
       settingsError.value = parsedException.message
         || 'Failed to save profile settings'
+    } finally {
+      isSavingSettings.value = false
+    }
+  }
+
+  /**
+   * Saves part of the voice chat settings, for the next call. The change
+   * shows at once and is undone when the server refuses it.
+   */
+  async function setVoiceChat(patch: VoiceChatSettingsPatch) {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value
+    const previousValue = serverVoiceChat.value
+
+    serverVoiceChat.value = mergeVoiceChatSettings(voiceChat.value, patch)
+    isSavingSettings.value = true
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { voiceChat: patch },
+      })
+
+      return true
+    } catch (exception) {
+      if (activeUserId.value !== currentUserId) {
+        return false
+      }
+
+      serverVoiceChat.value = previousValue
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
     } finally {
       isSavingSettings.value = false
     }
@@ -1210,6 +1270,7 @@ export function useUserSetting() {
     serverImageUploadQuality.value = null
     serverAllowExternalLinks.value = null
     serverVoiceInput.value = null
+    serverVoiceChat.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1230,6 +1291,7 @@ export function useUserSetting() {
     isSettingsLoaded,
     allowExternalLinks,
     voiceInput,
+    voiceChat,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1246,6 +1308,7 @@ export function useUserSetting() {
     setImageUploadPreferences,
     setAllowExternalLinks,
     setVoiceInput,
+    setVoiceChat,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,
