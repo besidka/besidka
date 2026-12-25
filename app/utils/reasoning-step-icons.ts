@@ -18,7 +18,7 @@ import { isGoogleGmailToolName } from '#shared/utils/google-gmail-tools'
 import { isGoogleToolName } from '#shared/utils/google-tool-approvals'
 import { SKILL_ACTIVATE_TOOL_NAME } from '#shared/utils/skills/runtime'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
-import type { SearchProvider } from '#shared/types/message-usage.d'
+import { isSearchProvider } from '#shared/utils/search-provider'
 import { CHAT_MEMORY_ICON } from '~/utils/chat-memory-exclusion'
 import { CODE_EXECUTION_TOOL_ICON } from '~/utils/code-execution-ui'
 import { DOCUMENT_FORMAT_ICONS } from '~/utils/document-ui'
@@ -68,15 +68,6 @@ const NATIVE_SEARCH_TOOL_NAMES = new Set<string>([
   'web_search',
   'web_search_preview',
 ])
-const SEARCH_PROVIDERS = new Set<SearchProvider>([
-  'google',
-  'anthropic',
-  'openai',
-  'xai',
-  'deepseek',
-  'brave',
-  'exa',
-])
 const MEMORY_TOOL_NAMES = new Set<string>([
   'memory_list',
   'memory_read',
@@ -97,11 +88,6 @@ const ARTIFACT_TOOL_NAMES = new Set<string>([
   'update_artifact',
 ])
 const FALLBACK_LETTER = '?'
-
-function isSearchProvider(value: unknown): value is SearchProvider {
-  return typeof value === 'string'
-    && SEARCH_PROVIDERS.has(value as SearchProvider)
-}
 
 function isDocumentFormat(value: unknown): value is DocumentFormat {
   return typeof value === 'string'

@@ -330,6 +330,8 @@ const SEARCH_PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
   xai: 'xAI',
   deepseek: 'DeepSeek',
+  moonshotai: 'Moonshot AI',
+  qwen: 'Qwen',
   brave: 'Brave',
   exa: 'Exa',
   web: 'Web',

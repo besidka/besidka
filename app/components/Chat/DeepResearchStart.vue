@@ -170,18 +170,15 @@
           Stop it at any time to get a report from what is found so far.
         </li>
         <li v-if="!hasKnownPrice && estimate">
-          The price of this research is unknown, so it has no cost limit, only
-          limits of searches, pages and time. Check the price with your
-          providers first.
+          {{ unknownPriceNote }}
         </li>
         <li v-if="searchProvider === 'exa'">
           Exa may use the search queries to improve its products and train its
           models.
         </li>
         <li v-if="searchProvider === 'native'">
-          The provider of the model searches the web itself and bills each
-          search to your key. A part without sources is left out of the report.
-          Pages are not read in full.
+          The provider of the model searches the web and bills its searches to
+          your key. A part without sources is left out of the report.
         </li>
         <li>Do not research private individuals.</li>
       </ul>
@@ -246,6 +243,14 @@ const NATIVE_COST_CAP_NOTE = 'This limit is approximate. The provider of the '
   + 'model runs several searches in one request, and we cannot stop it in the '
   + 'middle.'
 
+const UNKNOWN_PRICE_NOTE = 'The price of this research is unknown, so it has no '
+  + 'cost limit, only limits of searches, pages and time. Check the price with '
+  + 'your providers first.'
+
+const NATIVE_UNKNOWN_PRICE_NOTE = 'The price of this research is unknown, so it '
+  + 'has no cost limit, only a time limit. The number of searches is '
+  + 'approximate. Check the price with your provider first.'
+
 const props = defineProps<{
   topic: string
   answers: ResearchAnswer[]
@@ -263,7 +268,11 @@ const fieldId = useId()
 const maxFeature = useFeature('research.custom.max')
 const { research, setResearch } = useUserSetting()
 const { hasKeyForProvider } = useUserKeys()
-const { hasNativeSearch, modelRequest } = useComposerDeepResearch()
+const {
+  hasNativeSearch,
+  isNativeSearchHosted,
+  modelRequest,
+} = useComposerDeepResearch()
 const { name: modelName, iconProviderId } = useSelectedModelInfo()
 
 const estimate = shallowRef<CustomResearchEstimateResponse | null>(null)
@@ -314,10 +323,18 @@ const searchIconProviderId = computed<string>(() => {
   return getSearchIconProviderId(searchProvider.value)
 })
 
+const isSearchInsideAnswer = computed<boolean>(() => {
+  return searchProvider.value === 'native' && isNativeSearchHosted.value
+})
+
 const costCapNote = computed<string>(() => {
-  return searchProvider.value === 'native'
-    ? NATIVE_COST_CAP_NOTE
-    : COST_CAP_NOTE
+  return isSearchInsideAnswer.value ? NATIVE_COST_CAP_NOTE : COST_CAP_NOTE
+})
+
+const unknownPriceNote = computed<string>(() => {
+  return isSearchInsideAnswer.value
+    ? NATIVE_UNKNOWN_PRICE_NOTE
+    : UNKNOWN_PRICE_NOTE
 })
 
 const searchSegments = computed<

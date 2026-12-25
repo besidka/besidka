@@ -2,9 +2,10 @@
 
 Custom deep research (BES-227) runs on any chat model that can call tools,
 direct or through a gateway, and searches with the user's own Brave or Exa key.
-A direct Claude model can also use Anthropic's own web search, so it needs no
-search key (BES-714, see "The search of the model"). For the research agents that a provider hosts
-(Google), see [`deep-research.md`](deep-research.md).
+Most direct models can also use the web search of their own provider, so they
+need no search key (BES-714, BES-725, see "The search of the model"). For the
+research agents that a provider hosts (Google), see
+[`deep-research.md`](deep-research.md).
 
 **Status:** open to every user since 2026-12-25 (BES-503). `research.custom` and
 `research.custom.max` (the Maximum size) spend the user's keys, so both stay off
@@ -84,9 +85,20 @@ asks for `advance` between rounds and for the named steps in a round.
   that cannot be read. A model that never calls a tool gets the results of the
   plan's own questions. A model that searches until its limit is asked for the
   notes in a request without tools, so no provider needs a forced tool choice.
+- **A small account waits, and can still lose a part.** A new Kimi account may send three
+  requests a minute, one at a time, and one search a second. A refused search is
+  sent again up to four times (`withRateLimitRetry`), and the searches of
+  Moonshot AI go out one by one. A model request of a part
+  or of the report waits its turn for up to two minutes (`waitOutRateLimits`),
+  because the retries of the SDK are over in seconds when the provider says "try
+  again in a second". An account without money gets its error at once. The time
+  limit of the search stays, so with one request at a time a slow part can use up
+  the time of the next one. In the live runs on such an account (2026-12-25) one
+  or two parts were lost, and the report named what it could not answer. Moonshot
+  raises the limits with the total top-up of the account.
 - **Paid work is not lost.** Notes are written even when the search loop breaks.
   When the report fails twice, or the time is over, the user gets the notes with
-  their links.
+  their links. A report that cites no source counts as failed.
 - **Money.** Each segment has its own share of what the cost cap leaves after
   the report (`getResearchSegmentCostShareUsd`) and starts no search round that,
   with the notes after it, would go over that share. The cost is the amount that
@@ -107,8 +119,8 @@ asks for `advance` between rounds and for the named steps in a round.
 Steps hand text to each other through R2, under `research/<job id>/`, and only
 while the run lasts. Afterwards only the report and its links stay.
 
-- With a Brave or Exa key the model has two tools: `web_search_exa` or `web_search_brave`, and `read_url`
-  with Exa. Besidka runs both on the user's key. The model names a page by the
+- When Besidka runs the searches (Brave, Exa, DeepSeek or Moonshot AI), the model
+  has a search tool, and `read_url` with Exa. Besidka runs both on the user's key. The model names a page by the
   id that a search returned, so it cannot open or cite any other address, and
   the Worker itself never requests a page.
 - Results pass the same screening for prompt injections as in a chat and are
@@ -128,42 +140,91 @@ while the run lasts. Afterwards only the report and its links stay.
 
 ## The search of the model
 
-A user without an Exa or a Brave key can run deep research on a direct Claude
-model: Anthropic then searches on the same Anthropic key (`native`). It is the
+A user without an Exa or a Brave key can run deep research on a direct model
+with the web search of its own provider, on the same key (`native`). It is the
 last choice (`resolveResearchSearchProvider`) and can also be picked on the
-start card next to a saved key.
+start card next to a saved key. `hasNativeResearchSearch` is the one place that
+decides which models have it: every direct model that searches in a chat, except
+Qwen (see the table). A gateway still needs an Exa or a Brave key, because the
+way it searches and bills cannot be checked for each vendor.
 
-Everything else stays: Besidka plans the parts, runs each one as its own step,
-holds the budget and the time, and writes the report from the notes. Only the
-inside of a segment differs (`segment-native.ts`, `native-search.ts`).
+There are two kinds (`getNativeResearchSearchKind`):
 
-- **One request for each part.** Anthropic runs the searches of a part inside
-  it, up to the searches that the part was given (`max_uses`). No tool choice is
-  forced: the newest Claude models refuse that together with reasoning.
+| Provider | Kind | API | Limit of searches | Marks come from | Price |
+|---|---|---|---|---|---|
+| Anthropic | hosted | `web_search` tool | `max_uses` | Citations on each block of text | $10 per 1,000 |
+| OpenAI | hosted | `web_search` tool of Responses | `max_tool_calls`, which also counts opened pages | Links in the text | $10 per 1,000, opened pages are free |
+| Google | hosted | `googleSearch` | Only the instructions | `groundingSupports` | $14 per 1,000 queries, for Gemini 2.5 $35 per 1,000 answers |
+| xAI | hosted | `web_search` tool of Responses | `max_turns`, one turn can hold several searches | Links in the text | $5 per 1,000, an opened page costs the same |
+| Qwen | hosted | `web_search` tool of DashScope Responses | Only the instructions | Links in the text | $10 per 1,000 |
+| DeepSeek | api | `POST /v1/tools/search` | Exact | Source ids of Besidka | As in the chat |
+| Moonshot AI | api | `POST /v1/tools/search_pro` | Exact | Source ids of Besidka | $3 per 1,000 |
+
+The rates are `NUXT_PUBLIC_*` variables in `wrangler.jsonc`
+(`resolveNativeSearchPrice`), never numbers in the code.
+
+### A separate search service (`api`)
+
+DeepSeek and Moonshot AI sell their search as its own endpoint. Besidka runs it
+exactly like Exa or Brave (`search-provider.ts`): the same loop, the same source
+ids, the same exact cost limit, and the same screening for prompt injections. The
+results carry extracts of the pages, so no page is read apart from them. An
+answer without results costs nothing.
+
+### A search inside the answer (`hosted`)
+
+Everything outside a segment stays: Besidka plans the parts, runs each one as its
+own step, holds the budget and the time, and writes the report from the notes.
+Only the inside of a segment differs (`segment-native.ts`). `native-search.ts`
+has one adapter for each provider, and `native-book.ts` keeps the pages, the
+searches and the marks for all of them.
+
+- **One request for each part.** The provider runs the searches of a part inside
+  it. No tool choice is forced: the newest Claude models refuse that together
+  with reasoning.
 - **A part from memory never counts.** A part needs at least one search that
-  worked and one citation of a page that this search returned. Without them the
+  worked and one mark for a page that the provider reported. Without them the
   model is asked once more, with the searches that the part has left. If that
   fails too, the part fails, and the report says that it was not researched. A
-  single sentence without a citation can stay next to cited ones.
-- **The marks come from the provider.** Besidka reads the citations that
-  Anthropic attaches to each block of text and turns them into its own source
-  ids. Ids that the model wrote itself are removed, and so is text without a
-  citation in front of a search ("Let me look that up").
+  single sentence without a mark can stay next to cited ones.
+- **The marks come from the provider, never from the model alone.** Anthropic and
+  Google say which words a page proves (`native-citations.ts`,
+  `native-grounding.ts`). OpenAI, xAI and Qwen write links into the text
+  (`native-links.ts`): a link becomes a mark only when its address is among the
+  pages that the provider reported for this answer. Every other address is
+  removed, and so are ids that the model wrote and text without a mark in front
+  of a search ("Let me look that up").
+- **The links of Google** lead through a redirect of Google, with the name of the
+  site as the title. Besidka never opens them: the terms of Grounding with Google
+  Search do not allow a program to collect them. The same page can therefore
+  appear twice in a report. How long they work is not documented for the Gemini API. A
+  related product of Google (Agent Search) says 30 days, so a link in an old
+  report can stop working.
+- **Search Suggestions of Google.** Its terms ask an app to show them next to a
+  grounded answer. Besidka shows them neither in a chat nor in a report. This gap
+  is older than deep research and applies to both.
+- **Qwen needs another API.** In chat completions its search returns no addresses,
+  so a segment runs through DashScope's Responses API (`useQwenResponses()`,
+  nothing stored, thinking off). Only the models in
+  `QWEN_RESPONSES_SEARCH_MODEL_IDS` have the tool there. The plan and the report
+  stay on chat completions.
 - **The cost limit is approximate.** Nothing can stop a request between two
   searches, so a small share of the cap allows fewer searches before the
   request starts (`getAffordableNativeSearches`). A share that does not pay for
   one search sends nothing, so the report keeps its money. The lowest cap pays
   for the first round (`estimateNativeFirstRoundUsd`). The start card says that
   the limit is approximate.
-- **Weaker than Exa.** No page is read in full, and the results cannot be
-  screened for prompt injections, because Besidka gets their text only encrypted.
+- **The number of searches is approximate too.** For Google and Qwen it is only in
+  the instructions, and one turn of xAI can hold several searches, so an answer
+  can report more than its part was allowed. All of them are counted and priced.
+  Only the time limit is hard. Every text for users says so: do not promise a
+  fixed number for this kind of search.
+- **Weaker than Exa.** The results cannot be screened for prompt injections,
+  because the provider gives their text only to the model.
 - Failed searches are neither counted nor billed. The statistics count the rest
-  as Anthropic searches.
+  under the provider of the model.
 - An administrator can turn web search off for an Anthropic account. The run
   then ends with a message that says so.
-- **Only Anthropic, on purpose.** A gateway cannot be checked the same way, and
-  every other provider needs its own look at citations, prices and terms first.
-  `hasNativeResearchSearch` is the one place that decides.
 
 ## Start, stop and end
 

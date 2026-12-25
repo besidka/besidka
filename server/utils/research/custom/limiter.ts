@@ -10,7 +10,7 @@ export type ResearchLimiter = <Result>(
 
 /** Runs at most `limit` tasks at a time, the others in the order they came. */
 export function createResearchLimiter(
-  limit: number = RESEARCH_MAX_PARALLEL_REQUESTS,
+  limit: number,
 ): ResearchLimiter {
   const waiting: Array<() => void> = []
   let running = 0

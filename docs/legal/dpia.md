@@ -1622,11 +1622,15 @@ card says so and the run has no cap, only its limits of searches, page reads
 and time. The Worker `besidka-research` (a Cloudflare Workflow) only calls
 `POST /api/v1/internal/research/step`; the app plans, searches with the
 user's Brave or Exa key, reads pages through Exa, writes notes and then the
-report. On a direct Claude model Anthropic's own web search can take the place
-of Brave and Exa (BES-714): Anthropic runs the searches of a part inside one
-model request, reads no page in full for Besidka, and its results cannot be
-screened by TypeSafe AI. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
-minutes. The run goes on after the tab is closed; stop writes the report from
+report. On a direct model the web search of its own provider can take the place
+of Brave and Exa (BES-714, BES-725). Anthropic, OpenAI, Google, xAI and Qwen run
+the searches of a part inside one model request, and TypeSafe AI cannot screen
+their results. DeepSeek and Moonshot AI have a separate search service that the
+app calls like Brave or Exa, with the same screening. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
+minutes. For a search inside the model request the number of searches is only
+what the app asks for, so the model can run more. Pages that the model opens
+itself are counted when the provider reports them, but have no limit of their
+own. The cost cap is approximate, and time is the limit that always holds. The run goes on after the tab is closed; stop writes the report from
 what is there, cancel ends it. (c) **Input.** Only the request and the
 answers, never chat history, memory, project knowledge or files. (d)
 **Stored.** Text of results and pages: never. Brief, plan, notes and draft:
@@ -1635,8 +1639,9 @@ swept. Job facts and progress lines in D1 with the chat. The report is a chat
 message and is used like any other one: chat search, later messages, and
 memory with its TypeSafe AI pre-filter when the user turned those on. The Workflow keeps ids, the run's token and step names for at most 3
 days. (e) **Recipients.** The chosen provider or gateway, Brave or Exa on the
-user's account (Besidka sends them nothing when Anthropic searches; Anthropic
-then uses its own subprocessors, among them Brave Search), TypeSafe AI when its
+user's account (Besidka sends them nothing when the provider of the model
+searches; it then uses its own subprocessors, at Anthropic among them Brave
+Search), TypeSafe AI when its
 screening is on, Cloudflare. No new recipient of data from Besidka. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
 Art. 14(5)(b) through the Privacy Policy; the prompts forbid collecting
 personal details about private individuals and the Terms forbid such research
@@ -1953,7 +1958,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 125 | A user builds a dossier on a private person with custom deep research | Low | High | The prompts of the plan, the notes and the report forbid collecting personal details about private individuals; the Terms forbid such research without a lawful reason, next to the stalking and doxxing ban; no input from memory or past chats; the notes serve one run only; no profiles of people named in sources. The report itself is a normal chat message and can feed memory when the user turned that on | built | Medium, a model can ignore its instructions |
 | 126 | Special-category or other personal data of third parties in web pages ends up in the notes or the report | Medium | Medium | Page text only in memory of a step; notes in R2 until the run ends; the report is the user's own chat content and is deleted with it; objection and erasure through the Privacy Policy contact for public shares | built | Medium |
 | 127 | A web page carries instructions for the model of a run (prompt injection) | Medium | Medium | Closed tool set: search and read only, no write tool, no connector, no memory, no Google data in the run; sources framed as untrusted; optional TypeSafe AI screening of results and pages; only addresses that came from the run's own search results can be read | built | Low |
-| 128 | A run spends on the user's keys after the tab is closed | Medium | Medium | Started per run on a card with the estimate and the cap, after one request for clarifying questions; with an unknown price no cap, only limits of searches, page reads and time; reservation before each call and a reserve for the report; time limit; Cancel ends the spending, Stop still pays for the report; a paid step never runs twice, though the plan, the report and a rate-limited search can send one more request inside their step; a push notification at the end when the user allowed it | built | Low, a provider that reports no cost cannot be counted |
+| 128 | A run spends on the user's keys after the tab is closed | Medium | Medium | Started per run on a card with the estimate and the cap, after one request for clarifying questions; with an unknown price no cap, only limits of searches, page reads and time, and for a search inside the model answer only the time limit is exact; reservation before each call and a reserve for the report; time limit; Cancel ends the spending, Stop still pays for the report; a paid step never runs twice, though the plan, the report and a rate-limited search can send one more request inside their step; a push notification at the end when the user allowed it | built | Low, a provider that reports no cost cannot be counted |
 | 129 | The search provider's terms limit storing or sharing its results (Brave, Exa) | Medium | Low | Result text is not stored; the report keeps links and short quotes; the user's own agreement applies, said in the Terms; risk accepted by the owner on 2026-12-24 without waiting for the providers' written answers | built | Medium, accepted |
 | 130 | The internal step route is called by someone else, or a D1 restore revives a finished run | Low | Medium | Random token per run, only its hash stored; the route checks the job's state and step; a lost run ends after one hour; the evidence prefix is swept | built | Low |
 | 131 | The open microphone of a voice chat picks up bystanders' voices and words for the whole call and sends them to the voice provider without their knowledge (BES-702) | Medium | Medium | A start only by the user after a first-use notice; a visible state and a mute button; an end after silence, after 30 minutes, on leaving the chat and in the background; nothing stored by Besidka as sound; the Terms duty and the Privacy Policy paragraph | built | Medium, the user controls the room |

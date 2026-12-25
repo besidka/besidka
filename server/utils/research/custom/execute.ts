@@ -11,6 +11,7 @@ import type {
   ResearchNativeSearch,
 } from '~~/server/utils/research/custom/native-search'
 import type {
+  ResearchClientProvider,
   ResearchSearchClient,
 } from '~~/server/utils/research/custom/search-provider'
 import type { CustomResearchJob } from '~~/server/utils/research/custom/types.d'
@@ -27,6 +28,9 @@ import { hasUserLegalConsent } from '~~/server/utils/legal/consent'
 import {
   createResearchEvidenceStore,
 } from '~~/server/utils/research/custom/evidence'
+import {
+  createResearchSearchClient,
+} from '~~/server/utils/research/custom/search-provider'
 import { finishCustomResearch } from '~~/server/utils/research/custom/finish'
 import { toCustomResearchJob } from '~~/server/utils/research/custom/job'
 import {
@@ -35,14 +39,16 @@ import {
 } from '~~/server/utils/research/custom/mock'
 import { getResearchTokenFamily } from '~~/server/utils/research/custom/estimate'
 import {
-  createNativeResearchSearch,
-  resolveNativeResearchSearchUsd,
-} from '~~/server/utils/research/custom/native-search'
-import { resolveResearchModel } from '~~/server/utils/research/custom/model'
-import { runResearchStep } from '~~/server/utils/research/custom/run-step'
+  resolveNativeSearchPrice,
+} from '~~/server/utils/research/custom/native-price'
 import {
-  createResearchSearchClient,
-} from '~~/server/utils/research/custom/search-provider'
+  createNativeResearchSearch,
+} from '~~/server/utils/research/custom/native-search'
+import {
+  resolveNativeResearchModel,
+  resolveResearchModel,
+} from '~~/server/utils/research/custom/model'
+import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
@@ -50,6 +56,13 @@ import {
 type DbClient = ReturnType<typeof useDb>
 
 export const CUSTOM_RESEARCH_FLAG = 'research.custom'
+
+const SEARCH_KEY_LABELS: Record<ResearchClientProvider, string> = {
+  exa: 'Exa',
+  brave: 'Brave Search',
+  deepseek: 'DeepSeek',
+  moonshotai: 'Moonshot AI',
+}
 
 export interface ExecuteCustomResearchStepInput {
   db: DbClient
@@ -65,37 +78,67 @@ export function openResearchEvidence(jobId: string): ResearchEvidenceStore {
   return createResearchEvidenceStore(jobId, useFileStorage())
 }
 
+/** The mock answers in the format of Anthropic, whatever the model is. */
+async function openNativeSearch(
+  job: CustomResearchJob,
+): Promise<ResearchNativeSearch> {
+  const { budget, selection, userId } = job
+
+  return createNativeResearchSearch({
+    providerId: budget.mock ? 'anthropic' : selection.providerId,
+    model: budget.mock
+      ? null
+      : await resolveNativeResearchModel(selection, userId),
+    price: budget.mock
+      ? { usd: 0, unit: 'search' }
+      : resolveNativeSearchPrice(useRuntimeConfig().public, selection),
+    pricePerMillion: budget.pricePerMillion,
+    tokenFamily: getResearchTokenFamily(selection),
+  })
+}
+
+/** `null` when the searches run inside the answers of the model. */
+function getClientProvider(
+  job: CustomResearchJob,
+): ResearchClientProvider | null {
+  const { searchProvider, selection } = job
+
+  if (searchProvider !== 'native') {
+    return searchProvider
+  }
+
+  return selection.providerId === 'deepseek'
+    || selection.providerId === 'moonshotai'
+    ? selection.providerId
+    : null
+}
+
 async function openSearchClient(
   input: ExecuteCustomResearchStepInput,
   job: CustomResearchJob,
 ): Promise<ResearchSearchClient | ResearchNativeSearch> {
   const { db, logger } = input
-  const { budget, searchProvider, userId } = job
+  const { budget, userId } = job
+  const provider = getClientProvider(job)
 
-  if (searchProvider === 'native') {
-    return createNativeResearchSearch({
-      perSearchUsd: budget.mock
-        ? 0
-        : resolveNativeResearchSearchUsd(useRuntimeConfig().public),
-      pricePerMillion: budget.pricePerMillion,
-      tokenFamily: getResearchTokenFamily(job.selection),
-    })
+  if (!provider) {
+    return await openNativeSearch(job)
   }
 
   if (budget.mock) {
-    return createMockResearchSearchClient(searchProvider)
+    return createMockResearchSearchClient(provider)
   }
 
   const [key, screenResults] = await Promise.all([
     db.query.keys.findFirst({
-      where: { userId, provider: searchProvider },
+      where: { userId, provider },
       columns: { apiKey: true },
     }),
     resolveExternalSearchScreener({ db, userId, logger }),
   ])
 
   if (!key?.apiKey) {
-    const label = searchProvider === 'exa' ? 'Exa' : 'Brave Search'
+    const label = SEARCH_KEY_LABELS[provider]
 
     throw createError({
       message: `The ${label} API key is gone.`,
@@ -108,10 +151,11 @@ async function openSearchClient(
   const config = useRuntimeConfig().public
 
   return createResearchSearchClient({
-    provider: searchProvider,
+    provider,
     apiKey: await useDecryptText(key.apiKey),
     searchLevel: budget.searchLevel ?? DEFAULT_EXA_SEARCH_LEVEL,
     rates: resolveExternalSearchRates(config),
+    nativeSearchUsd: resolveNativeSearchPrice(config, job.selection).usd,
     pageReadUsd: resolveExaPageReadUsd(config),
     screenResults,
     logger,

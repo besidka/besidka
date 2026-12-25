@@ -341,3 +341,13 @@ Moonshot key is available in this environment:
   live key that sending `providerOptions.moonshotai.thinking` to either
   model is in fact rejected (or simply ignored) rather than silently
   accepted, which would mean they could be curated as toggle-mode instead.
+
+## Deep research search (BES-725)
+
+Custom deep research does not use the Formula API of the chat. It calls the
+separate search endpoint `POST https://api.moonshot.ai/v1/tools/search_pro`
+(`server/utils/search/moonshotai.ts`) on the same key, because that one takes a
+limit and a time window, returns extracts of the pages (`chunks`) and charges
+only for an answer with results. `POST /v1/tools/fetch`, which reads one page,
+is not used: the extracts are enough and each call costs extra. See
+[`../custom-research.md`](../custom-research.md), "The search of the model".

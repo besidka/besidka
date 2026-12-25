@@ -3305,6 +3305,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',
     'tests/unit/utils/research/custom/lifecycle.spec.ts',
+    'tests/unit/utils/research/custom/native-price.spec.ts',
+    'tests/unit/utils/research/custom/native-search.spec.ts',
     'tests/unit/utils/research/custom/plan.spec.ts',
     'tests/unit/utils/research/custom/report-links.spec.ts',
     'tests/unit/utils/research/custom/report.spec.ts',
@@ -4547,7 +4549,7 @@ export function getAffectedTests(changedFiles) {
       tests: chatShareTests,
     },
     {
-      pattern: /^server\/utils\/search\/(?!brave\.ts|exa\.ts|freshness\.ts|iso-date\.ts|persist-redaction\.ts|search-budget\.ts|search-error\.ts|types\.d\.ts).*\.ts$/,
+      pattern: /^server\/utils\/search\/(?!moonshotai\.ts|brave\.ts|exa\.ts|freshness\.ts|iso-date\.ts|persist-redaction\.ts|search-budget\.ts|search-error\.ts|types\.d\.ts).*\.ts$/,
       tests: [...messageSearchTests, ...chatSearchToolTests],
     },
     {
@@ -5089,13 +5091,21 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|run-log|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/external-search-cost\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|run-log|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/(external-search-cost|google-search-cost|web-search-cost)\.ts|server\/utils\/providers\/(deepseek-web-search|qwen)\.ts|server\/utils\/search\/(freshness|injection-screening|moonshotai)\.ts|tests\/setup\/helpers\/research-(providers|run)\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
     },
     {
       pattern:
         /^server\/(mcp\/tools\/(list|get|cancel)-research-jobs?|utils\/(besidka-tools\/tools\/(list|get|cancel)-research-jobs?|mcp\/private\/research|research\/(cancel|job-claim|hosted-provider|run-log)|research\/custom\/(job|live-view|end)))\.ts$/,
       tests: researchMcpTests,
+    },
+    {
+      pattern: /^shared\/utils\/search-provider\.ts$/,
+      tests: [
+        'tests/unit/components/Chat/Reasoning/StepIcon.spec.ts',
+        'tests/unit/utils/reasoning-step-icons.spec.ts',
+        'tests/unit/utils/research/custom/lifecycle.spec.ts',
+      ],
     },
     {
       pattern: /^server\/utils\/ai\/model-price\.ts$/,

@@ -33,3 +33,11 @@ export function toExaStartPublishedDate(
 
   return new Date(now.getTime() - windowMilliseconds).toISOString()
 }
+
+/** The first day of the window, for a provider that takes a plain date. */
+export function toSearchStartDate(
+  freshness: SearchFreshness,
+  now: Date = new Date(),
+): string {
+  return toExaStartPublishedDate(freshness, now).slice(0, 10)
+}

@@ -7,6 +7,7 @@ import type {
 import { streamText } from 'ai'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
+import { waitOutRateLimits } from '~~/server/utils/research/custom/rate-limit'
 
 export interface ResearchGeneration {
   /** The text after the last tool call. */
@@ -23,6 +24,11 @@ export interface GenerateResearchTextInput {
   maxOutputTokens: number
   tracker: ResearchTracker
   signal: AbortSignal
+  /**
+   * How long a request may wait for its turn. The plan has no such wait: it is
+   * the first request of a run and has nobody to wait for.
+   */
+  maxRateLimitWaitMs?: number
   tools?: ToolSet
   stopWhen?: Array<StopCondition<ToolSet>>
   /** Sees every part of the answer as it arrives. */
@@ -53,7 +59,18 @@ export async function generateResearchText(
 
   try {
     const result = streamText({
-      model: model.model,
+      model: input.maxRateLimitWaitMs
+        ? waitOutRateLimits(model.model, {
+          maxWaitMs: input.maxRateLimitWaitMs,
+          signal,
+          onRefused: () => {
+            request.state = 'none'
+          },
+          onRepeated: () => {
+            request.state = 'sent'
+          },
+        })
+        : model.model,
       reasoning: model.reasoning,
       providerOptions: model.providerOptions,
       instructions: input.instructions,
