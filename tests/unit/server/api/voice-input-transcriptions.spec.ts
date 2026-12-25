@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createGateway } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 
@@ -861,6 +862,56 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     }))
 
     expect((await failureOf(callRoute(createEvent()))).status).toBe(502)
+  })
+
+  it('says when a Qwen account has no balance, which answers 400', async () => {
+    mocks.transcription.mockRejectedValue(new APICallError({
+      message: 'Speech-to-text request failed (400)',
+      url: 'https://dashscope-intl.aliyuncs.com/api/v1',
+      requestBodyValues: {},
+      statusCode: 400,
+      data: { code: 'Arrearage', message: 'Access denied' },
+    }))
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure.status).toBe(402)
+    expect(failure.code).toBe('voice-input-no-credits')
+  })
+
+  it.each([
+    [401, 424, 'Vercel AI Gateway refused your key'],
+    [402, 402, 'Your Vercel AI Gateway account is out of credits'],
+    [403, 424, 'Vercel AI Gateway refused your key'],
+    [429, 424, 'The phrase could not be transcribed'],
+    [404, 502, 'The phrase could not be transcribed'],
+    [500, 502, 'The phrase could not be transcribed'],
+  ])('reads a %i in the error of the Vercel SDK', async (
+    providerStatus,
+    status,
+    message,
+  ) => {
+    mocks.keyProviders = ['vercel-gateway']
+    mocks.settings.model = 'vercel:elevenlabs/scribe-v2'
+    mocks.transcription.mockImplementation(async () => {
+      return await createGateway({
+        apiKey: 'test-key',
+        fetch: async () => Response.json(
+          { error: { message: 'SECRET INPUT', type: 'refused' } },
+          { status: providerStatus },
+        ),
+      }).transcription('elevenlabs/scribe-v2').doGenerate({
+        audio: new Uint8Array(1),
+        mediaType: 'audio/wav',
+      })
+    })
+
+    const failure = await failureOf(callRoute(createEvent()))
+
+    expect(failure).toMatchObject({ status, message })
+    expect(loggedText()).toContain(`"errorCode":"provider-${providerStatus}"`)
+    expect(loggedText()).toContain('"providerReason":"refused"')
+    expect(loggedText()).not.toContain('SECRET INPUT')
   })
 
   it('maps any other provider failure to a generic 502', async () => {

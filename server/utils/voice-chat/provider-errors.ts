@@ -14,6 +14,8 @@ const REFUSED_KEY_REASONS = new Set(['API_KEY_INVALID', REFUSED_KEY_REASON])
 export const NO_CREDIT_REASONS = new Set([
   NO_CREDIT_REASON,
   'billing_hard_limit_reached',
+  /** Alibaba (Qwen) answers 400 with it for an account without a balance. */
+  'Arrearage',
 ])
 
 /**

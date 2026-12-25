@@ -13,6 +13,7 @@ import {
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
 import type { VoiceInputRouteId } from '#shared/utils/voice-input'
+import { GatewayError } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
@@ -45,6 +46,17 @@ type WaitUntilContext = {
       waitUntil?: (promise: Promise<unknown>) => void
     }
   }
+}
+
+/**
+ * The SDK of Vercel AI Gateway wraps every refusal in its own error. The cause
+ * inside holds the status and the reason, like the error of any other route.
+ */
+function unwrapGatewayError(exception: unknown): unknown {
+  return GatewayError.isInstance(exception)
+    && APICallError.isInstance(exception.cause)
+    ? exception.cause
+    : exception
 }
 
 function readErrorCode(exception: unknown): string {
@@ -455,10 +467,12 @@ export default defineEventHandler(async (
       context: meta.data.context,
     })
   } catch (exception) {
+    const failure = unwrapGatewayError(exception)
+
     voiceLog.providerLatencyMs = Date.now() - startedAt
     voiceLog.outcome = 'error'
-    voiceLog.errorCode = readErrorCode(exception)
-    voiceLog.providerReason = readProviderReason(exception)
+    voiceLog.errorCode = readErrorCode(failure)
+    voiceLog.providerReason = readProviderReason(failure)
 
     if (
       exception instanceof Error
@@ -467,7 +481,7 @@ export default defineEventHandler(async (
       throw exception
     }
 
-    throw createProviderError(exception, entry.providerName)
+    throw createProviderError(failure, entry.providerName)
   }
 
   const characters = result.text.length
