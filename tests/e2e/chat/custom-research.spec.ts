@@ -2,16 +2,23 @@ import { expect, test } from '@playwright/test'
 import { waitForHydration } from '../helpers/auth'
 import { openGrantedMember } from '../helpers/skills'
 
+const FLAGS = ['research.custom', 'research.custom.max'] as const
 const TOPIC = 'mock: What drives the price of home batteries?'
 
 test.describe.configure({ timeout: 90_000 })
 
 test('a chat model researches a topic after the price is accepted',
   async ({ browser }) => {
-    const page = await openGrantedMember(browser, 'e2e-research', [
-      'research.custom',
-      'research.custom.max',
-    ])
+    const page = await openGrantedMember(browser, 'e2e-research', FLAGS)
+
+    for (const flag of FLAGS) {
+      const optedIn = await page.request.post(
+        `/api/v1/profiles/features/${flag}/opt-in`,
+        { data: { optedIn: true } },
+      )
+
+      expect(optedIn.ok()).toBe(true)
+    }
 
     for (const provider of ['anthropic', 'exa']) {
       const saved = await page.request.post(
@@ -29,7 +36,9 @@ test('a chat model researches a topic after the price is accepted',
     await waitForHydration(page)
     await page.getByTestId('chat-input-tools-trigger').click()
     await page.getByTestId('tools-research-toggle').click()
-    await page.getByTestId('research-preset-quick').check()
+    await expect(async () => {
+      await page.getByTestId('research-preset-quick').check({ timeout: 1_000 })
+    }).toPass()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('chat-input-tile-deep-research'))
       .toContainText('60 sources')

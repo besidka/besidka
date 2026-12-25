@@ -231,8 +231,8 @@ import {
   resolveResearchSearchProvider,
 } from '#shared/utils/research-custom'
 
-const COST_CAP_NOTE = 'The research stops and writes its report before it '
-  + 'goes over this.'
+const COST_CAP_NOTE = 'The search stops before this limit, and the report uses '
+  + 'what is left. The last request can go slightly over.'
 
 const props = defineProps<{
   topic: string
