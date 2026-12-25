@@ -42,6 +42,9 @@ function createModel(text: string) {
   return { model, calls }
 }
 
+/** The rule as it stands inside the JSON of a request. */
+const quotedRule = JSON.stringify(RESEARCH_LANGUAGE_RULE).slice(1, -1)
+
 describe('generateResearchClarifications', () => {
   it('asks for JSON in the clarification schema and returns it', async () => {
     const { model, calls } = createModel(JSON.stringify(CLARIFICATIONS))
@@ -59,7 +62,7 @@ describe('generateResearchClarifications', () => {
     expect(calls[0]!.providerOptions)
       .toEqual({ openai: { strictJsonSchema: false } })
     expect(JSON.stringify(calls[0]!.prompt)).toContain('Solar power')
-    expect(JSON.stringify(calls[0]!.prompt)).toContain(RESEARCH_LANGUAGE_RULE)
+    expect(JSON.stringify(calls[0]!.prompt)).toContain(quotedRule)
   })
 
   it('throws when the answer does not match the schema', async () => {
@@ -81,6 +84,6 @@ describe('rewriteResearchBrief', () => {
       topic: 'Solar power',
       answers: [],
     })).toBe('The brief')
-    expect(JSON.stringify(calls[0]!.prompt)).toContain(RESEARCH_LANGUAGE_RULE)
+    expect(JSON.stringify(calls[0]!.prompt)).toContain(quotedRule)
   })
 })

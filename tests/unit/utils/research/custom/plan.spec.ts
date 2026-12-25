@@ -22,6 +22,9 @@ const plan = {
   ],
 }
 
+/** The rule as it stands inside the JSON of a request. */
+const quotedRule = JSON.stringify(RESEARCH_LANGUAGE_RULE).slice(1, -1)
+
 describe('parseResearchPlan', () => {
   it('reads JSON inside a code fence and keeps the limit of parts', () => {
     const text = `Here it is:\n\`\`\`json\n${JSON.stringify(plan)}\n\`\`\``
@@ -101,7 +104,7 @@ describe('planResearch', () => {
 
     await result
 
-    expect(requests[0]!.prompt).toContain(RESEARCH_LANGUAGE_RULE)
+    expect(requests[0]!.prompt).toContain(quotedRule)
     expect(requests[0]!.prompt).toContain('{\\"language\\":')
   })
 

@@ -31,10 +31,12 @@ const PRIVACY_RULE = 'Do not collect personal details about private '
  */
 export const RESEARCH_LANGUAGE_RULE = 'The language of the report is the '
   + 'one that the user asks for. When the user asks for none, it is the '
-  + 'language of the user\'s own sentences in the request. The countries, '
-  + 'companies, names, foreign terms and sources in the request do not decide '
-  + 'it: a request in English about Germany gets a report in English, and one '
-  + 'in Ukrainian about the USA gets a report in Ukrainian.'
+  + 'language of the user\'s own words in the request, even when they are only '
+  + 'one short question. Quoted or pasted text does not count, however long it '
+  + 'is: "Is this true?" with a long quote in Spanish gets a report in '
+  + 'English. Countries, companies, names, foreign terms and sources do not '
+  + 'count either: a request in English about Germany gets a report in '
+  + 'English, and one in Ukrainian about the USA gets a report in Ukrainian.'
 
 /** A plan without the name of a language leaves the choice to the model. */
 function getLanguageName(language: string | undefined): string {

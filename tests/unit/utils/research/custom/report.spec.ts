@@ -48,6 +48,9 @@ async function write(
   return { report, prompt: requests[0]!.prompt, limit: limits[0] }
 }
 
+/** The rule as it stands inside the JSON of a request. */
+const quotedRule = JSON.stringify(RESEARCH_LANGUAGE_RULE).slice(1, -1)
+
 describe('writeResearchReport', () => {
   it('tells the model which parts are missing', async () => {
     const { prompt, report } = await write('Cheap [1].')
@@ -69,7 +72,7 @@ describe('writeResearchReport', () => {
 
       const { prompt } = await write('Cheap [1].')
 
-      expect(prompt).toContain(RESEARCH_LANGUAGE_RULE)
+      expect(prompt).toContain(quotedRule)
       expect(prompt)
         .toContain('Write the report now, in the language of the report.')
       expect(prompt).not.toContain('undefined')

@@ -91,7 +91,8 @@ asks for `advance` between rounds and for the named steps in a round.
   enough: Claude Haiku 5.5 wrote four of five plans for an English question
   about prices in Germany in German, and the parts and the report followed. A
   plan without a usable name falls back to `RESEARCH_LANGUAGE_RULE`: the
-  language that the user asks for, else the one of the request. Keep the name
+  language that the user asks for, else the one of the user's own words, never
+  the one of a quote, however long it is. Keep the name
   about the report, not about the request: when the plan named the language of
   the request, an English question that asked for a report in Ukrainian got an
   English one.
