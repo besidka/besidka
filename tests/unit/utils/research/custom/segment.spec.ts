@@ -90,6 +90,23 @@ describe('researchSegment', () => {
     expect(model.requests.at(-1)!.toolNames).toEqual([])
   })
 
+  it('names the language of the plan in every request', async () => {
+    const { input, model } = setUp((request) => {
+      return isNotesRequest(request) ? 'Notes [S1]' : searchFor('again')
+    }, {
+      plan: { language: 'Ukrainian', title: 'Heat pumps', parts: [part] },
+    })
+
+    await researchSegment(input)
+
+    for (const request of model.requests) {
+      expect(request.prompt).toContain('Write in Ukrainian, also when')
+    }
+
+    expect(model.requests.at(-1)!.prompt)
+      .toContain('Write your notes now, in Ukrainian, from')
+  })
+
   it('searches the questions of the plan for a model without tool calls',
     async () => {
       const { client, input } = setUp((request) => {

@@ -17,13 +17,38 @@ const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
 
+/** The name goes into later prompts, so it can hold nothing but a name. */
+const LANGUAGE_PATTERN = /^\p{L}[\p{L}\p{M} ()-]{1,39}$/u
+
+const RUSSIAN_NAME_PATTERN = /^(russian|русский|російська)/iu
+const UKRAINIAN_LETTERS = /[іїєґ]/iu
+const RUSSIAN_LETTERS = /[ыэъё]/iu
+
 const planSchema = z.object({
+  language: z.string().trim().regex(LANGUAGE_PATTERN).optional()
+    .catch(undefined),
   title: z.string().trim().default(''),
   parts: z.array(z.object({
     title: z.string().trim().min(1),
     questions: z.array(z.string().trim().min(1)).default([]),
   })).min(1),
 })
+
+/**
+ * A small model sometimes calls two words of Ukrainian Russian and still
+ * writes the plan in Ukrainian. The title shows which one it is.
+ */
+function resolvePlanLanguage(
+  language: string | undefined,
+  title: string,
+): string | undefined {
+  const isUkrainianTitle = UKRAINIAN_LETTERS.test(title)
+    && !RUSSIAN_LETTERS.test(title)
+
+  return language && RUSSIAN_NAME_PATTERN.test(language) && isUkrainianTitle
+    ? 'Ukrainian'
+    : language
+}
 
 /**
  * Reads the plan out of an answer that may carry a code fence or a sentence
@@ -56,6 +81,7 @@ export function parseResearchPlan(
   }
 
   return {
+    language: resolvePlanLanguage(parsed.data.language, parsed.data.title),
     title: parsed.data.title.slice(0, TITLE_CHARACTERS),
     parts: parsed.data.parts.slice(0, maxParts).map((part) => {
       const questions = part.questions.length > 0

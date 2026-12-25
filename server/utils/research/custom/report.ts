@@ -58,12 +58,17 @@ export async function writeResearchReport(input: {
 }): Promise<ResearchReport> {
   const { brief, model, notes, plan, tracker } = input
   const merged = mergeResearchNotes(notes)
-  const instructions = buildReportInstructions(input.preset, input.now)
+  const instructions = buildReportInstructions(
+    input.preset,
+    plan.language,
+    input.now,
+  )
   const prompt = buildReportPrompt({
     brief,
     title: plan.title,
     merged,
     missingParts: getMissingParts(plan, notes),
+    language: plan.language,
   })
   const affordableTokens = input.getAffordableTokens(
     `${instructions}\n${prompt}`,

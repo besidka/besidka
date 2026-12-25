@@ -134,6 +134,7 @@ export async function researchSegmentNatively(
       instructions: buildNativeSegmentInstructions({
         searchCalls: maxSearches,
         citesWithLinks: search.citesWithLinks,
+        language: input.plan.language,
         now: input.now,
       }),
       prompt: attempt === 1 ? prompt : `${prompt}\n\n${NATIVE_SEARCH_REMINDER}`,

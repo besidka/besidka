@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import {
+  RESEARCH_LANGUAGE_RULE,
+} from '~~/server/utils/research/custom/prompts'
 import { writeResearchReport } from '~~/server/utils/research/custom/report'
 import { createResearchTracker } from '~~/server/utils/research/custom/tracker'
 import {
@@ -13,7 +16,11 @@ const notes = [{
   sources: [{ id: 'S1', url: 'https://a.example/one', title: 'One' }],
 }]
 
-async function write(answer: ScriptedAnswer, affordableTokens = Infinity) {
+async function write(
+  answer: ScriptedAnswer,
+  affordableTokens = Infinity,
+  language?: string,
+) {
   const { limits, model, requests } = createScriptedResearchModel(() => answer)
   const report = await writeResearchReport({
     model,
@@ -25,6 +32,7 @@ async function write(answer: ScriptedAnswer, affordableTokens = Infinity) {
     signal: new AbortController().signal,
     brief: 'Compare heat pumps.',
     plan: {
+      language,
       title: 'Heat pumps',
       parts: [
         { title: 'Prices', questions: ['a'] },
@@ -40,6 +48,9 @@ async function write(answer: ScriptedAnswer, affordableTokens = Infinity) {
   return { report, prompt: requests[0]!.prompt, limit: limits[0] }
 }
 
+/** The rule as it stands inside the JSON of a request. */
+const quotedRule = JSON.stringify(RESEARCH_LANGUAGE_RULE).slice(1, -1)
+
 describe('writeResearchReport', () => {
   it('tells the model which parts are missing', async () => {
     const { prompt, report } = await write('Cheap [1].')
@@ -51,6 +62,21 @@ describe('writeResearchReport', () => {
       isTruncated: false,
     })
   })
+
+  it('names the language of the plan, else describes how to find it',
+    async () => {
+      const named = await write('Cheap [1].', Infinity, 'Ukrainian')
+
+      expect(named.prompt).toContain('Write in Ukrainian, also when')
+      expect(named.prompt).toContain('Write the report now, in Ukrainian.')
+
+      const { prompt } = await write('Cheap [1].')
+
+      expect(prompt).toContain(quotedRule)
+      expect(prompt)
+        .toContain('Write the report now, in the language of the report.')
+      expect(prompt).not.toContain('undefined')
+    })
 
   it('keeps a long report that the model could not finish', async () => {
     const { report } = await write({
