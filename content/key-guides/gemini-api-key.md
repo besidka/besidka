@@ -1,5 +1,6 @@
 ---
 title: How to get a free Gemini API key in Google AI Studio
+shortTitle: Gemini
 description: 'Get a free Gemini API key in Google AI Studio, no card needed. Free-tier limits, how Google uses free-tier prompts, and using the key in Besidka.'
 provider: google
 keyUrl: https://aistudio.google.com/api-keys

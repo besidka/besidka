@@ -1,5 +1,6 @@
 ---
 title: How to create your own Google client for Besidka
+shortTitle: Google client
 description: 'Create your own Google Cloud OAuth client for Besidka in Personal mode, step by step: project, APIs, consent screen, client, redirect address and connecting Gmail, Calendar and Drive.'
 provider: google-oauth-client
 keyUrl: https://console.cloud.google.com/auth/clients
