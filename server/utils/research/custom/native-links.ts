@@ -13,11 +13,11 @@ import {
 } from '~~/server/utils/research/custom/urls'
 
 /**
- * A Markdown link, also `[[1]](address)`, or a bare address. The address of a
- * link may hold one pair of brackets, like many on Wikipedia.
+ * A Markdown link, also `[[1]](address)`, or a bare address. An address may
+ * hold one pair of brackets, like many on Wikipedia.
  */
 const LINK_OR_ADDRESS
-  = /!?\[((?:\[[^[\]\n]{0,300}\]|[^[\]\n]){0,300})\]\(\s{0,9}<?((?:https?:\/\/|www\.)[^\s()<>]{1,2048}(?:\([^\s()<>]{0,300}\)[^\s()<>]{0,300})?)>?(?:\s{1,9}"[^"\n]{0,300}")?\s{0,9}\)|<?(https?:\/\/[^\s<>()[\]]{1,2048})>?/gi
+  = /!?\[((?:\[[^[\]\n]{0,300}\]|[^[\]\n]){0,300})\]\(\s{0,9}<?((?:https?:\/\/|www\.)[^\s()<>]{1,2048}(?:\([^\s()<>]{0,300}\)[^\s()<>]{0,300})?)>?(?:\s{1,9}"[^"\n]{0,300}")?\s{0,9}\)|<?(https?:\/\/[^\s<>()[\]]{1,2048}(?:\([^\s<>()[\]]{0,300}\)[^\s<>()[\]]{0,300})?)>?/gi
 
 /** `[1]`, `3` or nothing: the label is only a number. */
 const NUMBER_LABEL = /^\s*\[?\^?\d*\]?\s*$/

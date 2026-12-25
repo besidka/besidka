@@ -177,7 +177,7 @@
           models.
         </li>
         <li v-if="searchProvider === 'native'">
-          The provider of the model searches the web and bills each search to
+          The provider of the model searches the web and bills its searches to
           your key. A part without sources is left out of the report.
         </li>
         <li>Do not research private individuals.</li>

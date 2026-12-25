@@ -96,6 +96,27 @@ function getSources(...names: string[]) {
 }
 
 describe('the search of OpenAI', () => {
+  it('keeps an address with brackets, in a link and on its own', async () => {
+    const url = 'https://en.wikipedia.org/wiki/Heat_pump_(device)'
+    const { run } = setUp('openai', toResponsesEvents('gpt-5.4', [
+      {
+        action: {
+          type: 'search',
+          query: 'heat pump',
+          queries: ['heat pump'],
+          sources: [{ type: 'url', url }],
+        },
+      },
+      { text: `- It moves heat (${url}).\n- It cools too [wiki](${url}).` },
+    ]))
+    const notes = await run()
+
+    expect(notes.sources.map(source => source.url)).toEqual([url])
+    expect(notes.notes).toContain('- It moves heat [S1].')
+    expect(notes.notes).toContain('[S1].')
+    expect(notes.notes).not.toContain('http')
+  })
+
   it('turns its links into sources and drops an address it made up', async () => {
     const { requests, run, tracker } = setUp('openai', toResponsesEvents(
       'gpt-5.4',

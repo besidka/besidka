@@ -193,7 +193,9 @@ searches and the marks for all of them.
 - **The links of Google** lead through a redirect of Google, with the name of the
   site as the title. Besidka never opens them: the terms of Grounding with Google
   Search do not allow a program to collect them. The same page can therefore
-  appear twice in a report.
+  appear twice in a report. How long they work is not documented for the Gemini API. A
+  related product of Google (Agent Search) says 30 days, so a link in an old
+  report can stop working.
 - **Search Suggestions of Google.** Its terms ask an app to show them next to a
   grounded answer. Besidka shows them neither in a chat nor in a report. This gap
   is older than deep research and applies to both.
