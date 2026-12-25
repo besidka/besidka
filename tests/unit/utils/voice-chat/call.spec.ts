@@ -659,6 +659,62 @@ describe('voice call', () => {
       },
     )
 
+    it('keeps the answer when the user speaks into a filler', async () => {
+      const { call, user, voice, log } = await asked()
+
+      await vi.advanceTimersByTimeAsync(1_500)
+      voice('One second, ')
+      call.updateReply('The capital of Australia is Canberra. ')
+      voice('let me look that up.')
+      user('Thanks, I am waiting')
+      voice('Of course.')
+      user('Take your time')
+
+      expect(log).not.toContain('drop')
+
+      voice('The capital of Australia is Canberra.')
+      user('Stop, that is enough')
+      expect(log).toContain('drop')
+    })
+
+    it('keeps it also when a first sentence was heard before', async () => {
+      const { call, user, voice, log } = await asked()
+
+      call.updateReply('I will search the web for that.\n\n')
+      voice('I will search the web for that.')
+      await vi.advanceTimersByTimeAsync(9_000)
+      voice('I have found eight pages.')
+      user('Thanks, I am waiting')
+      call.updateReply(
+        'I will search the web for that.\n\nThe answer is forty two.\n',
+      )
+
+      expect(log).not.toContain('drop')
+      expect(log).toContain('speak q1: The answer is forty two.')
+    })
+
+    it('takes the word of the transport for what is spoken', async () => {
+      const { call, user, log } = await asked()
+      const hear = (kind: 'filler' | 'talk' | 'answer') => {
+        call.onTransportEvent({
+          type: 'voice-text',
+          kind,
+          delta: { text: 'The answer is forty two.', startMs: 0, endMs: 1 },
+        })
+      }
+
+      call.updateReply('The answer is forty two.\n')
+      hear('filler')
+      user('Thanks, I am waiting')
+      hear('talk')
+      user('Take your time')
+      expect(log).not.toContain('drop')
+
+      hear('answer')
+      user('Stop, that is enough')
+      expect(log).toContain('drop')
+    })
+
     it('does not save what it says as small talk', async () => {
       const { call, user, voice, log } = await asked()
 

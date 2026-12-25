@@ -6,6 +6,7 @@ import {
 import { isInterruption } from '~/utils/voice-chat/bridge'
 import { createSilenceWatch } from '~/utils/voice-chat/silence-watch'
 import type {
+  VoiceTextKind,
   VoiceTransport,
   VoiceTransportOptions,
 } from '~/utils/voice-chat/transport'
@@ -191,12 +192,26 @@ export function createGoogleLiveTransport(
     })
   }
 
+  /** Between two parts Gemini may still say the last words of the first. */
+  function getReadingKind(): VoiceTextKind | undefined {
+    if (!reading) {
+      return undefined
+    }
+
+    if (reading.isFiller) {
+      return 'filler'
+    }
+
+    return reading.isNote ? 'talk' : 'answer'
+  }
+
   function sendVoiceText(text: string): void {
     const now = readClock()
 
     options.onEvent({
       type: 'voice-text',
       delta: { text, startMs: now, endMs: now },
+      kind: getReadingKind(),
     })
   }
 

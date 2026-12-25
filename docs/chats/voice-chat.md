@@ -130,8 +130,14 @@ when, `progress.ts` what:
 - Nothing is said while the user speaks, while an approval waits, after the
   user has stopped the answer, and once the rest of the answer is only for the
   screen.
-- An update is no answer: it is never saved, the first words of the answer go
-  before a waiting one, and words of the user during it do not drop the answer.
+- An update is no answer: it is never saved, and the first words of the answer
+  go before a waiting one.
+- Words of the user during an update never drop the answer, also when the
+  answer has just come. Only an answer that is being spoken can be interrupted.
+  Grok and Gemini know which text they speak (`VoiceTextKind`). GPT-Live does
+  not say it, so `guessVoiceKind` compares its words with the answer.
+- OpenAI and xAI report an opened page as one more search. `getSearchKind`
+  tells them apart, so the numbers are right.
 - Grok gets an update as `response.create`, which xAI does not bill as a text.
   GPT-Live gets it like any text of the answer. Gemini gets it as an app note:
   the first one is the result of the function call, and the answer then comes

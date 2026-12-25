@@ -157,6 +157,20 @@ function getStepKind(toolName: string): StepKind {
   return toolName.includes('search') ? 'web-search' : 'tool'
 }
 
+/**
+ * OpenAI and xAI report a page that the search opens, and a look for a word
+ * on it, as one more search. A look for a word is no step of its own.
+ */
+function getSearchKind(part: ToolLikePart): StepKind | null {
+  const { type } = readRecord(readRecord(part.output).action)
+
+  if (type === 'findInPage') {
+    return null
+  }
+
+  return type === 'openPage' ? 'web-page' : 'web-search'
+}
+
 function isRunning(part: ToolLikePart): boolean {
   return RUNNING_STATES.has(part.state ?? '')
     || (part.state === 'output-available' && part.preliminary === true)
@@ -263,8 +277,14 @@ export function describeVoiceProgress(
   const counts = new Map<StepKind, number>()
 
   for (const { kind, part } of tools) {
-    if (part.state === 'output-available' && !part.preliminary) {
-      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    if (part.state !== 'output-available' || part.preliminary) {
+      continue
+    }
+
+    const counted = kind === 'web-search' ? getSearchKind(part) : kind
+
+    if (counted) {
+      counts.set(counted, (counts.get(counted) ?? 0) + 1)
     }
   }
 
@@ -274,7 +294,7 @@ export function describeVoiceProgress(
   })
 
   if (sources) {
-    facts.push(`web pages found: ${sources}`)
+    facts.push(`web pages in the search results: ${sources}`)
   }
 
   if (!running) {

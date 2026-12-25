@@ -14,6 +14,7 @@ import {
 import { createPauseFiller } from '~/utils/voice-chat/pause-filler'
 import { createSpeechText } from '~/utils/voice-chat/speech-text'
 import type {
+  VoiceTextKind,
   VoiceTransport,
   VoiceTransportEvent,
 } from '~/utils/voice-chat/transport'
@@ -32,6 +33,12 @@ const MAX_SPOKEN_CHARACTERS = 1_500
 
 /** Enough of the latest answers to tell them from small talk. */
 const MAX_REMEMBERED_CHARACTERS = 3 * MAX_SPOKEN_CHARACTERS
+
+/** The latest words of the voice, to tell the answer from a filler. */
+const COMPARED_VOICE_CHARACTERS = 60
+
+/** No filler is this long, so more words can only be the answer. */
+const MAX_FILLER_CHARACTERS = 200
 
 const NOTICE = {
   approval: 'The answer needs the user\'s permission for a tool. Tell the user '
@@ -86,6 +93,8 @@ interface RunningAnswer {
   speech: ReturnType<typeof createSpeechText>
   consumedLength: number
   spokenLength: number
+  spokenText: string
+  /** The voice was in the answer when it last spoke, not in a filler. */
   isHeard: boolean
   isMutedByUser: boolean
   hasNamedApproval: boolean
@@ -110,6 +119,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let isVoiceDue = false
   /** The voice says a filler, which is neither an answer nor small talk. */
   let isFilling = false
+  /** What the voice said since the answer came during a filler. */
+  let wordsAfterFiller: { text: string, length: number } | null = null
   let interruption = { text: '', endMs: 0 }
   let unsentText = ''
   let endReason: VoiceChatEndReason | null = null
@@ -166,22 +177,28 @@ export function createVoiceCall(options: VoiceCallOptions) {
   }
 
   function fillPause(instruction: string): void {
-    if (latestQuestion) {
-      isFilling = true
-      transport?.fill(latestQuestion.id, instruction)
+    if (!latestQuestion) {
+      return
     }
+
+    isFilling = true
+    wordsAfterFiller = { text: '', length: 0 }
+
+    if (answer) {
+      answer.isHeard = false
+    }
+
+    transport?.fill(latestQuestion.id, instruction)
   }
 
   function speak(id: string, text: string): void {
     isVoiceDue = true
-    isFilling = false
     pauseFiller.onVoice()
     transport?.speak(id, text)
   }
 
   function announce(id: string, instruction: string): void {
     isVoiceDue = true
-    isFilling = false
     pauseFiller.onVoice()
     transport?.announce(id, instruction)
   }
@@ -218,6 +235,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       }
 
       running.spokenLength += piece.length
+      running.spokenText += ` ${piece}`
       spokenText = `${spokenText} ${piece}`.slice(-MAX_REMEMBERED_CHARACTERS)
       speak(running.question.id, piece)
 
@@ -295,6 +313,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       speech: createSpeechText(),
       consumedLength: 0,
       spokenLength: 0,
+      spokenText: '',
       isHeard: false,
       isMutedByUser: false,
       hasNamedApproval: false,
@@ -347,6 +366,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     waitingQuestions += 1
     setState('thinking')
     isFilling = false
+    wordsAfterFiller = null
     pauseFiller.start()
     questionQueue = questionQueue.then(async () => {
       try {
@@ -383,13 +403,42 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
   }
 
-  function onVoiceText(): void {
+  /**
+   * GPT-Live gets the answer while it still says a filler and goes on without
+   * a pause. Its words show where the answer begins.
+   */
+  function guessVoiceKind(text: string): VoiceTextKind {
+    if (!wordsAfterFiller) {
+      return 'answer'
+    }
+
+    if (answer && answer.spokenLength > 0) {
+      wordsAfterFiller = {
+        text: (wordsAfterFiller.text + text).slice(-COMPARED_VOICE_CHARACTERS),
+        length: wordsAfterFiller.length + text.length,
+      }
+
+      if (
+        isSpokenAnswer(wordsAfterFiller.text, answer.spokenText)
+        || wordsAfterFiller.length > MAX_FILLER_CHARACTERS
+      ) {
+        wordsAfterFiller = null
+        isFilling = false
+
+        return 'answer'
+      }
+    }
+
+    return isFilling ? 'filler' : 'talk'
+  }
+
+  function onVoiceText(kind: VoiceTextKind): void {
     clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
     pauseFiller.onVoice()
 
-    if (answer && answer.spokenLength > 0) {
+    if (kind === 'answer' && answer && answer.spokenLength > 0) {
       answer.isHeard = true
     }
 
@@ -437,6 +486,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
         isFilling = false
         pauseFiller.onUserWords()
 
+        if (wordsAfterFiller) {
+          wordsAfterFiller.text = ''
+        }
+
         if (bridge.addUserDelta(event.delta)) {
           onUserText(event.delta)
         }
@@ -446,14 +499,17 @@ export function createVoiceCall(options: VoiceCallOptions) {
         }
 
         return
-      case 'voice-text':
-        if (!isFilling) {
+      case 'voice-text': {
+        const kind = event.kind ?? guessVoiceKind(event.delta.text)
+
+        if (kind !== 'filler') {
           bridge.addVoiceDelta(event.delta)
         }
 
-        onVoiceText()
+        onVoiceText(kind)
 
         return
+      }
       case 'question':
         if (endReason) {
           return

@@ -366,6 +366,89 @@ describe('Grok Voice transport', () => {
     expect(listTexts()).toEqual(['The answer.'])
   })
 
+  it('keeps an answer that came while a filler plays', async () => {
+    const { transport, ask, voice, hear, words, silence, listTexts, context }
+      = await connected()
+
+    ask('call_1')
+    transport.fill('call_1', 'Say that you search.')
+    voice('One second, I am looking.', 4)
+    await vi.advanceTimersByTimeAsync(500)
+    transport.speak('call_1', 'The answer.')
+    hear()
+    silence()
+    words('thanks I am waiting')
+    expect(context.getScheduledSeconds()).toBe(0)
+
+    voice('Of course.', 0.5)
+    await vi.advanceTimersByTimeAsync(3_500)
+
+    expect(listTexts()).toEqual(['The answer.'])
+  })
+
+  it('goes on when the sound of the answer waits behind a filler', async () => {
+    const { transport, ask, voice, hear, words, silence, events }
+      = await connected()
+
+    ask('call_1')
+    transport.fill('call_1', 'Say that you search.')
+    voice('One second.', 2)
+    await vi.advanceTimersByTimeAsync(300)
+    transport.speak('call_1', 'The answer.')
+    voice('The answer.', 2)
+    hear()
+    silence()
+    words('thanks I am waiting')
+    voice('Of course.', 0.5)
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(events.flatMap((event) => {
+      return event.type === 'voice-text' && event.delta.text
+        ? [[event.kind, event.delta.text]]
+        : []
+    })).toEqual([['filler', 'One second.'], ['answer', 'The answer.']])
+  })
+
+  it('keeps later parts when the user speaks into a later filler', async () => {
+    const { transport, ask, voice, hear, words, silence, listTexts }
+      = await connected()
+
+    ask('call_1')
+    transport.speak('call_1', 'I will search.')
+    voice('I will search.', 1)
+    await vi.advanceTimersByTimeAsync(3_000)
+    transport.fill('call_1', 'Say that you found pages.')
+    voice('I have found eight pages.', 3)
+    await vi.advanceTimersByTimeAsync(500)
+    hear()
+    silence()
+    words('thanks I am waiting')
+    voice('Of course.', 0.5)
+    await vi.advanceTimersByTimeAsync(3_500)
+    transport.speak('call_1', 'The answer.')
+
+    expect(listTexts()).toEqual(['I will search.', 'The answer.'])
+  })
+
+  it('does not ask again when a filler calls the function', async () => {
+    const { transport, socket, ask, listTypes, listTexts } = await connected()
+
+    ask('call_1')
+    transport.fill('call_1', 'Say that you search.')
+    socket.receive({ type: 'response.created' })
+    transport.speak('call_1', 'The answer.')
+    socket.receive({
+      type: 'response.function_call_arguments.done',
+      call_id: 'call_2',
+      name: 'ask_besidka',
+      arguments: '{}',
+    })
+    socket.receive({ type: 'response.done', response: {} })
+
+    expect(listTypes().filter(type => type === 'question')).toHaveLength(1)
+    expect(listTexts()).toEqual(['The answer.'])
+  })
+
   it('counts the texts that cost money', async () => {
     const { transport, events, ask, voice } = await connected()
 

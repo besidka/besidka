@@ -39,8 +39,22 @@ describe('describeVoiceProgress', () => {
       tool('web_search_exa', RUNNING),
     )).toEqual({
       step: 'searching the web',
-      facts: ['web searches: 3', 'web pages found: 5'],
+      facts: ['web searches: 3', 'web pages in the search results: 5'],
     })
+  })
+
+  it('tells opened pages from searches', () => {
+    const step = (type: string) => tool('web_search_preview', {
+      output: { action: { type, url: 'https://example.com' } },
+    })
+
+    expect(describeParts(
+      step('search'),
+      step('openPage'),
+      step('findInPage'),
+      step('search'),
+      tool('web_search', { output: [] }),
+    ).facts).toEqual(['web searches: 3', 'web pages read: 1'])
   })
 
   it.each([

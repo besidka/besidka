@@ -5,10 +5,17 @@ import type {
 } from '#shared/types/voice-chat.d'
 import type { VoiceTranscriptDelta } from '~/utils/voice-chat/bridge'
 
+/**
+ * What the voice says: the answer of the chat model, a word while the user
+ * waits, or anything else, such as a reply to a "thank you".
+ */
+export type VoiceTextKind = 'answer' | 'filler' | 'talk'
+
 export type VoiceTransportEvent
   = | { type: 'ready' }
     | { type: 'user-text', delta: VoiceTranscriptDelta }
-    | { type: 'voice-text', delta: VoiceTranscriptDelta }
+    /** GPT-Live does not say which of its texts it speaks: no `kind`. */
+    | { type: 'voice-text', delta: VoiceTranscriptDelta, kind?: VoiceTextKind }
     /**
      * The voice model needs the chat model. `text` is its own version of the
      * question; the words of the user go first. GPT-Live sends none.

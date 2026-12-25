@@ -20,11 +20,13 @@ const USER_QUIET_MS = 2_000
 const COMMON_RULES = 'Say it in the language of the user, as a person who is '
   + 'doing the work would, in the first person. Do not answer any part of '
   + 'the question, name no fact of the answer even when you know it, and ask '
-  + 'nothing. Then wait in silence.'
+  + 'nothing. Say nothing that this note does not say, such as how long it '
+  + 'will take. Then wait in silence.'
 
 const LEAD_IN = 'This is not the answer yet. Say one very short, natural '
   + 'sentence that you are on it, such as "One second, let me look that up", '
-  + `in words that fit the question. ${COMMON_RULES}`
+  + 'in words that fit the question. Never say that the answer is here. '
+  + COMMON_RULES
 
 function describeUpdate(input: {
   progress: VoiceReplyProgress | null
