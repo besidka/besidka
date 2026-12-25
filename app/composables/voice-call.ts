@@ -122,6 +122,7 @@ function isVoiceCallSupported(): boolean {
 }
 
 export function useVoiceCall() {
+  const nuxtApp = useNuxtApp()
   const feature = useFeature(VOICE_CHAT_FEATURE_KEY)
   const { savedKeyProviderIds } = useUserKeys()
   const { voiceChat: settings, setVoiceChat } = useUserSetting()
@@ -419,6 +420,7 @@ export function useVoiceCall() {
 
       if (chatSlug) {
         chatCosts.value = { ...chatCosts.value, [chatSlug]: chatCost }
+        nuxtApp.callHook('chat:context-changed')
       }
     } catch {
       return

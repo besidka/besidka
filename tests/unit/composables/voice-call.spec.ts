@@ -390,6 +390,9 @@ describe('useVoiceCall', () => {
 
   it('knows what the calls of the chat cost after a call', async () => {
     const { call } = await mountCall()
+    const onContextChanged = vi.fn()
+    const unhook = useNuxtApp()
+      .hook('chat:context-changed', onContextChanged)
 
     call.bindChat(createChat('PAID').chat)
     await call.start()
@@ -401,6 +404,8 @@ describe('useVoiceCall', () => {
 
     expect(call.getChatCost('PAID', 0.02)).toBe(0.07)
     expect(call.getChatCost('OTHER', 0.02)).toBe(0.02)
+    expect(onContextChanged).toHaveBeenCalledOnce()
+    unhook()
   })
 
   it('keeps its own chat when another chat opens during the call', async () => {
