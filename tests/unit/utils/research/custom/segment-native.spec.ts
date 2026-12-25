@@ -185,16 +185,23 @@ describe('researchSegment with the search of the model', () => {
         { query: 'pumps', pages: getPages('one') },
         { text: 'A fact.', cites: ['https://one.com/a'] },
       ],
-    }), { costShareUsd: 0.001 })
+    }), { costShareUsd: 0.05 })
 
     await researchSegment(input)
 
     expect(createTools).toHaveBeenCalledWith(1)
   })
 
+  it('sends nothing when the share cannot pay for one search', async () => {
+    const { input, model } = setUp(() => 'Never sent.', { costShareUsd: 0.001 })
+
+    await expect(researchSegment(input)).rejects.toThrow('left no money')
+    expect(model.requests).toHaveLength(0)
+  })
+
   it('does not ask twice when the share cannot pay for it', async () => {
     const { input, model } = setUp(() => 'From memory.', {
-      costShareUsd: 0.002,
+      costShareUsd: 0.039,
     })
 
     await expect(researchSegment(input)).rejects.toThrow('did not search')

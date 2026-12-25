@@ -37,7 +37,7 @@ const SYSTEM_TOKENS = 1500
 const PRIOR_NOTES_TOKENS = 4000
 
 /** What the provider's own search puts into the context of the model. */
-const NATIVE_SEARCH_TOKENS = 10_000
+const NATIVE_SEARCH_TOKENS = 7000
 
 /** The results of one search, with the extracts of their pages. */
 const SEARCH_RESULT_TOKENS: Record<ResearchSearchProvider, number> = {
@@ -66,6 +66,9 @@ const REPORT_OUTPUT_TOKENS = { low: 5000, high: 14_000 }
 
 /** A cap must leave at least this part of the low estimate for research. */
 const MIN_RESEARCH_SHARE = 0.25
+
+/** The plan is paid before the first round. */
+const FIRST_ROUND_MARGIN = 1.15
 
 type EstimateEnd = 'low' | 'high'
 
@@ -106,10 +109,21 @@ function estimateNativeSegmentInputTokens(
     + NATIVE_SEARCH_TOKENS * searches * (searches + 1) / 2
 }
 
+/** What a segment costs with that many searches of the model's provider. */
+function estimateNativeSegmentUsd(input: {
+  searches: number
+  perSearchUsd: number | null
+  pricePerMillion: ResearchPricePerMillion
+}): number {
+  return input.searches * (input.perSearchUsd ?? 0) + getTokenCostUsd({
+    input: estimateNativeSegmentInputTokens(input.searches, 0),
+    output: SEGMENT_OUTPUT_TOKENS.low,
+  }, input.pricePerMillion)
+}
+
 /**
- * How many searches a segment may ask its provider for: nothing can stop the
- * request between them. At least one, because a part without a search is
- * worth nothing.
+ * How many searches a segment may ask its provider for, 0 when its share does
+ * not even pay for one. Nothing can stop the request between two searches.
  */
 export function getAffordableNativeSearches(input: {
   /** `null` when the run has no cost cap. */
@@ -118,21 +132,18 @@ export function getAffordableNativeSearches(input: {
   pricePerMillion: ResearchPricePerMillion | null
   limit: number
 }): number {
-  const { limit, perSearchUsd, pricePerMillion, shareUsd } = input
-  let searches = Math.max(limit, 1)
+  const { perSearchUsd, pricePerMillion, shareUsd } = input
+  let searches = Math.max(input.limit, 1)
 
   if (shareUsd === null || !pricePerMillion) {
     return searches
   }
 
-  function getCostUsd(): number {
-    return searches * (perSearchUsd ?? 0) + getTokenCostUsd({
-      input: estimateNativeSegmentInputTokens(searches, 0),
-      output: SEGMENT_OUTPUT_TOKENS.low,
-    }, pricePerMillion!)
-  }
-
-  while (searches > 1 && getCostUsd() > shareUsd) {
+  while (
+    searches > 0
+    && estimateNativeSegmentUsd({ searches, perSearchUsd, pricePerMillion })
+    > shareUsd
+  ) {
     searches -= 1
   }
 
@@ -292,18 +303,42 @@ export function estimateResearchWritingReserveUsd(
 }
 
 /**
+ * One search for each segment of the first round. The model's provider runs
+ * the searches, so a segment cannot start for less.
+ */
+export function estimateNativeFirstRoundUsd(input: {
+  perSearchUsd: number | null
+  pricePerMillion: ResearchPricePerMillion | null
+  parallelSegments: number
+}): number {
+  const { parallelSegments, perSearchUsd, pricePerMillion } = input
+
+  if (!pricePerMillion) {
+    return 0
+  }
+
+  return FIRST_ROUND_MARGIN * parallelSegments
+    * estimateNativeSegmentUsd({ searches: 1, perSearchUsd, pricePerMillion })
+}
+
+/**
  * The lowest cap that still buys some research next to the report. It is
  * never above the cap that the start card suggests.
  */
 export function getMinimumResearchCostCapUsd(input: {
   estimate: Pick<ResearchCostEstimate, 'lowUsd' | 'highUsd'>
   writingReserveUsd: number
+  /** What the first round needs at least, when that is known. */
+  firstRoundUsd?: number
 }): number {
   const suggestedUsd = getSuggestedResearchCostCapUsd(input.estimate)
   const minimumUsd = roundUpResearchCostCapUsd(
     (
       input.writingReserveUsd
-      + (input.estimate.lowUsd ?? 0) * MIN_RESEARCH_SHARE
+      + Math.max(
+        (input.estimate.lowUsd ?? 0) * MIN_RESEARCH_SHARE,
+        input.firstRoundUsd ?? 0,
+      )
     ) / RESEARCH_WRITING_THRESHOLD,
   )
 

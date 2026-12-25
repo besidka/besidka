@@ -42,6 +42,15 @@ function toSearchError(error: unknown): unknown {
   })
 }
 
+function createNoMoneyError(): Error {
+  return createError({
+    message: 'The cost limit left no money for this part.',
+    status: 402,
+    why: 'One more search and its notes could cost more than what is left.',
+    fix: 'Set a higher cost limit, then start again.',
+  })
+}
+
 /**
  * Researches one part with the web search of the model's own provider. The
  * whole part is one request, so Besidka cannot stop it between two searches:
@@ -61,21 +70,21 @@ export async function researchSegmentNatively(
   tracker.addTrace({ kind: 'thought', text: part.title })
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-    const spentUsd = tracker.getKnownCostUsd()
-    const isRepeatAffordable = attempt === 1
-      || costShareUsd === null
-      || spentUsd * ATTEMPTS <= costShareUsd
-
-    if (!isRepeatAffordable) {
-      break
-    }
-
     const maxSearches = getAffordableNativeSearches({
-      shareUsd: costShareUsd === null ? null : costShareUsd - spentUsd,
+      shareUsd: costShareUsd === null
+        ? null
+        : costShareUsd - tracker.getKnownCostUsd(),
       perSearchUsd: search.perSearchUsd,
       pricePerMillion: search.pricePerMillion,
       limit: Math.min(allowance.searchCalls, NATIVE_RESEARCH_MAX_SEARCHES),
     })
+
+    if (maxSearches === 0) {
+      lastError = attempt === 1 ? createNoMoneyError() : undefined
+
+      break
+    }
+
     const recorder = createNativeResearchRecorder({
       tracker,
       perSearchUsd: search.perSearchUsd,

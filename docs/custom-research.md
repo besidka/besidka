@@ -146,7 +146,10 @@ inside of a segment differs (`segment-native.ts`, `native-search.ts`).
   citation in front of a search ("Let me look that up").
 - **The cost limit is approximate.** Nothing can stop a request between two
   searches, so a small share of the cap allows fewer searches before the
-  request starts (`getAffordableNativeSearches`). The start card says so.
+  request starts (`getAffordableNativeSearches`). A share that does not pay for
+  one search sends nothing, so the report keeps its money. The lowest cap pays
+  for the first round (`estimateNativeFirstRoundUsd`). The start card says that
+  the limit is approximate.
 - **Weaker than Exa.** No page is read in full, and the results cannot be
   screened for prompt injections, because Besidka never sees their text.
 - Failed searches are neither counted nor billed. The statistics count the rest
@@ -308,5 +311,16 @@ was not compared with the bills of the providers.
   above the middle of their estimates ($0.17 to $0.32 and $0.28 to $0.51).
 - The 200 source run used 36 searches, 46 page reads and 8 steps, the 120
   source run 22, 34 and 7. No limit was passed, and no step ran twice.
+- The runs with the search of the model (BES-714), all on 2026-12-25:
+
+| Model | Sources | Searches | Time | Cost |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | 60 of 60 | 12 | 1 min 25 s | $0.15 |
+| Claude Haiku 5.5 | 200 of 200 | 40 | 3 min 15 s | $0.51 |
+| Claude Sonnet 5.6 | 60 of 60 | 12 | 1 min 34 s | $0.64 |
+| Claude Opus 5.6 | 60 of 60 | 12 | 1 min 53 s | $1.06 |
+
+- In them one search added 5,000 to 6,000 tokens to the context, and a part
+  read them again after each search. The estimate uses 7,000.
 - Gemini 3.5 Flash Lite made only 7 searches and read no page, so its report is
   thinner than the others.

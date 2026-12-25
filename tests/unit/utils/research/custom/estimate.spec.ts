@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { getResearchCaps } from '#shared/utils/research-custom'
 import type { ExternalSearchRates } from '~~/server/utils/ai/external-search-cost'
 import {
+  estimateNativeFirstRoundUsd,
   estimateResearchCost,
   estimateResearchWritingReserveUsd,
   getAffordableNativeSearches,
+  getMinimumResearchCostCapUsd,
   type EstimateResearchCostInput,
 } from '~~/server/utils/research/custom/estimate'
 
@@ -142,15 +144,33 @@ describe('getAffordableNativeSearches', () => {
     expect(getAffordableNativeSearches({ ...input, shareUsd: null })).toBe(6)
   })
 
-  it('allows less for a smaller share, but always one search', () => {
-    const counts = [5, 0.12, 0].map((shareUsd) => {
+  it('allows less for a smaller share, down to none', () => {
+    const counts = [5, 0.12, 0.001].map((shareUsd) => {
       return getAffordableNativeSearches({ ...input, shareUsd })
     })
 
     expect(counts[0]).toBe(6)
     expect(counts[1]).toBeGreaterThan(1)
     expect(counts[1]).toBeLessThan(6)
-    expect(counts[2]).toBe(1)
+    expect(counts[2]).toBe(0)
+  })
+
+  it('asks for a cap that pays for the first round', () => {
+    const firstRoundUsd = estimateNativeFirstRoundUsd({
+      ...input,
+      parallelSegments: 2,
+    })
+    const cap = getMinimumResearchCostCapUsd({
+      estimate: { lowUsd: 0.1, highUsd: 0.5 },
+      writingReserveUsd: 0.02,
+      firstRoundUsd,
+    })
+
+    expect(cap).toBeGreaterThan(firstRoundUsd + 0.02)
+    expect(getAffordableNativeSearches({
+      ...input,
+      shareUsd: (cap * 0.9 - 0.02) / 2,
+    })).toBeGreaterThan(0)
   })
 })
 

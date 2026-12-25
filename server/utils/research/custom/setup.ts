@@ -27,6 +27,7 @@ import {
   resolveExternalSearchRates,
 } from '~~/server/utils/ai/external-search-cost'
 import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
+import { RESEARCH_PARALLEL_SEGMENTS } from '~~/server/utils/research/custom/advance'
 import {
   resolveNativeResearchSearchUsd,
 } from '~~/server/utils/research/custom/native-search'
@@ -44,6 +45,7 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import {
+  estimateNativeFirstRoundUsd,
   estimateResearchCost,
   estimateResearchWritingReserveUsd,
   getMinimumResearchCostCapUsd,
@@ -231,6 +233,7 @@ export async function resolveCustomResearchSetup(
     ? DEFAULT_EXA_SEARCH_LEVEL
     : null
   const config = useRuntimeConfig().public
+  const nativeSearchUsd = resolveNativeResearchSearchUsd(config)
   const pricePerMillion = await resolveModelPricePerMillion(userId, selection)
   const tokenFamily = getResearchTokenFamily(selection)
   const estimate = estimateResearchCost({
@@ -239,7 +242,7 @@ export async function resolveCustomResearchSetup(
     searchLevel,
     rates: resolveExternalSearchRates(config),
     pageReadUsd: resolveExaPageReadUsd(config),
-    nativeSearchUsd: resolveNativeResearchSearchUsd(config),
+    nativeSearchUsd,
     pricePerMillion,
     brief,
     tokenFamily,
@@ -260,6 +263,15 @@ export async function resolveCustomResearchSetup(
     },
     minCostCapUsd: getMinimumResearchCostCapUsd({
       estimate,
+      ...(searchProvider === 'native'
+        ? {
+          firstRoundUsd: estimateNativeFirstRoundUsd({
+            perSearchUsd: nativeSearchUsd,
+            pricePerMillion,
+            parallelSegments: RESEARCH_PARALLEL_SEGMENTS,
+          }),
+        }
+        : {}),
       writingReserveUsd: estimateResearchWritingReserveUsd({
         caps,
         pricePerMillion,
