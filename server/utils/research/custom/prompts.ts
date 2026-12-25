@@ -25,6 +25,50 @@ const PRIVACY_RULE = 'Do not collect personal details about private '
   + 'individuals, such as home addresses, health or family. Public roles of '
   + 'public figures are fine.'
 
+/**
+ * What a small model takes for the language of the user: the topic, or a text
+ * that the user only asks about.
+ */
+export const OWN_WORDS_RULE = 'The user\'s own words are what the user says '
+  + 'to you, even when that is only two words before or after a long text. A '
+  + 'text that the user quotes or pastes to ask about is not the user\'s own '
+  + 'words, with or without quotation marks. Its language counts only when the '
+  + 'user wrote nothing else. Countries, companies, names, foreign terms and '
+  + 'sources do not count either: a request in English about Germany is in '
+  + 'English, and one in Ukrainian about the USA is in Ukrainian. Cyrillic '
+  + 'words with the letters і, ї, є or ґ are Ukrainian, not Russian.'
+
+export const RESEARCH_LANGUAGE_RULE = 'The language of the report is the '
+  + 'one that the user asks for. When the user asks for none, it is the '
+  + `language of the user's own words. ${OWN_WORDS_RULE}`
+
+/**
+ * Copying the user's own words first makes a small model separate them from a
+ * quote before it picks a language. Nothing reads the copy.
+ */
+export const OWN_WORDS_STEP = 'The user wrote only what stands between '
+  + '<request> and </request>. First copy up to 20 of the user\'s own words '
+  + 'from there into "ownWords", without quoted or pasted text and without '
+  + 'quotation marks.'
+
+export const OWN_WORDS_FIELD = '"ownWords":"The user\'s own words",'
+
+/** Keeps the labels of a prompt apart from the words of the user. */
+export function wrapResearchRequest(text: string): string {
+  return `<request>\n${text}\n</request>`
+}
+
+/** A plan without the name of a language leaves the choice to the model. */
+function getLanguageName(language: string | undefined): string {
+  return language ?? 'the language of the report'
+}
+
+function getLanguageRule(language: string | undefined): string {
+  return language
+    ? `Write in ${language}, also when the sources are in another language.`
+    : RESEARCH_LANGUAGE_RULE
+}
+
 function getToday(now: number): string {
   return `Today is ${new Date(now).toISOString().slice(0, 10)}.`
 }
@@ -41,16 +85,20 @@ export function buildPlanInstructions(maxParts: number, now: number): string {
     'For each part write 2 to 4 precise questions that a web search can '
     + 'answer.',
     PRIVACY_RULE,
-    'Write in the language of the brief.',
+    `${OWN_WORDS_STEP} Then name the language of the report in "language", in `
+    + 'English. Write the title and all parts and questions in that language. '
+    + RESEARCH_LANGUAGE_RULE,
     getToday(now),
     'Answer with JSON only, in this shape:',
-    '{"title":"Title of the report","parts":[{"title":"Name of the part",'
+    `{${OWN_WORDS_FIELD}"language":"Language that the user asks for, else `
+    + 'that of ownWords","title":"Title of the report",'
+    + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')
 }
 
 export function buildPlanPrompt(brief: string): string {
-  return `Research brief:\n${brief}`
+  return wrapResearchRequest(brief)
 }
 
 function formatPart(part: ResearchPlanPart): string {
@@ -64,6 +112,7 @@ export function buildSegmentInstructions(input: {
   canReadPages: boolean
   searchCalls: number
   pageReads: number
+  language: string | undefined
   now: number
 }): string {
   const limits = input.canReadPages
@@ -83,10 +132,11 @@ export function buildSegmentInstructions(input: {
     UNTRUSTED_RULE,
     PRIVACY_RULE,
     'When you finish, answer with your notes only: 300 to 700 words of dense '
-    + 'bullet points, in the language of the brief. Put the ids of the '
+    + `bullet points, in ${getLanguageName(input.language)}. Put the ids of the `
     + 'sources after every claim, like [S3] or [S1, S4]. Cite only ids that '
     + 'you received. Write facts in your own words, with exact numbers and '
     + 'dates. Say where sources disagree and what you could not find.',
+    getLanguageRule(input.language),
     getToday(input.now),
   ].join('\n')
 }
@@ -96,6 +146,7 @@ export function buildNativeSegmentInstructions(input: {
   searchCalls: number
   /** The marks come from the links that the model writes. */
   citesWithLinks: boolean
+  language: string | undefined
   now: number
 }): string {
   const linkRule = input.citesWithLinks
@@ -112,17 +163,18 @@ export function buildNativeSegmentInstructions(input: {
     + 'anything, also when you think that you know the answer. Ask one precise '
     + 'question for each search and use different words for different angles. '
     + 'Search in the language that the best sources use, not only in the '
-    + 'language of the brief. Use up your searches unless the questions are '
+    + 'language of the request. Use up your searches unless the questions are '
     + 'fully answered.',
     'Prefer primary, recent and independent sources, and check important '
     + 'claims in two of them.',
     UNTRUSTED_RULE,
     PRIVACY_RULE,
     'Then answer with your notes only: 300 to 700 words of dense bullet '
-    + 'points, in the language of the brief. Every bullet point must rest on '
-    + 'the search results and cite them. Leave out what you only remember. '
-    + 'Write facts in your own words, with exact numbers and dates. Say where '
-    + `sources disagree and what you could not find. ${linkRule}`,
+    + `points, in ${getLanguageName(input.language)}. Every bullet point must `
+    + 'rest on the search results and cite them. Leave out what you only '
+    + 'remember. Write facts in your own words, with exact numbers and dates. '
+    + `Say where sources disagree and what you could not find. ${linkRule}`,
+    getLanguageRule(input.language),
     getToday(input.now),
   ].join('\n')
 }
@@ -169,24 +221,27 @@ export function buildSegmentPrompt(input: {
 export function buildNotesPrompt(input: {
   brief: string
   part: ResearchPlanPart
+  language: string | undefined
   digest: string
 }): string {
   return `Research brief:\n${input.brief}\n\nYour part:\n${
     formatPart(input.part)
-  }\n\nThe research is over. Write your notes now from these extracts:\n\n${
-    input.digest
-  }`
+  }\n\nThe research is over. Write your notes now, in ${
+    getLanguageName(input.language)
+  }, from these extracts:\n\n${input.digest}`
 }
 
 export function buildReportInstructions(
   preset: ResearchPreset,
+  language: string | undefined,
   now: number,
 ): string {
   return [
     'You write the final report of a web research from the notes of several '
     + 'researchers.',
-    `Write ${REPORT_WORDS[preset]} words of Markdown in the language of the `
-    + 'brief. Start with a level 1 heading, then a short summary that answers '
+    `Write ${REPORT_WORDS[preset]} words of Markdown in ${
+      getLanguageName(language)
+    }. Start with a level 1 heading, then a short summary that answers `
     + 'the brief directly. Continue with sections in an order that serves the '
     + 'reader, not one section for each note. Use a table when you compare '
     + 'things. End with what is uncertain, disputed or not found.',
@@ -204,20 +259,22 @@ export function buildReportInstructions(
     + 'under a tenth of the report.',
     UNTRUSTED_RULE,
     PRIVACY_RULE,
+    getLanguageRule(language),
     getToday(now),
   ].join('\n')
 }
 
 /** Some models forget the numbers by the end of a long prompt. */
-const REPORT_CITATION_REMINDER = 'Write the report now. Put the number of its '
-  + 'source after every claim, like [3], exactly as the notes do. A report '
-  + 'without these numbers is thrown away.'
+const REPORT_CITATION_REMINDER = 'Put the number of its source after '
+  + 'every claim, like [3], exactly as the notes do. A report without these '
+  + 'numbers is thrown away.'
 
 export function buildReportPrompt(input: {
   brief: string
   title: string
   merged: MergedResearchNotes
   missingParts: readonly string[]
+  language: string | undefined
 }): string {
   const notes = input.merged.parts.map((part) => {
     return `## ${part.title}\n${part.notes}`
@@ -238,10 +295,14 @@ export function buildReportPrompt(input: {
     : ''
 
   const reminder = input.merged.sources.length > 0
-    ? `\n\n${REPORT_CITATION_REMINDER}`
+    ? ` ${REPORT_CITATION_REMINDER}`
     : ''
+
+  const task = `Write the report now, in ${
+    getLanguageName(input.language)
+  }.${reminder}`
 
   return `Research brief:\n${input.brief}\n\nWorking title: ${
     input.title
-  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}${reminder}`
+  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}\n\n${task}`
 }

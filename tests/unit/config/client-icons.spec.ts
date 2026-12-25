@@ -74,6 +74,20 @@ describe('icons in the client bundle', () => {
       expect(missing).toEqual([])
     })
 
+  it('include every social icon of the footer', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'app/components/LandingFooter.vue'),
+      'utf8',
+    )
+    const used = source.match(/streamline-logos:[a-z0-9-]+/g) ?? []
+
+    expect(used.length).toBeGreaterThan(0)
+
+    for (const icon of used) {
+      expect(isInClientBundle(icon), icon).toBe(true)
+    }
+  })
+
   it('include every logo of a created Google file card, none by a literal',
     () => {
       for (const icon of Object.values(GOOGLE_FILE_KIND_ICONS)) {

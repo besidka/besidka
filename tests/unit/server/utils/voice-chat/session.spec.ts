@@ -170,6 +170,7 @@ describe('createOpenAiLiveSession', () => {
     expect(String(failure)).not.toContain('SECRET')
     expect(readVoiceChatErrorCode(failure)).toBe('provider-429')
     expect(createVoiceChatStartError(failure, 'OpenAI')).toMatchObject({
+      status: 402,
       code: 'voice-chat-no-credits',
     })
   })
@@ -185,13 +186,14 @@ describe('createOpenAiLiveSession', () => {
 describe('createVoiceChatStartError', () => {
   it('names a refused key, a limit and a timeout', async () => {
     const cases = [
-      [401, 'invalid_api_key', 'voice-chat-key-refused'],
-      [401, 'expired_api_key', 'voice-chat-key-expired'],
-      [429, 'rate_limit_exceeded', 'voice-chat-provider-rate-limited'],
-      [500, null, 'voice-chat-provider-error'],
+      [401, 'invalid_api_key', 'voice-chat-key-refused', 424],
+      [401, 'expired_api_key', 'voice-chat-key-expired', 424],
+      [429, 'rate_limit_exceeded', 'voice-chat-provider-rate-limited', 424],
+      [400, 'invalid_request', 'voice-chat-provider-error', 502],
+      [500, null, 'voice-chat-provider-error', 502],
     ] as const
 
-    for (const [status, code, expected] of cases) {
+    for (const [status, code, expected, ownStatus] of cases) {
       fetchMock.mockResolvedValue(Response.json({ error: { code } }, {
         status,
       }))
@@ -200,11 +202,11 @@ describe('createVoiceChatStartError', () => {
         .catch((exception: unknown) => exception)
 
       expect(createVoiceChatStartError(failure, 'OpenAI'))
-        .toMatchObject({ code: expected })
+        .toMatchObject({ code: expected, status: ownStatus })
     }
 
     expect(createVoiceChatStartError(new Error('offline'), 'OpenAI'))
-      .toMatchObject({ code: 'voice-chat-provider-timeout' })
+      .toMatchObject({ code: 'voice-chat-provider-timeout', status: 504 })
   })
 })
 

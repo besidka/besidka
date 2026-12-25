@@ -20,6 +20,7 @@ export interface StatChange {
 
 export interface ComparisonRow {
   label: string
+  group?: string
   values: string[]
 }
 
@@ -32,7 +33,9 @@ export interface ComparisonData {
   caption?: string
   columns: string[]
   rows: ComparisonRow[]
+  moreLabel?: string
   note?: string
+  method?: string
   priceDate?: string
   sources?: ComparisonSource[]
 }

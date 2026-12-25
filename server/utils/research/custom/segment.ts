@@ -156,6 +156,7 @@ export async function researchSegment(
     canReadPages: client.readPage !== null && allowance.pageReads > 0,
     searchCalls: allowance.searchCalls,
     pageReads: allowance.pageReads,
+    language: input.plan.language,
     now: input.now,
   })
   const prompt = buildSegmentPrompt(input)
@@ -196,6 +197,7 @@ export async function researchSegment(
   const notesPrompt = buildNotesPrompt({
     brief,
     part,
+    language: input.plan.language,
     digest: sources.toDigest(DIGEST_CHARACTERS),
   })
   const written = await generateResearchText({

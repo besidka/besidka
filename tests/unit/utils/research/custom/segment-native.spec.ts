@@ -115,6 +115,20 @@ describe('researchSegment with the search of the model', () => {
     expect(trace).toContainEqual({ kind: 'search', text: 'pump tax' })
   })
 
+  it('names the language of the plan', async () => {
+    const { input, model } = setUp(() => ({
+      native: [
+        { query: 'pumps', pages: getPages('one') },
+        { text: 'A fact.', cites: ['https://one.com/a'] },
+      ],
+    }), { plan: { language: 'Ukrainian', title: 'Pumps', parts: [part] } })
+
+    await researchSegment(input)
+
+    expect(model.requests[0]!.prompt)
+      .toContain('Write in Ukrainian, also when')
+  })
+
   it('keeps the cited pages when there are too many', async () => {
     const { input } = setUp(() => ({
       native: [
