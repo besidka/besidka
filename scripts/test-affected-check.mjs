@@ -258,6 +258,7 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e-artifacts/no-raw-flash.spec.ts',
     'tests/e2e-artifacts/realm-isolation.spec.ts',
     'tests/e2e-artifacts/runtime-sandbox.spec.ts',
+    'tests/e2e-artifacts/tables.spec.ts',
     'tests/unit/workers/artifacts-runtime/script-location.spec.ts',
   ]
   const artifactsBridgeServerTests = [

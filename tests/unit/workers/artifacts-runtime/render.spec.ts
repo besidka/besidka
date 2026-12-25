@@ -63,6 +63,34 @@ describe('renderer selection', () => {
       .not.toBeNull()
   })
 
+  it('puts each markdown table in its own scroller', async () => {
+    const context = createContext()
+
+    await renderMarkdown({
+      kind: 'markdown',
+      title: 'Doc',
+      content: [
+        '| Model | Notes |',
+        '| --- | --- |',
+        '| Denon | A cell with a longer description of the model |',
+        '',
+        '<table><tr><td><table><tr><td>Inner</td></tr></table></td></tr></table>',
+      ].join('\n'),
+    }, context)
+
+    const scrollers = context.root.querySelectorAll('.besidka-table')
+    const longCells = context.root.querySelectorAll('.besidka-long-cell')
+
+    expect(scrollers).toHaveLength(2)
+    expect([...scrollers].every((scroller) => {
+      return scroller.firstElementChild?.tagName === 'TABLE'
+    })).toBe(true)
+    expect(context.root.querySelectorAll('table')).toHaveLength(3)
+    expect(longCells).toHaveLength(1)
+    expect(longCells[0]?.textContent)
+      .toBe('A cell with a longer description of the model')
+  })
+
   it('previews partial source as text without running it', () => {
     const context = createContext()
 
