@@ -42,7 +42,7 @@ An illustration generated right in the chat.
 
 11
 00:00:54.000 --> 00:00:59.000
-A Word document appears as a card with Preview and Download, then previews in the side panel.
+A Word document appears as a card with Preview and Download, then opens in a preview panel.
 
 12
 00:00:59.000 --> 00:01:03.000
@@ -65,17 +65,17 @@ A project page lists the memory entries Besidka keeps for it.
 The file manager lists uploaded files, AI-generated files, projects and Google Drive.
 
 17
-00:01:17.000 --> 00:01:23.000
+00:01:17.000 --> 00:01:24.000
 A Google Drive file in a chat, a Gmail draft waiting for approval that Besidka cannot send, and a calendar event waiting for approval.
 
 18
-00:01:23.000 --> 00:01:29.000
+00:01:24.000 --> 00:01:30.000
 An MCP server's tools are listed as read-only or changes data. A write asks for approval with Allow once, Allow in this chat, Always allow and Deny.
 
 19
-00:01:29.000 --> 00:01:35.000
+00:01:30.000 --> 00:01:36.000
 A skill with a slash command, picked from the slash menu, then shown as an activated skill step.
 
 20
-00:01:35.000 --> 00:01:38.500
+00:01:36.000 --> 00:01:39.500
 Besidka. Open source. No subscription. Pay providers directly. besidka.com

@@ -576,7 +576,7 @@ steps:
 video:
   src: /videos/demo.mp4?v=10
   poster: /promo/poster.webp?v=5
-  caption: A 98-second tour of Besidka
+  caption: A 99-second tour of Besidka
   qualities:
     - src: /videos/demo-1080.mp4?v=10
       size: 1080
@@ -619,11 +619,11 @@ video:
       label: Projects and files
     - time: "1:17"
       label: Google
-    - time: "1:23"
+    - time: "1:24"
       label: Connectors and approvals
-    - time: "1:29"
+    - time: "1:30"
       label: Skills and commands
-    - time: "1:35"
+    - time: "1:36"
       label: Get started
   thumbnails: true
 ---
