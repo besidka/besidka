@@ -190,10 +190,14 @@ describe('createVoiceChatStartError', () => {
 })
 
 describe('hangUpOpenAiLiveSession', () => {
-  it('accepts a session that is already gone', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+  it('tells an ended session from one that is already gone', async () => {
+    const input = { apiKey: 'test-key', sessionId: 'a/b' }
 
-    await hangUpOpenAiLiveSession({ apiKey: 'test-key', sessionId: 'a/b' })
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }))
+    expect(await hangUpOpenAiLiveSession(input)).toBe(false)
+
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
+    expect(await hangUpOpenAiLiveSession(input)).toBe(true)
 
     expect(fetchMock.mock.calls[0]![0])
       .toBe('https://api.openai.com/v1/live/sessions/a%2Fb/hangup')

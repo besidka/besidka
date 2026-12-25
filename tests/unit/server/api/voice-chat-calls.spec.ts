@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createError } from 'evlog'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
 import type { ChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
 import { createChatContextTestDb } from '~~/tests/setup/helpers/chat-context-db'
 
@@ -195,7 +196,7 @@ beforeEach(() => {
   mocks.apiKey = 'user-key'
   mocks.isGenerating = false
   mocks.googleGuard.mockResolvedValue(undefined)
-  mocks.hangUp.mockResolvedValue(undefined)
+  mocks.hangUp.mockResolvedValue(true)
   mocks.createSession.mockResolvedValue({
     sessionId: 'live_1',
     sdp: 'v=0\r\nanswer',
@@ -218,7 +219,14 @@ beforeEach(() => {
     );
     INSERT INTO keys (user_id, provider) VALUES (7, 'openai'), (8, 'openai');
   `)
+  const runNow = testDb.db.run.bind(testDb.db)
+
   Object.assign(testDb.db, {
+    run: (query: Parameters<typeof runNow>[0]) => ({
+      then: (resolve: (result: unknown) => void) => {
+        resolve(runNow(query))
+      },
+    }),
     batch: async (statements: PromiseLike<unknown>[]) => {
       testDb.sqlite.exec('BEGIN')
 
@@ -389,7 +397,7 @@ describe('POST /voice-chat/calls', () => {
     await start()
 
     expect(readCalls()).toEqual([
-      expect.objectContaining({ end_reason: 'replaced' }),
+      expect.objectContaining({ end_reason: 'replaced', cost: 0.0125 }),
       expect.objectContaining({ ended_at: null }),
     ])
     expect(mocks.hangUp).toHaveBeenCalledExactlyOnceWith({
@@ -543,6 +551,113 @@ describe('POST /voice-chat/calls/:id/turns', () => {
 
     await expect(call('turns', body, 'pub-1')).rejects.toMatchObject(conflict)
     expect(readMessages()).toHaveLength(3)
+  })
+
+  it.each([
+    ['waits for an approval', [{
+      type: 'tool-besidka_rename_skill',
+      toolCallId: 'call-1',
+      state: 'approval-requested',
+      input: {},
+      approval: { id: 'approval-1' },
+    }]],
+    ['has more tool rounds', [{
+      type: TOOL_BUDGET_PART_TYPE,
+      data: {
+        round: 1,
+        maxRounds: 3,
+        reason: 'steps',
+        model: 'gpt-6',
+        gateway: null,
+        reasoning: 'off',
+        connectorIds: [],
+      },
+    }]],
+  ])('waits while the last reply %s', async (_name, parts) => {
+    await start()
+    testDb.insertMessage({ id: 3, chatId: 1, role: 'user', parts: [] })
+    testDb.insertMessage({ id: 4, chatId: 1, role: 'assistant', parts })
+
+    const body = { chatSlug: CHAT_SLUG, turns: [turn(1)] }
+
+    await expect(call('turns', body, 'pub-1')).rejects.toMatchObject({
+      status: 409,
+      code: 'voice-chat-turns-conflict',
+    })
+
+    testDb.insertMessage({ id: 5, chatId: 1, role: 'user', parts: [] })
+    testDb.insertMessage({ id: 6, chatId: 1, role: 'assistant', parts: [] })
+
+    expect(await call('turns', body, 'pub-1')).toEqual({ saved: 1 })
+  })
+
+  it('stores nothing when a question arrives just before', async () => {
+    await start()
+
+    const { db } = testDb
+    const { batch } = db
+
+    vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+      testDb.insertMessage({ id: 3, chatId: 1, role: 'user', parts: [] })
+
+      return await batch(statements)
+    })
+
+    const body = { chatSlug: CHAT_SLUG, turns: [turn(1), turn(2)] }
+
+    await expect(call('turns', body, 'pub-1')).rejects.toMatchObject({
+      status: 409,
+      code: 'voice-chat-turns-conflict',
+    })
+    expect(readMessages()).toHaveLength(3)
+    expect(mocks.indexMessages).not.toHaveBeenCalled()
+  })
+
+  it('stores one copy when the same turns come twice at once', async () => {
+    await start()
+
+    const body = { chatSlug: CHAT_SLUG, turns: [turn(1), turn(2)] }
+    const { db } = testDb
+    const { batch } = db
+
+    vi.spyOn(db, 'batch').mockImplementationOnce(async (statements) => {
+      await call('turns', body, 'pub-1')
+
+      return await batch(statements)
+    })
+
+    await call('turns', body, 'pub-1')
+
+    expect(readMessages()).toHaveLength(6)
+  })
+
+  it('saves the first messages of an empty chat', async () => {
+    await start(SECOND_SLUG)
+
+    expect(await call('turns', {
+      chatSlug: SECOND_SLUG,
+      turns: [turn(1)],
+    }, 'pub-1')).toEqual({ saved: 1 })
+  })
+
+  it('keeps the tools and the reasoning of the last question', async () => {
+    await start()
+    testDb.sqlite.exec(`
+      update messages set tools = '["web_search"]', reasoning = 'high'
+      where id = 1
+    `)
+
+    await call('turns', { chatSlug: CHAT_SLUG, turns: [turn(1)] }, 'pub-1')
+
+    expect(testDb.sqlite.prepare(
+      'select tools, reasoning, created_at from messages where id > 2',
+    ).all()).toEqual([1, 2].map(() => {
+      return {
+        tools: '["web_search"]',
+        reasoning: 'high',
+        created_at: expect.any(Number),
+      }
+    }))
   })
 
   it('refuses a message id that another chat uses', async () => {

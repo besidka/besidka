@@ -1,5 +1,8 @@
+import { hasAwaitingApprovalToolPart } from '#shared/utils/tool-approval-parts'
+import { canContinueToolRound } from '#shared/utils/tool-rounds'
 import type { VoiceCallTurn } from '#shared/utils/voice-chat'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
@@ -108,6 +111,117 @@ async function findNewTurns(
   return turns.filter(turn => !storedIds.has(turn.userMessageId))
 }
 
+type NewMessage = Pick<
+  typeof schema.messages.$inferInsert,
+  | 'chatId'
+  | 'role'
+  | 'parts'
+  | 'tools'
+  | 'reasoning'
+  | 'voiceCallId'
+  | 'publicId'
+>
+
+/**
+ * A row that is written only while `guard` holds at the moment the statement
+ * runs. The values are encoded by the columns of the Drizzle table.
+ */
+function insertMessageWhile(db: DbClient, message: NewMessage, guard: SQL) {
+  const { messages } = schema
+  const now = new Date()
+  const values = [
+    [messages.createdAt, now],
+    [messages.updatedAt, now],
+    [messages.chatId, message.chatId],
+    [messages.role, message.role],
+    [messages.parts, message.parts],
+    [messages.tools, message.tools],
+    [messages.reasoning, message.reasoning],
+    [messages.voiceCallId, message.voiceCallId],
+    [messages.publicId, message.publicId],
+  ] as const
+  const columns = values.map(([column]) => sql.identifier(column.name))
+  const parameters = values.map(([column, value]) => {
+    return sql`${sql.param(value, column)}`
+  })
+
+  return db.run(sql`
+    insert into ${messages} (${sql.join(columns, sql`, `)})
+    select ${sql.join(parameters, sql`, `)}
+    where ${guard}
+  `)
+}
+
+/**
+ * Appends the messages in one batch, each only while the message before it
+ * is still the last one of the chat. So a question that arrives after
+ * `lastMessageId` was read stops the whole batch and never ends up apart
+ * from its reply. Returns the stored rows, none when something came between.
+ */
+async function appendMessages(
+  db: DbClient,
+  chatId: string,
+  lastMessageId: string | null,
+  rows: NewMessage[],
+): Promise<{ id: string, publicId: string | null }[]> {
+  const { messages } = schema
+  const inChat = sql`${messages.chatId} = ${sql.param(chatId, messages.chatId)}`
+  const lastPublicId = sql`(
+    select ${messages.publicId} from ${messages}
+    where ${inChat} order by ${messages.id} desc limit 1
+  )`
+  const lastId = sql`(select max(${messages.id}) from ${messages} where ${inChat})`
+  const inserts = rows.map((row, index) => {
+    const previous = rows[index - 1]
+    const guard = previous
+      ? sql`${lastPublicId} = ${previous.publicId}`
+      : lastMessageId === null
+        ? sql`${lastId} is null`
+        : sql`${lastId} = ${sql.param(lastMessageId, messages.id)}`
+
+    return insertMessageWhile(db, row, guard)
+  })
+
+  await db.batch(
+    inserts as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]],
+  )
+
+  return await db.query.messages.findMany({
+    where: {
+      chatId,
+      publicId: { in: rows.map(row => row.publicId!) },
+    },
+    columns: { id: true, publicId: true },
+  })
+}
+
+/**
+ * The end of the chat, where the turns go. Refuses while a reply there is
+ * not finished: a reply that waits for approval or for its next tool round
+ * can only go on while it is the last message.
+ */
+async function findLastMessage(db: DbClient, chatId: string) {
+  const lastMessage = await db.query.messages.findFirst({
+    where: { chatId },
+    columns: { id: true, role: true, parts: true },
+    orderBy: { id: 'desc' },
+  })
+
+  if (lastMessage?.role === 'user') {
+    throw createTurnConflictError('The last message has no reply yet.')
+  }
+
+  if (hasAwaitingApprovalToolPart(lastMessage?.parts)) {
+    throw createTurnConflictError('The last reply waits for an approval.')
+  }
+
+  if (canContinueToolRound(lastMessage?.parts)) {
+    throw createTurnConflictError('The last reply has more tool rounds.')
+  }
+
+  return lastMessage
+}
+
 /**
  * Stores what the voice model answered on its own (greetings, thanks) as
  * ordinary user and assistant messages, so the chat model sees them on the
@@ -115,7 +229,8 @@ async function findNewTurns(
  * send route instead. The pairs go in one batch and only while no reply is
  * running, because the order of messages is the order of their ids. The
  * texts come from the browser, so they are saved as plain text parts and
- * marked with the call.
+ * marked with the call. They keep the tools and the reasoning level of the
+ * last question, which a reopened chat continues with.
  */
 export async function saveVoiceCallTurns(input: {
   db: DbClient
@@ -132,13 +247,6 @@ export async function saveVoiceCallTurns(input: {
   const chat = await db.query.chats.findFirst({
     where: { slug: input.chatSlug, userId },
     columns: { id: true, projectId: true },
-    with: {
-      messages: {
-        columns: { role: true },
-        orderBy: { id: 'desc' },
-        limit: 1,
-      },
-    },
   })
 
   if (!chat) {
@@ -160,47 +268,56 @@ export async function saveVoiceCallTurns(input: {
     throw createTurnConflictError('The chat model is still answering.')
   }
 
-  if (chat.messages[0]?.role === 'user') {
-    throw createTurnConflictError('The last message has no reply yet.')
+  const lastMessage = await findLastMessage(db, chat.id)
+  const lastQuestion = await db.query.messages.findFirst({
+    where: { chatId: chat.id, role: 'user' },
+    columns: { tools: true, reasoning: true },
+    orderBy: { id: 'desc' },
+  })
+  const shared = {
+    chatId: chat.id,
+    tools: lastQuestion?.tools ?? [],
+    reasoning: lastQuestion?.reasoning ?? 'off',
+    voiceCallId: call.id,
   }
-
-  const activityAt = new Date()
   const rows = newTurns.flatMap((turn) => {
     return [
       {
+        ...shared,
         role: 'user' as const,
         publicId: turn.userMessageId,
         parts: [{ type: 'text' as const, text: turn.userText }],
       },
       {
+        ...shared,
         role: 'assistant' as const,
         publicId: turn.assistantMessageId,
         parts: [{ type: 'text' as const, text: turn.assistantText }],
       },
     ]
   })
-  const inserts = rows.map((row) => {
-    return db.insert(schema.messages)
-      .values({
-        ...row,
-        chatId: chat.id,
-        voiceCallId: call.id,
-      })
-      .returning({ id: schema.messages.id })
-  })
-  const statements = [
-    ...inserts,
-    db.update(schema.chats)
-      .set({ activityAt })
-      .where(eq(schema.chats.id, chat.id)),
-  ] as unknown as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]
-  const results = await db.batch(statements)
-  const messages = rows.flatMap((row, index) => {
-    const inserted = (results[index] as { id: string }[])[0]
+  const stored = await appendMessages(
+    db,
+    chat.id,
+    lastMessage?.id ?? null,
+    rows,
+  )
 
-    return inserted ? [{ id: inserted.id, parts: row.parts }] : []
-  })
+  if (stored.length < rows.length) {
+    throw createTurnConflictError('A newer message has arrived.')
+  }
 
+  const messages = rows.map((row) => {
+    return {
+      id: stored.find(message => message.publicId === row.publicId)!.id,
+      parts: row.parts,
+    }
+  })
+  const activityAt = new Date()
+
+  await db.update(schema.chats)
+    .set({ activityAt })
+    .where(eq(schema.chats.id, chat.id))
   await indexMessagesForSearch({
     db,
     userId,

@@ -56,11 +56,16 @@ When two starts race, the loser hangs up its own session and gets a 409.
 
 **Turns.** The order of messages is the order of their ids, and a user
 message must be followed by its reply. So turns are refused with 409 while
-the chat model answers or while the last message is a question without a
-reply; the browser sends them again. The pairs go in one batch, and message
-ids make a repeat harmless. Turns are taken for two minutes after the end of
-the call. The texts come from the browser, so they are stored as plain text
-parts only and carry `voice_call_id`.
+the chat model answers, while the last message is a question without a
+reply, and while the last reply waits for an approval or for its next tool
+round, because it can go on only as the last message. The browser sends them
+again. The pairs go in one batch, and each row is written only while the row
+before it is still the last message of the chat, so a question that arrives
+in the meantime stops the batch (409). Message ids make a repeat harmless.
+Turns are taken for two minutes after the end of the call. The texts come
+from the browser, so they are stored as plain text parts only and carry
+`voice_call_id`. They repeat the tools and the reasoning level of the last
+question, because a reopened chat continues with those of its last message.
 
 ## What the voice provider gets
 

@@ -156,7 +156,7 @@ export async function createOpenAiLiveSession(
 export async function hangUpOpenAiLiveSession(input: {
   apiKey: string
   sessionId: string
-}): Promise<void> {
+}): Promise<boolean> {
   const response = await fetch(
     `${OPENAI_LIVE_SESSIONS_URL}/${encodeURIComponent(input.sessionId)}/hangup`,
     {
@@ -168,7 +168,13 @@ export async function hangUpOpenAiLiveSession(input: {
 
   await response.body?.cancel()
 
-  if (!response.ok && response.status !== 404) {
+  if (response.status === 404) {
+    return false
+  }
+
+  if (!response.ok) {
     throw new VoiceChatProviderError(response.status, null)
   }
+
+  return true
 }

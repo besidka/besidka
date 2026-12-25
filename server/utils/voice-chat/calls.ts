@@ -60,16 +60,23 @@ export async function claimVoiceCall(
 }
 
 /**
- * Saves the provider session of a claimed call. False when another start
- * closed the claim in the meantime; the caller then hangs up the session.
+ * Saves the provider session of a claimed call, with the minimum that the
+ * provider bills from the first second, so a call that never reports its
+ * seconds still has its cost. False when another start closed the claim in
+ * the meantime; the caller then hangs up the session.
  */
 export async function attachVoiceCallSession(
   db: DbClient,
   call: VoiceCallRow,
   providerSessionId: string,
 ): Promise<boolean> {
+  const model = findVoiceChatModel(call.model)
   const row = await db.update(schema.voiceCalls)
-    .set({ providerSessionId, startedAt: new Date() })
+    .set({
+      providerSessionId,
+      startedAt: new Date(),
+      ...(model ? { cost: computeVoiceCallCost(model.price, call) } : {}),
+    })
     .where(and(
       eq(schema.voiceCalls.id, call.id),
       isNull(schema.voiceCalls.endedAt),
@@ -178,10 +185,10 @@ async function hangUpProviderSession(
   provider: VoiceChatProviderId,
   apiKey: string,
   sessionId: string,
-): Promise<void> {
+): Promise<boolean> {
   switch (provider) {
     case 'openai':
-      await hangUpOpenAiLiveSession({ apiKey, sessionId })
+      return await hangUpOpenAiLiveSession({ apiKey, sessionId })
   }
 }
 
@@ -204,11 +211,17 @@ export async function hangUpVoiceCall(
       return
     }
 
-    await hangUpProviderSession(
+    const wasOpen = await hangUpProviderSession(
       call.provider,
       apiKey,
       call.providerSessionId,
     )
+
+    logger.set({
+      attributes: {
+        voiceChatHangUp: { outcome: wasOpen ? 'ended' : 'not-found' },
+      },
+    })
   } catch (exception) {
     logger.set({
       attributes: {
