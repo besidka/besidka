@@ -135,16 +135,18 @@ describe('Settings VoiceChat', () => {
       .attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=openai')
-    expect(wrapper.text()).toContain('Add a key from OpenAI or Google on')
+    expect(wrapper.text()).toContain('Add a key from '
+      + 'OpenAI, Google, xAI or Vercel AI Gateway on')
   })
 
   it('offers the models of the providers with a key', async () => {
-    keyProviders.value = ['openai', 'google']
+    keyProviders.value = ['openai', 'google', 'xai', 'vercel-gateway']
 
     const wrapper = await mountSuspended(VoiceChat)
     const select = wrapper.get('[data-testid="voice-chat-settings-model"]')
 
-    expect(select.findAll('option:disabled')).toHaveLength(0)
+    expect(select.findAll('option:disabled').map(option => option.text()))
+      .toEqual([])
     await select.setValue('gemini-live-1')
     await nextTick()
 
@@ -154,6 +156,18 @@ describe('Settings VoiceChat', () => {
     expect(wrapper.text()).toContain('Google may use your voice')
   })
 
+  it('shows a voice without a known style by its name only', async () => {
+    keyProviders.value = ['xai']
+    settings.value = resolveVoiceChatSettings({ model: 'grok-voice-3.0' })
+
+    const wrapper = await mountSuspended(VoiceChat)
+    const names = wrapper.get('[data-testid="voice-chat-settings-voice"]')
+      .findAll('option').map(option => option.text())
+
+    expect(names).toContain('Eve')
+    expect(names.join()).not.toContain('()')
+  })
+
   it('names no missing key while the keys load', async () => {
     areKeysLoading.value = true
 
@@ -161,6 +175,16 @@ describe('Settings VoiceChat', () => {
 
     expect(wrapper.text()).toContain('(Google)')
     expect(wrapper.text()).not.toContain('needs a key')
+  })
+
+  it('asks to pick the gateway model when only its key is saved', async () => {
+    keyProviders.value = ['vercel-gateway']
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.text())
+      .toContain('Pick GPT-Live 1.2 (Vercel AI Gateway) above')
+    expect(wrapper.text()).not.toContain('Add a key from')
   })
 
   it('names the key that the picked model needs', async () => {

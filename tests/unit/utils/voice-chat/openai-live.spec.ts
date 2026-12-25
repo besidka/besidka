@@ -6,6 +6,8 @@ import {
   parseOpenAiLiveEvent,
 } from '~/utils/voice-chat/openai-live'
 
+const ANSWER = { type: 'webrtc' as const, sdp: 'answer-sdp' }
+
 function setup() {
   const events: VoiceTransportEvent[] = []
   const track = { enabled: true }
@@ -18,6 +20,7 @@ function setup() {
   const transport = createOpenAiLiveTransport({
     microphone: { getAudioTracks: () => [track] } as unknown as MediaStream,
     speaker: speaker as unknown as HTMLAudioElement,
+    audioContext: {} as AudioContext,
     onEvent: event => events.push(event),
   })
 
@@ -26,7 +29,7 @@ function setup() {
 
 async function connected() {
   const context = setup()
-  const connecting = context.transport.connect(async () => 'answer-sdp')
+  const connecting = context.transport.connect(async () => ANSWER)
 
   await vi.advanceTimersByTimeAsync(0)
   context.peer.channel.receive({ type: 'session.started' })
@@ -48,13 +51,16 @@ afterEach(() => {
 describe('OpenAI Live transport', () => {
   it('connects with the microphone and waits for the session', async () => {
     const { transport, peer, track, events } = setup()
-    const exchange = vi.fn(async () => 'answer-sdp')
+    const exchange = vi.fn(async () => ANSWER)
     const connecting = transport.connect(exchange)
 
     await vi.advanceTimersByTimeAsync(0)
     transport.speak('q1', 'too early')
 
-    expect(exchange).toHaveBeenCalledWith('offer-sdp')
+    expect(exchange).toHaveBeenCalledWith({
+      type: 'webrtc',
+      sdp: 'offer-sdp',
+    })
     expect(peer.answer).toEqual({ type: 'answer', sdp: 'answer-sdp' })
     expect(peer.tracks).toEqual([track])
     expect(peer.channel.sent).toEqual([])
@@ -160,14 +166,14 @@ describe('OpenAI Live transport', () => {
     expect(refused.peer.close).toHaveBeenCalledOnce()
 
     const silent = setup()
-    const connecting = expect(silent.transport.connect(async () => 'answer'))
+    const connecting = expect(silent.transport.connect(async () => ANSWER))
       .rejects.toMatchObject({ code: 'timeout' })
 
     await vi.advanceTimersByTimeAsync(15_000)
     await connecting
 
     const blocked = setup()
-    const failing = expect(blocked.transport.connect(async () => 'answer'))
+    const failing = expect(blocked.transport.connect(async () => ANSWER))
       .rejects.toMatchObject({ code: 'connection-failed' })
 
     await vi.advanceTimersByTimeAsync(0)

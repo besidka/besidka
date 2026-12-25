@@ -9,17 +9,35 @@ import type {
   VoiceChatSettingsPatch,
   VoiceChatVoice,
 } from '#shared/types/voice-chat.d'
+import { providerMeta } from '#shared/utils/provider-meta'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 
 export const VOICE_CHAT_FEATURE_KEY = 'voice-chat'
 
 /** Direct providers with a two-way voice model. Always the user's own key. */
-export const VOICE_CHAT_PROVIDER_IDS = ['openai', 'google'] as const
+export const VOICE_CHAT_PROVIDER_IDS = ['openai', 'google', 'xai'] as const
 
 export type VoiceChatProviderId = typeof VOICE_CHAT_PROVIDER_IDS[number]
 
+/** Gateways whose live voice models a browser can reach by itself. */
+export const VOICE_CHAT_GATEWAY_IDS = ['vercel'] as const
+
+export type VoiceChatGatewayId = typeof VOICE_CHAT_GATEWAY_IDS[number]
+
+/**
+ * Every way a call can go: the user's key of a provider, or a gateway the
+ * user brought. A gateway runs only a model that the user picked under it.
+ */
+export const VOICE_CHAT_ROUTE_IDS = [
+  ...VOICE_CHAT_PROVIDER_IDS,
+  ...VOICE_CHAT_GATEWAY_IDS,
+] as const
+
+export type VoiceChatRouteId = typeof VOICE_CHAT_ROUTE_IDS[number]
+
 /** For a sentence about the keys that voice chats can use. */
-export const VOICE_CHAT_PROVIDER_NAMES = 'OpenAI or Google'
+export const VOICE_CHAT_PROVIDER_NAMES = 'OpenAI, Google, xAI or Vercel AI '
+  + 'Gateway'
 
 export const VOICE_CHAT_PRESENTATIONS = ['feminine', 'masculine'] as const
 
@@ -83,21 +101,29 @@ export const voiceChatSettingsPatchSchema = z.object({
   voices: z.object({
     openai: providerVoicesSchema.optional(),
     google: providerVoicesSchema.optional(),
+    xai: providerVoicesSchema.optional(),
   }).strict(),
-  noticeAckProviders: z.array(z.enum(VOICE_CHAT_PROVIDER_IDS))
-    .max(VOICE_CHAT_PROVIDER_IDS.length),
+  noticeAckProviders: z.array(z.enum(VOICE_CHAT_ROUTE_IDS))
+    .max(VOICE_CHAT_ROUTE_IDS.length),
 }).partial().strict()
 
 const secondsSchema = z.number().finite().min(0).max(86_400)
 
 export const voiceCallStartSchema = z.object({
   chatSlug: z.ulid().nullable(),
-  transport: z.object({
-    type: z.literal('webrtc'),
-    sdp: z.string()
-      .max(VOICE_CHAT_MAX_SDP_CHARACTERS)
-      .regex(/^v=0\r?\n/),
-  }).strict(),
+  /** The page speaks the protocol of this model. */
+  model: z.string().min(1).max(100),
+  transport: z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('webrtc'),
+      sdp: z.string()
+        .max(VOICE_CHAT_MAX_SDP_CHARACTERS)
+        .regex(/^v=0\r?\n/),
+    }).strict(),
+    z.object({
+      type: z.literal('websocket'),
+    }).strict(),
+  ]),
 }).strict()
 
 const tokensSchema = z.number().int().min(0).max(100_000_000).optional()
@@ -112,6 +138,7 @@ export const voiceCallUsageSchema = z.object({
     inputTextTokens: tokensSchema,
     cachedInputTextTokens: tokensSchema,
     outputTextTokens: tokensSchema,
+    textInputs: tokensSchema,
   }).strict().optional(),
 }).strict()
 
@@ -182,6 +209,29 @@ export function findVoiceChatModel(modelId: string): VoiceChatModel | null {
   return VOICE_CHAT_MODELS.find(model => model.id === modelId) ?? null
 }
 
+/** Whose key and whose notice a model needs. */
+export function getVoiceChatRoute(
+  model: Pick<VoiceChatModel, 'provider' | 'gateway'>,
+): VoiceChatRouteId {
+  return model.gateway ?? model.provider
+}
+
+/** The `keys.provider` value whose key a route needs. */
+export function getVoiceChatKeyProviderId(route: VoiceChatRouteId) {
+  return route === 'vercel' ? 'vercel-gateway' : route
+}
+
+/** Who gets the voice, for a sentence of the notice. */
+export function describeVoiceChatRecipients(model: VoiceChatModel): string {
+  if (!model.gateway) {
+    return model.providerName
+  }
+
+  const provider = providerMeta[model.provider]?.label ?? model.provider
+
+  return `${model.providerName} and on to ${provider}`
+}
+
 export function listVoiceChatVoices(
   provider: VoiceChatProviderId,
   presentation: VoiceChatPresentation,
@@ -206,20 +256,44 @@ export function listVoiceChatVoices(
 /**
  * The model of the next call: the saved one while it exists and has a key,
  * else the default model of the first provider with a key. A saved model
- * without a key never moves to another provider on its own.
+ * without a key never moves to another provider on its own, and a gateway
+ * runs a call only when its model is the saved one.
  */
 export function resolveVoiceChatModel(
   savedModelId: string | null,
-  hasKey: (provider: VoiceChatProviderId) => boolean,
+  hasKey: (keyProviderId: string) => boolean,
 ): VoiceChatModel | null {
+  function isReady(model: VoiceChatModel): boolean {
+    return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
+  }
+
   const savedModel = savedModelId ? findVoiceChatModel(savedModelId) : null
 
   if (savedModel) {
-    return hasKey(savedModel.provider) ? savedModel : null
+    return isReady(savedModel) ? savedModel : null
   }
 
   return VOICE_CHAT_MODELS.find((model) => {
-    return model.default && hasKey(model.provider)
+    return model.default && !model.gateway && isReady(model)
+  }) ?? null
+}
+
+/**
+ * A gateway model never starts on its own. So a user whose only key is one
+ * of a gateway gets the model to pick, not a request for another key.
+ */
+export function findVoiceChatModelToPick(
+  savedModelId: string | null,
+  hasKey: (keyProviderId: string) => boolean,
+): VoiceChatModel | null {
+  const isModelKnown = savedModelId && findVoiceChatModel(savedModelId)
+
+  if (isModelKnown || resolveVoiceChatModel(savedModelId, hasKey)) {
+    return null
+  }
+
+  return VOICE_CHAT_MODELS.find((model) => {
+    return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
   }) ?? null
 }
 
@@ -262,6 +336,7 @@ function computeVoiceCallDollars(
 
     return activeSeconds / 60 * price.activePerMinute
       + usage.standbySeconds / 60 * price.standbyPerMinute
+      + (usage.tokens?.textInputs ?? 0) * (price.perTextInput ?? 0)
   }
 
   const tokens = usage.tokens ?? {}
@@ -288,7 +363,11 @@ export function computeVoiceCallCost(
 /** The price as a user reads it, such as "$0.05 a minute". */
 export function describeVoiceChatPrice(price: VoiceChatPrice): string {
   if (price.unit === 'minute') {
-    return `$${price.activePerMinute} a minute`
+    const perText = price.perTextInput
+      ? ` and $${price.perTextInput} for each text it reads aloud`
+      : ''
+
+    return `$${price.activePerMinute} a minute${perText}`
   }
 
   const { from, to } = price.typicalPerMinute

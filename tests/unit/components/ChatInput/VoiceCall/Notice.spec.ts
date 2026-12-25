@@ -14,7 +14,7 @@ describe('ChatInput VoiceCall Notice', () => {
   it('asks before the first voice chat goes to a provider', async () => {
     const wrapper = await mountNotice({
       kind: 'first-use',
-      providerName: 'OpenAI',
+      recipients: 'OpenAI',
     })
 
     expect(wrapper.text()).toContain('Your voice goes to OpenAI with your own')
@@ -50,12 +50,26 @@ describe('ChatInput VoiceCall Notice', () => {
 
     const picked = await mountNotice({
       kind: 'no-key',
-      model: { provider: 'google', providerName: 'Google' },
+      model: { route: 'google', providerName: 'Google' },
     })
 
     expect(picked.text()).toContain('needs a key from Google')
     expect(picked.get('[data-testid="voice-call-notice-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=google')
+  })
+
+  it('leads to Preferences when a gateway model has to be picked', async () => {
+    const wrapper = await mountNotice({
+      kind: 'pick-model',
+      modelName: 'GPT-Live 1.2',
+      providerName: 'Vercel AI Gateway',
+    })
+
+    expect(wrapper.text()).toContain('Pick GPT-Live 1.2 (Vercel AI Gateway)')
+    expect(wrapper.find('[data-testid="voice-call-notice-add-key"]').exists())
+      .toBe(false)
+    expect(wrapper.get('[data-testid="voice-call-notice-pick-model"]')
+      .attributes('to')).toBe('/profile/preferences')
   })
 
   it.each<[VoiceCallNotice, string]>([

@@ -2,6 +2,7 @@ import type { UIMessage } from 'ai'
 import type { GoogleDataRecipient } from '#shared/utils/google-data-recipient'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
+import { findVoiceChatModel } from '#shared/utils/voice-chat'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
 import {
   assertCallTakesTurns,
@@ -143,7 +144,11 @@ export async function findOpenVoiceCall(
 
 /** The voice provider hears the whole reply, so the data guard checks it. */
 export function getVoiceCallRecipient(
-  call: Pick<VoiceCallRow, 'provider' | 'model'>,
+  call: Pick<VoiceCallRow, 'provider' | 'gateway' | 'model'>,
 ): GoogleDataRecipient {
-  return { providerId: call.provider, modelId: call.model }
+  return {
+    providerId: call.provider,
+    gatewayId: call.gateway,
+    modelId: findVoiceChatModel(call.model)?.apiId ?? call.model,
+  }
 }

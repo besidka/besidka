@@ -79,7 +79,7 @@
           :key="voice.id"
           :value="voice.id"
         >
-          {{ voice.name }} ({{ describeVoice(voice) }})
+          {{ describeVoice(voice) }}
         </option>
       </select>
       <button
@@ -102,10 +102,14 @@
       :class="descriptionClass"
       data-testid="voice-chat-settings-description"
     >
-      <template v-if="isWithoutKey">
+      <template v-if="modelToPick">
+        Pick {{ modelToPick.name }} ({{ modelToPick.providerName }}) above to
+        use voice chats with your key.
+      </template>
+      <template v-else-if="isWithoutKey">
         Add a key from {{ neededProviderNames }} on
         <NuxtLink
-          :to="`/profile/keys?provider=${shownModel.provider}`"
+          :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
           class="link"
           data-testid="voice-chat-settings-add-key"
         >API Keys</NuxtLink>
@@ -137,6 +141,9 @@ import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
   describeVoiceChatPrice,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
   listVoiceChatVoices,
   resolveVoiceChatVoice,
   VOICE_CHAT_PROVIDER_NAMES,
@@ -204,12 +211,20 @@ const shownModel = computed<VoiceChatModel>(() => {
   return model.value ?? savedModel.value ?? VOICE_CHAT_MODELS[0]!
 })
 
+const modelToPick = computed<VoiceChatModel | null>(() => {
+  return findVoiceChatModelToPick(voiceChat.value.model, (keyProviderId) => {
+    return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
+  })
+})
+
 const neededProviderNames = computed<string>(() => {
   return savedModel.value?.providerName ?? VOICE_CHAT_PROVIDER_NAMES
 })
 
 function hasKey(option: VoiceChatModel): boolean {
-  return savedKeyProviderIds.value?.includes(option.provider) ?? false
+  return savedKeyProviderIds.value?.includes(
+    getVoiceChatKeyProviderId(getVoiceChatRoute(option)),
+  ) ?? false
 }
 
 function describeProvider(option: VoiceChatModel): string {
@@ -236,7 +251,9 @@ function describeAccent(voice: VoiceChatVoice): string {
 }
 
 function describeVoice(voice: VoiceChatVoice): string {
-  return describeAccent(voice) || voice.style || ''
+  const detail = describeAccent(voice) || voice.style
+
+  return detail ? `${voice.name} (${detail})` : voice.name
 }
 
 function onModelChange(event: Event): void {
@@ -279,7 +296,7 @@ async function toggleSample(): Promise<void> {
   }
 
   const audio = new Audio(getVoiceSampleUrl(
-    shownModel.value.id,
+    shownModel.value.samplesFolder,
     selectedVoice.value.id,
     voiceInput.value.language ?? navigator.language,
   ))

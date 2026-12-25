@@ -35,6 +35,7 @@ const input = {
     { role: 'assistant' as const, text: 'Answer' },
   ],
   sdp: 'v=0\r\noffer',
+  language: null,
 }
 
 beforeEach(() => {
@@ -129,7 +130,7 @@ describe('createOpenAiLiveSession', () => {
 
     expect(await createOpenAiLiveSession(input)).toEqual({
       sessionId: 'live_1',
-      sdp: 'v=0\r\nanswer',
+      answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
     })
 
     const [url, init] = fetchMock.mock.calls[0]!

@@ -1,6 +1,7 @@
 import { parseError } from 'evlog'
 import type {
   VoiceCallEndResponse,
+  VoiceCallStartResponse,
   VoiceCallUsageResponse,
   VoiceCallUsage,
   VoiceChatModel,
@@ -8,18 +9,22 @@ import type {
 } from '#shared/types/voice-chat.d'
 import {
   computeVoiceCallCost,
+  describeVoiceChatRecipients,
   findVoiceChatModel,
+  findVoiceChatModelToPick,
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
   resolveVoiceChatModel,
   VOICE_CHAT_FEATURE_KEY,
   VOICE_CHAT_MAX_TURN_CHARACTERS,
   VOICE_CHAT_MAX_TURNS_PER_REQUEST,
+  VOICE_CHAT_ROUTE_IDS,
 } from '#shared/utils/voice-chat'
 import type {
   VoiceChatClientEndReason,
   VoiceChatEndReason,
-  VoiceChatProviderId,
+  VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
-import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import { ulid } from 'ulid'
 import type {
   VoiceCallChat,
@@ -164,16 +169,18 @@ export function useVoiceCall() {
       || (status.value !== 'idle' && status.value !== 'ended')
   })
 
+  function hasSavedKey(keyProviderId: string): boolean {
+    return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
+  }
+
   const model = computed<VoiceChatModel | null>(() => {
-    return resolveVoiceChatModel(settings.value.model, (provider) => {
-      return savedKeyProviderIds.value?.includes(provider) ?? false
-    })
+    return resolveVoiceChatModel(settings.value.model, hasSavedKey)
   })
 
   /** Voice chats work with some key, maybe not with the saved model. */
   const hasVoiceChatKey = computed<boolean>(() => {
-    return VOICE_CHAT_MODELS.some((option) => {
-      return savedKeyProviderIds.value?.includes(option.provider)
+    return VOICE_CHAT_ROUTE_IDS.some((route) => {
+      return hasSavedKey(getVoiceChatKeyProviderId(route))
     })
   })
 
@@ -526,10 +533,16 @@ export function useVoiceCall() {
     }
 
     if (exception instanceof VoiceTransportError) {
+      const isRefused = exception.code === 'refused'
+
       notice.value = {
         kind: 'failed',
-        message: 'The voice connection could not be opened',
-        fix: 'Check your network or VPN, then try again.',
+        message: isRefused
+          ? 'The voice service refused the voice chat'
+          : 'The voice connection could not be opened',
+        fix: isRefused
+          ? 'Try again, or pick another voice chat model in Preferences.'
+          : 'Check your network or VPN, then try again.',
         keyProvider: null,
       }
 
@@ -541,7 +554,7 @@ export function useVoiceCall() {
     if (code === 'voice-chat-notice-required' && model.value) {
       notice.value = {
         kind: 'first-use',
-        providerName: model.value.providerName,
+        recipients: describeVoiceChatRecipients(model.value),
         dataNote: model.value.dataNote,
       }
 
@@ -554,7 +567,9 @@ export function useVoiceCall() {
       kind: 'failed',
       message: message || 'The voice chat could not start',
       fix: fix ?? '',
-      keyProvider: isKeyProblem ? model.value?.provider ?? null : null,
+      keyProvider: isKeyProblem && model.value
+        ? getVoiceChatRoute(model.value)
+        : null,
     }
   }
 
@@ -603,13 +618,28 @@ export function useVoiceCall() {
 
     const voiceModel = model.value
 
+    const modelToPick = findVoiceChatModelToPick(
+      settings.value.model,
+      hasSavedKey,
+    )
+
+    if (modelToPick) {
+      notice.value = {
+        kind: 'pick-model',
+        modelName: modelToPick.name,
+        providerName: modelToPick.providerName,
+      }
+
+      return
+    }
+
     if (!voiceModel) {
       const savedModel = findVoiceChatModel(settings.value.model ?? '')
 
       notice.value = {
         kind: 'no-key',
         model: savedModel && {
-          provider: savedModel.provider,
+          route: getVoiceChatRoute(savedModel),
           providerName: savedModel.providerName,
         },
       }
@@ -617,13 +647,14 @@ export function useVoiceCall() {
       return
     }
 
+    const route = getVoiceChatRoute(voiceModel)
     const isAcknowledged = isNoticeAccepted
-      || settings.value.noticeAckProviders.includes(voiceModel.provider)
+      || settings.value.noticeAckProviders.includes(route)
 
     if (!isAcknowledged) {
       notice.value = {
         kind: 'first-use',
-        providerName: voiceModel.providerName,
+        recipients: describeVoiceChatRecipients(voiceModel),
         dataNote: voiceModel.dataNote,
       }
 
@@ -649,7 +680,7 @@ export function useVoiceCall() {
 
     try {
       if (isNoticeAccepted) {
-        await setVoiceChat({ noticeAckProviders: [voiceModel.provider] })
+        await setVoiceChat({ noticeAckProviders: [route] })
       }
 
       if (attempt !== startAttempt) {
@@ -681,7 +712,8 @@ export function useVoiceCall() {
     }
 
     await connect({
-      provider: voiceModel.provider,
+      route,
+      modelId: voiceModel.id,
       microphone,
       audioContext,
       speaker,
@@ -689,7 +721,8 @@ export function useVoiceCall() {
   }
 
   async function connect(input: {
-    provider: VoiceChatProviderId
+    route: VoiceChatRouteId
+    modelId: string
     microphone: MediaStream
     audioContext: AudioContext
     speaker: HTMLAudioElement
@@ -712,9 +745,10 @@ export function useVoiceCall() {
       onUsage,
       onEnd: reason => onEnd(started, reason),
     })
-    const transport = createVoiceTransport(input.provider, {
+    const transport = createVoiceTransport(input.route, {
       microphone,
       speaker,
+      audioContext,
       onEvent: (event) => {
         if (event.type === 'error' && event.code === 'playback-blocked') {
           playSoundAfterTap(speaker)
@@ -761,14 +795,15 @@ export function useVoiceCall() {
     }
 
     try {
-      await transport.connect(async (sdp) => {
+      await transport.connect(async (offer) => {
         const response = await $fetch(CALLS_URL, {
           method: 'POST',
           body: {
             chatSlug: started.chatSlug,
-            transport: { type: 'webrtc', sdp },
+            model: input.modelId,
+            transport: offer,
           },
-        })
+        }) as VoiceCallStartResponse
 
         started.id = response.call.id
 
@@ -780,7 +815,7 @@ export function useVoiceCall() {
         voiceName.value = response.call.voiceName
         Object.assign(limits, response.limits)
 
-        return response.transport.sdp
+        return response.transport
       })
     } catch (exception) {
       isStarting.value = false

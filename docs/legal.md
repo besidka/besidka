@@ -1646,6 +1646,30 @@ the legal changes that voice chats need (2026-12-24).
   for the release (text above) must then say "with your own OpenAI or Google
   key" and "straight from your browser to that provider".
 
+### xAI and Vercel AI Gateway for voice chats (BES-711, 2026-12-25)
+
+- **New recipients of voice chats, no new recipient of Besidka.** The user can
+  pick xAI (Grok Voice 3.0) with their own key, or OpenAI's GPT-Live under
+  their own Vercel AI Gateway account. Both are already recipients of chats and
+  of voice input, so there is no new country, purpose or basis, and
+  `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Two companies with a gateway.** Vercel passes the call on to OpenAI. The
+  first-use notice names both. A gateway is used only for a voice model picked
+  under it, never by default.
+- **Direct connection.** The sound goes over an encrypted WebSocket from the
+  browser to xAI or Vercel. Besidka exchanges the key for a short-lived token;
+  the browser never gets the key.
+- **Google data.** xAI is on the allowed list. Vercel is refused in a voice
+  chat, because a live session cannot ask for zero data retention.
+- **Provider facts**, read on 2026-12-25: xAI keeps API requests and answers 30
+  days for abuse checks, does not train on them without permission, and stores
+  no voice sound with zero data retention (docs.grok.com, security FAQ and
+  voice page); it watermarks the voice. Vercel deletes prompts and answers after
+  the request and sends `store: false` upstream, which "alone does not
+  establish zero data retention" (AI Gateway docs, ZDR and GPT-Live pages).
+- **Not told to users by a notice.** The flag is still `internal`. The notice
+  for the release must name all of them.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

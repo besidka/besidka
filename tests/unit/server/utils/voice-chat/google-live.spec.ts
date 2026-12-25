@@ -20,8 +20,10 @@ const input = {
     { role: 'user' as const, text: 'Question' },
     { role: 'assistant' as const, text: 'Answer' },
   ],
-  sdp: 'v=0\r\noffer',
+  language: null,
 }
+
+const offer = { type: 'webrtc' as const, sdp: 'v=0\r\noffer' }
 
 function mockSession(): void {
   fetchMock
@@ -47,9 +49,9 @@ describe('Gemini Live session', () => {
   it('creates a session that Google does not store', async () => {
     mockSession()
 
-    expect(await createVoiceSession('google', input)).toEqual({
+    expect(await createVoiceSession('google', input, offer)).toEqual({
       sessionId: 'interaction/1',
-      sdp: 'v=0\r\nanswer',
+      answer: { type: 'webrtc', sdp: 'v=0\r\nanswer' },
     })
     expect(fetchMock.mock.calls[0]![0]).toBe(API_URL)
     expect(fetchMock.mock.calls[0]![1].headers['x-goog-api-key'])
@@ -70,7 +72,7 @@ describe('Gemini Live session', () => {
 
   it('sends the offer with the token of the session, not the key', async () => {
     mockSession()
-    await createVoiceSession('google', input)
+    await createVoiceSession('google', input, offer)
 
     const [url, init] = fetchMock.mock.calls[2]!
 
@@ -82,7 +84,7 @@ describe('Gemini Live session', () => {
 
   it('starts a new chat without earlier messages', async () => {
     mockSession()
-    await createVoiceSession('google', { ...input, seed: [] })
+    await createVoiceSession('google', { ...input, seed: [] }, offer)
 
     expect(readBody(0)).not.toHaveProperty('input')
     expect(readBody(0)).not.toHaveProperty('input_mode')
@@ -112,7 +114,7 @@ describe('Gemini Live session', () => {
   ])('explains the refusal %i %o', async (status, body, code) => {
     fetchMock.mockResolvedValue(Response.json(body, { status }))
 
-    const failure = await createVoiceSession('google', input)
+    const failure = await createVoiceSession('google', input, offer)
       .catch((exception: unknown) => exception)
 
     expect(createVoiceChatStartError(failure, 'Google'))

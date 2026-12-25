@@ -1,7 +1,7 @@
 import type { ComputedRef } from 'vue'
 import type {
   VoiceChatEndReason,
-  VoiceChatProviderId,
+  VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
 import type { VoiceLocalTurn } from '~/utils/voice-chat/bridge'
 import type { VoiceCallState } from '~/utils/voice-chat/call'
@@ -43,14 +43,16 @@ export interface VoiceCallChat {
 export type VoiceCallStatus = 'idle' | VoiceCallState
 
 export interface VoiceCallNoticeModel {
-  provider: VoiceChatProviderId
+  route: VoiceChatRouteId
   providerName: string
 }
 
 export type VoiceCallNotice
-  = | { kind: 'first-use', providerName: string, dataNote?: string }
+  = | { kind: 'first-use', recipients: string, dataNote?: string }
     /** Without a model, no provider is picked and any of them will do. */
     | { kind: 'no-key', model: VoiceCallNoticeModel | null }
+    /** The saved key works only with a model that the user has to pick. */
+    | { kind: 'pick-model', modelName: string, providerName: string }
     | { kind: 'denied' }
     | { kind: 'unavailable' }
     | { kind: 'busy' }
@@ -59,6 +61,6 @@ export type VoiceCallNotice
       kind: 'failed'
       message: string
       fix: string
-      /** Set when the key is the problem: the provider of that key. */
-      keyProvider: VoiceChatProviderId | null
+      /** Set when the key is the problem: whose key it is. */
+      keyProvider: VoiceChatRouteId | null
     }

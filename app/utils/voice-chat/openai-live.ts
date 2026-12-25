@@ -1,4 +1,5 @@
 import type {
+  VoiceConnection,
   VoiceTransport,
   VoiceTransportEvent,
   VoiceTransportOptions,
@@ -20,7 +21,10 @@ function readRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/** The provider's event as ours. Null for events the call does not use. */
+/**
+ * The provider's event as ours. Null for events the call does not use. A
+ * gateway counts all seconds together: it has no cheaper standby.
+ */
 export function parseOpenAiLiveEvent(
   event: ServerEvent,
 ): VoiceTransportEvent | null {
@@ -53,7 +57,7 @@ export function parseOpenAiLiveEvent(
       return {
         type: 'usage',
         usage: {
-          activeSeconds: readNumber(usage.active_seconds),
+          activeSeconds: readNumber(usage.active_seconds ?? usage.seconds),
           standbySeconds: readNumber(usage.paused_seconds),
         },
       }
@@ -75,29 +79,18 @@ export function parseOpenAiLiveEvent(
   }
 }
 
-export function createOpenAiLiveTransport(
-  options: VoiceTransportOptions,
-): VoiceTransport {
+/**
+ * What the app says to GPT-Live. The events are the same for every
+ * connection.
+ */
+export function createLiveControls(
+  session: VoiceConnection,
+): Omit<VoiceTransport, 'connect'> {
   let eventCount = 0
 
-  const session = createWebRtcSession({
-    ...options,
-    channelLabel: DATA_CHANNEL_LABEL,
-    isReadyWhenOpen: false,
-    onServerEvent(serverEvent) {
-      const event = parseOpenAiLiveEvent(serverEvent)
-
-      if (event?.type === 'ready') {
-        session.markReady()
-      } else if (event) {
-        options.onEvent(event)
-      }
-
-      if (serverEvent.type === 'session.closed') {
-        session.confirmClosed()
-      }
-    },
-  })
+  function send(event: Record<string, unknown>): void {
+    session.send(withId(event))
+  }
 
   function withId(event: Record<string, unknown>): Record<string, unknown> {
     eventCount += 1
@@ -106,34 +99,67 @@ export function createOpenAiLiveTransport(
   }
 
   function speak(questionId: string, text: string): void {
-    session.send(withId({
+    send({
       type: 'session.commentary.append',
       delegation_id: questionId,
       content: text,
-    }))
+    })
   }
 
   return {
-    connect: session.connect,
     speak,
     announce: speak,
     /** GPT-Live drops its own speech when the user interrupts it. */
     dropSpeech() {},
     inform(questionId, text) {
-      session.send(withId({
+      send({
         type: 'session.thinking.append',
         delegation_id: questionId,
         content: text,
-      }))
+      })
     },
     setMuted(isMuted) {
       session.setMicrophoneMuted(isMuted)
-      session.send(withId({
+      send({
         type: isMuted
           ? 'session.input_audio.mute'
           : 'session.input_audio.unmute',
-      }))
+      })
     },
     close: () => session.close(withId({ type: 'session.close' })),
   }
+}
+
+/** Hands an event of GPT-Live to the call and to the connection. */
+export function handleLiveEvent(
+  serverEvent: Record<string, unknown>,
+  session: VoiceConnection,
+  onEvent: (event: VoiceTransportEvent) => void,
+): void {
+  const event = parseOpenAiLiveEvent(serverEvent)
+
+  if (event?.type === 'ready') {
+    session.markReady()
+  } else if (event) {
+    onEvent(event)
+  }
+
+  if (serverEvent.type === 'session.closed') {
+    session.confirmClosed()
+  }
+}
+
+export function createOpenAiLiveTransport(
+  options: VoiceTransportOptions,
+): VoiceTransport {
+  const session = createWebRtcSession({
+    ...options,
+    channelLabel: DATA_CHANNEL_LABEL,
+    isReadyWhenOpen: false,
+    onServerEvent: (event) => {
+      handleLiveEvent(event, session, options.onEvent)
+    },
+  })
+
+  return { connect: session.connect, ...createLiveControls(session) }
 }
