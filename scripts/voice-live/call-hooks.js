@@ -46,6 +46,11 @@
     context ??= new NativeContext()
     await context.resume()
     microphone = context.createMediaStreamDestination()
+    const hum = context.createOscillator()
+    const humGain = context.createGain()
+    humGain.gain.value = 0.00005
+    hum.connect(humGain).connect(microphone)
+    nativeStart.call(hum)
     log.push({ at: at(), type: 'microphone' })
     return microphone.stream
   }

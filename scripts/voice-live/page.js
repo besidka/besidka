@@ -5,6 +5,11 @@ window.recordVoice = async ({ voice, lines = [], hangUp = false }) => {
   const ctx = new AudioContext()
   await ctx.resume()
   const mic = ctx.createMediaStreamDestination()
+  const hum = ctx.createOscillator()
+  const humGain = ctx.createGain()
+  humGain.gain.value = 0.00005
+  hum.connect(humGain).connect(mic)
+  hum.start()
   const pc = new RTCPeerConnection()
   const dc = pc.createDataChannel('oai-events')
   const events = []

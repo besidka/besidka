@@ -18,19 +18,6 @@
    "voice": "meridian",
    "lines": [
     {
-     "name": "meridian-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
-    },
-    {
-     "name": "meridian-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
-    }
-   ]
-  },
-  {
-   "voice": "meridian",
-   "lines": [
-    {
      "name": "caller-hi",
      "text": "Привіт! Як справи?"
     },
@@ -51,11 +38,7 @@
      "text": "Дякую, зрозуміло."
     }
    ]
-  },
-  {
-   "voice": "gleam",
-   "lines": [],
-   "hangUp": true
   }
- ]
+ ],
+ "run": 2
 }
