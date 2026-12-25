@@ -489,8 +489,10 @@ Deleting sits on the existing `data:delete`.
 
 A client takes the scopes it requests from the challenge, so the challenge
 decides which permissions the consent page can offer. It never decides what is
-granted: the consent page (`app/components/OAuth/ScopePicker.vue`) ticks only
-the read scopes, and the user ticks each write scope.
+granted: on a first connection the consent page
+(`app/components/OAuth/ScopePicker.vue`) ticks only the read scopes, and the
+user ticks each write scope. "A repeat approval starts from the last choice"
+below says what a later one ticks.
 
 - **The `401`.** claude.ai connects anonymously, calls a private tool, and runs
   OAuth with exactly the `scope` of the `401` challenge (seen in Axiom:
@@ -622,6 +624,36 @@ something logs `consent`. The editor never writes an empty list (it answers
 400 and points to Disconnect), so only a damaged row lands there. An
 unreadable list on an opaque access token row, which the verifier used to
 reject, is now read like the others.
+
+#### A repeat approval starts from the last choice
+
+An approval replaces the stored consent. Until BES-654 the page always opened
+with the defaults, so a reconnect lost every write permission the user did not
+tick again, and gave back every read permission they had removed.
+`GET .../authorization-request` now returns `previous`
+(`findPreviousConsent`, `server/utils/oauth/previous-consent.ts`), and
+`initialSelectedMcpScopes` ticks:
+
+| Who holds the last consent | Ticked | Marked |
+| --- | --- | --- |
+| The same `client_id` | exactly the stored scopes, writes too | the rest: "Off last time" |
+| An earlier client with the same name and the identical redirect URIs (`findSupersededClientIds`) | only the stored read scopes | stored writes: "Allowed last time", the rest: "Off last time" |
+| Nobody | the read scopes | nothing |
+
+Why it does not widen access without the user:
+
+- The same client already holds the stored scopes: its tokens work with them
+  until the approval replaces the consent. Showing them ticked gives nothing.
+- A name and redirect URIs are chosen by whoever registers a client, and
+  registration is open. A native app's `http://localhost` callback is not a
+  secret either. A match is therefore never a reason to tick a write scope.
+  The button "Turn on what I allowed last time" does it in one step, and the
+  user sees the ticks before Approve.
+- For a match the page can only narrow the defaults, because a first
+  connection ticks every read scope anyway.
+- The server does not read `previous`. It grants what the form sends, and
+  `admin:features` still needs the admin role.
+- Disconnect deletes the consent, so the page then starts from the defaults.
 
 #### Duplicate connections and dead consents
 

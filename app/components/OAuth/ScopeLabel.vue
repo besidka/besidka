@@ -1,6 +1,13 @@
 <template>
   <span class="grid gap-0.5">
-    <span class="font-medium">{{ details.title }}</span>
+    <span class="font-medium">
+      {{ details.title }}
+      <span
+        v-if="note"
+        class="badge badge-soft badge-info badge-sm ml-1 align-middle"
+        :data-testid="`oauth-scope-note-${scope}`"
+      >{{ note }}</span>
+    </span>
     <span
       v-if="withDescription && details.description"
       class="text-sm text-base-content/70"
@@ -18,8 +25,10 @@ interface ScopeDetails {
 const props = withDefaults(defineProps<{
   scope: string
   withDescription?: boolean
+  note?: string
 }>(), {
   withDescription: false,
+  note: '',
 })
 
 const scopeDetails: Record<string, ScopeDetails> = {

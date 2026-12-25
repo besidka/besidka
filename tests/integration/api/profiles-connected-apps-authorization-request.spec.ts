@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   verifyOAuthQueryParams: vi.fn(async () => true),
   clientRows: [] as Array<Record<string, unknown>>,
+  findPreviousConsent: vi.fn(async (): Promise<unknown> => null),
+}))
+
+vi.mock('~~/server/utils/oauth/previous-consent', () => ({
+  findPreviousConsent: mocks.findPreviousConsent,
 }))
 
 vi.mock('@better-auth/oauth-provider', () => ({
@@ -180,9 +185,28 @@ describe('connected apps authorization request API', () => {
         },
         redirectHost: 'claude.ai',
         scopes: ['openid', 'offline_access', 'chats:read', 'memory:write'],
+        previous: null,
         expiresAt: new Date(FUTURE_EXP * 1000).toISOString(),
       })
     })
+
+  it('returns what the signed-in user allowed this app before', async () => {
+    const previous = { isSameClient: true, scopes: ['chats:read'] }
+
+    mocks.findPreviousConsent.mockResolvedValueOnce(previous)
+
+    const handler = await getHandler()
+    const response = await handler(event(signedQuery())) as {
+      previous: unknown
+    }
+
+    expect(response.previous).toEqual(previous)
+    expect(mocks.findPreviousConsent).toHaveBeenCalledExactlyOnceWith(
+      database.db,
+      5,
+      expect.objectContaining({ clientId: 'client-1', name: 'Claude' }),
+    )
+  })
 
   it('never reads or returns the client logo', async () => {
     const handler = await getHandler()

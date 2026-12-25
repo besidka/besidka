@@ -1,5 +1,41 @@
 <template>
   <div class="grid gap-4">
+    <div
+      v-if="previous && resourceScopes.length"
+      role="note"
+      class="alert alert-info alert-soft !items-start text-sm"
+      data-testid="oauth-previous-choice"
+    >
+      <Icon
+        name="lucide:info"
+        size="16"
+        class="mt-0.5 shrink-0"
+        aria-hidden="true"
+      />
+      <div class="grid gap-2">
+        <p v-if="previous.isSameClient">
+          You connected this app before. What you allowed last time is ticked,
+          and the rest is marked "Off last time".
+        </p>
+        <p v-else>
+          You connected an app with this name before. What it could read is
+          ticked the way you left it. What it could change stays off until you
+          turn it on.
+        </p>
+        <div v-if="hasEarlierWriteScopes">
+          <UiButton
+            text="Turn on what I allowed last time"
+            size="sm"
+            mode="info"
+            normal-case
+            class="hitslop"
+            :disabled="disabled || !offeredScopes.length"
+            data-testid="oauth-restore-previous"
+            @click="restorePrevious"
+          />
+        </div>
+      </div>
+    </div>
     <ul
       v-if="resourceScopes.length"
       class="grid gap-3"
@@ -24,6 +60,7 @@
           <OAuthScopeLabel
             :scope="scope"
             with-description
+            :note="describePrevious(scope)"
           />
         </label>
       </li>
@@ -49,7 +86,12 @@
         wait until you confirm them), feedback access lets it send feedback in
         your name (you get a receipt email), and Delete your data lets it
         permanently delete the rest.
-        Each one is off unless you turn it on.
+        <template v-if="previous?.isSameClient">
+          Turn off what the app no longer needs.
+        </template>
+        <template v-else>
+          Each one is off unless you turn it on.
+        </template>
       </span>
     </p>
     <div
@@ -71,19 +113,25 @@
 </template>
 <script setup lang="ts">
 import {
-  defaultSelectedMcpScopes,
+  initialSelectedMcpScopes,
   isMcpAdminScope,
   isMcpWriteScope,
   MCP_IDENTITY_SCOPES,
 } from '#shared/utils/mcp-oauth-scopes'
+import type { PreviousMcpConsent } from '#shared/utils/mcp-oauth-scopes'
+
+const OFF_LAST_TIME = 'Off last time'
+const ALLOWED_LAST_TIME = 'Allowed last time'
 
 const props = withDefaults(defineProps<{
   scopes: string[]
   disabled?: boolean
   mode?: 'grant' | 'edit'
+  previous?: PreviousMcpConsent | null
 }>(), {
   disabled: false,
   mode: 'grant',
+  previous: null,
 })
 
 const selected = defineModel<string[]>({ default: () => [] })
@@ -114,8 +162,42 @@ const hasWriteScopes = computed<boolean>(() => {
   })
 })
 
+const offeredScopes = computed<string[]>(() => {
+  return resourceScopes.value.filter((scope) => {
+    return props.previous?.scopes.includes(scope)
+      && !props.previous.isSameClient
+      && !selected.value.includes(scope)
+  })
+})
+
+const hasEarlierWriteScopes = computed<boolean>(() => {
+  return resourceScopes.value.some((scope) => {
+    return describePrevious(scope) === ALLOWED_LAST_TIME
+  })
+})
+
+function describePrevious(scope: string): string {
+  if (!props.previous) {
+    return ''
+  }
+
+  if (!props.previous.scopes.includes(scope)) {
+    return OFF_LAST_TIME
+  }
+
+  return !props.previous.isSameClient && isMcpWriteScope(scope)
+    ? ALLOWED_LAST_TIME
+    : ''
+}
+
+function restorePrevious() {
+  selected.value = [...selected.value, ...offeredScopes.value]
+}
+
 function initialSelection(scopes: string[]): string[] {
-  return props.mode === 'edit' ? [...scopes] : defaultSelectedMcpScopes(scopes)
+  return props.mode === 'edit'
+    ? [...scopes]
+    : initialSelectedMcpScopes(scopes, props.previous)
 }
 
 watch(resourceScopes, (scopes, previousScopes) => {
