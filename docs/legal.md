@@ -1693,9 +1693,14 @@ the legal changes that voice chats need (2026-12-24).
 - **The notice** `2026-12-voice-chats` (banner and change history) ships in the
   change that turns the `voice-chat` flag to `releasedFeature`. It names
   OpenAI, Google, xAI and Vercel AI Gateway, and the short notes on how the
-  work goes (BES-722), and replaces the draft above. `effectiveAt` is
-  `2027-01-31`, so the change can go live until 2026-12-29 and still leave 33
-  days.
+  work goes (BES-722), and replaces the draft above. `publishedAt` and
+  `sendFrom` are `2026-12-26T08:00:00Z`, at or after the deploy. If the change
+  goes live later, both move. `effectiveAt` is `2027-01-31`, which leaves 33
+  days until the end of 2026-12-28.
+- **One banner.** The app shows only the newest notice, so this one replaces
+  `2026-12-deep-research` a day after that one was published. Accepted, as with
+  the artifacts notice: both features are off until the user turns them on in
+  Labs, and both entries are in the change history that the banner links to.
 - **No email.** The owner does not approve one in `/admin/legal`: the feature
   is off until the user turns it on in Labs and confirms the first-use notice,
   so nobody's data reaches a voice provider without both steps.

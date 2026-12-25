@@ -353,8 +353,8 @@ export const LEGAL_NOTICES = [
   {
     id: '2026-12-voice-chats',
     documents: ['privacy-policy', 'terms-of-use'],
-    publishedAt: '2026-12-25T18:00:00Z',
-    sendFrom: '2026-12-25T18:00:00Z',
+    publishedAt: '2026-12-26T08:00:00Z',
+    sendFrom: '2026-12-26T08:00:00Z',
     effectiveAt: '2027-01-31',
     alreadyAvailable: true,
     summary: [
