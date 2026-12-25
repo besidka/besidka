@@ -6,6 +6,7 @@ import {
   PUSH_PRESENCE_INTERVAL_MS,
 } from '#shared/utils/push-presence'
 import { shipWideEventToAxiom } from './evlog-drains'
+import { holdPushNotice, takeBackPushNotice } from './push-notices'
 import { buildPushRequest, isValidVapidPublicKey } from './push-protocol'
 
 // Push payloads transit third-party infrastructure (Google/Mozilla/Apple's
@@ -26,8 +27,8 @@ export interface PushDeliveryOptions {
   ttl: number
   urgency: 'very-low' | 'low' | 'normal' | 'high'
   /**
-   * Leaves out devices where Besidka is on screen. Only for a push about
-   * something the open app shows by itself.
+   * Leaves out devices where Besidka is on screen. The open page shows an
+   * in-app message instead, unless it already shows the page of the push.
    */
   skipActiveDevices?: boolean
 }
@@ -337,40 +338,24 @@ function getNextPresenceDueAt(
 /**
  * A recent report proves only that the device was in use a moment ago: the
  * phone may have been locked since, and iOS suspends the page without a word.
- * So this waits until the next report of every device is due and returns the
- * devices that did not send it. They get the push late rather than never.
- * When the second read fails, every device counts as gone.
+ * So the notice waits for the next report of that device until it is due. The
+ * open page takes it, or this returns true and the push goes out late rather
+ * than never.
  */
-async function waitForDevicesThatLeft(
+async function hasDeviceLeft(
   db: ReturnType<typeof useDb>,
-  userId: number,
-  activeSubscriptions: StoredPushSubscription[],
-): Promise<StoredPushSubscription[]> {
-  const dueAt = Math.max(...activeSubscriptions.map(getNextPresenceDueAt))
+  subscription: StoredPushSubscription,
+  noticeId: number,
+): Promise<boolean> {
+  const waitMs = getNextPresenceDueAt(subscription) - Date.now()
 
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, Math.max(0, dueAt - Date.now()))
-  })
-
-  let currentRows: Pick<StoredPushSubscription, 'id' | 'lastSeenAt'>[]
-
-  try {
-    currentRows = await db.query.pushSubscriptions.findMany({
-      where: { userId },
-      columns: { id: true, lastSeenAt: true },
+  if (waitMs > 0) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, waitMs)
     })
-  } catch (exception) {
-    void exception
-
-    return activeSubscriptions
   }
 
-  return activeSubscriptions.filter((subscription) => {
-    const currentRow = currentRows.find(row => row.id === subscription.id)
-
-    return currentRow !== undefined
-      && getNextPresenceDueAt(currentRow) <= getNextPresenceDueAt(subscription)
-  })
+  return await takeBackPushNotice(db, noticeId)
 }
 
 // Sequential, not Promise.allSettled — Workers cap simultaneous connections
@@ -437,11 +422,10 @@ export async function sendPushNotificationToUser(
     failures: [],
   }
 
-  const activeSubscriptions = delivery.skipActiveDevices
-    ? subscriptionsToNotify.filter((subscription) => {
-      return getNextPresenceDueAt(subscription) > Date.now()
-    })
-    : []
+  const heldNotices: {
+    subscription: StoredPushSubscription
+    noticeId: number
+  }[] = []
 
   async function sendTo(subscription: StoredPushSubscription): Promise<void> {
     const result = await sendToSubscription(
@@ -459,25 +443,49 @@ export async function sendPushNotificationToUser(
     }
   }
 
+  const subscriptionsToSendNow: StoredPushSubscription[] = []
+
   for (const subscription of subscriptionsToNotify) {
-    if (!activeSubscriptions.includes(subscription)) {
-      await sendTo(subscription)
+    const isInUse = delivery.skipActiveDevices
+      && getNextPresenceDueAt(subscription) > Date.now()
+
+    if (!isInUse) {
+      subscriptionsToSendNow.push(subscription)
+
+      continue
+    }
+
+    try {
+      const noticeId = await holdPushNotice(
+        db,
+        userId,
+        subscription.id,
+        payload,
+      )
+
+      heldNotices.push({ subscription, noticeId })
+    } catch (exception) {
+      void exception
+      subscriptionsToSendNow.push(subscription)
     }
   }
 
+  for (const subscription of subscriptionsToSendNow) {
+    await sendTo(subscription)
+  }
+
+  heldNotices.sort((a, b) => {
+    return getNextPresenceDueAt(a.subscription)
+      - getNextPresenceDueAt(b.subscription)
+  })
+
   let skippedActive = 0
 
-  if (activeSubscriptions.length > 0) {
-    const leftSubscriptions = await waitForDevicesThatLeft(
-      db,
-      userId,
-      activeSubscriptions,
-    )
-
-    skippedActive = activeSubscriptions.length - leftSubscriptions.length
-
-    for (const subscription of leftSubscriptions) {
+  for (const { subscription, noticeId } of heldNotices) {
+    if (await hasDeviceLeft(db, subscription, noticeId)) {
       await sendTo(subscription)
+    } else {
+      skippedActive += 1
     }
   }
 

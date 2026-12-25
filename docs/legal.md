@@ -1600,6 +1600,21 @@ standing approval for the legal text they need (2026-12-24).
 - **Off until the user turns it on in Labs**, because it spends their keys.
 - **Records.** The status in Art. 30 row 5a and DPIA 3.20.
 
+## 2026-12-25 No push on a device in use (BES-724): decisions
+
+- **Minor change of the Privacy Policy**, section "Push notifications": a
+  ready response or research report is announced only to browsers where Besidka
+  is not on screen, a browser with Besidka on screen renews its last-open time
+  every 15 seconds, and the generic text and link are stored for a few seconds
+  until the open page shows them.
+- **Why minor.** The last-open time was already stored, one value per
+  subscription is kept, and the text and link are the ones the push already
+  carried. Purpose, basis (consent), recipients and the 60 days are the same.
+- **No `LEGAL_NOTICES` entry, no `CURRENT_CONSENT_VERSION` bump, no approval.**
+  The text rests on the standing approval of legal changes of 2026-12-24.
+- **Records.** Art. 30 row 19. How it works: `docs/push-notifications.md`,
+  "Devices in use".
+
 ## 2026-12-25 Voice chats (BES-702): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner gave standing approval for

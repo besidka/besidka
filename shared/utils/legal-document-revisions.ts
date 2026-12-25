@@ -11,16 +11,18 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '7136cc509c524a2e44a3996d0c2db5ef2cfb60b9029fd074cff386e92d41b72c',
+    hash: '3214b7acb2e797431f3c8d1e7f636759044e5df38f8f6a7d986176f398ad6cf3',
     classification: 'material',
     noticeId: '2026-12-deep-research',
     note: 'PUSH ON A DEVICE IN USE (BES-724, 2026-12-25): Push notifications '
       + 'says that a ready response or research report is announced only to '
       + 'browsers where Besidka is not on screen, and that a browser with '
       + 'Besidka on screen renews its last-open time every 15 seconds for '
-      + 'that. Judged MINOR (a time that was already stored, one value per '
-      + 'subscription, same purpose, basis, recipients and 60 days, and '
-      + 'fewer notifications). No LEGAL_NOTICES entry, consent version bump '
+      + 'that. For such a browser the same fixed text and link are stored for '
+      + 'a few seconds, until the open page shows them. Judged MINOR (a time '
+      + 'that was already stored, one value per subscription, the text and '
+      + 'link the push already carried, same purpose, basis, recipients and '
+      + 'retention, and fewer notifications). No LEGAL_NOTICES entry, consent version bump '
       + 'or approval was added; covered by the standing approval of the '
       + 'owner of 2026-12-24. '
       + 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '

@@ -9,12 +9,28 @@ import {
 
 const mocks = vi.hoisted(() => ({
   loggerSet: vi.fn(),
+  takePushNotices: vi.fn(),
+  shipWideEventToAxiom: vi.fn(async () => undefined),
+}))
+
+vi.mock('~~/server/utils/push-notices', () => ({
+  holdPushNotice: vi.fn(),
+  takeBackPushNotice: vi.fn(),
+  takePushNotices: mocks.takePushNotices,
+}))
+
+vi.mock('~~/server/utils/evlog-drains', () => ({
+  shipWideEventToAxiom: mocks.shipWideEventToAxiom,
 }))
 
 vi.mock('evlog', () => ({
   useLogger: () => ({
     set: mocks.loggerSet,
     getContext: () => ({}),
+  }),
+  createRequestLogger: () => ({
+    set: mocks.loggerSet,
+    emit: (event: unknown) => event,
   }),
   createError: (input: {
     status?: number
@@ -859,11 +875,27 @@ describe('push subscription API', () => {
       return module.default
     }
 
-    it('refreshes last seen of the own subscription only', async () => {
-      const { db, updateSet, updateWhere } = createDb(null)
+    function createPresenceDb(updatedRows: { id: number }[]) {
+      const updateReturning = vi.fn(async () => updatedRows)
+      const updateWhere = vi.fn((_condition: SQL) => {
+        return { returning: updateReturning }
+      })
+      const updateSet = vi.fn(() => ({ where: updateWhere }))
+      const db = { update: vi.fn(() => ({ set: updateSet })) }
 
       vi.stubGlobal('useDb', () => db)
 
+      return { db, updateSet, updateWhere, updateReturning }
+    }
+
+    beforeEach(() => {
+      mocks.takePushNotices.mockReset()
+      mocks.takePushNotices.mockResolvedValue([])
+      mocks.shipWideEventToAxiom.mockClear()
+    })
+
+    it('refreshes last seen of the own subscription only', async () => {
+      const { updateSet, updateWhere } = createPresenceDb([{ id: 31 }])
       const handler = await getHandler()
       const before = Date.now()
 
@@ -879,6 +911,47 @@ describe('push subscription API', () => {
       expect(condition.sql).toContain('"endpoint" = ?')
       expect(condition.sql).toContain('"user_id" = ?')
       expect(condition.params).toEqual([endpoint, 7])
+    })
+
+    it('answers with the notices held for this device', async () => {
+      const notices = [{ title: 'Your research is ready', url: '/chats/a' }]
+      const { db } = createPresenceDb([{ id: 31 }])
+
+      mocks.takePushNotices.mockResolvedValue(notices)
+
+      const handler = await getHandler()
+
+      expect(await handler({ body: { endpoint } } as any)).toEqual({ notices })
+      expect(mocks.takePushNotices).toHaveBeenCalledExactlyOnceWith(db, 7, 31)
+    })
+
+    it('answers without notices for an unknown endpoint', async () => {
+      createPresenceDb([])
+
+      const handler = await getHandler()
+
+      expect(await handler({ body: { endpoint } } as any))
+        .toEqual({ notices: [] })
+      expect(mocks.takePushNotices).not.toHaveBeenCalled()
+    })
+
+    it('logs a database error, which the request log leaves out', async () => {
+      const { updateReturning } = createPresenceDb([])
+      const waitUntil = vi.fn()
+
+      updateReturning.mockRejectedValue(new Error('database is down'))
+
+      const handler = await getHandler()
+
+      await expect(handler({
+        body: { endpoint },
+        context: { cloudflare: { context: { waitUntil } } },
+      } as any)).rejects.toMatchObject({ status: 500 })
+      expect(mocks.shipWideEventToAxiom).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: 500 }),
+      )
+      expect(waitUntil).toHaveBeenCalledTimes(1)
+      expect(JSON.stringify(mocks.loggerSet.mock.calls)).not.toContain(endpoint)
     })
 
     it('rejects a cross-site request before the session lookup', async () => {

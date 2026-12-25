@@ -2,12 +2,13 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
+import { useInfoMessage, useMessages } from '../../../app/composables/messages'
 import { usePushPresence } from '../../../app/composables/push-presence'
 
 const ENDPOINT = 'https://web.push.apple.com/phone'
 
 const mocks = vi.hoisted(() => ({
-  fetch: vi.fn(async () => undefined),
+  fetch: vi.fn(),
 }))
 
 const loggedIn = ref(true)
@@ -19,6 +20,12 @@ mockNuxtImport('useAuth', () => () => ({ loggedIn }))
 mockNuxtImport('usePushNotifications', () => () => ({ isSubscribed }))
 mockNuxtImport('useDocumentVisibility', () => () => visibility)
 
+function openPath(path: string) {
+  const { currentRoute } = useRouter()
+
+  currentRoute.value = { ...currentRoute.value, path }
+}
+
 describe('usePushPresence', () => {
   let scope: EffectScope
   let getSubscription: ReturnType<typeof vi.fn>
@@ -28,8 +35,10 @@ describe('usePushPresence', () => {
     loggedIn.value = true
     isSubscribed.value = true
     visibility.value = 'visible'
+    openPath('/chats/open')
+    useMessages().value = []
     mocks.fetch.mockReset()
-    mocks.fetch.mockResolvedValue(undefined)
+    mocks.fetch.mockResolvedValue({ notices: [] })
     getSubscription = vi.fn(async () => ({ endpoint: ENDPOINT }))
     vi.stubGlobal('navigator', {
       serviceWorker: {
@@ -108,5 +117,59 @@ describe('usePushPresence', () => {
     await vi.advanceTimersByTimeAsync(15_000)
 
     expect(mocks.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  describe('notices held back for this device', () => {
+    const notice = { title: 'Your research is ready', url: '/chats/report' }
+
+    function getLinks() {
+      return useMessages().value.map(message => message.link?.to)
+    }
+
+    it('shows a message with a link to the chat', async () => {
+      mocks.fetch.mockResolvedValue({ notices: [notice] })
+
+      await start()
+
+      expect(useMessages().value).toEqual([expect.objectContaining({
+        type: 'info',
+        title: 'Your research is ready',
+        link: { to: '/chats/report', text: 'Open chat' },
+      })])
+    })
+
+    it('shows nothing when the chat is already on screen', async () => {
+      openPath('/chats/report')
+      mocks.fetch.mockResolvedValue({ notices: [notice] })
+
+      await start()
+
+      expect(useMessages().value).toEqual([])
+    })
+
+    it('keeps one message for each chat, with its own id', async () => {
+      mocks.fetch.mockResolvedValue({
+        notices: [notice, { ...notice, url: '/chats/other' }, notice],
+      })
+
+      await start()
+
+      expect(getLinks()).toEqual(['/chats/report', '/chats/other'])
+      expect(new Set(useMessages().value.map(({ id }) => id)).size).toBe(2)
+    })
+
+    it('removes only the message of a chat that was opened', async () => {
+      mocks.fetch.mockResolvedValueOnce({
+        notices: [notice, { ...notice, url: '/chats/other' }],
+      })
+
+      await start()
+      useInfoMessage('Saved')
+
+      openPath('/chats/report')
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(getLinks()).toEqual([undefined, '/chats/other'])
+    })
   })
 })

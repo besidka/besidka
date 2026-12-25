@@ -7,17 +7,40 @@ import { PUSH_PRESENCE_INTERVAL_MS } from '#shared/utils/push-presence'
  * subscription (see docs/push-notifications.md, "Devices in use"). There is no
  * "left" report, because a suspended or closed page may never send it. The
  * server waits for the next report instead and sends the push without one.
+ *
+ * The answer brings the notices the server held back for this device. They
+ * become in-app messages, unless their chat is already on screen.
  */
 export function usePushPresence(): void {
   const { loggedIn } = useAuth()
   const { isSubscribed } = usePushNotifications()
   const visibility = useDocumentVisibility()
+  const messages = useMessages()
+  const currentRoute = useRouter().currentRoute
 
   const isOnScreen = computed<boolean>(() => {
     return loggedIn.value
       && isSubscribed.value
       && visibility.value === 'visible'
   })
+
+  function removeMessagesAbout(path: string): void {
+    messages.value = messages.value.filter((message) => {
+      return message.link?.to !== path
+    })
+  }
+
+  function showNotice(notice: { title: string, url: string }): void {
+    if (notice.url === currentRoute.value.path) {
+      return
+    }
+
+    removeMessagesAbout(notice.url)
+    useInfoMessage(notice.title, undefined, {
+      to: notice.url,
+      text: 'Open chat',
+    })
+  }
 
   async function reportPresence(): Promise<void> {
     try {
@@ -28,10 +51,12 @@ export function usePushPresence(): void {
         return
       }
 
-      await $fetch('/api/v1/push/presence', {
+      const { notices } = await $fetch('/api/v1/push/presence', {
         method: 'POST',
         body: { endpoint: subscription.endpoint },
       })
+
+      notices.forEach(showNotice)
     } catch (exception) {
       void exception
     }
@@ -42,6 +67,8 @@ export function usePushPresence(): void {
     PUSH_PRESENCE_INTERVAL_MS,
     { immediate: false, immediateCallback: true },
   )
+
+  watch(() => currentRoute.value.path, removeMessagesAbout)
 
   watch(isOnScreen, (isActive) => {
     if (isActive) {

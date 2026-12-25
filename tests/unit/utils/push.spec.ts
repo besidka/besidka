@@ -9,6 +9,13 @@ const mocks = vi.hoisted(() => ({
   loggerEmit: vi.fn(() => ({ message: 'Push notification send completed' })),
   createRequestLogger: vi.fn(),
   shipWideEventToAxiom: vi.fn(async () => undefined),
+  holdPushNotice: vi.fn(),
+  takeBackPushNotice: vi.fn(),
+}))
+
+vi.mock('../../../server/utils/push-notices', () => ({
+  holdPushNotice: mocks.holdPushNotice,
+  takeBackPushNotice: mocks.takeBackPushNotice,
 }))
 
 vi.mock('../../../server/utils/push-protocol', async (importOriginal) => {
@@ -647,6 +654,12 @@ describe('push utils', () => {
 
     beforeEach(() => {
       vi.useFakeTimers({ now })
+      mocks.holdPushNotice.mockReset()
+      mocks.holdPushNotice.mockImplementation(
+        async (_db, _userId, subscriptionId: number) => subscriptionId * 100,
+      )
+      mocks.takeBackPushNotice.mockReset()
+      mocks.takeBackPushNotice.mockResolvedValue(true)
     })
 
     afterEach(() => {
@@ -674,21 +687,28 @@ describe('push utils', () => {
       return { db, outcomes }
     }
 
-    it('sends nothing to a device that reports again', async () => {
-      const phone = createSubscription({
-        endpoint: phoneEndpoint,
-        lastSeenAt: secondsAgo(5),
-      })
-      const { db, outcomes } = await startSend([phone])
+    it('sends nothing to a device whose page took the notice', async () => {
+      mocks.takeBackPushNotice.mockResolvedValue(false)
 
-      expect(fetchMock).not.toHaveBeenCalled()
-
-      db.query.pushSubscriptions.findMany.mockResolvedValue([
-        { ...phone, lastSeenAt: new Date(now.getTime() + 10_000) },
+      const { db, outcomes } = await startSend([
+        createSubscription({
+          id: 3,
+          endpoint: phoneEndpoint,
+          lastSeenAt: secondsAgo(5),
+        }),
       ])
+
+      expect(mocks.holdPushNotice).toHaveBeenCalledExactlyOnceWith(
+        db,
+        1,
+        3,
+        { title: 't', body: 'b', url: '/chats/1' },
+      )
+
       await vi.advanceTimersByTimeAsync(15_000)
 
       expect(await outcomes).toMatchObject({ sent: 0 })
+      expect(mocks.takeBackPushNotice).toHaveBeenCalledExactlyOnceWith(db, 300)
       expectSkippedActive(1)
       expect(fetchMock).not.toHaveBeenCalled()
     })
@@ -712,13 +732,14 @@ describe('push utils', () => {
     })
 
     it('sends at once to the devices that are not in use', async () => {
-      const phone = createSubscription({
-        id: 1,
-        endpoint: phoneEndpoint,
-        lastSeenAt: secondsAgo(1),
-      })
-      const { db, outcomes } = await startSend([
-        phone,
+      mocks.takeBackPushNotice.mockResolvedValue(false)
+
+      const { outcomes } = await startSend([
+        createSubscription({
+          id: 1,
+          endpoint: phoneEndpoint,
+          lastSeenAt: secondsAgo(1),
+        }),
         createSubscription({
           id: 2,
           endpoint: laptopEndpoint,
@@ -727,15 +748,40 @@ describe('push utils', () => {
       ])
 
       expect(sentEndpoints()).toEqual([laptopEndpoint])
+      expect(mocks.holdPushNotice).toHaveBeenCalledTimes(1)
 
-      db.query.pushSubscriptions.findMany.mockResolvedValue([
-        { ...phone, lastSeenAt: new Date(now.getTime() + 14_000) },
-      ])
       await vi.advanceTimersByTimeAsync(20_000)
 
       expect(await outcomes).toMatchObject({ sent: 1 })
       expectSkippedActive(1)
       expect(sentEndpoints()).toEqual([laptopEndpoint])
+    })
+
+    it('does not make a device that left wait for one in use', async () => {
+      mocks.takeBackPushNotice.mockImplementation(
+        async (_db, noticeId: number) => noticeId === 200,
+      )
+
+      const { outcomes } = await startSend([
+        createSubscription({
+          id: 1,
+          endpoint: laptopEndpoint,
+          lastSeenAt: now,
+        }),
+        createSubscription({
+          id: 2,
+          endpoint: phoneEndpoint,
+          lastSeenAt: secondsAgo(14),
+        }),
+      ])
+
+      await vi.advanceTimersByTimeAsync(6_000)
+      expect(sentEndpoints()).toEqual([phoneEndpoint])
+
+      await vi.advanceTimersByTimeAsync(14_000)
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+      expectSkippedActive(1)
     })
 
     it('never waits longer than the waitUntil budget allows', async () => {
@@ -748,30 +794,15 @@ describe('push utils', () => {
       expect(await outcomes).toMatchObject({ sent: 1 })
     })
 
-    it('sends when the second read fails', async () => {
-      const { db, outcomes } = await startSend([
+    it('sends at once when the notice cannot be stored', async () => {
+      mocks.holdPushNotice.mockRejectedValue(new Error('database is down'))
+
+      const { outcomes } = await startSend([
         createSubscription({ lastSeenAt: secondsAgo(1) }),
       ])
-
-      db.query.pushSubscriptions.findMany.mockRejectedValue(
-        new Error('database is down'),
-      )
-      await vi.advanceTimersByTimeAsync(20_000)
 
       expect(await outcomes).toMatchObject({ sent: 1 })
       expectSkippedActive(0)
-    })
-
-    it('sends nothing to a subscription removed in the meantime', async () => {
-      const { db, outcomes } = await startSend([
-        createSubscription({ lastSeenAt: secondsAgo(1) }),
-      ])
-
-      db.query.pushSubscriptions.findMany.mockResolvedValue([])
-      await vi.advanceTimersByTimeAsync(20_000)
-
-      expect(await outcomes).toMatchObject({ sent: 0 })
-      expect(fetchMock).not.toHaveBeenCalled()
     })
 
     it('sends to a device in use unless the caller asks to skip it', async () => {
@@ -783,6 +814,7 @@ describe('push utils', () => {
       ], {})
 
       expect(await outcomes).toMatchObject({ sent: 1 })
+      expect(mocks.holdPushNotice).not.toHaveBeenCalled()
       expectSkippedActive(0)
       expect(sentEndpoints()).toEqual([phoneEndpoint])
     })

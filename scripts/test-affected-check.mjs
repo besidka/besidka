@@ -130,6 +130,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const topModalDialogTests = [
     'tests/unit/composables/top-modal-dialog.spec.ts',
+    'tests/unit/components/ui/Message.spec.ts',
     'tests/unit/components/ui/Messages.spec.ts',
   ]
   const chatInputToolsTests = [
@@ -1656,6 +1657,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/notification-prompt.spec.ts',
     'tests/unit/utils/push.spec.ts',
     'tests/unit/utils/push-encryption.spec.ts',
+    'tests/unit/utils/push-notices.spec.ts',
     'tests/unit/service-worker/push.spec.ts',
     'tests/unit/service-worker/sw.spec.ts',
     'tests/unit/plugins/push-navigation.client.spec.ts',
@@ -3855,7 +3857,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/push\.ts|server\/utils\/push-protocol\.ts|shared\/utils\/push-presence\.ts|server\/api\/v1\/push\/.*\.ts|app\/composables\/(push-notifications|push-presence|notification-prompt|push-toggle)\.ts|app\/components\/NotificationPrompt\.client\.vue|app\/components\/ui\/Alert\.vue|app\/layouts\/chat\.vue|server\/db\/schemas\/push-subscriptions\.ts|server\/plugins\/push-subscription-sweep\.ts|app\/service-worker\/.*\.ts|app\/plugins\/push-navigation\.client\.ts|app\/components\/Sidebar\/(AuthCta|PushToggle\.client)\.vue)$/,
+        /^(server\/utils\/(push|push-notices|push-protocol)\.ts|shared\/utils\/push-presence\.ts|server\/api\/v1\/push\/.*\.ts|app\/composables\/(messages|push-notifications|push-presence|notification-prompt|push-toggle)\.ts|app\/components\/NotificationPrompt\.client\.vue|app\/components\/ui\/Alert\.vue|app\/layouts\/chat\.vue|server\/db\/schemas\/(push-subscriptions|push-notices)\.ts|server\/plugins\/push-subscription-sweep\.ts|app\/service-worker\/.*\.ts|app\/plugins\/push-navigation\.client\.ts|app\/components\/Sidebar\/(AuthCta|PushToggle\.client)\.vue)$/,
       tests: pushNotificationTests,
     },
     {
@@ -4435,7 +4437,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(composables\/top-modal-dialog\.ts|components\/ui\/Messages\.vue)$/,
+        /^app\/(composables\/top-modal-dialog\.ts|composables\/messages\.ts|types\/message\.d\.ts|components\/ui\/Messages?\.vue)$/,
       tests: topModalDialogTests,
     },
     {

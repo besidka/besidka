@@ -237,30 +237,43 @@ suspends a page without closing its connection, and a "page left" request may
 never leave the phone. So `sendPushNotificationToUser` with
 `skipActiveDevices` does this:
 
-1. It sends at once to every device whose last report is 20 seconds old or
-   older (interval plus `PUSH_PRESENCE_GRACE_MS`).
-2. For the others it waits until their next report is due, at most 20 seconds.
-   That stays inside the 30 seconds that `waitUntil` allows.
-3. It reads `last_seen_at` again. A newer value means the device is in use: no
-   push. The same value means it was locked, closed or lost its network: it
-   gets the push now.
+1. Devices whose last report is 20 seconds old or older (interval plus
+   `PUSH_PRESENCE_GRACE_MS`) get the push at once.
+2. For every other device it stores a notice in `push_notices`: the title and
+   the link of the push, nothing else.
+3. The next presence report of that device takes the notice, and the open page
+   shows it as an in-app message with an **Open chat** button. A page that
+   already shows that chat drops the notice, because the answer is on screen.
+4. When the report is due and the notice is still there, the device was
+   locked, closed or lost its network. The server deletes the notice and sends
+   the push. Each device waits only for its own report, at most 20 seconds,
+   which stays inside the 30 seconds that `waitUntil` allows.
 
-Every failure (a lost report, a failed read, an old tab without this code)
-ends in an extra or a later push, never in a missing one. The price is a delay
-of up to 20 seconds for a device that was left just before the answer ended.
+Taking a notice means deleting its row, so the page and the server never both
+show it, and one of them always does. Every failure (a lost report, a failed
+read or write) ends in an extra or a later push. The price is a delay of up to
+20 seconds for a device that was left just before the answer ended.
+
+The in-app message is not optional. A research run, and a reply that goes on
+after a tool approval, can end while the user is in another chat, and nothing
+else in the app tells them. The research card promises "You can leave, we'll
+notify you when it's ready."
 
 Rules and limits:
 
 - "In use" means visible, not focused: a window next to the editor counts, a
   minimized window, a background tab or a locked phone does not.
-- Only a push about something the open app shows by itself may skip devices.
-  The shared chat handoff, the branch push and the admin alerts go to every
+- The message stays until the user closes it or opens the chat, and it never
+  takes the focus: the user did not ask for it and may be typing. A chat has
+  one message at most.
+- The shared chat handoff, the branch push and the admin alerts go to every
   device.
 - Safari and a Dock web app on one Mac hold two subscriptions, and nothing
   links them. With one on screen, the other one still gets the push.
 - The wide event counts the left-out devices in
   `attributes.push.skippedActive`. The presence route itself is excluded from
-  the request logs (`evlog.exclude`).
+  the request logs (`evlog.exclude`), so it logs a database error on its own
+  (`push.operation: 'presence'`).
 
 ## Service worker behavior (`app/service-worker/`)
 

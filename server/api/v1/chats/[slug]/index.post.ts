@@ -5062,12 +5062,13 @@ export default defineEventHandler(async (event) => {
 
         // The service worker has to show every push it receives, even over a
         // visible window (WebKit revokes the subscription otherwise), so a
-        // device in use is left out here, before the send. The connection of
-        // this request says nothing about it: iOS suspends a page without
-        // closing it. `skipActiveDevices` therefore waits, at most 20s, for
-        // the next presence report of a device that was just in use, which
-        // stays inside the 30s waitUntil budget. See
-        // docs/push-notifications.md, "Devices in use".
+        // device in use is left out here, before the send, and its open page
+        // shows an in-app message instead. The connection of this request says
+        // nothing about it: iOS suspends a page without closing it.
+        // `skipActiveDevices` therefore waits, at most 20s, for the next
+        // presence report of a device that was just in use, which stays inside
+        // the 30s waitUntil budget. See docs/push-notifications.md, "Devices
+        // in use".
         if (
           wasPersisted
           && !persistResult.emptyAnswerFailure
