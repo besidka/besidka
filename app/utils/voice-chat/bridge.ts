@@ -1,0 +1,148 @@
+/**
+ * Turns the transcript events of a live voice session into the two things
+ * the chat needs (BES-702): a question for the chat model, and the small
+ * talk that the voice model answered itself. The signal "this needs the chat
+ * model" carries no text, so the question is what the user said since the
+ * last closed turn. No timers and no network here: the caller passes the
+ * events, so recorded calls can be replayed in tests.
+ */
+
+/** A pause this long after a reply starts a new turn of the user. */
+export const NEW_TURN_PAUSE_MS = 700
+
+export interface VoiceTranscriptDelta {
+  text: string
+  startMs: number
+  endMs: number
+}
+
+export interface VoiceLocalTurn {
+  userText: string
+  assistantText: string
+}
+
+export interface VoiceQuestion {
+  delegationId: string
+  text: string
+}
+
+interface UserSegment {
+  text: string
+  endMs: number
+  reply: string
+}
+
+function cleanTranscript(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+export function createVoiceBridge() {
+  let closedSegments: UserSegment[] = []
+  let segments: UserSegment[] = []
+  let pendingDelegation: { id: string, offsetMs: number } | null = null
+  let answeredUntilMs = -1
+
+  /**
+   * False for a word that came too late for a question already taken. It
+   * belongs to that question, so it must not start a new one.
+   */
+  function addUserDelta(delta: VoiceTranscriptDelta): boolean {
+    if (!pendingDelegation && delta.startMs <= answeredUntilMs) {
+      return false
+    }
+
+    const current = segments.at(-1)
+    const isNewTurn = !current || (
+      current.reply.trim().length > 0
+      && delta.startMs - current.endMs >= NEW_TURN_PAUSE_MS
+    )
+
+    if (isNewTurn) {
+      segments.push({ text: delta.text, endMs: delta.endMs, reply: '' })
+
+      return true
+    }
+
+    current.text += delta.text
+    current.endMs = delta.endMs
+
+    return true
+  }
+
+  function addVoiceDelta(delta: VoiceTranscriptDelta): void {
+    const current = segments.at(-1)
+
+    if (current && !pendingDelegation) {
+      current.reply += delta.text
+    }
+  }
+
+  function startDelegation(id: string, offsetMs: number): void {
+    pendingDelegation = { id, offsetMs }
+  }
+
+  /**
+   * False while words from before the signal can still arrive. The caller
+   * waits a moment for them, or a late transcript cuts the question.
+   */
+  function isQuestionComplete(): boolean {
+    const current = segments.at(-1)
+
+    return !pendingDelegation
+      || Boolean(current && current.endMs >= pendingDelegation.offsetMs)
+  }
+
+  /**
+   * Closes the pending question. The text is empty when the voice model
+   * signals again without new words, for example after a correction it has
+   * already passed on. Turns before the question are closed with it, so the
+   * spoken answer is never taken for small talk.
+   */
+  function takeQuestion(): VoiceQuestion | null {
+    if (!pendingDelegation) {
+      return null
+    }
+
+    const { id, offsetMs } = pendingDelegation
+    const text = cleanTranscript(segments.at(-1)?.text ?? '')
+
+    pendingDelegation = null
+    answeredUntilMs = offsetMs
+    closedSegments = [...closedSegments, ...segments.slice(0, -1)]
+    segments = []
+
+    return { delegationId: id, text }
+  }
+
+  /**
+   * The finished small talk, oldest first. The last turn stays open until
+   * `isFinal`, because the user or the voice may still add to it.
+   */
+  function takeLocalTurns(isFinal: boolean = false): VoiceLocalTurn[] {
+    const closedCount = isFinal
+      ? segments.length
+      : Math.max(0, segments.length - 1)
+    const finished = [...closedSegments, ...segments.slice(0, closedCount)]
+
+    closedSegments = []
+    segments = segments.slice(closedCount)
+
+    return finished.flatMap((segment) => {
+      const userText = cleanTranscript(segment.text)
+      const assistantText = cleanTranscript(segment.reply)
+
+      return userText && assistantText ? [{ userText, assistantText }] : []
+    })
+  }
+
+  return {
+    addUserDelta,
+    addVoiceDelta,
+    startDelegation,
+    isQuestionComplete,
+    takeQuestion,
+    takeLocalTurns,
+  }
+}
+
+export type VoiceBridge = ReturnType<typeof createVoiceBridge>

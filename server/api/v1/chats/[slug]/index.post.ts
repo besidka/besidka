@@ -423,6 +423,10 @@ import {
 } from '~~/server/utils/skills/runtime/persist'
 import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
 import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
+import {
+  resolveSendVoiceCall,
+  SPOKEN_REPLY_INSTRUCTION,
+} from '~~/server/utils/voice-chat/send'
 import { SKILL_SCRIPTS_GATE_TOOL_NAME } from '#shared/utils/skills/scripts'
 import {
   buildSkillScriptsInstruction,
@@ -711,6 +715,7 @@ const chatSendBodySchema = z.object({
   timeZone: requestTimeZoneSchema,
   messages: z.array(incomingUserMessageSchema).length(1),
   voiceInput: messageVoiceInputListSchema.optional(),
+  voiceCallId: z.string().min(1).max(64).optional(),
 })
 
 type ChatSendBody = z.infer<typeof chatSendBodySchema>
@@ -821,6 +826,7 @@ export default defineEventHandler(async (event) => {
             reasoning: true,
             usage: true,
             createdAt: true,
+            voiceCallId: true,
           },
           // Persistence order is load-bearing: previousMessages is the model
           // context AND the basis for detecting whether a re-sent user message
@@ -1700,6 +1706,24 @@ export default defineEventHandler(async (event) => {
     await expirePendingToolApprovals(chat.id, logger)
   }
 
+  const voiceCall = isResume
+    ? null
+    : await resolveSendVoiceCall({
+      db,
+      userId,
+      chatId: chat.id,
+      voiceCallId: sendBody.voiceCallId,
+      logger,
+    })
+  const isSpokenReply = voiceCall !== null || (
+    isResume && Boolean(chat.messages.findLast((message) => {
+      return message.role === 'user'
+    })?.voiceCallId)
+  )
+  const spokenReplyInstruction = isSpokenReply
+    ? SPOKEN_REPLY_INSTRUCTION
+    : null
+
   if (!isResume && newMessage.role === 'user') {
     await persistUserMessage({
       db,
@@ -1719,6 +1743,7 @@ export default defineEventHandler(async (event) => {
       tools: requestedTools,
       reasoning: reasoningLevel,
       voiceInput: 'voiceInput' in body.data ? body.data.voiceInput : undefined,
+      voiceCallId: voiceCall?.id,
     })
   }
 
@@ -2738,6 +2763,7 @@ export default defineEventHandler(async (event) => {
     canCreateDocuments,
     skillsInstructionBlock,
     codeExecutionInputNames: codeExecutionSession?.uploadedFileNames,
+    spokenReplyInstruction,
     currentDateInstruction,
   })
   const baseInstructions = [chatInstructions, artifactContextBlock]
@@ -4194,6 +4220,7 @@ export default defineEventHandler(async (event) => {
                 codeExecutionSession?.uploadedFileNames,
               canSaveRunCodeFiles: runCodeSaveBridge !== null,
               imageRequestInstruction,
+              spokenReplyInstruction,
               currentDateInstruction,
             }),
             reasoning: reasoningEffort,
@@ -4594,6 +4621,7 @@ export default defineEventHandler(async (event) => {
               connectorsInstructionBlock,
               googleToolsWithheldReason,
               expiredGoogleClients,
+              spokenReplyInstruction,
               currentDateInstruction,
             }),
             reasoning: capContinuationReasoningEffort(reasoningEffort),

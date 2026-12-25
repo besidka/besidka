@@ -42,6 +42,9 @@ function createMockUIMessageStream(messageId: string) {
 const mocks = vi.hoisted(() => ({
   convertFilesForAICalls: [] as unknown[][],
   streamTextCalls: [] as unknown[],
+  resolveSendVoiceCall: vi.fn(async (input: { voiceCallId?: string }) => {
+    return input.voiceCallId === 'open-call' ? { id: 'open-call' } : null
+  }),
   markProjectsMemoryStale: vi.fn(async () => undefined),
   loggerSet: vi.fn(),
 }))
@@ -160,6 +163,14 @@ vi.mock('~~/server/utils/files/assistant-files', () => ({
   isPersistedOversizedResponseFailureText: vi.fn(() => false),
   stripUndeliveredInlineDataParts: vi.fn(parts => parts),
 }))
+
+vi.mock('~~/server/utils/voice-chat/send', async (importActual) => {
+  const actual = await importActual<
+    typeof import('~~/server/utils/voice-chat/send')
+  >()
+
+  return { ...actual, resolveSendVoiceCall: mocks.resolveSendVoiceCall }
+})
 
 vi.mock('~~/server/utils/projects/memory', () => ({
   markProjectsMemoryStale: mocks.markProjectsMemoryStale,
@@ -559,5 +570,56 @@ describe('chat project instructions', () => {
         },
       })
     })
+  })
+  describe('a question of a voice call', () => {
+    async function sendByVoice(voiceCallId?: string) {
+      const handler = await getHandler()
+      const created = createDb({
+        id: 'chat-1',
+        projectId: null,
+        project: null,
+        messages: [],
+      })
+
+      vi.stubGlobal('useDb', () => created.db)
+
+      const response = await handler({
+        params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+        body: {
+          model: 'gpt-5-mini',
+          tools: [],
+          reasoning: 'off',
+          messages: [createMessage('Hello')],
+          voiceCallId,
+        },
+      } as any)
+
+      await response.ready
+
+      return {
+        instructions: (mocks.streamTextCalls[0] as { instructions: string })
+          .instructions,
+        userMessage: created.insertValues.mock.calls
+          .map(([values]) => values)
+          .find(values => values.role === 'user'),
+      }
+    }
+
+    it('stores the call and asks for a spoken reply', async () => {
+      const { instructions, userMessage } = await sendByVoice('open-call')
+
+      expect(instructions).toContain('a voice reads your reply')
+      expect(userMessage).toMatchObject({ voiceCallId: 'open-call' })
+    })
+
+    it.each([undefined, 'closed-call'])(
+      'answers as usual without an open call (%s)',
+      async (voiceCallId) => {
+        const { instructions, userMessage } = await sendByVoice(voiceCallId)
+
+        expect(instructions).not.toContain('a voice reads your reply')
+        expect(userMessage).not.toHaveProperty('voiceCallId')
+      },
+    )
   })
 })
