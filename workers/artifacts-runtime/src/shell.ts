@@ -74,7 +74,7 @@ a {
   min-width: 8rem;
   overflow-wrap: anywhere;
 }
-.besidka-markdown tr:has(> :nth-child(3)) > .besidka-long-cell {
+.besidka-markdown tr:has(> :nth-child(4)) > .besidka-long-cell {
   min-width: 11rem;
 }
 .besidka-markdown img,

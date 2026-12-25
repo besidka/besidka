@@ -23,6 +23,12 @@ const NARROW_TABLE = [
   '| Denon | A cell with a longer description of the model |',
 ].join('\n')
 
+const THREE_COLUMN_TABLE = [
+  '| Step | What to do | Why it matters |',
+  '| --- | --- | --- |',
+  '| One | Clean the stylus with a soft brush | Dust makes the sound dull |',
+].join('\n')
+
 const REACT_TABLE = `
 export default function Report() {
   return (
@@ -47,6 +53,7 @@ async function render(
   page: Page,
   kind: 'markdown' | 'react',
   content: string,
+  frameWidth = 358,
 ): Promise<FrameLocator> {
   await page.goto('/')
   await page.waitForFunction(() => {
@@ -58,9 +65,9 @@ async function render(
   await page.waitForFunction(() => {
     return (window as any).harness.state.ready === true
   })
-  await page.locator(FRAME_SELECTOR).evaluate((frame) => {
-    (frame as HTMLElement).style.width = '358px'
-  })
+  await page.locator(FRAME_SELECTOR).evaluate((frame, width) => {
+    (frame as HTMLElement).style.width = `${width}px`
+  }, frameWidth)
   await page.evaluate((payload) => {
     (window as any).harness.sendResult(payload)
   }, { title: 'Table', kind, content })
@@ -109,6 +116,13 @@ test('a wide markdown table scrolls and keeps its words whole', async ({
 
 test('a markdown table with two columns fits a phone', async ({ page }) => {
   const frame = await render(page, 'markdown', NARROW_TABLE)
+
+  await expect(frame.getByRole('table')).toBeVisible()
+  expect(await overflow(frame, '.besidka-table')).toBeLessThanOrEqual(0)
+})
+
+test('a table with three columns fits the desktop panel', async ({ page }) => {
+  const frame = await render(page, 'markdown', THREE_COLUMN_TABLE, 421)
 
   await expect(frame.getByRole('table')).toBeVisible()
   expect(await overflow(frame, '.besidka-table')).toBeLessThanOrEqual(0)

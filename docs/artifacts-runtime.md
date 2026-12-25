@@ -122,8 +122,8 @@ never had the rule.
 The Markdown renderer also wraps each outermost table in
 `<div class="besidka-table">`, which scrolls sideways without moving the page,
 and marks every cell with more than 24 characters as `besidka-long-cell`.
-These cells get a minimum width (8rem, or 11rem in a row of three or more
-cells, so that a table with two columns still fits a phone) and keep
+These cells get a minimum width (8rem, or 11rem in a row of four or more
+cells, so that a small table still fits a phone or the panel) and keep
 `overflow-wrap: anywhere`, so a long URL breaks instead of stretching its
 column. In HTML and React artifacts the instruction sheet tells the model to
 put a table in an `overflow-x-auto` element.
