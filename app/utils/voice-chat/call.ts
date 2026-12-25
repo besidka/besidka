@@ -7,6 +7,7 @@ import type {
 import {
   createVoiceBridge,
   isInterruption,
+  isSpokenAnswer,
   NEW_TURN_PAUSE_MS,
 } from '~/utils/voice-chat/bridge'
 import { createSpeechText } from '~/utils/voice-chat/speech-text'
@@ -23,6 +24,9 @@ const VOICE_QUIET_MS = 1_200
 
 /** An answer longer than this is read on the screen, not listened to. */
 const MAX_SPOKEN_CHARACTERS = 1_500
+
+/** Enough of the latest answers to tell them from small talk. */
+const MAX_REMEMBERED_CHARACTERS = 3 * MAX_SPOKEN_CHARACTERS
 
 const NOTICE = {
   approval: 'The answer needs the user\'s permission for a tool. Tell the user '
@@ -90,6 +94,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
   let isAsking = false
   let waitingQuestions = 0
   let unsavedTurns: VoiceLocalTurn[] = []
+  let spokenText = ''
   let isVoiceActive = false
   let isVoiceDue = false
   let interruption = { text: '', endMs: 0 }
@@ -156,6 +161,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       }
 
       running.spokenLength += piece.length
+      spokenText = `${spokenText} ${piece}`.slice(-MAX_REMEMBERED_CHARACTERS)
       speak(running.question.id, piece)
 
       if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
@@ -165,7 +171,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
   }
 
   async function saveSmallTalk(isFinal: boolean = false): Promise<void> {
-    const turns = [...unsavedTurns, ...bridge.takeLocalTurns(isFinal)]
+    const newTurns = bridge.takeLocalTurns(isFinal).filter((turn) => {
+      return !isSpokenAnswer(turn.assistantText, spokenText)
+    })
+    const turns = [...unsavedTurns, ...newTurns]
 
     unsavedTurns = []
 
