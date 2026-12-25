@@ -143,9 +143,10 @@ describe('Gemini Live transport', () => {
   })
 
   it('closes the old call when the user asks something newer', async () => {
-    const { transport, channel, call } = await connected()
+    const { transport, channel, call, user } = await connected()
 
     call('c1')
+    user('Something else')
     call('c2')
     transport.speak('c1', 'Too late.')
 
@@ -160,6 +161,109 @@ describe('Gemini Live transport', () => {
     transport.speak('c2', 'New.')
 
     expect(channel.sent.at(-1)).toEqual(answerResult('c2', 'New.'))
+  })
+
+  it('closes a stopped call, so that the next question is passed on', async () => {
+    const { transport, channel, call, user, list } = await connected()
+
+    user('What is new?')
+    call('c1')
+    transport.dropSpeech('c1')
+
+    expect(channel.sent).toMatchObject([{
+      event_type: 'function_result',
+      call_id: 'c1',
+      result: { note: expect.stringContaining('The user pressed Stop') },
+    }])
+
+    call('c2')
+
+    expect(channel.sent).toMatchObject([{ call_id: 'c1' }, {
+      event_type: 'function_result',
+      call_id: 'c2',
+      result: { note: expect.stringContaining('The user pressed Stop') },
+    }])
+    expect(list('question')).toHaveLength(1)
+
+    user('And the weather?')
+    call('c3', 'What is the weather?')
+    transport.speak('c3', 'Sunny.')
+
+    expect(list('question')).toHaveLength(2)
+    expect(channel.sent.at(-1)).toEqual(answerResult('c3', 'Sunny.'))
+  })
+
+  it('keeps a stopped question stopped when Gemini prints the call', async () => {
+    const { transport, user, call, voice, list } = await connected()
+
+    user('What is new?')
+    call('c1')
+    transport.dropSpeech('c1')
+    voice('<function_call>ask_besidka')
+
+    expect(list('question')).toHaveLength(1)
+  })
+
+  it('goes on with the answer when Gemini repeats the call', async () => {
+    const { transport, channel, call, status, user } = await connected()
+
+    user('What is new?')
+    call('c1')
+    transport.speak('c1', 'One.')
+    status('in_progress')
+    transport.speak('c1', 'Two.')
+    transport.speak('c1', 'Three.')
+    call('c2')
+    transport.speak('c2', 'Four.')
+    status('idle')
+    status('in_progress')
+    status('idle')
+
+    expect(channel.sent).toEqual([
+      answerResult('c1', 'One.'),
+      answerResult('c2', 'Two.'),
+      textTurn('[ANSWER] Three. Four.'),
+    ])
+  })
+
+  it('does not close a newer call when an older answer is dropped', async () => {
+    const { transport, channel, call, status, user } = await connected()
+
+    call('c1')
+    transport.speak('c1', 'One.')
+    status('idle')
+    user('Wait, something else')
+    call('c2')
+    transport.dropSpeech('c1')
+
+    expect(channel.sent).toEqual([answerResult('c1', 'One.')])
+
+    transport.speak('c2', 'New.')
+
+    expect(channel.sent.at(-1)).toEqual(answerResult('c2', 'New.'))
+  })
+
+  it('reads and answers on the channel that Google opens', async () => {
+    const { transport, channel, events, list } = await connected()
+    const serverChannel = FakePeer.last.openServerChannel()
+
+    serverChannel.receive({
+      event_type: 'function_call',
+      call_id: 'c1',
+      name: 'ask_besidka',
+      arguments: { question: 'What is new?' },
+    })
+    transport.speak('c1', 'One.')
+
+    expect(list('question')).toHaveLength(1)
+    expect(serverChannel.sent).toEqual([answerResult('c1', 'One.')])
+    expect(channel.sent).toEqual([])
+
+    channel.close()
+    expect(list('closed')).toEqual([])
+
+    serverChannel.close()
+    expect(events.at(-1)).toEqual({ type: 'closed', isLost: true })
   })
 
   it('goes on after a single word and stops after more', async () => {
@@ -192,7 +296,7 @@ describe('Gemini Live transport', () => {
     call('c1')
     transport.speak('c1', 'One.')
     transport.speak('c1', 'Two.')
-    transport.dropSpeech()
+    transport.dropSpeech('c1')
     status('in_progress')
     status('idle')
 
@@ -241,7 +345,7 @@ describe('Gemini Live transport', () => {
     await vi.advanceTimersByTimeAsync(130_000)
     expect(list('standby')).toHaveLength(1)
 
-    transport.dropSpeech()
+    transport.dropSpeech('c1')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(list('standby')).toHaveLength(2)
   })

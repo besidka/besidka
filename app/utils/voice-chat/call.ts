@@ -332,7 +332,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     if (isInterruption(interruption.text)) {
       answer.isMutedByUser = true
       isVoiceDue = false
-      transport?.dropSpeech()
+      transport?.dropSpeech(answer.question.id)
     }
   }
 
@@ -566,9 +566,12 @@ export function createVoiceCall(options: VoiceCallOptions) {
     end,
     /** The user stopped the reply on the screen: nothing more is spoken. */
     dropReply() {
+      if (answer) {
+        transport?.dropSpeech(answer.question.id)
+      }
+
       answer = null
       isVoiceDue = false
-      transport?.dropSpeech()
       closeSpokenAnswer()
 
       if (state === 'thinking') {

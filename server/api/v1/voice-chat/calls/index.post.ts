@@ -157,6 +157,7 @@ export default defineEventHandler(async (
     recipient: { providerId: model.provider, modelId: model.id },
     gatewaySafeguardsSent: false,
     site: 'voice-chat',
+    isVoiceChat: true,
     logger,
   })
 

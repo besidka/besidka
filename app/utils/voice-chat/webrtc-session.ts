@@ -64,9 +64,8 @@ export function createWebRtcSession(
 ): WebRtcSession {
   const { microphone, speaker, onEvent } = options
   const peer = new RTCPeerConnection()
-  const channel = peer.createDataChannel(options.channelLabel)
-
-  channel.binaryType = 'arraybuffer'
+  /** Ours, and with Google also one that the server opens. */
+  const channels: RTCDataChannel[] = []
 
   let isReady = false
   let isClosing = false
@@ -101,12 +100,17 @@ export function createWebRtcSession(
     onEvent({ type: 'ready' })
   }
 
+  /** The newest one: Google's own client also writes to that one. */
+  function findOpenChannel(): RTCDataChannel | undefined {
+    return channels.findLast(channel => channel.readyState === 'open')
+  }
+
   function send(event: Record<string, unknown>): void {
-    if (!isReady || isClosed || channel.readyState !== 'open') {
+    if (!isReady || isClosed) {
       return
     }
 
-    channel.send(JSON.stringify(event))
+    findOpenChannel()?.send(JSON.stringify(event))
   }
 
   function onMessage(message: MessageEvent): void {
@@ -120,6 +124,27 @@ export function createWebRtcSession(
 
     if (event && typeof event === 'object') {
       options.onServerEvent(event as Record<string, unknown>)
+    }
+  }
+
+  function onChannelClose(): void {
+    const isInUse = channels.some((channel) => {
+      return ['connecting', 'open'].includes(channel.readyState)
+    })
+
+    if (!isInUse) {
+      release()
+    }
+  }
+
+  function addChannel(channel: RTCDataChannel): void {
+    channel.binaryType = 'arraybuffer'
+    channels.push(channel)
+    channel.addEventListener('message', onMessage)
+    channel.addEventListener('close', onChannelClose)
+
+    if (options.isReadyWhenOpen) {
+      channel.addEventListener('open', markReady)
     }
   }
 
@@ -146,14 +171,10 @@ export function createWebRtcSession(
   }
 
   speaker.muted = false
-  channel.addEventListener('message', onMessage)
-  channel.addEventListener('close', release)
+  addChannel(peer.createDataChannel(options.channelLabel))
+  peer.addEventListener('datachannel', event => addChannel(event.channel))
   peer.addEventListener('connectionstatechange', onConnectionStateChange)
   peer.addEventListener('track', onTrack)
-
-  if (options.isReadyWhenOpen) {
-    channel.addEventListener('open', markReady)
-  }
 
   for (const track of microphone.getAudioTracks()) {
     peer.addTrack(track, microphone)
@@ -212,7 +233,7 @@ export function createWebRtcSession(
     isClosing = true
     speaker.muted = true
 
-    if (!isReady || channel.readyState !== 'open') {
+    if (!isReady || !findOpenChannel()) {
       release()
 
       return

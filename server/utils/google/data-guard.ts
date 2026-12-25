@@ -224,6 +224,36 @@ export function googleSafeguardGatewayErrorOverride(input: {
 }
 
 /**
+ * The same 403 for the provider of a live voice chat. Another chat model
+ * would not help: the voice chat model or its key has to change.
+ */
+export function createVoiceChatRecipientError(
+  decision: GoogleDataGuardDecision,
+  continuation = false,
+) {
+  const canConfirmPaidTier = decision.unmetConditions
+    .includes('gemini-paid-tier-confirmed')
+  const fix = canConfirmPaidTier
+    ? 'Confirm the paid tier on your Gemini key in Profile → API Keys, or '
+    + 'pick another voice chat model in Preferences.'
+    : 'Pick another voice chat model in Preferences, or start a new chat.'
+
+  return createError({
+    message: 'This voice chat model cannot be used in a chat with Google data.',
+    status: 403,
+    code: GOOGLE_DATA_RECIPIENT_REFUSED_CODE,
+    why: decision.message,
+    fix: continuation
+      ? 'End the voice chat and answer again on the screen.'
+      : fix,
+    data: {
+      reason: GOOGLE_DATA_RECIPIENT_REFUSED_CODE,
+      recipient: decision.recipientId,
+    },
+  })
+}
+
+/**
  * Sharing a chat that holds Google data needs the owner's explicit opt-in in
  * the share request, naming the Google content (pre-check row 2, APIs Terms
  * §5(c)).
@@ -254,6 +284,8 @@ export async function assertGoogleDataRecipient(input: {
   gatewaySafeguardsSent: boolean
   site: string
   continuation?: boolean
+  /** The recipient is the voice provider, not the chat model. */
+  isVoiceChat?: boolean
   logger?: LoggerLike
 }): Promise<void> {
   if (!input.holdsGoogleData) {
@@ -265,7 +297,9 @@ export async function assertGoogleDataRecipient(input: {
   recordGuardDecision(decision, input.site, input.logger)
 
   if (!decision.allowed) {
-    throw createGoogleDataRecipientError(decision, input.continuation)
+    throw input.isVoiceChat
+      ? createVoiceChatRecipientError(decision, input.continuation)
+      : createGoogleDataRecipientError(decision, input.continuation)
   }
 }
 

@@ -22,6 +22,14 @@ const VOICE_PULSE_MS = 500
 /** Gemini sometimes prints the function call as text and never makes it. */
 const PRINTED_CALL = '<function_call'
 
+/**
+ * Gemini takes a silent end for an error and tries again. Of the texts that
+ * were tried in live talks this one came closest to a short "OK".
+ */
+const STOPPED_NOTE = 'Done. The user pressed Stop, so this request is '
+  + 'finished and needs no answer. Confirm with one word in the language of '
+  + 'the user, such as OK, and wait for the next question.'
+
 interface SpokenPart {
   isNote: boolean
   text: string
@@ -130,6 +138,8 @@ export function createGoogleLiveTransport(
   let reading: ReadingPart | null = null
   let isTurnRunning = false
   let isAnswerDropped = false
+  /** The user started to speak after the last question. */
+  let hasNewWords = false
   let isStandby = false
   let printedCallCount = 0
   let userStartMs = 0
@@ -302,10 +312,19 @@ export function createGoogleLiveTransport(
     reading = null
   }
 
+  /** Gemini sometimes asks the same question twice. */
+  function isRepeated(): boolean {
+    return questionId !== null && !hasNewWords
+  }
+
   function askChatModel(id: string, text: string): void {
+    if (!isRepeated()) {
+      parts = []
+      reading = null
+    }
+
     questionId = id
-    parts = []
-    reading = null
+    hasNewWords = false
     isAnswerDropped = false
     watchSilence()
     options.onEvent({ type: 'question', id, offsetMs: userEndMs, text })
@@ -318,8 +337,19 @@ export function createGoogleLiveTransport(
       return
     }
 
-    sendCallResult({ note: 'The user has asked something newer.' })
+    sendCallResult({
+      note: isRepeated()
+        ? 'This request goes on in your newest function call.'
+        : 'The user has asked something newer.',
+    })
     openCall = { id, name: readString(event.name) }
+
+    if (isAnswerDropped && isRepeated()) {
+      sendCallResult({ note: STOPPED_NOTE })
+
+      return
+    }
+
     askChatModel(id, readString(readRecord(event.arguments).question))
   }
 
@@ -353,6 +383,10 @@ export function createGoogleLiveTransport(
     }
 
     if (text.includes(PRINTED_CALL)) {
+      if (isAnswerDropped && isRepeated()) {
+        return
+      }
+
       printedCallCount += 1
       askChatModel(`printed_${printedCallCount}`, '')
 
@@ -392,6 +426,7 @@ export function createGoogleLiveTransport(
         )
 
         if (event.source === 'user') {
+          hasNewWords = true
           userStartMs = readClock()
         } else {
           stopVoicePulse()
@@ -458,10 +493,23 @@ export function createGoogleLiveTransport(
      * model again when it needs more.
      */
     inform() {},
-    dropSpeech() {
+    /**
+     * Gemini waits for the result of an open call and passes on no other
+     * question until then, so a stopped question gets a result too.
+     */
+    dropSpeech(id) {
+      if (id !== questionId) {
+        return
+      }
+
       parts = []
       reading = null
       isAnswerDropped = true
+
+      if (openCall) {
+        hasNewWords = false
+        sendCallResult({ note: STOPPED_NOTE })
+      }
     },
     setMuted: session.setMicrophoneMuted,
     close: () => session.close({ event_type: 'interaction.complete' }),

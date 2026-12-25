@@ -13,6 +13,7 @@ import VoiceChat from '~/components/Settings/VoiceChat.vue'
 enableAutoUnmount(afterEach)
 
 const keyProviders = ref<string[]>(['openai'])
+const areKeysLoading = ref<boolean>(false)
 const settings = ref<VoiceChatSettings>(resolveVoiceChatSettings(null))
 const language = ref<string | null>(null)
 const setVoiceChat = vi.fn(async (patch) => {
@@ -30,7 +31,9 @@ mockNuxtImport('useUserSetting', () => {
 })
 mockNuxtImport('useUserKeys', () => {
   return () => ({
-    savedKeyProviderIds: computed(() => keyProviders.value),
+    savedKeyProviderIds: computed(() => {
+      return areKeysLoading.value ? null : keyProviders.value
+    }),
   })
 })
 mockNuxtImport('useVoiceCall', () => {
@@ -66,6 +69,7 @@ function readVoice(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
 describe('Settings VoiceChat', () => {
   beforeEach(() => {
     keyProviders.value = ['openai']
+    areKeysLoading.value = false
     settings.value = resolveVoiceChatSettings(null)
     language.value = null
     played.length = 0
@@ -148,6 +152,15 @@ describe('Settings VoiceChat', () => {
     expect(readVoice(wrapper)).toBe('kore')
     expect(wrapper.text()).toContain('about $0.03 to $0.08 a minute')
     expect(wrapper.text()).toContain('Google may use your voice')
+  })
+
+  it('names no missing key while the keys load', async () => {
+    areKeysLoading.value = true
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.text()).toContain('(Google)')
+    expect(wrapper.text()).not.toContain('needs a key')
   })
 
   it('names the key that the picked model needs', async () => {

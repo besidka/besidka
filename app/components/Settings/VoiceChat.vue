@@ -61,9 +61,7 @@
         :value="option.id"
         :disabled="!hasKey(option) && option.id !== shownModel.id"
       >
-        {{ option.name }} ({{ hasKey(option)
-          ? option.providerName
-          : `needs a key from ${option.providerName}` }})
+        {{ option.name }} ({{ describeProvider(option) }})
       </option>
     </select>
     <div class="flex items-center gap-3">
@@ -212,6 +210,12 @@ const neededProviderNames = computed<string>(() => {
 
 function hasKey(option: VoiceChatModel): boolean {
   return savedKeyProviderIds.value?.includes(option.provider) ?? false
+}
+
+function describeProvider(option: VoiceChatModel): string {
+  return savedKeyProviderIds.value === null || hasKey(option)
+    ? option.providerName
+    : `needs a key from ${option.providerName}`
 }
 
 const voices = computed<VoiceChatVoice[]>(() => {

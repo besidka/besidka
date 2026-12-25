@@ -37,8 +37,8 @@ export interface VoiceTransport {
   speak: (questionId: string, text: string) => void
   /** Asks the voice to tell the user something in its own words. */
   announce: (questionId: string, instruction: string) => void
-  /** Forgets the texts that the voice has not started yet. */
-  dropSpeech: () => void
+  /** Forgets the texts of this answer that the voice has not started yet. */
+  dropSpeech: (questionId: string) => void
   /** Gives a fact that the voice may use later but does not say now. */
   inform: (questionId: string | null, text: string) => void
   setMuted: (isMuted: boolean) => void
