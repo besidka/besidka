@@ -49,6 +49,18 @@ export function listUnreadText(text: string, spokenLength: number): string {
   return lastEnd ? text.slice(lastEnd.index + lastEnd[0].length) : text
 }
 
+/**
+ * A filler closes the function call before there is an answer. With the note
+ * alone Gemini at times answered the question by itself.
+ */
+function toCallResult(part: SpokenPart): Record<string, string> {
+  if (part.isFiller) {
+    return { answer: 'not ready yet', note: part.text }
+  }
+
+  return part.isNote ? { note: part.text } : { answer: part.text }
+}
+
 function readString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
@@ -253,7 +265,7 @@ export function createGoogleLiveTransport(
     reading = { ...part, spokenLength: 0, isInterrupted: false }
 
     if (openCall) {
-      sendCallResult(part.isNote ? { note: part.text } : { answer: part.text })
+      sendCallResult(toCallResult(part))
 
       return
     }

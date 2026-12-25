@@ -34,6 +34,9 @@ const MAX_SPOKEN_CHARACTERS = 1_500
 /** Enough of the latest answers to tell them from small talk. */
 const MAX_REMEMBERED_CHARACTERS = 3 * MAX_SPOKEN_CHARACTERS
 
+/** Words that start later than this after the answer are no interruption. */
+const INTERRUPTION_WINDOW_MS = 2_000
+
 /** The latest words of the voice, to tell the answer from a filler. */
 const COMPARED_VOICE_CHARACTERS = 60
 
@@ -96,6 +99,7 @@ interface RunningAnswer {
   spokenText: string
   /** The voice was in the answer when it last spoke, not in a filler. */
   isHeard: boolean
+  heardUntilMs: number
   isMutedByUser: boolean
   hasNamedApproval: boolean
   isWaitingForApproval: boolean
@@ -315,6 +319,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       spokenLength: 0,
       spokenText: '',
       isHeard: false,
+      heardUntilMs: 0,
       isMutedByUser: false,
       hasNamedApproval: false,
       isWaitingForApproval: false,
@@ -390,6 +395,11 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     const isSameTurn = delta.startMs - interruption.endMs < NEW_TURN_PAUSE_MS
+    const isLate = delta.startMs - answer.heardUntilMs > INTERRUPTION_WINDOW_MS
+
+    if (isLate && !(isSameTurn && interruption.text)) {
+      return
+    }
 
     interruption = {
       text: isSameTurn ? interruption.text + delta.text : delta.text,
@@ -432,7 +442,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     return isFilling ? 'filler' : 'talk'
   }
 
-  function onVoiceText(kind: VoiceTextKind): void {
+  function onVoiceText(kind: VoiceTextKind, endMs: number): void {
     clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
@@ -440,6 +450,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
     if (kind === 'answer' && answer && answer.spokenLength > 0) {
       answer.isHeard = true
+      answer.heardUntilMs = endMs
     }
 
     setState('speaking')
@@ -506,7 +517,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
           bridge.addVoiceDelta(event.delta)
         }
 
-        onVoiceText(kind)
+        onVoiceText(kind, event.delta.endMs)
 
         return
       }

@@ -533,6 +533,23 @@ describe('voice call', () => {
       expect(log).toHaveLength(2)
     })
 
+    it('counts a lead-in from before the question came', async () => {
+      const { fillers, user, voice, signal } = setup()
+
+      user('What is new in the world')
+      await vi.advanceTimersByTimeAsync(100)
+      voice('Let me check.')
+      await vi.advanceTimersByTimeAsync(200)
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(4_000)
+
+      expect(fillers).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(6_000)
+
+      expect(fillers).toEqual([['q1', expect.stringContaining('progress')]])
+    })
+
     it('leaves out the lead-in when the voice said one itself', async () => {
       const { fillers, voice } = await asked()
 
@@ -572,12 +589,21 @@ describe('voice call', () => {
       expect(fillers[2]![1]).toContain('web pages found: 20')
     })
 
-    it('names the time when there is nothing to count', async () => {
-      const { fillers } = await asked()
+    it('asks for no number when there is nothing to count', async () => {
+      const { fillers, reply } = await asked()
 
       await vi.advanceTimersByTimeAsync(9_500)
 
       expect(fillers.at(-1)![1]).toContain('has waited 9 seconds')
+      expect(fillers.at(-1)![1]).toContain('without any number')
+
+      reply.progress = {
+        step: 'searching the web',
+        facts: ['web pages found: 8'],
+      }
+      await vi.advanceTimersByTimeAsync(9_500)
+
+      expect(fillers.at(-1)![1]).not.toContain('without any number')
     })
 
     it('speaks half as often in a very long wait', async () => {
@@ -693,13 +719,43 @@ describe('voice call', () => {
       expect(log).toContain('speak q1: The answer is forty two.')
     })
 
+    it('keeps it when the user speaks in the silence after a sentence',
+      async () => {
+        const { call, log } = await asked()
+        const hear = (
+          type: 'user-text' | 'voice-text',
+          text: string,
+          startMs: number,
+        ) => {
+          call.onTransportEvent({
+            type,
+            delta: { text, startMs, endMs: startMs + 1_000 },
+          })
+        }
+
+        call.updateReply('I will search the web for that.\n\n')
+        hear('voice-text', 'I will search the web for that.', 3_000)
+        hear('user-text', 'Okay, ', 7_000)
+        hear('user-text', 'I am waiting', 8_000)
+        expect(log).not.toContain('drop')
+
+        call.updateReply(
+          'I will search the web for that.\n\nThe answer is forty two.\n',
+        )
+        hear('voice-text', 'The answer is forty two.', 12_000)
+        hear('user-text', 'Stop, ', 14_500)
+        hear('user-text', 'that is enough', 15_600)
+        expect(log).toContain('drop')
+      },
+    )
+
     it('takes the word of the transport for what is spoken', async () => {
       const { call, user, log } = await asked()
       const hear = (kind: 'filler' | 'talk' | 'answer') => {
         call.onTransportEvent({
           type: 'voice-text',
           kind,
-          delta: { text: 'The answer is forty two.', startMs: 0, endMs: 1 },
+          delta: { text: 'The answer is forty two.', startMs: 9_000, endMs: 9_900 },
         })
       }
 
