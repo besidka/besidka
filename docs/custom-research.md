@@ -220,6 +220,12 @@ owner of the chat.
 - Each format also needs the flag of its own feature: `documents` with
   `documents.docx` or `documents.pdf`, or `artifacts`.
 
+## MCP
+
+An app connected over MCP can list the runs, read the state of one and cancel
+it (`research.mcp`, `docs/mcp-server.md`, "Research jobs"). It cannot start a
+run or ask for the report: both spend the user's keys.
+
 ## Estimate
 
 `estimateResearchCost()` gives a low and a high price before the start: the

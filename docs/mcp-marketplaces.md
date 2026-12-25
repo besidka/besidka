@@ -282,13 +282,13 @@ Example prompts:
 ### Tools and scopes
 
 Four public tools need no token: `list_models`, `list_providers`,
-`get_key_guide`, `get_page`. The 63 private tools need these scopes; the
+`get_key_guide`, `get_page`. The 70 private tools need these scopes; the
 consent page lets the user approve each scope separately.
 
 | Scope | Tools |
 | --- | --- |
-| `chats:read` | `list_chats`, `get_chat`, `list_shared_chats`, `get_debug_info`, `get_chat_cost`, `get_usage_stats` |
-| `chats:write` | `update_chat`, `move_chats_to_project`, `revoke_chat_shares`, `branch_chat` |
+| `chats:read` | `list_chats`, `get_chat`, `list_shared_chats`, `get_debug_info`, `get_chat_cost`, `get_usage_stats`, `list_research_jobs`, `get_research_job` |
+| `chats:write` | `update_chat`, `move_chats_to_project`, `revoke_chat_shares`, `branch_chat`, `cancel_research_job` |
 | `projects:read` | `list_projects`, `get_project`, `read_project_knowledge_item` |
 | `projects:write` | `create_project`, `update_project_instructions`, `add_project_note`, `add_project_text`, `update_project`, `update_project_knowledge_item` |
 | `memory:read` | `list_memory` |

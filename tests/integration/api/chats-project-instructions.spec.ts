@@ -42,6 +42,9 @@ function createMockUIMessageStream(messageId: string) {
 const mocks = vi.hoisted(() => ({
   convertFilesForAICalls: [] as unknown[][],
   streamTextCalls: [] as unknown[],
+  resolveSendVoiceCall: vi.fn(async (input: { voiceCallId?: string }) => {
+    return input.voiceCallId === 'open-call' ? { id: 'open-call' } : null
+  }),
   markProjectsMemoryStale: vi.fn(async () => undefined),
   loggerSet: vi.fn(),
 }))
@@ -111,7 +114,11 @@ vi.mock('ai', async (importOriginal) => {
       return createMockUIMessageStream(options.generateMessageId())
     }),
     smoothStream: vi.fn(() => undefined),
-    convertToModelMessages: vi.fn(async messages => messages),
+    convertToModelMessages: vi.fn(async (messages) => {
+      return messages.map((message: { role: string, parts: unknown }) => {
+        return { role: message.role, content: message.parts }
+      })
+    }),
   }
 })
 
@@ -160,6 +167,14 @@ vi.mock('~~/server/utils/files/assistant-files', () => ({
   isPersistedOversizedResponseFailureText: vi.fn(() => false),
   stripUndeliveredInlineDataParts: vi.fn(parts => parts),
 }))
+
+vi.mock('~~/server/utils/voice-chat/send', async (importActual) => {
+  const actual = await importActual<
+    typeof import('~~/server/utils/voice-chat/send')
+  >()
+
+  return { ...actual, resolveSendVoiceCall: mocks.resolveSendVoiceCall }
+})
 
 vi.mock('~~/server/utils/projects/memory', () => ({
   markProjectsMemoryStale: mocks.markProjectsMemoryStale,
@@ -559,5 +574,116 @@ describe('chat project instructions', () => {
         },
       })
     })
+  })
+  describe('a question of a voice call', () => {
+    async function sendByVoice(
+      voiceCallId?: string,
+      history: unknown[] = [],
+      message: unknown = createMessage('Hello'),
+    ) {
+      const handler = await getHandler()
+      const created = createDb({
+        id: 'chat-1',
+        projectId: null,
+        project: null,
+        messages: history,
+      })
+
+      vi.stubGlobal('useDb', () => created.db)
+
+      const response = await handler({
+        params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+        body: {
+          model: 'gpt-5-mini',
+          tools: [],
+          reasoning: 'off',
+          messages: [message],
+          voiceCallId,
+        },
+      } as any)
+
+      await response.ready
+
+      const request = mocks.streamTextCalls.at(-1) as {
+        instructions: string
+        messages: unknown[]
+      }
+
+      return {
+        instructions: request.instructions,
+        messages: JSON.stringify(request.messages),
+        firstMessage: request.messages[0],
+        updates: created.updateSet.mock.calls.flat(),
+        userMessage: created.insertValues.mock.calls
+          .map(([values]) => values)
+          .find(values => values.role === 'user'),
+      }
+    }
+
+    it('stores the call and asks for a spoken reply', async () => {
+      const {
+        instructions, messages, userMessage,
+      } = await sendByVoice('open-call')
+
+      expect(instructions).toContain('a voice reads your reply')
+      expect(messages).toContain('your reply is read aloud')
+      expect(userMessage).toMatchObject({ voiceCallId: 'open-call' })
+      expect(JSON.stringify(userMessage)).not.toContain('read aloud')
+    })
+
+    it('sends the last question unchanged with the next one', async () => {
+      const stored = {
+        ...createMessage('Hello'),
+        publicId: 'message-1',
+        tools: [],
+        reasoning: 'off',
+        voiceCallId: 'open-call',
+      }
+      const first = await sendByVoice('open-call')
+      const next = await sendByVoice('open-call', [
+        stored,
+        {
+          id: 'message-2',
+          publicId: 'message-2',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Hi' }],
+          tools: [],
+          reasoning: 'off',
+          voiceCallId: null,
+        },
+      ], { ...createMessage('And now?'), id: 'message-3' })
+
+      expect(next.firstMessage).toEqual(first.firstMessage)
+      expect(next.messages.split('your reply is read aloud')).toHaveLength(3)
+    })
+
+    it('marks the first question that the chat was created with', async () => {
+      const { updates, userMessage } = await sendByVoice('open-call', [{
+        ...createMessage('Hello'),
+        publicId: 'message-1',
+        tools: [],
+        reasoning: 'off',
+        voiceCallId: null,
+      }])
+
+      expect(userMessage).toBeUndefined()
+      expect(updates).toContainEqual({
+        publicId: 'message-1',
+        voiceCallId: 'open-call',
+      })
+    })
+
+    it.each([undefined, 'closed-call'])(
+      'answers as usual without an open call (%s)',
+      async (voiceCallId) => {
+        const {
+          instructions, messages, userMessage,
+        } = await sendByVoice(voiceCallId)
+
+        expect(instructions).not.toContain('a voice reads your reply')
+        expect(messages).not.toContain('your reply is read aloud')
+        expect(userMessage).not.toHaveProperty('voiceCallId')
+      },
+    )
   })
 })

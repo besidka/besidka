@@ -34,6 +34,7 @@ export interface ChatInstructionsInput {
   canSaveRunCodeFiles?: boolean
   imageRequestInstruction?: string | null
   autoWebSearchNeedsSearch?: boolean
+  spokenReplyInstruction?: string | null
   currentDateInstruction: string
 }
 
@@ -110,6 +111,7 @@ export function buildChatInstructions(
     canSaveRunCodeFiles,
     imageRequestInstruction,
     autoWebSearchNeedsSearch,
+    spokenReplyInstruction,
     currentDateInstruction,
   } = input
   const instructions = [
@@ -210,6 +212,10 @@ export function buildChatInstructions(
 
   if (autoWebSearchNeedsSearch) {
     instructions.push(AUTO_WEB_SEARCH_NEEDS_SEARCH_INSTRUCTION)
+  }
+
+  if (spokenReplyInstruction) {
+    instructions.push(spokenReplyInstruction)
   }
 
   instructions.push(currentDateInstruction)

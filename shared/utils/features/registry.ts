@@ -212,6 +212,7 @@ const featureList = [
   }),
   internalFeature({
     key: 'research.mcp',
+    available: true,
     title: 'Research over MCP',
     description: 'Research tools on the MCP server.',
     exposeToClient: false,

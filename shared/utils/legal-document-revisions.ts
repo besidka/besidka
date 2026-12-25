@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '5559916214f558451e3f76116b7a716c565eb70dd50e37df0dd10d994d970750',
+    hash: 'd99109eabe7baa701996f975ab9f0072ba3229162416d40f84797d245b8a13f9',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
+    note: 'RESEARCH RUNS OVER MCP (BES-279, 2026-12-25): under Connected AI '
+      + 'apps, Read your chats also shows the state and cost of research '
+      + 'runs, and Change your chats can cancel one, which the side effects '
+      + 'and When a permission grows now name. Judged MINOR (existing '
+      + 'scopes, no new data, purpose, recipient, basis or country). No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
       + 'research with your search key and its lines in the legal basis, '
       + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
       + '(a new purpose). The feature is behind an internal flag, and no '
