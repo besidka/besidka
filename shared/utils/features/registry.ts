@@ -99,7 +99,7 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  releasedFeature({
+  internalFeature({
     key: 'artifacts.share',
     title: 'Shared artifacts',
     description: 'Public links to an artifact.',

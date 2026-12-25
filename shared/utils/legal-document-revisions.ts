@@ -11,20 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '417050f116654f4347913a4a56355f7412872dec06607e4e35a4e314546b3484',
+    hash: '18a7a363d47413ee5dc6fc2e340981d3749c7f8176b96abd87ba1da44bb29fdd',
     classification: 'material',
-    noticeId: '2026-12-artifact-links-progress-ai',
-    note: 'ARTIFACT LINKS, SAVED PROGRESS AND AI REQUESTS FOR EVERY '
-      + 'ACCOUNT (BES-740, 2026-12-26): the line that only invited accounts '
-      + 'can create public artifact links is gone. Saved progress and AI '
+    noticeId: '2026-12-artifact-progress-ai',
+    note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
+      + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
       + 'requests from artifacts each have a separate explicit first-use '
       + 'consent, recorded with its version and withdrawn on its own in '
       + 'Privacy & consent; withdrawing the one for saved progress deletes '
       + 'it all. AI requests are off until the user turns them on in Labs, '
       + 'and can now also go through an AI gateway the user picks, never for '
       + 'an artifact made from Google content; the three gateways are named '
-      + 'as recipients. MATERIAL (new recipients, a wider audience, a new '
-      + 'consent), announced by 2026-12-artifact-links-progress-ai, banner '
+      + 'as recipients. MATERIAL (new recipients, a new '
+      + 'consent), announced by 2026-12-artifact-progress-ai, banner '
       + 'and change history. No email and no consent version bump. '
       + 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
       + '2026-12-25): the search of the model\'s own provider, until now only '
@@ -317,15 +316,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: '49b96646b80b9284dda4eab49e3e0a4afadf3c97a8eeb67d22e15e07e5f5de2e',
+    hash: 'fd1af7a658e8812f0ff27ecef3af1684da1cf5d7b55f693649da47327bbac52c',
     classification: 'material',
-    noticeId: '2026-12-artifact-links-progress-ai',
-    note: 'Artifact links for every account (BES-740, 2026-12-26): the '
-      + 'line that only invited accounts can publish an artifact is gone, '
-      + 'and the bullet on key costs says that they include the AI requests '
+    noticeId: '2026-12-artifact-progress-ai',
+    note: 'AI requests of artifacts for every account (BES-740, '
+      + '2026-12-26): the bullet on key costs includes the AI requests '
       + 'of artifacts that the user allows (it no longer names artifacts of '
       + 'other people, which cannot make requests since BES-506). MATERIAL, '
-      + 'announced by 2026-12-artifact-links-progress-ai. '
+      + 'announced by 2026-12-artifact-progress-ai. '
       + 'Deep research with the search of every direct provider (BES-725, '
       + '2026-12-25): the provider of the model bills its searches, and the '
       + 'cost limit and the number of searches are approximate for five of '

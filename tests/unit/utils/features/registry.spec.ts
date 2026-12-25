@@ -16,7 +16,6 @@ const RELEASED_FEATURE_KEYS = [
   'artifacts.react',
   'artifacts.storage',
   'artifacts.llm-bridge',
-  'artifacts.share',
   'artifacts.mcp',
   'documents',
   'documents.pdf',
@@ -161,8 +160,12 @@ describe('feature registry', () => {
     }
   })
 
-  it('opens sharing and saved progress, and asks for the AI bridge', () => {
-    expect(FEATURE_REGISTRY['artifacts.share'].optIn).toBe('none')
+  it('keeps public artifact links internal', () => {
+    expect(FEATURE_REGISTRY['artifacts.share'].stage).toBe('internal')
+    expect(FEATURE_REGISTRY['artifacts.share'].default).toBe(false)
+  })
+
+  it('opens saved progress, and asks for the AI bridge', () => {
     expect(FEATURE_REGISTRY['artifacts.storage'].optIn).toBe('none')
     expect(FEATURE_REGISTRY['artifacts.llm-bridge'].optIn).toBe('required')
   })

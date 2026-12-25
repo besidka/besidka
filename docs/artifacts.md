@@ -21,10 +21,12 @@ flags, the eval suite, the results, the rollout plan and the stop rules
 
 ## Flags
 
-All six flags are released (registry stage `ga`, on for every account):
-`artifacts`, `artifacts.react` and `artifacts.mcp` since 2026-11-30, and
-`artifacts.storage`, `artifacts.llm-bridge` and `artifacts.share` since
-2026-12-26 (BES-740).
+Five of the six flags are released (registry stage `ga`, on for every
+account): `artifacts`, `artifacts.react` and `artifacts.mcp` since 2026-11-30,
+`artifacts.storage` and `artifacts.llm-bridge` since 2026-12-26 (BES-740).
+`artifacts.share` stays `internal` (admins and accounts with a grant): the
+owner decided on 2026-12-25 to open public links only after they have their own
+domain and Cloudflare account (BES-743, DPIA risk 54).
 
 | Flag | What it turns on | What a user still has to do |
 | --- | --- | --- |
@@ -32,7 +34,7 @@ All six flags are released (registry stage `ga`, on for every account):
 | `artifacts.react` | The `react` kind | Nothing |
 | `artifacts.storage` | Saved progress | Give the consent for saved progress once |
 | `artifacts.llm-bridge` | `window.besidka.complete` on the viewer's key | Turn it on in Labs, give the consent for AI requests once, allow the request |
-| `artifacts.share` | Public `/artifacts/<token>` links | Make a link |
+| `artifacts.share` | Public `/artifacts/<token>` links | Not open: admins and grants only |
 | `artifacts.mcp` | The artifact tools on `/mcp` | Tick the scopes when connecting an app |
 
 ## Consents for saved progress and AI requests
@@ -485,9 +487,9 @@ per-provider table stays empty.
 > default (`releasedFeature()`, `docs/feature-flags.md`), for every account at
 > once, ahead of the schedule below.
 >
-> **Update 2026-12-26 (BES-740).** `artifacts.share`, `artifacts.storage` and
+> **Update 2026-12-26 (BES-740).** `artifacts.storage` and
 > `artifacts.llm-bridge` are released the same way: the owner asked for it in
-> chat on 2026-12-25. The stages and the schedule below are history. The stop
+> chat on 2026-12-25. `artifacts.share` stays admin-only (BES-743). The stages and the schedule below are history. The stop
 > rules still hold. The
 > notice `2026-12-artifacts` still takes effect on 2026-12-19.
 

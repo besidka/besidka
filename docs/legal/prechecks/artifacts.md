@@ -278,9 +278,9 @@ Numbering follows BES-281 section 4.
 
 ## Owner items
 
-> **Status 2026-12-26 (BES-740).** The three features are open to every
-> account. Item 1: still option C, the same account, with the risk recorded in
-> DPIA row 54. Item 2: closed with option C, two separate first-use consents
+> **Status 2026-12-26 (BES-740).** Saved progress and AI requests are open to
+> every account. Item 1: option C for admins and grants, option A before links
+> open to everyone (owner decision 2026-12-25, BES-743). Item 2: closed with option C, two separate first-use consents
 > (`docs/artifacts.md`), without a bump of `CURRENT_CONSENT_VERSION`.
 
 1. **Cloudflare separation for public sharing.** Options: (A) full separation:

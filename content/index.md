@@ -484,7 +484,7 @@ faqs:
   - question: Can Besidka generate images and documents?
     answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Both are stored privately in your file library. They count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
   - question: What are artifacts?
-    answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. An artifact can save your progress and, if you allow it, ask a model with your own key. You can share it with a view-only link. It runs in a sandbox that is separate from Besidka.
+    answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. An artifact can save your progress and, if you allow it, ask a model with your own key. It runs in a sandbox that is separate from Besidka.
   - question: Can a model run code?
     answer: Yes, with your own Anthropic, OpenAI or Google key. Run code uses your AI provider's own sandbox, so the model can calculate, read a file or make a chart or a file. It is opt-in in Labs and stays off until you switch it on, because your provider may bill the sandbox time to your key. It is not offered in a chat that holds Google data.
   - question: Does Besidka remember things about me?
@@ -545,7 +545,7 @@ features:
     body: Ask for a report, a spreadsheet or a slide deck and get a file you can preview in the chat and download. Attach Word, Excel and PowerPoint files too, and the model reads their text.
   - icon: lucide:app-window
     title: Artifacts
-    body: Ask for a quiz, a chart, a diagram or a small app and it opens next to the chat, with a Preview tab, the code and every version. Save your progress in it, let it ask a model with your own key, or share it with a view-only link. It runs in a sandbox that is separate from Besidka.
+    body: Ask for a quiz, a chart, a diagram or a small app and it opens next to the chat, with a Preview tab, the code and every version. Save your progress in it, or let it ask a model with your own key. It runs in a sandbox that is separate from Besidka.
   - icon: lucide:square-terminal
     title: Run code
     body: Let a model run code in your provider's own sandbox to calculate, read a file or make a chart. Works with your own Anthropic, OpenAI or Google key, so your provider may bill the sandbox time. Opt-in in Labs.

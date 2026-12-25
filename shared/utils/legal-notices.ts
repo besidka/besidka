@@ -397,17 +397,13 @@ export const LEGAL_NOTICES = [
     ],
   },
   {
-    id: '2026-12-artifact-links-progress-ai',
+    id: '2026-12-artifact-progress-ai',
     documents: ['privacy-policy', 'terms-of-use'],
     publishedAt: '2026-12-26T08:00:00Z',
     sendFrom: '2026-12-26T08:00:00Z',
     effectiveAt: '2027-02-01',
     alreadyAvailable: true,
     summary: [
-      'Artifact links. Every account can now publish an artifact with its own '
-      + 'link. Anyone with the link can open it without an account. It is view '
-      + 'only, search engines never index it, and its page has a Report '
-      + 'button. You can revoke a link at any time.',
       'Saved progress. Your own artifacts, such as a quiz, can now save what '
       + 'you enter. Nothing is saved until you give a separate consent. If you '
       + 'withdraw it, Besidka deletes everything your artifacts saved.',

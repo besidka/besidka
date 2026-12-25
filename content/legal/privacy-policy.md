@@ -801,6 +801,7 @@ Publishing an artifact is off unless you create a link for it. It is based on yo
 - A public link is view only. A visitor cannot save progress or use AI features through it: the artifact keeps its state in the page's memory only, and it is gone when they close the page.
 - For visitors, the page sets no cookie beyond the necessary ones in the [Cookie Policy](/cookie-policy) and never loads Cloudflare Web Analytics.
 - Before you publish, Besidka checks the artifact for emails, phone numbers and similar identifiers and warns you if it finds any. It only warns.
+- At first, only accounts I invite can create public artifact links.
 
 A link that a [connected AI app](#connected-ai-apps) created always expires within 30 days and is marked in your list of links as created by that app.
 

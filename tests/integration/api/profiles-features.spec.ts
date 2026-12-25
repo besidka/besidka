@@ -202,7 +202,6 @@ describe('profile features routes', () => {
           'artifacts.react',
           'artifacts.storage',
           'artifacts.llm-bridge',
-          'artifacts.share',
           'code-execution',
           'code-execution.files',
           'research.custom',
@@ -262,7 +261,6 @@ describe('profile features routes', () => {
           'artifacts.react',
           'artifacts.storage',
           'artifacts.llm-bridge',
-          'artifacts.share',
         ])
         expect(artifactFeatures[3]).toMatchObject({
           key: 'artifacts.llm-bridge',

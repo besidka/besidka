@@ -128,7 +128,7 @@ describe('MCP feature tools logic', () => {
 
       expect(keys).toContain('research.custom')
       expect(keys).toContain('connectors')
-      expect(keys).not.toContain('artifacts.mcp')
+      expect(keys).not.toContain('artifacts.share')
       expect(JSON.stringify(result)).not.toContain('u@example.com')
     })
 

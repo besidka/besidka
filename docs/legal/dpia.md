@@ -982,9 +982,10 @@ below as `planned` unless it says `built`.
   Besidka.", a line warning against passwords and payment details, and a
   Report button, all outside the frame. A deterministic PII check
   (`detectSharePii`) warns before publishing. Revoke is soft (`revokedAt`),
-  so a taken-down link stays recorded. **Open to every account** since
-  2026-12-26 (BES-740), on the same Cloudflare account as the app (P11; risk
-  row 54). MCP links: separate unticked scope
+  so a taken-down link stays recorded. **Admins and grants only:**
+  `artifacts.share` opens to everyone only after links have their own domain
+  and Cloudflare account (owner decision 2026-12-25, BES-743; P11, risk row
+  54). MCP links: separate unticked scope
   `artifacts:share` ("Publish artifacts as public links (up to 30 days)"),
   expiry 1 to 30 days required, storage and bridge forced off, the client id
   stored and shown to the owner as "created by connected app <name>", a daily
@@ -1056,15 +1057,16 @@ below as `planned` unless it says `built`.
   unmarked as source code. Details and open points:
   `docs/legal/compliance-review-2026-10.md`, section 3.2.
 - **(i) Rollout.** `artifacts`, `artifacts.react` and `artifacts.mcp` are open
-  to every account since 2026-11-30, `artifacts.storage`,
-  `artifacts.llm-bridge` and `artifacts.share` since 2026-12-26 (BES-740), at
-  the owner's request in chat on 2026-12-25. The bridge also needs the user's
+  to every account since 2026-11-30, `artifacts.storage` and
+  `artifacts.llm-bridge` since 2026-12-26 (BES-740), at the owner's request in
+  chat on 2026-12-25. `artifacts.share` stays `internal`. The bridge also needs the user's
   switch in Labs. Owner item 2 of the pre-check is closed with option C: two
   separate first-use consents, one for saved progress and one for AI requests,
   each withdrawn on its own in Profile → Security → Privacy & consent
-  (`docs/artifacts.md`). Owner item 1 stays with option C, the same Cloudflare
-  account: see risk row 54. Notices `2026-12-artifacts` and
-  `2026-12-artifact-links-progress-ai`.
+  (`docs/artifacts.md`). Owner item 1: option C, the same Cloudflare
+  account, for admins and grants only; option A before a wider opening: see
+  risk row 54. Notices `2026-12-artifacts` and
+  `2026-12-artifact-progress-ai`.
 
 ### 3.14 Documents and provider code execution -- planned, D-2 merged
 
@@ -1899,7 +1901,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 51 | An artifact navigates its own frame to an attacker's address, carrying data in the URL, or replaces itself with a fake sign-in or payment page (P10) | Medium | High | Opaque sandbox, CSP and no network (built, A-2); `frame-src <artifactsOrigin>` on every embedding page, which blocks the navigation before its request leaves in Chromium and WebKit (A-4 for chat and shared pages; A-7 added it to `/artifacts/**` and the admin drawer); second-`load` tripwire that destroys the frame as the fallback (built in the protocol package) and an id-only log line; banner and "never enter passwords or payment details" line outside the frame (A-7); A-3 tool instructions forbid navigation and credential forms; Terms ban and a `phishing` report category (A-9, A-7); e2e test of self-navigation in Chromium and WebKit (A-2) | built (A-2, A-4, A-7), not yet released | Low to medium (untested browsers such as Firefox, and any embedding page that lacks the `frame-src` header, fall back to the tripwire, which fires only after the first request has left and never for a 204 target) |
 | 52 | Stored answers reveal a viewer's knowledge, health or beliefs, to the artifact's author or by inference (section 3.13 (c)) | Medium | Medium | Storage only for the owner's own artifacts (BES-506), a separate consent for saved progress before anything is stored, withdrawal deletes everything saved (BES-740), no owner, admin, model or MCP access, ids-only logs, reset button, purge 30 days after the last link ends and at once on takedown (A-5); Privacy Policy states the author's code receives the values (A-9) | built (A-5, BES-740) | Medium (the author's code can still send values out, risk 51) |
 | 53 | Children use quizzes and public links, or an artifact is aimed at children | Medium | Medium | 18+ service; storage and the bridge need sign-in and a current consent record, which includes the age confirmation (A-5, A-6); Terms ban artifacts aimed at children under 13 and collecting visitors' personal data (A-9); signed-out visitors get page memory only and no cookie beyond the necessary ones | planned (A-5, A-6); Terms built in A-9 | Medium (whether user-published child-aimed artifacts make Besidka "directed to children" under COPPA is **[U]**) |
-| 54 | Cloudflare suspends the account that also runs besidka.com after abuse reports against artifact links (P11) | Low to medium | High | At most 25 active links and 10 new links a day for each account; no scripts from other hosts, no network and no forms in the frame; `noindex` always; Report button; a user takedown also stops new links; kill switch (global `artifacts` rule off, UI only); no-report admin takedown; Cloudflare abuse-response steps in `docs/legal/content-incidents.md`; runtime origin configurable in one place. Owner decision 2026-11-08: same Cloudflare account for now (pre-check option C) | built (A-7), open to every account since 2026-12-26 (BES-740) | **High.** The owner opened the links to everyone on the same account. Option A (a separate registrable domain and account) stays the way to lower it, and is to be done at the first abuse report that Cloudflare sends |
+| 54 | Cloudflare suspends the account that also runs besidka.com after abuse reports against artifact links (P11) | Low to medium | High | `artifacts.share` grant-only (invited beta); kill switch (global `artifacts` rule off, UI only); no-report admin takedown; Cloudflare abuse-response steps in `docs/legal/content-incidents.md`; runtime origin configurable in one place. at most 25 active links and 10 new links a day for each account. Owner decision 2026-11-08: same Cloudflare account for now (pre-check option C), confirmed on 2026-12-25: links stay with admins and grants | built (A-7), not open to every account | Medium to high, accepted for admins and grants; option A (separate registrable domain and account, BES-743) before wider public sharing |
 | 55 | A takedown misses a path (shared chat, owner view, export), or a one-hour TCO order is missed | Low | High | Artifact-level `takedownAt` honored by `/artifacts/<token>`, the shared-chat route and owner reads (A-1, A-4, A-7); no-report takedown by URL, token, artifact id or user at phone width, effective on the next request (A-7); phone alert on the privacy mailbox (owner item 3); runbook (A-9) | built (A-1, A-4, A-7), not yet released; owner item 3 open | Low once built and the alert is set |
 | 56 | A leaked `NUXT_ENCRYPTION_KEY` plus a D1 read exposes every live artifact link (`token_encrypted`) | Low | Medium | Breach runbook: re-encrypt `artifact_shares.token_encrypted` on key rotation and bulk-revoke all artifact links as containment (A-9, section 2.5 and 2.6); lookup uses the hash only | runbook built (A-9); re-encryption job planned | Low |
 | 57 | A connected client, possibly steered by text it read, publishes content it read through `artifacts:share` | Medium | Medium | Separate unticked scope; links expire within 30 days; storage and bridge forced off; PII warnings returned; the owner's list marks the link as created by that app; daily cap; revoke in the app (A-8) | built (A-8), not yet released | Medium (copies cannot be recalled) |
@@ -2125,9 +2127,9 @@ the Privacy Policy or should be.
     never claim that the frame cannot send data out.
 22. **Same Cloudflare account for public artifacts (risk 54).** An abuse
     report against an artifact link can reach the account that runs the whole
-    service. The owner first accepted this for the invited beta only
-    (2026-11-08: separate before wider sharing) and asked on 2026-12-25 to open
-    the links to everyone. They stay on the same account; row 54 is high.
+    service. Decision (owner, 2026-11-08, confirmed on 2026-12-25): accept for
+    admins and grants with the kill switch; separate before wider sharing
+    (BES-743).
 23. **The DSA and TCO may apply after all.** The argument that Besidka is not
     "normally provided for remuneration" (`compliance-review-2026-10.md`,
     section 3.1) is untested, and public artifact links make Besidka look more
@@ -2160,13 +2162,13 @@ opt-in ledger ships, because a restore could revive a withdrawn opt-in; do not
 release a spending feature to users before P0-7 is in production.
 
 **Artifacts (2026-11-08, updated 2026-12-26).** Rows 49 to 60. All measures of
-section 3.13 are built. The overall conclusion is medium, with one row that is
-high. Three rows carry it: row 51 (self-navigation, low to medium,
-accepted and disclosed; medium if `/a/` ships without `frame-src`), row 54 (one Cloudflare account, high since the
-links opened to everyone on it; it is a risk to the availability of the
-service, not a leak of personal data) and row 59 (consent, low with the
-separate first-use consents). Reviewed on 2026-12-26 for the opening of
-`artifacts.share`, `artifacts.storage` and `artifacts.llm-bridge` (BES-740).
+section 3.13 are built. The overall conclusion stays medium. Three rows carry it: row 51 (self-navigation, low to medium,
+accepted and disclosed; medium if `/a/` ships without `frame-src`), row 54 (one Cloudflare account, medium to
+high, accepted only for admins and grants) and row 59 (consent, low with the
+separate first-use consents). If `artifacts.share` opens to everyone on the same
+account, treat row 54 as high and review this DPIA first. Reviewed on
+2026-12-26 for the opening of `artifacts.storage` and `artifacts.llm-bridge`
+(BES-740).
 24. **Art. 50(2) for documents and for chat text.** Rendered documents are
     read as text (guidelines para 60) and carry one unsigned metadata layer.
     That is probably below what Art. 50(2) expects (the Code of Practice asks

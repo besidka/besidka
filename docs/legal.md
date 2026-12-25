@@ -1336,7 +1336,7 @@ renumbered on 2026-11-30 (old 4 = new 3, old 3 = new 4), so "Phase 4" and
   through the registry default (`releasedFeature()`), not the rollout gate,
   because nobody is selected. Not released: `artifacts.share` (BES-429),
   `artifacts.storage` and `artifacts.llm-bridge` (they need the consent bump,
-  owner only; all three opened on 2026-12-26, below), `skills.scripts` (S-5 live check; opened on 2026-12-25, below). The notices
+  owner only; both opened on 2026-12-26, below), `skills.scripts` (S-5 live check; opened on 2026-12-25, below). The notices
   `2026-12-artifacts` and `2026-12-code-and-documents` still carry the
   effective date 2026-12-19 for their rules; the draft diff that marks them
   `alreadyAvailable` and corrects two summary sentences is shown to the owner
@@ -1796,11 +1796,14 @@ Art. 9 special-category position (including that refusing the consent blocks
 sending), and the Art. 49(1)(a) transfer consent for repeated transfers to
 China and Singapore. See `docs/legal-memory-sensitive-data.md`.
 
-## 2026-12-26 Artifact links, saved progress and AI requests open to everyone (BES-740): decisions
+## 2026-12-26 Saved progress and AI requests of artifacts open to everyone (BES-740): decisions
 
-- **What opens.** `artifacts.share`, `artifacts.storage` and
-  `artifacts.llm-bridge` become `releasedFeature`. The owner asked for it in
-  chat on 2026-12-25.
+- **What opens.** `artifacts.storage` and `artifacts.llm-bridge` become
+  `releasedFeature`. The owner asked for it in chat on 2026-12-25.
+- **What stays closed.** `artifacts.share`. The owner decided on 2026-12-25 that
+  public links open to everyone only after they have their own domain and
+  Cloudflare account (BES-743, DPIA row 54). The sentence "At first, only
+  accounts I invite" stays in the Privacy Policy and the Terms.
 - **Two separate first-use consents** (pre-check A-12, owner item 2, option C),
   not a wider account consent. The account consent `2026-11-a` does not name
   what an artifact saves or sends, and `2026-12-artifacts` promised that both
@@ -1814,15 +1817,12 @@ China and Singapore. See `docs/legal-memory-sensitive-data.md`.
 - **Gateways.** The policy said that an artifact uses only a key for a provider
   added directly. It can now also use a gateway model the user picks, never
   for an artifact made from Google content.
-- **Notice `2026-12-artifact-links-progress-ai`** (banner and change history).
+- **Notice `2026-12-artifact-progress-ai`** (banner and change history).
   It rests on the owner's standing approval of legal changes of 2026-12-24.
   `publishedAt` and `sendFrom` are `2026-12-26T08:00:00Z`, `effectiveAt` is
   `2027-02-01`, and `alreadyAvailable` is true. If the change goes live more
   than a day later, all three move. The app shows only the newest notice, so
   it replaces `2026-12-google-edits-skill-scripts`. Accepted, as before.
 - **`CURRENT_CONSENT_VERSION` is unchanged** and no email is approved.
-- **Same Cloudflare account.** Public links stay on the account and the domain
-  that run besidka.com. The pre-check recommended a separate account before
-  wider sharing. The remaining risk is in DPIA row 54.
 - **Records.** Art. 30 rows 29, 30, 31 and M12, DPIA 3.13 and risks 50, 52, 54
   and 59.
