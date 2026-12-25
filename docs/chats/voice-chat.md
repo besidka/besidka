@@ -4,8 +4,8 @@ Voice chat lets the user talk with the chat model out loud (BES-702, parent
 BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
-**State:** the server part is built. The browser part, the settings screen
-and the public legal texts are not. The `voice-chat` flag is
+**State:** the server part, the browser part, the settings, the cost and the
+public legal texts are built. The `voice-chat` flag is
 `internalFeature` (off, admins only, with a Labs opt-in because it spends the
 user's key). The owner decides when users get it.
 
@@ -37,6 +37,7 @@ key never goes through a gateway.
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
 | Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `openai-live.ts` (WebRTC and the events of GPT-Live), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `openai-live.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
@@ -96,11 +97,14 @@ everything after about 1,500 characters: they are on the screen.
 **Interruptions.** The voice model stops speaking by itself. A new question
 stops the reply that is still being written. A question that a correction
 overtook before it was sent goes out together with the correction. When the
-user says two words or more and asks nothing new ("no thanks, enough"), the
-rest of the reply is given to the voice as silent context. A single word is a
-sign of listening: it changes nothing, and what the voice says after it is
-still the answer and never small talk. Words in the first 1.5 s after the
-signal are the end of the question.
+user says two words or more into a spoken answer and asks nothing new ("no
+thanks, enough"), the rest of the reply is given to the voice as silent
+context. Words before the answer starts change nothing, or a "thank you" to
+"let me check" would silence it. A single word is a sign of listening: it
+changes nothing either, and what the voice says after it is still the answer
+and never small talk. As a second guard, a reply of four words or more that
+shares 60% of its words with the text given to the voice is that answer, so
+it is not saved again.
 
 **Approvals** are only given on the screen. The voice says that one is
 waiting; a spoken yes approves nothing.
@@ -108,6 +112,50 @@ waiting; a spoken yes approves nothing.
 **The heard sound.** In the recorded calls the signal came 0.9 s after the
 end of speech and the voice 0.8 s after the signal. A soft tone of 0.22 s at
 the signal tells the user that they were heard.
+
+## On the screen
+
+**The start button** sits next to the dictation button. It shows when the
+flag is active and the composer is empty and idle. The first call for each
+provider asks for an accepted notice; without a key the notice links to the
+API keys page.
+
+**During a call** the bar replaces the message box: the state, the sound
+level, the time, the cost so far, the voice, and the buttons to stop the
+answer, mute and end. The text the user had typed comes back after the call.
+
+**One call for the whole app.** `useVoiceCall` holds the call outside the
+components, because the first question of a new chat moves the user from
+`/chats/new` to the page of the chat. Each chat page gives itself to the
+call with `bindChat`. The call waits up to 20 s for the page of the chat it
+created. When the user opens any other chat, it ends at once, and on any other
+page after 2 s. A call keeps the slug of its own chat (`chatSlug`): its small
+talk and its cost go there, never to the chat that is on the screen.
+The composer hides when a chat is not scrolled to the end, but never during
+a call: End and Mute must stay in reach.
+
+**An end before the call has started.** While the browser asks for the
+microphone, End or another page cancels the start. After that the start
+request may already be on its way: the browser hangs up as soon as its answer
+brings the id. A tab that closes in this second or two cannot do that. Then
+the row stays open, and the user's next call replaces it and hangs it up.
+
+**The start of a new chat.** The browser creates the chat with the normal
+route, and the chat page then sends its first question with `voiceCallId`.
+
+**Small talk** is saved in the silence after it, so that the next question
+does not wait for it, and only when the chat model is not answering. After a
+refusal it is sent up to five more times, also after the user has opened
+another chat. It is dropped in two cases: small talk before the first question
+of a new chat, because no chat exists yet, and small talk that is not saved
+yet when the tab closes. The chat shows the pairs without a reload. A
+reopened chat skips them when it looks for the model of the last reply
+(`app/utils/last-reply-model.ts`), because no chat model wrote them. A
+branched chat keeps the texts and drops the mark of the call.
+
+**iPhone.** The installed app loses the microphone in the background, so the
+call is muted when the app is hidden and ends after 30 s. The screen stays
+awake during a call through the wake lock that running replies use too.
 
 ## What the voice provider gets
 
@@ -137,6 +185,18 @@ comes from OpenAI's voice table; `marin` has none there, so it is not
 offered. No voice is made for Ukrainian. A new choice applies from the next
 call, because a session cannot change its voice.
 
+**Samples.** Each voice has one line in English and one in Ukrainian in
+`public/voice-chat/samples/<model>/<voice>-<en|uk>.mp3`: "Hi! Ask me
+anything, and I'll answer you out loud." They are recordings of the voices
+themselves, so listening costs the user nothing. `samples.spec.ts` fails when
+a voice of the catalog has no file. For a new voice, open a GPT-Live session
+with it, let it say the line through `session.instructions.append`, record
+the remote track, then cut the silence and level the sound with ffmpeg
+(`silenceremove`, `loudnorm=I=-18:TP=-2`, mono, 24 kHz, 48 kbit/s). The
+session needs UDP: it works in Google Chrome on a GitHub Actions runner, not
+in a cloud session. The microphone track must carry a very quiet constant
+signal, because in full silence the provider refuses the instruction.
+
 ## Seconds and cost
 
 GPT-Live 1.2 costs $0.05 for a minute of active time and $0.02 for a minute
@@ -149,6 +209,13 @@ The browser reports seconds from the provider's usage events. The server
 never lets them go down or pass the time since the start, and it computes the
 cost from the catalog. The figures are for display and statistics; OpenAI
 bills the user, not Besidka.
+
+The cost of all calls of a chat is in its total: in the chat panel (with its
+own badge), in "Chat total" of the message menu, in `/cost` and in
+`get_chat_cost`. The end route returns the new sum, so the menu is right
+without a reload. `/stats` counts the calls of the period with their time and
+cost. A shared chat never shows what the owner's calls cost. MCP neither
+shows nor changes the voice setting while the flag is internal.
 
 ## Logging
 
@@ -164,9 +231,6 @@ a restore.
 
 ## Not built yet
 
-- The link between the call and the chat page, the call bar, the settings card,
-  voice samples and the first-use notice
-- Call cost in the chat cost and the usage statistics
-- The Privacy Policy, Terms and notice texts. They must be live before the
-  flag opens to users
+- The notice about the new legal texts. The change that opens the flag to
+  users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
 - Gemini Live (BES-703), and the turn-based chain for other keys (BES-704)

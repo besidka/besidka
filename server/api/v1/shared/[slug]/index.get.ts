@@ -4,6 +4,7 @@ import { resolveActiveShareBySlug } from '~~/server/utils/chats/share'
 import {
   dropEmptyUserMessages,
   filterPublicParts,
+  withoutResearchUsage,
 } from '~~/server/utils/chats/share-public-parts'
 import { resolveSharedDocumentParts } from '~~/server/utils/documents/share'
 import {
@@ -95,7 +96,7 @@ export default defineEventHandler(async (event) => {
     })
 
   const publicMessages = dropEmptyUserMessages(
-    filterPublicParts(persistedMessages),
+    filterPublicParts(persistedMessages.map(withoutResearchUsage)),
   )
 
   const messagesWithResolvedFiles = share.showFiles

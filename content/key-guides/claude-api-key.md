@@ -1,5 +1,6 @@
 ---
 title: How to get an Anthropic (Claude) API key
+shortTitle: Claude
 description: Create an Anthropic API key for Claude and add it to Besidka. Prepaid credits, no free API tier.
 provider: anthropic
 keyUrl: https://platform.claude.com/settings/keys

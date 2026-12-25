@@ -1,5 +1,6 @@
 ---
 title: How to get a TypeSafe AI API key
+shortTitle: TypeSafe AI
 description: Create a TypeSafe AI API key and add it to Besidka. The key powers Jev, a decision model that answers yes/no questions for eight optional smart checks, such as memory checks and Auto web search. It adds no chat models.
 provider: typesafe
 keyUrl: https://console.typesafe.ai/keys

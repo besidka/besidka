@@ -193,6 +193,7 @@
                 :components="messageComponents"
                 :parser-options="getParserOptions(m.role)"
                 class="chat-markdown js-message-text"
+                :class="{ 'research-report': hasResearchMetaPart(m) }"
                 :unwrap="getUnwrap(m.role)"
               />
             </ChatMarkdownSource>
@@ -228,6 +229,10 @@
           />
           <ChatUrlSources
             v-if="hasVisibleTextPart(m)"
+            :message="m"
+          />
+          <ChatResearchExport
+            v-if="hasResearchMetaPart(m)"
             :message="m"
           />
           <ChatAutoWebSearchChip
@@ -267,16 +272,30 @@
         @submit="submitResearchClarification"
         @skip="() => submitResearchClarification([])"
       />
+      <ChatDeepResearchSetup
+        v-if="customResearch.isOpen.value"
+        :topic="customResearch.topic.value"
+        :clarification="customResearch.clarification.value"
+        :answers="customResearch.answers.value"
+        :is-clarifying="customResearch.isClarifying.value"
+        :last-options="customResearch.lastOptions.value"
+        item-class="mt-3"
+        @answer="customResearch.submitAnswers"
+        @start="startCustomResearch"
+        @cancel="cancelCustomResearch"
+      />
       <ChatDeepResearchPending
-        v-if="researchJob && researchJob.status !== 'completed'
-          && !(researchJob.status === 'cancelled'
-            && (pendingClarification || isClarifying))"
+        v-if="currentResearchJob && currentResearchJob.status !== 'completed'
+          && !(currentResearchJob.status === 'cancelled'
+            && (pendingClarification || isClarifying
+              || customResearch.isOpen.value))"
         class="mt-3"
-        :job="researchJob"
+        :job="currentResearchJob"
         :elapsed-ms="researchElapsedMs"
         :checking="researchStatusChecking"
         :recent-steps="researchRecentSteps"
         @cancel="cancelResearchJob"
+        @stop="stopResearchJob"
         @retry="onResearchRetry"
         @dismiss="dismissResearchJob"
       />
@@ -309,6 +328,7 @@
     display-project-picker
     :is-clarifying="isClarifying"
     :research-job-active="isResearchJobActive"
+    :is-research-setup-open="customResearch.isOpen.value"
     :project-context="projectContext"
     :messages-length="chatSdk.messages.length"
     :stopped="isStopped"
@@ -540,12 +560,16 @@ const {
   pendingResearchTopic,
   isClarifying,
   submitResearchClarification,
-  researchJob,
+  customResearch,
+  startCustomResearch,
+  cancelCustomResearch,
+  currentResearchJob,
   researchElapsedMs,
   researchStatusChecking,
   researchRecentSteps,
   isResearchJobActive,
   cancelResearchJob,
+  stopResearchJob,
   seedActiveResearchJob,
   dismissResearchJob,
 } = useChat(toValue(chat.value))
@@ -611,18 +635,21 @@ seedActiveResearchJob(
   chat.value.activeResearchJob ?? null,
 )
 
+const deepResearch = useComposerDeepResearch()
+
 function onResearchRetry(): void {
-  const lastUserMessage = [...chatSdk.messages].reverse().find((entry) => {
-    return entry.role === 'user'
-  })
-  const textPart = lastUserMessage?.parts.find((part) => {
-    return part.type === 'text'
-  }) as TextUIPart | undefined
+  const job = currentResearchJob.value
+  const isCustom = job?.custom !== undefined
+  const question = getResearchQuestion(chatSdk.messages, job?.userMessageId)
 
   dismissResearchJob()
 
-  if (textPart?.text) {
-    input.value = textPart.text
+  if (isCustom) {
+    deepResearch.set(true)
+  }
+
+  if (question) {
+    input.value = question
   }
 }
 
@@ -821,10 +848,15 @@ if (import.meta.client) {
     [
       pendingClarification,
       isClarifying,
-      () => !!(researchJob.value && researchJob.value.status !== 'completed'),
+      () => {
+        return !!currentResearchJob.value
+          && currentResearchJob.value.status !== 'completed'
+      },
+      customResearch.isOpen,
+      customResearch.answers,
     ],
-    async ([clarification, clarifying, jobActive]) => {
-      if (!clarification && !clarifying && !jobActive) {
+    async ([clarification, clarifying, jobActive, setupOpen]) => {
+      if (!clarification && !clarifying && !jobActive && !setupOpen) {
         return
       }
 
@@ -1082,8 +1114,17 @@ const connectorConsentItems = computed<
   return getFirstConnectorConsentItems(chatSdk.messages)
 })
 
+const voiceCall = useVoiceCall()
+
 const selectedMessageInfo = computed(() => {
-  return resolveMessageMenuInfo(chatSdk.messages, selectedMessageId.value)
+  return resolveMessageMenuInfo(
+    chatSdk.messages,
+    selectedMessageId.value,
+    voiceCall.getChatCost(
+      String(route.params.slug),
+      chat.value?.voiceChatCost ?? 0,
+    ),
+  )
 })
 
 if (import.meta.client) {

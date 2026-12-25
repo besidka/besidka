@@ -110,6 +110,7 @@ describe('custom research API', () => {
     vi.stubGlobal('buildVapidSubject', () => 'mailto:owner@example.com')
     Object.assign(useRuntimeConfig().public, {
       braveSearchCostPerThousandRequestsUsd: '5',
+      anthropicWebSearchCostPerThousandSearchesUsd: '10',
       exaSearchCostPerThousandRequestsUsd: '7',
       exaContentsCostPerThousandPagesUsd: '1',
     })
@@ -340,6 +341,22 @@ describe('custom research API', () => {
       expect(response.estimate.highUsd).toBeGreaterThan(0)
     })
 
+    it('needs no search key for a Claude model', async () => {
+      await seedKey(testDb.db, userId, 'anthropic')
+
+      const response = await callEstimate({
+        gateway: undefined,
+        model: 'claude-haiku-5-5',
+      })
+
+      expect(response).toMatchObject({
+        searchProvider: 'native',
+        availableSearchProviders: ['native'],
+        caps: { pageReads: 0 },
+      })
+      expect(response.estimate.highUsd).toBeGreaterThan(0)
+    })
+
     it('checks the flag of the largest preset', async () => {
       await seedKeys()
       await callEstimate({ preset: 'max' })
@@ -354,7 +371,7 @@ describe('custom research API', () => {
       await seedKey(testDb.db, userId, 'openrouter')
 
       await expect(callEstimate()).rejects.toMatchObject({
-        message: 'Custom deep research needs an Exa or Brave Search API key.',
+        message: 'Deep research with this model needs a search key.',
       })
     })
 

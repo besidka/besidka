@@ -12,6 +12,10 @@ import type { Chat, Message, Tools } from '#shared/types/chats.d'
 import type { FileMetadata } from '#shared/types/files.d'
 import type { AttachedArtifact } from '~/types/chat-input-tools'
 import type {
+  VoiceCallReply,
+  VoiceCallSavedTurn,
+} from '~/types/voice-call'
+import type {
   ToolApprovalAnswer,
   ToolApprovalController,
   ToolApprovalFailure,
@@ -21,6 +25,7 @@ import type {
   ToolRoundRequest,
 } from '~/composables/tool-rounds'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import type { CustomResearchStartOptions } from '#shared/types/research-custom.d'
 import type {
   ResearchAnswer,
   ResearchClarificationResponse,
@@ -40,6 +45,7 @@ import {
   nameConnectorConsentError,
   readConnectorConsentRefusal,
 } from '~/utils/connector-consent-error'
+import { describeVoiceReply } from '~/utils/voice-chat/reply'
 import {
   getGenerateImageToolPart,
   isVisibleGenerateImageToolPart,
@@ -474,7 +480,7 @@ export function shouldDisplayRegenerate(
 // canceled one still held in memory this session) is a model-independent
 // second signal, so a present job or a DR model selected either one marks this
 // a research context that must not auto-regenerate through the normal chat
-// endpoint.
+// endpoint. An ended job counts only while its question is the last message.
 export function shouldBlockGenerationRecovery(
   isDeepResearchModelSelected: boolean,
   hasResearchJob: boolean,
@@ -1103,6 +1109,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const attachedArtifacts = ref<AttachedArtifact[]>([])
   const composerSkillInvocation = useComposerSkillInvocation()
   const composerVoiceInput = useComposerVoiceInput()
+  const voiceCall = useVoiceCall()
   const composerBuiltinCommand = useComposerBuiltinCommand()
   const pendingError = shallowRef<ChatErrorPayload | null>(null)
   const transportRequestId = shallowRef<string>()
@@ -1126,6 +1133,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       prefStorage.getItem('settings_reasoning_level'),
     ),
   )
+  const deepResearch = useComposerDeepResearch()
   const pendingClarification = shallowRef<
     ResearchClarificationResponse | null
   >(null)
@@ -1329,6 +1337,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
             ...startRequestedRun(lastMessage.id),
             ...getStoppedRunField(lastMessage?.id),
             ...getVoiceInputField(lastMessage),
+            ...getVoiceCallField(lastMessage),
             ...getClientTimeZoneField(),
           },
         }
@@ -1348,7 +1357,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         requestedKeys: requestedToolRoundKeys.value,
       })
 
-      if (nextToolRound && document.visibilityState !== 'visible') {
+      if (
+        nextToolRound
+        && document.visibilityState !== 'visible'
+        && !voiceCall.isActive.value
+      ) {
         deferredToolRound.value = nextToolRound
 
         return false
@@ -1738,6 +1751,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
   const {
     researchJob,
+    currentResearchJob,
     researchElapsedMs,
     researchStatusChecking,
     researchCurrentStep,
@@ -1745,6 +1759,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     isResearchJobActive,
     startResearchJob,
     cancelResearchJob,
+    stopResearchJob,
     seedActiveResearchJob,
     dismissResearchJob,
     dispose: disposeChatResearch,
@@ -1753,17 +1768,33 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     chatSdk,
   })
 
+  const customResearch = useCustomResearchSetup()
+  const researchTurnMessageId = shallowRef<string | null>(null)
+
+  /**
+   * A custom run works on a normal chat model, so the model no longer tells
+   * that the last message waits for a report and not for a chat reply. This
+   * remembers that message after its job is dismissed.
+   */
+  watch(researchJob, (job) => {
+    if (job?.custom) {
+      researchTurnMessageId.value = job.userMessageId
+    }
+  })
+
   const isResearchModelSelected = computed<boolean>(() => {
     return isDeepResearchModel(getModel(userModel.value).model)
   })
 
   // Union gate (see shouldBlockGenerationRecovery above): blocks recovery
-  // whenever the globally-selected model is a DR model, OR this chat still
-  // holds a research job of any status (running, failed, or a canceled job
-  // kept in memory for the rest of the session — see dismissResearchJob's
-  // callers, which intentionally never clear a canceled job).
+  // whenever the globally-selected model is a DR model, OR a research job is
+  // running, OR the last message is the question of a job that ended without
+  // a report (failed or canceled).
   const shouldBlockGenerationRecovery = computed<boolean>(() => {
-    return isResearchModelSelected.value || researchJob.value !== null
+    return isResearchModelSelected.value
+      || currentResearchJob.value !== null
+      || (lastMessage.value !== undefined
+        && lastMessage.value.id === researchTurnMessageId.value)
   })
 
   const lastMessage = computed<UIMessage | undefined>(() => {
@@ -2090,6 +2121,25 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     }
   }
 
+  async function startCustomResearch(
+    options: CustomResearchStartOptions,
+  ): Promise<void> {
+    await customResearch.start(options, async (research) => {
+      return await startResearchJob({
+        userMessage: {
+          id: research.messageId,
+          parts: buildTextOnlyParts(research.topic),
+        },
+        answers: research.answers,
+        custom: { model: research.model, options: research.options },
+      })
+    })
+  }
+
+  function cancelCustomResearch() {
+    input.value = joinDraftTexts(customResearch.cancel(), input.value)
+  }
+
   async function submit() {
     if (isClarifying.value) {
       return
@@ -2103,6 +2153,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
     const topic = input.value
     const { model } = getModel(userModel.value)
+
+    if (
+      deepResearch.isOn.value
+      && !composerBuiltinCommand.command.value
+      && topic.trim()
+    ) {
+      await customResearch.begin(topic)
+
+      return
+    }
 
     if (
       isDeepResearchModel(model)
@@ -2127,6 +2187,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       return
     }
 
+    await sendUserMessage(parts, voiceInput ? { voiceInput } : undefined)
+  }
+
+  /** Adds a message of the user and asks the model for the reply. */
+  async function sendUserMessage(
+    parts: UIMessage['parts'],
+    metadata?: { voiceInput?: MessageVoiceInput[], voiceCallId?: string },
+  ): Promise<void> {
     waitingForPreviousReplySince.value = 0
     isStopped.value = false
     isAwaitingGeneration.value = false
@@ -2147,11 +2215,28 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         parts,
         createdAt: new Date(),
         reasoning: reasoning.value,
-        ...(voiceInput ? { metadata: { voiceInput } } : {}),
+        ...(metadata ? { metadata } : {}),
       } as unknown as UIMessage,
     ]
 
     chatSdk.regenerate()
+  }
+
+  /** A question asked in a voice call. The typed draft stays as it is. */
+  async function askByVoice(
+    question: string,
+    voiceCallId: string,
+  ): Promise<void> {
+    if (
+      isClarifying.value
+      || isResearchJobActive.value
+      || isResearchModelSelected.value
+    ) {
+      throw new Error('This chat cannot take a question by voice now')
+    }
+
+    wakeLock.acquire()
+    await sendUserMessage([{ type: 'text', text: question }], { voiceCallId })
   }
 
   function reportSkippedInvalidRequest(): void {
@@ -2264,6 +2349,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     return metadata?.voiceInput?.length
       ? { voiceInput: metadata.voiceInput }
       : {}
+  }
+
+  function getVoiceCallField(
+    message: UIMessage | undefined,
+  ): { voiceCallId?: string } {
+    const metadata = message?.metadata as { voiceCallId?: string } | undefined
+    const voiceCallId = metadata?.voiceCallId
+      ?? voiceCall.getCallIdOfMessage(message?.id)
+
+    return voiceCallId ? { voiceCallId } : {}
   }
 
   async function waitForPendingStop(): Promise<void> {
@@ -2776,6 +2871,74 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
   provide(TOOL_APPROVAL_CONTROLLER_KEY, toolApprovalController)
 
+  const isReplyActive = computed<boolean>(() => {
+    return displayStop.value
+      || isAwaitingGeneration.value
+      || sendingApprovalIds.value.length > 0
+  })
+
+  const voiceTurnMessageIds = new Set<string>()
+
+  const voiceReply = computed<VoiceCallReply>(() => {
+    return describeVoiceReply({
+      messages: sdkMessages.value.filter((message) => {
+        return !voiceTurnMessageIds.has(message.id)
+      }),
+      isActive: isReplyActive.value,
+      hasPendingApproval:
+        toolApprovalController.pendingApprovalIds.value.length > 0,
+      isErrorPart: (message, part) => {
+        return isChatErrorTextPart(part)
+          || isPersistedFailureTextPart(message, part)
+      },
+    })
+  })
+
+  /** Small talk that the server saved goes under the last reply. */
+  async function showVoiceTurns(turns: VoiceCallSavedTurn[]): Promise<void> {
+    await until(isReplyActive).toBe(false)
+
+    for (const turn of turns) {
+      voiceTurnMessageIds.add(turn.userMessageId)
+      voiceTurnMessageIds.add(turn.assistantMessageId)
+    }
+
+    chatSdk.messages = [
+      ...chatSdk.messages,
+      ...turns.flatMap((turn) => {
+        return [
+          {
+            id: turn.userMessageId,
+            role: 'user',
+            parts: [{ type: 'text', text: turn.userText }],
+            createdAt: new Date(),
+          },
+          {
+            id: turn.assistantMessageId,
+            role: 'assistant',
+            parts: [{ type: 'text', text: turn.assistantText }],
+            createdAt: new Date(),
+          },
+        ] as unknown as UIMessage[]
+      }),
+    ]
+  }
+
+  if (import.meta.client && !isTestChat.value) {
+    onScopeDispose(voiceCall.bindChat({
+      slug: chatSlug,
+      reply: voiceReply,
+      lastUserMessageId: () => {
+        return sdkMessages.value.findLast((message) => {
+          return message.role === 'user'
+        })?.id ?? null
+      },
+      ask: askByVoice,
+      stop,
+      showTurns: showVoiceTurns,
+    }))
+  }
+
   const toolRoundController: ToolRoundController = {
     activeRound: activeToolRound,
     isRequestActive: isChatStreaming,
@@ -2844,13 +3007,17 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     pendingResearchTopic,
     isClarifying,
     submitResearchClarification,
-    researchJob,
+    customResearch,
+    startCustomResearch,
+    cancelCustomResearch,
+    currentResearchJob,
     researchElapsedMs,
     researchStatusChecking,
     researchCurrentStep,
     researchRecentSteps,
     isResearchJobActive,
     cancelResearchJob,
+    stopResearchJob,
     seedActiveResearchJob,
     dismissResearchJob,
   }

@@ -87,6 +87,17 @@
         @update:model-value="emit('toggle-image-generation')"
       />
     </ChatInputToolsMenuSection>
+    <ChatInputToolsMenuDeepResearchSection
+      v-if="state.customResearch?.visible"
+      :is-highlighted="highlightedSection === 'research'"
+      :is-enabled="state.customResearch.enabled"
+      :blocked-reason="state.customResearch.blockedReason"
+      :is-key-missing="state.customResearch.isKeyMissing"
+      :preset="state.customResearch.preset"
+      :presets="state.customResearch.presets"
+      @toggle="emit('toggle-deep-research', $event)"
+      @select-preset="emit('select-research-preset', $event)"
+    />
     <div
       v-if="hasDividerAfterTopGroup"
       class="h-px mx-2 my-1 bg-base-content/10"
@@ -206,6 +217,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ResearchPreset } from '#shared/types/research-custom.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import {
@@ -234,6 +246,8 @@ const emit = defineEmits<{
   'toggle-auto-web-search': [isOn: boolean]
   'toggle-image-generation': []
   'toggle-code-execution': [isOn: boolean]
+  'toggle-deep-research': [isOn: boolean]
+  'select-research-preset': [preset: ResearchPreset]
   'open-chat-tool-permissions': []
   'select-reasoning-level': [level: ReasoningLevel]
   'save-default-reasoning-level': [level: ReasoningLevel]
@@ -288,7 +302,9 @@ const hasDividerBeforeAdd = computed<boolean>(() => {
 })
 
 const isImageRowVisible = computed<boolean>(() => {
-  return props.state.image.supported && !props.state.isDeepResearchModel
+  return props.state.image.supported
+    && !props.state.isDeepResearchModel
+    && !props.state.customResearch?.enabled
 })
 
 const isCodeExecutionRowVisible = computed<boolean>(() => {
@@ -298,6 +314,7 @@ const isCodeExecutionRowVisible = computed<boolean>(() => {
 const hasTopGroup = computed<boolean>(() => {
   return isImageRowVisible.value
     || isCodeExecutionRowVisible.value
+    || props.state.customResearch?.visible === true
     || props.state.memory.excluded !== null
 })
 </script>

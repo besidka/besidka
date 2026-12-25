@@ -1,5 +1,6 @@
 ---
 title: How to get an OpenAI API key
+shortTitle: OpenAI
 description: Create an OpenAI API key and add it to Besidka. Prepaid credits from $5, billed to you directly.
 provider: openai
 keyUrl: https://platform.openai.com/api-keys

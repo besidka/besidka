@@ -64,6 +64,18 @@
       "hasSummary": true
     },
     {
+      "name": "cancel_research_job",
+      "mcpScope": "chats:write",
+      "access": "write",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "chat": {
+        "excluded": "The research card of the chat has its own Cancel button."
+      },
+      "chatDescription": null,
+      "hasSummary": false
+    },
+    {
       "name": "create_artifact",
       "mcpScope": "artifacts:write",
       "access": "write",
@@ -355,6 +367,18 @@
       "hasSummary": false
     },
     {
+      "name": "get_research_job",
+      "mcpScope": "chats:read",
+      "access": "read",
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "chat": {
+        "excluded": "The research card of the chat shows the run itself."
+      },
+      "chatDescription": null,
+      "hasSummary": false
+    },
+    {
       "name": "get_settings",
       "mcpScope": "settings:read",
       "access": "read",
@@ -542,6 +566,18 @@
         "tier": "read"
       },
       "chatDescription": "List your projects with id, name and pinned state, most recent activity first unless sorted by name. Use get_project for instructions and the knowledge item list.",
+      "hasSummary": false
+    },
+    {
+      "name": "list_research_jobs",
+      "mcpScope": "chats:read",
+      "access": "read",
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "chat": {
+        "excluded": "The research card of the chat shows the run itself."
+      },
+      "chatDescription": null,
       "hasSummary": false
     },
     {

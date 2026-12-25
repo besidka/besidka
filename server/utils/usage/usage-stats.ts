@@ -1,6 +1,7 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
 import { createError } from 'evlog'
 import { formatMessageCost } from '#shared/utils/message-format'
+import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -36,7 +37,7 @@ const PERIOD_DAYS: Record<UsageStatsPeriod, number | null> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVITY_MARGIN_SECONDS = 24 * 60 * 60
-const KV_KEY_PREFIX = 'usage-stats'
+const KV_KEY_PREFIX = 'usage-stats-v2'
 const RATE_LIMIT_KEY_PREFIX = 'usage-stats-runs'
 
 export interface UsageStatsCounts {
@@ -49,6 +50,12 @@ export interface UsageStatsCounts {
 export interface UsageStatsModel {
   model: string
   replies: number
+  cost: number
+}
+
+export interface UsageStatsVoiceChats {
+  calls: number
+  seconds: number
   cost: number
 }
 
@@ -69,6 +76,7 @@ export interface UsageStats {
   }
   cost: { amount: number, isEstimated: boolean } | null
   unpricedReplies: number
+  voiceChats: UsageStatsVoiceChats
   models: UsageStatsModel[]
   activeDays: number
   periodDays: number
@@ -169,6 +177,14 @@ const COUNTS_STATEMENT = `SELECT
     WHERE user_id = ? AND takedown_at IS NULL) AS artifacts,
   (SELECT COUNT(*) FROM skills WHERE user_id = ?) AS skills,
   (SELECT COUNT(*) FROM connectors WHERE user_id = ?) AS connectors`
+
+/** The two-way voice calls that started in the period. */
+const VOICE_CHATS_STATEMENT = `SELECT
+  COUNT(*) AS calls,
+  COALESCE(SUM(active_seconds + standby_seconds), 0) AS seconds,
+  COALESCE(SUM(cost), 0) AS cost
+FROM voice_calls
+WHERE user_id = ? AND started_at >= ?`
 
 interface StatementResult<Row> {
   rows: Row[]
@@ -296,6 +312,7 @@ export function summarizeUsageStats(input: {
   since: Date | null
   rows: readonly UsageStatsGroupRow[]
   counts: UsageStatsCountsRow
+  voiceChats?: UsageStatsVoiceChats
 }): UsageStats {
   const { rows } = input
   const today = formatReportDate(input.now)
@@ -358,6 +375,18 @@ export function summarizeUsageStats(input: {
     models.set(row.model, model)
   }
 
+  const voiceChats = {
+    calls: Number(input.voiceChats?.calls) || 0,
+    seconds: Number(input.voiceChats?.seconds) || 0,
+    cost: Number(input.voiceChats?.cost) || 0,
+  }
+
+  if (voiceChats.cost > 0) {
+    hasCost = true
+    isEstimated = true
+    costAmount += voiceChats.cost
+  }
+
   const activeDays = [...messagesByDay.keys()].sort()
   const busiest = [...messagesByDay.entries()].sort((left, right) => {
     return right[1] - left[1] || right[0].localeCompare(left[0])
@@ -377,6 +406,7 @@ export function summarizeUsageStats(input: {
     tokens,
     cost: hasCost ? { amount: costAmount, isEstimated } : null,
     unpricedReplies,
+    voiceChats,
     models: [...models.values()].sort((left, right) => {
       return right.replies - left.replies
         || left.model.localeCompare(right.model)
@@ -400,7 +430,8 @@ function cacheKey(userId: number, period: UsageStatsPeriod): string {
 }
 
 /**
- * Deletes the user's cached stats of every period (`usage-stats:<userId>:*`),
+ * Deletes the user's cached stats of every period
+ * (`usage-stats-v2:<userId>:*`),
  * for the account purge: the cache holds the user's model names, token and
  * cost totals and activity, and would otherwise sit until its TTL ends. One
  * delete after the other, since KV has no batch delete. A failure is logged
@@ -518,11 +549,17 @@ export async function getUsageStats(input: {
     COUNTS_STATEMENT,
     [userId, sinceSeconds, userId, userId, userId, userId],
   )
+  const voiceChats = await runStatement<UsageStatsVoiceChats>(
+    db,
+    VOICE_CHATS_STATEMENT,
+    [userId, sinceSeconds],
+  )
   const stats = summarizeUsageStats({
     period,
     now,
     since,
     rows: grouped.rows,
+    voiceChats: voiceChats.rows[0],
     counts: counts.rows[0] ?? {
       chats: 0,
       projects: 0,
@@ -539,7 +576,9 @@ export async function getUsageStats(input: {
         cached: false,
         durationMs: Date.now() - startedAt,
         groupedRows: grouped.rows.length,
-        rowsRead: (grouped.rowsRead ?? 0) + (counts.rowsRead ?? 0),
+        rowsRead: (grouped.rowsRead ?? 0)
+          + (counts.rowsRead ?? 0)
+          + (voiceChats.rowsRead ?? 0),
       },
     },
   })
@@ -625,6 +664,15 @@ export function formatUsageStatsReport(
     ))
   }
 
+  if (stats.voiceChats.calls > 0) {
+    lines.push(
+      '',
+      reportRow('Voice chats', formatReportCount(stats.voiceChats.calls)),
+      reportRow('Time', formatVoiceInputDuration(stats.voiceChats.seconds), 2),
+      reportRow('Cost', formatMessageCost(stats.voiceChats.cost, true), 2),
+    )
+  }
+
   lines.push('', reportRow(
     'Cost (estimated)',
     stats.cost
@@ -684,7 +732,9 @@ export function formatUsageStatsReport(
 
   lines.push(
     '',
-    'Chat replies only, days in UTC.',
+    stats.voiceChats.calls > 0
+      ? 'Replies and voice chats, days in UTC.'
+      : 'Chat replies only, days in UTC.',
     'Branch copies are not counted twice.',
     `As of ${formatReportDateTime(new Date(stats.generatedAt))} UTC.`,
     'The provider\'s bill is authoritative.',

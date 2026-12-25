@@ -44,6 +44,56 @@ const MOCK_REPORT = [
   'Nothing is known about the rest of the topic [3].',
 ].join('\n')
 
+/** What a provider sends when it runs the search inside the answer. */
+function toNativeSearchParts(
+  toolName: string,
+  query: string,
+): LanguageModelV4StreamPart[] {
+  const results = [1, 2].map((number) => {
+    return {
+      type: 'web_search_result',
+      url: `https://example.com/${encodeURIComponent(query)}/${number}`,
+      title: `Mock source ${number}`,
+      pageAge: null,
+      encryptedContent: '',
+    }
+  })
+
+  return [
+    {
+      type: 'tool-call',
+      toolCallId: 'mock-native-search',
+      toolName,
+      input: JSON.stringify({ query }),
+      providerExecuted: true,
+    },
+    {
+      type: 'tool-result',
+      toolCallId: 'mock-native-search',
+      toolName,
+      result: results,
+    },
+    { type: 'text-start', id: 'text' },
+    {
+      type: 'text-delta',
+      id: 'text',
+      delta: '- Two sources agree on the mock fact.',
+    },
+    {
+      type: 'text-end',
+      id: 'text',
+      providerMetadata: {
+        anthropic: { citations: results.map(({ url }) => ({ url })) },
+      },
+    },
+    {
+      type: 'finish',
+      finishReason: { unified: 'stop', raw: undefined },
+      usage: MOCK_USAGE,
+    },
+  ]
+}
+
 function wait(): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, MOCK_DELAY_MS)
@@ -101,15 +151,17 @@ export function createMockResearchModel(): ResearchModel {
       })
       const hasSearched = prompt.some(message => message.role === 'tool')
       const part = /Part: ([\w ]+)/.exec(JSON.stringify(prompt))?.[1]
-      const parts = searchTool && !hasSearched
-        ? toSearchParts(searchTool.name, `Mock ${part ?? 'topic'}`)
-        : toTextParts(
-          instructions.includes('You plan web research')
-            ? MOCK_PLAN
-            : instructions.includes('You write the final report')
-              ? MOCK_REPORT
-              : MOCK_NOTES,
-        )
+      const query = `Mock ${part ?? 'topic'}`
+      const answer = instructions.includes('You plan web research')
+        ? MOCK_PLAN
+        : instructions.includes('You write the final report')
+          ? MOCK_REPORT
+          : MOCK_NOTES
+      const parts = searchTool?.type === 'provider'
+        ? toNativeSearchParts(searchTool.name, query)
+        : searchTool && !hasSearched
+          ? toSearchParts(searchTool.name, query)
+          : toTextParts(answer)
 
       return {
         stream: new ReadableStream<LanguageModelV4StreamPart>({

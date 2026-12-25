@@ -5,7 +5,9 @@ import { resolveActiveShareBySlug } from '~~/server/utils/chats/share'
 import { reconstructGeneratedImageParts } from '~~/server/utils/files/reconstruct-generated-image-parts'
 import { markDeletedConnectorImages } from '~~/server/utils/files/connector-images'
 import { rewriteBranchedChatFileParts } from '~~/server/utils/files/rewrite-share-file-urls'
+import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
+import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
@@ -60,6 +62,7 @@ export default defineEventHandler(async (event) => {
           createdAt: true,
           usage: true,
           voiceInput: true,
+          voiceCallId: true,
         },
       },
     },
@@ -101,8 +104,13 @@ export default defineEventHandler(async (event) => {
     )
   }
 
-  const [messagesWithGeneratedImages, latestResearchJob] = await Promise.all([
+  const [
+    messagesWithGeneratedImages,
+    voiceCalls,
+    latestResearchJob,
+  ] = await Promise.all([
     restoreMessageImages(),
+    listChatVoiceCalls(db, userId, chat.id),
     db.query.researchJobs.findFirst({
       where: { chatId: chat.id },
       orderBy: { id: 'desc' },
@@ -118,14 +126,24 @@ export default defineEventHandler(async (event) => {
       messages: chat.messages,
     }),
     messages: messagesWithGeneratedImages,
-    activeResearchJob: isVisibleResearchJob(latestResearchJob)
+    voiceChatCost: voiceCalls.reduce((sum, entry) => sum + entry.cost, 0),
+    activeResearchJob: isVisibleResearchJob(
+      latestResearchJob,
+      messages.at(-1)?.id,
+    )
       ? toResearchJobView(latestResearchJob)
       : null,
   }
 })
 
+/**
+ * A custom run that ended without a report stays visible while its question
+ * is the last message. Without it the page would take that question for an
+ * unanswered chat message and send it to the model again.
+ */
 function isVisibleResearchJob(
   job: typeof schema.researchJobs.$inferSelect | undefined,
+  lastMessageId: string | undefined,
 ): job is typeof schema.researchJobs.$inferSelect {
   if (!job) {
     return false
@@ -133,6 +151,10 @@ function isVisibleResearchJob(
 
   if (job.status === 'pending' || job.status === 'running') {
     return true
+  }
+
+  if (isCustomResearchJob(job) && job.status !== 'completed') {
+    return lastMessageId === job.userMessageId
   }
 
   if (job.status !== 'failed' || !job.completedAt) {

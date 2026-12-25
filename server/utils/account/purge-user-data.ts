@@ -117,7 +117,7 @@ export interface PurgeUserDataResult {
  *     they keep under `research/<jobId>/` in R2 are deleted; the job rows go
  *     with their chats,
  *   - KV cache entries holding file bytes, storage quota and the usage
- *     stats of every period (`usage-stats:<userId>:<period>`),
+ *     stats of every period (`usage-stats-v2:<userId>:<period>`),
  *   - KV session records: `getSession` answers from `secondaryStorage` before
  *     it ever reads D1, so a surviving KV entry keeps a deleted account
  *     authenticated until its TTL expires,

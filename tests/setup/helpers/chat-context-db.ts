@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { relations } from '~~/server/db/relations'
@@ -41,6 +43,14 @@ export interface ChatContextTestDb {
     allowBranch?: boolean
   }) => void
   insertArtifact: (input: ChatContextTestArtifact) => void
+  insertVoiceCall: (input: {
+    userId: number
+    chatId: number | null
+    startedAtSeconds?: number
+    activeSeconds: number
+    standbySeconds?: number
+    cost: number
+  }) => void
   close: () => void
 }
 
@@ -55,16 +65,28 @@ export interface ChatContextTestArtifact {
 
 const BASE_TIMESTAMP_SECONDS = 1_790_000_000
 
+/** The real table of the voice calls, without the columns of other tables. */
+function readVoiceCallsDdl(): string {
+  return readFileSync(join(
+    process.cwd(),
+    '.drizzle/migrations/20261224231944_slow_whiplash/migration.sql',
+  ), 'utf-8')
+    .split('--> statement-breakpoint')
+    .filter(statement => !statement.includes('ALTER TABLE'))
+    .join('\n')
+}
+
 function toFlag(value: boolean): number {
   return value ? 1 : 0
 }
 
 /**
  * An in-memory SQLite DB with the `chats`, `messages`, `projects`,
- * `chat_shares` and `artifacts` columns the chat context loaders read, minus
- * the foreign keys, so a spec can seed a chat without a `users` row. Ids go
- * through the `publicIdMockFactory` (`pub-<n>`), so the spec that uses it
- * must mock `~~/server/utils/custom-db-types` with that factory.
+ * `chat_shares`, `artifacts` and `voice_calls` columns that the chat context
+ * loaders read, minus the foreign keys, so a spec can seed a chat without a
+ * `users` row. Ids go through the `publicIdMockFactory` (`pub-<n>`), so the
+ * spec that uses it must mock `~~/server/utils/custom-db-types` with that
+ * factory.
  */
 export function createChatContextTestDb(): ChatContextTestDb {
   const sqlite = new Database(':memory:')
@@ -142,6 +164,8 @@ export function createChatContextTestDb(): ChatContextTestDb {
       google_derived_at integer
     );
   `)
+
+  sqlite.exec(readVoiceCallsDdl())
 
   const db = drizzle({ client: sqlite, relations }) as unknown as ReturnType<
     typeof import('~~/server/utils/db').useDb
@@ -272,7 +296,32 @@ export function createChatContextTestDb(): ChatContextTestDb {
     )
   }
 
+  function insertVoiceCall(
+    input: Parameters<ChatContextTestDb['insertVoiceCall']>[0],
+  ) {
+    const startedAt = input.startedAtSeconds ?? BASE_TIMESTAMP_SECONDS
+
+    sqlite.prepare(
+      'insert into voice_calls (created_at, updated_at, user_id, chat_id,'
+      + ' provider, model, voice, started_at, ended_at, active_seconds,'
+      + ' standby_seconds, cost)'
+      + ' values (?, ?, ?, ?, \'openai\', \'gpt-live-1.2\', \'gleam\','
+      + ' ?, ?, ?, ?, ?)',
+    ).run(
+      startedAt,
+      startedAt,
+      input.userId,
+      input.chatId,
+      startedAt,
+      startedAt + 1,
+      input.activeSeconds,
+      input.standbySeconds ?? 0,
+      input.cost,
+    )
+  }
+
   return {
+    insertVoiceCall,
     sqlite,
     db,
     insertProject,

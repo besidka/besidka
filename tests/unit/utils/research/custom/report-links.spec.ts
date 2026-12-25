@@ -136,4 +136,11 @@ describe('the links of a report', () => {
 
     expect(finishResearchReport(text, sources).text).toBe(text)
   })
+
+  it('shows no line break tags of a model', () => {
+    const text = '| A | B |\n|---|---|\n| Cheap<br>Strong | x<br/> |\n'
+
+    expect(finishResearchReport(text, sources).text.trim())
+      .toBe('| A | B |\n|---|---|\n| Cheap · Strong | x |')
+  })
 })

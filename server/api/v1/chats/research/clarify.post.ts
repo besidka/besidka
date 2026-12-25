@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai'
+import { MAX_USER_MESSAGE_TEXT_LENGTH } from '#shared/utils/chat-message-limits'
 import { gatewayIds } from '#shared/utils/gateways'
 import { getModelResearch } from '#shared/utils/research'
 import { createError } from 'evlog'
@@ -18,15 +19,19 @@ import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 
+const MAX_HOSTED_TOPIC_LENGTH = 2000
+
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
   const body = await readValidatedBody(event, z.object({
     model: z.string().nonempty(),
-    topic: z.string().min(1).max(2000),
+    topic: z.string().min(1).max(MAX_USER_MESSAGE_TEXT_LENGTH),
     custom: z.object({
       gateway: z.enum(gatewayIds).optional(),
     }).optional(),
-  }).safeParse)
+  }).refine(({ custom, topic }) => {
+    return custom !== undefined || topic.length <= MAX_HOSTED_TOPIC_LENGTH
+  }, { message: 'The topic is too long.' }).safeParse)
 
   if (body.error) {
     throw createError({

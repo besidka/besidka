@@ -5,7 +5,10 @@ import { defineEventHandler } from 'nuxt/server'
 import type { SharedChatContextResponse } from '#shared/types/chat-context.d'
 import * as schema from '~~/server/db/schema'
 import { resolveActiveShareBySlug } from '~~/server/utils/chats/share'
-import { filterPublicParts } from '~~/server/utils/chats/share-public-parts'
+import {
+  filterPublicParts,
+  withoutResearchUsage,
+} from '~~/server/utils/chats/share-public-parts'
 import {
   hideFileParts,
   rewriteShareFileParts,
@@ -94,7 +97,7 @@ export default defineEventHandler(async (event) => {
       title: chat.title ?? '',
       cost: share.showMetadata
         ? getContextCost(rows.map((row) => {
-          return { ...row, voiceInput: null }
+          return { ...withoutResearchUsage(row), voiceInput: null }
         }))
         : null,
       models: share.showMetadata ? collectContextModels(rows) : [],

@@ -289,6 +289,16 @@ document preview first. In a shared chat only a PDF opens the preview: the
 text of an Office file is read by an owner-only route, so its row scrolls to
 the message instead.
 
+### Exported research reports (Outputs, BES-274)
+
+The `research-exports` section (Outputs, `private`) lists the documents and
+artifacts that the owner made with "Export report". No message part names
+them, so `loadChatContextResearchExports()` finds them by `originChatId` and
+`createdVia = 'research'`, only in `loadOwnedChatContext` and only when the
+chat has a report. The items have the ids, kinds and `sectionId` of the
+`artifacts` and `documents` sections, so the row and its click are the same. A
+shared chat never lists them, also when the chat's own artifacts are visible.
+
 ### Created Google files (Outputs, BES-468)
 
 The `google-files` section (Outputs, `private`) lists each finished

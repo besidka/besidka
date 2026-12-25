@@ -149,6 +149,18 @@
             />
           </span>
           <span
+            v-if="isResearchSupported"
+            data-testid="gateway-model-research-capability"
+            class="capability-chip shrink-0 flex items-center p-1 rounded-full text-success"
+            :class="{ 'tooltip tooltip-soft tooltip-bottom': isDesktop }"
+            data-tip="Deep research"
+          >
+            <Icon
+              name="lucide:telescope"
+              size="12"
+            />
+          </span>
+          <span
             v-if="model.toolCall === true"
             data-testid="gateway-model-tool-call-capability"
             class="capability-chip shrink-0 flex items-center p-1 rounded-full text-slate-700 dark:text-slate-300"
@@ -213,6 +225,7 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ModelPriceTier } from '#shared/types/providers.d'
 import { WEB_SEARCH_TOOLTIP } from '#shared/utils/gateway-capabilities'
+import { isCustomResearchGatewayModel } from '#shared/utils/research-custom'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
 import {
   isGatewayModelFree,
@@ -271,6 +284,13 @@ const hasPriceBadge = computed<boolean>(() => {
 
 const priceTip = computed<string | undefined>(() => {
   return formatGatewayPriceDetail(props.model.pricing)
+})
+
+const customResearchFeature = useFeature('research.custom')
+
+const isResearchSupported = computed<boolean>(() => {
+  return customResearchFeature.value.active
+    && isCustomResearchGatewayModel(props.model)
 })
 
 const supportsVision = computed<boolean>(() => {

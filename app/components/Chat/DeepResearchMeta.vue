@@ -2,7 +2,7 @@
   <div
     v-if="metadata"
     data-testid="research-meta"
-    class="my-1 text-sm"
+    class="text-sm"
   >
     <div
       v-if="entries.length === 0"
@@ -11,12 +11,18 @@
         py-1.5
       "
     >
+      <ProviderIcon
+        v-if="hasProviderIcon"
+        :provider-id="metadata.provider"
+        class="!size-3.5 shrink-0"
+        aria-hidden="true"
+      />
       <SvgoGeminiShort
-        v-if="metadata.provider === 'google'"
+        v-else-if="metadata.provider === 'google'"
         class="size-3.5 fill-base-content/70"
       />
       <SvgoOpenai
-        v-if="metadata.provider === 'openai'"
+        v-else-if="metadata.provider === 'openai'"
         class="size-3.5 fill-base-content/70"
       />
       <span>
@@ -28,21 +34,27 @@
     <details
       v-else
       :open="isExpanded"
-      class="group collapse"
+      class="group collapse pointer-coarse:-mt-2.5 pointer-coarse:not-open:-mb-2.5"
     >
       <summary
         :id="`research-meta-${message.id}-label`"
         data-testid="research-trace-toggle"
         :aria-controls="`research-meta-${message.id}-content`"
-        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0"
+        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0 pointer-coarse:min-h-12"
         @click.prevent="toggleExpanded"
       >
+        <ProviderIcon
+          v-if="hasProviderIcon"
+          :provider-id="metadata.provider"
+          class="!size-3.5 shrink-0"
+          aria-hidden="true"
+        />
         <SvgoGeminiShort
-          v-if="metadata.provider === 'google'"
+          v-else-if="metadata.provider === 'google'"
           class="size-3.5 fill-base-content/70"
         />
         <SvgoOpenai
-          v-if="metadata.provider === 'openai'"
+          v-else-if="metadata.provider === 'openai'"
           class="size-3.5 fill-base-content/70"
         />
         <span class="font-medium text-xs text-base-content/70">
@@ -59,7 +71,7 @@
       </summary>
       <div
         :id="`research-meta-${message.id}-content`"
-        class="collapse-content mt-3 pb-2 px-0"
+        class="collapse-content mt-3 pb-2 px-0 pointer-coarse:mt-0.5"
       >
         <div class="max-h-[360px] overflow-y-auto overscroll-contain pr-1">
           <ul
@@ -146,6 +158,23 @@
         </div>
       </div>
     </details>
+    <div
+      v-if="customSummary"
+      class="mb-3 flex flex-col gap-1 text-xs text-base-content/60"
+    >
+      <p
+        data-testid="research-meta-custom"
+        class="tabular-nums"
+      >
+        {{ customSummary }}
+      </p>
+      <p
+        v-if="customNotice"
+        data-testid="research-meta-notice"
+      >
+        {{ customNotice }}
+      </p>
+    </div>
   </div>
 </template>
 
@@ -176,6 +205,7 @@ const props = defineProps<{
 
 const { stepsExpanded } = useUserSetting()
 const { openResearchLink } = useResearchLink()
+const gatewayCatalogCache = useGatewayCatalogCache()
 
 const metadata = computed<ResearchMetadata | null>(() => {
   const part = props.message.parts.find((candidate) => {
@@ -187,6 +217,12 @@ const metadata = computed<ResearchMetadata | null>(() => {
   }
 
   return (part as unknown as { data: ResearchMetadata }).data
+})
+
+/** A shared chat does not tell that a run was a custom one. */
+const hasProviderIcon = computed<boolean>(() => {
+  return Boolean(metadata.value?.custom)
+    || !['google', 'openai'].includes(metadata.value?.provider ?? '')
 })
 
 const entries = computed<ResearchTraceEntry[]>(() => {
@@ -230,7 +266,11 @@ const modelName = computed<string>(() => {
     return ''
   }
 
-  return getModelName(metadata.value.modelId)
+  return getResearchModelName(
+    metadata.value.modelId,
+    metadata.value.custom?.gatewayId,
+    gatewayCatalogCache.value,
+  )
 })
 
 const tierLabel = computed<string>(() => {
@@ -238,7 +278,7 @@ const tierLabel = computed<string>(() => {
     return ''
   }
 
-  return metadata.value.level === 'thorough' ? 'Thorough' : 'Quick'
+  return getResearchLevelLabel(metadata.value.level)
 })
 
 const durationLabel = computed<string>(() => {
@@ -249,6 +289,18 @@ const durationLabel = computed<string>(() => {
   }
 
   return formatResearchElapsed(durationMs)
+})
+
+const customSummary = computed<string>(() => {
+  return metadata.value?.custom
+    ? formatResearchSummary(metadata.value.custom)
+    : ''
+})
+
+const customNotice = computed<string>(() => {
+  return metadata.value?.custom
+    ? getResearchReportNotice(metadata.value.custom)
+    : ''
 })
 
 const isExpanded = shallowRef<boolean>(stepsExpanded.value)

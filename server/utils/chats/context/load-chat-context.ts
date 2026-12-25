@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm'
 import type {
   ChatContextResponse,
+  ChatContextVoiceChat,
   ChatContextVoiceInput,
 } from '#shared/types/chat-context.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
@@ -12,6 +13,7 @@ import {
   sumMessageVoiceInputSeconds,
 } from '#shared/utils/voice-input'
 import {
+  addVoiceChatCost,
   getChatTotalCost,
   hydrateMessageUsage,
 } from '#shared/utils/message-metadata'
@@ -22,6 +24,11 @@ import { buildChatContext } from '~~/server/utils/chats/context/build-chat-conte
 import { loadChatContextArtifacts } from '~~/server/utils/chats/context/artifacts'
 import { getConnectorToolCall } from '#shared/utils/connectors-parts'
 import { loadChatContextConnectors } from '~~/server/utils/chats/context/connectors'
+import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
+import type { ChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
+import {
+  loadChatContextResearchExports,
+} from '~~/server/utils/chats/context/research-exports'
 import type { ChatContextMessage } from '~~/server/utils/chats/context/sections'
 
 type ContextDb = ReturnType<typeof useDb>
@@ -108,6 +115,19 @@ export function getContextVoiceInput(
   }
 
   return { amount, seconds }
+}
+
+export function getContextVoiceChat(
+  voiceCalls: readonly ChatVoiceCalls[],
+): ChatContextVoiceChat | null {
+  if (!voiceCalls.length) {
+    return null
+  }
+
+  return {
+    amount: voiceCalls.reduce((sum, entry) => sum + entry.cost, 0),
+    seconds: voiceCalls.reduce((sum, entry) => sum + entry.seconds, 0),
+  }
 }
 
 export interface ChatContextRowsResult {
@@ -202,7 +222,7 @@ export async function loadOwnedChatContext(
     return null
   }
 
-  const [share, { rows, truncated }] = await Promise.all([
+  const [share, { rows, truncated }, voiceCalls] = await Promise.all([
     db.select({
       slug: schema.chatShares.slug,
       expiresAt: schema.chatShares.expiresAt,
@@ -215,13 +235,15 @@ export async function loadOwnedChatContext(
       .limit(1)
       .get(),
     loadChatContextRows(db, chat.id),
+    listChatVoiceCalls(db, userId, chat.id),
   ])
+  const voiceChat = getContextVoiceChat(voiceCalls)
   const messages = toChatContextMessages(rows)
   const usesConnectors = options.includeConnectors === true
     && messages.some((message) => {
       return message.parts.some(part => getConnectorToolCall(part) !== null)
     })
-  const [artifacts, connectors] = await Promise.all([
+  const [artifacts, connectors, researchExports] = await Promise.all([
     options.includeArtifacts
       ? loadChatContextArtifacts({
         db,
@@ -231,12 +253,20 @@ export async function loadOwnedChatContext(
       })
       : undefined,
     usesConnectors ? loadChatContextConnectors(db, userId) : undefined,
+    loadChatContextResearchExports({
+      db,
+      userId,
+      chatId: chat.id,
+      messages,
+      includeArtifacts: options.includeArtifacts === true,
+    }),
   ])
   const context = buildChatContext(messages, {
     visibility: 'private',
     truncated,
     artifacts,
     connectors,
+    researchExports,
   })
 
   return {
@@ -256,8 +286,12 @@ export async function loadOwnedChatContext(
           expiresAt: share.expiresAt ? share.expiresAt.toISOString() : null,
         }
         : { active: false },
-      cost: getContextCost(rows),
+      cost: addVoiceChatCost(
+        getContextCost(rows),
+        voiceChat?.amount ?? 0,
+      ) ?? null,
       voiceInput: getContextVoiceInput(rows),
+      voiceChat,
       models: collectContextModels(rows),
     },
     ...context,

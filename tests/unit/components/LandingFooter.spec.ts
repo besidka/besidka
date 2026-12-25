@@ -5,7 +5,11 @@ import LandingFooter from '../../../app/components/LandingFooter.vue'
 const mocks = vi.hoisted(() => ({
   useCookieConsentUi: vi.fn(),
   expand: vi.fn(),
-  keyGuides: [] as Array<{ path: string, title: string, provider: string }>,
+  keyGuides: [] as Array<{
+    path: string
+    shortTitle: string
+    provider: string
+  }>,
   queryCollection: vi.fn(),
 }))
 
@@ -135,63 +139,107 @@ describe('LandingFooter.vue', () => {
       },
     }
 
-    it('renders nothing extra in the Guides list when there are no key '
-      + 'guides', async () => {
+    const guides = [
+      {
+        path: '/guides/gemini-api-key',
+        shortTitle: 'Gemini',
+        provider: 'google',
+      },
+      {
+        path: '/guides/google-oauth-client',
+        shortTitle: 'Google client',
+        provider: 'google-oauth-client',
+      },
+      {
+        path: '/guides/openai-api-key',
+        shortTitle: 'OpenAI',
+        provider: 'openai',
+      },
+    ]
+
+    function getHrefs(wrapper: any, testId: string): string[] {
+      return wrapper
+        .findAll(`[data-testid="${testId}"] a`)
+        .map((link: any) => link.attributes('href'))
+    }
+
+    it('shows only the main guides when there are no key guides',
+      async () => {
+        const wrapper = await mountSuspended(LandingFooter, {
+          global: { stubs: linkStub },
+        })
+
+        expect(mocks.queryCollection).toHaveBeenCalledWith('keyGuides')
+        expect(getHrefs(wrapper, 'landing-footer-guides'))
+          .toEqual(['/help', '/byok', '/memory'])
+        expect(wrapper.find('[data-testid="landing-footer-keys"]').exists())
+          .toBe(false)
+        expect(
+          wrapper.find('[data-testid="landing-footer-mobile-keys"]').exists(),
+        ).toBe(false)
+
+        wrapper.unmount()
+      })
+
+    it('lists provider guides under API keys and other guides under Guides, '
+      + 'the same in the columns and in the phone sections', async () => {
+      mocks.keyGuides = guides
+
       const wrapper = await mountSuspended(LandingFooter, {
         global: { stubs: linkStub },
       })
-      const guideLinks = wrapper.findAll('nav[aria-label="Guides"] a')
 
-      expect(mocks.queryCollection).toHaveBeenCalledWith('keyGuides')
-      expect(guideLinks).toHaveLength(3)
-      expect(guideLinks[0]!.attributes('data-testid'))
-        .toBe('landing-footer-help-link')
-      expect(guideLinks[1]!.attributes('data-testid'))
-        .toBe('landing-footer-byok-link')
-      expect(guideLinks[2]!.attributes('data-testid'))
-        .toBe('landing-footer-memory-link')
+      for (const prefix of ['landing-footer', 'landing-footer-mobile']) {
+        expect(getHrefs(wrapper, `${prefix}-guides`)).toEqual([
+          '/help',
+          '/byok',
+          '/memory',
+          '/guides/google-oauth-client',
+        ])
+        expect(getHrefs(wrapper, `${prefix}-keys`)).toEqual([
+          '/guides/gemini-api-key',
+          '/guides/openai-api-key',
+        ])
+      }
 
       wrapper.unmount()
     })
 
-    it('appends one link per key guide after the help, BYOK and memory links', async () => {
-      mocks.keyGuides = [
-        {
-          path: '/guides/gemini-api-key',
-          title: 'How to get a Gemini API key',
-          provider: 'google',
-        },
-        {
-          path: '/guides/openai-api-key',
-          title: 'How to get an OpenAI API key',
-          provider: 'openai',
-        },
-      ]
+    it('shows the short name and keeps "API key" for screen readers and '
+      + 'search engines', async () => {
+      mocks.keyGuides = guides
 
       const wrapper = await mountSuspended(LandingFooter, {
         global: { stubs: linkStub },
       })
-      const guideLinks = wrapper.findAll('nav[aria-label="Guides"] a')
-
-      expect(guideLinks.map((link: any) => link.attributes('href')))
-        .toEqual([
-          '/help',
-          '/byok',
-          '/memory',
-          '/guides/gemini-api-key',
-          '/guides/openai-api-key',
-        ])
-
       const geminiLink = wrapper.get(
         '[data-testid="landing-footer-guide-link-gemini-api-key"]',
       )
+      const googleClientLink = wrapper.get(
+        '[data-testid="landing-footer-guide-link-google-oauth-client"]',
+      )
 
-      expect(geminiLink.text()).toBe('How to get a Gemini API key')
-      expect(
-        wrapper.find(
-          '[data-testid="landing-footer-guide-link-openai-api-key"]',
-        ).exists(),
-      ).toBe(true)
+      expect(geminiLink.text()).toBe('Gemini API key')
+      expect(geminiLink.get('.sr-only').text()).toBe('API key')
+      expect(googleClientLink.text()).toBe('Google client')
+
+      wrapper.unmount()
+    })
+
+    it('keeps the phone sections closed until they are opened', async () => {
+      mocks.keyGuides = guides
+
+      const wrapper = await mountSuspended(LandingFooter, {
+        global: { stubs: linkStub },
+      })
+      const sections = wrapper.findAll('details')
+
+      expect(sections.map((section: any) => section.get('summary').text()))
+        .toEqual(['Guides', 'API keys'])
+
+      for (const section of sections) {
+        expect(section.attributes('open')).toBeUndefined()
+      }
 
       wrapper.unmount()
     })
@@ -213,14 +261,22 @@ describe('LandingFooter.vue', () => {
     })
   })
 
-  it('keeps footer link lists left-aligned on desktop, so the Cookie '
-    + 'settings button does not stretch to the column width and center its '
-    + 'text away from the links above it', async () => {
-    const wrapper = await mountSuspended(LandingFooter)
-    const legalNav = wrapper.get('nav[aria-label="Legal links"]')
+  it('keeps the legal links and Cookie settings outside the phone sections',
+    async () => {
+      const wrapper = await mountSuspended(LandingFooter)
+      const legalNav = wrapper.get('nav[aria-label="Legal links"]')
 
-    expect(legalNav.classes()).toContain('items-start')
-    expect(legalNav.classes()).toContain('max-sm:items-center')
+      expect(legalNav.element.closest('details')).toBeNull()
+      expect(legalNav.find(COOKIE_SETTINGS).exists()).toBe(true)
+      expect(legalNav.get(COOKIE_SETTINGS).classes()).toContain('text-start')
+
+      wrapper.unmount()
+    })
+
+  it('shows the GitHub stars', async () => {
+    const wrapper = await mountSuspended(LandingFooter)
+
+    expect(wrapper.text()).toContain('stars on GitHub')
 
     wrapper.unmount()
   })

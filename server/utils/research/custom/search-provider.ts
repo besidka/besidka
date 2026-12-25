@@ -1,5 +1,5 @@
 import type {
-  ResearchSearchProvider,
+  ResearchKeySearchProvider,
 } from '#shared/types/research-custom.d'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -35,7 +35,7 @@ export interface ResearchPageOutput {
 }
 
 export interface ResearchSearchClient {
-  provider: ResearchSearchProvider
+  provider: ResearchKeySearchProvider
   search: (input: {
     query: string
     freshness: SearchFreshness | undefined
@@ -51,7 +51,7 @@ export interface ResearchSearchClient {
 }
 
 export interface CreateResearchSearchClientInput {
-  provider: ResearchSearchProvider
+  provider: ResearchKeySearchProvider
   apiKey: string
   searchLevel: ExaSearchLevel
   rates: ExternalSearchRates
@@ -88,7 +88,7 @@ async function withRateLimitRetry<Result>(
 /**
  * The search side of one run: one provider, the user's own key, and the same
  * screening for prompt injections as in a chat. Besidka runs every search
- * itself, never the search tool of the model's provider.
+ * itself. For the search of the model's provider see `native-search.ts`.
  */
 export function createResearchSearchClient(
   input: CreateResearchSearchClientInput,

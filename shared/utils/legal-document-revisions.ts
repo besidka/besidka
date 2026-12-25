@@ -11,10 +11,41 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '5559916214f558451e3f76116b7a716c565eb70dd50e37df0dd10d994d970750',
+    hash: '977e6ed468269d12c89e6a4d340c5b24ae6f714ee5b7c60dbc1a65ae183d697a',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
+    note: 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '
+      + 'the section is now Deep research on a chat model. On a direct Claude '
+      + 'model Anthropic can run the searches on the user\'s own key instead '
+      + 'of Brave or Exa; its results cannot be screened, and the cost limit '
+      + 'is approximate. Judged MINOR (the recipient is the provider the user '
+      + 'picked for the run, no new data, purpose, basis, country or '
+      + 'retention). No LEGAL_NOTICES entry, consent version bump or '
+      + 'approval was added; the notice of the release has to name it. '
+      + 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
+      + 'its lines under stored data, legal basis, recipients, transfers, '
+      + 'logs, retention and sensitive information. The sound goes from the '
+      + 'browser straight to OpenAI, which also gets text of the chat. The '
+      + 'Google section, Limited Use and Transfers name OpenAI for a voice '
+      + 'chat in a chat with Google data. The '
+      + 'feature is behind an internal flag and no user can open it yet, so '
+      + 'no LEGAL_NOTICES entry was added. It is MATERIAL once users can: '
+      + 'the change that opens the flag must add the notice drafted in '
+      + 'docs/legal.md. No consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. '
+      + 'RESEARCH REPORT EXPORT (BES-274, 2026-12-25): under Deep research '
+      + 'with your search key, a report can be saved as a document or an '
+      + 'artifact, without an AI provider, and how long each copy stays. '
+      + 'Judged MINOR (no new data, purpose, recipient, basis, country or '
+      + 'retention). No LEGAL_NOTICES entry, consent version bump or approval '
+      + 'was added. '
+      + 'RESEARCH RUNS OVER MCP (BES-279, 2026-12-25): under Connected AI '
+      + 'apps, Read your chats also shows the state and cost of research '
+      + 'runs, and Change your chats can cancel one, which the side effects '
+      + 'and When a permission grows now name. Judged MINOR (existing '
+      + 'scopes, no new data, purpose, recipient, basis or country). No '
+      + 'LEGAL_NOTICES entry, consent version bump or approval was added. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
       + 'research with your search key and its lines in the legal basis, '
       + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
       + '(a new purpose). The feature is behind an internal flag, and no '
@@ -202,10 +233,16 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '682df808e00c8a85c442d491be660f32a157411ecdf2711281feda494a75996f',
+    hash: 'f616a38518f459a501c2b674f0a41f12019baecd81a4a80b37189acc9e52a94c',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
+    note: 'Deep research with Anthropic\'s web search (BES-714, 2026-12-25): '
+      + 'Anthropic bills each search, and the cost limit is approximate; '
+      + 'judged minor. '
+      + 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
+      + 'output-accuracy and other-people\'s-data lines for the two-way '
+      + 'voice chat, like those of voice input; judged minor. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
       + 'the user\'s keys, no research on private persons without a lawful '
       + 'reason, the search provider\'s own rules for its results. Judged '
       + 'MATERIAL. No notice was added yet: one is needed before the '

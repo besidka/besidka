@@ -1316,6 +1316,25 @@ html body[data-studio-active][data-expand-sidebar]::before {
   @apply even:bg-pink-100/30 dark:even:bg-pink-100/5;
 }
 
+/*
+ * A chat answer keeps its headings at the size of the text. A research report
+ * runs over many sections, so its headings need a visible order.
+ */
+.research-report {
+  h1 {
+    @apply mb-3 text-xl font-bold text-base-content;
+  }
+
+  h2 {
+    @apply mt-6 mb-2 text-lg font-semibold text-base-content;
+  }
+
+  :is(h3, h4, h5, h6) {
+    @apply mt-4 mb-1 font-semibold text-base-content;
+  }
+}
+
+.research-report :is(h1, h2, h3, h4, h5, h6) > a,
 .prose :is(h1, h2, h3, h4, h5, h6) > a {
   color: inherit;
   font-weight: inherit;

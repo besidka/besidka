@@ -46,6 +46,17 @@ export interface FinishCustomResearchInput {
   logger?: LoggerLike
 }
 
+/** The search of the model counts for the provider that ran it. */
+function toUsageSearchProvider(
+  row: Pick<ResearchJobRow, 'provider' | 'searchProvider'>,
+): Pick<MessageUsage, 'searchProvider'> {
+  if (row.searchProvider !== 'native') {
+    return row.searchProvider ? { searchProvider: row.searchProvider } : {}
+  }
+
+  return row.provider === 'anthropic' ? { searchProvider: 'anthropic' } : {}
+}
+
 /**
  * The usage of the whole run on its one message, so the statistics and the
  * cost of the chat count a run like any other reply. An unknown cost stays
@@ -75,7 +86,7 @@ export function buildCustomResearchUsage(
       ? {
         searchUnits: searchCalls,
         searchBillingUnit: 'search' as const,
-        ...(row.searchProvider ? { searchProvider: row.searchProvider } : {}),
+        ...toUsageSearchProvider(row),
         ...(isSearchCostKnown ? { searchCost: searchCostUsd } : {}),
       }
       : {}),

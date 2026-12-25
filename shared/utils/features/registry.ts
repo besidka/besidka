@@ -206,11 +206,13 @@ const featureList = [
   }),
   internalFeature({
     key: 'research.export',
+    available: true,
     title: 'Research export',
     description: 'Export a research report as a file.',
   }),
   internalFeature({
     key: 'research.mcp',
+    available: true,
     title: 'Research over MCP',
     description: 'Research tools on the MCP server.',
     exposeToClient: false,

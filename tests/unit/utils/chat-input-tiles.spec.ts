@@ -835,3 +835,35 @@ describe('buildGoogleLinkTile', () => {
       .not.toContain('google-file')
   })
 })
+
+describe('buildChatInputTiles deep research tile', () => {
+  const customResearch: ChatInputToolsState['customResearch'] = {
+    visible: true,
+    enabled: true,
+    blockedReason: '',
+    isKeyMissing: false,
+    preset: 'quick',
+    presets: [
+      { value: 'quick', label: 'Quick', sub: '60 sources', testId: 'quick' },
+    ],
+  }
+
+  it('shows how many sources the next message may use', () => {
+    const tiles = buildChatInputTiles(createState({ customResearch }))
+
+    expect(tiles.find(tile => tile.id === 'deep-research')).toMatchObject({
+      section: 'research',
+      value: '60 sources',
+      ariaLabel: 'Deep research is on, up to 60 sources',
+      removeLabel: 'Turn off deep research',
+    })
+  })
+
+  it('is hidden while the mode is off', () => {
+    const tiles = buildChatInputTiles(createState({
+      customResearch: { ...customResearch, enabled: false },
+    }))
+
+    expect(tiles.some(tile => tile.id === 'deep-research')).toBe(false)
+  })
+})

@@ -84,6 +84,18 @@
             {{ formatMessageCost(voiceInputCost.amount, true) }}
           </span>
           <span
+            v-if="voiceChatCost"
+            v-tooltip="voiceChatTitle"
+            class="badge badge-soft badge-sm gap-1"
+            data-testid="chat-context-voice-chat-cost"
+          >
+            <Icon
+              name="lucide:audio-lines"
+              size="12"
+            />
+            {{ formatMessageCost(voiceChatCost.amount, true) }}
+          </span>
+          <span
             v-if="isShared"
             class="badge badge-soft badge-success badge-sm gap-1"
             data-testid="chat-context-shared"
@@ -404,6 +416,7 @@ import {
 import type {
   ChatContextChat,
   ChatContextItem,
+  ChatContextVoiceChat,
   ChatContextVoiceInput,
 } from '#shared/types/chat-context.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
@@ -486,6 +499,17 @@ const voiceInputTitle = computed<string>(() => {
   const seconds = voiceInputCost.value?.seconds ?? 0
 
   return `Voice input, ${formatVoiceInputDuration(seconds)} of audio. `
+    + 'Included in the chat total, estimated'
+})
+
+const voiceChatCost = computed<ChatContextVoiceChat | null>(() => {
+  return data.value?.kind === 'owned' ? data.value.chat.voiceChat : null
+})
+
+const voiceChatTitle = computed<string>(() => {
+  const seconds = voiceChatCost.value?.seconds ?? 0
+
+  return `Voice chat, ${formatVoiceInputDuration(seconds)}. `
     + 'Included in the chat total, estimated'
 })
 

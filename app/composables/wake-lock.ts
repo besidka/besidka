@@ -21,6 +21,9 @@ const FALLBACK_VIDEO_SOURCES = [
 
 let fallbackVideo: HTMLVideoElement | undefined
 
+/** How many active locks share the video: a reply and a voice call can. */
+let fallbackHolders = 0
+
 function getFallbackVideo(): HTMLVideoElement {
   if (fallbackVideo) {
     return fallbackVideo
@@ -75,11 +78,14 @@ export function useWakeLock() {
   }
 
   // The video element is a module-level singleton shared by every
-  // useWakeLock() instance, with no reference counting — pausing it here
-  // would stop it for a concurrently active instance too. Safe today since
-  // useChat() (the only caller) is instantiated at most once per tab; revisit
-  // if a future feature ever mounts multiple concurrent chats in one tab.
+  // useWakeLock() instance, so only the last active one may pause it.
   function stopFallback(): void {
+    fallbackHolders = Math.max(0, fallbackHolders - 1)
+
+    if (fallbackHolders > 0) {
+      return
+    }
+
     try {
       fallbackVideo?.pause()
     } catch (exception) {
@@ -135,6 +141,7 @@ export function useWakeLock() {
     // otherwise expire. It runs unconditionally alongside the native API
     // rather than only when detected unsupported (see FALLBACK_VIDEO_SOURCES
     // comment above for why detection alone can't be trusted here).
+    fallbackHolders += 1
     primeFallback()
 
     await requestNativeWakeLock(currentGeneration)
