@@ -179,9 +179,9 @@
           models.
         </li>
         <li v-if="searchProvider === 'native'">
-          The provider of the model searches the web itself, and you pay it for
-          each search. We keep only facts with a source, but pages are not read
-          in full.
+          The provider of the model searches the web itself and bills each
+          search to your key. A part without sources is left out of the report.
+          Pages are not read in full.
         </li>
         <li>Do not research private individuals.</li>
       </ul>
