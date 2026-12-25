@@ -191,6 +191,9 @@ does by itself:
   echo cancellation of the browser knows the sound.
 - **Interruptions.** The player drops what it has not played yet. This matters
   for Grok, which sends seconds of sound at once.
+- **Silence.** A silent source feeds the stream all the time. WebKit stops a
+  stream that has no source, and an iPhone then plays a loud buzz after an
+  interruption until the voice speaks again (BES-723).
 - **Opening.** The server returns the address, the subprotocols with the token
   and the first events. The browser sends those events as they are. Unlike
   with WebRTC, a user can change their own session with browser tools. That is

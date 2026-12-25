@@ -129,6 +129,24 @@ describe('voice chat player', () => {
     expect(player.getWaitingSeconds()).toBe(0)
   })
 
+  it('sends silence while nothing plays, or an iPhone buzzes', () => {
+    const { player, context } = createPlayer()
+    const { silence } = context
+
+    player.play(second, 'One.')
+    player.clear()
+
+    expect(silence.offset.value).toBe(0)
+    expect(silence.connect)
+      .toHaveBeenCalledWith({ stream: 'player-stream' })
+    expect(silence.start).toHaveBeenCalled()
+    expect(silence.disconnect).not.toHaveBeenCalled()
+
+    player.stop()
+    expect(silence.stop).toHaveBeenCalled()
+    expect(silence.disconnect).toHaveBeenCalled()
+  })
+
   it('lets the speaker go at the end', () => {
     const { player, speaker } = createPlayer()
 
