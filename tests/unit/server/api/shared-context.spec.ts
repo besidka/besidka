@@ -163,11 +163,20 @@ function seedSharedChat(
       { type: 'source-url', url: 'https://example.com/a', title: 'A' },
       { type: 'source-url', url: 'https://example.com/a', title: 'A again' },
       { type: 'source-url', url: 'ftp://files.test/b' },
-      { type: 'data-research', data: { provider: 'openai', level: 'quick' } },
       { type: 'text', text: 'Done' },
     ],
     tools: ['web_search_brave'],
     usage: USAGE,
+  })
+  testDb.insertMessage({
+    id: 3,
+    chatId: 1,
+    role: 'assistant',
+    parts: [
+      { type: 'data-research', data: { provider: 'openai', level: 'quick' } },
+      { type: 'text', text: '# Report' },
+    ],
+    usage: { ...USAGE, inputCost: 5, searchCost: 2 },
   })
 }
 
@@ -353,7 +362,7 @@ describe('GET /api/v1/shared/[slug]/context', () => {
     expect(response.chat.models).toEqual([])
   })
 
-  it('reports the chat total cost when metadata is shown', async () => {
+  it('reports the cost without the research run when metadata is shown', async () => {
     seedSharedChat(testDb)
     stubServerGlobals(testDb)
 

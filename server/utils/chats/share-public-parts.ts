@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { MessageUsage } from '#shared/types/message-usage.d'
 import type { ResearchMetadata } from '#shared/types/research.d'
 import { isToolUIPart } from 'ai'
 import { ARTIFACT_ATTACHMENT_PART_TYPE } from '#shared/utils/artifacts'
@@ -72,6 +73,20 @@ function toPublicResearchPart(
     type: RESEARCH_PART_TYPE,
     data: publicData,
   } as unknown as UIMessage['parts'][number]
+}
+
+/**
+ * The Privacy Policy promises that visitors never see what a research run
+ * cost, also when the owner shares message details. So a report gives up its
+ * usage (tokens, searches, cost) before a public answer is built from it.
+ */
+export function withoutResearchUsage<
+  TMessage extends { parts: unknown, usage?: MessageUsage | null },
+>(message: TMessage): TMessage {
+  const isReport = Array.isArray(message.parts)
+    && message.parts.some(part => part?.type === RESEARCH_PART_TYPE)
+
+  return isReport ? { ...message, usage: null } : message
 }
 
 /**
