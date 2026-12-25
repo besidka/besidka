@@ -3314,6 +3314,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/chats-research-export.spec.ts',
     'tests/unit/components/Chat/ResearchExport.spec.ts',
     'tests/unit/utils/research/export/report-content.spec.ts',
+    'tests/unit/utils/research-exports.spec.ts',
   ]
   const researchInterfaceTests = [
     'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
@@ -5075,7 +5076,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
+        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|app\/composables\/chat-context\.ts|app\/utils\/research-exports\.ts|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
       tests: researchExportTests,
     },
     {
