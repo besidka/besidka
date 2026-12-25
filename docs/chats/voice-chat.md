@@ -120,13 +120,16 @@ work goes (BES-722, owner decision, 2026-12-25). `pause-filler.ts` decides
 when, `progress.ts` what:
 
 - 1.2 s after the question a short lead-in, "one second, let me look that up".
-  GPT-Live says one by itself, and then the app adds none.
+  GPT-Live says one by itself, and Gemini often does before it passes the
+  question on. Then the app adds none.
 - After that an update in the silence: after 5 s when there is a new step or
   number, after 8 s in any case, half as often after two minutes. The seconds
   count from the last word of the voice.
 - An update names the kind of step and counts: searches, pages found, slides or
   pages of a document written, images, code runs. The voice model words it in
-  the language of the talk. It never gets a query, a name or a result.
+  the language of the talk. It never gets a query, a name or a result. With
+  nothing to count the note forbids numbers: asked for one "if there is one",
+  Gemini made up "hundreds of thousands of records".
 - Nothing is said while the user speaks, while an approval waits, after the
   user has stopped the answer, and once the rest of the answer is only for the
   screen.
@@ -140,8 +143,9 @@ when, `progress.ts` what:
   tells them apart, so the numbers are right.
 - Grok gets an update as `response.create`, which xAI does not bill as a text.
   GPT-Live gets it like any text of the answer. Gemini gets it as an app note:
-  the first one is the result of the function call, and the answer then comes
-  in text turns.
+  the first one is the result of the function call, marked "not ready yet", as
+  Gemini at times answered by itself without the mark, and the answer comes
+  later in text turns.
 
 **Interruptions.** The voice model stops speaking by itself. A new question
 stops the reply that is still being written. A question that a correction
@@ -149,7 +153,9 @@ overtook before it was sent goes out together with the correction. When the
 user says two words or more into a spoken answer and asks nothing new ("no
 thanks, enough"), the rest of the reply is given to the voice as silent
 context. Words before the answer starts change nothing, or a "thank you" to
-"let me check" would silence it. A single word is a sign of listening: it
+"let me check" would silence it. Neither do words that start more than two
+seconds after the voice, or an "okay, I am waiting" after a first sentence
+would silence the rest (BES-728). A single word is a sign of listening: it
 changes nothing either, and what the voice says after it is still the answer
 and never small talk. As a second guard, a reply of four words or more that
 shares 60% of its words with the text given to the voice is that answer, so
