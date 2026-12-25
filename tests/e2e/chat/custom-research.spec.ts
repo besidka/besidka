@@ -5,11 +5,22 @@ import { openGrantedMember } from '../helpers/skills'
 const FLAGS = ['research.custom', 'research.custom.max'] as const
 const TOPIC = 'mock: What drives the price of home batteries?'
 
+const SEARCHES = [
+  { search: 'Exa', keys: ['anthropic', 'exa'], member: 'e2e-research' },
+  {
+    search: 'Model\'s built-in search',
+    keys: ['anthropic'],
+    member: 'e2e-research-native',
+  },
+]
+
 test.describe.configure({ timeout: 90_000 })
 
-test('a chat model researches a topic after the price is accepted',
-  async ({ browser }) => {
-    const page = await openGrantedMember(browser, 'e2e-research', FLAGS)
+for (const { keys, member, search } of SEARCHES) {
+  test(`a chat model researches a topic with ${search}`, async ({
+    browser,
+  }) => {
+    const page = await openGrantedMember(browser, member, FLAGS)
 
     for (const flag of FLAGS) {
       const optedIn = await page.request.post(
@@ -20,7 +31,7 @@ test('a chat model researches a topic after the price is accepted',
       expect(optedIn.ok()).toBe(true)
     }
 
-    for (const provider of ['anthropic', 'exa']) {
+    for (const provider of keys) {
       const saved = await page.request.post(
         `/api/v1/profiles/keys/${provider}`,
         { data: { apiKey: `e2e-${provider}-key` } },
@@ -58,6 +69,8 @@ test('a chat model researches a topic after the price is accepted',
     await expect(page.getByTestId('research-start-estimate'))
       .toContainText('$')
     await expect(start).toContainText('up to $')
+    await expect(page.getByTestId('research-start-form'))
+      .toContainText(search)
     await expect(page).toHaveURL(/\/chats\/new$/)
 
     await start.click()
@@ -72,5 +85,5 @@ test('a chat model researches a topic after the price is accepted',
       .toHaveCount(0)
 
     await page.context().close()
-  },
-)
+  })
+}

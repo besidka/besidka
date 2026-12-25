@@ -36,10 +36,14 @@ const SYSTEM_TOKENS = 1500
 /** Notes of earlier segments that a segment reads. */
 const PRIOR_NOTES_TOKENS = 4000
 
+/** What the provider's own search puts into the context of the model. */
+const NATIVE_SEARCH_TOKENS = 10_000
+
 /** The results of one search, with the extracts of their pages. */
 const SEARCH_RESULT_TOKENS: Record<ResearchSearchProvider, number> = {
   exa: 3000,
   brave: 6000,
+  native: NATIVE_SEARCH_TOKENS,
 }
 
 const PAGE_TOKENS = 2000
@@ -71,6 +75,8 @@ export interface EstimateResearchCostInput {
   searchLevel?: ExaSearchLevel | null
   rates: ExternalSearchRates
   pageReadUsd: number | undefined
+  /** The price of the provider's own search, `null` when it is unknown. */
+  nativeSearchUsd: number | null
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
   tokenFamily: KnowledgeTokenFamily
@@ -89,6 +95,51 @@ export function getResearchTokenFamily(
 }
 
 /**
+ * The model reads everything again after each search, also when its provider
+ * runs the searches inside one request.
+ */
+function estimateNativeSegmentInputTokens(
+  searches: number,
+  briefTokens: number,
+): number {
+  return (searches + 1) * (SYSTEM_TOKENS + PRIOR_NOTES_TOKENS + briefTokens)
+    + NATIVE_SEARCH_TOKENS * searches * (searches + 1) / 2
+}
+
+/**
+ * How many searches a segment may ask its provider for: nothing can stop the
+ * request between them. At least one, because a part without a search is
+ * worth nothing.
+ */
+export function getAffordableNativeSearches(input: {
+  /** `null` when the run has no cost cap. */
+  shareUsd: number | null
+  perSearchUsd: number | null
+  pricePerMillion: ResearchPricePerMillion | null
+  limit: number
+}): number {
+  const { limit, perSearchUsd, pricePerMillion, shareUsd } = input
+  let searches = Math.max(limit, 1)
+
+  if (shareUsd === null || !pricePerMillion) {
+    return searches
+  }
+
+  function getCostUsd(): number {
+    return searches * (perSearchUsd ?? 0) + getTokenCostUsd({
+      input: estimateNativeSegmentInputTokens(searches, 0),
+      output: SEGMENT_OUTPUT_TOKENS.low,
+    }, pricePerMillion!)
+  }
+
+  while (searches > 1 && getCostUsd() > shareUsd) {
+    searches -= 1
+  }
+
+  return searches
+}
+
+/**
  * Every request of a segment repeats what it found so far, so on average it
  * carries half of the evidence.
  */
@@ -98,8 +149,16 @@ function estimateResearchInputTokens(
   briefTokens: number,
   end: EstimateEnd,
 ): number {
-  const requests = SEGMENT_REQUESTS[end]
   const share = end === 'low' ? LOW_SHARE_OF_CAPS : 1
+
+  if (searchProvider === 'native') {
+    return caps.segments * estimateNativeSegmentInputTokens(
+      Math.ceil(share * caps.searchCalls / caps.segments),
+      briefTokens,
+    )
+  }
+
+  const requests = SEGMENT_REQUESTS[end]
   const evidenceTokens = share * (
     caps.searchCalls * SEARCH_RESULT_TOKENS[searchProvider]
     + caps.pageReads * PAGE_TOKENS
@@ -154,13 +213,15 @@ function getTokenCostUsd(
 
 function getSearchCostUsd(input: EstimateResearchCostInput): number | null {
   const { caps, rates, searchProvider } = input
-  const perSearchUsd = searchProvider === 'brave'
-    ? rates.bravePerSearchUsd
-    : rates.exaPerSearchUsdByLevel[
+  const perSearchUsd = {
+    brave: rates.bravePerSearchUsd,
+    exa: rates.exaPerSearchUsdByLevel[
       input.searchLevel ?? DEFAULT_EXA_SEARCH_LEVEL
-    ]
+    ],
+    native: input.nativeSearchUsd,
+  }[searchProvider] ?? null
 
-  if (perSearchUsd === undefined) {
+  if (perSearchUsd === null) {
     return null
   }
 

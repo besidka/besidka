@@ -11,13 +11,15 @@ import type {
 import type * as schema from '~~/server/db/schema'
 import { createError } from 'evlog'
 import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
+import { getModel } from '#shared/utils/model'
 import { providerMeta } from '#shared/utils/provider-meta'
 import {
   getResearchCaps,
+  hasNativeResearchSearch,
   isCustomResearchGatewayModel,
   isCustomResearchModel,
   isResearchSearchProvider,
-  RESEARCH_SEARCH_PROVIDERS,
+  RESEARCH_KEY_SEARCH_PROVIDERS,
   resolveResearchSearchProvider,
 } from '#shared/utils/research-custom'
 import {
@@ -25,6 +27,9 @@ import {
   resolveExternalSearchRates,
 } from '~~/server/utils/ai/external-search-cost'
 import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
+import {
+  resolveNativeResearchSearchUsd,
+} from '~~/server/utils/research/custom/native-search'
 import { isDirectModelProvider } from '~~/server/utils/ai/resolve-cheapest-model'
 import { useChatProvider } from '~~/server/utils/chats/provider'
 import {
@@ -147,6 +152,12 @@ async function readSavedKeyProviders(
   return new Set(saved.map(key => key.provider))
 }
 
+function hasNativeSearch(selection: CustomResearchSelection): boolean {
+  const { model } = getModel(selection.modelId)
+
+  return !!model && hasNativeResearchSearch(model, selection.providerId)
+}
+
 function resolveSearch(
   input: CustomResearchSetupInput,
   available: ReadonlySet<ResearchSearchProvider>,
@@ -158,10 +169,11 @@ function resolveSearch(
 
   if (!provider) {
     throw createError({
-      message: 'Custom deep research needs an Exa or Brave Search API key.',
+      message: 'Deep research with this model needs a search key.',
       status: 400,
-      why: 'Neither key is saved for this account.',
-      fix: 'Add one at /profile/keys → Search Providers.',
+      why: 'No Exa or Brave Search key is saved for this account.',
+      fix: 'Add one at /profile/keys → Search Providers, or pick a Claude'
+        + ' model on your Anthropic key.',
       link: '/profile/keys',
     })
   }
@@ -187,7 +199,7 @@ export async function resolveCustomResearchSetup(
 
   const savedProviders = await readSavedKeyProviders(db, userId, [
     keyProviderId as KeyProviderId,
-    ...RESEARCH_SEARCH_PROVIDERS,
+    ...RESEARCH_KEY_SEARCH_PROVIDERS,
   ])
 
   if (!isMock && !savedProviders.has(keyProviderId)) {
@@ -204,9 +216,12 @@ export async function resolveCustomResearchSetup(
     })
   }
 
-  const availableSearchProviders = isMock
-    ? [...RESEARCH_SEARCH_PROVIDERS]
-    : [...savedProviders].filter(isResearchSearchProvider)
+  const availableSearchProviders: ResearchSearchProvider[] = [
+    ...(isMock
+      ? RESEARCH_KEY_SEARCH_PROVIDERS
+      : [...savedProviders].filter(isResearchSearchProvider)),
+    ...(hasNativeSearch(selection) ? ['native' as const] : []),
+  ]
   const searchProvider = resolveSearch(
     input,
     new Set(availableSearchProviders),
@@ -224,6 +239,7 @@ export async function resolveCustomResearchSetup(
     searchLevel,
     rates: resolveExternalSearchRates(config),
     pageReadUsd: resolveExaPageReadUsd(config),
+    nativeSearchUsd: resolveNativeResearchSearchUsd(config),
     pricePerMillion,
     brief,
     tokenFamily,

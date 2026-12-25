@@ -118,12 +118,17 @@ runs the whole loop inside one call, so the app cannot plan, count sources or
 ask for more: the model answers quickly instead of researching. This is the
 shape of the abandoned v1 attempt, see `docs/deep-research-failed-attempt.md`.
 
-- **Do not** build deep research on a provider's own web search tool.
+- **Do not** build deep research as one request with a provider's own web
+  search tool.
 - **Custom deep research on a general model is allowed** (BES-248, owner's
   request of 2026-12-24) when the app runs every search and page read itself,
   with Brave or Exa on the user's key. The app then plans the run, counts the
   sources, holds the budget and decides when to stop, which is what v1 could
   not do. See `docs/research-orchestrator.md`.
+- **A provider's search inside one part of such a run is allowed** (BES-714,
+  owner's request of 2026-12-25), for users without a Brave or Exa key. The app
+  still plans the parts and rejects a part that has no search or no citation.
+  See `docs/custom-research.md`, "The search of the model".
 - Re-enable OpenAI only if OpenAI ships a dedicated research agent. The
   OpenAI adapter (`server/utils/research/adapters/openai.ts`) is kept for
   that case.
