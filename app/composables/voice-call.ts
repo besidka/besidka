@@ -123,6 +123,10 @@ export function useVoiceCall() {
   )
   const isMuted = useState<boolean>('voice-call:muted', () => false)
   const isStarting = useState<boolean>('voice-call:starting', () => false)
+  const isSoundBlocked = useState<boolean>(
+    'voice-call:is-sound-blocked',
+    () => false,
+  )
   const elapsedSeconds = useState<number>('voice-call:elapsed', () => 0)
   const cost = useState<number>('voice-call:cost', () => 0)
   const voiceName = useState<string>('voice-call:voice-name', () => '')
@@ -304,6 +308,23 @@ export function useVoiceCall() {
     }
 
     setTimeout(syncReply)
+  }
+
+  /** The browser wants a tap before it plays the voice: the next one does. */
+  function playSoundAfterTap(speaker: HTMLAudioElement): void {
+    isSoundBlocked.value = true
+    window.addEventListener('pointerdown', async () => {
+      if (active?.speaker !== speaker) {
+        return
+      }
+
+      try {
+        await speaker.play()
+        isSoundBlocked.value = false
+      } catch {
+        playSoundAfterTap(speaker)
+      }
+    }, { once: true })
   }
 
   function releaseDevices(ended: ActiveCall): void {
@@ -547,7 +568,13 @@ export function useVoiceCall() {
     const transport = createOpenAiLiveTransport({
       microphone,
       speaker,
-      onEvent: call.onTransportEvent,
+      onEvent: (event) => {
+        if (event.type === 'error' && event.code === 'playback-blocked') {
+          playSoundAfterTap(speaker)
+        }
+
+        call.onTransportEvent(event)
+      },
     })
     const started: ActiveCall = {
       id: null,
@@ -563,6 +590,7 @@ export function useVoiceCall() {
     }
 
     active = started
+    isSoundBlocked.value = false
     status.value = 'connecting'
     call.attach(transport)
     window.addEventListener('pagehide', onPageHide)
@@ -716,6 +744,7 @@ export function useVoiceCall() {
     isStarting: readonly(isStarting),
     status: readonly(status),
     isMuted: readonly(isMuted),
+    isSoundBlocked: readonly(isSoundBlocked),
     elapsedSeconds: readonly(elapsedSeconds),
     cost: readonly(cost),
     voiceName: readonly(voiceName),

@@ -6,11 +6,16 @@ import type { VoiceCallStatus } from '~/types/voice-call'
 
 enableAutoUnmount(afterEach)
 
-function mountBar(status: VoiceCallStatus, isMuted: boolean = false) {
+function mountBar(
+  status: VoiceCallStatus,
+  isMuted: boolean = false,
+  isSoundBlocked: boolean = false,
+) {
   return mountSuspended(Bar, {
     props: {
       status,
       isMuted,
+      isSoundBlocked,
       elapsedSeconds: 84,
       cost: 0.07,
       voiceName: 'Gleam',
@@ -40,6 +45,13 @@ describe('ChatInput VoiceCall Bar', () => {
 
     expect(wrapper.get('[data-testid="voice-call-label"]').text())
       .toBe(label)
+  })
+
+  it('asks for a tap when the browser blocked the sound', async () => {
+    const wrapper = await mountBar('speaking', false, true)
+
+    expect(wrapper.get('[data-testid="voice-call-label"]').text())
+      .toBe('Tap to hear the voice')
   })
 
   it('offers to stop the answer only while there is one', async () => {

@@ -302,6 +302,24 @@ describe('useVoiceCall', () => {
     expect(chat.showTurns).toHaveBeenCalledOnce()
   })
 
+  it('plays a blocked voice after the next tap', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue()
+    const { call } = await mountCall()
+
+    call.bindChat(createChat('CHAT').chat)
+    await call.start()
+    emit({ type: 'error', code: 'playback-blocked' })
+
+    expect(call.isSoundBlocked.value).toBe(true)
+
+    window.dispatchEvent(new Event('pointerdown'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(play).toHaveBeenCalledOnce()
+    expect(call.isSoundBlocked.value).toBe(false)
+  })
+
   it('stops speaking when the user stops the answer', async () => {
     const { call } = await mountCall()
     const { chat, reply } = createChat('CHAT')

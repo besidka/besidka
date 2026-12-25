@@ -78,6 +78,7 @@ import { formatCostUsd } from '#shared/utils/prompt-cache-estimate'
 const props = defineProps<{
   status: VoiceCallStatus
   isMuted: boolean
+  isSoundBlocked: boolean
   elapsedSeconds: number
   cost: number
   voiceName: string
@@ -101,6 +102,10 @@ const isAnswering = computed<boolean>(() => {
 })
 
 const label = computed<string>(() => {
+  if (props.isSoundBlocked && isConnected.value) {
+    return 'Tap to hear the voice'
+  }
+
   switch (props.status) {
     case 'thinking':
       return 'Thinking…'
