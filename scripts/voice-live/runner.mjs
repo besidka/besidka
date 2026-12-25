@@ -154,6 +154,19 @@ for (const call of plan.calls ?? []) {
         await callPage.waitForTimeout(step.untilVoiceMs)
       }
 
+      if (step.answer) {
+        await callPage.waitForFunction(() => {
+          const { log } = window.__voice
+          const saidAt = log.findLast(({ type }) => type === 'said').at
+
+          return log.some(({ type, at }) => {
+            return at > saidAt && /^> session\.(?:commentary|thinking)/.test(type)
+          })
+        }, null, { timeout: 40_000 })
+        await callPage.waitForTimeout(1_500)
+        await waitForReply(callPage)
+      }
+
       if (step.reply) {
         await waitForReply(callPage)
       }
