@@ -1,4 +1,8 @@
-import { cachedGithubStars } from '~~/server/utils/landing/github-stars'
+import type { GithubStars } from '~~/server/utils/landing/github-stars'
+import {
+  cachedGithubStars,
+  readGithubRefusal,
+} from '~~/server/utils/landing/github-stars'
 import { defineEventHandler } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -7,7 +11,8 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  *
  * Returns GitHub repository stats for besidka/besidka, served from the Nitro
  * cache (KV in production) with a 1h TTL and SWR up to 24h.
- * Unauthenticated; falls back to zeroed values on failure.
+ * Unauthenticated. When GitHub refuses, the numbers are the last good ones
+ * and `updatedAt` tells their age; zeroed values only when there are none yet.
  *
  * Response shape:
  * {
@@ -35,16 +40,26 @@ export default defineEventHandler(async (event) => {
     source: 'fallback' as const,
   }
 
-  let result: Awaited<ReturnType<typeof cachedGithubStars>> & {
-    source: string
-  }
+  let result: GithubStars & { source: string }
 
   try {
-    const data = await cachedGithubStars(event, 'besidka/besidka')
+    const { refusal, ...data } = await cachedGithubStars(
+      event,
+      'besidka/besidka',
+    )
 
     result = { ...data, source: 'cache' }
-  } catch {
+
+    if (refusal) {
+      logger.set({ attributes: { githubStars: { refusal } } })
+    }
+  } catch (exception) {
     result = GITHUB_STARS_FALLBACK
+    logger.set({
+      attributes: {
+        githubStars: { refusal: readGithubRefusal(exception) },
+      },
+    })
   }
 
   logger.set({

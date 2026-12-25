@@ -1,11 +1,11 @@
 <template>
   <ChatMessage role="assistant" data-testid="research-pending">
-    <div class="flex flex-col gap-3 text-sm">
+    <div class="bubble-blocks text-sm">
       <template v-if="!isTerminal">
         <div
           class="
             flex items-center gap-2 text-xs font-medium text-base-content/70
-            py-1.5
+            [--block-trim-bottom:0.125rem] [--block-trim-top:0.125rem]
           "
         >
           <ProviderIcon
@@ -46,7 +46,10 @@
         <div
           v-if="!checking && job.answers?.length"
           data-testid="research-pending-answers"
-          class="my-2 flex flex-col gap-1.5 text-xs"
+          class="
+            flex flex-col gap-1.5 text-xs
+            [--block-trim-bottom:0.125rem] [--block-trim-top:0.125rem]
+          "
         >
           <span class="font-medium text-base-content/70">
             Your preferences
@@ -66,69 +69,84 @@
             </li>
           </ul>
         </div>
-        <p
-          v-if="!checking && progressLabel"
-          data-testid="research-pending-stats"
-          class="text-xs text-base-content/60 tabular-nums"
-        >
-          {{ progressLabel }}
-        </p>
-        <progress
+        <div
           v-if="!checking"
-          data-testid="research-pending-progress"
-          class="progress progress-accent w-full h-1 mt-1"
-          aria-label="Research progress"
-          v-bind="progressBar"
-        />
-        <ul
-          v-if="!checking && recentSteps.length"
-          data-testid="research-current-step"
-          class="
-            timeline timeline-compact timeline-snap-icon timeline-vertical
-            [&>li]:[--timeline-col-start:0]
-          "
+          class="flex flex-col gap-3 [--block-trim-top:0.125rem]"
+          :class="{ '[--block-trim-bottom:0.625rem]': recentSteps.length }"
         >
-          <li
-            v-for="(entry, index) in recentSteps"
-            :key="`research-step-${index}-${entry.kind}`"
-            data-testid="research-recent-step"
+          <p
+            v-if="progressLabel"
+            data-testid="research-pending-stats"
+            class="text-xs text-base-content/60 tabular-nums"
           >
-            <hr
-              v-if="index > 0"
-              class="bg-base-100"
+            {{ progressLabel }}
+          </p>
+          <progress
+            data-testid="research-pending-progress"
+            class="progress progress-accent w-full h-1 mt-1"
+            aria-label="Research progress"
+            v-bind="progressBar"
+          />
+          <ul
+            v-if="recentSteps.length"
+            data-testid="research-current-step"
+            class="
+              timeline timeline-compact timeline-snap-icon timeline-vertical
+              [&>li]:[--timeline-col-start:0]
+            "
+          >
+            <li
+              v-for="(entry, index) in recentSteps"
+              :key="`research-step-${index}-${entry.kind}`"
+              data-testid="research-recent-step"
             >
-            <div class="timeline-middle">
-              <span
-                class="
-                  flex size-5 items-center justify-center rounded-full
-                  border border-base-100 bg-base-100
-                "
+              <hr
+                v-if="index > 0"
+                class="bg-base-100"
               >
-                <Icon
-                  :name="iconForKind(entry.kind)"
-                  class="!size-3 text-accent"
-                />
-              </span>
-            </div>
-            <div
-              class="
-                timeline-end my-2.5 mx-2 flex w-[calc(100%-1rem)] min-w-0
-                flex-col gap-0.5 text-xs
-              "
-              :class="{
-                'opacity-50': index !== recentSteps.length - 1,
-                'hover:opacity-100 transition-opacity': entry.kind === 'read'
-                  && index !== recentSteps.length - 1,
-              }"
-            >
-              <button
-                v-if="entry.kind === 'read'"
-                type="button"
-                data-testid="research-current-step-link"
-                class="min-w-0 truncate text-left"
-                @click="openResearchLink(entry.text)"
-              >
+              <div class="timeline-middle">
                 <span
+                  class="
+                    flex size-5 items-center justify-center rounded-full
+                    border border-base-100 bg-base-100
+                  "
+                >
+                  <Icon
+                    :name="iconForKind(entry.kind)"
+                    class="!size-3 text-accent"
+                  />
+                </span>
+              </div>
+              <div
+                class="
+                  timeline-end my-2.5 mx-2 flex w-[calc(100%-1rem)] min-w-0
+                  flex-col gap-0.5 text-xs
+                "
+                :class="{
+                  'opacity-50': index !== recentSteps.length - 1,
+                  'hover:opacity-100 transition-opacity': entry.kind === 'read'
+                    && index !== recentSteps.length - 1,
+                }"
+              >
+                <button
+                  v-if="entry.kind === 'read'"
+                  type="button"
+                  data-testid="research-current-step-link"
+                  class="min-w-0 truncate text-left"
+                  @click="openResearchLink(entry.text)"
+                >
+                  <span
+                    class="min-w-0 truncate"
+                    :class="{
+                      'skeleton skeleton-text research-step-title-skeleton':
+                        index === recentSteps.length - 1,
+                    }"
+                  >
+                    {{ stepTitle(entry) }}
+                  </span>
+                </button>
+                <span
+                  v-else
                   class="min-w-0 truncate"
                   :class="{
                     'skeleton skeleton-text research-step-title-skeleton':
@@ -137,29 +155,22 @@
                 >
                   {{ stepTitle(entry) }}
                 </span>
-              </button>
-              <span
-                v-else
-                class="min-w-0 truncate"
-                :class="{
-                  'skeleton skeleton-text research-step-title-skeleton':
-                    index === recentSteps.length - 1,
-                }"
+              </div>
+              <hr
+                v-if="index < recentSteps.length - 1"
+                class="bg-base-100"
               >
-                {{ stepTitle(entry) }}
-              </span>
-            </div>
-            <hr
-              v-if="index < recentSteps.length - 1"
-              class="bg-base-100"
-            >
-          </li>
-        </ul>
+            </li>
+          </ul>
+        </div>
       </template>
       <div
         v-if="job.status === 'cancelled'"
         data-testid="research-pending-canceled"
-        class="flex items-center gap-2 text-base-content/70"
+        class="
+          flex items-center gap-2 text-base-content/70
+          [--block-trim-bottom:0.125rem] [--block-trim-top:0.125rem]
+        "
       >
         <Icon name="lucide:circle-off" size="16" />
         <span>Research canceled by user</span>
@@ -183,6 +194,8 @@
         v-if="job.status === 'failed'
           || (!isTerminal && !checking && job.publicId !== 'local-pending')"
         class="flex flex-wrap items-center justify-end gap-3"
+        :class="{ '[--block-trim-bottom:0.75rem] [--block-trim-top:0.75rem]':
+          job.status !== 'failed' && !canStop }"
       >
         <button
           v-if="job.status === 'failed'"
