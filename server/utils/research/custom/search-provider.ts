@@ -12,6 +12,9 @@ import type {
 import {
   executeDeepSeekSearch,
 } from '~~/server/utils/providers/deepseek-web-search'
+import {
+  RESEARCH_MAX_PARALLEL_REQUESTS,
+} from '~~/server/utils/research/custom/limiter'
 import { executeBraveSearch } from '~~/server/utils/search/brave'
 import { executeExaSearch } from '~~/server/utils/search/exa'
 import { readExaPage } from '~~/server/utils/search/exa-contents'
@@ -27,8 +30,14 @@ const BRAVE_RESEARCH_SIZE = { maxTokens: 6144, maxTokensPerUrl: 1024 }
 /** The page text of one result of DeepSeek or Moonshot AI. */
 const NATIVE_CONTENT_CHARACTERS = 2400
 
-/** The lowest Brave plan allows one search a second. */
-const RATE_LIMIT_RETRY_MS = 1200
+/**
+ * The lowest plans of Brave and Moonshot AI allow one search a second, and two
+ * segments search at the same time.
+ */
+const RATE_LIMIT_RETRY_DELAYS_MS = [1200, 2400, 4800, 9600]
+
+/** The random part of a wait, so that two segments do not collide again. */
+const RATE_LIMIT_JITTER = 0.5
 
 /** The providers whose searches Besidka runs itself. */
 export type ResearchClientProvider
@@ -59,6 +68,8 @@ interface ResearchSearchInput {
 
 export interface ResearchSearchClient {
   provider: ResearchClientProvider
+  /** How many requests one segment may send at the same time. */
+  maxParallelRequests: number
   search: (input: ResearchSearchInput) => Promise<ResearchSearchOutput>
   /** Only Exa can read a whole page. */
   readPage: ((input: {
@@ -90,19 +101,22 @@ async function withRateLimitRetry<Result>(
   signal: AbortSignal,
   request: () => Promise<Result>,
 ): Promise<Result> {
-  try {
-    return await request()
-  } catch (exception) {
-    if (getSearchErrorStatus(exception) !== 429 || signal.aborted) {
-      throw exception
+  for (const delayMs of RATE_LIMIT_RETRY_DELAYS_MS) {
+    try {
+      return await request()
+    } catch (exception) {
+      if (getSearchErrorStatus(exception) !== 429 || signal.aborted) {
+        throw exception
+      }
     }
 
     await new Promise((resolve) => {
-      setTimeout(resolve, RATE_LIMIT_RETRY_MS)
+      setTimeout(resolve, delayMs * (1 + Math.random() * RATE_LIMIT_JITTER))
     })
-
-    return await request()
+    signal.throwIfAborted()
   }
+
+  return await request()
 }
 
 /** A query that asks DeepSeek for new pages only. */
@@ -213,6 +227,9 @@ export function createResearchSearchClient(
 
   return {
     provider,
+    maxParallelRequests: provider === 'moonshotai'
+      ? 1
+      : RESEARCH_MAX_PARALLEL_REQUESTS,
     search: async (request) => {
       const output = await withRateLimitRetry(request.signal, async () => {
         return await runSearch(input, request)

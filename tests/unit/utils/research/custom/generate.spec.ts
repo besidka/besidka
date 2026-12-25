@@ -1,7 +1,11 @@
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { APICallError } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
-import { describe, expect, it, vi } from 'vitest'
-import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  generateResearchText,
+  RESEARCH_RATE_LIMIT_RETRIES,
+} from '~~/server/utils/research/custom/generate'
 import { createResearchTracker } from '~~/server/utils/research/custom/tracker'
 import { createResearchJob } from '../../../../setup/helpers/research-run'
 
@@ -80,5 +84,70 @@ describe('a model request that is cut off', () => {
     })
 
     expect(usage.hasUnknownCost).toBe(false)
+  })
+})
+
+describe('a model request that the provider refuses for a minute', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function countRequests(maxRetries?: number) {
+    vi.useFakeTimers()
+
+    const tracker = createResearchTracker({
+      job: createResearchJob(),
+      abort: vi.fn(),
+      save: async () => ({ isActive: true, stopRequested: false }),
+    })
+    const doStream = vi.fn(async () => {
+      throw new APICallError({
+        message: 'max RPM: 3',
+        url: 'https://api.example',
+        requestBodyValues: {},
+        statusCode: 429,
+      })
+    })
+    const generation = generateResearchText({
+      model: {
+        model: new MockLanguageModelV4({ doStream }),
+        reasoning: undefined,
+        providerOptions: {},
+        outputLimit: 1000,
+      },
+      instructions: 'Answer.',
+      prompt: 'Question',
+      maxOutputTokens: 1000,
+      maxRetries,
+      tracker,
+      signal: new AbortController().signal,
+    })
+    const startedAt = Date.now()
+
+    await vi.runAllTimersAsync()
+
+    expect((await generation).error).toBeDefined()
+    expect(tracker.getProgress().usage.hasUnknownCost).toBe(false)
+
+    return {
+      requests: doStream.mock.calls.length,
+      waitedMs: Date.now() - startedAt,
+    }
+  }
+
+  it('is sent again for longer than a minute', async () => {
+    const { requests, waitedMs } = await countRequests(
+      RESEARCH_RATE_LIMIT_RETRIES,
+    )
+
+    expect(requests).toBe(6)
+    expect(waitedMs).toBeGreaterThan(60_000)
+  })
+
+  it('fails soon without the long wait', async () => {
+    const { requests, waitedMs } = await countRequests()
+
+    expect(requests).toBe(3)
+    expect(waitedMs).toBeLessThan(10_000)
   })
 })

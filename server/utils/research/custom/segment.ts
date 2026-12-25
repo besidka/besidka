@@ -17,7 +17,10 @@ import type {
 } from '~~/server/utils/research/custom/native-search'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 import { createError } from 'evlog'
-import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import {
+  generateResearchText,
+  RESEARCH_RATE_LIMIT_RETRIES,
+} from '~~/server/utils/research/custom/generate'
 import { createResearchLimiter } from '~~/server/utils/research/custom/limiter'
 import {
   buildNotesPrompt,
@@ -117,7 +120,7 @@ export async function researchSegment(
     allowance,
     sources,
     tracker,
-    limiter: createResearchLimiter(),
+    limiter: createResearchLimiter(client.maxParallelRequests),
     signal,
   })
   const shouldStop: StopCondition<ToolSet> = () => {
@@ -133,6 +136,7 @@ export async function researchSegment(
   tracker.addTrace({ kind: 'thought', text: part.title })
 
   const loop = await generateResearchText({
+    maxRetries: RESEARCH_RATE_LIMIT_RETRIES,
     model,
     tracker,
     signal: searchSignal,
@@ -163,6 +167,7 @@ export async function researchSegment(
   }
 
   const written = await generateResearchText({
+    maxRetries: RESEARCH_RATE_LIMIT_RETRIES,
     model,
     tracker,
     signal,

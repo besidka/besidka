@@ -11,7 +11,10 @@ import {
   finishResearchReport,
   mergeResearchNotes,
 } from '~~/server/utils/research/custom/citations'
-import { generateResearchText } from '~~/server/utils/research/custom/generate'
+import {
+  generateResearchText,
+  RESEARCH_RATE_LIMIT_RETRIES,
+} from '~~/server/utils/research/custom/generate'
 import {
   buildReportInstructions,
   buildReportPrompt,
@@ -71,6 +74,7 @@ export async function writeResearchReport(input: {
   }
 
   const written = await generateResearchText({
+    maxRetries: RESEARCH_RATE_LIMIT_RETRIES,
     model,
     tracker,
     signal: input.signal,

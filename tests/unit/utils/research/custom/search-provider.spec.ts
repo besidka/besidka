@@ -257,10 +257,76 @@ describe('createResearchSearchClient', () => {
       signal,
     })
 
-    await vi.advanceTimersByTimeAsync(1500)
+    await vi.advanceTimersByTimeAsync(2000)
 
     expect((await search).results).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('outlasts a limit of one search a second', async () => {
+    vi.useFakeTimers()
+    fetchMock
+      .mockResolvedValueOnce(answer({}, 429))
+      .mockResolvedValueOnce(answer({}, 429))
+      .mockResolvedValueOnce(answer({}, 429))
+      .mockResolvedValueOnce(answer({}, 429))
+      .mockResolvedValueOnce(answer({ search_results: [] }))
+
+    const search = createClient({ provider: 'moonshotai' }).search({
+      query: 'q',
+      freshness: undefined,
+      resultCount: 5,
+      signal,
+    })
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect((await search).results).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+  })
+
+  it('gives up when the limit stays', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => answer({}, 429))
+
+    const search = expect(createClient().search({
+      query: 'q',
+      freshness: undefined,
+      resultCount: 5,
+      signal,
+    })).rejects.toMatchObject({ status: 429 })
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    await search
+
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+  })
+
+  it('stops waiting when the run is canceled', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockImplementation(async () => answer({}, 429))
+
+    const abortController = new AbortController()
+    const search = expect(createClient().search({
+      query: 'q',
+      freshness: undefined,
+      resultCount: 5,
+      signal: abortController.signal,
+    })).rejects.toMatchObject({ name: 'AbortError' })
+
+    await vi.advanceTimersByTimeAsync(10)
+    abortController.abort()
+    await vi.advanceTimersByTimeAsync(2000)
+    await search
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the searches of Moonshot AI one by one', () => {
+    expect(createClient({ provider: 'moonshotai' }).maxParallelRequests)
+      .toBe(1)
+    expect(createClient({ provider: 'deepseek' }).maxParallelRequests)
+      .toBe(4)
   })
 
   it('reads a page through Exa and prices it', async () => {

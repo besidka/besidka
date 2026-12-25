@@ -3,6 +3,9 @@ import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type {
   ResearchSearchClient,
 } from '~~/server/utils/research/custom/search-provider'
+import {
+  RESEARCH_MAX_PARALLEL_REQUESTS,
+} from '~~/server/utils/research/custom/limiter'
 
 const MOCK_DELAY_MS = 400
 
@@ -188,6 +191,7 @@ export function createMockResearchSearchClient(
 ): ResearchSearchClient {
   return {
     provider,
+    maxParallelRequests: RESEARCH_MAX_PARALLEL_REQUESTS,
     search: async ({ query, resultCount }) => {
       await wait()
 

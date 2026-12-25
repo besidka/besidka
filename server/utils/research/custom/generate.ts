@@ -8,6 +8,14 @@ import { streamText } from 'ai'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 
+/**
+ * Waits of 2, 4, 8, 16 and 32 seconds, so a request outlasts a limit per
+ * minute. A new Kimi account may send three requests a minute, one at a time.
+ * The plan does not wait like that: it is the first request of a run, so an
+ * account without money gets its error at once.
+ */
+export const RESEARCH_RATE_LIMIT_RETRIES = 5
+
 export interface ResearchGeneration {
   /** The text after the last tool call. */
   text: string
@@ -23,6 +31,8 @@ export interface GenerateResearchTextInput {
   maxOutputTokens: number
   tracker: ResearchTracker
   signal: AbortSignal
+  /** How often a refused request is sent again. */
+  maxRetries?: number
   tools?: ToolSet
   stopWhen?: Array<StopCondition<ToolSet>>
   /** Sees every part of the answer as it arrives. */
@@ -60,6 +70,9 @@ export async function generateResearchText(
       prompt: input.prompt,
       maxOutputTokens: Math.min(input.maxOutputTokens, model.outputLimit),
       abortSignal: signal,
+      ...(input.maxRetries === undefined
+        ? {}
+        : { maxRetries: input.maxRetries }),
       ...(input.tools ? { tools: input.tools } : {}),
       ...(input.stopWhen ? { stopWhen: input.stopWhen } : {}),
       prepareStep: () => {
