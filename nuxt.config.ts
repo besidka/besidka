@@ -887,8 +887,6 @@ export default defineNuxtConfig({
       icons: [
         // Model picker (BES-613): row, rail and filter icons, so its first
         // open does not wait on /api/_nuxt_icon after the list renders.
-        // Provider logos stay remote: simple-icons and bxl are not installed
-        // locally, and the client bundle can only take installed sets.
         'lucide:brain',
         'lucide:chevron-right',
         'lucide:eye',
@@ -914,6 +912,19 @@ export default defineNuxtConfig({
         'lucide:triangle-alert',
         'lucide:unplug',
         'thesvg:zhipu',
+        // Provider logos of the landing footer (BES-735). Logos that only the
+        // model picker shows stay remote.
+        'bxl:grok',
+        'simple-icons:anthropic',
+        'simple-icons:brave',
+        'simple-icons:cloudflare',
+        'simple-icons:deepseek',
+        'simple-icons:googlegemini',
+        'simple-icons:moonshotai',
+        'simple-icons:openai',
+        'simple-icons:openrouter',
+        'simple-icons:qwen',
+        'simple-icons:vercel',
         'logos:google-gmail',
         'logos:google-calendar',
         'logos:google-icon',

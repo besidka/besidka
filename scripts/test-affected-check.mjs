@@ -3754,6 +3754,8 @@ export function getAffectedTests(changedFiles) {
         'tests/integration/api/chats-title.spec.ts',
         ...messageUsageTests,
         ...modelsTriggerTests,
+        'tests/unit/components/LandingFooter.spec.ts',
+        'tests/unit/config/client-icons.spec.ts',
       ],
     },
     {
@@ -3952,7 +3954,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern:
         /^(app\/composables\/(key-guide-analytics|video-watch-analytics)\.ts|app\/utils\/(key-guide-video|key-guide-surface)\.ts|app\/components\/content\/KeyGuideArticle\.vue|shared\/utils\/(key-guide-schema|key-guide-subjects|iso-datetime)\.ts|content\.config\.ts|content\/key-guides\/.*|public\/key-guides\/.*)$/,
-      tests: profileKeyGuideTests,
+      tests: [
+        ...profileKeyGuideTests,
+        'tests/unit/config/client-icons.spec.ts',
+      ],
     },
     {
       pattern: /^app\/composables\/clipboard\.ts$/,
