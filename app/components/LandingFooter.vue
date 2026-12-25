@@ -70,7 +70,7 @@
           </summary>
           <nav
             :aria-label="section.title"
-            class="grid grid-cols-2 gap-x-4 px-4 pb-2"
+            class="grid grid-cols-2 gap-x-6 ps-4 pb-2"
           >
             <NuxtLink
               v-for="link in section.links"
