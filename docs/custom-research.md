@@ -148,7 +148,8 @@ while the run lasts. Afterwards only the report and its links stay.
   A canceled or failed run has no message, so the statistics leave it out; what
   it spent stays in `progress` on its job.
 - **Shared chats** show the model, the size and the duration of the run, never
-  its cost, tokens or searches (`share-public-parts.ts`).
+  its cost, tokens or searches, also when the owner shares message details
+  (`share-public-parts.ts`). The total cost of such a chat leaves the run out.
 - **Turned off in the middle.** Before each new round `advance` asks whether the
   user still has the feature and the consent. If not, the run spends nothing
   more and delivers what it has.
