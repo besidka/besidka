@@ -32,7 +32,7 @@ on:
         description: The reviewed head commit, 40 characters (merge)
         type: string
       owner-approved:
-        description: The owner approved this database change or legal text (merge)
+        description: The owner approved this database change, legal text or legal notice (merge)
         type: boolean
         default: false
       media-batch:

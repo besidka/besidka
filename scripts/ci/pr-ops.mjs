@@ -11,10 +11,11 @@
  * - the `CI` status and the `PR check` job passed, and no other check failed
  *   or is still running;
  * - no production deploy is running, because one change ships at a time;
- * - it changes nothing reserved for the owner. Legal notices, the consent
- *   version, code that names their switches or approval tables, and a migration
- *   that drops or rebuilds a table are always refused: the owner merges those
- *   on GitHub. Any other migration and the text of a legal page need
+ * - it changes nothing reserved for the owner. Code that names the switches of
+ *   the notice emails and of the feature rollout, the baseline consent version
+ *   or the legal approval tables, and a migration that drops or rebuilds a
+ *   table are always refused: the owner merges those on GitHub. A legal notice,
+ *   the consent version, the text of a legal page and any other migration need
  *   `OWNER_APPROVED=true`, set only after the owner approved that change.
  *
  * Every value arrives through the environment, never through the shell.
@@ -49,11 +50,9 @@ const DEPLOY_STATES = [
 ]
 const PASSING_CONCLUSIONS = ['success', 'skipped', 'neutral']
 
-const LEGAL_PATHS = [
-  /^shared\/utils\/legal-notices\.ts$/,
-]
-const LEGAL_LINES = new RegExp([
-  'current_?consent_?version\\s*=',
+const LEGAL_NOTICES_PATH = /^shared\/utils\/legal-notices\.ts$/
+const CONSENT_VERSION_LINES = /current_?consent_?version\s*=/i
+const RESERVED_LINES = new RegExp([
   'baseline_?approved_?consent_?version',
   'legal_?notice_?sweep_?enabled',
   'features_?rollout_?enabled',
@@ -62,7 +61,7 @@ const LEGAL_LINES = new RegExp([
 ].join('|'), 'i')
 // A drizzle snapshot describes the whole database, so every new migration has
 // the approval table names in it. The SQL file beside it stays checked.
-const LEGAL_LINES_EXEMPT = new RegExp([
+const LINES_EXEMPT = new RegExp([
   '^(?:docs|tests)/',
   '\\.md$',
   '^\\.drizzle/.+/snapshot\\.json$',
@@ -133,17 +132,15 @@ export function isDestructiveSql(sql) {
  * string when the pull request deletes the file.
  */
 export function findOwnerOnlyChanges(files, readFile) {
-  const legal = []
+  const reserved = []
   const destructive = []
   const needsApproval = []
 
   for (const [path, lines] of files) {
-    const isLegalPath = LEGAL_PATHS.some(pattern => pattern.test(path))
-    const hasLegalLine = !LEGAL_LINES_EXEMPT.test(path)
-      && lines.some(line => LEGAL_LINES.test(line))
+    const checkedLines = LINES_EXEMPT.test(path) ? [] : lines
 
-    if (isLegalPath || hasLegalLine) {
-      legal.push(path)
+    if (checkedLines.some(line => RESERVED_LINES.test(line))) {
+      reserved.push(path)
     }
 
     if (MIGRATION_PATHS.test(path) && isDestructiveSql(readFile(path))) {
@@ -153,6 +150,8 @@ export function findOwnerOnlyChanges(files, readFile) {
     if (
       MIGRATION_PATHS.test(path)
       || LEGAL_TEXT_PATHS.test(path)
+      || LEGAL_NOTICES_PATH.test(path)
+      || checkedLines.some(line => CONSENT_VERSION_LINES.test(line))
       || (path === 'wrangler.jsonc'
         && lines.some(line => MIGRATION_CONFIG_LINES.test(line)))
     ) {
@@ -160,7 +159,7 @@ export function findOwnerOnlyChanges(files, readFile) {
     }
   }
 
-  return { legal, destructive, needsApproval }
+  return { reserved, destructive, needsApproval }
 }
 
 /**
@@ -168,15 +167,15 @@ export function findOwnerOnlyChanges(files, readFile) {
  */
 export function assertOwnerRules(files, { isApproved, readFile }) {
   const {
-    legal,
+    reserved,
     destructive,
     needsApproval,
   } = findOwnerOnlyChanges(files, readFile)
 
-  if (legal.length) {
+  if (reserved.length) {
     throw new Error(
-      'Only the owner merges a legal announcement change, on GitHub: '
-      + legal.join(', '),
+      'Only the owner merges a change of the legal approvals, the notice '
+      + `emails or the feature rollout, on GitHub: ${reserved.join(', ')}`,
     )
   }
 
@@ -189,8 +188,8 @@ export function assertOwnerRules(files, { isApproved, readFile }) {
 
   if (needsApproval.length && !isApproved) {
     throw new Error(
-      'A production database change or a legal text needs the owner\'s '
-      + `approval first: ${needsApproval.join(', ')}`,
+      'A production database change, a legal text or a legal notice needs the '
+      + `owner's approval first: ${needsApproval.join(', ')}`,
     )
   }
 
