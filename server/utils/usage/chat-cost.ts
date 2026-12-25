@@ -13,6 +13,7 @@ import {
   formatSearchGroundingUnits,
 } from '#shared/utils/message-format'
 import {
+  addVoiceChatCost,
   getChatTotalCost,
   getFollowingAssistantUsage,
   getPerMessageCost,
@@ -22,6 +23,8 @@ import {
 } from '#shared/utils/message-metadata'
 import type { DisplayCost } from '#shared/utils/message-metadata'
 import * as schema from '~~/server/db/schema'
+import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
+import type { ChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import {
   fitReportLine,
   formatReportCount,
@@ -73,6 +76,7 @@ export interface ChatCost {
   models: ChatCostModel[]
   searches: ChatCostSearch[]
   voiceInputs: ChatCostVoiceInput[]
+  voiceChats: ChatVoiceCalls[]
   total: DisplayCost | null
 }
 
@@ -168,11 +172,13 @@ function addCost(model: ChatCostModel, cost: DisplayCost) {
  * `CHAT_CONTEXT_MAX_MESSAGES` rows), so `/cost` and the badge always show
  * the same total. Input tokens are split into uncached, cache read and
  * cache write, because `inputTokens` already includes both cache buckets.
+ * The two-way voice calls of the chat are added to the total.
  */
 export function summarizeChatCost(
   slug: string,
   rows: readonly CostRow[],
   truncated: boolean,
+  voiceChats: ChatVoiceCalls[] = [],
 ): ChatCost {
   const persisted = rows.filter(row => isPersistedMessageRole(row.role))
   const messages = persisted.map((row) => {
@@ -260,7 +266,11 @@ export function summarizeChatCost(
       return left.provider.localeCompare(right.provider)
     }),
     voiceInputs: summarizeVoiceInputs(persisted),
-    total: getChatTotalCost(messages) ?? null,
+    voiceChats,
+    total: addVoiceChatCost(
+      getChatTotalCost(messages),
+      voiceChats.reduce((sum, entry) => sum + entry.cost, 0),
+    ) ?? null,
   }
 }
 
@@ -297,6 +307,7 @@ export async function getChatCost(
     .where(eq(schema.messages.chatId, chat.id))
     .orderBy(desc(schema.messages.id))
     .limit(CHAT_CONTEXT_MAX_MESSAGES + 1)
+  const voiceChats = await listChatVoiceCalls(db, userId, chat.id)
   const truncated = rows.length > CHAT_CONTEXT_MAX_MESSAGES
 
   return summarizeChatCost(
@@ -309,6 +320,7 @@ export async function getChatCost(
       }
     }),
     truncated,
+    voiceChats,
   )
 }
 
@@ -435,6 +447,25 @@ export function formatChatCostReport(cost: ChatCost): string {
     lines.push(reportRow(
       'Cost',
       formatMessageCost(voiceInput.cost, true),
+      2,
+    ))
+  }
+
+  for (const voiceChat of cost.voiceChats) {
+    lines.push(
+      '',
+      fitReportLine(`Voice chat, ${voiceChat.model}`),
+      fitReportLine(`  via ${voiceChat.provider}`),
+    )
+    lines.push(reportRow('Calls', formatReportCount(voiceChat.calls), 2))
+    lines.push(reportRow(
+      'Time',
+      formatVoiceInputDuration(voiceChat.seconds),
+      2,
+    ))
+    lines.push(reportRow(
+      'Cost',
+      formatMessageCost(voiceChat.cost, true),
       2,
     ))
   }

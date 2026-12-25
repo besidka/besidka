@@ -209,7 +209,7 @@ describe('useVoiceCall', () => {
           },
           limits: { maxCallSeconds: 1_800, maxStandbySeconds: 300 },
         }
-        : {}
+        : url.endsWith('/end') ? { chatCost: 0.07 } : {}
     })
   })
 
@@ -378,6 +378,21 @@ describe('useVoiceCall', () => {
       url: '/api/v1/voice-chat/calls/call-1/end',
       body: { activeSeconds: 0, standbySeconds: 0, reason: 'page-closed' },
     })
+  })
+
+  it('knows what the calls of the chat cost after a call', async () => {
+    const { call } = await mountCall()
+
+    call.bindChat(createChat('PAID').chat)
+    await call.start()
+
+    expect(call.getChatCost('PAID', 0.02)).toBe(0.02)
+
+    await call.end()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(call.getChatCost('PAID', 0.02)).toBe(0.07)
+    expect(call.getChatCost('OTHER', 0.02)).toBe(0.02)
   })
 
   it('sends refused small talk again after the call', async () => {

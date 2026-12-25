@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addVoiceChatCost,
   getChatTotalCost,
   getMessageMetadata,
   getMessageUsedTools,
@@ -809,6 +810,30 @@ describe('resolveMessageMenuInfo cumulative cost totals', () => {
 
     expect(info?.costToMessage).toBe(info?.chatTotalCost)
     expect(info?.costToMessage).toBe(chatTotal)
+  })
+})
+
+describe('addVoiceChatCost', () => {
+  it('adds an estimate, and changes nothing without calls', () => {
+    const cost = { amount: 0.5, isEstimated: false }
+
+    expect(addVoiceChatCost(cost, 0)).toEqual(cost)
+    expect(addVoiceChatCost(null, 0)).toBeUndefined()
+    expect(addVoiceChatCost(cost, 0.25))
+      .toEqual({ amount: 0.75, isEstimated: true })
+    expect(addVoiceChatCost(undefined, 0.25))
+      .toEqual({ amount: 0.25, isEstimated: true })
+  })
+
+  it('is in the chat total of the message menu only', () => {
+    const messages = [
+      { id: 'u1', role: 'user', parts: [], metadata: { voiceInput: [] } },
+    ] as unknown as Parameters<typeof resolveMessageMenuInfo>[0]
+    const info = resolveMessageMenuInfo(messages, 'u1', 0.05)
+
+    expect(info?.chatTotalCost).toBe(0.05)
+    expect(info?.chatTotalCostIsEstimated).toBe(true)
+    expect(info?.costToMessage).toBeUndefined()
   })
 })
 

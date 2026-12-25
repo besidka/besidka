@@ -1,5 +1,6 @@
 import { parseError } from 'evlog'
 import type {
+  VoiceCallEndResponse,
   VoiceCallSeconds,
   VoiceChatModel,
   VoiceChatPrice,
@@ -70,6 +71,8 @@ interface ActiveCall {
   seconds: VoiceCallSeconds
   isEnding: boolean
   endReason: VoiceChatEndReason | null
+  /** The chat at the end of the call, for its cost on the screen. */
+  chatSlug: string | null
 }
 
 /**
@@ -135,6 +138,10 @@ export function useVoiceCall() {
   const elapsedSeconds = useState<number>('voice-call:elapsed', () => 0)
   const cost = useState<number>('voice-call:cost', () => 0)
   const voiceName = useState<string>('voice-call:voice-name', () => '')
+  const chatCosts = useState<Record<string, number>>(
+    'voice-call:chat-costs',
+    () => ({}),
+  )
 
   const isActive = computed<boolean>(() => {
     return isStarting.value
@@ -359,6 +366,7 @@ export function useVoiceCall() {
 
     active = null
     ended.endReason = reason
+    ended.chatSlug = chat?.slug ?? null
     window.removeEventListener('pagehide', onPageHide)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     questionMessageId = null
@@ -381,16 +389,34 @@ export function useVoiceCall() {
     flushTurnsAfterEnd(ended.id)
   }
 
-  function reportEnd(
+  async function reportEnd(
     ended: ActiveCall,
     callId: string,
     reason: VoiceChatEndReason,
-  ): void {
-    $fetch(`${CALLS_URL}/${callId}/end`, {
-      method: 'POST',
-      body: { ...ended.seconds, reason: toEndReason(reason) },
-      keepalive: true,
-    }).catch(() => {})
+  ): Promise<void> {
+    const { chatSlug } = ended
+
+    try {
+      const { chatCost } = await $fetch(`${CALLS_URL}/${callId}/end`, {
+        method: 'POST',
+        body: { ...ended.seconds, reason: toEndReason(reason) },
+        keepalive: true,
+      }) as VoiceCallEndResponse
+
+      if (chatSlug) {
+        chatCosts.value = { ...chatCosts.value, [chatSlug]: chatCost }
+      }
+    } catch {
+      return
+    }
+  }
+
+  /**
+   * What the calls of a chat cost: as the page loaded it, or more after a
+   * call that ended since.
+   */
+  function getChatCost(chatSlug: string, loadedCost: number): number {
+    return Math.max(loadedCost, chatCosts.value[chatSlug] ?? 0)
   }
 
   /** The page closes: nothing can be awaited, so the server hangs up. */
@@ -657,6 +683,7 @@ export function useVoiceCall() {
       seconds: { activeSeconds: 0, standbySeconds: 0 },
       isEnding: false,
       endReason: null,
+      chatSlug: null,
     }
 
     active = started
@@ -846,6 +873,7 @@ export function useVoiceCall() {
     toggleMute,
     bindChat,
     getCallIdOfMessage,
+    getChatCost,
     stopAnswer,
   }
 }

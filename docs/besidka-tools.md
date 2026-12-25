@@ -695,9 +695,11 @@ plain-text `report` whose rows are at most 40 characters, so the block fits a
   (`getPerMessageCost`, `getPerMessageSearchCost` and `getChatTotalCost`,
   exported from `shared/utils/message-metadata.ts`) over the same newest
   1,000 messages; a longer chat says "(newest)". "~" marks a total with a
-  search or research estimate, and every report says the provider's bill is
+  search, research or voice chat estimate, and every report says the provider's bill is
   authoritative. API time, wall time and code changes are not stored, so
-  they are not shown.
+  they are not shown. The voice chats of the chat (`voice_calls`) are listed
+  by voice model with calls, time and cost, and are in the total of both
+  (`addVoiceChatCost`).
 - **`get_usage_stats`** (`server/utils/usage/usage-stats.ts`): `period` `7d`,
   `30d` (default) or `all`; a period is whole UTC days ending today. One
   grouped statement over the user's messages (`messages JOIN chats` on
