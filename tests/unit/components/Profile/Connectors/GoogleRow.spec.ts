@@ -58,7 +58,7 @@ describe('Profile/Connectors/GoogleRow', () => {
     expect(wrapper.get(ACTION).classes()).toEqual(
       expect.arrayContaining(['btn', 'min-h-11']),
     )
-    expect(wrapper.html()).toContain('logos:google-gmail')
+    expect(wrapper.html()).toContain('google-brand:gmail')
     expect(wrapper.find('[data-testid="connector-row-remove"]').exists())
       .toBe(false)
   })

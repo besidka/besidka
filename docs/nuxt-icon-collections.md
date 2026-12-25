@@ -82,14 +82,15 @@ single icon (about 0.3 KB) ships in the client bundle and needs no request at
 all. Any other icon from a non-pinned collection must be added the same way
 (or its collection added to `iconCollections`).
 
-`logos` is not in the list either. It backs exactly three icons, the
-multicolor Google marks `logos:google-gmail`, `logos:google-calendar` and
-`logos:google-icon` (`shared/utils/google-brand-icons.ts`), which every
-installed collection only offers as `currentColor` glyphs. `@iconify-json/logos`
+`logos` is not in the list either. It backs exactly one icon, the
+multicolor Google "G" `logos:google-icon`
+(`shared/utils/google-brand-icons.ts`), which every installed collection only
+offers as a `currentColor` glyph. The Gmail and Calendar marks came from here
+too until BES-734 moved them to `google-brand`. `@iconify-json/logos`
 (gilbarbara/logos, CC0-1.0, pinned to an exact version) is a dev-only
-dependency and `icon.clientBundle.icons` lists the three, so they ship in the
-client bundle and the server renders them too: the page HTML carries the
-`.i-logos\:google-gmail` rule with the icon as a `background-image` data URI.
+dependency and `icon.clientBundle.icons` lists the icon, so it ships in the
+client bundle and the server renders it too: the page HTML carries the
+`.i-logos\:google-icon` rule with the icon as a `background-image` data URI.
 A multicolor body has no `currentColor`, so `@nuxt/icon` picks background
 mode, never mask mode, which keeps the colors. A brand mark must not get a
 `text-*` color, opacity or a filter. The reasoning step icon box
@@ -100,13 +101,15 @@ that size.
 ## `google-brand`: Google's official 2026 product icons (BES-468)
 
 `google-brand` is a local custom collection, not an Iconify package. It holds
-Google's own artwork for Drive, Docs, Sheets and Slides, in
-`app/assets/google-brand/{drive,docs,sheets,slides}.svg`, and replaces both
+Google's own artwork for Drive, Docs, Sheets, Slides, Gmail and Calendar, in
+`app/assets/google-brand/{drive,docs,sheets,slides,gmail,calendar}.svg`, and
+replaces `logos:google-gmail`, `logos:google-calendar` (BES-734),
 `logos:google-drive` and the three `thesvg-color` redraws (the 2020-era
 Docs, Sheets and Slides shapes, a third-party package that is no longer a
 dependency). The names are constants in `shared/utils/google-brand-icons.ts`
 (`GOOGLE_DRIVE_ICON`, `GOOGLE_DOCS_ICON`, `GOOGLE_SHEETS_ICON`,
-`GOOGLE_SLIDES_ICON`); a component never writes `google-brand:` itself, and a
+`GOOGLE_SLIDES_ICON`, `GOOGLE_GMAIL_ICON`, `GOOGLE_CALENDAR_ICON`); a component
+never writes `google-brand:` itself, and a
 spec fails when one does.
 
 How it is wired:
@@ -141,19 +144,19 @@ icon: {
   old `logos:google-drive` was `1.08em x 1em`. Never add a `text-*` color,
   opacity or a filter; `isMulticolorBrandIcon()` in the same file is what the
   tools menu row uses to skip its faded style.
-- Each file uses the ids `a`, `b` and `c`. In background mode every icon is
+- The files reuse the same ids (`a`, `b`, `c` and so on). In background mode every icon is
   its own image document, so they never meet; with `mode="svg"`, which no
   component uses, two of them on one page would reference each other's
   gradients and masks. Do not switch these icons to `mode="svg"`.
-- `@iconify/utils` can only parse a file that has a `viewBox`. Google's Docs
-  and Drive files have only `width="192" height="192"`, so the loader rejected
-  them. The one change to those two files is the attribute
-  `viewBox="0 0 192 192"`; the same viewBox is already in the Sheets and
-  Slides files. `tests/unit/utils/google-brand-icons.spec.ts` removes that
+- `@iconify/utils` can only parse a file that has a `viewBox`. Google's Docs,
+  Drive and Calendar files have only `width="192" height="192"`, so the loader
+  rejected them. The one change to those three files is the attribute
+  `viewBox="0 0 192 192"`; the same viewBox is already in the Sheets, Slides and
+  Gmail files. `tests/unit/utils/google-brand-icons.spec.ts` removes that
   attribute again and compares the SHA-256 with Google's original, so any
   other change fails the test.
 
-Source, fetched on 2026-11-23, all from Google (the artwork is not altered; the
+Source, fetched on 2026-11-23 (Gmail and Calendar on 2026-12-25), all from Google (the artwork is not altered; the
 files are the `192px.svg` of the 2026 product logos):
 
 | File | URL | SHA-256 of Google's file |
@@ -162,10 +165,14 @@ files are the `192px.svg` of the 2026 product logos):
 | `sheets.svg` | `https://www.gstatic.com/images/branding/productlogos/sheets_2026/v1/192px.svg` | `359fd2a4237e2d3526fe7a95e44d0505e6321b2356698512bbb8873b786598f5` |
 | `slides.svg` | `https://www.gstatic.com/images/branding/productlogos/slides_2026/v1/192px.svg` | `3ad971447ab6fc537eb8bb5eae651a0473b137ee70acbbb073a231b84235c0e6` |
 | `drive.svg` | `https://www.gstatic.com/images/branding/productlogos/drive_2026/v1/192px.svg` | `60a6496d705d8bf010ce126469be89889db331622b14d8ae1645a38c2aaa23f5` |
+| `gmail.svg` | `https://www.gstatic.com/images/branding/productlogos/gmail_2026/v1/192px.svg` | `0a242131424b796a26247a8edd41d66fa294da6d177897526a19b7e81aedfdb8` |
+| `calendar.svg` | `https://www.gstatic.com/images/branding/productlogos/calendar_2026/v1/192px.svg` | `7f55cd877b2261948168db3d2e9468c0cf3f07766789489e853a0f9931dff8ea` |
 
 SHA-256 of the committed `docs.svg` is
-`1e236006179b0509fdb13341a0b58ece7bc37b3be5bcd26ad02b76fbe946ac07` and of
+`1e236006179b0509fdb13341a0b58ece7bc37b3be5bcd26ad02b76fbe946ac07`, of
 `drive.svg` `dcdebf05bef2cece561975e552f5d30d5cb4046a7a884b817799eb61d93c43ac`
+and of `calendar.svg`
+`3a566c7c429a4dff8d801dd97ab8903a7abf0ca65b47317dec06f863011edc28`
 (each is Google's file plus the viewBox attribute).
 
 Why the gstatic files and not the download Google offers: the Workspace page
@@ -287,8 +294,8 @@ label is centered on the deployed preview is NOT VERIFIED by a unit test.
 
 It was `'client-only'` before; that value is what sent browsers to
 `api.iconify.design` whenever the same-origin route had no answer. All icons in
-source use the four pinned prefixes except `thesvg:zhipu`, the three
-`logos:google-*` marks and the `google-brand` collection, which are in the
+source use the four pinned prefixes except `thesvg:zhipu`,
+`logos:google-icon` and the `google-brand` collection, which are in the
 client bundle (see above). The
 `logos:grok-icon` mention in `ProviderIcon.vue` is a comment, not a used icon.
 

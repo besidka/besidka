@@ -914,8 +914,6 @@ export default defineNuxtConfig({
         'lucide:triangle-alert',
         'lucide:unplug',
         'thesvg:zhipu',
-        'logos:google-gmail',
-        'logos:google-calendar',
         'logos:google-icon',
         'streamline-logos:github-logo-2-solid',
         'streamline-logos:linkedin-logo-block',

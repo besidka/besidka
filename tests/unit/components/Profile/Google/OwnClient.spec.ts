@@ -776,7 +776,7 @@ describe('Profile/Google/OwnClient', () => {
     const wrapper = await mountOwnClient()
     const mark = wrapper.get('[data-testid="google-byo-capability-calendar-icon"]')
 
-    expect(mark.classes()).toContain('i-logos:google-calendar')
+    expect(mark.classes()).toContain('i-google-brand:calendar')
     expect(mark.classes().some(name => /^(text|opacity|fill)-/.test(name)))
       .toBe(false)
     expect(wrapper.find('[data-testid="google-byo-capability-gmail-read-icon"]')

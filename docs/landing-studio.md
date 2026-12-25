@@ -315,6 +315,21 @@ Settings; the `::home-carousel` placeholder in the body just marks where it
 appears. To move the demo earlier in the conversation, drag the
 `::home-carousel` bubble up in the body.
 
+**One order for every list of features** (BES-734). The feature grid, the
+carousel, the comparison rows, the FAQ, the stats tiles
+(`app/components/content/HomeStats.vue`), the help topics (`order` in
+`content/help/*.md`) and the README list follow the same groups. Put a new
+feature into its group, not at the end of the list. A list skips what it does
+not cover.
+
+1. The app itself, prices, models and keys
+2. Answers: reasoning, web search, then deep research right after it
+3. Voice: input, then chats
+4. What a chat creates: images, documents, artifacts, code
+5. Projects, memory, past chats and files
+6. Connected services: Google, connectors, skills, extra checks
+7. The chat itself: context panel, branching, sharing
+
 Icons use [Lucide](https://lucide.dev) names, e.g. `lucide:layers`. Links
 starting with `http(s)://` open in a new tab automatically; `#anchors` and
 `/paths` stay in the same tab.

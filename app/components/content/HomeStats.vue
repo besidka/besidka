@@ -31,29 +31,14 @@ withDefaults(defineProps<{
       icon: 'lucide:messages-square',
     },
     {
-      metric: 'uploadedFiles',
-      label: 'Files uploaded',
-      icon: 'lucide:paperclip',
-    },
-    {
-      metric: 'generatedImages',
-      label: 'Images generated',
-      icon: 'lucide:image',
-    },
-    {
-      metric: 'sharedChats',
-      label: 'Conversations shared',
-      icon: 'lucide:share-2',
-    },
-    {
       metric: 'researches',
       label: 'Research reports',
       icon: 'lucide:telescope',
     },
     {
-      metric: 'projects',
-      label: 'Projects created',
-      icon: 'lucide:folder',
+      metric: 'generatedImages',
+      label: 'Images generated',
+      icon: 'lucide:image',
     },
     {
       metric: 'documents',
@@ -66,6 +51,16 @@ withDefaults(defineProps<{
       icon: 'lucide:app-window',
     },
     {
+      metric: 'projects',
+      label: 'Projects created',
+      icon: 'lucide:folder',
+    },
+    {
+      metric: 'uploadedFiles',
+      label: 'Files uploaded',
+      icon: 'lucide:paperclip',
+    },
+    {
       metric: 'connectors',
       label: 'Connectors in use',
       icon: 'lucide:plug',
@@ -74,6 +69,11 @@ withDefaults(defineProps<{
       metric: 'skills',
       label: 'Skills created',
       icon: 'lucide:sparkles',
+    },
+    {
+      metric: 'sharedChats',
+      label: 'Conversations shared',
+      icon: 'lucide:share-2',
     },
   ],
 })

@@ -51,7 +51,7 @@ describe('Calendar reasoning steps', () => {
           .toEqual({ kind: 'iconify', name: GOOGLE_CALENDAR_ICON })
       }
 
-      expect(GOOGLE_CALENDAR_ICON).toBe('logos:google-calendar')
+      expect(GOOGLE_CALENDAR_ICON).toBe('google-brand:calendar')
     })
 
   it('titles the approval with its server summary and shows no extra line',

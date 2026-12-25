@@ -14,78 +14,78 @@ carousel:
   - src: /carousel/any-model.webp
     alt: Besidka on desktop and on a phone, labeled desktop and mobile, installable PWA and push notifications, with a push notification saying the response is ready.
     caption: Desktop and mobile, installable PWA, push notifications
-  - src: /carousel/cost-per-answer.webp
-    alt: Message menu showing the model, provider, output tokens and the cost of the message, up to that message and for the whole chat.
-    caption: Model, tokens and cost on every answer
   - src: /carousel/dark-theme.webp
     alt: Besidka in dark theme on a desktop chat comparing D1 and Postgres and on a phone showing a Vue composable answer.
     caption: Light or dark theme, desktop and phone
-  - src: /carousel/voice-input.webp
-    alt: Voice input on a desktop and on a phone, with the message box in the Listening state, a moving waveform and a Stop button, while the dictated text "Plan a three-day trip to Lisbon in May. I love food markets and quiet museums" appears phrase by phrase.
-    caption: Dictate your message on your own OpenAI or Google key
-  - src: /carousel/voice-chat.webp
-    alt: A voice chat on a desktop and on a phone. The question and the answer about one day in Lisbon stand in the chat as text, and the call bar shows Speaking, a moving waveform, the time, the estimated cost of about $0.02, the voice name Gleam and buttons to stop, mute and end the voice chat.
-    caption: Talk with the model you picked and hear the answer
+  - src: /carousel/cost-per-answer.webp
+    alt: Message menu showing the model, provider, output tokens and the cost of the message, up to that message and for the whole chat.
+    caption: Model, tokens and cost on every answer
   - src: /carousel/providers.webp
     alt: API keys settings listing seven direct providers, Anthropic, Google AI Studio, OpenAI, xAI, DeepSeek, Moonshot AI and Qwen, each with its logo and a saved key.
     caption: Your own keys for seven providers
   - src: /carousel/gateways.webp
     alt: Model picker switched to OpenRouter, listing Anthropic models available through the gateway, next to Cloudflare AI Gateway and Vercel AI Gateway.
     caption: "Optional gateways: OpenRouter, Vercel, Cloudflare"
+  - src: /carousel/reasoning.webp
+    alt: An answer with its reasoning steps expanded and a Reasoning High tile in the chat input, next to the tools menu open on its Reasoning section with High selected.
+    caption: Reasoning steps and effort
   - src: /carousel/web-search-prices.webp
     alt: Search provider settings with prices per 1,000 searches for Brave, Exa Lite, Auto and Deep, and the built-in search of Gemini, Anthropic, OpenAI and DeepSeek.
     caption: Web search providers and their prices
   - src: /carousel/exa-search-levels.webp
     alt: The chat tools menu with Web search set to Exa and its depth row, Lite $4/1k, Auto $7/1k and Deep $12/1k with Deep active, next to the message info cards for a Lite answer (~$0.004) and a Deep answer (~$0.012).
     caption: Pick Lite, Auto or Deep for Exa web search, and see what each answer cost
+  - src: /carousel/research.webp
+    alt: The start card of a deep research run with Claude Haiku 5.5, with a choice of 60, 120 or 200 sources, Exa or Brave Search, an estimated cost of $0.09 to $0.17 and a cost limit of $0.20.
+    caption: Deep research with any model, sources and cost limit you set
+  - src: /carousel/deep-research.webp
+    alt: A deep research report from Gemini Deep Research with its trace of searches and pages read.
+    caption: Google's Deep Research agent with the full trace
+  - src: /carousel/voice-input.webp
+    alt: Voice input on a desktop and on a phone, with the message box in the Listening state, a moving waveform and a Stop button, while the dictated text "Plan a three-day trip to Lisbon in May. I love food markets and quiet museums" appears phrase by phrase.
+    caption: Dictate your message on your own OpenAI or Google key
+  - src: /carousel/voice-chat.webp
+    alt: A voice chat on a desktop and on a phone. The question and the answer about one day in Lisbon stand in the chat as text, and the call bar shows Speaking, a moving waveform, the time, the estimated cost of about $0.02, the voice name Gleam and buttons to stop, mute and end the voice chat.
+    caption: Talk with the model you picked and hear the answer
+  - src: /carousel/image-generation.webp
+    alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image tile above the message box.
+    caption: Image generation in the chat
+  - src: /carousel/documents.webp
+    alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report as a table of daily totals.
+    caption: PDF, Word, Excel and PowerPoint from a chat
+  - src: /carousel/artifacts.webp
+    alt: A chat where the model built a Solar System Quiz as an HTML artifact, shown as a card in the chat and open in the side panel with Preview and Code tabs, a version switcher and the first question answered.
+    caption: "Interactive artifacts: quizzes, charts, small apps"
+  - src: /carousel/code-and-diagrams.webp
+    alt: A light-theme chat answer with a syntax-highlighted TypeScript snippet and a rendered sequence diagram of a Worker reading from KV and falling back to D1.
+    caption: Highlighted code and rendered diagrams
+  - src: /carousel/code-execution.webp
+    alt: A chat where the model ran Python in a sandbox to simulate 10,000 rolls of two dice, with the saved bar chart in the reply and the side panel showing the code and its output.
+    caption: Run code in a sandbox, charts saved to your files
   - src: /carousel/projects.webp
     alt: A project page with a Project knowledge panel listing two notes, a text file and a PDF under a capacity meter, next to the Project memory card with entries grouped as Essentials, Areas and Topics.
     caption: Projects with memory, files and notes
   - src: /carousel/memory.webp
     alt: The Memory page with Use memory on, Generate memory from chats off and Search and reference chats on, next to What Besidka remembers with a Tell Besidka what to remember or change box and entries grouped as You and Topics.
     caption: Profile memory you can read, edit and delete
-  - src: /carousel/smart-checks.webp
-    alt: The Smart checks tab of the API keys page with a saved TypeSafe AI key and its TypeSafe AI checks list, Memory checks switched on, next to the chat tools menu with Web search set to Built-in and the Auto toggle on, explaining that TypeSafe AI decides per message whether a web search is needed.
-    caption: Optional smart checks on your own TypeSafe AI key
   - src: /carousel/chat-search.webp
     alt: A chat answer with a Searched your chats step listing two earlier chats with their dates, and the answer built from what they said.
     caption: Search your past chats, with links to the sources
-  - src: /carousel/code-and-diagrams.webp
-    alt: A light-theme chat answer with a syntax-highlighted TypeScript snippet and a rendered sequence diagram of a Worker reading from KV and falling back to D1.
-    caption: Highlighted code and rendered diagrams
-  - src: /carousel/artifacts.webp
-    alt: A chat where the model built a Solar System Quiz as an HTML artifact, shown as a card in the chat and open in the side panel with Preview and Code tabs, a version switcher and the first question answered.
-    caption: "Interactive artifacts: quizzes, charts, small apps"
-  - src: /carousel/documents.webp
-    alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report as a table of daily totals.
-    caption: PDF, Word, Excel and PowerPoint from a chat
-  - src: /carousel/code-execution.webp
-    alt: A chat where the model ran Python in a sandbox to simulate 10,000 rolls of two dice, with the saved bar chart in the reply and the side panel showing the code and its output.
-    caption: Run code in a sandbox, charts saved to your files
-  - src: /carousel/reasoning.webp
-    alt: An answer with its reasoning steps expanded and a Reasoning High tile in the chat input, next to the tools menu open on its Reasoning section with High selected.
-    caption: Reasoning steps and effort
-  - src: /carousel/image-generation.webp
-    alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image tile above the message box.
-    caption: Image generation in the chat
-  - src: /carousel/deep-research.webp
-    alt: A deep research report from Gemini Deep Research with its trace of searches and pages read.
-    caption: Google's Deep Research agent with the full trace
-  - src: /carousel/research.webp
-    alt: The start card of a deep research run with Claude Haiku 5.5, with a choice of 60, 120 or 200 sources, Exa or Brave Search, an estimated cost of $0.09 to $0.17 and a cost limit of $0.20.
-    caption: Deep research with any model, sources and cost limit you set
+  - src: /carousel/file-manager.webp
+    alt: File manager listing uploaded files with type, size, date added and expiry, under tabs for Uploaded, Generated by AI, Projects and Google Drive, with the storage used at the top.
+    caption: File manager with project and Google Drive files
+  - src: /carousel/google-drive.webp
+    alt: A chat message with two Google Drive files attached, Project plan and Q4 budget, followed by the steps Listed Google Drive files and Read a file from Google Drive and a short summary of the plan.
+    caption: Pick files from Google Drive, copied into the chat only when you choose them
   - src: /carousel/connectors.webp
     alt: The Connectors page with a Trip Notes server connected and the tool settings panel open, listing List notes as read-only and Always allow, and Save note as a write tool that needs approval.
     caption: Your own MCP servers, with approval for every change
   - src: /carousel/skills.webp
     alt: A chat message that starts with a simple-english skill chip, followed by an Applied skill step and the answer rewritten in plain English.
     caption: Agent Skills on any model, run with a /command
-  - src: /carousel/google-drive.webp
-    alt: A chat message with two Google Drive files attached, Project plan and Q4 budget, followed by the steps Listed Google Drive files and Read a file from Google Drive and a short summary of the plan.
-    caption: Pick files from Google Drive, copied into the chat only when you choose them
-  - src: /carousel/file-manager.webp
-    alt: File manager listing uploaded files with type, size, date added and expiry, under tabs for Uploaded, Generated by AI, Projects and Google Drive, with the storage used at the top.
-    caption: File manager with project and Google Drive files
+  - src: /carousel/smart-checks.webp
+    alt: The Smart checks tab of the API keys page with a saved TypeSafe AI key and its TypeSafe AI checks list, Memory checks switched on, next to the chat tools menu with Web search set to Built-in and the Auto toggle on, explaining that TypeSafe AI decides per message whether a web search is needed.
+    caption: Optional smart checks on your own TypeSafe AI key
   - src: /carousel/shared-chats.webp
     alt: A shared Besidka chat open at besidka.com/shared, readable without an account, with a button to add it to your own chats.
     caption: Share a chat, no account needed to read it
@@ -467,50 +467,50 @@ faqs:
     answer: Yes, with a Gemini API key from Google AI Studio. Creating one needs a Google account but no card or billing account, and Besidka itself is free. [How to get a free Gemini API key](/guides/gemini-api-key) has the steps and a short video. The free tier has rate limits. Outside the EEA, Switzerland and the UK, Google may use your prompts and responses on the free tier to improve its products, so do not send anything sensitive; inside them, Google applies its paid-tier data terms to all use, including the free quota. Moving to the paid tier (a billing account; new accounts start on prepaid credit) stops Google using your prompts to improve its products. Other providers need prepaid credit or a card before their API accepts requests.
   - question: Which AI providers are supported?
     answer: "Besidka connects directly to seven AI providers: Anthropic (Claude Fable 5.2, Claude Opus 5.6, Claude Sonnet 5.6 and Claude Haiku 5.5), OpenAI (GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra and the wider GPT family), Google AI Studio (Gemini 4 Carbon, Gemini 4 Neon, Gemini Helium, Gemini 4 Hydrogen, Gemini 3.8 Flash and other Gemini models), xAI (Grok 4.7 and other Grok models), DeepSeek (DeepSeek V4 Pro and DeepSeek V4.1 Flash), Moonshot AI (Kimi K3.1 Pro, Kimi K3 and other Kimi models) and Qwen (Qwen4 Max, Qwen3.8 Flash and other Qwen models). Instead of per-provider keys, you can also route chats through your own AI gateway account (Vercel AI Gateway, Cloudflare AI Gateway or OpenRouter), using the models that gateway makes available to your account. For web search, you can add your own Brave Search or Exa key and use it with any model that supports tool calling, whichever provider or gateway runs it. Check the GitHub repository for the full, current model list."
+  - question: How is pricing calculated?
+    answer: Besidka itself is free to use and open-source. You pay your AI provider (such as Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI or Qwen) directly at its published API rates, including token usage and any image-generation charges. If you route chats through an AI gateway, you pay that gateway at its own rates instead. If you add a Brave Search or Exa key for web search, that search provider bills you separately at its own rates. There is no monthly fee, no seat charge, and no Besidka markup on any of these. You pay only when you use a provider-backed feature.
   - question: Can I choose how deep web search goes?
     answer: Yes, with your own Exa key. You pick a search level for each message in the web search menu of the chat input, and the price shows next to every level. Lite costs $4 per 1,000 searches and is the fastest, Auto costs $7 per 1,000 and is the default, and Deep costs $12 per 1,000, searches in several steps and is slower. Exa bills your own key, and the info menu of each answer shows what its search cost.
-  - question: Can Besidka generate images and documents?
-    answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Both are stored privately in your file library. They count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
+  - question: Does Besidka support deep research like ChatGPT?
+    answer: "Yes, and you pick the model. Switch it on once in Labs, then turn on Deep research in the + menu, and almost any chat model runs the research on your own keys: Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen or a model from a gateway. It needs a Brave Search or Exa key, except on a Claude model with your Anthropic key, which can search the web itself. The model may ask a few questions first, then it plans the work, reads up to 60 or 120 sources and writes a report with links to them. A second switch in Labs raises that to 200 sources. With an Exa key it also reads full pages; with a Brave key it works from longer search extracts. It runs in the background, so you can close the tab, and a push notification tells you when the report is ready. In our test runs, a report from up to 60 sources took from half a minute to five minutes and cost from about $0.04 with a small Gemini model to about $0.76 with Claude Sonnet 5.6, search included. One with 193 sources took about three and a half minutes and $0.43 with Claude Haiku 5.5. With a Google key you can also run Google's own Gemini Deep Research agents, at roughly $1 to $7 per report."
+  - question: Can I stop deep research or limit what it costs?
+    answer: "Yes. Before a run starts you see an estimate and set a cost limit, and the search stops before it reaches that limit. The last request can end slightly above it, and the short request that prepares the questions before the start is billed on top. When the price of a model is unknown, Besidka says so and limits the searches, pages and time instead. While it runs you see the sources, the searches and the money spent so far. Press Write report now to get a report from what it has found, or Cancel to end it without a report. You pay your providers for what the run used until then. The limit works inside Besidka and does not change the limits of your provider account."
   - question: Can I dictate messages instead of typing?
     answer: Yes. When the message box is empty, the Send button turns into a microphone. Press it and talk, and your words appear in the box phrase by phrase while you speak. Nothing is sent until you press Send, so you can fix a word first. On a computer you can also hold Space in the message box to talk. Voice input detects your language on its own and runs on your own key, OpenAI's GPT Transcribe at $0.0045 a minute or Google's Gemini Transcribe 1 at about $0.0032 a minute, and its cost is added to the message it went into.
   - question: Does Besidka keep my voice recordings?
     answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text. Besidka keeps the text and, with the message, a usage record of how many seconds you spoke and the estimated cost. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
   - question: Can I talk with a model and hear its answers?
     answer: "Yes, with your own OpenAI, Google or xAI key, or through Vercel AI Gateway. Switch on Voice chat once in Labs, then press the sound wave button in the message box and talk. The voice model you picked, OpenAI's GPT-Live 1.2, Google's Gemini Live 1 or xAI's Grok Voice 3.0, listens and speaks, and the model you picked for the chat, such as Claude, GPT, Gemini or DeepSeek, writes the answer. Each voice model has its own female and male voices, and you can listen to them before you choose. You can interrupt the answer at any time, and the conversation stays in the chat as text. The provider bills the voice to your key: $0.05 a minute for GPT-Live, usually $0.03 to $0.08 for Gemini Live, and $0.08 plus $0.004 for each text it reads for Grok Voice. The answers cost the same as in a typed chat, and the screen shows the time and the estimated cost while you talk. Your voice goes straight from your browser to the voice provider or gateway you picked, together with the last messages of the chat, and Besidka never stores the audio."
+  - question: Can Besidka generate images and documents?
+    answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Both are stored privately in your file library. They count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
   - question: What are artifacts?
     answer: Artifacts are interactive pages and small apps that a model builds in a chat, such as a quiz, a chart, a calculator or a diagram. One opens in a side panel next to the chat, with a Preview tab and a Code tab, and every change is kept as a version. It runs in a sandbox that is separate from Besidka.
   - question: Can a model run code?
     answer: Yes, with your own Anthropic, OpenAI or Google key. Run code uses your AI provider's own sandbox, so the model can calculate, read a file or make a chart or a file. It is opt-in in Labs and stays off until you switch it on, because your provider may bill the sandbox time to your key. It is not offered in a chat that holds Google data.
-  - question: What are connectors?
-    answer: A connector links your chats to a remote MCP server, so the model can use that server's tools. You can add your own server or pick one from the directory, and servers that need a sign-in use OAuth. A tool that changes or deletes something asks first. Besidka shows an approval card with what the tool will do before the call runs. Plain read-only tools may run without asking. You can set any tool to always allow or to block.
-  - question: Can Besidka use my Google Drive, Gmail and Calendar?
-    answer: Only if you switch it on in Labs. With Besidka's own Google client you pick files in Google's file picker, and Besidka reads only those files, never the rest of your Drive. For Gmail, Calendar and a search of your whole Drive, you connect your own Google client, a free Google Cloud project that takes about ten minutes to set up ([video guide](/guides/google-oauth-client)). Besidka can then search and read your mail, create drafts, list your events and add an event without guests. It never sends an email and never invites anyone. Google content goes only to AI providers whose terms say they do not train on API data, and you can disconnect at any time. [The Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar) lists everything.
-  - question: What are skills and slash commands?
-    answer: A skill is a set of instructions, with optional reference files, that a model loads when it needs them. It follows the open Agent Skills format and works on any model. Write one in Besidka, start from a template, or import an archive, pasted text or a GitHub link. An imported skill stays off until you review it. Type / in the chat input to run a skill as a command.
-  - question: Can I see what a chat made and used?
-    answer: Yes. In an open chat, the Chat button in the navigation pill opens a side panel with what the chat made (files, documents and artifacts), what you gave it, and which memory, web sources, connectors and skills it used. The same panel shows the chat's total cost and has the Branch and Share buttons.
-  - question: What is Labs?
-    answer: Labs is a tab in your profile where you switch on features that run on your own keys or are still being tested, such as Run code, Google Drive, Gmail and Calendar. They stay off until you turn them on, and you can turn them off again at any time. Labs features may change or be removed. Labs is not a paid plan, and Besidka stays free.
-  - question: Do you store my API keys?
-    answer: Your keys are stored encrypted in Cloudflare D1, isolated per account behind Better Auth session guards. They are never logged, and a key is sent to no one but the company that issued it, when Besidka calls it for you. You can delete them from your profile at any time.
-  - question: Can I self-host this?
-    answer: Yes. Besidka is MIT-licensed and designed to run on Cloudflare Workers. Clone the repository, configure your Cloudflare account per the README, and deploy with pnpm run deploy. You bring the Cloudflare account.
-  - question: Is my chat history private, and what do I consent to?
-    answer: On the hosted version at besidka.com, your chats, memory and files are stored on Cloudflare and scoped to your account, so only you can read them through the app. If you self-host, they are stored in your own Cloudflare account and no third party has access. Messages go to the AI provider or gateway whose key you use, web searches to the search provider you pick, and, only if you add a TypeSafe AI key, the text its checks need goes to TypeSafe AI. Each of them applies its own data terms. Before your first message, Besidka asks for a separate consent to store any sensitive information you choose to include, to send it to the providers whose keys you add, and to check text automatically before it is saved to memory so that sensitive topics stay out. You can withdraw it in Profile, Security, Privacy & consent. The [Privacy Policy](/privacy-policy) lists every recipient.
   - question: Does Besidka remember things about me?
     answer: Only what you let it. Besidka keeps small memory entries about you and about each project. Open Profile, Memory to read, edit, export or delete them, or write what to change in plain words and approve a preview before anything is saved. You can also ask in a chat, for example "remember that I prefer short answers". Generating memory from your chats in the background is off until you switch it on, and then it runs on your own API key. Card numbers, passwords, health details and other sensitive data are refused, not stored. [How memory works](/memory) covers each part.
   - question: Can Besidka use my past chats and project files?
     answer: Yes, and you decide how. With Search and reference chats on, which is the default, the model can search your earlier chats, and every time it does, the answer shows a Searched your chats step with links to the chats it used. A project can hold files, notes and its own memory, which only that project's chats use. To keep one chat out of all of this, switch on Don't use this chat for memory. The chat stays in your history, but memory no longer reads it, the model cannot search it, and entries generated only from that chat are removed.
+  - question: Can Besidka use my Google Drive, Gmail and Calendar?
+    answer: Only if you switch it on in Labs. With Besidka's own Google client you pick files in Google's file picker, and Besidka reads only those files, never the rest of your Drive. For Gmail, Calendar and a search of your whole Drive, you connect your own Google client, a free Google Cloud project that takes about ten minutes to set up ([video guide](/guides/google-oauth-client)). Besidka can then search and read your mail, create drafts, list your events and add an event without guests. It never sends an email and never invites anyone. Google content goes only to AI providers whose terms say they do not train on API data, and you can disconnect at any time. [The Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar) lists everything.
+  - question: What are connectors?
+    answer: A connector links your chats to a remote MCP server, so the model can use that server's tools. You can add your own server or pick one from the directory, and servers that need a sign-in use OAuth. A tool that changes or deletes something asks first. Besidka shows an approval card with what the tool will do before the call runs. Plain read-only tools may run without asking. You can set any tool to always allow or to block.
+  - question: What are skills and slash commands?
+    answer: A skill is a set of instructions, with optional reference files, that a model loads when it needs them. It follows the open Agent Skills format and works on any model. Write one in Besidka, start from a template, or import an archive, pasted text or a GitHub link. An imported skill stays off until you review it. Type / in the chat input to run a skill as a command.
   - question: What are smart checks with TypeSafe AI?
     answer: Optional extra checks that run on a second key, from TypeSafe AI. Its Jev model is a decision model, not a chat model. It answers short yes/no questions, such as whether a message needs a web search, whether a memory entry holds sensitive data, or whether a project file hides instructions aimed at the AI. There are seven checks, each with its own switch, and a slow or failed check never blocks you. A check costs a fraction of a cent on your own TypeSafe AI account, and Besidka works fully without the key. [How to get a TypeSafe AI API key](/guides/typesafe-ai-api-key) explains each check, what it sends and how well it works.
+  - question: Can I see what a chat made and used?
+    answer: Yes. In an open chat, the Chat button in the navigation pill opens a side panel with what the chat made (files, documents and artifacts), what you gave it, and which memory, web sources, connectors and skills it used. The same panel shows the chat's total cost and has the Branch and Share buttons.
   - question: Can I share a chat?
     answer: Yes. Any chat can be shared via a public, unguessable link. Recipients view a read-only copy without needing an account, and can branch it into their own chats. You control per-share options like link expiry, search-engine indexing, and whether images, file names, message details, or your avatar are visible, and you can revoke a share at any time. Shared files are served through short-lived, revocable tokens rather than a public bucket.
-  - question: Does Besidka support deep research like ChatGPT?
-    answer: "Yes, and you pick the model. Switch it on once in Labs, then turn on Deep research in the + menu, and almost any chat model runs the research on your own keys: Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen or a model from a gateway. It needs a Brave Search or Exa key, except on a Claude model with your Anthropic key, which can search the web itself. The model may ask a few questions first, then it plans the work, reads up to 60 or 120 sources and writes a report with links to them. A second switch in Labs raises that to 200 sources. With an Exa key it also reads full pages; with a Brave key it works from longer search extracts. It runs in the background, so you can close the tab, and a push notification tells you when the report is ready. In our test runs, a report from up to 60 sources took from half a minute to five minutes and cost from about $0.04 with a small Gemini model to about $0.76 with Claude Sonnet 5.6, search included. One with 193 sources took about three and a half minutes and $0.43 with Claude Haiku 5.5. With a Google key you can also run Google's own Gemini Deep Research agents, at roughly $1 to $7 per report."
-  - question: Can I stop deep research or limit what it costs?
-    answer: "Yes. Before a run starts you see an estimate and set a cost limit, and the search stops before it reaches that limit. The last request can end slightly above it, and the short request that prepares the questions before the start is billed on top. When the price of a model is unknown, Besidka says so and limits the searches, pages and time instead. While it runs you see the sources, the searches and the money spent so far. Press Write report now to get a report from what it has found, or Cancel to end it without a report. You pay your providers for what the run used until then. The limit works inside Besidka and does not change the limits of your provider account."
-  - question: How is pricing calculated?
-    answer: Besidka itself is free to use and open-source. You pay your AI provider (such as Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI or Qwen) directly at its published API rates, including token usage and any image-generation charges. If you route chats through an AI gateway, you pay that gateway at its own rates instead. If you add a Brave Search or Exa key for web search, that search provider bills you separately at its own rates. There is no monthly fee, no seat charge, and no Besidka markup on any of these. You pay only when you use a provider-backed feature.
+  - question: What is Labs?
+    answer: Labs is a tab in your profile where you switch on features that run on your own keys or are still being tested, such as Run code, Google Drive, Gmail and Calendar. They stay off until you turn them on, and you can turn them off again at any time. Labs features may change or be removed. Labs is not a paid plan, and Besidka stays free.
+  - question: Do you store my API keys?
+    answer: Your keys are stored encrypted in Cloudflare D1, isolated per account behind Better Auth session guards. They are never logged, and a key is sent to no one but the company that issued it, when Besidka calls it for you. You can delete them from your profile at any time.
+  - question: Is my chat history private, and what do I consent to?
+    answer: On the hosted version at besidka.com, your chats, memory and files are stored on Cloudflare and scoped to your account, so only you can read them through the app. If you self-host, they are stored in your own Cloudflare account and no third party has access. Messages go to the AI provider or gateway whose key you use, web searches to the search provider you pick, and, only if you add a TypeSafe AI key, the text its checks need goes to TypeSafe AI. Each of them applies its own data terms. Before your first message, Besidka asks for a separate consent to store any sensitive information you choose to include, to send it to the providers whose keys you add, and to check text automatically before it is saved to memory so that sensitive topics stay out. You can withdraw it in Profile, Security, Privacy & consent. The [Privacy Policy](/privacy-policy) lists every recipient.
+  - question: Can I self-host this?
+    answer: Yes. Besidka is MIT-licensed and designed to run on Cloudflare Workers. Clone the repository, configure your Cloudflare account per the README, and deploy with pnpm run deploy. You bring the Cloudflare account.
   - question: How to pronounce Besidka?
     answer: |-
       Besidka is pronounced “beh-SEED-kah”.
@@ -522,63 +522,66 @@ features:
   - icon: lucide:layers
     title: Multiple AI models
     body: Switch between the latest models from Anthropic, OpenAI, Google, xAI, DeepSeek, Moonshot AI and Qwen in one place, on your own keys or through your own AI gateway.
-  - icon: lucide:globe
-    title: Web search
-    body: "Ground AI answers with real-time web context and inline sources. Pick your search provider: the model's built-in search, or your own Brave or Exa key. With Exa, choose the Lite, Auto or Deep level for each message."
   - icon: lucide:brain
     title: Reasoning mode
     body: Enable step-by-step thinking for complex questions. The model works through its reasoning before giving a final answer.
-  - icon: lucide:image-plus
-    title: AI image generation
-    body: Generate one image at a time with supported OpenAI, Google and xAI models. Besidka saves each result privately in your file library so you can preview and download it.
-  - icon: lucide:paperclip
-    title: File attachments
-    body: Send images, PDFs and Word, Excel and PowerPoint files. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
+  - icon: lucide:globe
+    title: Web search
+    body: "Ground AI answers with real-time web context and inline sources. Pick your search provider: the model's built-in search, or your own Brave or Exa key. With Exa, choose the Lite, Auto or Deep level for each message."
+  - icon: lucide:telescope
+    title: Deep research
+    body: Pick almost any model and let it search, read up to 200 sources and write a report with links while you do something else. You see an estimate and set a cost limit first, get a push notification when it is done, and can save the report as Word, PDF or an artifact. Opt-in in Labs, with a separate switch for 200 sources.
   - icon: lucide:mic
     title: Voice input
     body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own OpenAI or Google key for less than half a cent a minute, and the audio is never stored.
   - icon: lucide:audio-lines
     title: Voice chats
     body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key, from about 3 cents a minute. Opt-in in Labs.
-  - icon: lucide:git-branch
-    title: Chat branching
-    body: Fork any conversation mid-thread to explore a different direction without losing the original.
-  - icon: lucide:share-2
-    title: Shareable chats
-    body: Share a chat with a public, unguessable link. Anyone can view it without an account and branch it into their own chats. You control expiry, indexing, and what's visible.
-  - icon: lucide:folder-kanban
-    title: Projects
-    body: Group related chats under a project with shared instructions, files, notes and memory so every conversation has context.
-  - icon: lucide:app-window
-    title: Artifacts
-    body: Ask for a quiz, a chart, a diagram or a small app and it opens next to the chat, with a Preview tab, the code and every version. It runs in a sandbox that is separate from Besidka.
+  - icon: lucide:image-plus
+    title: AI image generation
+    body: Generate one image at a time with supported OpenAI, Google and xAI models. Besidka saves each result privately in your file library so you can preview and download it.
   - icon: lucide:file-text
     title: PDF, Word, Excel and PowerPoint
     body: Ask for a report, a spreadsheet or a slide deck and get a file you can preview in the chat and download. Attach Word, Excel and PowerPoint files too, and the model reads their text.
+  - icon: lucide:app-window
+    title: Artifacts
+    body: Ask for a quiz, a chart, a diagram or a small app and it opens next to the chat, with a Preview tab, the code and every version. It runs in a sandbox that is separate from Besidka.
   - icon: lucide:square-terminal
     title: Run code
     body: Let a model run code in your provider's own sandbox to calculate, read a file or make a chart. Works with your own Anthropic, OpenAI or Google key, so your provider may bill the sandbox time. Opt-in in Labs.
+  - icon: lucide:folder-kanban
+    title: Projects
+    body: Group related chats under a project with shared instructions, files, notes and memory so every conversation has context.
+  - icon: lucide:paperclip
+    title: File attachments
+    body: Send images, PDFs and Word, Excel and PowerPoint files. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
+  - icon: google-brand:drive
+    title: Google Drive
+    body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. Opt-in in Labs.
+  - icon: google-brand:gmail
+    title: Gmail
+    body: With your own Google client, the model can search and read your mail and write drafts. Besidka never sends an email. Opt-in in Labs.
+  - icon: google-brand:calendar
+    title: Google Calendar
+    body: With your own Google client, the model can check your calendar and add an event without guests. Opt-in in Labs.
   - icon: lucide:plug
     title: Connectors
     body: Connect your own remote MCP servers, or pick one from the directory, and let the model use their tools in a chat. Servers that need a sign-in use OAuth.
   - icon: lucide:shield-check
     title: Approval before changes
     body: Connector tools that change or delete something ask for your approval first, and the approval card shows what the tool will do. Plain read-only tools may run without asking. You can set any tool to always allow or block.
-  - icon: google-brand:drive
-    title: Google Drive
-    body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. Opt-in in Labs.
-  - icon: lucide:mail-search
-    title: Gmail and Calendar
-    body: With your own Google client, the model can search and read Gmail, write drafts that Besidka never sends, check your calendar and add an event without guests. Opt-in in Labs.
   - icon: lucide:wand-sparkles
     title: Skills and slash commands
     body: Save reusable instructions as Agent Skills, start from a template or import one, and any model loads them when it needs them. Type / in the chat input to run a skill as a command.
   - icon: lucide:panel-right
     title: Chat context panel
     body: "One side panel shows what a chat made and used: its files and artifacts, what you gave it, and the memory, web sources, connectors and skills it used. Branch, share and see the chat's cost there too."
-  - icon: lucide:telescope
-    title: Deep research
-    body: Pick almost any model and let it search, read up to 200 sources and write a report with links while you do something else. You see an estimate and set a cost limit first, get a push notification when it is done, and can save the report as Word, PDF or an artifact. Opt-in in Labs, with a separate switch for 200 sources.
+  - icon: lucide:git-branch
+    title: Chat branching
+    body: Fork any conversation mid-thread to explore a different direction without losing the original.
+  - icon: lucide:share-2
+    title: Shareable chats
+    body: Share a chat with a public, unguessable link. Anyone can view it without an account and branch it into their own chats. You control expiry, indexing, and what's visible.
 hero:
   eyebrow: OPEN SOURCE · SELF-HOSTABLE · NO SUBSCRIPTION
   headline: "Besidka: BYOK AI chat. Pay only for the AI you use"

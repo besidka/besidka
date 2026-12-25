@@ -119,7 +119,7 @@ describe('Chat/Reasoning/GoogleStep', () => {
         } as never,
         title: 'Searched Gmail',
         pending: false,
-        icon: { kind: 'iconify', name: 'logos:google-gmail' },
+        icon: { kind: 'iconify', name: 'google-brand:gmail' },
       },
     })
     const link = wrapper.get('[data-testid="reasoning-google-step-link"]')
@@ -151,7 +151,7 @@ describe('Chat/Reasoning/GoogleStep', () => {
         } as never,
         title: 'Read Google Calendar',
         pending: false,
-        icon: { kind: 'iconify', name: 'logos:google-calendar' },
+        icon: { kind: 'iconify', name: 'google-brand:calendar' },
       },
     })
     const link = wrapper.get('[data-testid="reasoning-google-step-link"]')
