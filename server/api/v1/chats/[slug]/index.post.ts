@@ -424,6 +424,8 @@ import {
 import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
 import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
 import {
+  findOpenVoiceCall,
+  getVoiceCallRecipient,
   listSpokenQuestionIds,
   resolveSendVoiceCall,
   SPOKEN_REPLY_INSTRUCTION,
@@ -1717,11 +1719,29 @@ export default defineEventHandler(async (event) => {
       voiceCallId: sendBody.voiceCallId,
       logger,
     })
-  const isSpokenReply = voiceCall !== null || (
-    isResume && Boolean(chat.messages.findLast((message) => {
-      return message.role === 'user'
-    })?.voiceCallId)
+  const resumedVoiceCallId = isResume
+    ? chat.messages.findLast(message => message.role === 'user')?.voiceCallId
+    : null
+  const isSpokenReply = voiceCall !== null || Boolean(resumedVoiceCallId)
+  const listeningCall = voiceCall ?? await findOpenVoiceCall(
+    db,
+    userId,
+    resumedVoiceCallId,
   )
+
+  if (listeningCall) {
+    await assertGoogleDataRecipient({
+      holdsGoogleData,
+      db,
+      userId,
+      recipient: getVoiceCallRecipient(listeningCall),
+      gatewaySafeguardsSent: false,
+      site: 'voice-chat-send',
+      continuation: isResume,
+      logger,
+    })
+  }
+
   const spokenReplyInstruction = isSpokenReply
     ? SPOKEN_REPLY_INSTRUCTION
     : null
@@ -3309,6 +3329,7 @@ export default defineEventHandler(async (event) => {
       }
     }
 
+    let isVoiceRefused = false
     const googleSend = await getGoogleSendTools({
       plan: googleSendPlan,
       holdsGoogleData,
@@ -3331,12 +3352,28 @@ export default defineEventHandler(async (event) => {
           logger: aiLogger,
         })
 
-        return decision.allowed
+        if (!decision.allowed || !listeningCall) {
+          return decision.allowed
+        }
+
+        const voiceDecision = await decideGoogleDataGuard({
+          db,
+          userId,
+          recipient: getVoiceCallRecipient(listeningCall),
+          gatewaySafeguardsSent: false,
+          logger: aiLogger,
+        })
+
+        isVoiceRefused = !voiceDecision.allowed
+
+        return voiceDecision.allowed
       },
       logger: aiLogger,
     })
 
-    googleToolsWithheldReason = googleSend.withheldReason
+    googleToolsWithheldReason = isVoiceRefused && googleSend.withheldReason
+      ? 'voice_may_not_receive_google_data'
+      : googleSend.withheldReason
     expiredGoogleClients = toolCallingAllowed
       ? googleSendPlan.candidates.expiredClients ?? []
       : []

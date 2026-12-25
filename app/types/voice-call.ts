@@ -1,5 +1,8 @@
 import type { ComputedRef } from 'vue'
-import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
+import type {
+  VoiceChatEndReason,
+  VoiceChatProviderId,
+} from '#shared/utils/voice-chat'
 import type { VoiceLocalTurn } from '~/utils/voice-chat/bridge'
 import type { VoiceCallState } from '~/utils/voice-chat/call'
 
@@ -39,11 +42,23 @@ export interface VoiceCallChat {
 
 export type VoiceCallStatus = 'idle' | VoiceCallState
 
+export interface VoiceCallNoticeModel {
+  provider: VoiceChatProviderId
+  providerName: string
+}
+
 export type VoiceCallNotice
-  = | { kind: 'first-use', providerName: string }
-    | { kind: 'no-key' }
+  = | { kind: 'first-use', providerName: string, dataNote?: string }
+    /** Without a model, no provider is picked and any of them will do. */
+    | { kind: 'no-key', model: VoiceCallNoticeModel | null }
     | { kind: 'denied' }
     | { kind: 'unavailable' }
     | { kind: 'busy' }
     | { kind: 'ended', reason: VoiceChatEndReason }
-    | { kind: 'failed', message: string, fix: string, isKeyProblem: boolean }
+    | {
+      kind: 'failed'
+      message: string
+      fix: string
+      /** Set when the key is the problem: the provider of that key. */
+      keyProvider: VoiceChatProviderId | null
+    }

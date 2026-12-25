@@ -3378,6 +3378,7 @@ export function getAffectedTests(changedFiles) {
   const voiceChatServerTests = [
     'tests/unit/utils/voice-chat.spec.ts',
     'tests/unit/db/voice-calls-migration.spec.ts',
+    'tests/unit/server/utils/voice-chat/google-live.spec.ts',
     'tests/unit/server/utils/voice-chat/send.spec.ts',
     'tests/unit/server/utils/voice-chat/session.spec.ts',
     'tests/unit/server/utils/voice-chat/settings.spec.ts',
@@ -3391,6 +3392,7 @@ export function getAffectedTests(changedFiles) {
   const voiceChatClientTests = [
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
+    'tests/unit/utils/voice-chat/google-live.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
     'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
@@ -6959,7 +6961,7 @@ export function getAffectedTests(changedFiles) {
       tests: voiceChatServerTests,
     },
     {
-      pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json)$/,
+      pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json|tests\/setup\/helpers\/fake-voice-peer\.ts)$/,
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {

@@ -5,6 +5,7 @@ import {
   VOICE_CHAT_MAX_CALL_SECONDS,
   VOICE_CHAT_MAX_STANDBY_SECONDS,
   VOICE_CHAT_PROVIDER_IDS,
+  VOICE_CHAT_PROVIDER_NAMES,
   voiceCallStartSchema,
 } from '#shared/utils/voice-chat'
 import { createError } from 'evlog'
@@ -24,13 +25,13 @@ import {
   hangUpVoiceCall,
 } from '~~/server/utils/voice-chat/calls'
 import { buildVoiceChatInstructions } from '~~/server/utils/voice-chat/instructions'
-import { createOpenAiLiveSession } from '~~/server/utils/voice-chat/openai-live'
 import {
   createVoiceChatStartError,
   readVoiceChatErrorCode,
 } from '~~/server/utils/voice-chat/provider-errors'
 import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
 import { buildVoiceChatSeed } from '~~/server/utils/voice-chat/seed'
+import { createVoiceSession } from '~~/server/utils/voice-chat/sessions'
 import { readVoiceChatSettings } from '~~/server/utils/voice-chat/settings'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 
@@ -121,11 +122,12 @@ export default defineEventHandler(async (
     voiceLog.outcome = 'no-key'
 
     throw createError({
-      message: 'Voice chat needs an OpenAI key',
+      message: 'Voice chat needs a provider key',
       status: 422,
       code: 'voice-chat-no-key',
       why: 'No key with a two-way voice model is saved.',
-      fix: 'Add an OpenAI key in Profile, API keys.',
+      fix: `Add a key of ${VOICE_CHAT_PROVIDER_NAMES} in Profile, API keys, `
+        + 'or pick another voice model in Preferences.',
     })
   }
 
@@ -184,14 +186,15 @@ export default defineEventHandler(async (
   }
 
   const startedAt = Date.now()
-  let session: Awaited<ReturnType<typeof createOpenAiLiveSession>>
+  let session: Awaited<ReturnType<typeof createVoiceSession>>
 
   try {
-    session = await createOpenAiLiveSession({
+    session = await createVoiceSession(model.provider, {
       apiKey,
       model: model.id,
       voice: voice.id,
       instructions: buildVoiceChatInstructions({
+        provider: model.provider,
         language: voiceInputSettings.language,
         presentation: voice.presentation,
       }),

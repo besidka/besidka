@@ -89,6 +89,8 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
         options.onEvent({ type: 'ready' })
       },
       speak: mocks.speak,
+      announce: mocks.speak,
+      dropSpeech: () => {},
       inform: () => {},
       setMuted: mocks.setMuted,
       close: async () => {
@@ -246,7 +248,7 @@ describe('useVoiceCall', () => {
       keyProviders.value = []
       await call.start(true)
 
-      expect(call.notice.value).toEqual({ kind: 'no-key' })
+      expect(call.notice.value).toEqual({ kind: 'no-key', model: null })
       expect(mocks.openMicrophone).not.toHaveBeenCalled()
       expect(requests).toEqual([])
 

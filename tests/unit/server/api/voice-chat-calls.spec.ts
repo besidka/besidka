@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   language: 'uk' as string | null,
   apiKey: 'user-key' as string | null,
   createSession: vi.fn(),
+  createGoogleSession: vi.fn(),
   hangUp: vi.fn(),
   googleGuard: vi.fn(),
   isGenerating: false,
@@ -108,6 +109,10 @@ vi.mock('~~/server/utils/voice-chat/openai-live', async (importActual) => {
   }
 })
 
+vi.mock('~~/server/utils/voice-chat/google-live', () => ({
+  createGoogleLiveSession: mocks.createGoogleSession,
+}))
+
 const CHAT_SLUG = '01JFXA0000000000000000000A'
 const OTHER_USER_SLUG = '01JFXA0000000000000000000B'
 const SECOND_SLUG = '01JFXA0000000000000000000C'
@@ -155,6 +160,23 @@ function start(chatSlug: string | null = CHAT_SLUG) {
     chatSlug,
     transport: { type: 'webrtc', sdp: SDP },
   })
+}
+
+function startWithGoogle() {
+  testDb.sqlite.exec(
+    'INSERT INTO keys (user_id, provider) VALUES (7, \'google\')',
+  )
+  mocks.settings = {
+    ...mocks.settings,
+    model: 'gemini-live-1',
+    noticeAckProviders: ['google'],
+  }
+  mocks.createGoogleSession.mockResolvedValue({
+    sessionId: 'interaction-1',
+    sdp: 'v=0\r\nanswer',
+  })
+
+  return start()
 }
 
 function readCalls() {
@@ -369,6 +391,36 @@ describe('POST /voice-chat/calls', () => {
     }))
   })
 
+  it('starts the picked model with its own key and voice', async () => {
+    await startWithGoogle()
+
+    expect(mocks.createSession).not.toHaveBeenCalled()
+    expect(mocks.createGoogleSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'user-key',
+        model: 'gemini-live-1',
+        voice: 'puck',
+        instructions: expect.stringContaining('ask_besidka'),
+      }),
+    )
+    expect(mocks.googleGuard).toHaveBeenCalledWith(expect.objectContaining({
+      recipient: { providerId: 'google', modelId: 'gemini-live-1' },
+    }))
+    expect(readCalls()).toEqual([
+      expect.objectContaining({ provider: 'google', model: 'gemini-live-1' }),
+    ])
+  })
+
+  it('never moves to another provider when the key is missing', async () => {
+    mocks.settings = { ...mocks.settings, model: 'gemini-live-1' }
+
+    await expect(start()).rejects.toMatchObject({
+      code: 'voice-chat-no-key',
+    })
+    expect(mocks.createSession).not.toHaveBeenCalled()
+    expect(mocks.createGoogleSession).not.toHaveBeenCalled()
+  })
+
   it('leaves no row when the provider refuses', async () => {
     mocks.createSession.mockRejectedValue(new Error('offline'))
 
@@ -440,6 +492,33 @@ describe('POST /voice-chat/calls/:id/usage and /end', () => {
     }, 'pub-1')
 
     expect(higher.activeSeconds).toBeLessThan(130)
+  })
+
+  it('prices the tokens of a provider that bills tokens', async () => {
+    await startWithGoogle()
+
+    const first = await call('usage', {
+      activeSeconds: 0,
+      standbySeconds: 0,
+      tokens: { inputAudioTokens: 10_000, outputAudioTokens: 5_000 },
+    }, 'pub-1')
+
+    expect(first.cost).toBe(0.09)
+
+    const ended = await call('end', {
+      activeSeconds: 0,
+      standbySeconds: 0,
+      tokens: { inputAudioTokens: 9_000, outputTextTokens: 1_000 },
+      reason: 'hangup',
+    }, 'pub-1')
+
+    expect(ended.cost).toBe(0.0945)
+    expect(mocks.hangUp).not.toHaveBeenCalled()
+    expect(JSON.parse(String(readCalls()[0]!.usage))).toEqual({
+      inputAudioTokens: 10_000,
+      outputAudioTokens: 5_000,
+      outputTextTokens: 1_000,
+    })
   })
 
   it('ends once, hangs up once and keeps the first reason', async () => {

@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '2529e75e2100f68f667b3b4f184879c75328bb800e9d98c9d0a549f0674ecd94',
+    hash: '5daab54351b51b53eefaff9ae53c95751469cc54825855e46fbeb7ae441863a1',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
+    note: 'VOICE CHATS WITH GOOGLE (BES-703, 2026-12-25): the Voice chats '
+      + 'section and its lines name OpenAI or Google, the provider the user '
+      + 'picked, with what Google does with a session and a free key, and '
+      + 'the check of the Gemini key in a chat with Google data. Google was '
+      + 'already a recipient of chats and voice input, so no new purpose, '
+      + 'basis or country. Same internal flag: no user can open it yet. '
+      + 'Part of the MATERIAL change below, whose notice must name both '
+      + 'providers. No LEGAL_NOTICES entry and no consent version bump. '
+      + 'Covered by the standing approval of the owner of 2026-12-24. '
+      + 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
       + 'its lines under stored data, legal basis, recipients, transfers, '
       + 'logs, retention and sensitive information. The sound goes from the '
       + 'browser straight to OpenAI, which also gets text of the chat. The '
@@ -225,10 +234,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '2cca21aaadb73e37e20f91e54f4edfeaaee36c53830e1838271a7ec6a792415c',
+    hash: '07cc0985bfcb75c4ebc577228a960330bed77deaeeb2e6f94fae61a54f4e4538',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
+    note: 'Voice chats with Google (BES-703, 2026-12-25): the '
+      + 'provider-terms line names OpenAI or Google; judged minor. '
+      + 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
       + 'output-accuracy and other-people\'s-data lines for the two-way '
       + 'voice chat, like those of voice input; judged minor. '
       + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '

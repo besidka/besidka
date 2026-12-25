@@ -1580,6 +1580,26 @@ the legal changes that voice chats need (2026-12-24).
     can pick up people near you. Your voice is never used to identify you."
 - **Records.** Art. 30 row 4b, DPIA section 3.21 and risks 131 and 132.
 
+### Google as a second voice provider (BES-703, 2026-12-25)
+
+- **New recipient of voice chats, no new recipient of Besidka.** The user can
+  pick Google (Gemini Live 1) with their own Gemini key. The sound, the last
+  messages of the chat and the answers then go to Google in place of OpenAI.
+  Google is already a recipient of chats and of voice input, so there is no new
+  country, purpose or basis, and `CURRENT_CONSENT_VERSION` stays unchanged.
+- **Never a silent switch.** Without a choice OpenAI is used when it has a
+  key. The first-use notice is asked for each provider and names what Google
+  may do with a free key.
+- **Google data.** Google Gemini is a recipient only with a key confirmed as
+  paid. The guard runs at the start of a call, with each spoken question, and
+  before the Google tools are offered in a call.
+- **Provider facts**, read on 2026-12-25 in the Gemini API docs: Live sessions
+  require `store: false`; the state of a session is in memory for at most 24
+  hours and one hour after the last connection.
+- **Not told to users by a notice.** The flag is still `internal`. The notice
+  for the release (text above) must then say "with your own OpenAI or Google
+  key" and "straight from your browser to that provider".
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

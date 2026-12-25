@@ -1,4 +1,4 @@
-import type { VoiceCallSeconds } from '#shared/types/voice-chat.d'
+import type { VoiceCallUsage } from '#shared/types/voice-chat.d'
 import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
 import type {
   VoiceLocalTurn,
@@ -37,7 +37,8 @@ const NOTICE = {
     + 'spoken yes does not count.',
   failed: 'The chat model could not answer. Tell the user in one short '
     + 'sentence that the details are on the screen.',
-  onScreen: 'The rest of the answer is on the screen.',
+  onScreen: 'Tell the user in one short sentence that the rest of the answer '
+    + 'is on the screen.',
   skipped: 'Code or a table from this answer is on the screen.',
   silent: 'The chat model finished without a text. The result is on the '
     + 'screen. Tell the user so in one short sentence.',
@@ -66,7 +67,7 @@ export interface VoiceCallOptions {
   /** A short sound: the question was heard and went to the chat model. */
   playHeardSound: () => void
   onState: (state: VoiceCallState) => void
-  onSeconds: (seconds: VoiceCallSeconds) => void
+  onUsage: (usage: VoiceCallUsage) => void
   onEnd: (reason: VoiceChatEndReason) => void
 }
 
@@ -136,6 +137,11 @@ export function createVoiceCall(options: VoiceCallOptions) {
     transport?.speak(id, text)
   }
 
+  function announce(id: string, instruction: string): void {
+    isVoiceDue = true
+    transport?.announce(id, instruction)
+  }
+
   /**
    * After the last word of an answer the next exchange can be small talk
    * again. The voice may start a while after it got the text, so an answer
@@ -172,7 +178,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       speak(running.question.id, piece)
 
       if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
-        speak(running.question.id, NOTICE.onScreen)
+        announce(running.question.id, NOTICE.onScreen)
       }
     }
   }
@@ -280,14 +286,16 @@ export function createVoiceCall(options: VoiceCallOptions) {
         return
       }
 
-      speak(question.delegationId, NOTICE.unheard)
+      if (!question.modelText) {
+        announce(question.delegationId, NOTICE.unheard)
 
-      return
+        return
+      }
     }
 
     const asked: AskedQuestion = {
       id: question.delegationId,
-      text: question.text,
+      text: question.text || question.modelText,
     }
 
     latestQuestion = asked
@@ -324,6 +332,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     if (isInterruption(interruption.text)) {
       answer.isMutedByUser = true
       isVoiceDue = false
+      transport?.dropSpeech()
     }
   }
 
@@ -397,7 +406,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
         }
 
         clearTimeout(smallTalkTimer)
-        bridge.startDelegation(event.id, event.offsetMs)
+        bridge.startDelegation(event.id, event.offsetMs, event.text)
         options.playHeardSound()
 
         if (bridge.isQuestionComplete()) {
@@ -411,7 +420,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
 
         return
       case 'usage':
-        options.onSeconds(event.seconds)
+        options.onUsage(event.usage)
 
         return
       case 'standby':
@@ -485,7 +494,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     if (finished.spokenLength === 0) {
-      speak(finished.question.id, NOTICE.silent)
+      announce(finished.question.id, NOTICE.silent)
 
       return
     }
@@ -504,7 +513,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     answer = null
-    speak(asked.id, NOTICE.failed)
+    announce(asked.id, NOTICE.failed)
     setState('listening')
   }
 
@@ -525,7 +534,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     waiting.hasNamedApproval = true
-    speak(waiting.question.id, NOTICE.approval)
+    announce(waiting.question.id, NOTICE.approval)
   }
 
   async function end(reason: VoiceChatEndReason): Promise<void> {
@@ -559,6 +568,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     dropReply() {
       answer = null
       isVoiceDue = false
+      transport?.dropSpeech()
       closeSpokenAnswer()
 
       if (state === 'thinking') {
