@@ -1,65 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakePeer } from '../../../setup/helpers/fake-voice-peer'
 import type { VoiceTransportEvent } from '~/utils/voice-chat/transport'
 import {
   createOpenAiLiveTransport,
   parseOpenAiLiveEvent,
 } from '~/utils/voice-chat/openai-live'
-
-class FakeChannel extends EventTarget {
-  readyState = 'open'
-  sent: Record<string, unknown>[] = []
-
-  send(data: string) {
-    this.sent.push(JSON.parse(data))
-  }
-
-  receive(event: unknown) {
-    this.dispatchEvent(new MessageEvent('message', {
-      data: typeof event === 'string' ? event : JSON.stringify(event),
-    }))
-  }
-}
-
-class FakePeer extends EventTarget {
-  static last: FakePeer
-  channel = new FakeChannel()
-  iceGatheringState = 'complete'
-  connectionState = 'new'
-  localDescription: { sdp: string } | null = null
-  answer: unknown = null
-  tracks: unknown[] = []
-  close = vi.fn()
-
-  constructor() {
-    super()
-    FakePeer.last = this
-  }
-
-  createDataChannel() {
-    return this.channel
-  }
-
-  addTrack(track: unknown) {
-    this.tracks.push(track)
-  }
-
-  async createOffer() {
-    return { type: 'offer', sdp: 'offer-sdp' }
-  }
-
-  async setLocalDescription(description: { sdp: string }) {
-    this.localDescription = description
-  }
-
-  async setRemoteDescription(answer: unknown) {
-    this.answer = answer
-  }
-
-  changeState(state: string) {
-    this.connectionState = state
-    this.dispatchEvent(new Event('connectionstatechange'))
-  }
-}
 
 function setup() {
   const events: VoiceTransportEvent[] = []
@@ -165,7 +110,7 @@ describe('OpenAI Live transport', () => {
     await closing
 
     expect(events.slice(1)).toEqual([
-      { type: 'usage', seconds: { activeSeconds: 40, standbySeconds: 3 } },
+      { type: 'usage', usage: { activeSeconds: 40, standbySeconds: 3 } },
       { type: 'closed', isLost: false },
     ])
     expect(peer.close).toHaveBeenCalledOnce()
@@ -263,7 +208,7 @@ describe('parseOpenAiLiveEvent', () => {
       usage: { active_seconds: 15, paused_seconds: 0, seconds: 15 },
     })).toEqual({
       type: 'usage',
-      seconds: { activeSeconds: 15, standbySeconds: 0 },
+      usage: { activeSeconds: 15, standbySeconds: 0 },
     })
     expect(parseOpenAiLiveEvent({ type: 'session.paused' }))
       .toEqual({ type: 'standby' })

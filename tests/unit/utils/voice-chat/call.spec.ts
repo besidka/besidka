@@ -16,6 +16,8 @@ function setup(
   const transport: VoiceTransport = {
     connect: async () => {},
     speak: (id, text) => log.push(`speak ${id}: ${text}`),
+    announce: (id, text) => log.push(`speak ${id}: ${text}`),
+    dropSpeech: () => log.push('drop'),
     inform: (id, text) => log.push(`inform ${id}: ${text}`),
     setMuted: () => {},
     close: vi.fn(async () => {}),
@@ -37,7 +39,7 @@ function setup(
     },
     playHeardSound: () => log.push('sound'),
     onState: state => states.push(state),
-    onSeconds: () => {},
+    onUsage: () => {},
     onEnd,
   })
   let clock = 0

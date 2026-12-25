@@ -32,7 +32,7 @@ describe('ChatInput VoiceCall Notice', () => {
   })
 
   it('leads to the key when it is missing or refused', async () => {
-    const missing = await mountNotice({ kind: 'no-key' })
+    const missing = await mountNotice({ kind: 'no-key', model: null })
 
     expect(missing.get('[data-testid="voice-call-notice-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=openai')
@@ -41,12 +41,21 @@ describe('ChatInput VoiceCall Notice', () => {
       kind: 'failed',
       message: 'OpenAI refused the key.',
       fix: 'Check it.',
-      isKeyProblem: true,
+      keyProvider: 'google',
     })
 
     expect(refused.text()).toContain('OpenAI refused the key. Check it.')
-    expect(refused.find('[data-testid="voice-call-notice-open-keys"]')
-      .exists()).toBe(true)
+    expect(refused.get('[data-testid="voice-call-notice-open-keys"]')
+      .attributes('to')).toBe('/profile/keys?provider=google')
+
+    const picked = await mountNotice({
+      kind: 'no-key',
+      model: { provider: 'google', providerName: 'Google' },
+    })
+
+    expect(picked.text()).toContain('needs a key from Google')
+    expect(picked.get('[data-testid="voice-call-notice-add-key"]')
+      .attributes('to')).toBe('/profile/keys?provider=google')
   })
 
   it.each<[VoiceCallNotice, string]>([

@@ -4152,6 +4152,7 @@ calendar, and nothing told the user why. When the user has Google candidates
 | Code | When | Note (collapsed line) |
 | --- | --- | --- |
 | `model_may_not_receive_google_data` | `mayReceiveGoogleData` refused the model (for example a Gemini key not confirmed as paid) | "Google tools were not offered to this model." |
+| `voice_may_not_receive_google_data` | the chat model may receive the data, but the voice provider of the running voice chat may not (a Gemini key not confirmed as paid, `docs/chats/voice-chat.md`) | "Google tools were not offered in this voice chat." |
 | `provider_tool_not_removable` | a provider-run tool stays callable (`hasUnremovableProviderTool`) and the chat holds no Google data yet | "Google tools were not offered with a built-in provider tool." |
 
 There is no code for a user without candidates, nor for a model without tool
@@ -4165,8 +4166,9 @@ stored message keeps the one from the first send. The part comes from
 no model output and no server text is rendered, and an unknown code renders
 nothing.
 
-For `model_may_not_receive_google_data` only (BES-466), the send also adds one
-fixed sentence to the system prompt (`GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION`
+For `model_may_not_receive_google_data` (BES-466) and, with its own sentence
+(`GOOGLE_TOOLS_VOICE_REFUSED_INSTRUCTION`), `voice_may_not_receive_google_data`
+(BES-703), the send also adds one fixed sentence to the system prompt (`GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION`
 in `shared/utils/google-tools-withheld.ts`, added by `buildChatInstructions`
 before the date line, on the main model call and on the search answer
 continuation of the same send): "The user has Google

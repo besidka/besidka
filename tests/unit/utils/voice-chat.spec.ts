@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   clampVoiceCallSeconds,
   computeVoiceCallCost,
+  describeVoiceChatPrice,
   DEFAULT_VOICE_CHAT_SETTINGS,
   findVoiceChatModel,
   listVoiceChatVoices,
+  mergeVoiceCallTokens,
   mergeVoiceChatSettings,
   resolveVoiceChatModel,
   resolveVoiceChatSettings,
@@ -214,5 +216,46 @@ describe('voice call request schemas', () => {
         turns: [{ ...turn, userText }],
       }).success).toBe(isValid)
     }
+  })
+})
+
+describe('a price in tokens', () => {
+  const gemini = findVoiceChatModel('gemini-live-1')!
+
+  it('counts each kind of token at its own price', () => {
+    expect(computeVoiceCallCost(gemini.price, {
+      activeSeconds: 600,
+      standbySeconds: 0,
+      tokens: {
+        inputAudioTokens: 100_000,
+        cachedInputAudioTokens: 100_000,
+        outputAudioTokens: 100_000,
+        inputTextTokens: 100_000,
+        cachedInputTextTokens: 100_000,
+        outputTextTokens: 100_000,
+      },
+    })).toBe(2.04375)
+    expect(computeVoiceCallCost(gemini.price, {
+      activeSeconds: 600,
+      standbySeconds: 0,
+    })).toBe(0)
+  })
+
+  it('never lets a count go down', () => {
+    expect(mergeVoiceCallTokens(null, undefined)).toBeNull()
+    expect(mergeVoiceCallTokens(
+      { inputAudioTokens: 10, outputAudioTokens: 5 },
+      { inputAudioTokens: 7, outputAudioTokens: 8, inputTextTokens: 1 },
+    )).toEqual({
+      inputAudioTokens: 10,
+      outputAudioTokens: 8,
+      inputTextTokens: 1,
+    })
+  })
+
+  it('names a usual price for a minute', () => {
+    expect(describeVoiceChatPrice(gemini.price))
+      .toBe('about $0.03 to $0.08 a minute')
+    expect(describeVoiceChatPrice(model.price)).toBe('$0.05 a minute')
   })
 })

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type {
   VoiceCallSeconds,
+  VoiceCallTokenUsage,
+  VoiceCallUsage,
   VoiceChatModel,
   VoiceChatPrice,
   VoiceChatSettings,
@@ -12,9 +14,12 @@ import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 export const VOICE_CHAT_FEATURE_KEY = 'voice-chat'
 
 /** Direct providers with a two-way voice model. Always the user's own key. */
-export const VOICE_CHAT_PROVIDER_IDS = ['openai'] as const
+export const VOICE_CHAT_PROVIDER_IDS = ['openai', 'google'] as const
 
 export type VoiceChatProviderId = typeof VOICE_CHAT_PROVIDER_IDS[number]
+
+/** For a sentence about the keys that voice chats can use. */
+export const VOICE_CHAT_PROVIDER_NAMES = 'OpenAI or Google'
 
 export const VOICE_CHAT_PRESENTATIONS = ['feminine', 'masculine'] as const
 
@@ -52,6 +57,14 @@ export const VOICE_CHAT_MAX_TURN_CHARACTERS = 8_000
 
 export const VOICE_CHAT_MAX_TURNS_PER_REQUEST = 10
 
+/**
+ * A text turn from the app to a voice model that has no other channel for
+ * it: a part of the answer to read out, or something to tell the user.
+ */
+export const VOICE_CHAT_ANSWER_MARK = '[ANSWER]'
+
+export const VOICE_CHAT_NOTE_MARK = '[APP NOTE]'
+
 export const DEFAULT_VOICE_CHAT_SETTINGS: VoiceChatSettings = {
   model: null,
   presentation: 'feminine',
@@ -69,6 +82,7 @@ export const voiceChatSettingsPatchSchema = z.object({
   presentation: z.enum(VOICE_CHAT_PRESENTATIONS),
   voices: z.object({
     openai: providerVoicesSchema.optional(),
+    google: providerVoicesSchema.optional(),
   }).strict(),
   noticeAckProviders: z.array(z.enum(VOICE_CHAT_PROVIDER_IDS))
     .max(VOICE_CHAT_PROVIDER_IDS.length),
@@ -86,9 +100,19 @@ export const voiceCallStartSchema = z.object({
   }).strict(),
 }).strict()
 
+const tokensSchema = z.number().int().min(0).max(100_000_000).optional()
+
 export const voiceCallUsageSchema = z.object({
   activeSeconds: secondsSchema,
   standbySeconds: secondsSchema,
+  tokens: z.object({
+    inputAudioTokens: tokensSchema,
+    cachedInputAudioTokens: tokensSchema,
+    outputAudioTokens: tokensSchema,
+    inputTextTokens: tokensSchema,
+    cachedInputTextTokens: tokensSchema,
+    outputTextTokens: tokensSchema,
+  }).strict().optional(),
 }).strict()
 
 export const voiceCallEndSchema = voiceCallUsageSchema.extend({
@@ -226,19 +250,50 @@ export function resolveVoiceChatVoice(
   return model.voices[0]!
 }
 
-/** USD for the seconds of a call, for display and statistics only. */
+function computeVoiceCallDollars(
+  price: VoiceChatPrice,
+  usage: VoiceCallUsage,
+): number {
+  if (price.unit === 'minute') {
+    const activeSeconds = Math.max(
+      usage.activeSeconds,
+      price.minimumActiveSeconds,
+    )
+
+    return activeSeconds / 60 * price.activePerMinute
+      + usage.standbySeconds / 60 * price.standbyPerMinute
+  }
+
+  const tokens = usage.tokens ?? {}
+  const priced = (tokens.inputAudioTokens ?? 0) * price.inputAudio
+    + (tokens.cachedInputAudioTokens ?? 0) * price.cachedInputAudio
+    + (tokens.outputAudioTokens ?? 0) * price.outputAudio
+    + (tokens.inputTextTokens ?? 0) * price.inputText
+    + (tokens.cachedInputTextTokens ?? 0) * price.cachedInputText
+    + (tokens.outputTextTokens ?? 0) * price.outputText
+
+  return priced / 1_000_000
+}
+
+/** USD for the usage of a call, for display and statistics only. */
 export function computeVoiceCallCost(
   price: VoiceChatPrice,
-  seconds: VoiceCallSeconds,
+  usage: VoiceCallUsage,
 ): number {
-  const activeSeconds = Math.max(
-    seconds.activeSeconds,
-    price.minimumActiveSeconds,
-  )
-  const cost = activeSeconds / 60 * price.activePerMinute
-    + seconds.standbySeconds / 60 * price.standbyPerMinute
+  const cost = computeVoiceCallDollars(price, usage)
 
   return Math.round(cost * 1_000_000) / 1_000_000
+}
+
+/** The price as a user reads it, such as "$0.05 a minute". */
+export function describeVoiceChatPrice(price: VoiceChatPrice): string {
+  if (price.unit === 'minute') {
+    return `$${price.activePerMinute} a minute`
+  }
+
+  const { from, to } = price.typicalPerMinute
+
+  return `about $${from} to $${to} a minute`
 }
 
 /**
@@ -262,4 +317,24 @@ export function clampVoiceCallSeconds(
   )
 
   return { activeSeconds, standbySeconds }
+}
+
+/** The token counts to store after a report. They never go down. */
+export function mergeVoiceCallTokens(
+  stored: VoiceCallTokenUsage | null,
+  reported: VoiceCallTokenUsage | undefined,
+): VoiceCallTokenUsage | null {
+  if (!reported) {
+    return stored
+  }
+
+  const merged: VoiceCallTokenUsage = { ...stored }
+
+  for (const [name, count] of Object.entries(reported)) {
+    const key = name as keyof VoiceCallTokenUsage
+
+    merged[key] = Math.max(merged[key] ?? 0, count ?? 0)
+  }
+
+  return merged
 }

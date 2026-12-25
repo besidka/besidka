@@ -46,6 +46,24 @@
         {{ option.label }}
       </label>
     </div>
+    <select
+      class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"
+      aria-label="Voice chat model"
+      :aria-describedby="`${groupId}-description`"
+      data-testid="voice-chat-settings-model"
+      :value="shownModel.id"
+      :disabled="disabled"
+      @change="onModelChange"
+    >
+      <option
+        v-for="option in VOICE_CHAT_MODELS"
+        :key="option.id"
+        :value="option.id"
+        :disabled="!hasKey(option) && option.id !== shownModel.id"
+      >
+        {{ option.name }} ({{ describeProvider(option) }})
+      </option>
+    </select>
     <div class="flex items-center gap-3">
       <select
         class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"
@@ -61,7 +79,7 @@
           :key="voice.id"
           :value="voice.id"
         >
-          {{ voice.name }} ({{ getVoiceAccent(voice) }})
+          {{ voice.name }} ({{ describeVoice(voice) }})
         </option>
       </select>
       <button
@@ -85,9 +103,9 @@
       data-testid="voice-chat-settings-description"
     >
       <template v-if="isWithoutKey">
-        Add an OpenAI key on
+        Add a key from {{ neededProviderNames }} on
         <NuxtLink
-          to="/profile/keys?provider=openai"
+          :to="`/profile/keys?provider=${shownModel.provider}`"
           class="link"
           data-testid="voice-chat-settings-add-key"
         >API Keys</NuxtLink>
@@ -95,9 +113,9 @@
       </template>
       <template v-else>
         {{ shownModel.providerName }} · {{ shownModel.name }} ·
-        ${{ shownModel.price.activePerMinute }} a minute on your own key.
-        Every voice speaks other languages too, with its own accent. A new
-        voice starts with your next voice chat.
+        {{ describeVoiceChatPrice(shownModel.price) }} on your own key.
+        {{ shownModel.voicesNote }} {{ shownModel.dataNote }} A change starts
+        with your next voice chat.
       </template>
       <span
         v-if="hasSampleFailed"
@@ -117,8 +135,11 @@ import type {
 } from '#shared/types/voice-chat.d'
 import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
+  describeVoiceChatPrice,
+  findVoiceChatModel,
   listVoiceChatVoices,
   resolveVoiceChatVoice,
+  VOICE_CHAT_PROVIDER_NAMES,
 } from '#shared/utils/voice-chat'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import type { SegmentedOption } from '~/types/chat-input-tools'
@@ -175,16 +196,34 @@ const isWithoutKey = computed<boolean>(() => {
   return savedKeyProviderIds.value !== null && !model.value
 })
 
-const shownModel = computed<VoiceChatModel>(() => {
-  return model.value ?? VOICE_CHAT_MODELS[0]!
+const savedModel = computed<VoiceChatModel | null>(() => {
+  return findVoiceChatModel(voiceChat.value.model ?? '')
 })
+
+const shownModel = computed<VoiceChatModel>(() => {
+  return model.value ?? savedModel.value ?? VOICE_CHAT_MODELS[0]!
+})
+
+const neededProviderNames = computed<string>(() => {
+  return savedModel.value?.providerName ?? VOICE_CHAT_PROVIDER_NAMES
+})
+
+function hasKey(option: VoiceChatModel): boolean {
+  return savedKeyProviderIds.value?.includes(option.provider) ?? false
+}
+
+function describeProvider(option: VoiceChatModel): string {
+  return savedKeyProviderIds.value === null || hasKey(option)
+    ? option.providerName
+    : `needs a key from ${option.providerName}`
+}
 
 const voices = computed<VoiceChatVoice[]>(() => {
   return listVoiceChatVoices(
     shownModel.value.provider,
     voiceChat.value.presentation,
   ).toSorted((first, second) => {
-    return getVoiceAccent(first).localeCompare(getVoiceAccent(second))
+    return describeAccent(first).localeCompare(describeAccent(second))
   })
 })
 
@@ -192,8 +231,16 @@ const selectedVoice = computed<VoiceChatVoice>(() => {
   return resolveVoiceChatVoice(shownModel.value, voiceChat.value)
 })
 
-function getVoiceAccent(voice: VoiceChatVoice): string {
-  return voice.region ? `${voice.language}, ${voice.region}` : voice.language
+function describeAccent(voice: VoiceChatVoice): string {
+  return [voice.language, voice.region].filter(Boolean).join(', ')
+}
+
+function describeVoice(voice: VoiceChatVoice): string {
+  return describeAccent(voice) || voice.style || ''
+}
+
+function onModelChange(event: Event): void {
+  setVoiceChat({ model: (event.target as HTMLSelectElement).value })
 }
 
 function onVoiceChange(event: Event): void {
