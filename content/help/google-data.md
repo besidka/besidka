@@ -1,6 +1,6 @@
 ---
 title: Manage and delete Google data
-order: 8
+order: 7
 description: See what Google access Besidka holds, disconnect it, delete the copies of your files and remove everything.
 updatedAt: '2026-11-30'
 ---

@@ -315,6 +315,25 @@ Settings; the `::home-carousel` placeholder in the body just marks where it
 appears. To move the demo earlier in the conversation, drag the
 `::home-carousel` bubble up in the body.
 
+**One order for every list of features** (BES-734). The feature grid, the
+carousel, the comparison rows, the FAQ, the stats tiles
+(`app/components/content/HomeStats.vue`), the help topics (`order` in
+`content/help/*.md`) and the README list follow the same groups. Put a new
+feature into its group, not at the end of the list. A list skips what it does
+not cover.
+
+1. The app itself, prices, models and keys
+2. Answers: reasoning, web search, then deep research right after it
+3. Voice: input, then chats
+4. What a chat creates: images, documents, artifacts, code
+5. Projects, memory, past chats and files
+6. Connected services: Google, connectors, skills, extra checks
+7. The chat itself: context panel, branching, sharing
+
+Icons use [Lucide](https://lucide.dev) names, e.g. `lucide:layers`. Links
+starting with `http(s)://` open in a new tab automatically; `#anchors` and
+`/paths` stay in the same tab.
+
 ### The comparison table
 
 The table had grown to 26 rows and 7 columns, so nobody could read it on a phone
@@ -324,9 +343,7 @@ The table had grown to 26 rows and 7 columns, so nobody could read it on a phone
   Besidka differs from the subscriptions. Every new feature gets a row **with** a
   `group`, so it goes behind the button and the short table stays short.
 - **Rows with the same `group` form one topic**, in the order in which the groups
-  first appear. Follow the order of the home page features: Deep research right
-  after the search key row, then voice, created things, projects and memory,
-  connections.
+  first appear. Keep them in the "One order for every list of features" above.
 - **One column per service, not per plan.** Where the plans of a service differ,
   the cell says so (`Yes, limited on Go`), and `method` names the plans.
 - **Cell values:** `yes` and `no` show a mark. Words after `Yes,` or `No,` go
@@ -335,10 +352,6 @@ The table had grown to 26 rows and 7 columns, so nobody could read it on a phone
   between commas, so keep it to a word or two.
 - The parser is `app/utils/comparison-cell.ts`. The Markdown version for agents
   prints the values as written, so they must read well on their own.
-
-Icons use [Lucide](https://lucide.dev) names, e.g. `lucide:layers`. Links
-starting with `http(s)://` open in a new tab automatically; `#anchors` and
-`/paths` stay in the same tab.
 
 ---
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   cachedStats: vi.fn(),
-  cachedGithubStars: vi.fn(),
+  loadGithubStars: vi.fn(),
   removeItem: vi.fn(),
 }))
 
@@ -16,7 +16,8 @@ vi.mock('~~/server/utils/landing/stats', () => ({
 }))
 
 vi.mock('~~/server/utils/landing/github-stars', () => ({
-  cachedGithubStars: mocks.cachedGithubStars,
+  loadGithubStars: mocks.loadGithubStars,
+  readGithubRefusal: (exception: { code: string }) => exception.code,
 }))
 
 vi.mock('~~/server/utils/evlog-drains', () => ({
@@ -52,7 +53,7 @@ describe('landing cache refresh job', () => {
         sharedChats: 5,
         updatedAt: '2026-07-15T03:00:00.000Z',
       })
-      mocks.cachedGithubStars.mockResolvedValue({
+      mocks.loadGithubStars.mockResolvedValue({
         stars: 25,
         updatedAt: '2026-07-15T03:00:00.000Z',
       })
@@ -73,6 +74,7 @@ describe('landing cache refresh job', () => {
       expect(mocks.removeItem).toHaveBeenCalledWith(
         'landing:landing-stats-image-generation-v1:global.json',
       )
+      expect(mocks.removeItem).toHaveBeenCalledTimes(1)
       expect(logger.set).toHaveBeenCalledWith({
         attributes: {
           stats: {
@@ -89,4 +91,44 @@ describe('landing cache refresh job', () => {
       expect(logger.emit).toHaveBeenCalledWith({ status: 200 })
       expect(shipWideEvent).toHaveBeenCalledWith(wideEvent)
     })
+
+  it.each([
+    [
+      'ends well with the last good stars',
+      async () => ({ updatedAt: 'yesterday', refusal: 'github-403' }),
+      { updatedAt: 'yesterday', refusal: 'github-403' },
+      200,
+    ],
+    [
+      'fails when there are no stars at all',
+      async () => {
+        throw Object.assign(new Error('No stars'), { code: 'github-403' })
+      },
+      { error: 'No stars', refusal: 'github-403' },
+      500,
+    ],
+  ])('%s', async (_name, loadStars, githubStars, status) => {
+    const logger = { set: vi.fn(), emit: vi.fn() }
+
+    mocks.cachedStats.mockResolvedValue({ updatedAt: 'today' })
+    mocks.loadGithubStars.mockImplementation(loadStars)
+
+    const { runLandingCacheRefreshJob } = await import(
+      '../../../server/plugins/landing-cache-refresh'
+    )
+
+    await runLandingCacheRefreshJob({
+      controller: {
+        cron: '0 * * * *',
+        scheduledTime: Date.parse('2026-07-15T03:00:00.000Z'),
+      },
+      createLogger: (() => logger) as never,
+      shipWideEvent: vi.fn() as never,
+    })
+
+    expect(logger.set).toHaveBeenLastCalledWith({
+      attributes: expect.objectContaining({ githubStars }),
+    })
+    expect(logger.emit).toHaveBeenCalledWith({ status })
+  })
 })

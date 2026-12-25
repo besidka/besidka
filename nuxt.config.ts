@@ -928,8 +928,6 @@ export default defineNuxtConfig({
         'simple-icons:openrouter',
         'simple-icons:qwen',
         'simple-icons:vercel',
-        'logos:google-gmail',
-        'logos:google-calendar',
         'logos:google-icon',
         'streamline-logos:github-logo-2-solid',
         'streamline-logos:linkedin-logo-block',
