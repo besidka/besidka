@@ -311,6 +311,8 @@ export function useVoiceCall() {
     }
 
     if (reply.phase === 'running') {
+      call.resumeReply()
+
       return
     }
 
@@ -738,6 +740,7 @@ export function useVoiceCall() {
         pendingTurns.push(...turns.map(toSavedTurn))
         await flushTurns(started)
       },
+      readProgress: () => getCallChat()?.readProgress?.() ?? null,
       playHeardSound: () => playHeardSound(audioContext),
       onState: (state) => {
         status.value = state

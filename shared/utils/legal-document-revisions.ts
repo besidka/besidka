@@ -11,15 +11,22 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '6c859745c1bf2382ff98e87a841da6599e488e72a565101da808bb0d073027b2',
+    hash: 'a9fb39d5bcde224357adfcd00a3c5dad3433f5b36824b41d252e2c6a11e3c6ab',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): the flag is '
       + 'released, and the Voice chats section says that they are off until '
       + 'the user turns them on in Labs and that the voice model is also '
       + 'picked in the model picker. MATERIAL: this publishes the change '
-      + 'of BES-702, BES-703 and BES-711 below with the notice '
+      + 'of BES-702, BES-703, BES-711 and BES-722 below with the notice '
       + '2026-12-voice-chats. No email and no consent version bump. '
+      + 'PROGRESS NOTES IN VOICE CHATS (BES-722, 2026-12-25): under What else '
+      + 'the voice provider gets, the browser sends the voice provider short '
+      + 'notes while the user waits: the kind of step of the chat model, '
+      + 'counts and the waiting time, never search words, names or results. '
+      + 'Judged MINOR (the recipient already gets the chat and the answers; '
+      + 'same purpose, basis, country and retention). Named in the '
+      + 'notice 2026-12-voice-chats. No consent version bump. '
       + 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
       + 'is unchanged. The notice 2026-12-deep-research (banner and change '
       + 'history, no email) announces the sections below. The owner asked to '

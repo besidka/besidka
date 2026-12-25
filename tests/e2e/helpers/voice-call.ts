@@ -126,7 +126,10 @@ export async function sendVoiceEvent(
   }, event)
 }
 
-/** What the app told the voice to say, in order. */
+/**
+ * What the app told the voice to say, in order. Without the words for the time
+ * the user waits: they come only when the test runs slowly.
+ */
 export async function readSpokenTexts(page: Page): Promise<string[]> {
   return await page.evaluate(() => {
     return (window as any).voiceProvider.sent
@@ -134,6 +137,7 @@ export async function readSpokenTexts(page: Page): Promise<string[]> {
         return event.type === 'session.commentary.append'
       })
       .map((event: { content: string }) => event.content)
+      .filter((text: string) => !text.startsWith('This is not the answer yet'))
   })
 }
 

@@ -5,6 +5,7 @@ import { createPcmPlayer } from '~/utils/voice-chat/pcm-player'
 import type {
   VoiceConnection,
   VoiceExchange,
+  VoiceTextKind,
   VoiceTransportOptions,
 } from '~/utils/voice-chat/transport'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
@@ -23,7 +24,7 @@ export interface WebSocketSessionOptions extends VoiceTransportOptions {
   /** The provider's event for a piece of the user's sound. */
   createAudioEvent: (base64: string) => Record<string, unknown>
   onServerEvent: (event: Record<string, unknown>) => void
-  onSpokenText?: (text: string) => void
+  onSpokenText?: (text: string, kind: VoiceTextKind) => void
   onTick?: () => void
 }
 
@@ -57,7 +58,7 @@ export function createWebSocketSession(
   const player = createPcmPlayer({
     context: audioContext,
     speaker,
-    onText: text => options.onSpokenText?.(text),
+    onText: (text, kind) => options.onSpokenText?.(text, kind),
     onTick: () => options.onTick?.(),
     onBlocked: () => onEvent({ type: 'error', code: 'playback-blocked' }),
   })

@@ -1692,12 +1692,27 @@ the legal changes that voice chats need (2026-12-24).
 
 - **The notice** `2026-12-voice-chats` (banner and change history) ships in the
   change that turns the `voice-chat` flag to `releasedFeature`. It names
-  OpenAI, Google, xAI and Vercel AI Gateway, and replaces the draft above.
+  OpenAI, Google, xAI and Vercel AI Gateway, and the short notes on how the
+  work goes (BES-722), and replaces the draft above. `effectiveAt` is
+  `2027-01-31`, so the change can go live until 2026-12-29 and still leave 33
+  days.
 - **No email.** The owner does not approve one in `/admin/legal`: the feature
   is off until the user turns it on in Labs and confirms the first-use notice,
   so nobody's data reaches a voice provider without both steps.
 - **Policy text.** "Voice chats" no longer says that accounts get them step by
   step. It says that they are off until the user turns them on in Labs.
+
+### Progress notes in voice chats (BES-722, 2026-12-25)
+
+- **What.** While the user waits, the browser sends the voice provider short
+  notes, so that the voice can say how the work goes: the kind of step
+  ("searching the web", "working with the calendar"), counts and the seconds
+  waited. Never a search query, a name of a file, app or person, an address, or
+  a result (`app/utils/voice-chat/progress.ts`, with a test for this).
+- **Minor (WP260).** The provider already gets the end of the chat and every
+  answer. Same recipient, purpose, basis, country and retention.
+- **Google data.** The kind of a Google step and its count reach only a voice
+  provider that may get Google data, because no other call offers those tools.
 
 ## Not legal advice
 
