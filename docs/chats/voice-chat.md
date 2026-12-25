@@ -4,8 +4,9 @@ Voice chat lets the user talk with the chat model out loud (BES-702, parent
 BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
-**State:** the server part is built. The browser part, the settings screen
-and the public legal texts are not. The `voice-chat` flag is
+**State:** the server part, the browser part and the settings are built. The
+call cost in the chat cost and in the usage statistics, and the public legal
+texts, are not. The `voice-chat` flag is
 `internalFeature` (off, admins only, with a Labs opt-in because it spends the
 user's key). The owner decides when users get it.
 
@@ -37,6 +38,7 @@ key never goes through a gateway.
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
 | Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `openai-live.ts` (WebRTC and the events of GPT-Live), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
+| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `openai-live.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
@@ -108,6 +110,36 @@ waiting; a spoken yes approves nothing.
 **The heard sound.** In the recorded calls the signal came 0.9 s after the
 end of speech and the voice 0.8 s after the signal. A soft tone of 0.22 s at
 the signal tells the user that they were heard.
+
+## On the screen
+
+**The start button** sits next to the dictation button. It shows when the
+flag is active and the composer is empty and idle. The first call for each
+provider asks for an accepted notice; without a key the notice links to the
+API keys page.
+
+**During a call** the bar replaces the message box: the state, the sound
+level, the time, the cost so far, the voice, and the buttons to stop the
+answer, mute and end. The text the user had typed comes back after the call.
+
+**One call for the whole app.** `useVoiceCall` holds the call outside the
+components, because the first question of a new chat moves the user from
+`/chats/new` to the page of the chat. Each chat page gives itself to the
+call with `bindChat`. The call waits up to 20 s for the page of the chat it
+created. When the user opens any other chat or page, it ends after 2 s.
+
+**The start of a new chat.** The browser creates the chat with the normal
+route, and the chat page then sends its first question with `voiceCallId`.
+
+**Small talk** is saved when the chat model is not answering, and up to five
+more times after a refusal. The chat shows the pairs without a reload. A
+reopened chat skips them when it looks for the model of the last reply
+(`app/utils/last-reply-model.ts`), because no chat model wrote them. A
+branched chat keeps the texts and drops the mark of the call.
+
+**iPhone.** The installed app loses the microphone in the background, so the
+call is muted when the app is hidden and ends after 30 s. The screen stays
+awake during a call through the wake lock that running replies use too.
 
 ## What the voice provider gets
 

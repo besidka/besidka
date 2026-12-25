@@ -28,6 +28,23 @@ describe('getLastReplyModelSelection', () => {
     expect(getLastReplyModelSelection([answered, createReply()])).toBeNull()
   })
 
+  it('skips what the voice of a call answered itself', () => {
+    const spoken = [
+      { role: 'user', voiceCallId: 'call' },
+      { role: 'assistant', usage: null, voiceCallId: 'call' },
+    ]
+    const question = { role: 'user', voiceCallId: 'call' }
+
+    expect(getLastReplyModelSelection([
+      question,
+      createReply('gpt-5.4', 'openai'),
+      ...spoken,
+      ...spoken,
+    ])).toEqual({ source: 'provider', modelId: 'gpt-5.4' })
+    expect(getLastReplyModelSelection(spoken)).toBeNull()
+    expect(getLastReplyModelSelection([question, ...spoken])).toBeNull()
+  })
+
   it('gives the successor of a retired model', () => {
     expect(getLastReplyModelSelection([
       createReply('gemini-3.7-flash', 'google'),

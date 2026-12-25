@@ -102,9 +102,9 @@
 <script setup lang="ts">
 import type {
   VoiceChatModel,
-  VoiceChatPresentation,
   VoiceChatVoice,
 } from '#shared/types/voice-chat.d'
+import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 import {
   listVoiceChatVoices,
   resolveVoiceChatVoice,
