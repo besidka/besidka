@@ -11,10 +11,23 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a3e3e8dadc1d80eb4e00c88ed8303a033abeeeec20c90acac32ecf70f031ca63',
+    hash: '1d3813f67ec1dcf0d4da5952e9597c8c72e1fbdc49491d702462d7ec3d744b0a',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
-    note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
+    note: 'BRAVE AND EXA SEARCH TEXT (BES-685, 2026-12-26): the retention '
+      + 'table names the text of Brave and Exa results in a reply that waits '
+      + 'for an approval or its next round (up to 24 hours, as before). The '
+      + 'search provider you choose says what a request holds, what the '
+      + 'model can put into a query and what is stored with the reply. '
+      + 'Corrects the text about a web search after the model read the '
+      + 'user\'s data: since BES-630 (2026-12-15) it asks with the exact '
+      + 'query by default, and the setting Search after reading your data '
+      + 'decides. The log line adds the Exa search level and price. Judged '
+      + 'MINOR (same recipients, purpose, basis, country and retention; '
+      + 'such a search leaves only with the user\'s approval or Always '
+      + 'allow). No LEGAL_NOTICES entry or consent version bump. Covered by '
+      + 'the standing approval of the owner of 2026-12-24. '
+      + 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
       + '2026-12-25): the search of the model\'s own provider, until now only '
       + 'Anthropic, now also OpenAI, Google, xAI, DeepSeek, Moonshot AI and '
       + 'Qwen on the user\'s own key. The section says who runs the '

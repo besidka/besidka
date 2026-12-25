@@ -1761,6 +1761,36 @@ the legal changes that voice chats need (2026-12-24).
 - **Google data.** The kind of a Google step and its count reach only a voice
   provider that may get Google data, because no other call offers those tools.
 
+## 2026-12-26 Brave and Exa search text (BES-685): decisions
+
+Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's
+standing approval of legal changes of 2026-12-24.
+
+- **Retention row.** "How long I keep things" names the text of Brave and Exa
+  results in a reply that waits for an approval or for its next round: up to 24
+  hours in KV after the reply last stopped (`tool-approval:result:<id>`,
+  `server/utils/tool-approval/transient-results.ts`, live since BES-317). Before,
+  only the general row about pending approvals covered it.
+- **"The search provider you choose"** now says what a request holds (the query
+  and settings of the search), what the model can put into a query, and what is
+  stored with the reply (query, title, address, date and cost, not the text).
+- **Correction: a search after a private read.** "Where the results go" still
+  said that Brave and Exa are refused after the model read Besidka data, and
+  that Anthropic's own search stays available. Since BES-630 (2026-12-15) the
+  user's setting "Search after reading your data" decides: Needs approval by
+  default, with the exact query on the card. The policy now says so, also that
+  data which Besidka put into the prompt itself does not count as a read.
+- **Logs.** The line about searches adds the search level and the price of an
+  Exa search, which the request log already held.
+- **Why minor.** Same recipients, purpose, basis, country and retention. The
+  correction describes a search that leaves only after the user approves its
+  query or set Always allow, so the default gives the user a new choice and
+  sends nothing without it. No `LEGAL_NOTICES` entry, no
+  `CURRENT_CONSENT_VERSION` bump, no approval in `/admin/legal`.
+- **Deep research** was compared with the code and its search part needs no
+  change: up to 40 queries, for Exa also up to 60 page addresses, no stored text.
+- **Records.** Art. 30 row 5.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a
