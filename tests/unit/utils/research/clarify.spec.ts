@@ -6,6 +6,7 @@ import {
   rewriteResearchBrief,
 } from '~~/server/utils/research/clarify'
 import {
+  OWN_WORDS_RULE,
   RESEARCH_LANGUAGE_RULE,
 } from '~~/server/utils/research/custom/prompts'
 
@@ -42,8 +43,10 @@ function createModel(text: string) {
   return { model, calls }
 }
 
-/** The rule as it stands inside the JSON of a request. */
-const quotedRule = JSON.stringify(RESEARCH_LANGUAGE_RULE).slice(1, -1)
+/** The text as it stands inside the JSON of a request. */
+function quote(text: string): string {
+  return JSON.stringify(text).slice(1, -1)
+}
 
 describe('generateResearchClarifications', () => {
   it('asks for JSON in the clarification schema and returns it', async () => {
@@ -62,7 +65,7 @@ describe('generateResearchClarifications', () => {
     expect(calls[0]!.providerOptions)
       .toEqual({ openai: { strictJsonSchema: false } })
     expect(JSON.stringify(calls[0]!.prompt)).toContain('Solar power')
-    expect(JSON.stringify(calls[0]!.prompt)).toContain(quotedRule)
+    expect(JSON.stringify(calls[0]!.prompt)).toContain(quote(OWN_WORDS_RULE))
   })
 
   it('throws when the answer does not match the schema', async () => {
@@ -84,6 +87,7 @@ describe('rewriteResearchBrief', () => {
       topic: 'Solar power',
       answers: [],
     })).toBe('The brief')
-    expect(JSON.stringify(calls[0]!.prompt)).toContain(quotedRule)
+    expect(JSON.stringify(calls[0]!.prompt))
+      .toContain(quote(RESEARCH_LANGUAGE_RULE))
   })
 })

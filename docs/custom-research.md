@@ -92,7 +92,11 @@ asks for `advance` between rounds and for the named steps in a round.
   about prices in Germany in German, and the parts and the report followed. A
   plan without a usable name falls back to `RESEARCH_LANGUAGE_RULE`: the
   language that the user asks for, else the one of the user's own words, never
-  the one of a quote, however long it is. Keep the name
+  the one of a quote, however long it is. The plan copies those words first
+  (`ownWords`, which nothing reads), because "Fact-check please:" before a long
+  Ukrainian text got a Ukrainian plan without that step. Keep the order
+  `ownWords`, `language`, `title`: with the title before the language, the
+  question about Germany got a German plan again in every try. Keep the name
   about the report, not about the request: when the plan named the language of
   the request, an English question that asked for a report in Ukrainian got an
   English one.

@@ -26,17 +26,37 @@ const PRIVACY_RULE = 'Do not collect personal details about private '
   + 'public figures are fine.'
 
 /**
- * A topic about Germany is not a request in German. Small models mix the two
- * up, so the rule names what does not decide the language.
+ * What a small model takes for the language of the user: the topic, or a text
+ * that the user only asks about.
  */
+export const OWN_WORDS_RULE = 'The user\'s own words are what the user says '
+  + 'to you, even when that is only two words before or after a long text. A '
+  + 'text that the user quotes or pastes to ask about is not the user\'s own '
+  + 'words, with or without quotation marks. Its language counts only when the '
+  + 'user wrote nothing else. Countries, companies, names, foreign terms and '
+  + 'sources do not count either: a request in English about Germany is in '
+  + 'English, and one in Ukrainian about the USA is in Ukrainian. Cyrillic '
+  + 'words with the letters і, ї, є or ґ are Ukrainian, not Russian.'
+
 export const RESEARCH_LANGUAGE_RULE = 'The language of the report is the '
   + 'one that the user asks for. When the user asks for none, it is the '
-  + 'language of the user\'s own words in the request, even when they are only '
-  + 'one short question. Quoted or pasted text does not count, however long it '
-  + 'is: "Is this true?" with a long quote in Spanish gets a report in '
-  + 'English. Countries, companies, names, foreign terms and sources do not '
-  + 'count either: a request in English about Germany gets a report in '
-  + 'English, and one in Ukrainian about the USA gets a report in Ukrainian.'
+  + `language of the user's own words. ${OWN_WORDS_RULE}`
+
+/**
+ * Copying the user's own words first makes a small model separate them from a
+ * quote before it picks a language. Nothing reads the copy.
+ */
+export const OWN_WORDS_STEP = 'The user wrote only what stands between '
+  + '<request> and </request>. First copy up to 20 of the user\'s own words '
+  + 'from there into "ownWords", without quoted or pasted text and without '
+  + 'quotation marks.'
+
+export const OWN_WORDS_FIELD = '"ownWords":"The user\'s own words",'
+
+/** Keeps the labels of a prompt apart from the words of the user. */
+export function wrapResearchRequest(text: string): string {
+  return `<request>\n${text}\n</request>`
+}
 
 /** A plan without the name of a language leaves the choice to the model. */
 function getLanguageName(language: string | undefined): string {
@@ -65,18 +85,20 @@ export function buildPlanInstructions(maxParts: number, now: number): string {
     'For each part write 2 to 4 precise questions that a web search can '
     + 'answer.',
     PRIVACY_RULE,
-    'First name the language of the report, in English. Then write the title '
-    + `and all parts and questions in it. ${RESEARCH_LANGUAGE_RULE}`,
+    `${OWN_WORDS_STEP} Then name the language of the report in "language", in `
+    + 'English. Write the title and all parts and questions in that language. '
+    + RESEARCH_LANGUAGE_RULE,
     getToday(now),
     'Answer with JSON only, in this shape:',
-    '{"language":"Language of the report","title":"Title of the report",'
+    `{${OWN_WORDS_FIELD}"language":"Language that the user asks for, else `
+    + 'that of ownWords","title":"Title of the report",'
     + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')
 }
 
 export function buildPlanPrompt(brief: string): string {
-  return `Research brief:\n${brief}`
+  return wrapResearchRequest(brief)
 }
 
 function formatPart(part: ResearchPlanPart): string {

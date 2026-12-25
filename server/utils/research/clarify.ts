@@ -5,6 +5,7 @@ import type {
 } from '#shared/types/research.d'
 import { Output, generateText } from 'ai'
 import {
+  OWN_WORDS_RULE,
   RESEARCH_LANGUAGE_RULE,
 } from '~~/server/utils/research/custom/prompts'
 
@@ -34,7 +35,8 @@ export async function generateResearchClarifications(
     'Mix question kinds: use "choice" with 3 to 5 concise options when a',
     'small set of answers fits, and "text" for open-ended specifics.',
     'Give each question a stable, unique id.',
-    `Write in the language of the report. ${RESEARCH_LANGUAGE_RULE}`,
+    'Write in the language of the user\'s own words, also when the user asks',
+    `for a report in another one. ${OWN_WORDS_RULE}`,
     '',
     `Topic: ${input.topic}`,
   ].join('\n')

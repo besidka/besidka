@@ -14,7 +14,10 @@ import { createEmptyResearchUsage } from '~~/server/utils/research/custom/budget
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { resolveResearchModel } from '~~/server/utils/research/custom/model'
 import {
-  RESEARCH_LANGUAGE_RULE,
+  OWN_WORDS_FIELD,
+  OWN_WORDS_RULE,
+  OWN_WORDS_STEP,
+  wrapResearchRequest,
 } from '~~/server/utils/research/custom/prompts'
 import {
   isResearchMockTopic,
@@ -50,9 +53,12 @@ const INSTRUCTIONS = [
   + 'already precise.',
   'Give a question 3 to 5 short options when a small set of answers fits, '
   + 'else an empty list.',
-  `Write in the language of the report. ${RESEARCH_LANGUAGE_RULE}`,
+  `${OWN_WORDS_STEP} Then write the questions and options in the language of `
+  + '"ownWords", also when the user asks for a report in another one. '
+  + OWN_WORDS_RULE,
   'Answer with JSON only, in this shape:',
-  '{"questions":[{"question":"First question?","options":["One","Two"]}]}',
+  `{${OWN_WORDS_FIELD}"questions":[{"question":"First question?",`
+  + '"options":["One","Two"]}]}',
 ].join('\n')
 
 /** No question at all is a valid answer, so a text without JSON is one too. */
@@ -154,7 +160,7 @@ export async function clarifyCustomResearch(input: {
   const { error, text } = await generateResearchText({
     model,
     instructions: INSTRUCTIONS,
-    prompt: `Request:\n${topic}`,
+    prompt: wrapResearchRequest(topic),
     maxOutputTokens: CLARIFY_OUTPUT_TOKENS,
     tracker: createIdleTracker(),
     signal: AbortSignal.timeout(CLARIFY_TIMEOUT_MS),

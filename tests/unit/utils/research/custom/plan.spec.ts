@@ -69,6 +69,24 @@ describe('the language of the plan', () => {
     expect(parsed?.language).toBeUndefined()
     expect(parsed?.parts).toHaveLength(3)
   })
+
+  it.each([
+    ['Russian', 'Перевірка: продажі електромобілів', 'Ukrainian'],
+    ['Русский', 'Перевірка: продажі електромобілів', 'Ukrainian'],
+    ['Russian', 'Проверка: рынок электромобилей', 'Russian'],
+    ['Russian', 'Tesla 2026', 'Russian'],
+    ['English', 'What "Перевірка" means', 'English'],
+  ])('takes %j with the title %j for %j', (language, title, expected) => {
+    const text = JSON.stringify({ ownWords: 'x', language, ...plan, title })
+
+    expect(parseResearchPlan(text, 4)?.language).toBe(expected)
+  })
+
+  it('does not keep the copy of the own words', () => {
+    const text = JSON.stringify({ ownWords: 'True?', ...plan })
+
+    expect(parseResearchPlan(text, 4)).not.toHaveProperty('ownWords')
+  })
 })
 
 describe('planResearch', () => {
@@ -99,13 +117,16 @@ describe('planResearch', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('asks for the language of the report before the plan', async () => {
+  it('asks for the own words and the language before the title', async () => {
     const { requests, result } = run(JSON.stringify(plan))
 
     await result
 
-    expect(requests[0]!.prompt).toContain(quotedRule)
-    expect(requests[0]!.prompt).toContain('{\\"language\\":')
+    const prompt = requests[0]!.prompt
+
+    expect(prompt).toContain(quotedRule)
+    expect(prompt).toMatch(/\{\\"ownWords\\":.+\\"language\\":.+\\"title\\":/)
+    expect(prompt).toContain('<request>\\nCompare heat pumps.\\n</request>')
   })
 
   it('goes on with a general plan when the model cannot write one',
