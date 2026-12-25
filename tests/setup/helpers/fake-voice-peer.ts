@@ -13,6 +13,11 @@ export class FakeChannel extends EventTarget {
     this.sent.push(JSON.parse(data))
   }
 
+  close() {
+    this.readyState = 'closed'
+    this.dispatchEvent(new Event('close'))
+  }
+
   open() {
     this.dispatchEvent(new Event('open'))
   }
@@ -69,6 +74,17 @@ export class FakePeer extends EventTarget {
 
   async setRemoteDescription(answer: unknown) {
     this.answer = answer
+  }
+
+  /** Google opens a channel of its own and sends its events there. */
+  openServerChannel(): FakeChannel {
+    const channel = new FakeChannel()
+
+    channel.isBinary = true
+    this.dispatchEvent(Object.assign(new Event('datachannel'), { channel }))
+    channel.open()
+
+    return channel
   }
 
   changeState(state: string) {

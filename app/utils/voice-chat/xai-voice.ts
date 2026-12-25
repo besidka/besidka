@@ -80,6 +80,8 @@ export function createXaiVoiceTransport(
   let response: RunningResponse | null = null
   let isUserSpeaking = false
   let isPaused = false
+  /** Grok answers what the user has just said, maybe with a new question. */
+  let isReplyDue = false
   let isNextReplyIgnored = false
   let userStartMs = 0
   let lastPulseAt = 0
@@ -175,7 +177,7 @@ export function createXaiVoiceTransport(
   }
 
   function speakNext(): void {
-    if (response || expected || isUserSpeaking || isPaused) {
+    if (response || expected || isUserSpeaking || isPaused || isReplyDue) {
       return
     }
 
@@ -238,6 +240,7 @@ export function createXaiVoiceTransport(
   function goOn(): void {
     clearTimeout(noWordsTimer)
     isPaused = false
+    isReplyDue = false
     session.player.resume()
     speakNext()
   }
@@ -255,13 +258,19 @@ export function createXaiVoiceTransport(
     }
   }
 
+  /**
+   * A text that the app sends now would replace Grok's own reply, and with
+   * it the call with the next question. So the app waits for that reply.
+   */
+  function waitForReply(): void {
+    clearTimeout(noWordsTimer)
+    isReplyDue = true
+    noWordsTimer = setTimeout(goOn, NO_WORDS_WAIT_MS)
+  }
+
   function onUserSpeechStopped(): void {
     isUserSpeaking = false
-    clearTimeout(noWordsTimer)
-
-    if (isPaused) {
-      noWordsTimer = setTimeout(goOn, NO_WORDS_WAIT_MS)
-    }
+    waitForReply()
   }
 
   function onUserWords(event: Record<string, unknown>): void {
@@ -288,6 +297,8 @@ export function createXaiVoiceTransport(
     if (isPaused) {
       isNextReplyIgnored = true
       goOn()
+    } else if (isReplyDue) {
+      waitForReply()
     }
 
     options.onEvent({
@@ -309,6 +320,8 @@ export function createXaiVoiceTransport(
 
     if (!expected) {
       isNextReplyIgnored = false
+      isReplyDue = false
+      clearTimeout(noWordsTimer)
     }
 
     expected = null
@@ -447,7 +460,11 @@ export function createXaiVoiceTransport(
     },
     /** Each silent text would cost money, and Grok can ask again. */
     inform() {},
-    dropSpeech,
+    dropSpeech(id) {
+      if (id === questionId) {
+        dropSpeech()
+      }
+    },
     setMuted: session.setMicrophoneMuted,
     close: () => session.close(),
   }

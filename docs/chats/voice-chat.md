@@ -146,7 +146,16 @@ rules come from test calls on 2026-12-25 with a recorded voice.
 - **`[APP NOTE]`** marks an instruction, such as "a permission waits on the
   screen".
 - **A newer question** first closes the old call with a note, or Gemini stays
-  stuck in it.
+  stuck in it. The Stop button does the same: without a result Gemini passes
+  on no other question. Gemini often says a sentence after such a note, so the
+  call plays and saves nothing of the voice until the user speaks again. This
+  holds for every provider.
+- **A repeated call.** Gemini can call the function again although the user said
+  nothing new. A running answer goes on under the new call. A stopped one stays
+  stopped: the call gets a note and no question reaches the chat model.
+- **Two channels.** The page opens the channel `events`, and Google sends its
+  events on one that it opens itself (`datachannel`). The app reads both and
+  writes to the newest open one, like Google's own client.
 - **Interruptions.** Gemini stops for any sound. After a single word the
   transport reads on from the sentence that was cut. After two words or more
   the call drops the rest (`dropSpeech`).
@@ -157,8 +166,8 @@ rules come from test calls on 2026-12-25 with a recorded voice.
 - **The transcript of the voice runs ahead of the sound**, so the transport
   reports speech every half second until the transcript stops.
 - **Time.** The events carry no times, so arrival times are used.
-- **Limits.** The connection cannot be resumed: `requires_reconnection` ends
-  the call. There is no request that ends a session from the server; a session
+- **Limits.** Google asks for a new connection to the same interaction with
+  `requires_reconnection`. The app does not make one: it ends the call. There is no request that ends a session from the server; a session
   without a client ends by itself and bills no time.
 
 The key stays on the server. The offer goes to Google with a token of this one
@@ -194,6 +203,9 @@ Test calls on 2026-12-25 gave these rules (`xai-voice.ts`):
 - **The answer.** The result of the call is sent at once and says that the
   answer comes. Then each piece goes in as `force_message`, which Grok reads
   word for word. Notes go in as `response.create` with their own instructions.
+- **The user speaks while the answer is on its way.** A `force_message` sent
+  then replaces Grok's own reply, and with it the call with the new question.
+  So the app waits for that reply first, for at most three seconds.
 - **Each text costs $0.004**, so the last messages of the chat go into the
   instructions, answers are sent in larger pieces, and silent context is not
   sent.

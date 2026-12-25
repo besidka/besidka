@@ -227,6 +227,49 @@ describe('Grok Voice transport', () => {
     expect(spoken.join('')).toBe('First.')
   })
 
+  it('lets Grok pass on a new question before it reads an answer', async () => {
+    const { transport, ask, hear, silence, words, listTexts }
+      = await connected()
+
+    ask('call-1')
+    hear()
+    silence()
+    transport.speak('call-1', 'Too late.')
+    words('Stop, tell me when it was founded.')
+
+    expect(listTexts()).toEqual([])
+
+    ask('call-2')
+    transport.speak('call-2', 'Long ago.')
+
+    expect(listTexts()).toEqual(['Long ago.'])
+  })
+
+  it('reads the answer after small talk of the user', async () => {
+    const { transport, ask, hear, silence, words, voice, listTexts }
+      = await connected()
+
+    ask('call-1')
+    hear()
+    silence()
+    transport.speak('call-1', 'First.')
+    words('Do you still hear me?')
+    voice('Yes.', 0.5)
+
+    expect(listTexts()).toEqual(['First.'])
+  })
+
+  it('leaves a newer question alone when an older one is dropped', async () => {
+    const { transport, ask, listTexts } = await connected()
+
+    ask('call-1')
+    ask('call-2')
+    transport.dropSpeech('call-1')
+    transport.speak('call-2', 'New.')
+
+    expect(listTexts()).toEqual(['New.'])
+  })
+
   it('goes on after a noise without words', async () => {
     const { transport, context, ask, voice, hear, silence }
       = await connected()
