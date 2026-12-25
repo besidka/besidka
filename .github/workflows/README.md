@@ -522,14 +522,16 @@ node scripts/pr.mjs merge 123 --sha <reviewed head commit>
 
 `merge` needs no typed approval. `scripts/ci/pr-ops.mjs` refuses it unless the
 head is still the reviewed commit, every check is green and no production
-deploy is running. It never merges a change to the legal notices or the consent
-version, a changed line that names their switches or approval tables, or a
-migration with `DROP TABLE` or a table rebuild: the owner merges those on
-GitHub. This also stops ordinary edits of the admin legal code, on purpose. Any
-other migration, a change of the migration folder and the text of a legal page
-need `--owner-approved`, given only after the owner approved that change. The
-flag is a promise of the caller, not a check, so the run lists the paths it was
-used for.
+deploy is running. It never merges a changed line that names the switches of the
+notice emails or of the feature rollout, the baseline consent version or the
+legal approval tables, or a migration with `DROP TABLE` or a table rebuild: the
+owner merges those on GitHub. This also stops ordinary edits of the admin legal
+code, on purpose. A change of the legal notices or the consent version, the text
+of a legal page, any other migration and a change of the migration folder need
+`--owner-approved`, given only after the owner approved that change (BES-731).
+The flag is a promise of the caller, not a check, so the run lists the paths it
+was used for. A merged notice still emails nobody, and a merged consent version
+asks nobody again, until the owner approves it in `/admin/legal`.
 
 The job runs in the `pr-ops` environment, which holds `PR_OPS_TOKEN` and accepts
 deployments from `main` only, so a workflow file on another branch cannot read

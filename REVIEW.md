@@ -65,9 +65,11 @@ finding and the checks are green: `node scripts/pr.mjs merge <n> --sha <reviewed
 head commit>`. The exceptions:
 
 - The owner asked to test or approve this change first.
-- Legal announcements and migrations that drop or rebuild a table: the owner
-  merges them on GitHub.
-- The text of a legal page (`content/legal/`): only after the owner approved it.
+- Migrations that drop or rebuild a table, and changes of the legal approvals,
+  the notice email switch or the feature rollout switch: the owner merges them
+  on GitHub.
+- The text of a legal page (`content/legal/`), a legal notice and the consent
+  version: only after the owner approved the change, with `--owner-approved`.
 - Any other production database change: only after the owner approved it, and
   with a Time Travel bookmark taken first.
 
