@@ -1,44 +1,36 @@
 {
  "pullRequest": 1603,
- "voices": [
+ "calls": [
   {
-   "voice": "gleam",
-   "lines": [
+   "name": "uk-haiku",
+   "model": "claude-haiku-5-5",
+   "steps": [
     {
-     "name": "gleam-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
+     "say": "caller-hi",
+     "reply": true
     },
     {
-     "name": "gleam-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
-    }
-   ]
-  },
-  {
-   "voice": "meridian",
-   "lines": [
-    {
-     "name": "caller-hi",
-     "text": "Привіт! Як справи?"
+     "say": "caller-q1",
+     "reply": true
     },
     {
-     "name": "caller-q1",
-     "text": "Яка столиця Австралії і скільки людей там живе?"
+     "say": "caller-thanks",
+     "reply": true
     },
     {
-     "name": "caller-long",
-     "text": "Розкажи докладно, як виник Київ і чим він відомий."
+     "say": "caller-long",
+     "untilVoiceMs": 5000
     },
     {
-     "name": "caller-stop",
-     "text": "Стоп, зачекай! Краще скажи, коли його заснували."
+     "say": "caller-stop",
+     "reply": true
     },
     {
-     "name": "caller-thanks",
-     "text": "Дякую, зрозуміло."
+     "say": "caller-thanks",
+     "reply": true
     }
    ]
   }
  ],
- "run": 2
+ "run": 3
 }
