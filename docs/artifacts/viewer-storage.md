@@ -19,12 +19,20 @@ all of these hold; otherwise `'memory'`:
 | `useFeature('artifacts.storage').active` | Per-viewer flag (includes the global `artifacts` rule) |
 | The panel was opened from the viewer's own chat (`source === 'owner'`) | The server resolves the owner. A public link never gives persistent storage (BES-506, below) |
 | The artifact is saved (has an id) | A streaming preview has nothing to key rows on |
+| The account consent is current and the viewer gave the consent for saved progress | Art. 9(2)(a), see `docs/artifacts.md`, "Consents for saved progress and AI requests" (BES-740) |
 
 In memory mode the host passes no storage handler, so the runtime keeps
 values in a `Map` inside the frame and no storage request reaches the server.
 Capabilities are fixed for a frame session, so the Frame remounts when the
 mode or the artifact id changes (for example when a streamed artifact is
-saved, or the flag changes).
+saved, the flag changes or the viewer consents). The first mount waits for
+the consent state, so an artifact with saved progress does not start twice.
+
+Without the consent, the panel offers **Save progress** (a bar above the
+artifact, and an item in the actions menu) when the source of the artifact
+calls the storage API (`usesArtifactStorage()`). It opens
+`LegalArtifactStorageConsentModal`. The bar can be dismissed until the page is
+reloaded; the menu item stays.
 
 Shared chats stay in memory mode in this layer: a chat share is not an
 artifact share, and the resolver answers 404 to every non-owner.
@@ -54,7 +62,8 @@ the storage routes or the bridge routes (`docs/artifacts/shares.md`).
 
 Routes (session, `requireFeature('artifacts.storage')`, current legal
 consent per the A-12 pre-check, then the resolver; every route acts on the
-caller's own rows only):
+caller's own rows only). `GET` and `PUT` also need the consent for saved
+progress; delete and reset work without it, so a user can always delete:
 
 | Route | Result |
 | --- | --- |
@@ -77,7 +86,7 @@ Limits per (artifact, viewer), `shared/utils/artifacts.ts`:
 | One value | 32 KB | 413 |
 | Key | `^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,128}$` (`.` and `..` are refused: the URL parser would turn `storage/.` into `storage/`, the reset route) | 400 |
 | Request body | 40 KB by `Content-Length`, checked before the body is read | 413 |
-| Writes (`PUT`, `DELETE`, reset) | 120 per minute, Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`, keyed `viewer:artifact` | 429, `Retry-After: 60` |
+| Writes (`PUT`, `DELETE`, reset) | 120 per minute, Workers Rate Limiting binding `ARTIFACT_STORAGE_RATE_LIMITER`, keyed by the viewer for all their artifacts together (BES-740; per artifact before, which multiplied the limit) | 429, `Retry-After: 60` |
 
 The write limiter runs before the body is read. Until BES-506 it was a KV
 counter, which cost one KV write ($5 per million) per save on top of the D1
@@ -92,7 +101,8 @@ answers `Retry-After: 60`. When the binding is missing or throws the save goes
 ahead (fail open, noted as `storageRateLimit.skipped: 'binding-unavailable'`
 or `'limiter-error'`), because the D1 caps still bound what a viewer stores.
 What this leaves for an owner is D1 only: at the cap, 120 rows a minute from
-one account, which is about 5.2M rows a month and inside the 50M included. A value too deeply nested for `JSON.stringify` is a
+one account over all its artifacts, which is about 5.2M rows a month and inside
+the 50M included. A value too deeply nested for `JSON.stringify` is a
 400.
 
 The caps are enforced atomically in the statement that writes the row:
@@ -102,7 +112,10 @@ replaced key does not count against itself), with `ON CONFLICT DO UPDATE`
 for an existing key and `RETURNING key`. D1 runs a statement atomically, so
 parallel writes cannot overshoot a cap; a statement that returns no row means
 a cap refused the value, and the 413 `why` (keys used, or bytes used and
-needed) is then built from a fresh read of the totals. There is no migration:
+needed) is then built from a fresh read of the totals. The same statement
+requires the consent for saved progress (`artifactConsentCondition`), and a
+refused write checks the consent first, so a withdrawal during a save answers
+403 and stores nothing. There is no migration:
 the check uses the existing primary key `(artifact_id, viewer_user_id, key)`.
 The response totals are read after the write, so under parallel writes they
 describe the state at that read.
@@ -137,7 +150,7 @@ their own text to artifact code:
 | --- | --- |
 | 400, 413 | `-32602` invalid params ("too large or invalid") |
 | 429 | `-32012` rate limited |
-| 403 with `reason: legal-consent` | `-32010` consent required |
+| 403 with `reason: legal-consent` or `artifact-consent` | `-32010` consent required |
 | other 4xx | `-32013` not allowed |
 | 5xx, network | `-32603` internal error |
 
@@ -151,7 +164,9 @@ frame's snapshot waits for the reset.
 
 Per the Privacy Policy row "Progress you saved in artifacts" (A-9):
 
-- Kept until the viewer uses Reset, the artifact is deleted
+- Kept until the viewer uses Reset, the viewer withdraws the consent for saved
+  progress (`withdrawArtifactConsent` deletes all their rows), the artifact is
+  deleted
   (`deleteArtifacts` removes every viewer's rows) or the account is deleted
   (purge by `viewerUserId`).
 - For someone else's artifact (non-owner viewers through a share link, A-7)

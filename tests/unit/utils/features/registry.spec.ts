@@ -14,6 +14,9 @@ const definitions = Object.values(FEATURE_REGISTRY)
 const RELEASED_FEATURE_KEYS = [
   'artifacts',
   'artifacts.react',
+  'artifacts.storage',
+  'artifacts.llm-bridge',
+  'artifacts.share',
   'artifacts.mcp',
   'documents',
   'documents.pdf',
@@ -158,15 +161,10 @@ describe('feature registry', () => {
     }
   })
 
-  it('keeps sharing, saved progress and the artifact bridge internal', () => {
-    for (const key of [
-      'artifacts.share',
-      'artifacts.storage',
-      'artifacts.llm-bridge',
-    ] as const) {
-      expect(FEATURE_REGISTRY[key].stage, key).toBe('internal')
-      expect(FEATURE_REGISTRY[key].default, key).toBe(false)
-    }
+  it('opens sharing and saved progress, and asks for the AI bridge', () => {
+    expect(FEATURE_REGISTRY['artifacts.share'].optIn).toBe('none')
+    expect(FEATURE_REGISTRY['artifacts.storage'].optIn).toBe('none')
+    expect(FEATURE_REGISTRY['artifacts.llm-bridge'].optIn).toBe('required')
   })
 
   it('exposes the side panel demo to the client', () => {

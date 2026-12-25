@@ -75,6 +75,8 @@ const toggleFullWidth = vi.fn(() => {
   isFullWidth.value = !isFullWidth.value
 })
 const loggedIn = ref<boolean>(false)
+const consentLoad = vi.fn(async () => {})
+const hasStorageConsent = ref<boolean>(true)
 const storageFeature = ref({ enabled: true, active: false, variant: null })
 const bridgeFeature = ref({ enabled: true, active: false, variant: null })
 const driveFeature = ref({ enabled: true, active: false, variant: null })
@@ -145,6 +147,15 @@ mockNuxtImport('$fetch', () => fetchMock)
 
 mockNuxtImport('useAuth', () => {
   return () => ({ loggedIn })
+})
+
+mockNuxtImport('useLegalConsent', () => {
+  return () => ({
+    isCurrent: ref(true),
+    load: consentLoad,
+    isArtifactConsentGranted: () => hasStorageConsent.value,
+    giveArtifactConsent: vi.fn(async () => true),
+  })
 })
 
 mockNuxtImport('useFeature', () => {
@@ -272,6 +283,8 @@ beforeEach(() => {
   fetchMock.mockReset()
   loggedIn.value = false
   storageFeature.value = { enabled: true, active: false, variant: null }
+  hasStorageConsent.value = true
+  consentLoad.mockClear()
   bridgeFeature.value = { enabled: true, active: false, variant: null }
   driveFeature.value = { enabled: true, active: false, variant: null }
   toggleFullWidth.mockClear()
@@ -1322,6 +1335,50 @@ describe('ChatArtifactFrame storage capability', () => {
 
     return { runtime, capabilities: result.hostContext.capabilities }
   }
+
+  it('starts without storage requests until the viewer consents',
+    async () => {
+      allowStorage()
+      hasStorageConsent.value = false
+
+      const { wrapper, connection } = await mountFrame()
+      const { capabilities } = await capabilitiesOf(connection)
+
+      expect(consentLoad).toHaveBeenCalled()
+      expect(capabilities).toEqual(MEMORY_CAPABILITIES)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      hasStorageConsent.value = true
+      await flushPromises()
+
+      expect(captured).toHaveLength(2)
+
+      const remounted = await capabilitiesOf(captured[1]!)
+
+      expect(remounted.capabilities).toEqual(PERSISTENT_CAPABILITIES)
+
+      wrapper.unmount()
+    })
+
+  it('waits for the consent state before the frame starts', async () => {
+    let finishLoad = () => {}
+
+    allowStorage()
+    consentLoad.mockImplementationOnce(() => {
+      return new Promise<void>((resolve) => {
+        finishLoad = resolve
+      })
+    })
+
+    await expect(mountFrame()).rejects.toThrow('did not connect')
+
+    expect(captured).toHaveLength(0)
+
+    finishLoad()
+    await flushPromises()
+
+    expect(captured).toHaveLength(1)
+  })
 
   it('advertises memory storage to a signed-out viewer', async () => {
     storageFeature.value = { enabled: true, active: true, variant: null }

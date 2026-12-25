@@ -1,3 +1,5 @@
+import type { GatewayId } from '#shared/types/gateways.d'
+
 export const ARTIFACT_KINDS = [
   'html',
   'react',
@@ -440,6 +442,8 @@ export interface ArtifactBridgeModel {
   name: string
   providerId: string
   providerName: string
+  /** The gateway the model is reached through, `null` for a direct key. */
+  gatewayId: GatewayId | null
   inputPricePerMillion: number | null
   outputPricePerMillion: number | null
 }
@@ -452,6 +456,12 @@ export interface ArtifactBridgeRemaining {
 export interface ArtifactBridgeInfo {
   models: ArtifactBridgeModel[]
   defaultModelId: string | null
+  /** Whether the viewer consented to AI requests from artifacts. */
+  consentGranted: boolean
+  /** False for an artifact with Google data, which never goes to a gateway. */
+  gatewaysAllowed: boolean
+  /** Names of the gateways whose model list could not be read. */
+  unavailableGateways: string[]
   remaining: ArtifactBridgeRemaining
   limits: { hour: number, day: number }
 }
@@ -459,6 +469,7 @@ export interface ArtifactBridgeInfo {
 export interface ArtifactBridgeCompletion {
   text: string
   modelId: string
+  gatewayId: GatewayId | null
   usage: { inputTokens: number | null, outputTokens: number | null }
   costUsd: number | null
   remaining: ArtifactBridgeRemaining

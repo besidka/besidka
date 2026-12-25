@@ -278,6 +278,11 @@ Numbering follows BES-281 section 4.
 
 ## Owner items
 
+> **Status 2026-12-26 (BES-740).** The three features are open to every
+> account. Item 1: still option C, the same account, with the risk recorded in
+> DPIA row 54. Item 2: closed with option C, two separate first-use consents
+> (`docs/artifacts.md`), without a bump of `CURRENT_CONSENT_VERSION`.
+
 1. **Cloudflare separation for public sharing.** Options: (A) full separation:
    public page, content read path, R2 store and runtime on a separate
    registrable domain in a second Cloudflare account (a domain fee, a second

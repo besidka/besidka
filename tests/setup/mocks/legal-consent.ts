@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 
 type ConsentModule = typeof import('~~/server/utils/legal/consent')
 type LegalConsentRecord = import('~~/server/utils/legal/consent').LegalConsentRecord
@@ -40,6 +41,10 @@ function grantedRecord(): LegalConsentRecord {
       voice_deepseek: transferConsent,
       voice_qwen: transferConsent,
     },
+    artifactConsents: {
+      storage: { version: ARTIFACT_CONSENT_VERSION, ...transferConsent },
+      ai: { version: ARTIFACT_CONSENT_VERSION, ...transferConsent },
+    },
   }
 }
 
@@ -72,6 +77,11 @@ export const assertProviderTransferConsent
   = actual.assertProviderTransferConsent
 export const assertVoiceTransferConsent = actual.assertVoiceTransferConsent
 export const toLegalConsentState = actual.toLegalConsentState
+export const isArtifactConsentGranted = actual.isArtifactConsentGranted
+export const hasArtifactConsent = actual.hasArtifactConsent
+export const assertArtifactConsent = actual.assertArtifactConsent
+export const createArtifactConsentError = actual.createArtifactConsentError
+export const artifactConsentCondition = actual.artifactConsentCondition
 
 export const readLegalConsent = vi.fn(async () => grantedRecord())
 export const requireLegalConsent = vi.fn(async () => grantedRecord())
@@ -87,3 +97,5 @@ export const withdrawProviderTransferConsent = vi.fn(async () => {
 export const withdrawAllProviderTransferConsents = vi.fn(async () => {
   return grantedRecord()
 })
+export const recordArtifactConsent = vi.fn(async () => grantedRecord())
+export const withdrawArtifactConsent = vi.fn(async () => grantedRecord())

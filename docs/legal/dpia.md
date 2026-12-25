@@ -85,8 +85,8 @@ is planned in A-1 to A-8. New purposes and new obligations in the Terms, so the
 Privacy Policy and Terms change is material: notice `2026-12-artifacts`,
 effective 2026-12-19. No new processor and no new third-country recipient
 (esm.sh dropped). `CURRENT_CONSENT_VERSION` unchanged; the consent text does
-not name viewer storage or the bridge, so both stay off beyond the controller
-until the owner decides the wording (section 6, item 20).
+not name viewer storage or the bridge, so since 2026-12-26 each has a separate
+first-use consent (section 6, item 20).
 
 **Added 2026-11-11 (documents and provider code execution).** Phase 2 adds
 two things (section 3.14, risk rows 61 to 72, section 6 items 24 to 27).
@@ -934,16 +934,18 @@ below as `planned` unless it says `built`.
   new network access.
 - **(c) Viewer storage (A-5).** Per artifact and signed-in viewer
   (`artifact_storage`): opaque JSON written by the artifact's code, at most
-  32 KB a value, 100 KB and 64 keys; 120 writes a minute. Only on the owner's
-  own artifacts only (since BES-506, 2026-11-29, links no longer allow it);
-  link viewers and signed-out viewers get page memory only. Every storage route requires `getLegalConsentStatus ===
-  'current'` (P8). Never shown to the owner, the controller's UI, any model or
+  32 KB a value, 100 KB and 64 keys; 120 writes a minute for each viewer. On the
+  owner's own artifacts only (since BES-506, 2026-11-29, links no longer allow it);
+  link viewers and signed-out viewers get page memory only. Every storage
+  route requires `getLegalConsentStatus === 'current'` (P8), and reading and
+  saving also need the separate consent for saved progress (BES-740). Never shown to the owner, the controller's UI, any model or
   MCP; logs hold ids and byte counts. **Not end-to-end private:** the
   artifact's code receives the values in the viewer's browser and can send
   them out as in (b), so no text may say the author "cannot" see them. Values
-  can be special-category data (a symptom tracker), so they need the Art.
-  9(2)(a) consent, which the current text does not name (section 6, item 20).
-  Retention: reset, artifact deletion, account deletion; for non-owner
+  can be special-category data (a symptom tracker), so they need an Art.
+  9(2)(a) consent: since BES-740 a separate one, asked at first use, with a
+  text that names saved progress. Withdrawing it deletes all saved values.
+  Retention: reset, withdrawal, artifact deletion, account deletion; for non-owner
   viewers also 30 days after the last active link ends and at once on
   takedown (default; owner item 4 of the pre-check may change it).
 - **(d) Public links (A-7, A-8).** `besidka.com/artifacts/<token>`; the token
@@ -980,9 +982,9 @@ below as `planned` unless it says `built`.
   Besidka.", a line warning against passwords and payment details, and a
   Report button, all outside the frame. A deterministic PII check
   (`detectSharePii`) warns before publishing. Revoke is soft (`revokedAt`),
-  so a taken-down link stays recorded. **Grant-only:** `artifacts.share`
-  stays a beta granted by hand until the owner decides the Cloudflare
-  separation (P11; risk row 54). MCP links: separate unticked scope
+  so a taken-down link stays recorded. **Open to every account** since
+  2026-12-26 (BES-740), on the same Cloudflare account as the app (P11; risk
+  row 54). MCP links: separate unticked scope
   `artifacts:share` ("Publish artifacts as public links (up to 30 days)"),
   expiry 1 to 30 days required, storage and bridge forced off, the client id
   stored and shown to the owner as "created by connected app <name>", a daily
@@ -1020,10 +1022,12 @@ below as `planned` unless it says `built`.
   for a copyright removal. Emergency fallback: the global `artifacts` rule
   off. Runbook: `docs/legal/content-incidents.md`.
 - **(f) AI bridge (A-6).** `POST /api/v1/artifacts/[id]/complete` on the
-  signed-in viewer's own direct provider key (gateways refused), only on the
-  owner's own artifacts only (since BES-506 a public link never gets it), never over MCP. The
-  server runs `assertLegalConsent` and the model and provider transfer-consent
-  checks before any provider call. The modal shows the artifact title, "the
+  signed-in viewer's own direct provider key, or their gateway key when they
+  pick a gateway model (never the default, and refused for an artifact made
+  from Google content), on the owner's own artifacts only (since BES-506 a
+  public link never gets it), never over MCP. The server runs
+  `assertLegalConsent`, the separate consent for AI requests (BES-740) and the
+  transfer-consent checks before any provider call. The modal shows the artifact title, "the
   author of this artifact wrote these prompts, not you and not Besidka", the
   provider and model, the full prompt (scrollable, up to 8,000 characters),
   the maximum cost, the remaining calls and that the viewer's provider terms
@@ -1051,15 +1055,16 @@ below as `planned` unless it says `built`.
   exports, a comment in `.md` and `.svg` exports; `.jsx` and `.mmd` exports
   unmarked as source code. Details and open points:
   `docs/legal/compliance-review-2026-10.md`, section 3.2.
-- **(i) Rollout.** Flags `artifacts`, `artifacts.react`, `artifacts.storage`,
-  `artifacts.llm-bridge`, `artifacts.share`, `artifacts.mcp`, all `internal`
-  (admin only) today. The public text is announced by notice
-  `2026-12-artifacts` (effective 2026-12-19, the day the rollout gate opens).
-  **Operating rule:** no grant of `artifacts.storage` or
-  `artifacts.llm-bridge` to anyone but the controller until the consent
-  wording decision (owner item 2) ships; `artifacts.share` stays grant-only
-  until the Cloudflare separation decision; no percentage rollout of any
-  `artifacts.*` flag before 2026-12-19.
+- **(i) Rollout.** `artifacts`, `artifacts.react` and `artifacts.mcp` are open
+  to every account since 2026-11-30, `artifacts.storage`,
+  `artifacts.llm-bridge` and `artifacts.share` since 2026-12-26 (BES-740), at
+  the owner's request in chat on 2026-12-25. The bridge also needs the user's
+  switch in Labs. Owner item 2 of the pre-check is closed with option C: two
+  separate first-use consents, one for saved progress and one for AI requests,
+  each withdrawn on its own in Profile → Security → Privacy & consent
+  (`docs/artifacts.md`). Owner item 1 stays with option C, the same Cloudflare
+  account: see risk row 54. Notices `2026-12-artifacts` and
+  `2026-12-artifact-links-progress-ai`.
 
 ### 3.14 Documents and provider code execution -- planned, D-2 merged
 
@@ -1721,7 +1726,7 @@ which keeps API data for 30 days); the key never reaches the browser; no approva
 | The controller's AI client with `admin:features` (planned) | Legitimate interests, Art. 6(1)(f), as for the admin area |
 | Artifacts and their versions (section 3.13) | Contract, Art. 6(1)(b); special categories under the chat consent (section 6, item 20) |
 | Public artifact links | Consent, Art. 6(1)(a), per link |
-| Artifact viewer storage and AI calls on the viewer's key | Contract, Art. 6(1)(b), at the viewer's request; explicit consent, Art. 9(2)(a), **open** until the consent text names them (section 6, item 20); for the bridge, Art. 49(1)(a) per provider as for chats |
+| Artifact viewer storage and AI calls on the viewer's key | Contract, Art. 6(1)(b), at the viewer's request; explicit consent, Art. 9(2)(a), a separate first-use consent for each of the two (section 6, item 20); for the bridge, Art. 49(1)(a) per provider or gateway vendor as for chats |
 | Artifact reports, takedowns, preservation and notices to authorities | Legal obligation, Art. 6(1)(c), where EU or Polish law requires action (TCO orders and Art. 6 preservation; DSA Art. 18 if the DSA applies); otherwise legitimate interests, Art. 6(1)(f) |
 | Frame navigation tripwire, report rate limits, Turnstile on the report form | Legitimate interests, Art. 6(1)(f): protecting visitors and the service |
 | Adding a connector and giving it the tool calls the user approved (section 3.15) | Contract, Art. 6(1)(b), at the user's request for each connector (section 6, item 29); special categories, explicit consent, Art. 9(2)(a), per connector; the transfer, explicit consent, Art. 49(1)(a), per connector |
@@ -1890,16 +1895,16 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 47 | Audit rows or log lines keep a deleted user's identity | Low | Low | Account deletion nulls the actor and target ids and removes user ids and the reason from `before` and `after` (C5, flat-JSON rule); the admin views read emails live, so they disappear with the account; Axiom lines stay 30 days, disclosed | built on the Phase 0 stack | Low |
 | 48 | The maker of the controller's AI client receives other users' ids, a recipient and possibly a transfer that the records and the Privacy Policy do not cover | Low | Low | Ids and grants only, never emails, names or reasons (C9); before the first production use the owner names the client, records its terms and safeguard (Art. 30 record, section 6.4) and adds it to the Privacy Policy under its own material notice | planned (P0-8) | Low once recorded and announced |
 | 49 | A user publishes personal data, someone else's content or special-category data in a public artifact (section 3.13 (d)) | Medium | High | Off by default, consent per link, `noindex` always, expiry and revoke, deterministic PII warning before publishing (A-7) and for MCP shares (A-8), Terms promise on third-party data and rights (A-9), Report button and form with a `privacy` category, takedown at artifact level (A-7) | built (A-7, A-8), not yet released; Terms built in A-9 | Medium (copies cannot be recalled) |
-| 50 | A malicious artifact tries to spend the viewer's key, or to send more than the viewer meant | Medium | Medium | Bridge off on every link until the owner switches it on; signed-in viewers only; direct key only; a modal before each call through a share link with the full prompt, provider, model, maximum cost and remaining calls, and "the author wrote these prompts"; 30 calls an hour per artifact, 200 a day; output at most 2,000 tokens; no tools, memory or history; consent and transfer-consent checks before the call; Terms ban (A-6, A-9) | planned (A-6) | Low |
+| 50 | A malicious artifact tries to spend the viewer's key, or to send more than the viewer meant | Medium | Medium | No bridge through any link (BES-506); off until the user turns it on in Labs; own artifacts and own keys only, a gateway only when picked; a first-use consent; a modal before the call with the full prompt, provider, model, maximum cost and remaining calls, and "the author wrote these prompts"; 30 calls an hour per artifact, 200 a day; output at most 2,000 tokens; no tools, memory or history; consent and transfer-consent checks before the call; Terms ban (A-6, A-9) | built (A-6, BES-740) | Low |
 | 51 | An artifact navigates its own frame to an attacker's address, carrying data in the URL, or replaces itself with a fake sign-in or payment page (P10) | Medium | High | Opaque sandbox, CSP and no network (built, A-2); `frame-src <artifactsOrigin>` on every embedding page, which blocks the navigation before its request leaves in Chromium and WebKit (A-4 for chat and shared pages; A-7 added it to `/artifacts/**` and the admin drawer); second-`load` tripwire that destroys the frame as the fallback (built in the protocol package) and an id-only log line; banner and "never enter passwords or payment details" line outside the frame (A-7); A-3 tool instructions forbid navigation and credential forms; Terms ban and a `phishing` report category (A-9, A-7); e2e test of self-navigation in Chromium and WebKit (A-2) | built (A-2, A-4, A-7), not yet released | Low to medium (untested browsers such as Firefox, and any embedding page that lacks the `frame-src` header, fall back to the tripwire, which fires only after the first request has left and never for a 204 target) |
-| 52 | Stored answers reveal a viewer's knowledge, health or beliefs, to the artifact's author or by inference (section 3.13 (c)) | Medium | Medium | Storage only for signed-in viewers on links that allow it, consent gate on every storage route, no owner, admin, model or MCP access, ids-only logs, reset button, purge 30 days after the last link ends and at once on takedown (A-5); Privacy Policy states the author's code receives the values (A-9) | planned (A-5) | Medium (the author's code can still send values out, risk 51) |
+| 52 | Stored answers reveal a viewer's knowledge, health or beliefs, to the artifact's author or by inference (section 3.13 (c)) | Medium | Medium | Storage only for the owner's own artifacts (BES-506), a separate consent for saved progress before anything is stored, withdrawal deletes everything saved (BES-740), no owner, admin, model or MCP access, ids-only logs, reset button, purge 30 days after the last link ends and at once on takedown (A-5); Privacy Policy states the author's code receives the values (A-9) | built (A-5, BES-740) | Medium (the author's code can still send values out, risk 51) |
 | 53 | Children use quizzes and public links, or an artifact is aimed at children | Medium | Medium | 18+ service; storage and the bridge need sign-in and a current consent record, which includes the age confirmation (A-5, A-6); Terms ban artifacts aimed at children under 13 and collecting visitors' personal data (A-9); signed-out visitors get page memory only and no cookie beyond the necessary ones | planned (A-5, A-6); Terms built in A-9 | Medium (whether user-published child-aimed artifacts make Besidka "directed to children" under COPPA is **[U]**) |
-| 54 | Cloudflare suspends the account that also runs besidka.com after abuse reports against artifact links (P11) | Low to medium | High | `artifacts.share` grant-only (invited beta); kill switch (global `artifacts` rule off, UI only); no-report admin takedown; Cloudflare abuse-response steps in `docs/legal/content-incidents.md`; runtime origin configurable in one place. Owner decision 2026-11-08: same Cloudflare account for now (pre-check option C) | A-7 built, not yet released; A-10 planned | Medium to high, accepted for the invited beta; option A (separate registrable domain and account) before wider public sharing |
+| 54 | Cloudflare suspends the account that also runs besidka.com after abuse reports against artifact links (P11) | Low to medium | High | At most 25 active links and 10 new links a day for each account; no scripts from other hosts, no network and no forms in the frame; `noindex` always; Report button; a user takedown also stops new links; kill switch (global `artifacts` rule off, UI only); no-report admin takedown; Cloudflare abuse-response steps in `docs/legal/content-incidents.md`; runtime origin configurable in one place. Owner decision 2026-11-08: same Cloudflare account for now (pre-check option C) | built (A-7), open to every account since 2026-12-26 (BES-740) | **High.** The owner opened the links to everyone on the same account. Option A (a separate registrable domain and account) stays the way to lower it, and is to be done at the first abuse report that Cloudflare sends |
 | 55 | A takedown misses a path (shared chat, owner view, export), or a one-hour TCO order is missed | Low | High | Artifact-level `takedownAt` honored by `/artifacts/<token>`, the shared-chat route and owner reads (A-1, A-4, A-7); no-report takedown by URL, token, artifact id or user at phone width, effective on the next request (A-7); phone alert on the privacy mailbox (owner item 3); runbook (A-9) | built (A-1, A-4, A-7), not yet released; owner item 3 open | Low once built and the alert is set |
 | 56 | A leaked `NUXT_ENCRYPTION_KEY` plus a D1 read exposes every live artifact link (`token_encrypted`) | Low | Medium | Breach runbook: re-encrypt `artifact_shares.token_encrypted` on key rotation and bulk-revoke all artifact links as containment (A-9, section 2.5 and 2.6); lookup uses the hash only | runbook built (A-9); re-encryption job planned | Low |
 | 57 | A connected client, possibly steered by text it read, publishes content it read through `artifacts:share` | Medium | Medium | Separate unticked scope; links expire within 30 days; storage and bridge forced off; PII warnings returned; the owner's list marks the link as created by that app; daily cap; revoke in the app (A-8) | built (A-8), not yet released | Medium (copies cannot be recalled) |
 | 58 | Report records are deleted with the artifact or account, defeating the repeat-infringement rule, the retention promise and a TCO preservation duty | Medium | Medium | `deleteArtifacts` and the account purge never delete `artifact_reports`; a sweep deletes them 12 months after closing (24 for copyright); `legalHoldUntil` keeps held content and rows six months (A-1) | planned (A-1) | Low |
-| 59 | Viewer storage or the bridge processes special-category data under a consent text that does not name them | High | Medium | Operating rule: neither flag is granted beyond the controller until owner item 2 ships (a wider text with a `CURRENT_CONSENT_VERSION` bump, or a separate first-use consent); the Privacy Policy says the current text does not name them and that they are not offered until it does; both routes still require a current consent record | operating rule (A-9); consent change open (owner item 2) | Low while the rule holds |
+| 59 | Viewer storage or the bridge processes special-category data under a consent text that does not name them | High | Medium | A separate explicit first-use consent for each purpose with a text that names it (BES-740), checked on the server before a value is read or stored and before a request is sent, on top of the current account consent; withdrawal for each purpose; a version per text | built (BES-740) | Low |
 | 60 | A D1 restore brings back revoked or taken-down artifact links, closed reports or deleted artifacts | Low | High | Takedowns and revocations logged with ids; replay steps in `docs/d1-restore-reconciliation.md` ("Artifacts"); R2 objects of deleted artifacts are gone, so reads return 410 | built (A-1, A-7 log lines), not yet released; runbook built (A-9) | Low |
 | 61 | A generated or provider-made document carries active content (macros, external relationships, formula or DDE injection, PDF JavaScript, launch or open actions, Word field instructions, PowerPoint program actions) and harms whoever opens it (section 3.14) | Medium | High | `validate()` on every document before it is stored, and `render()` re-validates its own output: ZIP bounds, no macro, ActiveX, embedded or OLE parts, external relationships only to `https:` and `mailto:` links, no XML DOCTYPE or entity, tokenized formula allowlist, Word field reassembly (DDE, INCLUDETEXT and similar), PowerPoint `ppaction` checks, structural PDF scan (JavaScript, launch, embedded files, rich media, `/OpenAction`, `/AA`, URI schemes). Strict spec keys, string cells inert. Only validated bytes are persisted, served with `nosniff`. Provider-made PDFs go through `stampDocument` | built and merged (D-2, PR #833); wiring planned (D-3, D-4, D-7) | Low to medium: the PDF scan ignores the cross-reference table (section 3.14 (d)); the CSV and Excel round trip is open |
 | 62 | A spec or a title outlives the chat or the file that made it (Art. 5(1)(e), Art. 17) | Medium | Medium | Spec and file share one lifetime; spec deletion hooked into chat, message and bulk chat delete, retention cleanup, bulk file delete and `purgeUserData`, one test per path; a branch copy is not a reference; title and origin chat id cleared where a file survives; sweep for rows with no file and no chat. The ticket statement that a deleted chat keeps its documents is corrected | planned (D-4); open until built | Low once built; the D1 backups hold the row (title, ids) up to 30 days |
@@ -2105,18 +2110,13 @@ the Privacy Policy or should be.
     deleting it; the change is already in the audit log for 12 months.
     Decision: accept for v1; a sweep that deletes expired grants is a
     follow-up candidate.
-20. **The consent text does not name artifacts.** The Art. 9(2)(a) consent
-    `2026-11-a` names "chats, projects and files". Artifacts the model builds
-    in a chat are read as covered, because they are made from that chat; that
-    is a judgment call. Viewer storage and the AI bridge are not covered by any
-    reading: a stranger's artifact collects the answers, and a stranger wrote
-    the prompt. Options (pre-check owner item 2): (A) widen the text and bump
-    `CURRENT_CONSENT_VERSION`, which re-prompts every user once; (B) rely on
-    the current text (rejected here: specific and informed consent is the
-    point); (C) a separate first-use consent for storage and the bridge.
-    Recommendation: A; `CURRENT_CONSENT_VERSION` is bumped once, after all
-    agentic-capabilities phases ship (owner decision, 2026-11-09). Until the
-    bump ships, the operating rule in section 3.13 (i) applies (risk row 59).
+20. **The account consent does not name artifacts (closed, BES-740).** The
+    Art. 9(2)(a) consent `2026-11-a` names "chats, projects and files".
+    Artifacts the model builds in a chat are read as covered, because they are
+    made from that chat; that is a judgment call. Saved progress and AI
+    requests are not covered by any reading, so since 2026-12-26 each has a
+    separate first-use consent with a text that names it (option C of the
+    pre-check, owner item 2). `CURRENT_CONSENT_VERSION` was not bumped.
 21. **A frame may still send data out (risk 51).** The `frame-src` header
     blocks self-navigation in the engines tested (Chromium, WebKit); in other
     browsers, or on a page that misses the header, the tripwire limits a
@@ -2125,8 +2125,9 @@ the Privacy Policy or should be.
     never claim that the frame cannot send data out.
 22. **Same Cloudflare account for public artifacts (risk 54).** An abuse
     report against an artifact link can reach the account that runs the whole
-    service. Decision (owner, 2026-11-08): accept for the invited beta with
-    grant-only sharing and the kill switch; separate before wider sharing.
+    service. The owner first accepted this for the invited beta only
+    (2026-11-08: separate before wider sharing) and asked on 2026-12-25 to open
+    the links to everyone. They stay on the same account; row 54 is high.
 23. **The DSA and TCO may apply after all.** The argument that Besidka is not
     "normally provided for remuneration" (`compliance-review-2026-10.md`,
     section 3.1) is untested, and public artifact links make Besidka look more
@@ -2158,14 +2159,14 @@ conclusion stays medium; nothing here raises it. Row 43 is medium until the
 opt-in ledger ships, because a restore could revive a withdrawn opt-in; do not
 release a spending feature to users before P0-7 is in production.
 
-**Artifacts (2026-11-08).** Rows 49 to 60, all planned except the runtime
-isolation. With the measures in section 3.13 built, the overall conclusion
-stays medium. Three rows carry it: row 51 (self-navigation, low to medium,
-accepted and disclosed; medium if `/a/` ships without `frame-src`), row 54 (one Cloudflare account, medium to high, accepted only
-for the invited beta) and row 59 (consent text, low only while the operating
-rule holds). If storage or the bridge reaches users before the consent text
-names them, treat row 59 as high. If `artifacts.share` leaves the grant-only
-beta on the same account, treat row 54 as high and review this DPIA first.
+**Artifacts (2026-11-08, updated 2026-12-26).** Rows 49 to 60. All measures of
+section 3.13 are built. The overall conclusion is medium, with one row that is
+high. Three rows carry it: row 51 (self-navigation, low to medium,
+accepted and disclosed; medium if `/a/` ships without `frame-src`), row 54 (one Cloudflare account, high since the
+links opened to everyone on it; it is a risk to the availability of the
+service, not a leak of personal data) and row 59 (consent, low with the
+separate first-use consents). Reviewed on 2026-12-26 for the opening of
+`artifacts.share`, `artifacts.storage` and `artifacts.llm-bridge` (BES-740).
 24. **Art. 50(2) for documents and for chat text.** Rendered documents are
     read as text (guidelines para 60) and carry one unsigned metadata layer.
     That is probably below what Art. 50(2) expects (the Code of Practice asks

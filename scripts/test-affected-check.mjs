@@ -262,6 +262,22 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e-artifacts/tables.spec.ts',
     'tests/unit/workers/artifacts-runtime/script-location.spec.ts',
   ]
+  const artifactConsentTests = [
+    'tests/unit/utils/artifact-consent.spec.ts',
+    'tests/unit/server/utils/legal/consent.spec.ts',
+    'tests/unit/components/Legal/ArtifactStorageConsentModal.client.spec.ts',
+    'tests/unit/components/Chat/Artifact/BridgeConfirm.client.spec.ts',
+    'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+    'tests/unit/components/Chat/Artifact/Frame.client.spec.ts',
+    'tests/unit/components/Profile/Security/PrivacyConsent.spec.ts',
+    'tests/unit/composables/artifact-storage.spec.ts',
+    'tests/unit/composables/artifact-bridge.spec.ts',
+    'tests/unit/composables/legal-consent.spec.ts',
+    'tests/integration/api/artifact-storage.spec.ts',
+    'tests/integration/api/artifact-complete.spec.ts',
+    'tests/integration/api/artifact-bridge-models.spec.ts',
+    'tests/integration/api/legal-consent.spec.ts',
+  ]
   const artifactsBridgeServerTests = [
     'tests/integration/api/artifact-complete.spec.ts',
     'tests/integration/api/artifact-bridge-models.spec.ts',
@@ -6290,6 +6306,15 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/Chat\/Artifact\/(Card|Detail\.client|Frame\.client|BridgeConfirm\.client|CodeView\.client)\.vue|app\/components\/Chat\/ContextPanel(Item|Section)?\.vue|app\/components\/prose\/(PreStream|MermaidViewer\.client)\.vue|app\/composables\/(artifact(s|-host-actions|-storage|-bridge|-delete|-fix)|chat-input-prefill|chunked-code-highlight|code-stream)\.ts|app\/utils\/artifact-(export|parts|bridge)\.ts|shared\/utils\/artifacts\.ts|playwright\.config\.ts)$|^packages\/artifacts-protocol\//,
       tests: artifactsUiTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/(artifact-consent|legal-consent)|shared\/types\/legal-consent\.d|server\/api\/v1\/profiles\/consent\/artifacts\/.*|server\/utils\/legal\/consent|app\/composables\/legal-consent|app\/components\/Legal\/ArtifactStorageConsentModal\.client|tests\/unit\/(utils\/artifact-consent|components\/Legal\/ArtifactStorageConsentModal\.client)\.spec)\.(ts|vue)$/,
+      tests: artifactConsentTests,
+    },
+    {
+      pattern: /^server\/utils\/artifacts\/bridge-gateways\.ts$/,
+      tests: artifactsBridgeServerTests,
     },
     {
       pattern: /^app\/composables\/chat-input-prefill\.ts$/,

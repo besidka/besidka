@@ -1,15 +1,23 @@
 import type { SQL } from 'drizzle-orm'
+import type { ArtifactConsentPurpose } from '#shared/utils/artifact-consent'
 import type {
   TransferConsentPurpose,
   TransferConsentRoute,
 } from '#shared/utils/legal-consent'
 import type {
+  ArtifactConsent,
+  ArtifactConsents,
   LegalConsentState,
   LegalConsentStatus,
   ProviderTransferConsent,
   ProviderTransferConsents,
   TransferConsentProviderId,
 } from '#shared/types/legal-consent.d'
+import {
+  ARTIFACT_CONSENT_ERROR_CODE,
+  ARTIFACT_CONSENT_VERSION,
+  artifactConsentPurposes,
+} from '#shared/utils/artifact-consent'
 import {
   LEGAL_CONSENT_ERROR_CODE,
   TRANSFER_CONSENT_ERROR_CODE,
@@ -96,6 +104,7 @@ export interface LegalConsentRecord {
   sensitiveContentConsentVersion: string | null
   sensitiveContentConsentWithdrawnAt: Date | null
   providerTransferConsents: ProviderTransferConsents | null
+  artifactConsents: ArtifactConsents | null
 }
 
 export const legalConsentColumns = {
@@ -106,6 +115,7 @@ export const legalConsentColumns = {
   sensitiveContentConsentVersion: true,
   sensitiveContentConsentWithdrawnAt: true,
   providerTransferConsents: true,
+  artifactConsents: true,
 } as const
 
 const emptyLegalConsentRecord: LegalConsentRecord = {
@@ -116,6 +126,7 @@ const emptyLegalConsentRecord: LegalConsentRecord = {
   sensitiveContentConsentVersion: null,
   sensitiveContentConsentWithdrawnAt: null,
   providerTransferConsents: null,
+  artifactConsents: null,
 }
 
 function isWithdrawnAfterGrant(
@@ -370,6 +381,81 @@ export function assertVoiceTransferConsent(
   })
 }
 
+export function isArtifactConsentGranted(
+  consent: ArtifactConsent | null | undefined,
+): boolean {
+  if (!consent?.consentedAt || consent.version !== ARTIFACT_CONSENT_VERSION) {
+    return false
+  }
+
+  return !isWithdrawnAfterGrant(consent.consentedAt, consent.withdrawnAt)
+}
+
+export function hasArtifactConsent(
+  record: Partial<LegalConsentRecord> | null | undefined,
+  purpose: ArtifactConsentPurpose,
+): boolean {
+  return isArtifactConsentGranted(record?.artifactConsents?.[purpose])
+}
+
+const artifactRefusalByPurpose: Record<
+  ArtifactConsentPurpose,
+  { message: string, why: string, fix: string }
+> = {
+  storage: {
+    message: 'Consent is required before artifacts save your progress',
+    why: 'You have not consented to Besidka storing what your artifacts save.',
+    fix: 'Open the artifact and choose Save progress, then confirm the box.',
+  },
+  ai: {
+    message: 'Consent is required before artifacts ask an AI model',
+    why: 'You have not consented to Besidka sending the requests of your artifacts to an AI provider.',
+    fix: 'Confirm the box in the dialog that the artifact opens.',
+  },
+}
+
+export function createArtifactConsentError(purpose: ArtifactConsentPurpose) {
+  return createError({
+    code: ARTIFACT_CONSENT_ERROR_CODE,
+    status: 403,
+    ...artifactRefusalByPurpose[purpose],
+    link: PRIVACY_POLICY_CONSENT_LINK,
+    data: { reason: 'artifact-consent', purpose },
+  })
+}
+
+export function assertArtifactConsent(
+  record: Partial<LegalConsentRecord> | null | undefined,
+  purpose: ArtifactConsentPurpose,
+): void {
+  if (hasArtifactConsent(record, purpose)) {
+    return
+  }
+
+  throw createArtifactConsentError(purpose)
+}
+
+/**
+ * The same rule as `hasArtifactConsent()`, as a SQL condition for a write
+ * that must not land after the user withdrew.
+ */
+export function artifactConsentCondition(
+  userId: number,
+  purpose: ArtifactConsentPurpose,
+): SQL {
+  const settings = schema.userSettings
+  const consents = settings.artifactConsents
+
+  return sql`exists (
+    select 1 from ${settings}
+    where ${settings.userId} = ${userId}
+      and json_extract(${consents}, ${`$.${purpose}.version`})
+        = ${ARTIFACT_CONSENT_VERSION}
+      and json_extract(${consents}, ${`$.${purpose}.consentedAt`})
+        > coalesce(json_extract(${consents}, ${`$.${purpose}.withdrawnAt`}), 0)
+  )`
+}
+
 function toIsoString(value: Date | number | null | undefined): string | null {
   if (value === null || value === undefined) {
     return null
@@ -410,6 +496,16 @@ export function toLegalConsentState(
         voiceConsentedAt: toIsoString(voiceConsent?.consentedAt),
         voiceWithdrawnAt: toIsoString(voiceConsent?.withdrawnAt),
         isVoiceGranted: isTransferConsentGranted(voiceConsent),
+      }
+    }),
+    artifacts: artifactConsentPurposes.map((purpose) => {
+      const consent = record.artifactConsents?.[purpose]
+
+      return {
+        purpose,
+        consentedAt: toIsoString(consent?.consentedAt),
+        withdrawnAt: toIsoString(consent?.withdrawnAt),
+        isGranted: isArtifactConsentGranted(consent),
       }
     }),
   }
@@ -605,4 +701,67 @@ export async function withdrawAllProviderTransferConsents(
     now,
     'voice',
   )
+}
+
+/**
+ * Records the consent for one artifact purpose under the version of the text
+ * the person saw. One atomic UPDATE per change, like the transfer consents,
+ * so two purposes that change at the same time never drop each other.
+ */
+export async function recordArtifactConsent(
+  userId: number,
+  purpose: ArtifactConsentPurpose,
+  db: DbClient = useDb(),
+  now: Date = new Date(),
+): Promise<LegalConsentRecord> {
+  const stored = sql`coalesce(${schema.userSettings.artifactConsents}, '{}')`
+  const path = `$.${purpose}`
+
+  await db.insert(schema.userSettings)
+    .values({ userId })
+    .onConflictDoNothing({ target: schema.userSettings.userId })
+  await db.update(schema.userSettings)
+    .set({
+      artifactConsents: sql`json_set(${stored}, ${path}, json_object('version', ${ARTIFACT_CONSENT_VERSION}, 'consentedAt', ${now.getTime()}, 'withdrawnAt', json_extract(${stored}, ${`${path}.withdrawnAt`})))`,
+    })
+    .where(eq(schema.userSettings.userId, userId))
+
+  return await readLegalConsent(userId, db)
+}
+
+/**
+ * Withdraws the consent for one artifact purpose. For saved progress it also
+ * deletes everything that the artifacts of the user saved, because the
+ * consent was the only reason to keep it. The withdrawal and the deletion
+ * are one D1 batch, and a save checks the consent in its own statement, so no
+ * save can land after them.
+ */
+export async function withdrawArtifactConsent(
+  userId: number,
+  purpose: ArtifactConsentPurpose,
+  db: DbClient = useDb(),
+  now: Date = new Date(),
+): Promise<LegalConsentRecord> {
+  const stored = sql`coalesce(${schema.userSettings.artifactConsents}, '{}')`
+  const path = `$.${purpose}`
+  const withdrawal = db.update(schema.userSettings)
+    .set({
+      artifactConsents: sql`json_set(${stored}, ${`${path}.withdrawnAt`}, ${now.getTime()})`,
+    })
+    .where(and(
+      eq(schema.userSettings.userId, userId),
+      sql`json_extract(${stored}, ${path}) is not null`,
+    ))
+
+  if (purpose === 'storage') {
+    await db.batch([
+      withdrawal,
+      db.delete(schema.artifactStorage)
+        .where(eq(schema.artifactStorage.viewerUserId, userId)),
+    ])
+  } else {
+    await withdrawal
+  }
+
+  return await readLegalConsent(userId, db)
 }

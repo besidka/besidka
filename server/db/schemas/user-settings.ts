@@ -1,5 +1,8 @@
 import type { GatewayId } from '#shared/types/gateways.d'
-import type { ProviderTransferConsents } from '#shared/types/legal-consent.d'
+import type {
+  ArtifactConsents,
+  ProviderTransferConsents,
+} from '#shared/types/legal-consent.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
@@ -65,6 +68,7 @@ export const userSettings = snakeCase.table(
     voiceInput: text({ mode: 'json' }).$type<Partial<VoiceInputSettings>>(),
     research: text({ mode: 'json' }).$type<Partial<ResearchSettings>>(),
     voiceChat: text({ mode: 'json' }).$type<Partial<VoiceChatSettings>>(),
+    artifactConsents: text({ mode: 'json' }).$type<ArtifactConsents>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),

@@ -9,7 +9,10 @@ import type {
   ArtifactStorageScope,
 } from '~~/server/utils/artifacts/viewer-storage'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
-import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import {
+  assertArtifactConsent,
+  requireLegalConsent,
+} from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 /**
@@ -74,12 +77,12 @@ export interface ArtifactStorageRequest {
 /**
  * The common preamble of the saved-progress routes, which each check the
  * viewer's own `artifacts.storage` flag first (it includes the global
- * `artifacts` rule): a session, current legal consent (A-12), valid params
- * and ownership of the artifact. Only the owner has saved progress (BES-506):
- * a share token is never read here, and anyone else gets the 404 of an
- * unknown id. Every route acts only on the
- * caller's own rows, so no route can return another viewer's values, the
- * owner's included.
+ * `artifacts` rule): a session, current legal consent (A-12), the consent for
+ * saved progress (BES-740, for reads and saves; a delete never needs it),
+ * valid params and ownership of the artifact. Only the owner has saved
+ * progress (BES-506): a share token is never read here, and anyone else gets
+ * the 404 of an unknown id. Every route acts only on the caller's own rows, so
+ * no route can return another viewer's values, the owner's included.
  */
 export async function resolveArtifactStorageRequest(
   event: RequestEvent,
@@ -114,7 +117,11 @@ export async function resolveArtifactStorageRequest(
     },
   })
 
-  await requireLegalConsent(viewerUserId, db)
+  const legalConsent = await requireLegalConsent(viewerUserId, db)
+
+  if (operation === 'list' || operation === 'set') {
+    assertArtifactConsent(legalConsent, 'storage')
+  }
 
   const access = await resolveArtifactViewerAccess({
     db,

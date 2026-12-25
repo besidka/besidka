@@ -21,16 +21,41 @@ flags, the eval suite, the results, the rollout plan and the stop rules
 
 ## Flags
 
-All six flags are registry stage `internal` and `available: true`.
+All six flags are released (registry stage `ga`, on for every account):
+`artifacts`, `artifacts.react` and `artifacts.mcp` since 2026-11-30, and
+`artifacts.storage`, `artifacts.llm-bridge` and `artifacts.share` since
+2026-12-26 (BES-740).
 
-| Flag | What it turns on | Rollout rule until further notice |
+| Flag | What it turns on | What a user still has to do |
 | --- | --- | --- |
-| `artifacts` | `create_artifact` / `update_artifact` in chat, cards, panel, library | Owner and testers until 2026-12-19, then the steps below |
-| `artifacts.react` | The `react` kind | Follows `artifacts` at 100% of its cohort |
-| `artifacts.storage` | Saved progress | Owner only until the consent text names it and `CURRENT_CONSENT_VERSION` is bumped (A-9, Art. 9(2)(a)) |
-| `artifacts.llm-bridge` | `window.besidka.complete` on the viewer's key | Same as `artifacts.storage` |
-| `artifacts.share` | Public `/artifacts/<token>` links | Grants only until the owner's Cloudflare separation decision (pre-check A-12 item 1) |
-| `artifacts.mcp` | The artifact tools on `/mcp` | One step behind `artifacts` |
+| `artifacts` | `create_artifact` / `update_artifact` in chat, cards, panel, library | Nothing |
+| `artifacts.react` | The `react` kind | Nothing |
+| `artifacts.storage` | Saved progress | Give the consent for saved progress once |
+| `artifacts.llm-bridge` | `window.besidka.complete` on the viewer's key | Turn it on in Labs, give the consent for AI requests once, allow the request |
+| `artifacts.share` | Public `/artifacts/<token>` links | Make a link |
+| `artifacts.mcp` | The artifact tools on `/mcp` | Tick the scopes when connecting an app |
+
+## Consents for saved progress and AI requests
+
+The account consent (`2026-11-a`) names chats, projects and files, not what an
+artifact saves or sends. So both features have their own explicit consent
+(Art. 9(2)(a)), asked at first use (pre-check A-12, owner item 2, option C).
+`CURRENT_CONSENT_VERSION` is not bumped, so nobody is asked again to keep
+chatting.
+
+- **Texts and version:** `shared/utils/artifact-consent.ts`, purposes
+  `storage` and `ai`, `ARTIFACT_CONSENT_VERSION`. A consent counts only for the
+  version it was given for. `tests/unit/utils/artifact-consent.spec.ts` pins the
+  wording to the version with a hash.
+- **Record:** `user_settings.artifact_consents` (JSON), per purpose the
+  version, `consentedAt` and `withdrawnAt`. One atomic `json_set` per change.
+- **Routes:** `POST /api/v1/profiles/consent/artifacts` and
+  `.../artifacts/withdraw`. A refusal elsewhere is a 403 with
+  `code: 'ARTIFACT_CONSENT_REQUIRED'` and `data.reason: 'artifact-consent'`.
+- **Withdrawing** (Profile → Security → Privacy & consent): withdrawing
+  `storage` deletes every row the user saved in `artifact_storage`, in one D1
+  batch with the withdrawal, and a save checks the consent in its own SQL
+  statement, so no save can land after it. Withdrawing `ai` stops the requests.
 
 A child flag is off whenever its parent is off and uses its own rollout hash
 (`docs/feature-flags.md`, evaluation step 9). So a child at 10% inside a parent
@@ -458,9 +483,12 @@ per-provider table stays empty.
 > **Update 2026-11-30 (owner decision "Everything now").** `artifacts`,
 > `artifacts.react` and `artifacts.mcp` are released through the registry
 > default (`releasedFeature()`, `docs/feature-flags.md`), for every account at
-> once, ahead of the schedule below. `artifacts.share`, `artifacts.storage` and
-> `artifacts.llm-bridge` are not released: the table below still holds for
-> them, and the stages and percentages for the first three are superseded. The
+> once, ahead of the schedule below.
+>
+> **Update 2026-12-26 (BES-740).** `artifacts.share`, `artifacts.storage` and
+> `artifacts.llm-bridge` are released the same way: the owner asked for it in
+> chat on 2026-12-25. The stages and the schedule below are history. The stop
+> rules still hold. The
 > notice `2026-12-artifacts` still takes effect on 2026-12-19.
 
 Legal gate: the Privacy notice `2026-12-artifacts` (A-9) takes effect on

@@ -9,6 +9,7 @@ import {
   createArtifactStorageSession,
   resetArtifactStorage,
   resolveArtifactStorageMode,
+  usesArtifactStorage,
   toStorageRpcError,
   waitForArtifactStorageWrites,
 } from '../../../app/composables/artifact-storage'
@@ -87,10 +88,29 @@ beforeEach(() => {
   fetchMock.mockReset()
 })
 
+describe('usesArtifactStorage', () => {
+  it.each([
+    'await window.besidka.storage.get("score")',
+    'const { storage } = window.besidka',
+    'besidka?.storage?.set("a", 1)',
+  ])('finds the storage API in %s', (source) => {
+    expect(usesArtifactStorage(source)).toBe(true)
+  })
+
+  it.each([
+    '<p>Hello</p>',
+    'localStorage.setItem("a", "1")',
+    'window.besidka.complete({ prompt: "Hi" })',
+  ])('finds nothing in %s', (source) => {
+    expect(usesArtifactStorage(source)).toBe(false)
+  })
+})
+
 describe('resolveArtifactStorageMode', () => {
   const allowed = {
     loggedIn: true,
     featureActive: true,
+    consented: true,
     source: 'owner' as const,
     artifactId: 'art_1',
   }
@@ -102,6 +122,7 @@ describe('resolveArtifactStorageMode', () => {
   it.each([
     ['signed out', { loggedIn: false }],
     ['the flag is off', { featureActive: false }],
+    ['the viewer did not consent', { consented: false }],
     ['the source is a shared chat', { source: 'shared' as const }],
     ['there is no artifact id', { artifactId: null }],
     ['the artifact id is undefined', { artifactId: undefined }],

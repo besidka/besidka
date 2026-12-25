@@ -22,6 +22,7 @@ export interface ArtifactStorageState extends ArtifactStorageTotals {
 export interface ArtifactStorageModeInput {
   loggedIn: boolean
   featureActive: boolean
+  consented: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
 }
@@ -47,20 +48,43 @@ type StorageRequest = <Result>(
 const writeChains = new Map<string, Promise<unknown>>()
 
 /**
- * Persistent storage is offered only to a signed-in viewer with their own
- * `artifacts.storage` flag, for a saved artifact opened from their own chat.
- * Everyone else, shared chats and public link viewers included, gets
+ * Whether the viewer could keep saved progress for this artifact, once they
+ * consent: signed in, with their own `artifacts.storage` flag, for a saved
+ * artifact opened from their own chat. Shared chats and public link viewers
+ * never can (BES-506).
+ */
+export function canArtifactStoreProgress(
+  input: Omit<ArtifactStorageModeInput, 'consented'>,
+): boolean {
+  return input.loggedIn
+    && input.featureActive
+    && !!input.artifactId
+    && input.source === 'owner'
+}
+
+/**
+ * Persistent storage needs everything in `canArtifactStoreProgress()` and
+ * the viewer's consent for saved progress (BES-740). Everyone else gets
  * `memory`, so the runtime keeps values in the frame and no storage request
- * reaches the server (BES-506).
+ * reaches the server.
  */
 export function resolveArtifactStorageMode(
   input: ArtifactStorageModeInput,
 ): StorageMode {
-  if (!input.loggedIn || !input.featureActive || !input.artifactId) {
-    return 'memory'
-  }
+  return input.consented && canArtifactStoreProgress(input)
+    ? 'persistent'
+    : 'memory'
+}
 
-  return input.source === 'owner' ? 'persistent' : 'memory'
+const STORAGE_CALL_PATTERN
+  = /\bbesidka\b[\s\S]{0,40}?\bstorage\b|\bstorage\b[^;]{0,60}?\bbesidka\b/
+
+/**
+ * Whether the source of an artifact calls `window.besidka.storage`, so the
+ * offer to save progress is shown only where it changes something.
+ */
+export function usesArtifactStorage(source: string): boolean {
+  return STORAGE_CALL_PATTERN.test(source)
 }
 
 function readStatus(exception: unknown): number {
@@ -98,7 +122,12 @@ export function toStorageRpcError(exception: unknown): RpcError {
     return new RpcError(ERROR_CODES.rateLimited, 'Too many saves')
   }
 
-  if (status === 403 && readErrorReason(exception) === 'legal-consent') {
+  const reason = readErrorReason(exception)
+
+  if (
+    status === 403
+    && (reason === 'legal-consent' || reason === 'artifact-consent')
+  ) {
     return new RpcError(ERROR_CODES.consentRequired, 'Consent required')
   }
 

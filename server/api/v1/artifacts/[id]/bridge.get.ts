@@ -15,10 +15,12 @@ import {
   listArtifactBridgeModels,
   readArtifactBridgeRemaining,
 } from '~~/server/utils/artifacts/bridge'
+import { listArtifactBridgeGatewayModels } from '~~/server/utils/artifacts/bridge-gateways'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import {
   assertLegalConsent,
+  hasArtifactConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -27,6 +29,11 @@ const paramsSchema = z.object({
   id: z.string().min(1).max(64),
 })
 
+/**
+ * What the confirmation modal needs: the models the viewer can call on their
+ * own keys, direct providers first and then gateways, and the calls left. The
+ * default is always a direct model, so a gateway is the viewer's own choice.
+ */
 export default defineEventHandler(async (
   event,
 ): Promise<ArtifactBridgeInfo> => {
@@ -73,7 +80,14 @@ export default defineEventHandler(async (
     db,
     legalConsent,
   )
-  const models = listArtifactBridgeModels(availableKeys)
+  const directModels = listArtifactBridgeModels(availableKeys)
+  const gatewaysAllowed = !access.googleDerived
+  const gateways = gatewaysAllowed
+    ? await listArtifactBridgeGatewayModels(
+      { viewerUserId, availableKeys, legalConsent },
+      logger,
+    )
+    : { models: [], unavailableGateways: [] }
   const remaining = await readArtifactBridgeRemaining({
     viewerUserId,
     artifactInternalId: access.artifactInternalId,
@@ -82,10 +96,13 @@ export default defineEventHandler(async (
   event.res.headers.set('Cache-Control', 'private, no-store')
 
   return {
-    models,
+    models: [...directModels, ...gateways.models],
     defaultModelId: resolveCheapestDirectModel(availableKeys)?.modelId
-      ?? models[0]?.id
+      ?? directModels[0]?.id
       ?? null,
+    consentGranted: hasArtifactConsent(legalConsent, 'ai'),
+    gatewaysAllowed,
+    unavailableGateways: gateways.unavailableGateways,
     remaining,
     limits: {
       hour: ARTIFACT_BRIDGE_HOURLY_LIMIT.max,

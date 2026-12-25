@@ -200,6 +200,9 @@ describe('profile features routes', () => {
         })).toEqual([
           'artifacts',
           'artifacts.react',
+          'artifacts.storage',
+          'artifacts.llm-bridge',
+          'artifacts.share',
           'code-execution',
           'code-execution.files',
           'research.custom',
@@ -257,9 +260,11 @@ describe('profile features routes', () => {
         expect(keys).toEqual([
           'artifacts',
           'artifacts.react',
+          'artifacts.storage',
           'artifacts.llm-bridge',
+          'artifacts.share',
         ])
-        expect(artifactFeatures[2]).toMatchObject({
+        expect(artifactFeatures[3]).toMatchObject({
           key: 'artifacts.llm-bridge',
           title: 'Artifacts that call a model',
           spend: 'foreground',

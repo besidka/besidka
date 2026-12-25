@@ -99,8 +99,45 @@ mockNuxtImport('useSidePanelLayout', () => {
 
 const shareFeature = ref({ enabled: true, active: false, variant: null })
 
+const storageFeature = ref({ enabled: true, active: false, variant: null })
+const hasStorageConsent = ref<boolean>(false)
+const isLegalConsentCurrent = ref<boolean>(true)
+
 mockNuxtImport('useFeature', () => {
-  return () => shareFeature
+  return (key: string) => {
+    return key === 'artifacts.storage' ? storageFeature : shareFeature
+  }
+})
+
+mockNuxtImport('useAuth', () => {
+  return () => ({ loggedIn: ref(true) })
+})
+
+mockNuxtImport('useLegalConsent', () => {
+  return () => ({
+    isCurrent: isLegalConsentCurrent,
+    isArtifactConsentGranted: () => hasStorageConsent.value,
+  })
+})
+
+mockComponent('LegalArtifactStorageConsentModal', () => {
+  return {
+    emits: ['close'],
+    template: `
+      <div data-testid="storage-consent-stub">
+        <button
+          type="button"
+          data-testid="storage-consent-grant-stub"
+          @click="$emit('close', true)"
+        />
+        <button
+          type="button"
+          data-testid="storage-consent-cancel-stub"
+          @click="$emit('close', false)"
+        />
+      </div>
+    `,
+  }
 })
 
 mockComponent('ChatArtifactShareModal', () => {
@@ -312,6 +349,10 @@ function resetState() {
   useArtifactPanel().latestVersions.value = {}
   useSharedArtifactVersions().value = {}
   useState('artifact-panel:deleted').value = {}
+  useState('artifact-storage:offer-dismissed').value = false
+  storageFeature.value = { enabled: true, active: false, variant: null }
+  hasStorageConsent.value = false
+  isLegalConsentCurrent.value = true
   useState('artifact-panel:unavailable').value = {}
 }
 
@@ -1662,5 +1703,106 @@ describe('ChatArtifactDetail actions menu', () => {
     menu.open = true
     await wrapper.get('[data-testid="artifact-tab-code"]').trigger('click')
     expect(menu.open).toBe(false)
+  })
+})
+
+describe('ChatArtifactDetail offer to save progress (BES-740)', () => {
+  const OFFER = '[data-testid="artifact-storage-offer"]'
+  const MENU_ITEM = '[data-testid="artifact-action-save-progress"]'
+  const MODAL = '[data-testid="storage-consent-stub"]'
+  const USES_STORAGE = '<script>besidka.storage.get("score")</script>'
+
+  function respondWith(content: string) {
+    fetchMock.mockImplementation(async (url: string) => {
+      return url.includes('/versions/')
+        ? { ...versionContent(3), content }
+        : DETAIL
+    })
+  }
+
+  beforeEach(() => {
+    storageFeature.value = { enabled: true, active: true, variant: null }
+    respondWith(USES_STORAGE)
+  })
+
+  it('offers it for an artifact that calls the storage API', async () => {
+    openTarget()
+
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find(OFFER).text()).toContain('is not saved yet')
+    expect(wrapper.find(MENU_ITEM).exists()).toBe(true)
+    expect(wrapper.find(MODAL).exists()).toBe(false)
+  })
+
+  it.each([
+    ['the artifact saves nothing', () => respondWith('<p>Hello</p>')],
+    ['the consent is given', () => {
+      hasStorageConsent.value = true
+    }],
+    ['the feature is off', () => {
+      storageFeature.value = { enabled: true, active: false, variant: null }
+    }],
+    ['the account consent is not current', () => {
+      isLegalConsentCurrent.value = false
+    }],
+  ])('offers nothing when %s', async (_label, prepare) => {
+    prepare()
+    openTarget()
+
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find(OFFER).exists()).toBe(false)
+    expect(wrapper.find(MENU_ITEM).exists()).toBe(false)
+  })
+
+  it('offers nothing in a shared chat', async () => {
+    openTarget({ source: 'shared', shareSlug: 'shared-slug' })
+
+    const wrapper = await mountDetail()
+
+    expect(wrapper.find(OFFER).exists()).toBe(false)
+    expect(wrapper.find(MENU_ITEM).exists()).toBe(false)
+  })
+
+  it('opens the consent dialog and confirms a given consent', async () => {
+    openTarget()
+
+    const wrapper = await mountDetail()
+
+    await wrapper.find('[data-testid="artifact-storage-offer-accept"]')
+      .trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="storage-consent-grant-stub"]')
+      .trigger('click')
+
+    expect(wrapper.find(MODAL).exists()).toBe(false)
+    expect(successMessageMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the offer after a canceled dialog', async () => {
+    openTarget()
+
+    const wrapper = await mountDetail()
+
+    await wrapper.find(MENU_ITEM).trigger('click')
+    await flushPromises()
+    await wrapper.find('[data-testid="storage-consent-cancel-stub"]')
+      .trigger('click')
+
+    expect(successMessageMock).not.toHaveBeenCalled()
+    expect(wrapper.find(OFFER).exists()).toBe(true)
+  })
+
+  it('hides the dismissed offer but keeps the menu item', async () => {
+    openTarget()
+
+    const wrapper = await mountDetail()
+
+    await wrapper.find('[data-testid="artifact-storage-offer-dismiss"]')
+      .trigger('click')
+
+    expect(wrapper.find(OFFER).exists()).toBe(false)
+    expect(wrapper.find(MENU_ITEM).exists()).toBe(true)
   })
 })

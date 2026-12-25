@@ -214,6 +214,19 @@
                     Share link
                   </button>
                 </li>
+                <li v-if="canOfferStorage">
+                  <button
+                    type="button"
+                    data-testid="artifact-action-save-progress"
+                    @click="onOfferStorage"
+                  >
+                    <Icon
+                      name="lucide:save"
+                      size="14"
+                    />
+                    Save progress
+                  </button>
+                </li>
                 <li v-if="canResetStorage">
                   <button
                     type="button"
@@ -266,6 +279,44 @@
         </details>
       </div>
     </div>
+    <section
+      v-if="isStorageOfferVisible"
+      class="alert alert-soft shrink-0 text-sm"
+      aria-label="Save progress"
+      data-testid="artifact-storage-offer"
+    >
+      <Icon
+        name="lucide:save"
+        size="16"
+        class="shrink-0"
+      />
+      <p class="min-w-0 grow">
+        What you enter here is not saved yet.
+      </p>
+      <div class="flex shrink-0 items-center gap-3">
+        <button
+          type="button"
+          class="btn btn-sm hitslop"
+          data-testid="artifact-storage-offer-accept"
+          @click="onOfferStorage"
+        >
+          Save progress
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost btn-circle hitslop"
+          aria-label="Not now"
+          data-testid="artifact-storage-offer-dismiss"
+          @click="isStorageOfferDismissed = true"
+        >
+          <Icon
+            name="lucide:x"
+            size="16"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </section>
     <div
       v-if="runtimeError"
       class="alert alert-error alert-soft shrink-0 items-start"
@@ -448,6 +499,10 @@
       v-model:open="isMermaidViewerOpen"
       :source="sourceText"
     />
+    <LazyLegalArtifactStorageConsentModal
+      v-if="isStorageConsentOpen"
+      @close="onStorageConsentClosed"
+    />
     <LazyChatArtifactShareModal
       v-if="hasOpenedShare && state.artifactId && shareVersion"
       v-model:open="isShareOpen"
@@ -472,7 +527,11 @@ import type {
 import type { ArtifactRuntimeMessage } from '~/composables/artifacts'
 import type { DiagramMenuInput } from '~/types/diagram-export.d'
 import type { ArtifactStorageState } from '~/composables/artifact-storage'
-import { resetArtifactStorage } from '~/composables/artifact-storage'
+import {
+  canArtifactStoreProgress,
+  resetArtifactStorage,
+  usesArtifactStorage,
+} from '~/composables/artifact-storage'
 import {
   isArtifactUnavailableStatus,
   loadArtifactDetail,
@@ -515,6 +574,9 @@ const sidePanel = useSidePanel()
 const layout = useSidePanelLayout()
 const sharedVersions = useSharedArtifactVersions()
 const shareFeature = useFeature('artifacts.share')
+const storageFeature = useFeature('artifacts.storage')
+const legalConsent = useLegalConsent()
+const { loggedIn } = useAuth()
 const clipboard = useClipboard({ legacy: true })
 const { state, stream } = panel
 const { isFullWidth } = sidePanel
@@ -552,6 +614,11 @@ const storageState = shallowRef<ArtifactStorageState>({
   bytes: 0,
 })
 const frameKey = shallowRef<number>(0)
+const isStorageConsentOpen = shallowRef<boolean>(false)
+const isStorageOfferDismissed = useState<boolean>(
+  'artifact-storage:offer-dismissed',
+  () => false,
+)
 const isShareOpen = shallowRef<boolean>(false)
 const hasOpenedShare = shallowRef<boolean>(false)
 const { origin: fixOrigin, askToFix, startNewChat } = useArtifactFix(detail)
@@ -724,6 +791,28 @@ const canResetStorage = computed<boolean>(() => {
     && !!state.value?.artifactId
     && storageState.value.persistent
     && storageState.value.keys > 0
+})
+
+/**
+ * Saved progress is offered only where it changes something: the artifact
+ * calls the storage API, the viewer may use it, and the consent for it is
+ * known to be missing.
+ */
+const canOfferStorage = computed<boolean>(() => {
+  return canArtifactStoreProgress({
+    loggedIn: loggedIn.value,
+    featureActive: storageFeature.value.active,
+    source: state.value?.source ?? 'shared',
+    artifactId: state.value?.artifactId,
+  })
+  && legalConsent.isCurrent.value
+  && !legalConsent.isArtifactConsentGranted('storage')
+  && !isStreaming.value
+  && usesArtifactStorage(sourceText.value)
+})
+
+const isStorageOfferVisible = computed<boolean>(() => {
+  return canOfferStorage.value && !isStorageOfferDismissed.value
 })
 
 const shareVersion = computed<number | null>(() => {
@@ -1067,6 +1156,19 @@ function onDownloadHtml() {
 
 function onStorageChange(value: ArtifactStorageState) {
   storageState.value = value
+}
+
+function onOfferStorage() {
+  closeActionsMenu()
+  isStorageConsentOpen.value = true
+}
+
+function onStorageConsentClosed(isGranted: boolean) {
+  isStorageConsentOpen.value = false
+
+  if (isGranted) {
+    useSuccessMessage('Your progress is saved from now on')
+  }
 }
 
 async function onResetStorage() {

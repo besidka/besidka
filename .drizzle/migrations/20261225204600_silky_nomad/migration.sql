@@ -1,0 +1,1 @@
+ALTER TABLE `user_settings` ADD `artifact_consents` text;

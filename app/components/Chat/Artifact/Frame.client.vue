@@ -260,6 +260,7 @@ const ERROR_COPY: Record<FrameErrorKind, {
 const nuxtApp = useNuxtApp()
 const colorMode = useColorMode()
 const { loggedIn } = useAuth()
+const legalConsent = useLegalConsent()
 const storageFeature = useFeature('artifacts.storage')
 const bridgeFeature = useFeature('artifacts.llm-bridge')
 const { isFullWidth } = useSidePanel()
@@ -399,12 +400,24 @@ const bridge = useArtifactBridge({
 
 const bridgePending = bridge.pending
 
-const desiredStorageMode = computed<StorageMode>(() => {
-  return resolveArtifactStorageMode({
+const storageInput = computed(() => {
+  return {
     loggedIn: loggedIn.value,
     featureActive: storageFeature.value.active,
     source: props.source ?? 'owner',
     artifactId: props.artifactId,
+  }
+})
+
+const canStoreProgress = computed<boolean>(() => {
+  return canArtifactStoreProgress(storageInput.value)
+})
+
+const desiredStorageMode = computed<StorageMode>(() => {
+  return resolveArtifactStorageMode({
+    ...storageInput.value,
+    consented: legalConsent.isCurrent.value
+      && legalConsent.isArtifactConsentGranted('storage'),
   })
 })
 
@@ -906,7 +919,23 @@ watch(() => props.title, (title) => {
   }
 })
 
-onMounted(mountFrame)
+/**
+ * The frame starts after the consent is known, so an artifact with saved
+ * progress is not started twice, first without it and then with it.
+ */
+onMounted(async () => {
+  if (canStoreProgress.value) {
+    await legalConsent.load()
+  }
+
+  mountFrame()
+})
+
+watch(canStoreProgress, async (canStore) => {
+  if (canStore) {
+    await legalConsent.load()
+  }
+})
 
 onBeforeUnmount(teardown)
 </script>

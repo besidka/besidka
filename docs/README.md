@@ -661,7 +661,7 @@ Add an entry here in the same change that adds a document.
   items (the non-atomic report limiter, MCP `get_chat` omits artifacts)
 - `docs/artifacts/viewer-storage.md` - Saved progress for artifacts (A-5):
   who gets `persistent` storage (signed in, `artifacts.storage`, own chat,
-  saved artifact) and why shared chats stay in memory until A-7, the owner
+  saved artifact, consent for saved progress), the offer to save progress, the owner
   resolver, the four routes (reset is `DELETE storage`, not `reset.post`),
   limits (64 keys, 100 KB, 32 KB per value, key pattern, 120 writes/min),
   the per-artifact write queue and error-code mapping, Reset saved progress,
@@ -669,8 +669,8 @@ Add an entry here in the same change that adds a document.
   takedown, deleted artifact)
 - `docs/artifacts/llm-bridge.md` - The artifact LLM bridge (A-6):
   `window.besidka.complete(prompt, { system, maxOutputTokens })` on the
-  viewer's own direct provider key, who gets it (signed in, flag plus Labs
-  opt-in, own chat), the confirmation modal (full prompt and system text,
+  viewer's own direct provider key or a gateway they pick, who gets it
+  (signed in, flag plus Labs opt-in, own chat), the first-use consent, the confirmation modal (full prompt and system text,
   invisible characters revealed, cost estimate, remaining calls, Cancel
   focused, keyboard guard, session-only "Don't ask again"), the server order
   (consent before key before caps before the provider), caps (200 per day,

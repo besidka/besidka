@@ -1,3 +1,5 @@
+import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
+import type { SupportedProviderId } from '#shared/types/providers.d'
 import type { ArtifactBridgeCompletion } from '#shared/utils/artifacts'
 import {
   ARTIFACT_BRIDGE_BODY_MAX_BYTES,
@@ -9,12 +11,14 @@ import {
   ARTIFACT_BRIDGE_TIMEOUT_MS,
   buildArtifactBridgeSystem,
 } from '#shared/utils/artifacts'
+import { gatewayIds } from '#shared/utils/gateways'
 import { getModel } from '#shared/utils/model'
 import { generateText } from 'ai'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { z } from 'zod'
 import { buildMessageUsage } from '~~/server/utils/ai/message-usage'
+import type { DirectModelInstance } from '~~/server/utils/ai/resolve-cheapest-model'
 import {
   instantiateDirectModel,
   isDirectModelProvider,
@@ -26,17 +30,26 @@ import {
   findArtifactBridgeModel,
   readArtifactBridgeRemaining,
 } from '~~/server/utils/artifacts/bridge'
+import {
+  findArtifactBridgeGatewayModel,
+  getArtifactBridgeGatewayCost,
+  getBridgeGatewayName,
+} from '~~/server/utils/artifacts/bridge-gateways'
 import { assertRequestBodyLength } from '~~/server/utils/artifacts/viewer-storage-request'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import {
+  assertArtifactConsent,
   assertLegalConsent,
+  assertModelTransferConsent,
   assertProviderTransferConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
 
 const BRIDGE_ANALYTICS_EVENT = 'artifact_bridge_call'
 
@@ -48,21 +61,133 @@ const bodySchema = z.object({
   prompt: z.string().min(1).max(ARTIFACT_BRIDGE_PROMPT_MAX),
   system: z.string().max(ARTIFACT_BRIDGE_SYSTEM_MAX).optional(),
   modelId: z.string().min(1).max(200),
+  gatewayId: z.enum(gatewayIds).nullish(),
   maxOutputTokens: z.number().int().min(1)
     .max(ARTIFACT_BRIDGE_MAX_OUTPUT_TOKENS)
     .optional(),
 })
 
+interface BridgeTarget {
+  modelId: string
+  providerId: SupportedProviderId | GatewayId
+  providerName: string
+  gatewayId: GatewayId | null
+  gatewayModel: GatewayModel | null
+}
+
+interface BridgeTargetInput {
+  viewerUserId: number
+  availableKeys: ReadonlySet<string>
+  legalConsent: LegalConsentRecord
+  modelId: string
+}
+
 function createNoKeyError() {
   return createError({
-    message: 'This needs a direct provider key',
+    message: 'This needs your own API key',
     status: 400,
     code: ARTIFACT_BRIDGE_NO_KEY_CODE,
-    why: 'Artifacts can call a model only with your own key for that '
-      + 'provider. Gateway keys are not used.',
+    why: 'Artifacts can call a model only with your own key for its '
+      + 'provider or gateway.',
     fix: 'Add a key in Profile → API keys, or choose another model.',
     data: { reason: ARTIFACT_BRIDGE_NO_KEY_CODE },
   })
+}
+
+function resolveDirectTarget(input: BridgeTargetInput): BridgeTarget {
+  const { provider } = getModel(input.modelId)
+
+  if (!provider || !isDirectModelProvider(provider.id)) {
+    throw createNoKeyError()
+  }
+
+  assertProviderTransferConsent(input.legalConsent, provider.id)
+
+  const directModel = findArtifactBridgeModel(
+    input.availableKeys,
+    input.modelId,
+  )
+
+  if (!directModel || directModel.providerId !== provider.id) {
+    throw createNoKeyError()
+  }
+
+  return {
+    modelId: directModel.id,
+    providerId: provider.id,
+    providerName: provider.name,
+    gatewayId: null,
+    gatewayModel: null,
+  }
+}
+
+async function resolveGatewayTarget(
+  input: BridgeTargetInput,
+  gatewayId: GatewayId,
+  logger: ReturnType<typeof useRequestLogger>,
+): Promise<BridgeTarget> {
+  const providerName = getBridgeGatewayName(gatewayId)
+  let gatewayModel: GatewayModel | null
+
+  assertModelTransferConsent(input.legalConsent, {
+    gatewayId,
+    modelId: input.modelId,
+  })
+
+  try {
+    gatewayModel = await findArtifactBridgeGatewayModel(
+      input,
+      gatewayId,
+      input.modelId,
+      logger,
+    )
+  } catch {
+    throw createError({
+      message: 'The model request failed',
+      status: 502,
+      why: `The model list of ${providerName} could not be read.`,
+      fix: 'Check the key in Profile → API keys or try another model.',
+    })
+  }
+
+  if (!gatewayModel) {
+    throw createNoKeyError()
+  }
+
+  return {
+    modelId: gatewayModel.id,
+    providerId: gatewayId,
+    providerName,
+    gatewayId,
+    gatewayModel,
+  }
+}
+
+async function instantiateTarget(
+  target: BridgeTarget,
+  viewerUserId: number,
+  logger: ReturnType<typeof useRequestLogger>,
+): Promise<DirectModelInstance> {
+  if (!target.gatewayId) {
+    return await instantiateDirectModel(
+      target.providerId,
+      target.modelId,
+      viewerUserId,
+    )
+  }
+
+  return await instantiateMemoryModel(
+    {
+      scope: 'profile',
+      source: 'chat',
+      providerId: null,
+      gatewayId: target.gatewayId,
+      modelId: target.modelId,
+      modelName: target.modelId,
+    },
+    viewerUserId,
+    logger,
+  )
 }
 
 function recordBridgeAnalytics(blobs: string[]) {
@@ -78,12 +203,15 @@ function recordBridgeAnalytics(blobs: string[]) {
 
 /**
  * Runs one capped, non-streaming completion for an artifact on the
- * viewer's own direct provider key, after the viewer confirmed it in the
- * parent. No tools, memory, chat history or web search; the system text is
- * the fixed Besidka prefix plus the artifact's own text, exactly as the
- * confirmation modal showed it. Legal and transfer consent are checked
- * before the key, the caps and the provider call. Prompts and answers are
- * never stored or logged; the wide event carries ids, tokens and cost only.
+ * viewer's own key, after the viewer confirmed it in the parent. The key is
+ * the one of a direct provider, or of a gateway when the viewer picked one of
+ * its models; an artifact with Google data never goes to a gateway. No tools,
+ * memory, chat history or web search; the system text is the fixed Besidka
+ * prefix plus the artifact's own text, exactly as the confirmation modal
+ * showed it. The legal consent, the consent for AI requests from artifacts
+ * and the transfer consent are checked before the key, the caps and the
+ * provider call. Prompts and answers are never stored or logged; the wide
+ * event carries ids, tokens and cost only.
  */
 export default defineEventHandler(async (
   event,
@@ -142,38 +270,35 @@ export default defineEventHandler(async (
   const legalConsent = await readLegalConsent(viewerUserId, db)
 
   assertLegalConsent(legalConsent)
-
-  const { provider } = getModel(body.data.modelId)
-
-  if (!provider || !isDirectModelProvider(provider.id)) {
-    throw createNoKeyError()
-  }
-
-  bridgeLog.providerId = provider.id
-  logger.set({ attributes: { artifactBridge: bridgeLog } })
-  assertProviderTransferConsent(legalConsent, provider.id)
+  assertArtifactConsent(legalConsent, 'ai')
 
   const availableKeys = await readAvailableKeys(
     viewerUserId,
     db,
     legalConsent,
   )
-  const bridgeModel = findArtifactBridgeModel(
+  const targetInput: BridgeTargetInput = {
+    viewerUserId,
     availableKeys,
-    body.data.modelId,
-  )
-
-  if (!bridgeModel || bridgeModel.providerId !== provider.id) {
-    throw createNoKeyError()
+    legalConsent,
+    modelId: body.data.modelId,
   }
+  const target = body.data.gatewayId
+    ? await resolveGatewayTarget(targetInput, body.data.gatewayId, logger)
+    : resolveDirectTarget(targetInput)
+
+  bridgeLog.providerId = target.providerId
+  bridgeLog.gatewayId = target.gatewayId
+  logger.set({ attributes: { artifactBridge: bridgeLog } })
 
   await assertGoogleDataRecipient({
     holdsGoogleData: access.googleDerived,
     db,
     userId: viewerUserId,
     recipient: {
-      providerId: bridgeModel.providerId,
-      modelId: bridgeModel.id,
+      providerId: target.gatewayId ? null : target.providerId,
+      gatewayId: target.gatewayId,
+      modelId: target.modelId,
     },
     gatewaySafeguardsSent: false,
     site: 'artifact-bridge',
@@ -187,16 +312,14 @@ export default defineEventHandler(async (
 
   await consumeArtifactBridgeCall(event, limitScope)
 
-  const maxOutputTokens = body.data.maxOutputTokens
-    ?? ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS
+  const maxOutputTokens = Math.min(
+    body.data.maxOutputTokens ?? ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS,
+    target.gatewayModel?.maxOutputTokens ?? ARTIFACT_BRIDGE_MAX_OUTPUT_TOKENS,
+  )
   let result: Awaited<ReturnType<typeof generateText>>
 
   try {
-    const instance = await instantiateDirectModel(
-      bridgeModel.providerId,
-      bridgeModel.id,
-      viewerUserId,
-    )
+    const instance = await instantiateTarget(target, viewerUserId, logger)
 
     result = await generateText({
       model: instance.model,
@@ -209,7 +332,7 @@ export default defineEventHandler(async (
   } catch (exception) {
     const chatError = normalizeChatError({
       error: exception,
-      providerId: provider.id,
+      providerId: target.providerId,
     })
 
     bridgeLog.durationMs = Date.now() - startedAt
@@ -217,7 +340,7 @@ export default defineEventHandler(async (
       ? exception.name
       : 'unknown'
     logger.set({ attributes: { artifactBridge: bridgeLog } })
-    recordBridgeAnalytics([provider.id, bridgeModel.id, 'error'])
+    recordBridgeAnalytics([target.providerId, target.modelId, 'error'])
 
     bridgeLog.providerStatus = chatError.status ?? null
     logger.set({ attributes: { artifactBridge: bridgeLog } })
@@ -226,16 +349,27 @@ export default defineEventHandler(async (
       message: 'The model request failed',
       status: 502,
       why: chatError.status && chatError.status !== 500
-        ? `${provider.name} answered with status ${chatError.status}.`
-        : `The request to ${provider.name} failed or timed out.`,
+        ? `${target.providerName} answered with status ${chatError.status}.`
+        : `The request to ${target.providerName} failed or timed out.`,
       fix: 'Check the key in Profile → API keys or try another model.',
     })
   }
 
-  const usage = buildMessageUsage(result.usage, bridgeModel.id, provider.id)
-  const costUsd = usage?.inputCost === undefined
+  const usage = buildMessageUsage(
+    result.usage,
+    target.modelId,
+    target.providerId,
+  )
+  const directCostUsd = usage?.inputCost === undefined
     ? null
     : usage.inputCost + (usage.outputCost ?? 0)
+  const costUsd = target.gatewayModel
+    ? getArtifactBridgeGatewayCost({
+      model: target.gatewayModel,
+      usage: result.usage,
+      providerMetadata: result.providerMetadata,
+    })
+    : directCostUsd
   const inputTokens = usage?.inputTokens ?? null
   const outputTokens = usage?.outputTokens ?? null
 
@@ -247,11 +381,12 @@ export default defineEventHandler(async (
     finishReason: result.finishReason,
   })
   logger.set({ attributes: { artifactBridge: bridgeLog } })
-  recordBridgeAnalytics([provider.id, bridgeModel.id, 'ok'])
+  recordBridgeAnalytics([target.providerId, target.modelId, 'ok'])
 
   return {
     text: result.text,
-    modelId: bridgeModel.id,
+    modelId: target.modelId,
+    gatewayId: target.gatewayId,
     usage: { inputTokens, outputTokens },
     costUsd,
     remaining: await readArtifactBridgeRemaining(limitScope),
