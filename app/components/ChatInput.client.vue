@@ -121,6 +121,7 @@
             v-if="voiceCall.isActive.value"
             :status="voiceCall.status.value"
             :is-muted="voiceCall.isMuted.value"
+            :is-sound-blocked="voiceCall.isSoundBlocked.value"
             :elapsed-seconds="voiceCall.elapsedSeconds.value"
             :cost="voiceCall.cost.value"
             :voice-name="voiceCall.voiceName.value"
