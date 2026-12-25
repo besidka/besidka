@@ -1524,9 +1524,10 @@ Engineer-drafted, not lawyer-reviewed. Pre-check:
   page text is never stored. Reports can be shared like any chat, against the
   advice of the pre-check.
 - **Material, not announced.** A new purpose is material (WP260), so the hash
-  is recorded as `material`. No `LEGAL_NOTICES` entry was added and
-  `CURRENT_CONSENT_VERSION` is unchanged: the owner decides on a notice before
-  the flag leaves `internal`.
+  is recorded as `material`. No `LEGAL_NOTICES` entry was added, because
+  nobody can use the feature yet. An entry is needed before the flag leaves
+  `internal` (a condition of BES-503); the owner decides on its date and form.
+  `CURRENT_CONSENT_VERSION` is unchanged.
 - **Records.** Art. 30 row 5a, DPIA 3.20 with its risk rows and residual item,
   breach runbook 2.2.
 

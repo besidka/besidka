@@ -11,14 +11,14 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '60ce1ae3aa34d12399ee8d9b7393adaf7db6a4534eb28aa23dd54d96ddc2fd5b',
+    hash: '5559916214f558451e3f76116b7a716c565eb70dd50e37df0dd10d994d970750',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
     note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): new section Deep '
       + 'research with your search key and its lines in the legal basis, '
       + 'screening, recipient, transfer and retention parts. Judged MATERIAL '
       + '(a new purpose). The feature is behind an internal flag, and no '
-      + 'notice was added: the owner decides on one before the release. '
+      + 'notice was added yet: one is needed before the release. '
       + 'SKILL DELETE WITHOUT AN ANTHROPIC KEY (BES-445, 2026-12-24): under '
       + 'Running a skill\'s scripts, a skill is deleted also when its copy at '
       + 'Anthropic cannot be deleted; the copy then stays there and Besidka '
@@ -202,13 +202,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: 'fba212dde55efc46be91bc0471a3676cdda85b98985ac350711fb9202e18b491',
+    hash: '682df808e00c8a85c442d491be660f32a157411ecdf2711281feda494a75996f',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
     note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
       + 'the user\'s keys, no research on private persons without a lawful '
       + 'reason, the search provider\'s own rules for its results. Judged '
-      + 'MATERIAL. No notice was added: the owner decides on one before the '
+      + 'MATERIAL. No notice was added yet: one is needed before the '
       + 'release. '
       + 'Voice input (BES-23, 2026-12-14): clarifications only, judged '
       + 'minor: the provider bills it on the user\'s key, transcripts can be '
