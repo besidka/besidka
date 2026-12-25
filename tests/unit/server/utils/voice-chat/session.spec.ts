@@ -135,7 +135,7 @@ describe('createOpenAiLiveSession', () => {
       ],
     })
     expect(body.session.client.data_channel.allowed_client_events)
-      .not.toContain('session.instructions.append')
+      .toContain('session.instructions.append')
     expect(body.transport).toEqual({ type: 'webrtc', sdp: 'v=0\r\noffer' })
   })
 
