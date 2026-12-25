@@ -4,7 +4,11 @@ export type ResearchEngine = 'provider' | 'custom'
 
 export type ResearchPreset = 'quick' | 'standard' | 'max'
 
-export type ResearchSearchProvider = 'brave' | 'exa'
+/** The search providers that run on a key of the user. */
+export type ResearchKeySearchProvider = 'brave' | 'exa'
+
+/** `native` is the web search that the provider of the model runs itself. */
+export type ResearchSearchProvider = ResearchKeySearchProvider | 'native'
 
 export type ResearchPhase
   = | 'planning'
@@ -13,7 +17,7 @@ export type ResearchPhase
 
 export interface ResearchBudgetCaps {
   searchCalls: number
-  /** Always 0 with Brave, which has no page reads. */
+  /** Always 0 without Exa: only Exa can read a whole page. */
   pageReads: number
   sources: number
   segments: number
@@ -76,7 +80,7 @@ export interface ResearchProgress extends ResearchStepUsage {
 
 export interface ResearchSettings {
   preset: ResearchPreset
-  /** `null` picks Exa when the user has its key, else Brave. */
+  /** `null` picks Exa, then Brave, then the search of the model. */
   searchProvider: ResearchSearchProvider | null
 }
 
@@ -90,7 +94,7 @@ export interface ResearchModelSelection {
 export interface CustomResearchStartOptions {
   gateway?: GatewayId
   preset: ResearchPreset
-  /** `null` picks Exa when the user has its key, else Brave. */
+  /** `null` picks Exa, then Brave, then the search of the model. */
   searchProvider: ResearchSearchProvider | null
   /** `null` only when the price of the run is unknown. */
   costCapUsd: number | null

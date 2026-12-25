@@ -1,5 +1,6 @@
 ---
 title: How to get an xAI (Grok) API key
+shortTitle: Grok
 description: Create an xAI API key for Grok and add it to Besidka. Prepaid credits, billed to you directly.
 provider: xai
 keyUrl: https://console.x.ai/team/default/api-keys?create=api-key

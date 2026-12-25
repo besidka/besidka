@@ -505,9 +505,25 @@ export function getChatTotalCost(
   return sumMessageCosts(messages, messages.length - 1)
 }
 
+/**
+ * Adds what the two-way voice calls of a chat cost to the cost of its
+ * messages. A call is billed by time, so its cost is always an estimate.
+ */
+export function addVoiceChatCost(
+  cost: DisplayCost | undefined | null,
+  voiceChatCost: number,
+): DisplayCost | undefined {
+  if (voiceChatCost <= 0) {
+    return cost ?? undefined
+  }
+
+  return { amount: (cost?.amount ?? 0) + voiceChatCost, isEstimated: true }
+}
+
 export function resolveMessageMenuInfo(
   messages: MenuMessage[],
   selectedMessageId: string | null,
+  voiceChatCost: number = 0,
 ): MessageMenuInfo | null {
   if (!selectedMessageId) {
     return null
@@ -526,7 +542,10 @@ export function resolveMessageMenuInfo(
   const metadata = getMessageMetadata(message)
   const cost = getPerMessageCost(messages, messageIndex)
   const costToMessage = sumMessageCosts(messages, messageIndex)
-  const chatTotalCost = sumMessageCosts(messages, messages.length - 1)
+  const chatTotalCost = addVoiceChatCost(
+    sumMessageCosts(messages, messages.length - 1),
+    voiceChatCost,
+  )
 
   if (message.role === 'assistant') {
     const usage = metadata.usage

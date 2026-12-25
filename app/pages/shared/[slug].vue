@@ -252,6 +252,7 @@
               :components="messageComponents"
               :parser-options="getParserOptions(m.role)"
               class="chat-markdown js-message-text"
+              :class="{ 'research-report': hasResearchMetaPart(m) }"
               :unwrap="getUnwrap(m.role)"
             />
           </div>

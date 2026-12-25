@@ -82,12 +82,21 @@ export function revealAddresses(prose: string): string {
     .replace(/(?<=\S)\\(?=[:/.]\S)/g, '')
 }
 
+/** A `<br>` with the spaces after it, and what ends its line or cell. */
+const LINE_BREAK_TAG = /\\?<br[ \t]{0,9}\/?>[ \t]{0,9}(?=(\n|\||$)?)/gi
+
+function toLineBreakText(_tag: string, end: string | undefined): string {
+  return end === undefined ? ' · ' : ' '
+}
+
 /**
  * Turns off all Markdown that can carry an address. What stays is text,
- * headings, lists, tables and emphasis.
+ * headings, lists, tables and emphasis. HTML shows as text, so a line break
+ * tag, which models write in table cells, becomes a separator.
  */
 export function disableMarkdownLinks(prose: string): string {
   return joinBackslashes(prose)
+    .replace(LINE_BREAK_TAG, toLineBreakText)
     .replace(/\](?=[(:{])/g, ']\\')
     .replace(/\\?\[(?![^[\]]*\])/g, '\\[')
     .replace(/\\?\{/g, '\\{')

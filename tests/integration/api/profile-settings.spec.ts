@@ -30,6 +30,7 @@ interface SettingsRecord {
   dismissedLegalNoticeIds: string[] | null
   voiceInput: Record<string, unknown> | null
   voiceChat: Record<string, unknown> | null
+  research: Record<string, unknown> | null
 }
 
 type SettingsValues = Partial<Omit<SettingsRecord, 'id'>>
@@ -60,6 +61,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   dismissedLegalNoticeIds: null,
   voiceInput: null,
   voiceChat: null,
+  research: null,
 }
 
 const imageUploadDefaults = {
@@ -94,6 +96,10 @@ const memoryDefaults = {
     presentation: 'feminine',
     voices: {},
     noticeAckProviders: [],
+  },
+  research: {
+    preset: 'standard',
+    searchProvider: null,
   },
 }
 
@@ -608,6 +614,25 @@ describe('profile settings API', () => {
       defaultReasoningLevel: null,
       ...memoryDefaults,
     })
+  })
+
+  it('saves the deep research choices and rejects unknown ones', async () => {
+    const getHandler = await getSettingsHandler()
+    const patchHandler = await patchSettingsHandler()
+    const dbMock = createDbMock()
+    const research = { preset: 'quick', searchProvider: 'brave' }
+
+    vi.stubGlobal('useDb', () => dbMock.db)
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: { id: '1' },
+    }))
+
+    await expect(patchHandler({ body: { research } } as any))
+      .resolves.toEqual({ research })
+    await expect(getHandler({} as any)).resolves.toMatchObject({ research })
+    await expect(patchHandler({
+      body: { research: { preset: 'endless', searchProvider: null } },
+    } as any)).rejects.toMatchObject({ statusCode: 400 })
   })
 
   it('saves and returns sidebarPinned', async () => {

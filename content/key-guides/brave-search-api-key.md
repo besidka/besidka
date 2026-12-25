@@ -1,5 +1,6 @@
 ---
 title: How to get a Brave Search API key
+shortTitle: Brave Search
 description: Create a Brave Search API key and add it to Besidka for web search in chat. $5 of free credit every month.
 provider: brave
 keyUrl: https://api-dashboard.search.brave.com/app/keys

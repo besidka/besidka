@@ -206,6 +206,7 @@ const featureList = [
   }),
   internalFeature({
     key: 'research.export',
+    available: true,
     title: 'Research export',
     description: 'Export a research report as a file.',
   }),

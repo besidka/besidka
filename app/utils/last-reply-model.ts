@@ -12,6 +12,7 @@ const GATEWAY_DEEP_RESEARCH_PATTERN: RegExp = /deep-research/i
 interface SavedMessage {
   role: string
   usage?: MessageUsage | null
+  voiceCallId?: string | null
 }
 
 function toModelSelection(
@@ -64,11 +65,23 @@ function toModelSelection(
  * model without one, for a model that left the catalog, and for a deep
  * research model: a follow-up question must not start a paid research because
  * the chat holds a report.
+ *
+ * What the voice of a call answered itself is skipped with its question: such
+ * a reply carries the call and no chat model wrote it.
  */
 export function getLastReplyModelSelection(
   messages: ReadonlyArray<SavedMessage>,
 ): ModelSelection | null {
-  const lastMessage = messages.at(-1)
+  let lastIndex = messages.length - 1
+
+  while (
+    messages[lastIndex]?.role === 'assistant'
+    && messages[lastIndex]?.voiceCallId
+  ) {
+    lastIndex -= 2
+  }
+
+  const lastMessage = messages[lastIndex]
 
   if (lastMessage?.role !== 'assistant') {
     return null

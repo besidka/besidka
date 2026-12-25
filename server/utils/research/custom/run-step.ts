@@ -17,6 +17,9 @@ import type {
 } from '~~/server/utils/research/custom/evidence'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type {
+  ResearchNativeSearch,
+} from '~~/server/utils/research/custom/native-search'
+import type {
   ResearchSearchClient,
 } from '~~/server/utils/research/custom/search-provider'
 import { createError } from 'evlog'
@@ -75,7 +78,7 @@ export interface RunResearchStepInput {
   evidence: ResearchEvidenceStore
   /** Built only after the claim, so a repeated step reads no key. */
   getModel: () => Promise<ResearchModel>
-  getSearchClient: () => Promise<ResearchSearchClient>
+  getSearchClient: () => Promise<ResearchSearchClient | ResearchNativeSearch>
   /** Whether the run may start one more round. */
   isAllowed?: () => Promise<boolean>
   finish: (

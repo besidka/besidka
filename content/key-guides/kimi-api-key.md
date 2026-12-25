@@ -1,5 +1,6 @@
 ---
 title: How to get a Kimi (Moonshot AI) API key
+shortTitle: Kimi
 description: Create a Kimi API key on the Moonshot AI platform and add it to Besidka. Prepaid recharge from $1.
 provider: moonshotai
 keyUrl: https://platform.kimi.ai/console/api-keys

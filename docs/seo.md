@@ -674,6 +674,12 @@ explainers above:
   [Deliberate non-actions](#deliberate-non-actions)).
 - **Footer.** `LandingFooter.vue` generates the key-guide links from the
   `keyGuides` collection, so a new guide appears there without a code change.
+  The link shows the guide's `shortTitle` ("Claude"), and a visually hidden
+  "API key" keeps the full anchor text. Guide-only subjects go to the "Guides"
+  group, the rest to "API keys". Below `md` both groups are closed `<details>`
+  sections, from `md` they are columns: each layout has its own copy of the
+  links in the HTML, so crawlers see every guide on every page. The legal links
+  and Cookie settings stay outside the sections, always visible (BES-715).
   The home page links `/guides/gemini-api-key` from the hero (a "How to get
   the key" text link, the optional `hero.guideLink` frontmatter field), the
   "Can I start for free?" FAQ answer and the subscriptions answer, and `/byok`

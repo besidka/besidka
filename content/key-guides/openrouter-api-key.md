@@ -1,5 +1,6 @@
 ---
 title: How to get an OpenRouter API key
+shortTitle: OpenRouter
 description: Create an OpenRouter API key and add it to Besidka. One key and one balance for models from many providers.
 provider: openrouter
 keyUrl: https://openrouter.ai/settings/keys

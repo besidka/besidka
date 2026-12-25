@@ -695,9 +695,11 @@ plain-text `report` whose rows are at most 40 characters, so the block fits a
   (`getPerMessageCost`, `getPerMessageSearchCost` and `getChatTotalCost`,
   exported from `shared/utils/message-metadata.ts`) over the same newest
   1,000 messages; a longer chat says "(newest)". "~" marks a total with a
-  search or research estimate, and every report says the provider's bill is
+  search, research or voice chat estimate, and every report says the provider's bill is
   authoritative. API time, wall time and code changes are not stored, so
-  they are not shown.
+  they are not shown. The voice chats of the chat (`voice_calls`) are listed
+  by voice model with calls, time and cost, and are in the total of both
+  (`addVoiceChatCost`).
 - **`get_usage_stats`** (`server/utils/usage/usage-stats.ts`): `period` `7d`,
   `30d` (default) or `all`; a period is whole UTC days ending today. One
   grouped statement over the user's messages (`messages JOIN chats` on
@@ -722,7 +724,7 @@ plain-text `report` whose rows are at most 40 characters, so the block fits a
   before its chat is a copy and is left out (`m.created_at >= c.created_at`,
   the same rule memory extraction uses); a copy made within the same second
   as the original would still count twice. Results are cached in KV
-  (`usage-stats:<userId>:<period>`, 15 minutes, an hour for `all`, with an
+  (`usage-stats-v2:<userId>:<period>`, 15 minutes, an hour for `all`, with an
   "As of" line); a cache miss is limited to 20 runs per 10 minutes per user
   (`usage-stats-runs`, failing closed with a 429). Duration, grouped rows and
   D1 `rows_read` are logged under `attributes.usageStats`. No new index or

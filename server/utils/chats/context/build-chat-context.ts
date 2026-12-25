@@ -10,6 +10,7 @@ import type {
   ChatContextArtifact,
   ChatContextConnector,
   ChatContextMessage,
+  ChatContextResearchExports,
   ChatContextScope,
   ChatContextSection,
   ChatContextVisibility,
@@ -31,6 +32,7 @@ export interface ChatContextItems {
 export const MCP_CONTEXT_FILES_LIMIT = 20
 
 const NO_ARTIFACTS: ReadonlyMap<string, ChatContextArtifact> = new Map()
+const NO_EXPORTS: ReadonlyMap<string, ChatContextResearchExports> = new Map()
 
 export { CHAT_CONTEXT_MAX_ITEMS_PER_GROUP }
 
@@ -91,6 +93,7 @@ export function buildChatContext(
     sections?: readonly ChatContextSection[]
     truncated?: boolean
     artifacts?: ReadonlyMap<string, ChatContextArtifact>
+    researchExports?: ReadonlyMap<string, ChatContextResearchExports>
     connectors?: ReadonlyMap<string, ChatContextConnector> | null
   },
 ): ChatContextItems {
@@ -102,6 +105,7 @@ export function buildChatContext(
   const { groups, accumulator } = createAccumulator()
   const scope: ChatContextScope = {
     artifacts: options.artifacts ?? NO_ARTIFACTS,
+    researchExports: options.researchExports ?? NO_EXPORTS,
     connectors: options.connectors ?? null,
   }
 

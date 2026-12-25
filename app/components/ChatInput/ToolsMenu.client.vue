@@ -198,6 +198,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ResearchPreset } from '#shared/types/research-custom.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import type {
@@ -221,6 +222,8 @@ const emit = defineEmits<{
   'toggle-auto-web-search': [isOn: boolean]
   'toggle-image-generation': []
   'toggle-code-execution': [isOn: boolean]
+  'toggle-deep-research': [isOn: boolean]
+  'select-research-preset': [preset: ResearchPreset]
   'select-reasoning-level': [level: ReasoningLevel]
   'save-default-reasoning-level': [level: ReasoningLevel]
   'open-project-picker': []
@@ -340,6 +343,12 @@ const contentListeners = {
   },
   'onToggleCodeExecution': (isOn: boolean) => {
     emit('toggle-code-execution', isOn)
+  },
+  'onToggleDeepResearch': (isOn: boolean) => {
+    emit('toggle-deep-research', isOn)
+  },
+  'onSelectResearchPreset': (preset: ResearchPreset) => {
+    emit('select-research-preset', preset)
   },
   'onSelectReasoningLevel': (level: ReasoningLevel) => {
     emit('select-reasoning-level', level)

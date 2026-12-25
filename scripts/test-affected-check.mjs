@@ -3305,8 +3305,35 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/run-parts.spec.ts',
     'tests/unit/utils/research/custom/run-step.spec.ts',
     'tests/unit/utils/research/custom/search-provider.spec.ts',
+    'tests/unit/utils/research/custom/segment-native.spec.ts',
     'tests/unit/utils/research/custom/segment.spec.ts',
     'tests/integration/api/research-custom.spec.ts',
+  ]
+
+  const researchExportTests = [
+    'tests/integration/api/chats-research-export.spec.ts',
+    'tests/unit/components/Chat/ResearchExport.spec.ts',
+    'tests/unit/utils/research/export/report-content.spec.ts',
+  ]
+  const researchInterfaceTests = [
+    'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
+    'tests/unit/components/Chat/DeepResearchMeta.spec.ts',
+    'tests/unit/components/Chat/DeepResearchPending.spec.ts',
+    'tests/unit/components/Chat/DeepResearchSetup.spec.ts',
+    'tests/unit/components/Chat/DeepResearchStart.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/unit/components/ChatInput/ToolsMenu/DeepResearchSection.spec.ts',
+    'tests/unit/composables/chat-research.spec.ts',
+    'tests/unit/composables/composer-deep-research.spec.ts',
+    'tests/unit/composables/custom-research-setup.spec.ts',
+    'tests/unit/pages/chats-new.spec.ts',
+    'tests/unit/utils/chat-input-tiles.spec.ts',
+    'tests/unit/utils/deep-research.spec.ts',
+    'tests/unit/utils/models-picker.spec.ts',
+    'tests/unit/utils/research-custom.spec.ts',
+    'tests/integration/api/chats-detail.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
+    'tests/e2e/chat/custom-research.spec.ts',
   ]
 
   const deepResearchTests = [
@@ -3359,12 +3386,23 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/ai/chat-instructions.spec.ts',
     'tests/integration/api/chats-project-instructions.spec.ts',
     'tests/integration/api/profile-settings.spec.ts',
+    'tests/unit/server/utils/usage/chat-cost.spec.ts',
+    'tests/unit/server/utils/usage/usage-stats.spec.ts',
   ]
   const voiceChatClientTests = [
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
+    'tests/unit/utils/voice-chat/reply.spec.ts',
     'tests/unit/utils/voice-chat/speech-text.spec.ts',
+  ]
+  const voiceChatScreenTests = [
+    'tests/unit/composables/voice-call.spec.ts',
+    'tests/unit/pages/chats-new.spec.ts',
+    'tests/unit/pages/chats/[slug].spec.ts',
+    'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
+    'tests/unit/components/ChatInput/VoiceCall/Notice.spec.ts',
+    'tests/e2e/chat/voice-call.spec.ts',
   ]
   const voiceInputClientTests = [
     'tests/unit/utils/voice-input/vad.spec.ts',
@@ -5023,6 +5061,16 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/prose\/(PreStream|CodeStream)\.vue|app\/composables\/(md-syntax-highlighter|code-stream)\.ts|app\/utils\/code-highlight\.ts|scripts\/shiki-token-parity\.mjs|server\/utils\/chats\/test\/code-fixture\.ts|server\/api\/v1\/chats\/test\/index\.(get|post)\.ts)$/,
       tests: codeHighlightingTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/Chat\/DeepResearch.*\.vue|app\/components\/ChatInput\/ToolsMenu\/DeepResearchSection\.vue|app\/composables\/(chat-research|composer-deep-research|custom-research-setup)\.ts|app\/utils\/(chat-input-tiles|deep-research|models-picker)\.ts|app\/pages\/chats\/(new|\[slug\])\.vue|shared\/utils\/research-custom\.ts)$/,
+      tests: researchInterfaceTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
+      tests: researchExportTests,
     },
     {
       pattern:
@@ -6913,7 +6961,18 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern: /^(app\/utils\/voice-chat\/[a-z-]+\.ts|tests\/fixtures\/voice-chat\/.+\.json)$/,
-      tests: voiceChatClientTests,
+      tests: [...voiceChatClientTests, ...voiceChatScreenTests],
+    },
+    {
+      pattern: /^(app\/composables\/(voice-call|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      tests: voiceChatScreenTests,
+    },
+    {
+      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      tests: [
+        'tests/unit/components/Settings/VoiceChat.spec.ts',
+        'tests/unit/utils/voice-chat/samples.spec.ts',
+      ],
     },
     {
       pattern: /^app\/composables\/voice-input-keys\.ts$/,

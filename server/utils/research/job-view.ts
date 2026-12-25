@@ -16,6 +16,7 @@ export function toResearchJobView(
     startedAt: job.startedAt ? job.startedAt.getTime() : null,
     error: job.error,
     resultMessageId: job.resultMessageId,
+    userMessageId: job.userMessageId,
     answers: job.answers ?? null,
     ...(custom ? { custom } : {}),
   }

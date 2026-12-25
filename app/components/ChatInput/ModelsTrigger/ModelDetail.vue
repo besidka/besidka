@@ -243,6 +243,8 @@ const priceTip = computed<string | undefined>(() => {
   return getModelPriceTip(props.model)
 })
 
+const customResearchFeature = useFeature('research.custom')
+
 const capabilities = computed<CapabilityBadge[]>(() => {
   const { model } = props
   const badges: CapabilityBadge[] = []
@@ -283,7 +285,7 @@ const capabilities = computed<CapabilityBadge[]>(() => {
     })
   }
 
-  if (model.research) {
+  if (supportsDeepResearch(model, customResearchFeature.value.active)) {
     badges.push({
       label: 'Deep research',
       icon: 'lucide:telescope',

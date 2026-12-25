@@ -378,6 +378,51 @@ describe('public shared chat view API', () => {
     expect(response.messages[0]).toHaveProperty('usage', usage)
   })
 
+  it('never gives away what a research run used and cost', async () => {
+    const handler = await getHandler()
+    const usage: MessageUsage = {
+      model: 'gpt-5.4',
+      provider: 'openai',
+      inputTokens: 10,
+      outputTokens: 20,
+      totalTokens: 30,
+      searchCost: 0.0987,
+    }
+    const { db } = createDb({
+      shares: [createShareFixture({ slug: 'research' })],
+      chat: {
+        title: 'Chat title',
+        user: { name: 'Owner', image: null },
+        messages: [
+          createMessageFixture({
+            parts: [
+              { type: 'text', text: '# Report' },
+              {
+                type: 'data-research',
+                data: {
+                  provider: 'openai',
+                  level: 'quick',
+                  modelId: 'gpt-5.4',
+                },
+              },
+            ],
+            usage,
+          }),
+          createMessageFixture({ id: 'message-2', usage }),
+        ],
+      },
+    })
+
+    vi.stubGlobal('useDb', () => db)
+
+    const response = await handler({
+      params: { slug: 'research' },
+    } as never)
+
+    expect(response.messages[0]?.usage).toBeUndefined()
+    expect(response.messages[1]).toHaveProperty('usage', usage)
+  })
+
   it('exposes used tools only when message metadata is enabled', async () => {
     const handler = await getHandler()
     const createChat = () => ({

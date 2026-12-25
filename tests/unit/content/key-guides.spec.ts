@@ -36,6 +36,7 @@ function validVideo(overrides: Record<string, unknown> = {}) {
 function validGuide(): Record<string, unknown> {
   return {
     provider: 'google',
+    shortTitle: 'Gemini',
     description: 'Create a Gemini API key',
     updatedAt: '2026-10-20',
     keyUrl: 'https://aistudio.google.com/apikey',
@@ -50,6 +51,19 @@ function validGuide(): Record<string, unknown> {
 describe('content/key-guides', () => {
   it('has at least one guide', () => {
     expect(guideFiles.length).toBeGreaterThan(0)
+  })
+
+  it('has a unique short title without "API key" for the footer', async () => {
+    const shortTitles = await Promise.all(guideFiles.map(async (fileName) => {
+      return (await readFrontmatter(fileName)).shortTitle
+    }))
+
+    expect(new Set(shortTitles).size).toBe(guideFiles.length)
+
+    for (const shortTitle of shortTitles) {
+      expect(shortTitle).toEqual(expect.any(String))
+      expect(shortTitle).not.toMatch(/api key/i)
+    }
   })
 
   it('has at most one guide per provider', async () => {

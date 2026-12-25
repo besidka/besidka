@@ -1,5 +1,6 @@
 ---
 title: How to get an Exa API key
+shortTitle: Exa
 description: Create an Exa API key and add it to Besidka for web search in chat. Free tier needs no card.
 provider: exa
 keyUrl: https://dashboard.exa.ai/api-keys

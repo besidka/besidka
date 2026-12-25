@@ -221,9 +221,9 @@
       </div>
     </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard
-      v-if="isVoiceInputActive"
+      v-if="isVoiceInputActive || isVoiceChatActive"
       id="voice-input"
-      heading="Voice input"
+      :heading="isVoiceChatActive ? 'Voice' : 'Voice input'"
       class="scroll-mt-20"
     >
       <template #icon>
@@ -240,11 +240,21 @@
         class="skeleton skeleton--default h-32 w-full rounded-box"
         data-testid="preferences-voice-input-skeleton"
       />
-      <SettingsVoiceInput
+      <div
         v-else
-        variant="page"
-        data-testid="preferences-voice-input"
-      />
+        class="grid gap-5"
+      >
+        <SettingsVoiceInput
+          v-if="isVoiceInputActive"
+          variant="page"
+          data-testid="preferences-voice-input"
+        />
+        <SettingsVoiceChat
+          v-if="isVoiceChatActive"
+          variant="page"
+          data-testid="preferences-voice-chat"
+        />
+      </div>
     </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard heading="Sidebar">
       <template #icon>
@@ -302,6 +312,7 @@
 <script setup lang="ts">
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
+import { VOICE_CHAT_FEATURE_KEY } from '#shared/utils/voice-chat'
 
 interface LevelOption {
   value: ReasoningLevel
@@ -347,6 +358,10 @@ const voiceInputFeature = useFeature(VOICE_INPUT_FEATURE_KEY)
 
 const isVoiceInputActive = computed<boolean>(() => {
   return voiceInputFeature.value.active
+})
+const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
+const isVoiceChatActive = computed<boolean>(() => {
+  return voiceChatFeature.value.active
 })
 
 const {

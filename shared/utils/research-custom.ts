@@ -1,10 +1,15 @@
+import type { GatewayModel } from '#shared/types/gateways.d'
+import type { Model } from '#shared/types/providers.d'
 import type {
   ResearchBudgetCaps,
   ResearchCostEstimate,
+  ResearchKeySearchProvider,
   ResearchPreset,
   ResearchSearchProvider,
   ResearchSettings,
 } from '#shared/types/research-custom.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import { isDeepResearchModel } from '#shared/utils/research'
 
 const MINUTE_MS = 60_000
 
@@ -16,10 +21,18 @@ export const RESEARCH_PRESETS = [
 
 export const DEFAULT_RESEARCH_PRESET: ResearchPreset = 'standard'
 
-export const RESEARCH_SEARCH_PROVIDERS = [
+export const RESEARCH_KEY_SEARCH_PROVIDERS = [
   'exa',
   'brave',
+] as const satisfies readonly ResearchKeySearchProvider[]
+
+export const RESEARCH_SEARCH_PROVIDERS = [
+  ...RESEARCH_KEY_SEARCH_PROVIDERS,
+  'native',
 ] as const satisfies readonly ResearchSearchProvider[]
+
+/** Providers whose own web search the research engine can run and check. */
+const NATIVE_SEARCH_PROVIDER_IDS: readonly string[] = ['anthropic']
 
 export const RESEARCH_PRESET_CAPS: Record<
   ResearchPreset,
@@ -58,6 +71,42 @@ export const RESEARCH_MAX_COST_CAP_USD = 25
 const COST_CAP_STEP_USD = 0.05
 
 const ROUNDING_EPSILON = 1e-9
+
+/**
+ * A custom run needs a model that writes text and calls tools. The picker, the
+ * composer and the server ask here, so the icon never promises a model that
+ * the start then refuses.
+ */
+export function isCustomResearchModel(model: Model): boolean {
+  return model.toolCall
+    && model.modalities.output.includes('text')
+    && !model.imageGeneration
+    && !isDeepResearchModel(model)
+    && !isModelLegacy(model)
+}
+
+/** A gateway that does not report tool calling is treated as without it. */
+export function isCustomResearchGatewayModel(model: GatewayModel): boolean {
+  const outputs = model.modalities?.output
+  const writesText = outputs
+    ? outputs.includes('text')
+    : model.supportsImageGeneration !== true
+
+  return model.toolCall === true && writesText
+}
+
+/**
+ * Whether a run can use the web search of the model's own provider, so it
+ * needs no key of a search provider. A gateway model never can.
+ */
+export function hasNativeResearchSearch(
+  model: Model,
+  providerId: string | null | undefined,
+): boolean {
+  return !!providerId
+    && NATIVE_SEARCH_PROVIDER_IDS.includes(providerId)
+    && model.tools.includes('web_search')
+}
 
 export function isResearchPreset(value: unknown): value is ResearchPreset {
   return typeof value === 'string'
@@ -101,8 +150,9 @@ export function resolveResearchSettings(
 }
 
 /**
- * One run uses one search provider, because the terms of both forbid mixing
- * their results. Exa comes first: it can read whole pages.
+ * One run uses one search provider, because the terms of Exa and Brave forbid
+ * mixing their results. Exa comes first: it can read whole pages. The search
+ * of the model comes last: Besidka controls it the least.
  */
 export function resolveResearchSearchProvider(
   preferred: ResearchSearchProvider | null,

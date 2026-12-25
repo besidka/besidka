@@ -9,6 +9,7 @@ import {
 } from '#shared/utils/artifacts'
 import { CODE_EXECUTION_TOOL_NAME } from '#shared/utils/code-execution'
 import { getConnectorToolCall } from '#shared/utils/connectors-parts'
+import type { DocumentFormat } from '#shared/utils/documents'
 import {
   getDocumentFormatFromMediaType,
   isDataDocumentPart,
@@ -68,10 +69,18 @@ export interface ChatContextArtifact {
  * chat owner, not deleted, not taken down) to its row; connectors maps each
  * of the owner's connector slugs to its id and title, and is null while the
  * `connectors` flag is off, which keeps the connectors section empty.
+ * researchExports maps the id of a report message to the copies its owner
+ * made of it, which no message part names.
  */
 export interface ChatContextScope {
   artifacts: ReadonlyMap<string, ChatContextArtifact>
+  researchExports: ReadonlyMap<string, ChatContextResearchExports>
   connectors: ReadonlyMap<string, ChatContextConnector> | null
+}
+
+export interface ChatContextResearchExports {
+  artifacts: (Omit<ChatContextArtifact, 'latestVersion'> & { id: string })[]
+  documents: { id: string, title: string, format: DocumentFormat }[]
 }
 
 export interface ChatContextConnector {
@@ -360,6 +369,49 @@ const documentsSection: ChatContextSection = {
         meta: {
           documentId: part.data.documentId,
           documentFormat: part.data.format,
+        },
+      })
+    }
+  },
+}
+
+/**
+ * The copies of a report are made by the owner alone and are not part of the
+ * message, so a shared chat never lists them.
+ */
+const researchExportsSection: ChatContextSection = {
+  id: 'research-exports',
+  group: 'outputs',
+  visibility: 'private',
+  collect(message, accumulator, scope) {
+    const exports = scope.researchExports.get(message.id)
+
+    for (const artifact of exports?.artifacts ?? []) {
+      accumulator.add('outputs', {
+        id: `artifact:${artifact.id}`,
+        sectionId: 'artifacts',
+        kind: 'artifact',
+        title: toTitle(artifact.title) || 'Artifact',
+        messageId: message.id,
+        meta: {
+          artifactId: artifact.id,
+          artifactKind: artifact.kind,
+          version: artifact.version,
+          latestVersion: artifact.version,
+        },
+      })
+    }
+
+    for (const document of exports?.documents ?? []) {
+      accumulator.add('outputs', {
+        id: `document:${document.id}`,
+        sectionId: 'documents',
+        kind: 'document',
+        title: toTitle(document.title) || 'Document',
+        messageId: message.id,
+        meta: {
+          documentId: document.id,
+          documentFormat: document.format,
         },
       })
     }
@@ -849,6 +901,7 @@ export const CHAT_CONTEXT_SECTIONS: readonly ChatContextSection[] = [
   researchReportsSection,
   artifactsSection,
   documentsSection,
+  researchExportsSection,
   generatedFilesSection,
   googleFilesSection,
   attachedArtifactsSection,
