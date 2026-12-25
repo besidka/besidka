@@ -139,6 +139,10 @@ lowest level.
   limit, so the limit of each request grows with the level
   (`addReasoningRoom`: 1.5, 2 and 3 times). Otherwise a long reasoning could cut
   the report off. The cost cap still limits both together.
+- **A small balance at OpenRouter.** It holds back the price of the whole limit
+  before a request starts, and refuses with 402 when the balance is lower. Such a
+  request goes out once more without the room for the reasoning
+  (`fitToSmallBalance`).
 - **Models with a token budget.** Claude 4.5 and Gemini 2.5 take a number of
   tokens instead of a level, and the SDK derives it from the longest answer of
   the model. `limitResearchOutput` sets a smaller one that fits the request.
@@ -465,7 +469,19 @@ was not compared with the bills of the providers.
 | Claude Sonnet 5.6 | 60 of 60 | 12 | 1 min 34 s | $0.64 |
 | Claude Opus 5.6 | 60 of 60 | 12 | 1 min 53 s | $1.06 |
 
-- In them one search added 5,000 to 6,000 tokens to the context, and a part
-  read them again after each search. The estimate uses 7,000.
+- Runs with a reasoning level (BES-733), 60 sources, 2026-12-25, with the search
+  of the model:
+
+| Model | Reasoning | Output tokens | Time | Cost | Estimate |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | Low | 22,159 | 1 min 22 s | $0.15 | $0.10 to $0.17 |
+| Claude Haiku 5.5 | High | 66,525 | 3 min 36 s | $0.18 | $0.10 to $0.20 |
+| Claude Haiku 4.5 | High | 16,522 | 2 min 50 s | $0.32 | $0.36 to $0.90 |
+| Claude Sonnet 5.6 | High | 30,204 | 2 min 30 s | $0.86 | $0.65 to $1.69 |
+
+- No report was cut off, and no run came near its time limit. Haiku 4.5 takes a
+  token budget and used little of it, so it ended below its estimate.
+- In the runs of BES-714 one search added 5,000 to 6,000 tokens to the context,
+  and a part read them again after each search. The estimate uses 7,000.
 - Gemini 3.5 Flash Lite made only 7 searches and read no page, so its report is
   thinner than the others.

@@ -7,7 +7,10 @@ import type {
 import { streamText } from 'ai'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
-import { limitResearchOutput } from '~~/server/utils/research/custom/reasoning'
+import {
+  fitToSmallBalance,
+  limitResearchOutput,
+} from '~~/server/utils/research/custom/reasoning'
 import { waitOutRateLimits } from '~~/server/utils/research/custom/rate-limit'
 
 export interface ResearchGeneration {
@@ -53,6 +56,7 @@ export async function generateResearchText(
     thinkingBudgetProvider: model.thinkingBudgetProvider,
     providerOptions: model.providerOptions,
   })
+  const languageModel = fitToSmallBalance(model.model, model.reasoningLevel)
   const generation: ResearchGeneration = {
     text: '',
     finishReason: null,
@@ -68,7 +72,7 @@ export async function generateResearchText(
   try {
     const result = streamText({
       model: input.maxRateLimitWaitMs
-        ? waitOutRateLimits(model.model, {
+        ? waitOutRateLimits(languageModel, {
           maxWaitMs: input.maxRateLimitWaitMs,
           signal,
           onRefused: () => {
@@ -78,7 +82,7 @@ export async function generateResearchText(
             request.state = 'sent'
           },
         })
-        : model.model,
+        : languageModel,
       reasoning: model.reasoning,
       providerOptions: limits.providerOptions,
       instructions: input.instructions,

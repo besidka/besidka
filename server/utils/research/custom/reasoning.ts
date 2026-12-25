@@ -1,4 +1,7 @@
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
+import { APICallError } from '@ai-sdk/provider'
+import type { LanguageModel } from 'ai'
+import { wrapLanguageModel } from 'ai'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
   CustomResearchSelection,
@@ -49,6 +52,47 @@ export function addReasoningRoom(
   reasoningLevel: ReasoningLevel,
 ): number {
   return answerTokens * OUTPUT_FACTORS[reasoningLevel]
+}
+
+/**
+ * OpenRouter holds back the price of the whole limit before a request starts,
+ * so the room for the reasoning can cost more than a small balance has, while
+ * the answer needs far less. A request refused for that goes out once more
+ * without the extra room.
+ */
+export function fitToSmallBalance(
+  model: LanguageModel,
+  reasoningLevel: ReasoningLevel,
+): LanguageModel {
+  const factor = OUTPUT_FACTORS[reasoningLevel]
+
+  if (typeof model === 'string' || factor === 1) {
+    return model
+  }
+
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: 'v4',
+      wrapStream: async ({ doStream, model: wrapped, params }) => {
+        try {
+          return await doStream()
+        } catch (exception) {
+          const isRefusedForMoney = APICallError.isInstance(exception)
+            && exception.statusCode === 402
+
+          if (!isRefusedForMoney || !params.maxOutputTokens) {
+            throw exception
+          }
+
+          return await wrapped.doStream({
+            ...params,
+            maxOutputTokens: Math.ceil(params.maxOutputTokens / factor),
+          })
+        }
+      },
+    },
+  })
 }
 
 export interface ResearchOutputLimits {

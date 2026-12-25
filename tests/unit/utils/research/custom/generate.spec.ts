@@ -91,6 +91,78 @@ describe('a model request that is cut off', () => {
   })
 })
 
+describe('a model request that a small balance cannot cover', () => {
+  async function send(input: {
+    reasoningLevel: 'off' | 'high'
+    statusCode?: number
+    balanceTokens?: number
+  }) {
+    const { model } = createScriptedResearchModel(() => 'Answer')
+    const scripted = model.model as MockLanguageModelV4
+    const limits: Array<number | undefined> = []
+    const tracker = createResearchTracker({
+      job: createResearchJob(),
+      abort: vi.fn(),
+      save: async () => ({ isActive: true, stopRequested: false }),
+    })
+    const generation = await generateResearchText({
+      model: {
+        ...model,
+        reasoningLevel: input.reasoningLevel,
+        model: new MockLanguageModelV4({
+          doStream: async (options) => {
+            limits.push(options.maxOutputTokens)
+
+            if (options.maxOutputTokens! > (input.balanceTokens ?? 0)) {
+              throw new APICallError({
+                message: 'This request requires more credits.',
+                url: 'https://api.example',
+                requestBodyValues: {},
+                statusCode: input.statusCode ?? 402,
+                isRetryable: false,
+              })
+            }
+
+            return await scripted.doStream(options)
+          },
+        }),
+      },
+      instructions: 'Answer.',
+      prompt: 'Question',
+      maxOutputTokens: 3000,
+      maxRateLimitWaitMs: 1000,
+      tracker,
+      signal: new AbortController().signal,
+    })
+
+    return { ...generation, limits, usage: tracker.getProgress().usage }
+  }
+
+  it('goes out once more without the room for the reasoning', async () => {
+    const result = await send({ reasoningLevel: 'high', balanceTokens: 1500 })
+
+    expect(result.limits).toEqual([3000, 1000])
+    expect(result.text).toBe('Answer')
+    expect(result.error).toBeUndefined()
+    expect(result.usage.hasUnknownCost).toBe(false)
+  })
+
+  it('fails when even the answer costs too much', async () => {
+    const result = await send({ reasoningLevel: 'high' })
+
+    expect(result.limits).toEqual([3000, 1000])
+    expect(result.error).toMatchObject({ statusCode: 402 })
+  })
+
+  it('is not repeated without extra room or for another error', async () => {
+    const off = await send({ reasoningLevel: 'off' })
+    const refused = await send({ reasoningLevel: 'high', statusCode: 400 })
+
+    expect(off.limits).toEqual([3000])
+    expect(refused.limits).toEqual([3000])
+  })
+})
+
 describe('a model request that has to wait for its turn', () => {
   afterEach(() => {
     vi.useRealTimers()
