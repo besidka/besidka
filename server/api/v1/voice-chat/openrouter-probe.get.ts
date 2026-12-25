@@ -7,90 +7,45 @@ import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
  * no key and no text of a provider.
  */
 const HOST = 'https://openrouter.ai'
-const LIVE_PATH = '/api/alpha/realtime?model=openai/gpt-live-1.2'
-const START_TIMEOUT_MS = 12_000
+const MODELS = [
+  'x-ai/grok-voice',
+  'google/gemini-live-1',
+  'google/gemini-4-live',
+  'openai/gpt-live-1',
+  'openai/gpt-live-1.2',
+  'openai/gpt-realtime-2.1',
+  'meta/muse-realtime-voice-1.0',
+  'microsoft/azure-realtime',
+  'qwen/qwen-audio-3.1-realtime-flash',
+]
 
 type WorkerResponse = Response & {
   webSocket?: (WebSocket & { accept: () => void }) | null
 }
 
-async function readJson(path: string, apiKey: string) {
-  const response = await fetch(`${HOST}${path}`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  })
-
-  return {
-    status: response.status,
-    body: await response.json().catch(() => null) as any,
-  }
-}
-
-async function openLive(headers: Record<string, string>) {
+async function openLive(model: string, apiKey: string) {
   const startedAt = Date.now()
-  const response = await fetch(`${HOST}${LIVE_PATH}`, {
-    headers: { Upgrade: 'websocket', ...headers },
+  const response = await fetch(`${HOST}/api/alpha/realtime?model=${model}`, {
+    headers: { Upgrade: 'websocket', Authorization: `Bearer ${apiKey}` },
   }) as WorkerResponse
   const openedMs = Date.now() - startedAt
-  const socket = response.webSocket
 
-  if (!socket) {
-    const body = await response.json().catch(() => null) as any
+  if (response.webSocket) {
+    response.webSocket.accept()
+    response.webSocket.close(1000)
 
-    return {
-      status: response.status,
-      openedMs,
-      code: body?.error?.metadata?.realtime_error_code ?? null,
-      message: String(body?.error?.message ?? '').slice(0, 200),
-    }
+    return { model, status: response.status, openedMs }
   }
 
-  const events: { type: string, ms: number, code?: string }[] = []
+  const body = await response.json().catch(() => null) as any
 
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, START_TIMEOUT_MS)
-
-    socket.addEventListener('message', (message) => {
-      const event = JSON.parse(String(message.data))
-
-      events.push({
-        type: event.type,
-        ms: Date.now() - startedAt,
-        code: event.error?.code,
-      })
-
-      if (event.type === 'session.started' || event.type === 'error') {
-        clearTimeout(timer)
-        resolve()
-      }
-    })
-    socket.addEventListener('close', (close) => {
-      events.push({
-        type: `closed ${close.code} ${close.reason}`,
-        ms: Date.now() - startedAt,
-      })
-      clearTimeout(timer)
-      resolve()
-    })
-    socket.accept()
-    socket.send(JSON.stringify({
-      type: 'session.start',
-      session: {
-        model: 'gpt-live-1.2',
-        instructions: 'You are a test.',
-        audio: {
-          format: { type: 'audio/pcm', rate: 24_000 },
-          output: { voice: 'gleam' },
-        },
-        delegation: { type: 'client' },
-        store: false,
-      },
-    }))
-  })
-
-  socket.send(JSON.stringify({ type: 'session.close' }))
-  socket.close(1000)
-
-  return { status: response.status, openedMs, events }
+  return {
+    model,
+    status: response.status,
+    openedMs,
+    code: body?.error?.metadata?.realtime_error_code ?? null,
+    message: String(body?.error?.message ?? '').slice(0, 200),
+  }
 }
 
 export default defineEventHandler(async (event) => {
@@ -100,36 +55,15 @@ export default defineEventHandler(async (event) => {
   })
 
   if (!saved) {
-    return { key: null }
+    return []
   }
 
   const apiKey = await useDecryptText(saved.apiKey)
-  const [key, credits, models] = await Promise.all([
-    readJson('/api/v1/key', apiKey),
-    readJson('/api/v1/credits', apiKey),
-    readJson('/api/alpha/realtime/models', apiKey),
-  ])
+  const results = []
 
-  return {
-    key: {
-      status: key.status,
-      limit: key.body?.data?.limit,
-      limitRemaining: key.body?.data?.limit_remaining,
-      freeTier: key.body?.data?.is_free_tier,
-      management: key.body?.data?.is_management_key,
-    },
-    credits: { status: credits.status, data: credits.body?.data },
-    models: {
-      status: models.status,
-      ids: models.body?.data?.map?.((model: any) => model.id ?? model.slug),
-      liveModel: models.body?.data?.find?.((model: any) => {
-        return String(model.id ?? model.slug).includes('gpt-live-1.2')
-      }) ?? null,
-      error: models.body?.error?.message,
-    },
-    byHeader: await openLive({ Authorization: `Bearer ${apiKey}` }),
-    bySubprotocol: await openLive({
-      'Sec-WebSocket-Protocol': `realtime, openai-insecure-api-key.${apiKey}`,
-    }),
+  for (const model of MODELS) {
+    results.push(await openLive(model, apiKey))
   }
+
+  return results
 })
