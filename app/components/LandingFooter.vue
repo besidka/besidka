@@ -191,24 +191,53 @@
       </div>
 
       <div
-        class="pt-3.5 md:pt-2.5
-          flex flex-col md:flex-row items-center md:justify-center
+        class="pt-3.5 lg:pt-2.5 lg:pointer-coarse:pt-0
+          flex flex-col lg:flex-row items-center lg:items-baseline
           lg:justify-between gap-x-4 gap-y-1 text-xs text-base-content/70"
       >
         <p>© {{ year }} Besidka. MIT License.</p>
-        <p>
-          Made by
-          <NuxtLink
-            v-if="authorGithubProfile"
-            :to="authorGithubProfile"
-            class="link max-md:hitslop md:pointer-coarse:inline-block
-              md:pointer-coarse:min-h-12 md:pointer-coarse:content-center"
-            target="_blank"
+        <div class="flex flex-col items-center lg:items-end">
+          <p>
+            Made by
+            <NuxtLink
+              v-if="authorGithubProfile"
+              :to="authorGithubProfile"
+              class="link max-lg:hitslop max-lg:before:top-auto
+                max-lg:before:bottom-0 max-lg:before:translate-y-0
+                lg:pointer-coarse:inline-block lg:pointer-coarse:min-h-12
+                lg:pointer-coarse:content-end"
+              target="_blank"
+            >
+              Serhii Chernenko
+            </NuxtLink>
+            <template v-else>Serhii Chernenko</template>
+          </p>
+          <div
+            class="flex items-center mt-1 pointer-coarse:mt-0
+              pointer-coarse:-mb-2 lg:-me-1.75
+              lg:pointer-coarse:-me-4.25"
+            data-testid="landing-footer-author-socials"
           >
-            Serhii Chernenko
-          </NuxtLink>
-          <template v-else>Serhii Chernenko</template>
-        </p>
+            <a
+              v-for="social in authorSocials"
+              :key="social.target"
+              :href="social.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-ghost btn-xs btn-circle pointer-coarse:size-12
+                pointer-coarse:min-h-12"
+              :aria-label="social.label"
+              @click="track('footer_link_click', { target: social.target })"
+            >
+              <Icon
+                :name="social.icon"
+                size="14"
+                aria-hidden="true"
+              />
+              <span class="sr-only">(opens in new tab)</span>
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   </footer>
@@ -255,6 +284,39 @@ const socials = [
     href: 'https://www.linkedin.com/company/besidka',
     icon: 'streamline-logos:linkedin-logo-block',
     label: 'Besidka on LinkedIn',
+  },
+]
+
+const authorSocials = [
+  {
+    target: 'author-github',
+    href: 'https://github.com/serhii-chernenko',
+    icon: 'streamline-logos:github-logo-2-solid',
+    label: 'Serhii Chernenko on GitHub',
+  },
+  {
+    target: 'author-linkedin',
+    href: 'https://www.linkedin.com/in/serhiichernenko/',
+    icon: 'streamline-logos:linkedin-logo-block',
+    label: 'Serhii Chernenko on LinkedIn',
+  },
+  {
+    target: 'author-twitter',
+    href: 'https://x.com/serhiichernenko',
+    icon: 'streamline-logos:twitter-logo-1-solid',
+    label: 'Serhii Chernenko on X (formerly Twitter)',
+  },
+  {
+    target: 'author-instagram',
+    href: 'https://www.instagram.com/serhiichernenko.ua/',
+    icon: 'streamline-logos:instagram-logo-2-solid',
+    label: 'Serhii Chernenko on Instagram',
+  },
+  {
+    target: 'author-youtube',
+    href: 'https://www.youtube.com/@serhii.chernenko',
+    icon: 'streamline-logos:youtube-clip-logo-solid',
+    label: 'Serhii Chernenko on YouTube',
   },
 ]
 
