@@ -1591,6 +1591,8 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/stats.spec.ts',
     'tests/integration/server/landing-cache-refresh.spec.ts',
     'tests/integration/server/landing-stats.spec.ts',
+    'tests/integration/api/github-stars.spec.ts',
+    'tests/unit/server/utils/landing/github-stars.spec.ts',
   ]
 
   const utmAttributionTests = [
@@ -4282,6 +4284,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/components\/content\/Home.*\.vue$/,
       tests: landingTests,
+    },
+    {
+      pattern: /^server\/api\/v1\/github\/stars\/.*\.ts$/,
+      tests: ['tests/integration/api/github-stars.spec.ts'],
     },
     {
       pattern: /^server\/utils\/landing\/.*\.ts$/,
