@@ -17,6 +17,7 @@ import {
   settleCustomResearch,
   sweepResearchEvidence,
 } from '~~/server/utils/research/custom/settle'
+import { toResearchSourceKey } from '~~/server/utils/research/custom/urls'
 import {
   createMemoryExtractionTestDb,
   type MemoryExtractionTestDb,
@@ -326,6 +327,92 @@ describe('the life of a custom research job', () => {
     expect(storage.objects.size).toBe(0)
   })
 
+  async function seedLostRun(ageMinutes: number): Promise<string> {
+    const jobId = await seedJob({
+      startedAt: new Date(Date.now() - ageMinutes * 60_000),
+    })
+    const evidence = openResearchEvidence(jobId)
+
+    await evidence.writePlan({
+      title: 'Heat pumps',
+      parts: [{ title: 'Prices', questions: ['What does one cost?'] }],
+    })
+    await evidence.writeNotes('segment-1', {
+      title: 'Prices',
+      notes: '- They cost less [S1]',
+      sources: [{ id: 'S1', url: 'https://example.com/1', title: 'One' }],
+    })
+    await testDb.db.insert(schema.researchSteps).values([
+      { jobId, name: 'plan', status: 'done' },
+      { jobId, name: 'segment-1', status: 'done' },
+    ])
+
+    return jobId
+  }
+
+  async function settleLostRun(jobId: string) {
+    return await settleCustomResearch({
+      db: testDb.db,
+      row: await readJob(jobId),
+      vapid: VAPID,
+    })
+  }
+
+  it('keeps the notes of a lost run when the storage fails once', async () => {
+    const jobId = await seedLostRun(20)
+
+    vi.spyOn(storage.bucket, 'get').mockRejectedValueOnce(new Error('outage'))
+
+    expect(await settleLostRun(jobId)).toBe('still-running')
+    expect((await readJob(jobId)).status).toBe('running')
+    expect(storage.objects.size).toBe(2)
+
+    expect(await settleLostRun(jobId)).toBe('finalized')
+    expect(await readMessages()).toHaveLength(1)
+  })
+
+  it('gives up a lost run that cannot end for an hour', async () => {
+    const jobId = await seedLostRun(61)
+
+    vi.spyOn(storage.bucket, 'get').mockRejectedValue(new Error('outage'))
+
+    expect(await settleLostRun(jobId)).toBe('failed')
+    expect(await readJob(jobId)).toMatchObject({
+      status: 'failed',
+      error: { code: 'research-timeout' },
+    })
+  })
+
+  it('takes the report back when a cancel arrives in between', async () => {
+    const jobId = await seedJob()
+
+    await testDb.db.insert(schema.researchSteps).values([
+      { jobId, name: 'segment-1', status: 'done' },
+    ])
+
+    const findSteps = testDb.db.query.researchSteps.findMany
+      .bind(testDb.db.query.researchSteps)
+
+    vi.spyOn(testDb.db.query.researchSteps, 'findMany')
+      .mockImplementationOnce((async (query: never) => {
+        await testDb.db
+          .update(schema.researchJobs)
+          .set({ status: 'cancelled' })
+          .where(eq(schema.researchJobs.id, jobId))
+
+        return await findSteps(query)
+      }) as never)
+
+    await finish(jobId)
+
+    expect(await readMessages()).toEqual([])
+    expect(await readJob(jobId)).toMatchObject({
+      status: 'cancelled',
+      resultMessageId: null,
+    })
+    expect(sendPush).not.toHaveBeenCalled()
+  })
+
   it('fails an overdue run that has nothing to deliver', async () => {
     const jobId = await seedJob({
       startedAt: new Date(Date.now() - 20 * 60_000),
@@ -393,6 +480,15 @@ describe('the life of a custom research job', () => {
     ])
     expect(view.currentStep).toEqual(trace[4])
     expect(view.progress.segmentsDone).toBe(1)
+  })
+})
+
+describe('toResearchSourceKey', () => {
+  it('gives one key to one page with two spellings', () => {
+    expect(toResearchSourceKey('https://www.a.com/x%5Fy/%c3%a9/?q=1%2F2'))
+      .toBe('a.com/x_y/%C3%A9?q=1%2F2')
+    expect(toResearchSourceKey('http://a.com/x_y/é?q=1%2f2'))
+      .toBe('a.com/x_y/%C3%A9?q=1%2F2')
   })
 })
 

@@ -16,6 +16,9 @@ import {
   startCustomResearch,
 } from '~~/server/utils/research/custom/start'
 import { assertNoGoogleDataForResearch } from '~~/server/utils/research/custom/google-data'
+import {
+  assertNoActiveResearchJob,
+} from '~~/server/utils/research/job-claim'
 import { startResearchJobForChat } from '~~/server/utils/research/start'
 import {
   defineEventHandler,
@@ -190,6 +193,8 @@ export default defineEventHandler(async (event) => {
     userId,
     body.data.userMessage.parts as UIMessage['parts'],
   )
+
+  await assertNoActiveResearchJob(db, chat.id)
 
   const customRequest = body.data.custom && {
     db,

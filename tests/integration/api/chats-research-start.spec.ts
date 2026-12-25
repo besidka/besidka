@@ -93,6 +93,7 @@ function createDb(overrides: {
             messages: overrides.messages ?? [],
           })),
         },
+        researchJobs: { findFirst: vi.fn(async () => undefined) },
       },
       insert: vi.fn(() => ({ values: insertValues })),
       update: vi.fn(() => ({ set: updateSet })),

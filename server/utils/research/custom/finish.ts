@@ -33,7 +33,7 @@ import { clampResearchTrace } from '~~/server/utils/research/trace'
 
 type DbClient = ReturnType<typeof useDb>
 
-const { chats, researchJobs } = schema
+const { chats, messages, researchJobs } = schema
 
 export interface FinishCustomResearchInput {
   db: DbClient
@@ -188,6 +188,33 @@ export async function clearResearchEvidence(
   }
 }
 
+/** A cancel can arrive between the reservation and the end of the job. */
+async function deleteCanceledReport(
+  db: DbClient,
+  row: ResearchJobRow,
+  publicId: string,
+): Promise<void> {
+  const canceled = await db
+    .update(researchJobs)
+    .set({ resultMessageId: null })
+    .where(and(
+      eq(researchJobs.id, row.id),
+      eq(researchJobs.status, 'cancelled'),
+    ))
+    .returning({ id: researchJobs.id })
+
+  if (canceled.length === 0) {
+    return
+  }
+
+  await db
+    .delete(messages)
+    .where(and(
+      eq(messages.chatId, row.chatId),
+      eq(messages.publicId, publicId),
+    ))
+}
+
 async function postReport(
   input: FinishCustomResearchInput,
   report: ResearchReport,
@@ -232,6 +259,8 @@ async function postReport(
   })
 
   if (!isEnded) {
+    await deleteCanceledReport(db, row, publicId)
+
     return false
   }
 

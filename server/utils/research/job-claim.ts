@@ -41,6 +41,30 @@ function isActiveResearchJobConflict(exception: unknown): boolean {
   return Boolean(findUniqueViolation(exception)?.includes('research_jobs'))
 }
 
+function createActiveResearchJobError() {
+  return createError({
+    message: 'A research job is already running for this chat.',
+    status: 409,
+    why: 'Only one active research job is allowed per chat.',
+    fix: 'Wait for the current research to finish or cancel it first.',
+  })
+}
+
+/** Asked before the message is saved. The claim below still decides. */
+export async function assertNoActiveResearchJob(
+  db: DbClient,
+  chatId: string,
+): Promise<void> {
+  const activeJob = await db.query.researchJobs.findFirst({
+    where: { chatId, status: { in: ACTIVE_RESEARCH_JOB_STATUSES } },
+    columns: { id: true },
+  })
+
+  if (activeJob) {
+    throw createActiveResearchJobError()
+  }
+}
+
 /** The insert is the claim: a chat can have one active job. */
 export async function claimResearchJob(
   db: DbClient,
@@ -56,12 +80,7 @@ export async function claimResearchJob(
       .get()
   } catch (exception) {
     if (isActiveResearchJobConflict(exception)) {
-      throw createError({
-        message: 'A research job is already running for this chat.',
-        status: 409,
-        why: 'Only one active research job is allowed per chat.',
-        fix: 'Wait for the current research to finish or cancel it first.',
-      })
+      throw createActiveResearchJobError()
     }
 
     throw createError({

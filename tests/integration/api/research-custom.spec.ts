@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createEmptyResearchUsage } from '~~/server/utils/research/custom/budget'
 import * as schema from '~~/server/db/schema'
 import { createResearchStepToken } from '~~/server/utils/research/custom/token'
 import {
@@ -467,7 +468,11 @@ describe('custom research API', () => {
       await seedKeys()
       await callStart()
 
+      const messages = await readMessages()
+
       await expect(callStart()).rejects.toMatchObject({ status: 409 })
+      expect(messages).toHaveLength(1)
+      expect(await readMessages()).toEqual(messages)
       expect(mocks.createWorkflow).toHaveBeenCalledTimes(1)
     })
 
@@ -477,6 +482,43 @@ describe('custom research API', () => {
 
       await expect(callStart()).rejects.toMatchObject({ status: 403 })
       expect(await readMessages()).toEqual([])
+    })
+  })
+
+  describe('POST /api/v1/chats/:slug/research/cancel', () => {
+    it('keeps what the run spent before it was canceled', async () => {
+      const jobId = await seedJob()
+
+      await testDb.db.insert(schema.researchSteps).values({
+        jobId,
+        name: 'segment-1',
+        status: 'running',
+        sources: 20,
+        usage: {
+          ...createEmptyResearchUsage(),
+          searchCalls: 4,
+          tokenCostUsd: 0.01,
+          searchCostUsd: 0.04,
+        },
+      })
+
+      const handler = await load(import(
+        '~~/server/api/v1/chats/[slug]/research/cancel.post'
+      ))
+      const response = await handler({ params: { slug: chat.slug } })
+
+      expect(response.job.status).toBe('cancelled')
+      expect(await testDb.db.query.researchJobs.findFirst({
+        where: { id: jobId },
+      })).toMatchObject({
+        status: 'cancelled',
+        progress: {
+          sources: 20,
+          searchCalls: 4,
+          tokenCostUsd: 0.01,
+          searchCostUsd: 0.04,
+        },
+      })
     })
   })
 })

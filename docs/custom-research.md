@@ -145,12 +145,17 @@ while the run lasts. Afterwards only the report and its links stay.
 - **Statistics.** The message carries the usage of the whole run: tokens, their
   cost, the searches and their cost. The statistics page and the cost of the
   chat count it like any other reply. An unknown cost is marked as such, never 0.
+  A canceled or failed run has no message, so the statistics leave it out; what
+  it spent stays in `progress` on its job.
+- **Shared chats** show the model, the size and the duration of the run, never
+  its cost, tokens or searches (`share-public-parts.ts`).
 - **Turned off in the middle.** Before each new round `advance` asks whether the
   user still has the feature and the consent. If not, the run spends nothing
   more and delivers what it has.
 - **A lost Worker.** The sweep every 5 minutes, or an open chat page, ends a
   run 3 minutes after its last limit (`settleCustomResearch`). The user gets the
-  notes when there are any.
+  notes when there are any. After an error, such as a storage outage, it keeps
+  the notes and tries again until one hour after the start.
 - **Deleting a chat or the account** cancels its runs first. The sweep also
   deletes evidence older than two hours, for a step that wrote after the end.
 - **Without the Worker** (`pnpm run dev`, and any topic that starts with `mock:`

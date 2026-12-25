@@ -336,6 +336,7 @@ async function runClaimedStep(
 /**
  * Runs one step of an active job. The caller has already checked the token
  * and that the job is active. A step whose row exists spends nothing.
+ * `advance` works without a brief: the notes must reach the user even then.
  */
 export async function runResearchStep(
   input: RunResearchStepInput,
@@ -348,7 +349,10 @@ export async function runResearchStep(
       db,
       job,
       evidence,
-      writingReserveUsd: getWritingReserveUsd(job, await readBrief(evidence)),
+      writingReserveUsd: getWritingReserveUsd(
+        job,
+        await evidence.readBrief() ?? '',
+      ),
       now,
       isAllowed: input.isAllowed,
       finish: input.finish,

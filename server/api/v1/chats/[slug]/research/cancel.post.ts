@@ -4,6 +4,9 @@ import * as schema from '~~/server/db/schema'
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
 import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
+import {
+  readCustomResearchLiveView,
+} from '~~/server/utils/research/custom/live-view'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
@@ -107,8 +110,11 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const spent = isCustomResearchJob(job)
+    ? { progress: (await readCustomResearchLiveView(db, job)).progress }
+    : {}
   const updated = await db.update(schema.researchJobs)
-    .set({ status: 'cancelled', completedAt: new Date() })
+    .set({ ...spent, status: 'cancelled', completedAt: new Date() })
     .where(and(
       eq(schema.researchJobs.id, job.id),
       inArray(schema.researchJobs.status, ['pending', 'running']),
