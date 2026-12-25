@@ -14,6 +14,9 @@ import { createEmptyResearchUsage } from '~~/server/utils/research/custom/budget
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { resolveResearchModel } from '~~/server/utils/research/custom/model'
 import {
+  RESEARCH_LANGUAGE_RULE,
+} from '~~/server/utils/research/custom/prompts'
+import {
   isResearchMockTopic,
   requireCustomResearch,
 } from '~~/server/utils/research/custom/start'
@@ -47,7 +50,7 @@ const INSTRUCTIONS = [
   + 'already precise.',
   'Give a question 3 to 5 short options when a small set of answers fits, '
   + 'else an empty list.',
-  'Write in the language of the request.',
+  `Write in the language of the request. ${RESEARCH_LANGUAGE_RULE}`,
   'Answer with JSON only, in this shape:',
   '{"questions":[{"question":"First question?","options":["One","Two"]}]}',
 ].join('\n')

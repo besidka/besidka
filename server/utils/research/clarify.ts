@@ -4,6 +4,9 @@ import type {
   ResearchClarificationResponse,
 } from '#shared/types/research.d'
 import { Output, generateText } from 'ai'
+import {
+  RESEARCH_LANGUAGE_RULE,
+} from '~~/server/utils/research/custom/prompts'
 
 interface GenerateResearchClarificationsInput {
   instance: LanguageModel
@@ -31,6 +34,7 @@ export async function generateResearchClarifications(
     'Mix question kinds: use "choice" with 3 to 5 concise options when a',
     'small set of answers fits, and "text" for open-ended specifics.',
     'Give each question a stable, unique id.',
+    `Write in the language of the topic. ${RESEARCH_LANGUAGE_RULE}`,
     '',
     `Topic: ${input.topic}`,
   ].join('\n')
@@ -83,6 +87,8 @@ function buildRewritePrompt(
     'Use tables or headings in the brief itself where they would help',
     'organize distinct sub-questions. Explicitly request that the final',
     'report include inline citations for every factual claim.',
+    'Write the brief in the language of the topic and ask for the report in',
+    `that language. ${RESEARCH_LANGUAGE_RULE}`,
     'Return only the rewritten brief, with no preamble or explanation.',
     '',
     `Topic: ${topic}`,

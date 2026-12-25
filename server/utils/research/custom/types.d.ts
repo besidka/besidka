@@ -17,6 +17,8 @@ export interface ResearchPlanPart {
 }
 
 export interface ResearchPlan {
+  /** The language of the request, such as `English`, if the model named it. */
+  language?: string
   title: string
   parts: ResearchPlanPart[]
 }

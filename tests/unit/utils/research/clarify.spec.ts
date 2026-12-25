@@ -1,7 +1,13 @@
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
 import { describe, expect, it } from 'vitest'
-import { generateResearchClarifications } from '~~/server/utils/research/clarify'
+import {
+  generateResearchClarifications,
+  rewriteResearchBrief,
+} from '~~/server/utils/research/clarify'
+import {
+  RESEARCH_LANGUAGE_RULE,
+} from '~~/server/utils/research/custom/prompts'
 
 const CLARIFICATIONS = {
   questions: [
@@ -53,6 +59,7 @@ describe('generateResearchClarifications', () => {
     expect(calls[0]!.providerOptions)
       .toEqual({ openai: { strictJsonSchema: false } })
     expect(JSON.stringify(calls[0]!.prompt)).toContain('Solar power')
+    expect(JSON.stringify(calls[0]!.prompt)).toContain(RESEARCH_LANGUAGE_RULE)
   })
 
   it('throws when the answer does not match the schema', async () => {
@@ -62,5 +69,18 @@ describe('generateResearchClarifications', () => {
       instance: model,
       topic: 'Solar power',
     })).rejects.toThrow()
+  })
+})
+
+describe('rewriteResearchBrief', () => {
+  it('keeps the language of the topic', async () => {
+    const { model, calls } = createModel('The brief')
+
+    expect(await rewriteResearchBrief({
+      instance: model,
+      topic: 'Solar power',
+      answers: [],
+    })).toBe('The brief')
+    expect(JSON.stringify(calls[0]!.prompt)).toContain(RESEARCH_LANGUAGE_RULE)
   })
 })

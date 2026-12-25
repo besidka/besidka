@@ -17,7 +17,12 @@ const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
 
+/** The name goes into later prompts, so it can hold nothing but a name. */
+const LANGUAGE_PATTERN = /^\p{L}[\p{L}\p{M} ()-]{1,39}$/u
+
 const planSchema = z.object({
+  language: z.string().trim().regex(LANGUAGE_PATTERN).optional()
+    .catch(undefined),
   title: z.string().trim().default(''),
   parts: z.array(z.object({
     title: z.string().trim().min(1),
@@ -56,6 +61,7 @@ export function parseResearchPlan(
   }
 
   return {
+    language: parsed.data.language,
     title: parsed.data.title.slice(0, TITLE_CHARACTERS),
     parts: parsed.data.parts.slice(0, maxParts).map((part) => {
       const questions = part.questions.length > 0

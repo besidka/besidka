@@ -85,6 +85,13 @@ asks for `advance` between rounds and for the named steps in a round.
   that cannot be read. A model that never calls a tool gets the results of the
   plan's own questions. A model that searches until its limit is asked for the
   notes in a request without tools, so no provider needs a forced tool choice.
+- **One language from the plan to the report** (BES-737). The plan names the
+  language of the request before it writes anything else (`language` in
+  `plan.json`), and every later prompt repeats that name. A rule alone was not
+  enough: Claude Haiku 5.5 wrote four of five plans for an English question
+  about prices in Germany in German, and the parts and the report followed. A
+  plan without a usable name falls back to `RESEARCH_LANGUAGE_RULE`. When the
+  user asks for a report in another language, that one is named instead.
 - **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of

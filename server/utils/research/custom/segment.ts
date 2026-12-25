@@ -130,6 +130,7 @@ export async function researchSegment(
     canReadPages: client.readPage !== null && allowance.pageReads > 0,
     searchCalls: allowance.searchCalls,
     pageReads: allowance.pageReads,
+    language: input.plan.language,
     now: input.now,
   })
 
@@ -175,6 +176,7 @@ export async function researchSegment(
     prompt: buildNotesPrompt({
       brief,
       part,
+      language: input.plan.language,
       digest: sources.toDigest(DIGEST_CHARACTERS),
     }),
     maxOutputTokens: NOTES_OUTPUT_TOKENS,
