@@ -693,13 +693,43 @@ describe('voice call', () => {
       expect(log).toContain('speak q1: The answer is forty two.')
     })
 
+    it('keeps it when the user speaks in the silence after a sentence',
+      async () => {
+        const { call, log } = await asked()
+        const hear = (
+          type: 'user-text' | 'voice-text',
+          text: string,
+          startMs: number,
+        ) => {
+          call.onTransportEvent({
+            type,
+            delta: { text, startMs, endMs: startMs + 1_000 },
+          })
+        }
+
+        call.updateReply('I will search the web for that.\n\n')
+        hear('voice-text', 'I will search the web for that.', 3_000)
+        hear('user-text', 'Okay, ', 7_000)
+        hear('user-text', 'I am waiting', 8_000)
+        expect(log).not.toContain('drop')
+
+        call.updateReply(
+          'I will search the web for that.\n\nThe answer is forty two.\n',
+        )
+        hear('voice-text', 'The answer is forty two.', 12_000)
+        hear('user-text', 'Stop, ', 14_500)
+        hear('user-text', 'that is enough', 15_600)
+        expect(log).toContain('drop')
+      },
+    )
+
     it('takes the word of the transport for what is spoken', async () => {
       const { call, user, log } = await asked()
       const hear = (kind: 'filler' | 'talk' | 'answer') => {
         call.onTransportEvent({
           type: 'voice-text',
           kind,
-          delta: { text: 'The answer is forty two.', startMs: 0, endMs: 1 },
+          delta: { text: 'The answer is forty two.', startMs: 9_000, endMs: 9_900 },
         })
       }
 

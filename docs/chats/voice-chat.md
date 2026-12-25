@@ -149,7 +149,9 @@ overtook before it was sent goes out together with the correction. When the
 user says two words or more into a spoken answer and asks nothing new ("no
 thanks, enough"), the rest of the reply is given to the voice as silent
 context. Words before the answer starts change nothing, or a "thank you" to
-"let me check" would silence it. A single word is a sign of listening: it
+"let me check" would silence it. Neither do words that start more than two
+seconds after the voice, or an "okay, I am waiting" after a first sentence
+would silence the rest (BES-728). A single word is a sign of listening: it
 changes nothing either, and what the voice says after it is still the answer
 and never small talk. As a second guard, a reply of four words or more that
 shares 60% of its words with the text given to the voice is that answer, so
