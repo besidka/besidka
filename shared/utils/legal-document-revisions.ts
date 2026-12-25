@@ -11,10 +11,22 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a3e3e8dadc1d80eb4e00c88ed8303a033abeeeec20c90acac32ecf70f031ca63',
+    hash: '3ca9bc729392b5e4514fc62dd23857b3d37811b06923aee3b5b0421752e53006',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
-    note: 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
+    note: 'DEEP RESEARCH READS THE END OF THE CHAT (BES-741, 2026-12-26): a '
+      + 'research request inside a chat now sends the text of up to 8 of the '
+      + 'last messages, about 6,000 characters, to the model the user picked '
+      + '(for a hosted research agent to a smaller model of the same '
+      + 'provider), for the questions and the plan. It replaces the sentence '
+      + 'that the rest of the chat is not sent. The Google section says that '
+      + 'a hosted agent gets no earlier messages in a chat with Google data. '
+      + 'Same recipient, purpose, basis, country and retention, but it '
+      + 'loosens a limit that the text published, so the notice '
+      + '2026-12-deep-research names it; its dates are unchanged, no email, '
+      + 'no consent version bump. Covered by the standing approval of the '
+      + 'owner of 2026-12-24. '
+      + 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
       + '2026-12-25): the search of the model\'s own provider, until now only '
       + 'Anthropic, now also OpenAI, Google, xAI, DeepSeek, Moonshot AI and '
       + 'Qwen on the user\'s own key. The section says who runs the '

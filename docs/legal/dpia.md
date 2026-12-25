@@ -1631,9 +1631,14 @@ minutes. For a search inside the model request the number of searches is only
 what the app asks for, so the model can run more. Pages that the model opens
 itself are counted when the provider reports them, but have no limit of their
 own. The cost cap is approximate, and time is the limit that always holds. The run goes on after the tab is closed; stop writes the report from
-what is there, cancel ends it. (c) **Input.** Only the request and the
-answers, never chat history, memory, project knowledge or files. (d)
-**Stored.** Text of results and pages: never. Brief, plan, notes and draft:
+what is there, cancel ends it. (c) **Input.** The request and the
+answers. Inside a chat also its end, for the questions and the plan only: the
+text of up to 8 of the last messages, at most 6,000 characters (BES-741). The
+plan writes one sentence about the subject, and only that sentence goes to the
+later steps, so that a search query holds no more than the request points to.
+Never earlier messages, memory, project knowledge or files. (d)
+**Stored.** Text of results and pages: never. Brief, end of the chat, plan,
+notes and draft:
 R2 `research/<jobId>/` until the run ends, leftovers older than 2 hours are
 swept. Job facts and progress lines in D1 with the chat. The report is a chat
 message and is used like any other one: chat search, later messages, and
@@ -2308,8 +2313,10 @@ beta on the same account, treat row 54 as high and review this DPIA first.
     added and `CURRENT_CONSENT_VERSION` is unchanged; announcing is the
     owner's decision (`docs/legal.md`, "2026-11-29 Google user data").
 38. **Deep research in a flagged chat.** The provider's own research agent
-    searches the web with queries it writes from the conversation; the
-    allow-list checks the provider but not those searches (risk 103).
+    searches the web with queries it writes from the request; the
+    allow-list checks the provider but not those searches (risk 103). In a
+    flagged chat it gets no earlier messages (BES-741), only the request and
+    the answers, which can still repeat Google content.
     Disclosed in the Privacy Policy. Custom deep research (3.20) does not
     start in such a chat, so the gap concerns only the hosted research
     models and stays open while they are offered.

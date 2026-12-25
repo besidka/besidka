@@ -78,6 +78,38 @@ describe('generateResearchClarifications', () => {
   })
 })
 
+describe('the chat before the topic', () => {
+  const chatContext = 'User: Tell me about home batteries'
+
+  it('reaches both requests of a hosted agent', async () => {
+    const questions = createModel(JSON.stringify(CLARIFICATIONS))
+    const brief = createModel('The brief')
+    const topic = 'What do they cost?'
+
+    await generateResearchClarifications({
+      instance: questions.model, topic, chatContext,
+    })
+    await rewriteResearchBrief({
+      instance: brief.model, topic, answers: [], chatContext,
+    })
+
+    for (const { calls } of [questions, brief]) {
+      expect(JSON.stringify(calls[0]!.prompt))
+        .toContain(quote(`<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}`))
+    }
+  })
+
+  it('leaves no trace in the prompt of a first message', async () => {
+    const { model, calls } = createModel('The brief')
+
+    await rewriteResearchBrief({
+      instance: model, topic: 'Solar power', answers: [],
+    })
+
+    expect(JSON.stringify(calls[0]!.prompt)).not.toContain('<chat>')
+  })
+})
+
 describe('rewriteResearchBrief', () => {
   it('keeps the language of the topic', async () => {
     const { model, calls } = createModel('The brief')

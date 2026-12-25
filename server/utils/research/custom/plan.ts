@@ -9,13 +9,14 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import {
   buildPlanInstructions,
-  buildPlanPrompt,
+  buildRequestPrompt,
 } from '~~/server/utils/research/custom/prompts'
 
 const PLAN_OUTPUT_TOKENS = 8000
 const PLAN_ATTEMPTS = 2
 const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
+const SUBJECT_CHARACTERS = 300
 const QUESTION_CHARACTERS = 400
 
 /** The name goes into later prompts, so it can hold nothing but a name. */
@@ -28,6 +29,7 @@ const RUSSIAN_LETTERS = /[ыэъё]/iu
 const planSchema = z.object({
   language: z.string().trim().regex(LANGUAGE_PATTERN).optional()
     .catch(undefined),
+  subject: z.string().trim().optional().catch(undefined),
   title: z.string().trim().default(''),
   parts: z.array(z.object({
     title: z.string().trim().min(1),
@@ -81,8 +83,13 @@ export function parseResearchPlan(
     return null
   }
 
+  const subject = parsed.data.subject?.replace(/\s+/g, ' ')
+    .slice(0, SUBJECT_CHARACTERS)
+    .toWellFormed()
+
   return {
     language: resolvePlanLanguage(parsed.data.language, parsed.data.title),
+    ...(subject ? { subject } : {}),
     title: parsed.data.title.slice(0, TITLE_CHARACTERS),
     parts: parsed.data.parts.slice(0, maxParts).map((part) => {
       const questions = part.questions.length > 0
@@ -123,10 +130,12 @@ export async function planResearch(input: {
   tracker: ResearchTracker
   signal: AbortSignal
   brief: string
+  /** The end of the chat before the request, empty when there is none. */
+  chatContext?: string
   maxParts: number
   now: number
 }): Promise<ResearchPlan> {
-  const { brief, maxParts, model, now, signal, tracker } = input
+  const { brief, chatContext = '', maxParts, model, now, signal, tracker } = input
   let lastError: unknown
 
   for (let attempt = 1; attempt <= PLAN_ATTEMPTS; attempt += 1) {
@@ -134,8 +143,8 @@ export async function planResearch(input: {
       model,
       tracker,
       signal,
-      instructions: buildPlanInstructions(maxParts, now),
-      prompt: buildPlanPrompt(brief),
+      instructions: buildPlanInstructions(maxParts, now, chatContext),
+      prompt: buildRequestPrompt(brief, chatContext),
       maxOutputTokens: addReasoningRoom(
         PLAN_OUTPUT_TOKENS,
         model.reasoningLevel,

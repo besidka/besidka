@@ -276,6 +276,7 @@
       <ChatDeepResearchSetup
         v-if="customResearch.isOpen.value"
         :topic="customResearch.topic.value"
+        :chat-slug="chatSlug"
         :clarification="customResearch.clarification.value"
         :answers="customResearch.answers.value"
         :is-clarifying="customResearch.isClarifying.value"

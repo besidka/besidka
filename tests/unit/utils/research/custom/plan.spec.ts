@@ -82,6 +82,14 @@ describe('the language of the plan', () => {
     expect(parseResearchPlan(text, 4)?.language).toBe(expected)
   })
 
+  it('keeps the subject short and takes only text for it', () => {
+    const long = JSON.stringify({ ...plan, subject: 'x'.repeat(900) })
+    const wrong = JSON.stringify({ ...plan, subject: ['x'] })
+
+    expect(parseResearchPlan(long, 4)?.subject).toHaveLength(300)
+    expect(parseResearchPlan(wrong, 4)).not.toHaveProperty('subject')
+  })
+
   it('does not keep the copy of the own words', () => {
     const text = JSON.stringify({ ownWords: 'True?', ...plan })
 
@@ -90,7 +98,7 @@ describe('the language of the plan', () => {
 })
 
 describe('planResearch', () => {
-  function run(text: string) {
+  function run(text: string, chatContext?: string) {
     const scripted = createScriptedResearchModel(() => text)
 
     return {
@@ -104,6 +112,7 @@ describe('planResearch', () => {
         }),
         signal: new AbortController().signal,
         brief: 'Compare heat pumps.',
+        chatContext,
         maxParts: 4,
         now: Date.now(),
       }),
@@ -127,6 +136,33 @@ describe('planResearch', () => {
     expect(prompt).toContain(quotedRule)
     expect(prompt).toMatch(/\{\\"ownWords\\":.+\\"language\\":.+\\"title\\":/)
     expect(prompt).toContain('<request>\\nCompare heat pumps.\\n</request>')
+  })
+
+  it('asks for the subject of a request in a chat', async () => {
+    const { requests, result } = run(
+      JSON.stringify({ subject: ' Home\nbatteries ', ...plan }),
+      'User: Tell me about home batteries',
+    )
+
+    expect((await result).subject).toBe('Home batteries')
+
+    const prompt = requests[0]!.prompt
+
+    expect(prompt).toMatch(
+      /\{\\"ownWords\\":.+\\"language\\":.+\\"subject\\":.+\\"title\\":/,
+    )
+    expect(prompt).toContain(
+      '<chat>\\nUser: Tell me about home batteries\\n</chat>\\n\\n'
+      + '<request>\\nCompare heat pumps.\\n</request>',
+    )
+  })
+
+  it('says nothing about a chat when nothing came before', async () => {
+    const { requests, result } = run(JSON.stringify(plan), '')
+
+    await result
+
+    expect(requests[0]!.prompt).not.toMatch(/<chat>|subject/)
   })
 
   it('goes on with a general plan when the model cannot write one',

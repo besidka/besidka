@@ -20,7 +20,7 @@ export interface CustomResearchStart {
  * then the start card. Nothing is sent to the chat and nothing big is spent
  * before the user accepts the card.
  */
-export function useCustomResearchSetup() {
+export function useCustomResearchSetup(chatSlug?: string) {
   const deepResearch = useComposerDeepResearch()
   const topic = shallowRef<string>('')
   const clarification = shallowRef<ResearchClarificationResponse | null>(null)
@@ -63,6 +63,7 @@ export function useCustomResearchSetup() {
           body: {
             model,
             topic: nextTopic,
+            chatSlug,
             custom: gateway ? { gateway } : {},
           },
         },

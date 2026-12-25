@@ -1769,7 +1769,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     chatSdk,
   })
 
-  const customResearch = useCustomResearchSetup()
+  const customResearch = useCustomResearchSetup(chatSlug)
   const researchTurnMessageId = shallowRef<string | null>(null)
 
   /**
@@ -2072,6 +2072,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           body: {
             model: userModel.value,
             topic,
+            chatSlug,
           },
         },
       )

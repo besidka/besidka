@@ -26,6 +26,7 @@ import { createError } from 'evlog'
 import { RESEARCH_ADVANCE_STEP } from '#shared/utils/research-workflow-protocol'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
+import { addResearchSubject } from '~~/server/utils/research/custom/brief'
 import {
   advanceResearch,
   readResearchNotes,
@@ -153,6 +154,7 @@ async function runPlanStep(work: ResearchStepWork): Promise<void> {
     tracker,
     signal,
     brief,
+    chatContext: await input.evidence.readChatContext() ?? '',
     maxParts: input.job.budget.caps.segments,
     now,
   })
@@ -175,9 +177,10 @@ async function runSegmentStep(
   work: ResearchStepWork,
   index: number,
 ): Promise<void> {
-  const { brief, input, keep, now, signal, tracker } = work
+  const { input, keep, now, signal, tracker } = work
   const { evidence, job, step } = input
   const plan = await readPlan(evidence)
+  const brief = addResearchSubject(work.brief, plan.subject)
   const part = plan.parts[index]
 
   if (!part) {
@@ -223,7 +226,7 @@ async function runSegmentStep(
 }
 
 async function runReportStep(work: ResearchStepWork): Promise<void> {
-  const { brief, input, keep, now, signal, tracker } = work
+  const { input, keep, now, signal, tracker } = work
   const { evidence, job, step } = input
   const [plan, { notes, usage }] = await Promise.all([
     readPlan(evidence),
@@ -234,7 +237,7 @@ async function runReportStep(work: ResearchStepWork): Promise<void> {
     model: await input.getModel(),
     tracker,
     signal,
-    brief,
+    brief: addResearchSubject(work.brief, plan.subject),
     plan,
     notes,
     preset: job.budget.preset,

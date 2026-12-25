@@ -53,6 +53,16 @@ Selecting a research model hides web search, reasoning controls, and file
 attachments in `ChatInput` — the agents do their own browsing, and attachments
 are rejected server-side (see the dedicated section below).
 
+### The chat before the request (BES-741)
+
+The agent gets one text, the brief. When the request comes inside a chat, the
+assist model reads the end of that chat (`buildResearchChatContext`: up to 8
+messages, 6,000 characters) for the clarifying questions and for the brief, and
+the brief names what the request points to. The agent never gets the messages.
+In a chat with Google data the assist model gets none of them either: the agent
+writes its own search queries, and nobody can check those against the
+allow-list.
+
 ### File attachments (not supported — deliberate)
 
 Research briefs are **text-only in v2**. The brief sent to the provider's

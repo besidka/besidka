@@ -59,6 +59,9 @@ const SEGMENT_OUTPUT_TOKENS = { low: 2000, high: 5000 }
 
 const PLAN_INPUT_TOKENS = 2000
 
+/** The sentence about the subject, which every later request repeats. */
+const SUBJECT_TOKENS = 100
+
 const PLAN_OUTPUT_TOKENS = { low: 700, high: 2500 }
 
 const NOTES_TOKENS_PER_SEGMENT = 1500
@@ -119,6 +122,8 @@ export interface EstimateResearchCostInput {
   nativeSearchPrice: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
+  /** The end of the chat, which only the plan reads. */
+  chatContext?: string
   tokenFamily: KnowledgeTokenFamily
   /** The level of the run, when the model has levels. */
   reasoning?: ReasoningLevel | null
@@ -289,6 +294,7 @@ function estimateReportInputTokens(
 function estimateTokens(
   input: EstimateResearchCostInput,
   briefTokens: number,
+  chatTokens: number,
   end: EstimateEnd,
 ): { input: number, output: number } {
   const { caps, reasoning } = input
@@ -297,6 +303,7 @@ function estimateTokens(
   return {
     input: PLAN_INPUT_TOKENS
       + briefTokens
+      + chatTokens
       + researchInput
       + estimateReportInputTokens(caps, briefTokens),
     output: getOutputTokens('plan', end, reasoning)
@@ -354,9 +361,14 @@ function getSearchCostUsd(input: EstimateResearchCostInput): number | null {
 export function estimateResearchCost(
   input: EstimateResearchCostInput,
 ): ResearchCostEstimate {
+  const chatTokens = estimateMemoryTokens(
+    input.chatContext ?? '',
+    input.tokenFamily,
+  )
   const briefTokens = estimateMemoryTokens(input.brief, input.tokenFamily)
-  const low = estimateTokens(input, briefTokens, 'low')
-  const high = estimateTokens(input, briefTokens, 'high')
+    + (chatTokens > 0 ? SUBJECT_TOKENS : 0)
+  const low = estimateTokens(input, briefTokens, chatTokens, 'low')
+  const high = estimateTokens(input, briefTokens, chatTokens, 'high')
   const searchUsd = getSearchCostUsd(input)
   const isPriceKnown = input.pricePerMillion !== null && searchUsd !== null
 

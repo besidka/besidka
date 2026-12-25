@@ -161,6 +161,16 @@ describe('custom research API', () => {
     return job!.id
   }
 
+  async function seedMessage(text: string) {
+    await testDb.db.insert(schema.messages).values({
+      chatId: chat.id,
+      role: 'user',
+      parts: [{ type: 'text', text }],
+      tools: [],
+      reasoning: 'off',
+    })
+  }
+
   async function readJobs() {
     return await testDb.db.query.researchJobs.findMany()
   }
@@ -325,6 +335,26 @@ describe('custom research API', () => {
       expect(await readJobs()).toEqual([])
     })
 
+    it('counts the chat before the request', async () => {
+      await seedKeys()
+      await seedMessage('Tell me about home batteries. '.repeat(40))
+
+      const alone = await callEstimate()
+      const inChat = await callEstimate({ chatSlug: chat.slug })
+
+      expect(inChat.estimate.inputTokens.low)
+        .toBeGreaterThan(alone.estimate.inputTokens.low)
+    })
+
+    it('does not read the chat of another user', async () => {
+      await seedKeys()
+
+      const otherChat = await seedChat(testDb.db, await seedUser(testDb.db))
+
+      await expect(callEstimate({ chatSlug: otherChat.slug }))
+        .rejects.toMatchObject({ status: 404 })
+    })
+
     it('follows the reasoning of the user', async () => {
       await seedKeys()
       mocks.catalog = [{ ...GATEWAY_MODEL, supportsReasoning: true }]
@@ -485,6 +515,19 @@ describe('custom research API', () => {
       expect(storage.objects.get(`research/${row!.id}/brief.json`))
         .toBe('"Heat pumps"')
       expect(await readMessages()).toHaveLength(1)
+    })
+
+    it('keeps the chat before the message for the plan', async () => {
+      await seedKeys()
+      await seedMessage('Tell me about home batteries')
+      await callStart()
+
+      const [row] = await readJobs()
+
+      expect(storage.objects.get(`research/${row!.id}/brief.json`))
+        .toBe('"Heat pumps"')
+      expect(storage.objects.get(`research/${row!.id}/chat.json`))
+        .toBe('"User: Tell me about home batteries"')
     })
 
     it('writes nothing when the run cannot start', async () => {

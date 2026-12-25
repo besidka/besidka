@@ -21,3 +21,16 @@ export function buildResearchBrief(
     }),
   ].join('\n')
 }
+
+/**
+ * For every step after the plan. They never see the chat, only the sentence
+ * that the plan took from it.
+ */
+export function addResearchSubject(
+  brief: string,
+  subject: string | undefined,
+): string {
+  return subject
+    ? `${brief}\n\nWhat the request is about: ${subject}`
+    : brief
+}
