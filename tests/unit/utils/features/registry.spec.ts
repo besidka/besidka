@@ -24,6 +24,10 @@ const RELEASED_FEATURE_KEYS = [
   'files.office',
   'code-execution',
   'code-execution.files',
+  'research.custom',
+  'research.custom.max',
+  'research.export',
+  'research.mcp',
   'connectors',
   'connectors.oauth',
   'connectors.registry',
@@ -143,6 +147,8 @@ describe('feature registry', () => {
       'besidka-tools',
       'code-execution',
       'code-execution.files',
+      'research.custom',
+      'research.custom.max',
     ] as const) {
       expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
     }

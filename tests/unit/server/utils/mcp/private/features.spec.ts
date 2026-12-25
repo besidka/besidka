@@ -118,7 +118,7 @@ describe('MCP feature tools logic', () => {
       expect(research).toEqual({
         key: 'research.custom',
         title: 'Deep research on any model',
-        stage: 'internal',
+        stage: 'ga',
         enabled: true,
         active: true,
         optedIn: true,
