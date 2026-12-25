@@ -3362,6 +3362,8 @@ export function getAffectedTests(changedFiles) {
   ]
   const voiceChatScreenTests = [
     'tests/unit/composables/voice-call.spec.ts',
+    'tests/unit/pages/chats-new.spec.ts',
+    'tests/unit/pages/chats/[slug].spec.ts',
     'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
     'tests/unit/components/ChatInput/VoiceCall/Notice.spec.ts',
     'tests/e2e/chat/voice-call.spec.ts',
