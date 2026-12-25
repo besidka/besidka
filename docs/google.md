@@ -49,8 +49,11 @@ note (section 21). Still open:
   section 10).
 - DECIDED (owner, 2026-11-28, BES-479): the Partner Marketing Hub request for
   the Gmail, Calendar, Docs, Sheets and Slides icons is knowingly not made
-  (section 12.9). The Gmail and Calendar logos, which come from `logos:*` and
-  may predate the 2026 redesign, are still not replaced (section 19.14).
+  (section 12.9). Since BES-734 (2026-12-25) the Gmail and Calendar logos are
+  Google's own 2026 files too.
+- DECIDED (owner, 2026-12-25, BES-734): the home page shows the Gmail and
+  Google Calendar logos in color, also without a Partner Marketing Hub request
+  (section 12.9).
 - BES-476 (the explanation UI for the DeepSeek refusal, sections 5 and 18.6)
   is built.
 - Open tickets: BES-477 (a public guide page for setting up your own Google
@@ -233,9 +236,10 @@ adds no Google frame source.
 
 Always "Google Drive" in full, the Drive logo unmodified, a tooltip such as
 "Save to Google Drive" on an icon button, and Besidka's logo larger when both
-appear. Gmail and Calendar appear as text only until their brand guidelines
-are checked. The Partner Marketing Hub request for the other product icons is
-knowingly not made (section 12.9).
+appear. Gmail and Google Calendar follow the same rules: the logo unmodified and
+the full product name next to it. The Partner Marketing Hub request for the
+other product icons is knowingly not made, neither for the app nor for the home
+page (section 12.9).
 
 ### 4.5 Production setup (owner decision of 2026-11-28)
 
@@ -2141,6 +2145,17 @@ needs no pre-approval (the Drive API branding page covers it), and the
 trademark sentence above ships (#1121). The Hub request is knowingly NOT made:
 the icons only show which Google service a tool action uses, not to promote
 Besidka or to mislead.
+
+Home page (BES-734, owner decision of 2026-12-25). The feature grid on the
+public home page has one tile each for Google Drive, Gmail and Google Calendar,
+with the product's own color logo next to its full name. The Hub request is
+knowingly NOT made for these either: the logos point at integrations that the
+app really has, they do not advertise Besidka with Google's name or suggest a
+partnership. The risk is known and accepted: the Hub page has no exemption for
+this use, and a public page is more visible than the app. If Google asks, act
+then: remove the Gmail and Calendar logos from `content/index.md` (a line icon
+in the style of the other tiles takes their place) or request the permission.
+The Drive logo needs no pre-approval.
 
 NOT VERIFIED without a real Google account, to check on the preview (a test
 account with `drive.file` consent; the consent screen is "In production" since
@@ -4955,17 +4970,10 @@ step reads "Read Google Calendar", "Checked free and busy time in Google
 Calendar" or "Created an event in Google Calendar" with Google's official
 Calendar mark (`GOOGLE_CALENDAR_ICON` from
 `shared/utils/google-brand-icons.ts`, unmodified, no color class), and each
-reference is one line with "Open in Google Calendar". The Calendar mark is
-256 by 275, Gmail's 256 by 204 and Drive's 256 by 238, and the step icon puts
-it in a square box with `size-full`. Iconify's CSS for such an icon says
-`background-size: 100% 100%`, which suggests the marks were stretched (Gmail
-by about 25 percent, Drive and Calendar by about 7 to 8 percent). That was
-read from the CSS and never rendered, so it is NOT VERIFIED (an SVG
-background normally keeps its own aspect ratio); `StepIcon.vue` now adds
-`bg-contain!` and `bg-center!` (and the mask forms) to an icon, which is
-harmless either way and keeps the aspect ratio. The owner card's mark is
-sized by `size="16"` (a font size), and Iconify gives a non-square icon its
-own width. The owner card (`OwnClient.vue`) lists Calendar access like Gmail, under the label
+reference is one line with "Open in Google Calendar". All product marks are
+square (192 by 192) since BES-734, so the square box of the step icon does not
+stretch them; `StepIcon.vue` also adds `bg-contain!` and `bg-center!` (and the
+mask forms) for icons that are not square. The owner card (`OwnClient.vue`) lists Calendar access like Gmail, under the label
 "Your Google Calendar events", only while `google.calendar` is active, with
 the same mark beside the box (no color class, no opacity) and a short note
 about what the two permissions allow, in short sentences. While

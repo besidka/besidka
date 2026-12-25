@@ -1,6 +1,6 @@
 ---
 title: Run code in chats
-order: 3
+order: 5
 description: Let a Claude, OpenAI or Gemini model run code in its provider's sandbox, on your own API key.
 updatedAt: '2026-11-30'
 ---

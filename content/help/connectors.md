@@ -1,6 +1,6 @@
 ---
 title: Using connectors
-order: 6
+order: 8
 description: Connect a remote MCP server so the model can use its tools, and decide which tools may run.
 updatedAt: '2026-11-30'
 ---
