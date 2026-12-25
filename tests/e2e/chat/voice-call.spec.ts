@@ -188,7 +188,7 @@ test('small talk is saved, and mute, standby and a lost call show',
     })
     await expect(page.getByTestId('voice-call-bar')).toBeHidden()
     await expect(page.getByTestId('voice-call-notice'))
-      .toContainText('The voice chat ended')
+      .toContainText('The voice service ended this chat')
 
     await page.context().close()
   })
