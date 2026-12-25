@@ -103,7 +103,9 @@ thanks, enough"), the rest of the reply is given to the voice as silent
 context. Words before the answer starts change nothing, or a "thank you" to
 "let me check" would silence it. A single word is a sign of listening: it
 changes nothing either, and what the voice says after it is still the answer
-and never small talk.
+and never small talk. As a second guard, a reply of four words or more that
+shares 60% of its words with the text given to the voice is that answer, so
+it is not saved again.
 
 **Approvals** are only given on the screen. The voice says that one is
 waiting; a spoken yes approves nothing.
