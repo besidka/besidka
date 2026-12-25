@@ -7,7 +7,8 @@
     <div
       ref="host"
       class="absolute inset-0"
-      :class="{ invisible: !isShowingContent }"
+      :class="{ 'opacity-0': !isShowingContent }"
+      :aria-hidden="isShowingContent ? undefined : 'true'"
     />
     <div
       ref="diagramTheme"
@@ -320,6 +321,11 @@ const isAwaitingRender = computed<boolean>(() => {
     && !isRendered.value
 })
 
+/**
+ * Until then the frame is transparent and not `visibility: hidden` (nor
+ * `pointer-events: none`): Safari on iOS decides whether a frame scrolls when
+ * the frame lays out, and one that was hidden then never scrolls (BES-716).
+ */
 const isShowingContent = computed<boolean>(() => {
   return status.value === 'ready'
     && hasContent.value
