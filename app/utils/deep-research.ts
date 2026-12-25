@@ -126,7 +126,7 @@ export function getResearchModelName(
   gatewayCatalogs: Partial<Record<GatewayId, GatewayModel[]>>,
 ): string {
   if (!gatewayId) {
-    return getModelName(modelId)
+    return getModel(modelId).model?.name ?? modelId
   }
 
   return gatewayCatalogs[gatewayId]?.find(model => model.id === modelId)?.name

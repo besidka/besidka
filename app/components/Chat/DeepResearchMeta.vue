@@ -12,7 +12,7 @@
       "
     >
       <ProviderIcon
-        v-if="metadata.custom"
+        v-if="hasProviderIcon"
         :provider-id="metadata.provider"
         class="!size-3.5 shrink-0"
         aria-hidden="true"
@@ -44,7 +44,7 @@
         @click.prevent="toggleExpanded"
       >
         <ProviderIcon
-          v-if="metadata.custom"
+          v-if="hasProviderIcon"
           :provider-id="metadata.provider"
           class="!size-3.5 shrink-0"
           aria-hidden="true"
@@ -217,6 +217,12 @@ const metadata = computed<ResearchMetadata | null>(() => {
   }
 
   return (part as unknown as { data: ResearchMetadata }).data
+})
+
+/** A shared chat does not tell that a run was a custom one. */
+const hasProviderIcon = computed<boolean>(() => {
+  return Boolean(metadata.value?.custom)
+    || !['google', 'openai'].includes(metadata.value?.provider ?? '')
 })
 
 const entries = computed<ResearchTraceEntry[]>(() => {

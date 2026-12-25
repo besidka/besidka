@@ -532,4 +532,27 @@ describe('Chat/DeepResearchMeta', () => {
     expect(wrapper.get('[data-testid="research-meta-notice"]').text())
       .toContain('research notes')
   })
+
+  it('shows a custom research of a shared chat without its cost', async () => {
+    const wrapper = await mountSuspended(DeepResearchMeta, {
+      props: {
+        message: createMessage([{
+          type: 'data-research',
+          data: {
+            provider: 'openrouter',
+            level: 'quick',
+            modelId: 'vendor/thinker',
+            durationMs: 65_000,
+          },
+        } as unknown as UIMessage['parts'][number]]),
+      },
+    })
+
+    expect(wrapper.getComponent({ name: 'ProviderIcon' }).props('providerId'))
+      .toBe('openrouter')
+    expect(wrapper.get('[data-testid="research-meta"]').text())
+      .toContain('vendor/thinker')
+    expect(wrapper.find('[data-testid="research-meta-custom"]').exists())
+      .toBe(false)
+  })
 })
