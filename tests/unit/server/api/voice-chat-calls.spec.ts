@@ -698,6 +698,56 @@ describe('POST /voice-chat/calls/:id/turns', () => {
   })
 })
 
+describe('a question of a call in the send route', () => {
+  async function resolve(voiceCallId: string | undefined, chatId = 'pub-1') {
+    const { resolveSendVoiceCall } = await import(
+      '~~/server/utils/voice-chat/send'
+    )
+
+    return await resolveSendVoiceCall({
+      db: testDb.db,
+      userId: Number(mocks.userId),
+      chatId,
+      voiceCallId,
+      logger: { set: mocks.loggerSet },
+    })
+  }
+
+  it('marks the message and links a call from before the chat', async () => {
+    await start(null)
+
+    expect((await resolve('pub-1'))?.id).toBe('pub-1')
+    expect(readCalls()[0]).toMatchObject({ chat_id: 1 })
+  })
+
+  it('drops the mark, never the question, for any other call', async () => {
+    await start()
+
+    expect(await resolve(undefined)).toBeNull()
+    expect(await resolve('broken')).toBeNull()
+    expect(await resolve('pub-1', 'pub-3')).toBeNull()
+
+    mocks.userId = '8'
+
+    expect(await resolve('pub-1', 'pub-2')).toBeNull()
+
+    mocks.userId = '7'
+    testDb.sqlite.exec(
+      'update voice_calls set ended_at = started_at - 300',
+    )
+
+    expect(await resolve('pub-1')).toBeNull()
+    expect(mocks.loggerSet).toHaveBeenLastCalledWith({
+      attributes: {
+        voiceChatSend: {
+          outcome: 'ignored',
+          errorCode: 'voice-chat-call-ended',
+        },
+      },
+    })
+  })
+})
+
 describe('voice call cleanup', () => {
   it('deletes the calls of deleted chats and accounts only', async () => {
     const {

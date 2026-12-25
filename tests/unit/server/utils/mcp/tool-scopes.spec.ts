@@ -38,6 +38,7 @@ const DESTRUCTIVE_TOOLS = [
   'delete_chats',
   'delete_chat_message',
   'revoke_chat_shares',
+  'cancel_research_job',
   'update_project',
   'delete_project',
   'update_project_knowledge_item',

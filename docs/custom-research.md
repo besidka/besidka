@@ -192,6 +192,12 @@ while the run lasts. Afterwards only the report and its links stay.
 - The saved size and search provider come back through
   `GET /api/v1/profiles/settings` (`research`).
 
+## MCP
+
+An app connected over MCP can list the runs, read the state of one and cancel
+it (`research.mcp`, `docs/mcp-server.md`, "Research jobs"). It cannot start a
+run or ask for the report: both spend the user's keys.
+
 ## Estimate
 
 `estimateResearchCost()` gives a low and a high price before the start: the
