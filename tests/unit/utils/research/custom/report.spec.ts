@@ -54,7 +54,7 @@ describe('writeResearchReport', () => {
 
   it('keeps a long report that the model could not finish', async () => {
     const { report } = await write({
-      text: 'word '.repeat(600),
+      text: `${'word '.repeat(600)}[1]`,
       finishReason: 'length',
     })
 
@@ -71,5 +71,17 @@ describe('writeResearchReport', () => {
   it('refuses a short piece of a report', async () => {
     await expect(write({ text: 'word', finishReason: 'length' }))
       .rejects.toThrow('The model did not finish the report.')
+  })
+
+  it('refuses a report without a single source', async () => {
+    await expect(write('Cheap.'))
+      .rejects.toThrow('The model wrote a report without sources.')
+    await expect(write('Cheap [7].'))
+      .rejects.toThrow('The model wrote a report without sources.')
+  })
+
+  it('asks for the numbers of the sources last', async () => {
+    expect((await write('Cheap [1].')).prompt)
+      .toMatch(/without these numbers is thrown away\.[^a-z]*$/)
   })
 })

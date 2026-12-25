@@ -94,7 +94,7 @@ asks for `advance` between rounds and for the named steps in a round.
   without money gets its error at once.
 - **Paid work is not lost.** Notes are written even when the search loop breaks.
   When the report fails twice, or the time is over, the user gets the notes with
-  their links.
+  their links. A report that cites no source counts as failed.
 - **Money.** Each segment has its own share of what the cost cap leaves after
   the report (`getResearchSegmentCostShareUsd`) and starts no search round that,
   with the notes after it, would go over that share. The cost is the amount that

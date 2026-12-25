@@ -39,6 +39,11 @@ function getMissingParts(
     .filter(title => !done.has(title))
 }
 
+/**
+ * One attempt at the report. Without a single source nobody can check it, so
+ * it counts as failed, like one that broke off early. The second attempt or
+ * the notes with their links take its place.
+ */
 export async function writeResearchReport(input: {
   model: ResearchModel
   tracker: ResearchTracker
@@ -96,8 +101,19 @@ export async function writeResearchReport(input: {
     })
   }
 
+  const finished = finishResearchReport(written.text, merged.sources)
+
+  if (finished.sources.length === 0 && merged.sources.length > 0) {
+    throw createError({
+      message: 'The model wrote a report without sources.',
+      status: 502,
+      why: 'The notes name their sources, but the report cites none of them.',
+      fix: 'Pick another model, then start again.',
+    })
+  }
+
   return {
-    ...finishResearchReport(written.text, merged.sources),
+    ...finished,
     isTruncated: !isComplete,
     isNotesOnly: false,
   }

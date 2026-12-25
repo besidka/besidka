@@ -208,6 +208,11 @@ export function buildReportInstructions(
   ].join('\n')
 }
 
+/** Some models forget the numbers by the end of a long prompt. */
+const REPORT_CITATION_REMINDER = 'Write the report now. Put the number of its '
+  + 'source after every claim, like [3], exactly as the notes do. A report '
+  + 'without these numbers is thrown away.'
+
 export function buildReportPrompt(input: {
   brief: string
   title: string
@@ -232,7 +237,11 @@ export function buildReportPrompt(input: {
     }`
     : ''
 
+  const reminder = input.merged.sources.length > 0
+    ? `\n\n${REPORT_CITATION_REMINDER}`
+    : ''
+
   return `Research brief:\n${input.brief}\n\nWorking title: ${
     input.title
-  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}`
+  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}${reminder}`
 }
