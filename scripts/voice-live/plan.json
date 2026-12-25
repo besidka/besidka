@@ -1,57 +1,40 @@
 {
  "pullRequest": 1603,
- "voices": [
+ "calls": [
   {
-   "voice": "aabha",
-   "lines": [
+   "name": "uk-haiku",
+   "model": "claude-haiku-5-5",
+   "steps": [
     {
-     "name": "aabha-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
+     "say": "caller-hi",
+     "reply": true
     },
     {
-     "name": "aabha-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
-    }
-   ]
-  },
-  {
-   "voice": "meridian",
-   "lines": [
-    {
-     "name": "meridian-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
+     "say": "caller-q1",
+     "answer": true
     },
     {
-     "name": "meridian-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
-    }
-   ]
-  },
-  {
-   "voice": "bossa",
-   "lines": [
-    {
-     "name": "bossa-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
+     "say": "caller-thanks",
+     "reply": true
     },
     {
-     "name": "bossa-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
-    }
-   ]
-  },
-  {
-   "voice": "beacon",
-   "lines": [
-    {
-     "name": "beacon-en",
-     "text": "Hi! Ask me anything, and I'll answer you out loud."
+     "say": "caller-long",
+     "untilVoiceMs": 5000
     },
     {
-     "name": "beacon-uk",
-     "text": "Привіт! Запитай мене про що завгодно, і я відповім уголос."
+     "say": "caller-stop",
+     "reply": true
+    },
+    {
+     "say": "caller-thanks",
+     "reply": true
+    },
+    {
+     "say": "caller-q1",
+     "answer": true
     }
    ]
   }
- ]
+ ],
+ "run": 4
 }
