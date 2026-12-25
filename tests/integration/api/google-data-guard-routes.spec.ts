@@ -171,6 +171,7 @@ describe('deep research started from a chat that holds Google data', () => {
   }) {
     vi.stubGlobal('useDb', () => ({
       query: {
+        researchJobs: { findFirst: vi.fn(async () => undefined) },
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',

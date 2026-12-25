@@ -45,14 +45,14 @@ describe('marks from the pages', () => {
   it('drops the footnote numbers of a page and reads ranges', () => {
     const merged = mergeResearchNotes([{
       title: 'First',
-      notes: 'Copied.[3][4, 5] Found [S1-S2].',
+      notes: 'Copied.[3][4, 5] Found [S1-S2]. Both [S1, 2].',
       sources: [
         { id: 'S1', url: 'https://a.example', title: 'One' },
         { id: 'S2', url: 'https://b.example', title: 'Two' },
       ],
     }])
 
-    expect(merged.parts[0]!.notes).toBe('Copied. Found [1][2].')
+    expect(merged.parts[0]!.notes).toBe('Copied. Found [1][2]. Both [1][2].')
   })
 })
 
@@ -117,6 +117,16 @@ describe('finishResearchReport', () => {
     expect(report.text).not.toContain('evil.example')
     expect(report.text).toContain('See this or')
     expect(report.sources).toEqual([])
+  })
+
+  it('removes the ids of the notes', () => {
+    const report = finishResearchReport(
+      'One figure [S15]. Another [S1, 2] and [S3](https://c.example/three).',
+      sources,
+    )
+
+    expect(report.text)
+      .toBe('One figure. Another and [1](https://c.example/three).')
   })
 
   it('turns a link to a known page into its number', () => {

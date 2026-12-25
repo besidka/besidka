@@ -1,0 +1,260 @@
+import type {
+  VoiceCallSeconds,
+  VoiceCallUsageResponse,
+  VoiceChatModel,
+} from '#shared/types/voice-chat.d'
+import type {
+  VoiceChatEndReason,
+  VoiceChatProviderId,
+} from '#shared/utils/voice-chat'
+import {
+  clampVoiceCallSeconds,
+  computeVoiceCallCost,
+  findVoiceChatModel,
+} from '#shared/utils/voice-chat'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { createError } from 'evlog'
+import * as schema from '~~/server/db/schema'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
+import {
+  hangUpOpenAiLiveSession,
+  VoiceChatProviderError,
+} from '~~/server/utils/voice-chat/openai-live'
+
+type DbClient = ReturnType<typeof useDb>
+
+export type VoiceCallRow = typeof schema.voiceCalls.$inferSelect
+
+const CHAT_ID_BATCH = 90
+
+const CLOCK_SLACK_SECONDS = 5
+
+/**
+ * Inserts the row of a new call, or returns undefined when the user already
+ * has an open one: the partial unique index makes this the lock of the
+ * "one call per user" rule.
+ */
+export async function claimVoiceCall(
+  db: DbClient,
+  input: {
+    userId: number
+    chatId: string | null
+    model: VoiceChatModel
+    voice: string
+  },
+): Promise<VoiceCallRow | undefined> {
+  return await db.insert(schema.voiceCalls)
+    .values({
+      userId: input.userId,
+      ...(input.chatId ? { chatId: input.chatId } : {}),
+      provider: input.model.provider,
+      model: input.model.id,
+      voice: input.voice,
+      startedAt: new Date(),
+    })
+    .onConflictDoNothing()
+    .returning()
+    .get()
+}
+
+/**
+ * Saves the provider session of a claimed call, with the minimum that the
+ * provider bills from the first second, so a call that never reports its
+ * seconds still has its cost. False when another start closed the claim in
+ * the meantime; the caller then hangs up the session.
+ */
+export async function attachVoiceCallSession(
+  db: DbClient,
+  call: VoiceCallRow,
+  providerSessionId: string,
+): Promise<boolean> {
+  const model = findVoiceChatModel(call.model)
+  const row = await db.update(schema.voiceCalls)
+    .set({
+      providerSessionId,
+      startedAt: new Date(),
+      ...(model ? { cost: computeVoiceCallCost(model.price, call) } : {}),
+    })
+    .where(and(
+      eq(schema.voiceCalls.id, call.id),
+      isNull(schema.voiceCalls.endedAt),
+    ))
+    .returning({ id: schema.voiceCalls.id })
+    .get()
+
+  return Boolean(row)
+}
+
+/** Deletes the claim of a call that never reached the provider. */
+export async function deleteVoiceCallClaim(
+  db: DbClient,
+  call: VoiceCallRow,
+): Promise<void> {
+  await db.delete(schema.voiceCalls).where(and(
+    eq(schema.voiceCalls.id, call.id),
+    isNull(schema.voiceCalls.providerSessionId),
+  ))
+}
+
+/**
+ * Closes a call the user left open, in another tab or after a crash, so a
+ * new one can start. Its seconds stay as last reported.
+ */
+export async function closeOpenVoiceCalls(
+  db: DbClient,
+  userId: number,
+): Promise<VoiceCallRow[]> {
+  return await db.update(schema.voiceCalls)
+    .set({ endedAt: new Date(), endReason: 'replaced' })
+    .where(and(
+      eq(schema.voiceCalls.userId, userId),
+      isNull(schema.voiceCalls.endedAt),
+    ))
+    .returning()
+}
+
+export async function findVoiceCall(
+  db: DbClient,
+  userId: number,
+  callId: string,
+): Promise<VoiceCallRow> {
+  const call = safeDecodePublicId(callId) === null
+    ? undefined
+    : await db.query.voiceCalls.findFirst({
+      where: { id: callId, userId },
+    })
+
+  if (!call) {
+    throw createError({
+      message: 'Voice call not found',
+      status: 404,
+      code: 'voice-chat-call-not-found',
+    })
+  }
+
+  return call
+}
+
+/**
+ * Stores the seconds the browser reports, and the end of the call with
+ * `endReason`. The cost comes from the catalog price, never from the
+ * browser. A later report never lowers the seconds or changes how a call
+ * ended.
+ */
+export async function saveVoiceCallUsage(
+  db: DbClient,
+  call: VoiceCallRow,
+  reported: VoiceCallSeconds,
+  endReason: VoiceChatEndReason | null = null,
+): Promise<VoiceCallUsageResponse> {
+  const now = new Date()
+  const until = call.endedAt ?? now
+  const elapsedSeconds = (until.getTime() - call.startedAt.getTime()) / 1_000
+    + CLOCK_SLACK_SECONDS
+  const seconds = clampVoiceCallSeconds(call, reported, elapsedSeconds)
+  const model = findVoiceChatModel(call.model)
+  const cost = model
+    ? computeVoiceCallCost(model.price, seconds)
+    : call.cost
+  const isEnding = endReason !== null && !call.endedAt
+
+  await db.update(schema.voiceCalls)
+    .set({
+      ...seconds,
+      cost,
+      ...(isEnding ? { endedAt: now, endReason } : {}),
+    })
+    .where(and(
+      eq(schema.voiceCalls.id, call.id),
+      eq(schema.voiceCalls.userId, call.userId),
+      ...(isEnding || call.endedAt
+        ? []
+        : [isNull(schema.voiceCalls.endedAt)]),
+    ))
+
+  return {
+    ...seconds,
+    cost,
+    endReason: call.endReason ?? endReason,
+  }
+}
+
+async function hangUpProviderSession(
+  provider: VoiceChatProviderId,
+  apiKey: string,
+  sessionId: string,
+): Promise<boolean> {
+  switch (provider) {
+    case 'openai':
+      return await hangUpOpenAiLiveSession({ apiKey, sessionId })
+  }
+}
+
+/**
+ * Best effort: asks the provider to end the session of a closed call, so a
+ * lost tab stops costing the user money. Never throws.
+ */
+export async function hangUpVoiceCall(
+  call: Pick<VoiceCallRow, 'userId' | 'provider' | 'providerSessionId'>,
+  logger: LoggerLike,
+): Promise<void> {
+  if (!call.providerSessionId) {
+    return
+  }
+
+  try {
+    const apiKey = await getDecryptedProviderKey(call.userId, call.provider)
+
+    if (!apiKey) {
+      return
+    }
+
+    const wasOpen = await hangUpProviderSession(
+      call.provider,
+      apiKey,
+      call.providerSessionId,
+    )
+
+    logger.set({
+      attributes: {
+        voiceChatHangUp: { outcome: wasOpen ? 'ended' : 'not-found' },
+      },
+    })
+  } catch (exception) {
+    logger.set({
+      attributes: {
+        voiceChatHangUp: {
+          errorCode: exception instanceof VoiceChatProviderError
+            ? `provider-${exception.status}`
+            : 'request-failed',
+        },
+      },
+    })
+  }
+}
+
+/** Deletes the calls of deleted chats. Called by the chat deletion hooks. */
+export async function deleteVoiceCallsForChats(
+  db: DbClient,
+  userId: number,
+  chatIds: readonly string[],
+): Promise<void> {
+  for (let start = 0; start < chatIds.length; start += CHAT_ID_BATCH) {
+    const batch = chatIds.slice(start, start + CHAT_ID_BATCH)
+
+    await db.delete(schema.voiceCalls).where(and(
+      eq(schema.voiceCalls.userId, userId),
+      inArray(schema.voiceCalls.chatId, batch),
+    ))
+  }
+}
+
+export async function deleteVoiceCallsForUser(
+  db: DbClient,
+  userId: number,
+): Promise<void> {
+  await db.delete(schema.voiceCalls)
+    .where(eq(schema.voiceCalls.userId, userId))
+}

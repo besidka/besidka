@@ -1,6 +1,7 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import type {
   ImageUploadFormat,
@@ -37,6 +38,7 @@ export interface UserSettingsFieldUpdates {
   typesafeRoles?: JevRoleSettings | null
   dismissedLegalNoticeIds?: string[]
   voiceInput?: VoiceInputSettings
+  voiceChat?: VoiceChatSettings
 }
 
 export function toPublicSettingsFields(

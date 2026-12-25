@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     async (..._args: unknown[]) => ({}),
   ),
   deleteAutoWebSearchFeedbackForChats: vi.fn(async () => {}),
+  deleteVoiceCallsForChats: vi.fn(async (..._args: unknown[]) => {}),
   cleanupToolApprovalsForDeletedChats: vi.fn(
     async (..._args: unknown[]) => ({}),
   ),
@@ -101,6 +102,10 @@ vi.mock('~~/server/utils/chats/auto-web-search-feedback', () => ({
 
 vi.mock('~~/server/utils/research/custom/end', () => ({
   cancelCustomResearchRuns: mocks.cancelCustomResearchRuns,
+}))
+
+vi.mock('~~/server/utils/voice-chat/calls', () => ({
+  deleteVoiceCallsForChats: mocks.deleteVoiceCallsForChats,
 }))
 
 vi.mock('~~/server/utils/tool-approval/cleanup', () => ({

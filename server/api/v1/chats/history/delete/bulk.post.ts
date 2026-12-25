@@ -1,4 +1,5 @@
 import { deleteAutoWebSearchFeedbackForChats } from '~~/server/utils/chats/auto-web-search-feedback'
+import { deleteVoiceCallsForChats } from '~~/server/utils/voice-chat/calls'
 import { createError } from 'evlog'
 import { and, eq, inArray } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
@@ -176,6 +177,12 @@ export default defineEventHandler(async (event) => {
   })
 
   await deleteAutoWebSearchFeedbackForChats(
+    db,
+    userId,
+    chats.map(chat => chat.id),
+  )
+
+  await deleteVoiceCallsForChats(
     db,
     userId,
     chats.map(chat => chat.id),
