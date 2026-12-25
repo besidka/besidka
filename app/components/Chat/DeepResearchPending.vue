@@ -8,12 +8,18 @@
             py-1.5
           "
         >
+          <ProviderIcon
+            v-if="job.custom"
+            :provider-id="job.provider"
+            class="!size-3.5 shrink-0"
+            aria-hidden="true"
+          />
           <SvgoGeminiShort
-            v-if="job.provider === 'google'"
+            v-else-if="job.provider === 'google'"
             class="size-3.5 fill-base-content/70"
           />
           <SvgoOpenai
-            v-if="job.provider === 'openai'"
+            v-else-if="job.provider === 'openai'"
             class="size-3.5 fill-base-content/70"
           />
           <span data-testid="research-pending-status">
@@ -33,8 +39,8 @@
           class="alert alert-info alert-soft text-xs"
         >
           <span>
-            This can take {{ timeEstimate }} — you can leave; we'll
-            notify you when it's ready.
+            This can take {{ timeEstimate }}. You can leave, we'll notify you
+            when it's ready.
           </span>
         </div>
         <div
@@ -60,10 +66,19 @@
             </li>
           </ul>
         </div>
+        <p
+          v-if="!checking && progressLabel"
+          data-testid="research-pending-stats"
+          class="text-xs text-base-content/60 tabular-nums"
+        >
+          {{ progressLabel }}
+        </p>
         <progress
           v-if="!checking"
           data-testid="research-pending-progress"
           class="progress progress-accent w-full h-1 mt-1"
+          aria-label="Research progress"
+          v-bind="progressBar"
         />
         <ul
           v-if="!checking && recentSteps.length"
@@ -167,13 +182,13 @@
       <div
         v-if="job.status === 'failed'
           || (!isTerminal && !checking && job.publicId !== 'local-pending')"
-        class="flex items-center justify-end gap-2"
+        class="flex flex-wrap items-center justify-end gap-3"
       >
         <button
           v-if="job.status === 'failed'"
           type="button"
           data-testid="research-dismiss"
-          class="btn btn-ghost btn-sm"
+          class="btn btn-ghost btn-sm hitslop"
           @click="emit('dismiss')"
         >
           Dismiss
@@ -182,7 +197,7 @@
           v-if="job.status === 'failed'"
           type="button"
           data-testid="research-retry"
-          class="btn btn-accent btn-sm"
+          class="btn btn-accent btn-sm hitslop"
           @click="emit('retry')"
         >
           Retry
@@ -191,10 +206,19 @@
           v-if="!isTerminal && !checking && job.publicId !== 'local-pending'"
           type="button"
           data-testid="research-cancel"
-          class="btn btn-ghost btn-sm"
+          class="btn btn-ghost btn-sm hitslop"
           @click="emit('cancel')"
         >
           Cancel
+        </button>
+        <button
+          v-if="canStop"
+          type="button"
+          data-testid="research-stop"
+          class="btn btn-accent btn-sm hitslop"
+          @click="emit('stop')"
+        >
+          Write report now
         </button>
       </div>
     </div>
@@ -202,6 +226,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ResearchPhase } from '#shared/types/research-custom.d'
 import type {
   ResearchJobView,
   ResearchTraceEntry,
@@ -225,22 +250,58 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   cancel: []
+  stop: []
   retry: []
   dismiss: []
 }>()
 
 const { openResearchLink } = useResearchLink()
 
+const gatewayCatalogCache = useGatewayCatalogCache()
+
 const isTerminal = computed<boolean>(() => {
   return props.job.status === 'failed' || props.job.status === 'cancelled'
 })
 
 const modelName = computed<string>(() => {
-  return getModelName(props.job.modelId)
+  return getResearchModelName(
+    props.job.modelId,
+    props.job.custom?.gatewayId,
+    gatewayCatalogCache.value,
+  )
 })
 
 const tierLabel = computed<string>(() => {
-  return props.job.level === 'thorough' ? 'Thorough' : 'Quick'
+  return getResearchLevelLabel(props.job.level)
+})
+
+const phase = computed<ResearchPhase | null>(() => {
+  return props.job.custom?.progress?.phase ?? null
+})
+
+/** Nothing to write a report from before the first source. */
+const canStop = computed<boolean>(() => {
+  const { custom, status } = props.job
+
+  return status === 'running'
+    && !props.checking
+    && !!custom?.progress?.sources
+    && !custom.isStopping
+    && phase.value === 'researching'
+})
+
+const progressLabel = computed<string>(() => {
+  const { custom } = props.job
+
+  return custom ? formatResearchProgress(custom) : ''
+})
+
+const progressBar = computed<{ value?: number, max?: number }>(() => {
+  const progress = props.job.custom?.progress
+
+  return progress?.segmentsPlanned && phase.value === 'researching'
+    ? { value: progress.segmentsDone, max: progress.segmentsPlanned }
+    : {}
 })
 
 const headerLabel = computed<string>(() => {
@@ -250,6 +311,14 @@ const headerLabel = computed<string>(() => {
 
   if (props.job.status === 'pending') {
     return 'Preparing your research…'
+  }
+
+  if (props.job.custom?.isStopping || phase.value === 'writing') {
+    return 'Writing the report…'
+  }
+
+  if (phase.value === 'planning') {
+    return 'Planning the research…'
   }
 
   return `Researching with ${modelName.value} · ${tierLabel.value}`
@@ -264,6 +333,12 @@ const showTimer = computed<boolean>(() => {
 })
 
 const timeEstimate = computed<string>(() => {
+  const { custom } = props.job
+
+  if (custom) {
+    return `up to ${custom.caps.hardWallClockMs / 60_000} minutes`
+  }
+
   return getModel(props.job.modelId).model?.research?.timeEstimate ?? ''
 })
 

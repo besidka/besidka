@@ -1,0 +1,258 @@
+import {
+  mockNuxtImport,
+  mountSuspended,
+} from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, shallowRef } from 'vue'
+import type {
+  CustomResearchEstimateResponse,
+  ResearchSettings,
+} from '#shared/types/research-custom.d'
+import { getResearchCaps } from '#shared/utils/research-custom'
+import DeepResearchStart from '../../../../app/components/Chat/DeepResearchStart.vue'
+
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  gateway: undefined as string | undefined,
+  isMaxActive: true,
+}))
+
+const research = shallowRef<ResearchSettings>({
+  preset: 'standard',
+  searchProvider: null,
+})
+
+mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useFeature', () => () => {
+  return computed(() => ({
+    enabled: mocks.isMaxActive,
+    active: mocks.isMaxActive,
+    variant: null,
+  }))
+})
+mockNuxtImport('useUserSetting', () => () => ({
+  research: computed(() => research.value),
+  setResearch: (patch: Partial<ResearchSettings>) => {
+    research.value = { ...research.value, ...patch }
+  },
+}))
+mockNuxtImport('useUserKeys', () => () => ({
+  hasKeyForProvider: (providerId: string) => providerId === 'exa',
+}))
+mockNuxtImport('useSelectedModelInfo', () => () => ({
+  name: computed(() => 'DeepSeek V4.1 Flash'),
+  iconProviderId: computed(() => 'deepseek'),
+}))
+mockNuxtImport('useComposerDeepResearch', () => () => ({
+  modelRequest: computed(() => ({
+    model: 'deepseek-flash',
+    ...(mocks.gateway ? { gateway: mocks.gateway } : {}),
+  })),
+}))
+
+function createEstimate(
+  overrides: Partial<CustomResearchEstimateResponse> = {},
+): CustomResearchEstimateResponse {
+  return {
+    preset: 'standard',
+    searchProvider: 'exa',
+    availableSearchProviders: ['exa'],
+    caps: getResearchCaps('standard', 'exa'),
+    estimate: {
+      lowUsd: 0.21,
+      highUsd: 0.38,
+      searchUsd: 0.17,
+      inputTokens: { low: 1, high: 2 },
+      outputTokens: { low: 1, high: 2 },
+    },
+    suggestedCostCapUsd: 0.5,
+    minCostCapUsd: 0.12,
+    ...overrides,
+  }
+}
+
+async function mountCard(props: { isSubmitting?: boolean } = {}) {
+  const wrapper = await mountSuspended(DeepResearchStart, {
+    props: { topic: 'Bees', answers: [], ...props },
+  })
+
+  await flushPromises()
+
+  return wrapper
+}
+
+enableAutoUnmount(afterEach)
+
+describe('Chat/DeepResearchStart', () => {
+  beforeEach(() => {
+    mocks.fetch.mockReset().mockResolvedValue(createEstimate())
+    mocks.gateway = undefined
+    mocks.isMaxActive = true
+    research.value = { preset: 'standard', searchProvider: null }
+  })
+
+  it('shows the price, the time and the limit before the start', async () => {
+    const wrapper = await mountCard()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/chats/research/estimate',
+      expect.objectContaining({
+        method: 'POST',
+        body: {
+          model: 'deepseek-flash',
+          preset: 'standard',
+          searchProvider: 'exa',
+          topic: 'Bees',
+          answers: [],
+        },
+      }),
+    )
+    expect(wrapper.get('[data-testid="research-start-estimate"]').text())
+      .toBe('$0.21 to $0.38')
+    expect(wrapper.text()).toContain('Up to 12 minutes')
+    expect(
+      wrapper.get<HTMLInputElement>('[data-testid="research-start-cap"]')
+        .element.value,
+    ).toBe('0.50')
+    expect(wrapper.get('[data-testid="research-start-submit"]').text())
+      .toBe('Start research, up to $0.50')
+  })
+
+  it('starts with what the user accepted', async () => {
+    mocks.gateway = 'openrouter'
+
+    const wrapper = await mountCard()
+
+    await wrapper.get('[data-testid="research-start-cap"]').setValue('0,75')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('start')).toEqual([[{
+      gateway: 'openrouter',
+      preset: 'standard',
+      searchProvider: 'exa',
+      costCapUsd: 0.75,
+    }]])
+  })
+
+  it('refuses a limit below what the research needs', async () => {
+    const wrapper = await mountCard()
+
+    await wrapper.get('[data-testid="research-start-cap"]').setValue('0.01')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.get('[data-testid="research-start-cap-note"]').text())
+      .toContain('Set at least $0.12')
+    expect(
+      wrapper.get('[data-testid="research-start-submit"]')
+        .attributes('disabled'),
+    ).toBeDefined()
+    expect(wrapper.emitted('start')).toBeUndefined()
+  })
+
+  it('asks for a new estimate when the number of sources changes',
+    async () => {
+      const wrapper = await mountCard()
+
+      await wrapper.get('[data-testid="research-preset-quick"]')
+        .trigger('change')
+      await flushPromises()
+
+      expect(research.value.preset).toBe('quick')
+      expect(mocks.fetch).toHaveBeenCalledTimes(2)
+      expect(mocks.fetch.mock.calls[1]?.[1].body.preset).toBe('quick')
+      expect(wrapper.text()).toContain('Up to 9 minutes')
+    },
+  )
+
+  it('hides the maximum without its feature', async () => {
+    mocks.isMaxActive = false
+    research.value = { preset: 'max', searchProvider: null }
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.find('[data-testid="research-preset-max"]').exists())
+      .toBe(false)
+    expect(mocks.fetch.mock.calls[0]?.[1].body.preset).toBe('standard')
+  })
+
+  it('lets the user choose the search only when both keys exist', async () => {
+    const single = await mountCard()
+
+    expect(single.find('[data-testid="research-start-search"]').text())
+      .toBe('Exa')
+
+    mocks.fetch.mockResolvedValue(createEstimate({
+      availableSearchProviders: ['exa', 'brave'],
+    }))
+
+    const both = await mountCard()
+
+    expect(both.find('[data-testid="research-start-search"]').exists())
+      .toBe(false)
+
+    await both.get('[data-testid="research-search-brave"]').trigger('change')
+    await flushPromises()
+
+    expect(mocks.fetch.mock.lastCall?.[1].body.searchProvider).toBe('brave')
+    expect(both.text()).not.toContain('Exa may use the search queries')
+  })
+
+  it('starts without a limit when the price is unknown', async () => {
+    mocks.fetch.mockResolvedValue(createEstimate({
+      estimate: {
+        lowUsd: null,
+        highUsd: null,
+        searchUsd: null,
+        inputTokens: { low: 1, high: 2 },
+        outputTokens: { low: 1, high: 2 },
+      },
+      suggestedCostCapUsd: null,
+    }))
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.find('[data-testid="research-start-cap"]').exists())
+      .toBe(false)
+    expect(wrapper.text()).toContain('The price of this research is unknown')
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('start')?.[0]).toEqual([
+      expect.objectContaining({ costCapUsd: null }),
+    ])
+  })
+
+  it('offers another try when the estimate fails', async () => {
+    mocks.fetch.mockRejectedValueOnce(new Error('No key'))
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.find('[data-testid="research-start-error"]').exists())
+      .toBe(true)
+    expect(wrapper.find('[data-testid="research-start-submit"]').exists())
+      .toBe(false)
+
+    await wrapper.get('[data-testid="research-start-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="research-start-error"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="research-start-submit"]').exists())
+      .toBe(true)
+  })
+
+  it('cannot be started twice and can be canceled', async () => {
+    const wrapper = await mountCard({ isSubmitting: true })
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('start')).toBeUndefined()
+
+    await wrapper.setProps({ isSubmitting: false })
+    await wrapper.get('[data-testid="research-start-cancel"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+  })
+})

@@ -3303,6 +3303,27 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/research-custom.spec.ts',
   ]
 
+  const researchInterfaceTests = [
+    'tests/unit/components/Chat/DeepResearchClarify.spec.ts',
+    'tests/unit/components/Chat/DeepResearchMeta.spec.ts',
+    'tests/unit/components/Chat/DeepResearchPending.spec.ts',
+    'tests/unit/components/Chat/DeepResearchSetup.spec.ts',
+    'tests/unit/components/Chat/DeepResearchStart.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/unit/components/ChatInput/ToolsMenu/DeepResearchSection.spec.ts',
+    'tests/unit/composables/chat-research.spec.ts',
+    'tests/unit/composables/composer-deep-research.spec.ts',
+    'tests/unit/composables/custom-research-setup.spec.ts',
+    'tests/unit/pages/chats-new.spec.ts',
+    'tests/unit/utils/chat-input-tiles.spec.ts',
+    'tests/unit/utils/deep-research.spec.ts',
+    'tests/unit/utils/models-picker.spec.ts',
+    'tests/unit/utils/research-custom.spec.ts',
+    'tests/integration/api/chats-detail.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
+    'tests/e2e/chat/custom-research.spec.ts',
+  ]
+
   const deepResearchTests = [
     'tests/unit/utils/research.spec.ts',
     'tests/unit/utils/research-ui.spec.ts',
@@ -5008,6 +5029,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(app\/components\/prose\/(PreStream|CodeStream)\.vue|app\/composables\/(md-syntax-highlighter|code-stream)\.ts|app\/utils\/code-highlight\.ts|scripts\/shiki-token-parity\.mjs|server\/utils\/chats\/test\/code-fixture\.ts|server\/api\/v1\/chats\/test\/index\.(get|post)\.ts)$/,
       tests: codeHighlightingTests,
+    },
+    {
+      pattern:
+        /^(app\/components\/Chat\/DeepResearch.*\.vue|app\/components\/ChatInput\/ToolsMenu\/DeepResearchSection\.vue|app\/composables\/(chat-research|composer-deep-research|custom-research-setup)\.ts|app\/utils\/(chat-input-tiles|deep-research|models-picker)\.ts|app\/pages\/chats\/(new|\[slug\])\.vue|shared\/utils\/research-custom\.ts)$/,
+      tests: researchInterfaceTests,
     },
     {
       pattern:

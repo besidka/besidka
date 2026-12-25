@@ -28,7 +28,7 @@
     :style="[composerTransitionStyle, keyboardLiftStyle]"
   >
     <LazyChatInputFilesDropZone
-      v-if="$device.isDesktop && !isDeepResearchModel"
+      v-if="$device.isDesktop && !isResearchMode"
       @files-dropped="uploadFiles"
     />
     <LazyChatScroll v-show="isChatScrollButtonVisible" />
@@ -176,6 +176,8 @@
                 @toggle-auto-web-search="setAutoWebSearchPreferred"
                 @toggle-image-generation="toggleImageGeneration"
                 @toggle-code-execution="toggleCodeExecution"
+                @toggle-deep-research="toggleDeepResearch"
+                @select-research-preset="setResearch({ preset: $event })"
                 @select-reasoning-level="selectReasoningLevel"
                 @save-default-reasoning-level="saveDefaultReasoningLevel"
                 @open-project-picker="emit('open-project-picker')"
@@ -386,6 +388,8 @@ const props = defineProps<{
    */
   isSending?: boolean
   researchJobActive?: boolean
+  /** The questions or the start card of a custom research are open. */
+  isResearchSetupOpen?: boolean
   status?: ChatStatus
   projectContext?: {
     id: string
@@ -444,6 +448,8 @@ const {
 const {
   defaultReasoningLevel,
   setDefaultReasoningLevel,
+  research: researchSettings,
+  setResearch,
 } = useUserSetting()
 const { hasSafeAreaBottom } = useDeviceSafeArea()
 const { visible } = useAnimateAppear()
@@ -697,9 +703,17 @@ nuxtApp.hook('chat:attach-file', async (file) => {
   nuxtApp.callHook('chat:scroll-to-bottom')
 })
 
+const deepResearch = useComposerDeepResearch()
+const maxResearchFeature = useFeature('research.custom.max')
+
+/** Either way the next message starts a research job, not a chat reply. */
+const isResearchMode = computed<boolean>(() => {
+  return isDeepResearchModel.value || deepResearch.isOn.value
+})
+
 const isCodeExecutionFilesAvailable = computed<boolean>(() => {
   return isCodeExecutionSupported.value
-    && !isDeepResearchModel.value
+    && !isResearchMode.value
     && codeExecutionFeature.value.active
     && codeExecutionFilesFeature.value.active
 })
@@ -797,7 +811,7 @@ const {
   dismissDriveImport,
   importPickResult,
 } = useChatDriveFiles(files, onFilesAttached, {
-  isAvailable: () => !isDeepResearchModel.value,
+  isAvailable: () => !isResearchMode.value,
   pickContext: drivePickContext,
 })
 
@@ -1241,7 +1255,7 @@ const isCodeExecutionEnabled = computed<boolean>(() => {
 const isCodeExecutionAvailable = computed<boolean>(() => {
   return isCodeExecutionSupported.value
     && codeExecutionFeature.value.active
-    && !isDeepResearchModel.value
+    && !isResearchMode.value
 })
 
 const isCodeExecutionRowVisible = computed<boolean>(() => {
@@ -1275,13 +1289,13 @@ const canRunSkillScripts = computed<boolean>(() => {
 
 const isReasoningSectionVisible = computed<boolean>(() => {
   return (isReasoningSupported.value || isReasoningAlwaysOn.value)
-    && !isDeepResearchModel.value
+    && !isResearchMode.value
     && !isImageGenerationActive.value
 })
 
 const isWebSearchSectionVisible = computed<boolean>(() => {
   return (isWebSearchSupported.value || isToolCallingSupported.value)
-    && !isDeepResearchModel.value
+    && !isResearchMode.value
     && !isImageGenerationActive.value
 })
 
@@ -1294,6 +1308,10 @@ const reasoningMode = computed<ReasoningMode>(() => {
 })
 
 const textareaPlaceholder = computed<string>(() => {
+  if (deepResearch.isOn.value) {
+    return 'What should I research?'
+  }
+
   if (isImageGenerationEnabled.value) {
     return 'Describe the image you want to create...'
   }
@@ -1328,11 +1346,11 @@ const commandPicker = useTemplateRef<{
 }>('commandPicker')
 
 const isArtifactAttachEnabled = computed<boolean>(() => {
-  return artifactsFeature.value.active && !isDeepResearchModel.value
+  return artifactsFeature.value.active && !isResearchMode.value
 })
 
 const isSkillAttachEnabled = computed<boolean>(() => {
-  return composerSkills.isVisible.value && !isDeepResearchModel.value
+  return composerSkills.isVisible.value && !isResearchMode.value
 })
 
 const besidkaPickerRow = computed(() => {
@@ -1353,7 +1371,7 @@ const dismissedConnectorIds = shallowRef<ReadonlySet<string>>(new Set())
 const isConnectorsEnabled = computed<boolean>(() => {
   return composerConnectors.isVisible.value
     && isToolCallingSupported.value
-    && !isDeepResearchModel.value
+    && !isResearchMode.value
     && !isImageGenerationEnabled.value
     && !isImageGenerationRequired.value
 })
@@ -1428,7 +1446,7 @@ const commands = useComposerCommands({
 })
 
 const googleLinkRanges = computed<ComposerMirrorRange[]>(() => {
-  if (!googleDriveFeature.value.active || isDeepResearchModel.value) {
+  if (!googleDriveFeature.value.active || isResearchMode.value) {
     return []
   }
 
@@ -1482,22 +1500,24 @@ const toolsState = computed<ChatInputToolsState>(() => {
       providerId: selectedModelBillingProviderId.value,
     },
     files: {
-      visible: !isDeepResearchModel.value,
+      visible: !isResearchMode.value,
       count: files.value.length,
     },
     artifacts: {
       visible: isArtifactAttachEnabled.value,
-      attached: isArtifactAttachEnabled.value ? attachedArtifacts.value : [],
+      attached: isArtifactAttachEnabled.value || deepResearch.isOn.value
+        ? attachedArtifacts.value
+        : [],
     },
     googleDrive: {
-      visible: googleDriveFeature.value.active && !isDeepResearchModel.value,
+      visible: googleDriveFeature.value.active && !isResearchMode.value,
       importing: driveImportingCount.value,
       checking: isCheckingGoogleConnection.value,
     },
     skills: {
       visible: isSkillAttachEnabled.value,
       items: composerSkills.items.value,
-      selected: isSkillAttachEnabled.value
+      selected: isSkillAttachEnabled.value || deepResearch.isOn.value
         ? skillInvocation.invocation.value
         : null,
     },
@@ -1512,6 +1532,17 @@ const toolsState = computed<ChatInputToolsState>(() => {
     },
     memory: {
       excluded: memoryExcluded.value,
+    },
+    customResearch: {
+      visible: deepResearch.isOffered.value,
+      enabled: deepResearch.isOn.value,
+      blockedReason: deepResearch.blockedReason.value,
+      isKeyMissing: !deepResearch.hasSearchKey.value,
+      preset: resolveAvailableResearchPreset(
+        researchSettings.value.preset,
+        maxResearchFeature.value.active,
+      ),
+      presets: getResearchPresetSegments(maxResearchFeature.value.active),
     },
     research: researchConfig.value,
     isDeepResearchModel: isDeepResearchModel.value,
@@ -1608,6 +1639,8 @@ function removeTile(id: ChatInputTileId) {
     emit('clear-project-context')
   } else if (id === 'memory') {
     memoryExcluded.value = false
+  } else if (id === 'deep-research') {
+    toggleDeepResearch(false)
   } else if (id === 'image') {
     if (isImageGenerationEnabled.value) {
       toggleImageGeneration()
@@ -1831,6 +1864,14 @@ watch(
     flush: 'post',
   },
 )
+
+function toggleDeepResearch(isOn: boolean) {
+  deepResearch.set(isOn)
+
+  if (isOn) {
+    tools.value = tools.value.filter(tool => tool !== 'image_generation')
+  }
+}
 
 function toggleImageGeneration() {
   if (isImageGenerationRequired.value) {
@@ -2213,6 +2254,12 @@ function onStopClick() {
  * time used to send the same message again after the first one had cleared
  * the field, which posted a user message with no parts (BES-566).
  */
+const hasResearchAttachment = computed<boolean>(() => {
+  return files.value.length > 0
+    || attachedArtifacts.value.length > 0
+    || skillInvocation.invocation.value !== null
+})
+
 async function sendMessage() {
   if (isSendingMessage.value) {
     return
@@ -2244,8 +2291,18 @@ async function sendComposerMessage() {
     )
   }
 
+  if (props.isResearchSetupOpen) {
+    return useWarningMessage('Start or cancel the open research first.')
+  }
+
   if (builtinCommand.command.value !== null) {
     return sendBuiltinCommand()
+  }
+
+  if (deepResearch.isOn.value && hasResearchAttachment.value) {
+    return useWarningMessage(
+      'Deep research works from text only. Remove the attachments first.',
+    )
   }
 
   if (isSelectedModelUnavailable.value) {
@@ -2390,6 +2447,7 @@ watch(isSkillAttachEnabled, (isEnabled) => {
 })
 
 onUnmounted(() => {
+  deepResearch.clear()
   skillInvocation.clear()
   builtinCommand.clear()
 })

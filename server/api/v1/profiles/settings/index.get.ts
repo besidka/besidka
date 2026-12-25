@@ -4,6 +4,7 @@ import { defineEventHandler } from 'nuxt/server'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import { parseReasoningLevel } from '#shared/utils/reasoning'
+import { resolveResearchSettings } from '#shared/utils/research-custom'
 import {
   parseImageUploadFormat,
   parseImageUploadMaxWidth,
@@ -93,6 +94,7 @@ export default defineEventHandler(async (event) => {
       dismissedLegalNoticeIds: true,
       voiceInput: true,
       voiceChat: true,
+      research: true,
     },
   })
   const migration = await migrateAboutMe(
@@ -140,5 +142,6 @@ export default defineEventHandler(async (event) => {
     dismissedLegalNoticeIds: settings?.dismissedLegalNoticeIds ?? [],
     voiceInput: resolveVoiceInputSettings(settings?.voiceInput),
     voiceChat: resolveVoiceChatSettings(settings?.voiceChat),
+    research: resolveResearchSettings(settings?.research),
   }
 })

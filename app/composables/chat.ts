@@ -21,6 +21,7 @@ import type {
   ToolRoundRequest,
 } from '~/composables/tool-rounds'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import type { CustomResearchStartOptions } from '#shared/types/research-custom.d'
 import type {
   ResearchAnswer,
   ResearchClarificationResponse,
@@ -1126,6 +1127,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       prefStorage.getItem('settings_reasoning_level'),
     ),
   )
+  const deepResearch = useComposerDeepResearch()
   const pendingClarification = shallowRef<
     ResearchClarificationResponse | null
   >(null)
@@ -1745,12 +1747,29 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     isResearchJobActive,
     startResearchJob,
     cancelResearchJob,
+    stopResearchJob,
     seedActiveResearchJob,
     dismissResearchJob,
     dispose: disposeChatResearch,
   } = useChatResearch({
     chatSlug: chat.slug,
     chatSdk,
+  })
+
+  const customResearch = useCustomResearchSetup()
+  const researchTurnMessageId = shallowRef<string | null>(null)
+
+  /**
+   * A custom run works on a normal chat model, so the model no longer tells
+   * that the last message waits for a report and not for a chat reply. This
+   * remembers that message after its job is dismissed.
+   */
+  watch(researchJob, (job) => {
+    if (job?.custom) {
+      researchTurnMessageId.value = chatSdk.messages.findLast(
+        message => message.role === 'user',
+      )?.id ?? null
+    }
   })
 
   const isResearchModelSelected = computed<boolean>(() => {
@@ -1763,7 +1782,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   // kept in memory for the rest of the session — see dismissResearchJob's
   // callers, which intentionally never clear a canceled job).
   const shouldBlockGenerationRecovery = computed<boolean>(() => {
-    return isResearchModelSelected.value || researchJob.value !== null
+    return isResearchModelSelected.value
+      || researchJob.value !== null
+      || (lastMessage.value !== undefined
+        && lastMessage.value.id === researchTurnMessageId.value)
   })
 
   const lastMessage = computed<UIMessage | undefined>(() => {
@@ -2090,6 +2112,25 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     }
   }
 
+  async function startCustomResearch(
+    options: CustomResearchStartOptions,
+  ): Promise<void> {
+    await customResearch.start(options, async (research) => {
+      return await startResearchJob({
+        userMessage: {
+          id: research.messageId,
+          parts: buildTextOnlyParts(research.topic),
+        },
+        answers: research.answers,
+        custom: { model: research.model, options: research.options },
+      })
+    })
+  }
+
+  function cancelCustomResearch() {
+    input.value = joinDraftTexts(customResearch.cancel(), input.value)
+  }
+
   async function submit() {
     if (isClarifying.value) {
       return
@@ -2103,6 +2144,16 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
     const topic = input.value
     const { model } = getModel(userModel.value)
+
+    if (
+      deepResearch.isOn.value
+      && !composerBuiltinCommand.command.value
+      && topic.trim()
+    ) {
+      await customResearch.begin(topic)
+
+      return
+    }
 
     if (
       isDeepResearchModel(model)
@@ -2844,6 +2895,9 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     pendingResearchTopic,
     isClarifying,
     submitResearchClarification,
+    customResearch,
+    startCustomResearch,
+    cancelCustomResearch,
     researchJob,
     researchElapsedMs,
     researchStatusChecking,
@@ -2851,6 +2905,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     researchRecentSteps,
     isResearchJobActive,
     cancelResearchJob,
+    stopResearchJob,
     seedActiveResearchJob,
     dismissResearchJob,
   }

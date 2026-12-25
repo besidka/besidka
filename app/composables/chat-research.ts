@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai'
 import type { Chat } from '#shared/types/chats.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
+import type { CustomResearchStartOptions } from '#shared/types/research-custom.d'
 import type {
   ResearchAnswer,
   ResearchJobStatus,
@@ -10,6 +11,7 @@ import type {
 } from '#shared/types/research.d'
 import { parseError } from 'evlog'
 import { hydrateMessageUsage } from '#shared/utils/message-metadata'
+import { getResearchCaps } from '#shared/utils/research-custom'
 
 export interface UseChatResearchChatSdk {
   messages: UIMessage[]
@@ -35,6 +37,11 @@ export interface StartResearchJobInput {
     parts: UIMessage['parts']
   }
   answers?: ResearchAnswer[]
+  /** A run of our own on any chat model, instead of a hosted agent. */
+  custom?: {
+    model: string
+    options: CustomResearchStartOptions
+  }
 }
 
 const RESEARCH_POLL_INTERVAL_MS = 10_000
@@ -79,6 +86,38 @@ export function buildLocalPendingResearchJob(
     error: null,
     resultMessageId: null,
     answers: answers?.length ? answers : null,
+  }
+}
+
+/** The same placeholder for a custom run, which works on any chat model. */
+export function buildLocalPendingCustomResearchJob(
+  modelId: string,
+  options: CustomResearchStartOptions,
+  answers?: ResearchAnswer[],
+): ResearchJobView {
+  const { costCapUsd, preset } = options
+  const gatewayId = options.gateway ?? null
+  const searchProvider = options.searchProvider ?? 'exa'
+
+  return {
+    publicId: 'local-pending',
+    status: 'pending',
+    provider: gatewayId ?? getModel(modelId).provider?.id ?? '',
+    level: preset,
+    modelId,
+    startedAt: null,
+    error: null,
+    resultMessageId: null,
+    answers: answers?.length ? answers : null,
+    custom: {
+      gatewayId,
+      searchProvider,
+      preset,
+      caps: getResearchCaps(preset, searchProvider),
+      costCapUsd,
+      progress: null,
+      isStopping: false,
+    },
   }
 }
 
@@ -296,12 +335,15 @@ export function useChatResearch(options: UseChatResearchOptions) {
         job: ResearchJobView
         message?: RawResearchMessage
         currentStep?: ResearchTraceEntry
+        recentSteps?: ResearchTraceEntry[]
       }>(`/api/v1/chats/${options.chatSlug}/research`)
 
       applyJobUpdate(response.job, response.message)
       researchCurrentStep.value = response.currentStep ?? null
 
-      if (response.currentStep) {
+      if (response.recentSteps) {
+        researchRecentSteps.value = response.recentSteps
+      } else if (response.currentStep) {
         pushRecentStep(response.currentStep)
       }
     } catch (exception) {
@@ -315,19 +357,22 @@ export function useChatResearch(options: UseChatResearchOptions) {
   async function startResearchJob(
     input: StartResearchJobInput,
   ): Promise<boolean> {
+    const { answers, custom, userMessage } = input
+    const model = custom?.model ?? userModel.value
+
     options.chatSdk.messages = [
       ...options.chatSdk.messages,
       {
-        id: input.userMessage.id,
+        id: userMessage.id,
         role: 'user',
-        parts: input.userMessage.parts,
+        parts: userMessage.parts,
         createdAt: new Date(),
       } as unknown as UIMessage,
     ]
 
-    applyJobUpdate(
-      buildLocalPendingResearchJob(userModel.value, input.answers),
-    )
+    applyJobUpdate(custom
+      ? buildLocalPendingCustomResearchJob(model, custom.options, answers)
+      : buildLocalPendingResearchJob(model, answers))
 
     try {
       const response = await $fetch<{ job: ResearchJobView }>(
@@ -335,9 +380,10 @@ export function useChatResearch(options: UseChatResearchOptions) {
         {
           method: 'POST',
           body: {
-            model: userModel.value,
-            userMessage: input.userMessage,
-            answers: input.answers,
+            model,
+            userMessage,
+            answers,
+            ...(custom ? { custom: custom.options } : {}),
           },
         },
       )
@@ -347,6 +393,12 @@ export function useChatResearch(options: UseChatResearchOptions) {
       return true
     } catch (exception) {
       applyJobUpdate(null)
+
+      if (custom) {
+        options.chatSdk.messages = options.chatSdk.messages.filter(
+          message => message.id !== userMessage.id,
+        )
+      }
 
       const parsedException = parseError(exception)
 
@@ -376,6 +428,29 @@ export function useChatResearch(options: UseChatResearchOptions) {
 
       useErrorMessage(
         parsedException.message || 'Failed to cancel the research job',
+        parsedException.why,
+      )
+    }
+  }
+
+  /** Asks a custom run for its report now, with what it has found so far. */
+  async function stopResearchJob(): Promise<void> {
+    if (!researchJob.value) {
+      return
+    }
+
+    try {
+      const response = await $fetch<{ job: ResearchJobView }>(
+        `/api/v1/chats/${options.chatSlug}/research/stop`,
+        { method: 'POST' },
+      )
+
+      applyJobUpdate(response.job)
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      useErrorMessage(
+        parsedException.message || 'Failed to stop the research job',
         parsedException.why,
       )
     }
@@ -422,6 +497,7 @@ export function useChatResearch(options: UseChatResearchOptions) {
     isResearchJobActive,
     startResearchJob,
     cancelResearchJob,
+    stopResearchJob,
     seedActiveResearchJob,
     dismissResearchJob,
     dispose,

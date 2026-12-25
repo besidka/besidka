@@ -66,6 +66,7 @@
 <script setup lang="ts">
 import type { GatewayModel } from '#shared/types/gateways.d'
 import { WEB_SEARCH_TOOLTIP } from '#shared/utils/gateway-capabilities'
+import { isCustomResearchGatewayModel } from '#shared/utils/research-custom'
 
 interface CapabilityBadge {
   label: string
@@ -86,6 +87,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const customResearchFeature = useFeature('research.custom')
 
 const detailId = computed<string>(() => {
   return `gateway-model-detail-${props.model.id}`
@@ -115,6 +118,17 @@ const capabilities = computed<CapabilityBadge[]>(() => {
       label: WEB_SEARCH_TOOLTIP[model.supportsWebSearch],
       icon: 'lucide:globe',
       class: 'badge-info',
+    })
+  }
+
+  if (
+    customResearchFeature.value.active
+    && isCustomResearchGatewayModel(model)
+  ) {
+    badges.push({
+      label: 'Deep research',
+      icon: 'lucide:telescope',
+      class: 'badge-success',
     })
   }
 

@@ -17,7 +17,9 @@ import {
   parseImageUploadQuality,
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
+import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
+import { resolveResearchSettings } from '#shared/utils/research-custom'
 import {
   VOICE_INPUT_FAVORITE_PREFIX,
   resolveVoiceInputSettings,
@@ -102,6 +104,10 @@ export function useUserSetting() {
   )
   const serverVoiceInput = useState<VoiceInputSettings | null>(
     'user-settings:voice-input',
+    () => null,
+  )
+  const serverResearch = useState<ResearchSettings | null>(
+    'user-settings:research',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -297,6 +303,10 @@ export function useUserSetting() {
     return resolveVoiceInputSettings(serverVoiceInput.value)
   })
 
+  const research = computed<ResearchSettings>(() => {
+    return resolveResearchSettings(serverResearch.value)
+  })
+
   const allowExternalLinks = computed<boolean>(() => {
     if (
       !activeUserId.value
@@ -490,6 +500,7 @@ export function useUserSetting() {
       serverVoiceInput.value = response.voiceInput
         ? resolveVoiceInputSettings(response.voiceInput)
         : null
+      serverResearch.value = resolveResearchSettings(response.research)
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -533,6 +544,7 @@ export function useUserSetting() {
       serverImageUploadQuality.value = null
       serverAllowExternalLinks.value = null
       serverVoiceInput.value = null
+      serverResearch.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -900,6 +912,35 @@ export function useUserSetting() {
     }
   }
 
+  /**
+   * Remembers the sources and the search provider of custom deep research.
+   * The choice holds for the open page even when the save fails, because the
+   * start of a run sends it anyway.
+   */
+  async function setResearch(patch: Partial<ResearchSettings>) {
+    settingsError.value = null
+
+    const settings: ResearchSettings = { ...research.value, ...patch }
+
+    serverResearch.value = settings
+
+    if (!activeUserId.value) {
+      return
+    }
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { research: settings },
+      })
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+    }
+  }
+
   async function setNotificationPromptState(value: boolean) {
     settingsError.value = null
 
@@ -1210,6 +1251,7 @@ export function useUserSetting() {
     serverImageUploadQuality.value = null
     serverAllowExternalLinks.value = null
     serverVoiceInput.value = null
+    serverResearch.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1230,6 +1272,7 @@ export function useUserSetting() {
     isSettingsLoaded,
     allowExternalLinks,
     voiceInput,
+    research,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1246,6 +1289,7 @@ export function useUserSetting() {
     setImageUploadPreferences,
     setAllowExternalLinks,
     setVoiceInput,
+    setResearch,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,

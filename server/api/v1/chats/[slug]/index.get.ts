@@ -5,6 +5,7 @@ import { resolveActiveShareBySlug } from '~~/server/utils/chats/share'
 import { reconstructGeneratedImageParts } from '~~/server/utils/files/reconstruct-generated-image-parts'
 import { markDeletedConnectorImages } from '~~/server/utils/files/connector-images'
 import { rewriteBranchedChatFileParts } from '~~/server/utils/files/rewrite-share-file-urls'
+import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { defineEventHandler } from 'nuxt/server'
@@ -118,14 +119,23 @@ export default defineEventHandler(async (event) => {
       messages: chat.messages,
     }),
     messages: messagesWithGeneratedImages,
-    activeResearchJob: isVisibleResearchJob(latestResearchJob)
+    activeResearchJob: isVisibleResearchJob(
+      latestResearchJob,
+      messages.at(-1)?.role,
+    )
       ? toResearchJobView(latestResearchJob)
       : null,
   }
 })
 
+/**
+ * A custom run that ended without a report stays visible while its question
+ * is the last message. Without it the page would take that question for an
+ * unanswered chat message and send it to the model again.
+ */
 function isVisibleResearchJob(
   job: typeof schema.researchJobs.$inferSelect | undefined,
+  lastMessageRole: string | undefined,
 ): job is typeof schema.researchJobs.$inferSelect {
   if (!job) {
     return false
@@ -133,6 +143,10 @@ function isVisibleResearchJob(
 
   if (job.status === 'pending' || job.status === 'running') {
     return true
+  }
+
+  if (isCustomResearchJob(job) && job.status !== 'completed') {
+    return lastMessageRole === 'user'
   }
 
   if (job.status !== 'failed' || !job.completedAt) {

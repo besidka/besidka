@@ -166,7 +166,8 @@
             />
           </span>
           <span
-            v-if="model.research"
+            v-if="isResearchSupported"
+            data-testid="model-research-capability"
             class="capability-chip shrink-0 flex items-center p-1 rounded-full text-success"
             :class="{ 'tooltip tooltip-soft tooltip-bottom': hasTooltip }"
             data-tip="Deep research"
@@ -270,6 +271,12 @@ const emit = defineEmits<{
 
 const { isDesktop } = useDevice()
 
+const customResearchFeature = useFeature('research.custom')
+
+const isResearchSupported = computed<boolean>(() => {
+  return supportsDeepResearch(props.model, customResearchFeature.value.active)
+})
+
 const priceTip = computed<string | undefined>(() => {
   return getModelPriceTip(props.model)
 })
@@ -299,7 +306,7 @@ const hasCapabilities = computed<boolean>(() => {
     || model.tools.includes('web_search')
     || hasImageGenerationCapability(model)
     || hasVisionCapability(model)
-    || !!model.research
+    || isResearchSupported.value
     || model.toolCall
 })
 

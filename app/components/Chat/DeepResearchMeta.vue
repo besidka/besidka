@@ -11,12 +11,18 @@
         py-1.5
       "
     >
+      <ProviderIcon
+        v-if="metadata.custom"
+        :provider-id="metadata.provider"
+        class="!size-3.5 shrink-0"
+        aria-hidden="true"
+      />
       <SvgoGeminiShort
-        v-if="metadata.provider === 'google'"
+        v-else-if="metadata.provider === 'google'"
         class="size-3.5 fill-base-content/70"
       />
       <SvgoOpenai
-        v-if="metadata.provider === 'openai'"
+        v-else-if="metadata.provider === 'openai'"
         class="size-3.5 fill-base-content/70"
       />
       <span>
@@ -37,12 +43,18 @@
         class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0"
         @click.prevent="toggleExpanded"
       >
+        <ProviderIcon
+          v-if="metadata.custom"
+          :provider-id="metadata.provider"
+          class="!size-3.5 shrink-0"
+          aria-hidden="true"
+        />
         <SvgoGeminiShort
-          v-if="metadata.provider === 'google'"
+          v-else-if="metadata.provider === 'google'"
           class="size-3.5 fill-base-content/70"
         />
         <SvgoOpenai
-          v-if="metadata.provider === 'openai'"
+          v-else-if="metadata.provider === 'openai'"
           class="size-3.5 fill-base-content/70"
         />
         <span class="font-medium text-xs text-base-content/70">
@@ -146,6 +158,23 @@
         </div>
       </div>
     </details>
+    <div
+      v-if="customSummary"
+      class="mb-3 flex flex-col gap-1 text-xs text-base-content/60"
+    >
+      <p
+        data-testid="research-meta-custom"
+        class="tabular-nums"
+      >
+        {{ customSummary }}
+      </p>
+      <p
+        v-if="customNotice"
+        data-testid="research-meta-notice"
+      >
+        {{ customNotice }}
+      </p>
+    </div>
   </div>
 </template>
 
@@ -176,6 +205,7 @@ const props = defineProps<{
 
 const { stepsExpanded } = useUserSetting()
 const { openResearchLink } = useResearchLink()
+const gatewayCatalogCache = useGatewayCatalogCache()
 
 const metadata = computed<ResearchMetadata | null>(() => {
   const part = props.message.parts.find((candidate) => {
@@ -230,7 +260,11 @@ const modelName = computed<string>(() => {
     return ''
   }
 
-  return getModelName(metadata.value.modelId)
+  return getResearchModelName(
+    metadata.value.modelId,
+    metadata.value.custom?.gatewayId,
+    gatewayCatalogCache.value,
+  )
 })
 
 const tierLabel = computed<string>(() => {
@@ -238,7 +272,7 @@ const tierLabel = computed<string>(() => {
     return ''
   }
 
-  return metadata.value.level === 'thorough' ? 'Thorough' : 'Quick'
+  return getResearchLevelLabel(metadata.value.level)
 })
 
 const durationLabel = computed<string>(() => {
@@ -249,6 +283,18 @@ const durationLabel = computed<string>(() => {
   }
 
   return formatResearchElapsed(durationMs)
+})
+
+const customSummary = computed<string>(() => {
+  return metadata.value?.custom
+    ? formatResearchSummary(metadata.value.custom)
+    : ''
+})
+
+const customNotice = computed<string>(() => {
+  return metadata.value?.custom
+    ? getResearchReportNotice(metadata.value.custom)
+    : ''
 })
 
 const isExpanded = shallowRef<boolean>(stepsExpanded.value)

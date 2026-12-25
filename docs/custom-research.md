@@ -6,8 +6,8 @@ Besidka runs every search itself. For the research agents that a provider hosts
 (Google), see [`deep-research.md`](deep-research.md).
 
 **Status:** a run works from the start to the report in the chat (BES-251,
-BES-255, BES-263), behind the `research.custom` flag at the stage `internal`.
-The screens that start and show it follow in BES-271.
+BES-255, BES-263, BES-271), behind the `research.custom` flag at the stage
+`internal`. The Maximum size has its own flag, `research.custom.max`.
 
 ## Data
 
@@ -161,6 +161,33 @@ while the run lasts. Afterwards only the report and its links stay.
 - **Without the Worker** (`pnpm run dev`, and any topic that starts with `mock:`
   where `NUXT_RESEARCH_MOCK_ENABLED` is on) the app runs the steps itself
   (`runResearchLocally`). A `mock:` topic uses no key and no model.
+
+## Interface
+
+- **Which models.** `isCustomResearchModel` and `isCustomResearchGatewayModel`
+  in `shared/utils/research-custom.ts` decide: the model writes text and calls
+  tools. The picker icon, the picker filter, the switch in the tools menu and
+  the server all ask these two, so the telescope never promises a model that the
+  start refuses. Models that a provider hosts as research agents keep their own
+  flow.
+- **The switch** is "Deep research" in the "+" menu
+  (`useComposerDeepResearch`), with the number of sources under it. It shows for
+  every supported model and is off without an Exa or a Brave key, with a link to
+  the keys page, and in a chat with Google data. It turns off once a run has
+  started, so a follow-up question never starts a second paid run.
+- **Before the start** (`useCustomResearchSetup`): the questions of the model,
+  then the start card with the size, the search provider when both keys exist,
+  the price, the longest time and the cost limit. Nothing is written until the
+  user presses "Start research". "Cancel" gives the topic back to the input.
+- **During the run** the same card as for the hosted agents shows the sources,
+  the searches, the money and the last steps. "Write report now" appears after
+  the first source.
+- **After a run without a report** the job stays visible while its question is
+  the last message (`isVisibleResearchJob` in the chat route). Otherwise the
+  page would take the question for an unanswered message and send it to the
+  model. "Dismiss" hides it for the same reason without a new reply.
+- The saved size and search provider come back through
+  `GET /api/v1/profiles/settings` (`research`).
 
 ## Estimate
 

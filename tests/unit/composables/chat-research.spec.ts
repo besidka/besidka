@@ -767,4 +767,105 @@ describe('useChatResearch', () => {
       expect(research.researchRecentSteps.value).toEqual([])
     })
   })
+
+  describe('custom research', () => {
+    const customStart = {
+      model: 'deepseek-flash',
+      options: {
+        preset: 'quick' as const,
+        searchProvider: 'exa' as const,
+        costCapUsd: 0.5,
+      },
+    }
+
+    it('sends the model and the options that the user accepted', async () => {
+      const chatSdk = createChatSdk()
+
+      fetchMock.mockReturnValueOnce(new Promise(() => {}))
+
+      const research = useChatResearch({ chatSlug: 'chat-1', chatSdk })
+
+      research.startResearchJob({
+        userMessage: { id: 'user-msg-1', parts: [] },
+        answers: [],
+        custom: customStart,
+      })
+
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/chats/chat-1/research', {
+        method: 'POST',
+        body: {
+          model: 'deepseek-flash',
+          userMessage: { id: 'user-msg-1', parts: [] },
+          answers: [],
+          custom: customStart.options,
+        },
+      })
+      expect(research.researchJob.value).toMatchObject({
+        publicId: 'local-pending',
+        provider: 'deepseek',
+        level: 'quick',
+        custom: { costCapUsd: 0.5, progress: null },
+      })
+      research.dispose()
+    })
+
+    it('takes the question back when the start fails', async () => {
+      const chatSdk = createChatSdk()
+
+      fetchMock.mockRejectedValueOnce(new Error('Too low'))
+
+      const research = useChatResearch({ chatSlug: 'chat-1', chatSdk })
+      const isStarted = await research.startResearchJob({
+        userMessage: { id: 'user-msg-1', parts: [] },
+        custom: customStart,
+      })
+
+      expect(isStarted).toBe(false)
+      expect(chatSdk.messages).toEqual([])
+      expect(research.researchJob.value).toBeNull()
+    })
+
+    it('shows the steps that the server lists', async () => {
+      const recentSteps = [
+        { kind: 'search', text: 'heat pump prices' },
+        { kind: 'read', text: 'https://example.com/prices' },
+      ]
+      const research = useChatResearch({
+        chatSlug: 'chat-1',
+        chatSdk: createChatSdk(),
+      })
+
+      fetchMock.mockResolvedValueOnce({
+        job: createJob({ status: 'running' }),
+        currentStep: recentSteps[1],
+        recentSteps,
+      })
+      research.seedActiveResearchJob(createJob({ status: 'running' }))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(research.researchRecentSteps.value).toEqual(recentSteps)
+      research.dispose()
+    })
+
+    it('asks for the report now', async () => {
+      const research = useChatResearch({
+        chatSlug: 'chat-1',
+        chatSdk: createChatSdk(),
+      })
+
+      await research.stopResearchJob()
+
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      fetchMock.mockResolvedValue({ job: createJob({ status: 'running' }) })
+      research.seedActiveResearchJob(createJob({ status: 'running' }))
+      await research.stopResearchJob()
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/chats/chat-1/research/stop',
+        { method: 'POST' },
+      )
+      research.dispose()
+    })
+  })
 })
