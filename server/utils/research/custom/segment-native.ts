@@ -1,4 +1,5 @@
 import { createError } from 'evlog'
+import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import type { ResearchNotes } from '~~/server/utils/research/custom/types.d'
 import type {
   ResearchSegmentInput,
@@ -55,14 +56,15 @@ function createNoMoneyError(): Error {
  * Researches one part with the web search of the model's own provider. The
  * whole part is one request, so Besidka cannot stop it between two searches:
  * the limit of searches goes out with the request, smaller when the share of
- * the cost cap is small. An answer without a search or without a citation is
+ * the cost cap is small. A repeated answer gets only the searches that the
+ * first one left. An answer without a search or without a citation is
  * what the model remembers, not research, so it never becomes notes.
  */
 export async function researchSegmentNatively(
   input: Omit<ResearchSegmentInput, 'client'>,
   search: ResearchNativeSearch,
 ): Promise<ResearchNotes> {
-  const { allowance, costShareUsd, model, part, signal, tracker } = input
+  const { allowance, brief, costShareUsd, model, part, signal, tracker } = input
   const prompt = buildSegmentPrompt(input)
   let hasSearched = false
   let lastError: unknown
@@ -70,13 +72,21 @@ export async function researchSegmentNatively(
   tracker.addTrace({ kind: 'thought', text: part.title })
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const searchesLeft = allowance.searchCalls
+      - tracker.getProgress().usage.searchCalls
+
+    if (attempt > 1 && searchesLeft <= 0) {
+      break
+    }
+
     const maxSearches = getAffordableNativeSearches({
       shareUsd: costShareUsd === null
         ? null
         : costShareUsd - tracker.getKnownCostUsd(),
       perSearchUsd: search.perSearchUsd,
       pricePerMillion: search.pricePerMillion,
-      limit: Math.min(allowance.searchCalls, NATIVE_RESEARCH_MAX_SEARCHES),
+      briefTokens: estimateMemoryTokens(brief, search.tokenFamily),
+      limit: Math.min(searchesLeft, NATIVE_RESEARCH_MAX_SEARCHES),
     })
 
     if (maxSearches === 0) {

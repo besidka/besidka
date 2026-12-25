@@ -1635,8 +1635,9 @@ swept. Job facts and progress lines in D1 with the chat. The report is a chat
 message and is used like any other one: chat search, later messages, and
 memory with its TypeSafe AI pre-filter when the user turned those on. The Workflow keeps ids, the run's token and step names for at most 3
 days. (e) **Recipients.** The chosen provider or gateway, Brave or Exa on the
-user's account (none of them when Anthropic searches), TypeSafe AI when its screening is on, Cloudflare. No new
-company. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
+user's account (Besidka sends them nothing when Anthropic searches; Anthropic
+then uses its own subprocessors, among them Brave Search), TypeSafe AI when its
+screening is on, Cloudflare. No new recipient of data from Besidka. (f) **Third parties.** Pages name people. Basis Art. 6(1)(f), and
 Art. 14(5)(b) through the Privacy Policy; the prompts forbid collecting
 personal details about private individuals and the Terms forbid such research
 without a lawful reason. (g) **Google data.** The start is refused in a chat

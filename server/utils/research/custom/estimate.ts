@@ -112,11 +112,15 @@ function estimateNativeSegmentInputTokens(
 /** What a segment costs with that many searches of the model's provider. */
 function estimateNativeSegmentUsd(input: {
   searches: number
+  briefTokens: number
   perSearchUsd: number | null
   pricePerMillion: ResearchPricePerMillion
 }): number {
   return input.searches * (input.perSearchUsd ?? 0) + getTokenCostUsd({
-    input: estimateNativeSegmentInputTokens(input.searches, 0),
+    input: estimateNativeSegmentInputTokens(
+      input.searches,
+      input.briefTokens,
+    ),
     output: SEGMENT_OUTPUT_TOKENS.low,
   }, input.pricePerMillion)
 }
@@ -130,20 +134,26 @@ export function getAffordableNativeSearches(input: {
   shareUsd: number | null
   perSearchUsd: number | null
   pricePerMillion: ResearchPricePerMillion | null
+  briefTokens: number
   limit: number
 }): number {
-  const { perSearchUsd, pricePerMillion, shareUsd } = input
+  const { briefTokens, perSearchUsd, pricePerMillion, shareUsd } = input
   let searches = Math.max(input.limit, 1)
 
   if (shareUsd === null || !pricePerMillion) {
     return searches
   }
 
-  while (
-    searches > 0
-    && estimateNativeSegmentUsd({ searches, perSearchUsd, pricePerMillion })
-    > shareUsd
-  ) {
+  function getCostUsd(): number {
+    return estimateNativeSegmentUsd({
+      searches,
+      briefTokens,
+      perSearchUsd,
+      pricePerMillion: pricePerMillion!,
+    })
+  }
+
+  while (searches > 0 && getCostUsd() > shareUsd) {
     searches -= 1
   }
 
@@ -309,6 +319,8 @@ export function estimateResearchWritingReserveUsd(
 export function estimateNativeFirstRoundUsd(input: {
   perSearchUsd: number | null
   pricePerMillion: ResearchPricePerMillion | null
+  brief: string
+  tokenFamily: KnowledgeTokenFamily
   parallelSegments: number
 }): number {
   const { parallelSegments, perSearchUsd, pricePerMillion } = input
@@ -318,7 +330,12 @@ export function estimateNativeFirstRoundUsd(input: {
   }
 
   return FIRST_ROUND_MARGIN * parallelSegments
-    * estimateNativeSegmentUsd({ searches: 1, perSearchUsd, pricePerMillion })
+    * estimateNativeSegmentUsd({
+      searches: 1,
+      briefTokens: estimateMemoryTokens(input.brief, input.tokenFamily),
+      perSearchUsd,
+      pricePerMillion,
+    })
 }
 
 /**

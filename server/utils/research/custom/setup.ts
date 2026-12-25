@@ -268,6 +268,8 @@ export async function resolveCustomResearchSetup(
           firstRoundUsd: estimateNativeFirstRoundUsd({
             perSearchUsd: nativeSearchUsd,
             pricePerMillion,
+            brief,
+            tokenFamily,
             parallelSegments: RESEARCH_PARALLEL_SEGMENTS,
           }),
         }

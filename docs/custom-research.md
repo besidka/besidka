@@ -136,10 +136,11 @@ inside of a segment differs (`segment-native.ts`, `native-search.ts`).
 - **One request for each part.** Anthropic runs the searches of a part inside
   it, up to the searches that the part was given (`max_uses`). No tool choice is
   forced: the newest Claude models refuse that together with reasoning.
-- **An answer from memory never counts.** A part needs at least one search that
+- **A part from memory never counts.** A part needs at least one search that
   worked and one citation of a page that this search returned. Without them the
-  model is asked once more. If that fails too, the part fails, and the report
-  says that it was not researched.
+  model is asked once more, with the searches that the part has left. If that
+  fails too, the part fails, and the report says that it was not researched. A
+  single sentence without a citation can stay next to cited ones.
 - **The marks come from the provider.** Besidka reads the citations that
   Anthropic attaches to each block of text and turns them into its own source
   ids. Ids that the model wrote itself are removed, and so is text without a
@@ -151,7 +152,7 @@ inside of a segment differs (`segment-native.ts`, `native-search.ts`).
   for the first round (`estimateNativeFirstRoundUsd`). The start card says that
   the limit is approximate.
 - **Weaker than Exa.** No page is read in full, and the results cannot be
-  screened for prompt injections, because Besidka never sees their text.
+  screened for prompt injections, because Besidka gets their text only encrypted.
 - Failed searches are neither counted nor billed. The statistics count the rest
   as Anthropic searches.
 - An administrator can turn web search off for an Anthropic account. The run

@@ -38,6 +38,7 @@ function setUp(
   const createTools = vi.fn(createNativeResearchSearch({
     perSearchUsd: 0.01,
     pricePerMillion,
+    tokenFamily: 'default',
   }).createTools)
   const input: ResearchSegmentInput = {
     model: model.model,
@@ -45,6 +46,7 @@ function setUp(
       provider: 'native',
       perSearchUsd: 0.01,
       pricePerMillion,
+      tokenFamily: 'default',
       createTools,
     },
     tracker,
@@ -177,6 +179,32 @@ describe('researchSegment with the search of the model', () => {
     await researchSegment(input)
 
     expect(tracker.getProgress().usage.searchCalls).toBe(1)
+  })
+
+  it('gives a repeated answer only the searches that are left', async () => {
+    const search = { query: 'pumps', pages: getPages('one') }
+    const { createTools, input, tracker } = setUp((request) => {
+      return {
+        native: request.prompt.includes('so it was thrown away')
+          ? [search, { text: 'A fact.', cites: ['https://one.com/a'] }]
+          : [search, search, { text: 'No source.' }],
+      }
+    })
+
+    await researchSegment(input)
+
+    expect(createTools.mock.calls).toEqual([[3], [1]])
+    expect(tracker.getProgress().usage.searchCalls).toBe(3)
+  })
+
+  it('does not ask again without a search left', async () => {
+    const search = { query: 'pumps', pages: getPages('one') }
+    const { input, model } = setUp(() => ({
+      native: [search, search, search, { text: 'No source.' }],
+    }))
+
+    await expect(researchSegment(input)).rejects.toThrow('gave no sources')
+    expect(model.requests).toHaveLength(1)
   })
 
   it('asks for fewer searches when the cost share is small', async () => {

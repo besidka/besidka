@@ -137,6 +137,7 @@ describe('getAffordableNativeSearches', () => {
   const input = {
     perSearchUsd: 0.01,
     pricePerMillion: { input: 1, output: 5 },
+    briefTokens: 10,
     limit: 6,
   }
 
@@ -158,6 +159,8 @@ describe('getAffordableNativeSearches', () => {
   it('asks for a cap that pays for the first round', () => {
     const firstRoundUsd = estimateNativeFirstRoundUsd({
       ...input,
+      brief: 'Compare heat pumps.',
+      tokenFamily: 'default',
       parallelSegments: 2,
     })
     const cap = getMinimumResearchCostCapUsd({

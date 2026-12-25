@@ -1545,6 +1545,11 @@ gave standing approval for the legal text of this work (2026-12-24).
   It and the Terms say that Anthropic can run the searches on the user's
   Anthropic key, that its results cannot be screened, and that the cost limit
   is approximate there.
+- **Search companies of Anthropic.** Its list of subprocessors names Brave
+  Search, TurboPuffer and Parallel Web Systems for web search (read
+  2026-12-25). The Privacy Policy says so and links to the list.
+- **What comes back** also holds short quotes and encrypted page text. Besidka
+  stores neither.
 - **Minor.** The recipient is the provider that the user picked for the run
   anyway, and it gets nothing new. The purpose and what Besidka keeps are
   unchanged. The feature is still `internal`.

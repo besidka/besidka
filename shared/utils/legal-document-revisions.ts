@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'b2562e2c2938e156f11661dd45e4a7703ecc9bffce35496bab0f184f503fb78f',
+    hash: '977e6ed468269d12c89e6a4d340c5b24ae6f714ee5b7c60dbc1a65ae183d697a',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
     note: 'DEEP RESEARCH WITH ANTHROPIC\'S WEB SEARCH (BES-714, 2026-12-25): '

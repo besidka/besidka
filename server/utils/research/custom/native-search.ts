@@ -1,6 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
 import { z } from 'zod'
+import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import type { ResearchPricePerMillion } from '#shared/types/research-custom.d'
 import type {
   ResearchEvidenceSource,
@@ -25,6 +26,7 @@ export interface ResearchNativeSearch {
   /** `null` when the price of a search is unknown. */
   perSearchUsd: number | null
   pricePerMillion: ResearchPricePerMillion | null
+  tokenFamily: KnowledgeTokenFamily
 }
 
 export function resolveNativeResearchSearchUsd(
@@ -33,10 +35,12 @@ export function resolveNativeResearchSearchUsd(
   return resolveWebSearchRates(config).anthropicPerSearchUsd ?? null
 }
 
-export function createNativeResearchSearch(input: {
-  perSearchUsd: number | null
-  pricePerMillion: ResearchPricePerMillion | null
-}): ResearchNativeSearch {
+export function createNativeResearchSearch(
+  input: Pick<
+    ResearchNativeSearch,
+    'perSearchUsd' | 'pricePerMillion' | 'tokenFamily'
+  >,
+): ResearchNativeSearch {
   return {
     ...input,
     provider: 'native',

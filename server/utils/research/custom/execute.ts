@@ -33,6 +33,7 @@ import {
   createMockResearchModel,
   createMockResearchSearchClient,
 } from '~~/server/utils/research/custom/mock'
+import { getResearchTokenFamily } from '~~/server/utils/research/custom/estimate'
 import {
   createNativeResearchSearch,
   resolveNativeResearchSearchUsd,
@@ -77,6 +78,7 @@ async function openSearchClient(
         ? 0
         : resolveNativeResearchSearchUsd(useRuntimeConfig().public),
       pricePerMillion: budget.pricePerMillion,
+      tokenFamily: getResearchTokenFamily(job.selection),
     })
   }
 
