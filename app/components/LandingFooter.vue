@@ -1,6 +1,9 @@
 <template>
   <footer class="px-3 sm:px-4 pb-8 pt-2">
-    <div class="bubble max-w-3xl mx-auto rounded-2xl px-5 sm:px-6 pt-5 pb-4">
+    <div
+      class="bubble max-w-3xl mx-auto rounded-2xl px-5 sm:px-6
+        pt-2.5 md:pt-5 pb-4"
+    >
       <div
         class="grid md:grid-cols-[12rem_1fr_2.1fr] md:items-start gap-2 md:gap-6"
       >
@@ -67,7 +70,7 @@
           </summary>
           <nav
             :aria-label="section.title"
-            class="grid grid-cols-2 gap-x-4 px-4 pb-2"
+            class="grid grid-cols-2 gap-x-6 ps-4 pb-2"
           >
             <NuxtLink
               v-for="link in section.links"
@@ -121,14 +124,15 @@
       </div>
 
       <div
-        class="mt-1 md:mt-3.5 md:pt-2.5 md:border-t border-base-300
-          flex flex-col md:flex-row md:items-center md:justify-between
+        class="mt-2 md:mt-3.5 md:pt-2.5 md:border-t border-base-300
+          flex flex-col gap-2 md:flex-row md:items-center md:justify-between
           md:gap-x-6"
       >
         <nav
           aria-label="Legal links"
-          class="grid grid-cols-2 gap-x-4 items-center
-            md:flex md:gap-x-6"
+          class="grid grid-cols-2 gap-2 md:flex md:items-center md:gap-x-6
+            max-md:*:min-h-12 max-md:*:content-center max-md:*:rounded-2xl
+            max-md:*:bg-base-100/50 max-md:*:ps-4 max-md:*:pe-2"
         >
           <NuxtLink
             to="/terms-of-use"
@@ -163,13 +167,15 @@
             Cookie settings
           </button>
         </nav>
-        <div class="flex items-center min-h-12 md:min-h-0 -mx-2">
-          <LandingGithubStarsBadge />
-        </div>
+        <LandingGithubStarsBadge
+          class="md:-mx-2 max-md:w-full max-md:h-12 max-md:justify-start
+            max-md:rounded-2xl max-md:bg-base-100/50 max-md:px-4
+            max-md:text-sm"
+        />
       </div>
 
       <div
-        class="mt-2 pt-3.5 max-md:border-t border-base-300 md:mt-0 md:pt-2.5
+        class="pt-3.5 md:pt-2.5
           flex flex-col md:flex-row items-center md:justify-center
           lg:justify-between gap-x-4 gap-y-1 text-xs text-base-content/70"
       >
