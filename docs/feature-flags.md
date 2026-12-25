@@ -171,8 +171,7 @@ Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `artifacts` (and `.react`, `.storage`, `.llm-bridge`, `.share`, `.mcp`),
 `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`), `files.office`,
 `code-execution`
-(and `.files`, `.skills`), `research.custom` (and `research.custom.max`,
-`research.export`, `research.mcp`), `connectors` (and `.oauth`, `.registry`,
+(and `.files`, `.skills`), `connectors` (and `.oauth`, `.registry`,
 `.native`), `google.drive` (and `google.byo`, `google.gmail`,
 `google.calendar`), `skills` (and `.import-url`, `.commands`, `.scripts`),
 `tool-approvals`, `besidka-tools`, and `ui.side-panel-demo`. Of the `connectors` flags only

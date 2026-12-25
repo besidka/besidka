@@ -16,8 +16,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
     noticeId: '2026-12-deep-research',
     note: 'DEEP RESEARCH OPENS TO EVERYONE (BES-503, 2026-12-25): the text '
       + 'is unchanged. The notice 2026-12-deep-research (banner and change '
-      + 'history, no email) announces the sections below, approved by the '
-      + 'owner in chat on 2026-12-25. Voice chats are still closed and have '
+      + 'history, no email) announces the sections below. The owner asked to '
+      + 'open the feature on 2026-12-25; the wording rests on the standing '
+      + 'approval of 2026-12-24. Voice chats are still closed and have '
       + 'no notice. No consent version bump. '
       + 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '
       + 'logging says what the logs hold about a run (model, provider, search '

@@ -1584,10 +1584,12 @@ standing approval for the legal text they need (2026-12-24).
 
 ## 2026-12-25 Deep research opens to everyone (BES-503): decisions
 
-- **Notice `2026-12-deep-research` (owner approved, 2026-12-25).** The owner
-  asked to open the feature with the notice. A banner and a change-history
-  entry only: no email approval in `/admin/legal`,
-  `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off. `publishedAt` and `sendFrom` are
+- **Notice `2026-12-deep-research`.** On 2026-12-25 the owner asked in chat to
+  open the feature, which includes this notice. The final wording was posted to
+  the owner before the merge and rests on the standing approval of legal
+  changes of 2026-12-24. A banner and a change-history entry only: no email
+  approval in `/admin/legal`, `NUXT_LEGAL_NOTICE_SWEEP_ENABLED` stays off.
+  `publishedAt` and `sendFrom` are
   `2026-12-25T15:00:00Z`, `effectiveAt` is `2027-01-28` (33 days with the
   buffer), and `alreadyAvailable` is true.
 - **It names** the user's own keys, the background run, the estimate and the
