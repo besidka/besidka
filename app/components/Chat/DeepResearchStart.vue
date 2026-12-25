@@ -7,7 +7,7 @@
       @submit.prevent="onSubmit"
     >
       <div
-        class="flex items-center gap-2 text-xs font-medium text-base-content/90"
+        class="flex items-center gap-2 pt-1.5 text-xs font-medium text-base-content/90"
       >
         <Icon name="lucide:telescope" class="size-4 text-accent" />
         <span>Ready to research</span>

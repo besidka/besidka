@@ -3,7 +3,7 @@
     v-if="hiddenReasoningTokens > 0 && reasoningSteps.length === 0"
     v-tooltip="HIDDEN_REASONING_TITLE"
     data-testid="hidden-reasoning-indicator"
-    class="my-1 text-sm"
+    class="text-sm"
   >
     <div class="flex items-center gap-1 py-1.5">
       <SvgoThinkMedium class="size-4 text-base-content/80" />
@@ -15,11 +15,11 @@
   </div>
   <div
     v-if="reasoningSteps.length > 0"
-    class="my-1 text-sm"
+    class="text-sm"
   >
     <details
       :open="isMainExpanded"
-      class="group collapse pointer-coarse:-my-1"
+      class="group collapse pointer-coarse:-mt-2.5 pointer-coarse:not-open:-mb-2.5"
     >
       <summary
         :id="`reasoning-${message.id}-label`"
@@ -113,7 +113,7 @@
       <div
         v-if="isMainExpanded"
         :id="`reasoning-${message.id}-content`"
-        class="collapse-content mt-3 pb-2 px-0"
+        class="collapse-content mt-3 pb-2 px-0 pointer-coarse:mt-0.5"
       >
         <div
           ref="stepsScroller"

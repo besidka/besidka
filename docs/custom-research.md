@@ -211,6 +211,10 @@ owner of the chat.
   its `[^1]`.
 - The title is the heading that starts the report, otherwise the title of the
   chat.
+- **The copies stay under the report** (BES-717) as the usual artifact and
+  document cards, the newest one for each format, also after a reload. They come
+  from the outputs of the chat context (`app/utils/research-exports.ts`), so
+  there is no request of their own.
 - Every export carries the line that AI wrote the text, with the model and the
   date, and the full list of sources with their links.
 - A report over the limits of a document loses the end of its text, with a note
