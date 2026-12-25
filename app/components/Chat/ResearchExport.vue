@@ -144,15 +144,19 @@ const actions = computed<ExportAction[]>(() => {
 /**
  * The copies of this report that its owner already made, one for each target.
  * A copy made just now shows before the context of the chat is loaded again.
+ * After that the context wins, because it knows a newer version of an artifact.
  */
 const copies = computed<ResearchExportCopy[]>(() => {
   const outputs = exportFeature.value.active
     ? chatContext.value?.outputs ?? []
     : []
 
+  const listedCopies = listResearchExports(outputs, messageId.value)
+
   return Object.values({
-    ...listResearchExports(outputs, messageId.value),
+    ...listedCopies,
     ...newCopies.value,
+    ...listedCopies,
   }).filter((copy) => {
     return copy.type !== ARTIFACT_DATA_PART_TYPE
       || artifactsFeature.value.active
