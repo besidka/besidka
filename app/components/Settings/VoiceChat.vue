@@ -10,7 +10,18 @@
     >
       Voice for voice chats
     </span>
+    <ChatInputToolsMenuSegmented
+      v-if="!isPage"
+      :name="`${groupId}-presentation`"
+      legend="Voice for voice chats"
+      :labelledby="`${groupId}-title`"
+      :options="presentationSegments"
+      :model-value="voiceChat.presentation"
+      :disabled="disabled || isWithoutKey"
+      @update:model-value="setVoiceChat({ presentation: $event })"
+    />
     <div
+      v-else
       role="radiogroup"
       :aria-labelledby="`${groupId}-title`"
       :aria-describedby="`${groupId}-description`"
@@ -110,6 +121,7 @@ import {
   resolveVoiceChatVoice,
 } from '#shared/utils/voice-chat'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
+import type { SegmentedOption } from '~/types/chat-input-tools'
 import { getVoiceSampleUrl } from '~/utils/voice-chat/samples'
 
 const props = withDefaults(defineProps<{
@@ -129,6 +141,12 @@ const PRESENTATION_OPTIONS: {
   { value: 'feminine', label: 'Female' },
   { value: 'masculine', label: 'Male' },
 ]
+
+const presentationSegments: SegmentedOption<VoiceChatPresentation>[]
+  = PRESENTATION_OPTIONS.map(option => ({
+    ...option,
+    testId: `voice-chat-settings-${option.value}`,
+  }))
 
 const isPage = computed<boolean>(() => {
   return props.variant === 'page'

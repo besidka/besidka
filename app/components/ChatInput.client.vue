@@ -1682,7 +1682,7 @@ const isChatInputVisibleOnScroll = computed<boolean>(() => {
     return false
   }
 
-  if (voiceInput.isActive.value) {
+  if (voiceInput.isActive.value || voiceCall.isActive.value) {
     return true
   }
 

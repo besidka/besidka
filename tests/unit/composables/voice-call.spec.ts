@@ -4,6 +4,7 @@ import { computed, defineComponent, h, ref, shallowRef } from 'vue'
 import { resolveVoiceChatSettings } from '#shared/utils/voice-chat'
 import { useVoiceCall } from '~/composables/voice-call'
 import type { VoiceCallChat, VoiceCallReply } from '~/types/voice-call'
+import { VoiceTransportError } from '~/utils/voice-chat/transport'
 import type {
   VoiceTransportEvent,
   VoiceTransportOptions,
@@ -61,15 +62,23 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
   createOpenAiLiveTransport: (options: VoiceTransportOptions) => {
     mocks.options = options
 
+    let isClosed = false
+
     return {
       connect: async (exchange: (sdp: string) => Promise<string>) => {
         await exchange('v=0\r\noffer')
+
+        if (isClosed) {
+          throw new VoiceTransportError('closed')
+        }
+
         options.onEvent({ type: 'ready' })
       },
       speak: mocks.speak,
       inform: () => {},
       setMuted: mocks.setMuted,
       close: async () => {
+        isClosed = true
         options.onEvent({ type: 'closed', isLost: false })
       },
     }
@@ -79,6 +88,7 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
 const requests: { url: string, body: any }[] = []
 let turnsStatus = 200
 let turnsDelayMs = 0
+let startDelayMs = 0
 
 function emit(event: VoiceTransportEvent): void {
   (mocks.options as VoiceTransportOptions).onEvent(event)
@@ -136,6 +146,7 @@ describe('useVoiceCall', () => {
     requests.length = 0
     turnsStatus = 200
     turnsDelayMs = 0
+    startDelayMs = 0
     keyProviders.value = ['openai']
     settings.value = resolveVoiceChatSettings({
       noticeAckProviders: ['openai'],
@@ -155,6 +166,10 @@ describe('useVoiceCall', () => {
     }))
     mocks.fetch.mockImplementation(async (url: string, options: any) => {
       requests.push({ url, body: options.body })
+
+      if (url.endsWith('/calls') && startDelayMs) {
+        await new Promise(resolve => setTimeout(resolve, startDelayMs))
+      }
 
       if (url.endsWith('/turns') && turnsDelayMs) {
         await new Promise(resolve => setTimeout(resolve, turnsDelayMs))
@@ -267,6 +282,70 @@ describe('useVoiceCall', () => {
     await vi.advanceTimersByTimeAsync(500)
 
     expect(mocks.speak).toHaveBeenCalledWith(expect.any(String), 'A chat app.')
+  })
+
+  it.each([
+    ['the user ends it', true],
+    ['the page is left', false],
+  ])('starts nothing when %s before the microphone opens',
+    async (_name, isEndedByUser) => {
+      const { call } = await mountCall()
+      const unbind = call.bindChat(createChat('CHAT').chat)
+      const stopTrack = vi.fn()
+      let openMicrophone!: (stream: object) => void
+
+      mocks.openMicrophone.mockReturnValue(new Promise((resolve) => {
+        openMicrophone = resolve
+      }))
+
+      const starting = call.start()
+
+      expect(call.isActive.value).toBe(true)
+
+      if (isEndedByUser) {
+        call.end()
+      } else {
+        unbind()
+      }
+
+      expect(call.isActive.value).toBe(false)
+
+      openMicrophone({
+        getTracks: () => [{ stop: stopTrack }],
+        getAudioTracks: () => [],
+      })
+      await starting
+
+      expect(stopTrack).toHaveBeenCalledOnce()
+      expect(requests).toEqual([])
+      expect(call.status.value).toBe('idle')
+      expect(call.notice.value).toBeNull()
+    },
+  )
+
+  it('hangs up a call that was ended before the server answered', async () => {
+    const { call } = await mountCall()
+
+    call.bindChat(createChat('CHAT').chat)
+    startDelayMs = 1_000
+
+    const starting = call.start()
+
+    await vi.advanceTimersByTimeAsync(200)
+    await call.end()
+
+    expect(requests.map(request => request.url))
+      .toEqual(['/api/v1/voice-chat/calls'])
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await starting
+
+    expect(requests.at(-1)).toEqual({
+      url: '/api/v1/voice-chat/calls/call-1/end',
+      body: { activeSeconds: 0, standbySeconds: 0, reason: 'hangup' },
+    })
+    expect(call.isActive.value).toBe(false)
+    expect(call.notice.value).toBeNull()
   })
 
   it('ends when another chat or page opens', async () => {

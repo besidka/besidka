@@ -69,6 +69,7 @@ interface ActiveCall {
   meter: VoiceLevelMeter
   seconds: VoiceCallSeconds
   isEnding: boolean
+  endReason: VoiceChatEndReason | null
 }
 
 /**
@@ -77,6 +78,8 @@ interface ActiveCall {
  * creates.
  */
 let active: ActiveCall | null = null
+/** Changes when a start is canceled before there is a call to end. */
+let startAttempt = 0
 let chat: VoiceCallChat | null = null
 let stopReplyWatch: (() => void) | null = null
 /** The first question of a new chat, which the chat page sends itself. */
@@ -354,6 +357,7 @@ export function useVoiceCall() {
     }
 
     active = null
+    ended.endReason = reason
     window.removeEventListener('pagehide', onPageHide)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     questionMessageId = null
@@ -372,12 +376,20 @@ export function useVoiceCall() {
       return
     }
 
-    $fetch(`${CALLS_URL}/${ended.id}/end`, {
+    reportEnd(ended, ended.id, reason)
+    flushTurnsAfterEnd(ended.id)
+  }
+
+  function reportEnd(
+    ended: ActiveCall,
+    callId: string,
+    reason: VoiceChatEndReason,
+  ): void {
+    $fetch(`${CALLS_URL}/${callId}/end`, {
       method: 'POST',
       body: { ...ended.seconds, reason: toEndReason(reason) },
       keepalive: true,
     }).catch(() => {})
-    flushTurnsAfterEnd(ended.id)
   }
 
   /** The page closes: nothing can be awaited, so the server hangs up. */
@@ -479,6 +491,31 @@ export function useVoiceCall() {
   }
 
   /**
+   * The browser may still ask for the microphone, or the notice is being
+   * saved. The start sees that it was canceled and lets the devices go.
+   */
+  function cancelStart(): void {
+    startAttempt += 1
+    isStarting.value = false
+    wakeLock.release()
+  }
+
+  function releaseCanceledStart(
+    audioContext: AudioContext,
+    microphone: MediaStream | null,
+  ): void {
+    audioContext.close().catch(() => {})
+
+    for (const track of microphone?.getTracks() ?? []) {
+      track.stop()
+    }
+
+    if (!isActive.value) {
+      releaseVoiceAudioSession()
+    }
+  }
+
+  /**
    * Must run straight from a tap: the browser lets sound start only then.
    * The microphone opens before the paid session is created, so a refused
    * permission costs nothing.
@@ -516,6 +553,9 @@ export function useVoiceCall() {
       return
     }
 
+    startAttempt += 1
+
+    const attempt = startAttempt
     const audioContext = new AudioContext()
     const speaker = new Audio()
 
@@ -535,12 +575,30 @@ export function useVoiceCall() {
         await setVoiceChat({ noticeAckProviders: [voiceModel.provider] })
       }
 
+      if (attempt !== startAttempt) {
+        releaseCanceledStart(audioContext, null)
+
+        return
+      }
+
       microphone = await openVoiceMicrophone()
     } catch (exception) {
+      if (attempt !== startAttempt) {
+        releaseCanceledStart(audioContext, null)
+
+        return
+      }
+
       isStarting.value = false
       audioContext.close().catch(() => {})
       wakeLock.release()
       await showStartError(exception)
+
+      return
+    }
+
+    if (attempt !== startAttempt) {
+      releaseCanceledStart(audioContext, microphone)
 
       return
     }
@@ -597,6 +655,7 @@ export function useVoiceCall() {
       meter: createLevelMeter(audioContext, microphone),
       seconds: { activeSeconds: 0, standbySeconds: 0 },
       isEnding: false,
+      endReason: null,
     }
 
     active = started
@@ -619,7 +678,13 @@ export function useVoiceCall() {
             transport: { type: 'webrtc', sdp },
           },
         })
+
         started.id = response.call.id
+
+        if (started.endReason) {
+          reportEnd(started, started.id, started.endReason)
+        }
+
         started.price = response.price
         voiceName.value = response.call.voiceName
         Object.assign(limits, response.limits)
@@ -645,6 +710,12 @@ export function useVoiceCall() {
   }
 
   async function end(reason: VoiceChatEndReason = 'hangup'): Promise<void> {
+    if (!active && isStarting.value) {
+      cancelStart()
+
+      return
+    }
+
     if (!active || active.isEnding) {
       return
     }
@@ -704,6 +775,10 @@ export function useVoiceCall() {
       end('page-closed')
     }
 
+    if (!active && isStarting.value && chat?.slug !== nextChat.slug) {
+      cancelStart()
+    }
+
     if (isCreatingChat) {
       questionMessageId = nextChat.lastUserMessageId()
     }
@@ -728,6 +803,10 @@ export function useVoiceCall() {
 
       if (!active) {
         chat = null
+
+        if (isStarting.value) {
+          cancelStart()
+        }
 
         return
       }

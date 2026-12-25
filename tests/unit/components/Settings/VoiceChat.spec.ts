@@ -78,28 +78,31 @@ describe('Settings VoiceChat', () => {
     vi.unstubAllGlobals()
   })
 
-  it('keeps the voice picked under each of female and male', async () => {
-    const wrapper = await mountSuspended(VoiceChat)
+  it.each(['menu', 'page'] as const)(
+    'keeps the voice picked under each of female and male (%s)',
+    async (variant) => {
+      const wrapper = await mountSuspended(VoiceChat, { props: { variant } })
 
-    expect(readVoice(wrapper)).toBe('gleam')
+      expect(readVoice(wrapper)).toBe('gleam')
 
-    await wrapper.get('[data-testid="voice-chat-settings-voice"]')
-      .setValue('halo')
-    await wrapper.get('[data-testid="voice-chat-settings-masculine"]')
-      .trigger('change')
-    await nextTick()
+      await wrapper.get('[data-testid="voice-chat-settings-voice"]')
+        .setValue('halo')
+      await wrapper.get('[data-testid="voice-chat-settings-masculine"]')
+        .trigger('change')
+      await nextTick()
 
-    expect(readVoice(wrapper)).toBe('meridian')
+      expect(readVoice(wrapper)).toBe('meridian')
 
-    await wrapper.get('[data-testid="voice-chat-settings-feminine"]')
-      .trigger('change')
-    await nextTick()
+      await wrapper.get('[data-testid="voice-chat-settings-feminine"]')
+        .trigger('change')
+      await nextTick()
 
-    expect(readVoice(wrapper)).toBe('halo')
-    expect(setVoiceChat.mock.calls[0]).toEqual([
-      { voices: { openai: { feminine: 'halo' } } },
-    ])
-  })
+      expect(readVoice(wrapper)).toBe('halo')
+      expect(setVoiceChat.mock.calls[0]).toEqual([
+        { voices: { openai: { feminine: 'halo' } } },
+      ])
+    },
+  )
 
   it('plays and stops the sample of the voice', async () => {
     language.value = 'uk'

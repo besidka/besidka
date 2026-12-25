@@ -81,6 +81,7 @@ interface RunningAnswer {
   speech: ReturnType<typeof createSpeechText>
   consumedLength: number
   spokenLength: number
+  isHeard: boolean
   isMutedByUser: boolean
   hasNamedApproval: boolean
 }
@@ -244,6 +245,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       speech: createSpeechText(),
       consumedLength: 0,
       spokenLength: 0,
+      isHeard: false,
       isMutedByUser: false,
       hasNamedApproval: false,
     }
@@ -308,7 +310,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
    * that is on its way.
    */
   function onUserText(delta: VoiceTranscriptDelta): void {
-    if (!answer || answer.isMutedByUser || answer.spokenLength === 0) {
+    if (!answer || answer.isMutedByUser || !answer.isHeard) {
       return
     }
 
@@ -329,6 +331,11 @@ export function createVoiceCall(options: VoiceCallOptions) {
     clearTimeout(smallTalkTimer)
     isVoiceActive = true
     isVoiceDue = false
+
+    if (answer && answer.spokenLength > 0) {
+      answer.isHeard = true
+    }
+
     setState('speaking')
     clearTimeout(voiceQuietTimer)
     voiceQuietTimer = setTimeout(() => {

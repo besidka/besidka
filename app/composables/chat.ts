@@ -1355,7 +1355,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         requestedKeys: requestedToolRoundKeys.value,
       })
 
-      if (nextToolRound && document.visibilityState !== 'visible') {
+      if (
+        nextToolRound
+        && document.visibilityState !== 'visible'
+        && !voiceCall.isActive.value
+      ) {
         deferredToolRound.value = nextToolRound
 
         return false

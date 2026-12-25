@@ -34,7 +34,7 @@
           title="Stop the answer"
           icon-name="lucide:square"
           icon-only
-          tooltip-position="left"
+          tooltip-position="top"
           data-testid="voice-call-stop-answer"
           @click="emit('stop-answer')"
         />
@@ -47,7 +47,7 @@
           :icon-name="isMuted ? 'lucide:mic-off' : 'lucide:mic'"
           :aria-pressed="isMuted"
           icon-only
-          tooltip-position="left"
+          tooltip-position="top"
           data-testid="voice-call-mute"
           @click="emit('toggle-mute')"
         />
@@ -57,7 +57,7 @@
           title="End voice chat"
           icon-name="lucide:phone-off"
           icon-only
-          tooltip-position="left"
+          tooltip-position="top"
           data-testid="voice-call-end"
           @click="emit('end')"
         />

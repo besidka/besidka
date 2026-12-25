@@ -185,6 +185,23 @@ describe('voice call', () => {
     },
   )
 
+  it('speaks an answer although the user spoke before it was heard',
+    async () => {
+      const { call, user, voice, signal, log } = setup()
+
+      user('What is the capital of Australia')
+      signal('q1')
+      await vi.advanceTimersByTimeAsync(0)
+      call.updateReply('The capital is Canberra. It')
+      user('Do you still hear me')
+      voice('The capital is Canberra.')
+      call.updateReply('The capital is Canberra. It was planned.')
+      call.finishReply()
+
+      expect(log.at(-1)).toBe('speak q1: It was planned.')
+    },
+  )
+
   it('saves small talk in the silence after it, once', async () => {
     const { user, voice, signal, log } = setup()
 
