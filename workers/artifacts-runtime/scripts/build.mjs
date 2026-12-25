@@ -16,7 +16,7 @@ import {
   vendorFileStem,
 } from '../src/vendor.ts'
 import { SHELL_HEAD } from '../src/shell.ts'
-import { createHeadersFile } from './headers.mjs'
+import { createDevelopmentOrigins, createHeadersFile } from './headers.mjs'
 import {
   INTEGRITY_FILE_NAME,
   compareDesignIntegrity,
@@ -322,7 +322,12 @@ async function main() {
   )
   await writeFile(
     path.join(distDirectory, '_headers'),
-    createHeadersFile({ dev: isDevelopment }),
+    createHeadersFile(isDevelopment
+      ? {
+        dev: true,
+        origins: createDevelopmentOrigins(process.env.ARTIFACTS_RUNTIME_PORT),
+      }
+      : {}),
   )
 
   const noticesSize = (await stat(path.join(versionDirectory, 'THIRD_PARTY_NOTICES.txt'))).size

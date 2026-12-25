@@ -313,6 +313,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           PR_URL: https://github.com/${{ github.repository }}/pull/${{ steps.pr.outputs.number }}
+          RUNTIME_ORIGIN: https://pr-${{ steps.pr.outputs.number }}-besidka-artifacts.chernenko.workers.dev
         run: |
           if [ ! -f workers/artifacts-runtime/wrangler.jsonc ]; then
             echo "::notice::The default branch has no workers/artifacts-runtime/wrangler.jsonc yet, so the runtime preview is skipped (bootstrap PR)."
@@ -321,11 +322,11 @@ jobs:
 
           cd workers/artifacts-runtime
           rm -f dist/_headers dist/_redirects
-          node --input-type=module -e "import { createHeadersFile } from './scripts/headers.mjs'; process.stdout.write(createHeadersFile())" > dist/_headers
+          node --input-type=module -e "import { createHeadersFile } from './scripts/headers.mjs'; process.stdout.write(createHeadersFile({ origins: [process.env.RUNTIME_ORIGIN] }))" > dist/_headers
           pnpm exec wrangler preview \
             --name "pr-${PR_NUMBER}" \
             --message "$PR_URL"
-          echo "Runtime preview: https://pr-${PR_NUMBER}-besidka-artifacts.chernenko.workers.dev/v1/index.html"
+          echo "Runtime preview: ${RUNTIME_ORIGIN}/v1/index.html"
 
       - name: Delete preview if PR closed during deploy
         id: post-deploy-state
