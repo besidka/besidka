@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="isRenderable"
-    class="mt-2 max-w-full"
+    class="max-w-full"
     :class="isFailure ? 'w-full' : 'w-80'"
     aria-live="polite"
     data-testid="generated-image"

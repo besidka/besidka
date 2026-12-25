@@ -1,12 +1,12 @@
 <template>
   <section
-    class="mt-2 max-w-full"
+    class="max-w-full"
     role="region"
     aria-roledescription="carousel"
     :aria-label="regionLabel"
     data-testid="generated-image-carousel"
   >
-    <div class="mb-1 flex min-h-8 items-center justify-between gap-2">
+    <div class="mb-2.5 flex items-center justify-between gap-2">
       <p
         class="flex items-center gap-1.5 text-sm text-base-content/70"
         data-testid="generated-image-carousel-count"
@@ -16,7 +16,7 @@
       </p>
       <div
         v-if="hasOverflow"
-        class="flex items-center gap-1"
+        class="-my-2.5 flex items-center gap-1"
       >
         <button
           v-tooltip="'Previous images'"
@@ -44,7 +44,7 @@
     </div>
     <div
       ref="scrollerRef"
-      class="carousel w-full items-start gap-2 rounded-box pb-1"
+      class="carousel w-full items-start gap-2 rounded-box"
       :style="fadeStyle"
       data-testid="generated-image-carousel-track"
     >

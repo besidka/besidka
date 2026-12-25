@@ -12,7 +12,9 @@
       role="assistant"
       :hide-assistant-avatar-on-mobile="false"
     >
-      How can I assist you today?
+      <p class="[--block-trim-bottom:0.375rem] [--block-trim-top:0.375rem]">
+        How can I assist you today?
+      </p>
     </ChatMessage>
     <LazyBackgroundLogo />
     <ChatMessage

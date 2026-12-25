@@ -195,11 +195,8 @@
             v-for="(part, index) in getRenderedMessageParts(m)"
             :key="`message-${m.id}-${getRenderedPartKey(m, index)}`"
             :class="{
-              'mt-4': hasGapBeforePart(
-                m,
-                getRenderedMessageParts(m),
-                index,
-              ),
+              '[--block-space:1rem]':
+                getSharedRenderModel(m).textContinuations[index],
             }"
           >
             <ChatGeneratedImageCarousel
@@ -300,7 +297,7 @@ import {
   shouldFitMessageBubble,
   shouldRenderGenerateImageToolPart,
 } from '~/utils/generated-images'
-import { hasGapBeforePart } from '~/utils/message-part-spacing'
+import { getTextContinuations } from '~/utils/message-part-spacing'
 import {
   collectArtifactVersions,
   getRenderedPartKeys,
@@ -454,7 +451,7 @@ function getSharedAssistantText(text: string): string {
 
 type SharedRenderModel = ReturnType<
   typeof groupGeneratedImageParts<UIMessage['parts'][number]>
->
+> & { textContinuations: boolean[] }
 
 const sharedRenderModels = new WeakMap<object, SharedRenderModel>()
 
@@ -468,11 +465,18 @@ function getSharedRenderModel(
   }
 
   const displayParts = getDisplayMessageParts(message)
-  const model = groupGeneratedImageParts(
+  const grouped = groupGeneratedImageParts(
     message,
     orderOutputCardPartsLast(displayParts),
     getRenderedPartKeys(displayParts),
   )
+  const model: SharedRenderModel = {
+    ...grouped,
+    textContinuations: getTextContinuations(
+      message as UIMessage,
+      grouped.parts,
+    ),
+  }
 
   sharedRenderModels.set(message.parts, model)
 

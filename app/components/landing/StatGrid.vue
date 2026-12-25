@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div :class="{ '[--block-trim-bottom:0.25rem]': hasChanges }">
     <div
       class="
         grid grid-cols-2 gap-2

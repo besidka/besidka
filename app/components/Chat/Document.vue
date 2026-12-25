@@ -1,7 +1,7 @@
 <template>
   <article
     v-if="view"
-    class="mt-2 w-full max-w-md rounded-box border border-base-300 bg-base-200"
+    class="w-full max-w-md rounded-box border border-base-300 bg-base-200"
     :data-state="cardState"
     :data-format="view.format"
     :aria-label="`${formatLabel} ${titleText}`"

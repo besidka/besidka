@@ -232,7 +232,13 @@
       >
         {{ outcome }}
       </p>
-      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div
+        class="
+          mt-2 flex flex-wrap items-center gap-x-3 gap-y-1
+          group-last/approval:-mb-2.5
+          pointer-coarse:group-last/approval:-mb-5
+        "
+      >
         <p
           v-if="progress"
           class="text-xs text-base-content/60"

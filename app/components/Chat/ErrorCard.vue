@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="error"
-    class="alert alert-error alert-soft flex flex-col items-start gap-0 mt-2"
+    class="alert alert-error alert-soft flex flex-col items-start gap-0"
     data-testid="chat-error-card"
   >
     <p

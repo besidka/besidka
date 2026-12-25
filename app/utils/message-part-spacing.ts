@@ -1,5 +1,6 @@
-import type { UIMessage } from 'ai'
+import type { TextUIPart, UIMessage } from 'ai'
 import { isOutputCardPart } from '~/utils/artifact-parts'
+import { isPersistedFailureTextPart } from '~/utils/chat-failure-notice'
 import { isGeneratedImagePart } from '~/utils/generated-images'
 
 /**
@@ -15,87 +16,50 @@ export function isCardMessagePart(
     || isOutputCardPart(part)
 }
 
-function isTextMessagePart(part: unknown): boolean {
-  return typeof part === 'object'
-    && part !== null
-    && (part as { type?: unknown }).type === 'text'
+function isTextMessagePart(
+  part: UIMessage['parts'][number],
+): part is TextUIPart {
+  return part.type === 'text'
 }
 
-function rendersNothing(message: UIMessage, part: unknown): boolean {
-  if (isCardMessagePart(message, part)) {
-    return false
-  }
-
-  if (!isTextMessagePart(part)) {
-    return true
-  }
-
-  const { text, error } = part as { text?: unknown, error?: unknown }
-
-  return error === undefined
-    && (typeof text !== 'string' || text.trim().length === 0)
-}
-
-/**
- * True when `parts[index]` touches a part of the other kind: a text part
- * right after a card, or a card right after a text part. Parts that render
- * nothing in between (`step-start`, reasoning, source links, search and memory
- * tool parts, skill activation, Run code calls) are skipped, because a real
- * answer has them between a card and its text. The page gives that part
- * `mt-4`, so text and cards never touch. Two cards, two texts and a leading
- * part are left alone.
- */
-export function hasGapBeforePart(
+function isErrorTextPart(
   message: UIMessage,
-  parts: UIMessage['parts'],
-  index: number,
+  part: UIMessage['parts'][number],
 ): boolean {
-  const part = parts[index]
-
-  if (!part) {
-    return false
-  }
-
-  let previousIndex = index - 1
-
-  while (previousIndex >= 0 && rendersNothing(message, parts[previousIndex])) {
-    previousIndex -= 1
-  }
-
-  const previous = parts[previousIndex]
-
-  if (!previous) {
-    return false
-  }
-
-  if (isTextMessagePart(part)) {
-    return isCardMessagePart(message, previous)
-  }
-
-  return isTextMessagePart(previous) && isCardMessagePart(message, part)
+  return isTextMessagePart(part)
+    && ((part as { error?: unknown }).error !== undefined
+      || isPersistedFailureTextPart(message, part))
 }
 
 /**
- * `hasGapBeforePart` for every part of a message in one pass: each part is
- * compared with the nearest earlier part that renders something.
+ * For every part: does this text go on from another text, with nothing shown
+ * between them? A provider can split one answer into many text parts, so such
+ * a text keeps the space of a line. Everything else gets the space between two
+ * blocks, which the bubble sets (`docs/ui/bubble-spacing.md`). Parts that show
+ * nothing here (`step-start`, reasoning, source links, tool calls) are skipped,
+ * and an error text is a card.
  */
-export function getPartGaps(
+export function getTextContinuations(
   message: UIMessage,
   parts: UIMessage['parts'],
 ): boolean[] {
-  let previous: unknown = null
+  let isPreviousText = false
 
   return parts.map((part) => {
-    const hasGap = previous === null
-      ? false
-      : isTextMessagePart(part)
-        ? isCardMessagePart(message, previous)
-        : isTextMessagePart(previous) && isCardMessagePart(message, part)
+    if (isCardMessagePart(message, part) || isErrorTextPart(message, part)) {
+      isPreviousText = false
 
-    if (!rendersNothing(message, part)) {
-      previous = part
+      return false
     }
 
-    return hasGap
+    if (!isTextMessagePart(part) || part.text.trim().length === 0) {
+      return false
+    }
+
+    const isContinuation = isPreviousText
+
+    isPreviousText = true
+
+    return isContinuation
   })
 }

@@ -831,10 +831,10 @@ describe('Chat/Reasoning', () => {
     },
   )
 
-  it('applies the min-h-0 padding treatment to the main summary', async () => {
+  it('is a row to tap like the other blocks of a bubble', async () => {
     const wrapper = await mountSettledReasoning('Thinking about the request.')
 
-    expect(wrapper.get('summary').classes()).toContain('min-h-0')
+    expect(wrapper.get('summary').classes()).toContain('chat-row-label')
   })
 
   it(

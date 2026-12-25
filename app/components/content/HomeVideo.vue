@@ -2,6 +2,7 @@
   <div
     ref="rootRef"
     class="w-full"
+    :class="{ '[--block-trim-bottom:0.375rem]': resolvedCaption }"
   >
     <LazyLandingVideoPlayer
       v-if="isNearViewport"

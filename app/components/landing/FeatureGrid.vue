@@ -84,9 +84,10 @@ export type FeatureGridLayout = 'cards' | 'steps' | 'rows'
 
 /**
  * `layout` changes phones only, from `sm` every layout is the same grid of
- * tiles. `cards` are full-width tiles, `steps` one tile with a line from icon
- * to icon, `rows` look and work like the FAQ. In `rows` the text stays outside
- * of `<details>`, so the page holds it once and the wide grid always shows it.
+ * tiles. `cards` are full-width tiles. `steps` are one whole, so they stand
+ * right in the bubble, with a line from icon to icon. `rows` look and work like
+ * the FAQ: the text stays outside of `<details>`, so the page holds it once and
+ * the wide grid always shows it.
  */
 withDefaults(defineProps<{
   features: { icon: string, title: string, body: string }[]
@@ -99,8 +100,7 @@ withDefaults(defineProps<{
 
 const containerClasses: Record<FeatureGridLayout, string> = {
   cards: 'gap-3',
-  steps: `sm:gap-3 max-sm:p-4 max-sm:rounded-2xl max-sm:bg-base-100/50
-    max-sm:dark:bg-base-content/5`,
+  steps: 'sm:gap-3 max-sm:[--block-trim-bottom:0.375rem]',
   rows: 'gap-2 sm:gap-3',
 }
 

@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="invocation"
-    class="mb-1.5 flex"
+    class="flex"
     data-testid="skill-invocation"
   >
     <button
@@ -22,7 +22,7 @@
   </div>
   <div
     v-else-if="builtinCommand"
-    class="mb-1.5 flex"
+    class="flex"
     data-testid="builtin-command-invocation"
   >
     <span

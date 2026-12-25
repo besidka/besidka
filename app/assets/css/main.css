@@ -433,7 +433,7 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 
   .chat-bubble {
-    @apply max-w-none;
+    @apply max-w-none py-4;
   }
 }
 
@@ -875,6 +875,139 @@ html body[data-studio-active][data-expand-sidebar]::before {
   a {
     @apply link;
   }
+}
+
+/*
+ * The space inside a chat bubble (BES-730, docs/ui/bubble-spacing.md). The
+ * bubble owns it, its blocks never bring an outer margin: 1rem to every edge
+ * and 1.5rem between any two blocks. Both are measured from what a person
+ * sees, so a block whose box is higher than its content names the difference
+ * in `--block-trim-top` and `--block-trim-bottom`. A message part without a
+ * view leaves an empty wrapper, which takes no space.
+ */
+@layer components {
+  .bubble-blocks > * {
+    --block-space: 1.5rem;
+    --block-trim-top: 0px;
+    --block-trim-bottom: 0px;
+    margin-top: calc(-1 * var(--block-trim-top));
+    margin-bottom: calc(-1 * var(--block-trim-bottom));
+  }
+
+  .bubble-blocks > :not(:empty, :has(> .chat-markdown:empty))
+    ~ :not(:empty, :has(> .chat-markdown:empty)) {
+    margin-top: calc(var(--block-space) - var(--block-trim-top));
+  }
+
+  /* Empty line height above and below the letters of a text. */
+  .bubble-blocks > .chat-markdown:not(:empty),
+  .bubble-blocks > :has(> .chat-markdown:not(:empty)) {
+    --block-trim-top: 0.5rem;
+    --block-trim-bottom: 0.5rem;
+  }
+
+  .bubble-blocks.landing-prose > :is(p, ol, ul, h2) {
+    --block-trim-top: 0.375rem;
+    --block-trim-bottom: 0.375rem;
+  }
+
+  /* A text that starts or ends with a box: the box is the visible edge. */
+  .bubble-blocks > .chat-markdown:has(
+    > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):first-child
+  ),
+  .bubble-blocks > :has(
+    > .chat-markdown
+    > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):first-child
+  ) {
+    --block-trim-top: 0px;
+  }
+
+  .bubble-blocks > .chat-markdown:has(
+    > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):last-child,
+    > :is(ol, ul):last-child
+      li:last-child:not(:is(ol, ul, li):not(:last-child) *)
+      > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):last-child
+  ),
+  .bubble-blocks > :has(
+    > .chat-markdown
+      > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):last-child,
+    > .chat-markdown > :is(ol, ul):last-child
+      li:last-child:not(:is(ol, ul, li):not(:last-child) *)
+      > :is(.mockup-browser, .table-scroller, .alert, blockquote, hr):last-child
+  ) {
+    --block-trim-bottom: 0px;
+  }
+}
+
+/* Unlayered, because the margins of `.chat-markdown` are. */
+.bubble-blocks > .chat-markdown,
+.bubble-blocks > * > .chat-markdown {
+  & > :first-child {
+    margin-top: 0;
+  }
+
+  & > :last-child,
+  & > :is(ol, ul):last-child
+    li:last-child:not(:is(ol, ul, li):not(:last-child) *)
+    > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+/*
+ * A block that is one line to tap, such as Sources or Reasoning process. Its
+ * label is 1rem high with 12px to 16px of it visible, and `chat-row-label` on the `<summary>` makes the row
+ * 48px high on touch. Neighboring rows stand closer than that, so there the
+ * outer ones take less on the side of the other and more on their free side,
+ * and the tap areas never overlap. `--row-open-trim` is the empty line height
+ * under the content that the row opens.
+ */
+@utility chat-row {
+  --row-top: 0.375rem;
+  --row-bottom: 0.375rem;
+  --row-open-trim: 0px;
+  --block-trim-top: calc(var(--row-top) + 1px);
+  --block-trim-bottom: calc(var(--row-bottom) + 1px);
+
+  @variant pointer-coarse {
+    --row-top: 1rem;
+    --row-bottom: 1rem;
+
+    &:has(+ .chat-row) {
+      --row-top: 1.3125rem;
+      --row-bottom: 0.6875rem;
+    }
+
+    .chat-row + & {
+      --row-top: 0.6875rem;
+      --row-bottom: 1.3125rem;
+    }
+
+    &:has(+ .chat-row + .chat-row) {
+      --row-top: 1.625rem;
+      --row-bottom: 0.375rem;
+    }
+
+    .chat-row + .chat-row + & {
+      --row-top: 0.375rem;
+      --row-bottom: 1.625rem;
+    }
+
+    .chat-row + &:has(+ .chat-row) {
+      --row-top: 1rem;
+      --row-bottom: 1rem;
+    }
+  }
+
+  &:is([open], :has(> details[open])) {
+    --block-trim-bottom: var(--row-open-trim);
+  }
+}
+
+@utility chat-row-label {
+  @apply min-h-0 px-0 text-xs;
+  padding-top: var(--row-top);
+  padding-bottom: var(--row-bottom);
 }
 
 /*

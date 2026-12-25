@@ -187,7 +187,7 @@ describe('Chat/DeepResearchMeta', () => {
     expect(toggle.text()).toContain('o3 Deep Research')
     expect(toggle.text()).toContain('2:05')
     expect(toggle.get('.iconify').classes()).toContain('i-lucide:chevron-right')
-    expect(toggle.classes()).toContain('min-h-0')
+    expect(toggle.classes()).toContain('chat-row-label')
   })
 
   it('constrains the trace timeline to an inner max-height scroll wrapper', async () => {

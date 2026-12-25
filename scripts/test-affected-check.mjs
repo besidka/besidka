@@ -6125,6 +6125,11 @@ export function getAffectedTests(changedFiles) {
       tests: profileSettingsTests,
     },
     {
+      pattern:
+        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
+      tests: ['tests/e2e/chat/bubble-spacing.spec.ts'],
+    },
+    {
       pattern: /^app\/components\/Chat\/(UrlSources|Reasoning)\.vue$/,
       tests: [
         ...profileSettingsTests,

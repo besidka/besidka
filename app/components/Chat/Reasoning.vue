@@ -5,7 +5,7 @@
     data-testid="hidden-reasoning-indicator"
     class="text-sm"
   >
-    <div class="flex items-center gap-1 py-1.5">
+    <div class="flex items-center gap-1">
       <SvgoThinkMedium class="size-4 text-base-content/80" />
       <span class="font-medium text-xs text-base-content/90">
         Reasoned · {{ formatTokenCount(hiddenReasoningTokens) }} tokens
@@ -15,11 +15,11 @@
   </div>
   <div
     v-if="reasoningSteps.length > 0"
-    class="text-sm"
+    class="chat-row text-sm [--row-open-trim:0.625rem]"
   >
     <details
       :open="isMainExpanded"
-      class="group collapse pointer-coarse:-mt-2.5 pointer-coarse:not-open:-mb-2.5"
+      class="group collapse"
     >
       <summary
         :id="`reasoning-${message.id}-label`"
@@ -27,7 +27,7 @@
           ? `reasoning-${message.id}-content`
           : undefined
         "
-        class="collapse-title flex items-center gap-1 px-0 py-1.5 min-h-0 pointer-coarse:min-h-12"
+        class="collapse-title chat-row-label flex items-center gap-1"
         data-testid="reasoning-header"
         @click.prevent="toggleMain"
       >
@@ -113,7 +113,7 @@
       <div
         v-if="isMainExpanded"
         :id="`reasoning-${message.id}-content`"
-        class="collapse-content mt-3 pb-2 px-0 pointer-coarse:mt-0.5"
+        class="collapse-content mt-3 pb-0 px-0 pointer-coarse:mt-0.5"
       >
         <div
           ref="stepsScroller"
@@ -127,7 +127,7 @@
           <ul
             ref="stepsList"
             data-testid="reasoning-steps"
-            class="flex flex-col"
+            class="flex flex-col [&>li:last-child>:last-child]:mb-0"
           >
             <ChatReasoningStep
               v-for="(step, index) in reasoningSteps"

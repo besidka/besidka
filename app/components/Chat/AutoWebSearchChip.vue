@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="outcome && chipState"
-    class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
+    class="flex flex-wrap items-center gap-2"
   >
     <span
       class="badge badge-sm badge-ghost gap-1 text-base-content/70"
@@ -18,14 +18,14 @@
     </span>
     <span
       v-if="canAnswer"
-      class="flex items-center gap-1 text-xs text-base-content/70"
+      class="-my-1 flex items-center gap-1 text-xs text-base-content/70"
       data-testid="auto-web-search-feedback"
     >
       <span>Was skipping the search right?</span>
       <button
         v-tooltip="'Yes, no search was needed'"
         type="button"
-        class="btn btn-xs btn-square"
+        class="btn btn-xs btn-square hitslop"
         :class="verdict === 'fine'
           ? 'btn-soft btn-success btn-soft-selected'
           : 'btn-ghost text-base-content/70'"
@@ -42,7 +42,7 @@
       <button
         v-tooltip="'No, it should have searched'"
         type="button"
-        class="btn btn-xs btn-square"
+        class="btn btn-xs btn-square hitslop pointer-coarse:ml-5"
         :class="verdict === 'should-search'
           ? 'btn-soft btn-error btn-soft-selected'
           : 'btn-ghost text-base-content/70'"

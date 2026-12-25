@@ -1,13 +1,13 @@
 <template>
   <details
     v-if="skippedFiles.length"
-    class="group collapse mt-2"
+    class="chat-row group collapse [--row-open-trim:0.25rem]"
     data-testid="code-execution-skipped"
   >
     <summary
       :aria-controls="contentId"
       class="
-        collapse-title flex items-center gap-1 p-0 text-xs
+        collapse-title chat-row-label flex items-center gap-1
         text-base-content/70
       "
     >

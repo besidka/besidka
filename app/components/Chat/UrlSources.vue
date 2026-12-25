@@ -1,12 +1,15 @@
 <template>
   <details
     v-if="sources.length > 0"
-    class="group collapse mt-2"
+    class="
+      chat-row group collapse
+      pointer-coarse:[--row-open-trim:0.875rem]
+    "
   >
     <summary
       :id="`sources-url-${message.id}-label`"
       :aria-controls="`sources-url-${message.id}-content`"
-      class="collapse-title flex items-center gap-1 p-0 text-xs pointer-coarse:min-h-12"
+      class="collapse-title chat-row-label flex items-center gap-1"
     >
       <Icon name="lucide:link" size="12" />
       <span>Sources</span>
@@ -23,7 +26,7 @@
     >
       <div
         class="
-          flex flex-wrap gap-2 pt-4 px-3
+          flex flex-wrap gap-2 pt-2.5 px-3 pointer-coarse:pt-4
           pointer-coarse:gap-y-7 pointer-coarse:pb-3.5
         "
       >

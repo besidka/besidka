@@ -314,11 +314,11 @@ panel is built so a chunk costs only the steps it changed:
 - **Approvals per message** (`useMessageApprovals`) read only whether the
   message is the last one, so a chunk of the live message does not
   recompute the approval state of earlier messages.
-- **The chat page** caches each message's rendered parts, keys and gaps by
-  its parts array (`getMessageRenderModel` in `pages/chats/[slug].vue`,
-  `getPartGaps` in `app/utils/message-part-spacing.ts`): earlier messages
-  keep their parts array, so they no longer run the quadratic
-  `hasGapBeforePart` and key helpers on every chunk.
+- **The chat page** caches each message's rendered parts, keys and text
+  continuations by its parts array (`getMessageRenderModel` in `pages/chats/[slug].vue`,
+  `getTextContinuations` in `app/utils/message-part-spacing.ts`): earlier messages
+  keep their parts array, so these helpers do not run for them on every
+  chunk.
 - **The connector list loads once per page**, not in every connector step
   (each call created a `useLazyFetch` with its watchers): on the chat page
   the composer already loads it (`useComposerConnectors`), and the shared

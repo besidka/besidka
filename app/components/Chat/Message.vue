@@ -49,7 +49,7 @@
             </template>
           </div>
         </div>
-        <div class="js-chat-bubble bubble chat-bubble w-full shadow-none">
+        <div class="js-chat-bubble bubble chat-bubble bubble-blocks w-full shadow-none">
           <slot />
         </div>
       </div>

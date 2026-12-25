@@ -1,7 +1,7 @@
 <template>
   <ul
     v-if="references.length"
-    class="mb-2 flex flex-wrap gap-1.5"
+    class="flex flex-wrap gap-1.5"
     aria-label="Google Drive files"
     data-testid="message-drive-files"
   >
