@@ -93,11 +93,16 @@ export function disableMarkdownLinks(prose: string): string {
     .replace(/\\?\{/g, '\\{')
     .replace(/\\?<(?=[a-z/!?])/gi, '\\<')
     .replace(/\\?:(?=:)/g, '\\:')
+    .replace(/(?<![\w\\]):(?=[a-z])/gi, '\\:')
     .replace(/\\?`/g, '\\`')
     .replace(/\\?~(?=~~)/g, '\\~')
 }
 
-/** Code spans of one line. Anything less clear counts as prose. */
+/**
+ * Code spans of one line. Anything less clear counts as prose, and so does a
+ * span with a `|`: in a row of a table that sign can end the cell before the
+ * span does.
+ */
 function splitCodeSpans(line: string): MarkdownSegment[] {
   const segments: MarkdownSegment[] = []
   const runs = /\\[\s\S]|(`+)/g
@@ -112,7 +117,7 @@ function splitCodeSpans(line: string): MarkdownSegment[] {
       const rest = line.slice(start + run.length)
       const closing = new RegExp(`(?<!\`)${run}(?!\`)`).exec(rest)
 
-      if (closing) {
+      if (closing && !rest.slice(0, closing.index).includes('|')) {
         const end = start + run.length + closing.index + run.length
 
         segments.push(
@@ -151,7 +156,9 @@ export function splitMarkdownCode(text: string): MarkdownSegment[] {
     }
   }
 
-  for (const line of text.split(/(?<=\n)/)) {
+  const lines = text.replace(/\r\n?/g, '\n').split(/(?<=\n)/)
+
+  for (const line of lines) {
     if (fence) {
       const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1]
 

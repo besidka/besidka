@@ -1,4 +1,5 @@
 import type { UIMessage } from 'ai'
+import type { ResearchMetadata } from '#shared/types/research.d'
 import { isToolUIPart } from 'ai'
 import { ARTIFACT_ATTACHMENT_PART_TYPE } from '#shared/utils/artifacts'
 import {
@@ -21,6 +22,8 @@ import {
   SKILL_ACTIVATION_PART_TYPE,
   SKILL_INVOCATION_PART_TYPE,
 } from '#shared/utils/skills/runtime'
+
+const RESEARCH_PART_TYPE = 'data-research'
 
 /**
  * A user message that only attached a skill or ran a built-in command has no
@@ -51,6 +54,26 @@ function isPublicPart(part: UIMessage['parts'][number]): boolean {
     && part.type !== OMITTED_CONTEXT_FILES_PART_TYPE
 }
 
+/** A shared report shows no tokens, searches or spend of its run. */
+function toPublicResearchPart(
+  part: UIMessage['parts'][number],
+): UIMessage['parts'][number] {
+  const { data } = part as unknown as { data: ResearchMetadata }
+  const publicData: ResearchMetadata = {
+    provider: data.provider,
+    level: data.level,
+    modelId: data.modelId,
+    ...(data.durationMs === undefined
+      ? {}
+      : { durationMs: data.durationMs }),
+  }
+
+  return {
+    type: RESEARCH_PART_TYPE,
+    data: publicData,
+  } as unknown as UIMessage['parts'][number]
+}
+
 /**
  * A Google Drive reference in a public share carries only the file name:
  * no Drive id, no link and no media type, so a visitor learns nothing that
@@ -60,6 +83,10 @@ function isPublicPart(part: UIMessage['parts'][number]): boolean {
 function toPublicPart(
   part: UIMessage['parts'][number],
 ): UIMessage['parts'][number] {
+  if (part.type === RESEARCH_PART_TYPE) {
+    return toPublicResearchPart(part)
+  }
+
   if (part.type !== DRIVE_FILE_PART_TYPE) {
     return part
   }
@@ -95,6 +122,8 @@ function toPublicPart(
  * out. The messages of a built-in command (`/cost`, `/stats`, `/debug` and
  * the report Besidka wrote back) are left out whole: a report describes the
  * owner's account (spend, models, ids), which a share never shows.
+ * A research report keeps its model, size and duration, never what the run
+ * used or cost.
  * The shared view and the share personal-data check both read through this,
  * so the check sees exactly what a visitor would.
  */

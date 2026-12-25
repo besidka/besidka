@@ -15,7 +15,9 @@ import {
 /** The terms of the search providers allow short extracts only. */
 export const RESEARCH_MAX_QUOTE_WORDS = 25
 
-const NOTE_CITATION = /\[\s*(S\d+(?:\s*[-–,;]\s*S\d+)*)\s*\](?!\()/gi
+const NOTE_CITATION = /\[\s*(S\d+(?:\s*[-–,;]\s*S?\d+)*)\s*\](?!\()/gi
+/** An id of the notes means nothing in the report, where numbers count. */
+const NOTE_MARK = /[ \t]{0,9}\[\s*S\d+(?:\s*[-–,;]\s*S?\d+)*\s*\](?!\()/g
 const PLAIN_MARK = /[ \t]{0,9}\[\s*\d+(?:\s*[-–,;]\s*\d+)*\s*\](?!\()/g
 const REPORT_CITATION
   = /[ \t]{0,9}((?:\[\s*\d+(?:\s*[-–,;]\s*\d+)*\s*\])+)(?!\()/g
@@ -190,9 +192,10 @@ export function finishResearchReport(
 
   function finishProse(prose: string): string {
     const marked = revealAddresses(prose)
+      .replace(NOTE_MARK, '')
       .replace(MARKDOWN_LINK, (match, label: string, target: string) => {
         const mark = toMark(/^\s*<?([^\s>]*)/.exec(target)![1]!)
-        const isMark = /^\s*\[?\d*\]?\s*$/.test(label)
+        const isMark = /^\s*\[?S?\d*\]?\s*$/.test(label)
 
         return match.startsWith('!') || isMark ? mark : `${label}${mark}`
       })

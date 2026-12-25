@@ -1,8 +1,7 @@
-import type { LanguageModelUsage, UIMessage } from 'ai'
+import type { LanguageModelUsage } from 'ai'
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
 import type {
   ResearchJobStatus,
-  ResearchMetadata,
   ResearchProviderId,
   ResearchTraceEntry,
   ResearchUsage,
@@ -25,6 +24,10 @@ import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import {
+  buildResearchAssistantParts,
+  notifyResearchReady,
+} from '~~/server/utils/research/report-message'
 import type { ResearchFinalResult } from '~~/server/utils/research/types.d'
 import type { VapidKeys } from '~~/server/utils/push'
 
@@ -254,7 +257,18 @@ export async function finalizeResearchJob(
     return { outcome: 'already-finalized' }
   }
 
-  const parts = buildResearchAssistantParts({ result, job, durationMs })
+  const parts = buildResearchAssistantParts({
+    text: result.reportText,
+    sources: result.sources,
+    trace: result.trace,
+    metadata: {
+      provider: job.provider,
+      level: job.level,
+      modelId: job.modelId,
+      durationMs,
+      usage: result.usage,
+    },
+  })
   const messageUsage = addResearchCostEstimateToUsage(
     buildMessageUsage(
       toLanguageModelUsage(result.usage),
@@ -282,26 +296,12 @@ export async function finalizeResearchJob(
       .set({ activityAt: new Date() })
       .where(eq(schema.chats.id, job.chatId))
 
-    const chat = await db.query.chats.findFirst({
-      where: { id: job.chatId },
-      columns: { slug: true },
+    await notifyResearchReady({
+      db,
+      job,
+      vapid: input.vapid,
+      waitUntil: input.waitUntil,
     })
-
-    if (chat && input.waitUntil && isPushConfigured(input.vapid)) {
-      input.waitUntil(sendPushNotificationToUser(
-        db,
-        job.userId,
-        {
-          title: 'Your research is ready',
-          body: 'Tap to view your report.',
-          url: `/chats/${chat.slug}`,
-          tag: 'besidka-research-ready',
-        },
-        input.vapid,
-        input.waitUntil,
-        job.origin ?? undefined,
-      ))
-    }
   } catch (exception) {
     await revertResearchJobCompletionClaim(db, job.id, assistantPublicId)
 
@@ -392,41 +392,6 @@ async function revertResearchJobCompletionClaim(
     ))
 }
 
-function buildResearchAssistantParts(input: {
-  result: ResearchFinalResult
-  job: typeof schema.researchJobs.$inferSelect
-  durationMs?: number
-}): UIMessage['parts'] {
-  const metadata: ResearchMetadata = {
-    provider: input.job.provider,
-    level: input.job.level,
-    modelId: input.job.modelId,
-    durationMs: input.durationMs,
-    usage: input.result.usage,
-  }
-
-  const safeSources = input.result.sources.filter((source) => {
-    return isHttpUrl(source.url)
-  })
-
-  return [
-    { type: 'text', text: input.result.reportText },
-    ...safeSources.map(source => ({
-      type: 'source-url' as const,
-      sourceId: source.sourceId,
-      url: source.url,
-      title: source.title,
-    })),
-    { type: 'data-research' as const, data: metadata },
-    ...(input.result.trace?.length
-      ? [{
-        type: 'data-research-trace' as const,
-        data: { entries: input.result.trace },
-      }]
-      : []),
-  ] as UIMessage['parts']
-}
-
 // ResearchUsage only carries flat token totals (no provider token-detail
 // breakdown), so this fills in the shape buildMessageUsage() expects from a
 // normal streamText() usage object. Returns all-undefined when the job never
@@ -446,18 +411,6 @@ function toLanguageModelUsage(usage?: ResearchUsage): LanguageModelUsage {
       reasoningTokens: undefined,
     },
     totalTokens: usage?.totalTokens,
-  }
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value)
-
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch (exception) {
-    void exception
-
-    return false
   }
 }
 

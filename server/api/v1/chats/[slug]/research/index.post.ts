@@ -7,6 +7,18 @@ import {
 } from '~~/server/utils/chats/request-schema'
 import { persistUserMessage } from '~~/server/utils/chats/persist-user-message'
 import { validateMessageFilePolicy } from '~~/server/utils/files/file-governance'
+import {
+  customResearchStartSchema,
+  researchAnswersSchema,
+} from '~~/server/utils/research/custom/request-schema'
+import {
+  prepareCustomResearch,
+  startCustomResearch,
+} from '~~/server/utils/research/custom/start'
+import { assertNoGoogleDataForResearch } from '~~/server/utils/research/custom/google-data'
+import {
+  assertNoActiveResearchJob,
+} from '~~/server/utils/research/job-claim'
 import { startResearchJobForChat } from '~~/server/utils/research/start'
 import {
   defineEventHandler,
@@ -46,11 +58,8 @@ export default defineEventHandler(async (event) => {
       id: z.string().nonempty().max(MAX_USER_MESSAGE_ID_LENGTH),
       parts: userMessagePartsSchema,
     }),
-    answers: z.array(z.object({
-      id: z.string().max(200),
-      question: z.string().max(500),
-      answer: z.string().max(2000),
-    })).max(12).optional(),
+    answers: researchAnswersSchema.optional(),
+    custom: customResearchStartSchema.optional(),
   }).safeParse)
 
   if (body.error) {
@@ -160,24 +169,46 @@ export default defineEventHandler(async (event) => {
     await flagChatGoogleData(db, chat.id, false)
   }
 
-  await assertGoogleDataRecipient({
-    holdsGoogleData: chatHeldGoogleData
-      || sendGoogleContent.holdsGoogleContent,
-    db,
-    userId,
-    recipient: {
-      providerId: getModel(body.data.model).provider?.id,
-      modelId: body.data.model,
-    },
-    gatewaySafeguardsSent: false,
-    site: 'deep-research',
-    logger,
-  })
+  const holdsGoogleData = chatHeldGoogleData
+    || sendGoogleContent.holdsGoogleContent
+
+  if (body.data.custom) {
+    assertNoGoogleDataForResearch(holdsGoogleData)
+  } else {
+    await assertGoogleDataRecipient({
+      holdsGoogleData,
+      db,
+      userId,
+      recipient: {
+        providerId: getModel(body.data.model).provider?.id,
+        modelId: body.data.model,
+      },
+      gatewaySafeguardsSent: false,
+      site: 'deep-research',
+      logger,
+    })
+  }
 
   await validateMessageFilePolicy(
     userId,
     body.data.userMessage.parts as UIMessage['parts'],
   )
+
+  await assertNoActiveResearchJob(db, chat.id)
+
+  const customRequest = body.data.custom && {
+    db,
+    event,
+    logger,
+    userId,
+    model: body.data.model,
+    options: body.data.custom,
+    messageParts: body.data.userMessage.parts as UIMessage['parts'],
+    answers: body.data.answers,
+  }
+  const prepared = customRequest
+    ? await prepareCustomResearch(customRequest)
+    : undefined
 
   await persistUserMessage({
     db,
@@ -197,6 +228,15 @@ export default defineEventHandler(async (event) => {
     tools: [],
     reasoning: 'off',
   })
+
+  if (customRequest && prepared) {
+    return await startCustomResearch({
+      ...customRequest,
+      prepared,
+      chatId: chat.id,
+      userMessageId: body.data.userMessage.id,
+    })
+  }
 
   const result = await startResearchJobForChat({
     db,

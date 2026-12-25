@@ -67,6 +67,7 @@ const mocks = vi.hoisted(() => ({
   purgeUserToolApprovals: vi.fn(),
   purgeUserGoogleConnections: vi.fn(),
   purgeUserFeedback: vi.fn(),
+  cancelCustomResearchRuns: vi.fn(),
   artifactBlobStore: { delete: vi.fn() },
 }))
 
@@ -88,6 +89,10 @@ vi.mock('~~/server/utils/connectors/cleanup', () => ({
 
 vi.mock('~~/server/utils/tool-approval/cleanup', () => ({
   purgeUserToolApprovals: mocks.purgeUserToolApprovals,
+}))
+
+vi.mock('~~/server/utils/research/custom/end', () => ({
+  cancelCustomResearchRuns: mocks.cancelCustomResearchRuns,
 }))
 
 vi.mock('~~/server/utils/feedback/cleanup', () => ({
@@ -584,6 +589,23 @@ describe('purgeUserData', () => {
     expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
       accountPurge: { phase: 'connectors-delete', userId: 16 },
     }))
+  })
+
+  it('cancels the custom research runs before anything is deleted', async () => {
+    const db = createDb([])
+    const logger = { set: vi.fn() }
+
+    mocks.cancelCustomResearchRuns.mockRejectedValueOnce(new Error('d1 down'))
+    stubBindings(db, createStorage())
+
+    const { purgeUserData } = await importPurgeUserData()
+
+    await expect(purgeUserData({ userId: 17, logger })).rejects.toThrow(
+      'd1 down',
+    )
+    expect(mocks.cancelCustomResearchRuns)
+      .toHaveBeenCalledWith(db, { userId: 17 }, logger)
+    expect(mocks.purgeUserSkills).not.toHaveBeenCalled()
   })
 
   it('purges the tool approval rows with the same db', async () => {

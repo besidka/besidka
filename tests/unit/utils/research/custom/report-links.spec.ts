@@ -80,6 +80,10 @@ const ATTACKS = [
   '- ~~~\n```\n  ~~~\nwww.evil.example\n```',
   '<!--\n```\n-->\nwww.evil.example\n```',
   '---\na: |\n```\n---\nwww.evil.example\n```',
+  '| a | b |\n| --- | --- |\n| `[x](//evil.example/1) | y` |',
+  '| a | b |\n| --- | --- |\n| `![x](//evil.example/1) \\\\| y` |',
+  '~~~\r~~~\r[x](//evil.example/3)',
+  '```\r\n```\r\n[x](//evil.example/3)',
   '```markdown\n# T\n\nwww.evil.example\n```',
 ]
 
@@ -104,6 +108,13 @@ describe('the links of a report', () => {
     )
 
     expect(await readAddresses(report.text)).toContain(KNOWN)
+  })
+
+  it('reads a word after a colon as text, not as a component', async () => {
+    const { text } = finishResearchReport('# T\n\nIt is :badge ok.', sources)
+    const { body } = await parseMarkdown(text, { highlight: false })
+
+    expect(JSON.stringify(body)).toContain('It is :badge ok.')
   })
 
   it('keeps ordinary Markdown as it was', () => {

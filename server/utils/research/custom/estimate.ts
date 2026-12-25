@@ -6,9 +6,21 @@ import type {
   ResearchPricePerMillion,
   ResearchSearchProvider,
 } from '#shared/types/research-custom.d'
+import type {
+  CustomResearchSelection,
+} from '~~/server/utils/research/custom/types.d'
 import type { ExternalSearchRates } from '~~/server/utils/ai/external-search-cost'
+import { resolveKnowledgeTokenFamily } from '#shared/utils/project-knowledge-budget'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
+import {
+  getSuggestedResearchCostCapUsd,
+  RESEARCH_MIN_COST_CAP_USD,
+  roundUpResearchCostCapUsd,
+} from '#shared/utils/research-custom'
+import {
+  RESEARCH_WRITING_THRESHOLD,
+} from '~~/server/utils/research/custom/budget'
 
 const TOKENS_PER_MILLION = 1_000_000
 
@@ -48,6 +60,9 @@ const REPORT_INPUT_TOKENS = 3000
 
 const REPORT_OUTPUT_TOKENS = { low: 5000, high: 14_000 }
 
+/** A cap must leave at least this part of the low estimate for research. */
+const MIN_RESEARCH_SHARE = 0.25
+
 type EstimateEnd = 'low' | 'high'
 
 export interface EstimateResearchCostInput {
@@ -59,6 +74,18 @@ export interface EstimateResearchCostInput {
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
   tokenFamily: KnowledgeTokenFamily
+}
+
+export function getResearchTokenFamily(
+  selection: CustomResearchSelection,
+): KnowledgeTokenFamily {
+  const { gatewayId, modelId, providerId } = selection
+
+  return resolveKnowledgeTokenFamily({
+    providerId: gatewayId ?? providerId ?? '',
+    modelId,
+    gateway: gatewayId !== null,
+  })
 }
 
 /**
@@ -200,5 +227,27 @@ export function estimateResearchWritingReserveUsd(
       output: REPORT_OUTPUT_TOKENS.high,
     },
     input.pricePerMillion,
+  )
+}
+
+/**
+ * The lowest cap that still buys some research next to the report. It is
+ * never above the cap that the start card suggests.
+ */
+export function getMinimumResearchCostCapUsd(input: {
+  estimate: Pick<ResearchCostEstimate, 'lowUsd' | 'highUsd'>
+  writingReserveUsd: number
+}): number {
+  const suggestedUsd = getSuggestedResearchCostCapUsd(input.estimate)
+  const minimumUsd = roundUpResearchCostCapUsd(
+    (
+      input.writingReserveUsd
+      + (input.estimate.lowUsd ?? 0) * MIN_RESEARCH_SHARE
+    ) / RESEARCH_WRITING_THRESHOLD,
+  )
+
+  return Math.max(
+    Math.min(minimumUsd, suggestedUsd ?? minimumUsd),
+    RESEARCH_MIN_COST_CAP_USD,
   )
 }
