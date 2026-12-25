@@ -9,6 +9,10 @@ import type {
 } from '~/types/models-picker'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import {
+  isCustomResearchGatewayModel,
+  isCustomResearchModel,
+} from '#shared/utils/research-custom'
 
 export const modelCategoryOptions: ModelCategoryOption[] = [
   { value: 'chat', label: 'Chat', icon: 'lucide:message-square' },
@@ -37,6 +41,7 @@ export const gatewayCapabilityFilterOptions: GatewayCapabilityFilterOption[] = [
     label: 'Image generation',
     icon: 'lucide:image-plus',
   },
+  { value: 'research', label: 'Deep research', icon: 'lucide:telescope' },
   { value: 'tool-calling', label: 'Tool calling', icon: 'lucide:wrench' },
 ]
 
@@ -62,6 +67,29 @@ export function getModelCategory(model: Model): ModelCategory {
   }
 
   return 'chat'
+}
+
+/**
+ * A hosted research model, or any chat model that our own deep research can
+ * run on while that feature is on.
+ */
+export function supportsDeepResearch(
+  model: Model,
+  isCustomResearchActive: boolean,
+): boolean {
+  return !!model.research
+    || (isCustomResearchActive && isCustomResearchModel(model))
+}
+
+/** The category options overlap once chat models can do deep research. */
+export function matchesModelCategory(
+  model: Model,
+  category: ModelCategory,
+  isCustomResearchActive: boolean,
+): boolean {
+  return category === 'research'
+    ? supportsDeepResearch(model, isCustomResearchActive)
+    : getModelCategory(model) === category
 }
 
 export function getPriceTierClass(tier: ModelPriceTier): string {
@@ -209,6 +237,9 @@ const gatewayCapabilityFilterMatchers: Record<
   },
   'image-generation': (model) => {
     return model.supportsImageGeneration === true
+  },
+  'research': (model) => {
+    return isCustomResearchGatewayModel(model)
   },
   'tool-calling': (model) => {
     return model.toolCall === true

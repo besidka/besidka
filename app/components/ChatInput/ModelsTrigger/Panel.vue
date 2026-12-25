@@ -1058,6 +1058,8 @@ const hasActiveFilters = computed<boolean>(() => {
     || !!activeGatewayProviderPrefix.value
 })
 
+const customResearchFeature = useFeature('research.custom')
+
 /**
  * A gateway catalog carries none of the curated chat/research/image-generation
  * classification the direct options filter on, so the two modes offer
@@ -1084,6 +1086,10 @@ const filterCapabilityOptions
     }
 
     return gatewayCapabilityFilterOptions.filter((option) => {
+      if (option.value === 'research') {
+        return customResearchFeature.value.active
+      }
+
       const tool = GATEWAY_CAPABILITY_FILTER_TOOLS[option.value]
 
       return !tool || isGatewayToolAllowed(gateway.id, tool)
@@ -1125,7 +1131,11 @@ function matchesActiveFilters({ model, providerId }: PickerModel): boolean {
 
   if (
     activeCategory.value !== null
-    && getModelCategory(model) !== activeCategory.value
+    && !matchesModelCategory(
+      model,
+      activeCategory.value,
+      customResearchFeature.value.active,
+    )
   ) {
     return false
   }

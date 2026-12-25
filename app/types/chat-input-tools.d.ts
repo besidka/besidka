@@ -3,6 +3,7 @@ import type {
   ReasoningEnabledLevel,
   ReasoningLevel,
 } from '#shared/types/reasoning.d'
+import type { ResearchPreset } from '#shared/types/research-custom.d'
 import type { ModelResearchConfig } from '#shared/types/research.d'
 import type { DataArtifactPartData } from '#shared/utils/artifacts'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
@@ -23,6 +24,7 @@ export type ToolsSection
     | 'reasoning'
     | 'code'
     | 'image'
+    | 'research'
     | 'memory'
 
 export type ChatInputArtifactTileId = `artifact-${string}`
@@ -140,6 +142,15 @@ export interface ChatInputToolsState {
   }
   memory: {
     excluded: boolean | null
+  }
+  /** Deep research on the picked chat model (BES-271). */
+  customResearch?: {
+    visible: boolean
+    enabled: boolean
+    blockedReason: string
+    isKeyMissing: boolean
+    preset: ResearchPreset
+    presets: SegmentedOption<ResearchPreset>[]
   }
   research: ModelResearchConfig | null
   isDeepResearchModel: boolean

@@ -19,6 +19,10 @@ import {
   CODE_EXECUTION_TOOL_LABEL,
 } from '~/utils/code-execution-ui'
 import {
+  DEEP_RESEARCH_ICON,
+  DEEP_RESEARCH_LABEL,
+} from '~/utils/deep-research'
+import {
   CHAT_MEMORY_EXCLUSION_HELPER,
   CHAT_MEMORY_EXCLUSION_ICON,
   CHAT_MEMORY_OFF_LABEL,
@@ -174,6 +178,32 @@ function buildDeepResearchTile(
     isAuto: false,
     isLocked: false,
     isDisabled: state.isResearchJobActive,
+  }
+}
+
+function buildCustomResearchTile(
+  state: ChatInputToolsState,
+): ChatInputTile | null {
+  if (!state.customResearch?.enabled) {
+    return null
+  }
+
+  const { preset, presets } = state.customResearch
+  const sources = presets.find(option => option.value === preset)?.sub ?? ''
+
+  return {
+    id: 'deep-research',
+    section: 'research',
+    icon: { kind: 'icon', name: DEEP_RESEARCH_ICON },
+    caption: DEEP_RESEARCH_LABEL,
+    value: sources,
+    chipLabel: DEEP_RESEARCH_LABEL,
+    ariaLabel: `Deep research is on, up to ${sources}`,
+    removeLabel: 'Turn off deep research',
+    isNeutral: false,
+    isAuto: false,
+    isLocked: false,
+    isDisabled: false,
   }
 }
 
@@ -458,6 +488,26 @@ export function buildGoogleLinkTile(
   }
 }
 
+function getSettingTileBuilders(state: ChatInputToolsState) {
+  if (state.isDeepResearchModel) {
+    return [buildProjectTile, buildMemoryTile, buildDeepResearchTile]
+  }
+
+  if (state.customResearch?.enabled) {
+    return [buildProjectTile, buildMemoryTile, buildCustomResearchTile]
+  }
+
+  return [
+    buildProjectTile,
+    buildMemoryTile,
+    buildImageTile,
+    buildSearchTile,
+    buildCodeExecutionTile,
+    buildReasoningTile,
+    buildConnectorsTile,
+  ]
+}
+
 /**
  * The settings that differ from their defaults, in display order. Nothing is
  * returned until the model's capabilities resolve, so a saved choice the
@@ -473,19 +523,7 @@ export function buildChatInputTiles(
     return [...skillTiles, ...buildArtifactTiles(state)]
   }
 
-  const builders = state.isDeepResearchModel
-    ? [buildProjectTile, buildMemoryTile, buildDeepResearchTile]
-    : [
-      buildProjectTile,
-      buildMemoryTile,
-      buildImageTile,
-      buildSearchTile,
-      buildCodeExecutionTile,
-      buildReasoningTile,
-      buildConnectorsTile,
-    ]
-
-  const settingTiles = builders
+  const settingTiles = getSettingTileBuilders(state)
     .map(builder => builder(state))
     .filter((tile): tile is ChatInputTile => tile !== null)
 

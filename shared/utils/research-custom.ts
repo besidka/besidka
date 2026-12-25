@@ -1,3 +1,5 @@
+import type { GatewayModel } from '#shared/types/gateways.d'
+import type { Model } from '#shared/types/providers.d'
 import type {
   ResearchBudgetCaps,
   ResearchCostEstimate,
@@ -5,6 +7,8 @@ import type {
   ResearchSearchProvider,
   ResearchSettings,
 } from '#shared/types/research-custom.d'
+import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import { isDeepResearchModel } from '#shared/utils/research'
 
 const MINUTE_MS = 60_000
 
@@ -58,6 +62,29 @@ export const RESEARCH_MAX_COST_CAP_USD = 25
 const COST_CAP_STEP_USD = 0.05
 
 const ROUNDING_EPSILON = 1e-9
+
+/**
+ * A custom run needs a model that writes text and calls tools. The picker, the
+ * composer and the server ask here, so the icon never promises a model that
+ * the start then refuses.
+ */
+export function isCustomResearchModel(model: Model): boolean {
+  return model.toolCall
+    && model.modalities.output.includes('text')
+    && !model.imageGeneration
+    && !isDeepResearchModel(model)
+    && !isModelLegacy(model)
+}
+
+/** A gateway that does not report tool calling is treated as without it. */
+export function isCustomResearchGatewayModel(model: GatewayModel): boolean {
+  const outputs = model.modalities?.output
+  const writesText = outputs
+    ? outputs.includes('text')
+    : model.supportsImageGeneration !== true
+
+  return model.toolCall === true && writesText
+}
 
 export function isResearchPreset(value: unknown): value is ResearchPreset {
   return typeof value === 'string'

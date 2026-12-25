@@ -8,7 +8,7 @@
       :memory="projectMemoryText"
     />
     <ChatMessage
-      v-if="!pendingClarification && !isClarifying && !startingResearchJob"
+      v-if="!isResearchVisible"
       role="assistant"
       :hide-assistant-avatar-on-mobile="false"
     >
@@ -16,7 +16,7 @@
     </ChatMessage>
     <LazyBackgroundLogo />
     <ChatMessage
-      v-if="pendingClarification || isClarifying || startingResearchJob"
+      v-if="isHostedResearchVisible"
       role="user"
       data-testid="research-clarify-topic"
     >
@@ -31,6 +31,17 @@
       @submit="submitResearchClarification"
       @skip="() => submitResearchClarification([])"
     />
+    <ChatDeepResearchSetup
+      v-if="customResearch.isOpen.value"
+      :topic="customResearch.topic.value"
+      :clarification="customResearch.clarification.value"
+      :answers="customResearch.answers.value"
+      :is-clarifying="customResearch.isClarifying.value"
+      :last-options="customResearch.lastOptions.value"
+      @answer="customResearch.submitAnswers"
+      @start="startCustomResearch"
+      @cancel="cancelCustomResearch"
+    />
     <ChatDeepResearchPending
       v-if="startingResearchJob"
       :job="startingResearchJob"
@@ -39,7 +50,7 @@
     <div ref="messagesEndRef" />
   </ChatContainer>
   <div
-    v-if="pendingClarification || isClarifying || startingResearchJob"
+    v-if="isResearchVisible"
     data-testid="clarify-input-spacer"
     :style="{
       height: `${clarifyInputHeight + INITIAL_SPACER_PADDING}px`,
@@ -57,6 +68,7 @@
     :messages-length="0"
     :is-clarifying="isClarifying"
     :is-sending="pending"
+    :is-research-setup-open="customResearch.isOpen.value"
     :stop="() => {}"
     :regenerate="() => {}"
     @clear-project-context="clearProject"
@@ -80,6 +92,8 @@ import type { AttachedArtifact } from '~/types/chat-input-tools'
 import type { ComposerAttachments } from '~/composables/composer-draft'
 import { toArtifactAttachmentPart } from '#shared/utils/artifacts'
 import { withDriveFileParts } from '#shared/utils/google-drive'
+import type { CustomResearchStart } from '~/composables/custom-research-setup'
+import type { CustomResearchStartOptions } from '#shared/types/research-custom.d'
 import type {
   ResearchAnswer,
   ResearchClarificationResponse,
@@ -150,16 +164,41 @@ const messagesEndRef = ref<HTMLDivElement | null>(null)
 // (guarded by isDeepResearchModel() below), but buildLocalPendingResearchJob
 // still returns null defensively if that ever stops holding.
 const startingResearchAnswers = shallowRef<ResearchAnswer[]>([])
+const deepResearch = useComposerDeepResearch()
+const customResearch = useCustomResearchSetup()
+const startingCustomResearch = shallowRef<CustomResearchStart | null>(null)
 
 const startingResearchJob = computed<ResearchJobView | null>(() => {
   if (!isCreatingResearchChat.value) {
     return null
   }
 
+  if (startingCustomResearch.value) {
+    const { messageId, model, options } = startingCustomResearch.value
+
+    return buildLocalPendingCustomResearchJob(
+      messageId,
+      model,
+      options,
+      startingResearchAnswers.value,
+    )
+  }
+
   return buildLocalPendingResearchJob(
+    '',
     userModel.value,
     startingResearchAnswers.value,
   )
+})
+
+const isHostedResearchVisible = computed<boolean>(() => {
+  return !!pendingClarification.value
+    || isClarifying.value
+    || !!startingResearchJob.value
+})
+
+const isResearchVisible = computed<boolean>(() => {
+  return isHostedResearchVisible.value || customResearch.isOpen.value
 })
 
 // new.vue has no chat-scroll-spacer (that composable measures message DOM
@@ -176,9 +215,15 @@ nuxtApp.hook('chat-input:height', (height: number) => {
 
 if (import.meta.client) {
   watch(
-    [pendingClarification, isClarifying, startingResearchJob],
-    async ([clarification, clarifying, job]) => {
-      if (!clarification && !clarifying && !job) {
+    [
+      pendingClarification,
+      isClarifying,
+      startingResearchJob,
+      customResearch.isOpen,
+      customResearch.answers,
+    ],
+    async () => {
+      if (!isResearchVisible.value) {
         return
       }
 
@@ -436,6 +481,11 @@ function onProjectPickerSubmit(payload: {
 }
 
 onBeforeUnmount(() => {
+  if (customResearch.isOpen.value) {
+    useChatDraftBackup()
+      .save(joinDraftTexts(customResearch.cancel(), message.value))
+  }
+
   if (!createdChatSlug) {
     return
   }
@@ -476,12 +526,14 @@ async function createResearchChat(
   draft: string,
   draftFiles: FileMetadata[],
   answers: ResearchAnswer[],
-): Promise<void> {
+  custom: CustomResearchStart | null = null,
+): Promise<boolean> {
   const draftBackup = useChatDraftBackup()
   const draftVoiceInput = composerVoiceInput.take()
 
   pending.value = true
   startingResearchAnswers.value = answers
+  startingCustomResearch.value = custom
   isCreatingResearchChat.value = true
 
   try {
@@ -506,12 +558,13 @@ async function createResearchChat(
             : []
           ),
         ] as (TextUIPart | FileUIPart)[],
-        tools: tools.value,
-        webSearchMode: resolveWebSearchMode(tools.value),
-        reasoning: reasoning.value,
-        model: userModel.value,
+        tools: custom ? [] : tools.value,
+        webSearchMode: resolveWebSearchMode(custom ? [] : tools.value),
+        reasoning: custom ? 'off' : reasoning.value,
+        model: custom?.model ?? userModel.value,
         research: {
           answers,
+          ...(custom ? { custom: custom.options } : {}),
         },
         ...(projectId.value ? { projectId: projectId.value } : {}),
         ...(memoryExcluded.value ? { memoryExcluded: true } : {}),
@@ -539,8 +592,15 @@ async function createResearchChat(
 
     createdChatSlug = response.slug
     await navigateTo(`/chats/${response.slug}`)
+
+    return true
   } catch (exception) {
-    restoreFailedMessage(draft, { files: draftFiles, artifacts: [] })
+    if (custom) {
+      draftBackup.save(draft)
+    } else {
+      restoreFailedMessage(draft, { files: draftFiles, artifacts: [] })
+    }
+
     pendingResearchQuery.value = ''
     composerVoiceInput.restore(draftVoiceInput)
 
@@ -552,7 +612,7 @@ async function createResearchChat(
       if (!auth.session.value) {
         await navigateTo('/signin')
 
-        return
+        return false
       }
     }
 
@@ -561,10 +621,31 @@ async function createResearchChat(
       || 'An error occurred while starting research.',
       parsedException.why,
     )
+
+    return false
   } finally {
     pending.value = false
     isCreatingResearchChat.value = false
   }
+}
+
+async function startCustomResearch(
+  options: CustomResearchStartOptions,
+): Promise<void> {
+  await customResearch.start(options, async (research) => {
+    pendingResearchQuery.value = research.topic
+
+    return await createResearchChat(
+      research.topic,
+      [],
+      research.answers,
+      research,
+    )
+  })
+}
+
+function cancelCustomResearch() {
+  message.value = joinDraftTexts(customResearch.cancel(), message.value)
 }
 
 function submitResearchClarification(answers: ResearchAnswer[]): void {
@@ -750,6 +831,13 @@ async function onSubmit() {
   const draftBuiltinPart = builtinCommand.part.value
   const draftVoiceInput = composerVoiceInput.take()
   const { model } = getModel(userModel.value)
+
+  if (deepResearch.isOn.value && !draftBuiltinPart && draft.trim()) {
+    composerVoiceInput.restore(draftVoiceInput)
+    await customResearch.begin(draft)
+
+    return
+  }
 
   if (
     isDeepResearchModel(model)

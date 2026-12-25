@@ -1523,6 +1523,11 @@ Engineer-drafted, not lawyer-reviewed. Pre-check:
   and Exa terms on 2026-12-24 instead of waiting for their answers. Result and
   page text is never stored. Reports can be shared like any chat, against the
   advice of the pre-check.
+- **Exports (BES-274).** A report can be saved as a document or an artifact.
+  Such an artifact can get a public link like any artifact: the engineer reads
+  the decision about shared chats as covering it, because the link shows the
+  same report. The owner was not asked about it separately. The export makes no
+  new recipient or purpose, so its paragraph in the Privacy Policy is minor.
 - **Material, not announced.** A new purpose is material (WP260), so the hash
   is recorded as `material`. No `LEGAL_NOTICES` entry was added, because
   nobody can use the feature yet. An entry is needed before the flag leaves

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { providers } from '~~/providers'
+import { DIRECT_MODEL_PROVIDER_ORDER } from '~~/server/utils/ai/resolve-cheapest-model'
 import {
   RESEARCH_PRESETS,
   RESEARCH_PRESET_CAPS,
   getResearchCaps,
   getSuggestedResearchCostCapUsd,
+  isCustomResearchModel,
   resolveResearchSearchProvider,
   resolveResearchSettings,
 } from '#shared/utils/research-custom'
@@ -81,5 +84,17 @@ describe('getSuggestedResearchCostCapUsd', () => {
 
   it('suggests nothing when the price is unknown', () => {
     expect(getSuggestedResearchCostCapUsd({ highUsd: null })).toBeNull()
+  })
+})
+
+describe('models for custom deep research', () => {
+  it('belong to a provider that the server can call directly', () => {
+    const providerIds = providers
+      .filter(({ models }) => models.some(isCustomResearchModel))
+      .map(provider => provider.id)
+
+    expect(providerIds.length).toBeGreaterThan(3)
+    expect(DIRECT_MODEL_PROVIDER_ORDER)
+      .toEqual(expect.arrayContaining(providerIds))
   })
 })

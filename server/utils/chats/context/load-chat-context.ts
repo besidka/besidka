@@ -26,6 +26,9 @@ import { getConnectorToolCall } from '#shared/utils/connectors-parts'
 import { loadChatContextConnectors } from '~~/server/utils/chats/context/connectors'
 import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import type { ChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
+import {
+  loadChatContextResearchExports,
+} from '~~/server/utils/chats/context/research-exports'
 import type { ChatContextMessage } from '~~/server/utils/chats/context/sections'
 
 type ContextDb = ReturnType<typeof useDb>
@@ -240,7 +243,7 @@ export async function loadOwnedChatContext(
     && messages.some((message) => {
       return message.parts.some(part => getConnectorToolCall(part) !== null)
     })
-  const [artifacts, connectors] = await Promise.all([
+  const [artifacts, connectors, researchExports] = await Promise.all([
     options.includeArtifacts
       ? loadChatContextArtifacts({
         db,
@@ -250,12 +253,20 @@ export async function loadOwnedChatContext(
       })
       : undefined,
     usesConnectors ? loadChatContextConnectors(db, userId) : undefined,
+    loadChatContextResearchExports({
+      db,
+      userId,
+      chatId: chat.id,
+      messages,
+      includeArtifacts: options.includeArtifacts === true,
+    }),
   ])
   const context = buildChatContext(messages, {
     visibility: 'private',
     truncated,
     artifacts,
     connectors,
+    researchExports,
   })
 
   return {

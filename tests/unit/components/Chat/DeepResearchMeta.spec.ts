@@ -500,4 +500,59 @@ describe('Chat/DeepResearchMeta', () => {
 
     windowOpen.mockRestore()
   })
+
+  it('sums up a custom research and says when it is only notes', async () => {
+    const custom = {
+      gatewayId: null,
+      preset: 'quick',
+      searchProvider: 'exa',
+      sourcesFound: 41,
+      searchCalls: 1,
+      costUsd: 0.18,
+      hasUnknownCost: true,
+      isNotesOnly: true,
+      isTruncated: false,
+    }
+    const wrapper = await mountSuspended(DeepResearchMeta, {
+      props: {
+        message: createMessage([{
+          type: 'data-research',
+          data: {
+            provider: 'deepseek',
+            level: 'quick',
+            modelId: 'deepseek-flash',
+            custom,
+          },
+        } as unknown as UIMessage['parts'][number]]),
+      },
+    })
+
+    expect(wrapper.get('[data-testid="research-meta-custom"]').text())
+      .toBe('41 sources · 1 search · at least $0.18')
+    expect(wrapper.get('[data-testid="research-meta-notice"]').text())
+      .toContain('research notes')
+  })
+
+  it('shows a custom research of a shared chat without its cost', async () => {
+    const wrapper = await mountSuspended(DeepResearchMeta, {
+      props: {
+        message: createMessage([{
+          type: 'data-research',
+          data: {
+            provider: 'openrouter',
+            level: 'quick',
+            modelId: 'vendor/thinker',
+            durationMs: 65_000,
+          },
+        } as unknown as UIMessage['parts'][number]]),
+      },
+    })
+
+    expect(wrapper.getComponent({ name: 'ProviderIcon' }).props('providerId'))
+      .toBe('openrouter')
+    expect(wrapper.get('[data-testid="research-meta"]').text())
+      .toContain('vendor/thinker')
+    expect(wrapper.find('[data-testid="research-meta-custom"]').exists())
+      .toBe(false)
+  })
 })
