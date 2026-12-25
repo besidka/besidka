@@ -1,4 +1,4 @@
-import type { ModelMessage } from 'ai'
+import type { UIMessage } from 'ai'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
@@ -33,27 +33,48 @@ export const SPOKEN_REPLY_REMINDER = [
   'the main point and offer to go on. Do not mention this note.]',
 ].join(' ')
 
-/** Adds the reminder to the last user message, only for the model request. */
-export function withSpokenReplyReminder(
-  messages: ModelMessage[],
-): ModelMessage[] {
-  const lastUserIndex = messages.findLastIndex((message) => {
-    return message.role === 'user'
-  })
+/** The ids of the user messages of a chat that were asked in a call. */
+export function listSpokenQuestionIds(input: {
+  messages: {
+    id: string
+    publicId: string | null
+    role: string
+    voiceCallId: string | null
+  }[]
+  spokenMessageId: string | null
+}): Set<string> {
+  const ids = input.messages
+    .filter(message => message.role === 'user' && message.voiceCallId)
+    .map(message => message.publicId ?? message.id)
 
-  return messages.map((message, index) => {
-    if (index !== lastUserIndex || message.role !== 'user') {
+  return new Set(
+    input.spokenMessageId ? [...ids, input.spokenMessageId] : ids,
+  )
+}
+
+/**
+ * Adds the reminder to every spoken question, only for the model request.
+ * Earlier questions keep it for the prompt cache of the provider: a question
+ * that changes in the next request makes the user pay for the whole chat
+ * again.
+ */
+export function withSpokenReplyReminders(
+  messages: UIMessage[],
+  spokenQuestionIds: ReadonlySet<string>,
+): UIMessage[] {
+  if (spokenQuestionIds.size === 0) {
+    return messages
+  }
+
+  return messages.map((message) => {
+    if (message.role !== 'user' || !spokenQuestionIds.has(message.id)) {
       return message
     }
 
-    const content = typeof message.content === 'string'
-      ? [{ type: 'text' as const, text: message.content }]
-      : message.content
-
     return {
       ...message,
-      content: [
-        ...content,
+      parts: [
+        ...message.parts,
         { type: 'text' as const, text: SPOKEN_REPLY_REMINDER },
       ],
     }

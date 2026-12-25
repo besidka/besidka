@@ -146,7 +146,10 @@ export async function persistUserMessage(
 
     if (persistedUserMessage) {
       await db.update(schema.messages)
-        .set({ publicId: newMessage.id })
+        .set({
+          publicId: newMessage.id,
+          ...(voiceCallId ? { voiceCallId } : {}),
+        })
         .where(eq(schema.messages.id, persistedUserMessage.id))
     }
 

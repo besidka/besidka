@@ -424,9 +424,10 @@ import {
 import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
 import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
 import {
+  listSpokenQuestionIds,
   resolveSendVoiceCall,
   SPOKEN_REPLY_INSTRUCTION,
-  withSpokenReplyReminder,
+  withSpokenReplyReminders,
 } from '~~/server/utils/voice-chat/send'
 import { SKILL_SCRIPTS_GATE_TOOL_NAME } from '#shared/utils/skills/scripts'
 import {
@@ -1724,6 +1725,10 @@ export default defineEventHandler(async (event) => {
   const spokenReplyInstruction = isSpokenReply
     ? SPOKEN_REPLY_INSTRUCTION
     : null
+  const spokenQuestionIds = listSpokenQuestionIds({
+    messages: chat.messages,
+    spokenMessageId: voiceCall ? newMessage.id : null,
+  })
 
   if (!isResume && newMessage.role === 'user') {
     await persistUserMessage({
@@ -3480,7 +3485,10 @@ export default defineEventHandler(async (event) => {
         ]),
       })
       const resumeHistory = buildKnowledgeAwareMessagesForModel({
-        messagesForAI: historyForModel,
+        messagesForAI: withSpokenReplyReminders(
+          historyForModel,
+          spokenQuestionIds,
+        ),
         modelProviderId,
         mediaTurns: knowledge?.mediaTurns ?? [],
         excerpts: null,
@@ -4028,7 +4036,10 @@ export default defineEventHandler(async (event) => {
         const messagesForModel = isResume
           ? []
           : buildKnowledgeAwareMessagesForModel({
-            messagesForAI: historyForModel,
+            messagesForAI: withSpokenReplyReminders(
+              historyForModel,
+              spokenQuestionIds,
+            ),
             modelProviderId,
             mediaTurns: knowledge?.mediaTurns ?? [],
             excerpts: [
@@ -4225,9 +4236,7 @@ export default defineEventHandler(async (event) => {
               currentDateInstruction,
             }),
             reasoning: reasoningEffort,
-            messages: isSpokenReply
-              ? withSpokenReplyReminder(modelMessages)
-              : modelMessages,
+            messages: modelMessages,
             experimental_transform: guardsProviderTools
               ? [
                 failWithheldProviderCalls({
@@ -4629,9 +4638,7 @@ export default defineEventHandler(async (event) => {
             }),
             reasoning: capContinuationReasoningEffort(reasoningEffort),
             messages: buildSearchAnswerContinuationMessages(
-              isSpokenReply
-                ? withSpokenReplyReminder(modelMessages)
-                : modelMessages,
+              modelMessages,
               searchResults,
             ),
             experimental_transform: smoothStream(),

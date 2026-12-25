@@ -576,13 +576,17 @@ describe('chat project instructions', () => {
     })
   })
   describe('a question of a voice call', () => {
-    async function sendByVoice(voiceCallId?: string) {
+    async function sendByVoice(
+      voiceCallId?: string,
+      history: unknown[] = [],
+      message: unknown = createMessage('Hello'),
+    ) {
       const handler = await getHandler()
       const created = createDb({
         id: 'chat-1',
         projectId: null,
         project: null,
-        messages: [],
+        messages: history,
       })
 
       vi.stubGlobal('useDb', () => created.db)
@@ -593,14 +597,14 @@ describe('chat project instructions', () => {
           model: 'gpt-5-mini',
           tools: [],
           reasoning: 'off',
-          messages: [createMessage('Hello')],
+          messages: [message],
           voiceCallId,
         },
       } as any)
 
       await response.ready
 
-      const request = mocks.streamTextCalls[0] as {
+      const request = mocks.streamTextCalls.at(-1) as {
         instructions: string
         messages: unknown[]
       }
@@ -608,6 +612,8 @@ describe('chat project instructions', () => {
       return {
         instructions: request.instructions,
         messages: JSON.stringify(request.messages),
+        firstMessage: request.messages[0],
+        updates: created.updateSet.mock.calls.flat(),
         userMessage: created.insertValues.mock.calls
           .map(([values]) => values)
           .find(values => values.role === 'user'),
@@ -623,6 +629,48 @@ describe('chat project instructions', () => {
       expect(messages).toContain('your reply is read aloud')
       expect(userMessage).toMatchObject({ voiceCallId: 'open-call' })
       expect(JSON.stringify(userMessage)).not.toContain('read aloud')
+    })
+
+    it('sends the last question unchanged with the next one', async () => {
+      const stored = {
+        ...createMessage('Hello'),
+        publicId: 'message-1',
+        tools: [],
+        reasoning: 'off',
+        voiceCallId: 'open-call',
+      }
+      const first = await sendByVoice('open-call')
+      const next = await sendByVoice('open-call', [
+        stored,
+        {
+          id: 'message-2',
+          publicId: 'message-2',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Hi' }],
+          tools: [],
+          reasoning: 'off',
+          voiceCallId: null,
+        },
+      ], { ...createMessage('And now?'), id: 'message-3' })
+
+      expect(next.firstMessage).toEqual(first.firstMessage)
+      expect(next.messages.split('your reply is read aloud')).toHaveLength(3)
+    })
+
+    it('marks the first question that the chat was created with', async () => {
+      const { updates, userMessage } = await sendByVoice('open-call', [{
+        ...createMessage('Hello'),
+        publicId: 'message-1',
+        tools: [],
+        reasoning: 'off',
+        voiceCallId: null,
+      }])
+
+      expect(userMessage).toBeUndefined()
+      expect(updates).toContainEqual({
+        publicId: 'message-1',
+        voiceCallId: 'open-call',
+      })
     })
 
     it.each([undefined, 'closed-call'])(

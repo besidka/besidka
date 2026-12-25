@@ -82,9 +82,12 @@ the recorded events of real calls (`tests/fixtures/voice-chat/`).
 message and adds an instruction for a short spoken reply, also when the
 reply continues after an approval. A call that is closed, belongs to another
 user or another chat only drops the mark: the question is always answered.
-The same rule goes as a short reminder after the last question, only in the
+The same rule goes as a short reminder after the question, only in the
 request to the model: at the end of a long system prompt alone it was
-ignored in 6 of 8 first answers of Claude Haiku.
+ignored in 6 of 8 first answers of Claude Haiku. Every spoken question of the
+chat keeps its reminder in later requests. If only the last one had it, the
+text of the previous question would change each time, the prompt cache would
+never match, and the user would pay for the whole chat with each question.
 
 **The reply** goes to the voice model sentence by sentence while it is
 written. Code, tables, images and addresses are left out, and so is
