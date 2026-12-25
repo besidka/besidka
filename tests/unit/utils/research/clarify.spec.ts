@@ -93,7 +93,10 @@ describe('the chat before the topic', () => {
     })
 
     expect(JSON.stringify(calls[0]!.prompt))
-      .toContain(quote(`<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}`))
+      .toContain(quote(
+        `<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}\n\n`
+        + 'Write the questions in the language of the topic above',
+      ))
   })
 
   it('reaches the brief only as a sentence', async () => {

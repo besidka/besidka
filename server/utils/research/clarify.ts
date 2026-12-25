@@ -19,6 +19,10 @@ import {
 
 const SUBJECT_ATTEMPTS = 2
 
+/** At the end, because a long chat there outweighs the rule at the start. */
+const TOPIC_LANGUAGE_REMINDER = 'Write the questions in the language of the '
+  + 'topic above, not in the language of the chat.'
+
 function formatChatBlock(chatContext: string | undefined): string[] {
   return chatContext ? ['<chat>', chatContext, '</chat>', ''] : []
 }
@@ -57,6 +61,7 @@ export async function generateResearchClarifications(
     '',
     ...formatChatBlock(input.chatContext),
     `Topic: ${input.topic}`,
+    ...(input.chatContext ? ['', TOPIC_LANGUAGE_REMINDER] : []),
   ].join('\n')
 
   const { output } = await generateText({
