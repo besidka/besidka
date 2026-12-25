@@ -80,6 +80,8 @@ interface ActiveCall {
 let active: ActiveCall | null = null
 /** Changes when a start is canceled before there is a call to end. */
 let startAttempt = 0
+/** Shared, because one component may start a call and another one end it. */
+const wakeLock = useWakeLock()
 let chat: VoiceCallChat | null = null
 let stopReplyWatch: (() => void) | null = null
 /** The first question of a new chat, which the chat page sends itself. */
@@ -118,7 +120,6 @@ export function useVoiceCall() {
   const { savedKeyProviderIds } = useUserKeys()
   const { voiceChat: settings, setVoiceChat } = useUserSetting()
   const { handleConsentError } = useLegalConsent()
-  const wakeLock = useWakeLock()
 
   const status = useState<VoiceCallStatus>('voice-call:status', () => 'idle')
   const notice = useState<VoiceCallNotice | null>(

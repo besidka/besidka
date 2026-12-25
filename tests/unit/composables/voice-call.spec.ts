@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   speak: vi.fn(),
   setMuted: vi.fn(),
   openMicrophone: vi.fn(),
+  heldWakeLocks: 0,
   setVoiceChat: vi.fn(async () => true),
   fetch: vi.fn(),
 }))
@@ -41,7 +42,20 @@ mockNuxtImport('useLegalConsent', () => {
   return () => ({ handleConsentError: async () => false })
 })
 mockNuxtImport('useWakeLock', () => {
-  return () => ({ acquire: async () => {}, release: async () => {} })
+  return () => {
+    let isHeld = false
+
+    return {
+      acquire: async () => {
+        mocks.heldWakeLocks += isHeld ? 0 : 1
+        isHeld = true
+      },
+      release: async () => {
+        mocks.heldWakeLocks -= isHeld ? 1 : 0
+        isHeld = false
+      },
+    }
+  }
 })
 
 vi.mock('~/utils/voice-input/capture', async importActual => ({
@@ -290,7 +304,8 @@ describe('useVoiceCall', () => {
   ])('starts nothing when %s before the microphone opens',
     async (_name, isEndedByUser) => {
       const { call } = await mountCall()
-      const unbind = call.bindChat(createChat('CHAT').chat)
+      const { call: callOfPage } = await mountCall()
+      const unbind = callOfPage.bindChat(createChat('CHAT').chat)
       const stopTrack = vi.fn()
       let openMicrophone!: (stream: object) => void
 
@@ -301,6 +316,7 @@ describe('useVoiceCall', () => {
       const starting = call.start()
 
       expect(call.isActive.value).toBe(true)
+      expect(mocks.heldWakeLocks).toBe(1)
 
       if (isEndedByUser) {
         call.end()
@@ -317,6 +333,7 @@ describe('useVoiceCall', () => {
       await starting
 
       expect(stopTrack).toHaveBeenCalledOnce()
+      expect(mocks.heldWakeLocks).toBe(0)
       expect(requests).toEqual([])
       expect(call.status.value).toBe('idle')
       expect(call.notice.value).toBeNull()
