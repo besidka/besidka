@@ -1628,8 +1628,9 @@ the searches of a part inside one model request, and TypeSafe AI cannot screen
 their results. DeepSeek and Moonshot AI have a separate search service that the
 app calls like Brave or Exa, with the same screening. Limits: 12, 24 or 40 searches, 20, 40 or 60 page reads, 9, 12 or 15
 minutes. For a search inside the model request the number of searches is only
-what the app asks for, so the model can run more; no page read is counted
-there, the cost cap is approximate, and time is the limit that always holds. The run goes on after the tab is closed; stop writes the report from
+what the app asks for, so the model can run more. Pages that the model opens
+itself are counted when the provider reports them, but have no limit of their
+own. The cost cap is approximate, and time is the limit that always holds. The run goes on after the tab is closed; stop writes the report from
 what is there, cancel ends it. (c) **Input.** Only the request and the
 answers, never chat history, memory, project knowledge or files. (d)
 **Stored.** Text of results and pages: never. Brief, plan, notes and draft:
