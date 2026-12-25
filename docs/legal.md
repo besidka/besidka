@@ -1703,6 +1703,18 @@ the legal changes that voice chats need (2026-12-24).
 - **Not told to users by a notice.** The flag is still `internal`. The notice
   for the release must name all of them.
 
+### Progress notes in voice chats (BES-722, 2026-12-25)
+
+- **What.** While the user waits, the browser sends the voice provider short
+  notes, so that the voice can say how the work goes: the kind of step
+  ("searching the web", "working with the calendar"), counts and the seconds
+  waited. Never a search query, a name of a file, app or person, an address, or
+  a result (`app/utils/voice-chat/progress.ts`, with a test for this).
+- **Minor (WP260).** The provider already gets the end of the chat and every
+  answer. Same recipient, purpose, basis, country and retention.
+- **Google data.** The kind of a Google step and its count reach only a voice
+  provider that may get Google data, because no other call offers those tools.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

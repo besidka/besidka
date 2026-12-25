@@ -2,6 +2,7 @@ import { isInterruption } from '~/utils/voice-chat/bridge'
 import { decodePcm } from '~/utils/voice-chat/pcm'
 import { createSilenceWatch } from '~/utils/voice-chat/silence-watch'
 import type {
+  VoiceTextKind,
   VoiceTransport,
   VoiceTransportOptions,
 } from '~/utils/voice-chat/transport'
@@ -21,14 +22,14 @@ const VOICE_PULSE_MS = 500
 
 interface SpokenPart {
   isNote: boolean
+  /** A word for the time the user waits. The answer goes before it. */
+  isFiller?: boolean
   text: string
 }
 
-/** Who made a response: the app with a text, or the voice model itself. */
-type ResponseSource = 'answer' | 'note' | 'model'
-
 interface ExpectedResponse {
-  source: ResponseSource
+  /** The voice model makes a "talk" also by itself. */
+  kind: VoiceTextKind
   questionId: string | null
   text: string
 }
@@ -79,6 +80,8 @@ export function createXaiVoiceTransport(
   let expected: ExpectedResponse | null = null
   let response: RunningResponse | null = null
   let isUserSpeaking = false
+  /** The user started to speak after the last question. */
+  let hasNewWords = false
   let isPaused = false
   /** Grok answers what the user has just said, maybe with a new question. */
   let isReplyDue = false
@@ -133,7 +136,7 @@ export function createXaiVoiceTransport(
     })
   }
 
-  function sendVoiceText(text: string): void {
+  function sendVoiceText(text: string, kind: VoiceTextKind): void {
     const now = readClock()
 
     lastPulseAt = now
@@ -141,14 +144,15 @@ export function createXaiVoiceTransport(
     options.onEvent({
       type: 'voice-text',
       delta: { text, startMs: now, endMs: now },
+      kind,
     })
   }
 
   function onTick(): void {
-    const isPlaying = !isPaused && session.player.getWaitingSeconds() > 0
+    const kind = isPaused ? null : session.player.getPlayingKind()
 
-    if (isPlaying && readClock() - lastPulseAt >= VOICE_PULSE_MS) {
-      sendVoiceText('')
+    if (kind && readClock() - lastPulseAt >= VOICE_PULSE_MS) {
+      sendVoiceText('', kind)
     }
 
     speakNext()
@@ -176,6 +180,14 @@ export function createXaiVoiceTransport(
     }
   }
 
+  function getPartKind(part: SpokenPart): VoiceTextKind {
+    if (part.isFiller) {
+      return 'filler'
+    }
+
+    return part.isNote ? 'talk' : 'answer'
+  }
+
   function speakNext(): void {
     if (response || expected || isUserSpeaking || isPaused || isReplyDue) {
       return
@@ -192,7 +204,7 @@ export function createXaiVoiceTransport(
     }
 
     expected = {
-      source: part.isNote ? 'note' : 'answer',
+      kind: getPartKind(part),
       questionId,
       text: part.text,
     }
@@ -220,8 +232,11 @@ export function createXaiVoiceTransport(
       return
     }
 
-    isAnswerDue = false
-    parts.push(part)
+    if (!part.isFiller) {
+      isAnswerDue = false
+    }
+
+    parts = [...parts.filter(waiting => !waiting.isFiller), part]
     speakNext()
   }
 
@@ -229,11 +244,28 @@ export function createXaiVoiceTransport(
     droppedQuestionId = questionId
     isAnswerDue = false
     parts = []
+    stopSpeech()
+  }
+
+  function stopSpeech(): void {
     isPaused = false
     session.player.clear()
 
     if (response) {
       response.isIgnored = true
+    }
+  }
+
+  /**
+   * The user spoke into words that are no answer. A part of the answer can
+   * already wait behind them: then the voice goes on, because throwing the
+   * sound away would lose that part.
+   */
+  function stopTalk(): void {
+    parts = parts.filter(part => !part.isFiller)
+
+    if (response?.kind !== 'answer' && !session.player.isWaiting('answer')) {
+      stopSpeech()
     }
   }
 
@@ -250,6 +282,7 @@ export function createXaiVoiceTransport(
     silence.restart()
     userStartMs = readClock()
     isUserSpeaking = true
+    hasNewWords = true
     isNextReplyIgnored = false
 
     if (parts.length || session.player.getWaitingSeconds() > 0) {
@@ -285,7 +318,11 @@ export function createXaiVoiceTransport(
     silence.restart()
 
     if (isPaused && isInterruption(text)) {
-      dropSpeech()
+      if (session.player.getPlayingKind() === 'answer') {
+        dropSpeech()
+      } else {
+        stopTalk()
+      }
     }
 
     if (!isFinal) {
@@ -312,7 +349,7 @@ export function createXaiVoiceTransport(
       || questionId === droppedQuestionId
 
     response = {
-      ...(expected ?? { source: 'model', questionId, text: '' }),
+      ...(expected ?? { kind: 'talk', questionId, text: '' }),
       receivedLength: 0,
       words: '',
       isIgnored: expected ? isOutdated : isNextReplyIgnored,
@@ -332,7 +369,11 @@ export function createXaiVoiceTransport(
       return
     }
 
-    session.player.play(decodePcm(readString(event.delta)), response.words)
+    session.player.play(
+      decodePcm(readString(event.delta)),
+      response.words,
+      response.kind,
+    )
     response.words = ''
   }
 
@@ -359,12 +400,12 @@ export function createXaiVoiceTransport(
     }
 
     if (done.words) {
-      session.player.play(new Float32Array(0), done.words)
+      session.player.play(new Float32Array(0), done.words, done.kind)
     }
 
     const rest = done.text.slice(done.receivedLength).trim()
 
-    if (done.source === 'answer' && status === 'cancelled' && rest) {
+    if (done.kind === 'answer' && status === 'cancelled' && rest) {
       parts.unshift({ isNote: false, text: rest })
     }
 
@@ -378,12 +419,23 @@ export function createXaiVoiceTransport(
       return
     }
 
+    if (response?.kind === 'filler' && !hasNewWords) {
+      sendItem({
+        type: 'function_call_output',
+        call_id: callId,
+        output: JSON.stringify({ status: 'The app already works on it.' }),
+      })
+
+      return
+    }
+
     if (response?.isIgnored) {
       session.player.clear()
     }
 
     parts = []
     questionId = callId
+    hasNewWords = false
     isAnswerDue = true
     silence.restart()
     sendItem({
@@ -457,6 +509,9 @@ export function createXaiVoiceTransport(
     },
     announce(id, instruction) {
       addPart(id, { isNote: true, text: instruction })
+    },
+    fill(id, instruction) {
+      addPart(id, { isNote: true, isFiller: true, text: instruction })
     },
     /** Each silent text would cost money, and Grok can ask again. */
     inform() {},

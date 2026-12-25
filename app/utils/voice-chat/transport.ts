@@ -5,10 +5,17 @@ import type {
 } from '#shared/types/voice-chat.d'
 import type { VoiceTranscriptDelta } from '~/utils/voice-chat/bridge'
 
+/**
+ * What the voice says: the answer of the chat model, a word while the user
+ * waits, or anything else, such as a reply to a "thank you".
+ */
+export type VoiceTextKind = 'answer' | 'filler' | 'talk'
+
 export type VoiceTransportEvent
   = | { type: 'ready' }
     | { type: 'user-text', delta: VoiceTranscriptDelta }
-    | { type: 'voice-text', delta: VoiceTranscriptDelta }
+    /** GPT-Live does not say which of its texts it speaks: no `kind`. */
+    | { type: 'voice-text', delta: VoiceTranscriptDelta, kind?: VoiceTextKind }
     /**
      * The voice model needs the chat model. `text` is its own version of the
      * question; the words of the user go first. GPT-Live sends none.
@@ -63,6 +70,11 @@ export interface VoiceTransport {
   speak: (questionId: string, text: string) => void
   /** Asks the voice to tell the user something in its own words. */
   announce: (questionId: string, instruction: string) => void
+  /**
+   * Asks the voice for a word while the user waits. It is no part of the
+   * answer: the answer goes first, and an interruption drops only this.
+   */
+  fill: (questionId: string, instruction: string) => void
   /** Forgets the texts of this answer that the voice has not started yet. */
   dropSpeech: (questionId: string) => void
   /** Gives a fact that the voice may use later but does not say now. */

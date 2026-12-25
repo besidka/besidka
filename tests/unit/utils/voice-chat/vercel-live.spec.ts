@@ -125,6 +125,23 @@ describe('Vercel GPT-Live transport', () => {
     expect(events.at(-1)).toEqual({ type: 'standby' })
   })
 
+  it('counts no standby while the user hears only fillers', async () => {
+    const { transport, socket, events } = await connected()
+
+    socket.receive({
+      type: 'session.delegation.created',
+      delegation: { id: 'item_1' },
+    })
+    transport.fill('item_1', 'Say that you search.')
+    expect(socket.sent.at(-1)).toMatchObject({
+      type: 'session.commentary.append',
+      content: 'Say that you search.',
+    })
+
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(events.map(event => event.type)).not.toContain('standby')
+  })
+
   it('fails when the socket closes before the session starts', async () => {
     const { transport, events } = createTransport()
     const connecting = transport.connect(async () => ANSWER)
