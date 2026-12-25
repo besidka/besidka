@@ -123,6 +123,7 @@ the signal tells the user that they were heard.
 Gemini takes text in a different way, so `google-live.ts` translates. The
 rules come from test calls on 2026-12-25 with a recorded voice.
 
+- **Bytes.** The data channel carries JSON as bytes, where OpenAI sends text.
 - **The question** is a function call, `ask_besidka`. The transcript of the
   user comes once, before the call, and is the question. The model's own
   wording is used only when no words came.

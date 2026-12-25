@@ -23,6 +23,7 @@ async function connected() {
   const { channel, label } = FakePeer.last
   const connecting = transport.connect(async () => 'answer-sdp')
 
+  channel.isBinary = true
   await vi.advanceTimersByTimeAsync(0)
   channel.open()
   await connecting

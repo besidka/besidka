@@ -52,12 +52,22 @@ async function waitForIceGathering(peer: RTCPeerConnection): Promise<void> {
   })
 }
 
+/** OpenAI sends its events as text, Google sends the same JSON as bytes. */
+function readMessage(data: unknown): string {
+  return typeof data === 'string'
+    ? data
+    : new TextDecoder().decode(data as ArrayBuffer)
+}
+
 export function createWebRtcSession(
   options: WebRtcSessionOptions,
 ): WebRtcSession {
   const { microphone, speaker, onEvent } = options
   const peer = new RTCPeerConnection()
   const channel = peer.createDataChannel(options.channelLabel)
+
+  channel.binaryType = 'arraybuffer'
+
   let isReady = false
   let isClosing = false
   let isClosed = false
@@ -103,7 +113,7 @@ export function createWebRtcSession(
     let event: unknown
 
     try {
-      event = JSON.parse(String(message.data))
+      event = JSON.parse(readMessage(message.data))
     } catch {
       return
     }

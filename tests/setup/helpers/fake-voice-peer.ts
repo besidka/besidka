@@ -3,6 +3,10 @@ import { vi } from 'vitest'
 /** The data channel of a voice session, without a network. */
 export class FakeChannel extends EventTarget {
   readyState = 'open'
+  /** What browsers start with. A Blob cannot be read at once. */
+  binaryType = 'blob'
+  /** Google sends its events as bytes, OpenAI as text. */
+  isBinary = false
   sent: Record<string, unknown>[] = []
 
   send(data: string) {
@@ -14,9 +18,17 @@ export class FakeChannel extends EventTarget {
   }
 
   receive(event: unknown) {
+    const text = typeof event === 'string' ? event : JSON.stringify(event)
+
     this.dispatchEvent(new MessageEvent('message', {
-      data: typeof event === 'string' ? event : JSON.stringify(event),
+      data: this.isBinary ? this.encode(text) : text,
     }))
+  }
+
+  private encode(text: string): ArrayBuffer | Blob {
+    const bytes = new TextEncoder().encode(text)
+
+    return this.binaryType === 'arraybuffer' ? bytes.buffer : new Blob([bytes])
   }
 }
 
