@@ -145,6 +145,27 @@ describe('Gemini Live transport', () => {
     expect(channel.sent).toHaveLength(3)
   })
 
+  it('fills a pause and then reads the answer as a text turn', async () => {
+    const { transport, channel, user, voice, call, status } = await connected()
+
+    user('What is new?')
+    call('c1')
+    transport.fill('c1', 'Say that you search.')
+    expect(channel.sent.at(-1)).toMatchObject({
+      event_type: 'function_result',
+      result: { note: 'Say that you search.' },
+    })
+
+    status('in_progress')
+    voice('One second.')
+    transport.fill('c1', 'Say that you found pages.')
+    transport.speak('c1', 'The answer.')
+    status('idle')
+
+    expect(channel.sent.at(-1)).toEqual(textTurn('[ANSWER] The answer.'))
+    expect(JSON.stringify(channel.sent)).not.toContain('found pages')
+  })
+
   it('closes the old call when the user asks something newer', async () => {
     const { transport, channel, call, user } = await connected()
 

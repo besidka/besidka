@@ -806,6 +806,7 @@ if (import.meta.client) {
   onScopeDispose(useVoiceCall().bindChat({
     slug: null,
     reply: null,
+    readProgress: null,
     lastUserMessageId: () => null,
     ask: askByVoice,
     stop: () => {},

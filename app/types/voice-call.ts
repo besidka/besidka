@@ -18,6 +18,14 @@ export interface VoiceCallReply {
   text: string
 }
 
+/** What the chat model does while the user waits, without any content. */
+export interface VoiceReplyProgress {
+  /** Goes on after "Now:", such as "searching the web". */
+  step: string
+  /** Counts such as "web pages found: 12". */
+  facts: string[]
+}
+
 /**
  * What the page of a chat offers to a call. `slug` is null on the new chat
  * page, where the first question creates the chat.
@@ -25,6 +33,8 @@ export interface VoiceCallReply {
 export interface VoiceCallChat {
   slug: string | null
   reply: ComputedRef<VoiceCallReply> | null
+  /** Reads all parts of the reply, so ask only when it is needed. */
+  readProgress: (() => VoiceReplyProgress) | null
   lastUserMessageId: () => string | null
   /**
    * Resolves when the question is on its way; throws when it is not. The new
