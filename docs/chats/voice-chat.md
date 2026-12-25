@@ -170,6 +170,18 @@ comes from OpenAI's voice table; `marin` has none there, so it is not
 offered. No voice is made for Ukrainian. A new choice applies from the next
 call, because a session cannot change its voice.
 
+**Samples.** Each voice has one line in English and one in Ukrainian in
+`public/voice-chat/samples/<model>/<voice>-<en|uk>.mp3`: "Hi! Ask me
+anything, and I'll answer you out loud." They are recordings of the voices
+themselves, so listening costs the user nothing. `samples.spec.ts` fails when
+a voice of the catalog has no file. For a new voice, open a GPT-Live session
+with it, let it say the line through `session.instructions.append`, record
+the remote track, then cut the silence and level the sound with ffmpeg
+(`silenceremove`, `loudnorm=I=-18:TP=-2`, mono, 24 kHz, 48 kbit/s). The
+session needs UDP: it works in Google Chrome on a GitHub Actions runner, not
+in a cloud session. The microphone track must carry a very quiet constant
+signal, because in full silence the provider refuses the instruction.
+
 ## Seconds and cost
 
 GPT-Live 1.2 costs $0.05 for a minute of active time and $0.02 for a minute
@@ -197,8 +209,6 @@ a restore.
 
 ## Not built yet
 
-- The link between the call and the chat page, the call bar, the settings card,
-  voice samples and the first-use notice
 - Call cost in the chat cost and the usage statistics
 - The Privacy Policy, Terms and notice texts. They must be live before the
   flag opens to users

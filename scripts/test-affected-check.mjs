@@ -6917,8 +6917,11 @@ export function getAffectedTests(changedFiles) {
       tests: voiceChatScreenTests,
     },
     {
-      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|shared\/utils\/voice-chat(-models)?\.ts)$/,
-      tests: ['tests/unit/components/Settings/VoiceChat.spec.ts'],
+      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      tests: [
+        'tests/unit/components/Settings/VoiceChat.spec.ts',
+        'tests/unit/utils/voice-chat/samples.spec.ts',
+      ],
     },
     {
       pattern: /^app\/composables\/voice-input-keys\.ts$/,
