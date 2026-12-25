@@ -47,7 +47,7 @@ async function openNewChatWithScrollButton(page: Page): Promise<void> {
 
   await page.addStyleTag({
     content: `#nuxt-devtools-anchor { display: none !important; }
-      [data-testid="chat-input"] > div:has(${SCROLL_BUTTON}) {
+      [data-testid="chat-input-overlays"] > div:has(${SCROLL_BUTTON}) {
         display: block !important;
       }`,
   })

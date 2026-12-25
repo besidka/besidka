@@ -201,7 +201,7 @@ listed after the table.
 | Error card (`Chat/ErrorCard.vue`) | Replaces the reply text when a turn fails | Nothing to cover: the final adjust runs only at `ready`, but the pin spacer stays, so the user message keeps its place and the card shows right below it |
 | Files, Drive files (`Chat/DriveFiles.vue`), omitted-context note, connectors notice, Google tools withheld note (`Chat/GoogleToolsWithheld.vue`, a collapsed `details` above the answer, present from the first render of the message and never removed; a user toggle is left alone, like the other `details`), URL sources, auto web search chip, tool rounds, reply stopped | In the message, mostly at the end of a turn | The final adjust at `ready` (they appear before or with it) |
 | Composer attachments row: file chips, upload skeleton, Drive import note, link skeleton, pasted-text chips, setting tiles (`SettingTile.vue`, 150 ms height transition) | In the composer root, counted on purpose | `chat-input:height` from the `useElementSize` watcher (every change; with a draft typed only the first one also scrolls, the later ones carry `isDraftTyped` and only refresh `inputHeight`), from the tiles watcher (tiles appearing or leaving, draft typed), from `chat:attach-file`, with `chat:scroll-to-bottom` on attach. A composer that grows past the spacer after a push grows it (`growSpacerToClearInput()`) |
-| Composer overlays: command picker, approval chip, connector suggestion | `chat-input-overlays`, `absolute bottom-full` | Not measured by design; they never change the reported height. `composer-overlays-spacer.spec.ts` |
+| Composer overlays: scroll button, command picker, approval chip, connector suggestion, voice notices | `chat-input-overlays`, `absolute bottom-full` | Not measured by design; they never change the reported height. `composer-overlays-spacer.spec.ts` |
 | Keyboard | Visual viewport | The `keyboardInset` watcher |
 | "+" tools menu, model picker, file manager modal, connector picker (its Google rows too: they appear after the connection status loads and change only the dialog's own height) | Popover, sheet or dialog above the page | Out of flow; they do not change message or composer height |
 
@@ -402,6 +402,10 @@ that root. They live in one wrapper (`data-testid="chat-input-overlays"`,
 composer when the keyboard lifts it, and never change the reported height.
 Before this, the chip and the pill sat in the root's flow and added 50 to 60
 px to the height, which inflated `inputHeight` for the spacer formulas.
+The "Scroll to bottom" button is the first row of the wrapper, so it sits above
+whatever the others show and never on top of it (BES-710). It is hidden while
+the `/` command picker is open, because the picker opens over the wrapper. The
+empty part of its row lets clicks through to the messages.
 The wrapper is hidden with the composer (`!visible` and selection mode),
 because it no longer travels with the root's `translate-y-full`. Parts of the
 box itself (attachment tiles, pasted text chips, the textarea) stay in flow and
