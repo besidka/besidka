@@ -107,7 +107,26 @@ Top navigation (`window.top.location = …`) is blocked by the sandbox.
 | `react` | `src/render/react.ts` | Sucrase (`jsx` + `typescript`, automatic runtime) to an ES module loaded from a `blob:` URL; the default export is mounted with `react-dom/client`. |
 | `svg` | `src/render/svg.ts` | Inserted into a `<main>`. |
 | `mermaid` | `src/render/mermaid.ts` | Pele (the chat's renderer) with the shared options, sanitized by DOMPurify, theme from the host. Lazy chunk. |
-| `markdown` | `src/render/markdown.ts` | `marked` with GFM. |
+| `markdown` | `src/render/markdown.ts` | `marked` with GFM. Every table sits in its own horizontal scroller, see "Tables". |
+
+### Tables
+
+The shell sets `overflow-wrap: anywhere` on `body`, so a long URL never makes
+the page wider than the frame. In a table cell that value lets the browser
+count one letter as the minimum width of a column, so on a phone a table with
+six columns showed one letter per line and never scrolled (BES-729). The shell
+therefore resets tables to `overflow-wrap: break-word`, which keeps words
+whole, in Markdown and React artifacts. HTML artifacts replace the shell and
+never had the rule.
+
+The Markdown renderer also wraps each outermost table in
+`<div class="besidka-table">`, which scrolls sideways without moving the page,
+and marks every cell with more than 24 characters as `besidka-long-cell`.
+These cells get a minimum width (8rem, or 11rem in a row of four or more
+cells, so that a small table still fits a phone or the panel) and keep
+`overflow-wrap: anywhere`, so a long URL breaks instead of stretching its
+column. In HTML and React artifacts the instruction sheet tells the model to
+put a table in an `overflow-x-auto` element.
 
 Why the HTML renderer does not use `document.open()/write()`: closing a
 written document fires `load` on the host's iframe element, which is the
