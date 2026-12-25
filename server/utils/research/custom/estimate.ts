@@ -182,6 +182,34 @@ function estimateNativeSegmentUsd(input: {
 }
 
 /**
+ * The longest answer that a segment pays for next to its searches, `Infinity`
+ * without a cost cap or a known price.
+ */
+export function getAffordableNativeOutputTokens(input: {
+  shareUsd: number | null
+  price: NativeSearchPrice
+  pricePerMillion: ResearchPricePerMillion | null
+  briefTokens: number
+  searches: number
+}): number {
+  const { briefTokens, price, pricePerMillion, searches, shareUsd } = input
+
+  if (shareUsd === null || !pricePerMillion || pricePerMillion.output <= 0) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const searchUsd = getNativeSearchCostUsd(price, searches) ?? 0
+  const readingUsd = getTokenCostUsd({
+    input: estimateNativeSegmentInputTokens(searches, briefTokens),
+    output: 0,
+  }, pricePerMillion)
+
+  return Math.max(Math.floor(
+    (shareUsd - searchUsd - readingUsd) * 1_000_000 / pricePerMillion.output,
+  ), 0)
+}
+
+/**
  * How many searches a segment may ask its provider for, 0 when its share does
  * not even pay for one. Nothing can stop the request between two searches.
  */

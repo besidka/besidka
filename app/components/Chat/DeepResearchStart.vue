@@ -349,7 +349,7 @@ const reasoningLabel = computed<string>(() => {
   )
 
   return props.reasoning === 'off' && reasoningLevel.value !== 'off'
-    ? `${label}, the lowest for this model`
+    ? `${label}, Off is not available here`
     : label
 })
 

@@ -95,6 +95,23 @@ export function fitToSmallBalance(
   })
 }
 
+/**
+ * The limit of a request with the reasoning as far as the money allows. The
+ * answer alone always fits, as it does without reasoning.
+ */
+export function fitReasoningRoom(input: {
+  answerTokens: number
+  reasoningLevel: ReasoningLevel
+  affordableTokens: number
+}): number {
+  const { affordableTokens, answerTokens, reasoningLevel } = input
+
+  return Math.max(
+    Math.min(addReasoningRoom(answerTokens, reasoningLevel), affordableTokens),
+    answerTokens,
+  )
+}
+
 export interface ResearchOutputLimits {
   maxOutputTokens: number
   providerOptions: SharedV2ProviderOptions

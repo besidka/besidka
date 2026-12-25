@@ -82,6 +82,8 @@ function setUp(
       priorNotes: [],
       allowance: { searchCalls: 3, pageReads: 0, sources: 15 },
       costShareUsd: null,
+      pricePerMillion: { input: 1, output: 5 },
+      tokenFamily: 'default',
       searchMs: 10_000,
       now: Date.now(),
     })

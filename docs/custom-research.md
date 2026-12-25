@@ -127,9 +127,9 @@ lowest level.
 - **One function decides the level.** The start card and the server both call
   `resolveResearchReasoning`, so the card shows what will run. It follows the
   rules of a chat: a level that the model does not have becomes one that it has,
-  and a model that cannot stop reasoning gets its lowest level instead of Off.
-  OpenAI gets Low instead of Off, because without a level it would use its own
-  default. The card then says "the lowest for this model".
+  and a model that cannot stop reasoning gets its default level instead of Off,
+  which can be high. OpenAI gets Low instead of Off, because without a level it
+  would use its own default. The card then says "Off is not available here".
 - **No choice, no level.** A model without levels, and Cloudflare AI Gateway,
   which does not forward a level, show no row on the card and run as before.
 - **The level is in `budget.reasoning`**, so it needs no column of its own. A
@@ -138,7 +138,9 @@ lowest level.
 - **Room for the answer.** Most providers count the reasoning inside the output
   limit, so the limit of each request grows with the level
   (`addReasoningRoom`: 1.5, 2 and 3 times). Otherwise a long reasoning could cut
-  the report off. The cost cap still limits both together.
+  the report off. The money that is left limits both together: the rest of the cap
+  for the report, the share of the part for its notes. A part always keeps the room
+  that it has without reasoning (`fitReasoningRoom`).
 - **A small balance at OpenRouter.** It holds back the price of the whole limit
   before a request starts, and refuses with 402 when the balance is lower. Such a
   request goes out once more without the room for the reasoning

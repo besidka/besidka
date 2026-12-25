@@ -184,7 +184,7 @@ describe('Chat/DeepResearchStart', () => {
     const wrapper = await mountCard({ reasoning: 'off' })
 
     expect(wrapper.get('[data-testid="research-start-reasoning"]').text())
-      .toBe('Low, the lowest for this model')
+      .toBe('Low, Off is not available here')
   })
 
   it('has no reasoning row for a model without a choice', async () => {

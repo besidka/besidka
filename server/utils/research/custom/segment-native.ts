@@ -5,13 +5,14 @@ import type {
   ResearchSegmentInput,
 } from '~~/server/utils/research/custom/segment'
 import {
+  getAffordableNativeOutputTokens,
   getAffordableNativeSearches,
 } from '~~/server/utils/research/custom/estimate'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
-import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
+import { fitReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import {
   NATIVE_RESEARCH_MAX_SEARCHES,
@@ -105,13 +106,16 @@ export async function researchSegmentNatively(
       break
     }
 
-    const maxSearches = getAffordableNativeSearches({
+    const money = {
       shareUsd: costShareUsd === null
         ? null
         : costShareUsd - tracker.getKnownCostUsd(),
       price: search.price,
       pricePerMillion: search.pricePerMillion,
       briefTokens: estimateMemoryTokens(brief, search.tokenFamily),
+    }
+    const maxSearches = getAffordableNativeSearches({
+      ...money,
       limit: Math.min(searchesLeft, NATIVE_RESEARCH_MAX_SEARCHES),
       reasoning: model.reasoningLevel,
     })
@@ -139,10 +143,14 @@ export async function researchSegmentNatively(
         now: input.now,
       }),
       prompt: attempt === 1 ? prompt : `${prompt}\n\n${NATIVE_SEARCH_REMINDER}`,
-      maxOutputTokens: addReasoningRoom(
-        ANSWER_OUTPUT_TOKENS,
-        model.reasoningLevel,
-      ),
+      maxOutputTokens: fitReasoningRoom({
+        answerTokens: ANSWER_OUTPUT_TOKENS,
+        reasoningLevel: model.reasoningLevel,
+        affordableTokens: getAffordableNativeOutputTokens({
+          ...money,
+          searches: maxSearches,
+        }),
+      }),
       tools: request.tools,
       onPart: recorder.onPart,
     })

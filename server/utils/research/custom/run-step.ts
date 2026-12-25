@@ -213,6 +213,8 @@ async function runSegmentStep(
       writingReserveUsd: getWritingReserveUsd(job, brief),
       parallelSegments: RESEARCH_PARALLEL_SEGMENTS,
     }),
+    pricePerMillion: job.budget.pricePerMillion,
+    tokenFamily: getResearchTokenFamily(job.selection),
     searchMs: getResearchSearchMs(job, now),
     now,
   })
