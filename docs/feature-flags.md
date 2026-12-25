@@ -159,8 +159,9 @@ public route on its own. Released today: `connectors`, `connectors.oauth`,
 `google.gmail`, `google.calendar`, `skills`, `skills.import-url`,
 `skills.commands`, `besidka-tools`, `artifacts`, `artifacts.react`,
 `artifacts.mcp`, `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`),
-`files.office`, `code-execution`, `code-execution.files` and `feedback`
-(2026-12-14). Not released:
+`files.office`, `code-execution`, `code-execution.files`, `feedback`
+(2026-12-14) and `research.custom` (and `.max`), `research.export` and
+`research.mcp` (2026-12-25). Not released:
 `artifacts.share`, `artifacts.storage`, `artifacts.llm-bridge` and
 `skills.scripts` (see `docs/artifacts.md` and `docs/skills.md`). `tests/unit/utils/features/registry.spec.ts`
 lists them and fails when the list and the registry differ. The other flags
@@ -170,8 +171,7 @@ Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `artifacts` (and `.react`, `.storage`, `.llm-bridge`, `.share`, `.mcp`),
 `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`), `files.office`,
 `code-execution`
-(and `.files`, `.skills`), `research.custom` (and `research.custom.max`,
-`research.export`, `research.mcp`), `connectors` (and `.oauth`, `.registry`,
+(and `.files`, `.skills`), `connectors` (and `.oauth`, `.registry`,
 `.native`), `google.drive` (and `google.byo`, `google.gmail`,
 `google.calendar`), `skills` (and `.import-url`, `.commands`, `.scripts`),
 `tool-approvals`, `besidka-tools`, and `ui.side-panel-demo`. Of the `connectors` flags only

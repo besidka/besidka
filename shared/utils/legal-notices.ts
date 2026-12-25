@@ -331,6 +331,26 @@ export const LEGAL_NOTICES = [
     ],
   },
   {
+    id: '2026-12-deep-research',
+    documents: ['privacy-policy', 'terms-of-use'],
+    publishedAt: '2026-12-25T15:00:00Z',
+    sendFrom: '2026-12-25T15:00:00Z',
+    effectiveAt: '2027-01-28',
+    alreadyAvailable: true,
+    summary: [
+      'Deep research now works with almost any chat model you pick, on your '
+      + 'own AI key. It searches with your Exa or Brave Search key, or with '
+      + 'Claude\'s built-in search. It is off until you turn it on in Labs.',
+      'It runs in the background and goes on after you close the page. You '
+      + 'see an estimate first, and a cost limit when the price is known.',
+      'Your question goes to the model you pick, and its search queries go to '
+      + 'Exa, Brave or Anthropic. Besidka keeps the report and its links, not '
+      + 'the text of the pages.',
+      'The Terms of Use now say not to research private persons without a '
+      + 'lawful reason.',
+    ],
+  },
+  {
     id: '2026-12-voice-chats',
     documents: ['privacy-policy', 'terms-of-use'],
     publishedAt: '2026-12-25T18:00:00Z',

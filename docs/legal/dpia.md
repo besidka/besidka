@@ -1610,7 +1610,7 @@ the search text (30 days). (d) **Recipients.** None new (Cloudflare, Axiom).
 data reach the page. (f) **Measures.** Art. 30 M16; detail in
 `docs/admin-users.md`.
 
-### 3.20 Custom deep research -- built behind `research.custom` (`internal`)
+### 3.20 Custom deep research -- flag `research.custom`, open to everyone since 2026-12-25 (opt-in in Labs)
 
 (a) **Purpose.** Answer a research request with many searches and a cited
 report, on any chat model the user holds a key for. (b) **Flow.** The user

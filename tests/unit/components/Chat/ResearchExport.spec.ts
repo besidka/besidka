@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import ResearchExport from '../../../../app/components/Chat/ResearchExport.vue'
 
 enableAutoUnmount(afterEach)
@@ -37,7 +37,7 @@ mockNuxtImport('useArtifactPanel', () => {
 })
 
 mockNuxtImport('useChatContext', () => {
-  return () => ({ data: computed(() => mocks.context) })
+  return () => ({ data: toRef(() => mocks.context) })
 })
 
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
@@ -158,6 +158,37 @@ describe('Chat/ResearchExport', () => {
     })
     expect(wrapper.get('[data-testid="artifact"]').text())
       .toBe('owner artifact-1 v2')
+  })
+
+  it('shows the version of the chat context over the one it made', async () => {
+    mocks.respond.mockImplementation(() => {
+      mocks.context = {
+        outputs: [{
+          title: 'Plan',
+          messageId: 'report-1',
+          meta: {
+            artifactId: 'artifact-1',
+            artifactKind: 'markdown',
+            version: 3,
+          },
+        }],
+      }
+
+      return {
+        target: 'artifact',
+        artifactId: 'artifact-1',
+        kind: 'markdown',
+        title: 'Plan',
+        version: 2,
+      }
+    })
+
+    const wrapper = await mountExport()
+
+    await choose(wrapper, 'artifact')
+
+    expect(wrapper.findAll('[data-testid="artifact"]').map(card => card.text()))
+      .toEqual(['owner artifact-1 v3'])
   })
 
   it('shows the copies that were made before', async () => {

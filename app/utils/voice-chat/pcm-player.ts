@@ -35,15 +35,24 @@ export interface PcmPlayerOptions {
  * Plays the sound that a voice provider sends over a socket. It can come
  * much faster than it plays, so the player can pause it, go on from the same
  * moment and throw away what was not heard.
+ *
+ * The silent source runs all the time. Without any source WebKit makes no
+ * more samples for the stream, and an iPhone then repeats the last ones as a
+ * loud buzz until the voice speaks again (BES-723). It can go when no
+ * supported iOS has https://bugs.webkit.org/show_bug.cgi?id=275656 anymore.
  */
 export function createPcmPlayer(options: PcmPlayerOptions) {
   const { context, speaker } = options
   const output = context.createMediaStreamDestination()
+  const silence = context.createConstantSource()
   let queue: PlayerItem[] = []
   let scheduled: ScheduledItem[] = []
   let endsAt = 0
   let isPaused = false
 
+  silence.offset.value = 0
+  silence.connect(output)
+  silence.start()
   speaker.srcObject = output.stream
   speaker.play().catch(options.onBlocked)
 
@@ -162,6 +171,8 @@ export function createPcmPlayer(options: PcmPlayerOptions) {
       clearInterval(timer)
       takeBack()
       queue = []
+      silence.stop()
+      silence.disconnect()
       speaker.pause()
       speaker.srcObject = null
     },

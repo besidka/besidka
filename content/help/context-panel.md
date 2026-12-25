@@ -1,6 +1,6 @@
 ---
 title: Chat panel
-order: 8
+order: 10
 description: See what a chat made and used, what it cost and which tools you approved, and branch or share it.
 updatedAt: '2026-11-30'
 ---

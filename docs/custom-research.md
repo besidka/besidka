@@ -6,9 +6,13 @@ A direct Claude model can also use Anthropic's own web search, so it needs no
 search key (BES-714, see "The search of the model"). For the research agents that a provider hosts
 (Google), see [`deep-research.md`](deep-research.md).
 
-**Status:** a run works from the start to the report in the chat (BES-251,
-BES-255, BES-263, BES-271), behind the `research.custom` flag at the stage
-`internal`. The Maximum size has its own flag, `research.custom.max`.
+**Status:** open to every user since 2026-12-25 (BES-503). `research.custom` and
+`research.custom.max` (the Maximum size) spend the user's keys, so both stay off
+until the user turns them on in Labs. `research.export` and `research.mcp` are
+on for everyone. To close the feature at once, set
+`NUXT_FEATURES_DISABLED=research.custom` ([`feature-flags.md`](feature-flags.md)):
+no new run starts,
+and a running one stops before its next round.
 
 ## Data
 

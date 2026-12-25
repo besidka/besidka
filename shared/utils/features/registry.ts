@@ -187,32 +187,28 @@ const featureList = [
     description: 'Run skill scripts in the sandbox.',
     parent: 'code-execution',
   }),
-  internalFeature({
+  releasedFeature({
     key: 'research.custom',
-    available: true,
-    title: 'Custom research',
-    description: 'Multi-step research on any model with your API keys.',
+    title: 'Deep research on any model',
+    description: 'Search, read and write a report with your API keys.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
   }),
-  internalFeature({
+  releasedFeature({
     key: 'research.custom.max',
-    available: true,
-    title: 'Custom research, maximum depth',
-    description: 'Longer custom research runs.',
+    title: 'Deep research, up to 200 sources',
+    description: 'Longer deep research runs.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
     parent: 'research.custom',
   }),
-  internalFeature({
+  releasedFeature({
     key: 'research.export',
-    available: true,
     title: 'Research export',
     description: 'Export a research report as a file.',
   }),
-  internalFeature({
+  releasedFeature({
     key: 'research.mcp',
-    available: true,
     title: 'Research over MCP',
     description: 'Research tools on the MCP server.',
     exposeToClient: false,
