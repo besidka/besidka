@@ -5,11 +5,19 @@ import { openGrantedMember } from '../helpers/skills'
 const FLAGS = ['research.custom', 'research.custom.max'] as const
 const TOPIC = 'mock: What drives the price of home batteries?'
 
+const SEARCHES = ['exa', 'native'] as const
+
 test.describe.configure({ timeout: 90_000 })
 
-test('a chat model researches a topic after the price is accepted',
-  async ({ browser }) => {
-    const page = await openGrantedMember(browser, 'e2e-research', FLAGS)
+for (const search of SEARCHES) {
+  test(`a chat model researches a topic with the ${search} search`, async ({
+    browser,
+  }) => {
+    const page = await openGrantedMember(
+      browser,
+      `e2e-research-${search}`,
+      FLAGS,
+    )
 
     for (const flag of FLAGS) {
       const optedIn = await page.request.post(
@@ -55,6 +63,7 @@ test('a chat model researches a topic after the price is accepted',
       await skipQuestions.click()
     }
 
+    await page.getByTestId(`research-search-${search}`).check()
     await expect(page.getByTestId('research-start-estimate'))
       .toContainText('$')
     await expect(start).toContainText('up to $')
@@ -72,5 +81,5 @@ test('a chat model researches a topic after the price is accepted',
       .toHaveCount(0)
 
     await page.context().close()
-  },
-)
+  })
+}

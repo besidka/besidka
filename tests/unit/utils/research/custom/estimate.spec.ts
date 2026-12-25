@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { getResearchCaps } from '#shared/utils/research-custom'
 import type { ExternalSearchRates } from '~~/server/utils/ai/external-search-cost'
 import {
+  estimateNativeFirstRoundUsd,
   estimateResearchCost,
   estimateResearchWritingReserveUsd,
+  getAffordableNativeSearches,
+  getMinimumResearchCostCapUsd,
   type EstimateResearchCostInput,
 } from '~~/server/utils/research/custom/estimate'
 
@@ -24,6 +27,7 @@ function createInput(
     searchProvider,
     rates,
     pageReadUsd: 0.001,
+    nativeSearchUsd: 0.01,
     pricePerMillion: { input: 0.3, output: 1.2 },
     brief: 'Compare heat pumps for old houses.',
     tokenFamily: 'default',
@@ -46,6 +50,20 @@ describe('estimateResearchCost', () => {
 
     expect(estimate.searchUsd).toBeCloseTo(40 * 0.005)
     expect(estimate.highUsd).not.toBeNull()
+  })
+
+  it('prices the search of the model without page reads', () => {
+    const estimate = estimateResearchCost(createInput('max', {
+      searchProvider: 'native',
+    }))
+    const withoutPrice = estimateResearchCost(createInput('max', {
+      searchProvider: 'native',
+      nativeSearchUsd: null,
+    }))
+
+    expect(estimate.searchUsd).toBeCloseTo(40 * 0.01)
+    expect(estimate.lowUsd!).toBeLessThan(estimate.highUsd!)
+    expect(withoutPrice.highUsd).toBeNull()
   })
 
   it('uses the price of the chosen Exa level', () => {
@@ -112,6 +130,50 @@ describe('estimateResearchCost', () => {
     expect(estimate.lowUsd).toBeNull()
     expect(estimate.highUsd).toBeNull()
     expect(estimate.inputTokens.high).toBeGreaterThan(0)
+  })
+})
+
+describe('getAffordableNativeSearches', () => {
+  const input = {
+    perSearchUsd: 0.01,
+    pricePerMillion: { input: 1, output: 5 },
+    briefTokens: 10,
+    limit: 6,
+  }
+
+  it('allows the whole limit without a cost cap', () => {
+    expect(getAffordableNativeSearches({ ...input, shareUsd: null })).toBe(6)
+  })
+
+  it('allows less for a smaller share, down to none', () => {
+    const counts = [5, 0.12, 0.001].map((shareUsd) => {
+      return getAffordableNativeSearches({ ...input, shareUsd })
+    })
+
+    expect(counts[0]).toBe(6)
+    expect(counts[1]).toBeGreaterThan(1)
+    expect(counts[1]).toBeLessThan(6)
+    expect(counts[2]).toBe(0)
+  })
+
+  it('asks for a cap that pays for the first round', () => {
+    const firstRoundUsd = estimateNativeFirstRoundUsd({
+      ...input,
+      brief: 'Compare heat pumps.',
+      tokenFamily: 'default',
+      parallelSegments: 2,
+    })
+    const cap = getMinimumResearchCostCapUsd({
+      estimate: { lowUsd: 0.1, highUsd: 0.5 },
+      writingReserveUsd: 0.02,
+      firstRoundUsd,
+    })
+
+    expect(cap).toBeGreaterThan(firstRoundUsd + 0.02)
+    expect(getAffordableNativeSearches({
+      ...input,
+      shareUsd: (cap * 0.9 - 0.02) / 2,
+    })).toBeGreaterThan(0)
   })
 })
 

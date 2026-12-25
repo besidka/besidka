@@ -91,6 +91,38 @@ export function buildSegmentInstructions(input: {
   ].join('\n')
 }
 
+/** For a model whose provider searches and cites inside the answer. */
+export function buildNativeSegmentInstructions(input: {
+  searchCalls: number
+  now: number
+}): string {
+  return [
+    'You research one part of a larger report. Find facts, numbers, dates and '
+    + 'positions that answer the questions of your part.',
+    `You have ${input.searchCalls} web searches. Search before you write `
+    + 'anything, also when you think that you know the answer. Ask one precise '
+    + 'question for each search and use different words for different angles. '
+    + 'Search in the language that the best sources use, not only in the '
+    + 'language of the brief. Use up your searches unless the questions are '
+    + 'fully answered.',
+    'Prefer primary, recent and independent sources, and check important '
+    + 'claims in two of them.',
+    UNTRUSTED_RULE,
+    PRIVACY_RULE,
+    'Then answer with your notes only: 300 to 700 words of dense bullet '
+    + 'points, in the language of the brief. Every bullet point must rest on '
+    + 'the search results and cite them. Leave out what you only remember. '
+    + 'Write facts in your own words, with exact numbers and dates. Say where '
+    + 'sources disagree and what you could not find. Write no web addresses '
+    + 'and no list of sources.',
+    getToday(input.now),
+  ].join('\n')
+}
+
+export const NATIVE_SEARCH_REMINDER = 'An earlier answer to this had no '
+  + 'sources, so it was thrown away. Search the web first, then cite the '
+  + 'search results for every fact.'
+
 function formatPriorNotes(notes: readonly ResearchNotes[]): string {
   if (notes.length === 0) {
     return ''

@@ -86,10 +86,29 @@ describe('useComposerDeepResearch', () => {
 
     deepResearch.set(true)
 
-    expect(deepResearch.hasSearchKey.value).toBe(false)
+    expect(deepResearch.hasSearch.value).toBe(false)
     expect(deepResearch.blockedReason.value)
-      .toBe('Needs an Exa or Brave Search key')
+      .toBe('Needs an Exa or Brave Search key, or Claude on an Anthropic key')
     expect(deepResearch.isOn.value).toBe(false)
+  })
+
+  it('needs no search key for a Claude model on its own key', () => {
+    state.keys = []
+    selection.value = { source: 'direct', modelId: 'claude-haiku-5-5' }
+
+    const deepResearch = useComposerDeepResearch()
+
+    expect(deepResearch.hasNativeSearch.value).toBe(true)
+    expect(deepResearch.blockedReason.value).toBe('')
+
+    selection.value = {
+      source: 'gateway',
+      gatewayId: 'openrouter',
+      modelId: 'anthropic/claude-haiku-5.5',
+    }
+
+    expect(deepResearch.hasNativeSearch.value).toBe(false)
+    expect(deepResearch.blockedReason.value).not.toBe('')
   })
 
   it('never runs in a chat that holds Google data', () => {

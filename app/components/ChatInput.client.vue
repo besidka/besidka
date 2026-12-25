@@ -1589,7 +1589,7 @@ const toolsState = computed<ChatInputToolsState>(() => {
       visible: deepResearch.isOffered.value,
       enabled: deepResearch.isOn.value,
       blockedReason: deepResearch.blockedReason.value,
-      isKeyMissing: !deepResearch.hasSearchKey.value,
+      isKeyMissing: !deepResearch.hasSearch.value,
       preset: resolveAvailableResearchPreset(
         researchSettings.value.preset,
         maxResearchFeature.value.active,

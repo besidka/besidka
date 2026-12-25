@@ -1,5 +1,6 @@
 ---
 title: How to get a Qwen API key
+shortTitle: Qwen
 description: Create a Qwen API key on QwenCloud and add it to Besidka. Pay as you go with a free quota for new models. Identity verification may be required.
 provider: qwen
 keyUrl: https://home.qwencloud.com/api-keys

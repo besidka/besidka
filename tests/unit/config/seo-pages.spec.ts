@@ -369,7 +369,7 @@ describe('memory explainer page', () => {
   it('is linked from the home page, the footer and the profile page', () => {
     expect(readPageSource('content/index.md')).toContain('](/memory)')
     expect(readPageSource('app/components/LandingFooter.vue'))
-      .toContain('to="/memory"')
+      .toContain('to: \'/memory\'')
     expect(readPageSource('app/pages/profile/memory.vue'))
       .toContain('to="/memory"')
   })

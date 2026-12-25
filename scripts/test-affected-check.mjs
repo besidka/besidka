@@ -3305,6 +3305,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/run-parts.spec.ts',
     'tests/unit/utils/research/custom/run-step.spec.ts',
     'tests/unit/utils/research/custom/search-provider.spec.ts',
+    'tests/unit/utils/research/custom/segment-native.spec.ts',
     'tests/unit/utils/research/custom/segment.spec.ts',
     'tests/integration/api/research-custom.spec.ts',
   ]
