@@ -21,7 +21,7 @@
       :class="{ 'rounded-t-2xl': !keyBanner && !isSheet }"
     >
       <Icon
-        name="lucide:mic"
+        :name="voiceKindText.icon"
         size="16"
         class="shrink-0 text-accent"
       />
@@ -34,24 +34,28 @@
       <span
         class="grow min-w-0 truncate text-xs font-semibold text-accent"
       >
-        <template v-if="activeGateway && !selectedVoiceModelId">
+        <template v-if="activeGateway && !selectedVoiceId">
           Choose a model<span class="sr-only"> under
             {{ activeGateway.label }}</span>
         </template>
         <template v-else-if="activeGateway">
           {{ activeGatewayName.short }}<span class="max-sm:sr-only">{{
-            activeGatewayName.suffix }} · voice input</span>
+            activeGatewayName.suffix }} · {{
+              voiceKindText.title.toLowerCase() }}</span>
         </template>
-        <template v-else-if="!selectedVoiceModelId">
+        <template v-else-if="!selectedVoiceId">
           <span class="sm:hidden">Choose a model</span>
-          <span class="max-sm:hidden">Voice input · choose a model</span>
+          <span class="max-sm:hidden">{{ voiceKindText.title }} · choose a
+            model</span>
         </template>
         <template v-else>
-          Voice input<span class="max-sm:sr-only"> · used only for
-            dictation</span>
+          {{ voiceKindText.title }}<span class="max-sm:sr-only"> · used only
+            for {{ voiceKindText.use }}</span>
         </template>
       </span>
-      <label class="sr-only" :for="voiceLanguageId">Dictation language</label>
+      <label class="sr-only" :for="voiceLanguageId">
+        {{ voiceKindText.languageLabel }}
+      </label>
       <select
         :id="voiceLanguageId"
         data-testid="models-picker-voice-language"
@@ -126,6 +130,19 @@
         />
         Providers
       </button>
+    </div>
+    <div
+      v-if="isVoiceMode && voiceKindOptions.length > 1"
+      data-testid="models-picker-voice-kind"
+      class="shrink-0 px-2 pt-2"
+    >
+      <ChatInputToolsMenuSegmented
+        :name="`${listboxId}-voice-kind`"
+        legend="Show voice models for"
+        :options="voiceKindOptions"
+        :model-value="voiceKind"
+        @update:model-value="setVoiceKind"
+      />
     </div>
     <div
       v-if="!isActiveGatewayKeyless"
@@ -257,11 +274,24 @@
           :title="activeGatewayPrompt.title"
           :description="activeGatewayPrompt.description"
         />
+        <ChatInputModelsTriggerVoiceChatModelList
+          v-else-if="isVoiceMode && voiceKind === 'chat'"
+          ref="voiceList"
+          :key="`chat-${activeGateway?.id ?? 'direct'}`"
+          :models="voiceChatVisibleModels"
+          :is-open="isOpen"
+          :listbox-id="listboxId"
+          :is-highlight-visible="isHighlightVisible"
+          :has-active-filters="hasActiveFilters"
+          :empty-message="emptyMessage"
+          @clear-filters="clearFilters"
+          @highlight="onVoiceHighlight"
+        />
         <ChatInputModelsTriggerVoiceModelList
           v-else-if="isVoiceMode"
           ref="voiceList"
           :key="activeGateway?.id ?? 'direct'"
-          :entries="voiceVisibleEntries"
+          :entries="dictationVisibleEntries"
           :favorite-ids="favoriteVoiceModels"
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
@@ -489,6 +519,15 @@ import {
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
 import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
+import type { VoiceChatModel } from '#shared/types/voice-chat.d'
+import {
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
+  VOICE_CHAT_FEATURE_KEY,
+  VOICE_CHAT_ROUTE_IDS,
+} from '#shared/utils/voice-chat'
+import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
+import type { SegmentedOption } from '~/types/chat-input-tools'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { Model, ModelTool } from '#shared/types/providers.d'
@@ -534,6 +573,56 @@ interface GatewayListHandle {
   resetHighlight: () => void
 }
 
+type VoiceKind = 'dictation' | 'chat'
+
+interface VoiceKindText {
+  icon: string
+  title: string
+  use: string
+  languageLabel: string
+}
+
+/** What the rails, the search and the counts need from any voice model. */
+interface VoicePickerEntry {
+  id: string
+  modelId: string
+  name: string
+  provider: string
+  route: string
+  gateway?: string | null
+  isLegacy: boolean
+}
+
+const VOICE_KIND_OPTIONS: SegmentedOption<VoiceKind>[] = [
+  {
+    value: 'dictation',
+    label: 'Dictation',
+    icon: 'lucide:mic',
+    testId: 'models-picker-voice-kind-dictation',
+  },
+  {
+    value: 'chat',
+    label: 'Voice chat',
+    icon: 'lucide:audio-lines',
+    testId: 'models-picker-voice-kind-chat',
+  },
+]
+
+const VOICE_KIND_TEXTS: Record<VoiceKind, VoiceKindText> = {
+  dictation: {
+    icon: 'lucide:mic',
+    title: 'Voice input',
+    use: 'dictation',
+    languageLabel: 'Dictation language',
+  },
+  chat: {
+    icon: 'lucide:audio-lines',
+    title: 'Voice chat',
+    use: 'voice chats',
+    languageLabel: 'Language you speak',
+  },
+}
+
 const props = withDefaults(defineProps<{
   isOpen: boolean
   selectedModelId: string | null
@@ -577,14 +666,17 @@ const {
   hasDirectVoiceKey,
   selectedModelId: selectedVoiceModelId,
 } = useVoiceInputKeys()
+const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
+const { model: usedVoiceChatModel } = useVoiceCall()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
-const { hasKeyForProvider, hasAnyKey } = useUserKeys()
+const { hasKeyForProvider, hasAnyKey, savedKeyProviderIds } = useUserKeys()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
 const pickerMode = shallowRef<PickerMode>(getModeFromSelection())
 const isVoiceFilter = shallowRef<boolean>(false)
+const pickedVoiceKind = shallowRef<VoiceKind>('dictation')
 const voiceHighlightedOptionId = shallowRef<string | null>(null)
 const gatewayHighlightedOptionId = shallowRef<string | null>(null)
 const gatewayProviderGroups = shallowRef<GatewayProviderGroup[]>([])
@@ -673,16 +765,53 @@ const activeGatewayName = computed<{ short: string, suffix: string }>(() => {
   return { short, suffix: label.slice(short.length) }
 })
 
+const voiceKindOptions = computed<SegmentedOption<VoiceKind>[]>(() => {
+  return VOICE_KIND_OPTIONS.filter(({ value }) => {
+    return value === 'chat'
+      ? voiceChatFeature.value.active
+      : voiceInputFeature.value.active
+  })
+})
+
+/** What the voice models are for: dictation or live voice chats. */
+const voiceKind = computed<VoiceKind>(() => {
+  const isOffered = voiceKindOptions.value.some(({ value }) => {
+    return value === pickedVoiceKind.value
+  })
+
+  return isOffered
+    ? pickedVoiceKind.value
+    : voiceKindOptions.value[0]?.value ?? 'dictation'
+})
+
+const voiceKindText = computed<VoiceKindText>(() => {
+  return VOICE_KIND_TEXTS[voiceKind.value]
+})
+
+const selectedVoiceId = computed<string | null>(() => {
+  return voiceKind.value === 'chat'
+    ? usedVoiceChatModel.value?.id ?? null
+    : selectedVoiceModelId.value
+})
+
+const hasVoiceChatKey = computed<boolean>(() => {
+  return VOICE_CHAT_ROUTE_IDS.some((route) => {
+    return savedKeyProviderIds.value?.includes(
+      getVoiceChatKeyProviderId(route),
+    )
+  })
+})
+
 const isVoiceChipVisible = computed<boolean>(() => {
-  return props.voiceInput
-    && voiceInputFeature.value.active
-    && hasVoiceKey.value
+  return props.voiceInput && voiceKindOptions.value.some(({ value }) => {
+    return value === 'chat' ? hasVoiceChatKey.value : hasVoiceKey.value
+  })
 })
 
 /**
  * Voice is a filter over the views the picker already has, not a view of
  * its own: the provider rail, a gateway with its vendor rail, favorites and
- * search all stay, and show voice input models instead of chat models.
+ * search all stay, and show voice models instead of chat models.
  */
 const isVoiceMode = computed<boolean>(() => {
   return isVoiceFilter.value && isVoiceChipVisible.value
@@ -702,11 +831,44 @@ function toggleVoiceMode() {
   setVoiceFilter(!isVoiceFilter.value)
 }
 
-const voiceEntries = computed<TranscriptionModelEntry[]>(() => {
+function setVoiceKind(kind: VoiceKind) {
+  pickedVoiceKind.value = kind
+  switchMode(pickerMode.value)
+}
+
+const dictationEntries = computed<TranscriptionModelEntry[]>(() => {
   return isVoiceChipVisible.value ? listTranscriptionModels(providers) : []
 })
 
-const voiceScopeEntries = computed<TranscriptionModelEntry[]>(() => {
+const voiceEntries = computed<VoicePickerEntry[]>(() => {
+  if (voiceKind.value === 'chat') {
+    return VOICE_CHAT_MODELS.map((model) => {
+      return {
+        id: model.id,
+        modelId: model.apiId,
+        name: model.name,
+        provider: model.provider,
+        route: getVoiceChatRoute(model),
+        gateway: model.gateway,
+        isLegacy: false,
+      }
+    })
+  }
+
+  return dictationEntries.value.map((entry) => {
+    return {
+      id: entry.id,
+      modelId: entry.model.id,
+      name: entry.model.name,
+      provider: entry.provider,
+      route: entry.route,
+      gateway: entry.gateway,
+      isLegacy: isModelLegacy(entry.model),
+    }
+  })
+})
+
+const voiceScopeEntries = computed<VoicePickerEntry[]>(() => {
   const gateway = activeGateway.value
 
   return voiceEntries.value.filter((entry) => {
@@ -726,7 +888,7 @@ const voiceProviderCounts = computed<Record<string, number>>(() => {
   const counts: Record<string, number> = {}
 
   for (const entry of voiceScopeEntries.value) {
-    if (entry.gateway || isModelLegacy(entry.model)) {
+    if (entry.gateway || entry.isLegacy) {
       continue
     }
 
@@ -754,7 +916,7 @@ const voiceGatewayProviderGroups = computed<GatewayProviderGroup[]>(() => {
   const counts = new Map<string, number>()
 
   for (const entry of voiceScopeEntries.value) {
-    if (isModelLegacy(entry.model)) {
+    if (entry.isLegacy) {
       continue
     }
 
@@ -772,11 +934,11 @@ const activeGatewayProviderGroups = computed<GatewayProviderGroup[]>(() => {
     : gatewayProviderGroups.value
 })
 
-function matchesVoiceSearch(entry: TranscriptionModelEntry): boolean {
+function matchesVoiceSearch(entry: VoicePickerEntry): boolean {
   const term = searchTerm.value
 
-  return entry.model.name.toLowerCase().includes(term)
-    || entry.model.id.toLowerCase().includes(term)
+  return entry.name.toLowerCase().includes(term)
+    || entry.modelId.toLowerCase().includes(term)
 }
 
 /**
@@ -784,8 +946,8 @@ function matchesVoiceSearch(entry: TranscriptionModelEntry): boolean {
  * the view and ignores the rail, otherwise the rail's provider or vendor and
  * the favorites switch narrow the list.
  */
-const voiceVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
-  return voiceScopeEntries.value.filter((entry) => {
+const voiceVisibleIds = computed<string[]>(() => {
+  const visible = voiceScopeEntries.value.filter((entry) => {
     if (isSearching.value) {
       return matchesVoiceSearch(entry)
     }
@@ -804,6 +966,20 @@ const voiceVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
 
     return !activeProviderId.value || entry.route === activeProviderId.value
   })
+
+  return visible.map(entry => entry.id)
+})
+
+const dictationVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
+  return dictationEntries.value.filter((entry) => {
+    return voiceVisibleIds.value.includes(entry.id)
+  })
+})
+
+const voiceChatVisibleModels = computed<VoiceChatModel[]>(() => {
+  return VOICE_CHAT_MODELS.filter((model) => {
+    return voiceVisibleIds.value.includes(model.id)
+  })
 })
 
 /**
@@ -816,7 +992,7 @@ const voiceGatewaySearchMatches = computed<VoiceGatewaySearchMatch[]>(() => {
     !isVoiceMode.value
     || !isSearching.value
     || activeGateway.value
-    || voiceVisibleEntries.value.length
+    || voiceVisibleIds.value.length
   ) {
     return []
   }
@@ -1242,6 +1418,11 @@ const highlightedOptionId = computed<string | undefined>(() => {
 })
 
 const emptyMessage = computed<string>(() => {
+  if (isVoiceMode.value && !voiceScopeEntries.value.length) {
+    return `No ${voiceKindText.value.title.toLowerCase()} models under ${
+      activeGateway.value?.label ?? 'these providers'}.`
+  }
+
   if (hasActiveFilters.value) {
     return 'No models match the selected filters.'
   }
@@ -1320,6 +1501,11 @@ async function prepareOpen(options: { voice?: boolean } = {}) {
   resetTransientState()
   isVoiceFilter.value = (options.voice ?? props.openInVoice)
     && isVoiceChipVisible.value
+
+  if (isVoiceFilter.value) {
+    pickedVoiceKind.value = 'dictation'
+  }
+
   pickerMode.value = isVoiceFilter.value
     ? getVoiceOpenMode()
     : getModeFromSelection()

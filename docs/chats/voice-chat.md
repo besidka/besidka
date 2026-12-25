@@ -14,7 +14,8 @@ user's key). The owner decides when users get it.
 A live voice model listens and speaks, on the user's own key: GPT-Live 1.2
 (OpenAI, the default), Gemini Live 1 (Google, BES-703), Grok Voice 3.0 (xAI,
 BES-711) or GPT-Live 1.2 through Vercel AI Gateway (BES-711). The user picks
-it in Preferences. Without a choice the call uses the first provider with a
+it in the model picker (Voice, then Voice chat) or in Preferences, together
+with a female or male voice. Without a choice the call uses the first provider with a
 key, in the order OpenAI, Google, xAI. A gateway model has no default: it is
 used only when the user picked it. A picked model without a key never moves to
 another provider. The voice model answers greetings and thanks itself and hands every question of
@@ -57,7 +58,7 @@ the chat and in Preferences.
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
 | Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `speech-text.ts` (Markdown to spoken sentences), `heard-sound.ts` |
-| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue` |
+| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue`, `app/components/Settings/VoiceChatVoice.vue` (the voice select with its sample, shared with the model picker), `app/components/ChatInput/ModelsTrigger/VoiceChatModelList.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `xai-voice.ts`, `vercel-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
@@ -385,5 +386,4 @@ a restore.
 
 - The notice about the new legal texts. The change that opens the flag to
   users must add it (`docs/legal.md`, "Voice chats (BES-702): decisions")
-- One picker for dictation and voice chats (BES-712), OpenRouter (BES-713), and the turn-based chain for
-  other keys (BES-704)
+- OpenRouter (BES-713) and the turn-based chain for other keys (BES-704)

@@ -6976,7 +6976,7 @@ export function getAffectedTests(changedFiles) {
       tests: voiceChatScreenTests,
     },
     {
-      pattern: /^(app\/components\/Settings\/VoiceChat\.vue|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      pattern: /^(app\/components\/Settings\/VoiceChat(Voice)?\.vue|app\/utils\/voice-chat\/presentation\.ts|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
       tests: [
         'tests/unit/components/Settings/VoiceChat.spec.ts',
         'tests/unit/utils/voice-chat/samples.spec.ts',
@@ -6995,7 +6995,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^app\/components\/(ChatInput\/ModelsTrigger\/(VoiceModelList|Panel|GatewayRail)|ProviderIcon)\.vue$/,
+      pattern: /^app\/components\/(ChatInput\/ModelsTrigger\/(VoiceModelList|VoiceChatModelList|Panel|GatewayRail)|ProviderIcon)\.vue$/,
       tests: [
         'tests/unit/components/ChatInput/ModelsTrigger/VoiceModelList.spec.ts',
         'tests/unit/components/ChatInput/ModelsTrigger.spec.ts',
