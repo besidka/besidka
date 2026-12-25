@@ -2079,7 +2079,7 @@ execution" otherwise.
 - Saving another Anthropic key (`releaseProviderCopiesForNewKey`): a copy that
   the new key sees stays, any other copy is deleted with the old key before
   the key is replaced. When that fails, for example because the old key is
-  revoked, the route answers `leftSkillCopies` and the key page names the
+  revoked, the route answers `leftSkillCopies` and the key card keeps the names of the
   copies to delete in the Anthropic Console.
 - The cap of 8 skills per request is the lower of two figures and is not
   confirmed against a source.

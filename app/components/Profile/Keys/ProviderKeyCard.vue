@@ -79,7 +79,7 @@
             class="shrink-0"
             aria-hidden="true"
           />
-          <span>
+          <span class="min-w-0 wrap-anywhere">
             {{ meta.label }} did not accept this key. It may be mistyped,
             revoked or from another account. Copy it again from
             <NuxtLink
@@ -90,6 +90,25 @@
               {{ meta.dashboardLabel || meta.dashboardUrl }}
             </NuxtLink>
             and save it here.
+          </span>
+        </div>
+        <div
+          v-if="leftSkillCopies.length > 0"
+          role="alert"
+          class="alert alert-warning alert-soft items-start"
+          data-testid="api-key-left-skill-copies"
+        >
+          <Icon
+            name="lucide:file-terminal"
+            size="20"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 wrap-anywhere">
+            Besidka could not delete the copies of these skills in your
+            earlier Anthropic workspace:
+            {{ joinSkillNames(leftSkillCopies) }}. Delete them in the
+            Anthropic Console, under Skills.
           </span>
         </div>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
@@ -197,6 +216,7 @@ type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
 const apiKey = shallowRef<string>('')
 const pending = shallowRef<boolean>(false)
 const keyCheckStatus = shallowRef<KeyCheckStatus>('idle')
+const leftSkillCopies = shallowRef<string[]>([])
 
 const isCardExpanded = shallowRef<boolean>(props.open)
 const cardOpenTrigger = shallowRef<KeyGuideOpenTrigger>('auto')
@@ -252,12 +272,15 @@ async function updateKey() {
       },
     })
 
+    if (result?.leftSkillCopies?.length) {
+      leftSkillCopies.value = result.leftSkillCopies
+    }
+
     await refreshUserKeys()
     apiKey.value = ''
     await nextTick()
     form.value?.resetValidation()
     keyCheckStatus.value = await checkSavedKey()
-    warnAboutLeftSkillCopies(result?.leftSkillCopies ?? [])
 
     if (keyCheckStatus.value === 'rejected') {
       useWarningMessage(
@@ -334,18 +357,6 @@ function joinSkillNames(names: string[]): string {
   return names.length > LIVE_UPLOAD_NAMES_SHOWN
     ? `${shown} and ${names.length - LIVE_UPLOAD_NAMES_SHOWN} more`
     : shown
-}
-
-function warnAboutLeftSkillCopies(names: string[]) {
-  if (names.length === 0) {
-    return
-  }
-
-  useWarningMessage(
-    'Copies of your skills are still in your earlier Anthropic workspace',
-    `Besidka could not delete them with the old key: ${joinSkillNames(names)}. `
-    + 'Delete them in the Anthropic Console, under Skills.',
-  )
 }
 
 async function describeLiveUploads(): Promise<string> {
