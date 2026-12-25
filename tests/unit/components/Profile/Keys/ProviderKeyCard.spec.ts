@@ -326,30 +326,51 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       .toBe(true)
   })
 
-  it('names the skill copies that stay in the earlier workspace', async () => {
-    summaryFor([{ provider: 'anthropic', hasKey: true }])
+  it.each(['valid', 'rejected'])(
+    'keeps the names of left skill copies in the card when the key is %s',
+    async (checkStatus) => {
+      summaryFor([{ provider: 'anthropic', hasKey: true }])
 
-    const defaultFetch = mocks.fetch.getMockImplementation()!
+      const defaultFetch = mocks.fetch.getMockImplementation()!
+      let isFirstSave = true
 
-    mocks.fetch.mockImplementation((url: string, options?: unknown) => {
-      return url === '/api/v1/profiles/keys/anthropic'
-        ? Promise.resolve({ leftSkillCopies: ['data-report', 'bsk-c-api'] })
-        : defaultFetch(url, options)
-    })
+      mocks.fetch.mockImplementation((url: string, options?: unknown) => {
+        if (url === '/api/v1/profiles/keys/check') {
+          return Promise.resolve({ status: checkStatus })
+        }
 
-    const useWarningMessage = vi.spyOn(messagesComposable, 'useWarningMessage')
-    const wrapper = await mountCard('anthropic')
+        if (url === '/api/v1/profiles/keys/anthropic') {
+          const answer = isFirstSave
+            ? { leftSkillCopies: ['data-report', 'bsk-c-api'] }
+            : undefined
 
-    await apiKeyInput(wrapper).setValue('sk-ant-other-workspace')
-    await wrapper.get('form').trigger('submit')
+          isFirstSave = false
 
-    await vi.waitFor(() => {
-      expect(useWarningMessage).toHaveBeenCalledWith(
-        expect.stringContaining('earlier Anthropic workspace'),
-        expect.stringContaining('data-report, bsk-c-api'),
-      )
-    })
-  })
+          return Promise.resolve(answer)
+        }
+
+        return defaultFetch(url, options)
+      })
+
+      const wrapper = await mountCard('anthropic')
+      const boxSelector = '[data-testid="api-key-left-skill-copies"]'
+
+      expect(wrapper.find(boxSelector).exists()).toBe(false)
+
+      for (const key of ['sk-ant-other-workspace', 'sk-ant-once-more']) {
+        await apiKeyInput(wrapper).setValue(key)
+        await wrapper.get('form').trigger('submit')
+        await vi.waitFor(() => {
+          expect(wrapper.get(boxSelector).text())
+            .toContain('data-report, bsk-c-api')
+          expect(apiKeyInput(wrapper).element.value).toBe('')
+        })
+      }
+
+      expect(wrapper.find('[data-testid="api-key-check-rejected"]').exists())
+        .toBe(checkStatus === 'rejected')
+    },
+  )
 
   it('deletes the key only when the countdown ends', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
