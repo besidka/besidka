@@ -4,9 +4,8 @@ Voice chat lets the user talk with the chat model out loud (BES-702, parent
 BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
-**State:** the server part, the browser part and the settings are built. The
-call cost in the chat cost and in the usage statistics, and the public legal
-texts, are not. The `voice-chat` flag is
+**State:** the server part, the browser part, the settings and the cost are
+built. The public legal texts are not. The `voice-chat` flag is
 `internalFeature` (off, admins only, with a Labs opt-in because it spends the
 user's key). The owner decides when users get it.
 
@@ -197,6 +196,13 @@ never lets them go down or pass the time since the start, and it computes the
 cost from the catalog. The figures are for display and statistics; OpenAI
 bills the user, not Besidka.
 
+The cost of all calls of a chat is in its total: in the chat panel (with its
+own badge), in "Chat total" of the message menu, in `/cost` and in
+`get_chat_cost`. The end route returns the new sum, so the menu is right
+without a reload. `/stats` counts the calls of the period with their time and
+cost. A shared chat never shows what the owner's calls cost. MCP neither
+shows nor changes the voice setting while the flag is internal.
+
 ## Logging
 
 `attributes.voiceChat`: action, outcome, provider, model, seed message count,
@@ -211,7 +217,6 @@ a restore.
 
 ## Not built yet
 
-- Call cost in the chat cost and the usage statistics
 - The Privacy Policy, Terms and notice texts. They must be live before the
   flag opens to users
 - Gemini Live (BES-703), and the turn-based chain for other keys (BES-704)

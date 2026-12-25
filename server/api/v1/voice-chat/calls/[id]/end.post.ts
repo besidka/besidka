@@ -1,4 +1,4 @@
-import type { VoiceCallUsageResponse } from '#shared/types/voice-chat.d'
+import type { VoiceCallEndResponse } from '#shared/types/voice-chat.d'
 import { voiceCallEndSchema } from '#shared/utils/voice-chat'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
@@ -6,6 +6,7 @@ import {
   hangUpVoiceCall,
   saveVoiceCallUsage,
 } from '~~/server/utils/voice-chat/calls'
+import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import {
   openVoiceChatRequest,
   readVoiceCallParam,
@@ -20,7 +21,7 @@ const ENDS_PER_MINUTE = 20
  */
 export default defineEventHandler(async (
   event,
-): Promise<VoiceCallUsageResponse> => {
+): Promise<VoiceCallEndResponse> => {
   const { db, userId, logger, voiceLog } = await openVoiceChatRequest(
     event,
     'end',
@@ -51,5 +52,12 @@ export default defineEventHandler(async (
     ...usage,
   })
 
-  return usage
+  const chatCalls = call.chatId
+    ? await listChatVoiceCalls(db, userId, call.chatId)
+    : [usage]
+
+  return {
+    ...usage,
+    chatCost: chatCalls.reduce((sum, entry) => sum + entry.cost, 0),
+  }
 })

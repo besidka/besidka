@@ -7,6 +7,7 @@ export type Chat = typeof schema.chats.$inferSelect & {
   messages: Message[]
   activeResearchJob?: ResearchJobView | null
   holdsGoogleData?: boolean
+  voiceChatCost?: number
 }
 
 export type Tools = Message['tools']

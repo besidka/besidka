@@ -747,9 +747,9 @@ describe('purgeUserData', () => {
     })
 
     expect(kv.delete.mock.calls.map(([key]) => key)).toEqual([
-      'usage-stats:42:7d',
-      'usage-stats:42:30d',
-      'usage-stats:42:all',
+      'usage-stats-v2:42:7d',
+      'usage-stats-v2:42:30d',
+      'usage-stats-v2:42:all',
       await hashAuthStorageKey('auth', 'token-a'),
       'auth:token-a',
       await hashAuthStorageKey('auth', 'token-b'),
@@ -773,9 +773,9 @@ describe('purgeUserData', () => {
 
     expect(kv.delete.mock.calls.map(([key]) => key)).toEqual(
       expect.arrayContaining([
-        'usage-stats:9:7d',
-        'usage-stats:9:30d',
-        'usage-stats:9:all',
+        'usage-stats-v2:9:7d',
+        'usage-stats-v2:9:30d',
+        'usage-stats-v2:9:all',
       ]),
     )
   })
@@ -787,7 +787,7 @@ describe('purgeUserData', () => {
     const logger = { set: vi.fn() }
 
     kv.delete.mockImplementation(async (key: string) => {
-      if (key.startsWith('usage-stats:')) {
+      if (key.startsWith('usage-stats-v2:')) {
         throw new Error('kv unavailable')
       }
     })

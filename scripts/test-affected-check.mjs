@@ -3350,6 +3350,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/ai/chat-instructions.spec.ts',
     'tests/integration/api/chats-project-instructions.spec.ts',
     'tests/integration/api/profile-settings.spec.ts',
+    'tests/unit/server/utils/usage/chat-cost.spec.ts',
+    'tests/unit/server/utils/usage/usage-stats.spec.ts',
   ]
   const voiceChatClientTests = [
     'tests/unit/utils/voice-chat/bridge.spec.ts',
