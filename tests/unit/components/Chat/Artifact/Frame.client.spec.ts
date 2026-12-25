@@ -465,7 +465,7 @@ describe('ChatArtifactFrame', () => {
       expect(wrapper.emitted('ready')).toHaveLength(1)
       expect(wrapper.find('[data-testid="artifact-frame-loading"]').exists())
         .toBe(true)
-      expect(connection.element.parentElement?.classList.contains('invisible'))
+      expect(connection.element.parentElement?.classList.contains('opacity-0'))
         .toBe(true)
       expect(notifications.map(([method]) => method))
         .not.toContain(METHODS.toolResult)
@@ -475,7 +475,7 @@ describe('ChatArtifactFrame', () => {
 
       expect(wrapper.find('[data-testid="artifact-frame-loading"]').exists())
         .toBe(false)
-      expect(connection.element.parentElement?.classList.contains('invisible'))
+      expect(connection.element.parentElement?.classList.contains('opacity-0'))
         .toBe(false)
       expect(notifications).toContainEqual([
         METHODS.toolResult,
@@ -495,14 +495,17 @@ describe('ChatArtifactFrame', () => {
       expect(wrapper.emitted('ready')).toHaveLength(1)
       expect(wrapper.find('[data-testid="artifact-frame-loading"]').exists())
         .toBe(true)
-      expect(frameContainer?.classList.contains('invisible')).toBe(true)
+      expect(frameContainer?.classList.contains('opacity-0')).toBe(true)
+      expect(frameContainer?.classList.contains('invisible')).toBe(false)
+      expect(frameContainer?.getAttribute('aria-hidden')).toBe('true')
 
       runtime.notify(METHODS.rendered, { kind: 'html', partial: false })
       await waitForPort()
 
       expect(wrapper.find('[data-testid="artifact-frame-loading"]').exists())
         .toBe(false)
-      expect(frameContainer?.classList.contains('invisible')).toBe(false)
+      expect(frameContainer?.classList.contains('opacity-0')).toBe(false)
+      expect(frameContainer?.hasAttribute('aria-hidden')).toBe(false)
     })
 
   it('ignores a malformed render report', async () => {

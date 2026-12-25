@@ -740,11 +740,17 @@ after an async import), then the render. Two layers now close that gap:
   panel and Ask to fix still appear.
 - The host advertises nothing new; the runtime announces
   `appCapabilities.rendered: true` in `ui/initialize`. A host that sees the
-  flag keeps the skeleton (and the invisible frame) until `besidka/rendered`
+  flag keeps the skeleton (and the transparent frame) until `besidka/rendered`
   and shows the existing "did not load" error state after 20 s without it,
   never the source. A runtime that does not announce the flag is shown as
   before, so the host and the runtime can deploy in either order and the
   protocol version stays 1.
+
+The host hides the frame with `opacity: 0`, never with `visibility: hidden` or
+`pointer-events: none` on it or on a parent. Safari on iOS decides whether a
+frame scrolls when the frame lays out. One that was hidden at that moment stays
+without scrolling after it shows (BES-716, seen in the iPhone Simulator with
+iOS 26.5). `visibility: hidden` inside the frame's own document is fine.
 
 A streaming preview ("Writing HTML page...") is raw source on purpose and
 reports `partial: true`, so it shows as soon as it paints. Every new result
