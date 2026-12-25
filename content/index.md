@@ -69,7 +69,7 @@ carousel:
     alt: A deep research report from Gemini Deep Research with its trace of searches and pages read.
     caption: Google's Deep Research agent with the full trace
   - src: /carousel/research.webp
-    alt: TODO
+    alt: The start card of a deep research run with Claude Haiku 5.5, with a choice of 60, 120 or 200 sources, Exa or Brave Search, an estimated cost of $0.09 to $0.17 and a cost limit of $0.20.
     caption: Deep research with any model, sources and cost limit you set
   - src: /carousel/connectors.webp
     alt: The Connectors page with a Trip Notes server connected and the tool settings panel open, listing List notes as read-only and Always allow, and Save note as a write tool that needs approval.
