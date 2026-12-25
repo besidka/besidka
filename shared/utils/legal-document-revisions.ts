@@ -11,10 +11,21 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '75eff0bd95c07dc870edcb4cf6ccbe7f63cb81d1cfd712f5deaddd10dd2c39e9',
+    hash: '2529e75e2100f68f667b3b4f184879c75328bb800e9d98c9d0a549f0674ecd94',
     classification: 'material',
     noticeId: '2026-12-voice-input-providers',
-    note: 'RESEARCH REPORT EXPORT (BES-274, 2026-12-25): under Deep research '
+    note: 'VOICE CHATS (BES-702, 2026-12-25): new section Voice chats, and '
+      + 'its lines under stored data, legal basis, recipients, transfers, '
+      + 'logs, retention and sensitive information. The sound goes from the '
+      + 'browser straight to OpenAI, which also gets text of the chat. The '
+      + 'Google section, Limited Use and Transfers name OpenAI for a voice '
+      + 'chat in a chat with Google data. The '
+      + 'feature is behind an internal flag and no user can open it yet, so '
+      + 'no LEGAL_NOTICES entry was added. It is MATERIAL once users can: '
+      + 'the change that opens the flag must add the notice drafted in '
+      + 'docs/legal.md. No consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. '
+      + 'RESEARCH REPORT EXPORT (BES-274, 2026-12-25): under Deep research '
       + 'with your search key, a report can be saved as a document or an '
       + 'artifact, without an AI provider, and how long each copy stays. '
       + 'Judged MINOR (no new data, purpose, recipient, basis, country or '
@@ -214,10 +225,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' SKILL CHANGE IN A CHAT WITH GOOGLE DATA (BES-652, 2026-12-23): under Chats that hold Google data, Besidka\'s own tools can change a skill, but not add one, after the user approves the exact new text, and the new version is then used at once. It loosens a protection the text published, with no new recipient, country or basis, and is NOT described by the notice id on this record. The owner approved this exact text in chat on 2026-12-23. No LEGAL_NOTICES entry, consent version bump or approval was added: announcing it is the owner\'s decision.',
   },
   'terms-of-use': {
-    hash: '682df808e00c8a85c442d491be660f32a157411ecdf2711281feda494a75996f',
+    hash: '2cca21aaadb73e37e20f91e54f4edfeaaee36c53830e1838271a7ec6a792415c',
     classification: 'material',
     noticeId: '2026-12-google-connectors-skills',
-    note: 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
+    note: 'Voice chats (BES-702, 2026-12-25): provider-terms and billing, '
+      + 'output-accuracy and other-people\'s-data lines for the two-way '
+      + 'voice chat, like those of voice input; judged minor. '
+      + 'CUSTOM DEEP RESEARCH (BES-289, 2026-12-25): background costs on '
       + 'the user\'s keys, no research on private persons without a lawful '
       + 'reason, the search provider\'s own rules for its results. Judged '
       + 'MATERIAL. No notice was added yet: one is needed before the '
