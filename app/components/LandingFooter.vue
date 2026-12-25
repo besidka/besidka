@@ -14,7 +14,7 @@
               rounded-full hitslop"
             aria-label="Besidka home"
           >
-            <Logo class="h-7 w-auto" />
+            <Logo class="h-5.5 min-[360px]:h-7 w-auto" />
           </NuxtLink>
           <p
             class="hidden md:block mt-1 text-sm leading-relaxed
@@ -169,9 +169,9 @@
       </div>
 
       <div
-        class="mt-2 pt-3.5 max-md:border-t border-base-300 md:mt-0 md:pt-1.5
-          flex flex-wrap items-center justify-between gap-x-4 gap-y-1
-          text-xs text-base-content/70"
+        class="mt-2 pt-3.5 max-md:border-t border-base-300 md:mt-0 md:pt-2.5
+          flex flex-col md:flex-row items-center md:justify-center
+          lg:justify-between gap-x-4 gap-y-1 text-xs text-base-content/70"
       >
         <p>© {{ year }} Besidka. MIT License.</p>
         <p>
@@ -179,7 +179,8 @@
           <NuxtLink
             v-if="authorGithubProfile"
             :to="authorGithubProfile"
-            class="link hitslop"
+            class="link max-md:hitslop md:pointer-coarse:inline-block
+              md:pointer-coarse:min-h-12 md:pointer-coarse:content-center"
             target="_blank"
           >
             Serhii Chernenko
