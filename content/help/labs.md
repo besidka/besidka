@@ -2,7 +2,7 @@
 title: Using Labs
 order: 10
 description: Labs is where you turn optional features on or off and see which ones use your own API keys.
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-25'
 ---
 Labs is a page of switches for features on your account. It is not a paid plan, and its features may change or be removed.
 

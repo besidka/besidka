@@ -31,10 +31,10 @@
           top of the model's price.
         </li>
         <li>
-          Some features differ from direct providers: deep research is
-          direct-provider only, and models without native search still
-          need a Brave or Exa key. Cloudflare's gateway lists Workers AI
-          models only.
+          Some features differ from direct providers: Google's own Deep
+          Research agents need a Google key, and models without native
+          search still need a Brave or Exa key. Cloudflare's gateway lists
+          Workers AI models only.
         </li>
         <li>
           Direct providers are used by default: a gateway is only used
