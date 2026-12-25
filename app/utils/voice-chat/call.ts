@@ -24,9 +24,6 @@ const VOICE_QUIET_MS = 1_200
 /** An answer longer than this is read on the screen, not listened to. */
 const MAX_SPOKEN_CHARACTERS = 1_500
 
-/** Words this soon after the signal still belong to the question. */
-const QUESTION_TAIL_MS = 1_500
-
 const NOTICE = {
   approval: 'The answer needs the user\'s permission for a tool. Tell the user '
     + 'in one short sentence that the permission waits on the screen. A '
@@ -70,7 +67,6 @@ export interface VoiceCallOptions {
 interface AskedQuestion {
   id: string
   text: string
-  offsetMs: number
 }
 
 interface RunningAnswer {
@@ -254,7 +250,6 @@ export function createVoiceCall(options: VoiceCallOptions) {
     const asked: AskedQuestion = {
       id: question.delegationId,
       text: question.text,
-      offsetMs: question.offsetMs,
     }
 
     latestQuestion = asked
@@ -271,12 +266,13 @@ export function createVoiceCall(options: VoiceCallOptions) {
     })
   }
 
+  /**
+   * Only an answer that is being spoken can be interrupted. A "thanks" or
+   * "do you hear me" while the user still waits must not silence the answer
+   * that is on its way.
+   */
   function onUserText(delta: VoiceTranscriptDelta): void {
-    if (
-      !answer
-      || answer.isMutedByUser
-      || delta.startMs - answer.question.offsetMs < QUESTION_TAIL_MS
-    ) {
+    if (!answer || answer.isMutedByUser || answer.spokenLength === 0) {
       return
     }
 

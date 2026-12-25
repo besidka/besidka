@@ -156,23 +156,27 @@ describe('voice call', () => {
     user('Tell me about Kyiv')
     signal('q1')
     await vi.advanceTimersByTimeAsync(0)
-    voice('One moment.')
+    call.updateReply('Kyiv is a very old city on the Dnipro. It')
+    voice('Kyiv is a very')
     user('no thanks, enough')
     voice('All right.')
-    call.updateReply('Kyiv is a very old city on the Dnipro.')
+    call.updateReply('Kyiv is a very old city on the Dnipro. It has parks.')
     call.finishReply()
 
-    expect(log.at(-1)).toBe('inform q1: Kyiv is a very old city on the Dnipro.')
+    expect(log.at(-1)).toBe('inform q1: It has parks.')
   })
 
-  it('takes words right after the signal for the end of the question',
+  it('speaks an answer although the user spoke while waiting for it',
     async () => {
-      const { call, user, signal, log } = setup()
+      const { call, user, voice, signal, log } = setup()
 
       user('What is the capital of Australia')
       signal('q1')
       await vi.advanceTimersByTimeAsync(0)
       user('if you know it')
+      voice('One moment.')
+      user('Thanks a lot')
+      voice('You are welcome!')
       call.updateReply('The capital is Canberra, a planned city.')
       call.finishReply()
 
