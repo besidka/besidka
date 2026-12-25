@@ -34,6 +34,7 @@ export const RESEARCH_SEARCH_PROVIDER_LABELS: Record<
 > = {
   exa: 'Exa',
   brave: 'Brave Search',
+  native: 'Built-in',
 }
 
 export function getResearchPresetSegments(

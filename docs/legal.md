@@ -1536,6 +1536,26 @@ Engineer-drafted, not lawyer-reviewed. Pre-check:
 - **Records.** Art. 30 row 5a, DPIA 3.20 with its risk rows and residual item,
   breach runbook 2.2.
 
+## 2026-12-25 Deep research with Anthropic's web search (BES-714): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner asked for the feature and
+gave standing approval for the legal text of this work (2026-12-24).
+
+- **Text.** The Privacy Policy section is now "Deep research on a chat model".
+  It and the Terms say that Anthropic can run the searches on the user's
+  Anthropic key, that its results cannot be screened, and that the cost limit
+  is approximate there.
+- **Search companies of Anthropic.** Its list of subprocessors names Brave
+  Search, TurboPuffer and Parallel Web Systems for web search (read
+  2026-12-25). The Privacy Policy says so and links to the list.
+- **What comes back** also holds short quotes and encrypted page text. Besidka
+  stores neither.
+- **Minor.** The recipient is the provider that the user picked for the run
+  anyway, and it gets nothing new. The purpose and what Besidka keeps are
+  unchanged. The feature is still `internal`.
+- **The notice of the release** (BES-503) has to name this search too.
+- **Records.** Art. 30 row 5a, DPIA 3.20.
+
 ## 2026-12-25 Voice chats (BES-702): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner gave standing approval for

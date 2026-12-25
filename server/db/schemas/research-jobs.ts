@@ -50,7 +50,7 @@ export const researchJobs = snakeCase.table(
     // provider's own research agent runs.
     engine: text({ enum: ['provider', 'custom'] }),
     gatewayId: text({ enum: gatewayIds }),
-    searchProvider: text({ enum: ['brave', 'exa'] }),
+    searchProvider: text({ enum: ['brave', 'exa', 'native'] }),
     budget: text({ mode: 'json' }).$type<ResearchBudget>(),
     costCapUsd: real(),
     progress: text({ mode: 'json' }).$type<ResearchProgress>(),
