@@ -227,7 +227,7 @@ applied it uniformly to every Google model regardless of generation.
 The real values live in `wrangler.jsonc`, in two places kept in sync by
 hand: the top-level (preview) `vars` block, `env.production.vars` and
 `env.production.previews.vars` (`wrangler-search-rates.spec.ts` enforces
-that they agree). Nine keys today, all under the `NUXT_PUBLIC_` prefix:
+that they agree). Twelve keys today, all under the `NUXT_PUBLIC_` prefix:
 
 ```
 NUXT_PUBLIC_GOOGLE_SEARCH_COST_PER_THOUSAND_QUERIES_USD=14
@@ -239,17 +239,26 @@ NUXT_PUBLIC_EXA_LITE_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=4
 NUXT_PUBLIC_EXA_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=7
 NUXT_PUBLIC_EXA_DEEP_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=12
 NUXT_PUBLIC_DEEPSEEK_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=0.75
+NUXT_PUBLIC_XAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD=5
+NUXT_PUBLIC_MOONSHOT_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=3
+NUXT_PUBLIC_QWEN_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD=10
 ```
+
+The last three (BES-725) price only custom deep research
+(`resolveNativeSearchPrice()`, see [`custom-research.md`](custom-research.md)).
+A chat answer that searches with xAI, Moonshot AI or Qwen still counts no
+search cost, for the reasons in this document. The Moonshot AI rate is the one
+of `search_pro`, not of the Formula API that the chat uses.
 
 Public provider list pricing is a deliberate exception to "config values are
 secrets, keep them out of git": it isn't a credential, it's published on a
 web page, and having it in git with a dated source comment is strictly
 better for review than having it invisible in a Cloudflare dashboard. Only
 the Gemini 3.x rate is invoice-verified (paid-one SKU; its free allowance
-is not modeled); the other six are documentation-only, and the comment
+is not modeled); the others are documentation-only, and the comment
 above each block says so.
 
-These seven keys live in `runtimeConfig.public` (not private
+These keys live in `runtimeConfig.public` (not private
 `runtimeConfig`) — they are the single source of truth for search pricing.
 `server/api/v1/chats/[slug]/index.post.ts` reads them via
 `resolveSearchRates(useRuntimeConfig(event).public)` for cost accounting,
@@ -489,7 +498,8 @@ exactly what `isnotnull` is testing for.
   `webSearchProvider` is ever set. An `xai` series appearing in either
   widget would mean that gate changed, not that xAI search is being
   counted today. Pre-existing gap in the counting code, unrelated to this
-  query fix.
+  query fix. Custom deep research is the exception since BES-725: it records
+  `xai`, `moonshotai` and `qwen` with its own counts.
 
 ## Gray zones
 

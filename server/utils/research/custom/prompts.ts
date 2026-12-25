@@ -94,8 +94,17 @@ export function buildSegmentInstructions(input: {
 /** For a model whose provider searches and cites inside the answer. */
 export function buildNativeSegmentInstructions(input: {
   searchCalls: number
+  /** The marks come from the links that the model writes. */
+  citesWithLinks: boolean
   now: number
 }): string {
+  const linkRule = input.citesWithLinks
+    ? 'Put a Markdown link to the page right after every claim, like '
+    + '[example.com](https://example.com/page). Copy each address exactly '
+    + 'from the search results, never write one from memory, and add no list '
+    + 'of sources at the end.'
+    : 'Write no web addresses and no list of sources.'
+
   return [
     'You research one part of a larger report. Find facts, numbers, dates and '
     + 'positions that answer the questions of your part.',
@@ -113,8 +122,7 @@ export function buildNativeSegmentInstructions(input: {
     + 'points, in the language of the brief. Every bullet point must rest on '
     + 'the search results and cite them. Leave out what you only remember. '
     + 'Write facts in your own words, with exact numbers and dates. Say where '
-    + 'sources disagree and what you could not find. Write no web addresses '
-    + 'and no list of sources.',
+    + `sources disagree and what you could not find. ${linkRule}`,
     getToday(input.now),
   ].join('\n')
 }
@@ -200,6 +208,11 @@ export function buildReportInstructions(
   ].join('\n')
 }
 
+/** Some models forget the numbers by the end of a long prompt. */
+const REPORT_CITATION_REMINDER = 'Write the report now. Put the number of its '
+  + 'source after every claim, like [3], exactly as the notes do. A report '
+  + 'without these numbers is thrown away.'
+
 export function buildReportPrompt(input: {
   brief: string
   title: string
@@ -224,7 +237,11 @@ export function buildReportPrompt(input: {
     }`
     : ''
 
+  const reminder = input.merged.sources.length > 0
+    ? `\n\n${REPORT_CITATION_REMINDER}`
+    : ''
+
   return `Research brief:\n${input.brief}\n\nWorking title: ${
     input.title
-  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}`
+  }\n\nNotes:\n\n${notes}${missing}\n\nSources:\n${sources}${reminder}`
 }

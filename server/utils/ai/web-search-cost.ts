@@ -167,7 +167,7 @@ export function getWebSearchUsage(
     : { searches: structuralTotal, billingUnit: 'search' }
 }
 
-function parsePerThousandRate(
+export function parsePerThousandRate(
   value: string | number | undefined,
 ): number | undefined {
   if (value === undefined || value === '') {

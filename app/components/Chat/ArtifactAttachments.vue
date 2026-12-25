@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="attachments.length"
-    class="mb-2 flex flex-wrap gap-1.5"
+    class="flex flex-wrap gap-1.5"
     role="group"
     aria-label="Attached artifacts"
     data-testid="message-artifact-attachments"

@@ -3,6 +3,7 @@ import {
   searchFreshnessSchema,
   toBraveFreshnessCode,
   toExaStartPublishedDate,
+  toSearchStartDate,
 } from '../../../../server/utils/search/freshness'
 
 describe('searchFreshnessSchema', () => {
@@ -41,5 +42,12 @@ describe('toExaStartPublishedDate', () => {
       .toBe('2026-09-03T12:00:00.000Z')
     expect(toExaStartPublishedDate('year', now))
       .toBe('2025-10-04T12:00:00.000Z')
+  })
+})
+
+describe('toSearchStartDate', () => {
+  it('is the plain date that the window starts on', () => {
+    expect(toSearchStartDate('week', new Date('2026-12-25T10:00:00Z')))
+      .toBe('2026-12-18')
   })
 })

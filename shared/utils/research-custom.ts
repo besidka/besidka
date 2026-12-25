@@ -31,8 +31,50 @@ export const RESEARCH_SEARCH_PROVIDERS = [
   'native',
 ] as const satisfies readonly ResearchSearchProvider[]
 
-/** Providers whose own web search the research engine can run and check. */
-const NATIVE_SEARCH_PROVIDER_IDS: readonly string[] = ['anthropic']
+/**
+ * How a provider searches with the key of its model. A `hosted` search runs
+ * inside the answer of the model, so Besidka cannot stop it in the middle. An
+ * `api` search is a separate service that Besidka calls for every search.
+ */
+export type NativeResearchSearchKind = 'hosted' | 'api'
+
+const NATIVE_SEARCH_KINDS: Readonly<
+  Record<string, NativeResearchSearchKind | undefined>
+> = {
+  anthropic: 'hosted',
+  google: 'hosted',
+  openai: 'hosted',
+  xai: 'hosted',
+  qwen: 'hosted',
+  deepseek: 'api',
+  moonshotai: 'api',
+}
+
+/**
+ * Qwen returns the addresses of its search only through its Responses API,
+ * and not every model works there. The chat uses another API, so the
+ * `web_search` tool of the catalog does not answer this.
+ * @see https://www.alibabacloud.com/help/en/model-studio/web-search
+ */
+export const QWEN_RESPONSES_SEARCH_MODEL_IDS: ReadonlySet<string> = new Set([
+  'qwen4-max',
+  'qwen4-35b-a3b',
+  'qwen3.8-max',
+  'qwen3.8-flash',
+  'qwen3.8-omni-flash',
+  'qwen3.7-max',
+  'qwen3.7-plus',
+  'qwen3.7-flash',
+  'qwen3.6-plus',
+  'qwen3.6-flash',
+  'qwen3.6-35b-a3b',
+  'qwen3.5-plus',
+  'qwen3.5-flash',
+  'qwen3.5-397b-a17b',
+  'qwen3.5-122b-a10b',
+  'qwen3.5-27b',
+  'qwen3.5-35b-a3b',
+])
 
 export const RESEARCH_PRESET_CAPS: Record<
   ResearchPreset,
@@ -103,9 +145,28 @@ export function hasNativeResearchSearch(
   model: Model,
   providerId: string | null | undefined,
 ): boolean {
-  return !!providerId
-    && NATIVE_SEARCH_PROVIDER_IDS.includes(providerId)
-    && model.tools.includes('web_search')
+  if (!getNativeResearchSearchKind(providerId)) {
+    return false
+  }
+
+  return providerId === 'qwen'
+    ? QWEN_RESPONSES_SEARCH_MODEL_IDS.has(model.id)
+    : model.tools.includes('web_search')
+}
+
+export function getNativeResearchSearchKind(
+  providerId: string | null | undefined,
+): NativeResearchSearchKind | null {
+  return NATIVE_SEARCH_KINDS[providerId ?? ''] ?? null
+}
+
+/** Whether the searches run inside the answer, out of reach of Besidka. */
+export function isHostedResearchSearch(
+  searchProvider: ResearchSearchProvider,
+  providerId: string | null | undefined,
+): boolean {
+  return searchProvider === 'native'
+    && getNativeResearchSearchKind(providerId) === 'hosted'
 }
 
 export function isResearchPreset(value: unknown): value is ResearchPreset {

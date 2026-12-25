@@ -9,9 +9,17 @@ import type { SearchFreshness } from '~~/server/utils/search/freshness'
 import type {
   ExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
+import {
+  executeDeepSeekSearch,
+} from '~~/server/utils/providers/deepseek-web-search'
+import {
+  RESEARCH_MAX_PARALLEL_REQUESTS,
+} from '~~/server/utils/research/custom/limiter'
 import { executeBraveSearch } from '~~/server/utils/search/brave'
 import { executeExaSearch } from '~~/server/utils/search/exa'
 import { readExaPage } from '~~/server/utils/search/exa-contents'
+import { toSearchStartDate } from '~~/server/utils/search/freshness'
+import { executeMoonshotSearch } from '~~/server/utils/search/moonshotai'
 
 /** What the report gets from one page that a segment reads. */
 export const RESEARCH_PAGE_CHARACTERS = 8000
@@ -19,10 +27,27 @@ export const RESEARCH_PAGE_CHARACTERS = 8000
 /** Brave gives longer extracts here because it has no page reads. */
 const BRAVE_RESEARCH_SIZE = { maxTokens: 6144, maxTokensPerUrl: 1024 }
 
-/** The lowest Brave plan allows one search a second. */
-const RATE_LIMIT_RETRY_MS = 1200
+/** The page text of one result of DeepSeek or Moonshot AI. */
+const NATIVE_CONTENT_CHARACTERS = 2400
 
-export interface ResearchSearchOutput extends ExternalSearchToolOutput {
+/**
+ * The lowest plans of Brave and Moonshot AI allow one search a second, and two
+ * segments search at the same time.
+ */
+const RATE_LIMIT_RETRY_DELAYS_MS = [1200, 2400, 4800, 9600]
+
+/** The random part of a wait, so that two segments do not collide again. */
+const RATE_LIMIT_JITTER = 0.5
+
+/** The providers whose searches Besidka runs itself. */
+export type ResearchClientProvider
+  = | ResearchKeySearchProvider
+    | 'deepseek'
+    | 'moonshotai'
+
+type ResearchResults = Pick<ExternalSearchToolOutput, 'results' | 'notice'>
+
+export interface ResearchSearchOutput extends ResearchResults {
   /** `null` when the price of a search is unknown. */
   costUsd: number | null
 }
@@ -34,14 +59,18 @@ export interface ResearchPageOutput {
   costUsd: number | null
 }
 
+interface ResearchSearchInput {
+  query: string
+  freshness: SearchFreshness | undefined
+  resultCount: number
+  signal: AbortSignal
+}
+
 export interface ResearchSearchClient {
-  provider: ResearchKeySearchProvider
-  search: (input: {
-    query: string
-    freshness: SearchFreshness | undefined
-    resultCount: number
-    signal: AbortSignal
-  }) => Promise<ResearchSearchOutput>
+  provider: ResearchClientProvider
+  /** How many requests one segment may send at the same time. */
+  maxParallelRequests: number
+  search: (input: ResearchSearchInput) => Promise<ResearchSearchOutput>
   /** Only Exa can read a whole page. */
   readPage: ((input: {
     url: string
@@ -51,10 +80,12 @@ export interface ResearchSearchClient {
 }
 
 export interface CreateResearchSearchClientInput {
-  provider: ResearchKeySearchProvider
+  provider: ResearchClientProvider
   apiKey: string
   searchLevel: ExaSearchLevel
   rates: ExternalSearchRates
+  /** The price of a search of DeepSeek or Moonshot AI, `null` if unknown. */
+  nativeSearchUsd: number | null
   pageReadUsd: number | undefined
   screenResults: ExternalSearchScreener | null
   logger?: LoggerLike
@@ -70,67 +101,143 @@ async function withRateLimitRetry<Result>(
   signal: AbortSignal,
   request: () => Promise<Result>,
 ): Promise<Result> {
-  try {
-    return await request()
-  } catch (exception) {
-    if (getSearchErrorStatus(exception) !== 429 || signal.aborted) {
-      throw exception
+  for (const delayMs of RATE_LIMIT_RETRY_DELAYS_MS) {
+    try {
+      return await request()
+    } catch (exception) {
+      if (getSearchErrorStatus(exception) !== 429 || signal.aborted) {
+        throw exception
+      }
     }
 
     await new Promise((resolve) => {
-      setTimeout(resolve, RATE_LIMIT_RETRY_MS)
+      setTimeout(resolve, delayMs * (1 + Math.random() * RATE_LIMIT_JITTER))
     })
+    signal.throwIfAborted()
+  }
 
-    return await request()
+  return await request()
+}
+
+/** A query that asks DeepSeek for new pages only. */
+function toDeepSeekQuery(
+  query: string,
+  freshness: SearchFreshness | undefined,
+): string {
+  return freshness ? `${query} after:${toSearchStartDate(freshness)}` : query
+}
+
+/** One request, without the retry and the screening. */
+async function runSearch(
+  client: CreateResearchSearchClientInput,
+  input: ResearchSearchInput,
+): Promise<ResearchSearchOutput> {
+  const {
+    apiKey, logger, nativeSearchUsd, provider, rates, searchLevel,
+  } = client
+  const { freshness, query, resultCount, signal } = input
+
+  if (provider === 'brave') {
+    const output = await executeBraveSearch(
+      apiKey,
+      query,
+      freshness,
+      signal,
+      logger,
+      { ...BRAVE_RESEARCH_SIZE, resultCount },
+    )
+
+    return { ...output, costUsd: rates.bravePerSearchUsd ?? null }
+  }
+
+  if (provider === 'exa') {
+    const output = await executeExaSearch(
+      apiKey,
+      query,
+      searchLevel,
+      freshness,
+      signal,
+      logger,
+      resultCount,
+    )
+    const perSearchUsd = rates.exaPerSearchUsdByLevel[searchLevel]
+
+    return { ...output, costUsd: output.costDollars ?? perSearchUsd ?? null }
+  }
+
+  if (provider === 'deepseek') {
+    const output = await executeDeepSeekSearch(
+      apiKey,
+      toDeepSeekQuery(query, freshness),
+      signal,
+      logger,
+      { resultCount, contentCharacters: NATIVE_CONTENT_CHARACTERS },
+    )
+
+    return {
+      results: output.results.map((result) => {
+        return {
+          title: result.title,
+          url: result.url,
+          snippet: [result.summary || result.snippet, result.content]
+            .filter(Boolean)
+            .join('\n')
+            .slice(0, NATIVE_CONTENT_CHARACTERS),
+          ...(result.date ? { publishedDate: result.date } : {}),
+        }
+      }),
+      costUsd: output.billable ? nativeSearchUsd : 0,
+    }
+  }
+
+  const output = await executeMoonshotSearch({
+    apiKey,
+    query,
+    freshness,
+    resultCount,
+    contentCharacters: NATIVE_CONTENT_CHARACTERS,
+    abortSignal: signal,
+    logger,
+  })
+
+  return {
+    results: output.results,
+    costUsd: output.billable ? nativeSearchUsd : 0,
   }
 }
 
 /**
  * The search side of one run: one provider, the user's own key, and the same
  * screening for prompt injections as in a chat. Besidka runs every search
- * itself. For the search of the model's provider see `native-search.ts`.
+ * itself, also with DeepSeek and Moonshot AI, whose search is a separate
+ * service. For a search inside the answer of the model see
+ * `native-search.ts`.
  */
 export function createResearchSearchClient(
   input: CreateResearchSearchClientInput,
 ): ResearchSearchClient {
-  const { apiKey, logger, provider, rates, screenResults, searchLevel } = input
+  const { apiKey, provider, screenResults } = input
 
-  async function screen(
-    output: ExternalSearchToolOutput,
+  async function screen<Output extends ResearchResults>(
+    output: Output,
     signal: AbortSignal,
-  ): Promise<ExternalSearchToolOutput> {
+  ): Promise<Output> {
     return screenResults ? await screenResults(output, signal) : output
   }
 
   return {
     provider,
-    search: async ({ query, freshness, resultCount, signal }) => {
-      const output = await withRateLimitRetry(signal, async () => {
-        return provider === 'brave'
-          ? await executeBraveSearch(apiKey, query, freshness, signal, logger, {
-            ...BRAVE_RESEARCH_SIZE,
-            resultCount,
-          })
-          : await executeExaSearch(
-            apiKey,
-            query,
-            searchLevel,
-            freshness,
-            signal,
-            logger,
-            resultCount,
-          )
+    maxParallelRequests: provider === 'moonshotai'
+      ? 1
+      : RESEARCH_MAX_PARALLEL_REQUESTS,
+    search: async (request) => {
+      const output = await withRateLimitRetry(request.signal, async () => {
+        return await runSearch(input, request)
       })
-      const perSearchUsd = provider === 'brave'
-        ? rates.bravePerSearchUsd
-        : rates.exaPerSearchUsdByLevel[searchLevel]
 
-      return {
-        ...await screen(output, signal),
-        costUsd: output.costDollars ?? perSearchUsd ?? null,
-      }
+      return await screen(output, request.signal)
     },
-    readPage: provider === 'brave'
+    readPage: provider !== 'exa'
       ? null
       : async ({ url, title, signal }) => {
         const page = await withRateLimitRetry(signal, async () => {
@@ -143,7 +250,6 @@ export function createResearchSearchClient(
         })
         const pageTitle = page.title || title
         const screened = await screen({
-          provider: 'exa',
           results: [{ title: pageTitle, url, snippet: page.text }],
         }, signal)
 

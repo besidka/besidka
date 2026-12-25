@@ -1,7 +1,7 @@
 <template>
   <article
     v-if="file"
-    class="mt-2 w-full max-w-md rounded-box border border-base-300 bg-base-200"
+    class="w-full max-w-md rounded-box border border-base-300 bg-base-200"
     :data-kind="file.kind"
     :aria-label="`${typeLabel} ${file.title}`"
     data-testid="google-file-card"

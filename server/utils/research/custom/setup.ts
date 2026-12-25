@@ -18,6 +18,7 @@ import {
   hasNativeResearchSearch,
   isCustomResearchGatewayModel,
   isCustomResearchModel,
+  isHostedResearchSearch,
   isResearchSearchProvider,
   RESEARCH_KEY_SEARCH_PROVIDERS,
   resolveResearchSearchProvider,
@@ -29,8 +30,8 @@ import {
 import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
 import { RESEARCH_PARALLEL_SEGMENTS } from '~~/server/utils/research/custom/advance'
 import {
-  resolveNativeResearchSearchUsd,
-} from '~~/server/utils/research/custom/native-search'
+  resolveNativeSearchPrice,
+} from '~~/server/utils/research/custom/native-price'
 import { isDirectModelProvider } from '~~/server/utils/ai/resolve-cheapest-model'
 import { useChatProvider } from '~~/server/utils/chats/provider'
 import {
@@ -174,8 +175,8 @@ function resolveSearch(
       message: 'Deep research with this model needs a search key.',
       status: 400,
       why: 'No Exa or Brave Search key is saved for this account.',
-      fix: 'Add one at /profile/keys → Search Providers, or pick a Claude'
-        + ' model on your Anthropic key.',
+      fix: 'Add one at /profile/keys → Search Providers, or pick a model with'
+        + ' its own web search on the key of its provider.',
       link: '/profile/keys',
     })
   }
@@ -233,16 +234,21 @@ export async function resolveCustomResearchSetup(
     ? DEFAULT_EXA_SEARCH_LEVEL
     : null
   const config = useRuntimeConfig().public
-  const nativeSearchUsd = resolveNativeResearchSearchUsd(config)
+  const nativeSearchPrice = resolveNativeSearchPrice(config, selection)
+  const isHostedSearch = isHostedResearchSearch(
+    searchProvider,
+    selection.providerId,
+  )
   const pricePerMillion = await resolveModelPricePerMillion(userId, selection)
   const tokenFamily = getResearchTokenFamily(selection)
   const estimate = estimateResearchCost({
     caps,
     searchProvider,
+    isHostedSearch,
     searchLevel,
     rates: resolveExternalSearchRates(config),
     pageReadUsd: resolveExaPageReadUsd(config),
-    nativeSearchUsd,
+    nativeSearchPrice,
     pricePerMillion,
     brief,
     tokenFamily,
@@ -263,10 +269,10 @@ export async function resolveCustomResearchSetup(
     },
     minCostCapUsd: getMinimumResearchCostCapUsd({
       estimate,
-      ...(searchProvider === 'native'
+      ...(isHostedSearch
         ? {
           firstRoundUsd: estimateNativeFirstRoundUsd({
-            perSearchUsd: nativeSearchUsd,
+            price: nativeSearchPrice,
             pricePerMillion,
             brief,
             tokenFamily,

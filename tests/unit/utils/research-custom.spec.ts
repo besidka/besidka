@@ -3,12 +3,14 @@ import { providers } from '~~/providers'
 import { DIRECT_MODEL_PROVIDER_ORDER } from '~~/server/utils/ai/resolve-cheapest-model'
 import { getModel } from '#shared/utils/model'
 import {
+  QWEN_RESPONSES_SEARCH_MODEL_IDS,
   RESEARCH_PRESETS,
   RESEARCH_PRESET_CAPS,
   getResearchCaps,
   getSuggestedResearchCostCapUsd,
   hasNativeResearchSearch,
   isCustomResearchModel,
+  isHostedResearchSearch,
   resolveResearchSearchProvider,
   resolveResearchSettings,
 } from '#shared/utils/research-custom'
@@ -77,12 +79,41 @@ describe('resolveResearchSearchProvider', () => {
 describe('hasNativeResearchSearch', () => {
   const claude = getModel('claude-haiku-5-5').model!
 
-  it('needs a direct Claude model that can search', () => {
+  it('needs a direct model that can search', () => {
     expect(hasNativeResearchSearch(claude, 'anthropic')).toBe(true)
     expect(hasNativeResearchSearch({ ...claude, tools: [] }, 'anthropic'))
       .toBe(false)
     expect(hasNativeResearchSearch(claude, null)).toBe(false)
-    expect(hasNativeResearchSearch(claude, 'openai')).toBe(false)
+    expect(hasNativeResearchSearch(claude, 'openrouter')).toBe(false)
+  })
+
+  it.each(providers.map(provider => [provider.id, provider] as const))(
+    'covers every current %s model that searches in the chat',
+    (providerId, provider) => {
+      const missing = provider.models.filter((model) => {
+        return isCustomResearchModel(model)
+          && model.tools.includes('web_search')
+          && !hasNativeResearchSearch(model, providerId)
+      })
+
+      expect(missing.map(model => model.id))
+        .toEqual(providerId === 'qwen' ? ['qwen3.6-27b'] : [])
+    },
+  )
+
+  it('knows only Qwen models of the catalog', () => {
+    const qwen = providers.find(provider => provider.id === 'qwen')!
+    const known = new Set(qwen.models.map(model => model.id))
+
+    expect([...QWEN_RESPONSES_SEARCH_MODEL_IDS].filter((modelId) => {
+      return !known.has(modelId)
+    })).toEqual([])
+  })
+
+  it('tells a search inside the answer from a separate one', () => {
+    expect(isHostedResearchSearch('native', 'openai')).toBe(true)
+    expect(isHostedResearchSearch('native', 'deepseek')).toBe(false)
+    expect(isHostedResearchSearch('exa', 'openai')).toBe(false)
   })
 
   it('is the last choice, after the keys of the user', () => {

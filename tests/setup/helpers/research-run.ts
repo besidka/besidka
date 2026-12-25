@@ -270,6 +270,7 @@ export function createFakeSearchClient(
 
   return {
     provider,
+    maxParallelRequests: 4,
     queries,
     pages,
     getMaxParallel: () => maxParallel,

@@ -3,6 +3,7 @@ import {
   hasNativeResearchSearch,
   isCustomResearchGatewayModel,
   isCustomResearchModel,
+  isHostedResearchSearch,
   RESEARCH_KEY_SEARCH_PROVIDERS,
 } from '#shared/utils/research-custom'
 
@@ -56,6 +57,14 @@ export function useComposerDeepResearch() {
     return !!model && hasNativeResearchSearch(model, provider?.id)
   })
 
+  /** Its searches run inside the answers, so nothing can stop them. */
+  const isNativeSearchHosted = computed<boolean>(() => {
+    const { modelId } = selection.value
+
+    return hasNativeSearch.value
+      && isHostedResearchSearch('native', getModel(modelId).provider?.id)
+  })
+
   const hasSearch = computed<boolean>(() => {
     return hasNativeSearch.value
       || RESEARCH_KEY_SEARCH_PROVIDERS.some(hasKeyForProvider)
@@ -69,7 +78,7 @@ export function useComposerDeepResearch() {
 
     return hasSearch.value
       ? ''
-      : 'Needs an Exa or Brave Search key, or Claude on an Anthropic key'
+      : 'This model needs an Exa or Brave Search key'
   })
 
   const isOn = computed<boolean>(() => {
@@ -95,6 +104,7 @@ export function useComposerDeepResearch() {
   return {
     isOffered,
     hasNativeSearch,
+    isNativeSearchHosted,
     hasSearch,
     blockedReason,
     isOn,

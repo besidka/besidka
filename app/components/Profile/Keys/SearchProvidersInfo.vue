@@ -56,7 +56,8 @@
         List prices as of December 2026 and may change. Besidka
         estimates Gemini search at list price from the first query, which
         has matched real Google invoices more closely than the documented
-        allowance. DeepSeek charges only for searches that return results.
+        allowance. DeepSeek and Kimi charge only for searches that return
+        results.
       </p>
     </div>
   </div>
@@ -87,6 +88,9 @@ const {
   deepseekSearchCostPerThousandRequestsUsd,
   googleSearchCostPerThousandQueriesUsd,
   googleSearchCostPerThousandGroundedPromptsUsd,
+  xaiWebSearchCostPerThousandCallsUsd,
+  moonshotSearchCostPerThousandRequestsUsd,
+  qwenWebSearchCostPerThousandCallsUsd,
 } = useRuntimeConfig().public
 
 const geminiFreeAllowanceCopy = {
@@ -150,6 +154,21 @@ const builtInPricingRows: SearchPricingRow[] = [
     price: formatRatePerThousandUsd(
       deepseekSearchCostPerThousandRequestsUsd,
     ),
+    freeAllowance: '—',
+  },
+  {
+    name: 'xAI built-in',
+    price: formatRatePerThousandUsd(xaiWebSearchCostPerThousandCallsUsd),
+    freeAllowance: '—',
+  },
+  {
+    name: 'Kimi built-in (deep research)',
+    price: formatRatePerThousandUsd(moonshotSearchCostPerThousandRequestsUsd),
+    freeAllowance: '—',
+  },
+  {
+    name: 'Qwen built-in',
+    price: formatRatePerThousandUsd(qwenWebSearchCostPerThousandCallsUsd),
     freeAllowance: '—',
   },
 ]

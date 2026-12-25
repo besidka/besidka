@@ -104,6 +104,16 @@
 		// https://api-docs.deepseek.com/quick_start/pricing (accessed 2026-10-17),
 		// documentation-only, NOT invoice-verified. See docs/providers/deepseek.md.
 		"NUXT_PUBLIC_DEEPSEEK_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "0.75",
+		// The web search of xAI, Moonshot AI and Alibaba (Qwen), used only by
+		// custom deep research. xAI: $5 / 1,000 calls, also for a page that Grok
+		// opens (docs.x.ai/developers/pricing). Moonshot AI: Web Search Pro,
+		// $3 / 1,000 calls with results (platform.kimi.ai/docs/pricing/websearch).
+		// Qwen: $10 / 1,000 calls in the Singapore region
+		// (alibabacloud.com/help/en/model-studio/web-search). Public rates as of
+		// 2026-12-25, documentation-only, NOT invoice-verified.
+		"NUXT_PUBLIC_XAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "5",
+		"NUXT_PUBLIC_MOONSHOT_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "3",
+		"NUXT_PUBLIC_QWEN_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "10",
 		"NUXT_PUBLIC_OPENAI_CODE_INTERPRETER_COST_PER_SESSION_USD": "0.03",
 		"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_COST_PER_HOUR_USD": "0.05",
 		"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_FREE_HOURS_PER_MONTH": "1550"
@@ -331,6 +341,9 @@
 				// https://api-docs.deepseek.com/quick_start/pricing (accessed 2026-10-17),
 				// documentation-only, NOT invoice-verified. See docs/providers/deepseek.md.
 				"NUXT_PUBLIC_DEEPSEEK_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "0.75",
+				"NUXT_PUBLIC_XAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "5",
+				"NUXT_PUBLIC_MOONSHOT_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "3",
+				"NUXT_PUBLIC_QWEN_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "10",
 				"NUXT_PUBLIC_OPENAI_CODE_INTERPRETER_COST_PER_SESSION_USD": "0.03",
 				"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_COST_PER_HOUR_USD": "0.05",
 				"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_FREE_HOURS_PER_MONTH": "1550"
@@ -479,6 +492,9 @@
 					"NUXT_PUBLIC_EXA_DEEP_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "12",
 					"NUXT_PUBLIC_EXA_CONTENTS_COST_PER_THOUSAND_PAGES_USD": "1",
 					"NUXT_PUBLIC_DEEPSEEK_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "0.75",
+					"NUXT_PUBLIC_XAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "5",
+					"NUXT_PUBLIC_MOONSHOT_SEARCH_COST_PER_THOUSAND_REQUESTS_USD": "3",
+					"NUXT_PUBLIC_QWEN_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD": "10",
 					"NUXT_PUBLIC_OPENAI_CODE_INTERPRETER_COST_PER_SESSION_USD": "0.03",
 					"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_COST_PER_HOUR_USD": "0.05",
 					"NUXT_PUBLIC_ANTHROPIC_CODE_EXECUTION_FREE_HOURS_PER_MONTH": "1550",

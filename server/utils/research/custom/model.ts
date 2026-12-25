@@ -8,6 +8,7 @@ import type {
 import type { MemoryModelLogger } from '~~/server/utils/memory/resolve-model'
 import { getModel } from '#shared/utils/model'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
+import { useQwenResponses } from '~~/server/utils/providers/qwen'
 import {
   findGatewayCatalogModel,
   getCachedGatewayCatalog,
@@ -46,6 +47,26 @@ async function resolveOutputLimit(
   } catch {
     return FALLBACK_OUTPUT_LIMIT
   }
+}
+
+/**
+ * The model that searches, when the provider can search only through another
+ * API than the one of the chat. `null` for every other provider.
+ */
+export async function resolveNativeResearchModel(
+  selection: CustomResearchSelection,
+  userId: number,
+): Promise<ResearchModel | null> {
+  if (selection.providerId !== 'qwen') {
+    return null
+  }
+
+  const [{ instance, providerOptions }, outputLimit] = await Promise.all([
+    useQwenResponses(userId, selection.modelId),
+    resolveOutputLimit(selection),
+  ])
+
+  return { model: instance, reasoning: undefined, providerOptions, outputLimit }
 }
 
 /**

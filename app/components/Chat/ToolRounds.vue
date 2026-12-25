@@ -1,7 +1,11 @@
 <template>
   <div
     v-if="view"
-    class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-base-content/70"
+    class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-base-content/70"
+    :class="{
+      '[--block-trim-bottom:0.375rem] [--block-trim-top:0.375rem]':
+        view.kind === 'running',
+    }"
     role="status"
     aria-live="polite"
     data-testid="chat-tool-rounds"
@@ -24,7 +28,7 @@
       </span>
       <button
         type="button"
-        class="btn btn-sm btn-soft"
+        class="btn btn-sm btn-soft hitslop"
         data-testid="chat-tool-rounds-continue"
         @click="controller?.continueRound()"
       >
@@ -37,7 +41,7 @@
       </span>
       <button
         type="button"
-        class="btn btn-sm btn-soft"
+        class="btn btn-sm btn-soft hitslop"
         data-testid="chat-tool-rounds-continue-new"
         @click="controller?.continueAsNewMessage()"
       >

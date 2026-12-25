@@ -36,8 +36,9 @@ export const typesafeRoleCopies: TypesafeRoleCopy[] = [
   {
     id: 'injectionScreening',
     title: 'Prompt-injection screening',
-    description: 'Checks project files, notes and Brave/Exa results for '
-      + 'hidden instructions aimed at the AI. Sends that text. Flagged files '
+    description: 'Checks project files, notes and results from Brave, Exa '
+      + 'and, in deep research, DeepSeek and Kimi for hidden instructions '
+      + 'aimed at the AI. Sends that text. Flagged files '
       + 'wait for your review; results from your model\'s own web search '
       + 'can\'t be checked.',
   },

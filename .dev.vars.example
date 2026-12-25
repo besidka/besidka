@@ -122,6 +122,12 @@ NUXT_PUBLIC_OPENAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD=
 # results). The real public rate is committed in wrangler.jsonc.
 NUXT_PUBLIC_DEEPSEEK_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=
 
+# Web search cost of xAI, Moonshot AI and Qwen in custom deep research. The
+# real public rates are committed in wrangler.jsonc.
+NUXT_PUBLIC_XAI_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD=
+NUXT_PUBLIC_MOONSHOT_SEARCH_COST_PER_THOUSAND_REQUESTS_USD=
+NUXT_PUBLIC_QWEN_WEB_SEARCH_COST_PER_THOUSAND_CALLS_USD=
+
 # Provider code execution rates shown in the "Run code" note and used for the
 # cost estimate. The real public rates are committed in wrangler.jsonc.
 NUXT_PUBLIC_OPENAI_CODE_INTERPRETER_COST_PER_SESSION_USD=

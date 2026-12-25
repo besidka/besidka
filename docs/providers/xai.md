@@ -218,3 +218,11 @@ key is available in this environment:
 See [`general.md`](./general.md#known-gaps-requiring-live-verification) for
 the cross-provider live-streamed-completion verification item that also
 covers xAI's models.
+
+## Deep research search (BES-725)
+
+Custom deep research lets Grok search inside its answer with
+`xai.tools.webSearch()` and limits it with `maxTurns`. One turn can hold several
+searches, and xAI bills each search and each opened page, so the cost limit of a
+run is approximate. See [`../custom-research.md`](../custom-research.md), "The
+search of the model".

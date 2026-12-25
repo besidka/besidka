@@ -159,6 +159,10 @@ Add an entry here in the same change that adds a document.
   smaller than the default: the `hitslop` utility, `pointer-coarse:min-h-12`
   for stacked rows, no overlapping slop, and the baseline guard
   `scripts/small-button-hitslop.mjs` with its spec
+- `docs/ui/bubble-spacing.md` - The owner rule for the space inside every chat
+  bubble: 16 px to each edge and 24 px between any two blocks, set by the bubble
+  (`bubble-blocks`) and not by the blocks, how a block names its empty line or
+  row height, tap rows (`chat-row`), and the spec that measures combinations
 - `docs/ui/remove-vs-delete.md` - The owner rule for the words Remove
   (recoverable) and Delete (irreversible) in labels, tooltips, function and
   tool names, and `UiCountdownButton`, the 5-second countdown confirm button
@@ -250,8 +254,8 @@ Add an entry here in the same change that adds a document.
   user's Brave or Exa key (BES-227): job columns, the step rows that stop
   double spending, limits for 60, 120 and 200 sources, the cost estimate, the
   steps of a run, its cost share for each segment, sources and quotes, export
-  of a report to Word, PDF or an artifact (BES-274), the web search of Claude
-  for users without a search key (BES-714), the log event of each ended run and
+  of a report to Word, PDF or an artifact (BES-274), the web search of the
+  model's own provider for users without a search key (BES-714, BES-725), the log event of each ended run and
   its Axiom dashboard (BES-718)
 - `docs/research-orchestrator.md` - The `besidka-research` Worker (BES-245): a
   Cloudflare Workflow that keeps a custom deep research run going after the

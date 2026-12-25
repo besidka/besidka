@@ -21,10 +21,7 @@ export const DIRECT_MODEL_PROVIDER_ORDER = [
 
 export type DirectModelReasoning = 'low' | 'medium' | 'high' | undefined
 
-export type DirectModelProviderOptions = Record<
-  string,
-  SharedV2ProviderOptions
->
+export type DirectModelProviderOptions = SharedV2ProviderOptions
 
 export interface DirectModelInstance {
   model: LanguageModel

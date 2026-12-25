@@ -9,7 +9,10 @@ import {
 } from '~~/server/utils/research/custom/estimate'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
-  createNativeResearchRecorder,
+  RESEARCH_RATE_LIMIT_WAIT_MS,
+} from '~~/server/utils/research/custom/rate-limit'
+import type { ResearchModel } from '~~/server/utils/research/custom/model'
+import {
   NATIVE_RESEARCH_MAX_SEARCHES,
   type ResearchNativeSearch,
 } from '~~/server/utils/research/custom/native-search'
@@ -27,8 +30,15 @@ const SEARCH_DISABLED = /web search[\w ]{0,20} not enabled/i
 const ANSWER_OUTPUT_TOKENS = 12_000
 
 /** An administrator of the Anthropic account can turn its web search off. */
-function toSearchError(error: unknown): unknown {
-  if (!(error instanceof Error) || !SEARCH_DISABLED.test(error.message)) {
+function toSearchError(
+  error: unknown,
+  { providerId }: ResearchNativeSearch,
+): unknown {
+  if (
+    providerId !== 'anthropic'
+    || !(error instanceof Error)
+    || !SEARCH_DISABLED.test(error.message)
+  ) {
     return error
   }
 
@@ -52,6 +62,20 @@ function createNoMoneyError(): Error {
   })
 }
 
+/** Adds the search options without losing the ones that the model has. */
+function withSearchOptions(
+  model: ResearchModel,
+  options: ResearchModel['providerOptions'],
+): ResearchModel {
+  const providerOptions = { ...model.providerOptions }
+
+  for (const [name, values] of Object.entries(options)) {
+    providerOptions[name] = { ...providerOptions[name], ...values }
+  }
+
+  return { ...model, providerOptions }
+}
+
 /**
  * Researches one part with the web search of the model's own provider. The
  * whole part is one request, so Besidka cannot stop it between two searches:
@@ -64,7 +88,8 @@ export async function researchSegmentNatively(
   input: Omit<ResearchSegmentInput, 'client'>,
   search: ResearchNativeSearch,
 ): Promise<ResearchNotes> {
-  const { allowance, brief, costShareUsd, model, part, signal, tracker } = input
+  const { allowance, brief, costShareUsd, part, signal, tracker } = input
+  const model = search.model ?? input.model
   const prompt = buildSegmentPrompt(input)
   let hasSearched = false
   let lastError: unknown
@@ -83,7 +108,7 @@ export async function researchSegmentNatively(
       shareUsd: costShareUsd === null
         ? null
         : costShareUsd - tracker.getKnownCostUsd(),
-      perSearchUsd: search.perSearchUsd,
+      price: search.price,
       pricePerMillion: search.pricePerMillion,
       briefTokens: estimateMemoryTokens(brief, search.tokenFamily),
       limit: Math.min(searchesLeft, NATIVE_RESEARCH_MAX_SEARCHES),
@@ -95,22 +120,25 @@ export async function researchSegmentNatively(
       break
     }
 
-    const recorder = createNativeResearchRecorder({
+    const recorder = search.createRecorder({
       tracker,
-      perSearchUsd: search.perSearchUsd,
+      price: search.price,
       sourceLimit: allowance.sources,
     })
+    const request = search.createRequest(maxSearches)
     const answer = await generateResearchText({
-      model,
+      maxRateLimitWaitMs: RESEARCH_RATE_LIMIT_WAIT_MS,
+      model: withSearchOptions(model, request.providerOptions),
       tracker,
       signal,
       instructions: buildNativeSegmentInstructions({
         searchCalls: maxSearches,
+        citesWithLinks: search.citesWithLinks,
         now: input.now,
       }),
       prompt: attempt === 1 ? prompt : `${prompt}\n\n${NATIVE_SEARCH_REMINDER}`,
       maxOutputTokens: ANSWER_OUTPUT_TOKENS,
-      tools: search.createTools(maxSearches),
+      tools: request.tools,
       onPart: recorder.onPart,
     })
     const notes = recorder.getNotes()
@@ -129,7 +157,7 @@ export async function researchSegmentNatively(
     }
   }
 
-  throw toSearchError(lastError) ?? createError({
+  throw toSearchError(lastError, search) ?? createError({
     message: hasSearched
       ? 'The model gave no sources for this part.'
       : 'The model did not search the web for this part.',

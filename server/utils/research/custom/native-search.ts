@@ -1,231 +1,160 @@
-import type { TextStreamPart, ToolSet } from 'ai'
+import type { ToolSet } from 'ai'
 import { anthropic } from '@ai-sdk/anthropic'
-import { z } from 'zod'
+import { google } from '@ai-sdk/google'
+import { openai } from '@ai-sdk/openai'
+import { xai } from '@ai-sdk/xai'
+import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
 import type { ResearchPricePerMillion } from '#shared/types/research-custom.d'
+import type { SupportedProviderId } from '#shared/types/providers.d'
+import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import type {
-  ResearchEvidenceSource,
-} from '~~/server/utils/research/custom/types.d'
-import type { WebSearchCostConfig } from '~~/server/utils/ai/web-search-cost'
-import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
-import { resolveWebSearchRates } from '~~/server/utils/ai/web-search-cost'
-import { toResearchSourceKey } from '~~/server/utils/research/custom/urls'
+  NativeResearchRecorder,
+  NativeResearchRecorderInput,
+} from '~~/server/utils/research/custom/native-book'
+import type {
+  NativeSearchPrice,
+} from '~~/server/utils/research/custom/native-price'
+import {
+  createCitationRecorder,
+} from '~~/server/utils/research/custom/native-citations'
+import {
+  createGroundingRecorder,
+} from '~~/server/utils/research/custom/native-grounding'
+import {
+  createLinkRecorder,
+} from '~~/server/utils/research/custom/native-links'
 
 export const NATIVE_RESEARCH_SEARCH_TOOL = 'web_search'
 
 /**
- * The provider pauses an answer after about ten rounds of searches, so one
+ * Anthropic pauses an answer after about ten rounds of searches, so one
  * request never asks for more than this.
  */
 export const NATIVE_RESEARCH_MAX_SEARCHES = 8
 
+export type HostedSearchProviderId = Extract<
+  SupportedProviderId,
+  'anthropic' | 'google' | 'openai' | 'qwen' | 'xai'
+>
+
+/** What one provider needs to search inside an answer. */
+interface HostedSearchAdapter {
+  createTool: (maxSearches: number) => ToolSet[string]
+  /** The limit of searches for a provider that takes it outside the tool. */
+  getOptions?: (maxSearches: number) => ResearchModel['providerOptions']
+  createRecorder: (input: NativeResearchRecorderInput) => NativeResearchRecorder
+  /** The model has to write links itself, or the answer has no sources. */
+  citesWithLinks: boolean
+}
+
+export interface ResearchNativeRequest {
+  tools: ToolSet
+  providerOptions: ResearchModel['providerOptions']
+}
+
 /** The web search that the provider of the model runs inside one request. */
 export interface ResearchNativeSearch {
   provider: 'native'
-  createTools: (maxSearches: number) => ToolSet
-  /** `null` when the price of a search is unknown. */
-  perSearchUsd: number | null
+  providerId: HostedSearchProviderId
+  /** Replaces the model of the run when its search needs another API. */
+  model: ResearchModel | null
+  createRequest: (maxSearches: number) => ResearchNativeRequest
+  createRecorder: HostedSearchAdapter['createRecorder']
+  citesWithLinks: boolean
+  price: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   tokenFamily: KnowledgeTokenFamily
 }
 
-export function resolveNativeResearchSearchUsd(
-  config: WebSearchCostConfig,
-): number | null {
-  return resolveWebSearchRates(config).anthropicPerSearchUsd ?? null
+/**
+ * Google and Alibaba take no limit of searches, so for them only the
+ * instructions name it. OpenAI also counts the pages that the model opens,
+ * and xAI counts rounds, which can hold several searches.
+ */
+const HOSTED_SEARCH_ADAPTERS: Record<
+  HostedSearchProviderId,
+  HostedSearchAdapter
+> = {
+  anthropic: {
+    createTool: (maxSearches) => {
+      return anthropic.tools.webSearch_20250305({ maxUses: maxSearches })
+    },
+    createRecorder: createCitationRecorder,
+    citesWithLinks: false,
+  },
+  google: {
+    createTool: () => google.tools.googleSearch({}),
+    createRecorder: createGroundingRecorder,
+    citesWithLinks: false,
+  },
+  openai: {
+    createTool: () => openai.tools.webSearch({}),
+    getOptions: maxSearches => ({ openai: { maxToolCalls: maxSearches } }),
+    createRecorder: (input) => {
+      return createLinkRecorder({ ...input, isPageReadPaid: false })
+    },
+    citesWithLinks: true,
+  },
+  xai: {
+    createTool: () => xai.tools.webSearch({}),
+    getOptions: maxSearches => ({ xai: { maxTurns: maxSearches } }),
+    createRecorder: (input) => {
+      return createLinkRecorder({ ...input, isPageReadPaid: true })
+    },
+    citesWithLinks: true,
+  },
+  qwen: {
+    createTool: () => openai.tools.webSearch({}),
+    createRecorder: (input) => {
+      return createLinkRecorder({ ...input, isPageReadPaid: false })
+    },
+    citesWithLinks: true,
+  },
 }
 
 export function createNativeResearchSearch(
   input: Pick<
     ResearchNativeSearch,
-    'perSearchUsd' | 'pricePerMillion' | 'tokenFamily'
-  >,
+    'price' | 'pricePerMillion' | 'tokenFamily'
+  > & {
+    providerId: SupportedProviderId | null
+    model?: ResearchModel | null
+  },
 ): ResearchNativeSearch {
+  const { model = null, providerId, ...rest } = input
+
+  if (!isHostedSearchProvider(providerId)) {
+    throw createError({
+      message: 'This model cannot search the web itself.',
+      status: 400,
+      why: 'Its provider has no search that a research can use.',
+      fix: 'Pick another model, or add an Exa or Brave Search key.',
+    })
+  }
+
+  const adapter = HOSTED_SEARCH_ADAPTERS[providerId]
+
   return {
-    ...input,
+    ...rest,
     provider: 'native',
-    createTools: (maxSearches) => {
+    providerId,
+    model,
+    createRequest: (maxSearches) => {
       return {
-        [NATIVE_RESEARCH_SEARCH_TOOL]: anthropic.tools.webSearch_20250305({
-          maxUses: maxSearches,
-        }),
+        tools: {
+          [NATIVE_RESEARCH_SEARCH_TOOL]: adapter.createTool(maxSearches),
+        },
+        providerOptions: adapter.getOptions?.(maxSearches) ?? {},
       }
     },
+    createRecorder: adapter.createRecorder,
+    citesWithLinks: adapter.citesWithLinks,
   }
 }
 
-const resultsSchema = z.array(z.object({
-  url: z.string(),
-  title: z.string().nullish(),
-  pageAge: z.string().nullish(),
-}))
-
-const querySchema = z.object({ query: z.string() })
-
-const citationsSchema = z.object({
-  anthropic: z.object({
-    citations: z.array(z.object({ url: z.string() }).loose()),
-  }),
-})
-
-/** A mark that the model wrote itself points at nothing. */
-const WRITTEN_MARK = /[ \t]{0,9}\[\s*S\d+(?:\s*[-–,;]\s*S?\d+)*\s*\]/gi
-
-const FULL_DATE = /^(?:\d{4}-\d{2}-\d{2}|[A-Z][a-z]+ \d{1,2}, \d{4})/
-
-interface NoteBlock {
-  text: string
-  sourceKeys: string[]
-}
-
-export interface NativeResearchNotes {
-  notes: string
-  sources: ResearchEvidenceSource[]
-}
-
-export interface NativeResearchRecorder {
-  onPart: (part: TextStreamPart<ToolSet>) => Promise<void>
-  hasSearched: () => boolean
-  /** `null` until the answer cites at least one page of its own searches. */
-  getNotes: () => NativeResearchNotes | null
-}
-
-/** The provider also says "3 days ago", which is no date for the report. */
-function toPublishedDate(pageAge: string | null | undefined) {
-  const date = FULL_DATE.exec(pageAge ?? '')?.[0]
-  const time = date ? Date.parse(`${date} UTC`) : Number.NaN
-
-  return Number.isNaN(time)
-    ? undefined
-    : new Date(time).toISOString().slice(0, 10)
-}
-
-function readCitedKeys(providerMetadata: unknown): string[] {
-  const parsed = citationsSchema.safeParse(providerMetadata)
-
-  if (!parsed.success) {
-    return []
-  }
-
-  return parsed.data.anthropic.citations.flatMap(({ url }) => {
-    return toResearchSourceKey(url) ?? []
-  })
-}
-
-/**
- * Turns one answer with the provider's own search into notes. The marks come
- * from the citations that the provider attached to the text, never from what
- * the model wrote, and only a page that a search of this answer returned can
- * be a source. A block that broke off has no citations yet, so it is left
- * out. The pages that the text cites come first in the list, so the limit
- * never drops them.
- */
-export function createNativeResearchRecorder(input: {
-  tracker: ResearchTracker
-  perSearchUsd: number | null
-  sourceLimit: number
-}): NativeResearchRecorder {
-  const { perSearchUsd, sourceLimit, tracker } = input
-  const pages = new Map<string, Omit<ResearchEvidenceSource, 'id'>>()
-  const queries = new Map<string, string>()
-  const openTexts = new Map<string, string>()
-  let stretch: NoteBlock[] = []
-  let finished: NoteBlock[] = []
-  let hasSearched = false
-
-  function addPages(output: unknown): void {
-    const parsed = resultsSchema.safeParse(output)
-
-    for (const page of parsed.success ? parsed.data : []) {
-      const key = toResearchSourceKey(page.url)
-
-      if (!key || pages.has(key)) {
-        continue
-      }
-
-      const publishedDate = toPublishedDate(page.pageAge)
-
-      pages.set(key, {
-        url: page.url,
-        title: page.title ?? '',
-        ...(publishedDate ? { publishedDate } : {}),
-      })
-    }
-  }
-
-  /** Text without a citation before a search only announces the search. */
-  function closeStretch(): void {
-    if (stretch.some(block => block.sourceKeys.length > 0)) {
-      finished = [...finished, ...stretch, { text: '\n\n', sourceKeys: [] }]
-    }
-
-    stretch = []
-  }
-
-  function getSourceIds(): Map<string, string> {
-    const cited = [...finished, ...stretch].flatMap(block => block.sourceKeys)
-    const keys = [...new Set([
-      ...cited.filter(key => pages.has(key)),
-      ...pages.keys(),
-    ])].slice(0, sourceLimit)
-
-    return new Map(keys.map((key, index) => [key, `S${index + 1}`]))
-  }
-
-  return {
-    onPart: async (part) => {
-      if (part.type === 'tool-call') {
-        const query = querySchema.safeParse(part.input)
-
-        closeStretch()
-        queries.set(part.toolCallId, query.success ? query.data.query : '')
-      } else if (part.type === 'tool-result') {
-        hasSearched = true
-        addPages(part.output)
-        tracker.recordSearch(queries.get(part.toolCallId) ?? '', perSearchUsd)
-        tracker.setSources(Math.min(pages.size, sourceLimit))
-        await tracker.save()
-      } else if (part.type === 'text-start') {
-        openTexts.set(part.id, '')
-      } else if (part.type === 'text-delta') {
-        openTexts.set(part.id, (openTexts.get(part.id) ?? '') + part.text)
-      } else if (part.type === 'text-end') {
-        stretch.push({
-          text: openTexts.get(part.id) ?? '',
-          sourceKeys: readCitedKeys(part.providerMetadata),
-        })
-      }
-    },
-    hasSearched: () => hasSearched,
-    getNotes: () => {
-      const ids = getSourceIds()
-      let hasMark = false
-
-      const notes = [...finished, ...stretch].map((block) => {
-        const text = block.text.replace(WRITTEN_MARK, '')
-        const marks = [...new Set(block.sourceKeys)].flatMap((key) => {
-          return ids.get(key) ?? []
-        })
-
-        if (marks.length === 0) {
-          return text
-        }
-
-        hasMark = true
-
-        const end = text.trimEnd()
-
-        return `${end} [${marks.join(', ')}]${text.slice(end.length)}`
-      }).join('').trim()
-
-      if (!hasMark) {
-        return null
-      }
-
-      return {
-        notes,
-        sources: [...ids].map(([key, id]) => ({ id, ...pages.get(key)! })),
-      }
-    },
-  }
+function isHostedSearchProvider(
+  providerId: SupportedProviderId | null,
+): providerId is HostedSearchProviderId {
+  return providerId !== null && providerId in HOSTED_SEARCH_ADAPTERS
 }

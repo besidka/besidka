@@ -24,7 +24,7 @@
             />
           </div>
         </div>
-        <UiBubble class="chat-bubble py-3.5 shadow-none w-full">
+        <UiBubble class="chat-bubble py-3.5! shadow-none w-full">
           <div
             v-if="waitingSeconds !== null"
             class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"

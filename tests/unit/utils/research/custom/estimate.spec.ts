@@ -27,7 +27,8 @@ function createInput(
     searchProvider,
     rates,
     pageReadUsd: 0.001,
-    nativeSearchUsd: 0.01,
+    isHostedSearch: searchProvider === 'native',
+    nativeSearchPrice: { usd: 0.01, unit: 'search' },
     pricePerMillion: { input: 0.3, output: 1.2 },
     brief: 'Compare heat pumps for old houses.',
     tokenFamily: 'default',
@@ -58,12 +59,30 @@ describe('estimateResearchCost', () => {
     }))
     const withoutPrice = estimateResearchCost(createInput('max', {
       searchProvider: 'native',
-      nativeSearchUsd: null,
+      nativeSearchPrice: { usd: null, unit: 'search' },
     }))
 
     expect(estimate.searchUsd).toBeCloseTo(40 * 0.01)
     expect(estimate.lowUsd!).toBeLessThan(estimate.highUsd!)
     expect(withoutPrice.highUsd).toBeNull()
+  })
+
+  it('prices an answer of Gemini 2.5 once, however often it searches', () => {
+    const estimate = estimateResearchCost(createInput('quick', {
+      searchProvider: 'native',
+      nativeSearchPrice: { usd: 0.035, unit: 'answer' },
+    }))
+
+    expect(estimate.searchUsd).toBeCloseTo(4 * 0.035)
+  })
+
+  it('counts a search that Besidka runs like one with a key', () => {
+    const input = createInput('standard', { searchProvider: 'native' })
+    const hosted = estimateResearchCost(input)
+    const separate = estimateResearchCost({ ...input, isHostedSearch: false })
+
+    expect(separate.searchUsd).toBe(hosted.searchUsd)
+    expect(separate.inputTokens.high).not.toBe(hosted.inputTokens.high)
   })
 
   it('uses the price of the chosen Exa level', () => {
@@ -135,7 +154,7 @@ describe('estimateResearchCost', () => {
 
 describe('getAffordableNativeSearches', () => {
   const input = {
-    perSearchUsd: 0.01,
+    price: { usd: 0.01, unit: 'search' as const },
     pricePerMillion: { input: 1, output: 5 },
     briefTokens: 10,
     limit: 6,

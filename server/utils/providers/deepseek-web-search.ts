@@ -33,6 +33,17 @@ const DEEPSEEK_WEB_SEARCH_SITE_NAME_MAX_LENGTH = 100
 const DEEPSEEK_WEB_SEARCH_URL_MAX_LENGTH = 2048
 const DEEPSEEK_WEB_SEARCH_LOGGED_ERROR_MAX_LENGTH = 120
 
+export interface DeepSeekSearchSize {
+  resultCount: number
+  /** Above 0 each result also carries that much text of its page. */
+  contentCharacters: number
+}
+
+const DEEPSEEK_CHAT_SEARCH_SIZE: DeepSeekSearchSize = {
+  resultCount: DEEPSEEK_WEB_SEARCH_RESULT_COUNT,
+  contentCharacters: 0,
+}
+
 interface DeepSeekSearchApiResponse {
   results?: unknown
 }
@@ -42,6 +53,7 @@ export interface DeepSeekWebSearchResult {
   url: string
   snippet: string
   summary: string
+  content?: string
   siteName?: string
   date?: string
 }
@@ -75,9 +87,10 @@ function readHttpUrl(value: unknown): string | undefined {
 
 function readRawResults(
   response: DeepSeekSearchApiResponse,
+  resultCount: number,
 ): unknown[] {
   return Array.isArray(response.results)
-    ? response.results.slice(0, DEEPSEEK_WEB_SEARCH_RESULT_COUNT)
+    ? response.results.slice(0, resultCount)
     : []
 }
 
@@ -89,6 +102,7 @@ function readRawResults(
  */
 function normalizeDeepSeekResults(
   rawResults: unknown[],
+  contentCharacters: number,
 ): DeepSeekWebSearchResult[] {
   const results: DeepSeekWebSearchResult[] = []
 
@@ -107,6 +121,7 @@ function normalizeDeepSeekResults(
       rawResult.site_name,
       DEEPSEEK_WEB_SEARCH_SITE_NAME_MAX_LENGTH,
     )
+    const content = readBoundedText(rawResult.content, contentCharacters)
 
     results.push({
       title: readBoundedText(
@@ -122,6 +137,7 @@ function normalizeDeepSeekResults(
         rawResult.summary,
         DEEPSEEK_WEB_SEARCH_SUMMARY_MAX_LENGTH,
       ),
+      ...(content ? { content } : {}),
       ...(siteName ? { siteName } : {}),
       ...(isIsoDateString(rawResult.date) ? { date: rawResult.date } : {}),
     })
@@ -150,22 +166,23 @@ async function discardResponseBody(
 
 /**
  * Calls DeepSeek's standalone Search API with the user's own DeepSeek key.
- * The request is a fixed shape apart from the model-written query:
- * `count=8` results and `need_content=false`, so the model reads each
- * result's `summary` instead of full page content that would be resent on
- * every later loop step. DeepSeek bills only a request that returns HTTP 200
- * with a non-empty `results` array, so `billable` mirrors exactly that
- * condition and is what the cost accounting counts; an empty result set and
- * every thrown failure stay unbilled. `billable` is derived from the raw
- * response, before unusable results are dropped, because that is what
- * DeepSeek bills on.
+ * A chat sends a fixed shape apart from the model-written query: `count=8`
+ * results and `need_content=false`, so the model reads each result's
+ * `summary` instead of full page content that would be resent on every later
+ * loop step. Custom research passes its own `size`. DeepSeek bills only a
+ * request that returns HTTP 200 with a non-empty `results` array, so
+ * `billable` mirrors exactly that condition and is what the cost accounting
+ * counts; an empty result set and every thrown failure stay unbilled.
+ * `billable` is derived from the raw response, before unusable results are
+ * dropped, because that is what DeepSeek bills on.
  * @see https://api-docs.deepseek.com/quick_start/pricing
  */
-async function executeDeepSeekSearch(
+export async function executeDeepSeekSearch(
   apiKey: string,
   query: string,
   abortSignal: AbortSignal | undefined,
   logger?: LoggerLike,
+  size: DeepSeekSearchSize = DEEPSEEK_CHAT_SEARCH_SIZE,
 ): Promise<DeepSeekWebSearchToolOutput> {
   const timeoutSignal = AbortSignal.timeout(
     DEEPSEEK_WEB_SEARCH_REQUEST_TIMEOUT_MS,
@@ -185,8 +202,8 @@ async function executeDeepSeekSearch(
       },
       body: JSON.stringify({
         query,
-        count: DEEPSEEK_WEB_SEARCH_RESULT_COUNT,
-        need_content: false,
+        count: size.resultCount,
+        need_content: size.contentCharacters > 0,
       }),
       redirect: 'manual',
       signal,
@@ -236,8 +253,11 @@ async function executeDeepSeekSearch(
     })
   }
 
-  const rawResults = readRawResults(body)
-  const results = normalizeDeepSeekResults(rawResults)
+  const rawResults = readRawResults(body, size.resultCount)
+  const results = normalizeDeepSeekResults(
+    rawResults,
+    size.contentCharacters,
+  )
 
   logger?.set({
     attributes: {

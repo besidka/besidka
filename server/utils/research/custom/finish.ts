@@ -16,6 +16,7 @@ import type {
   ResearchReport,
   ResearchStepRow,
 } from '~~/server/utils/research/custom/types.d'
+import { isSearchProvider } from '#shared/utils/search-provider'
 import * as schema from '~~/server/db/schema'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -55,7 +56,7 @@ function toUsageSearchProvider(
     return row.searchProvider ? { searchProvider: row.searchProvider } : {}
   }
 
-  return row.provider === 'anthropic' ? { searchProvider: 'anthropic' } : {}
+  return isSearchProvider(row.provider) ? { searchProvider: row.provider } : {}
 }
 
 /**

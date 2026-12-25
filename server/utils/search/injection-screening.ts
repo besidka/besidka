@@ -10,10 +10,12 @@ import type {
 
 type DbClient = ReturnType<typeof useDb>
 
-export type ExternalSearchScreener = (
-  output: ExternalSearchToolOutput,
+export type ExternalSearchScreener = <
+  Output extends Pick<ExternalSearchToolOutput, 'results' | 'notice'>,
+>(
+  output: Output,
   abortSignal?: AbortSignal,
-) => Promise<ExternalSearchToolOutput>
+) => Promise<Output>
 
 function resultText(result: ExternalSearchResult): string {
   return [result.title, result.snippet].filter(Boolean).join('\n')
@@ -29,7 +31,7 @@ export function formatWithheldNotice(withheldCount: number): string {
 }
 
 /**
- * Screens Brave or Exa results with Jev once they arrive, inside the tool's
+ * Screens search results with Jev once they arrive, inside the tool's
  * `execute`, with the send-path timeout per call. Flagged results are
  * removed from the output and a one-line `notice` says how many were
  * withheld. A result Jev did not answer for (401, 429, timeout, network) is

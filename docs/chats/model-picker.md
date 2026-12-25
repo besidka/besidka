@@ -283,10 +283,11 @@ What keeps it fast now:
   (capability chips, rail, filter and legacy toggles) are in the
   `icon.clientBundle` list in `nuxt.config.ts`, so the list does not fetch
   them from `/api/_nuxt_icon` after it renders. Add a new picker icon there.
-  The provider logos (`simple-icons`, `bxl`) still load in one parallel
-  request each: those sets are not installed locally, and a client bundle
-  entry from a set that is not installed breaks the whole bundle template
-  (`NUXT_B1001`).
+  The logos of the providers with a key guide are in the list too, because
+  the landing footer shows them (BES-735). The other vendor logos
+  (`simple-icons`) still load in one parallel request. A client bundle entry
+  from a set that is not installed breaks the whole bundle template
+  (`NUXT_B1001`), so install its `@iconify-json/<prefix>` package first.
 - **Gateway catalogs stay lazy.** `/api/v1/gateways/<id>/models` (1.4 to 2.1 s,
   200 to 270 KB) is fetched only when the user opens that gateway, and shows
   skeleton rows (`ModelsTrigger/SkeletonRows.vue`) while it loads.

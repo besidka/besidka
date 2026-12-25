@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { GOOGLE_SLIDES_ICON } from '../../../shared/utils/google-brand-icons'
 import { GOOGLE_FILE_KIND_ICONS } from '../../../shared/utils/google-created-file'
+import { isGuideOnlySubjectId } from '../../../shared/utils/key-guide-subjects'
 
 vi.stubGlobal('defineNuxtConfig', <Configuration>(configuration: Configuration) => {
   return configuration
@@ -15,6 +16,7 @@ const GOOGLE_COMPONENTS_DIRECTORY = join(
   process.cwd(),
   'app/components/Profile/Google',
 )
+const KEY_GUIDES_DIRECTORY = join(process.cwd(), 'content/key-guides')
 const ICON_NAME_PATTERN = /(?:icon-name|name)="([a-z0-9-]+:[a-z0-9-]+)"/g
 
 function iconNamesIn(directory: string): Map<string, string[]> {
@@ -37,7 +39,7 @@ function iconNamesIn(directory: string): Map<string, string[]> {
   return found
 }
 
-describe('icons of client-only Google components', () => {
+describe('icons in the client bundle', () => {
   const iconConfiguration = (configuration as {
     icon: {
       clientBundle: { icons: string[], includeCustomCollections?: boolean }
@@ -59,7 +61,7 @@ describe('icons of client-only Google components', () => {
       })
   }
 
-  it('are all in the client bundle, so none waits for the icon route',
+  it('include every icon of a client-only Google component',
     () => {
       const used = iconNamesIn(GOOGLE_COMPONENTS_DIRECTORY)
 
@@ -90,4 +92,37 @@ describe('icons of client-only Google components', () => {
       )
       expect(clientIcons).toContain('lucide:unplug')
     })
+
+  it('include the logo of every provider with a key guide, which the landing '
+    + 'footer shows', () => {
+    const providerIconSource = readFileSync(
+      join(process.cwd(), 'app/components/ProviderIcon.vue'),
+      'utf8',
+    )
+    const providerIds = readdirSync(KEY_GUIDES_DIRECTORY)
+      .map((file) => {
+        const source = readFileSync(join(KEY_GUIDES_DIRECTORY, file), 'utf8')
+
+        return source.match(/^provider: (.+)$/m)?.[1] ?? file
+      })
+      .filter(providerId => !isGuideOnlySubjectId(providerId))
+
+    expect(providerIds.length).toBeGreaterThan(0)
+
+    const missing = providerIds.filter((providerId) => {
+      if (providerIconSource.includes(
+        `resolvedProviderId === '${providerId}'`,
+      )) {
+        return false
+      }
+
+      const iconName = providerIconSource.match(
+        new RegExp(`^  ${providerId}: '(.+)',$`, 'm'),
+      )?.[1]
+
+      return !iconName || !isInClientBundle(iconName)
+    })
+
+    expect(missing).toEqual([])
+  })
 })

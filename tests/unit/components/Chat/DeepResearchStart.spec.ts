@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   isMaxActive: true,
   hasExaKey: true,
   hasNativeSearch: false,
+  isNativeSearchHosted: true,
 }))
 
 const research = shallowRef<ResearchSettings>({
@@ -51,6 +52,7 @@ mockNuxtImport('useSelectedModelInfo', () => () => ({
 }))
 mockNuxtImport('useComposerDeepResearch', () => () => ({
   hasNativeSearch: computed(() => mocks.hasNativeSearch),
+  isNativeSearchHosted: computed(() => mocks.isNativeSearchHosted),
   modelRequest: computed(() => ({
     model: 'deepseek-flash',
     ...(mocks.gateway ? { gateway: mocks.gateway } : {}),
@@ -100,6 +102,7 @@ describe('Chat/DeepResearchStart', () => {
     mocks.isMaxActive = true
     mocks.hasExaKey = true
     mocks.hasNativeSearch = false
+    mocks.isNativeSearchHosted = true
     research.value = { preset: 'standard', searchProvider: null }
   })
 
@@ -250,6 +253,21 @@ describe('Chat/DeepResearchStart', () => {
       .toMatchObject({ searchProvider: 'native' })
   })
 
+  it('keeps the exact limit when Besidka runs each search', async () => {
+    mocks.hasExaKey = false
+    mocks.hasNativeSearch = true
+    mocks.isNativeSearchHosted = false
+    mocks.fetch.mockResolvedValue(createEstimate({
+      searchProvider: 'native',
+      availableSearchProviders: ['native'],
+    }))
+
+    const wrapper = await mountCard()
+
+    expect(wrapper.get('[data-testid="research-start-cap-note"]').text())
+      .not.toContain('approximate')
+  })
+
   it('offers the search of the model next to a saved key', async () => {
     mocks.hasNativeSearch = true
     mocks.fetch.mockResolvedValue(createEstimate({
@@ -268,6 +286,34 @@ describe('Chat/DeepResearchStart', () => {
 
     expect(mocks.fetch.mock.lastCall?.[1].body.searchProvider).toBe('native')
   })
+
+  it.each([
+    { isHosted: true, text: 'only a time limit' },
+    { isHosted: false, text: 'only limits of searches, pages and time' },
+  ])(
+    'promises only what holds without a price (hosted: $isHosted)',
+    async ({ isHosted, text }) => {
+      mocks.hasExaKey = false
+      mocks.hasNativeSearch = true
+      mocks.isNativeSearchHosted = isHosted
+      mocks.fetch.mockResolvedValue(createEstimate({
+        searchProvider: 'native',
+        availableSearchProviders: ['native'],
+        estimate: {
+          lowUsd: null,
+          highUsd: null,
+          searchUsd: null,
+          inputTokens: { low: 1, high: 2 },
+          outputTokens: { low: 1, high: 2 },
+        },
+        suggestedCostCapUsd: null,
+      }))
+
+      const wrapper = await mountCard()
+
+      expect(wrapper.text()).toContain(text)
+    },
+  )
 
   it('starts without a limit when the price is unknown', async () => {
     mocks.fetch.mockResolvedValue(createEstimate({
