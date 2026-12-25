@@ -19,8 +19,15 @@ import type {
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { gfm } from 'micromark-extension-gfm'
-import type { ResearchReportContent } from './report-content'
-import { describeReportOrigin, shortenTitle } from './report-content'
+import type {
+  ResearchReportContent,
+  ResearchReportSource,
+} from './report-content'
+import {
+  describeReportOrigin,
+  shortenTitle,
+  withoutControlCharacters,
+} from './report-content'
 
 export type ResearchDocumentFormat = 'pdf' | 'docx'
 
@@ -28,12 +35,12 @@ type RunStyle = Omit<Run, 'text'>
 
 /** Room for the title, the theme and the note about a cut. */
 const SPEC_RESERVE_CHARACTERS = 2000
+/** Above this the sources would leave too little room for the report. */
+const SOURCES_MAX_CHARACTERS = 80_000
 const CUT_NOTE = 'The report is longer than a document can be, so its end is '
   + 'missing here. Read it in full in the chat.'
 
-/** Every control character except tab and line break. */
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B-\u001F\u007F]/g
+const LINE_BREAK_TAG = /^<br\s*\/?>$/i
 
 function toChunks<Item>(items: readonly Item[], size: number): Item[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => {
@@ -42,7 +49,7 @@ function toChunks<Item>(items: readonly Item[], size: number): Item[][] {
 }
 
 function toRuns(text: string, style: RunStyle = {}): Run[] {
-  const clean = text.replace(CONTROL_CHARACTERS, '')
+  const clean = withoutControlCharacters(text)
   const runs: Run[] = []
 
   for (let start = 0; start < clean.length; start += SPEC_LIMITS.runTextMax) {
@@ -69,7 +76,18 @@ function inlineRuns(
       case 'text':
         return toRuns(node.value, style)
       case 'html':
-        return toRuns(node.value, style)
+        return toRuns(
+          LINE_BREAK_TAG.test(node.value) ? '\n' : node.value,
+          style,
+        )
+      case 'delete':
+        return [
+          ...toRuns('~~', style),
+          ...inlineRuns(node.children, style),
+          ...toRuns('~~', style),
+        ]
+      case 'footnoteReference':
+        return toRuns(`[^${node.label ?? node.identifier}]`, style)
       case 'inlineCode':
         return toRuns(node.value, { ...style, code: true })
       case 'strong':
@@ -100,8 +118,11 @@ function inlineRuns(
 function flattenBlocks(nodes: readonly RootContent[]): Run[] {
   const lines = nodes.flatMap((node): Run[][] => {
     if (node.type === 'list') {
-      return node.children.map((item) => {
-        return [...toRuns('• '), ...flattenBlocks(item.children)]
+      return node.children.map((item, index) => {
+        return [
+          ...toRuns(node.ordered ? toItemNumber(node, index) : '• '),
+          ...flattenBlocks(item.children),
+        ]
       })
     }
 
@@ -136,33 +157,112 @@ function flattenBlocks(nodes: readonly RootContent[]): Run[] {
   })
 }
 
-function toListItem(item: MarkdownListItem, depth: number): ListItem | null {
-  const canNest = depth < SPEC_LIMITS.listDepthMax
-  const nested = canNest
-    ? item.children.filter(child => child.type === 'list')
-    : []
-  const own = item.children.filter((child) => {
-    return !(nested as RootContent[]).includes(child)
-  })
-  const runs = flattenBlocks(own).slice(0, SPEC_LIMITS.paragraphRunsMax)
-  const children = nested
-    .flatMap(list => toListItems(list, depth + 1))
-    .slice(0, SPEC_LIMITS.listItemsMax)
-
-  if (runs.length === 0 && children.length === 0) {
-    return null
-  }
-
-  return {
-    runs: runs.length > 0 ? runs : [{ text: ' ' }],
-    ...(children.length > 0 ? { children } : {}),
-  }
+function toItemNumber(list: List, index: number): string {
+  return `${(list.start ?? 1) + index}. `
 }
 
-function toListItems(list: List, depth: number): ListItem[] {
-  return list.children.flatMap((item) => {
-    return toListItem(item, depth) ?? []
+function getNestedLists(item: MarkdownListItem): List[] {
+  return item.children.filter(child => child.type === 'list')
+}
+
+/** A list that counts from 1 and holds only such lists. */
+function isPlainOrderedList(list: List): boolean {
+  return Boolean(list.ordered)
+    && (list.start ?? 1) === 1
+    && list.children.flatMap(getNestedLists).every(isPlainOrderedList)
+}
+
+/**
+ * The lists that count on after a paragraph or a table stood between them, as
+ * the steps of a guide often do.
+ */
+function findSplitLists(nodes: readonly RootContent[]): ReadonlySet<List> {
+  const split = new Set<List>()
+  let previous: List | null = null
+
+  for (const node of nodes) {
+    if (node.type === 'heading') {
+      previous = null
+    }
+
+    if (node.type !== 'list' || !node.ordered) {
+      continue
+    }
+
+    const start = node.start ?? 1
+
+    if (
+      previous
+      && start === (previous.start ?? 1) + previous.children.length
+    ) {
+      split.add(previous)
+      split.add(node)
+    }
+
+    previous = node
+  }
+
+  return split
+}
+
+/**
+ * The items of a list. In a list of bullets the document has bullets on all
+ * levels, so the numbers of an ordered list inside it become text.
+ */
+function toListItems(
+  list: List,
+  isInOrderedBlock: boolean,
+  depth = 1,
+): ListItem[] {
+  const canNest = depth < SPEC_LIMITS.listDepthMax
+
+  return list.children.flatMap((item, index) => {
+    const nested = canNest ? getNestedLists(item) : []
+    const own = item.children.filter((child) => {
+      return child.type !== 'list' || !canNest
+    })
+    const number = list.ordered && !isInOrderedBlock
+      ? toRuns(toItemNumber(list, index))
+      : []
+    const runs = [...number, ...flattenBlocks(own)]
+      .slice(0, SPEC_LIMITS.paragraphRunsMax)
+    const children = nested
+      .flatMap(child => toListItems(child, isInOrderedBlock, depth + 1))
+      .slice(0, SPEC_LIMITS.listItemsMax)
+
+    if (runs.length === 0 && children.length === 0) {
+      return []
+    }
+
+    return [{
+      runs: runs.length > 0 ? runs : [{ text: ' ' }],
+      ...(children.length > 0 ? { children } : {}),
+    }]
   })
+}
+
+/**
+ * A list of a document always counts from 1 and has one kind of marker for
+ * all its levels. An ordered list that needs more becomes paragraphs that
+ * start with their number.
+ */
+function toListBlocks(list: List, isSplit = false): Block[] {
+  if (list.ordered && (isSplit || !isPlainOrderedList(list))) {
+    return list.children.flatMap((item, index) => [
+      ...toParagraphs([
+        ...toRuns(toItemNumber(list, index)),
+        ...flattenBlocks(item.children.filter(child => child.type !== 'list')),
+      ]),
+      ...getNestedLists(item).flatMap(child => toListBlocks(child)),
+    ])
+  }
+
+  const isOrdered = Boolean(list.ordered)
+
+  return toChunks(toListItems(list, isOrdered), SPEC_LIMITS.listItemsMax)
+    .map((items) => {
+      return { type: 'list', ordered: isOrdered, items }
+    })
 }
 
 function toTableBlocks(table: Table): Block[] {
@@ -222,10 +322,12 @@ function toBlocks(node: RootContent): Block[] {
     case 'paragraph':
       return toParagraphs(inlineRuns(node.children))
     case 'list':
-      return toChunks(toListItems(node, 1), SPEC_LIMITS.listItemsMax)
-        .map((items) => {
-          return { type: 'list', ordered: Boolean(node.ordered), items }
-        })
+      return toListBlocks(node)
+    case 'footnoteDefinition':
+      return toParagraphs([
+        ...toRuns(`[^${node.label ?? node.identifier}]: `),
+        ...flattenBlocks(node.children),
+      ])
     case 'table':
       return toTableBlocks(node)
     case 'blockquote':
@@ -246,22 +348,34 @@ function toBlocks(node: RootContent): Block[] {
   }
 }
 
+function toSourceItem(
+  { title, url }: ResearchReportSource,
+  hasAddress: boolean,
+): ListItem {
+  const link = isAllowedHyperlink(url) ? { link: { href: url } } : {}
+  const isTitled = title !== url
+  const label = toRuns(
+    shortenTitle(title, SPEC_LIMITS.titleMax),
+    isTitled && hasAddress ? {} : link,
+  )
+
+  return {
+    runs: isTitled && hasAddress
+      ? [...label, ...toRuns('\n'), ...toRuns(url, link)]
+      : label,
+  }
+}
+
+/** Very long addresses stay only behind the titles, so that all sources fit. */
 function toSourceBlocks(report: ResearchReportContent): Block[] {
   if (report.sources.length === 0) {
     return []
   }
 
-  const items = report.sources.map(({ title, url }): ListItem => {
-    const link = isAllowedHyperlink(url) ? { link: { href: url } } : {}
-
-    return {
-      runs: [
-        ...toRuns(shortenTitle(title, SPEC_LIMITS.titleMax)),
-        ...(title === url ? [] : toRuns('\n')),
-        ...(title === url ? [] : toRuns(url, link)),
-      ],
-    }
-  })
+  const full = report.sources.map(source => toSourceItem(source, true))
+  const items = JSON.stringify(full).length > SOURCES_MAX_CHARACTERS
+    ? report.sources.map(source => toSourceItem(source, false))
+    : full
 
   return [
     { type: 'heading', level: 2, text: 'Sources' },
@@ -320,8 +434,13 @@ export function researchReportToDocumentSpec(
     extensions: [gfm()],
     mdastExtensions: [gfmFromMarkdown()],
   })
-  const body = (report.hasTitleHeading ? children.slice(1) : children)
-    .flatMap(toBlocks)
+  const nodes = report.hasTitleHeading ? children.slice(1) : children
+  const splitLists = findSplitLists(nodes)
+  const body = nodes.flatMap((node) => {
+    return node.type === 'list'
+      ? toListBlocks(node, splitLists.has(node))
+      : toBlocks(node)
+  })
   const intro: Block[] = [
     {
       type: 'heading',

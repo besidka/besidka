@@ -67,7 +67,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const chat = await db.query.chats.findFirst({
     where: { slug: params.data.slug, userId },
-    columns: { id: true, googleDataAt: true },
+    columns: { id: true, title: true, googleDataAt: true },
   })
   const message = chat
     ? await db.query.messages.findFirst({
@@ -75,7 +75,9 @@ export default defineEventHandler(async (event) => {
       columns: { parts: true, createdAt: true },
     })
     : undefined
-  const report = message ? readResearchReport(message.parts) : null
+  const report = message
+    ? readResearchReport(message.parts, chat?.title)
+    : null
 
   if (!chat || !message || !report) {
     throw createError({

@@ -175,6 +175,57 @@ describe('POST /chats/[slug]/research/export', () => {
     })
   })
 
+  it('lists the copies in the context of the chat for its owner', async () => {
+    const document = await exportReport('docx')
+    const artifact = await exportReport('artifact')
+    const { loadOwnedChatContext } = await import(
+      '../../../server/utils/chats/context/load-chat-context'
+    )
+    const context = await loadOwnedChatContext(
+      testDb.db as never,
+      userId,
+      chat.slug,
+      { includeArtifacts: true },
+    )
+    const exportIds = [
+      `artifact:${artifact.artifactId}`,
+      `document:${document.documentId}`,
+    ]
+
+    expect(context!.outputs.map(({ id }) => id))
+      .toEqual(expect.arrayContaining(exportIds))
+    expect(context!.outputs.find(({ id }) => id === exportIds[1]))
+      .toMatchObject({
+        kind: 'document',
+        title: 'Solar plan',
+        messageId: 'report-1',
+        meta: { documentFormat: 'docx' },
+      })
+
+    const withoutArtifacts = await loadOwnedChatContext(
+      testDb.db as never,
+      userId,
+      chat.slug,
+    )
+
+    expect(withoutArtifacts!.outputs.map(({ id }) => id))
+      .not.toContain(exportIds[0])
+
+    await testDb.db.update(schema.documents).set({ status: 'failed' })
+    await testDb.db.update(schema.artifacts).set({ takedownAt: new Date() })
+
+    const later = await loadOwnedChatContext(
+      testDb.db as never,
+      userId,
+      chat.slug,
+      { includeArtifacts: true },
+    )
+
+    expect(later!.outputs.map(({ id }) => id).filter((id) => {
+      return exportIds.includes(id)
+    })).toEqual([])
+  })
+
   it('marks the copy of a report from a chat with Google data', async () => {
     await testDb.db.update(schema.chats).set({ googleDataAt: new Date() })
     await exportReport('docx')

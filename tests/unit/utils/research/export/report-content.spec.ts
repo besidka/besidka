@@ -78,6 +78,27 @@ describe('research report export', () => {
       expect(report.hasTitleHeading).toBe(false)
     })
 
+    it('takes only a title that starts the report', () => {
+      const parts = createParts('Intro\n\n## Findings\n\nText')
+      const code = createParts('```sh\n# install\n```')
+
+      expect(readResearchReport(parts, ' Solar\u0007 plan ')).toMatchObject({
+        title: 'Solar plan',
+        hasTitleHeading: false,
+      })
+      expect(readResearchReport(code)!.title).toBe('Research report')
+      expect(readReport('## Findings\n\nText').title).toBe('Research report')
+    })
+
+    it('leaves control characters out of the title', () => {
+      const report = readReport('# The\u0007 plan\n\nText')
+
+      expect(report.title).toBe('The plan')
+      expect(parseDocumentSpec(
+        researchReportToDocumentSpec(report, 'pdf', CREATED_AT),
+      ).ok).toBe(true)
+    })
+
     it('shortens a title at a word', () => {
       expect(shortenTitle('one two three four', 12)).toBe('one two…')
       expect(shortenTitle('short', 12)).toBe('short')
@@ -188,6 +209,82 @@ describe('research report export', () => {
       })
     })
 
+    it('keeps the numbers of steps that text stands between', () => {
+      const blocks = toBlocks([
+        '1. **Fill**',
+        'Use cold water.',
+        '2. **Boil**',
+        '| A |\n|---|\n| x |',
+        '3. **Rinse**',
+        '## Next',
+        '1. First\n2. Second',
+      ].join('\n\n'))
+
+      expect(blocks.map(({ type }) => type)).toEqual([
+        'paragraph',
+        'paragraph',
+        'paragraph',
+        'table',
+        'paragraph',
+        'heading',
+        'list',
+      ])
+      expect(blocks[0]).toEqual({
+        type: 'paragraph',
+        runs: [{ text: '1. ' }, { text: 'Fill', bold: true }],
+      })
+      expect(blocks[2]).toMatchObject({ runs: [{ text: '2. ' }, {}] })
+      expect(blocks[4]).toMatchObject({ runs: [{ text: '3. ' }, {}] })
+    })
+
+    it('keeps the first number of a list', () => {
+      expect(toBlocks('4. Four\n5. Five')).toEqual([
+        { type: 'paragraph', runs: [{ text: '4. ' }, { text: 'Four' }] },
+        { type: 'paragraph', runs: [{ text: '5. ' }, { text: 'Five' }] },
+      ])
+    })
+
+    it('keeps both kinds of markers in a mixed list', () => {
+      expect(toBlocks('- Plan\n  1. One\n  2. Two')).toEqual([{
+        type: 'list',
+        ordered: false,
+        items: [{
+          runs: [{ text: 'Plan' }],
+          children: [
+            { runs: [{ text: '1. ' }, { text: 'One' }] },
+            { runs: [{ text: '2. ' }, { text: 'Two' }] },
+          ],
+        }],
+      }])
+      expect(toBlocks('1. Plan\n   - One\n2. Next')).toEqual([
+        { type: 'paragraph', runs: [{ text: '1. ' }, { text: 'Plan' }] },
+        { type: 'list', ordered: false, items: [{ runs: [{ text: 'One' }] }] },
+        { type: 'paragraph', runs: [{ text: '2. ' }, { text: 'Next' }] },
+      ])
+    })
+
+    it('breaks the line at a line break tag', () => {
+      expect(toBlocks(
+        '| A |\n|---|\n| Cheap<br>Strong smell |',
+      )).toMatchObject([{
+        rows: [[[
+          { text: 'Cheap' },
+          { text: '\n' },
+          { text: 'Strong smell' },
+        ]]],
+      }])
+    })
+
+    it('keeps struck-through text and footnotes readable', () => {
+      const text = JSON.stringify(toBlocks(
+        'Old ~~5~~ is 7[^1].\n\n[^1]: From the second table.',
+      ))
+
+      expect(text).toContain('~~')
+      expect(text).toContain('[^1]')
+      expect(text).toContain('From the second table.')
+    })
+
     it('keeps no image and no HTML, only their text', () => {
       const serialized = JSON.stringify(toBlocks(
         '![A chart](https://example.com/a.png)\n\n<b>Bold</b> text\n\n'
@@ -228,6 +325,25 @@ describe('research report export', () => {
           ],
         },
       ])
+    })
+
+    it('keeps every source when the addresses are very long', () => {
+      const sources = Array.from({ length: 200 }, (_, index) => ({
+        url: `https://example.com/${index}/${'a'.repeat(900)}`,
+        title: `Source ${index}`,
+      }))
+      const parsed = parseDocumentSpec(researchReportToDocumentSpec(
+        readReport('# Plan\n\nText', sources),
+        'pdf',
+        CREATED_AT,
+      ))
+
+      expect(parsed.ok).toBe(true)
+
+      const serialized = JSON.stringify(parsed)
+
+      expect(serialized).toContain(sources[199]!.url)
+      expect(serialized).toContain('Source 199')
     })
 
     it('cuts a report that is over the limits and keeps the sources', () => {

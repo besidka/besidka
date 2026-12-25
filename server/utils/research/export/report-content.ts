@@ -1,7 +1,7 @@
 import type { UIMessage } from 'ai'
 import type { ResearchMetadata } from '#shared/types/research.d'
 
-const HEADING = /^#{1,6}[ \t]+(.+?)[ \t]*#*$/m
+const TITLE_HEADING = /^#[ \t]+([^\n]+?)[ \t]*#*(?:\n|$)/
 const FALLBACK_TITLE = 'Research report'
 
 export interface ResearchReportSource {
@@ -18,9 +18,17 @@ export interface ResearchReportContent {
   metadata: ResearchMetadata
 }
 
+/** Every control character except tab and line break. */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000B-\u001F\u007F]/g
+
+export function withoutControlCharacters(text: string): string {
+  return text.replace(CONTROL_CHARACTERS, '')
+}
+
 /** Plain text of a heading, without the Markdown signs of emphasis. */
 function toPlainTitle(markdown: string): string {
-  return markdown
+  return withoutControlCharacters(markdown)
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\\(?=[^\w\s])/g, '')
     .replace(/[*_`~]/g, '')
@@ -30,10 +38,12 @@ function toPlainTitle(markdown: string): string {
 
 /**
  * Reads a finished report from the parts of its chat message, for both
- * engines. Returns null for a message that is not a research report.
+ * engines. Returns null for a message that is not a research report. A report
+ * that does not start with a title gets the title of its chat.
  */
 export function readResearchReport(
   parts: UIMessage['parts'],
+  chatTitle?: string | null,
 ): ResearchReportContent | null {
   const metadataPart = parts.find(part => part.type === 'data-research')
   const text = parts
@@ -45,12 +55,13 @@ export function readResearchReport(
     return null
   }
 
-  const heading = HEADING.exec(text)
+  const heading = TITLE_HEADING.exec(text)
   const title = heading ? toPlainTitle(heading[1]!) : ''
+  const otherTitle = withoutControlCharacters(chatTitle ?? '').trim()
 
   return {
-    title: title || FALLBACK_TITLE,
-    hasTitleHeading: Boolean(title) && heading!.index === 0,
+    title: title || otherTitle || FALLBACK_TITLE,
+    hasTitleHeading: Boolean(title),
     text,
     sources: parts.flatMap((part) => {
       return part.type === 'source-url'

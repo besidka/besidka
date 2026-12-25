@@ -5042,7 +5042,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
+        /^(app\/components\/Chat\/(ResearchExport|Document)\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/types\/research-export\.d\.ts|server\/utils\/research\/export\/.*\.ts|server\/utils\/chats\/context\/research-exports\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/export\.post\.ts)$/,
       tests: researchExportTests,
     },
     {
