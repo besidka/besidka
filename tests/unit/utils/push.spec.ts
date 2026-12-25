@@ -53,6 +53,7 @@ function createSubscription(overrides: Partial<{
   p256dhKey: string
   authKey: string
   origin: string | null
+  lastSeenAt: Date | null
 }> = {}) {
   return {
     id: 1,
@@ -60,6 +61,7 @@ function createSubscription(overrides: Partial<{
     p256dhKey: 'p256dh-key',
     authKey: 'auth-key',
     origin: null,
+    lastSeenAt: null,
     ...overrides,
   }
 }
@@ -622,5 +624,167 @@ describe('push utils', () => {
     expect(serializedPayloads).not.toContain('secret-capability-url')
     expect(serializedPayloads).not.toContain('super-secret-p256dh')
     expect(serializedPayloads).not.toContain('super-secret-auth')
+  })
+
+  describe('devices in use', () => {
+    const now = new Date('2026-12-25T12:00:00Z')
+    const phoneEndpoint = 'https://web.push.apple.com/phone'
+    const laptopEndpoint = 'https://fcm.googleapis.com/fcm/send/laptop'
+
+    function secondsAgo(seconds: number) {
+      return new Date(now.getTime() - seconds * 1000)
+    }
+
+    function expectSkippedActive(count: number) {
+      expect(mocks.loggerSet).toHaveBeenCalledWith(expect.objectContaining({
+        attributes: { push: { failures: [], skippedActive: count } },
+      }))
+    }
+
+    function sentEndpoints() {
+      return fetchMock.mock.calls.map(([endpoint]) => endpoint)
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function startSend(
+      subscriptions: ReturnType<typeof createSubscription>[],
+      delivery: { skipActiveDevices?: boolean } = { skipActiveDevices: true },
+    ) {
+      const { sendPushNotificationToUser } = await importPushUtils()
+      const { db } = createDb(subscriptions)
+      const outcomes = sendPushNotificationToUser(
+        db as any,
+        1,
+        { title: 't', body: 'b', url: '/chats/1' },
+        configuredVapid,
+        waitUntilMock,
+        undefined,
+        delivery,
+      )
+
+      await vi.advanceTimersByTimeAsync(0)
+
+      return { db, outcomes }
+    }
+
+    it('sends nothing to a device that reports again', async () => {
+      const phone = createSubscription({
+        endpoint: phoneEndpoint,
+        lastSeenAt: secondsAgo(5),
+      })
+      const { db, outcomes } = await startSend([phone])
+
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      db.query.pushSubscriptions.findMany.mockResolvedValue([
+        { ...phone, lastSeenAt: new Date(now.getTime() + 10_000) },
+      ])
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(await outcomes).toMatchObject({ sent: 0 })
+      expectSkippedActive(1)
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('sends late to a device that stopped reporting', async () => {
+      const { outcomes } = await startSend([
+        createSubscription({
+          endpoint: phoneEndpoint,
+          lastSeenAt: secondsAgo(5),
+        }),
+      ])
+
+      await vi.advanceTimersByTimeAsync(14_999)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+      expectSkippedActive(0)
+      expect(sentEndpoints()).toEqual([phoneEndpoint])
+    })
+
+    it('sends at once to the devices that are not in use', async () => {
+      const phone = createSubscription({
+        id: 1,
+        endpoint: phoneEndpoint,
+        lastSeenAt: secondsAgo(1),
+      })
+      const { db, outcomes } = await startSend([
+        phone,
+        createSubscription({
+          id: 2,
+          endpoint: laptopEndpoint,
+          lastSeenAt: secondsAgo(20),
+        }),
+      ])
+
+      expect(sentEndpoints()).toEqual([laptopEndpoint])
+
+      db.query.pushSubscriptions.findMany.mockResolvedValue([
+        { ...phone, lastSeenAt: new Date(now.getTime() + 14_000) },
+      ])
+      await vi.advanceTimersByTimeAsync(20_000)
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+      expectSkippedActive(1)
+      expect(sentEndpoints()).toEqual([laptopEndpoint])
+    })
+
+    it('never waits longer than the waitUntil budget allows', async () => {
+      const { outcomes } = await startSend([
+        createSubscription({ lastSeenAt: now }),
+      ])
+
+      await vi.advanceTimersByTimeAsync(20_000)
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+    })
+
+    it('sends when the second read fails', async () => {
+      const { db, outcomes } = await startSend([
+        createSubscription({ lastSeenAt: secondsAgo(1) }),
+      ])
+
+      db.query.pushSubscriptions.findMany.mockRejectedValue(
+        new Error('database is down'),
+      )
+      await vi.advanceTimersByTimeAsync(20_000)
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+      expectSkippedActive(0)
+    })
+
+    it('sends nothing to a subscription removed in the meantime', async () => {
+      const { db, outcomes } = await startSend([
+        createSubscription({ lastSeenAt: secondsAgo(1) }),
+      ])
+
+      db.query.pushSubscriptions.findMany.mockResolvedValue([])
+      await vi.advanceTimersByTimeAsync(20_000)
+
+      expect(await outcomes).toMatchObject({ sent: 0 })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('sends to a device in use unless the caller asks to skip it', async () => {
+      const { outcomes } = await startSend([
+        createSubscription({
+          endpoint: phoneEndpoint,
+          lastSeenAt: secondsAgo(1),
+        }),
+      ], {})
+
+      expect(await outcomes).toMatchObject({ sent: 1 })
+      expectSkippedActive(0)
+      expect(sentEndpoints()).toEqual([phoneEndpoint])
+    })
   })
 })

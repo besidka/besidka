@@ -5060,18 +5060,14 @@ export default defineEventHandler(async (event) => {
           })
         }
 
-        // There is no reliable signal here for "is the client still
-        // connected/looking at this" — iOS suspension makes any such check
-        // unreliable anyway (see app/composables/wake-lock.ts) — so this
-        // always sends if a subscription exists. The service worker's push
-        // handler always shows the notification too, even if a window is
-        // visible: subscribing with userVisibleOnly:true is a promise to the
-        // browser that every push shows one, and suppressing it risks Chrome
-        // showing its own generic notification instead or penalizing the
-        // subscription. waitUntil keeps the Worker alive for this the same
-        // way it already does for shipping the wide event below — sending a
-        // push is one signed HTTPS POST, well inside the 30s waitUntil
-        // budget.
+        // The service worker has to show every push it receives, even over a
+        // visible window (WebKit revokes the subscription otherwise), so a
+        // device in use is left out here, before the send. The connection of
+        // this request says nothing about it: iOS suspends a page without
+        // closing it. `skipActiveDevices` therefore waits, at most 20s, for
+        // the next presence report of a device that was just in use, which
+        // stays inside the 30s waitUntil budget. See
+        // docs/push-notifications.md, "Devices in use".
         if (
           wasPersisted
           && !persistResult.emptyAnswerFailure
@@ -5104,6 +5100,7 @@ export default defineEventHandler(async (event) => {
             },
             cfCtx.waitUntil.bind(cfCtx),
             targetOrigin,
+            { skipActiveDevices: true },
           ))
         }
 
