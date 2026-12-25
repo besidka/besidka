@@ -88,10 +88,10 @@ asks for `advance` between rounds and for the named steps in a round.
 - **A small account waits, it does not fail.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
-  Moonshot AI go out one by one. The model requests of a part and of the report
-  are sent again for about a minute (`RESEARCH_RATE_LIMIT_RETRIES`). The plan is
-  the first request of a run and keeps the short wait of the SDK, so an account
-  without money gets its error at once.
+  Moonshot AI go out one by one. A model request of a part
+  or of the report waits its turn for up to two minutes (`waitOutRateLimits`),
+  because the retries of the SDK are over in seconds when the provider says "try
+  again in a second". An account without money gets its error at once.
 - **Paid work is not lost.** Notes are written even when the search loop breaks.
   When the report fails twice, or the time is over, the user gets the notes with
   their links. A report that cites no source counts as failed.

@@ -1,13 +1,16 @@
-import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import type {
+  LanguageModelV4CallOptions,
+  LanguageModelV4StreamPart,
+} from '@ai-sdk/provider'
 import { APICallError } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  generateResearchText,
-  RESEARCH_RATE_LIMIT_RETRIES,
-} from '~~/server/utils/research/custom/generate'
+import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { createResearchTracker } from '~~/server/utils/research/custom/tracker'
-import { createResearchJob } from '../../../../setup/helpers/research-run'
+import {
+  createResearchJob,
+  createScriptedResearchModel,
+} from '../../../../setup/helpers/research-run'
 
 async function cutOff(
   doStream: (cut: () => void) => Promise<{
@@ -87,67 +90,128 @@ describe('a model request that is cut off', () => {
   })
 })
 
-describe('a model request that the provider refuses for a minute', () => {
+describe('a model request that has to wait for its turn', () => {
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  async function countRequests(maxRetries?: number) {
+  function refuse(message: string) {
+    return new APICallError({
+      message,
+      url: 'https://api.example',
+      requestBodyValues: {},
+      statusCode: 429,
+      responseHeaders: { 'retry-after': '1' },
+    })
+  }
+
+  async function countRequests(input: {
+    message: string
+    freeAfterMs: number
+    maxRateLimitWaitMs?: number
+    cancelAfterMs?: number
+  }) {
     vi.useFakeTimers()
 
+    const startedAt = Date.now()
+    const abortController = new AbortController()
     const tracker = createResearchTracker({
       job: createResearchJob(),
       abort: vi.fn(),
       save: async () => ({ isActive: true, stopRequested: false }),
     })
-    const doStream = vi.fn(async () => {
-      throw new APICallError({
-        message: 'max RPM: 3',
-        url: 'https://api.example',
-        requestBodyValues: {},
-        statusCode: 429,
-      })
+    const { model } = createScriptedResearchModel(() => 'Answer')
+    const scripted = model.model as MockLanguageModelV4
+    const doStream = vi.fn(async (options: LanguageModelV4CallOptions) => {
+      if (Date.now() - startedAt < input.freeAfterMs) {
+        throw refuse(input.message)
+      }
+
+      return await scripted.doStream(options)
     })
+
+    if (input.cancelAfterMs) {
+      setTimeout(() => abortController.abort(), input.cancelAfterMs)
+    }
+
     const generation = generateResearchText({
-      model: {
-        model: new MockLanguageModelV4({ doStream }),
-        reasoning: undefined,
-        providerOptions: {},
-        outputLimit: 1000,
-      },
+      model: { ...model, model: new MockLanguageModelV4({ doStream }) },
       instructions: 'Answer.',
       prompt: 'Question',
       maxOutputTokens: 1000,
-      maxRetries,
+      maxRateLimitWaitMs: input.maxRateLimitWaitMs,
       tracker,
-      signal: new AbortController().signal,
+      signal: abortController.signal,
     })
-    const startedAt = Date.now()
 
     await vi.runAllTimersAsync()
 
-    expect((await generation).error).toBeDefined()
-    expect(tracker.getProgress().usage.hasUnknownCost).toBe(false)
-
     return {
+      ...await generation,
       requests: doStream.mock.calls.length,
       waitedMs: Date.now() - startedAt,
+      usage: tracker.getProgress().usage,
     }
   }
 
-  it('is sent again for longer than a minute', async () => {
-    const { requests, waitedMs } = await countRequests(
-      RESEARCH_RATE_LIMIT_RETRIES,
-    )
+  const concurrency = 'request reached organization Concurrency rate limit'
 
-    expect(requests).toBe(6)
-    expect(waitedMs).toBeGreaterThan(60_000)
+  it('goes out again until the other request is over', async () => {
+    const result = await countRequests({
+      message: concurrency,
+      freeAfterMs: 90_000,
+      maxRateLimitWaitMs: 120_000,
+    })
+
+    expect(result.text).toBe('Answer')
+    expect(result.error).toBeUndefined()
+    expect(result.usage.hasUnknownCost).toBe(false)
   })
 
-  it('fails soon without the long wait', async () => {
-    const { requests, waitedMs } = await countRequests()
+  it('gives up when the limit stays', async () => {
+    const result = await countRequests({
+      message: concurrency,
+      freeAfterMs: Infinity,
+      maxRateLimitWaitMs: 120_000,
+    })
 
-    expect(requests).toBe(3)
-    expect(waitedMs).toBeLessThan(10_000)
+    expect(result.error).toBeDefined()
+    expect(result.waitedMs).toBeGreaterThan(90_000)
+    expect(result.waitedMs).toBeLessThan(140_000)
+    expect(result.usage.hasUnknownCost).toBe(false)
+  })
+
+  it('stops waiting when the run is canceled, and costs nothing', async () => {
+    const result = await countRequests({
+      message: concurrency,
+      freeAfterMs: Infinity,
+      maxRateLimitWaitMs: 120_000,
+      cancelAfterMs: 1000,
+    })
+
+    expect(result.requests).toBe(1)
+    expect(result.error).toBeDefined()
+    expect(result.usage.hasUnknownCost).toBe(false)
+  })
+
+  it('does not wait for an account without money', async () => {
+    const result = await countRequests({
+      message: 'You exceeded your current quota, check your billing details.',
+      freeAfterMs: Infinity,
+      maxRateLimitWaitMs: 120_000,
+    })
+
+    expect(result.error).toBeDefined()
+    expect(result.waitedMs).toBeLessThan(10_000)
+  })
+
+  it('does not wait long without the option', async () => {
+    const result = await countRequests({
+      message: concurrency,
+      freeAfterMs: Infinity,
+    })
+
+    expect(result.requests).toBe(3)
+    expect(result.waitedMs).toBeLessThan(10_000)
   })
 })

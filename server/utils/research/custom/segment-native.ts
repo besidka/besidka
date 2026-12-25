@@ -7,10 +7,10 @@ import type {
 import {
   getAffordableNativeSearches,
 } from '~~/server/utils/research/custom/estimate'
+import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
-  generateResearchText,
-  RESEARCH_RATE_LIMIT_RETRIES,
-} from '~~/server/utils/research/custom/generate'
+  RESEARCH_RATE_LIMIT_WAIT_MS,
+} from '~~/server/utils/research/custom/rate-limit'
 import type { ResearchModel } from '~~/server/utils/research/custom/model'
 import {
   NATIVE_RESEARCH_MAX_SEARCHES,
@@ -127,7 +127,7 @@ export async function researchSegmentNatively(
     })
     const request = search.createRequest(maxSearches)
     const answer = await generateResearchText({
-      maxRetries: RESEARCH_RATE_LIMIT_RETRIES,
+      maxRateLimitWaitMs: RESEARCH_RATE_LIMIT_WAIT_MS,
       model: withSearchOptions(model, request.providerOptions),
       tracker,
       signal,
