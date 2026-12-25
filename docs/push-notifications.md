@@ -1,7 +1,8 @@
 # Push notifications
 
 Web Push keeps users informed when they are not looking at the app: a
-"response ready" notification after every completed generation, and a
+"response ready" notification after a completed generation or research run, on
+every device where Besidka is not on screen (see "Devices in use"), and a
 "shared chat ready" handoff that opens a shared link inside the installed
 PWA (see [chats/shared-pwa-handoff.md](chats/shared-pwa-handoff.md)).
 
@@ -13,6 +14,7 @@ PWA (see [chats/shared-pwa-handoff.md](chats/shared-pwa-handoff.md)).
 | Send loop | `server/utils/push.ts` | Per-subscription send with outcome counts + failure details, stale-row pruning |
 | Triggers | `server/api/v1/chats/[slug]/index.post.ts`, `server/api/v1/chats/shares/[slug]/{branch,handoff}.post.ts` | Generation-finished push (fire-and-forget), branch push, awaited handoff |
 | Subscription API | `server/api/v1/push/{subscribe,unsubscribe}.post.ts`, `status.get.ts` | Upload/remove/report subscriptions per user |
+| Presence | `app/composables/push-presence.ts`, `server/api/v1/push/presence.post.ts`, `shared/utils/push-presence.ts` | A visible page refreshes `last_seen_at` every 15 seconds |
 | Client | `app/composables/push-notifications.ts`, `notification-prompt.ts` | Subscribe, permission banner, reconcile, key-rotation healing |
 | Service worker | `app/service-worker/push.ts` (bundled into `app/service-worker/sw.ts` via `injectManifest`) | Always show notifications (WebKit silent-push rule), tap navigation |
 | Tap navigation | `app/plugins/push-navigation.client.ts` | Navigates on SW postMessage; IndexedDB fallback for cold starts |
@@ -114,7 +116,8 @@ extra mechanisms:
 2. **`last_seen_at` + TTL sweep (backstop).** `push_subscriptions.last_seen_at`
    (nullable, no SQL default — set in application code to avoid a table
    rebuild) is refreshed by every `subscribe.post.ts` call, which includes
-   the re-POST that runs on each authenticated page load. The Nitro plugin
+   the re-POST that runs on each authenticated page load, and by the presence
+   reports of a visible page. The Nitro plugin
    `server/plugins/push-subscription-sweep.ts` runs on the existing hourly
    cron (`0 * * * *`) and deletes rows with `last_seen_at` older than
    `PUSH_SUBSCRIPTION_TTL_DAYS` (60), plus rows with `last_seen_at IS NULL`
@@ -174,11 +177,10 @@ is missed first.
 
 ## Sending
 
-- **Generation finished** (`chats/[slug]/index.post.ts`): always sends when
-  a subscription exists, via `waitUntil` (fire-and-forget). There is no
-  reliable "is the client still watching" signal server-side (iOS
-  suspension), so every push is delivered and the service worker always
-  displays it — see the silent-push rule below. Payloads are always generic
+- **Generation finished** (`chats/[slug]/index.post.ts`) and **research
+  ready** (`server/utils/research/report-message.ts`): sent via `waitUntil`
+  (fire-and-forget) with `skipActiveDevices`, so a device with Besidka on
+  screen gets no push (see "Devices in use"). Payloads are always generic
   strings: they transit Google/Mozilla/Apple infrastructure and can render
   on a lock screen, so never include generated content, titles, or prompts.
 - **Shared-chat handoff** (`chats/shares/[slug]/handoff.post.ts`): awaited,
@@ -206,14 +208,77 @@ is missed first.
   with old `http://` and new `https://` rows gets pushes only on the devices
   with old rows, until the others subscribe again.
 - **Delivery options**: `sendPushNotificationToUser` takes an optional last
-  argument `{ ttl, urgency }` (RFC 8030). The default is
-  `DEFAULT_PUSH_DELIVERY` (`ttl: 300`, `urgency: 'normal'`), which every
-  user-facing push keeps.
+  argument `{ ttl, urgency, skipActiveDevices }`. `ttl` and `urgency` are the
+  RFC 8030 values. The default is `DEFAULT_PUSH_DELIVERY` (`ttl: 300`,
+  `urgency: 'normal'`, every device), which every user-facing push keeps for
+  the first two.
 - **Mail alerts to admins** (`internal/mail-alert/index.post.ts`, see
   `docs/mail-alerts.md`): the one push whose body is not a fixed string. It
   goes only to admins, about mail sent to the controller's own mailboxes, and
   carries a sanitized subject of at most 80 characters (encrypted end to end
   like every payload). Urgent mail uses `urgency: 'high'` and `ttl: 600`.
+
+## Devices in use
+
+A "response ready" push on the device where the user reads the answer is only
+noise, so that device is left out. The decision can be made in one place only:
+
+- **Not in the service worker.** It did that until 2026-10-05 (#278, #398).
+  WebKit counts a push without a notification as silent and revokes the
+  subscription at the third one, so pushes stopped in Safari and in installed
+  apps (see the silent-push rule below). A push that was sent has to be shown.
+- **On the server, before the send** (BES-724). `usePushPresence()` runs while
+  the page is visible, the user is signed in and this browser is subscribed.
+  It posts the endpoint to `/api/v1/push/presence` at once and then every 15
+  seconds (`PUSH_PRESENCE_INTERVAL_MS`), which refreshes `last_seen_at`.
+
+A recent report alone does not prove that the device is still in use: iOS
+suspends a page without closing its connection, and a "page left" request may
+never leave the phone. So `sendPushNotificationToUser` with
+`skipActiveDevices` does this:
+
+1. Devices whose last report is 20 seconds old or older (interval plus
+   `PUSH_PRESENCE_GRACE_MS`) get the push at once.
+2. For every other device it stores a notice in `push_notices`: the title and
+   the link of the push, nothing else.
+3. The next presence report of that device takes the notice, and the open page
+   shows it as an in-app message with an **Open chat** button. It drops the
+   notice when the user has already seen the answer: the chat is on screen, or
+   the user left it in the last 25 seconds with no answer on its way
+   (`rememberReadChat()`). Without the second case, reading an answer and
+   clicking **New chat** would announce that same answer.
+4. When the report is due and the notice is still there, the device was
+   locked, closed or lost its network. The server deletes the notice and sends
+   the push. Each device waits only for its own report, at most 20 seconds,
+   which stays inside the 30 seconds that `waitUntil` allows.
+
+Taking a notice means deleting its row, so the page and the server never both
+show it. A lost report or a failed read or write ends in an extra or a later
+push. One case shows nothing: the page took the notice, but the answer to its
+report was lost on the way. A notice left by a stopped Worker is deleted by the
+hourly `push-subscription-sweep`. The price is a delay of up to
+20 seconds for a device that was left just before the answer ended.
+
+The in-app message is not optional. A research run, and a reply that goes on
+after a tool approval, can end while the user is in another chat, and nothing
+else in the app tells them. The research card promises "You can leave, we'll
+notify you when it's ready."
+
+Rules and limits:
+
+- "In use" means visible, not focused: a window next to the editor counts, a
+  minimized window, a background tab or a locked phone does not.
+- The message stays until the user closes it or opens the chat, and it never
+  takes the focus: the user did not ask for it and may be typing. A chat has
+  one message at most.
+- The shared chat handoff, the branch push and the admin alerts go to every
+  device.
+- Safari and a Dock web app on one Mac hold two subscriptions, and nothing
+  links them. With one on screen, the other one still gets the push.
+- The wide event counts the left-out devices in
+  `attributes.push.skippedActive`. The presence route itself is excluded from
+  the request logs (`evlog.exclude`), so it logs a database error on its own
+  (`push.operation: 'presence'`).
 
 ## Service worker behavior (`app/service-worker/`)
 
@@ -263,8 +328,8 @@ served from its cache).
   show-then-hide workaround, and the SW does not UA-sniff WebKit. Source:
   WebKit `Source/WebKit/Shared/WebPushDaemonConstants.h` `maxSilentPushCount`
   and <https://webkit.org/blog/12945/meet-web-push/>. The fixed `tag`
-  collapses repeated notifications into one. Accepted trade-off: desktop
-  users now see a notification even while the app is focused.
+  collapses repeated notifications into one. To keep a push off a device in
+  use, do not send it (see "Devices in use").
 - **Tap navigation**: if a window is running, the SW `postMessage`s the
   target path to it (preferring the focused client) and the plugin navigates
   — deterministic, no storage involved. `clients.openWindow()` on iOS merely

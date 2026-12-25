@@ -35,7 +35,7 @@ command below is for the operator, preview first.
 | Deleted accounts | Row and every cascade child return; R2 files stay gone | High (erasure) | No |
 | Revoked shares, share settings | Public again with file grants; flags revert | High (privacy) | No |
 | Deleted chats, projects, keys | Return (deleted BYOK keys get used again) | Medium | No |
-| Push unsubscribes | Subscriptions return; pushes resume | Low to medium | Partly (410 pruning) |
+| Push unsubscribes | Subscriptions return; pushes resume. A held notice (`push_notices`) that returns shows one old in-app message | Low to medium | Partly (410 pruning) |
 | `files` rows whose R2 object is gone | 404 on open, still counted in quota | Medium | Expired rows only |
 | R2 objects uploaded in the window | No row, no owner | Medium (privacy) | No |
 | `message_search` FTS index | Consistent with `messages` | None | Yes |

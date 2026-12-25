@@ -630,6 +630,7 @@ describe('finalizeResearchJob', () => {
       expect.anything(),
       waitUntil,
       'https://pr-292-besidka.chernenko.workers.dev',
+      { skipActiveDevices: true },
     )
     expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
     expect(mocks.logResearchRun).toHaveBeenCalledWith(job, {
@@ -670,6 +671,7 @@ describe('finalizeResearchJob', () => {
       expect.anything(),
       waitUntil,
       undefined,
+      { skipActiveDevices: true },
     )
   })
 
