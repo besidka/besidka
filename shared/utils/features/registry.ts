@@ -363,7 +363,8 @@ const featureList = [
     key: 'voice-chat',
     title: 'Voice chat',
     description: 'Talk with your chat model out loud. The voice model runs on '
-      + 'your own OpenAI key and is billed by the minute.',
+      + 'your own OpenAI, Google, xAI or Vercel AI Gateway key, and that '
+      + 'provider bills it.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,

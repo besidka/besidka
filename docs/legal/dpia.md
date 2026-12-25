@@ -1644,7 +1644,7 @@ without a lawful reason. (g) **Google data.** The start is refused in a chat
 that holds it. (h) **Measures.** `docs/custom-research.md`,
 `docs/research-orchestrator.md`, `docs/legal/prechecks/research.md`.
 
-### 3.21 Voice chat (two-way) -- built behind `voice-chat` (`internal`)
+### 3.21 Voice chat (two-way) -- flag `voice-chat`, off until the user turns it on in Labs
 
 (a) **Purpose.** Let the user talk with the chat model out loud, at the user's
 request each time. (b) **Flow.** After a first-use notice the server creates a

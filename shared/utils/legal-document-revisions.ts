@@ -11,12 +11,13 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '08f45848b865544e7bf80db030a2d07c7bb4810e144fe116819eca37b6e548a4',
+    hash: '6c859745c1bf2382ff98e87a841da6599e488e72a565101da808bb0d073027b2',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
     note: 'VOICE CHATS OPEN TO USERS (BES-708, 2026-12-25): the flag is '
       + 'released, and the Voice chats section says that they are off until '
-      + 'the user turns them on in Labs. MATERIAL: this publishes the change '
+      + 'the user turns them on in Labs and that the voice model is also '
+      + 'picked in the model picker. MATERIAL: this publishes the change '
       + 'of BES-702, BES-703 and BES-711 below with the notice '
       + '2026-12-voice-chats. No email and no consent version bump. '
       + 'LOG LINES OF DEEP RESEARCH (BES-718, 2026-12-25): Operational '

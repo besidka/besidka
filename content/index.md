@@ -525,7 +525,7 @@ features:
     body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own OpenAI or Google key for less than half a cent a minute, and the audio is never stored.
   - icon: lucide:audio-lines
     title: Voice chats
-    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key for about 3 to 8 cents a minute. Opt-in in Labs.
+    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key, from about 3 cents a minute. Opt-in in Labs.
   - icon: lucide:git-branch
     title: Chat branching
     body: Fork any conversation mid-thread to explore a different direction without losing the original.
