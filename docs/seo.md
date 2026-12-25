@@ -501,14 +501,20 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
 
 The `comparison` block in `content/index.md` names six third-party plans
 (ChatGPT Go, ChatGPT Plus, Google AI Plus, Google AI Pro, Claude Pro, T3 Chat)
-and states their prices and features. Since 2026-12-25 (BES-736) the plans of one
-service share a column, and a cell names the plan where they differ; the facts
-did not change, so `priceDate` was not bumped. The entries below quote the cells
-as they were written on their own date. Every cell was last re-checked against
-the vendors' own pricing pages and help-center articles on 2026-11-30, and
-`priceDate` is the ISO date `2026-11-30`, rendered as "Prices checked 30
-November 2026" (see the 2026-11-30 pass below; the T3 Chat details in the
-2026-10-21 bullets are superseded by it). The pass of 2026-10-20 changed:
+and states their prices and features. Since 2026-12-25 (BES-736) the plans of
+one service share a column, and a cell names the plan where they differ; the
+facts did not change, so `priceDate` was not bumped. Cells that had only words
+now also carry a mark. Three of these marks say more than the old words, so they
+were checked on the vendor pages in `comparison.sources` on 2026-12-25: ChatGPT
+and Gemini cannot keep one chat out of memory but in the history (`No`),
+Gemini's memory can be read, edited and deleted in the US with a Google AI plan
+(`Yes, US only`), and Gemini notebooks keep their own files and memory (`Yes`).
+The entries below quote the cells as they were written on their own date. Every
+cell was last re-checked against the vendors' own pricing pages and help-center
+articles on 2026-11-30, and `priceDate` is the ISO date `2026-11-30`, rendered
+as "Checked 30 November 2026" (see the 2026-11-30 pass below; the T3 Chat
+details in the 2026-10-21 bullets are superseded by it). The pass of 2026-10-20
+changed:
 
 - **Sources are rendered.** The optional `comparison.sources` list
   (`label` and `url`) shows as a "Sources" line of links behind "How we

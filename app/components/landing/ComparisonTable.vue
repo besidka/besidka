@@ -17,9 +17,9 @@
         <th
           role="columnheader"
           scope="col"
-          class="col-span-full sm:col-span-1 text-left text-base font-bold
+          class="col-span-full md:col-span-1 text-left text-base font-bold
             leading-snug text-base-content"
-          :class="heading ? 'pb-1 sm:pb-2.5 sm:pr-3' : 'max-sm:sr-only'"
+          :class="heading ? 'pb-1 md:pb-2.5 md:pr-3' : 'max-md:sr-only'"
         >
           <template v-if="heading">
             {{ heading }}
@@ -31,9 +31,10 @@
           :key="column"
           role="columnheader"
           scope="col"
-          class="py-1.5 sm:py-2.5 text-center text-xs sm:text-sm font-bold"
+          class="py-1.5 text-center text-xs font-bold
+            max-[21rem]:text-[0.6875rem] md:py-2.5 md:text-sm"
           :class="columnIndex === 0
-            ? 'text-(--color-accent-text) sm:rounded-t-xl sm:bg-base-100/50'
+            ? 'text-(--color-accent-text) md:rounded-t-xl md:bg-base-100/50'
             : 'text-base-content'"
         >
           {{ column }}
@@ -53,10 +54,10 @@
         <th
           role="rowheader"
           scope="row"
-          class="col-span-full sm:col-span-1 sm:col-start-1 sm:row-start-1
-            self-center pt-2.5 sm:pr-3 text-left text-sm font-semibold
+          class="col-span-full md:col-span-1 md:col-start-1 md:row-start-1
+            self-center pt-2.5 md:pr-3 text-left text-sm font-semibold
             leading-5 text-base-content"
-          :class="row.details.length ? 'sm:pb-0.5' : 'sm:pb-2.5'"
+          :class="row.details.length ? 'md:pb-0.5' : 'md:pb-2.5'"
         >
           {{ row.label }}
         </th>
@@ -64,13 +65,13 @@
           v-for="(cell, cellIndex) in row.cells"
           :key="cellIndex"
           role="cell"
-          class="grid place-content-center py-2 sm:py-2.5 px-0.5 text-center
-            text-xs sm:text-sm leading-4.5 sm:row-start-1"
+          class="grid place-content-center py-2 md:py-2.5 px-0.5 text-center
+            text-xs md:text-sm leading-4.5 md:row-start-1"
           :class="[
-            { 'sm:row-span-2': row.details.length },
+            { 'md:row-span-2': row.details.length },
             cellIndex === 0
-              ? 'font-bold text-(--color-accent-text) sm:bg-base-100/50 '
-                + 'sm:group-last/row:rounded-b-xl'
+              ? 'font-bold text-(--color-accent-text) md:bg-base-100/50 '
+                + 'md:group-last/row:rounded-b-xl'
               : 'text-base-content/70',
           ]"
         >
@@ -98,8 +99,8 @@
         </td>
         <td
           v-if="row.details.length"
-          class="col-span-full sm:col-span-1 sm:col-start-1 sm:row-start-2
-            pb-2.5 sm:pr-3 text-xs leading-4.5 text-base-content/70"
+          class="col-span-full md:col-span-1 md:col-start-1 md:row-start-2
+            pb-2.5 md:pr-3 text-xs leading-4.5 text-base-content/70"
           aria-hidden="true"
           data-testid="landing-comparison-details"
         >
@@ -142,7 +143,7 @@ const props = withDefaults(defineProps<{
 })
 
 const gridClass = 'grid-cols-[repeat(var(--comparison-columns),minmax(0,1fr))] '
-  + 'sm:grid-cols-[minmax(0,1fr)_repeat(var(--comparison-columns),4.875rem)]'
+  + 'md:grid-cols-[minmax(0,1fr)_repeat(var(--comparison-columns),4.875rem)]'
 
 const markIcons: Record<Exclude<ComparisonCellKind, 'text'>, string> = {
   yes: 'lucide:check',
