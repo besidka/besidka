@@ -4,6 +4,7 @@ import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
+import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import { gatewayIds } from '#shared/utils/gateways'
 import { sql } from 'drizzle-orm'
@@ -63,6 +64,7 @@ export const userSettings = snakeCase.table(
     dismissedLegalNoticeIds: text({ mode: 'json' }).$type<string[]>(),
     voiceInput: text({ mode: 'json' }).$type<Partial<VoiceInputSettings>>(),
     research: text({ mode: 'json' }).$type<Partial<ResearchSettings>>(),
+    voiceChat: text({ mode: 'json' }).$type<Partial<VoiceChatSettings>>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),

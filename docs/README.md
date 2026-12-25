@@ -124,6 +124,12 @@ Add an entry here in the same change that adds a document.
   catalog check (BES-616: OpenRouter, Vercel, Cloudflare and models.dev
   against the curated list, the reviewed-ids JSON, one Linear alert through
   `scripts/linear-alert.mjs`), and what is not built
+- `docs/chats/voice-chat.md` - Two-way voice chat (BES-702, flag
+  `voice-chat`, internal): the live voice layer over the chat model from the
+  picker, the `voice_calls` table and the one-open-call lock, the start,
+  usage, end and turns routes and their check order, what goes to the voice
+  provider, the female and male voice setting per provider, seconds and cost,
+  cleanup, and what is not built yet
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through

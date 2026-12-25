@@ -3340,6 +3340,14 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/voice-input/settings.spec.ts',
     'tests/unit/server/api/voice-input-transcriptions.spec.ts',
   ]
+  const voiceChatServerTests = [
+    'tests/unit/utils/voice-chat.spec.ts',
+    'tests/unit/db/voice-calls-migration.spec.ts',
+    'tests/unit/server/utils/voice-chat/session.spec.ts',
+    'tests/unit/server/utils/voice-chat/settings.spec.ts',
+    'tests/unit/server/api/voice-chat-calls.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
+  ]
   const voiceInputClientTests = [
     'tests/unit/utils/voice-input/vad.spec.ts',
     'tests/unit/utils/voice-input/wav.spec.ts',
@@ -6875,6 +6883,10 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/ChatInput.spec.ts',
         ...SPACER_SUITES,
       ],
+    },
+    {
+      pattern: /^(shared\/utils\/voice-chat(-models)?\.ts|shared\/types\/voice-chat\.d\.ts|server\/db\/schemas\/(voice-calls|chats|user-settings)\.ts|server\/utils\/voice-chat\/[a-z-]+\.ts|server\/api\/v1\/voice-chat\/.+\.ts|\.drizzle\/migrations\/[^/]+_slow_whiplash\/.*)$/,
+      tests: voiceChatServerTests,
     },
     {
       pattern: /^app\/composables\/voice-input-keys\.ts$/,

@@ -77,6 +77,7 @@ export const messages = snakeCase.table(
       .default('off'),
     usage: text({ mode: 'json' }).$type<MessageUsage>(),
     voiceInput: text({ mode: 'json' }).$type<MessageVoiceInput[]>(),
+    voiceCallId: publicId(),
     publicId: text('public_id').unique().$defaultFn(() => ulid()),
   }, table => [
     uniqueIndex('uq_message_chat').on(table.id, table.chatId),

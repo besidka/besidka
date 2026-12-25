@@ -355,6 +355,15 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
+  internalFeature({
+    key: 'voice-chat',
+    title: 'Voice chat',
+    description: 'Talk with your chat model out loud. The voice model runs on '
+      + 'your own OpenAI key and is billed by the minute.',
+    spend: 'foreground',
+    requires: { bindings: [], keyKinds: ['provider'] },
+    available: true,
+  }),
   releasedFeature({
     key: 'feedback',
     title: 'Feedback',

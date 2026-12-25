@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     cleanupConnectorsForDeletedChats: vi.fn(),
     cleanupToolApprovalsForDeletedChats: vi.fn(),
     deleteAutoWebSearchFeedbackForChats: vi.fn(),
+    deleteVoiceCallsForChats: vi.fn(),
     detachChatsFromMemory: vi.fn(),
     detachArtifactsFromChats: vi.fn(),
     removeChatsFromSearchIndex: vi.fn(),
@@ -83,6 +84,10 @@ vi.mock('~~/server/utils/chats/auto-web-search-feedback', () => {
     deleteAutoWebSearchFeedbackForChats:
       mocks.deleteAutoWebSearchFeedbackForChats,
   }
+})
+
+vi.mock('~~/server/utils/voice-chat/calls', () => {
+  return { deleteVoiceCallsForChats: mocks.deleteVoiceCallsForChats }
 })
 
 vi.mock('~~/server/utils/memory/chat-deletion', () => {
@@ -233,6 +238,9 @@ describe('chat lifecycle', () => {
     })
     mocks.deleteAutoWebSearchFeedbackForChats.mockImplementation(async () => {
       mocks.calls.push('auto-web-search-feedback-cleanup')
+    })
+    mocks.deleteVoiceCallsForChats.mockImplementation(async () => {
+      mocks.calls.push('voice-calls-cleanup')
     })
     mocks.detachChatsFromMemory.mockImplementation(async () => {
       mocks.calls.push('detach')
@@ -530,7 +538,10 @@ describe('chat lifecycle', () => {
           'connector-cleanup',
           'tool-approval-cleanup',
           'auto-web-search-feedback-cleanup',
+          'voice-calls-cleanup',
         ])
+        expect(mocks.deleteVoiceCallsForChats)
+          .toHaveBeenCalledWith(db, USER_ID, ['c1'])
         expect(mocks.cleanupDocumentsForDeletedChats).toHaveBeenCalledWith(
           db,
           { userId: USER_ID, chatIds: ['c1'], logger: mocks.logger },

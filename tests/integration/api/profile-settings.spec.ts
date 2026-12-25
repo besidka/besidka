@@ -29,6 +29,7 @@ interface SettingsRecord {
   typesafeRoles: Record<string, boolean> | null
   dismissedLegalNoticeIds: string[] | null
   voiceInput: Record<string, unknown> | null
+  voiceChat: Record<string, unknown> | null
 }
 
 type SettingsValues = Partial<Omit<SettingsRecord, 'id'>>
@@ -58,6 +59,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   typesafeRoles: null,
   dismissedLegalNoticeIds: null,
   voiceInput: null,
+  voiceChat: null,
 }
 
 const imageUploadDefaults = {
@@ -86,6 +88,12 @@ const memoryDefaults = {
     holdSpace: null,
     noticeAckProviders: [],
     silenceNoticeSeen: false,
+  },
+  voiceChat: {
+    model: null,
+    presentation: 'feminine',
+    voices: {},
+    noticeAckProviders: [],
   },
 }
 

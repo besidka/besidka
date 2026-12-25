@@ -20,6 +20,7 @@ import { purgeUserConnectors } from '~~/server/utils/connectors/cleanup'
 import { revokeAllUserConnectorTokens } from '~~/server/utils/connectors/revoke'
 import { purgeUserToolApprovals } from '~~/server/utils/tool-approval/cleanup'
 import { deleteAutoWebSearchFeedbackForUser } from '~~/server/utils/chats/auto-web-search-feedback'
+import { deleteVoiceCallsForUser } from '~~/server/utils/voice-chat/calls'
 import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
@@ -318,6 +319,24 @@ export async function purgeUserData(
     logger.set({
       accountPurge: {
         phase: 'auto-web-search-feedback-delete',
+        userId,
+      },
+      attributes: {
+        accountPurge: {
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+
+    throw exception
+  }
+
+  try {
+    await deleteVoiceCallsForUser(db, userId)
+  } catch (exception) {
+    logger.set({
+      accountPurge: {
+        phase: 'voice-calls-delete',
         userId,
       },
       attributes: {
