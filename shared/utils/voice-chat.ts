@@ -354,6 +354,17 @@ export function describeVoiceChatPrice(price: VoiceChatPrice): string {
   return `about $${from} to $${to} a minute`
 }
 
+/** The price of a minute for a small badge, such as `$0.05/min`. */
+export function summarizeVoiceChatPrice(price: VoiceChatPrice): string {
+  if (price.unit === 'minute') {
+    return `$${price.activePerMinute}/min`
+  }
+
+  const { from, to } = price.typicalPerMinute
+
+  return `$${from}-${to}/min`
+}
+
 /**
  * The seconds to store after a report of the browser. They never go down
  * and never pass the time since the start, so a wrong or made-up report
