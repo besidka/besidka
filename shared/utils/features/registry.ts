@@ -247,7 +247,7 @@ const featureList = [
     optIn: 'required',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'google.docs-edit',
     title: 'Edit Google Docs and Sheets in place',
     description: 'Suggest changes in, or replace the content of, a Google '
@@ -303,12 +303,13 @@ const featureList = [
     parent: 'skills',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'skills.scripts',
     title: 'Skill scripts',
-    description: 'Run the scripts that ship with your skills in Anthropic\'s '
-      + 'code sandbox, on your own key. Container time is billed by '
-      + 'Anthropic after its free monthly allowance.',
+    description: 'Let Claude models run the scripts of your skills in '
+      + 'Anthropic\'s code sandbox, on your own Anthropic key. Needs Run '
+      + 'code. Anthropic bills container time after its free monthly '
+      + 'allowance.',
     parent: 'skills',
     spend: 'foreground',
     optIn: 'required',

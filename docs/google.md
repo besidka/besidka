@@ -7122,9 +7122,11 @@ when a paused reply resumes.
 Two tools change the original of a Google Doc the user picked, on
 Besidka's client and its `drive.file` grant, so no new scope and no new
 verification, or on the user's own client when that runs the picked-file
-tools with Change files access (BES-651, section 24). Both sit behind the internal flag `google.docs-edit` (admins
-only, a child of `google.drive`) until the Privacy Policy text and its
-banner notice are live.
+tools with Change files access (BES-651, section 24). Both use the flag
+`google.docs-edit`, a child of `google.drive`, open to everyone since
+2026-12-25 (BES-739). Its Labs switch is on by default and works only while the
+one of Google Drive is on. Each tool can also be set to Blocked on the connector
+page.
 
 - `google__docs_edit` adds changes as **suggestions**
   (`writeControl.writeMode: SUGGEST`). The model sends intents only:
@@ -7209,14 +7211,11 @@ What is stored: the approved input of either tool stays in
 document) and the new text; for `docs_replace` the full new content. The
 result holds only references (Drive id, cleaned name, link) and a count.
 
-Not verified yet on a real account, check before opening the flag wider:
-in `SUGGEST` mode a `deleteContentRange` does not shift indices, so a
-replace (delete, then insert at the same `startIndex`) and the
-`updateParagraphStyle` after an insert under a heading must land where
-planned; `files.update` conversion of Markdown into a native Doc; whether a
-suggestion made through the API notifies anyone; and `SUGGEST` with
-comment-only access (part 2). Part 2 adds
-suggestions in shared docs.
+Checked on a real account on previews: Docs on 2026-12-11, Sheets on
+2026-12-23. Not recorded in those checks: whether a suggestion made through
+the API notifies anyone (the document is not shared, so there is nobody else
+to notify). Part 2 (BES-554) adds suggestions in shared docs and needs
+`SUGGEST` with comment-only access checked first.
 
 ## 24. Editing a picked Google Sheet in place (BES-651)
 

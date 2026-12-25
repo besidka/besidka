@@ -1896,7 +1896,8 @@ imported-text flag, versions, edit, rename, delete and MCP.
 
 Anthropic only in v1. The OpenAI path (inline zip or uploaded skills in the
 shell tool) is **not built**: OpenAI's own skills guide says to avoid product
-designs where end users attach arbitrary skills (pre-check Q5).
+designs where end users attach arbitrary skills (pre-check Q5; read again on
+2026-12-25, unchanged).
 
 Built for BES-285. Applies when all hold: direct Anthropic model on the
 user's own Anthropic key (never a gateway, never a Besidka key); the D-7
@@ -2041,7 +2042,8 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    beta order.
 9. **Flag.** `skills.scripts` is `available: true`, `spend: 'foreground'`, so
    `optIn: 'required'`, with `requires.keyKinds: ['provider']`. The Labs row
-   carries the cost note. It stays at `internal` until the owner decides.
+   carries the cost note. Open to everyone since 2026-12-25 (BES-739), off
+   until the user turns it on in Labs.
 
 The "+" menu's skill picker shows a `badge badge-soft` "scripts" on a skill
 that allows them when the selected model is a direct Anthropic model with Run
@@ -2078,12 +2080,10 @@ execution" otherwise.
 - The cap of 8 skills per request is the lower of two figures and is not
   confirmed against a source.
 
-**Not verified live (the owner's Anthropic key is capped until 2026-12-01).**
-Every test mocks `uploadSkill` and the provider requests. Deferred to a manual
-check on a preview with a real key: a skill whose script writes a CSV runs and
-the file appears in the chat and in the files with provenance; the reserved-word
-rule is a substring rule; skills with `code_execution_20260120`; the delete
-order; re-specifying `container.skills` together with a container id.
+**Verified live on 2026-12-11** on a preview with a real Anthropic key: upload,
+run, saved output and delete. It found two bugs, both fixed: outputs were not
+saved (BES-582) and deletes failed (BES-583). The automated tests mock
+`uploadSkill` and the provider requests.
 
 ## 8. Data model
 
