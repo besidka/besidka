@@ -85,13 +85,17 @@ asks for `advance` between rounds and for the named steps in a round.
   that cannot be read. A model that never calls a tool gets the results of the
   plan's own questions. A model that searches until its limit is asked for the
   notes in a request without tools, so no provider needs a forced tool choice.
-- **A small account waits, it does not fail.** A new Kimi account may send three
+- **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
   Moonshot AI go out one by one. A model request of a part
   or of the report waits its turn for up to two minutes (`waitOutRateLimits`),
   because the retries of the SDK are over in seconds when the provider says "try
-  again in a second". An account without money gets its error at once.
+  again in a second". An account without money gets its error at once. The time
+  limit of the search stays, so with one request at a time a slow part can use up
+  the time of the next one. In the live runs on such an account (2026-12-25) one
+  or two parts were lost, and the report named what it could not answer. Moonshot
+  raises the limits with the total top-up of the account.
 - **Paid work is not lost.** Notes are written even when the search loop breaks.
   When the report fails twice, or the time is over, the user gets the notes with
   their links. A report that cites no source counts as failed.
