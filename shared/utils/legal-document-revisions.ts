@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '18a7a363d47413ee5dc6fc2e340981d3749c7f8176b96abd87ba1da44bb29fdd',
+    hash: '0f8e799e525db8e85c5d25bbf213c12eb7c0c445a87747e50664f0403c3f9ae9',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
     note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '

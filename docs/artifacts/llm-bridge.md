@@ -98,8 +98,9 @@ the model must be a direct model (`getModel`) or, with `gatewayId`, a text model
 of that gateway's catalog
 → `assertProviderTransferConsent` (DeepSeek, Moonshot AI, Qwen) → saved key
 for that provider (`readAvailableKeys`, `findArtifactBridgeModel`) else 400
-`bridge_no_key` → caps → `instantiateMemoryModel` (reasoning minimal:
-OpenAI `low`, others `off`) → `generateText` with no tools, no memory, no
+`bridge_no_key` → caps → `instantiateDirectModel` for a direct key or
+`instantiateMemoryModel` for a gateway (reasoning minimal: OpenAI `low`,
+others `off`) → `generateText` with no tools, no memory, no
 history, no web search, `AbortSignal.timeout(30s)`.
 
 | Cap | Value | KV key (prefix `artifact-bridge`) |

@@ -938,8 +938,13 @@ below as `planned` unless it says `built`.
   owner's own artifacts only (since BES-506, 2026-11-29, links no longer allow it);
   link viewers and signed-out viewers get page memory only. Every storage
   route requires `getLegalConsentStatus === 'current'` (P8), and reading and
-  saving also need the separate consent for saved progress (BES-740). Never shown to the owner, the controller's UI, any model or
-  MCP; logs hold ids and byte counts. **Not end-to-end private:** the
+  saving also need the separate consent for saved progress (BES-740). Until
+  then the values stay in the page's memory; on consent the open artifact's
+  values are saved too, and the consent text says so. Never shown to the
+  owner, the controller's UI or MCP; logs hold ids and byte counts. Besidka
+  itself sends them to no model, but the artifact can read them and put them
+  into a request (f) that the viewer allows, under the consent for AI
+  requests. **Not end-to-end private:** the
   artifact's code receives the values in the viewer's browser and can send
   them out as in (b), so no text may say the author "cannot" see them. Values
   can be special-category data (a symptom tracker), so they need an Art.

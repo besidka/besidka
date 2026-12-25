@@ -17,7 +17,7 @@ An artifact is a web page, diagram or small app that the model builds for you. I
 
 **Save your progress**
 
-Some artifacts, such as a quiz or a tracker, can remember what you enter. The first time, press **Save progress** above the artifact and give your consent. To start over, use **Reset saved progress** in **Artifact actions**.
+Some artifacts, such as a quiz or a tracker, can remember what you enter. The first time, press **Save progress** above the artifact and give your consent. What you already entered is saved too. To start over, use **Reset saved progress** in **Artifact actions**.
 
 **Let an artifact ask an AI model**
 

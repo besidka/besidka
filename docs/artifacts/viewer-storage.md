@@ -10,8 +10,8 @@ retention and how share links (A-7, `docs/artifacts/shares.md`) reach it.
 ## Who gets persistent storage
 
 `resolveArtifactStorageMode()` (`app/composables/artifact-storage.ts`)
-advertises `capabilities.storage = 'persistent'` in `ui/initialize` only when
-all of these hold; otherwise `'memory'`:
+returns `'persistent'`, which saves on the server, only when all of these
+hold:
 
 | Condition | Why |
 | --- | --- |
@@ -21,12 +21,28 @@ all of these hold; otherwise `'memory'`:
 | The artifact is saved (has an id) | A streaming preview has nothing to key rows on |
 | The account consent is current and the viewer gave the consent for saved progress | Art. 9(2)(a), see `docs/artifacts.md`, "Consents for saved progress and AI requests" (BES-740) |
 
-In memory mode the host passes no storage handler, so the runtime keeps
-values in a `Map` inside the frame and no storage request reaches the server.
-Capabilities are fixed for a frame session, so the Frame remounts when the
-mode or the artifact id changes (for example when a streamed artifact is
-saved, the flag changes or the viewer consents). The first mount waits for
-the consent state, so an artifact with saved progress does not start twice.
+Otherwise there are two modes that never send anything to the server:
+
+- **`draft`**: a signed-in viewer with the flag, in their own chat, where only
+  the consent or the artifact id is missing. The host answers the storage
+  requests from the memory of the page, within the limits of the server. When
+  the viewer consents (or the streamed artifact is saved), `persist()` sends
+  the values and the same frame goes on, so the viewer keeps everything they
+  entered, also what is only typed and not stored yet. If sending fails, the
+  viewer sees an error and the next storage request sends the values again.
+  A draft never replaces progress the server already has (an account that
+  saved some before a new version of the consent text, or an edited artifact):
+  the frame then starts again with the saved progress.
+- **`memory`**: everyone else. The host passes no storage handler, so the
+  runtime keeps values in a `Map` inside the frame.
+
+The runtime sees a storage handler in both `draft` and `persistent`, so
+`capabilities.storage` and `window.besidka.storage.persistent` say
+`persistent` for a draft too. Capabilities are fixed for a frame session, and
+a remount loses what the viewer entered, which is why the draft exists. The
+Frame remounts for every other change of the mode or the artifact id (the
+flag, sign-out, a withdrawn consent). The first mount waits for the consent
+state, so an artifact with saved progress does not start twice.
 
 Without the consent, the panel offers **Save progress** (a bar above the
 artifact, and an item in the actions menu) when the source of the artifact
@@ -132,8 +148,9 @@ rewrites it to `/storage/[key]` (`server/utils/artifacts/log-redaction.ts`,
 next to the share-token redaction) in `request.path`, `event.path`, the
 derived `message` and every nested string of the wide event, including
 percent-encoded forms (`%2F`, `%252F`) and a query string after the key.
-Values are opaque JSON: never rendered by the parent, never sent to a model,
-never exposed through MCP, an export or an admin view, not even to the
+Values are opaque JSON: never rendered by the parent, never sent to a model
+by Besidka (an artifact can put them into a request that the viewer allows,
+`docs/artifacts/llm-bridge.md`), never exposed through MCP, an export or an admin view, not even to the
 owner.
 
 ## Host side

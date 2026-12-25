@@ -34,7 +34,8 @@ export const artifactConsentTexts: Record<
   storage: {
     label: 'Saved progress in artifacts',
     explanation: 'An artifact decides itself what it saves, such as your '
-      + 'answers, scores and entries. This can include sensitive information, '
+      + 'answers, scores and entries, starting with what you have entered so '
+      + 'far. This can include sensitive information, '
       + 'such as details about your health, beliefs or politics. Besidka '
       + 'keeps it in your account until you reset the progress, delete the '
       + 'artifact or your account, or withdraw this consent. This consent is '

@@ -41,6 +41,7 @@ const {
   fetchMock,
   exportMock,
   renderMock,
+  errorMessageMock,
 } = vi.hoisted(() => ({
   colorMode: { value: 'light', preference: 'light' },
   captured: [] as CapturedConnection[],
@@ -51,6 +52,7 @@ const {
   fetchMock: vi.fn(),
   exportMock: vi.fn(),
   renderMock: vi.fn(),
+  errorMessageMock: vi.fn(),
 }))
 
 mockNuxtImport('useDiagramRenderer', () => {
@@ -144,6 +146,8 @@ vi.mock('evlog/client', () => ({
 mockNuxtImport('useConfirm', () => confirmMock)
 
 mockNuxtImport('$fetch', () => fetchMock)
+
+mockNuxtImport('useErrorMessage', () => errorMessageMock)
 
 mockNuxtImport('useAuth', () => {
   return () => ({ loggedIn })
@@ -281,6 +285,7 @@ beforeEach(() => {
   renderMock.mockReset()
   renderMock.mockResolvedValue({ svg: '<svg id="diagram"></svg>' })
   fetchMock.mockReset()
+  errorMessageMock.mockReset()
   loggedIn.value = false
   storageFeature.value = { enabled: true, active: false, variant: null }
   hasStorageConsent.value = true
@@ -1336,28 +1341,97 @@ describe('ChatArtifactFrame storage capability', () => {
     return { runtime, capabilities: result.hostContext.capabilities }
   }
 
-  it('starts without storage requests until the viewer consents',
+  it('keeps the frame and what was entered when the viewer consents',
     async () => {
       allowStorage()
       hasStorageConsent.value = false
 
       const { wrapper, connection } = await mountFrame()
-      const { capabilities } = await capabilitiesOf(connection)
+      const { runtime, capabilities } = await capabilitiesOf(connection)
 
       expect(consentLoad).toHaveBeenCalled()
-      expect(capabilities).toEqual(MEMORY_CAPABILITIES)
-      expect(fetchMock).not.toHaveBeenCalled()
+      expect(capabilities).toEqual(PERSISTENT_CAPABILITIES)
 
+      await runtime.request(METHODS.storageSet, { key: 'score', value: 7 })
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(wrapper.emitted('storage-change')).toEqual([
+        [{ persistent: false, keys: 0, bytes: 0 }],
+      ])
+
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValueOnce({ items: [], keys: 0, bytes: 0 })
+      fetchMock.mockResolvedValueOnce({ keys: 1, bytes: 1 })
+      hasStorageConsent.value = true
+      await flushPromises()
+
+      expect(captured).toHaveLength(1)
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        '/api/v1/artifacts/art_1/storage/score',
+        { method: 'PUT', body: { value: 7 } },
+      )
+      await expect(runtime.request(METHODS.storageGet, { key: 'score' }))
+        .resolves.toEqual({ value: 7 })
+      expect(wrapper.emitted('storage-change')!.at(-1)).toEqual([
+        { persistent: true, keys: 1, bytes: 1 },
+      ])
+    })
+
+  it('opens the progress that the server already has after the consent',
+    async () => {
+      allowStorage()
+      hasStorageConsent.value = false
+
+      const { connection } = await mountFrame()
+      const { runtime } = await capabilitiesOf(connection)
+
+      await runtime.request(METHODS.storageSet, { key: 'score', value: 0 })
       hasStorageConsent.value = true
       await flushPromises()
 
       expect(captured).toHaveLength(2)
+      expect(fetchMock.mock.calls.every(([, options]) => {
+        return !options.method
+      })).toBe(true)
 
       const remounted = await capabilitiesOf(captured[1]!)
 
-      expect(remounted.capabilities).toEqual(PERSISTENT_CAPABILITIES)
+      await expect(remounted.runtime.request(METHODS.storageGet, {
+        key: 'score',
+      })).resolves.toEqual({ value: 3 })
+    })
 
-      wrapper.unmount()
+  it('says so when the entered values could not be saved', async () => {
+    allowStorage()
+    hasStorageConsent.value = false
+
+    await mountFrame()
+    fetchMock.mockRejectedValue(new Error('Offline'))
+    hasStorageConsent.value = true
+    await flushPromises()
+
+    expect(captured).toHaveLength(1)
+    expect(errorMessageMock).toHaveBeenCalledWith(
+      'Could not save your progress',
+      expect.any(String),
+    )
+  })
+
+  it('starts again without the values when the consent is withdrawn',
+    async () => {
+      allowStorage()
+      await mountFrame()
+      fetchMock.mockClear()
+      hasStorageConsent.value = false
+      await flushPromises()
+
+      expect(captured).toHaveLength(2)
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      const { runtime } = await capabilitiesOf(captured[1]!)
+
+      await expect(runtime.request(METHODS.storageGet, { key: 'score' }))
+        .resolves.toEqual({ value: null })
     })
 
   it('waits for the consent state before the frame starts', async () => {
@@ -1421,15 +1495,36 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-  it('advertises memory storage without an artifact id', async () => {
+  it('keeps values in the page while there is no artifact id', async () => {
     allowStorage()
 
     const { connection } = await mountFrame({ artifactId: null })
-    const { capabilities } = await capabilitiesOf(connection)
+    const { runtime } = await capabilitiesOf(connection)
 
-    expect(capabilities).toEqual(MEMORY_CAPABILITIES)
-    expect(connection.handlers.storage).toBeUndefined()
+    await runtime.request(METHODS.storageSet, { key: 'score', value: 1 })
+
+    await expect(runtime.request(METHODS.storageGet, { key: 'score' }))
+      .resolves.toEqual({ value: 1 })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('starts again with an empty draft for another artifact', async () => {
+    allowStorage()
+    hasStorageConsent.value = false
+
+    const { wrapper, connection } = await mountFrame()
+    const { runtime } = await capabilitiesOf(connection)
+
+    await runtime.request(METHODS.storageSet, { key: 'score', value: 1 })
+    await wrapper.setProps({ artifactId: 'art_2' })
+    await flushPromises()
+
+    expect(captured).toHaveLength(2)
+
+    const other = await capabilitiesOf(captured[1]!)
+
+    await expect(other.runtime.request(METHODS.storageGet, { key: 'score' }))
+      .resolves.toEqual({ value: null })
   })
 
   it('answers storage requests with method-not-found in memory mode',
@@ -1553,6 +1648,24 @@ describe('ChatArtifactFrame storage capability', () => {
       expect(captured).toHaveLength(2)
       expect(fetchMock).toHaveBeenLastCalledWith(
         '/api/v1/artifacts/art_2/storage',
+        {},
+      )
+    })
+
+  it('keeps the frame of a streamed artifact when it gets its id',
+    async () => {
+      allowStorage()
+      fetchMock.mockResolvedValue({ items: [], keys: 0, bytes: 0 })
+
+      const { wrapper, connection } = await mountFrame({ artifactId: null })
+
+      await capabilitiesOf(connection)
+      await wrapper.setProps({ artifactId: 'art_1' })
+      await flushPromises()
+
+      expect(captured).toHaveLength(1)
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/artifacts/art_1/storage',
         {},
       )
     })

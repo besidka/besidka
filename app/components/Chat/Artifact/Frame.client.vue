@@ -190,7 +190,6 @@ import type {
   LogMessageParams,
   OpenLinkParams,
   RenderedParams,
-  StorageMode,
   Theme,
   ToolResultContent,
   UnexpectedNavigationDetails,
@@ -204,7 +203,11 @@ import type {
   ArtifactPanelSource,
   ArtifactRuntimeMessage,
 } from '~/composables/artifacts'
-import type { ArtifactStorageState } from '~/composables/artifact-storage'
+import type {
+  ArtifactStorageMode,
+  ArtifactStorageSession,
+  ArtifactStorageState,
+} from '~/composables/artifact-storage'
 import {
   createArtifactStorageSession,
   resolveArtifactStorageMode,
@@ -289,7 +292,8 @@ let openLogged = false
 let runtimeErrorLogged = false
 let lastSentResult: ToolResultContent | null = null
 let pendingCopyShownAt = 0
-let storageMode: StorageMode = 'memory'
+let storageMode: ArtifactStorageMode = 'memory'
+let storageSession: ArtifactStorageSession | null = null
 let storageArtifactId: string | null = null
 let bridgeEnabled = false
 
@@ -413,7 +417,7 @@ const canStoreProgress = computed<boolean>(() => {
   return canArtifactStoreProgress(storageInput.value)
 })
 
-const desiredStorageMode = computed<StorageMode>(() => {
+const desiredStorageMode = computed<ArtifactStorageMode>(() => {
   return resolveArtifactStorageMode({
     ...storageInput.value,
     consented: legalConsent.isCurrent.value
@@ -473,7 +477,10 @@ function getHostContext(): HostContext {
     theme: theme.value,
     displayMode: displayMode.value,
     locale: navigator.language || 'en',
-    capabilities: { storage: storageMode, complete: bridgeEnabled },
+    capabilities: {
+      storage: storageMode === 'memory' ? 'memory' : 'persistent',
+      complete: bridgeEnabled,
+    },
   }
 }
 
@@ -652,23 +659,67 @@ function sendCurrentContent() {
 function createStorageHandlers(): HostStorageHandlers | undefined {
   storageMode = desiredStorageMode.value
   storageArtifactId = props.artifactId ?? null
+  storageSession = null
 
-  if (storageMode !== 'persistent' || !props.artifactId) {
+  if (storageMode !== 'persistent') {
     emit('storage-change', { persistent: false, keys: 0, bytes: 0 })
+  }
 
+  if (storageMode === 'memory') {
     return undefined
   }
 
   const session = createArtifactStorageSession({
-    artifactId: props.artifactId,
+    artifactId: storageMode === 'persistent' ? storageArtifactId : null,
     onChange: (state) => {
-      emit('storage-change', state)
+      if (session === storageSession) {
+        emit('storage-change', state)
+      }
+    },
+    onSuperseded: () => {
+      if (session === storageSession && frame) {
+        mountFrame()
+      }
     },
   })
 
+  storageSession = session
   session.ready().catch(() => {})
 
   return session.handlers
+}
+
+/**
+ * Whether the running frame can go on as it is. A draft can: it takes the id
+ * of the artifact and starts saving in place, so the viewer keeps everything
+ * they entered.
+ */
+function canKeepDraftFrame(artifactId: string | null): boolean {
+  return storageMode === 'draft'
+    && desiredStorageMode.value !== 'memory'
+    && desiredBridgeEnabled.value === bridgeEnabled
+    && (storageArtifactId === null || storageArtifactId === artifactId)
+}
+
+async function persistDraft(artifactId: string) {
+  const session = storageSession
+
+  storageMode = 'persistent'
+
+  try {
+    await session?.persist(artifactId)
+  } catch {
+    if (session !== storageSession) {
+      return
+    }
+
+    nuxtApp.runWithContext(() => {
+      useErrorMessage(
+        'Could not save your progress',
+        'Besidka tries again when you change something in the artifact.',
+      )
+    })
+  }
 }
 
 function mountFrame() {
@@ -818,14 +869,29 @@ watch(() => props.partial, (partial) => {
 watch([
   desiredStorageMode,
   desiredBridgeEnabled,
-  () => props.artifactId,
+  () => props.artifactId ?? null,
 ], ([mode, bridgeAllowed, artifactId]) => {
-  const usesArtifactId = mode === 'persistent' || bridgeAllowed
-  const sessionChanged = mode !== storageMode
-    || bridgeAllowed !== bridgeEnabled
-    || (usesArtifactId && (artifactId ?? null) !== storageArtifactId)
+  if (!frame) {
+    return
+  }
 
-  if (sessionChanged && frame) {
+  if (canKeepDraftFrame(artifactId)) {
+    storageArtifactId = artifactId
+
+    if (mode === 'persistent' && artifactId) {
+      persistDraft(artifactId)
+    }
+
+    return
+  }
+
+  const usesArtifactId = mode !== 'memory' || bridgeAllowed
+
+  if (
+    mode !== storageMode
+    || bridgeAllowed !== bridgeEnabled
+    || (usesArtifactId && artifactId !== storageArtifactId)
+  ) {
     mountFrame()
   }
 })

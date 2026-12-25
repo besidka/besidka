@@ -84,8 +84,8 @@ const featureList = [
   }),
   releasedFeature({
     key: 'artifacts.storage',
-    title: 'Artifact storage',
-    description: 'Artifacts that keep their own data between visits.',
+    title: 'Saved progress in artifacts',
+    description: 'Artifacts that keep what you enter between visits.',
     parent: 'artifacts',
     available: true,
   }),

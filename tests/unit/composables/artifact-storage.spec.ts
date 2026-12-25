@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ERROR_CODES, RpcError } from '@besidka/artifacts-protocol'
 import {
+  ARTIFACT_STORAGE_MAX_KEYS,
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
 } from '#shared/utils/artifacts'
 import {
@@ -122,14 +123,20 @@ describe('resolveArtifactStorageMode', () => {
   it.each([
     ['signed out', { loggedIn: false }],
     ['the flag is off', { featureActive: false }],
-    ['the viewer did not consent', { consented: false }],
     ['the source is a shared chat', { source: 'shared' as const }],
-    ['there is no artifact id', { artifactId: null }],
-    ['the artifact id is undefined', { artifactId: undefined }],
-    ['the artifact id is empty', { artifactId: '' }],
   ])('is memory when %s', (_label, override) => {
     expect(resolveArtifactStorageMode({ ...allowed, ...override }))
       .toBe('memory')
+  })
+
+  it.each([
+    ['the viewer did not consent', { consented: false }],
+    ['there is no artifact id', { artifactId: null }],
+    ['the artifact id is undefined', { artifactId: undefined }],
+    ['the artifact id is empty', { artifactId: '' }],
+  ])('is a draft when %s', (_label, override) => {
+    expect(resolveArtifactStorageMode({ ...allowed, ...override }))
+      .toBe('draft')
   })
 
   describe('through a public link (BES-506)', () => {
@@ -838,6 +845,139 @@ describe('createArtifactStorageSession', () => {
       await expect(handlers.set({ key: 'k'.repeat(128), value: 1 }))
         .resolves.toEqual({})
     })
+  })
+})
+
+describe('a draft session', () => {
+  it('keeps values in the page and sends no request', async () => {
+    const onChange = vi.fn()
+    const { handlers, ready } = createArtifactStorageSession({
+      artifactId: null,
+      onChange,
+    })
+
+    await ready()
+    await handlers.set({ key: 'answers.1', value: { choice: 'b' } })
+    await handlers.set({ key: 'score', value: 2 })
+    await handlers.delete({ key: 'score' })
+
+    await expect(handlers.get({ key: 'answers.1' }))
+      .resolves.toEqual({ value: { choice: 'b' } })
+    await expect(handlers.get({ key: 'score' }))
+      .resolves.toEqual({ value: null })
+    await expect(handlers.list({ prefix: 'answers' }))
+      .resolves.toEqual({ keys: ['answers.1'] })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('refuses what the server would refuse', async () => {
+    const { handlers } = createArtifactStorageSession({ artifactId: null })
+    const rejected = { code: ERROR_CODES.invalidParams }
+    const large = 'x'.repeat(30 * 1024)
+
+    for (let index = 0; index < 3; index += 1) {
+      await handlers.set({ key: `large.${index}`, value: large })
+    }
+
+    await expect(handlers.set({ key: 'large.3', value: large }))
+      .rejects.toMatchObject(rejected)
+    await expect(handlers.set({ key: 'large.0', value: 'small' }))
+      .resolves.toEqual({})
+
+    for (let index = 3; index < ARTIFACT_STORAGE_MAX_KEYS; index += 1) {
+      await handlers.set({ key: `small.${index}`, value: index })
+    }
+
+    await expect(handlers.set({ key: 'one-more', value: 1 }))
+      .rejects.toMatchObject(rejected)
+  })
+
+  it('saves what was entered and goes on saving in the same session',
+    async () => {
+      const artifactId = nextArtifactId()
+      const onChange = vi.fn()
+      const { handlers, persist } = createArtifactStorageSession({
+        artifactId: null,
+        onChange,
+      })
+
+      await handlers.set({ key: 'a', value: 1 })
+      await handlers.set({ key: 'b', value: 'two' })
+
+      fetchMock.mockResolvedValueOnce(snapshotOf())
+      fetchMock.mockResolvedValueOnce({ keys: 1, bytes: 1 })
+      fetchMock.mockResolvedValueOnce({ keys: 2, bytes: 6 })
+      fetchMock.mockResolvedValueOnce({ keys: 2, bytes: 7 })
+
+      const persisted = persist(artifactId)
+      const written = handlers.set({ key: 'a', value: 10 })
+
+      await Promise.all([persisted, written])
+
+      expect(fetchMock.mock.calls).toEqual([
+        [storageUrl(artifactId), {}],
+        [storageUrl(artifactId, 'a'), { method: 'PUT', body: { value: 1 } }],
+        [
+          storageUrl(artifactId, 'b'),
+          { method: 'PUT', body: { value: 'two' } },
+        ],
+        [storageUrl(artifactId, 'a'), { method: 'PUT', body: { value: 10 } }],
+      ])
+      await expect(handlers.get({ key: 'a' })).resolves.toEqual({ value: 10 })
+      expect(onChange).toHaveBeenLastCalledWith({
+        persistent: true,
+        keys: 2,
+        bytes: 7,
+      })
+    })
+
+  it('never replaces progress that the server already has', async () => {
+    const artifactId = nextArtifactId()
+    const onSuperseded = vi.fn()
+    const { handlers, persist } = createArtifactStorageSession({
+      artifactId: null,
+      onSuperseded,
+    })
+
+    await handlers.set({ key: 'score', value: 0 })
+    fetchMock.mockResolvedValueOnce(snapshotOf([{ key: 'score', value: 9 }]))
+
+    await expect(persist(artifactId))
+      .rejects.toMatchObject({ code: ERROR_CODES.internalError })
+    await expect(handlers.set({ key: 'score', value: 1 }))
+      .rejects.toMatchObject({ code: ERROR_CODES.internalError })
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    expect(callsWithMethod('PUT')).toHaveLength(0)
+  })
+
+  it('keeps the values after a failed save and sends them again', async () => {
+    const artifactId = nextArtifactId()
+    const { handlers, persist } = createArtifactStorageSession({
+      artifactId: null,
+    })
+
+    await handlers.set({ key: 'a', value: 1 })
+    await handlers.set({ key: 'b', value: 2 })
+    fetchMock.mockResolvedValueOnce(snapshotOf())
+    fetchMock.mockResolvedValueOnce({ keys: 1, bytes: 1 })
+    fetchMock.mockRejectedValueOnce(fetchError(500))
+
+    await expect(persist(artifactId))
+      .rejects.toMatchObject({ code: ERROR_CODES.internalError })
+
+    fetchMock.mockResolvedValue({ keys: 2, bytes: 2 })
+
+    await expect(handlers.get({ key: 'b' })).resolves.toEqual({ value: 2 })
+    expect(callsWithMethod('PUT').map(([url]) => url)).toEqual([
+      storageUrl(artifactId, 'a'),
+      storageUrl(artifactId, 'b'),
+      storageUrl(artifactId, 'a'),
+      storageUrl(artifactId, 'b'),
+    ])
+    expect(fetchMock.mock.calls.filter(([url]) => {
+      return url === storageUrl(artifactId)
+    })).toHaveLength(1)
   })
 })
 

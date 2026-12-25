@@ -9,7 +9,7 @@ import {
 } from '#shared/utils/artifact-consent'
 
 const TEXT_HASHES: Record<string, string> = {
-  '2026-12-a': 'a1f439924991d33b55c6967d1712c4658ea202958e82e63b84c6b82c435a61a4',
+  '2026-12-a': '561202788090fed5d63abb0ca036ef6cbb2cafd6ed806596a66d76a8dc4c05e6',
 }
 
 describe('artifact consent texts (BES-740)', () => {
