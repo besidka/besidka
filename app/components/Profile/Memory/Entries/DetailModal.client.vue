@@ -844,24 +844,14 @@ watch(() => props.entry, (entry, previousEntry) => {
   currentEntry.value = entry
 })
 
-watch(open, (isOpen) => {
-  if (!modal.value) {
-    return
-  }
-
-  if (isOpen) {
+useOpenDialog(open, modal, {
+  onOpen: () => {
     if (isCreating.value) {
       startCreating()
     }
-
-    modal.value.showModal()
-
-    return
-  }
-
-  resetState()
-  modal.value.close()
-}, { immediate: true, flush: 'post' })
+  },
+  onClose: resetState,
+})
 
 watch(
   [open, () => currentEntry.value?.id],
