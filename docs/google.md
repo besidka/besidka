@@ -7135,12 +7135,14 @@ The Google step in the chat shows only "failed" for a failed call and does
 not show the sentence; the sentence is for diagnosis in D1 and for the model
 when a paused reply resumes.
 
-## 23. Editing a picked Google Doc in place (BES-538, part 1)
+## 23. Editing a picked Google Doc in place (BES-538, BES-554)
 
-Two tools change the original of a Google Doc the user picked, on
+Three tools change the original of a Google Doc the user picked. Two of them,
+for a Doc the user owns and has not shared, are described first; section 23.1
+describes the third, for a Doc other people can open. They run on
 Besidka's client and its `drive.file` grant, so no new scope and no new
 verification, or on the user's own client when that runs the picked-file
-tools with Change files access (BES-651, section 24). Both use the flag
+tools with Change files access (BES-651, section 24). All use the flag
 `google.docs-edit`, a child of `google.drive`, open to everyone since
 2026-12-25 (BES-739). Its Labs switch is on by default and works only while the
 one of Google Drive is on. Each tool can also be set to Blocked on the connector
@@ -7174,7 +7176,7 @@ page.
   no image, no HTML and only http, https and mailto links. The input schema,
   the card and the run share it.
 
-Before every write, a live `files.get` check refuses anything that is not
+Before every write of these two, a live `files.get` check refuses anything that is not
 a Google Doc, not `ownedByMe: true`, not `shared: false`, on a shared drive,
 trashed or without `capabilities.canEdit`. Only an explicit value passes.
 The Drive id comes from the user's picked `files` row (`external_source =
@@ -7233,10 +7235,63 @@ document) and the new text; for `docs_replace` the full new content. The
 result holds only references (Drive id, cleaned name, link) and a count.
 
 Checked on a real account on previews: Docs on 2026-12-11, Sheets on
-2026-12-23. Not recorded in those checks: whether a suggestion made through
-the API notifies anyone (the document is not shared, so there is nobody else
-to notify). Part 2 (BES-554) adds suggestions in shared docs and needs
-`SUGGEST` with comment-only access checked first.
+2026-12-23.
+
+### 23.1 Suggestions in a shared Doc (BES-554)
+
+`google__docs_suggest_shared` adds suggestions to a picked Google Doc that is
+shared, belongs to someone else or is on a shared drive. It takes the same
+input as `google__docs_edit` and runs the same code (`editGoogleDoc` with
+`access: 'shared'`), with the same flag, catalog scopes and failure texts.
+
+**Why a tool of its own.** Other people see a suggestion as soon as the call
+runs. One tool for both would silently extend an Always allow the user gave
+for their own Docs. So the shared tool has `asksOnEveryClient` in the catalog:
+it asks every time with Allow once only, on Besidka's client and on the user's
+own, and a stored "allow" reads as asking. `google__docs_edit` still refuses a
+shared Doc and names the other tool.
+
+**What it accepts** (`checkSuggestTarget` in `edit-target.ts`): a Google Doc,
+not in the trash, with `capabilities.canEdit` or `capabilities.canComment`
+true. Only an explicit true passes; view-only access is `no_suggest_access`.
+An own Doc that is not shared passes too. There is no replace and no direct
+change for a shared Doc, and Google Sheets has no suggestions, so a shared
+Sheet stays refused.
+
+**The card** says that other people will see the suggestions, with the user's
+name, and that Google may email the owner. New text (for all Docs tools) with
+an invisible or direction-changing character is refused by the input schema,
+so no card appears and the model gets the reason. The check is
+`findHiddenCharacters`, the one of the skills: every format and default
+ignorable character (Unicode tags, variation selectors, fillers) and the blank
+braille pattern, but not the parts of a normal emoji. A quoted old text may
+hold some of them, because it comes from the document and is not written.
+
+**Revision guard.** `documents.get` gives a `revisionId` only to a user with
+edit access. For a commenter the batch has no `requiredRevisionId`: it goes
+right after the read, and an edit someone makes in that moment can move a
+suggestion. The owner sees it as a suggestion and can reject it. A missing
+revision id for an editor is `unreadable`.
+
+**Suggestions not saved.** Google can answer 200 with `commentUpdateState:
+ALL_FAILED_UNKNOWN_REASON`. All Docs suggestions treat that as a write that
+could not be confirmed, never as done.
+
+**Checked in Google's documents on 2026-12-26.**
+
+- Commenters and editors can suggest edits, and "the owner of the file will
+  get an email about your suggestions"
+  (https://support.google.com/docs/answer/6033474).
+- The API reference of `writeMode: SUGGEST` names neither the role it needs
+  nor notifications. So the comment-only path rests on the help page and on
+  `canComment`. If Google refuses it, the batch is atomic, nothing is written
+  and the user sees `google_refused`.
+- Checked on a preview the same day, on the user's own client: in a Doc shared
+  by link the call added both suggestions under the account's name, left the
+  text as it was, and `google__docs_edit` refused the same Doc.
+- **Not checked live:** a call with comment-only access, and whether an API
+  suggestion sends that email. Both need a second Google account. The card and
+  the Privacy Policy say "may email".
 
 ## 24. Editing a picked Google Sheet in place (BES-651)
 
@@ -7314,10 +7369,11 @@ but a function name or an operator is refused. `HYPERLINK`, `INDIRECT`, `LAMBDA`
 are refused. Only a text that starts with `=` becomes a formula: values are
 sent as typed values, never as `USER_ENTERED` text.
 
-**Always allow (decided by the owner on 2026-12-23).** The three edit tools
+**Always allow (decided by the owner on 2026-12-23).** Three edit tools
 (`google__docs_edit`, `google__docs_replace`, `google__sheets_edit`) take
 Always allow only while the user's own client runs them, which needs Change
-files access there. On Besidka's client, which goes through Google's app
+files access there. The fourth, `google__docs_suggest_shared`, never takes it
+(section 23.1). On Besidka's client, which goes through Google's app
 review, they ask every time. The limits of section 17 hold (10 writes a
 message, 30 an hour, the mark in the chat, cleared when the connection ends).
 An always-allowed call still runs every check above.
