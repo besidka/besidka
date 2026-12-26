@@ -80,7 +80,7 @@
                 :action-text="`Removing ${member.name}`"
                 size="sm"
                 outline
-                class="hitslop"
+                class="hitslop pointer-coarse:min-h-12"
                 :disabled="isPending"
                 :data-testid="`organization-member-remove-${member.id}`"
                 @confirm="removeMember(member)"

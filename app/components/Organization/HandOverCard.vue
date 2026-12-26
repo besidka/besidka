@@ -54,7 +54,7 @@
         mode="default"
         outline
         normal-case
-        class="hitslop"
+        class="hitslop pointer-coarse:min-h-12"
         :disabled="isPending || !memberId"
         data-testid="organization-hand-over-submit"
         @click="handOver"
