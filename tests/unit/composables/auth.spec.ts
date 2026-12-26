@@ -18,7 +18,6 @@ vi.mock('better-auth/vue', () => ({
     $store: {
       listen: vi.fn(),
     },
-    $ERROR_CODES: {},
     signIn: {},
     signUp: {},
     signOut: signOutMock,

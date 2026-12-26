@@ -14,6 +14,7 @@ import {
 import { passkeyClient } from '@better-auth/passkey/client'
 import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import { defu } from 'defu'
+import { AUTH_ERROR_CODES } from '~/utils/auth-error-codes'
 
 interface RuntimeAuthConfig {
   redirectUserTo: RouteLocationRaw | string
@@ -320,7 +321,7 @@ export function useAuth() {
     signUp: client.signUp,
     requestPasswordReset: client.requestPasswordReset,
     resetPassword: client.resetPassword,
-    errorCodes: client.$ERROR_CODES,
+    errorCodes: AUTH_ERROR_CODES,
     async signOut({
       redirectTo,
     }: {
