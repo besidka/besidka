@@ -307,6 +307,50 @@ describe('rewriteDocumentToolParts with versions and reads', () => {
     })
   })
 
+  it.each([
+    ['approval-requested', { id: 'approval-1' }],
+    ['approval-responded', { id: 'approval-1', approved: true }],
+    [
+      'output-denied',
+      { id: 'approval-1', approved: false, reason: 'Declined.' },
+    ],
+  ])('keeps a read in state %s so it can be answered and shown', (
+    state,
+    approval,
+  ) => {
+    const parts = rewriteDocumentToolParts([{
+      type: 'tool-read_document',
+      toolCallId: 'call-5',
+      state,
+      input: { documentId: 'doc-1', view: true },
+      approval: { ...approval, signature: 'signed' },
+    }] as unknown as Parts)
+
+    expect(parts).toEqual([{
+      type: 'tool-read_document',
+      toolCallId: 'call-5',
+      state,
+      input: { documentId: 'doc-1' },
+      approval,
+    }])
+  })
+
+  it('keeps a denied document without its spec', () => {
+    const parts = rewriteDocumentToolParts([
+      toolPart('output-denied', {
+        approval: { id: 'approval-1', approved: false, reason: 'Declined.' },
+      }),
+    ] as Parts)
+
+    expect(parts).toEqual([{
+      type: 'tool-create_document',
+      toolCallId: 'call-1',
+      state: 'output-denied',
+      input: { format: 'docx', title: 'Quarterly report' },
+      approval: { id: 'approval-1', approved: false, reason: 'Declined.' },
+    }])
+  })
+
   it('keeps a fixed error and drops an unfinished read', () => {
     const parts = rewriteDocumentToolParts([
       {

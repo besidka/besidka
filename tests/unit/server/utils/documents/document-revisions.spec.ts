@@ -542,5 +542,21 @@ describe('document versions', () => {
     expect(line).toContain('version 2')
     expect(line).toContain('read_document')
     expect(line).not.toContain(first.documentId)
+
+    const withoutReading = await buildDocumentsContextLine(testDb.db, {
+      userId,
+      chatId,
+      blockedPermissions: ['native__read_documents'],
+    })
+    const withoutWriting = await buildDocumentsContextLine(testDb.db, {
+      userId,
+      chatId,
+      blockedPermissions: ['native__write_documents'],
+    })
+
+    expect(withoutReading).toContain('version 2')
+    expect(withoutReading).not.toContain('read_document')
+    expect(withoutWriting).toContain('read_document')
+    expect(withoutWriting).not.toContain('create_document')
   })
 })

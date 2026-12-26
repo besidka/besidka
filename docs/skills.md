@@ -1165,7 +1165,8 @@ chat (found on pr-923, `docs/connectors.md` section 6.3).
   `<skill_resources>` list (path, bytes, kind; scripts marked "text only, not
   executable here"). A second activation in the same chat returns "Already
   active; content is in context" without the body. Sets
-  `guard.untrustedResultSeen = true`. Emits a `data-skill-activation` part
+  `skill` taint (`guard.markUntrusted('skill')`). Emits a
+  `data-skill-activation` part
   `{ skillId, name, version, activatedAt }`.
 - `read_skill_file({ skill: z.enum(enabledNames), path: z.string().max(200) })`
   normalizes the path, requires it in `skill_files` for the current version,
@@ -1318,7 +1319,7 @@ user-message part, rewritten on the server from the D1 row, removed by
    client-side "Insert as text" (chip menu) expands the template into the
    textarea as the user's own text. It is offered only for skills of class
    `authored`, so third-party text never becomes trusted user text by default.
-6. **The memory write lock is preset** (the `presetMemoryWriteLock` pattern)
+6. **The memory write lock is preset** (`presetUntrustedContent`)
    whenever an invoked or re-injected skill is in context. All skill text, the
    user's own included, is treated as untrusted. The invocation is labeled as
    user-selected but stays subordinate to the user's message and Besidka's

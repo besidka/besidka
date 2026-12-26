@@ -31,7 +31,7 @@ export interface DocumentPartView {
 const STREAMING_INPUT_STATE = 'input-streaming'
 const CREATING_INPUT_STATE = 'input-available'
 const READY_OUTPUT_STATE = 'output-available'
-const FAILED_STATES = new Set<string>(['output-error', 'output-denied'])
+const FAILED_STATE = 'output-error'
 const COUNTED_ITEM_KEYS = ['blocks', 'slides', 'sheets'] as const
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -104,7 +104,7 @@ function getToolPartView(
     return { ...base, state: 'creating' }
   }
 
-  if (FAILED_STATES.has(state)) {
+  if (state === FAILED_STATE) {
     if (isInvalidDocumentInputErrorText(record.errorText)) {
       return null
     }
@@ -241,7 +241,7 @@ export function isInvalidDocumentInputPart(part: unknown): boolean {
   const record = readRecord(part)
 
   return record?.type === DOCUMENT_TOOL_PART_TYPE
-    && FAILED_STATES.has(readString(record.state))
+    && record.state === FAILED_STATE
     && isInvalidDocumentInputErrorText(record.errorText)
 }
 

@@ -1,6 +1,7 @@
 import { isGoogleOnceOnlyReadTool } from '#shared/utils/google-gmail-tools'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { isGoogleToolAlwaysAllowable } from '#shared/utils/google-tool-catalog'
+import { getDocumentPermissionName } from '#shared/utils/document-tool-permissions'
 import { isRunCodeRequestToolName } from '#shared/utils/run-code-request'
 import {
   TOOL_ACCESS_LEVELS,
@@ -145,7 +146,7 @@ export interface ToolApprovalGrant {
 
 export type ToolApprovalRule
   = | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
-    | 16 | 17
+    | 16 | 17 | 18
 
 export type ToolApprovalOutcome
   = | { type: 'not-applicable' }
@@ -156,7 +157,8 @@ export type ToolApprovalOutcome
  * `isAlwaysGrantDefault` marks an `alwaysGrant` that is only the tool's
  * default (a plain connector read the user never set a mode for). A default
  * grant lets a call run like Always allow, but never lifts the always-ask
- * tier: only the user's own choice does.
+ * tier: only the user's own choice does. `isPermissionDefault` says the same
+ * of `permissionMode`, for a document or artifact tool (rule 18).
  */
 export interface ResolveToolApprovalInput {
   descriptor: ToolApprovalDescriptor
@@ -165,8 +167,8 @@ export interface ResolveToolApprovalInput {
   chatGrant?: ToolApprovalGrant | null
   alwaysGrant?: ToolApprovalGrant | null
   isAlwaysGrantDefault?: boolean
+  isPermissionDefault?: boolean
   googleEgressGrant?: ToolApprovalGrant | null
-  hasUntrustedMemoryLock?: boolean
 }
 
 export interface ToolApprovalDecision {
@@ -233,6 +235,8 @@ const PRIVATE_READ_WEB_SEARCH_REMEMBER_OPTIONS: ToolApprovalRemember[] = [
   'once',
   'always',
 ]
+
+const DOCUMENT_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'always']
 
 const GOOGLE_READ_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'chat']
 
@@ -312,9 +316,35 @@ function isAlwaysAllowMemoryTool(descriptor: ToolApprovalDescriptor): boolean {
     && descriptor.toolName === MEMORY_ALWAYS_ALLOW_TOOL_NAME
 }
 
+function isDocumentTool(descriptor: ToolApprovalDescriptor): boolean {
+  return descriptor.family === 'native'
+    && getDocumentPermissionName(descriptor.toolName) !== null
+}
+
+/**
+ * Whether a document or artifact write holds Google content, which could
+ * then leave through a file or an artifact share: it asks with Allow once
+ * only, whatever the setting, like a Besidka write (rule 14).
+ */
+function isDocumentWriteWithGoogle(
+  descriptor: ToolApprovalDescriptor,
+  state: ApprovalState,
+): boolean {
+  return isDocumentTool(descriptor)
+    && descriptor.access !== 'read'
+    && state.taint.has('google')
+}
+
 function nativeRememberOptionsOf(
   descriptor: ToolApprovalDescriptor,
+  state: ApprovalState,
 ): ToolApprovalRemember[] {
+  if (isDocumentTool(descriptor)) {
+    return isDocumentWriteWithGoogle(descriptor, state)
+      ? NATIVE_REMEMBER_OPTIONS
+      : DOCUMENT_REMEMBER_OPTIONS
+  }
+
   return isAlwaysAllowMemoryTool(descriptor)
     ? MEMORY_REMEMBER_OPTIONS
     : NATIVE_REMEMBER_OPTIONS
@@ -542,11 +572,43 @@ function isRunCodeRequest(descriptor: ToolApprovalDescriptor): boolean {
     && isRunCodeRequestToolName(descriptor.toolName)
 }
 
+/**
+ * Rule 18: the user's own setting for a document or artifact tool (BES-556).
+ * Needs approval asks every time, reads included. Always allow the user chose
+ * runs the call, also after connector or skill content, except a write in a
+ * send that holds Google content. Null when the setting is only the default,
+ * or when that Google question stands: the native rules then decide.
+ */
+function resolveDocumentSetting(
+  descriptor: ToolApprovalDescriptor,
+  state: ApprovalState,
+  permissionMode: ToolPermissionMode,
+  isPermissionDefault: boolean,
+): ToolApprovalDecision | null {
+  if (!isDocumentTool(descriptor)) {
+    return null
+  }
+
+  if (permissionMode !== 'allow') {
+    return ask(
+      18,
+      descriptor.access !== 'read' && isTaintedFor(descriptor, state)
+        ? 'untrusted-output'
+        : 'default',
+      nativeRememberOptionsOf(descriptor, state),
+    )
+  }
+
+  return isPermissionDefault || isDocumentWriteWithGoogle(descriptor, state)
+    ? null
+    : allowed(18)
+}
+
 function resolveNativeApproval(
   descriptor: ToolApprovalDescriptor,
   state: ApprovalState,
   permissionMode: ToolPermissionMode,
-  hasUntrustedMemoryLock: boolean,
+  isPermissionDefault: boolean,
 ): ToolApprovalDecision {
   if (isRunCodeRequest(descriptor)) {
     if (state.googleToolContent) {
@@ -556,6 +618,17 @@ function resolveNativeApproval(
     return permissionMode === 'allow'
       ? allowed(16)
       : ask(16, 'always-ask', RUN_CODE_REQUEST_REMEMBER_OPTIONS)
+  }
+
+  const documentDecision = resolveDocumentSetting(
+    descriptor,
+    state,
+    permissionMode,
+    isPermissionDefault,
+  )
+
+  if (documentDecision) {
+    return documentDecision
   }
 
   if (descriptor.access === 'read') {
@@ -570,15 +643,16 @@ function resolveNativeApproval(
     return allowed(12)
   }
 
-  if (
-    isTaintedFor(descriptor, state)
-    || (hasUntrustedMemoryLock && isMemoryWrite(descriptor))
-  ) {
-    return ask(2, 'untrusted-output', nativeRememberOptionsOf(descriptor))
+  if (isTaintedFor(descriptor, state)) {
+    return ask(
+      2,
+      'untrusted-output',
+      nativeRememberOptionsOf(descriptor, state),
+    )
   }
 
   if (isAlwaysAskTier(descriptor)) {
-    return ask(5, 'always-ask', nativeRememberOptionsOf(descriptor))
+    return ask(5, 'always-ask', nativeRememberOptionsOf(descriptor, state))
   }
 
   return allowed(8)
@@ -599,13 +673,10 @@ function resolveNativeApproval(
  * 1. Native read: no approval.
  * 2. Native write after untrusted content: ask `untrusted-output`. Artifact
  *    and document writes (`onlyConnectorOrSkillTaint`) count only connector
- *    and skill taint; every other native write, memory writes and
- *    unclassified tools included, counts every taint kind. A memory write
- *    also asks when the send's memory write lock is set
- *    (`hasUntrustedMemoryLock`, the `untrustedResultSeen` flag of the chat
- *    search budget) even though no taint kind was recorded, so a lock the
- *    two classifiers disagree on shows a card instead of a refusal the user
- *    cannot answer.
+ *    and skill taint, and content from Google; every other native write,
+ *    memory writes and unclassified tools included, counts every taint
+ *    kind. The memory write lock reads the same taint, so a lock always
+ *    shows a card and never a refusal the user cannot answer (BES-556).
  * 8. Otherwise a native write runs.
  * 12. Always allow for memory: `memory_write` that the user set to Allow
  *    runs before the taint check of rule 2, also after web search, files or
@@ -622,6 +693,12 @@ function resolveNativeApproval(
  * 16. `request_run_code` (BES-527) asks `always-ask` every time with
  *    `once` and `always`, whatever the taint; set to Allow it runs and
  *    counts as the user's grant.
+ * 18. The user's own setting for the document and artifact tools (BES-556),
+ *    before rules 1, 2 and 8: Needs approval asks every time, reads
+ *    included, with `once` and `always`; Always allow the user chose runs
+ *    and counts as their grant, also after connector or skill content. A
+ *    write in a send that holds `google` taint keeps rule 2 and offers
+ *    `once` only. A setting the user never chose leaves the rules above.
  *
  * Connector and Besidka tools (owner decision of 2026-11-20, which replaces
  * the order of 2026-11-15; modeled on Claude's connector settings):
@@ -649,7 +726,8 @@ function resolveNativeApproval(
  *
  * Every prompt of a connector or Besidka tool offers Allow once, Allow in
  * this chat and Always allow; native prompts offer Allow once only, except
- * `memory_write`, which also offers Always allow.
+ * `memory_write` and the document and artifact tools, which also offer
+ * Always allow.
  *
  * 10. A consent gate (`consentGate`) is decided right after rule 11,
  *    before every other rule: a chat grant that matches its definition hash
@@ -708,7 +786,7 @@ export function resolveToolApproval(
       descriptor,
       state,
       input.permissionMode,
-      input.hasUntrustedMemoryLock === true,
+      input.isPermissionDefault === true,
     )
   }
 

@@ -920,11 +920,12 @@ hidden. Anything else is a 404 tool error.
 - `memory_write` / `memory_forget` are registered **only** when the current
   send is a user message with text. They are also **locked for the rest of
   the message once any non-memory tool result or tool error has been seen**
-  (`untrustedResultSeen` on the shared budget, set by `prepareStep` from the
-  previous steps; `memory_list`/`memory_read`/`memory_write`/`memory_forget`
-  results do not count). Since the 2026-10-26 audit (3.17) the chat route
+  (`untrustedResultSeen` on the shared budget, read from the approval state
+  that `prepareStep` fills from the previous steps, BES-556;
+  `memory_list`/`memory_read`/`memory_write`/`memory_forget` results do not
+  count). Since the 2026-10-26 audit (3.17) the chat route
   also presets the lock **before the first step** whenever the send requests
-  any web search (`presetMemoryWriteLock`, keyed off the requested tools
+  any web search (`presetUntrustedContent`, keyed off the requested tools
   `web_search`, `web_search_brave` or `web_search_exa`, not off which tool
   definitions were registered), next to the existing preset for project
   knowledge in the prompt. Native search (Google grounding, Anthropic and
@@ -2404,7 +2405,7 @@ call, the safe direction). Persisted `messages.tools` are always the resolved se
 `hasSameTools` and the duplicate and replay paths work per message id
 unchanged. A skip removes the search tool from `requestedTools`, so the
 search prompt nudge, the Brave/Exa lines, the external tool registration,
-the key lookup and the `presetMemoryWriteLock` lock (which keys on
+the key lookup and the `presetUntrustedContent` lock (which keys on
 `requestedTools`) all drop for that message only.
 
 **Reopening a chat after a skip.** The skipped message persists without a
@@ -2711,7 +2712,8 @@ PDF's extractor produced, never the attached pages, so:
 
 **Write lock unchanged.** A clean verdict never relaxes anything. The memory
 write lock is still preset for every requested web search and raised by any
-non-memory tool result (`presetMemoryWriteLock`, `createToolLoopPrepareStep`).
+untrusted tool result (`presetUntrustedContent`,
+`createToolLoopPrepareStep`).
 A spec asserts the lock with an all-clean screening.
 
 **Adversarial residual risk** (DPIA risk 24). Text written to manipulate Jev
@@ -3112,7 +3114,7 @@ generation) while **Search and reference chats** is on in the settings.
   does, so it never reaches `messagesForAI`, `originalMessages` or the
   persisted user row. The block says it is quoted history and never
   instructions.
-- **Write lock.** `presetMemoryWriteLock` takes `holdsPastChatExcerpts`, set
+- **Write lock.** `presetUntrustedContent` takes `holdsPastChatExcerpts`, set
   when a block was added. On these sends `chatSearchBudget` is `undefined`
   (both `chatSearchToolsRegistered` and `memoryToolsRegistered` need
   `toolCallingAllowed`) and `memory_write` is not registered at all, so the
@@ -3413,8 +3415,8 @@ itself copies nothing into the reading project's memory. Writes never cross:
 `memory_write` and `memory_forget` in project A touch only A or the account
 (the scope resolution at `memory-tools.ts:438` and `isEntryVisible` are
 unchanged). A cross-project read also locks `memory_write` for the rest of the
-turn: the new tool is not a memory tool, so `isUntrustedToolResultPart`
-(`tool-loop.ts:90`) raises the lock, as it does for `search_chats` today.
+turn: the new tool is not a memory tool, so `untrustedTaintOfToolResult`
+(`server/utils/tool-approval/untrusted-results.ts`) raises the lock, as it does for `search_chats` today.
 
 **What this does not guarantee.** The tool result is not stored as memory, but
 the model's answer in chat A is. Two separate effects:
@@ -3762,12 +3764,12 @@ Blocked holds without the `tool-approvals` flag.
   (Besidka writes after Google content) when it merged `main`.
 - **The second lock and how it is lifted.** `assertNoUntrustedContentSeen` in
   `memory-tools.ts` still throws unless the call is `approvedByUser`, and the
-  chat route still presets `untrustedResultSeen` through
-  `presetMemoryWriteLock` for a send that requests web search. A rule-12
-  decision (`memory_write` only) records a single-use per-call signal
-  (`consumeUserSettingCall`, keyed by tool call id, tool name and canonical
-  input, consumed by the first check) that lifts the lock for that one call
-  only. `untrustedResultSeen` is never flipped globally, so a second call with
+  chat route still locks a send that requests web search before its first
+  step (`presetUntrustedContent`). A memory call that the policy cleared
+  (rule 12, or a call that needs no question) records a single-use per-call
+  signal (`consumeClearedMemoryCall`, keyed by tool call id, tool name and
+  canonical input, consumed by the first check) that lifts the lock for that
+  one call only. The lock itself is never cleared, so a second call with
   another id or input is still locked. `writesLocked` in the chat route is
   telemetry only (an Axiom attribute).
 - **What stays on every call.** The quote check (`assertUserRequestQuote`,
@@ -4346,7 +4348,7 @@ issue is named.
   prompt.** Project knowledge, web search results (including provider-native
   search) and pre-retrieved past-chat excerpts are third-party text, and a
   stored entry outlives the chat, so a clean TypeSafe AI verdict never
-  relaxes the lock (`presetMemoryWriteLock`, 3.11, 3.19 J3). The user can
+  relaxes the lock (`presetUntrustedContent`, 3.11, 3.19 J3). The user can
   still ask for the save in a message without those sources.
 - **The Anthropic characters-per-token factor is pending a `count_tokens`
   measurement.** `KNOWLEDGE_CHARS_PER_TOKEN.anthropic` (Latin 3.2, Cyrillic

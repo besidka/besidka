@@ -43,7 +43,7 @@ import type {
   ToolIndexEntry,
 } from '~~/server/utils/ai/tool-index'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
-import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 import {
   auditConnectorCall,
   settleConnectorAuditRow,
@@ -754,7 +754,7 @@ async function syncDriftStatus(
  * the send (rule F2 stopgap); neither refusal reaches the server. A call
  * has a 60 s timeout, is limited to 12 per send and to 60 a minute per user
  * and 30 per connector, and its text is redacted of this connector's secrets,
- * cut to 64 KiB, framed as untrusted, and raises `guard.untrustedResultSeen`.
+ * cut to 64 KiB, framed as untrusted, and marked on the guard.
  * Every call writes one audit row with ids, size, outcome and duration only;
  * a call the user approved settles the `pending` row its pause wrote
  * (`approvedAuditRow`) instead. `callsUsedThisTurn` carries the connector
@@ -1808,9 +1808,7 @@ export async function getConnectorTools(
         throwIfCanceled(options?.abortSignal)
       }
 
-      if (input.guard) {
-        input.guard.untrustedResultSeen = true
-      }
+      input.guard?.markUntrusted('connector')
 
       const timeoutSignal = AbortSignal.timeout(CONNECTOR_CALL_TIMEOUT_MS)
       const signal = options?.abortSignal

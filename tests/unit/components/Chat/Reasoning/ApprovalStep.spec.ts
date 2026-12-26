@@ -342,6 +342,38 @@ describe('Chat/Reasoning/ApprovalStep', () => {
       expect(onceOnly.wrapper.find(warningTestId).exists()).toBe(false)
     })
 
+  it('shows the Always allow warning on a document or artifact write card, '
+    + 'never on a read', async () => {
+    const warningTestId = '[data-testid="reasoning-approval-step-'
+      + 'always-allow-warning"]'
+    const mountTool = async (toolName: string) => {
+      const { wrapper } = await mountStep({
+        model: createModel({
+          toolName,
+          connectorSlug: null,
+          tool: toolName,
+          reason: 'default',
+          rememberOptions: ['once', 'always'],
+        }),
+      })
+
+      return wrapper
+    }
+
+    for (const [toolName, subject] of [
+      ['create_document', 'documents'],
+      ['update_artifact', 'artifacts'],
+    ] as const) {
+      expect((await mountTool(toolName)).get(warningTestId).text())
+        .toContain(`create and change ${subject} without asking`)
+    }
+
+    const read = await mountTool('read_document')
+
+    expect(read.find(warningTestId).exists()).toBe(false)
+    expect(read.get(testId('allow-always')).exists()).toBe(true)
+  })
+
   it('sends a denial', async () => {
     const { wrapper, controller } = await mountStep()
 

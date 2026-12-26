@@ -6,7 +6,8 @@ import {
   isToolApprovalDataPart,
   isToolApprovalPart,
   readApprovalLink,
-  toStoredAwaitingApprovalToolPart,
+  isDeniedApprovalToolPart,
+  toStoredApprovalToolPart,
 } from '#shared/utils/tool-approval-parts'
 import { sanitizeMessagesForModelContext } from '~~/server/utils/files/assistant-files'
 
@@ -98,7 +99,7 @@ describe('tool approval parts', () => {
   })
 
   it('stores a waiting part without its input or signature', () => {
-    expect(toStoredAwaitingApprovalToolPart(approvalPart, { title: 'Allergy' }))
+    expect(toStoredApprovalToolPart(approvalPart, { title: 'Allergy' }))
       .toEqual({
         type: 'tool-memory_write',
         toolCallId: 'call-1',
@@ -106,6 +107,37 @@ describe('tool approval parts', () => {
         input: { title: 'Allergy' },
         approval: { id: 'approval-0001', requestReason: 'untrusted-output' },
       })
+  })
+
+  it('stores a denied part with its reason and without its signature', () => {
+    const denied = {
+      ...approvalPart,
+      state: 'output-denied',
+      approval: {
+        id: 'approval-1',
+        approved: false,
+        reason: 'The user declined this action.',
+        signature: 'signed',
+      },
+    }
+
+    expect(isDeniedApprovalToolPart(denied)).toBe(true)
+    expect(isDeniedApprovalToolPart(approvalPart)).toBe(false)
+    expect(isDeniedApprovalToolPart({
+      ...denied,
+      approval: undefined,
+    })).toBe(false)
+    expect(toStoredApprovalToolPart(denied, {})).toMatchObject({
+      state: 'output-denied',
+      input: {},
+      approval: {
+        id: 'approval-1',
+        approved: false,
+        reason: 'The user declined this action.',
+      },
+    })
+    expect(JSON.stringify(toStoredApprovalToolPart(denied, {})))
+      .not.toContain('signed')
   })
 
   it('leaves an abandoned approval-only reply out of later model context',

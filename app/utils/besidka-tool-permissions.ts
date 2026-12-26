@@ -4,6 +4,8 @@ import type { ToolPermissionGroupMode } from '~/utils/tool-permissions'
 
 export const BESIDKA_TOOL_PERMISSIONS_PANEL_KEY = 'besidka-tool-permissions'
 
+export const BESIDKA_TOOL_PERMISSIONS_TITLE = 'Besidka tool permissions'
+
 export const BESIDKA_TOOL_PERMISSIONS_QUERY_VALUE = 'besidka-tool-permissions'
 
 export const BESIDKA_TOOL_PERMISSIONS_LABS_PATH

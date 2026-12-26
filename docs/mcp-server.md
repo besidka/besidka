@@ -1245,7 +1245,7 @@ Notes:
   `complianceOrigin: 'mcp'`; the client id is in the wide event. A separate
   `'mcp'` origin would need `app/utils/memory-entry-labels.ts` and the
   extraction code to learn it.
-- The chat memory-write lock (`presetMemoryWriteLock`) guards Besidka's own
+- The chat memory-write lock (`presetUntrustedContent`) guards Besidka's own
   chat model after a web search. It does not apply here: the external agent
   writes with the user's explicit `memory:write` grant, and the compliance
   gate still runs on every write.

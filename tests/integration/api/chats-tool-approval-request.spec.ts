@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DocumentPermissions } from '#shared/utils/document-tool-permissions'
 import { MockLanguageModelV4 } from 'ai/test'
 import { anthropic } from '@ai-sdk/anthropic'
 import { openai } from '@ai-sdk/openai'
@@ -31,6 +32,8 @@ const CHAT_PUBLIC_ID = 'chat-1'
 const USER_MESSAGE_ID = 'user-public-1'
 
 const mocks = vi.hoisted(() => ({
+  documentPermissions: {} as Partial<DocumentPermissions>,
+  setDocumentPermission: vi.fn(async () => {}),
   mergedStreams: [] as ReadableStream[],
   writers: [] as Array<{ write: ReturnType<typeof vi.fn> }>,
   flags: new Set<string>(),
@@ -68,6 +71,23 @@ const mocks = vi.hoisted(() => ({
   },
   webSearchPrivateReadMode: 'ask' as 'blocked' | 'ask' | 'allow',
 }))
+
+vi.mock('~~/server/utils/documents/tool-permissions', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/documents/tool-permissions')
+  >()
+
+  return {
+    ...actual,
+    loadDocumentPermissions: async () => ({
+      ...actual.createDefaultDocumentPermissions(),
+      ...mocks.documentPermissions,
+    }),
+    setDocumentPermission: mocks.setDocumentPermission,
+  }
+})
 
 vi.mock('~~/server/utils/search/private-read-permission', () => ({
   loadWebSearchPrivateReadMode: vi.fn(async () => {
@@ -707,6 +727,7 @@ describe('tool approval requests in the chat send', () => {
     mocks.mergedStreams = []
     mocks.writers = []
     mocks.flags = new Set(['connectors', 'tool-approvals', 'google.drive'])
+    mocks.documentPermissions = {}
     mocks.holdsSkillText = false
     mocks.skillsInstructionBlock = null
     mocks.kv = new Map()
@@ -1296,7 +1317,8 @@ describe('tool approval requests in the chat send', () => {
         data: {
           toolName: 'create_artifact',
           reason: 'untrusted-output',
-          summary: 'Besidka wants to create an artifact',
+          summary: 'Title: Plan',
+          rememberOptions: ['once', 'always'],
         },
       })
 
@@ -1309,6 +1331,112 @@ describe('tool approval requests in the chat send', () => {
         auditCallId: null,
       })
     })
+
+  describe('the document and artifact settings (BES-556)', () => {
+    const artifactCall = {
+      kind: 'html',
+      title: 'Plan',
+      content: '<p>hi</p>',
+    }
+
+    beforeEach(() => {
+      mocks.flags.add('artifacts')
+      createArtifactTool()
+    })
+
+    it('asks before a write on Needs approval with nothing untrusted before '
+      + 'it', async () => {
+      mocks.documentPermissions = {
+        native__write_artifacts: { mode: 'ask', isDefault: false },
+      }
+
+      const { assistantInsert } = await runSend({
+        servers: [linear],
+        steps: [
+          toolCallChunks('call-1', 'create_artifact', artifactCall),
+          textChunks('Never reached.'),
+        ],
+      })
+      const parts = assistantInsert?.parts ?? []
+
+      expect(mocks.artifactExecute).not.toHaveBeenCalled()
+      expect(findPart(parts, TOOL_APPROVAL_DATA_PART_TYPE)).toMatchObject({
+        data: {
+          toolName: 'create_artifact',
+          reason: 'default',
+          summary: 'Title: Plan',
+          rememberOptions: ['once', 'always'],
+        },
+      })
+    })
+
+    it('runs a write after skill text on the user\'s own Always allow',
+      async () => {
+        mocks.holdsSkillText = true
+        mocks.documentPermissions = {
+          native__write_artifacts: { mode: 'allow', isDefault: false },
+        }
+
+        await runSend({
+          servers: [linear],
+          steps: [
+            toolCallChunks('call-1', 'create_artifact', artifactCall),
+            textChunks('Done.'),
+          ],
+        })
+
+        expect(mocks.artifactExecute).toHaveBeenCalledTimes(1)
+      })
+
+    it('passes the Blocked settings to the tools and tells the model',
+      async () => {
+        mocks.capabilityTools = {}
+        mocks.documentPermissions = {
+          native__write_artifacts: { mode: 'blocked', isDefault: false },
+          native__write_documents: { mode: 'blocked', isDefault: false },
+        }
+
+        const { doStream } = await runSend({
+          servers: [linear],
+          steps: [textChunks('I cannot.')],
+        })
+        const prompt = JSON.stringify(doStream.mock.calls[0]?.[0])
+
+        expect(mocks.capabilityInputs.at(-1)).toMatchObject({
+          blockedPermissions: ['native__write_artifacts'],
+        })
+        expect(prompt).toContain('creating and editing artifacts')
+        expect(prompt).toContain('Blocked in Chat tool permissions')
+        expect(prompt).not.toContain('creating and editing documents')
+      })
+
+    it('says nothing about the settings while none is Blocked', async () => {
+      const { doStream } = await runSend({
+        servers: [linear],
+        steps: [textChunks('Hi.')],
+      })
+
+      expect(JSON.stringify(doStream.mock.calls[0]?.[0]))
+        .not.toContain('Chat tool permissions')
+    })
+
+    it('ignores the settings while tool approvals are off', async () => {
+      mocks.flags.delete('tool-approvals')
+      mocks.documentPermissions = {
+        native__write_artifacts: { mode: 'ask', isDefault: false },
+      }
+
+      await runSend({
+        servers: [linear],
+        steps: [
+          toolCallChunks('call-1', 'create_artifact', artifactCall),
+          textChunks('Done.'),
+        ],
+      })
+
+      expect(mocks.artifactExecute).toHaveBeenCalledTimes(1)
+    })
+  })
 
   it('runs a native write when nothing untrusted came before it',
     async () => {

@@ -42,6 +42,8 @@ import {
   TOOL_APPROVAL_GOOGLE_READ_SOURCE,
 } from '#shared/utils/tool-approval-policy'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
+import { createChatSearchBudget } from '~~/server/utils/memory/tools/chat-search-budget'
+import { createUntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 
 const HASH = 'a'.repeat(64)
 const SNAPSHOT = {
@@ -130,29 +132,25 @@ describe('classifyNativeTool', () => {
       access: 'write',
       writesMemory: true,
       onlyConnectorOrSkillTaint: false,
-      taint: null,
     })
     expect(classifyNativeTool('create_artifact')).toMatchObject({
       access: 'write',
       onlyConnectorOrSkillTaint: true,
     })
     expect(classifyNativeTool('create_document').access).toBe('write')
-    expect(classifyNativeTool('web_search_brave').taint).toBe('web')
-    expect(classifyNativeTool('web_search_preview').taint).toBe('web')
+    expect(classifyNativeTool('web_search_brave').access).toBe('read')
+    expect(classifyNativeTool('web_search_preview').access).toBe('read')
     expect(classifyNativeTool('read_chat')).toMatchObject({
-      taint: 'knowledge',
       readsPrivateData: true,
     })
     expect(classifyNativeTool('read_document')).toMatchObject({
       access: 'read',
-      taint: 'knowledge',
       readsPrivateData: true,
     })
-    expect(classifyNativeTool('activate_skill').taint).toBe('skill')
+    expect(classifyNativeTool('activate_skill').access).toBe('read')
     expect(classifyNativeTool('memory_read')).toMatchObject({
       access: 'read',
       readsPrivateData: true,
-      taint: null,
     })
     expect(classifyNativeTool('future_tool')).toMatchObject({
       access: 'write',
@@ -180,21 +178,20 @@ describe('createSendToolApproval', () => {
       .toEqual({ type: 'user-approval', reason: 'untrusted-output' })
   })
 
-  it('asks before a memory write when the memory write lock is set but no '
-    + 'taint was recorded', () => {
-    let isLocked = false
-    const approval = createSendToolApproval({
-      state: createApprovalState(),
-      isMemoryWriteLocked: () => isLocked,
-    })
+  it('asks before a memory write as soon as the memory write lock is set, '
+    + 'because both read the same state', () => {
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
+    const approval = createSendToolApproval({ state })
 
     approval.registerTools({ memory_write: {} } as never, new Map())
 
     expect(approval.toolApproval(call('call-1', 'memory_write')))
       .toBe('not-applicable')
 
-    isLocked = true
+    createUntrustedContentGuard(state).markUntrusted('file')
 
+    expect(budget.untrustedResultSeen).toBe(true)
     expect(approval.toolApproval(call('call-2', 'memory_write')))
       .toEqual({ type: 'user-approval', reason: 'untrusted-output' })
   })
@@ -2664,24 +2661,24 @@ describe('memory tool Always allow in the send approval', () => {
     approval.state.taint.add('web')
     approval.toolApproval(call('call-1', 'memory_write', input))
 
-    expect(approval.consumeUserSettingCall({
+    expect(approval.consumeClearedMemoryCall({
       ...cleared,
       toolCallId: 'call-2',
     })).toBe(false)
-    expect(approval.consumeUserSettingCall({
+    expect(approval.consumeClearedMemoryCall({
       ...cleared,
       toolName: 'memory_forget',
     })).toBe(false)
-    expect(approval.consumeUserSettingCall({
+    expect(approval.consumeClearedMemoryCall({
       ...cleared,
       input: { ...input, body: 'Likes coffee' },
     })).toBe(false)
-    expect(approval.consumeUserSettingCall({
+    expect(approval.consumeClearedMemoryCall({
       ...cleared,
       toolCallId: undefined,
     })).toBe(false)
-    expect(approval.consumeUserSettingCall(cleared)).toBe(true)
-    expect(approval.consumeUserSettingCall(cleared)).toBe(false)
+    expect(approval.consumeClearedMemoryCall(cleared)).toBe(true)
+    expect(approval.consumeClearedMemoryCall(cleared)).toBe(false)
   })
 
   it('never lifts the lock for a call that was asked or approved by hand',
@@ -2697,7 +2694,7 @@ describe('memory tool Always allow in the send approval', () => {
       approval.toolApproval(call('call-1', 'memory_write', input))
       approval.markApprovedByUser(cleared)
 
-      expect(approval.consumeUserSettingCall(cleared)).toBe(false)
+      expect(approval.consumeClearedMemoryCall(cleared)).toBe(false)
       expect(approval.isApprovedByUser(cleared)).toBe(true)
     })
 
@@ -2726,7 +2723,7 @@ describe('memory tool Always allow in the send approval', () => {
       expect(approval.getPendingDecision('call-1')).toBeUndefined()
       expect(approval.getPendingDecision('call-2')).toBeUndefined()
       expect(approval.getGrantScope('call-1')).toBeNull()
-      expect(approval.consumeUserSettingCall({
+      expect(approval.consumeClearedMemoryCall({
         toolCallId: 'call-1',
         toolName: 'memory_write',
         input,
@@ -2787,7 +2784,7 @@ describe('memory tool Always allow in the send approval', () => {
 
     expect(approval.toolApproval(call('call-1', 'memory_write', input)))
       .toMatchObject({ type: 'denied' })
-    expect(approval.consumeUserSettingCall({
+    expect(approval.consumeClearedMemoryCall({
       toolCallId: 'call-1',
       toolName: 'memory_write',
       input,

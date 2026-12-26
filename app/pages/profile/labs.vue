@@ -251,6 +251,7 @@ import {
   BESIDKA_TOOL_PERMISSIONS_CONNECTORS_PATH,
   BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
   BESIDKA_TOOL_PERMISSIONS_QUERY_VALUE,
+  BESIDKA_TOOL_PERMISSIONS_TITLE,
 } from '~/utils/besidka-tool-permissions'
 
 const BESIDKA_TOOLS_FEATURE_KEY = 'besidka-tools'
@@ -369,7 +370,7 @@ async function openToolPermissions() {
 
   openSidePanel({
     viewKey: BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
-    title: 'Tool permissions',
+    title: BESIDKA_TOOL_PERMISSIONS_TITLE,
     component: BesidkaToolPermissions,
   })
 }

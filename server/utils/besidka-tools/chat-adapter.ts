@@ -19,7 +19,7 @@ import type {
 import { toolIndexClassOf } from '~~/server/utils/ai/tool-index'
 import type { ToolIndexEntry } from '~~/server/utils/ai/tool-index'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
-import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import {
   canonicalJson,
@@ -59,6 +59,7 @@ import type {
   ClearedCallCheck,
   SendToolEntry,
 } from '~~/server/utils/tool-approval/send'
+import { untrustedTaintOfToolResult } from '~~/server/utils/tool-approval/untrusted-results'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -858,7 +859,7 @@ function buildApprovalEntry(input: {
       ) !== null
     },
     permissionMode: input.mode,
-    taint: 'besidka',
+    taint: untrustedTaintOfToolResult(exposedName),
     readSource: TOOL_APPROVAL_BESIDKA_READ_SOURCE,
     userGrants: {
       always: null,
@@ -1116,9 +1117,7 @@ export async function buildBesidkaChatTools(input: {
         throw toolFailure(BESIDKA_TOOL_RATE_LIMIT_TEXT, 429)
       }
 
-      if (input.guard) {
-        input.guard.untrustedResultSeen = true
-      }
+      input.guard?.markUntrusted('besidka')
 
       return await runHandler(
         besidkaTool,

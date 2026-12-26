@@ -277,7 +277,10 @@ function createContinuationHarness(
         role: 'user' | 'assistant',
         element: Element | null,
       ) {
-        if (!(element instanceof HTMLDivElement)) {
+        if (
+          !(element instanceof HTMLDivElement)
+          || messageElements[role] === element
+        ) {
           return
         }
 
@@ -1060,6 +1063,103 @@ describe('useChatScrollSpacer continuations and approval pauses', () => {
 
     expect(harness.scrollTos.at(-1)).toEqual({ top: 304, behavior: 'smooth' })
 
+    await finishContinuation(harness)
+
+    expect(lastInstantScrollTop(harness.scrollTos))
+      .toEqual({ top: 304, behavior: 'instant' })
+  })
+
+  async function growUserMessageDuringContinuation(
+    harness: ReturnType<typeof createContinuationHarness>,
+  ) {
+    const { Harness, chatSdk, layout, scrollTos } = harness
+
+    await mountSuspended(Harness)
+    await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+    chatSdk.status = 'submitted'
+    await useNuxtApp().callHook('chat:continue')
+    await nextTick()
+
+    expect(scrollTos.at(-1)).toEqual({ top: 88, behavior: 'smooth' })
+
+    scrollTos.length = 0
+    defineBox(
+      layout.container!.querySelector<HTMLElement>('[data-role="user"]')!,
+      { offsetHeight: 300 },
+    )
+  }
+
+  it('moves the pin when the text of the user message renders after the '
+    + 'approval was answered', async () => {
+    const harness = createContinuationHarness(400)
+
+    await growUserMessageDuringContinuation(harness)
+    harness.moveMessagesEnd(640)
+    await notifyContentResize()
+
+    expect(harness.scrollTos).toEqual([{ top: 304, behavior: 'instant' }])
+    expect(harness.spacerHeights.at(-1)).toBe(488)
+
+    await finishContinuation(harness)
+
+    expect(lastInstantScrollTop(harness.scrollTos))
+      .toEqual({ top: 304, behavior: 'instant' })
+  })
+
+  it('keeps the distance of a settled view when the pin moves with the user '
+    + 'message', async () => {
+    const harness = createContinuationHarness(400)
+    const { Harness, chatSdk, layout, scrollTos } = harness
+
+    await mountSuspended(Harness)
+    await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+    layout.container!.scrollTop = 100
+    chatSdk.status = 'submitted'
+    await useNuxtApp().callHook('chat:continue')
+    await nextTick()
+    scrollTos.length = 0
+    defineBox(
+      layout.container!.querySelector<HTMLElement>('[data-role="user"]')!,
+      { offsetHeight: 300 },
+    )
+    harness.moveMessagesEnd(640)
+    await notifyContentResize()
+
+    expect(scrollTos).toEqual([{ top: 316, behavior: 'instant' }])
+  })
+
+  it('leaves the view alone when the text of the user message renders after '
+    + 'the user took over the scroll', async () => {
+    const harness = createContinuationHarness(400)
+
+    await growUserMessageDuringContinuation(harness)
+    window.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'End',
+      bubbles: true,
+    }))
+    await notifyContentResize()
+
+    expect(harness.scrollTos).toEqual([])
+  })
+
+  it('leaves the pin alone when the user message grows because the reader '
+    + 'opened a box in it', async () => {
+    const harness = createContinuationHarness(400)
+
+    await growUserMessageDuringContinuation(harness)
+    harness.layout.container!.querySelector('[data-role="user"]')!
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    harness.moveMessagesEnd(640)
+    await notifyContentResize()
+
+    expect(harness.scrollTos).toEqual([])
+  })
+
+  it('moves the pin when the text of the user message renders between the '
+    + 'end of the reply and its placement', async () => {
+    const harness = createContinuationHarness(400)
+
+    await growUserMessageDuringContinuation(harness)
     await finishContinuation(harness)
 
     expect(lastInstantScrollTop(harness.scrollTos))

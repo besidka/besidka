@@ -107,6 +107,7 @@ export function useChatScrollSpacer(
   let continuationScrollTarget: number | null = null
   let finalContinuationScrollTarget: number | null = null
   let hasUserTakenOverContinuationScroll: boolean = false
+  let isPinFollowingUserMessage: boolean = false
   let continuationPinnedAt: number = 0
   let turnPlacement: TurnPlacement | null = null
   let turnPlacedAt: number = 0
@@ -244,6 +245,7 @@ export function useChatScrollSpacer(
   function releaseTurnPlacement() {
     turnPlacement = null
     placedView = null
+    isPinFollowingUserMessage = false
   }
 
   function trackPlacedView(target: number) {
@@ -262,6 +264,8 @@ export function useChatScrollSpacer(
   }
 
   async function adjustSpacerAfterResponse() {
+    movePinWithUserMessage()
+
     const pinnedScrollTarget = hasUserTakenOverContinuationScroll
       ? null
       : finalContinuationScrollTarget
@@ -477,12 +481,7 @@ export function useChatScrollSpacer(
       height: userElement.offsetHeight,
       offsetTop: userElement.offsetTop,
     }
-    const extraForTallUserMessage = userMessage.height > MESSAGE_3_LINES_HEIGHT
-      ? userMessage.height + 16 - MESSAGE_3_LINES_HEIGHT
-      : 0
-    const pinFormulaTarget = userMessage.offsetTop
-      + extraForTallUserMessage
-      - INITIAL_SPACER_PADDING
+    const pinFormulaTarget = getContinuationPinTarget(userMessage)
     const scrollTarget = Math.abs(container.scrollTop - pinFormulaTarget)
       <= CONTINUATION_PIN_SETTLED_DISTANCE
       ? container.scrollTop
@@ -497,7 +496,9 @@ export function useChatScrollSpacer(
     continuationScrollTarget = scrollTarget
     finalContinuationScrollTarget = scrollTarget
     hasUserTakenOverContinuationScroll = false
+    isPinFollowingUserMessage = true
     continuationPinnedAt = performance.now()
+    turnPlacedAt = continuationPinnedAt
     spacerHeight.value = getSpacerHeightForScrollTarget(
       scrollTarget,
       container,
@@ -517,6 +518,52 @@ export function useChatScrollSpacer(
     })
 
     rebroadcastSpacerChange(spacerHeight.value)
+  }
+
+  function getContinuationPinTarget(userMessage: MessageData): number {
+    const extraForTallUserMessage = userMessage.height > MESSAGE_3_LINES_HEIGHT
+      ? userMessage.height + 16 - MESSAGE_3_LINES_HEIGHT
+      : 0
+
+    return userMessage.offsetTop
+      + extraForTallUserMessage
+      - INITIAL_SPACER_PADDING
+  }
+
+  /**
+   * The text of the user message can render after the reader answered the
+   * approval (its Markdown parser loads with the first message), so the pin
+   * was measured from an empty bubble. The stored targets move by as much as
+   * the pin formula does, which keeps a view that was settled near the
+   * formula at the same distance from it. A press in the messages ends this,
+   * as in `onReaderKeydown()`: a box opened there must not move the view.
+   */
+  function movePinWithUserMessage(): boolean {
+    const measured = userMessageData.value
+    const current = readMessageData(getLastUserMessageElement())
+
+    if (
+      !isPinFollowingUserMessage
+      || finalContinuationScrollTarget === null
+      || !measured
+      || !current
+      || !hasMessageMoved(measured, current)
+    ) {
+      return false
+    }
+
+    const scrollTarget = finalContinuationScrollTarget
+      + getContinuationPinTarget(current)
+      - getContinuationPinTarget(measured)
+
+    userMessageData.value = current
+    finalContinuationScrollTarget = scrollTarget
+
+    if (continuationScrollTarget !== null) {
+      continuationScrollTarget = scrollTarget
+    }
+
+    return true
   }
 
   /**
@@ -578,9 +625,11 @@ export function useChatScrollSpacer(
    * `scrollTop` and the pinned user message slides down until the finished
    * reply is placed. A content resize while a continuation is pending
    * grows the spacer back to what the pin needs and returns to the pin
-   * target, unless the user scrolled in the meantime.
+   * target, unless the user scrolled in the meantime. The same happens when
+   * the user message gets its real height only now.
    */
   async function keepContinuationPinned() {
+    const hasPinMoved = movePinWithUserMessage()
     const scrollTarget = continuationScrollTarget
     const container = scrollContainerRef.value
     const messagesEnd = messagesEndRef.value
@@ -595,11 +644,11 @@ export function useChatScrollSpacer(
       messagesEnd,
     )
 
-    if (neededSpacer <= spacerHeight.value) {
+    if (!hasPinMoved && neededSpacer <= spacerHeight.value) {
       return
     }
 
-    spacerHeight.value = neededSpacer
+    spacerHeight.value = Math.max(spacerHeight.value, neededSpacer)
 
     await nextTick()
 
@@ -611,7 +660,7 @@ export function useChatScrollSpacer(
       container.scrollTo({ top: scrollTarget, behavior: 'instant' })
     }
 
-    rebroadcastSpacerChange(neededSpacer)
+    rebroadcastSpacerChange(spacerHeight.value)
   }
 
   function readMessageData(

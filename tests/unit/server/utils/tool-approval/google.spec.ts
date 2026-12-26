@@ -463,7 +463,8 @@ describe('Google egress (rule 13)', () => {
         onlyConnectorOrSkillTaint: true,
       },
       state: googleTainted(),
-      permissionMode: 'ask',
+      permissionMode: 'allow',
+      isPermissionDefault: true,
     })
 
     expect(decision.rule).toBe(2)
