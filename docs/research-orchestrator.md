@@ -56,10 +56,24 @@ Workflow  advance-1 ──POST {step:'advance'}──> app: what is next?
   the request at the step's timeout, and the step itself ends 15 seconds later.
 - **A 4xx answer to `advance` ends the instance.** The job is over, the token is
   not valid, or the preview is gone. A 5xx, 408, 425 or 429 answer is retried.
-- **Limits:** 40 rounds, 4 steps at the same time, 30 minutes for one step. A
+- **Limits:** 40 rounds (120 for a chat task), 4 steps at the same time, 30 minutes for one step. A
   plan outside them is refused.
 - **Long steps keep the connection open.** The app sends spaces while it works
   and JSON at the end, so a proxy does not close an idle connection.
+
+## The second task: a chat reply in the background
+
+The same Worker drives the background part of a chat reply (BES-418). The app
+starts an instance with `task: 'chat'` in `params`, and the driver then calls
+`/api/v1/internal/chats/background/step` instead of the research route. An
+instance without `task` is research, so older instances keep working. A task
+that the Worker does not know is refused before any request.
+
+A plan can also be `{ state: 'wait', seconds }`, up to 5 minutes. The Workflow
+then sleeps and holds no connection. A chat task gets 120 rounds instead of 40,
+because most of them only wait.
+
+**Status:** the driver is ready, the app does not start chat tasks yet.
 
 ## How the app knows the caller
 

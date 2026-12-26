@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   RESEARCH_MAX_STEP_SECONDS,
+  RESEARCH_MAX_WAIT_SECONDS,
   isAllowedResearchOrigin,
   parseResearchAdvanceResponse,
 } from '#shared/utils/research-workflow-protocol'
@@ -40,6 +41,11 @@ describe('parseResearchAdvanceResponse', () => {
     )).toEqual({ state: 'run', steps })
   })
 
+  it('reads a wait', () => {
+    expect(parseResearchAdvanceResponse('{"state":"wait","seconds":10}'))
+      .toEqual({ state: 'wait', seconds: 10 })
+  })
+
   it('drops fields that it does not know', () => {
     expect(parseResearchAdvanceResponse(JSON.stringify({
       state: 'finished',
@@ -50,7 +56,12 @@ describe('parseResearchAdvanceResponse', () => {
   it.each([
     ['text', 'not json'],
     ['null', 'null'],
-    ['an unknown state', '{"state":"wait"}'],
+    ['an unknown state', '{"state":"later"}'],
+    ['a wait without a time', '{"state":"wait"}'],
+    [
+      'a wait that is too long',
+      `{"state":"wait","seconds":${RESEARCH_MAX_WAIT_SECONDS + 1}}`,
+    ],
     ['no steps', '{"state":"run","steps":[]}'],
     ['a step without a timeout', '{"state":"run","steps":[{"name":"plan"}]}'],
     [
