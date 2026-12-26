@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '009f64be2973c7599b3a723a48f56db805d756d564402799a595a64c7e8a840c',
+    hash: 'd5d2bbc78e1f3cfb7b3ff645787fae04adb41dde35ef773dc64fe248b023409a',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
@@ -31,6 +31,15 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
       + 'consent version bump. Covered by the standing approval of the owner '
       + 'of 2026-12-24. '
+      + 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '
+      + 'lines under stored data, legal basis, recipients, transfers, logs, '
+      + 'retention, sensitive information, Google data, connected apps and '
+      + 'built-in commands. The voice of the device sends nothing; a voice of '
+      + 'a provider or gateway the user picked gets the text of the one reply, '
+      + 'also when another provider wrote it. Behind an internal flag: no user '
+      + 'can open it yet. MATERIAL once it opens, and the change that opens it '
+      + 'adds the notice. No LEGAL_NOTICES entry and no consent version bump. '
+      + 'Covered by the standing approval of the owner of 2026-12-24. '
       + 'SUGGESTIONS IN SHARED GOOGLE DOCS (BES-554, 2026-12-26): the '
       + 'assistant can add suggestions to a picked Google Doc that is '
       + 'shared, belongs to someone else or is on a shared drive, when '
@@ -383,10 +392,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: '84f96332bc7ae84abb2066b9fed1ccea6a24b6aad9b7557ee1d944020905d319',
+    hash: 'b2a8e2eacb3b9924cfff8d5706f2ea961fcd733cd28707172d3f7df7e10b16fa',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
-    note: 'AI requests of artifacts for every account (BES-740, '
+    note: 'Read aloud (BES-704, 2026-12-26): the bullets on key costs, on AI '
+      + 'output and the license to transmit content name it. Internal flag; '
+      + 'MATERIAL with the notice of the change that opens it. '
+      + 'AI requests of artifacts for every account (BES-740, '
       + '2026-12-26): the bullet on key costs includes the AI requests '
       + 'of artifacts that the user allows (it no longer names artifacts of '
       + 'other people, which cannot make requests since BES-506). MATERIAL, '

@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { InjectionKey, Ref } from 'vue'
+import type { BackgroundRunView } from '#shared/types/background-tasks.d'
 import { readEndingToolBudget } from '#shared/utils/tool-rounds'
 
 export interface ToolRoundRequest {
@@ -64,10 +65,14 @@ export function resolveAutoToolRound(
  * What the chat page offers a long tool task: the round being sent (0 when
  * the request is anything else), whether a request runs, whether the task
  * waits for the user (Stop, an error, or a hidden tab), whether a round was
- * already requested in this page, and the two ways to go on.
+ * already requested in this page, the part of the reply that ran or runs in
+ * the background, whether that part still stores its reply after a Stop, and
+ * the two ways to go on.
  */
 export interface ToolRoundController {
   activeRound: Readonly<Ref<number>>
+  backgroundRun: Readonly<Ref<BackgroundRunView | null>>
+  isBackgroundStopping: Readonly<Ref<boolean>>
   isRequestActive: Readonly<Ref<boolean>>
   isWaitingForUser: Readonly<Ref<boolean>>
   isRequested: (request: ToolRoundRequest) => boolean

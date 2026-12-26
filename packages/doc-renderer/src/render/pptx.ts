@@ -1,7 +1,14 @@
 import PptxGenJS from 'pptxgenjs'
 import { PINNED_DOCUMENT_DATE } from '../constants.ts'
 import { stampOoxml } from '../stamp/ooxml.ts'
-import type { Block, ListItem, PptxSpec, Run, Slide } from '../spec/v1.ts'
+import type {
+  Block,
+  ImageRef,
+  ListItem,
+  PptxSpec,
+  Run,
+  Slide,
+} from '../spec/v1.ts'
 import {
   ACCENT_COLORS,
   DEFAULT_PROVENANCE,
@@ -11,7 +18,7 @@ import {
 } from './common.ts'
 import type { RenderOptions, RenderResult } from './common.ts'
 import { RenderError } from './errors.ts'
-import { bytesToBase64 } from './images.ts'
+import { bytesToBase64, layoutImageRow, requireImage } from './images.ts'
 import type { PreparedImage } from './images.ts'
 
 type TextRun = PptxGenJS.TextProps
@@ -36,6 +43,7 @@ const MASTER_CONTENT = 'BESIDKA_CONTENT'
 const MASTER_TITLE = 'BESIDKA_TITLE'
 const MASTER_SECTION = 'BESIDKA_SECTION'
 const COLUMN_GAP = 0.4
+const IMAGE_ROW_GAP = 0.15
 const CODE_FONT = 'Courier New'
 const POINTS_PER_INCH = 72
 const LINE_HEIGHT_FACTOR = 1.35
@@ -195,6 +203,41 @@ function embedImage(
   return height
 }
 
+/**
+ * Places the images of a row next to each other, centered in the box when
+ * its height limits them, and returns the height of the row.
+ */
+function embedImageRow(
+  slide: PptxGenJS.Slide,
+  refs: readonly ImageRef[],
+  images: Map<string, PreparedImage>,
+  box: { x: number, y: number, w: number, h: number },
+): number {
+  const { height, widths } = layoutImageRow(
+    refs.map(ref => requireImage(images, ref.fileId)),
+    box.w,
+    box.h,
+    IMAGE_ROW_GAP,
+  )
+  const rowWidth = widths.reduce((total, width) => total + width, 0)
+    + IMAGE_ROW_GAP * (refs.length - 1)
+  let x = box.x + (box.w - rowWidth) / 2
+
+  for (const [index, ref] of refs.entries()) {
+    const width = widths[index] as number
+
+    embedImage(slide, requireImage(images, ref.fileId), ref.alt, {
+      x,
+      y: box.y,
+      w: width,
+      h: height,
+    })
+    x += width + IMAGE_ROW_GAP
+  }
+
+  return height
+}
+
 function renderBlocks(
   slide: PptxGenJS.Slide,
   blocks: readonly Block[],
@@ -274,12 +317,7 @@ function renderBlocks(
     } else if (block.type === 'image') {
       flushText()
 
-      const image = images.get(block.fileId)
-
-      if (!image) {
-        throw new RenderError('missing_asset', `Image ${block.fileId} was not provided`)
-      }
-
+      const image = requireImage(images, block.fileId)
       const remaining = box.y + box.h - cursorY
       const width = box.w * block.widthPercent / 100
 
@@ -289,6 +327,14 @@ function renderBlocks(
         block.alt,
         { x: box.x, y: cursorY, w: width, h: Math.max(0.5, remaining) },
       ) + 0.1
+    } else if (block.type === 'imageRow') {
+      flushText()
+      cursorY += embedImageRow(slide, block.images, images, {
+        x: box.x,
+        y: cursorY,
+        w: box.w * (block.widthPercent ?? 100) / 100,
+        h: Math.max(0.5, box.y + box.h - cursorY),
+      }) + 0.1
     } else if (block.type === 'table') {
       flushText()
 
@@ -425,26 +471,21 @@ function addSlide(
         images,
       )
     })
-  } else if (slide.layout === 'image' && slide.image) {
-    const image = images.get(slide.image.fileId)
-
-    if (!image) {
-      throw new RenderError('missing_asset', `Image ${slide.image.fileId} was not provided`)
+  } else if (slide.layout === 'image' && (slide.image || slide.images)) {
+    const box = {
+      x: geometry.marginX,
+      y: geometry.bodyTop,
+      w: contentWidth,
+      h: bodyHeight - (slide.subtitle ? 0.6 : 0),
     }
 
-    const captionHeight = slide.subtitle ? 0.6 : 0
+    if (slide.images) {
+      embedImageRow(page, slide.images, images, box)
+    } else if (slide.image) {
+      const image = requireImage(images, slide.image.fileId)
 
-    embedImage(
-      page,
-      image,
-      slide.image.alt,
-      {
-        x: geometry.marginX,
-        y: geometry.bodyTop,
-        w: contentWidth,
-        h: bodyHeight - captionHeight,
-      },
-    )
+      embedImage(page, image, slide.image.alt, box)
+    }
 
     if (slide.subtitle) {
       page.addText(slide.subtitle, {

@@ -53,10 +53,15 @@
             for {{ voiceKindText.use }}</span>
         </template>
       </span>
-      <label class="sr-only" :for="voiceLanguageId">
+      <label
+        v-if="voiceKindText.languageLabel"
+        class="sr-only"
+        :for="voiceLanguageId"
+      >
         {{ voiceKindText.languageLabel }}
       </label>
       <select
+        v-if="voiceKindText.languageLabel"
         :id="voiceLanguageId"
         data-testid="models-picker-voice-language"
         class="select w-auto max-w-32 shrink-0 rounded-full"
@@ -279,6 +284,19 @@
           ref="voiceList"
           :key="`chat-${activeGateway?.id ?? 'direct'}`"
           :models="voiceChatVisibleModels"
+          :is-open="isOpen"
+          :listbox-id="listboxId"
+          :is-highlight-visible="isHighlightVisible"
+          :has-active-filters="hasActiveFilters"
+          :empty-message="emptyMessage"
+          @clear-filters="clearFilters"
+          @highlight="onVoiceHighlight"
+        />
+        <ChatInputModelsTriggerReadAloudModelList
+          v-else-if="isVoiceMode && voiceKind === 'read-aloud'"
+          ref="voiceList"
+          :key="`read-aloud-${activeGateway?.id ?? 'direct'}`"
+          :models="readAloudVisibleModels"
           :is-open="isOpen"
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
@@ -519,7 +537,16 @@ import {
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
 import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
+import type { ReadAloudModel } from '#shared/types/read-aloud.d'
 import type { VoiceChatModel } from '#shared/types/voice-chat.d'
+import {
+  getReadAloudKeyProviderId,
+  getReadAloudVendorId,
+  isReadAloudGateway,
+  READ_ALOUD_FEATURE_KEY,
+  READ_ALOUD_ROUTE_IDS,
+} from '#shared/utils/read-aloud'
+import { READ_ALOUD_MODELS } from '#shared/utils/read-aloud-models'
 import {
   getVoiceChatKeyProviderId,
   getVoiceChatRoute,
@@ -580,13 +607,14 @@ interface GatewayListHandle {
   resetHighlight: () => void
 }
 
-type VoiceKind = 'dictation' | 'chat'
+type VoiceKind = 'dictation' | 'chat' | 'read-aloud'
 
 interface VoiceKindText {
   icon: string
   title: string
   use: string
-  languageLabel: string
+  /** Null when the language is found in the text itself. */
+  languageLabel: string | null
 }
 
 /** What the rails, the search and the counts need from any voice model. */
@@ -613,20 +641,32 @@ const VOICE_KIND_OPTIONS: SegmentedOption<VoiceKind>[] = [
     icon: 'lucide:audio-lines',
     testId: 'models-picker-voice-kind-chat',
   },
+  {
+    value: 'read-aloud',
+    label: 'Read aloud',
+    icon: 'lucide:volume-2',
+    testId: 'models-picker-voice-kind-read-aloud',
+  },
 ]
 
 const VOICE_KIND_TEXTS: Record<VoiceKind, VoiceKindText> = {
-  dictation: {
+  'dictation': {
     icon: 'lucide:mic',
     title: 'Voice input',
     use: 'dictation',
     languageLabel: 'Dictation language',
   },
-  chat: {
+  'chat': {
     icon: 'lucide:audio-lines',
     title: 'Voice chat',
     use: 'voice chats',
     languageLabel: 'Language you speak',
+  },
+  'read-aloud': {
+    icon: 'lucide:volume-2',
+    title: 'Read aloud',
+    use: 'reading replies',
+    languageLabel: null,
   },
 }
 
@@ -675,6 +715,8 @@ const {
 } = useVoiceInputKeys()
 const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
 const { model: usedVoiceChatModel } = useVoiceCall()
+const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
+const { model: usedReadAloudModel } = useReadAloud()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey, savedKeyProviderIds } = useUserKeys()
@@ -773,14 +815,16 @@ const activeGatewayName = computed<{ short: string, suffix: string }>(() => {
 })
 
 const voiceKindOptions = computed<SegmentedOption<VoiceKind>[]>(() => {
-  return VOICE_KIND_OPTIONS.filter(({ value }) => {
-    return value === 'chat'
-      ? voiceChatFeature.value.active
-      : voiceInputFeature.value.active
-  })
+  const active: Record<VoiceKind, boolean> = {
+    'dictation': voiceInputFeature.value.active,
+    'chat': voiceChatFeature.value.active,
+    'read-aloud': readAloudFeature.value.active,
+  }
+
+  return VOICE_KIND_OPTIONS.filter(({ value }) => active[value])
 })
 
-/** What the voice models are for: dictation or live voice chats. */
+/** What the voice models are for. */
 const voiceKind = computed<VoiceKind>(() => {
   const isOffered = voiceKindOptions.value.some(({ value }) => {
     return value === pickedVoiceKind.value
@@ -796,9 +840,14 @@ const voiceKindText = computed<VoiceKindText>(() => {
 })
 
 const selectedVoiceId = computed<string | null>(() => {
-  return voiceKind.value === 'chat'
-    ? usedVoiceChatModel.value?.id ?? null
-    : selectedVoiceModelId.value
+  switch (voiceKind.value) {
+    case 'chat':
+      return usedVoiceChatModel.value?.id ?? null
+    case 'read-aloud':
+      return usedReadAloudModel.value?.id ?? null
+    default:
+      return selectedVoiceModelId.value
+  }
 })
 
 const hasVoiceChatKey = computed<boolean>(() => {
@@ -809,10 +858,28 @@ const hasVoiceChatKey = computed<boolean>(() => {
   })
 })
 
-const isVoiceChipVisible = computed<boolean>(() => {
-  return props.voiceInput && voiceKindOptions.value.some(({ value }) => {
-    return value === 'chat' ? hasVoiceChatKey.value : hasVoiceKey.value
+const hasReadAloudKey = computed<boolean>(() => {
+  return READ_ALOUD_ROUTE_IDS.some((route) => {
+    return savedKeyProviderIds.value?.includes(
+      getReadAloudKeyProviderId(route),
+    )
   })
+})
+
+function hasKeyForVoiceKind(kind: VoiceKind): boolean {
+  switch (kind) {
+    case 'chat':
+      return hasVoiceChatKey.value
+    case 'read-aloud':
+      return hasReadAloudKey.value
+    default:
+      return hasVoiceKey.value
+  }
+}
+
+const isVoiceChipVisible = computed<boolean>(() => {
+  return props.voiceInput
+    && voiceKindOptions.value.some(({ value }) => hasKeyForVoiceKind(value))
 })
 
 /**
@@ -857,6 +924,20 @@ const voiceEntries = computed<VoicePickerEntry[]>(() => {
         provider: model.provider,
         route: getVoiceChatRoute(model),
         gateway: model.gateway,
+        isLegacy: false,
+      }
+    })
+  }
+
+  if (voiceKind.value === 'read-aloud') {
+    return READ_ALOUD_MODELS.map((model) => {
+      return {
+        id: model.id,
+        modelId: model.apiId,
+        name: model.name,
+        provider: getReadAloudVendorId(model),
+        route: model.route,
+        gateway: isReadAloudGateway(model.route) ? model.route : null,
         isLegacy: false,
       }
     })
@@ -985,6 +1066,12 @@ const dictationVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
 
 const voiceChatVisibleModels = computed<VoiceChatModel[]>(() => {
   return VOICE_CHAT_MODELS.filter((model) => {
+    return voiceVisibleIds.value.includes(model.id)
+  })
+})
+
+const readAloudVisibleModels = computed<ReadAloudModel[]>(() => {
+  return READ_ALOUD_MODELS.filter((model) => {
     return voiceVisibleIds.value.includes(model.id)
   })
 })

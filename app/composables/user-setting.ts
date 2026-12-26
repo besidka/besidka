@@ -17,13 +17,26 @@ import {
   parseImageUploadQuality,
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
+import type {
+  BackgroundCostLimitUsd,
+  BackgroundTaskSettings,
+} from '#shared/types/background-tasks.d'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
+import { resolveBackgroundTaskSettings } from '#shared/utils/background-tasks'
 import { resolveResearchSettings } from '#shared/utils/research-custom'
 import type {
   VoiceChatSettings,
   VoiceChatSettingsPatch,
 } from '#shared/types/voice-chat.d'
+import type {
+  ReadAloudSettings,
+  ReadAloudSettingsPatch,
+} from '#shared/types/read-aloud.d'
+import {
+  mergeReadAloudSettings,
+  resolveReadAloudSettings,
+} from '#shared/utils/read-aloud'
 import {
   mergeVoiceChatSettings,
   resolveVoiceChatSettings,
@@ -118,8 +131,16 @@ export function useUserSetting() {
     'user-settings:research',
     () => null,
   )
+  const serverBackgroundTasks = useState<BackgroundTaskSettings | null>(
+    'user-settings:background-tasks',
+    () => null,
+  )
   const serverVoiceChat = useState<VoiceChatSettings | null>(
     'user-settings:voice-chat',
+    () => null,
+  )
+  const serverReadAloud = useState<ReadAloudSettings | null>(
+    'user-settings:read-aloud',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -315,12 +336,20 @@ export function useUserSetting() {
     return resolveVoiceChatSettings(serverVoiceChat.value)
   })
 
+  const readAloud = computed<ReadAloudSettings>(() => {
+    return resolveReadAloudSettings(serverReadAloud.value)
+  })
+
   const voiceInput = computed<VoiceInputSettings>(() => {
     return resolveVoiceInputSettings(serverVoiceInput.value)
   })
 
   const research = computed<ResearchSettings>(() => {
     return resolveResearchSettings(serverResearch.value)
+  })
+
+  const backgroundTasks = computed<BackgroundTaskSettings>(() => {
+    return resolveBackgroundTaskSettings(serverBackgroundTasks.value)
   })
 
   const allowExternalLinks = computed<boolean>(() => {
@@ -517,7 +546,11 @@ export function useUserSetting() {
         ? resolveVoiceInputSettings(response.voiceInput)
         : null
       serverResearch.value = resolveResearchSettings(response.research)
+      serverBackgroundTasks.value = resolveBackgroundTaskSettings(
+        response.backgroundTasks,
+      )
       serverVoiceChat.value = response.voiceChat ?? null
+      serverReadAloud.value = response.readAloud ?? null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -562,7 +595,9 @@ export function useUserSetting() {
       serverAllowExternalLinks.value = null
       serverVoiceInput.value = null
       serverResearch.value = null
+      serverBackgroundTasks.value = null
       serverVoiceChat.value = null
+      serverReadAloud.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -922,6 +957,48 @@ export function useUserSetting() {
   }
 
   /**
+   * Saves part of the read aloud settings, for the next reading. The
+   * change shows at once and is undone when the server refuses it.
+   */
+  async function setReadAloud(patch: ReadAloudSettingsPatch) {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value
+    const previousValue = serverReadAloud.value
+
+    serverReadAloud.value = mergeReadAloudSettings(readAloud.value, patch)
+    isSavingSettings.value = true
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { readAloud: patch },
+      })
+
+      return true
+    } catch (exception) {
+      if (activeUserId.value !== currentUserId) {
+        return false
+      }
+
+      serverReadAloud.value = previousValue
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
+    } finally {
+      isSavingSettings.value = false
+    }
+  }
+
+  /**
    * Saves part of the voice input settings. The change shows at once and
    * is undone when the server refuses it.
    */
@@ -998,6 +1075,34 @@ export function useUserSetting() {
 
       settingsError.value = parsedException.message
         || 'Failed to save profile settings'
+    }
+  }
+
+  /** What one task may spend after the page closes. */
+  async function setBackgroundCostLimit(
+    costLimitUsd: BackgroundCostLimitUsd,
+  ): Promise<boolean> {
+    const previousSettings = backgroundTasks.value
+    const settings: BackgroundTaskSettings = { costLimitUsd }
+
+    settingsError.value = null
+    serverBackgroundTasks.value = settings
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { backgroundTasks: settings },
+      })
+
+      return true
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      serverBackgroundTasks.value = previousSettings
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
     }
   }
 
@@ -1312,7 +1417,9 @@ export function useUserSetting() {
     serverAllowExternalLinks.value = null
     serverVoiceInput.value = null
     serverResearch.value = null
+    serverBackgroundTasks.value = null
     serverVoiceChat.value = null
+    serverReadAloud.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1334,7 +1441,10 @@ export function useUserSetting() {
     allowExternalLinks,
     voiceInput,
     research,
+    backgroundTasks,
+    setBackgroundCostLimit,
     voiceChat,
+    readAloud,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1353,6 +1463,7 @@ export function useUserSetting() {
     setVoiceInput,
     setResearch,
     setVoiceChat,
+    setReadAloud,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,

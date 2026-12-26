@@ -325,6 +325,16 @@ const featureList = [
       + 'untrusted content.',
     available: true,
   }),
+  internalFeature({
+    key: 'tool-approvals.background',
+    title: 'Finish tasks in the background',
+    description: 'A long task with connectors or Besidka and Google tools '
+      + 'goes on after you close the chat. It stops at your cost limit and '
+      + 'waits when a tool needs your approval.',
+    parent: 'tool-approvals',
+    spend: 'background',
+    available: true,
+  }),
   releasedFeature({
     key: 'besidka-tools',
     title: 'Besidka tools',
@@ -366,6 +376,19 @@ const featureList = [
       + 'provider bills it.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
+    available: true,
+  }),
+  /**
+   * Read aloud spends the user's own key, but only on an explicit press of
+   * "Read aloud", like voice input, so it needs no Labs opt-in (BES-704).
+   */
+  internalFeature({
+    key: 'read-aloud',
+    title: 'Read aloud',
+    description: 'Listen to a reply. The voice of the device is free, and a '
+      + 'text to speech model runs on your own provider or gateway key.',
+    spend: 'none',
+    optIn: 'none',
     available: true,
   }),
   releasedFeature({

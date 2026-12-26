@@ -165,6 +165,27 @@
                 </span>
               </div>
               <div
+                v-if="info.readAloudCost !== undefined"
+                data-testid="message-menu-read-aloud-cost"
+                class="flex min-w-0 items-center justify-between gap-3 pl-2 text-xs"
+              >
+                <span
+                  class="flex shrink-0 items-center gap-1 font-normal text-base-content/50"
+                >
+                  <Icon
+                    name="lucide:volume-2"
+                    size="12"
+                  />
+                  Read aloud
+                </span>
+                <span
+                  v-tooltip="readAloudTitle"
+                  class="min-w-0 truncate font-normal text-base-content"
+                >
+                  {{ readAloudValue }}
+                </span>
+              </div>
+              <div
                 v-if="info.costToMessage !== undefined"
                 data-testid="message-menu-cost-to-message"
                 class="flex min-w-0 items-center justify-between gap-3 pl-2 text-xs"
@@ -249,6 +270,19 @@
             {{ copyMarkdownLabel }}
           </button>
         </li>
+        <li v-if="showReadAloud">
+          <button
+            type="button"
+            data-testid="message-menu-read-aloud"
+            @click="onReadAloud"
+          >
+            <Icon
+              :name="isReadingAloud ? 'lucide:square' : 'lucide:volume-2'"
+              size="14"
+            />
+            {{ isReadingAloud ? 'Stop reading' : 'Read aloud' }}
+          </button>
+        </li>
       </template>
       <li
         v-if="showDelete"
@@ -283,6 +317,7 @@ import {
   formatTokenCount,
 } from '#shared/utils/message-format'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { findReadAloudModel } from '#shared/utils/read-aloud'
 import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 
 const TOOL_LABELS: Record<ModelTool | 'deep_research', string> = {
@@ -302,17 +337,22 @@ const props = withDefaults(defineProps<{
   showBranch?: boolean
   showDelete?: boolean
   copyText?: string | null
+  showReadAloud?: boolean
+  isReadingAloud?: boolean
 }>(), {
   info: null,
   pointer: null,
   showBranch: true,
   showDelete: true,
   copyText: null,
+  showReadAloud: false,
+  isReadingAloud: false,
 })
 
 const emit = defineEmits<{
   branch: [messageId: string]
   delete: [messageId: string]
+  readAloud: [messageId: string]
   close: []
 }>()
 
@@ -424,10 +464,26 @@ const voiceInputTitle = computed<string>(() => {
     : 'Dictated with voice input'
 })
 
+const readAloudValue = computed<string>(() => {
+  const cost = formatMessageCost(props.info?.readAloudCost ?? 0, true)
+  const duration = formatVoiceInputDuration(props.info?.readAloudSeconds ?? 0)
+
+  return `${cost} (${duration})`
+})
+
+const readAloudTitle = computed<string>(() => {
+  const models = (props.info?.readAloudModels ?? []).map((id) => {
+    return findReadAloudModel(id)?.name ?? id
+  })
+
+  return `Read with ${models.join(', ')}`
+})
+
 const hasCostInfo = computed<boolean>(() => {
   return (
     props.info?.cost !== undefined
     || props.info?.voiceCost !== undefined
+    || props.info?.readAloudCost !== undefined
     || props.info?.costToMessage !== undefined
     || props.info?.chatTotalCost !== undefined
     || props.info?.searchCost !== undefined
@@ -442,6 +498,7 @@ const hasEstimatedCost = computed<boolean>(() => {
     || !!props.info?.chatTotalCostIsEstimated
     || props.info?.searchCost !== undefined
     || props.info?.voiceCost !== undefined
+    || props.info?.readAloudCost !== undefined
   )
 })
 
@@ -701,6 +758,14 @@ function onDelete() {
   if (!props.messageId) return
 
   emit('delete', props.messageId)
+  emit('close')
+}
+
+/** Reading starts inside this press, or the browser blocks the sound. */
+function onReadAloud() {
+  if (!props.messageId) return
+
+  emit('readAloud', props.messageId)
   emit('close')
 }
 

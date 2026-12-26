@@ -1814,6 +1814,57 @@ describe('Chat/ContextMenu.client', () => {
       })
   })
 
+  describe('read aloud', () => {
+    function mountMenu(props: object) {
+      return mountSuspended(ContextMenu, {
+        props: {
+          messageId: 'message-1',
+          anchorEl,
+          copyText: 'Hello',
+          ...props,
+        },
+        attachTo: document.body,
+      })
+    }
+
+    it('starts and stops the reading of a reply', async () => {
+      const wrapper = await mountMenu({ showReadAloud: true })
+      const item = wrapper.get('[data-testid="message-menu-read-aloud"]')
+
+      expect(item.text()).toBe('Read aloud')
+
+      await item.trigger('click')
+
+      expect(wrapper.emitted('readAloud')).toEqual([['message-1']])
+      expect(wrapper.emitted('close')).toHaveLength(1)
+
+      await wrapper.setProps({ isReadingAloud: true })
+
+      expect(wrapper.get('[data-testid="message-menu-read-aloud"]').text())
+        .toBe('Stop reading')
+    })
+
+    it('is absent where the page does not ask for it', async () => {
+      const wrapper = await mountMenu({})
+
+      expect(wrapper.find('[data-testid="message-menu-read-aloud"]').exists())
+        .toBe(false)
+    })
+
+    it('shows what the reading cost', async () => {
+      const wrapper = await mountMenu({
+        info: {
+          readAloudCost: 0.03,
+          readAloudSeconds: 62,
+          readAloudModels: ['Grok TTS'],
+        } as MessageMenuInfo,
+      })
+
+      expect(wrapper.get('[data-testid="message-menu-read-aloud-cost"]').text())
+        .toContain('~$0.03 (1 min 2 s)')
+    })
+  })
+
   describe('copy actions', () => {
     let originalExecCommand: typeof document.execCommand
 

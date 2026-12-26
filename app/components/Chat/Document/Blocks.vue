@@ -86,6 +86,12 @@
         :alt="block.alt"
         test-id="document-block-image"
       />
+      <ChatDocumentImageRow
+        v-else-if="block.type === 'imageRow'"
+        :images="block.images"
+        :width-percent="block.widthPercent"
+        data-testid="document-block-image-row"
+      />
       <hr
         v-else-if="block.type === 'pageBreak'"
         class="border-base-300"

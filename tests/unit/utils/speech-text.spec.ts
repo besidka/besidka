@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSpeechText } from '~/utils/voice-chat/speech-text'
+import { createSpeechText } from '#shared/utils/speech-text'
 
 function speak(markdown: string, chunkSize: number = 7) {
   const speech = createSpeechText()

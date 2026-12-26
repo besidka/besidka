@@ -174,7 +174,9 @@ Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 (and `.files`, `.skills`), `connectors` (and `.oauth`, `.registry`,
 `.native`), `google.drive` (and `google.byo`, `google.gmail`,
 `google.calendar`), `skills` (and `.import-url`, `.commands`),
-`tool-approvals`, `besidka-tools`, and `ui.side-panel-demo`. Of the `connectors` flags only
+`tool-approvals`, `tool-approvals.background` (BES-418, `available: true`,
+`spend: 'background'`, see `docs/chats/background-tasks.md`), `besidka-tools`,
+and `ui.side-panel-demo`. Of the `connectors` flags only
 `connectors` and `connectors.oauth` are `available: true` (C-4, still
 `internal`, so admin- and grant-only); `.registry` and `.native` stay
 unavailable. `tool-approvals` (C-6) is `available: true`, spends nothing and

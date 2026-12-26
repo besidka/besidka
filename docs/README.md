@@ -82,6 +82,11 @@ Add an entry here in the same change that adds a document.
   (iOS/desktop), delivery troubleshooting
 - `docs/chats/shared-pwa-handoff.md` - Opening shared chats inside the
   installed PWA (push handoff + cold-start tap navigation)
+- `docs/chats/background-tasks.md` - Tasks with connectors or tools that go on
+  after the tab or the app is closed (BES-418, flag
+  `tool-approvals.background`): how a reply is handed over, the 18-second
+  deadline, the cost limit, approvals and pushes, why a step never runs twice,
+  Stop from another device, the sweep, what is needed before it opens to users
 - `docs/chats/stuck-generation-guard.md` - Stuck "generation pending" chat: a
   client disconnect mid-stream kills the Worker invocation, and the
   generation-in-progress KV guard (once a fixed 660s TTL) held the chat ~11
@@ -131,6 +136,12 @@ Add an entry here in the same change that adds a document.
   usage, end and turns routes and their check order, what goes to the voice
   provider, the female and male voice setting per provider, seconds and cost,
   cleanup, and what is not built yet
+- `docs/chats/read-aloud.md` - Read aloud (text to speech for a reply,
+  BES-704, flag `read-aloud`, internal): the voice of the device or a provider
+  voice on the user's key, the catalog of 8 routes and why no OpenAI `tts-1`
+  model is in it, how a reply is cut into parts, the speech route and its check
+  order, OpenAI over a Realtime socket, playback and its iOS unlock, cost on
+  the message, and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through
@@ -793,8 +804,8 @@ Add an entry here in the same change that adds a document.
   stored-output budget, DeepSeek first-chunk and chunk timeouts with the
   `provider-queued` and `provider-stalled` errors, the `data-heartbeat`
   chunk) and long tasks in rounds (the `data-tool-budget` part, the
-  `{ continue }` body, 10 rounds per message, the background-runner design
-  not built); section 7.12 for the owner decision of 2026-11-20: the user's
+  `{ continue }` body, 10 rounds per message; in the background see
+  `docs/chats/background-tasks.md`); section 7.12 for the owner decision of 2026-11-20: the user's
   grant wins over taint, another source and the always-ask tier, the
   Delete and share group takes Always allow, MCP stays reduce-only, and the
   accepted cross-connector exfiltration risk

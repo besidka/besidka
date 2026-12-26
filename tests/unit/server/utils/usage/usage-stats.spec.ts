@@ -319,6 +319,38 @@ describe('getUsageStats', () => {
     expect(report).toContain('Replies and voice chats, days in UTC.')
   })
 
+  it('counts what was read aloud in the period', async () => {
+    const insert = testDb.sqlite.prepare(
+      'insert into messages (created_at, updated_at, chat_id, role, read_aloud)'
+      + ' values (?, ?, ?, ?, ?)',
+    )
+    const readAloud = JSON.stringify({
+      'grok-tts': { route: 'xai', seconds: 50, cost: 0.02 },
+      'vercel:spacexai/grok-tts': { route: 'vercel', seconds: 20, cost: 0.01 },
+    })
+    const recentSeconds = BASE_SECONDS + 9 * DAY_SECONDS
+
+    insert.run(recentSeconds, recentSeconds, 1, 'assistant', readAloud)
+    insert.run(BASE_SECONDS, BASE_SECONDS, 1, 'assistant', readAloud)
+    insert.run(recentSeconds, recentSeconds, 2, 'assistant', readAloud)
+
+    const input = {
+      db: testDb.db,
+      kv: createKv() as never,
+      userId: USER_ID,
+      period: '7d' as const,
+      logger: createLogger(),
+      now: NOW,
+    }
+    const { stats } = await getUsageStats(input)
+
+    expect(stats.readAloud.seconds).toBe(70)
+    expect(stats.readAloud.cost).toBeCloseTo(0.03)
+    expect(stats.cost?.isEstimated).toBe(true)
+    expect(stats.cost?.amount).toBeCloseTo(0.042)
+    expect(formatUsageStatsReport(stats)).toMatch(/Read aloud +1 min 10 s/)
+  })
+
   it('caches per user and period and logs the run', async () => {
     const kv = createKv()
     const logger = createLogger()
@@ -337,7 +369,7 @@ describe('getUsageStats', () => {
 
     expect(second.isCached).toBe(true)
     expect(kv.put).toHaveBeenCalledWith(
-      'usage-stats-v2:7:7d',
+      'usage-stats-v3:7:7d',
       expect.any(String),
       { expirationTtl: 900 },
     )
@@ -381,11 +413,11 @@ describe('getUsageStats', () => {
     }
 
     for (let run = 0; run < USAGE_STATS_RUNS_MAX; run++) {
-      kv.store.delete('usage-stats-v2:7:30d')
+      kv.store.delete('usage-stats-v3:7:30d')
       await getUsageStats(input)
     }
 
-    kv.store.delete('usage-stats-v2:7:30d')
+    kv.store.delete('usage-stats-v3:7:30d')
 
     await expect(getUsageStats(input)).rejects.toMatchObject({ status: 429 })
   })
@@ -403,12 +435,12 @@ describe('getUsageStats', () => {
     }
 
     for (let run = 0; run <= USAGE_STATS_RUNS_MAX; run++) {
-      kv.store.delete('usage-stats-v2:7:30d')
+      kv.store.delete('usage-stats-v3:7:30d')
       await getUsageStats(input)
     }
 
     const runKeys = [...kv.store.keys()].filter((key) => {
-      return key !== 'usage-stats-v2:7:30d'
+      return key !== 'usage-stats-v3:7:30d'
     })
 
     expect(runKeys).toEqual([])
@@ -475,16 +507,16 @@ describe('invalidateUsageStatsCache', () => {
     const kv = createKv()
 
     for (const period of ['7d', '30d', 'all']) {
-      kv.store.set(`usage-stats-v2:7:${period}`, '{}')
-      kv.store.set(`usage-stats-v2:8:${period}`, '{}')
+      kv.store.set(`usage-stats-v3:7:${period}`, '{}')
+      kv.store.set(`usage-stats-v3:8:${period}`, '{}')
     }
 
     await invalidateUsageStatsCache(kv as never, 7, createLogger())
 
     expect([...kv.store.keys()].sort()).toEqual([
-      'usage-stats-v2:8:30d',
-      'usage-stats-v2:8:7d',
-      'usage-stats-v2:8:all',
+      'usage-stats-v3:8:30d',
+      'usage-stats-v3:8:7d',
+      'usage-stats-v3:8:all',
     ])
   })
 

@@ -467,6 +467,24 @@ describe('Chat/ContextPanel', () => {
         .toBe('Chat total')
     })
 
+    it('shows what reading aloud cost as its own badge', async () => {
+      data.value = ownedData({
+        chat: {
+          ...ownedData().chat,
+          cost: { amount: 0.55, isEstimated: true },
+          readAloud: { amount: 0.03, seconds: 62 },
+        },
+      })
+
+      const wrapper = await mountPanel()
+      const badge = wrapper.get(testId('chat-context-read-aloud-cost'))
+
+      expect(badge.text()).toBe('~$0.03')
+      expect(badge.attributes('data-tooltip')).toBe(
+        'Read aloud, 1 min 2 s. Included in the chat total, estimated',
+      )
+    })
+
     it('shows what voice chats cost as their own badge', async () => {
       data.value = ownedData({
         chat: {

@@ -3,6 +3,7 @@ import {
   DOCUMENT_SPEC_VERSION,
   MAX_REPORTED_ISSUES,
   SUPPORTED_SPEC_VERSIONS,
+  collectImageIds,
   estimatePages,
   parseDocumentSpec,
   summarizeSpec,
@@ -308,6 +309,73 @@ describe('parseDocumentSpec', () => {
         .toBe(true)
       expect(parseDocumentSpec(docx([{ type: 'code', text: 'x'.repeat(20001) }])).ok)
         .toBe(false)
+    })
+  })
+
+  describe('image rows (BES-578)', () => {
+    const refs = (count: number) => {
+      return Array.from({ length: count }, (_unused, index) => {
+        return { fileId: `image-${index}`, alt: `Image ${index}` }
+      })
+    }
+    const report = (block: object) => {
+      return {
+        specVersion: 1,
+        format: 'docx',
+        title: 'Row',
+        blocks: [{ type: 'imageRow', ...block }],
+      }
+    }
+    const imageSlide = (slide: object) => {
+      return {
+        specVersion: 1,
+        format: 'pptx',
+        title: 'Deck',
+        aspect: '16:9',
+        slides: [{ layout: 'image', title: 't', ...slide }],
+      }
+    }
+
+    it('takes 2 to 4 images and an optional width', () => {
+      expect(parseDocumentSpec(report({ images: refs(2) })).ok).toBe(true)
+      expect(parseDocumentSpec(
+        report({ images: refs(4), widthPercent: 60 }),
+      ).ok).toBe(true)
+      expect(issuePaths(report({ images: refs(1) })))
+        .toContain('$.blocks[0].images')
+      expect(issuePaths(report({ images: refs(5) })))
+        .toContain('$.blocks[0].images')
+      expect(issuePaths(report({ images: refs(2), widthPercent: 5 })))
+        .toContain('$.blocks[0].widthPercent')
+    })
+
+    it('counts and collects every image of a row', () => {
+      const parsed = parseDocumentSpec(report({ images: refs(3) }))
+
+      expect(parsed.ok && collectImageIds(parsed.spec))
+        .toEqual(['image-0', 'image-1', 'image-2'])
+      expect(parsed.ok && summarizeSpec(parsed.spec).images).toBe(3)
+
+      const tooMany = parseDocumentSpec({
+        ...report({}),
+        blocks: Array.from({ length: 6 }, () => {
+          return { type: 'imageRow', images: refs(4) }
+        }),
+      })
+
+      expect(!tooMany.ok && tooMany.issues[0]?.message)
+        .toContain('Too many images: 24')
+    })
+
+    it('takes a row on an image slide, and only there', () => {
+      const parsed = parseDocumentSpec(imageSlide({ images: refs(2) }))
+
+      expect(parsed.ok && collectImageIds(parsed.spec))
+        .toEqual(['image-0', 'image-1'])
+      expect(issuePaths(imageSlide({ image: refs(1)[0], images: refs(2) })))
+        .toContain('$.slides[0].images')
+      expect(issuePaths(imageSlide({ layout: 'section', images: refs(2) })))
+        .toContain('$.slides[0].images')
     })
   })
 

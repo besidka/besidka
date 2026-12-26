@@ -365,14 +365,18 @@
       :pointer="selectedPointer"
       :copy-text="selectedMessageCopyText"
       :show-delete="canDeleteSelectedMessage"
+      :show-read-aloud="canReadSelectedMessage"
+      :is-reading-aloud="readAloud.isReadingMessage(selectedMessageId)"
       @branch="branchFromMessage"
       @delete="deleteMessage"
+      @read-aloud="readMessageAloud"
       @close="clearMessageSelection"
     />
   </ClientOnly>
 </template>
 <script setup lang="ts">
 import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
+import type { ChatMessageMetadata } from '#shared/types/message-usage.d'
 import { parseError } from 'evlog'
 import { getFirstConnectorConsentItems } from '#shared/utils/connectors-consent'
 import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
@@ -1126,9 +1130,18 @@ const connectorConsentItems = computed<
 
 const voiceCall = useVoiceCall()
 
+const readAloud = useReadAloud()
+
+onMounted(readAloud.warmUpDeviceVoices)
+watch(() => route.params.slug, readAloud.stop)
+onBeforeUnmount(() => {
+  readAloud.stop()
+  readAloud.dismissNotice()
+})
+
 const selectedMessageInfo = computed(() => {
   return resolveMessageMenuInfo(
-    chatSdk.messages,
+    readAloud.withReadAloudCosts(chatSdk.messages),
     selectedMessageId.value,
     voiceCall.getChatCost(
       String(route.params.slug),
@@ -1173,6 +1186,36 @@ const canDeleteSelectedMessage = computed<boolean>(() => {
   return !['submitted', 'streaming'].includes(chatSdk.status)
     && chatSdk.messages.length > 1
 })
+
+/** A reply is saved only when it is complete, and then it can be read. */
+const canReadSelectedMessage = computed<boolean>(() => {
+  const message = chatSdk.messages.find(({ id }) => {
+    return id === selectedMessageId.value
+  })
+  const isRunning = ['submitted', 'streaming'].includes(chatSdk.status)
+    && message?.id === chatSdk.messages.at(-1)?.id
+
+  return readAloud.isAvailable.value
+    && message?.role === 'assistant'
+    && !isRunning
+})
+
+function readMessageAloud(messageId: string) {
+  const message = chatSdk.messages.find(({ id }) => id === messageId)
+
+  if (!message) {
+    return
+  }
+
+  const metadata = message.metadata as ChatMessageMetadata | undefined
+
+  readAloud.start({
+    chatSlug: String(route.params.slug),
+    messageId,
+    parts: message.parts,
+    saved: metadata?.readAloud,
+  })
+}
 
 async function deleteMessage(messageId: string) {
   const result = await useConfirm({

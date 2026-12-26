@@ -9,8 +9,10 @@ import {
   imageUploadQualitySchema,
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
+  backgroundTaskSettingsSchema,
   researchSettingsSchema,
 } from '#shared/utils/user-settings-schemas'
+import { readAloudSettingsPatchSchema } from '#shared/utils/read-aloud'
 import { voiceChatSettingsPatchSchema } from '#shared/utils/voice-chat'
 import { voiceInputSettingsPatchSchema } from '#shared/utils/voice-input'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
@@ -25,6 +27,7 @@ import {
 import { enforceGatewayModelsRateLimit } from '~~/server/utils/gateways/catalog-rate-limit'
 import { assertMemoryModelChoice } from '~~/server/utils/memory/validate-model-choice'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { buildReadAloudSettingsUpdate } from '~~/server/utils/read-aloud/settings'
 import { buildVoiceChatSettingsUpdate } from '~~/server/utils/voice-chat/settings'
 import { buildVoiceInputSettingsUpdate } from '~~/server/utils/voice-input/settings'
 import {
@@ -75,7 +78,9 @@ export default defineEventHandler(async (event) => {
     dismissLegalNoticeIds: dismissLegalNoticeIdsSchema.optional(),
     voiceInput: voiceInputSettingsPatchSchema.optional(),
     voiceChat: voiceChatSettingsPatchSchema.optional(),
+    readAloud: readAloudSettingsPatchSchema.optional(),
     research: researchSettingsSchema.optional(),
+    backgroundTasks: backgroundTaskSettingsSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -184,8 +189,20 @@ export default defineEventHandler(async (event) => {
     )
   }
 
+  if (body.data.readAloud !== undefined) {
+    fieldUpdates.readAloud = await buildReadAloudSettingsUpdate(
+      db,
+      userId,
+      body.data.readAloud,
+    )
+  }
+
   if (body.data.research !== undefined) {
     fieldUpdates.research = body.data.research
+  }
+
+  if (body.data.backgroundTasks !== undefined) {
+    fieldUpdates.backgroundTasks = body.data.backgroundTasks
   }
 
   const memoryModelChoices: MemoryModelChoiceToValidate[] = []

@@ -60,6 +60,31 @@ unknown keys are errors. Text rejects control characters except line breaks.
 Links accept `https:` and `mailto:` only, with no whitespace, backslash or
 angle brackets.
 
+## Images side by side (BES-578)
+
+- `imageRow` is a block for PDF, DOCX and the columns of a slide:
+  `{ images: [{ fileId, alt }], widthPercent? }` with 2 to 4 images. The width
+  is of the whole row, 100 percent when left out.
+- A slide with the `image` layout takes `images` (2 to 4) instead of `image`
+  and shows them in one row. Any other layout with `images` is an error.
+- Every image of a row gets the same height (`layoutImageRow` in
+  `render/images.ts`), so photos of different proportions line up at the top
+  and at the bottom, and the row fills its width. Two tall photos keep to the
+  page height and make a narrower row.
+- DOCX writes the row as a table with fixed columns and no lines. Inline
+  images in one paragraph would wrap to a second line in an editor whose page
+  or font is a little different.
+- PDF keeps a row on one page, and a heading right above it stays with it.
+- Rows count toward the 20 images of a document. `getBlockImages` in
+  `spec/bounds.ts` is the one place that knows which blocks hold images: the
+  ownership check, the image loading and the counts all use it.
+- `specVersion` stays 1, like for the XLSX look: the block is additive and
+  every stored spec still parses. The renderer Workers deploy before the app
+  (`docs/chats/documents-renderer-worker.md`, "Deploy order"), so production
+  never sends a row to a renderer that does not know it. A PR preview binds the
+  renderer of `main`, which answers `spec_invalid` until the change is merged
+  or the preview renderer is deployed from the branch.
+
 ## XLSX look (BES-528)
 
 An XLSX spec can match a reference workbook. All fields are optional:

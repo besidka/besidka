@@ -267,6 +267,25 @@ describe('getChatCost', () => {
     expect(report).toMatch(/Time +2 min/)
   })
 
+  it('adds what was read aloud', async () => {
+    testDb.sqlite.prepare(
+      'update messages set read_aloud = ? where chat_id = 1'
+      + ' and role = \'assistant\'',
+    ).run(JSON.stringify({
+      'grok-tts': {
+        route: 'xai', characters: 100, seconds: 60, requests: 2, cost: 0.02,
+      },
+    }))
+
+    const cost = await getChatCost(testDb.db, 7, SLUG)
+
+    expect(cost.readAloud).toEqual([
+      expect.objectContaining({ seconds: 60, cost: 0.02 }),
+    ])
+    expect(cost.total?.amount).toBeCloseTo(0.027)
+    expect(formatChatCostReport(cost)).toContain('Read aloud, ')
+  })
+
   it('answers 404 for another user\'s chat', async () => {
     await expect(getChatCost(testDb.db, 8, SLUG)).rejects.toMatchObject({
       status: 404,

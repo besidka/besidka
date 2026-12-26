@@ -506,7 +506,8 @@ emitted with `errorCode: provider-quota-exceeded`, and the lease is deleted.
    (approval answers, tool rounds) keep the earlier behavior on a disconnect
    (no stop, the lease turns stale), because a stopped continuation stores
    nothing and could lose a side-effecting tool result; an explicit Stop
-   still ends them.
+   still ends them. With `tool-approvals.background` on, a reply with tools is
+   handed over instead and goes on (`docs/chats/background-tasks.md`).
 1a. *Leaving the chat inside the app.* The request kept streaming in the
    background while the user was on another page, and the next visit
    dropped it, so the run died and nothing was stored (chat

@@ -1,6 +1,9 @@
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { TOOL_APPROVAL_SUBJECT_ID_PATTERN } from '#shared/utils/tool-approval-policy'
+import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
+import { stopChatInBackground } from '~~/server/utils/chats/background/stop'
+import { resolveSendFeatures } from '~~/server/utils/features/send-features'
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { generationInProgressKvKey } from '~~/server/utils/chats/generation-in-progress'
 import { stopGenerationLease } from '~~/server/utils/chats/generation-lease'
@@ -29,7 +32,9 @@ const STOP_RATE_WINDOW_SECONDS = 60
  * takes over even when its KV read has not seen the stop yet. The client
  * sends the stop with `keepalive` and waits at most 2 s for it. 30 stops a
  * minute per user; a KV failure of the counter lets the stop through,
- * because it only ends the user's own run.
+ * because it only ends the user's own run. A reply that goes on in the
+ * background (BES-418) ends too, whichever device started it: then
+ * `messageId` is the assistant message and `runId` is not needed.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -97,7 +102,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const chat = await useDb().query.chats.findFirst({
+  const db = useDb()
+  const chat = await db.query.chats.findFirst({
     where: { slug: params.data.slug, userId },
     columns: { id: true },
   })
@@ -109,11 +115,29 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { hadLease, runIds } = await stopGenerationLease(
+  const features = await resolveSendFeatures(
+    event,
+    [BACKGROUND_TASKS_FEATURE_KEY],
+    logger,
+    { recordExposure: false },
+  )
+  const background = await stopChatInBackground({
+    db,
+    kv,
+    chatId: chat.id,
+    userId,
+    pageRunId: features.isFeatureActive(BACKGROUND_TASKS_FEATURE_KEY)
+      ? body.data.runId
+      : undefined,
+    logger,
+  })
+  const lease = await stopGenerationLease(
     kv,
     generationInProgressKvKey(chat.id, body.data.messageId),
     body.data.runId,
   )
+  const hadLease = lease.hadLease || background.hadRun
+  const runIds = [...new Set([...lease.runIds, ...background.runIds])]
 
   logger.set({
     userId,
@@ -121,6 +145,7 @@ export default defineEventHandler(async (event) => {
     attributes: {
       generationStop: {
         hadLease,
+        hadBackgroundRun: background.hadRun,
         ...(runIds.length > 0 ? { runIds } : {}),
       },
     },

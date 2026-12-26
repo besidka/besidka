@@ -155,6 +155,7 @@ describe('POST /api/v1/chats/[slug] with a built-in command', () => {
       searches: [],
       voiceInputs: [],
       voiceChats: [],
+      readAloud: [],
       total: { amount: 1.25, isEstimated: false },
     })
     mocks.useChatProvider.mockImplementation(() => {

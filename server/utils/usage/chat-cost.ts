@@ -4,8 +4,10 @@ import type {
   MessageUsage,
   SearchBillingUnit,
 } from '#shared/types/message-usage.d'
+import type { MessageReadAloud } from '#shared/types/read-aloud.d'
 import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import { addReadAloudUsage } from '#shared/utils/read-aloud-usage'
 import { formatVoiceInputDuration } from '#shared/utils/voice-input'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import {
@@ -67,6 +69,15 @@ export interface ChatCostVoiceInput {
   cost: number
 }
 
+export interface ChatCostReadAloud {
+  model: string
+  provider: string
+  seconds: number
+  requests: number
+  characters: number
+  cost: number
+}
+
 export interface ChatCost {
   slug: string
   messages: number
@@ -77,6 +88,7 @@ export interface ChatCost {
   searches: ChatCostSearch[]
   voiceInputs: ChatCostVoiceInput[]
   voiceChats: ChatVoiceCalls[]
+  readAloud: ChatCostReadAloud[]
   total: DisplayCost | null
 }
 
@@ -84,6 +96,7 @@ interface CostRow {
   role: string
   usage: MessageUsage | null
   voiceInput?: MessageVoiceInput[] | null
+  readAloud?: MessageReadAloud | null
   createdAt: Date | null
 }
 
@@ -119,6 +132,26 @@ function summarizeVoiceInputs(
   return [...entries.values()].sort((left, right) => {
     return right.cost - left.cost || left.model.localeCompare(right.model)
   })
+}
+
+function summarizeReadAloud(rows: readonly CostRow[]): ChatCostReadAloud[] {
+  const total: MessageReadAloud = {}
+
+  for (const row of rows) {
+    const entries = row.role === 'assistant' ? row.readAloud ?? {} : {}
+
+    for (const [model, usage] of Object.entries(entries)) {
+      Object.assign(total, addReadAloudUsage(total, { model, ...usage }))
+    }
+  }
+
+  return Object.entries(total)
+    .map(([model, { route, ...usage }]) => {
+      return { model, provider: route, ...usage }
+    })
+    .toSorted((left, right) => {
+      return right.cost - left.cost || left.model.localeCompare(right.model)
+    })
 }
 
 function emptyModel(usage: MessageUsage): ChatCostModel {
@@ -187,6 +220,7 @@ export function summarizeChatCost(
       parts: [],
       usage: row.usage,
       voiceInput: row.voiceInput,
+      readAloud: row.readAloud,
       createdAt: row.createdAt ?? undefined,
     })
   })
@@ -267,6 +301,7 @@ export function summarizeChatCost(
     }),
     voiceInputs: summarizeVoiceInputs(persisted),
     voiceChats,
+    readAloud: summarizeReadAloud(persisted),
     total: addVoiceChatCost(
       getChatTotalCost(messages),
       voiceChats.reduce((sum, entry) => sum + entry.cost, 0),
@@ -301,6 +336,7 @@ export async function getChatCost(
     role: schema.messages.role,
     usage: schema.messages.usage,
     voiceInput: schema.messages.voiceInput,
+    readAloud: schema.messages.readAloud,
     createdAt: schema.messages.createdAt,
   })
     .from(schema.messages)
@@ -317,6 +353,7 @@ export async function getChatCost(
         ...row,
         usage: row.usage ?? null,
         voiceInput: row.voiceInput ?? null,
+        readAloud: row.readAloud ?? null,
       }
     }),
     truncated,
@@ -470,6 +507,21 @@ export function formatChatCostReport(cost: ChatCost): string {
       formatMessageCost(voiceChat.cost, true),
       2,
     ))
+  }
+
+  for (const entry of cost.readAloud) {
+    lines.push(
+      '',
+      fitReportLine(`Read aloud, ${entry.model}`),
+      fitReportLine(`  via ${entry.provider}`),
+    )
+    lines.push(reportRow('Time', formatVoiceInputDuration(entry.seconds), 2))
+    lines.push(reportRow(
+      'Characters',
+      formatReportCount(entry.characters),
+      2,
+    ))
+    lines.push(reportRow('Cost', formatMessageCost(entry.cost, true), 2))
   }
 
   lines.push('', reportRule())
