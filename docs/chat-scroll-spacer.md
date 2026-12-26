@@ -42,7 +42,7 @@ events in `app/composables/chat-scroll-spacer.ts` today:
 | Event | Function | What it does |
 | --- | --- | --- |
 | A user message renders (`onMounted`, `onUpdated`) | `captureMessageDimensions()` then `pushUserMessageToTop()` after 150 ms | Pins the user message |
-| The assistant message is the last one and the status is `ready` | `captureMessageDimensions()` then `adjustSpacerAfterResponse()` after a 150 ms debounce | The final adjust. Runs once per message id |
+| The assistant message is the last one and the status is `ready` | `captureMessageDimensions()` then `adjustSpacerAfterResponse()` after a 150 ms debounce | The final adjust. Runs once per message id. Changes only the spacer when the reader scrolled during the reply |
 | Regenerate (`chat:regenerate`) | `pushUserMessageToTop()` | Pins the user message again |
 | Continuation (`chat:continue`) | `pinUserMessageForContinuation()` | Pins and stores the scroll target |
 | The messages container resizes while a continuation target is stored | `onMessagesResize()` then `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Moves the target when the user message changed its height, grows the spacer and returns to the target |
@@ -88,6 +88,19 @@ container, a scroll key, Enter or Tab outside an editable element,
 `chat:submit`, `chat:scroll-to-bottom`, `reservePinnedSpace()`, a continuation
 pin and a change of chat. "Any `pointerdown`" is on purpose: a reader who opens
 a box must not be moved because that box grew.
+
+**A finished reply does not take the view back (BES-750).** Until this fix, the
+final adjust always scrolled to its target, so a reader who had scrolled down a
+long reply was thrown back to its start when it ended. `handOverToReader()` now
+sets `hasReaderMovedView`, and `adjustSpacerAfterResponse()` then changes only
+the spacer: no scroll, no reveal of the approval bubble (the scroll button leads
+to it). Only a real move counts: a `wheel` after the momentum window, a
+`touchmove`, a scroll key, a press on the scrollbar, `chat:scroll-to-bottom` or
+a jump seen by `onPlacedViewScroll()`. A press on a message, Enter and Tab end
+the placement with `endTurnPlacement()`, but the finished reply is still placed.
+The final adjust calls `onPlacedViewScroll()` itself, because the `scroll` event
+of the last moment may not have arrived yet. A new send, a regenerate, a
+continuation pin, `reservePinnedSpace()` and a change of chat clear the flag.
 
 A jump can also start outside the messages, with no input event in the
 container: a file in the Chat panel scrolls to its message. So
@@ -504,11 +517,11 @@ the pin's scroll target (`finalContinuationScrollTarget`, kept after the
 status watcher clears the live one) when the user did not take over the
 scroll, recomputes only the spacer height so the target stays reachable, and
 scrolls to that target instead of the one a plain send would compute for the
-finished reply. The two can differ when the finished reply is taller than the
-paused one: a plain send then ends 12px lower. A continuation keeps what the
-reader already sees. The pin is dropped by a takeover,
-`pushUserMessageToTop()`, `reservePinnedSpace()`, `chat:submit`,
-`chat:scroll-to-bottom`, an `error` status and a slug change.
+finished reply. After a takeover it does not scroll at all. The two can differ
+when the finished reply is taller than the paused one: a plain send then ends
+12px lower. A continuation keeps what the reader already sees. The pin is
+dropped by a takeover, `pushUserMessageToTop()`, `reservePinnedSpace()`,
+`chat:submit`, `chat:scroll-to-bottom`, an `error` status and a slug change.
 
 `keepContinuationPinned()` closes the rest. `pinUserMessageForContinuation()`
 stores its scroll target; a `ResizeObserver` on the messages container
