@@ -1211,6 +1211,21 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         wrapper.unmount()
       })
 
+    it('lets the popover list shrink, so it never covers the gateway row',
+      async () => {
+        const wrapper = await mountPanel()
+        const results = wrapper.get('[data-testid="models-picker-results"]')
+        const body = wrapper.get('[data-testid="models-picker-body"]')
+
+        expect(results.classes()).toContain('min-h-0')
+        expect(results.classes()).not.toContain('min-h-[14rem]')
+        expect(body.classes()).toEqual(
+          expect.arrayContaining(['min-h-0', 'before:h-56']),
+        )
+
+        wrapper.unmount()
+      })
+
     it('keeps the popover chrome by default', async () => {
       const wrapper = await mountPanel()
 

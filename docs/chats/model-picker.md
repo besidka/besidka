@@ -141,6 +141,15 @@ keystroke). The bottom gateway rail holds three buttons and does not change
 while searching, so it fades in both layouts: at 1440 px its last gateway
 does not fit either.
 
+### Low windows (popover)
+
+The popover is at most `60dvh` high. Its list and its vertical rail shrink and
+scroll, so neither runs under the gateway row in a low window (BES-745). The
+14rem minimum for a short list is a zero-width strut on the row that holds
+them (`POPOVER_BODY_CLASS` in `Panel.vue`). Do not put a `min-height` on the
+list itself: it cannot shrink then. Both rails scroll, so their hints are
+`v-tooltip`, because a scroll container cuts the daisyUI CSS tooltip.
+
 ### Voice filter
 
 The Voice chip at the start of the gateway row (only with a voice key, see
