@@ -505,6 +505,32 @@ describe('GET /api/v1/shared/[slug]/context', () => {
         expect(JSON.stringify(response)).not.toContain('private v4')
       })
 
+    it('leaves out an artifact when every shared version was deleted',
+      async () => {
+        testDb.insertChat({ id: 1, userId: 7, slug: CHAT_SLUG, title: 'S' })
+        testDb.insertShare({ id: 1, chatId: 1, slug: SHARE_SLUG })
+        testDb.insertMessage({
+          id: 1,
+          chatId: 1,
+          role: 'assistant',
+          parts: [artifactPart('pub-5', 1, 'Logo')],
+        })
+        testDb.insertArtifact({
+          id: 5,
+          userId: 7,
+          kind: 'svg',
+          title: 'Logo private v2 title',
+          currentVersion: 2,
+          deletedVersions: [1],
+        })
+        stubServerGlobals(testDb)
+
+        const handler = await loadHandler()
+        const response = await handler(createEvent(SHARE_SLUG))
+
+        expect(response.outputs).toEqual([])
+      })
+
     it('omits artifacts when the global rule is disabled', async () => {
       seedArtifactShare()
       mocks.artifactsEnabled = false

@@ -286,6 +286,7 @@ export function getAffectedTests(changedFiles) {
   const artifactsCoreTests = [
     ...artifactsBridgeServerTests,
     'tests/unit/server/utils/artifacts/store.spec.ts',
+    'tests/unit/server/utils/artifacts/delete-version.spec.ts',
     'tests/unit/server/utils/artifacts/access.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-retention.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-request.spec.ts',
@@ -432,6 +433,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/document-flow.spec.ts',
     'tests/unit/composables/document-render.spec.ts',
     'tests/unit/composables/document-versions.spec.ts',
+    'tests/unit/composables/document-version-delete.spec.ts',
     'tests/unit/server/capabilities/documents.spec.ts',
     'tests/unit/server/utils/documents/claim.spec.ts',
     'tests/unit/server/utils/documents/cleanup.spec.ts',
@@ -5001,7 +5003,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/(components\/Chat\/(Document|DocumentPreview|Document\/.*)\.vue|composables\/(document-(flow|render|versions|images)|chat)\.ts|workers\/document-render\.ts|utils\/document-(parts|ui)\.ts|types\/document-render\.d\.ts)|server\/(api\/v1\/documents\/.*|capabilities\/(documents|index)\.ts|db\/schemas\/documents\.ts|utils\/documents\/(?!renderer\.ts$).*|utils\/chats\/(persist-user-message|share|share-public-parts|branch|lifecycle)\.ts|utils\/files\/(chat-deletion-cleanup|cleanup-expired-files|delete-files)\.ts|utils\/ai\/tool-loop\.ts|utils\/account\/purge-user-data\.ts|api\/v1\/shared\/\[slug\]\/index\.get\.ts|api\/v1\/chats\/shares\/\[slug\]\/branch\.post\.ts|api\/v1\/chats\/history\/delete\/bulk\.post\.ts)|shared\/utils\/(documents|message-metadata)\.ts|tests\/setup\/helpers\/documents-db\.ts)$/,
+        /^(app\/(components\/Chat\/(Document|DocumentPreview|Document\/.*)\.vue|composables\/(document-(flow|render|versions|version-delete|images)|chat)\.ts|workers\/document-render\.ts|utils\/document-(parts|ui)\.ts|types\/document-render\.d\.ts)|server\/(api\/v1\/documents\/.*|capabilities\/(documents|index)\.ts|db\/schemas\/documents\.ts|utils\/documents\/(?!renderer\.ts$).*|utils\/chats\/(persist-user-message|share|share-public-parts|branch|lifecycle)\.ts|utils\/files\/(chat-deletion-cleanup|cleanup-expired-files|delete-files)\.ts|utils\/ai\/tool-loop\.ts|utils\/account\/purge-user-data\.ts|api\/v1\/shared\/\[slug\]\/index\.get\.ts|api\/v1\/chats\/shares\/\[slug\]\/branch\.post\.ts|api\/v1\/chats\/history\/delete\/bulk\.post\.ts)|shared\/utils\/(documents|message-metadata)\.ts|tests\/setup\/helpers\/documents-db\.ts)$/,
       tests: documentsChatTests,
     },
     {
@@ -7120,9 +7122,12 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/utils/profile-photo-tool-parts.spec.ts'],
     },
     {
-      pattern: /^(app\/components\/ui\/Countdown(Button|Ring)\.vue|app\/composables\/countdown-confirm\.ts)$/,
+      pattern: /^(app\/components\/ui\/Countdown(Button|MenuButton|Ring)\.vue|app\/composables\/countdown-confirm\.ts)$/,
       tests: [
         'tests/unit/components/ui/CountdownButton.spec.ts',
+        'tests/unit/components/ui/CountdownMenuButton.spec.ts',
+        'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+        'tests/unit/components/Chat/DocumentPreview.spec.ts',
         'tests/unit/components/Profile/Photo/EditButton.spec.ts',
         'tests/unit/pages/profile/security.spec.ts',
         'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',

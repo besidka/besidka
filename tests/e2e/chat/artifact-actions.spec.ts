@@ -184,7 +184,9 @@ async function mockArtifactRoutes(
           sizeBytes: BROKEN_CONTENT.length,
           createdBy: 'model',
           createdAt: UPDATED_AT,
+          activePinnedShareCount: 0,
         }],
+        deletedVersions: [],
       })
     },
   )
@@ -399,7 +401,7 @@ test('Ask to fix inside the origin chat fills the composer in place',
     expect(state.chatPosts).toBe(0)
   })
 
-test('deletes an artifact from the panel after a confirmation',
+test('deletes an artifact from the panel after a countdown',
   async ({ page }) => {
     await signInWithArtifacts(page)
 
@@ -422,23 +424,20 @@ test('deletes an artifact from the panel after a confirmation',
       .getByTestId('artifact-action-delete')
 
     await expect(deleteAction).toBeVisible()
+    await expect(
+      page.getByTestId('artifact-action-delete-version'),
+    ).toHaveCount(0)
     await deleteAction.click()
-
-    const dialog = page.locator('dialog[open]').filter({
-      hasText: `Delete "${ARTIFACT_TITLE}"?`,
-    })
-
-    await expect(dialog).toContainText('active share links stop working')
-    await expect(dialog).toContainText('placeholder')
-    await dialog.getByTestId('confirmation-decline').click()
+    await expect(deleteAction).toContainText('Cancel')
+    await deleteAction.click()
+    await expect(deleteAction).toHaveText('Delete artifact')
     expect(state.deletedIds).toEqual([])
-    await expect(page.getByTestId('artifact-detail')).toBeVisible()
 
-    await page.getByTestId('artifact-actions').click()
     await deleteAction.click()
-    await dialog.getByTestId('confirmation-action-0').click()
 
-    await expect(page.getByTestId('artifact-detail')).toHaveCount(0)
+    await expect(page.getByTestId('artifact-detail')).toHaveCount(0, {
+      timeout: 10_000,
+    })
     await expect(page.getByTestId('artifact-card-deleted'))
       .toContainText('Artifact deleted')
     expect(state.deletedIds).toEqual([ARTIFACT_ID])

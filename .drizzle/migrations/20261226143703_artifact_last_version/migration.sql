@@ -1,0 +1,1 @@
+ALTER TABLE `artifacts` ADD `last_version` integer;

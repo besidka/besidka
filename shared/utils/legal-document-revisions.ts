@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e6f6559e39bec4ca1a1c7f568c66549fff08db11a5afbaa7293d4582e904c2b0',
+    hash: 'b9ed9fe6205f2f6c99b1b4d55fd8caf413a09bad18166475d3d932f91dab784f',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
-    note: 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+    note: 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
+      + 'user, a connected app with Delete your data, or a Besidka tool the '
+      + 'user approves can delete a single version of an artifact, with the '
+      + 'links fixed to it; the other versions, links and saved progress '
+      + 'stay. Said in the retention list and table, Connected AI apps and '
+      + 'the Besidka tools list. Judged MINOR (a finer deletion, no new '
+      + 'data, recipient, purpose, basis or longer retention): no notice, no '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
+      + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
       + 'is used says that a file or note the user chooses to always include '
       + 'goes in full with every message in that project. Judged MINOR (the '
       + 'user picks it, same data, recipients, purpose and basis; full '

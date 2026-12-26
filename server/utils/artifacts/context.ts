@@ -3,9 +3,11 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { and, desc, eq, gt, inArray, isNull, notInArray, or } from 'drizzle-orm'
 import { ARTIFACT_ATTACHMENTS_MAX } from '#shared/utils/artifacts'
 import * as schema from '~~/server/db/schema'
+import { listDeletedVersions } from '~~/server/utils/artifacts/queries'
 import {
   decodeArtifactId,
   encodeArtifactId,
+  getArtifactLastVersion,
   readArtifactVersion,
 } from '~~/server/utils/artifacts/store'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -40,6 +42,10 @@ const ARTIFACT_CONTEXT_NOTICE = 'The latest versions of artifacts from this '
 const ARTIFACT_ATTACHED_NOTICE = ' Artifacts marked attached="true" were '
   + 'attached by the user from their artifact library (they may have been '
   + 'made in other chats); the user wants you to work with them.'
+const ARTIFACT_DELETED_VERSIONS_NOTICE = ' The versions listed in '
+  + 'deleted-versions were saved, and the user deleted them later on purpose. '
+  + 'Never say that they were lost or not saved, and do not bring their '
+  + 'changes back unless the user asks.'
 
 /**
  * Swaps the opening angle bracket of the block's own tags for a guillemet,
@@ -75,6 +81,32 @@ function truncateContent(content: string): string {
 }
 
 /**
+ * The numbers of the deleted versions. Only an artifact that lost a version
+ * once can have some, so every other artifact costs no query.
+ */
+async function readDeletedVersions(
+  db: DbClient,
+  artifact: Pick<
+    typeof schema.artifacts.$inferSelect,
+    'id' | 'currentVersion' | 'lastVersion'
+  >,
+): Promise<number[]> {
+  if (artifact.lastVersion === null) {
+    return []
+  }
+
+  const versions = await db
+    .select({ version: schema.artifactVersions.version })
+    .from(schema.artifactVersions)
+    .where(eq(schema.artifactVersions.artifactId, artifact.id))
+
+  return listDeletedVersions(
+    versions.map(entry => entry.version),
+    getArtifactLastVersion(artifact),
+  )
+}
+
+/**
  * Builds the context block with the current content of at most three
  * artifacts: first those the user attached to a message of this chat
  * (`attachedArtifactIds`, newest attachment first), then artifacts of this
@@ -83,7 +115,9 @@ function truncateContent(content: string): string {
  * Only artifacts the sender owns and that are not taken down are read, so a
  * branch of someone else's shared chat gets no content. The caller appends
  * it to the latest user turn, not the system prompt, so a new artifact
- * version never invalidates the cached prefix. A failed read skips that
+ * version never invalidates the cached prefix. An artifact with deleted
+ * versions names them, so the model does not take a change the user deleted
+ * for one that was never saved. A failed read skips that
  * artifact and is logged under `attributes.artifacts.contextError`; the
  * send never fails because of it.
  */
@@ -109,6 +143,8 @@ export async function buildArtifactContextBlock(input: {
     id: schema.artifacts.id,
     kind: schema.artifacts.kind,
     title: schema.artifacts.title,
+    currentVersion: schema.artifacts.currentVersion,
+    lastVersion: schema.artifacts.lastVersion,
   }
   const attachedRows = attachedInternalIds.length > 0
     ? await input.db
@@ -156,6 +192,7 @@ export async function buildArtifactContextBlock(input: {
   const rendered: string[] = []
   let failedReads = 0
   let attachedRendered = 0
+  let hasDeletedVersions = false
   let contextError: string | undefined
 
   for (const candidate of candidates) {
@@ -169,15 +206,22 @@ export async function buildArtifactContextBlock(input: {
         artifactId,
       })
 
+      const deletedVersions = await readDeletedVersions(input.db, candidate)
+
       rendered.push([
         `<${ARTIFACT_TAG} id="${toAttributeValue(artifactId)}"`
         + ` kind="${version.kind}"`
         + ` title="${toAttributeValue(version.title)}"`
         + ` version="${version.version}"`
+        + (deletedVersions.length > 0
+          ? ` deleted-versions="${deletedVersions.join(',')}"`
+          : '')
         + `${candidate.attached ? ' attached="true"' : ''}>`,
         neutralizeArtifactDelimiters(truncateContent(version.content)),
         `</${ARTIFACT_TAG}>`,
       ].join('\n'))
+
+      hasDeletedVersions ||= deletedVersions.length > 0
 
       if (candidate.attached) {
         attachedRendered += 1
@@ -205,9 +249,11 @@ export async function buildArtifactContextBlock(input: {
 
   return [
     `<${ARTIFACTS_BLOCK_TAG}>`,
-    attachedRendered > 0
-      ? `${ARTIFACT_CONTEXT_NOTICE}${ARTIFACT_ATTACHED_NOTICE}`
-      : ARTIFACT_CONTEXT_NOTICE,
+    [
+      ARTIFACT_CONTEXT_NOTICE,
+      attachedRendered > 0 ? ARTIFACT_ATTACHED_NOTICE : '',
+      hasDeletedVersions ? ARTIFACT_DELETED_VERSIONS_NOTICE : '',
+    ].join(''),
     ...rendered,
     `</${ARTIFACTS_BLOCK_TAG}>`,
   ].join('\n')

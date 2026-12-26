@@ -155,6 +155,7 @@
 <script setup lang="ts">
 import { LazyChatDocumentPreview } from '#components'
 import {
+  DOCUMENT_ERROR_CODES,
   DOCUMENT_FORMAT_LABELS,
   isDataDocumentPart,
 } from '#shared/utils/documents'
@@ -165,6 +166,7 @@ type CardState
     | 'building'
     | 'ready'
     | 'failed'
+    | 'deleted'
     | 'unavailable'
     | 'shared'
 
@@ -216,7 +218,16 @@ watch(() => flow.document.value, async (answeredDocument) => {
   await refreshFeatures()
 }, { immediate: true })
 
-const { registerRevision, getLatestRevision } = useDocumentVersions()
+const {
+  registerRevision,
+  markRevisionDeleted,
+  getLatestRevision,
+  hasSeveralVersions,
+} = useDocumentVersions()
+
+const isFileDeleted = computed<boolean>(() => {
+  return flow.document.value?.errorCode === DOCUMENT_ERROR_CODES.fileDeleted
+})
 
 const ownRevision = computed<{
   rootDocumentId: string
@@ -242,10 +253,18 @@ const ownRevision = computed<{
   return rootDocumentId && revision ? { rootDocumentId, revision } : null
 })
 
-watch(ownRevision, (current) => {
-  if (current) {
-    registerRevision(current.rootDocumentId, current.revision)
+watch([ownRevision, isFileDeleted], ([current, isDeleted]) => {
+  if (!current) {
+    return
   }
+
+  if (isDeleted) {
+    markRevisionDeleted(current.rootDocumentId, current.revision)
+
+    return
+  }
+
+  registerRevision(current.rootDocumentId, current.revision)
 }, { immediate: true })
 
 const revisionLabel = computed<string>(() => {
@@ -255,15 +274,15 @@ const revisionLabel = computed<string>(() => {
     return ''
   }
 
-  const latest = getLatestRevision(current.rootDocumentId)
-
-  return current.revision > 1 || latest > 1 ? `v${current.revision}` : ''
+  return hasSeveralVersions(current.rootDocumentId)
+    ? `v${current.revision}`
+    : ''
 })
 
 const newerRevision = computed<number | null>(() => {
   const current = ownRevision.value
 
-  if (!current) {
+  if (!current || isFileDeleted.value) {
     return null
   }
 
@@ -309,6 +328,10 @@ const cardState = computed<CardState>(() => {
 
   if (!isOwnerDocument.value) {
     return current.state === 'failed' ? 'failed' : 'shared'
+  }
+
+  if (isFileDeleted.value) {
+    return 'deleted'
   }
 
   if (flow.status.value === 'failed') {
@@ -382,6 +405,10 @@ const statusText = computed<string>(() => {
       return `Building ${formatLabel.value}...`
     case 'ready':
       return 'Ready'
+    case 'deleted':
+      return revisionLabel.value
+        ? 'This version was deleted'
+        : 'This document was deleted'
     case 'unavailable':
       return 'Document unavailable'
     default:
@@ -396,6 +423,8 @@ const statusIcon = computed<string>(() => {
       return 'lucide:loader-circle'
     case 'ready':
       return 'lucide:check'
+    case 'deleted':
+      return 'lucide:trash-2'
     case 'unavailable':
       return 'lucide:file-x'
     default:

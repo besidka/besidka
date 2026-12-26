@@ -223,6 +223,7 @@ async function mockOwnerRoutes(
       takenDown: false,
       totalBytes: VERSION_CONTENT.sizeBytes,
       createdAt: VERSION_CONTENT.createdAt,
+      deletedVersions: [],
       versions: versions.map((entry) => {
         return {
           version: entry.version,

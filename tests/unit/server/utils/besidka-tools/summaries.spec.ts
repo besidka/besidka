@@ -57,6 +57,12 @@ const CASES: SummaryCase[] = [
     summary: 'Delete 1 artifact with all versions and public links: a1',
   },
   {
+    tool: 'delete_artifacts',
+    input: { ids: ['a1'], version: 2, confirm: true },
+    summary: 'Delete version 2 and the public links pinned to it, other '
+      + 'versions stay: a1',
+  },
+  {
     tool: 'revoke_chat_shares',
     input: { slugs: [SLUG_A, SLUG_B] },
     summary: `Stop sharing 2 chats: ${SLUG_A}, ${SLUG_B}`,

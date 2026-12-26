@@ -132,14 +132,14 @@
             :key="version"
             :value="version"
           >
-            v{{ version }}
+            {{ getVersionLabel(version) }}
           </option>
         </select>
         <details
           ref="actionsMenu"
           class="dropdown dropdown-end"
           :class="isFlippedUp ? 'dropdown-top' : 'dropdown-bottom'"
-          @toggle="updatePlacement"
+          @toggle="onActionsMenuToggle"
         >
           <summary
             v-tooltip="'Artifact actions'"
@@ -256,25 +256,48 @@
                   </button>
                 </li>
                 <li
-                  v-if="canDelete"
+                  v-if="canDeleteVersion"
                   class="mt-1 border-t border-base-300 pt-1"
                 >
-                  <button
-                    type="button"
-                    class="text-error"
+                  <UiCountdownMenuButton
+                    :key="`${state.artifactId}:${selectedVersion}`"
+                    ref="deleteVersionButton"
+                    :text="`Delete version ${selectedVersion}`"
+                    :action-text="`Deleting version ${selectedVersion}`"
+                    :disabled="isDeleting"
+                    data-testid="artifact-action-delete-version"
+                    @start="deleteArtifactButton?.reset()"
+                    @announce="deleteAnnouncement = $event"
+                    @confirm="onDeleteVersion"
+                  />
+                </li>
+                <li
+                  v-if="canDelete"
+                  :class="{
+                    'mt-1 border-t border-base-300 pt-1': !canDeleteVersion,
+                  }"
+                >
+                  <UiCountdownMenuButton
+                    :key="state.artifactId ?? ''"
+                    ref="deleteArtifactButton"
+                    text="Delete artifact"
+                    action-text="Deleting the artifact with all versions"
                     :disabled="isDeleting"
                     data-testid="artifact-action-delete"
-                    @click="onDeleteArtifact"
-                  >
-                    <Icon
-                      name="lucide:trash-2"
-                      size="14"
-                    />
-                    Delete artifact
-                  </button>
+                    @start="deleteVersionButton?.reset()"
+                    @announce="deleteAnnouncement = $event"
+                    @confirm="onDeleteArtifact"
+                  />
                 </li>
               </ul>
             </div>
+            <span
+              class="sr-only"
+              aria-live="assertive"
+              role="status"
+            >
+              {{ deleteAnnouncement }}
+            </span>
           </div>
         </details>
       </div>
@@ -404,8 +427,26 @@
         v-if="loadError"
         class="absolute inset-0 z-10 grid place-items-center bg-base-100 p-4"
       >
+        <div
+          v-if="isDeletedVersionError"
+          class="flex flex-col items-center gap-3 text-center"
+          data-testid="artifact-version-deleted"
+        >
+          <p class="text-sm text-base-content/60">
+            This version was deleted
+          </p>
+          <button
+            v-if="existingVersion"
+            type="button"
+            class="btn btn-sm hitslop"
+            data-testid="artifact-show-existing-version"
+            @click="onShowExistingVersion"
+          >
+            Show v{{ existingVersion }}
+          </button>
+        </div>
         <p
-          v-if="isUnavailableError"
+          v-else-if="isUnavailableError"
           class="text-sm text-base-content/60"
           data-testid="artifact-unavailable"
         >
@@ -443,6 +484,7 @@
       <div
         v-show="activeTab === 'preview'"
         :id="previewPanelId"
+        :inert="!!loadError"
         role="tabpanel"
         :aria-labelledby="previewTabId"
         class="absolute inset-0"
@@ -463,6 +505,7 @@
         v-if="hasOpenedCode"
         v-show="activeTab === 'code'"
         :id="codePanelId"
+        :inert="!!loadError"
         role="tabpanel"
         :aria-labelledby="codeTabId"
         class="absolute inset-0 overflow-auto px-3"
@@ -534,6 +577,7 @@ import {
 } from '~/composables/artifact-storage'
 import {
   isArtifactUnavailableStatus,
+  isArtifactVersionDeletedCode,
   loadArtifactDetail,
   loadArtifactVersion,
   resolveArtifactVersionRefresh,
@@ -551,6 +595,7 @@ type ArtifactTab = 'preview' | 'code'
 interface LoadError {
   status: number
   message: string
+  code?: string
 }
 
 const SHARED_BANNER_TEXT
@@ -580,15 +625,22 @@ const { loggedIn } = useAuth()
 const clipboard = useClipboard({ legacy: true })
 const { state, stream } = panel
 const { isFullWidth } = sidePanel
-const { isDeleting, deleteArtifact } = useArtifactDelete()
+const { isDeleting, deleteArtifact, deleteVersion } = useArtifactDelete()
 
 const previewTabId = useId()
 const codeTabId = useId()
 const previewPanelId = useId()
 const codePanelId = useId()
 const actionsMenu = useTemplateRef<HTMLDetailsElement>('actionsMenu')
+const deleteVersionButton = useTemplateRef<{ reset: () => void }>(
+  'deleteVersionButton',
+)
+const deleteArtifactButton = useTemplateRef<{ reset: () => void }>(
+  'deleteArtifactButton',
+)
+const deleteAnnouncement = shallowRef<string>('')
 
-onClickOutside(actionsMenu, closeActionsMenu, { detectIframe: true })
+onClickOutside(actionsMenu, onPressOutsideActionsMenu, { detectIframe: true })
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(actionsMenu)
 
 useDropdownKeyboard(actionsMenu)
@@ -696,7 +748,9 @@ const versionOptions = computed<number[]>(() => {
     const versions = detail.value?.versions.map((entry) => {
       return entry.version
     }) ?? []
-    const merged = new Set<number>(versions)
+    const merged = new Set<number>(versions.filter((version) => {
+      return !panel.isVersionDeleted(artifactId, version)
+    }))
 
     if (selectedVersion.value !== null) {
       merged.add(selectedVersion.value)
@@ -705,7 +759,11 @@ const versionOptions = computed<number[]>(() => {
     return [...merged].sort((left, right) => right - left)
   }
 
-  const referenced = new Set<number>(sharedVersions.value[artifactId] ?? [])
+  const referenced = new Set<number>(
+    (sharedVersions.value[artifactId] ?? []).filter((version) => {
+      return !panel.isVersionDeleted(artifactId, version)
+    }),
+  )
 
   if (state.value?.version) {
     referenced.add(state.value.version)
@@ -836,10 +894,38 @@ const canDelete = computed<boolean>(() => {
     && !loadError.value
 })
 
+const canDeleteVersion = computed<boolean>(() => {
+  const versions = detail.value?.versions ?? []
+
+  return canDelete.value
+    && versions.length > 1
+    && versions.some(entry => entry.version === selectedVersion.value)
+})
+
 const noOriginChatText = computed<string>(() => {
   return detail.value?.createdVia === 'mcp'
     ? 'A connected app created this artifact, so it has no chat.'
     : 'The chat that created this artifact was deleted.'
+})
+
+const isDeletedVersionError = computed<boolean>(() => {
+  return isArtifactVersionDeletedCode(loadError.value?.code)
+})
+
+/**
+ * The version a viewer of a deleted one can go to: the newest one left for
+ * the owner, the newest one the shared chat still has for a visitor.
+ */
+const existingVersion = computed<number | null>(() => {
+  const artifactId = state.value?.artifactId
+
+  if (!artifactId) {
+    return null
+  }
+
+  return versionOptions.value.find((version) => {
+    return !panel.isVersionDeleted(artifactId, version)
+  }) ?? null
 })
 
 const isUnavailableError = computed<boolean>(() => {
@@ -914,6 +1000,37 @@ function closeActionsMenu() {
   }
 }
 
+/**
+ * The haptic feedback of a countdown clicks a hidden switch in the body. Only
+ * a press of the user closes the menu, or the countdown would stop itself.
+ */
+function onPressOutsideActionsMenu(event: Event) {
+  if (event.type === 'click' && !event.isTrusted) {
+    return
+  }
+
+  closeActionsMenu()
+}
+
+function onActionsMenuToggle() {
+  updatePlacement()
+
+  if (actionsMenu.value?.open) {
+    return
+  }
+
+  deleteVersionButton.value?.reset()
+  deleteArtifactButton.value?.reset()
+}
+
+function getVersionLabel(version: number): string {
+  const artifactId = state.value?.artifactId
+
+  return artifactId && panel.isVersionDeleted(artifactId, version)
+    ? `v${version} (deleted)`
+    : `v${version}`
+}
+
 async function loadDetail(options: { keepCurrent?: boolean } = {}) {
   const artifactId = state.value?.artifactId
 
@@ -933,6 +1050,11 @@ async function loadDetail(options: { keepCurrent?: boolean } = {}) {
   }
 
   if (result.ok) {
+    panel.markVersionsDeleted(
+      artifactId,
+      result.value.deletedVersions,
+      result.value.currentVersion,
+    )
     detail.value = result.value
 
     return
@@ -1004,7 +1126,21 @@ async function reloadContent() {
     return
   }
 
-  loadError.value = { status: result.status, message: result.message }
+  loadError.value = {
+    status: result.status,
+    message: result.message,
+    code: result.code,
+  }
+
+  if (isArtifactVersionDeletedCode(result.code)) {
+    panel.markVersionsDeleted(
+      current.artifactId,
+      [version],
+      detail.value?.currentVersion ?? null,
+    )
+
+    return
+  }
 
   if (isArtifactUnavailableStatus(result.status)) {
     panel.markUnavailable(current.artifactId)
@@ -1090,6 +1226,15 @@ function onVersionChange(event: Event) {
 function onShowNewerVersion() {
   if (newerVersion.value) {
     panel.selectVersion(newerVersion.value)
+  }
+}
+
+function onShowExistingVersion() {
+  if (existingVersion.value !== null) {
+    panel.selectVersion(
+      existingVersion.value,
+      detail.value?.currentVersion ?? null,
+    )
   }
 }
 
@@ -1279,6 +1424,43 @@ async function onDeleteArtifact() {
     return
   }
 
-  await deleteArtifact({ artifactId, title: displayTitle.value })
+  await deleteArtifact({
+    artifactId,
+    title: displayTitle.value,
+    needsDialog: !detail.value
+      || detail.value.activeShareCount > 0
+      || storageState.value.keys > 0,
+  })
+}
+
+async function onDeleteVersion() {
+  closeActionsMenu()
+
+  const artifactId = state.value?.artifactId
+  const version = selectedVersion.value
+
+  if (!artifactId || version === null || !canDeleteVersion.value) {
+    return
+  }
+
+  const versions = detail.value?.versions ?? []
+  const fallbackVersion = versions
+    .map(entry => entry.version)
+    .filter(entry => entry !== version)
+    .at(-1) ?? null
+
+  const isDeleted = await deleteVersion({
+    artifactId,
+    version,
+    title: displayTitle.value,
+    fallbackVersion,
+    pinnedLinkCount: versions.find((entry) => {
+      return entry.version === version
+    })?.activePinnedShareCount ?? 0,
+  })
+
+  if (isDeleted && state.value?.artifactId === artifactId) {
+    await loadDetail({ keepCurrent: true })
+  }
 }
 </script>

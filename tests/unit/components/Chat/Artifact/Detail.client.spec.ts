@@ -4,6 +4,7 @@ import {
   mountSuspended,
 } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import type { VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import ChatArtifactDetail from '../../../../../app/components/Chat/Artifact/Detail.client.vue'
@@ -278,6 +279,8 @@ const DETAIL = {
   createdVia: 'chat',
   currentVersion: 3,
   versionCount: 3,
+  activeShareCount: 1,
+  deletedVersions: [] as number[],
   versions: [
     { version: 3, sizeBytes: 10, createdBy: 'model', createdAt: '' },
     { version: 2, sizeBytes: 10, createdBy: 'model', createdAt: '' },
@@ -342,6 +345,17 @@ async function mountDetail(options: { attachTo?: HTMLElement } = {}) {
   return wrapper
 }
 
+async function confirmAfterCountdown(wrapper: VueWrapper, selector: string) {
+  vi.useFakeTimers()
+
+  try {
+    await wrapper.get(selector).trigger('click')
+    await vi.advanceTimersByTimeAsync(5000)
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
 function resetState() {
   useSidePanel().close()
   useArtifactPanel().state.value = null
@@ -349,6 +363,7 @@ function resetState() {
   useArtifactPanel().latestVersions.value = {}
   useSharedArtifactVersions().value = {}
   useState('artifact-panel:deleted').value = {}
+  useState('artifact-panel:deleted-versions').value = {}
   useState('artifact-storage:offer-dismissed').value = false
   storageFeature.value = { enabled: true, active: false, variant: null }
   hasStorageConsent.value = false
@@ -811,14 +826,14 @@ describe('ChatArtifactDetail', () => {
     function respondToDelete(response: {
       deletedIds: string[]
       heldIds: string[]
-    }) {
+    }, detail = DETAIL) {
       fetchMock.mockImplementation(async (url: string) => {
         if (url === '/api/v1/artifacts/delete/bulk') {
           return response
         }
 
         if (/^\/api\/v1\/artifacts\/[A-Za-z0-9]+$/.test(url)) {
-          return DETAIL
+          return detail
         }
 
         return versionContent(3)
@@ -835,7 +850,7 @@ describe('ChatArtifactDetail', () => {
       expect(items.at(-1)?.find(DELETE_TEST_ID).exists()).toBe(true)
       expect(wrapper.get(DELETE_TEST_ID).classes()).toContain('text-error')
 
-      await wrapper.get(DELETE_TEST_ID).trigger('click')
+      await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
 
       expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({
         text: 'Delete "Landing page"?',
@@ -843,6 +858,22 @@ describe('ChatArtifactDetail', () => {
         actions: ['Delete'],
         subtitle: expect.stringContaining('active share links stop working'),
       }))
+    })
+
+    it('needs no dialog when no link and no progress is lost', async () => {
+      respondToDelete(
+        { deletedIds: ['Art1Art1Art1Art1'], heldIds: [] },
+        { ...DETAIL, activeShareCount: 0 },
+      )
+      openTarget()
+
+      const wrapper = await mountDetail()
+
+      await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
+      await flushPromises()
+
+      expect(confirmMock).not.toHaveBeenCalled()
+      expect(useArtifactPanel().isDeleted('Art1Art1Art1Art1')).toBe(true)
     })
 
     it('is hidden on a shared chat', async () => {
@@ -860,7 +891,7 @@ describe('ChatArtifactDetail', () => {
 
       const wrapper = await mountDetail()
 
-      await wrapper.get(DELETE_TEST_ID).trigger('click')
+      await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
       await flushPromises()
 
       expect(fetchMock).not.toHaveBeenCalledWith(
@@ -883,7 +914,7 @@ describe('ChatArtifactDetail', () => {
 
         const wrapper = await mountDetail()
 
-        await wrapper.get(DELETE_TEST_ID).trigger('click')
+        await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
         await flushPromises()
 
         expect(fetchMock).toHaveBeenCalledWith(
@@ -930,7 +961,7 @@ describe('ChatArtifactDetail', () => {
 
       const wrapper = await mountDetail()
 
-      await wrapper.get(DELETE_TEST_ID).trigger('click')
+      await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
       await flushPromises()
 
       expect(errorMessageMock).not.toHaveBeenCalled()
@@ -952,7 +983,7 @@ describe('ChatArtifactDetail', () => {
 
         const wrapper = await mountDetail()
 
-        await wrapper.get(DELETE_TEST_ID).trigger('click')
+        await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
         useArtifactPanel().open({
           artifactId: 'Other1Other1Other',
           version: 1,
@@ -976,7 +1007,7 @@ describe('ChatArtifactDetail', () => {
 
       const wrapper = await mountDetail()
 
-      await wrapper.get(DELETE_TEST_ID).trigger('click')
+      await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
       await flushPromises()
 
       expect(useSidePanel().isOpen.value).toBe(true)
@@ -997,12 +1028,214 @@ describe('ChatArtifactDetail', () => {
 
         const wrapper = await mountDetail()
 
-        await wrapper.get(DELETE_TEST_ID).trigger('click')
+        await confirmAfterCountdown(wrapper, DELETE_TEST_ID)
         await flushPromises()
 
         expect(errorMessageMock).toHaveBeenCalled()
         expect(useSidePanel().isOpen.value).toBe(true)
       })
+  })
+
+  describe('Delete one version', () => {
+    const VERSION_TEST_ID = '[data-testid="artifact-action-delete-version"]'
+    const ARTIFACT_TEST_ID = '[data-testid="artifact-action-delete"]'
+    const DETAIL_AFTER = {
+      ...DETAIL,
+      currentVersion: 2,
+      versionCount: 2,
+      versions: DETAIL.versions.slice(1),
+      deletedVersions: [3],
+    }
+
+    function respondToVersionDelete(detail: object = DETAIL) {
+      let isDeleted = false
+
+      fetchMock.mockImplementation(async (
+        url: string,
+        options?: { method?: string },
+      ) => {
+        if (options?.method === 'DELETE') {
+          isDeleted = true
+
+          return {
+            artifactId: 'Art1Art1Art1Art1',
+            deletedVersion: 3,
+            currentVersion: 2,
+            revokedShares: 0,
+          }
+        }
+
+        if (url === '/api/v1/artifacts/Art1Art1Art1Art1') {
+          return isDeleted ? DETAIL_AFTER : detail
+        }
+
+        return versionContent(Number(url.split('/').at(-1)))
+      })
+    }
+
+    function listOptions(wrapper: VueWrapper) {
+      return wrapper.findAll('[data-testid="artifact-version-select"] option')
+        .map(option => option.text())
+    }
+
+    it('deletes the open version and shows the one that is current now',
+      async () => {
+        const versionDeleted = vi.fn()
+
+        useNuxtApp().hook('artifacts:version-deleted', versionDeleted)
+        respondToVersionDelete()
+        useArtifactPanel().noteVersion('Art1Art1Art1Art1', 3)
+        openTarget()
+
+        const wrapper = await mountDetail()
+
+        expect(wrapper.get(VERSION_TEST_ID).text()).toBe('Delete version 3')
+
+        await confirmAfterCountdown(wrapper, VERSION_TEST_ID)
+        await flushPromises()
+
+        expect(confirmMock).not.toHaveBeenCalled()
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/api/v1/artifacts/Art1Art1Art1Art1/versions/3',
+          { method: 'DELETE' },
+        )
+        expect(successMessageMock).toHaveBeenCalledWith('Version 3 deleted')
+        expect(versionDeleted).toHaveBeenCalledWith('Art1Art1Art1Art1')
+        expect(useSidePanel().isOpen.value).toBe(true)
+        expect(useArtifactPanel().state.value?.version).toBe(2)
+        expect(useArtifactPanel().isVersionDeleted('Art1Art1Art1Art1', 3))
+          .toBe(true)
+        expect(listOptions(wrapper)).toEqual(['v2', 'v1'])
+        expect(wrapper.get('[data-testid="frame-stub"]')
+          .attributes('data-content')).toBe('<p>v2</p>')
+        expect(wrapper.find('[data-testid="artifact-newer-version"]')
+          .exists()).toBe(false)
+      })
+
+    it('warns first when public links are pinned to the version', async () => {
+      respondToVersionDelete({
+        ...DETAIL,
+        versions: DETAIL.versions.map((entry) => {
+          return { ...entry, activePinnedShareCount: 2 }
+        }),
+      })
+      confirmMock.mockResolvedValue(null)
+      openTarget()
+
+      const wrapper = await mountDetail()
+
+      await confirmAfterCountdown(wrapper, VERSION_TEST_ID)
+      await flushPromises()
+
+      expect(confirmMock).toHaveBeenCalledWith(expect.objectContaining({
+        subtitle: expect.stringContaining('2 public links are pinned'),
+      }))
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        expect.anything(),
+        { method: 'DELETE' },
+      )
+    })
+
+    it('cancels on a second press and when the menu closes', async () => {
+      respondToVersionDelete()
+      openTarget()
+
+      const wrapper = await mountDetail()
+      const row = wrapper.get(VERSION_TEST_ID)
+      const menu = wrapper.get('details.dropdown')
+        .element as HTMLDetailsElement
+
+      vi.useFakeTimers()
+
+      try {
+        await row.trigger('click')
+        expect(row.text()).toContain('Cancel')
+        await row.trigger('click')
+        expect(row.text()).toBe('Delete version 3')
+
+        await row.trigger('click')
+        menu.open = false
+        await wrapper.get('details.dropdown').trigger('toggle')
+        await vi.advanceTimersByTimeAsync(6000)
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        expect.anything(),
+        { method: 'DELETE' },
+      )
+    })
+
+    it('runs only one countdown at a time', async () => {
+      respondToVersionDelete()
+      openTarget()
+
+      const wrapper = await mountDetail()
+
+      vi.useFakeTimers()
+
+      try {
+        await wrapper.get(VERSION_TEST_ID).trigger('click')
+        await wrapper.get(ARTIFACT_TEST_ID).trigger('click')
+
+        expect(wrapper.get(VERSION_TEST_ID)
+          .attributes('data-countdown-state')).toBe('idle')
+        expect(wrapper.get(ARTIFACT_TEST_ID)
+          .attributes('data-countdown-state')).toBe('counting')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('is hidden for the only version left', async () => {
+      respond({
+        ...DETAIL,
+        versionCount: 1,
+        versions: DETAIL.versions.slice(0, 1),
+        deletedVersions: [1, 2],
+      })
+      openTarget()
+
+      const wrapper = await mountDetail()
+
+      expect(wrapper.find(VERSION_TEST_ID).exists()).toBe(false)
+      expect(wrapper.find(ARTIFACT_TEST_ID).exists()).toBe(true)
+    })
+
+    it('says so when an old card opens a deleted version', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.endsWith('/versions/3')) {
+          throw Object.assign(new Error('This version was deleted'), {
+            status: 410,
+            data: {
+              message: 'This version was deleted',
+              code: 'artifact_version_deleted',
+            },
+          })
+        }
+
+        return url.endsWith('/versions/2') ? versionContent(2) : DETAIL_AFTER
+      })
+      useArtifactPanel().noteVersion('Art1Art1Art1Art1', 3)
+      openTarget()
+
+      const wrapper = await mountDetail()
+
+      expect(wrapper.get('[data-testid="artifact-version-deleted"]').text())
+        .toContain('This version was deleted')
+      expect(listOptions(wrapper)).toEqual(['v3 (deleted)', 'v2', 'v1'])
+      expect(useArtifactPanel().isUnavailable('Art1Art1Art1Art1')).toBe(false)
+
+      await wrapper.get('[data-testid="artifact-show-existing-version"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(useArtifactPanel().state.value?.version).toBe(2)
+      expect(wrapper.find('[data-testid="artifact-version-deleted"]').exists())
+        .toBe(false)
+      expect(listOptions(wrapper)).toEqual(['v2', 'v1'])
+    })
   })
 
   it('downloads the source with the kind extension', async () => {
@@ -1575,16 +1808,32 @@ describe('ChatArtifactDetail actions menu', () => {
     })
   }
 
-  it('closes on a pointer press outside', async () => {
-    const { menu } = await openMenu()
+  function pressOutside(options: { isTrusted: boolean }) {
+    const click = new MouseEvent('click', { bubbles: true })
 
+    Object.defineProperty(click, 'isTrusted', { value: options.isTrusted })
     document.body.dispatchEvent(
       new PointerEvent('pointerdown', { bubbles: true }),
     )
-    document.body.click()
+    document.body.dispatchEvent(click)
+  }
+
+  it('closes on a pointer press outside', async () => {
+    const { menu } = await openMenu()
+
+    pressOutside({ isTrusted: true })
     await flushPromises()
 
     expect(menu.open).toBe(false)
+  })
+
+  it('stays open when haptic feedback clicks its hidden switch', async () => {
+    const { menu } = await openMenu()
+
+    pressOutside({ isTrusted: false })
+    await flushPromises()
+
+    expect(menu.open).toBe(true)
   })
 
   it('closes when focus moves into an iframe', async () => {

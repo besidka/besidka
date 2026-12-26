@@ -152,12 +152,14 @@ function readSpecPayload(payload: unknown): unknown {
  * reads the status, renders the spec in the browser Worker once the message
  * stopped streaming, uploads the bytes, falls back to the server renderer
  * once, and polls while a render is in progress. A document id that another
- * card of this tab already renders is only polled.
+ * card of this tab already renders is only polled. When the document's file
+ * is deleted on this page, the status is read again.
  */
 export function useDocumentFlow(
   documentId: MaybeRefOrGetter<string | null>,
   options: DocumentFlowOptions,
 ) {
+  const nuxtApp = useNuxtApp()
   const documentRender = useDocumentRender()
 
   const status = shallowRef<DocumentFlowStatus>('loading')
@@ -594,8 +596,17 @@ export function useDocumentFlow(
     )
   }
 
+  const removeDeletedHook = nuxtApp.hook('files:deleted', async (fileIds) => {
+    const fileId = document.value?.file?.id
+
+    if (fileId && fileIds.includes(fileId)) {
+      await refresh()
+    }
+  })
+
   if (getCurrentScope()) {
     onScopeDispose(() => {
+      removeDeletedHook()
       generation += 1
       cancelWait?.()
     })

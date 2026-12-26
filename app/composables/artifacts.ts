@@ -6,6 +6,7 @@ import type {
   ArtifactKind,
   ArtifactVersionContent,
 } from '#shared/utils/artifacts'
+import { ARTIFACT_VERSION_DELETED_CODE } from '#shared/utils/artifacts'
 
 export type ArtifactPanelSource = 'owner' | 'shared' | 'public-share'
 
@@ -55,7 +56,7 @@ export interface ArtifactVersionRequest {
 
 export type ArtifactLoadResult<Value>
   = | { ok: true, value: Value }
-    | { ok: false, status: number, message: string }
+    | { ok: false, status: number, message: string, code?: string }
 
 export const ARTIFACT_VIEW_KEY_PREFIX = 'artifact:'
 export const ARTIFACT_AUTO_OPEN_STORAGE_PREFIX = 'artifacts:auto-opened:'
@@ -114,6 +115,12 @@ export function markArtifactAutoOpened(chatId: string): boolean {
 
 export function isArtifactUnavailableStatus(status: number): boolean {
   return UNAVAILABLE_STATUSES.has(status)
+}
+
+export function isArtifactVersionDeletedCode(
+  code: string | null | undefined,
+): boolean {
+  return code === ARTIFACT_VERSION_DELETED_CODE
 }
 
 export function isArtifactPublicId(value: unknown): value is string {
@@ -202,6 +209,10 @@ export function useArtifactPanel() {
   )
   const latestVersions = useState<Record<string, number>>(
     'artifact-panel:latest-versions',
+    () => ({}),
+  )
+  const deletedVersions = useState<Record<string, number[]>>(
+    'artifact-panel:deleted-versions',
     () => ({}),
   )
 
@@ -317,7 +328,7 @@ export function useArtifactPanel() {
   function noteVersion(artifactId: string, version: number): void {
     const known = latestVersions.value[artifactId] ?? 0
 
-    if (version <= known) {
+    if (version <= known || isVersionDeleted(artifactId, version)) {
       return
     }
 
@@ -363,6 +374,68 @@ export function useArtifactPanel() {
     return deletedIds.value[artifactId] === true
   }
 
+  /**
+   * Remembers versions that were deleted, so their cards say so and no
+   * "newer version" offer points at one. A known latest version that is gone
+   * falls back to `currentVersion`, and the open view stops being pinned when
+   * nothing newer is left.
+   */
+  function markVersionsDeleted(
+    artifactId: string,
+    versions: number[],
+    currentVersion: number | null = null,
+  ): void {
+    const known = deletedVersions.value[artifactId] ?? []
+    const added = versions.filter(version => !known.includes(version))
+
+    if (!added.length) {
+      return
+    }
+
+    deletedVersions.value = {
+      ...deletedVersions.value,
+      [artifactId]: [...known, ...added],
+    }
+
+    const latestVersion = latestVersions.value[artifactId]
+
+    if (
+      latestVersion === undefined
+      || !isVersionDeleted(artifactId, latestVersion)
+    ) {
+      return
+    }
+
+    const otherLatestVersions = Object.fromEntries(
+      Object.entries(latestVersions.value).filter(([id]) => {
+        return id !== artifactId
+      }),
+    )
+
+    latestVersions.value = currentVersion === null
+      ? otherLatestVersions
+      : { ...otherLatestVersions, [artifactId]: currentVersion }
+
+    const current = state.value
+
+    if (current?.artifactId === artifactId && current.isVersionPinned) {
+      state.value = {
+        ...current,
+        isVersionPinned: current.version !== null
+          && currentVersion !== null
+          && current.version < currentVersion,
+      }
+    }
+  }
+
+  function isVersionDeleted(
+    artifactId: string,
+    version: number | null,
+  ): boolean {
+    return version !== null
+      && (deletedVersions.value[artifactId]?.includes(version) ?? false)
+  }
+
   return {
     state,
     stream,
@@ -380,6 +453,8 @@ export function useArtifactPanel() {
     isUnavailable,
     markDeleted,
     isDeleted,
+    markVersionsDeleted,
+    isVersionDeleted,
   }
 }
 
@@ -443,7 +518,9 @@ function isTimeoutError(exception: unknown): boolean {
     || (cause instanceof Error && cause.name === TIMEOUT_ERROR_NAME)
 }
 
-function toFailure(exception: unknown): { status: number, message: string } {
+function toFailure(
+  exception: unknown,
+): { status: number, message: string, code?: string } {
   if (isTimeoutError(exception)) {
     return { status: TIMEOUT_STATUS, message: TIMEOUT_MESSAGE }
   }
@@ -453,6 +530,7 @@ function toFailure(exception: unknown): { status: number, message: string } {
   return {
     status: parsedException.status || 500,
     message: parsedException.message || 'Could not load the artifact',
+    code: parsedException.code,
   }
 }
 

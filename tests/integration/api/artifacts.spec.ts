@@ -56,6 +56,9 @@ const handlers = {
   version: () => importHandler(
     '../../../server/api/v1/artifacts/[id]/versions/[version].get',
   ),
+  deleteVersion: () => importHandler(
+    '../../../server/api/v1/artifacts/[id]/versions/[version].delete',
+  ),
   bulkDelete: () => importHandler(
     '../../../server/api/v1/artifacts/delete/bulk.post',
   ),
@@ -384,6 +387,56 @@ describe('artifacts owner API', () => {
       .rejects.toMatchObject({ status: 401 })
     expect(mocks.requireFeature).not.toHaveBeenCalled()
   })
+
+  it('deletes one version and shows the previous one', async () => {
+    const { quiz } = await seedArtifacts()
+    const deleteVersion = await handlers.deleteVersion()
+    const event = () => createEvent({
+      params: { id: quiz.artifactId, version: '2' },
+    })
+
+    await expect(deleteVersion(event())).resolves.toEqual({
+      artifactId: quiz.artifactId,
+      deletedVersion: 2,
+      currentVersion: 1,
+      revokedShares: 0,
+    })
+    expect(mocks.requireFeature).toHaveBeenCalledWith(
+      expect.anything(),
+      'artifacts',
+      { active: false },
+    )
+    await expect((await handlers.detail())(createEvent({
+      params: { id: quiz.artifactId },
+    }))).resolves.toMatchObject({ versionCount: 1, deletedVersions: [2] })
+    await expect((await handlers.version())(event())).rejects.toMatchObject({
+      status: 410,
+      code: 'artifact_version_deleted',
+    })
+    await expect(deleteVersion(event())).rejects.toMatchObject({ status: 410 })
+  })
+
+  it('deletes no version for another user, a guest or a bad number',
+    async () => {
+      const { quiz } = await seedArtifacts()
+      const deleteVersion = await handlers.deleteVersion()
+      const params = { id: quiz.artifactId, version: '1' }
+
+      await expect(deleteVersion(createEvent({
+        params: { ...params, version: 'latest' },
+      }))).rejects.toMatchObject({ status: 400 })
+
+      mocks.sessionUserId = strangerId
+
+      await expect(deleteVersion(createEvent({ params })))
+        .rejects.toMatchObject({ status: 404 })
+
+      mocks.sessionUserId = 0
+
+      await expect(deleteVersion(createEvent({ params })))
+        .rejects.toMatchObject({ status: 401 })
+      expect(mocks.storage.deleteCalls).toEqual([])
+    })
 
   it('bulk deletes owned artifacts and their objects', async () => {
     const { quiz, diagram, foreign } = await seedArtifacts()

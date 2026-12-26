@@ -20,6 +20,8 @@ declare module '#app' {
     'chat:generation-finished': () => void
     'chat:context-changed': () => void
     'artifacts:deleted': (artifactIds: string[]) => void
+    'artifacts:version-deleted': (artifactId: string) => void
+    'documents:version-deleted': () => void
     'chat:message-selected': (messageId: string | null) => void
     'chat:scroll-to-user-message': () => void
     'chat:scroll-to-bottom': () => void

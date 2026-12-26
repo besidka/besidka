@@ -753,6 +753,32 @@ describe('useArtifactLibrary', () => {
         expect(library.usedBytes.value).toBe(4000)
       })
 
+    it('updates the row and the quota after a version was deleted',
+      async () => {
+        const library = await setup(createPage(['a1', 'a2'], 2))
+
+        mocks.fetch
+          .mockResolvedValueOnce({
+            title: 'Quiz',
+            currentVersion: 2,
+            versionCount: 1,
+            updatedAt: '',
+            activeShareCount: 0,
+            takenDown: false,
+          })
+          .mockResolvedValueOnce({ items: [], total: 2, usedBytes: 3000 })
+
+        await useNuxtApp().callHook('artifacts:version-deleted', 'a1')
+
+        expect(library.items.value[0]).toMatchObject({
+          id: 'a1',
+          currentVersion: 2,
+          versionCount: 1,
+        })
+        expect(library.items.value).toHaveLength(2)
+        expect(library.usedBytes.value).toBe(3000)
+      })
+
     it('stops listening for panel deletions when the scope ends', async () => {
       const library = await setup(createPage(['a1', 'a2'], 2))
 
