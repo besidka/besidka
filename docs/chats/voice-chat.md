@@ -57,8 +57,8 @@ the chat and in Preferences.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `pause-filler.ts` and `progress.ts` (what the voice says while the user waits), `heard-sound.ts`, and `shared/utils/speech-text.ts` (Markdown to spoken sentences, also for [read aloud](read-aloud.md)) |
-| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue`, `app/components/Settings/VoiceChatVoice.vue` (the voice select with its sample, shared with the model picker), `app/components/ChatInput/ModelsTrigger/VoiceChatModelList.vue` |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `chained.ts`, `echo.ts`, `spoken-notices.ts`, `spoken-words.ts` and `decode-speech.ts` (without a live voice model), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `pause-filler.ts` and `progress.ts` (what the voice says while the user waits), `heard-sound.ts`, and `shared/utils/speech-text.ts` (Markdown to spoken sentences, also for [read aloud](read-aloud.md)) |
+| Screen | `app/composables/voice-call.ts` (the one call of the app), `app/composables/chained-voice-chat.ts` (the two models without a live one), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue`, `app/components/Settings/VoiceChatVoice.vue` (the voice select with its sample, shared with the model picker), `app/components/ChatInput/ModelsTrigger/VoiceChatModelList.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `xai-voice.ts`, `vercel-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
 ## Routes
@@ -71,6 +71,7 @@ Every response is `private, no-store`.
 | `POST /api/v1/voice-chat/calls` | Starts a call. Then checks the body, the legal consent, the model and its key, the accepted provider notice, the chat owner and the Google data guard. Only then it closes an older open call, claims the row and creates the paid session |
 | `POST .../calls/:id/usage` | Stores the seconds and tokens of a running call. The browser ends its call when the answer says that the call has ended, because another one replaced it |
 | `POST .../calls/:id/end` | Stores the final seconds and the reason, and hangs up at the provider in case the browser could not. Safe to repeat: the first reason stays |
+| `POST .../calls/:id/speech` | Speaks one text of a call without a live voice model |
 | `POST .../calls/:id/turns` | Saves what the voice model answered itself as a user and an assistant message |
 
 **One call per user.** The partial unique index `uq_voice_calls_open_user`
@@ -276,6 +277,69 @@ of `openai-live.ts`. Differences, from test calls on 2026-12-25:
 - `store: false` goes upstream. The gateway has no way to ask for zero data
   retention for a live session, so a chat with Google data cannot use it.
 
+## Without a live voice model
+
+A user whose keys have no live voice model talks through two other models
+(BES-704): the dictation model writes the words down, the chat model answers and
+the read aloud model, or a voice of the device, speaks. The code calls it
+`chained`, the user sees "Dictation and read aloud".
+
+**When.** `isChainedVoiceChatNext`: the user picked it, or picked nothing and no
+key has a live voice model. A gateway key with a live model asks to pick that
+model first. A picked live model that lost its key never moves here. It needs
+three active flags: `voice-chat`, `voice-input` and `read-aloud`. The models are
+the ones the user already picked for dictation and for reading aloud. It saves
+`model: 'dictation-read-aloud'`, which is no entry of the catalog. A key of
+Anthropic or Moonshot AI alone is not enough: neither has speech to text.
+
+**The transport** (`chained.ts`) has the interface of the live ones, so `call.ts`
+does not know the difference. The browser does what a live model does by itself:
+
+- **The question.** `PhraseCutter` of dictation cuts the sound into phrases, and
+  each goes to the dictation route with the id of the call. The question goes
+  out after 1.2 s of silence, when all phrases are written down. There is no
+  small talk: every word goes to the chat model.
+- **The answer.** The first sentence is read alone, so the voice starts early.
+  Later ones go together, up to 600 characters. The next sound is made only when
+  less than 12 s are left, because sound that nobody hears still costs money.
+- **Interruptions.** The voice pauses when the user speaks for 0.25 s. After two
+  words or more it stops for good. After one word, a cough or an echo of the
+  voice itself (`echo.ts`) it goes on from the same moment. `spoken-words.ts`
+  counts the words, also in Chinese, Japanese or Thai, which have no spaces.
+- **"Stop"** and its like in the languages of the notices do what the button
+  does: the answer ends, on the screen too, and no question goes out.
+- **A single word** is no question until the reply is done (`setReplyState`),
+  or an "okay" during a web search would drop the answer.
+- **A tool that waits for a tap.** A new question drops the reply and its card.
+  So up to four words, such as "Yes, please go ahead", send nothing: the voice
+  says again that the permission waits on the screen. A longer sentence is a new
+  question.
+- **The voice of the device** cannot be paused and is not removed from the
+  microphone by the browser. So the microphone rests while it speaks, and the
+  user stops it with the button.
+- **Waiting.** One fixed sentence after 8 s, in the language of the question
+  (`spoken-notices.ts`). Its sound is kept, so a repeat is free.
+- **Failures.** A lost connection is tried once more. A refusal ends the call and
+  shows the reason, with a link to the key when the key is the cause.
+- **Another model picked during the call** ends it at the next phrase or part,
+  also when another tab did it: each request names the model it expects. The
+  notice named only the models of the start.
+- **Another voice chat started** ends this one at the next phrase, part or usage
+  report. There is no session at a provider to hang up, so the routes answer 410
+  (`findRunningChainedCall`) before they call the provider.
+
+**The server.** The start route checks both halves (`chained.ts` in
+`server/utils/voice-chat/`) and opens no provider session.
+`POST .../calls/:id/speech` speaks one text. It takes the text from the browser,
+because the answer is not saved yet, so it works only for a running call of the
+user. Both routes add their cost to `voice_calls.cost`, and the end route keeps
+that sum. The seconds are the length of the call.
+
+**Notices.** The first-use notice names who hears and who speaks. It saves
+`chained` in `noticeAckProviders`, and the acknowledgements of dictation and of
+read aloud. A user who accepted only those two is asked: they say nothing about
+an open microphone. A company that is new to the user brings the notice back.
+
 ## On the screen
 
 **The start button** sits next to the dictation button. It shows when the
@@ -426,4 +490,4 @@ a restore.
 
 ## Not built yet
 
-- OpenRouter (BES-713) and the turn-based chain for other keys (BES-704)
+- OpenRouter (BES-713)

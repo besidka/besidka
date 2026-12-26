@@ -1829,6 +1829,26 @@ standing approval of legal changes of 2026-12-24.
   history, no email).
 - **Records.** Art. 30 row 4c, DPIA section 3.23 and risk 137.
 
+### Voice chats without a live voice model (BES-704)
+
+- **What.** The voice input model hears the user, the chat model answers and the
+  read aloud voice speaks. It is used when no key of the user has a live voice
+  model, or when the user picks it.
+- **What differs from a live voice model.** The sound of the user goes through
+  the Worker, like dictation, and no earlier messages go to the voice services.
+  So the Privacy Policy has a section of its own for it.
+- **No new recipient, purpose, basis or consent.** The first-use notice names
+  both companies. It has an acknowledgement of its own and also saves those of
+  dictation and read aloud. The server checks all three at the start, and that
+  of the company with each phrase and part.
+- **Transfer.** The phrases need the voice consent of DeepSeek or Qwen, the
+  answers their chat consent.
+- **Google data.** The provider of the read aloud voice passes the recipient
+  check at the start, with each spoken question and with each part. The voice
+  input provider gets only what the user says, as in dictation.
+- **Classification.** It needs the flag `read-aloud`, which is internal. The
+  change that opens that flag announces both in one `LEGAL_NOTICES` entry.
+
 ## 2026-12-26 Brave and Exa search text (BES-685): decisions
 
 Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's

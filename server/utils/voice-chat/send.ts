@@ -2,7 +2,9 @@ import type { UIMessage } from 'ai'
 import type { GoogleDataRecipient } from '#shared/utils/google-data-recipient'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
+import { DEVICE_VOICE_ID } from '#shared/utils/read-aloud'
 import { findVoiceChatModel } from '#shared/utils/voice-chat'
+import { readReadAloudRecipient } from '~~/server/utils/read-aloud/speech'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
 import {
   assertCallTakesTurns,
@@ -142,10 +144,24 @@ export async function findOpenVoiceCall(
   }) ?? null
 }
 
-/** The voice provider hears the whole reply, so the data guard checks it. */
-export function getVoiceCallRecipient(
-  call: Pick<VoiceCallRow, 'provider' | 'gateway' | 'model'>,
-): GoogleDataRecipient {
+/**
+ * The voice provider hears the whole reply, so the data guard checks it.
+ * Null when the device itself speaks. A chained call always speaks with the
+ * read aloud model that is saved now: the speech route refuses another one.
+ */
+export async function readVoiceCallRecipient(
+  db: DbClient,
+  call: Pick<
+    VoiceCallRow,
+    'userId' | 'provider' | 'gateway' | 'model' | 'voice'
+  >,
+): Promise<GoogleDataRecipient | null> {
+  if (call.provider === 'chained') {
+    return call.voice === DEVICE_VOICE_ID
+      ? null
+      : await readReadAloudRecipient(db, call.userId)
+  }
+
   return {
     providerId: call.provider,
     gatewayId: call.gateway,

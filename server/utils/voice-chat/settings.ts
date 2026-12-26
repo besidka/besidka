@@ -10,6 +10,7 @@ import {
   VOICE_CHAT_PRESENTATIONS,
   VOICE_CHAT_PROVIDER_IDS,
 } from '#shared/utils/voice-chat'
+import { isChainedVoiceChatId } from '#shared/utils/voice-chat-chained'
 import { createError } from 'evlog'
 
 type DbClient = ReturnType<typeof useDb>
@@ -56,15 +57,20 @@ function assertKnownVoices(patch: VoiceChatSettingsPatch): void {
 
 /**
  * Merges a partial voice chat settings patch into the saved value. The model
- * must exist in the voice chat catalog and each voice must belong to the
- * presentation it is saved under; `null` clears the model choice.
+ * must exist in the voice chat catalog, or be the choice of dictation and read
+ * aloud (BES-704), and each voice must belong to the presentation it is saved
+ * under; `null` clears the model choice.
  */
 export async function buildVoiceChatSettingsUpdate(
   db: DbClient,
   userId: number,
   patch: VoiceChatSettingsPatch,
 ): Promise<VoiceChatSettings> {
-  if (patch.model && !findVoiceChatModel(patch.model)) {
+  const isKnownModel = !patch.model
+    || isChainedVoiceChatId(patch.model)
+    || findVoiceChatModel(patch.model)
+
+  if (!isKnownModel) {
     throw createError({
       message: 'Unknown voice chat model',
       status: 400,

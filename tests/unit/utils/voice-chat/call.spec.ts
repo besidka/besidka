@@ -487,6 +487,24 @@ describe('voice call', () => {
     ])
   })
 
+  it('tells the voice where the reply is', async () => {
+    const { call, transport, user, signal } = setup()
+    const setReplyState = vi.fn()
+
+    Object.assign(transport, { setReplyState })
+    user('Send the letter')
+    signal('q1')
+    await vi.advanceTimersByTimeAsync(0)
+    call.resumeReply()
+    call.requestApproval()
+    call.resumeReply()
+    call.resumeReply()
+    call.finishReply()
+
+    expect(setReplyState.mock.calls.flat())
+      .toEqual(['approval', 'running', 'done'])
+  })
+
   it('says so when the chat model fails or writes no text', async () => {
     const { call, user, signal, log } = setup((question) => {
       if (question === 'Broken') {

@@ -3,14 +3,18 @@ import type {
   VoiceCallUsageResponse,
   VoiceChatModel,
 } from '#shared/types/voice-chat.d'
-import type { VoiceChatEndReason } from '#shared/utils/voice-chat'
+import type {
+  VoiceCallProviderId,
+  VoiceChatEndReason,
+} from '#shared/utils/voice-chat'
 import {
   clampVoiceCallSeconds,
   computeVoiceCallCost,
   findVoiceChatModel,
   mergeVoiceCallTokens,
 } from '#shared/utils/voice-chat'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { CHAINED_VOICE_CHAT_ID } from '#shared/utils/voice-chat-chained'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -39,7 +43,9 @@ export async function claimVoiceCall(
   input: {
     userId: number
     chatId: string | null
-    model: VoiceChatModel
+    model: Pick<VoiceChatModel, 'id' | 'gateway'> & {
+      provider: VoiceCallProviderId
+    }
     voice: string
   },
 ): Promise<VoiceCallRow | undefined> {
@@ -142,9 +148,43 @@ export async function findVoiceCall(
 }
 
 /**
+ * A call without a live voice model has nothing at a provider to hang up. Each
+ * of its requests asks here, so a call that another one replaced stops.
+ */
+export async function findRunningChainedCall(
+  db: DbClient,
+  userId: number,
+  callId: string,
+): Promise<VoiceCallRow> {
+  const call = await findVoiceCall(db, userId, callId)
+
+  if (call.endReason === 'replaced') {
+    throw createError({
+      message: 'You started another voice chat',
+      status: 410,
+      code: 'voice-chat-call-replaced',
+      why: 'Only one voice chat can run at a time.',
+      fix: 'Go on in the new one, or start again here.',
+    })
+  }
+
+  if (call.provider !== 'chained' || call.endedAt) {
+    throw createError({
+      message: 'This voice chat has ended',
+      status: 410,
+      code: 'voice-chat-call-ended',
+      fix: 'Start a new one.',
+    })
+  }
+
+  return call
+}
+
+/**
  * Stores the seconds and tokens the browser reports, and the end of the call
  * with `endReason`. The cost comes from the catalog price, never from the
  * browser. A later report never lowers a count or changes how a call ended.
+ * A call without a voice model keeps the cost that its requests have added.
  */
 export async function saveVoiceCallUsage(
   db: DbClient,
@@ -171,7 +211,7 @@ export async function saveVoiceCallUsage(
     .set({
       ...seconds,
       ...(tokens ? { usage: tokens } : {}),
-      cost,
+      ...(model ? { cost } : {}),
       ...(isEnding ? { endedAt: now, endReason } : {}),
     })
     .where(and(
@@ -190,6 +230,29 @@ export async function saveVoiceCallUsage(
 }
 
 /**
+ * Adds what one request of a call without a live voice model cost. Other
+ * calls, and calls of other users, stay as they are.
+ */
+export async function addVoiceCallCost(
+  db: DbClient,
+  userId: number,
+  callId: string,
+  cost: number,
+): Promise<void> {
+  if (safeDecodePublicId(callId) === null) {
+    return
+  }
+
+  await db.update(schema.voiceCalls)
+    .set({ cost: sql`${schema.voiceCalls.cost} + ${cost}` })
+    .where(and(
+      eq(schema.voiceCalls.id, callId),
+      eq(schema.voiceCalls.userId, userId),
+      eq(schema.voiceCalls.model, CHAINED_VOICE_CHAT_ID),
+    ))
+}
+
+/**
  * Best effort: asks the provider to end the session of a closed call, so a
  * lost tab stops costing the user money. Never throws.
  */
@@ -200,7 +263,11 @@ export async function hangUpVoiceCall(
   >,
   logger: LoggerLike,
 ): Promise<void> {
-  if (!call.providerSessionId || call.gateway) {
+  if (
+    !call.providerSessionId
+    || call.gateway
+    || call.provider === 'chained'
+  ) {
     return
   }
 

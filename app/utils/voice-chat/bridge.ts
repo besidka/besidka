@@ -6,6 +6,10 @@
  * last closed turn. No timers and no network here: the caller passes the
  * events, so recorded calls can be replayed in tests.
  */
+import {
+  countSpokenWords,
+  listSpokenWords,
+} from '~/utils/voice-chat/spoken-words'
 
 /** A pause this long after a reply starts a new turn of the user. */
 export const NEW_TURN_PAUSE_MS = 700
@@ -48,14 +52,8 @@ function cleanTranscript(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-function listWords(text: string): string[] {
-  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-}
-
 export function isInterruption(text: string): boolean {
-  const words = text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word))
-
-  return words.length >= INTERRUPTION_WORDS
+  return countSpokenWords(text) >= INTERRUPTION_WORDS
 }
 
 /**
@@ -63,13 +61,13 @@ export function isInterruption(text: string): boolean {
  * is already in the chat, whatever the user said meanwhile.
  */
 export function isSpokenAnswer(reply: string, spokenText: string): boolean {
-  const words = listWords(reply)
+  const words = listSpokenWords(reply)
 
   if (words.length < MIN_COMPARED_WORDS) {
     return false
   }
 
-  const spokenWords = new Set(listWords(spokenText))
+  const spokenWords = new Set(listSpokenWords(spokenText))
   const sharedWords = words.filter(word => spokenWords.has(word))
 
   return sharedWords.length / words.length >= SPOKEN_ANSWER_SHARE

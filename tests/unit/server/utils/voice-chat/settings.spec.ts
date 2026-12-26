@@ -47,6 +47,12 @@ describe('buildVoiceChatSettingsUpdate', () => {
     })
   })
 
+  it('saves the choice of dictation and read aloud', async () => {
+    expect(await buildVoiceChatSettingsUpdate(db, 3, {
+      model: 'dictation-read-aloud',
+    })).toMatchObject({ model: 'dictation-read-aloud' })
+  })
+
   it('refuses an unknown model', async () => {
     await expect(buildVoiceChatSettingsUpdate(db, 3, { model: 'gpt-live-1' }))
       .rejects.toMatchObject({ status: 400 })

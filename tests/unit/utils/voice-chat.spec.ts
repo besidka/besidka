@@ -7,6 +7,7 @@ import {
   DEFAULT_VOICE_CHAT_SETTINGS,
   findVoiceChatModel,
   findVoiceChatModelToPick,
+  isChainedVoiceChatNext,
   listVoiceChatVoices,
   mergeVoiceCallTokens,
   mergeVoiceChatSettings,
@@ -19,6 +20,10 @@ import {
   voiceCallTurnsSchema,
   voiceChatSettingsPatchSchema,
 } from '#shared/utils/voice-chat'
+import {
+  CHAINED_VOICE_CHAT_ID,
+  chainedSpeechSchema,
+} from '#shared/utils/voice-chat-chained'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 
 const model = findVoiceChatModel('gpt-live-1.2')!
@@ -214,6 +219,42 @@ describe('findVoiceChatModelToPick', () => {
     expect(findVoiceChatModelToPick('gemini-live-1', hasGatewayKey)).toBeNull()
     expect(findVoiceChatModelToPick(null, () => true)).toBeNull()
     expect(findVoiceChatModelToPick(null, () => false)).toBeNull()
+  })
+})
+
+describe('a voice chat on dictation and read aloud', () => {
+  it.each([
+    ['nothing picked and no live key', null, ['deepseek'], true],
+    ['nothing picked and a live key', null, ['openai'], false],
+    ['nothing picked and a gateway key', null, ['vercel-gateway'], false],
+    ['picked, whatever the keys', CHAINED_VOICE_CHAT_ID, ['openai'], true],
+    ['a live model without its key', 'gpt-live-1.2', ['deepseek'], false],
+    ['a removed model', 'gone', ['deepseek'], true],
+  ])('%s', (_name, savedModelId, keys, isNext) => {
+    const hasKey = (id: string) => keys.includes(id)
+
+    expect(isChainedVoiceChatNext(savedModelId, hasKey)).toBe(isNext)
+
+    if (savedModelId === CHAINED_VOICE_CHAT_ID) {
+      expect(resolveVoiceChatModel(savedModelId, hasKey)).toBeNull()
+      expect(findVoiceChatModelToPick(savedModelId, hasKey)).toBeNull()
+    }
+  })
+
+  it('can be saved as the model and starts without an offer', () => {
+    expect(voiceChatSettingsPatchSchema.safeParse({
+      model: CHAINED_VOICE_CHAT_ID,
+    }).success).toBe(true)
+    expect(voiceCallStartSchema.safeParse({
+      chatSlug: null,
+      model: CHAINED_VOICE_CHAT_ID,
+      transport: { type: 'chained' },
+    }).success).toBe(true)
+    expect(chainedSpeechSchema.safeParse({
+      text: 'Hi.',
+      model: 'grok-tts',
+      voice: 'eve',
+    }).success).toBe(false)
   })
 })
 

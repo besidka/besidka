@@ -18,6 +18,7 @@ import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
 import { providers } from '~~/providers'
 import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { requireFeature } from '~~/server/utils/features/guards'
 import {
   assertLegalConsent,
@@ -25,6 +26,10 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  addVoiceCallCost,
+  findRunningChainedCall,
+} from '~~/server/utils/voice-chat/calls'
 import {
   NO_CREDIT_REASONS,
   PROVIDER_PAYMENT_STATUS,
@@ -171,7 +176,8 @@ function getNoModelReason(
  * stays in memory for this request only. Nothing of the audio, the text or
  * the context is logged, cached or stored; the wide event carries counts,
  * the model and the cost, and the language is only counted in daily totals
- * with no ids (BES-23).
+ * with no ids (BES-23). A phrase of a voice chat needs that call to run and
+ * adds its cost to it (BES-704).
  */
 export default defineEventHandler(async (
   event,
@@ -299,6 +305,12 @@ export default defineEventHandler(async (
   voiceLog.audioBytes = audio.byteLength
   voiceLog.languageSource = meta.data.language ? 'hint' : 'auto'
 
+  if (meta.data.voiceCallId) {
+    voiceLog.outcome = 'call-ended'
+    await findRunningChainedCall(db, userId, meta.data.voiceCallId)
+    voiceLog.outcome = 'started'
+  }
+
   const settings = await readVoiceInputSettings(db, userId)
   const savedKeys = await db.query.keys.findMany({
     where: { userId },
@@ -350,6 +362,18 @@ export default defineEventHandler(async (
     voiceLog.gateway = entry.route
   }
 
+  if (meta.data.modelId && meta.data.modelId !== entry.id) {
+    voiceLog.outcome = 'model-changed'
+
+    throw createError({
+      message: 'Your dictation model has changed',
+      status: 409,
+      code: 'voice-chat-model-changed',
+      why: 'It was changed in another tab or on another device.',
+      fix: 'Reload the page, then start the voice chat again.',
+    })
+  }
+
   try {
     assertVoiceTransferConsent(
       legalConsent,
@@ -359,6 +383,21 @@ export default defineEventHandler(async (
     voiceLog.outcome = 'transfer-consent'
 
     throw exception
+  }
+
+  const isNoticeMissing = meta.data.voiceCallId
+    && !settings.noticeAckProviders.includes(entry.route)
+
+  if (isNoticeMissing) {
+    voiceLog.outcome = 'notice-required'
+
+    throw createError({
+      message: 'Your dictation model has changed',
+      status: 409,
+      code: 'voice-chat-notice-required',
+      why: 'The voice chat started with a model of another provider.',
+      fix: 'Start the voice chat again.',
+    })
   }
 
   const startedAt = Date.now()
@@ -420,6 +459,14 @@ export default defineEventHandler(async (
   )
 
   event.res.headers.set('Cache-Control', 'no-store')
+
+  if (meta.data.voiceCallId) {
+    try {
+      await addVoiceCallCost(db, userId, meta.data.voiceCallId, cost)
+    } catch (exception) {
+      voiceLog.usageError = exceptionSummary(exception)
+    }
+  }
 
   return {
     text: result.text,

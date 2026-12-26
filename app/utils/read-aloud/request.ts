@@ -17,7 +17,9 @@ export interface ReadAloudSpeech {
   usage: ReadAloudUsage | null
 }
 
-function readUsage(header: string | null): ReadAloudUsage | null {
+export function readSpeechUsage(headers: Headers): ReadAloudUsage | null {
+  const header = headers.get(READ_ALOUD_USAGE_HEADER)
+
   try {
     return header ? JSON.parse(header) as ReadAloudUsage : null
   } catch {
@@ -26,15 +28,16 @@ function readUsage(header: string | null): ReadAloudUsage | null {
 }
 
 /**
- * Asks for the sound of one piece. It is plain `fetch`, because `$fetch`
+ * Asks a route of ours for a sound. It is plain `fetch`, because `$fetch`
  * with a binary answer also reads the error as binary, and then the reason
  * is lost. The thrown error has the shape that `parseError` expects.
  */
-export async function fetchReadAloudSpeech(
-  body: ReadAloudSpeechRequest,
+export async function requestSpeech(
+  url: string,
+  body: object,
   signal: AbortSignal,
-): Promise<ReadAloudSpeech> {
-  const response = await fetch('/api/v1/read-aloud/speech', {
+): Promise<Response> {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -56,9 +59,23 @@ export async function fetchReadAloudSpeech(
     })
   }
 
+  return response
+}
+
+/** Asks for the sound of one piece of a saved reply. */
+export async function fetchReadAloudSpeech(
+  body: ReadAloudSpeechRequest,
+  signal: AbortSignal,
+): Promise<ReadAloudSpeech> {
+  const response = await requestSpeech(
+    '/api/v1/read-aloud/speech',
+    body,
+    signal,
+  )
+
   return {
     url: URL.createObjectURL(await response.blob()),
     pieces: Number(response.headers.get(READ_ALOUD_PIECES_HEADER)) || 1,
-    usage: readUsage(response.headers.get(READ_ALOUD_USAGE_HEADER)),
+    usage: readSpeechUsage(response.headers),
   }
 }

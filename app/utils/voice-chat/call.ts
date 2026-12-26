@@ -14,6 +14,7 @@ import {
 import { createPauseFiller } from '~/utils/voice-chat/pause-filler'
 import { createSpeechText } from '#shared/utils/speech-text'
 import type {
+  VoiceNoticeId,
   VoiceTextKind,
   VoiceTransport,
   VoiceTransportEvent,
@@ -201,10 +202,10 @@ export function createVoiceCall(options: VoiceCallOptions) {
     transport?.speak(id, text)
   }
 
-  function announce(id: string, instruction: string): void {
+  function announce(id: string, noticeId: VoiceNoticeId): void {
     isVoiceDue = true
     pauseFiller.onVoice()
-    transport?.announce(id, instruction)
+    transport?.announce(id, NOTICE[noticeId], noticeId)
   }
 
   /**
@@ -244,7 +245,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       speak(running.question.id, piece)
 
       if (running.spokenLength >= MAX_SPOKEN_CHARACTERS) {
-        announce(running.question.id, NOTICE.onScreen)
+        announce(running.question.id, 'onScreen')
       }
     }
   }
@@ -356,7 +357,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
       }
 
       if (!question.modelText) {
-        announce(question.delegationId, NOTICE.unheard)
+        announce(question.delegationId, 'unheard')
 
         return
       }
@@ -602,6 +603,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     speakPieces(finished, finished.speech.finish())
+    transport?.setReplyState?.('done')
     answer = null
 
     if (finished.isMutedByUser) {
@@ -615,7 +617,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     if (finished.spokenLength === 0) {
-      announce(finished.question.id, NOTICE.silent)
+      announce(finished.question.id, 'silent')
 
       return
     }
@@ -634,7 +636,8 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     answer = null
-    announce(asked.id, NOTICE.failed)
+    transport?.setReplyState?.('done')
+    announce(asked.id, 'failed')
     setState('listening')
   }
 
@@ -655,13 +658,14 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     waiting.isWaitingForApproval = true
+    transport?.setReplyState?.('approval')
 
     if (waiting.hasNamedApproval) {
       return
     }
 
     waiting.hasNamedApproval = true
-    announce(waiting.question.id, NOTICE.approval)
+    announce(waiting.question.id, 'approval')
   }
 
   async function end(reason: VoiceChatEndReason): Promise<void> {
@@ -694,8 +698,9 @@ export function createVoiceCall(options: VoiceCallOptions) {
     resumeReply() {
       const resumed = getCurrentAnswer()
 
-      if (resumed) {
+      if (resumed?.isWaitingForApproval) {
         resumed.isWaitingForApproval = false
+        transport?.setReplyState?.('running')
       }
     },
     end,

@@ -2,8 +2,10 @@
 export interface VoiceOptionRow {
   id: string
   name: string
-  /** Whose model it is, for the logo. */
+  /** Whose model it is, for the logo. Empty when `iconName` is set. */
   vendorId: string
+  /** For a choice that is not the model of one provider. */
+  iconName?: string
   /** Whose key it needs. */
   providerName: string
   isGateway: boolean
@@ -11,8 +13,9 @@ export interface VoiceOptionRow {
   isMissingKey: boolean
   priceSummary: string
   price: string
-  priceSource: string
-  priceCheckedAt: string
+  /** Without a source, the price is that of other models. */
+  priceSource?: string
+  priceCheckedAt?: string
   description: string
   voices: string
   dataNote?: string

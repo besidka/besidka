@@ -84,9 +84,9 @@ export function createVercelLiveTransport(
       isAnswerDue = false
       controls.speak(questionId, text)
     },
-    announce(questionId, instruction) {
+    announce(questionId, instruction, noticeId) {
       isAnswerDue = false
-      controls.announce(questionId, instruction)
+      controls.announce(questionId, instruction, noticeId)
     },
     dropSpeech() {
       isAnswerDue = false

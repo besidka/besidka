@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'bdf8bfe3974921eb18e2cf77bb627783a3aaf6aec45c862518e972c4b6174449',
+    hash: '60a676f63131ebed43d52d2c599289fc6e4833daa9fb36f4670aff02c85a652a',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
-    note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
+    note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
+      + 'new part of Voice chats, and the lines on stored data, legal basis, '
+      + 'transfers, logs, retention, Google data and sensitive information. '
+      + 'The recipients of voice input and read aloud, no new one. Needs the '
+      + 'internal flag read-aloud; MATERIAL with the notice of the change '
+      + 'that opens it. '
+      + 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
       + 'memory holds, the legal basis row of project knowledge, the '
       + 'prompt-injection screening row, the provider and gateway rows and '
       + 'the row of short-lived markers say that the user can have the '
@@ -401,10 +407,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: 'b2a8e2eacb3b9924cfff8d5706f2ea961fcd733cd28707172d3f7df7e10b16fa',
+    hash: 'a9c93990a0fb2d3f20dad416d0942308e7620a5b37f49bdcf94b394ff13093db',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
-    note: 'Read aloud (BES-704, 2026-12-26): the bullets on key costs, on AI '
+    note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
+      + 'the bullet on voice chats and the license to transmit content name '
+      + 'them, and the bullet on voice input names every provider. Internal '
+      + 'flag; MATERIAL with the notice of the change that opens it. '
+      + 'Read aloud (BES-704, 2026-12-26): the bullets on key costs, on AI '
       + 'output and the license to transmit content name it. Internal flag; '
       + 'MATERIAL with the notice of the change that opens it. '
       + 'AI requests of artifacts for every account (BES-740, '
