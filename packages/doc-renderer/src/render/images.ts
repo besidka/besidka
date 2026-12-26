@@ -173,7 +173,8 @@ export interface ImageRowLayout {
 /**
  * One height for every image of a row, so photos with different proportions
  * line up at the top and at the bottom. The images and the gaps fill `width`
- * unless `maxHeight` limits the row first.
+ * unless `maxHeight` limits the row first. In a row so narrow that the gaps
+ * take most of it, the images keep half of `width`, so no size is negative.
  */
 export function layoutImageRow(
   images: readonly { width: number, height: number }[],
@@ -183,7 +184,8 @@ export function layoutImageRow(
 ): ImageRowLayout {
   const ratios = images.map(image => image.width / image.height)
   const totalRatio = ratios.reduce((total, ratio) => total + ratio, 0)
-  const available = width - gap * (images.length - 1)
+  const gaps = gap * (images.length - 1)
+  const available = Math.max(width - gaps, width / 2)
   const height = Math.min(available / totalRatio, maxHeight)
 
   return { height, widths: ratios.map(ratio => ratio * height) }

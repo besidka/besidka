@@ -39,6 +39,7 @@ describe('ChatDocumentImageRow', () => {
     const pictures = row.findAll('[data-testid="document-image"]')
 
     expect(row.attributes('style')).toContain('width: 60%')
+    expect(row.classes()).toContain('self-start')
     expect(pictures.map(picture => picture.attributes('alt')))
       .toEqual(['Before', 'After'])
 

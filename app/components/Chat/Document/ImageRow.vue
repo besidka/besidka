@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex gap-2"
+    class="flex gap-2 self-start"
     :style="{ width: `${widthPercent ?? 100}%` }"
   >
     <ChatDocumentImage
@@ -27,7 +27,9 @@ defineProps<{
 
 /**
  * Width divided by height of each loaded image. Used as its share of the row,
- * it gives every image the same height, like in the finished file.
+ * it gives every image the same height, like in the finished file. The row
+ * must not stretch with a taller slide column (`self-start`), because that
+ * would crop the images.
  */
 const ratios = ref<Record<number, number>>({})
 </script>

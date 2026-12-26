@@ -481,6 +481,13 @@ describe('image rows (BES-578)', () => {
     )).toEqual({ height: 300, widths: [30, 30] })
   })
 
+  it('never gives an image a negative size in a very narrow row', () => {
+    const square = { width: 100, height: 100 }
+
+    expect(layoutImageRow([square, square, square, square], 20, 300, 10))
+      .toEqual({ height: 2.5, widths: [2.5, 2.5, 2.5, 2.5] })
+  })
+
   it('puts the images of a PDF row next to each other', async () => {
     const drawn = vi.spyOn(PDFPage.prototype, 'drawImage')
 
