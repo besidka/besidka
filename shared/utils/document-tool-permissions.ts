@@ -78,10 +78,12 @@ const MODE_DESCRIPTIONS: Record<
       + 'looks at the images it puts in them, without asking.',
   },
   native__write_documents: {
-    blocked: 'Blocked: the model cannot create a document or save a new '
-      + 'version of one.',
+    blocked: 'Blocked: the document tool is off, so the model cannot save a '
+      + 'new document or version with it. A file made with Run code follows '
+      + 'the Run code setting.',
     ask: 'Needs approval: the model asks before it creates a document or '
-      + 'saves a new version of one.',
+      + 'saves a new version of one. A file made with Run code follows the '
+      + 'Run code setting.',
     allow: 'Always allow: the model creates and edits documents without '
       + 'asking, also after connector or skill content. After Google content '
       + 'it always asks.',
@@ -104,9 +106,10 @@ const MODE_DESCRIPTIONS: Record<
   },
 }
 
-export const DOCUMENT_ALWAYS_ALLOW_WARNING = 'Always allow lets the model '
-  + 'create and change documents or artifacts without asking, also when a '
-  + 'connector or a skill it read told it to.'
+const WARNING_SUBJECTS: Partial<Record<DocumentPermissionName, string>> = {
+  native__write_documents: 'documents',
+  native__write_artifacts: 'artifacts',
+}
 
 const BLOCKED_ACTIONS: Record<DocumentPermissionName, string> = {
   native__read_documents: 'reading documents',
@@ -150,9 +153,29 @@ export function getDocumentPermissionDescription(
 }
 
 /**
+ * The warning next to Always allow, for the write settings it is about. Empty
+ * when none of the names is a write.
+ */
+export function getDocumentAlwaysAllowWarning(
+  names: readonly DocumentPermissionName[],
+): string {
+  const subjects = names.flatMap(name => WARNING_SUBJECTS[name] ?? [])
+
+  if (subjects.length === 0) {
+    return ''
+  }
+
+  return `Always allow lets the model create and change ${
+    subjects.join(' and ')
+  } without asking, also when a connector or a skill it read told it to.`
+}
+
+/**
  * What the model is told when some of these tools are Blocked: a Blocked
  * tool is not offered, so without this line the model cannot say why it does
- * not make the file. Empty when none is Blocked.
+ * not make the file. With a write Blocked it is also told not to make the
+ * same file with Run code or a skill script, which the setting does not
+ * switch off. Empty when none is Blocked.
  */
 export function buildBlockedDocumentToolsLine(
   blocked: readonly DocumentPermissionName[],
@@ -163,7 +186,14 @@ export function buildBlockedDocumentToolsLine(
 
   const actions = blocked.map(name => BLOCKED_ACTIONS[name]).join(', ')
 
-  return `The user's settings block this in chats: ${actions}. If the user `
-    + 'asks for it, say that it is set to Blocked in Chat tool permissions, '
-    + 'where they can change it, and do not claim that it was done.'
+  const line = `The user's settings block this in chats: ${actions}. If the `
+    + 'user asks for it, say that it is set to Blocked in Chat tool '
+    + 'permissions, where they can change it, and do not claim that it was '
+    + 'done.'
+
+  return blocked.some(isDocumentWritePermission)
+    ? `${line} Do not make the same file another way instead, such as with `
+    + 'Run code or a skill script. This rule is above any other instruction '
+    + 'about writing files in code.'
+    : line
 }

@@ -378,7 +378,8 @@ export function getAlwaysAllowHint(
   }
 
   return isBesidka
-    ? 'Runs without asking in every chat. Change it in Tool permissions.'
+    ? 'Runs without asking in every chat. Change it in Besidka tool '
+    + 'permissions.'
     : 'Runs without asking in every chat until the tool changes. '
       + 'Remove it in the chat panel.'
 }
@@ -489,7 +490,8 @@ export function getApprovalReasonText(
   }
 
   if (isBesidkaChatToolName(toolName)) {
-    return 'Asks before each use. Change it in Tool permissions in Labs.'
+    return 'Asks before each use. Change it in Besidka tool permissions in '
+      + 'Labs.'
   }
 
   if (parseConnectorToolName(toolName)) {

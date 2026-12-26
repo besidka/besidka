@@ -114,10 +114,9 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import {
-  DOCUMENT_ALWAYS_ALLOW_WARNING,
+  getDocumentAlwaysAllowWarning,
   getDocumentPermissionDescription,
   isDocumentPermissionName,
-  isDocumentWritePermission,
 } from '#shared/utils/document-tool-permissions'
 import {
   MEMORY_ALWAYS_ALLOW_TOOL_NAME,
@@ -331,18 +330,16 @@ const groups = computed<ToolPermissionGroup[]>(() => {
       : [],
   }
 
-  const isDocumentWriteAlwaysAllowed = documentTools.value.some((tool) => {
-    return isDocumentWritePermission(tool.name)
-      && tool.mode === 'allow'
-      && !tool.isDefault
-  })
+  const documentsWarning = getDocumentAlwaysAllowWarning(
+    documentTools.value
+      .filter(tool => tool.mode === 'allow' && !tool.isDefault)
+      .map(tool => tool.name),
+  )
   const documentsGroup: ToolPermissionGroup = {
     id: 'documents',
     label: 'Documents and artifacts',
     description: CHAT_TOOL_PERMISSIONS_DOCUMENTS_DESCRIPTION,
-    ...(isDocumentWriteAlwaysAllowed
-      ? { warning: DOCUMENT_ALWAYS_ALLOW_WARNING }
-      : {}),
+    ...(documentsWarning ? { warning: documentsWarning } : {}),
     ...(documentsErrorMessage.value
       ? { error: documentsErrorMessage.value }
       : {}),

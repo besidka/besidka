@@ -10,7 +10,6 @@ import { TOOL_APPROVAL_CONTROLLER_KEY } from '~/composables/tool-approvals'
 import { getApprovalReasonText } from '~/utils/tool-approval-step'
 import { useSidePanel } from '~/composables/side-panel'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
-import { DOCUMENT_ALWAYS_ALLOW_WARNING } from '#shared/utils/document-tool-permissions'
 import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
 import ApprovalStep from '../../../../../app/components/Chat/Reasoning/ApprovalStep.vue'
 
@@ -361,9 +360,12 @@ describe('Chat/Reasoning/ApprovalStep', () => {
       return wrapper
     }
 
-    for (const toolName of ['create_document', 'update_artifact']) {
+    for (const [toolName, subject] of [
+      ['create_document', 'documents'],
+      ['update_artifact', 'artifacts'],
+    ] as const) {
       expect((await mountTool(toolName)).get(warningTestId).text())
-        .toBe(DOCUMENT_ALWAYS_ALLOW_WARNING)
+        .toContain(`create and change ${subject} without asking`)
     }
 
     const read = await mountTool('read_document')

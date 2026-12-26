@@ -3179,6 +3179,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/chats-tool-approval-request.spec.ts',
     'tests/integration/api/chats-tool-approval-continuation.spec.ts',
     'tests/unit/composables/document-permissions.spec.ts',
+    'tests/unit/utils/document-tool-permissions.spec.ts',
     'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
     'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
     'tests/unit/utils/tool-approval-step.spec.ts',

@@ -342,7 +342,7 @@ describe('approval copy', () => {
       .toBe('Asks before each use. Change it in the connector\'s tool '
         + 'settings.')
     expect(getApprovalReasonText('default', '', 'besidka__list_files'))
-      .toBe('Asks before each use. Change it in Tool permissions in Labs.')
+      .toBe('Asks before each use. Change it in Besidka tool permissions in Labs.')
   })
 
   it('explains a web search that waits after a private read (BES-630)',
@@ -373,7 +373,7 @@ describe('approval copy', () => {
     }
 
     expect(getAlwaysAllowHint(true, 'besidka__create_document'))
-      .toBe('Runs without asking in every chat. Change it in Tool permissions.')
+      .toBe('Runs without asking in every chat. Change it in Besidka tool permissions.')
   })
 
   it('titles a Besidka step with its server-written summary', () => {
@@ -405,7 +405,7 @@ describe('approval copy', () => {
       .toBe('Besidka wants to delete chats')
     expect(getApprovalStepSummaryLine(model)).toBe('')
     expect(getAlwaysAllowHint(true)).toBe(
-      'Runs without asking in every chat. Change it in Tool permissions.',
+      'Runs without asking in every chat. Change it in Besidka tool permissions.',
     )
     expect(getAlwaysAllowHint(false)).toContain('until the tool changes')
   })
@@ -447,7 +447,7 @@ describe('approval copy', () => {
     }
 
     expect(getAlwaysAllowHint(true, 'memory_write')).toBe(
-      'Runs without asking in every chat. Change it in Tool permissions.',
+      'Runs without asking in every chat. Change it in Besidka tool permissions.',
     )
   })
 

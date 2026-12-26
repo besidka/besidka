@@ -2738,7 +2738,7 @@ assistant bubble under the message (like Claude desktop):
   at once. Its `title` says what it does in one sentence
   (`getAlwaysAllowHint`): "Runs without asking in every chat until the
   tool changes. Remove it in the chat panel." (Besidka tools: "Runs
-  without asking in every chat. Change it in Tool permissions.").
+  without asking in every chat. Change it in Besidka tool permissions.").
 - **Scroll (2026-11-20).** When the reply pauses, the chat scroll spacer
   places it like any finished turn and then brings the bubble into view
   above the composer (`revealApprovalBubble`, see
@@ -3040,7 +3040,7 @@ changes sections 7.1 to 7.9:
     Taint from the same connector never makes them ask.
   - A read set to Needs approval asks before each use with reason `default`
     and every answer. The reason line says "Asks before each use. Change it
-    in the connector's tool settings." (Besidka: "... in Tool permissions in
+    in the connector's tool settings." (Besidka: "... in Besidka tool permissions in
     Labs.").
   - A message with web search requested starts with `web` taint, so
     connector reads in it ask (with every answer). The old grant stopped

@@ -272,6 +272,13 @@ cover the table.
   approved call is resumed after the user picked Blocked. The other tools of
   the group do not mention a blocked one: `read_document` does not suggest
   `create_document` when writing is blocked, and the other way around.
+- **Run code is a separate setting**: Blocked and Needs approval switch the
+  document and artifact tools, not the sandbox. The model could still write a
+  .docx in code (Claude Haiku did in 1 of 6 live runs), so with a write Blocked
+  the prompt line also tells it not to make the same file with Run code or a
+  skill script. That is an instruction, not enforcement, so the panel text
+  says that a file made with Run code follows the Run code setting. Run code
+  stays on, because charts and data work need it.
 - **Needs approval**: every call asks, reads included (rule 18, reason
   `default`, or `untrusted-output` for a write after untrusted content). The
   card offers Allow once and Always allow. Always allow
@@ -559,7 +566,7 @@ results:
 | Always allow | runs, marked "Ran without asking (Always allowed)" | read and write: run | read and write: run (accepted risk, 2026-11-20) |
 
 The reason line of a Needs approval request says "Asks before each use.
-Change it in Tool permissions in Labs."
+Change it in Besidka tool permissions in Labs."
 
 The ask-every-time tier asks `always-ask` (Allow once, in this chat,
 always, Deny) unless the user set it to Always allow or allowed it in the

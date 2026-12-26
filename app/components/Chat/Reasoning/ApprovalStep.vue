@@ -289,9 +289,8 @@ import {
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
 import {
-  DOCUMENT_ALWAYS_ALLOW_WARNING,
+  getDocumentAlwaysAllowWarning,
   getDocumentPermissionName,
-  isDocumentWritePermission,
 } from '#shared/utils/document-tool-permissions'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
@@ -364,11 +363,9 @@ const alwaysAllowWarning = computed<string>(() => {
 
   const documentPermission = getDocumentPermissionName(props.model.toolName)
 
-  if (documentPermission && isDocumentWritePermission(documentPermission)) {
-    return DOCUMENT_ALWAYS_ALLOW_WARNING
-  }
-
-  return ''
+  return documentPermission
+    ? getDocumentAlwaysAllowWarning([documentPermission])
+    : ''
 })
 
 const isBubble = computed<boolean>(() => {
