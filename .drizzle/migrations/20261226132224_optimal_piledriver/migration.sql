@@ -1,0 +1,1 @@
+CREATE INDEX `idx_chat_background_runs_chat_created` ON `chat_background_runs` (`chat_id`,`created_at`);

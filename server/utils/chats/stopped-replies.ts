@@ -6,6 +6,7 @@ import {
   createReplyStoppedPart,
   hasReplyStoppedPart,
 } from '#shared/utils/chat-reply-stopped'
+import { isEmptyPausedReply } from '~~/server/utils/chats/background/interrupted-parts'
 import { deleteChatMessage } from '~~/server/utils/chats/lifecycle'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -42,6 +43,14 @@ export function finalizeStoppedReplyParts(
 }
 
 /**
+ * A stored reply that a retry of its question replaces: one the user
+ * stopped, or one that was handed over before it had any content.
+ */
+export function isReplaceableReply(parts: unknown): boolean {
+  return hasReplyStoppedPart(parts) || isEmptyPausedReply(parts)
+}
+
+/**
  * The ids of the stopped replies stored right after the user message at
  * `userMessageIndex`, up to the next user message. A retry of that message
  * leaves them out of the model's history and replaces them.
@@ -61,7 +70,7 @@ export function findStoppedRepliesAfter(
       break
     }
 
-    if (message.role === 'assistant' && hasReplyStoppedPart(message.parts)) {
+    if (message.role === 'assistant' && isReplaceableReply(message.parts)) {
       stoppedIds.push(message.id)
     }
   }
@@ -149,7 +158,7 @@ export async function deleteStoppedReplies(input: {
   let deletedCount = 0
 
   for (const reply of input.replies) {
-    if (reply.role !== 'assistant' || !hasReplyStoppedPart(reply.parts)) {
+    if (reply.role !== 'assistant' || !isReplaceableReply(reply.parts)) {
       continue
     }
 

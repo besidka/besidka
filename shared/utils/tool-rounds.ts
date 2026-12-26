@@ -14,9 +14,15 @@ export const TOOL_ROUNDS_PER_MESSAGE = 10
 /**
  * Why a reply continues in another round: it ran out of steps or calls, or
  * (`run-code`) the model turned on Run code under the user's Always allow,
- * which takes effect in the next round (BES-527).
+ * which takes effect in the next round (BES-527), or (`paused`) the page left
+ * or a background limit was reached before the model was done (BES-418).
  */
-export const TOOL_BUDGET_REASONS = ['steps', 'calls', 'run-code'] as const
+export const TOOL_BUDGET_REASONS = [
+  'steps',
+  'calls',
+  'run-code',
+  'paused',
+] as const
 
 export type ToolBudgetReason = typeof TOOL_BUDGET_REASONS[number]
 

@@ -2,6 +2,7 @@ import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import type { BackgroundTaskSettings } from '#shared/types/background-tasks.d'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
 import type {
@@ -41,6 +42,7 @@ export interface UserSettingsFieldUpdates {
   voiceInput?: VoiceInputSettings
   voiceChat?: VoiceChatSettings
   research?: ResearchSettings
+  backgroundTasks?: BackgroundTaskSettings
 }
 
 export function toPublicSettingsFields(

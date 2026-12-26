@@ -113,6 +113,13 @@ export const relations = defineRelations(schema, r => ({
       optional: false,
     }),
   },
+  chatBackgroundRuns: {
+    chat: r.one.chats({
+      from: r.chatBackgroundRuns.chatId,
+      to: r.chats.id,
+      optional: false,
+    }),
+  },
   chatShares: {
     chat: r.one.chats({
       from: r.chatShares.chatId,

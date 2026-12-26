@@ -31,6 +31,7 @@ interface SettingsRecord {
   voiceInput: Record<string, unknown> | null
   voiceChat: Record<string, unknown> | null
   research: Record<string, unknown> | null
+  backgroundTasks: Record<string, unknown> | null
 }
 
 type SettingsValues = Partial<Omit<SettingsRecord, 'id'>>
@@ -62,6 +63,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   voiceInput: null,
   voiceChat: null,
   research: null,
+  backgroundTasks: null,
 }
 
 const imageUploadDefaults = {
@@ -101,6 +103,7 @@ const memoryDefaults = {
     preset: 'standard',
     searchProvider: null,
   },
+  backgroundTasks: { costLimitUsd: 2 },
 }
 
 interface FakeStatement {
@@ -632,6 +635,26 @@ describe('profile settings API', () => {
     await expect(getHandler({} as any)).resolves.toMatchObject({ research })
     await expect(patchHandler({
       body: { research: { preset: 'endless', searchProvider: null } },
+    } as any)).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it('saves the background cost limit and rejects other amounts', async () => {
+    const getHandler = await getSettingsHandler()
+    const patchHandler = await patchSettingsHandler()
+    const dbMock = createDbMock()
+    const backgroundTasks = { costLimitUsd: 0.5 }
+
+    vi.stubGlobal('useDb', () => dbMock.db)
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: { id: '1' },
+    }))
+
+    await expect(patchHandler({ body: { backgroundTasks } } as any))
+      .resolves.toEqual({ backgroundTasks })
+    await expect(getHandler({} as any))
+      .resolves.toMatchObject({ backgroundTasks })
+    await expect(patchHandler({
+      body: { backgroundTasks: { costLimitUsd: 500 } },
     } as any)).rejects.toMatchObject({ statusCode: 400 })
   })
 

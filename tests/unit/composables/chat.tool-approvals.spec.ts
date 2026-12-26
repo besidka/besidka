@@ -1,6 +1,8 @@
 import type { UIMessage } from 'ai'
+import type { BackgroundRunView } from '#shared/types/background-tasks.d'
 import { defineComponent, h, inject, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFeatures } from '../../../app/composables/features'
 import {
@@ -39,6 +41,9 @@ const sdk = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   clearError: vi.fn(),
   errorMessage: vi.fn(),
+  warningMessage: vi.fn(),
+  regenerate: vi.fn(),
+  backgroundRun: null as BackgroundRunView | null,
   fetch: vi.fn(async (url: string) => {
     if (url.endsWith('/stop')) {
       return {
@@ -46,6 +51,10 @@ const sdk = vi.hoisted(() => ({
         runId: 'run-stopped',
         runIds: ['run-stopped', 'run-before'],
       }
+    }
+
+    if (url.endsWith('/background-run')) {
+      return { run: sdk.backgroundRun }
     }
 
     throw new Error('Not mocked')
@@ -79,7 +88,7 @@ vi.mock('@ai-sdk/vue', () => {
         messages,
         status,
         error: shallowRef(undefined),
-        regenerate: vi.fn(),
+        regenerate: sdk.regenerate,
         stop: vi.fn(),
         clearError: sdk.clearError,
         sendMessage: sdk.sendMessage,
@@ -115,6 +124,10 @@ mockNuxtImport('useSetChatTitle', () => {
 
 mockNuxtImport('useErrorMessage', () => {
   return sdk.errorMessage
+})
+
+mockNuxtImport('useWarningMessage', () => {
+  return sdk.warningMessage
 })
 
 mockNuxtImport('$fetch', () => sdk.fetch)
@@ -760,5 +773,146 @@ describe('useChat stop and retry', () => {
 
     expect(shouldRecoverGeneration(messages)).toBe(false)
     expect(shouldRecoverInterruptedGeneration('ready', messages)).toBe(false)
+  })
+})
+
+describe('useChat with a reply in the background (BES-418)', () => {
+  beforeEach(() => {
+    useFeatures().features.value = {
+      isAdmin: false,
+      features: {
+        'tool-approvals': { enabled: true, active: true, variant: null },
+        'tool-approvals.background': {
+          enabled: true,
+          active: true,
+          variant: null,
+        },
+      },
+    } as never
+    sdk.backgroundRun = null
+    sdk.fetch.mockClear()
+    sdk.regenerate.mockReset()
+    sdk.sendMessage.mockReset()
+    sdk.warningMessage.mockReset()
+  })
+
+  afterEach(() => {
+    useFeatures().features.value = null
+  })
+
+  function createRun(
+    overrides: Partial<BackgroundRunView> = {},
+  ): BackgroundRunView {
+    return {
+      id: 'run-1',
+      status: 'running',
+      reason: null,
+      messageId: 'assistant-1',
+      round: 2,
+      costLimitUsd: 2,
+      error: null,
+      ...overrides,
+    }
+  }
+
+  async function mountBackgroundChat(
+    messages: UIMessage[],
+    backgroundRun: BackgroundRunView | null,
+  ) {
+    let chat: ReturnType<typeof useChat> | null = null
+
+    const host = defineComponent({
+      setup() {
+        chat = useChat({
+          id: 'chat-1',
+          slug: 'slug-1',
+          messages,
+          backgroundRun,
+        } as never)
+
+        return () => null
+      },
+    })
+    const wrapper = await mountSuspended(host)
+
+    return { chat: chat!, wrapper }
+  }
+
+  function wasStopSent(): boolean {
+    return sdk.fetch.mock.calls.some(([url]) => url.endsWith('/stop'))
+  }
+
+  it('offers Stop for a task that another device started', async () => {
+    const { chat } = await mountBackgroundChat(budgetChat(1), createRun())
+
+    expect(chat.displayStop.value).toBe(true)
+
+    chat.stop()
+
+    expect(sdk.fetch).toHaveBeenCalledWith('/api/v1/chats/slug-1/stop', {
+      method: 'POST',
+      body: { messageId: 'assistant-1' },
+      keepalive: true,
+    })
+    expect(chat.displayStop.value).toBe(false)
+  })
+
+  it('sends no other message while the task works', async () => {
+    const { chat } = await mountBackgroundChat(budgetChat(1), createRun())
+
+    chat.input.value = 'And one more thing'
+    await chat.submit()
+
+    expect(sdk.warningMessage).toHaveBeenCalledWith(
+      'A task still works in this chat',
+      'Wait until it ends, or stop it first.',
+    )
+    expect(sdk.sendMessage).not.toHaveBeenCalled()
+    expect(chat.input.value).toBe('And one more thing')
+  })
+
+  it('leaves the reply to the server when the page goes away', async () => {
+    const { wrapper } = await mountBackgroundChat(budgetChat(1), null)
+
+    sdk.status!.value = 'streaming'
+    wrapper.unmount()
+
+    expect(wasStopSent()).toBe(false)
+  })
+
+  it('stops the reply on leave while the feature is off', async () => {
+    useFeatures().features.value = null
+
+    const { wrapper } = await mountBackgroundChat(budgetChat(1), null)
+
+    sdk.status!.value = 'streaming'
+    wrapper.unmount()
+
+    expect(wasStopSent()).toBe(true)
+  })
+
+  async function returnToInterruptedReply() {
+    const { chat } = await mountBackgroundChat(budgetChat(1), null)
+
+    sdk.messages!.value = [budgetChat(1)[0]!]
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+
+    return chat
+  }
+
+  it('follows the background instead of asking again', async () => {
+    sdk.backgroundRun = createRun({ status: 'handover' })
+
+    const chat = await returnToInterruptedReply()
+
+    expect(chat.displayStop.value).toBe(true)
+    expect(sdk.regenerate).not.toHaveBeenCalled()
+  })
+
+  it('asks again when nothing runs in the background', async () => {
+    await returnToInterruptedReply()
+
+    expect(sdk.regenerate).toHaveBeenCalledOnce()
   })
 })
