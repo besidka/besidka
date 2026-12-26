@@ -83,7 +83,7 @@ function activePinnedShareCountSql(now: Date) {
   )`.mapWith(Number)
 }
 
-function listDeletedVersions(
+export function listDeletedVersions(
   existing: readonly number[],
   lastVersion: number,
 ): number[] {
