@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
@@ -6,25 +5,16 @@ import {
   createUniqueUser,
   waitForHydration,
 } from './helpers/auth'
+import {
+  ensureEmailVerified,
+  writeToLocalDatabase,
+} from './helpers/local-database'
 
 const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 
 test.use({ storageState: { cookies: [], origins: [] } })
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 })
-
-function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
 
 async function openSignedInPage(
   browser: Browser,
@@ -55,7 +45,7 @@ test('an admin grants a feature to another account', async ({ browser }) => {
   const adminPage = await openSignedInPage(browser, admin)
   const memberPage = await openSignedInPage(browser, member)
 
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(adminPage, E2E_ADMIN_EMAIL)
 
   const memberAdminResponse = await memberPage.request.get(
     '/api/v1/admin/features',
@@ -104,32 +94,16 @@ function daysFromNow(days: number): string {
 }
 
 function clearSchedules() {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    'delete from feature_rule_schedules',
-  ], { stdio: 'ignore' })
+  writeToLocalDatabase('delete from feature_rule_schedules')
 }
 
 function movePendingSchedulesToThePast() {
   const pastSeconds = Math.floor(Date.now() / 1000) - 60
 
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
+  writeToLocalDatabase(
     `update feature_rule_schedules set run_at = ${pastSeconds}`
     + ' where status = \'pending\'',
-  ], { stdio: 'ignore' })
+  )
 }
 
 test('an admin schedules steps, cancels one and the due step applies', async ({
@@ -142,7 +116,7 @@ test('an admin schedules steps, cancels one and the due step applies', async ({
   }
   const adminPage = await openSignedInPage(browser, admin)
 
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(adminPage, E2E_ADMIN_EMAIL)
   clearSchedules()
 
   await adminPage.goto('/admin/features/documents')

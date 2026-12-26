@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -15,6 +14,7 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { ensureEmailVerified } from '../helpers/local-database'
 
 interface DocumentStatus {
   id: string
@@ -70,19 +70,6 @@ test.beforeEach(async ({ context, page }) => {
   ])
 })
 
-function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
-
 async function signInWithDocuments(page: Page) {
   const admin = {
     ...createUniqueUser('e2e-admin'),
@@ -91,7 +78,7 @@ async function signInWithDocuments(page: Page) {
   }
 
   await authenticateUserByApi(page, admin)
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(page, E2E_ADMIN_EMAIL)
 
   const features = await page.request.get('/api/v1/features')
 

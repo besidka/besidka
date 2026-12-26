@@ -1,28 +1,15 @@
-import { execFileSync } from 'node:child_process'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import {
   authenticateUserByApi,
   createUniqueUser,
 } from './auth'
+import { ensureEmailVerified } from './local-database'
 
 export const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const CONSENT_COOKIE_NAME = 'cookies_consent'
 const ONE_DAY_IN_SECONDS = 60 * 60 * 24
 const GRANTED_FLAGS: readonly string[] = ['skills', 'skills.commands']
-
-export function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
 
 export async function openSignedInPage(
   browser: Browser,
@@ -73,7 +60,7 @@ export async function openGrantedMember(
   const adminPage = await openSignedInPage(browser, admin)
   const page = await openSignedInPage(browser, member)
 
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(adminPage, E2E_ADMIN_EMAIL)
 
   const userId = await readUserId(page)
 
