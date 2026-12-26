@@ -230,6 +230,26 @@
         </button>
       </div>
 
+      <div
+        v-if="reading.run.value && !isReadingShown"
+        role="status"
+        class="
+          alert alert-soft flex flex-wrap items-center justify-between gap-2
+        "
+        :class="reading.isWorking.value ? 'alert-info' : 'alert-warning'"
+        data-testid="knowledge-reading-banner"
+      >
+        <span class="min-w-0 break-words">{{ readingBannerText }}</span>
+        <button
+          type="button"
+          class="btn btn-sm hitslop"
+          data-testid="knowledge-reading-show"
+          @click="showReading"
+        >
+          {{ reading.isWorking.value ? 'Show progress' : 'Show' }}
+        </button>
+      </div>
+
       <p
         v-if="!hasItems && preparingRows.length === 0"
         class="rounded-box bg-base-200/60 px-4 py-3 text-sm opacity-70"
@@ -311,8 +331,17 @@
       :can-send-pdf="modelContext.acceptsPdf"
       :patch-item="knowledge.patchItem"
       :allow-item="knowledge.allowItem"
+      :reading-model="readingModel"
+      :reading-run="reading.run.value"
+      :get-item-text="knowledge.getItemText"
       @remove="removeItem"
       @readd="replaceItemFile"
+      @read="reading.start"
+      @stop-reading="reading.stop"
+      @resume-reading="reading.resume"
+      @pick-reading-model="pickReadingModel"
+      @save-reading="reading.save"
+      @discard-reading="reading.discard"
     />
     <LazyProjectsKnowledgeLibraryPicker
       v-model:open="isLibraryOpen"
@@ -336,6 +365,7 @@ import {
 import type {
   KnowledgeLibraryFile,
   KnowledgePreparingRow,
+  KnowledgeTextRoom,
 } from '~/types/knowledge-ui.d'
 import type {
   KnowledgeUploadPhase,
@@ -385,11 +415,41 @@ const knowledge = useProjectKnowledge(projectIdRef)
 const upload = useKnowledgeUpload(projectIdRef, knowledge)
 const folders = useKnowledgeFolderMemory(projectIdRef)
 const modelContext = useKnowledgeModelContext()
+const {
+  model: readingModel,
+  pick: pickReadingModel,
+} = useKnowledgeReadingModel()
+const reading = useKnowledgeReading({
+  projectId: projectIdRef,
+  model: readingModel,
+  getTextRoom,
+  saveText: saveReadingText,
+  onSaved: onReadingSaved,
+})
+
+onBeforeRouteLeave(confirmLeaveReading)
+onBeforeRouteUpdate((to, from) => {
+  return to.path === from.path || confirmLeaveReading()
+})
+
 const { selection } = useSelectedModelInfo()
 const { data: storageStats, refresh: refreshStorage } = await useLazyFetch(
   '/api/v1/storage',
   { server: false },
 )
+const documentVisibility = useDocumentVisibility()
+
+/**
+ * The user can make room for a paused run in another tab, for example by
+ * deleting files or items there.
+ */
+watch(documentVisibility, (visibility) => {
+  if (visibility === 'visible' && reading.run.value?.phase === 'paused') {
+    knowledge.refresh()
+    refreshStorage()
+  }
+})
+
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 const folderInput = useTemplateRef<HTMLInputElement>('folderInput')
 
@@ -491,6 +551,27 @@ const isUploadRunningInBackground = computed<boolean>(() => {
   return upload.phase.value === 'running' && !isUploadSheetOpen.value
 })
 
+const isReadingShown = computed<boolean>(() => {
+  return isItemSheetOpen.value
+    && selectedItemId.value === reading.run.value?.itemId
+})
+
+const readingBannerText = computed<string>(() => {
+  const run = reading.run.value
+
+  if (!run) {
+    return ''
+  }
+
+  if (run.phase === 'paused') {
+    return `${run.itemName} is not finished yet`
+  }
+
+  return run.kind === 'image' || run.totalPages === null
+    ? `Reading ${run.itemName}`
+    : `Reading ${run.itemName}: ${run.readPages} of ${run.totalPages} pages`
+})
+
 const linkedFileIds = computed<string[]>(() => {
   return knowledge.items.value.flatMap((item) => {
     return item.fileId ? [item.fileId] : []
@@ -561,6 +642,68 @@ function openItem(item: KnowledgeItem) {
   }
 
   isItemSheetOpen.value = true
+}
+
+function showReading() {
+  selectedItemId.value = reading.run.value?.itemId ?? null
+  isItemSheetOpen.value = selectedItemId.value !== null
+}
+
+async function confirmLeaveReading(): Promise<boolean> {
+  const run = reading.run.value
+
+  if (!run) {
+    return true
+  }
+
+  const result = await useConfirm({
+    text: 'Leave without saving?',
+    subtitle: `The model is not done with ${run.itemName}. The pages it `
+      + 'read are lost when you leave, and reading them again costs again.',
+    alert: true,
+    actions: ['Leave'],
+    labelDecline: 'Stay',
+  })
+
+  return Boolean(result)
+}
+
+function getTextRoom(itemId: string): KnowledgeTextRoom {
+  return getKnowledgeTextRoom({
+    itemId,
+    items: knowledge.items.value,
+    projectTextBytes: knowledge.totals.value.textBytes,
+    storage: storageStats.value ?? null,
+  })
+}
+
+async function saveReadingText(itemId: string, text: string) {
+  const outcome = await knowledge.saveReadText(itemId, text)
+
+  if (!outcome.ok) {
+    refreshStorage()
+  }
+
+  return outcome
+}
+
+function onReadingSaved(item: KnowledgeItem) {
+  refreshStorage()
+
+  if (item.extractStatus === 'flagged') {
+    useInfoMessage(
+      'Text saved, review it',
+      `${getKnowledgeItemName(item)} may hold a prompt injection. Besidka `
+      + 'leaves it out of your chats until you allow it.',
+    )
+
+    return
+  }
+
+  useInfoMessage(
+    'Text saved',
+    `Your chats can now use the text of ${getKnowledgeItemName(item)}.`,
+  )
 }
 
 async function onFilesChosen(event: Event) {
@@ -836,6 +979,10 @@ async function removeItem(item: KnowledgeItem) {
     )
 
     return
+  }
+
+  if (reading.run.value?.itemId === item.id) {
+    reading.discard()
   }
 
   if (selectedItemId.value === item.id) {

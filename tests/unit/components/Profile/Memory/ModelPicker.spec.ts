@@ -213,7 +213,7 @@ describe('Profile/Memory/ModelPicker', () => {
     await flushAsync()
 
     const dialog = wrapper.get<HTMLDialogElement>(
-      '[data-testid="memory-model-modal"]',
+      '[data-testid="model-picker-modal"]',
     )
     const cancelEvent = new Event('cancel', { cancelable: true })
 
@@ -238,7 +238,7 @@ describe('Profile/Memory/ModelPicker', () => {
         model: 'vendor/model',
         gateway: 'openrouter',
       })
-      const dialog = wrapper.get('[data-testid="memory-model-modal"]')
+      const dialog = wrapper.get('[data-testid="model-picker-modal"]')
       const labelledBy = dialog.attributes('aria-labelledby')
 
       expect(labelledBy).toBeTruthy()
@@ -254,7 +254,7 @@ describe('Profile/Memory/ModelPicker', () => {
     const forms = wrapper.findAll('dialog form[method="dialog"]')
 
     expect(forms).toHaveLength(2)
-    expect(wrapper.find('[data-testid="memory-model-modal-close"]').exists())
+    expect(wrapper.find('[data-testid="model-picker-modal-close"]').exists())
       .toBe(true)
     expect(wrapper.find('dialog .modal-backdrop').exists()).toBe(true)
   })

@@ -11,10 +11,20 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'b9ed9fe6205f2f6c99b1b4d55fd8caf413a09bad18166475d3d932f91dab784f',
+    hash: 'bdf8bfe3974921eb18e2cf77bb627783a3aaf6aec45c862518e972c4b6174449',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
-    note: 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
+    note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
+      + 'memory holds, the legal basis row of project knowledge, the '
+      + 'prompt-injection screening row, the provider and gateway rows and '
+      + 'the row of short-lived markers say that the user can have the '
+      + 'picked model read a scanned PDF or an image of a project. Judged '
+      + 'MINOR: opt-in, started by the user for one file, on their own key, '
+      + 'to the provider or gateway they already picked, which gets the same '
+      + 'originals as attachments today; same purpose and basis, the page '
+      + 'pictures are not stored. No LEGAL_NOTICES entry or consent version '
+      + 'bump. Covered by the standing approval of the owner of 2026-12-24. '
+      + 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
       + 'user, a connected app with Delete your data, or a Besidka tool the '
       + 'user approves can delete a single version of an artifact, with the '
       + 'links fixed to it; the other versions, links and saved progress '
