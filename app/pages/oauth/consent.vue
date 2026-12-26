@@ -105,6 +105,7 @@
         <OAuthScopePicker
           v-model="selectedScopes"
           :scopes="request.scopes"
+          :previous="request.previous"
           :disabled="isSubmitting"
         />
         <div
@@ -178,7 +179,7 @@ import { parseError } from 'evlog'
 import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import {
   buildApprovedMcpScope,
-  defaultSelectedMcpScopes,
+  initialSelectedMcpScopes,
 } from '#shared/utils/mcp-oauth-scopes'
 import {
   isOAuthConsentErrorCode,
@@ -226,7 +227,10 @@ const { data: request, error, status } = await useFetch(
 )
 
 const selectedScopes = ref<string[]>(
-  defaultSelectedMcpScopes(request.value?.scopes ?? []),
+  initialSelectedMcpScopes(
+    request.value?.scopes ?? [],
+    request.value?.previous ?? null,
+  ),
 )
 const isSubmitting = shallowRef<boolean>(false)
 const shownUserId = shallowRef<string | null>(

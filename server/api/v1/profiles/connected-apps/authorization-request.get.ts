@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import * as schema from '~~/server/db/schema'
 import { defineEventHandler, getValidatedQuery } from 'nuxt/server'
+import { findPreviousConsent } from '~~/server/utils/oauth/previous-consent'
 import { parseStoredOAuthScopes } from '~~/server/utils/oauth/stored-scopes'
 
 const OAUTH_QUERY_MAX_LENGTH = 8192
@@ -40,6 +41,11 @@ function invalidRequestError(why: string) {
   })
 }
 
+/**
+ * What the consent page shows for a signed OAuth query: the app, where it
+ * sends the user back to, the permissions it asks for, and what the user
+ * allowed the last time they connected it (`previous`, BES-654).
+ */
 export default defineEventHandler(async (event) => {
   const session = await useUserSession()
 
@@ -78,6 +84,8 @@ export default defineEventHandler(async (event) => {
       uri: schema.oauthClients.uri,
       disabled: schema.oauthClients.disabled,
       scopes: schema.oauthClients.scopes,
+      redirectUris: schema.oauthClients.redirectUris,
+      createdAt: schema.oauthClients.createdAt,
     })
     .from(schema.oauthClients)
     .where(eq(schema.oauthClients.clientId, clientId))
@@ -89,6 +97,11 @@ export default defineEventHandler(async (event) => {
 
   const requestedScopes = params.get('scope')?.split(' ').filter(Boolean)
     ?? parseStoredOAuthScopes(client.scopes)
+  const previous = await findPreviousConsent(
+    db,
+    parseInt(session.user.id),
+    client,
+  )
 
   return {
     client: {
@@ -98,6 +111,7 @@ export default defineEventHandler(async (event) => {
     },
     redirectHost: resolveRedirectHost(redirectUri),
     scopes: [...new Set(requestedScopes)],
+    previous,
     expiresAt: new Date(Number(params.get('exp')) * 1000).toISOString(),
   }
 })

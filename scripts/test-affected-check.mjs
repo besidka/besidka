@@ -6779,8 +6779,9 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/integration/server/oauth-grant-sweep-plugin.spec.ts'],
     },
     {
-      pattern: /^(server\/api\/v1\/profiles\/connected-apps\/.*|server\/utils\/oauth\/(stored-scopes|narrow-consent-scopes|revoke-connected-app|revoke-superseded-clients))\.ts$/,
+      pattern: /^(server\/api\/v1\/profiles\/connected-apps\/.*|server\/utils\/oauth\/(stored-scopes|narrow-consent-scopes|previous-consent|revoke-connected-app|revoke-superseded-clients))\.ts$/,
       tests: [
+        'tests/integration/server/oauth-previous-consent.spec.ts',
         'tests/integration/api/profiles-connected-apps.spec.ts',
         'tests/integration/api/profiles-connected-apps-authorization-request.spec.ts',
         'tests/integration/api/profiles-connected-apps-consent.spec.ts',
