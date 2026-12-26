@@ -178,7 +178,9 @@ describe('Profile/Security/LinkedAccounts', () => {
     await signOutButton.trigger('click')
     await flushPromises()
 
-    expect(mocks.signOut).toHaveBeenCalledWith({ redirectTo: '/signin' })
+    expect(mocks.signOut).toHaveBeenCalledWith({
+      redirectTo: '/signin?next=%2Fprofile%2Fsecurity',
+    })
   })
 
   it('shows a success toast for ?linked=<provider> and clears the query',
