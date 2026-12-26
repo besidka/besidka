@@ -166,6 +166,7 @@ test('a voice chat runs on dictation and read aloud', async ({ browser }) => {
     data: {
       voiceInput: { model: 'openrouter:openai/gpt-transcribe' },
       readAloud: { model: 'openrouter:x-ai/grok-voice-tts-1.0' },
+      voiceChat: { model: 'dictation-read-aloud' },
     },
   })
 
