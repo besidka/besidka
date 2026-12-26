@@ -418,6 +418,12 @@ const reading = useKnowledgeReading({
   saveText: knowledge.saveReadText,
   onSaved: onReadingSaved,
 })
+
+onBeforeRouteLeave(confirmLeaveReading)
+onBeforeRouteUpdate((to, from) => {
+  return to.path === from.path || confirmLeaveReading()
+})
+
 const { selection } = useSelectedModelInfo()
 const { data: storageStats, refresh: refreshStorage } = await useLazyFetch(
   '/api/v1/storage',
@@ -607,6 +613,25 @@ function openItem(item: KnowledgeItem) {
 function showReading() {
   selectedItemId.value = reading.run.value?.itemId ?? null
   isItemSheetOpen.value = selectedItemId.value !== null
+}
+
+async function confirmLeaveReading(): Promise<boolean> {
+  const run = reading.run.value
+
+  if (!run) {
+    return true
+  }
+
+  const result = await useConfirm({
+    text: 'Leave without saving?',
+    subtitle: `The model is not done with ${run.itemName}. The pages it `
+      + 'read are lost when you leave, and reading them again costs again.',
+    alert: true,
+    actions: ['Leave'],
+    labelDecline: 'Stay',
+  })
+
+  return Boolean(result)
 }
 
 function onReadingSaved(item: KnowledgeItem) {

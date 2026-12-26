@@ -59,6 +59,12 @@ mockNuxtImport('useLazyFetch', () => () => ({
   refresh: mocks.refreshStorage,
 }))
 mockNuxtImport('useConfirm', () => mocks.confirm)
+mockNuxtImport('onBeforeRouteLeave', () => (guard: unknown) => {
+  mocks.state.leaveGuard = guard
+})
+mockNuxtImport('onBeforeRouteUpdate', () => (guard: unknown) => {
+  mocks.state.updateGuard = guard
+})
 mockNuxtImport('useInfoMessage', () => mocks.info)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -1553,6 +1559,31 @@ describe('Projects/Knowledge/Panel', () => {
 
       expect(banner.text()).toContain('scan.pdf is not finished yet')
       expect(banner.classes()).toContain('alert-warning')
+    })
+
+    it('asks before leaving the page only while a run is open', async () => {
+      await mountPanel()
+
+      await expect(mocks.state.leaveGuard()).resolves.toBe(true)
+      expect(mocks.confirm).not.toHaveBeenCalled()
+
+      mocks.state.reading.run.value = createKnowledgeReadingRun()
+      mocks.confirm.mockResolvedValueOnce(null)
+
+      await expect(mocks.state.leaveGuard()).resolves.toBe(false)
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Leave without saving?',
+        subtitle: expect.stringContaining('scan.pdf'),
+      }))
+      await expect(mocks.state.leaveGuard()).resolves.toBe(true)
+
+      mocks.confirm.mockClear()
+
+      expect(mocks.state.updateGuard({ path: '/a' }, { path: '/a' })).toBe(true)
+      expect(mocks.confirm).not.toHaveBeenCalled()
+      await expect(mocks.state.updateGuard({ path: '/b' }, { path: '/a' }))
+        .resolves.toBe(true)
+      expect(mocks.confirm).toHaveBeenCalledOnce()
     })
 
     it('tells the user when the text is saved or needs a review', async () => {
