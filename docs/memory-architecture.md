@@ -4546,5 +4546,5 @@ who opt in. `docs/legal/dpia.md` risk row 100.
 **Open for the owner.** Confirm one mode per tool for account and project
 memory.
 The egress guard after a memory read is now a user setting (BES-630,
-3.21, "Open owner questions"). Decide whether the Privacy Policy
-needs a notice: none was drafted or scheduled.
+3.21, "Open owner questions"). The Privacy Policy describes it since
+BES-685 (`docs/legal.md`, "Brave and Exa search text"), without a notice.
