@@ -58,6 +58,15 @@ encoding without reproducing an official vector against the real code path
   brain fails every send with "Invalid EC key in JSON Web Key" (workerd
   validates the pair on JWK import; `push-protocol.ts` rewraps that into an
   actionable message).
+- PR previews and local development share a second pair. Its public key is in
+  the base block and in `env.production.previews.vars` of `wrangler.jsonc` (the
+  same value in both). Its private key is in `.dev.vars` and
+  `.dev.vars.preview`, and in Cloudflare it is set with
+  `pnpm exec wrangler preview base-config secret put NUXT_VAPID_PRIVATE_KEY
+  --env production` for new previews and with `pnpm exec wrangler preview
+  secret put NUXT_VAPID_PRIVATE_KEY --name preview --env production` for the
+  long-lived one. A preview deploys with the `wrangler.jsonc` of `main`, so a
+  new public key works only after the merge (BES-727).
 - Rotation invalidates every existing subscription (each is bound to the
   `applicationServerKey` it was created with). The client self-heals:
   `refreshState()`/`subscribe()` detect a stale-key subscription,
