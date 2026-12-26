@@ -91,7 +91,33 @@ describe('google-docs-edit', () => {
       .toEqual({ ok: true, value: content })
   })
 
-  it('reads a card view only for the two Docs tools', () => {
+  it('refuses new text with characters the card would not show', () => {
+    const hidden = String.fromCodePoint(0xE0041, 0xE0042)
+
+    for (const text of [`ok${hidden}`, 'so\u00ADft', 'a\u3164b']) {
+      expect(validateDocsEditChanges([
+        { type: 'insert_after', anchor: 'Intro', text },
+      ]).ok).toBe(false)
+      expect(validateDocsEditChanges([
+        { type: 'replace', find: 'Intro', replaceWith: text },
+      ]).ok).toBe(false)
+    }
+
+    expect(validateDocsEditChanges([
+      { type: 'replace', find: 'so\u00ADft', replaceWith: 'soft \u2764\uFE0F' },
+    ]).ok).toBe(true)
+  })
+
+  it('marks the card of a shared Doc, and only that one', () => {
+    const input = { fileId: 'f', changes: [{ type: 'delete', find: 'x' }] }
+
+    expect(readDocsApprovalView('google__docs_suggest_shared', input))
+      .toMatchObject({ kind: 'docs-edit', isShared: true })
+    expect(readDocsApprovalView(GOOGLE_DOCS_EDIT_TOOL_NAME, input))
+      .toMatchObject({ kind: 'docs-edit', isShared: false })
+  })
+
+  it('reads a card view only for the in-place Docs tools', () => {
     const input = { fileId: 'f', changes: [{ type: 'delete', find: 'x' }] }
 
     expect(readDocsApprovalView(GOOGLE_DOCS_EDIT_TOOL_NAME, input))

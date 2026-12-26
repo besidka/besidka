@@ -253,7 +253,8 @@ const featureList = [
     title: 'Edit Google Docs and Sheets in place',
     description: 'Suggest changes in, or replace the content of, a Google '
       + 'Doc, or change cells in a Google Sheet, that you picked and own and '
-      + 'that is not shared with anyone.',
+      + 'that is not shared with anyone. A shared '
+      + 'Google Doc gets suggestions only.',
     parent: 'google.drive',
     available: true,
   }),

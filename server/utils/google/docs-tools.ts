@@ -17,6 +17,7 @@ import {
   GOOGLE_DOCS_FIND_MAX_UNITS,
   GOOGLE_DOCS_REPLACE_MAX_UNITS,
   GOOGLE_DOCS_REPLACE_TOOL_NAME,
+  GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
   GOOGLE_DOCS_TEXT_MAX_UNITS,
   validateDocsEditChanges,
   validateDocsReplaceContent,
@@ -28,7 +29,10 @@ import {
   editGoogleDoc,
   replaceGoogleDocContent,
 } from '~~/server/utils/google/docs-edit'
-import type { GoogleDocsFailure } from '~~/server/utils/google/docs-edit'
+import type {
+  GoogleDocsFailure,
+  GoogleDocsSuggestAccess,
+} from '~~/server/utils/google/docs-edit'
 import type { GoogleDocsEditFailureCode } from '~~/server/utils/google/docs-edit-messages'
 import { readPickedEditTarget } from '~~/server/utils/google/edit-target'
 import type { GoogleEditTarget } from '~~/server/utils/google/edit-target'
@@ -58,7 +62,8 @@ const FILE_ID_INPUT_MAX = 200
 const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
   + 'Drive, in place, as suggestions the user accepts or rejects in Google '
   + 'Docs. Only Google Docs the user owns that are not shared with anyone '
-  + 'and not on a shared drive can be changed. First read the document with '
+  + 'and not on a shared drive can be changed; for any other Google Doc use '
+  + `${GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME}. First read the document with `
   + `${GOOGLE_DRIVE_READ_TOOL_NAME}, then send every change in one call (at `
   + `most ${GOOGLE_DOCS_EDIT_MAX_CHANGES}), in any order: never compute `
   + 'positions, Besidka finds each quoted text in the live document. Each '
@@ -73,8 +78,25 @@ const EDIT_DESCRIPTION = 'Change ONE Google Doc the user picked from Google '
   + 'the call unless they always allow it. When the changes cannot be expressed this way (a new '
   + 'structure, most of the document rewritten), use '
   + `${GOOGLE_DOCS_REPLACE_TOOL_NAME} instead, and only after telling the `
-  + 'user what a full replace loses. For any file that is not such a '
+  + 'user what a full replace loses. For any file that is not a '
   + `Google Doc, save a corrected copy with ${GOOGLE_DRIVE_SAVE_TOOL_NAME}. `
+  + GOOGLE_DOCS_EDIT_TRUST_NOTE
+
+const SUGGEST_SHARED_DESCRIPTION = 'Suggest changes in ONE Google Doc the '
+  + 'user picked from Google Drive that is shared with other people, owned by '
+  + 'someone else or on a shared drive. Works when the user may edit the Doc '
+  + 'or comment on it. The changes are only suggestions: the owner or an '
+  + 'editor accepts or rejects them in Google Docs. Everyone who can open '
+  + 'the Doc with comment or edit access sees them at once, and Google may '
+  + 'email the owner. So send only what the user asked to put into this Doc. '
+  + 'Never add anything from their mail, calendar, other files, memory or '
+  + 'other chats unless the user asked for exactly that in this Doc. The '
+  + 'user is asked before every call. First read the document with '
+  + `${GOOGLE_DRIVE_READ_TOOL_NAME}, then send every change in one call (at `
+  + `most ${GOOGLE_DOCS_EDIT_MAX_CHANGES}). The changes have the same form `
+  + `as in ${GOOGLE_DOCS_EDIT_TOOL_NAME}: each quotes text exactly as it is `
+  + 'now, once in the document, inside one paragraph, without Markdown '
+  + 'markers. '
   + GOOGLE_DOCS_EDIT_TRUST_NOTE
 
 const REPLACE_DESCRIPTION = 'Replace the WHOLE content of ONE Google Doc the '
@@ -170,6 +192,7 @@ const FAILURE_STATUS: Readonly<Record<GoogleDocsEditFailureCode, number>> = {
   not_google_doc: 400,
   not_own_unshared: 403,
   no_edit_access: 403,
+  no_suggest_access: 403,
   api_disabled: 403,
   api_disabled_own: 403,
   google_refused: 403,
@@ -298,15 +321,19 @@ function countChanges(value: unknown): number {
 }
 
 /**
- * The two in-place Google Docs tools of a send (BES-538, part 1): targeted
- * suggestions (`google__docs_edit`) and the full-replace fallback
- * (`google__docs_replace`). Both are writes. On Besidka's client they use
+ * The in-place Google Docs tools of a send (BES-538): targeted suggestions
+ * in the user's own unshared Doc (`google__docs_edit`), the full-replace
+ * fallback for the same Docs (`google__docs_replace`), and suggestions in a
+ * Doc other people can open (`google__docs_suggest_shared`, BES-554). All
+ * are writes. On Besidka's client they use
  * the `drive.file` grant of a picked file and ask every time. When the
  * user's own client holds Change files access they run there, and only then
- * can the user set them to Always allow (BES-651). The Drive id comes from
- * the user's picked `files` row, and a live Drive check before every write
- * refuses a Doc that is not the user's own, unshared and outside a shared
- * drive. Neither answer carries document text.
+ * can the user set the first two to Always allow (BES-651). The shared one
+ * asks every time on both clients, because other people see what it writes.
+ * The Drive id comes from the user's picked `files` row. A live Drive check
+ * before every write refuses, for the first two, a Doc that is not the
+ * user's own, unshared and outside a shared drive, and for the shared one a
+ * Doc the user can only view. No answer carries document text.
  */
 export async function buildGoogleDocsTools(
   input: GoogleDocsToolsInput,
@@ -320,6 +347,12 @@ export async function buildGoogleDocsTools(
       editInputSchema,
       'write',
     ),
+    suggestShared: await hashTool(
+      GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
+      SUGGEST_SHARED_DESCRIPTION,
+      editInputSchema,
+      'write',
+    ),
     replace: await hashTool(
       GOOGLE_DOCS_REPLACE_TOOL_NAME,
       REPLACE_DESCRIPTION,
@@ -328,8 +361,13 @@ export async function buildGoogleDocsTools(
     ),
   }
 
-  const editTool = withFollowUpTurn(tool({
-    description: EDIT_DESCRIPTION,
+  const buildSuggestTool = (options: {
+    toolName: string
+    description: string
+    access: GoogleDocsSuggestAccess
+    reviewNote: string
+  }) => withFollowUpTurn(tool({
+    description: options.description,
     inputSchema: editInputSchema,
     toModelOutput,
     execute: callInput => serialized(async () => {
@@ -348,7 +386,8 @@ export async function buildGoogleDocsTools(
         fileId: callInput.fileId,
         changes: changes.value,
         logger,
-        token: clients.tokenOf(GOOGLE_DOCS_EDIT_TOOL_NAME),
+        access: options.access,
+        token: clients.tokenOf(options.toolName),
         onWrite,
       })
 
@@ -356,6 +395,7 @@ export async function buildGoogleDocsTools(
         attributes: {
           googleDocsEdit: {
             changes: changes.value.length,
+            ...(options.access === 'shared' ? { shared: true } : {}),
             outcome: result.status === 'ok' ? 'ok' : result.code,
             ...(result.status === 'ok' && result.replanned
               ? { replanned: true }
@@ -377,11 +417,26 @@ export async function buildGoogleDocsTools(
         link: buildDriveFileLink(result.target.driveFileId),
         message: `Added ${result.suggestions} suggested change`
           + `${result.suggestions === 1 ? '' : 's'} to the Google Doc. `
-          + 'Nothing was overwritten: the user accepts or rejects each '
-          + 'suggestion in Google Docs.',
+          + options.reviewNote,
       } satisfies GoogleToolOutput
     }),
   })) as ToolSet[string]
+
+  const editTool = buildSuggestTool({
+    toolName: GOOGLE_DOCS_EDIT_TOOL_NAME,
+    description: EDIT_DESCRIPTION,
+    access: 'own',
+    reviewNote: 'Nothing was overwritten: the user accepts or rejects each '
+      + 'suggestion in Google Docs.',
+  })
+  const suggestSharedTool = buildSuggestTool({
+    toolName: GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
+    description: SUGGEST_SHARED_DESCRIPTION,
+    access: 'shared',
+    reviewNote: 'Nothing was overwritten: the owner or an editor accepts or '
+      + 'rejects each suggestion in Google Docs. Other people with comment '
+      + 'or edit access already see them.',
+  })
 
   const replaceTool = withFollowUpTurn(tool({
     description: REPLACE_DESCRIPTION,
@@ -437,13 +492,18 @@ export async function buildGoogleDocsTools(
     return fileId ? await readPickedEditTarget(db, userId, fileId) : null
   }
 
-  const editEntry = {
+  const buildSuggestEntry = (options: {
+    toolName: string
+    definitionHash: string
+    summary: string
+    nameSuffix: string
+  }) => ({
     ...buildGoogleApprovalEntry({
-      toolName: GOOGLE_DOCS_EDIT_TOOL_NAME,
+      toolName: options.toolName,
       kind: 'write',
-      definitionHash: hashes.edit,
-      summary: 'Suggest changes in a Google Doc',
-      googleClient: clients.clientOf(GOOGLE_DOCS_EDIT_TOOL_NAME),
+      definitionHash: options.definitionHash,
+      summary: options.summary,
+      googleClient: clients.clientOf(options.toolName),
       toolApprovalsActive: true,
     }),
     describe: async (callInput: unknown) => {
@@ -452,10 +512,23 @@ export async function buildGoogleDocsTools(
 
       return target
         ? `Suggest ${count} change${count === 1 ? '' : 's'} in `
-        + `${quoteText(sanitizeDriveFileName(target.name))} in Google Docs`
+        + `${quoteText(sanitizeDriveFileName(target.name))}`
+        + options.nameSuffix
         : null
     },
-  }
+  })
+  const editEntry = buildSuggestEntry({
+    toolName: GOOGLE_DOCS_EDIT_TOOL_NAME,
+    definitionHash: hashes.edit,
+    summary: 'Suggest changes in a Google Doc',
+    nameSuffix: ' in Google Docs',
+  })
+  const suggestSharedEntry = buildSuggestEntry({
+    toolName: GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
+    definitionHash: hashes.suggestShared,
+    summary: 'Suggest changes in a shared Google Doc',
+    nameSuffix: ', a shared Google Doc',
+  })
   const replaceEntry = {
     ...buildGoogleApprovalEntry({
       toolName: GOOGLE_DOCS_REPLACE_TOOL_NAME,
@@ -478,10 +551,12 @@ export async function buildGoogleDocsTools(
   return {
     tools: {
       [GOOGLE_DOCS_EDIT_TOOL_NAME]: editTool,
+      [GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME]: suggestSharedTool,
       [GOOGLE_DOCS_REPLACE_TOOL_NAME]: replaceTool,
     },
     entries: new Map([
       [GOOGLE_DOCS_EDIT_TOOL_NAME, editEntry],
+      [GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME, suggestSharedEntry],
       [GOOGLE_DOCS_REPLACE_TOOL_NAME, replaceEntry],
     ]),
   }

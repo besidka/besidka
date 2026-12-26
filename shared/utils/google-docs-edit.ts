@@ -2,6 +2,8 @@ import { findMarkdownDocumentRefusal } from '#shared/utils/google-drive-write'
 import { GOOGLE_TOOL_NAME_PREFIX } from '#shared/utils/google-tool-approvals'
 
 export const GOOGLE_DOCS_EDIT_TOOL_NAME = `${GOOGLE_TOOL_NAME_PREFIX}docs_edit`
+export const GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME
+  = `${GOOGLE_TOOL_NAME_PREFIX}docs_suggest_shared`
 export const GOOGLE_DOCS_REPLACE_TOOL_NAME
   = `${GOOGLE_TOOL_NAME_PREFIX}docs_replace`
 
@@ -96,6 +98,25 @@ export function hasUnsafeDocsCharacter(text: string): boolean {
   return UNSAFE_CHARACTER_PATTERN.test(text)
 }
 
+const HIDDEN_CHARACTER_PATTERN = new RegExp([
+  '[\\u00AD\\u061C\\u115F\\u1160\\u3164\\uFFA0]',
+  '\\u034F',
+  '\\u17B4',
+  '\\u17B5',
+  '[\\u180B-\\u180F]',
+  '[\\u{E0000}-\\u{E0FFF}]',
+].join('|'), 'u')
+
+/**
+ * Characters that show nothing on the approval card, such as Unicode tag
+ * characters. New text must not hold them, because they could carry text
+ * the user never saw into a document. A quoted text may hold them: it is
+ * already in the document.
+ */
+export function hasHiddenDocsCharacter(text: string): boolean {
+  return HIDDEN_CHARACTER_PATTERN.test(text)
+}
+
 export type GoogleDocsValidation<Value>
   = | { ok: true, value: Value }
     | { ok: false, message: string }
@@ -146,7 +167,10 @@ function validateNewText(
     return refuse(GOOGLE_DOCS_REFUSAL_TEXT.textTooLong)
   }
 
-  if (hasUnsafeDocsCharacter(normalized)) {
+  if (
+    hasUnsafeDocsCharacter(normalized)
+    || hasHiddenDocsCharacter(normalized)
+  ) {
     return refuse(GOOGLE_DOCS_REFUSAL_TEXT.unsafeText)
   }
 
@@ -293,6 +317,7 @@ export interface GoogleDocsEditApprovalView {
   kind: 'docs-edit'
   fileName: string | null
   changes: GoogleDocsEditApprovalChangeView[]
+  isShared: boolean
 }
 
 export interface GoogleDocsReplaceApprovalView {
@@ -334,6 +359,7 @@ export function describeDocsChangeForCard(
 export function readDocsEditApprovalView(
   input: unknown,
   fileName: string | null,
+  isShared = false,
 ): GoogleDocsEditApprovalView | null {
   if (typeof input !== 'object' || input === null) {
     return null
@@ -351,6 +377,7 @@ export function readDocsEditApprovalView(
     kind: 'docs-edit',
     fileName,
     changes: changes.value.map(describeDocsChangeForCard),
+    isShared,
   }
 }
 
@@ -383,7 +410,7 @@ export type GoogleDocsApprovalView
     | GoogleDocsReplaceApprovalView
 
 /**
- * The card view of either in-place Docs tool, by tool name, or null for
+ * The card view of an in-place Docs tool, by tool name, or null for
  * any other tool or an input that would be refused.
  */
 export function readDocsApprovalView(
@@ -394,6 +421,10 @@ export function readDocsApprovalView(
 
   if (name === GOOGLE_DOCS_EDIT_TOOL_NAME) {
     return readDocsEditApprovalView(input, null)
+  }
+
+  if (name === GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME) {
+    return readDocsEditApprovalView(input, null, true)
   }
 
   if (name === GOOGLE_DOCS_REPLACE_TOOL_NAME) {

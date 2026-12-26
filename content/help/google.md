@@ -19,6 +19,7 @@ Besidka's own Google connection lets you pick Drive files to attach. Your own Go
 
 - Nothing is read until you connect. Besidka never sends email or invites anyone.
 - The model can change a Google Doc or Google Sheet you picked. You must own the file, and it must not be shared with anyone.
+- In a Google Doc that is shared or belongs to someone else, the model can only add suggestions. You need permission to comment or edit. Other people see the suggestions with your name, so Besidka asks you every time.
 - Changes to a Doc arrive as suggestions that you accept or reject in Google Docs. Replacing the whole Doc is a separate step with its own warning. Cells of a Sheet change at once. The earlier version stays in the file's version history.
 - Each Google tool asks first. **Always allow** exists only for tools on your own client.
 - Your own client needs a verified email.

@@ -5436,6 +5436,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/unit/server/utils/google/docs-edit-plan.spec.ts',
         'tests/unit/server/utils/google/docs-edit.spec.ts',
+        'tests/unit/server/utils/google/docs-tools.spec.ts',
         'tests/unit/utils/google-docs-edit.spec.ts',
         'tests/unit/components/Chat/Reasoning/DocsChange.spec.ts',
         'tests/unit/components/Chat/Reasoning/SheetsChange.spec.ts',

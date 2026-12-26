@@ -88,7 +88,7 @@ function seedPermissions(
       name: tool.name,
       service: tool.service,
       mode: modes[tool.name] ?? 'ask',
-      alwaysAllowable: client === 'byo',
+      alwaysAllowable: client === 'byo' && !tool.asksOnEveryClient,
       client,
     }
   })
@@ -393,6 +393,7 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
           'google__drive_read_file',
           'google__drive_save_file',
           'google__docs_edit',
+          'google__docs_suggest_shared',
           'google__docs_replace',
           'google__sheets_edit',
         ])
@@ -485,10 +486,19 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
       const wrapper = await mountPanel('google-drive')
 
+      const shared = 'google__docs_suggest_shared'
+
       for (const name of GOOGLE_PICKED_DRIVE_TOOL_NAMES) {
         expect(option(wrapper, name, 'allow').attributes('aria-disabled'))
-          .toBe('false')
+          .toBe(name === shared ? 'true' : 'false')
       }
+
+      expect(hintOf(wrapper, shared, 'allow')).toBe(
+        'Always allow is not available: other people see what it writes',
+      )
+      expect(wrapper.text()).not.toContain('Tools that use Besidka\'s own')
+      expect(wrapper.find('[data-testid="google-detail-always-allow-note"]')
+        .exists()).toBe(false)
 
       expect(wrapper.get(
         '[data-testid="tool-permissions-group-warning-write"]',

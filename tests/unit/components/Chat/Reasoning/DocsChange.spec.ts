@@ -34,6 +34,21 @@ describe('Chat/Reasoning/DocsChange', () => {
     expect(items[1]!.text()).toContain('Add a paragraph after')
     expect(items[2]!.find(testId('after')).exists()).toBe(false)
     expect(wrapper.get(testId('note')).text()).toContain('suggestions')
+    expect(wrapper.find(testId('shared')).exists()).toBe(false)
+  })
+
+  it('says that other people see suggestions in a shared Doc', async () => {
+    const view = readDocsEditApprovalView({
+      fileId: 'f_1',
+      changes: [{ type: 'replace', find: 'old', replaceWith: 'new' }],
+    }, null, true)
+
+    const wrapper = await mountSuspended(DocsChange, { props: { view: view! } })
+    const shared = wrapper.get(testId('shared')).text()
+
+    expect(shared).toContain('Other people will see these suggestions')
+    expect(shared).toContain('Google may email the owner')
+    expect(wrapper.find(testId('note')).exists()).toBe(false)
   })
 
   it('shows the full new content and every loss of a replace', async () => {
