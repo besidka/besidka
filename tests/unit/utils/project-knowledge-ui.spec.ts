@@ -496,10 +496,88 @@ describe('project-knowledge-ui', () => {
       ], createModel({ contextWindow: 128_000 }))
 
       expect(copy.warning).toBe(
-        '1 item you always include does not fit Test Model, so it searches '
-        + 'it instead.',
+        'README.md does not fit Test Model, so the model searches it instead.',
       )
       expect(copy.costLine).toBeNull()
+    })
+
+    function createImage(id: string, overrides: Partial<KnowledgeItem> = {}) {
+      return createItem({
+        id,
+        title: `${id}.png`,
+        fileId: id,
+        mediaType: 'image/png',
+        extractStatus: 'no-text',
+        latinChars: 0,
+        ...overrides,
+      })
+    }
+
+    it('names an included image and scan that the model does not get', () => {
+      const scan = createItem({
+        id: 'scan',
+        title: 'scan.pdf',
+        fileId: 'scan',
+        mediaType: 'application/pdf',
+        extractStatus: 'no-text',
+        latinChars: 0,
+        pageCount: 3,
+        sendAsNativePdf: true,
+        pinned: true,
+      })
+      const copy = copyFor([
+        createItem(),
+        scan,
+        createImage('sign', { pinned: true }),
+        createImage('free'),
+      ], createModel({ acceptsImages: false, acceptsPdf: false }), 'search')
+
+      expect(copy.warning).toBe(
+        'scan.pdf, sign.png are not sent: Test Model can\'t get these files '
+        + 'here.',
+      )
+    })
+
+    it('does not warn when the model gets the image', () => {
+      const copy = copyFor(
+        [createImage('sign', { pinned: true })],
+        createModel({ acceptsImages: true }),
+        'search',
+      )
+
+      expect(copy.warning).toBeNull()
+    })
+
+    it('names the images above the limit of one message', () => {
+      const images = Array.from(
+        { length: KNOWLEDGE_LIMITS.maxFullInjectImages + 5 },
+        (_unused, index) => createImage(`p${index}`, { pinned: true }),
+      )
+      const copy = copyFor(
+        images,
+        createModel({ acceptsImages: true }),
+        'search',
+      )
+
+      expect(copy.warning).toBe(
+        'p10.png, p11.png, p12.png and 2 more are not sent: at most 10 images '
+        + 'go along with one message.',
+      )
+    })
+
+    it('says in full mode which files stay out', () => {
+      const copy = copyFor(
+        [createItem(), createImage('sign')],
+        createModel({ acceptsImages: false }),
+        'full',
+      )
+
+      expect(copy.summary).toBe(
+        'Always include is on: all other files are sent with every message',
+      )
+      expect(copy.warning).toBe(
+        'sign.png is not sent: Test Model can\'t get this file here.',
+      )
     })
 
     it('warns when the included items are above the budget', () => {

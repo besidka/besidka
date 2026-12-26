@@ -9,6 +9,22 @@ import {
   filterPublicParts,
 } from '~~/server/utils/chats/share-public-parts'
 
+describe('the project knowledge notice', () => {
+  const parts = [
+    {
+      type: 'data-knowledge-notice',
+      data: { modelName: 'Test', notice: 'media-omitted' },
+    },
+    { type: 'text', text: 'Answer' },
+  ] as unknown as UIMessage['parts']
+
+  it('stays out of a shared chat and of a branch', () => {
+    expect(filterPublicParts([{ role: 'assistant', parts }]))
+      .toEqual([{ role: 'assistant', parts: [parts[1]] }])
+    expect(stripToolPartsFromBranchedMessage(parts)).toEqual([parts[1]])
+  })
+})
+
 describe('filterPublicParts', () => {
   it('leaves the messages of a built-in command out whole', () => {
     const messages = [

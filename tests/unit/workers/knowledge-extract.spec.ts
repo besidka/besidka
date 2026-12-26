@@ -420,6 +420,22 @@ describe('extractKnowledgeBytes pptx', () => {
     })
   })
 
+  it('says that the slides above the limit were left out', async () => {
+    const slide = { xml: slideXml(shapeXml([runParagraphXml('Slide text')])) }
+    const result = await extractKnowledgeBytes({
+      name: 'long.pptx',
+      bytes: toArrayBuffer(pptxPackage(
+        Array.from({ length: 520 }, () => slide),
+      )),
+    })
+
+    expect(result.extractStatus).toBe('ready')
+    expect(result.text).toContain('## Slide 500')
+    expect(result.text).not.toContain('## Slide 501')
+    expect(result.text?.endsWith('(output truncated at the size limit)'))
+      .toBe(true)
+  })
+
   it('reports a deck with only pictures as no-text', async () => {
     const result = await extractKnowledgeBytes({
       name: 'pictures.pptx',

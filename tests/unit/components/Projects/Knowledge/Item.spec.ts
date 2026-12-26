@@ -178,7 +178,7 @@ describe('Projects/Knowledge/Item', () => {
   })
 
   it('removes after the countdown, and a second press cancels', async () => {
-    const item = createKnowledgeItem()
+    const item = createKnowledgeItem({ fileId: 'file-1' })
     const wrapper = await mountItem(item)
     const button = wrapper.get('[data-testid="knowledge-item-remove"]')
 
@@ -201,14 +201,36 @@ describe('Projects/Knowledge/Item', () => {
     expect(wrapper.emitted('remove')).toEqual([[item]])
   })
 
-  it('says Delete for a note, which cannot come back', async () => {
-    const wrapper = await mountItem(createKnowledgeItem({
-      kind: 'note',
-      title: 'Rules',
-    }))
+  it.each([
+    { kind: 'note' as const, title: 'Rules' },
+    { kind: 'file' as const, title: 'deck.pptx' },
+  ])('says Delete for a $kind without a copy in the library', async (item) => {
+    const wrapper = await mountItem(createKnowledgeItem(item))
+    const button = wrapper.get('[data-testid="knowledge-item-remove"]')
 
-    expect(wrapper.get('[data-testid="knowledge-item-remove"]')
-      .attributes('aria-label')).toBe('Delete Rules')
+    expect(button.attributes('aria-label')).toBe(`Delete ${item.title}`)
+
+    vi.useFakeTimers()
+    await button.trigger('click')
+
+    expect(button.attributes('aria-label'))
+      .toBe(`Deleting ${item.title} in 5. Press again to cancel.`)
+  })
+
+  it('says when an always included item is not sent now', async () => {
+    const wrapper = await mountSuspended(Item, {
+      props: {
+        item: createKnowledgeItem({ pinned: true }),
+        tokens: 10,
+        unsentReason: 'Too large for this model.',
+      },
+    })
+    const badge = wrapper.get('[data-testid="knowledge-item-unsent"]')
+
+    expect(badge.text()).toBe('included, not sent now')
+    expect(badge.attributes('data-tooltip')).toBe('Too large for this model.')
+    expect(wrapper.find('[data-testid="knowledge-item-included"]').exists())
+      .toBe(false)
   })
 
   it('offers to always include the item', async () => {
@@ -258,7 +280,7 @@ describe('Projects/Knowledge/Item', () => {
   })
 
   it('labels the icon buttons with the item name', async () => {
-    const wrapper = await mountItem()
+    const wrapper = await mountItem(createKnowledgeItem({ fileId: 'file-1' }))
 
     expect(wrapper.get('[data-testid="knowledge-item-edit"]')
       .attributes('aria-label')).toBe('Edit README.md')

@@ -45,7 +45,15 @@
         {{ typeLabel }}
       </span>
       <span
-        v-if="isAlwaysIncluded"
+        v-if="isAlwaysIncluded && unsentReason"
+        v-tooltip="unsentReason"
+        class="badge badge-soft badge-warning badge-sm"
+        data-testid="knowledge-item-unsent"
+      >
+        included, not sent now
+      </span>
+      <span
+        v-else-if="isAlwaysIncluded"
         class="badge badge-soft badge-accent badge-sm"
         data-testid="knowledge-item-included"
       >
@@ -186,6 +194,8 @@ const props = defineProps<{
   tokens: number | null
   isRemoving?: boolean
   isPinning?: boolean
+  /** Why the selected model does not get this always included item. */
+  unsentReason?: string
 }>()
 
 const emit = defineEmits<{
@@ -205,7 +215,7 @@ const name = computed<string>(() => {
 })
 
 const removeVerb = computed<string>(() => {
-  return props.item.kind === 'note' ? 'Delete' : 'Remove'
+  return isKnowledgeItemOnlyCopy(props.item) ? 'Delete' : 'Remove'
 })
 
 const isIncludeVisible = computed<boolean>(() => {
@@ -227,7 +237,7 @@ const {
   onEscape,
 } = useCountdownConfirm({
   actionText: () => {
-    return props.item.kind === 'note'
+    return isKnowledgeItemOnlyCopy(props.item)
       ? `Deleting ${name.value}`
       : `Removing ${name.value} from this project`
   },

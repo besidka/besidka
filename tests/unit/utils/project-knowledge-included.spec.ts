@@ -48,6 +48,7 @@ describe('planAlwaysIncluded', () => {
       mediaIds: ['c'],
       textIds: ['a'],
       omittedIds: ['b'],
+      unsupportedIds: [],
       tokens: 100,
     })
   })
@@ -59,13 +60,20 @@ describe('planAlwaysIncluded', () => {
       mediaIds: [],
       textIds: ['pdf'],
       omittedIds: [],
+      unsupportedIds: [],
       tokens: 90,
     })
   })
 
-  it('ignores an item the model cannot get in any form', () => {
+  it('reports an item the model cannot get in any form', () => {
     expect(planAlwaysIncluded([
       { id: 'image', mediaTokens: null, textTokens: null },
-    ], 100).omittedIds).toEqual([])
+    ], 100)).toEqual({
+      mediaIds: [],
+      textIds: [],
+      omittedIds: [],
+      unsupportedIds: ['image'],
+      tokens: 0,
+    })
   })
 })

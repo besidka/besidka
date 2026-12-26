@@ -19,6 +19,7 @@ import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
 import { REPLY_STOPPED_PART_TYPE } from '#shared/utils/chat-reply-stopped'
 import { GOOGLE_TOOLS_WITHHELD_PART_TYPE } from '#shared/utils/google-tools-withheld'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
+import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import {
   SKILL_ACTIVATION_PART_TYPE,
   SKILL_INVOCATION_PART_TYPE,
@@ -53,6 +54,7 @@ function isPublicPart(part: UIMessage['parts'][number]): boolean {
     && part.type !== REPLY_STOPPED_PART_TYPE
     && part.type !== GOOGLE_TOOLS_WITHHELD_PART_TYPE
     && part.type !== OMITTED_CONTEXT_FILES_PART_TYPE
+    && part.type !== KNOWLEDGE_NOTICE_PART_TYPE
 }
 
 /** A shared report shows no tokens, searches or spend of its run. */

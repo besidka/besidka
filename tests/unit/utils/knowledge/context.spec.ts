@@ -1443,6 +1443,76 @@ describe('resolveProjectKnowledgeContext', () => {
       expect(context.notice).toBe('unavailable')
     })
 
+    it('says that an included image and scan do not reach the model',
+      async () => {
+        const image = pinnedItem('img', 0, {
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          storageKey: 'users/1/img.png',
+        })
+        const scan = { ...pinnedPdf(2), extractStatus: 'no-text' as const }
+        const model = { ...BASE_MODEL, inputModalities: ['text'] }
+
+        for (const item of [image, scan]) {
+          const { data } = makeData({
+            items: [item],
+            pack: makePack([]),
+            mode: 'search',
+          })
+          const context = await resolveProjectKnowledgeContext(
+            makeInput(data, { model }),
+          )
+
+          expect(context.mediaParts).toEqual([])
+          expect(context.notice).toBe('media-omitted')
+        }
+      })
+
+    it('says nothing about a free image in a searched project', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('img', 0, {
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          storageKey: 'users/1/img.png',
+          pinned: false,
+        })],
+        pack: makePack([]),
+        mode: 'search',
+      })
+      const context = await resolveProjectKnowledgeContext(makeInput(data, {
+        model: { ...BASE_MODEL, inputModalities: ['text'] },
+      }))
+
+      expect(context.notice).toBeNull()
+    })
+
+    it('says nothing when the text goes along instead of the pages',
+      async () => {
+        const { data } = makeData({
+          items: [pinnedPdf(2)],
+          pack: makePack([{ itemId: 'pdf', chunks: ['pdf text'] }]),
+          mode: 'search',
+        })
+        const context = await resolveProjectKnowledgeContext(makeInput(data, {
+          model: { ...BASE_MODEL, inputModalities: ['text'] },
+        }))
+
+        expect(context.systemBlock).toContain('pdf text')
+        expect(context.notice).toBeNull()
+      })
+
+    it('says so when the pack misses one of the included items', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('rules', 200), pinnedItem('new', 200)],
+        pack: makePack([{ itemId: 'rules', chunks: ['be kind'] }]),
+        mode: 'search',
+      })
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.includedItemIds).toEqual(['rules'])
+      expect(context.notice).toBe('unavailable')
+    })
+
     it('attaches included images before the others in full mode', async () => {
       const items = Array.from({ length: 12 }, (_unused, index) => {
         return makeItem({

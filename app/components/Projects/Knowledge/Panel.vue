@@ -267,6 +267,7 @@
         :syncing-folder-id="syncingFolderId"
         :removing-id="removingId"
         :pinning-id="pinningId"
+        :unsent-reasons="unsentReasons"
         @edit="openItem"
         @remove="removeItem"
         @toggle-include="toggleAlwaysInclude"
@@ -371,6 +372,7 @@ import type {
 } from '~/types/project-knowledge.d'
 import type { KnowledgeDirectoryEntries } from '~/utils/knowledge-folder'
 import type { KnowledgePlanEntry } from '~/utils/knowledge-upload-plan'
+import type { KnowledgeMeterState } from '~/utils/project-knowledge-ui'
 
 interface PendingFolderSync {
   folderId: string
@@ -485,19 +487,32 @@ const selectedFileTokens = computed<number | null>(() => {
   return estimateKnowledgeItemTokens(selectedFile.value, modelContext.value)
 })
 
-const cacheTokens = computed<number | undefined>(() => {
+const meterState = computed<KnowledgeMeterState | null>(() => {
   if (!isMounted.value) {
-    return undefined
+    return null
   }
 
-  const state = computeKnowledgeMeter({
+  return computeKnowledgeMeter({
     totals: knowledge.totals.value,
     items: knowledge.items.value,
     mode: knowledge.mode.value,
     model: modelContext.value,
   })
+})
 
-  return state.sentTokens > 0 ? state.sentTokens : undefined
+const cacheTokens = computed<number | undefined>(() => {
+  return meterState.value?.sentTokens || undefined
+})
+
+const unsentReasons = computed<Record<string, string>>(() => {
+  const unsentItems = meterState.value?.unsentItems ?? []
+
+  return Object.fromEntries(unsentItems.map((item) => {
+    return [
+      item.id,
+      describeKnowledgeUnsentReason(item.reason, modelContext.value.name),
+    ]
+  }))
 })
 
 const preparingRows = computed<KnowledgePreparingRow[]>(() => {
@@ -916,11 +931,12 @@ async function removeItem(item: KnowledgeItem) {
 
   removingId.value = null
 
-  const isNote = item.kind === 'note'
+  const isOnlyCopy = isKnowledgeItemOnlyCopy(item)
+  const itemNoun = item.kind === 'note' ? 'note' : 'file'
 
   if (!outcome.ok) {
     reportFailure(
-      isNote ? 'Failed to delete the note' : 'Failed to remove the file',
+      `Failed to ${isOnlyCopy ? 'delete' : 'remove'} the ${itemNoun}`,
       outcome.parsed,
     )
 
@@ -937,8 +953,10 @@ async function removeItem(item: KnowledgeItem) {
   }
 
   useInfoMessage(
-    isNote ? 'Deleted' : 'Removed',
-    isNote ? 'Note deleted.' : 'File removed from this project.',
+    isOnlyCopy ? 'Deleted' : 'Removed',
+    isOnlyCopy
+      ? `${itemNoun === 'note' ? 'Note' : 'File'} deleted.`
+      : 'File removed from this project.',
   )
   refreshStorage()
 }
@@ -963,6 +981,14 @@ async function toggleAlwaysInclude(item: KnowledgeItem) {
       'No longer always included',
       'It follows the setting of the project again.',
     )
+
+    return
+  }
+
+  const unsentReason = unsentReasons.value[item.id]
+
+  if (unsentReason) {
+    useInfoMessage('Always included, but not sent now', unsentReason)
 
     return
   }
@@ -1010,14 +1036,23 @@ async function settleReplacement(phase: KnowledgeUploadPhase) {
   if (isReplacementCreated) {
     replacingItemId.value = null
 
-    if (!knowledge.items.value.some(item => item.id === previousItemId)) {
+    const previousItem = knowledge.items.value.find((item) => {
+      return item.id === previousItemId
+    })
+
+    if (!previousItem) {
       return
     }
 
     const outcome = await knowledge.removeItem(previousItemId)
 
     if (!outcome.ok) {
-      reportFailure('Failed to remove the previous file', outcome.parsed)
+      reportFailure(
+        `Failed to ${
+          isKnowledgeItemOnlyCopy(previousItem) ? 'delete' : 'remove'
+        } the previous file`,
+        outcome.parsed,
+      )
     }
 
     return

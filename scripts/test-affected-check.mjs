@@ -6235,7 +6235,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
+        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|KnowledgeNotice|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
       tests: ['tests/e2e/chat/bubble-spacing.spec.ts'],
     },
     {
@@ -6249,6 +6249,15 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(app\/components\/Chat\/KnowledgeNotice\.vue|shared\/utils\/knowledge-notice\.ts)$/,
+      tests: [
+        'tests/unit/components/Chat/KnowledgeNotice.spec.ts',
+        'tests/unit/server/utils/chats/share-public-parts.spec.ts',
+        'tests/integration/api/chats-project-knowledge.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/components\/Chat\/OmittedContextFiles\.vue$/,
       tests: ['tests/unit/components/Chat/OmittedContextFiles.spec.ts'],
     },
@@ -6256,6 +6265,7 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^shared\/(utils\/model-context-omissions\.ts|types\/model-context\.d\.ts)$/,
       tests: [
+        'tests/unit/components/Chat/KnowledgeNotice.spec.ts',
         'tests/unit/utils/model-context-omissions.spec.ts',
         'tests/unit/components/Chat/OmittedContextFiles.spec.ts',
         'tests/integration/server/assistant-files.spec.ts',

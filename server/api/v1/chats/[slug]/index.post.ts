@@ -681,6 +681,7 @@ import {
 } from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
+import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import {
   SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
   mergeContinuationResults,
@@ -4055,7 +4056,7 @@ export default defineEventHandler(async (event) => {
 
         if (!isResume && knowledgeContext?.notice) {
           writer.write({
-            type: 'data-knowledge-notice',
+            type: KNOWLEDGE_NOTICE_PART_TYPE,
             data: {
               modelName: model?.name ?? modelId,
               notice: knowledgeContext.notice,
@@ -6303,6 +6304,7 @@ function countCarriedFileParts(modelContextMessages: UIMessage[]): number {
 }
 
 const FILE_BYTES_PER_ESTIMATED_TOKEN = 4
+const MAX_BINARY_FILE_TOKENS = KNOWLEDGE_LIMITS.nativePdfPageTokens * 10
 const BASE64_BYTES_PER_CHARACTER = 3 / 4
 
 interface StoredKnowledgeMessage {
@@ -6345,6 +6347,12 @@ function readFilePartBytes(
   return storageKey ? fileSizesByStorageKey.get(storageKey) ?? 0 : 0
 }
 
+/**
+ * The bytes of a PDF or an Office file say little about its tokens: a scan of
+ * a few pages can have 10 MB. Such a file counts at most as a ten page PDF,
+ * so one large file never cuts a chat or pushes the always included project
+ * items out of a message by itself.
+ */
 function estimatePartTokens(
   part: UIMessage['parts'][number],
   family: KnowledgeTokenFamily,
@@ -6362,10 +6370,14 @@ function estimatePartTokens(
     return KNOWLEDGE_LIMITS.imageTokens
   }
 
-  return Math.ceil(
+  const tokens = Math.ceil(
     readFilePartBytes(part.url, fileSizesByStorageKey)
     / FILE_BYTES_PER_ESTIMATED_TOKEN,
   )
+
+  return part.mediaType.startsWith('text/')
+    ? tokens
+    : Math.min(tokens, MAX_BINARY_FILE_TOKENS)
 }
 
 function estimateNewMessageTokens(
@@ -6633,18 +6645,16 @@ async function prepareKnowledgeExcerpts(
 
     const { hits } = await searchKnowledgeWithRerank({
       searcher,
-      search: { query: userText, strict: true },
+      search: {
+        query: userText,
+        strict: true,
+        excludeItemIds: context.includedItemIds,
+      },
       keepAtLeast: KNOWLEDGE_LIMITS.preRetrievalMaxChunks,
       resolveRerankModel,
       logger,
     })
-    const excerpts = buildKnowledgeExcerpts({
-      searcher,
-      userText,
-      hits: hits.filter((hit) => {
-        return !context.includedItemIds.includes(hit.itemId)
-      }),
-    })
+    const excerpts = buildKnowledgeExcerpts({ searcher, userText, hits })
 
     logger.set({
       attributes: { knowledge: { preRetrieval: excerpts !== null } },
@@ -6660,24 +6670,13 @@ async function prepareKnowledgeExcerpts(
   }
 }
 
-/**
- * The bytes of a PDF or an Office file say little about its tokens: a scan of
- * a few pages can have 10 MB. Such a file counts at most as a ten page PDF
- * here, so a chat is never cut only because of one large file.
- */
 function estimateTurnTokens(
   messages: UIMessage[],
   family: KnowledgeTokenFamily,
   fileSizesByStorageKey: ReadonlyMap<string, number>,
 ): number {
   return messages.flatMap(message => message.parts).reduce((total, part) => {
-    const tokens = estimatePartTokens(part, family, fileSizesByStorageKey)
-    const isBinary = part.type === 'file'
-      && !part.mediaType.startsWith('text/')
-
-    return total + (isBinary
-      ? Math.min(tokens, KNOWLEDGE_LIMITS.nativePdfPageTokens * 10)
-      : tokens)
+    return total + estimatePartTokens(part, family, fileSizesByStorageKey)
   }, 0)
 }
 
