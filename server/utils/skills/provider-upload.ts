@@ -36,6 +36,7 @@ export const PROVIDER_SKILL_DELETE_MAX_ROUNDS = 5
 const SAFE_ID_PATTERN = /^(?!\.+$)[A-Za-z0-9_.-]{1,200}$/
 const ERROR_TYPE_PATTERN = /^[a-z_]{1,64}$/
 const NOT_FOUND_STATUS = 404
+const NOT_FOUND_ERROR_TYPE = 'not_found_error'
 const SKILL_MD_PATH = 'SKILL.md'
 const textDecoder = new TextDecoder()
 const textEncoder = new TextEncoder()
@@ -398,6 +399,52 @@ export async function deleteProviderSkill(input: {
   }
 }
 
+export type ProviderSkillPresence = 'present' | 'missing' | 'unknown'
+
+/**
+ * Whether this key can see one skill at Anthropic. `missing` only when
+ * Anthropic itself says that the skill does not exist for the key (another
+ * workspace, or deleted in the Console); a network failure, a timeout or any
+ * other answer is `unknown`. Never throws.
+ */
+export async function readProviderSkillPresence(input: {
+  providerSkillId: string
+  apiKey: string
+  logger: LoggerLike
+  fetcher?: typeof fetch
+}): Promise<ProviderSkillPresence> {
+  if (!SAFE_ID_PATTERN.test(input.providerSkillId)) {
+    return 'missing'
+  }
+
+  try {
+    const response = await requestProvider({
+      url: `${ANTHROPIC_SKILLS_URL}/${encodeURIComponent(input.providerSkillId)}`,
+      method: 'GET',
+      apiKey: input.apiKey,
+      fetcher: input.fetcher ?? fetch,
+    })
+
+    if (response.status === NOT_FOUND_STATUS) {
+      const errorType = await readProviderErrorType(response)
+
+      return errorType === NOT_FOUND_ERROR_TYPE ? 'missing' : 'unknown'
+    }
+
+    await response.body?.cancel()
+
+    return response.ok ? 'present' : 'unknown'
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        skills: { providerPresence: exceptionSummary(exception) },
+      },
+    })
+
+    return 'unknown'
+  }
+}
+
 async function markProviderCopyDeleted(
   db: DbClient,
   userId: number,
@@ -566,6 +613,92 @@ export async function listLiveProviderCopies(
   })
 }
 
+/**
+ * Runs before a new Anthropic key replaces the saved one. A copy that the new
+ * key can see is in the same workspace and stays. Any other copy is deleted
+ * with the old key, because no later request could reach it. Returns the
+ * copies that could not be deleted, so the user can be told to delete them.
+ */
+export async function releaseProviderCopiesForNewKey(input: {
+  db: DbClient
+  userId: number
+  newApiKey: string
+  logger: LoggerLike
+  fetcher?: typeof fetch
+}): Promise<LiveProviderCopy[]> {
+  const { db, userId, logger, fetcher } = input
+  const copies = await listLiveProviderCopies(db, userId)
+
+  if (copies.length === 0) {
+    return []
+  }
+
+  const oldApiKey = await loadAnthropicApiKeyOrNull(db, userId, logger)
+
+  if (oldApiKey === input.newApiKey) {
+    return []
+  }
+
+  const leftCopies: LiveProviderCopy[] = []
+
+  for (const copy of copies) {
+    const [skill] = await db.select({
+      id: schema.skills.id,
+      providerSkillId: schema.skills.providerSkillId,
+      providerSkillVersion: schema.skills.providerSkillVersion,
+      providerUploadedName: schema.skills.providerUploadedName,
+      providerDeletedAt: schema.skills.providerDeletedAt,
+    })
+      .from(schema.skills)
+      .where(and(
+        eq(schema.skills.id, copy.skillId),
+        eq(schema.skills.userId, userId),
+      ))
+      .limit(1)
+
+    if (!skill?.providerSkillId) {
+      continue
+    }
+
+    const presence = await readProviderSkillPresence({
+      providerSkillId: skill.providerSkillId,
+      apiKey: input.newApiKey,
+      logger,
+      fetcher,
+    })
+
+    if (presence === 'present') {
+      continue
+    }
+
+    const outcome = await removeProviderCopy({
+      db,
+      userId,
+      skill,
+      apiKey: oldApiKey,
+      logger,
+      fetcher,
+    })
+
+    if (outcome === 'failed') {
+      leftCopies.push(copy)
+    }
+  }
+
+  logger.set({
+    attributes: {
+      skills: {
+        providerKeyChange: {
+          copies: copies.length,
+          left: leftCopies.length,
+        },
+      },
+    },
+  })
+
+  return leftCopies
+}
+
 async function buildUploadFiles(input: {
   db: DbClient
   bucket: SkillReadBucket
@@ -681,8 +814,11 @@ async function readConcurrentCopy(input: {
 /**
  * Makes sure the Anthropic copy of one skill matches its `current_version`
  * and returns the pinned reference. A copy made from the same version is
- * reused with no request. A stale copy is deleted first and a new one is
- * uploaded (the SDK only creates skills, so a new version is a new skill).
+ * reused after one request that asks whether the key still sees it: a copy
+ * made with another key, or deleted in the Console, is forgotten and uploaded
+ * again. When that request fails for any other reason the copy is used as it
+ * is. A stale copy is deleted first and a new one is uploaded (the SDK only
+ * creates skills, so a new version is a new skill).
  * The returned version is the one Anthropic assigned; a response without it
  * fails closed, because an omitted version would mean "latest". The id, the
  * encoded version and the uploaded name are written to D1 only after the
@@ -716,11 +852,23 @@ export async function ensureProviderSkill(input: {
     providerUploadedName: skill.providerUploadedName,
     providerDeletedAt: skill.providerDeletedAt,
   }
+  let isCopyMissing = false
 
   if (isProviderCopyCurrent(copy, skill.currentVersion)) {
     const pinned = parseProviderSkillVersion(skill.providerSkillVersion)
 
     if (skill.providerSkillId && pinned) {
+      const presence = await readProviderSkillPresence({
+        providerSkillId: skill.providerSkillId,
+        apiKey: input.apiKey,
+        logger: input.logger,
+        fetcher: input.fetcher,
+      })
+
+      isCopyMissing = presence === 'missing'
+    }
+
+    if (skill.providerSkillId && pinned && !isCopyMissing) {
       return {
         skillId: skill.id,
         name: skill.providerUploadedName ?? naming.providerName,
@@ -730,7 +878,9 @@ export async function ensureProviderSkill(input: {
     }
   }
 
-  if (isProviderCopyLive(copy)) {
+  if (isCopyMissing) {
+    await markProviderCopyDeleted(db, input.userId, skill.id)
+  } else if (isProviderCopyLive(copy)) {
     const outcome = await removeProviderCopy({
       db,
       userId: input.userId,

@@ -46,6 +46,7 @@
     <LazyCookiesRememberPrompt />
     <LazyLegalConsentModal v-if="isConsentModalOpen" />
     <LazyLegalTransferConsentModal v-if="transferRequest" />
+    <LazyAdminStepUpModal v-if="isAdminStepUpOpen" />
   </ClientOnly>
 </template>
 
@@ -78,6 +79,7 @@ const route = useRoute()
 const hasSidebar = useHasSidebar()
 const { isConsentModalOpen, transferRequest } = useLegalConsent()
 const { isOpen: isFeedbackModalOpen } = useFeedbackModal()
+const isAdminStepUpOpen = useAdminStepUpOpen()
 
 useKeyboardInsetRoot()
 

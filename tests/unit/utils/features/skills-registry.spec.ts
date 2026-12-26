@@ -30,8 +30,8 @@ describe('skills feature flags', () => {
   it('bills skills.scripts to the foreground and requires an opt-in', () => {
     expect(FEATURE_REGISTRY['skills.scripts']).toEqual(
       expect.objectContaining({
-        stage: 'internal',
-        default: false,
+        stage: 'ga',
+        default: true,
         spend: 'foreground',
         optIn: 'required',
       }),

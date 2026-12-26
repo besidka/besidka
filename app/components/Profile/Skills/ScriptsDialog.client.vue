@@ -55,7 +55,7 @@
         <div class="modal-action shrink-0">
           <button
             type="button"
-            class="btn btn-ghost btn-sm"
+            class="btn btn-ghost btn-sm hitslop"
             autofocus
             data-testid="skill-scripts-dialog-cancel"
             @click="decline"
@@ -64,7 +64,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary btn-sm hitslop"
             data-testid="skill-scripts-dialog-confirm"
             @click="confirm"
           >

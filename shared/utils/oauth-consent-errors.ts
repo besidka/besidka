@@ -14,6 +14,11 @@ export const OAUTH_CONSENT_ERRORS = {
     description: 'Choose at least one thing to share to approve, or deny the '
       + 'request.',
   },
+  code_required: {
+    title: 'Managing feature access needs a code',
+    description: 'Approve again and enter the code from your authenticator '
+      + 'app, or clear the "Manage feature access" checkbox.',
+  },
   rate_limited: {
     title: 'Too many attempts',
     description: 'Wait a minute, then try again.',

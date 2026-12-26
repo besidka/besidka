@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const context = createFeatureAdminWriteContext(event, adminContext)
+  const context = await createFeatureAdminWriteContext(event, adminContext)
   const now = new Date()
 
   return {

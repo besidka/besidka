@@ -9,7 +9,7 @@ import {
 
 export default defineEventHandler(async (event) => {
   const adminContext = await requireAdmin(event)
-  const context = createFeatureAdminWriteContext(event, adminContext)
+  const context = await createFeatureAdminWriteContext(event, adminContext)
   const body = await readValidatedBody(event, userRoleInputSchema.safeParse)
 
   if (body.error) {

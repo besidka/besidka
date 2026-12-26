@@ -316,18 +316,19 @@ async function submitGrant() {
     return
   }
 
+  const body = {
+    userId: selectedUser.value.id,
+    effect: effect.value,
+    variant: effect.value === 'allow' ? variant.value : null,
+    expiresInDays: expiresInDays.value,
+    reason: reason.value.trim() || null,
+  }
+
   isSaving.value = true
 
   try {
-    await $fetch(grantsUrl(), {
-      method: 'POST',
-      body: {
-        userId: selectedUser.value.id,
-        effect: effect.value,
-        variant: effect.value === 'allow' ? variant.value : null,
-        expiresInDays: expiresInDays.value,
-        reason: reason.value.trim() || null,
-      },
+    await withAdminStepUp(() => {
+      return $fetch(grantsUrl(), { method: 'POST', body })
     })
     selectedUser.value = null
     reason.value = ''
@@ -363,8 +364,10 @@ async function revokeGrant(grant: AdminGrantRow) {
   isSaving.value = true
 
   try {
-    await $fetch(`/api/v1/admin/features/grants/${grant.id}/revoke`, {
-      method: 'POST',
+    await withAdminStepUp(() => {
+      return $fetch(`/api/v1/admin/features/grants/${grant.id}/revoke`, {
+        method: 'POST',
+      })
     })
     await reloadGrants()
     emit('changed')

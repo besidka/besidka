@@ -349,6 +349,13 @@ feature for one person; nothing else (`docs/feature-flags.md`, section 8).
   page calls Better Auth directly, and a consent body without `scope` would
   otherwise grant every requested scope, so the hook writes the narrowed
   list back as an explicit `scope` and refuses a consent left empty.
+- **Approving it needs a fresh code.** An agent cannot type an authenticator
+  code, so `set_feature_access` has no step-up of its own. Instead the session
+  that hands the permission out needs one (BES-615): the `before` hooks on
+  `/oauth2/consent` and `/oauth2/authorize` in
+  `server/utils/mcp/admin-step-up.ts`. See `docs/auth-security.md`, "Fresh code
+  before admin changes". A token that already has the permission keeps it until
+  the app is disconnected or its refresh token expires.
 - **The 401 and 403 challenges still name it** (it is in `MCP_OAUTH_SCOPES`,
   and `refreshStaleClientScopes` adds it to old clients), as for every other
   scope. A non-admin who calls an admin tool gets the usual

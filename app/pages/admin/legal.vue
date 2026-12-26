@@ -423,7 +423,7 @@ async function runAction(
   isSaving.value = true
 
   try {
-    await action()
+    await withAdminStepUp(action)
     useSuccessMessage(successMessage)
   } catch (exception) {
     const parsedException = parseError(exception)

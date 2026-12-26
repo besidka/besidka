@@ -966,6 +966,7 @@ async function pauseTurn(input: {
   servers: MockMcpServer[]
   tools?: string[]
   connectorIds?: string[]
+  exaSearchLevel?: string
 }): Promise<PausedTurn> {
   const first = await request({
     servers: input.servers,
@@ -975,6 +976,9 @@ async function pauseTurn(input: {
       tools: input.tools ?? [],
       reasoning: 'off',
       connectorIds: input.connectorIds ?? ['conn-linear'],
+      ...(input.exaSearchLevel
+        ? { exaSearchLevel: input.exaSearchLevel }
+        : {}),
       messages: [{
         id: USER_MESSAGE_ID,
         role: 'user',
@@ -2789,6 +2793,190 @@ describe('tool approval continuation', () => {
           .toContain(PAGE_TEXT)
         expect(mocks.kv.has(key)).toBe(false)
       })
+    })
+
+  describe('the Exa level the user picked in a reply that goes on (BES-746)',
+    () => {
+      const searchChunks = toolCallChunks('call-s', 'web_search_exa', {
+        query: 'Node.js 26 news',
+      })
+
+      function createExa() {
+        const levels: string[] = []
+        const server = {
+          url: 'https://api.exa.ai/search',
+          host: 'api.exa.ai',
+          tools: [],
+          requests: [],
+          callCount: () => levels.length,
+          handle: (init: RequestInit) => {
+            levels.push(JSON.parse(String(init.body)).type)
+
+            return new Response(JSON.stringify({
+              results: [{
+                title: 'Node.js 26 release',
+                url: 'https://example.com/node-26',
+                text: 'Node.js 26 is out.',
+              }],
+              costDollars: { total: 0.004 },
+            }), { headers: { 'content-type': 'application/json' } })
+          },
+        } as unknown as MockMcpServer
+
+        return { levels, server }
+      }
+
+      async function pauseExaSearch(
+        server: MockMcpServer,
+        exaSearchLevel?: string,
+      ) {
+        mocks.memoryToolsEnabled = true
+        mocks.memoryReadEnabled = true
+
+        const paused = await pauseTurn({
+          servers: [linear, server],
+          tools: ['web_search_exa'],
+          exaSearchLevel,
+          steps: [
+            toolCallChunks('call-r', 'memory_read', { handle: 'profile' }),
+            searchChunks,
+          ],
+        })
+
+        expect(paused.approvalIds).toHaveLength(1)
+
+        return paused
+      }
+
+      async function approve(server: MockMcpServer, paused: PausedTurn) {
+        return await request({
+          servers: [linear, server],
+          steps: [textChunks('Here is the news.')],
+          body: answerBody(paused.messagePublicId, [
+            { approvalId: paused.approvalIds[0], approved: true },
+          ]),
+        })
+      }
+
+      function turnOnRunCode() {
+        vi.stubGlobal('useChatProvider', vi.fn(() => ({
+          provider: { id: 'openai' },
+          model: {
+            id: MODEL_ID,
+            name: 'Test model',
+            tools: ['web_search', 'code_execution'],
+            toolCall: true,
+            modalities: { input: ['text'], output: ['text'] },
+          },
+        })))
+        mocks.flags.add('code-execution')
+        mocks.runCodeRequestMode = 'allow'
+      }
+
+      it.each(['lite', 'auto', 'deep'])(
+        'runs an approved search at %s',
+        async (level) => {
+          const exa = createExa()
+          const paused = await pauseExaSearch(exa.server, level)
+
+          expect(exa.levels).toEqual([])
+
+          await approve(exa.server, paused)
+
+          expect(exa.levels).toEqual([level])
+        },
+      )
+
+      it('runs at auto when the record of an older deploy has no level',
+        async () => {
+          const exa = createExa()
+          const paused = await pauseExaSearch(exa.server, 'lite')
+          const key = `tool-approval:${paused.approvalIds[0]}`
+          const record = JSON.parse(mocks.kv.get(key)!)
+
+          expect(record.snapshot.exaSearchLevel).toBe('lite')
+
+          delete record.snapshot.exaSearchLevel
+          mocks.kv.set(key, JSON.stringify(record))
+
+          await approve(exa.server, paused)
+
+          expect(exa.levels).toEqual(['auto'])
+        })
+
+      it.each([
+        ['lite', 'lite'],
+        ['deep', 'deep'],
+        [undefined, 'auto'],
+      ])('keeps the level %s in the next round', async (level, expected) => {
+        turnOnRunCode()
+
+        const exa = createExa()
+        const paused = await pauseTurn({
+          servers: [linear, exa.server],
+          tools: ['web_search_exa'],
+          exaSearchLevel: level,
+          steps: [
+            searchChunks,
+            toolCallChunks('call-run', 'request_run_code', {
+              reason: 'Chart the data',
+            }),
+          ],
+        })
+
+        expect(paused.assistantParts.at(-1)).toMatchObject({
+          type: 'data-tool-budget',
+          data: { exaSearchLevel: expected },
+        })
+
+        await request({
+          servers: [linear, exa.server],
+          steps: [
+            toolCallChunks('call-next', 'web_search_exa', {
+              query: 'Node.js 26 changelog',
+            }),
+            textChunks('Here is the chart.'),
+          ],
+          body: { continue: { messageId: paused.messagePublicId, round: 2 } },
+        })
+
+        expect(exa.levels).toEqual([expected, expected])
+      })
+
+      it('runs the next round at auto when an older reply has no level',
+        async () => {
+          turnOnRunCode()
+
+          const exa = createExa()
+          const paused = await pauseTurn({
+            servers: [linear, exa.server],
+            tools: ['web_search_exa'],
+            exaSearchLevel: 'deep',
+            steps: [
+              searchChunks,
+              toolCallChunks('call-run', 'request_run_code', {
+                reason: 'Chart the data',
+              }),
+            ],
+          })
+
+          expect(exa.levels).toEqual(['deep'])
+
+          delete paused.assistantParts.at(-1)!.data.exaSearchLevel
+
+          await request({
+            servers: [linear, exa.server],
+            steps: [
+              toolCallChunks('call-next', 'web_search_exa', {
+                query: 'Node.js 26 changelog',
+              }),
+              textChunks('Here is the chart.'),
+            ],
+            body: { continue: { messageId: paused.messagePublicId, round: 2 } },
+          })
+
+          expect(exa.levels).toEqual(['deep', 'auto'])
+        })
     })
 
   describe('Always allow for memory writes', () => {
@@ -5941,6 +6129,7 @@ describe('tool approval continuation', () => {
           gateway: null,
           reasoning: 'off',
           connectorIds: ['conn-linear'],
+          exaSearchLevel: 'auto',
         },
       })
     })

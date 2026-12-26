@@ -542,9 +542,11 @@ async function addTester(user: AdminSearchUser) {
   isSaving.value = true
 
   try {
-    await $fetch('/api/v1/admin/roles', {
-      method: 'POST',
-      body: { userId: user.id, role: 'tester' },
+    await withAdminStepUp(() => {
+      return $fetch('/api/v1/admin/roles', {
+        method: 'POST',
+        body: { userId: user.id, role: 'tester' },
+      })
     })
     await Promise.all([refresh(), refreshList()])
     useSuccessMessage(`${user.email} is now a tester`)
@@ -564,7 +566,9 @@ async function revokeRole(role: AdminRoleRow) {
   isSaving.value = true
 
   try {
-    await $fetch(`/api/v1/admin/roles/${role.id}/revoke`, { method: 'POST' })
+    await withAdminStepUp(() => {
+      return $fetch(`/api/v1/admin/roles/${role.id}/revoke`, { method: 'POST' })
+    })
     await Promise.all([refresh(), refreshList()])
     useSuccessMessage('Role removed')
   } catch (exception) {

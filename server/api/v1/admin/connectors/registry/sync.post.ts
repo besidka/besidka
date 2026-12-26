@@ -10,7 +10,7 @@ import { requireAdmin } from '~~/server/utils/features/guards'
  */
 export default defineEventHandler(async (event) => {
   const adminContext = await requireAdmin(event)
-  const context = createFeatureAdminWriteContext(event, adminContext)
+  const context = await createFeatureAdminWriteContext(event, adminContext)
 
   event.res.headers.set('Cache-Control', 'private, no-store')
 

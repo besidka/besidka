@@ -1336,7 +1336,7 @@ renumbered on 2026-11-30 (old 4 = new 3, old 3 = new 4), so "Phase 4" and
   through the registry default (`releasedFeature()`), not the rollout gate,
   because nobody is selected. Not released: `artifacts.share` (BES-429),
   `artifacts.storage` and `artifacts.llm-bridge` (they need the consent bump,
-  owner only), `skills.scripts` (S-5 live check). The notices
+  owner only), `skills.scripts` (S-5 live check; opened on 2026-12-25, below). The notices
   `2026-12-artifacts` and `2026-12-code-and-documents` still carry the
   effective date 2026-12-19 for their rules; the draft diff that marks them
   `alreadyAvailable` and corrects two summary sentences is shown to the owner
@@ -1760,6 +1760,30 @@ the legal changes that voice chats need (2026-12-24).
   answer. Same recipient, purpose, basis, country and retention.
 - **Google data.** The kind of a Google step and its count reach only a voice
   provider that may get Google data, because no other call offers those tools.
+
+## 2026-12-25 Google edits and skill scripts open to everyone (BES-739): decisions
+
+- **What opens.** `google.docs-edit` and `skills.scripts` become
+  `releasedFeature`. The owner asked for it in chat on 2026-12-25.
+- **Notice `2026-12-google-edits-skill-scripts`** (banner and change history).
+  It rests on the owner's standing approval of legal changes of 2026-12-24.
+  `publishedAt` and `sendFrom` are `2026-12-26T00:00:00Z`, `effectiveAt` is
+  `2027-01-31`, and `alreadyAvailable` is true. If the change goes live more
+  than a day later, all three move.
+- **Why a notice.** `2026-12-google-docs-edit` speaks of suggestions in a Doc
+  only. The Sheets edits, Always allow on the user's own client (BES-651) and
+  the skill change in a chat with Google data (BES-652) were recorded as not
+  announced. Skill scripts have one clause in
+  `2026-12-google-connectors-skills`.
+- **One banner.** The app shows only the newest notice, so this one replaces
+  `2026-12-voice-chats`. Accepted, as with the notices before it.
+- **The page texts did not change.** They already describe both features.
+  `CURRENT_CONSENT_VERSION` is unchanged and no email is approved.
+- **Switches.** Skill scripts spend the user's Anthropic key, so they stay off
+  until the user turns them on in Labs. The Google edits spend nothing: their
+  Labs switch is on, but works only once the user turns on Google Drive there.
+  Each tool can also be set to Blocked.
+- **Records.** Art. 30 row 10d, DPIA 3.16, 3.17 and risk 92.
 
 ## Not legal advice
 

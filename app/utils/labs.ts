@@ -44,6 +44,14 @@ const keyKindsSatisfiedBy: Record<FeatureKeyKind, FeatureKeyKind[]> = {
   'memory-check': ['memory-check'],
 }
 
+/**
+ * Features that work with the key of one provider only, so a key of another
+ * provider or of a gateway does not make them ready.
+ */
+const onlyKeyProviderOf: Record<string, string> = {
+  'skills.scripts': 'anthropic',
+}
+
 export function getLabsFeatureIcon(key: string): string {
   return labsFeatureIcons[key] ?? LABS_DEFAULT_ICON
 }
@@ -162,7 +170,18 @@ export function getProviderIdsForKeyKind(kind: FeatureKeyKind): string[] {
     })
 }
 
-export function describeMissingKeyKind(kind: FeatureKeyKind): string {
+export function describeMissingKeyKind(
+  kind: FeatureKeyKind,
+  featureKey?: string,
+): string {
+  const onlyProviderId = featureKey ? onlyKeyProviderOf[featureKey] : undefined
+
+  if (kind === 'provider' && onlyProviderId) {
+    const meta = providerMeta[onlyProviderId]
+
+    return `Needs your own ${meta?.label ?? onlyProviderId} API key`
+  }
+
   if (kind === 'provider') {
     return 'Needs an API key for a model provider or gateway'
   }
@@ -191,11 +210,16 @@ export function describeMissingKeyKind(kind: FeatureKeyKind): string {
  * `missing`, so nothing shows while the key summary is still loading.
  */
 export function findMissingKeyKinds(
-  feature: Pick<LabsFeature, 'requires'>,
+  feature: Pick<LabsFeature, 'requires'> & Partial<Pick<LabsFeature, 'key'>>,
   keyStatus: (providerId: string) => UserKeyStatus,
 ): FeatureKeyKind[] {
   return feature.requires.keyKinds.filter((kind) => {
-    const providerIds = getProviderIdsForKeyKind(kind)
+    const onlyProviderId = feature.key
+      ? onlyKeyProviderOf[feature.key]
+      : undefined
+    const providerIds = kind === 'provider' && onlyProviderId
+      ? [onlyProviderId]
+      : getProviderIdsForKeyKind(kind)
 
     return providerIds.length > 0 && providerIds.every((providerId) => {
       return keyStatus(providerId) === 'missing'
