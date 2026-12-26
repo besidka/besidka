@@ -73,7 +73,8 @@ A plan can also be `{ state: 'wait', seconds }`, up to 5 minutes. The Workflow
 then sleeps and holds no connection. A chat task gets 120 rounds instead of 40,
 because most of them only wait.
 
-**Status:** the driver is ready, the app does not start chat tasks yet.
+The app side, the limits and the states are in
+[`chats/background-tasks.md`](chats/background-tasks.md).
 
 ## How the app knows the caller
 
@@ -99,7 +100,8 @@ fetch to a `workers.dev` host of the same account fails with error 1042.
 
 ## What Cloudflare keeps
 
-An instance holds the job id, its token, the origin, the names of the steps and
+An instance holds the kind of task, the id of the job or run, its token, the
+origin, the names of the steps and
 `answered` or `failed`. It holds no question, source, report or key. Cloudflare
 deletes an instance 1 day after a success and 3 days after an error.
 

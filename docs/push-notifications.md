@@ -183,6 +183,10 @@ is missed first.
   screen gets no push (see "Devices in use"). Payloads are always generic
   strings: they transit Google/Mozilla/Apple infrastructure and can render
   on a lock screen, so never include generated content, titles, or prompts.
+- **Task in the background** (`server/utils/chats/background/notify.ts`): the
+  same fixed kind of text when a task ends, needs an approval, reaches a limit
+  or breaks after its page was closed (`docs/chats/background-tasks.md`). The
+  chat route sends no "response is ready" push for such a round.
 - **Shared-chat handoff** (`chats/shares/[slug]/handoff.post.ts`): awaited,
   not fire-and-forget — the response reports the real outcome (`sent: true`
   only when a push service accepted; otherwise `reason:

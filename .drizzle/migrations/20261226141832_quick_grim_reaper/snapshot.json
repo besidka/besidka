@@ -1,10 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5ee18748-2b9e-4fe9-8c45-49cf7b1ad63d",
+  "id": "1aef6c90-7b23-4979-883c-a15d87bfe033",
   "prevIds": [
-    "2abfa9f1-4042-487d-a640-7d582ed3d1fc",
-    "ab515e83-4fbb-4357-8564-df71498a1c1e"
+    "7fd4010a-dec1-4604-b096-a7e09876c9ef"
   ],
   "ddl": [
     {
@@ -289,6 +288,10 @@
     },
     {
       "name": "voice_calls",
+      "entityType": "tables"
+    },
+    {
+      "name": "chat_background_runs",
       "entityType": "tables"
     },
     {
@@ -1062,6 +1065,26 @@
       "entityType": "columns"
     },
     {
+      "table": "user_settings",
+      "name": "read_aloud",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_settings",
+      "name": "background_tasks",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "projects",
       "name": "id",
       "type": "integer",
@@ -1575,6 +1598,16 @@
       "table": "messages",
       "name": "voice_call_id",
       "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "messages",
+      "name": "read_aloud",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -6273,16 +6306,6 @@
     },
     {
       "table": "artifacts",
-      "name": "last_version",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "artifacts",
       "name": "total_bytes",
       "type": "integer",
       "notNull": true,
@@ -9172,6 +9195,226 @@
       "entityType": "columns"
     },
     {
+      "table": "chat_background_runs",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "chat_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "user_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "source_run_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "message_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "origin",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "reason",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "error",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "round",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "rounds_run",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "current_run_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "cost_limit_usd",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "start_cost_usd",
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "app_origin",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "time_zone",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "workflow_instance_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "step_token_hash",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "ready_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "ended_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "accounts",
       "name": "accounts_userId_idx",
       "columns": [
@@ -11344,6 +11587,84 @@
       "entityType": "indexes"
     },
     {
+      "table": "chat_background_runs",
+      "name": "uq_chat_background_runs_source_run",
+      "columns": [
+        {
+          "value": "source_run_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "uq_chat_background_runs_chat_active",
+      "columns": [
+        {
+          "value": "chat_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "status in ('handover', 'waiting', 'running')",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "idx_chat_background_runs_status_created",
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "idx_chat_background_runs_user",
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "idx_chat_background_runs_chat_created",
+      "columns": [
+        {
+          "value": "chat_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "accounts",
       "name": "accounts_user_id_users_id_fk",
       "columns": [
@@ -11965,6 +12286,21 @@
         "user_id"
       ],
       "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "fk_chat_background_runs_chat_id_chats_id_fk",
+      "columns": [
+        "chat_id"
+      ],
+      "tableTo": "chats",
       "columnsTo": [
         "id"
       ],
@@ -12610,6 +12946,15 @@
     {
       "table": "voice_calls",
       "name": "voice_calls_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "chat_background_runs",
+      "name": "chat_background_runs_pk",
       "columns": [
         "id"
       ],

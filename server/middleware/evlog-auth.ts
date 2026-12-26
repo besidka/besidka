@@ -11,6 +11,7 @@ const SKIPPED_SESSION_PATHS = [
   '/api/_nuxt_icon/**',
   '/api/v1/stats*',
   '/api/v1/consents*',
+  '/api/v1/internal/chats/background/**',
   '/api/v1/internal/mail-alert',
   '/api/v1/internal/research/**',
   '/mcp',

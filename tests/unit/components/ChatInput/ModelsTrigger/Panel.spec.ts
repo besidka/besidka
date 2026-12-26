@@ -1,6 +1,12 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
+import {
+  mergeReadAloudSettings,
+  READ_ALOUD_FEATURE_KEY,
+  resolveReadAloudSettings,
+} from '#shared/utils/read-aloud'
 import {
   mergeVoiceChatSettings,
   resolveVoiceChatModel,
@@ -28,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   refreshUserKeys: vi.fn(),
   googleDataReasonFor: vi.fn(),
   setVoiceChat: vi.fn(),
+  setReadAloud: vi.fn(),
 }))
 
 mockNuxtImport('useGoogleDataRecipientReason', () => {
@@ -43,12 +50,16 @@ mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 const keyedProviderIds = shallowRef<string[]>([])
 
 const isVoiceChatOn = shallowRef<boolean>(false)
+const isReadAloudOn = shallowRef<boolean>(false)
+const readAloud = shallowRef<ReadAloudSettings>(resolveReadAloudSettings(null))
 const voiceChat = shallowRef<VoiceChatSettings>(resolveVoiceChatSettings(null))
 
 mockNuxtImport('useFeature', () => {
   return (key: string) => computed(() => ({
     enabled: true,
-    active: key !== VOICE_CHAT_FEATURE_KEY || isVoiceChatOn.value,
+    active: key === READ_ALOUD_FEATURE_KEY
+      ? isReadAloudOn.value
+      : key !== VOICE_CHAT_FEATURE_KEY || isVoiceChatOn.value,
     variant: null,
   }))
 })
@@ -166,6 +177,14 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     keyedProviderIds.value = ['google', 'vercel']
     isVoiceChatOn.value = false
     voiceChat.value = resolveVoiceChatSettings(null)
+    isReadAloudOn.value = false
+    readAloud.value = resolveReadAloudSettings(null)
+    mocks.setReadAloud.mockReset()
+    mocks.setReadAloud.mockImplementation(async (patch) => {
+      readAloud.value = mergeReadAloudSettings(readAloud.value, patch)
+
+      return true
+    })
     mocks.setVoiceChat.mockReset()
     mocks.setVoiceChat.mockImplementation(async (patch) => {
       voiceChat.value = mergeVoiceChatSettings(voiceChat.value, patch)
@@ -207,6 +226,8 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       setVoiceInput: vi.fn(async () => true),
       voiceChat: computed(() => voiceChat.value),
       setVoiceChat: mocks.setVoiceChat,
+      readAloud: computed(() => readAloud.value),
+      setReadAloud: mocks.setReadAloud,
     })
     mocks.useUserKeys.mockReturnValue({
       pending: shallowRef(false),
@@ -728,6 +749,72 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
         wrapper.unmount()
       })
+
+    describe('read aloud models', () => {
+      async function mountReadAloud() {
+        const wrapper = await mountVoice()
+
+        await wrapper.get('[data-testid="models-picker-voice-kind-read-aloud"]')
+          .setValue(true)
+
+        return wrapper
+      }
+
+      beforeEach(() => {
+        isReadAloudOn.value = true
+      })
+
+      it('lists only the direct models and no language', async () => {
+        const wrapper = await mountReadAloud()
+
+        expect(wrapper.find(
+          '[data-testid="read-aloud-model-gpt-realtime-2.1-mini"]',
+        ).exists()).toBe(true)
+        expect(wrapper.find(
+          '[data-testid="read-aloud-model-vercel:spacexai/grok-tts"]',
+        ).exists()).toBe(false)
+        expect(wrapper.get('[data-testid="models-picker-voice-banner"]').text())
+          .toContain('Read aloud · used only for reading replies')
+        expect(wrapper.find('[data-testid="models-picker-voice-language"]')
+          .exists()).toBe(false)
+        wrapper.unmount()
+      })
+
+      it('saves a picked model and voice', async () => {
+        const wrapper = await mountReadAloud()
+
+        await wrapper.get(
+          '[data-testid="read-aloud-model-gpt-realtime-2.1-mini"]',
+        ).trigger('click')
+
+        expect(mocks.setReadAloud)
+          .toHaveBeenCalledWith({ model: 'gpt-realtime-2.1-mini' })
+
+        await wrapper.get('[data-testid="read-aloud-settings-voice"]')
+          .setValue('cedar')
+
+        expect(mocks.setReadAloud)
+          .toHaveBeenCalledWith({ voices: { openai: { any: 'cedar' } } })
+        wrapper.unmount()
+      })
+
+      it('shows the models of a gateway by their maker', async () => {
+        const wrapper = await mountReadAloud()
+
+        await wrapper.get('[data-testid="models-picker-gateway-vercel"]')
+          .trigger('click')
+        await wrapper.get('[data-testid="models-picker-gateway-provider-xai"]')
+          .trigger('click')
+
+        expect(wrapper.find(
+          '[data-testid="read-aloud-model-vercel:spacexai/grok-tts"]',
+        ).exists()).toBe(true)
+        expect(wrapper.find(
+          '[data-testid="read-aloud-model-vercel:elevenlabs/eleven-flash-v2.5"]',
+        ).exists()).toBe(false)
+        wrapper.unmount()
+      })
+    })
 
     describe('voice chat models', () => {
       async function mountVoiceChat() {

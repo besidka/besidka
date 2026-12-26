@@ -789,6 +789,10 @@ by the hourly garbage collection.
   spend the user's money again. Fail them right after the restore: `UPDATE
   research_jobs SET status = 'failed' WHERE engine = 'custom' AND status IN
   ('pending', 'running')`.
+- `chat_background_runs` (BES-418) come back too, and an active one would go on
+  and spend the user's money again. End them right after the restore: `UPDATE
+  chat_background_runs SET status = 'failed', reason = 'interrupted', ended_at =
+  unixepoch() WHERE status IN ('handover', 'waiting', 'running')`.
 - `user_settings`, `projects` and favorites revert to B.
 - `auto_web_search_feedback` (answers to "Was skipping the search right?",
   BES-548) has no FK and no cascade. Answers given in the window are lost,

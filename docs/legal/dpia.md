@@ -1724,6 +1724,50 @@ after 30 s in the background; `store: false` where the provider has it (not xAI,
 which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
 `docs/chats/voice-chat.md`.
 
+### 3.22 Tasks that go on in the background -- built behind `tool-approvals.background` (`internal`, opt-in in Labs)
+
+(a) **Purpose.** Finish a long reply with connector, Besidka or Google tools
+after the user closed the page. (b) **Flow.** The user turns the feature on in
+Labs, sets a cost limit and sends a message. When the page leaves, the server
+stores what is done, and a Cloudflare Workflow asks the app to run the next
+rounds of the same reply. Each round goes through the normal chat route for the
+user who owns the chat, with the same checks: consent, keys, tool permissions,
+the Google data recipient check and the limits. (c) **Without the user
+present.** Only tools that the user already lets run without asking can run. A
+call that needs an approval ends the run and waits up to 24 hours. Nothing is
+approved automatically. (d) **Limits.** 10 rounds, the user's cost limit for
+each task (checked between steps, so the last step can pass it), 3 rounds when
+the price of the model is not known, 3 tasks at a time. Stop works from every
+device. (e) **Stored.** `chat_background_runs`: ids, states, the cost limit, the
+origin and time zone of the page, the hash of a token, a short error; 30 days.
+The Workflow keeps ids, the token and states for at most 3 days. (f)
+**Recipients.** None beyond those of the chat itself. (g) **Notices.** A push
+has a fixed text without a title or content. (h) **Before it opens to users:**
+the Privacy Policy and the Terms must describe it. Detail:
+`docs/chats/background-tasks.md`.
+
+### 3.23 Read aloud (text to speech) -- flag `read-aloud`, internal
+
+(a) **Purpose.** Read one reply of the assistant aloud, at the user's request
+each time. (b) **Flow.** With a voice of the device the browser reads and
+nothing is sent. With a voice of a provider the server takes the saved reply
+from the database, leaves out code blocks, tables and files, and sends it in parts of
+at most 600 characters to the provider or gateway the user picked, on the
+user's own key, also when another provider wrote the reply (risk 137). The
+request holds only the number of the part, never a text, so the route cannot
+be used to speak anything else. (c) **Stored.** No sound. A usage record with
+the message (model, route, characters, seconds, requests, estimated cost) and
+the settings in `user_settings.read_aloud`. (d) **Recipients.** OpenAI, Google,
+xAI, DeepSeek or Qwen, or a gateway and behind it Google, xAI or ElevenLabs, as
+independent controllers under the user's own account. A chat with Google data
+passes the same recipient check as a message; gateways are refused there. (e)
+**Art. 9.** No voice of a person is processed. Special categories in the reply
+are covered by the chat consent. (f) **Measures.** A first-use notice for each
+provider, and for each company behind a gateway, that the server checks; the transfer consent for DeepSeek and Qwen;
+no gateway, DeepSeek or Qwen without a choice; the device voice as a choice
+that sends nothing; ownership of the chat checked; logs with counts only.
+Detail: `docs/chats/read-aloud.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -2005,6 +2049,10 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 131 | The open microphone of a voice chat picks up bystanders' voices and words for the whole call and sends them to the voice provider without their knowledge (BES-702) | Medium | Medium | A start only by the user after a first-use notice; a visible state and a mute button; an end after silence, after 30 minutes, on leaving the chat and in the background; nothing stored by Besidka as sound; the Terms duty and the Privacy Policy paragraph | built | Medium, the user controls the room |
 | 132 | A voice chat gives the voice provider text of a chat with another provider, which the user may not expect (BES-702) | Medium | Medium | The first-use notice names it, and the server refuses a call without it; only text parts of the last messages and the answers during the call, no files, tool results or memory; the Google data recipient check; the user's own key of a provider they picked | built | Low to medium |
 | 133 | A suggestion in a shared Google Doc shows other people something the user did not mean to show them: a mistake of the model, text of the chat (a mail, memory, another file), or text that a prompt injection placed there (BES-554, pre-check rows 13, 14 and 18) | Medium | Medium | A tool of its own (`google__docs_suggest_shared`), so an earlier choice of Always allow for the user's own Docs never reaches a shared one; every call asks, Allow once only, on both clients, and a stored "allow" reads as asking; the card shows the full old and new text and warns that other people will see it; suggestions only (`writeMode: SUGGEST`), never a direct change or a replace; new text with invisible or direction-changing characters (Unicode tags, variation selectors, fillers) is refused before the card appears, so text cannot be hidden from the card that way; only a file the user picked, checked live in Drive (not in the trash, comment or edit access); at most 20 changes a call; the owner or an editor can reject each suggestion; no document text in results or logs | built | Medium: the user can approve without reading, people with access may see a suggestion before it is rejected, and Google may email the owner |
+| 134 | A tool changes or sends something while the user does not watch (BES-418) | Medium | Medium | Only tools that the user set to run without asking; every other call ends the run and waits for the user; off until the user turns it on; Stop from every device; the chat shows every call; a call that was cut is marked as unknown and is not repeated by the server | built | Low to medium |
+| 135 | A task spends more on the user's key than they expect after they left (BES-418) | Medium | Low | A cost limit for each task ($2 at the start), at most 10 rounds, 3 rounds without a known price, 3 tasks at a time, a push at the end; the limit is checked between steps, and the text of the setting says that the cost can be a little higher | built | Low |
+| 136 | The internal step route is called by someone else, runs for the wrong user, or a D1 restore revives a run (BES-418) | Low | High | Random token per run, only its hash stored; the user comes from the stored row; the route checks the state and claims each round once; the same 404 for every refusal; the restore runbook ends active runs; a sweep settles lost runs after 20 minutes | built | Low |
+| 137 | Read aloud gives the provider of the voice the text of a reply that another provider wrote, which the user may not expect (BES-704) | Low | Medium | The first-use notice names the recipient and the server refuses a request without it; only the reply the user chose, no other message, file, tool result or memory; the Google data recipient check; a free voice of the device that sends nothing | built | Low |
 
 ## 6. Residual risks
 

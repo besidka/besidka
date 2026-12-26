@@ -71,6 +71,7 @@ export default defineEventHandler(async (event) => {
     return {
       ...row,
       voiceInput: null,
+      readAloud: null,
       parts: (Array.isArray(row.parts) ? row.parts : []) as UIMessage['parts'],
     }
   }))
@@ -97,7 +98,11 @@ export default defineEventHandler(async (event) => {
       title: chat.title ?? '',
       cost: share.showMetadata
         ? getContextCost(rows.map((row) => {
-          return { ...withoutResearchUsage(row), voiceInput: null }
+          return {
+            ...withoutResearchUsage(row),
+            voiceInput: null,
+            readAloud: null,
+          }
         }))
         : null,
       models: share.showMetadata ? collectContextModels(rows) : [],

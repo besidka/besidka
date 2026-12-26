@@ -127,6 +127,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
       reasoning text NOT NULL DEFAULT 'off',
       usage text,
       voice_input text,
+      read_aloud text,
       voice_call_id integer,
       public_id text UNIQUE
     );

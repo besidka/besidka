@@ -63,6 +63,7 @@ const COST = {
   searches: [],
   voiceInputs: [],
   voiceChats: [],
+  readAloud: [],
   total: { amount: 0.5, isEstimated: false },
 }
 

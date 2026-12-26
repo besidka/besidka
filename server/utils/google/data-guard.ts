@@ -254,6 +254,34 @@ export function createVoiceChatRecipientError(
 }
 
 /**
+ * The same 403 for the voice that reads a reply aloud. The voice of the
+ * device always works, because the text then stays on the device.
+ */
+export function createReadAloudRecipientError(
+  decision: GoogleDataGuardDecision,
+) {
+  const canConfirmPaidTier = decision.unmetConditions
+    .includes('gemini-paid-tier-confirmed')
+
+  return createError({
+    message: 'This voice cannot read a chat with Google data.',
+    status: 403,
+    code: GOOGLE_DATA_RECIPIENT_REFUSED_CODE,
+    why: decision.message,
+    fix: canConfirmPaidTier
+      ? 'Confirm the paid tier on your Gemini key in Profile → API Keys, or '
+      + 'pick another read aloud model in Preferences, such as the voice of '
+      + 'your device.'
+      : 'Pick another read aloud model in Preferences, such as the voice of '
+        + 'your device.',
+    data: {
+      reason: GOOGLE_DATA_RECIPIENT_REFUSED_CODE,
+      recipient: decision.recipientId,
+    },
+  })
+}
+
+/**
  * Sharing a chat that holds Google data needs the owner's explicit opt-in in
  * the share request, naming the Google content (pre-check row 2, APIs Terms
  * §5(c)).
@@ -286,6 +314,8 @@ export async function assertGoogleDataRecipient(input: {
   continuation?: boolean
   /** The recipient is the voice provider, not the chat model. */
   isVoiceChat?: boolean
+  /** The recipient is the voice that reads a reply aloud. */
+  isReadAloud?: boolean
   logger?: LoggerLike
 }): Promise<void> {
   if (!input.holdsGoogleData) {
@@ -296,11 +326,17 @@ export async function assertGoogleDataRecipient(input: {
 
   recordGuardDecision(decision, input.site, input.logger)
 
-  if (!decision.allowed) {
-    throw input.isVoiceChat
-      ? createVoiceChatRecipientError(decision, input.continuation)
-      : createGoogleDataRecipientError(decision, input.continuation)
+  if (decision.allowed) {
+    return
   }
+
+  if (input.isReadAloud) {
+    throw createReadAloudRecipientError(decision)
+  }
+
+  throw input.isVoiceChat
+    ? createVoiceChatRecipientError(decision, input.continuation)
+    : createGoogleDataRecipientError(decision, input.continuation)
 }
 
 /**

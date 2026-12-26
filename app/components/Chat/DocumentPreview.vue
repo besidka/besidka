@@ -63,38 +63,43 @@
           :convert-format="getDriveConvertFormat(format)"
         />
         <slot name="header-actions" />
-        <span class="grow" />
-        <select
+        <div
           v-if="versionOptions.length"
-          class="select select-sm w-auto"
-          aria-label="Version"
-          data-testid="document-preview-version-select"
-          :value="documentId"
-          :disabled="versionOptions.length < 2"
-          @change="onVersionChange"
+          class="ml-auto flex items-center justify-end gap-2"
+          :class="{ 'min-w-48': deletableVersion }"
+          data-testid="document-preview-versions"
         >
-          <option
-            v-for="version in versionOptions"
-            :key="version.id"
-            :value="version.id"
+          <select
+            class="select select-sm w-auto"
+            aria-label="Version"
+            data-testid="document-preview-version-select"
+            :value="documentId"
+            :disabled="versionOptions.length < 2"
+            @change="onVersionChange"
           >
-            v{{ version.revision }}
-          </option>
-        </select>
-        <UiCountdownButton
-          v-if="deletableVersion"
-          :text="`Delete v${deletableVersion.revision}`"
-          :action-text="`Deleting version ${deletableVersion.revision}`"
-          mode="error"
-          size="sm"
-          ghost
-          icon-name="lucide:trash-2"
-          :icon-size="16"
-          class="hitslop"
-          :disabled="isDeletingVersion"
-          data-testid="document-preview-delete-version"
-          @confirm="onDeleteVersion"
-        />
+            <option
+              v-for="version in versionOptions"
+              :key="version.id"
+              :value="version.id"
+            >
+              v{{ version.revision }}
+            </option>
+          </select>
+          <UiCountdownButton
+            v-if="deletableVersion"
+            :text="`Delete v${deletableVersion.revision}`"
+            :action-text="`Deleting version ${deletableVersion.revision}`"
+            mode="error"
+            size="sm"
+            ghost
+            icon-name="lucide:trash-2"
+            :icon-size="16"
+            class="hitslop"
+            :disabled="isDeletingVersion"
+            data-testid="document-preview-delete-version"
+            @confirm="onDeleteVersion"
+          />
+        </div>
       </div>
     </header>
     <p

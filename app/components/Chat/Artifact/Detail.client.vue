@@ -484,6 +484,7 @@
       <div
         v-show="activeTab === 'preview'"
         :id="previewPanelId"
+        :inert="!!loadError"
         role="tabpanel"
         :aria-labelledby="previewTabId"
         class="absolute inset-0"
@@ -504,6 +505,7 @@
         v-if="hasOpenedCode"
         v-show="activeTab === 'code'"
         :id="codePanelId"
+        :inert="!!loadError"
         role="tabpanel"
         :aria-labelledby="codeTabId"
         class="absolute inset-0 overflow-auto px-3"

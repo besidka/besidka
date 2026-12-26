@@ -79,6 +79,12 @@ export interface ChatContextVoiceChat {
   seconds: number
 }
 
+/** What reading replies aloud cost, already included in `cost`. */
+export interface ChatContextReadAloud {
+  amount: number
+  seconds: number
+}
+
 export interface ChatContextChat {
   id: string
   slug: string
@@ -90,6 +96,7 @@ export interface ChatContextChat {
   cost: ChatContextCost | null
   voiceInput: ChatContextVoiceInput | null
   voiceChat: ChatContextVoiceChat | null
+  readAloud: ChatContextReadAloud | null
   models: string[]
 }
 
