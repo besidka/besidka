@@ -8,8 +8,11 @@ const mocks = vi.hoisted(() => ({
   gatewayModel: { value: null as unknown },
 }))
 
-mockNuxtImport('useSelectedModelInfo', () => () => ({
+mockNuxtImport('useUserModel', () => () => ({
   selection: computed(() => mocks.selection.value),
+}))
+mockNuxtImport('useSelectedModelInfo', () => () => ({
+  iconProviderId: computed(() => 'icon'),
   gatewayModel: computed(() => mocks.gatewayModel.value),
   name: computed(() => 'Picked Model'),
 }))
@@ -43,10 +46,11 @@ describe('useKnowledgeReadingModel', () => {
   })
 
   it('describes a direct model', () => {
-    expect(useKnowledgeReadingModel().value).toEqual({
+    expect(useKnowledgeReadingModel().model.value).toEqual({
       modelId: 'vision',
       gatewayId: null,
       name: 'Picked Model',
+      iconProviderId: 'icon',
       recipientName: 'Anthropic',
       seesImages: true,
       inputPrice: 1,
@@ -57,13 +61,13 @@ describe('useKnowledgeReadingModel', () => {
   it('knows a direct model that does not see images', () => {
     mocks.selection.value = { source: 'provider', modelId: 'text' }
 
-    expect(useKnowledgeReadingModel().value.seesImages).toBe(false)
+    expect(useKnowledgeReadingModel().model.value.seesImages).toBe(false)
   })
 
   it('has no price for a model it does not know', () => {
     mocks.selection.value = { source: 'provider', modelId: 'unknown' }
 
-    expect(useKnowledgeReadingModel().value).toMatchObject({
+    expect(useKnowledgeReadingModel().model.value).toMatchObject({
       seesImages: false,
       inputPrice: null,
       outputPrice: null,
@@ -76,7 +80,7 @@ describe('useKnowledgeReadingModel', () => {
       pricing: { input: '0.000002', output: '0.00001' },
     })
 
-    const model = useKnowledgeReadingModel().value
+    const model = useKnowledgeReadingModel().model.value
 
     expect(model).toMatchObject({
       modelId: 'vendor/model',
@@ -97,6 +101,23 @@ describe('useKnowledgeReadingModel', () => {
   ])('refuses a gateway model %s', (_label, gatewayModel, expected) => {
     selectGateway(gatewayModel)
 
-    expect(useKnowledgeReadingModel().value.seesImages).toBe(expected)
+    expect(useKnowledgeReadingModel().model.value.seesImages).toBe(expected)
+  })
+
+  it('uses the model picked for reading and leaves the chat model', () => {
+    const { model, pick } = useKnowledgeReadingModel()
+    const chatSelection = mocks.selection.value
+
+    pick({ source: 'provider', modelId: 'text' })
+
+    expect(model.value.modelId).toBe('text')
+    expect(mocks.selection.value).toBe(chatSelection)
+
+    pick({ source: 'gateway', gatewayId: 'openrouter', modelId: 'v/m' })
+
+    expect(model.value).toMatchObject({
+      modelId: 'v/m',
+      gatewayId: 'openrouter',
+    })
   })
 })

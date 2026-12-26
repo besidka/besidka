@@ -1,4 +1,5 @@
 import type { GatewayId } from '#shared/types/gateways.d'
+import type { ModelSelection } from '#shared/types/model-selection.d'
 import { parsePerTokenPrice } from '#shared/utils/gateway-pricing'
 import {
   parseUsdPrice,
@@ -16,16 +17,26 @@ function toGatewayPrice(value: string | undefined): number | null {
 }
 
 /**
- * The model of the chat picker, as "Read with a model" needs it: its route,
- * the company the pages go to, whether it sees images and its prices per
- * million tokens. A gateway model whose catalog says nothing about images
- * counts as able to see them, the same rule as for chat attachments; the
- * server refuses it when it cannot.
+ * The model "Read with a model" uses: the one of the chat picker, until the
+ * user picks another one for reading, which leaves the chat model as it is.
+ * Holds its route, the company the pages go to, whether it sees images and
+ * its prices per million tokens. A gateway model whose catalog says nothing
+ * about images counts as able to see them, the same rule as for chat
+ * attachments; the server refuses it when it cannot.
  */
 export function useKnowledgeReadingModel() {
-  const { selection, gatewayModel, name } = useSelectedModelInfo()
+  const { selection: chatSelection } = useUserModel()
+  const pickedSelection = shallowRef<ModelSelection | null>(null)
+  const selection = computed<ModelSelection>(() => {
+    return pickedSelection.value ?? chatSelection.value
+  })
+  const {
+    gatewayModel,
+    name,
+    iconProviderId,
+  } = useSelectedModelInfo(selection)
 
-  return computed<KnowledgeReadingModel>(() => {
+  const model = computed<KnowledgeReadingModel>(() => {
     const current = selection.value
 
     if (current.source === 'gateway') {
@@ -35,6 +46,7 @@ export function useKnowledgeReadingModel() {
         modelId: current.modelId,
         gatewayId,
         name: name.value,
+        iconProviderId: iconProviderId.value,
         recipientName: providerMeta[gatewayId]?.label ?? gatewayId,
         seesImages: gatewayModel.value?.modalities?.input
           ?.includes('image') ?? true,
@@ -52,6 +64,7 @@ export function useKnowledgeReadingModel() {
       modelId: current.modelId,
       gatewayId: null,
       name: name.value,
+      iconProviderId: iconProviderId.value,
       recipientName: provider?.name ?? 'its provider',
       seesImages: model?.modalities.input.includes('image') ?? false,
       inputPrice: inputAmount === null
@@ -62,4 +75,10 @@ export function useKnowledgeReadingModel() {
         : toPricePerMillion(outputAmount, unitTokens),
     }
   })
+
+  function pick(picked: ModelSelection): void {
+    pickedSelection.value = picked
+  }
+
+  return { model, pick }
 }

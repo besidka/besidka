@@ -98,6 +98,7 @@
               @start="emit('read', item)"
               @stop="emit('stop-reading')"
               @resume="emit('resume-reading')"
+              @pick-model="emit('pick-reading-model', $event)"
               @save="emit('save-reading')"
               @discard="emit('discard-reading')"
             />
@@ -286,6 +287,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ModelSelection } from '#shared/types/model-selection.d'
 import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
 import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import { formatApproxTokens } from '#shared/utils/prompt-cache-estimate'
@@ -327,6 +329,7 @@ const emit = defineEmits<{
   'read': [item: KnowledgeItem]
   'stop-reading': []
   'resume-reading': []
+  'pick-reading-model': [selection: ModelSelection]
   'save-reading': []
   'discard-reading': []
 }>()
@@ -359,9 +362,7 @@ const removeVerb = computed<string>(() => {
 })
 
 const removeActionText = computed<string>(() => {
-  return isOnlyCopy.value
-    ? `Deleting ${itemName.value}`
-    : `Removing ${itemName.value} from this project`
+  return props.item ? describeKnowledgeRemoval(props.item) : 'Removing'
 })
 
 const typeLabel = computed<string>(() => {

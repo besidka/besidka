@@ -635,9 +635,12 @@ opens, so the main app bundle does not grow:
 #### 7.2.1 Reading scans and images with a model (BES-219)
 
 - **Only on the user's key, only when the user starts it.** The model is the
-  one in the chat picker; the item sheet names the model, who gets the pages
-  and the estimated cost (`estimateKnowledgeReadingCost`) before the start.
-  A gateway is used only when the picked model is a gateway model. There is
+  one of the chat picker, until the user picks another one in the item sheet,
+  for reading only (`useKnowledgeReadingModel`). The sheet names the model, who
+  gets the pages and the estimated cost, a range because a dense page costs
+  several times a short one (`estimateKnowledgeReadingCost`), before the start
+  and again before a paused run goes on. One run keeps the model it started
+  with, so one press never sends pages to two companies. A gateway is used only when the picked model is a gateway model. There is
   no fallback to another model or key: without a key, or with a model that
   does not see images, the run is refused.
 - **The browser makes the pictures** (`app/utils/knowledge-page-images.ts`):
@@ -651,14 +654,21 @@ opens, so the main app bundle does not grow:
   indexes it and runs the same injection screening as any other text.
   Pictures are never stored, and neither pictures nor text are logged.
 - **A run can stop and go on.** Pages that were read are kept in the tab, so
-  the user never pays for a page twice. A partly read file can be saved: the
+  the user never pays for a page twice. Stop waits for the request on its way,
+  because its pages are paid for already. A paused run can go on with another
+  model. A partly read file can be saved: the
   missing pages are named in the text, as is a page cut by the output limit.
   Closing the tab loses an unsaved run, so the browser warns first.
 - **Text from a model can have mistakes.** The sheet says so, shows the text
   and offers to read the file again, also with another model.
 - **Limits**: `KNOWLEDGE_READING` in
   `shared/utils/project-knowledge-reading.ts`, 300 requests an hour per user.
-  The project's 2 MB text limit applies to the result.
+- **No page is paid for that cannot be saved.** The text counts toward the 2 MB
+  of the item and the project and toward the user's file storage. Before each
+  request the run compares the room left with the length of the pages it read
+  (`fitKnowledgeReading`), asks for fewer pages when little is left and pauses
+  when nothing fits. The sheet says what is full; the user saves the pages that
+  fit, or makes room and goes on.
 
 ### 7.3 In-Worker fallback (P2)
 

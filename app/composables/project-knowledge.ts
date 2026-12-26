@@ -477,9 +477,7 @@ export function useProjectKnowledge(
       },
     )
 
-    if (outcome.ok) {
-      refresh()
-    }
+    refresh()
 
     return outcome
   }

@@ -339,6 +339,7 @@
       @read="reading.start"
       @stop-reading="reading.stop"
       @resume-reading="reading.resume"
+      @pick-reading-model="pickReadingModel"
       @save-reading="reading.save"
       @discard-reading="reading.discard"
     />
@@ -364,6 +365,7 @@ import {
 import type {
   KnowledgeLibraryFile,
   KnowledgePreparingRow,
+  KnowledgeTextRoom,
 } from '~/types/knowledge-ui.d'
 import type {
   KnowledgeUploadPhase,
@@ -413,11 +415,15 @@ const knowledge = useProjectKnowledge(projectIdRef)
 const upload = useKnowledgeUpload(projectIdRef, knowledge)
 const folders = useKnowledgeFolderMemory(projectIdRef)
 const modelContext = useKnowledgeModelContext()
-const readingModel = useKnowledgeReadingModel()
+const {
+  model: readingModel,
+  pick: pickReadingModel,
+} = useKnowledgeReadingModel()
 const reading = useKnowledgeReading({
   projectId: projectIdRef,
   model: readingModel,
-  saveText: knowledge.saveReadText,
+  getTextRoom,
+  saveText: saveReadingText,
   onSaved: onReadingSaved,
 })
 
@@ -647,6 +653,25 @@ async function confirmLeaveReading(): Promise<boolean> {
   })
 
   return Boolean(result)
+}
+
+function getTextRoom(itemId: string): KnowledgeTextRoom {
+  return getKnowledgeTextRoom({
+    itemId,
+    items: knowledge.items.value,
+    projectTextBytes: knowledge.totals.value.textBytes,
+    storage: storageStats.value ?? null,
+  })
+}
+
+async function saveReadingText(itemId: string, text: string) {
+  const outcome = await knowledge.saveReadText(itemId, text)
+
+  if (!outcome.ok) {
+    refreshStorage()
+  }
+
+  return outcome
 }
 
 function onReadingSaved(item: KnowledgeItem) {

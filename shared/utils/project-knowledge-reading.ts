@@ -2,6 +2,7 @@ import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
 import { z } from 'zod'
 import { gatewayIds } from '#shared/utils/gateways'
 import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
+import { knowledgeTextByteLength } from '#shared/utils/project-knowledge-schemas'
 
 /**
  * "Read with a model" (BES-219): the browser turns the pages of a scanned PDF
@@ -16,7 +17,8 @@ export const KNOWLEDGE_READING = {
   maxOutputTokensPerPage: 12_000,
   requestTimeoutMs: 120_000,
   estimatedInputTokensPerPage: 2700,
-  estimatedOutputTokensPerPage: 900,
+  estimatedOutputTokensPerPage: { low: 900, high: 3500 },
+  estimatedTextBytesPerPage: 3000,
   requestsPerHour: 300,
 } as const
 
@@ -97,23 +99,57 @@ export function canReadKnowledgeItemWithModel(item: ReadableItem): boolean {
   return item.extractStatus === 'no-text' || item.extractor === 'transcribed'
 }
 
-/** The expected cost of a run, or `null` when a price is unknown. */
+export interface KnowledgeReadingCost {
+  low: number
+  high: number
+}
+
+/**
+ * The expected cost of a run, or `null` when a price is unknown. A range,
+ * because a dense page has several times the text of a short one.
+ */
 export function estimateKnowledgeReadingCost(input: {
   pages: number
   inputPrice: number | null
   outputPrice: number | null
-}): number | null {
-  if (input.inputPrice === null || input.outputPrice === null) {
+}): KnowledgeReadingCost | null {
+  const { pages, inputPrice, outputPrice } = input
+
+  if (inputPrice === null || outputPrice === null) {
     return null
   }
 
-  const inputTokens = input.pages
-    * KNOWLEDGE_READING.estimatedInputTokensPerPage
-  const outputTokens = input.pages
-    * KNOWLEDGE_READING.estimatedOutputTokensPerPage
+  const {
+    estimatedInputTokensPerPage: inputTokens,
+    estimatedOutputTokensPerPage: outputTokens,
+  } = KNOWLEDGE_READING
 
-  return (inputTokens * input.inputPrice + outputTokens * input.outputPrice)
-    / 1_000_000
+  function toCost(outputTokensPerPage: number): number {
+    return pages
+      * (inputTokens * inputPrice! + outputTokensPerPage * outputPrice!)
+      / 1_000_000
+  }
+
+  return { low: toCost(outputTokens.low), high: toCost(outputTokens.high) }
+}
+
+interface KnowledgeReadingPages {
+  kind: KnowledgeReadingKind
+  totalPages: number
+  pages: ReadonlyMap<number, string>
+}
+
+const SECTION_SEPARATOR = '\n\n'
+
+/** The part of one page, or `null` for a blank page, which is left out. */
+function toPageSection(page: number, text: string | undefined): string | null {
+  if (text === undefined) {
+    return `## Page ${page}\n\n${KNOWLEDGE_UNREAD_PAGE_NOTE}`
+  }
+
+  const trimmed = text.trim()
+
+  return trimmed.length === 0 ? null : `## Page ${page}\n\n${trimmed}`
 }
 
 /**
@@ -122,34 +158,101 @@ export function estimateKnowledgeReadingCost(input: {
  * read says so. Blank pages are left out. Answers an empty string when no
  * page has any text.
  */
-export function assembleKnowledgeReadingText(input: {
-  kind: KnowledgeReadingKind
-  totalPages: number
-  pages: ReadonlyMap<number, string>
-}): string {
+export function assembleKnowledgeReadingText(
+  input: KnowledgeReadingPages,
+): string {
   if (input.kind === 'image') {
     return (input.pages.get(1) ?? '').trim()
   }
 
+  const hasText = [...input.pages.values()].some((text) => {
+    return text.trim().length > 0
+  })
+
+  if (!hasText) {
+    return ''
+  }
+
   const sections: string[] = []
-  let hasText = false
 
   for (let page = 1; page <= input.totalPages; page += 1) {
+    const section = toPageSection(page, input.pages.get(page))
+
+    if (section !== null) {
+      sections.push(section)
+    }
+  }
+
+  return sections.join(SECTION_SEPARATOR)
+}
+
+export interface KnowledgeReadingFit {
+  /** The pages whose text fits. The last ones are left out first. */
+  pages: ReadonlyMap<number, string>
+  /** Pages the next request can hold, 0 when there is no room for more. */
+  nextPages: number
+}
+
+/**
+ * What a run can still store in `maxBytes`. The user pays for every page, so
+ * a run asks this before each request: it expects the pages to come to be as
+ * long as the ones that were read.
+ */
+export function fitKnowledgeReading(
+  input: KnowledgeReadingPages & { maxBytes: number },
+): KnowledgeReadingFit {
+  const { kind, totalPages, maxBytes } = input
+  const pages = new Map(input.pages)
+  const pageBytes = new Map<number, number>()
+  let textBytes = 0
+  let totalBytes = 0
+
+  function getNoteBytes(page: number): number {
+    return kind === 'image'
+      ? 0
+      : knowledgeTextByteLength(toPageSection(page, undefined)!)
+        + SECTION_SEPARATOR.length
+  }
+
+  for (let page = 1; page <= totalPages; page += 1) {
     const text = input.pages.get(page)
 
     if (text === undefined) {
-      sections.push(`## Page ${page}\n\n${KNOWLEDGE_UNREAD_PAGE_NOTE}`)
+      totalBytes += getNoteBytes(page)
 
       continue
     }
 
-    if (text.trim().length === 0) {
+    const section = kind === 'image' ? text.trim() : toPageSection(page, text)
+
+    if (!section) {
       continue
     }
 
-    hasText = true
-    sections.push(`## Page ${page}\n\n${text.trim()}`)
+    const bytes = knowledgeTextByteLength(section) + SECTION_SEPARATOR.length
+
+    pageBytes.set(page, bytes)
+    textBytes += bytes
+    totalBytes += bytes
   }
 
-  return hasText ? sections.join('\n\n') : ''
+  const expectedPageBytes = input.pages.size === 0
+    ? KNOWLEDGE_READING.estimatedTextBytesPerPage
+    : Math.max(1, textBytes / input.pages.size)
+  const nextPages = Math.min(
+    KNOWLEDGE_READING.pagesPerRequest,
+    Math.max(0, Math.floor((maxBytes - totalBytes) / expectedPageBytes)),
+  )
+  const pagesWithText = [...pageBytes.keys()].reverse()
+
+  for (const page of pagesWithText) {
+    if (totalBytes <= maxBytes) {
+      break
+    }
+
+    totalBytes += getNoteBytes(page) - pageBytes.get(page)!
+    pages.delete(page)
+  }
+
+  return { pages, nextPages }
 }

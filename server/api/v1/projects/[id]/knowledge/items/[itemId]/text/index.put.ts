@@ -1,5 +1,6 @@
 import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
+import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import {
   knowledgeReadTextSchema,
 } from '#shared/utils/project-knowledge-schemas'
@@ -11,6 +12,8 @@ import {
 import { saveReadKnowledgeText } from '~~/server/utils/knowledge/ingest'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+
+const MAX_TEXT_MEGABYTES = KNOWLEDGE_LIMITS.maxItemTextBytes / 1024 / 1024
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -26,10 +29,11 @@ export default defineEventHandler(async (event) => {
 
   if (body.error) {
     throw createError({
-      message: 'Invalid request body',
+      message: 'The text cannot be saved',
       status: 400,
-      why: body.error.message,
-      fix: 'Send the text that was read from the file',
+      why: 'The text of one file must not be empty and can have at most '
+        + `${MAX_TEXT_MEGABYTES} MB`,
+      fix: 'Read the file again, or read fewer pages',
     })
   }
 

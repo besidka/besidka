@@ -56,7 +56,7 @@ describe('Projects/Knowledge/Reading', () => {
 
     expect(find('intro').text()).toContain('Vision Model can look at each page')
     expect(find('cost').text()).toBe(
-      'The pages go to Test Provider on your own key, for about $0.29.',
+      'The pages go to Test Provider on your own key, for about $0.29 to $0.81.',
     )
     expect(find('start').text()).toBe('Read 40 pages')
 
@@ -70,8 +70,14 @@ describe('Projects/Knowledge/Reading', () => {
       item: { ...scannedPdfItem, pageCount: 1 },
     })
 
-    expect(cheap.find('cost').text()).toContain('for less than $0.01')
+    expect(cheap.find('cost').text()).toContain('for up to $0.020')
     expect(cheap.find('start').text()).toBe('Read 1 page')
+
+    await cheap.wrapper.setProps({
+      model: createKnowledgeReadingModel({ outputPrice: 0.5 }),
+    })
+
+    expect(cheap.find('cost').text()).toContain('for less than $0.01')
 
     const unknown = await mountReading({
       model: createKnowledgeReadingModel({ outputPrice: null }),
@@ -97,6 +103,84 @@ describe('Projects/Knowledge/Reading', () => {
     expect(find('intro').text()).toContain('describe this image')
     expect(find('cost').text()).toContain('The image goes to')
     expect(find('start').text()).toBe('Read the image')
+  })
+
+  it('lets the user pick another model before the start', async () => {
+    const { wrapper, find } = await mountReading({
+      model: createKnowledgeReadingModel({ seesImages: false }),
+    })
+
+    expect(find('model').text()).toBe('Vision Model')
+
+    wrapper.getComponent({ name: 'ProjectsKnowledgeReadingModelButton' })
+      .vm.$emit('select', { source: 'provider', modelId: 'other' })
+
+    expect(wrapper.emitted('pick-model'))
+      .toEqual([[{ source: 'provider', modelId: 'other' }]])
+  })
+
+  it('waits for the pages on their way when it stops', async () => {
+    const { find } = await mountReading({
+      run: createKnowledgeReadingRun({ isStopping: true }),
+    })
+
+    expect(find('status').text()).toContain('Stopping')
+    expect(find('stop').exists()).toBe(false)
+  })
+
+  it('names the model, the recipient and the cost of the other pages',
+    async () => {
+      const { find } = await mountReading({
+        run: createKnowledgeReadingRun({
+          phase: 'paused',
+          totalPages: 41,
+        }),
+      })
+
+      expect(find('model').text()).toBe('Vision Model')
+      expect(find('cost').text()).toBe(
+        'The other pages go to Test Provider on your own key, for about '
+        + '$0.29 to $0.81.',
+      )
+    })
+
+  it('says in plain words that the project is full', async () => {
+    const { find } = await mountReading({
+      run: createKnowledgeReadingRun({
+        phase: 'paused',
+        totalPages: 40,
+        readPages: 10,
+        savablePages: 9,
+        fullLimit: 'project',
+        costUsd: 0.05,
+      }),
+    })
+
+    expect(find('paused').text())
+      .toContain('This project has no room for more text')
+    expect(find('paused').text()).toContain(
+      'The text of 9 pages fits and is not saved yet, $0.050 so far. Save it '
+      + 'without the rest, or first remove something from the project.',
+    )
+    expect(find('save').text()).toBe('Save 9 pages')
+    expect(find('continue').exists()).toBe(false)
+    expect(find('model').exists()).toBe(false)
+  })
+
+  it('says that nothing was sent when the storage is full', async () => {
+    const { find } = await mountReading({
+      run: createKnowledgeReadingRun({
+        phase: 'paused',
+        readPages: 0,
+        hasText: false,
+        fullLimit: 'storage',
+      }),
+    })
+
+    expect(find('paused').text())
+      .toContain('Your file storage has no room for more text')
+    expect(find('paused').text()).toContain('Nothing was sent')
+    expect(find('save').exists()).toBe(false)
   })
 
   it('shows the progress and stops', async () => {
@@ -167,6 +251,7 @@ describe('Projects/Knowledge/Reading', () => {
           phase: 'paused',
           readPages: 3,
           hasText: false,
+          savablePages: 0,
           error: { message: 'The model found no text in this file' } as any,
         }),
       })

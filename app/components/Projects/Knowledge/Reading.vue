@@ -29,7 +29,7 @@
       <p class="text-sm text-base-content/70">
         You can close this window. Keep the project page open until it ends.
       </p>
-      <div v-if="ownRun.phase !== 'saving'">
+      <div v-if="ownRun.phase !== 'saving' && !ownRun.isStopping">
         <UiButton
           mode="neutral"
           outline
@@ -69,9 +69,22 @@
           <p class="break-words text-sm">{{ pausedText }}</p>
         </div>
       </div>
+      <template v-if="canContinue">
+        <ProjectsKnowledgeReadingModelButton
+          :model="model"
+          :disabled="disabled"
+          @select="emit('pick-model', $event)"
+        />
+        <p
+          class="text-sm text-base-content/70"
+          data-testid="knowledge-reading-cost"
+        >
+          {{ model.seesImages ? costText : noVisionText }}
+        </p>
+      </template>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-4">
         <UiButton
-          v-if="missingPages > 0"
+          v-if="canContinue"
           size="sm"
           normal-case
           :text="continueText"
@@ -105,12 +118,6 @@
           @confirm="emit('discard')"
         />
       </div>
-      <p
-        v-if="missingPages > 0 && !model.seesImages"
-        class="text-sm text-base-content/70"
-      >
-        {{ noVisionText }}
-      </p>
     </div>
     <template v-else>
       <p
@@ -139,6 +146,11 @@
           {{ textError }}
         </p>
       </template>
+      <ProjectsKnowledgeReadingModelButton
+        :model="model"
+        :disabled="disabled"
+        @select="emit('pick-model', $event)"
+      />
       <p
         class="text-sm text-base-content/70"
         data-testid="knowledge-reading-cost"
@@ -187,7 +199,11 @@
 </template>
 
 <script setup lang="ts">
+import type { ModelSelection } from '#shared/types/model-selection.d'
 import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
+import type {
+  KnowledgeReadingCost,
+} from '#shared/utils/project-knowledge-reading'
 import {
   estimateKnowledgeReadingCost,
   getKnowledgeReadingKind,
@@ -202,6 +218,8 @@ import type {
   ProjectKnowledgeOutcome,
 } from '~/types/project-knowledge.d'
 
+const CENT_USD = 0.01
+
 const props = defineProps<{
   item: KnowledgeItem
   model: KnowledgeReadingModel
@@ -213,11 +231,12 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  start: []
-  stop: []
-  resume: []
-  save: []
-  discard: []
+  'start': []
+  'stop': []
+  'resume': []
+  'pick-model': [selection: ModelSelection]
+  'save': []
+  'discard': []
 }>()
 
 const discardButton = useTemplateRef<{ cancel: () => void }>('discardButton')
@@ -253,8 +272,18 @@ const isCounted = computed<boolean>(() => {
   return ownRun.value?.phase === 'reading' && !isImage.value
 })
 
+const canContinue = computed<boolean>(() => {
+  return missingPages.value > 0 && !ownRun.value?.fullLimit
+})
+
 const isSaveVisible = computed<boolean>(() => {
-  return !!ownRun.value?.hasText
+  return !!ownRun.value && ownRun.value.savablePages > 0
+})
+
+const makeRoomText = computed<string>(() => {
+  return ownRun.value?.fullLimit === 'storage'
+    ? 'delete files you do not need'
+    : 'remove something from the project'
 })
 
 function formatPages(count: number): string {
@@ -278,8 +307,13 @@ const progressText = computed<string>(() => {
     return 'Saving the text'
   }
 
+  if (ownRun.value?.isStopping) {
+    return 'Stopping. The pages that were already sent come in first, so you '
+      + 'do not pay for them twice.'
+  }
+
   if (isImage.value) {
-    return `${props.model.name} is looking at the image`
+    return `${ownRun.value?.modelName} is looking at the image`
   }
 
   return `${ownRun.value?.readPages ?? 0} of ${formatPages(pageCount.value)} `
@@ -291,9 +325,19 @@ const pausedTitle = computed<string>(() => {
     return ownRun.value.error.message || 'The file could not be read'
   }
 
-  return isImage.value || missingPages.value === 0
-    ? 'The file was not read'
-    : `${ownRun.value?.readPages ?? 0} of ${formatPages(pageCount.value)} read`
+  if (ownRun.value?.fullLimit) {
+    return ownRun.value.fullLimit === 'storage'
+      ? 'Your file storage has no room for more text'
+      : 'This project has no room for more text'
+  }
+
+  if (isImage.value) {
+    return missingPages.value > 0
+      ? 'The image was not read'
+      : 'The image was read'
+  }
+
+  return `${ownRun.value?.readPages ?? 0} of ${formatPages(pageCount.value)} read`
 })
 
 const errorDetails = computed<string | undefined>(() => {
@@ -302,8 +346,30 @@ const errorDetails = computed<string | undefined>(() => {
     : undefined
 })
 
+const fullText = computed<string>(() => {
+  const readPages = ownRun.value?.readPages ?? 0
+  const savablePages = ownRun.value?.savablePages ?? 0
+
+  if (readPages === 0) {
+    return `Nothing was sent. To read this file, first ${makeRoomText.value}.`
+  }
+
+  if (savablePages === 0) {
+    return 'The text that was read has no room and is not saved yet'
+      + `${spentText.value}. To save it, first ${makeRoomText.value}.`
+  }
+
+  return `The text of ${formatPages(savablePages)} fits and is not saved yet`
+    + `${spentText.value}. Save it without the rest, or first `
+    + `${makeRoomText.value}.`
+})
+
 const pausedText = computed<string>(() => {
   const readPages = ownRun.value?.readPages ?? 0
+
+  if (ownRun.value?.fullLimit) {
+    return fullText.value
+  }
 
   if (readPages === 0) {
     return 'Nothing was saved. You can try again.'
@@ -331,9 +397,11 @@ const continueText = computed<string>(() => {
 })
 
 const saveText = computed<string>(() => {
-  return isImage.value || missingPages.value === 0
+  const savablePages = ownRun.value?.savablePages ?? 0
+
+  return isImage.value || savablePages === pageCount.value
     ? 'Save the text'
-    : `Save ${formatPages(ownRun.value?.readPages ?? 0)}`
+    : `Save ${formatPages(savablePages)}`
 })
 
 const introText = computed<string>(() => {
@@ -350,28 +418,38 @@ const introText = computed<string>(() => {
 })
 
 const noVisionText = computed<string>(() => {
-  return `${props.model.name} does not see images. Pick a chat model that `
-    + 'does to read this file.'
+  return `${props.model.name} does not see images. Pick a model that does to `
+    + 'read this file.'
 })
 
+function formatCostRange(cost: KnowledgeReadingCost): string {
+  if (cost.high < CENT_USD) {
+    return 'for less than $0.01'
+  }
+
+  return cost.low < CENT_USD
+    ? `for up to ${formatCostUsd(cost.high)}`
+    : `for about ${formatCostUsd(cost.low)} to ${formatCostUsd(cost.high)}`
+}
+
 const costText = computed<string>(() => {
-  const cost = pageCount.value === 0
+  const isRest = !!ownRun.value?.readPages
+  const pages = ownRun.value ? missingPages.value : pageCount.value
+  const cost = pages === 0
     ? null
     : estimateKnowledgeReadingCost({
-      pages: pageCount.value,
+      pages,
       inputPrice: props.model.inputPrice,
       outputPrice: props.model.outputPrice,
     })
-  const recipient = `The ${isImage.value ? 'image goes' : 'pages go'} to `
-    + `${props.model.recipientName} on your own key`
+  const subject = isRest
+    ? `The other ${pages === 1 ? 'page goes' : 'pages go'}`
+    : `The ${isImage.value ? 'image goes' : 'pages go'}`
+  const recipient = `${subject} to ${props.model.recipientName} on your own key`
 
-  if (cost === null) {
-    return `${recipient}. The price of this model is not known.`
-  }
-
-  return cost < 0.01
-    ? `${recipient}, for less than $0.01.`
-    : `${recipient}, for about ${formatCostUsd(cost)}.`
+  return cost === null
+    ? `${recipient}. The price of this model is not known.`
+    : `${recipient}, ${formatCostRange(cost)}.`
 })
 
 const startText = computed<string>(() => {

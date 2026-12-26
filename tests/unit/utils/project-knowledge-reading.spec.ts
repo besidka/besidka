@@ -5,9 +5,11 @@ import {
   assembleKnowledgeReadingText,
   canReadKnowledgeItemWithModel,
   estimateKnowledgeReadingCost,
+  fitKnowledgeReading,
   getKnowledgeReadingKind,
   knowledgeReadingRequestSchema,
 } from '../../../shared/utils/project-knowledge-reading'
+import { knowledgeTextByteLength } from '../../../shared/utils/project-knowledge-schemas'
 
 const scan = {
   kind: 'file',
@@ -51,17 +53,15 @@ describe('project knowledge reading', () => {
   })
 
   describe('estimateKnowledgeReadingCost', () => {
-    it('prices the pages at the prices of the model', () => {
+    it('gives a range at the prices of the model', () => {
       const cost = estimateKnowledgeReadingCost({
         pages: 10,
         inputPrice: 1,
         outputPrice: 5,
       })
 
-      expect(cost).toBeCloseTo((
-        KNOWLEDGE_READING.estimatedInputTokensPerPage * 10
-        + KNOWLEDGE_READING.estimatedOutputTokensPerPage * 10 * 5
-      ) / 1_000_000)
+      expect(cost?.low).toBeCloseTo(0.072)
+      expect(cost?.high).toBeCloseTo(0.202)
     })
 
     it('never guesses a price it does not know', () => {
@@ -106,6 +106,73 @@ describe('project knowledge reading', () => {
         totalPages: 1,
         pages: new Map([[1, 'A cat.\n']]),
       })).toBe('A cat.')
+    })
+  })
+
+  describe('fitKnowledgeReading', () => {
+    function toBytes(pages: ReadonlyMap<number, string>, totalPages: number) {
+      return knowledgeTextByteLength(assembleKnowledgeReadingText({
+        kind: 'page',
+        totalPages,
+        pages,
+      }))
+    }
+
+    const pages = new Map([1, 2, 3].map(page => [page, 'ж'.repeat(1000)]))
+
+    it('keeps every page that has room', () => {
+      const fit = fitKnowledgeReading({
+        kind: 'page',
+        totalPages: 10,
+        pages,
+        maxBytes: 100_000,
+      })
+
+      expect(fit.pages).toEqual(pages)
+      expect(fit.nextPages).toBe(KNOWLEDGE_READING.pagesPerRequest)
+    })
+
+    it('asks for fewer pages when the room gets small', () => {
+      const { nextPages } = fitKnowledgeReading({
+        kind: 'page',
+        totalPages: 10,
+        pages,
+        maxBytes: toBytes(pages, 10) + 4500,
+      })
+
+      expect(nextPages).toBe(2)
+    })
+
+    it('leaves out the last pages and stays under the limit', () => {
+      const maxBytes = toBytes(pages, 10) - 1
+      const fit = fitKnowledgeReading({
+        kind: 'page',
+        totalPages: 10,
+        pages,
+        maxBytes,
+      })
+
+      expect([...fit.pages.keys()]).toEqual([1, 2])
+      expect(fit.nextPages).toBe(0)
+      expect(toBytes(fit.pages, 10)).toBeLessThanOrEqual(maxBytes)
+    })
+
+    it('reads on after blank pages', () => {
+      expect(fitKnowledgeReading({
+        kind: 'page',
+        totalPages: 10,
+        pages: new Map([[1, '']]),
+        maxBytes: 5000,
+      }).nextPages).toBe(KNOWLEDGE_READING.pagesPerRequest)
+    })
+
+    it('has no room in a full project', () => {
+      expect(fitKnowledgeReading({
+        kind: 'image',
+        totalPages: 1,
+        pages: new Map(),
+        maxBytes: 10,
+      }).nextPages).toBe(0)
     })
   })
 

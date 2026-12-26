@@ -63,6 +63,7 @@ export interface KnowledgeReadingModel {
   modelId: string
   gatewayId: GatewayId | null
   name: string
+  iconProviderId: string | null
   recipientName: string
   seesImages: boolean
   inputPrice: number | null
@@ -75,16 +76,30 @@ export type KnowledgeReadingPhase
     | 'paused'
     | 'saving'
 
+/** The room a project has for the text of one item, and what limits it. */
+export interface KnowledgeTextRoom {
+  bytes: number
+  limit: 'project' | 'storage'
+}
+
 export interface KnowledgeReadingRun {
   itemId: string
   itemName: string
   kind: KnowledgeReadingKind
   phase: KnowledgeReadingPhase
+  /** The model that reads now, or read last. */
+  modelName: string
+  /** The user pressed Stop and the last request is still on its way. */
+  isStopping: boolean
   /** `null` until the file is open. */
   totalPages: number | null
   readPages: number
   /** At least one page that was read has text to save. */
   hasText: boolean
+  /** Pages that were read and whose text has room in the project. */
+  savablePages: number
+  /** What leaves no room for more text, or `null` when there is room. */
+  fullLimit: KnowledgeTextRoom['limit'] | null
   /** Spent so far, or `null` when a price is unknown. */
   costUsd: number | null
   error: ProjectKnowledgeError | null

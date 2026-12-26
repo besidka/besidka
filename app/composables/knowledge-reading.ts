@@ -5,14 +5,15 @@ import type {
 } from '#shared/utils/project-knowledge-reading'
 import {
   KNOWLEDGE_CUT_PAGE_NOTE,
-  KNOWLEDGE_READING,
   assembleKnowledgeReadingText,
+  fitKnowledgeReading,
   canReadKnowledgeItemWithModel,
   getKnowledgeReadingKind,
 } from '#shared/utils/project-knowledge-reading'
 import type {
   KnowledgeReadingModel,
   KnowledgeReadingRun,
+  KnowledgeTextRoom,
 } from '~/types/knowledge-ui.d'
 import type { ProjectKnowledgeOutcome } from '~/types/project-knowledge.d'
 import type { KnowledgePageImages } from '~/utils/knowledge-page-images'
@@ -20,18 +21,29 @@ import type { KnowledgePageImages } from '~/utils/knowledge-page-images'
 interface ReadingSession {
   item: KnowledgeItem
   source: KnowledgePageImages | null
-  pages: Map<number, string>
+  model: KnowledgeReadingModel
   controller: AbortController
+  isRequestOnItsWay: boolean
 }
+
+type KnowledgeReadingState = Omit<
+  KnowledgeReadingRun,
+  'readPages' | 'hasText' | 'savablePages' | 'fullLimit'
+>
 
 interface KnowledgeReadingOptions {
   projectId: MaybeRefOrGetter<string>
   model: MaybeRefOrGetter<KnowledgeReadingModel>
+  getTextRoom: (itemId: string) => KnowledgeTextRoom
   saveText: (
     itemId: string,
     text: string,
   ) => Promise<ProjectKnowledgeOutcome<KnowledgeItem>>
   onSaved?: (item: KnowledgeItem) => void
+}
+
+function hasAnyText(pages: ReadonlyMap<number, string>): boolean {
+  return [...pages.values()].some(text => text.trim().length > 0)
 }
 
 function addCost(
@@ -46,22 +58,62 @@ function addCost(
  * original, turns its pages into pictures and sends them in small groups to
  * the user's own model; the text is saved when every page is read. A stopped
  * or failed run pauses and keeps what was read, so the user pays for no page
- * twice: it can go on, be saved as it is or be discarded. The run lives where
- * this composable is called, so it does not end when the item sheet closes.
+ * twice: it can go on, be saved as it is or be discarded. A run also pauses
+ * before a request whose text would have no room in the project. The run lives
+ * where this composable is called, so it does not end when the item sheet
+ * closes.
  */
 export function useKnowledgeReading(options: KnowledgeReadingOptions) {
   const { handleConsentError } = useLegalConsent()
-  const run = shallowRef<KnowledgeReadingRun | null>(null)
+  const state = shallowRef<KnowledgeReadingState | null>(null)
+  const pages = shallowRef<ReadonlyMap<number, string>>(new Map())
 
   let session: ReadingSession | null = null
 
-  const isWorking = computed<boolean>(() => {
-    return run.value !== null && run.value.phase !== 'paused'
+  function getFit(current: KnowledgeReadingState) {
+    const room = options.getTextRoom(current.itemId)
+
+    return {
+      limit: room.limit,
+      ...fitKnowledgeReading({
+        kind: current.kind,
+        totalPages: current.totalPages ?? 0,
+        pages: pages.value,
+        maxBytes: room.bytes,
+      }),
+    }
+  }
+
+  const run = computed<KnowledgeReadingRun | null>(() => {
+    const current = state.value
+
+    if (!current) {
+      return null
+    }
+
+    const fit = getFit(current)
+    const readPages = pages.value.size
+    const isAllRead = readPages === current.totalPages
+    const isFull = current.totalPages !== null && (
+      fit.pages.size < readPages || (!isAllRead && fit.nextPages === 0)
+    )
+
+    return {
+      ...current,
+      readPages,
+      hasText: hasAnyText(pages.value),
+      savablePages: hasAnyText(fit.pages) ? fit.pages.size : 0,
+      fullLimit: isFull ? fit.limit : null,
+    }
   })
 
-  function patchRun(patch: Partial<KnowledgeReadingRun>): void {
-    if (run.value) {
-      run.value = { ...run.value, ...patch }
+  const isWorking = computed<boolean>(() => {
+    return state.value !== null && state.value.phase !== 'paused'
+  })
+
+  function patchRun(patch: Partial<KnowledgeReadingState>): void {
+    if (state.value) {
+      state.value = { ...state.value, ...patch }
     }
   }
 
@@ -76,7 +128,8 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
     const ended = session
 
     session = null
-    run.value = null
+    state.value = null
+    pages.value = new Map()
     ended?.controller.abort()
     ended?.source?.close().catch(() => {})
   }
@@ -112,7 +165,7 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
     const totalPages = current.source?.totalPages ?? 0
 
     return Array.from({ length: totalPages }, (_, index) => index + 1)
-      .filter(page => !current.pages.has(page))
+      .filter(page => !pages.value.has(page))
   }
 
   async function readGroup(
@@ -121,40 +174,42 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
     group: number[],
   ): Promise<void> {
     const { signal } = current.controller
-    const pages: Array<{ page: number, image: string }> = []
+    const images: Array<{ page: number, image: string }> = []
 
     for (const page of group) {
       signal.throwIfAborted()
-      pages.push({ page, image: await source.renderPage(page) })
+      images.push({ page, image: await source.renderPage(page) })
     }
 
     signal.throwIfAborted()
 
-    const model = toValue(options.model)
+    current.isRequestOnItsWay = true
+
+    const { modelId, gatewayId } = current.model
     const response = await $fetch<KnowledgeReadingResponse>(
       `${itemUrl(current.item.id)}/read`,
       {
         method: 'POST',
-        body: {
-          modelId: model.modelId,
-          gatewayId: model.gatewayId,
-          pages,
-        },
+        body: { modelId, gatewayId, pages: images },
         signal,
         retry: 0,
       },
-    )
+    ).finally(() => {
+      current.isRequestOnItsWay = false
+    })
 
     if (session !== current) {
       return
     }
+
+    const readPages = new Map(pages.value)
 
     for (const result of response.pages) {
       if (result.text === null) {
         continue
       }
 
-      current.pages.set(
+      readPages.set(
         result.page,
         result.isCut
           ? `${result.text}\n\n${KNOWLEDGE_CUT_PAGE_NOTE}`
@@ -162,33 +217,35 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
       )
     }
 
+    pages.value = readPages
     patchRun({
-      readPages: current.pages.size,
-      hasText: [...current.pages.values()].some(text => text.length > 0),
-      costUsd: addCost(run.value?.costUsd ?? null, response.costUsd),
+      costUsd: addCost(state.value?.costUsd ?? null, response.costUsd),
     })
   }
 
   async function runSession(current: ReadingSession): Promise<void> {
     try {
-      patchRun({ phase: 'opening', error: null })
+      patchRun({
+        phase: 'opening',
+        modelName: current.model.name,
+        isStopping: false,
+        error: null,
+      })
 
       const source = await openSource(current)
 
       patchRun({ phase: 'reading', totalPages: source.totalPages })
 
-      const missingPages = listMissingPages(current)
+      const queue = listMissingPages(current)
 
-      for (
-        let index = 0;
-        index < missingPages.length;
-        index += KNOWLEDGE_READING.pagesPerRequest
-      ) {
-        await readGroup(
-          current,
-          source,
-          missingPages.slice(index, index + KNOWLEDGE_READING.pagesPerRequest),
-        )
+      while (queue.length > 0 && state.value && !state.value.isStopping) {
+        const { nextPages } = getFit(state.value)
+
+        if (nextPages === 0) {
+          break
+        }
+
+        await readGroup(current, source, queue.splice(0, nextPages))
       }
     } catch (exception) {
       if (session !== current) {
@@ -211,7 +268,11 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
       return
     }
 
-    if (listMissingPages(current).length > 0) {
+    if (
+      state.value?.isStopping
+      || run.value?.fullLimit
+      || listMissingPages(current).length > 0
+    ) {
       patchRun({ phase: 'paused' })
 
       return
@@ -229,17 +290,19 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
     session = {
       item,
       source: null,
-      pages: new Map(),
+      model: toValue(options.model),
       controller: new AbortController(),
+      isRequestOnItsWay: false,
     }
-    run.value = {
+    pages.value = new Map()
+    state.value = {
       itemId: item.id,
       itemName: getKnowledgeItemName(item),
       kind: getKnowledgeReadingKind(item),
       phase: 'opening',
+      modelName: session.model.name,
+      isStopping: false,
       totalPages: null,
-      readPages: 0,
-      hasText: false,
       costUsd: 0,
       error: null,
     }
@@ -249,39 +312,58 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
 
   /** Reads the pages that are still missing, with the model picked now. */
   async function resume(): Promise<void> {
-    if (!session || run.value?.phase !== 'paused') {
+    if (!session || state.value?.phase !== 'paused') {
       return
     }
 
+    session.model = toValue(options.model)
     session.controller = new AbortController()
 
     await runSession(session)
   }
 
-  /** Pauses the run. The pages of the request on its way are lost. */
+  /**
+   * Pauses the run. A request on its way is paid for already, so the run waits
+   * for its pages first.
+   */
   function stop(): void {
+    if (session?.isRequestOnItsWay) {
+      patchRun({ isStopping: true })
+
+      return
+    }
+
     session?.controller.abort()
   }
 
-  /** Saves what was read. Pages that are missing say so in the text. */
+  /**
+   * Saves what was read and has room. Pages that are missing say so in the
+   * text.
+   */
   async function save(): Promise<void> {
     const current = session
 
-    if (!current) {
+    if (!current || !state.value) {
+      return
+    }
+
+    if (!hasAnyText(pages.value)) {
+      patchRun({
+        phase: 'paused',
+        error: parseError(new Error('The model found no text in this file')),
+      })
+
       return
     }
 
     const text = assembleKnowledgeReadingText({
       kind: getKnowledgeReadingKind(current.item),
       totalPages: current.source?.totalPages ?? 0,
-      pages: current.pages,
+      pages: getFit(state.value).pages,
     })
 
     if (text.length === 0) {
-      patchRun({
-        phase: 'paused',
-        error: parseError(new Error('The model found no text in this file')),
-      })
+      patchRun({ phase: 'paused' })
 
       return
     }
@@ -305,7 +387,7 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
   }
 
   useEventListener('beforeunload', (event) => {
-    if (run.value) {
+    if (state.value) {
       event.preventDefault()
     }
   })
@@ -315,7 +397,7 @@ export function useKnowledgeReading(options: KnowledgeReadingOptions) {
   onScopeDispose(endSession)
 
   return {
-    run: readonly(run),
+    run,
     isWorking,
     start,
     resume,

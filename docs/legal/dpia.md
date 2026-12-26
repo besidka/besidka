@@ -340,11 +340,26 @@ removed.
   search pack, and a database row per item. The server stores the text and does
   not extract it from the original. A linked folder's name stays in the
   browser only.
+- **Reading a scan or an image with a model (BES-219, 2026-12-26).** A scanned
+  PDF or an image has no text to extract. Only when the user presses the button
+  for one file, the browser turns its pages into JPEG pictures and sends them
+  through the server, up to four in a request, to the model the user picked for
+  it. The sheet names the model, the recipient and the expected cost first. The
+  model writes down the text and describes the pictures, and the user's project
+  stores that as the text of the file (extractor `transcribed`). It goes through
+  the same injection screening as other knowledge. Besidka never stores the page
+  pictures and logs neither pictures nor text, only counts, tokens and ids. A
+  rate-limit counter in KV expires after one hour. The text can have mistakes;
+  the sheet says so, shows the text and lets the user read the file again.
 - **How it is used.** Added to messages in that project in full when it fits
   the model's budget. Otherwise the assistant gets search and read tools.
 - **Where.** R2 (`DATA_BUCKET`) under keys derived on the server from the
   session user and a verified project. D1 for metadata.
-- **Recipients.** The provider or gateway of the chat. Cloudflare.
+- **Recipients.** The provider or gateway of the chat. For a scan or an image
+  the user has read, the provider or gateway of the model picked for that
+  reading, which can be another one than the chat's: always on the user's own
+  key, a gateway only when a gateway model is picked, and no fallback to another
+  model. The same consent checks as for a chat run first. Cloudflare.
 - **Retention.** Until the user removes the item, deletes the project or
   deletes the account. Linked files do not expire while linked.
 - **Outside the compliance gate.** Knowledge is user-supplied material, like a
@@ -586,7 +601,7 @@ removed.
 |---|---|---|---|---|
 | 1 | Browser | Worker | Message, files, settings | Session auth, TLS, server-side consent check |
 | 2 | Worker | D1, KV, R2 | Rows, cache, files | Cloudflare at rest, ownership checks in SQL |
-| 3 | Worker | Provider or gateway | Message, history, memory index, excerpts, knowledge | User's own key; transfer notice and consent where needed |
+| 3 | Worker | Provider or gateway | Message, history, memory index, excerpts, knowledge. When the user has a scan or an image of a project read (BES-219), its pages as pictures, to the model picked for that reading | User's own key; transfer notice and consent where needed; page pictures not stored |
 | 4 | Worker | Search provider | Query the model writes | Only if the user turned search on, user's own key |
 | 5 | Worker | Memory model | New chat text (opt-in) | Never-store redaction, then gate on output |
 | 5a | Worker | TypeSafe AI (only with a TypeSafe AI key, per enabled check) | Candidate memory entries the gate allowed, redacted, plus a short redacted source excerpt; chat text for the pre-filter, the share check and Auto web search; project knowledge, Brave or Exa results and the text of a skill under review for injection screening; query and excerpts for re-ranking; recent turns for past-chat retrieval; the message and up to three skill names and descriptions for skill selection (opt-in) | Per-role toggle; gate first for memory; flagged text never sent; add-only for memory; every role fails safe |

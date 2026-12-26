@@ -7,7 +7,11 @@ import {
   KNOWLEDGE_CUT_PAGE_NOTE,
   KNOWLEDGE_UNREAD_PAGE_NOTE,
 } from '../../../shared/utils/project-knowledge-reading'
-import type { KnowledgeReadingModel } from '../../../app/types/knowledge-ui.d'
+import type {
+  KnowledgeReadingModel,
+  KnowledgeTextRoom,
+} from '../../../app/types/knowledge-ui.d'
+import { KNOWLEDGE_LIMITS } from '../../../shared/utils/project-knowledge-policy'
 import { useKnowledgeReading } from '../../../app/composables/knowledge-reading'
 import {
   createKnowledgeItem,
@@ -39,6 +43,7 @@ const ITEM_URL = '/api/v1/projects/project-1/knowledge/items/scan'
 describe('useKnowledgeReading', () => {
   const projectId = shallowRef<string>('project-1')
   const model = shallowRef<KnowledgeReadingModel>(createKnowledgeReadingModel())
+  const room = shallowRef<KnowledgeTextRoom>({ bytes: 0, limit: 'project' })
   const saveText = vi.fn()
   const onSaved = vi.fn()
   let scope: EffectScope
@@ -63,6 +68,7 @@ describe('useKnowledgeReading', () => {
     vi.clearAllMocks()
     projectId.value = 'project-1'
     model.value = createKnowledgeReadingModel()
+    room.value = { bytes: 100_000, limit: 'project' }
     openWith(5)
     mocks.close.mockResolvedValue(undefined)
     mocks.handleConsentError.mockResolvedValue(false)
@@ -84,7 +90,13 @@ describe('useKnowledgeReading', () => {
     saveText.mockResolvedValue({ ok: true, result: scannedPdfItem })
     scope = effectScope()
     reading = scope.run(() => {
-      return useKnowledgeReading({ projectId, model, saveText, onSaved })
+      return useKnowledgeReading({
+        projectId,
+        model,
+        getTextRoom: () => room.value,
+        saveText,
+        onSaved,
+      })
     })!
   })
 
@@ -194,7 +206,7 @@ describe('useKnowledgeReading', () => {
     expect(reading.run.value).toBeNull()
   })
 
-  it('stops without an error and can go on', async () => {
+  it('waits for the pages on their way when it stops', async () => {
     let release: () => void = () => {}
     const readAll = readPages
 
@@ -212,15 +224,173 @@ describe('useKnowledgeReading', () => {
     expect(reading.isWorking.value).toBe(true)
 
     reading.stop()
+    expect(reading.run.value).toMatchObject({
+      phase: 'reading',
+      isStopping: true,
+    })
+
     release()
     await started
 
-    expect(reading.run.value).toMatchObject({ phase: 'paused', error: null })
+    expect(reading.run.value).toMatchObject({
+      phase: 'paused',
+      readPages: 4,
+      costUsd: 0.01,
+      error: null,
+    })
 
     readPages = readAll
     await reading.resume()
 
+    expect(readBodies().at(-1)?.pages.map(({ page }) => page)).toEqual([5])
     expect(saveText).toHaveBeenCalledOnce()
+  })
+
+  it('stops at once while the file opens', async () => {
+    mocks.fetch.mockImplementation((_url: string, options: any) => {
+      return new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          reject(options.signal.reason)
+        })
+      })
+    })
+
+    const started = reading.start(scannedPdfItem)
+
+    await flushPromises()
+    reading.stop()
+    await started
+
+    expect(reading.run.value).toMatchObject({ phase: 'paused', error: null })
+    expect(readBodies()).toEqual([])
+  })
+
+  it('keeps one model from the start to the end of a run', async () => {
+    const readAll = readPages
+
+    readPages = (body) => {
+      model.value = createKnowledgeReadingModel({ modelId: 'other' })
+
+      return readAll(body)
+    }
+
+    await reading.start(scannedPdfItem)
+
+    expect(readBodies().map(body => body.modelId))
+      .toEqual(['vision-model', 'vision-model'])
+  })
+
+  describe('room for the text', () => {
+    const letters = 1000
+    const longText = 'ї'.repeat(letters)
+
+    beforeEach(() => {
+      openWith(40)
+      readPages = body => ({
+        pages: body.pages.map(({ page }) => {
+          return { page, text: longText, isCut: false }
+        }),
+        costUsd: 0.01,
+      })
+    })
+
+    it('pauses before a request that would not fit and saves the rest',
+      async () => {
+        room.value = { bytes: 20_000, limit: 'project' }
+
+        await reading.start(scannedPdfItem)
+
+        const readCount = readBodies().flatMap(body => body.pages).length
+
+        expect(readCount).toBeLessThan(11)
+        expect(reading.run.value).toMatchObject({
+          phase: 'paused',
+          readPages: readCount,
+          savablePages: readCount,
+          fullLimit: 'project',
+          error: null,
+        })
+        expect(saveText).not.toHaveBeenCalled()
+
+        await reading.save()
+
+        const saved = saveText.mock.calls[0]![1] as string
+
+        expect(new TextEncoder().encode(saved).length)
+          .toBeLessThanOrEqual(20_000)
+        expect(saved).toContain(`## Page ${readCount}\n\n${longText}`)
+        expect(saved).toContain(`## Page 40\n\n${KNOWLEDGE_UNREAD_PAGE_NOTE}`)
+      })
+
+    it('never reads more than one item can hold', async () => {
+      const pageLetters = 600_000
+
+      room.value = {
+        bytes: KNOWLEDGE_LIMITS.maxItemTextBytes,
+        limit: 'project',
+      }
+      readPages = body => ({
+        pages: body.pages.map(({ page }) => {
+          return {
+            page,
+            text: page === 1 ? 'я'.repeat(pageLetters) : 'Short',
+            isCut: false,
+          }
+        }),
+        costUsd: 0.01,
+      })
+
+      await reading.start(scannedPdfItem)
+      expect(saveText).toHaveBeenCalledOnce()
+      expect(new TextEncoder().encode(saveText.mock.calls[0]![1]).length)
+        .toBeLessThanOrEqual(KNOWLEDGE_LIMITS.maxItemTextBytes)
+    })
+
+    it('leaves out the last pages when an answer was longer than expected',
+      async () => {
+        room.value = { bytes: 13_000, limit: 'storage' }
+        readPages = body => ({
+          pages: body.pages.map(({ page }) => {
+            return { page, text: 'a'.repeat(5000), isCut: false }
+          }),
+          costUsd: 0.01,
+        })
+
+        await reading.start(scannedPdfItem)
+
+        expect(reading.run.value).toMatchObject({
+          readPages: 3,
+          savablePages: 2,
+          fullLimit: 'storage',
+        })
+
+        await reading.save()
+
+        expect(saveText.mock.calls[0]![1])
+          .toContain(`## Page 3\n\n${KNOWLEDGE_UNREAD_PAGE_NOTE}`)
+      })
+
+    it('sends nothing when the project is full, and goes on with new room',
+      async () => {
+        room.value = { bytes: 0, limit: 'project' }
+
+        await reading.start(scannedPdfItem)
+
+        expect(readBodies()).toEqual([])
+        expect(reading.run.value).toMatchObject({
+          phase: 'paused',
+          readPages: 0,
+          fullLimit: 'project',
+        })
+
+        room.value = { bytes: 200_000, limit: 'project' }
+
+        expect(reading.run.value?.fullLimit).toBeNull()
+
+        await reading.resume()
+
+        expect(saveText).toHaveBeenCalledOnce()
+      })
   })
 
   it('says so when a page is longer than the answer of the model',

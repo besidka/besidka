@@ -31,6 +31,7 @@ import type {
   KnowledgeItemTypeLabel,
   KnowledgeMeterCopy,
   KnowledgeModelContext,
+  KnowledgeTextRoom,
 } from '~/types/knowledge-ui.d'
 
 export type KnowledgeUnsentReason
@@ -273,6 +274,44 @@ export function canAlwaysIncludeKnowledgeItem(item: KnowledgeItem): boolean {
  */
 export function isKnowledgeItemOnlyCopy(item: KnowledgeItem): boolean {
   return item.fileId === null
+}
+
+/**
+ * The room for the text of one item. Its old text counts as free, because
+ * reading a file again replaces it.
+ */
+export function getKnowledgeTextRoom(input: {
+  itemId: string
+  items: KnowledgeItem[]
+  projectTextBytes: number
+  storage: { used: number, total: number } | null
+}): KnowledgeTextRoom {
+  const { itemId, items, projectTextBytes, storage } = input
+  const ownBytes = items.find(item => item.id === itemId)?.textBytes ?? 0
+  const projectBytes = Math.min(
+    KNOWLEDGE_LIMITS.maxItemTextBytes,
+    KNOWLEDGE_LIMITS.maxProjectTextBytes - projectTextBytes + ownBytes,
+  )
+  const storageBytes = storage
+    ? storage.total - storage.used + ownBytes
+    : Infinity
+
+  return storageBytes < projectBytes
+    ? { bytes: Math.max(0, storageBytes), limit: 'storage' }
+    : { bytes: Math.max(0, projectBytes), limit: 'project' }
+}
+
+/** What the countdown says while an item is taken out of the project. */
+export function describeKnowledgeRemoval(item: KnowledgeItem): string {
+  const name = getKnowledgeItemName(item)
+
+  if (isKnowledgeItemOnlyCopy(item)) {
+    return `Deleting ${name}`
+  }
+
+  return item.extractor === 'transcribed'
+    ? `Removing ${name} and deleting the text a model read from it`
+    : `Removing ${name} from this project`
 }
 
 function resolveUnsentReason(
