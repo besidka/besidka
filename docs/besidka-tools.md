@@ -187,7 +187,8 @@ replay reads it as missing.
 ## Chat tool permissions panel (BES-537)
 
 One side panel collects the chat tool settings that already exist, so a user
-can find them from one place. It adds no new storage and no new enforcement.
+can find them from one place. It adds no new storage, and only the Documents
+and artifacts group (BES-556) brought new enforcement.
 
 - **Panel**: `app/components/Profile/ChatTools/Permissions.vue`, opened with
   `useChatToolPermissionsPanel().open()`
@@ -217,8 +218,15 @@ can find them from one place. It adds no new storage and no new enforcement.
     `GET` and `PUT /api/v1/web-search/private-read-permission`
     (`app/composables/web-search-permission.ts`). Shown while
     `tool-approvals` is active. See "Web search after a private read" below.
-  - A Memory load error replaces the panel body (Retry). A Run code or Web
-    search load error shows inside that group only, with its own Retry
+  - Documents and artifacts (BES-556): three rows, "Read documents", "Create
+    and edit documents" and "Create and edit artifacts", each with all three
+    modes, stored in `besidka_tool_permissions` through
+    `GET` and `PUT /api/v1/document-permissions`
+    (`app/composables/document-permissions.ts`). Shown while
+    `tool-approvals` is active. See "Documents and artifacts" below.
+  - A Memory load error replaces the panel body (Retry). A Run code, Web
+    search or Documents load error shows inside that group only, with its own
+    Retry
     (the `error` field of a `ToolPermissionGroup`, `retryGroup` event).
 - **More tools**: link cards to the Besidka tools panel (pushed onto the same
   side panel, with the `besidka-tools` flag) and the Connectors page (with the
@@ -228,8 +236,64 @@ can find them from one place. It adds no new storage and no new enforcement.
   after Labs, a row in the Quick settings modal above "All preferences", and
   an "All chat tool permissions" button under the Run code card in Labs and
   the memory tool permissions on `/profile/memory`. No profile tab.
-- **Deferred**: a Documents and artifacts group and memory read Off/On need
-  new enforcement first.
+- **Titles** (BES-556): the panel of the Besidka tools is "Besidka tool
+  permissions" everywhere it opens (`BESIDKA_TOOL_PERMISSIONS_TITLE` in
+  `app/utils/besidka-tool-permissions.ts`): Labs, the Connectors page and the
+  link card of this panel. Before, the same panel was "Tool permissions" or
+  "Besidka tools" depending on the way in.
+- **Deferred**: memory read Off/On needs new enforcement first.
+
+### Documents and artifacts (BES-556)
+
+The names, texts and defaults are in
+`shared/utils/document-tool-permissions.ts`:
+
+| Row | Stored name | Chat tools |
+|---|---|---|
+| Read documents | `native__read_documents` | `read_document`, `view_images` |
+| Create and edit documents | `native__write_documents` | `create_document` |
+| Create and edit artifacts | `native__write_artifacts` | `create_artifact`, `update_artifact` |
+
+The `native__` prefix keeps the rows apart from the Besidka tools
+`create_document`, `create_artifact` and `update_artifact`, which have their
+own rows in the same table. There is no migration, and the account purge and
+the restore reset of "allow" (`docs/d1-restore-reconciliation.md`) already
+cover the table.
+
+- **No row (the default)** is what chats did before this group. The panel
+  shows Always allow. A read runs. A write runs, but after content from a
+  connector or a skill it asks once (`untrusted-output`), and the card offers
+  Allow once and Always allow.
+- **Blocked**: the tool is not offered (`blockedPermissions` in
+  `server/capabilities/types.ts`), and a line in the prompt tells the model
+  that the setting blocks it, so it can say so
+  (`buildBlockedDocumentToolsLine`). The approval entry stays, with the mode
+  `blocked`, so a call that arrives anyway is denied by rule 0, also when an
+  approved call is resumed after the user picked Blocked. The other tools of
+  the group do not mention a blocked one: `read_document` does not suggest
+  `create_document` when writing is blocked, and the other way around.
+- **Needs approval**: every call asks, reads included (rule 18, reason
+  `default`, or `untrusted-output` for a write after untrusted content). The
+  card offers Allow once and Always allow. Always allow
+  stores `allow` for the row (`applyDocumentRememberGrant`) and also covers
+  the later calls of the same send (`allowDocumentToolsInSend`).
+- **Always allow, picked by the user**: a write also runs after connector or
+  skill content and is marked "Ran without asking". The panel and the card
+  show a warning line about it.
+- **Google content**: a write after it always asks, with Allow once only, in
+  every mode except Blocked. Always allow and the grant do not apply.
+- **Unknown stored value**: read as Blocked.
+- **Approvals off**: the modes apply only while tool approvals are active,
+  like every other row of the panel.
+- **Known limit**: the input of a call that waits for approval is kept in KV
+  with a cap of 64 KiB. A longer artifact or document cannot wait, so in Needs
+  approval the call is refused and the model is told so.
+
+The route loads the rows once (`server/utils/documents/tool-permissions.ts`)
+and `buildDocumentApprovalEntries`
+(`server/utils/documents/approval-entries.ts`) builds the entries. A write
+card names the item: the title of the new document or artifact, or the title
+of the user's own artifact that `update_artifact` changes.
 
 ### Web search after a private read (BES-630)
 
@@ -281,7 +345,8 @@ The owner chose a setting (2026-12-15):
   `wrapApprovedExecutions` hands each approved result to the route
   (`onResult`), and `resolveUnbundledSearchUsage` counts them with the steps,
   so the message still records the Brave or Exa unit and cost.
-- **Needs approval**: the Brave or Exa call pauses with a card titled
+- **Needs approval**: the Brave or Exa call, and the DeepSeek or Kimi search
+  that Besidka runs as a tool, pauses with a card titled
   "Search the web" whose summary is the exact query ("Query: ...").
   Allow once runs it; Always allow runs it and stores Always allow
   (`applyRememberGrants` through `isPrivateReadWebSearchDecision`). The
@@ -350,13 +415,32 @@ The owner chose a setting (2026-12-15):
 
 ### Memory write lock and the approval policy
 
-The memory write lock (`untrustedResultSeen`,
-`docs/memory-architecture.md`) and the approval taint are tracked apart and
-can drift: a tool whose result raises the lock may not record a taint. The
-chat route passes `isMemoryWriteLocked` to `createSendToolApproval`, and
-`resolveNativeApproval` treats a set lock like a taint for memory writes
-(rule 2, `untrusted-output`). So a memory write after untrusted content asks
-for approval instead of failing with a 403, whatever the classifier says.
+The memory write lock (`docs/memory-architecture.md`) and the approval taint
+are one record since BES-556. `ChatSearchBudget.untrustedResultSeen` is a
+getter: it is true as soon as the approval state of the send holds any taint.
+
+- **One classifier**: `untrustedTaintOfToolResult` in
+  `server/utils/tool-approval/untrusted-results.ts` says which kind of
+  untrusted content a tool result is, or null. The approval entries take their
+  `taint` from it, and the tool loop marks finished results with it. A tool
+  it does not know counts as `file`, so a new tool locks memory until it is
+  classified.
+- **One way to mark**: skills, connectors and Besidka tools call
+  `markUntrusted(kind)` of the guard (`createUntrustedContentGuard`) when
+  their call really starts. `marksItsOwnRuns` lists the runtimes that do so,
+  so a call that failed on its input before it started marks nothing.
+- **What a send brings itself** (a requested web search, project knowledge,
+  past-chat excerpts, an attached artifact, skill text) is recorded before
+  the first step by `presetUntrustedContent`, with approvals on or off.
+- **Memory writes**: with approvals on, a memory write after untrusted
+  content asks (rule 2) instead of failing with a 403, and a call the policy
+  cleared lifts the lock for that one call. With approvals off the lock
+  holds.
+
+The parity test
+(`tests/unit/server/utils/tool-approval/untrusted-results.spec.ts`) goes over
+every tool name and fails when the entry and the lock disagree. A new chat
+tool belongs in that list.
 
 ## MCP
 

@@ -13,6 +13,7 @@ import {
 import type {
   MemoryExtractionTestDb,
 } from '../../setup/helpers/memory-extraction-db'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -537,7 +538,7 @@ describe('TypeSafe AI Jev on memory write paths', () => {
         useAccountMemory: null,
         sourceMessageId: 'message-public-id',
         userMessageText: TOOL_MESSAGE,
-        budget: createChatSearchBudget(),
+        budget: createChatSearchBudget(createApprovalState()),
         logger: { set: mocks.loggerSet },
       })
       const writeTool = tools.memory_write as {

@@ -1,4 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DocumentPermissions } from '#shared/utils/document-tool-permissions'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { TOOL_APPROVAL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import { MockLanguageModelV4 } from 'ai/test'
@@ -36,6 +37,8 @@ const CHAT_PUBLIC_ID = 'chat-1'
 const USER_MESSAGE_ID = 'user-public-1'
 
 const mocks = vi.hoisted(() => ({
+  documentPermissions: {} as Partial<DocumentPermissions>,
+  setDocumentPermission: vi.fn(async () => {}),
   runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
   mergedStreams: [] as ReadableStream[],
   writers: [] as Array<{ write: ReturnType<typeof vi.fn> }>,
@@ -511,7 +514,7 @@ vi.mock('~~/server/utils/memory/tools/memory-tools', async () => {
                   }
                   const isApproved = input.isApprovedByUser?.(call) === true
                   const isClearedBySetting
-                    = input.consumeUserSettingCall?.(call) === true
+                    = input.consumeClearedMemoryCall?.(call) === true
 
                   if (
                     input.budget?.untrustedResultSeen
@@ -556,6 +559,23 @@ vi.mock('~~/server/utils/memory/tools/memory-tools', async () => {
         },
       }
     },
+  }
+})
+
+vi.mock('~~/server/utils/documents/tool-permissions', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/documents/tool-permissions')
+  >()
+
+  return {
+    ...actual,
+    loadDocumentPermissions: async () => ({
+      ...actual.createDefaultDocumentPermissions(),
+      ...mocks.documentPermissions,
+    }),
+    setDocumentPermission: mocks.setDocumentPermission,
   }
 })
 
@@ -1100,6 +1120,8 @@ describe('tool approval continuation', () => {
     mocks.memoryToolsEnabled = false
     mocks.memoryReadEnabled = false
     mocks.webSearchPrivateReadMode = 'ask'
+    mocks.documentPermissions = {}
+    mocks.setDocumentPermission.mockClear()
     mocks.providerTools = {}
     mocks.resumedReads = new Map()
     mocks.resumedMemoryInput = null
@@ -1426,6 +1448,77 @@ describe('tool approval continuation', () => {
       expect(options.providerOptions.anthropic?.container).toBeUndefined()
       expect(lastToolMessage(doStream)).toBeDefined()
     })
+  })
+
+  describe('the document and artifact settings (BES-556)', () => {
+    const execute = vi.fn(async () => ({ artifactId: 'artifact-1' }))
+
+    function installArtifactTool() {
+      mocks.capabilityTools = {
+        create_artifact: tool({
+          description: 'Create an artifact.',
+          inputSchema: z.object({ title: z.string() }),
+          execute,
+        }),
+      }
+    }
+
+    async function pauseWrite() {
+      return await pauseTurn({
+        servers: [linear],
+        steps: [toolCallChunks('call-1', 'create_artifact', {
+          title: 'Plan',
+        })],
+      })
+    }
+
+    beforeEach(() => {
+      execute.mockClear()
+      mocks.flags.add('artifacts')
+      mocks.documentPermissions = {
+        native__write_artifacts: { mode: 'ask', isDefault: false },
+      }
+      installArtifactTool()
+    })
+
+    it('runs an approved write and stores Always allow', async () => {
+      const paused = await pauseWrite()
+
+      await answer(paused, [{
+        approvalId: paused.approvalIds[0],
+        approved: true,
+        remember: 'always',
+      }])
+
+      expect(execute).toHaveBeenCalledTimes(1)
+      expect(mocks.setDocumentPermission).toHaveBeenCalledWith(
+        1,
+        'native__write_artifacts',
+        'allow',
+        expect.anything(),
+      )
+    })
+
+    it('does not run a write approved before the setting became Blocked',
+      async () => {
+        const paused = await pauseWrite()
+
+        mocks.capabilityTools = {}
+        mocks.documentPermissions = {
+          native__write_artifacts: { mode: 'blocked', isDefault: false },
+        }
+
+        const { doStream } = await answer(paused, [{
+          approvalId: paused.approvalIds[0],
+          approved: true,
+          remember: 'always',
+        }])
+
+        expect(execute).not.toHaveBeenCalled()
+        expect(mocks.setDocumentPermission).not.toHaveBeenCalled()
+        expect(JSON.stringify(lastToolMessage(doStream)))
+          .toContain(TOOL_APPROVAL_DENIAL_TEXT.blocked)
+      })
   })
 
   it('gives the model a read document again after the approval, and never '

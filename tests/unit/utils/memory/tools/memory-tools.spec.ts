@@ -19,6 +19,10 @@ import {
   normalizeUserRequestText,
 } from '~~/server/utils/memory/tools/memory-tools'
 import { createMemoryTestDb } from '../../../../setup/helpers/memory-db'
+import {
+  createApprovalState,
+  recordTaint,
+} from '~~/server/utils/tool-approval/state'
 
 const OWNER = 1
 const STRANGER = 2
@@ -59,7 +63,8 @@ describe('memory tools', () => {
       input: unknown
     }) => boolean
   } = {}) {
-    const budget = overrides.budget ?? createChatSearchBudget()
+    const budget = overrides.budget
+      ?? createChatSearchBudget(createApprovalState())
     const { tools } = getMemoryTools({
       db: overrides.db ?? testDb.db,
       userId: overrides.userId ?? OWNER,
@@ -1914,10 +1919,11 @@ describe('memory tools', () => {
 
     it('rejects memory_write with a 403 tool error and writes nothing',
       async () => {
-        const budget = createChatSearchBudget()
+        const state = createApprovalState()
+        const budget = createChatSearchBudget(state)
         const { tools } = build({ budget })
 
-        budget.untrustedResultSeen = true
+        recordTaint(state, 'web')
 
         const failure = await tools.memory_write!.execute(
           writeInput(),
@@ -1934,10 +1940,11 @@ describe('memory tools', () => {
 
     it('rejects memory_forget with a 403 tool error and keeps the entry',
       async () => {
-        const budget = createChatSearchBudget()
+        const state = createApprovalState()
+        const budget = createChatSearchBudget(state)
         const { tools } = build({ budget })
 
-        budget.untrustedResultSeen = true
+        recordTaint(state, 'web')
 
         await expect(
           tools.memory_forget!.execute(
@@ -1950,7 +1957,8 @@ describe('memory tools', () => {
 
     it('lets a write the user approved past the lock, for that call only',
       async () => {
-        const budget = createChatSearchBudget()
+        const state = createApprovalState()
+        const budget = createChatSearchBudget(state)
         const { tools } = build({
           budget,
           isApprovedByUser: (call) => {
@@ -1959,7 +1967,7 @@ describe('memory tools', () => {
           },
         })
 
-        budget.untrustedResultSeen = true
+        recordTaint(state, 'web')
 
         await expect(tools.memory_write!.execute(writeInput(), toolOptions))
           .rejects.toMatchObject({ status: 403 })
@@ -1973,14 +1981,15 @@ describe('memory tools', () => {
       })
 
     it('still runs the never-store gate on an approved write', async () => {
-      const budget = createChatSearchBudget()
+      const state = createApprovalState()
+      const budget = createChatSearchBudget(state)
       const { tools } = build({
         budget,
         userMessageText: `Remember my card ${CARD_NUMBER} please`,
         isApprovedByUser: () => true,
       })
 
-      budget.untrustedResultSeen = true
+      recordTaint(state, 'web')
 
       await expect(tools.memory_write!.execute(
         writeInput({
@@ -1993,10 +2002,11 @@ describe('memory tools', () => {
     })
 
     it('still spends the budget on a guarded call', async () => {
-      const budget = createChatSearchBudget()
+      const state = createApprovalState()
+      const budget = createChatSearchBudget(state)
       const { tools } = build({ budget })
 
-      budget.untrustedResultSeen = true
+      recordTaint(state, 'web')
 
       await expect(
         tools.memory_write!.execute(writeInput(), toolOptions),
@@ -2005,10 +2015,11 @@ describe('memory tools', () => {
     })
 
     it('keeps the read tools working after an untrusted result', async () => {
-      const budget = createChatSearchBudget()
+      const state = createApprovalState()
+      const budget = createChatSearchBudget(state)
       const { tools } = build({ budget })
 
-      budget.untrustedResultSeen = true
+      recordTaint(state, 'web')
 
       const listed = await tools.memory_list!.execute({}, toolOptions)
       const read = await tools.memory_read!.execute(
@@ -2071,7 +2082,8 @@ describe('memory tools', () => {
       + 'memory and chat-search calls', async () => {
       testDb.insertEntry({ id: 1, userId: OWNER, slug: 'cooking' })
 
-      const budget = createChatSearchBudget()
+      const state = createApprovalState()
+      const budget = createChatSearchBudget(state)
       const { tools } = build({ budget })
 
       consumeChatSearchCall(budget)
@@ -2097,7 +2109,8 @@ describe('memory tools', () => {
     })
 
     it('counts a failed call against the budget', async () => {
-      const budget = createChatSearchBudget()
+      const state = createApprovalState()
+      const budget = createChatSearchBudget(state)
       const { tools } = build({ budget })
 
       await expect(

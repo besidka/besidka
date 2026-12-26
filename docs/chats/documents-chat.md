@@ -224,7 +224,8 @@ never saw the spec again).
   The migration is `ALTER TABLE ADD COLUMN` and `CREATE INDEX` only, with a
   unique index on `(root_document_id, revision)`.
 - **Tools:** `read_document { documentId }` (`read-document-tool.ts`, a read
-  tier tool with no approval) returns the newest version of that document
+  tier tool, no approval unless the user sets one in Chat tool permissions,
+  BES-556, `docs/besidka-tools.md`) returns the newest version of that document
   that this chat shows and that still has a spec: id, format, title, revision
   and the spec, plus a `note` when a newer shown version lost its spec (the
   model tells the user the edit starts from the older one), at most
@@ -285,9 +286,9 @@ never saw the spec again).
   since it is the owner's own view). Only ready versions are offered;
   picking one opens it in the panel through `useDocumentPreview().open`.
 - **Memory after a read (deliberate):** a `read_document` result counts as
-  untrusted tool output (`isUntrustedToolResultPart` in
-  `server/utils/ai/tool-loop.ts` trusts only memory, artifact and
-  `create_document` results), so memory writes stay locked for the rest of
+  untrusted tool output (`untrustedTaintOfToolResult` in
+  `server/utils/tool-approval/untrusted-results.ts` returns `knowledge` for
+  it and null for memory, artifact and `create_document` results), so memory writes stay locked for the rest of
   that request, as after any other read. A spec can carry text that came
   from a web page, an email, a Drive file or a connector in an earlier turn,
   and reading it back must not let that text steer a memory write. With
@@ -296,7 +297,8 @@ never saw the spec again).
   `knowledge` taint and the Besidka read source), so a memory write after a
   read shows the approval card instead of a refusal, and a later connector
   call asks `cross-source`. A new version (`create_document`) counts only
-  connector and skill taint, so it still runs without asking. Without tool
+  connector, skill and Google taint, so it still runs without asking, unless
+  the user set its row in Chat tool permissions to Needs approval. Without tool
   approvals the write is refused and the user can ask again in the next
   message.
 - **Context line in a branch:** `listChatDocuments` lists the documents made

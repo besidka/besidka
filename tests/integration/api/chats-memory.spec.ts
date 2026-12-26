@@ -1427,7 +1427,7 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
           permissionModes: { memory_write: 'ask', memory_forget: 'ask' },
         }))
         expect(mocks.memoryToolsInputs[0]).not.toHaveProperty(
-          'consumeUserSettingCall',
+          'consumeClearedMemoryCall',
         )
         expect(mocks.memoryToolsInputs[0]).not.toHaveProperty(
           'asksForApproval',
@@ -1855,7 +1855,7 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
       expect(mocks.memoryToolsInputs[0]).toEqual(expect.objectContaining({
         asksForApproval: true,
         permissionModes: { memory_write: 'allow', memory_forget: 'blocked' },
-        consumeUserSettingCall: expect.any(Function),
+        consumeClearedMemoryCall: expect.any(Function),
         isApprovedByUser: expect.any(Function),
       }))
     })

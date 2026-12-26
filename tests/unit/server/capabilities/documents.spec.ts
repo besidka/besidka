@@ -102,6 +102,42 @@ describe('documents capability', () => {
     expect(plainDescription).not.toContain('view_images')
   })
 
+  it('leaves out the tools the user blocked and never names them', async () => {
+    const withoutReading = await documentsCapability.aiTools!(createContext({
+      forwardsImages: true,
+      blockedPermissions: ['native__read_documents'],
+    }))
+    const withoutWriting = await documentsCapability.aiTools!(createContext({
+      forwardsImages: true,
+      blockedPermissions: ['native__write_documents'],
+    }))
+    const withoutBoth = await documentsCapability.aiTools!(createContext({
+      forwardsImages: true,
+      blockedPermissions: ['native__read_documents', 'native__write_documents'],
+    }))
+    const artifactsOnly = await documentsCapability.aiTools!(createContext({
+      blockedPermissions: ['native__write_artifacts'],
+    }))
+    const descriptionOf = (tool: unknown) => {
+      return (tool as { description: string }).description
+    }
+
+    expect(Object.keys(withoutReading)).toEqual(['create_document'])
+    expect(descriptionOf(withoutReading.create_document))
+      .not.toMatch(/read_document|view_images/)
+    expect(Object.keys(withoutWriting)).toEqual([
+      'read_document',
+      'view_images',
+    ])
+    expect(descriptionOf(withoutWriting.read_document))
+      .not.toContain('create_document')
+    expect(withoutBoth).toEqual({})
+    expect(Object.keys(artifactsOnly)).toEqual([
+      'create_document',
+      'read_document',
+    ])
+  })
+
   it('registers no tool without an assistant message id', async () => {
     const tools = await documentsCapability.aiTools!(
       createContext({ assistantMessageId: undefined }),

@@ -289,6 +289,7 @@ import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permission
 import {
   BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
   BESIDKA_TOOL_PERMISSIONS_QUERY_VALUE,
+  BESIDKA_TOOL_PERMISSIONS_TITLE,
 } from '~/utils/besidka-tool-permissions'
 
 definePageMeta({
@@ -334,7 +335,6 @@ const GOOGLE_RESULT_FALLBACK_PANELS: Readonly<
 const GOOGLE_LOAD_FAILED_MESSAGE = 'Google services could not be loaded'
 
 const BESIDKA_TOOLS_FEATURE_KEY = 'besidka-tools'
-const BESIDKA_PERMISSIONS_TITLE = 'Tool permissions'
 
 type AddTabId = typeof ADD_TAB_IDS[number]
 type ConnectorsView = 'yours' | 'discover'
@@ -454,7 +454,7 @@ function openDetail(connector: Pick<ConnectorPageItem, 'id' | 'title'>) {
 function openBesidkaPermissions() {
   sidePanel.open({
     viewKey: BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
-    title: BESIDKA_PERMISSIONS_TITLE,
+    title: BESIDKA_TOOL_PERMISSIONS_TITLE,
     component: BesidkaToolPermissions,
   })
 }

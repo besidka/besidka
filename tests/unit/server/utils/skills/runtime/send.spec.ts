@@ -12,6 +12,7 @@ import {
   seedSkillWithFiles,
 } from '../../../../../setup/helpers/skills-db'
 import type { FakeSkillBucket } from '../../../../../setup/helpers/skills-db'
+import { createRecordingGuard } from '../../../../../setup/helpers/untrusted-content'
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
@@ -456,7 +457,7 @@ describe('prepareSkillsForSend', () => {
   })
 
   it('sets the memory guard only through the tools, never at preparation', async () => {
-    const guard = { untrustedResultSeen: false }
+    const guard = createRecordingGuard()
 
     await prepare({ guard })
 

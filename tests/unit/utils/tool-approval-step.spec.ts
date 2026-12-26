@@ -356,6 +356,26 @@ describe('approval copy', () => {
       }
     })
 
+  it('points a document or artifact card to Chat tool permissions '
+    + '(BES-556)', () => {
+    for (const toolName of [
+      'read_document',
+      'view_images',
+      'create_document',
+      'create_artifact',
+      'update_artifact',
+    ]) {
+      expect(getApprovalReasonText('default', '', toolName))
+        .toBe('Asks before each use. Change it in Chat tool permissions.')
+      expect(getAlwaysAllowHint(false, toolName))
+        .toBe('Runs without asking in every chat. Change it in Chat tool '
+          + 'permissions.')
+    }
+
+    expect(getAlwaysAllowHint(true, 'besidka__create_document'))
+      .toBe('Runs without asking in every chat. Change it in Tool permissions.')
+  })
+
   it('titles a Besidka step with its server-written summary', () => {
     const besidkaPart = {
       type: 'tool-besidka__delete_chats',
@@ -388,8 +408,6 @@ describe('approval copy', () => {
       'Runs without asking in every chat. Change it in Tool permissions.',
     )
     expect(getAlwaysAllowHint(false)).toContain('until the tool changes')
-    expect(getAlwaysAllowHint(false, 'create_artifact'))
-      .toContain('until the tool changes')
   })
 
   it('points the Always allow tooltip of the native memory_write at Memory '
@@ -422,7 +440,6 @@ describe('approval copy', () => {
       'mcp__memory_write__memory_write',
       'memory_forget',
       'besidka__memory_write',
-      'create_artifact',
     ]) {
       expect(isMemoryAlwaysAllowToolName(toolName), toolName).toBe(false)
       expect(getAlwaysAllowHint(false, toolName), toolName)

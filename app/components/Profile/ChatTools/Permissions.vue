@@ -114,6 +114,12 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import {
+  DOCUMENT_ALWAYS_ALLOW_WARNING,
+  getDocumentPermissionDescription,
+  isDocumentPermissionName,
+  isDocumentWritePermission,
+} from '#shared/utils/document-tool-permissions'
+import {
   MEMORY_ALWAYS_ALLOW_TOOL_NAME,
   MEMORY_TOOL_ALWAYS_ALLOW_WARNING,
   MEMORY_TOOL_PERMISSION_DESCRIPTIONS,
@@ -136,8 +142,12 @@ import {
   WEB_SEARCH_PRIVATE_READ_TITLE,
 } from '#shared/utils/web-search-permission'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
-import { BESIDKA_TOOL_PERMISSIONS_PANEL_KEY } from '~/utils/besidka-tool-permissions'
 import {
+  BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
+  BESIDKA_TOOL_PERMISSIONS_TITLE,
+} from '~/utils/besidka-tool-permissions'
+import {
+  CHAT_TOOL_PERMISSIONS_DOCUMENTS_DESCRIPTION,
   CHAT_TOOL_PERMISSIONS_FIXED_RULES,
   CHAT_TOOL_PERMISSIONS_INTRO,
   CHAT_TOOL_PERMISSIONS_MEMORY_DESCRIPTION,
@@ -157,17 +167,22 @@ interface ChatToolLink {
   run: () => void
 }
 
-const BESIDKA_PANEL_TITLE = 'Besidka tools'
-
 const moreHeadingId = useId()
 const sidePanel = useSidePanel()
 const toolApprovalsFeature = useFeature('tool-approvals')
 const codeExecutionFeature = useFeature('code-execution')
 const besidkaToolsFeature = useFeature('besidka-tools')
 const connectorsFeature = useFeature('connectors')
+const documentsFeature = useFeature('documents')
+const artifactsFeature = useFeature('artifacts')
 
 const hasRunCode = computed<boolean>(() => {
   return codeExecutionFeature.value.active && toolApprovalsFeature.value.active
+})
+
+const hasDocumentTools = computed<boolean>(() => {
+  return toolApprovalsFeature.value.active
+    && (documentsFeature.value.active || artifactsFeature.value.active)
 })
 
 const memory = useMemoryToolPermissions()
@@ -175,11 +190,27 @@ const runCode = useRunCodePermission({ immediate: hasRunCode.value })
 const webSearch = useWebSearchPermission({
   immediate: toolApprovalsFeature.value.active,
 })
+const documents = useDocumentPermissions({
+  immediate: hasDocumentTools.value,
+})
+
+const documentTools = computed(() => {
+  if (!hasDocumentTools.value) {
+    return []
+  }
+
+  return documents.tools.value.filter((tool) => {
+    return tool.name === 'native__write_artifacts'
+      ? artifactsFeature.value.active
+      : documentsFeature.value.active
+  })
+})
 
 const isBusy = computed<boolean>(() => {
   return memory.isSaving.value
     || runCode.isSaving.value
     || webSearch.isSaving.value
+    || documents.isSaving.value
 })
 
 const isLoading = computed<boolean>(() => {
@@ -212,6 +243,12 @@ const webSearchErrorMessage = computed<string>(() => {
     : ''
 })
 
+const documentsErrorMessage = computed<string>(() => {
+  return hasDocumentTools.value && !documents.tools.value.length
+    ? toLoadErrorMessage(documents.error.value)
+    : ''
+})
+
 const toolDescriptions = computed<Record<string, string>>(() => {
   const descriptions: Record<string, string> = {
     ...MEMORY_TOOL_PERMISSION_DESCRIPTIONS,
@@ -225,6 +262,10 @@ const toolDescriptions = computed<Record<string, string>>(() => {
   if (webSearch.mode.value) {
     descriptions[WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME]
       = WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS[webSearch.mode.value]
+  }
+
+  for (const tool of documentTools.value) {
+    descriptions[tool.name] = getDocumentPermissionDescription(tool.name, tool)
   }
 
   return descriptions
@@ -290,7 +331,32 @@ const groups = computed<ToolPermissionGroup[]>(() => {
       : [],
   }
 
-  return [memoryGroup, runCodeGroup, webSearchGroup]
+  const isDocumentWriteAlwaysAllowed = documentTools.value.some((tool) => {
+    return isDocumentWritePermission(tool.name)
+      && tool.mode === 'allow'
+      && !tool.isDefault
+  })
+  const documentsGroup: ToolPermissionGroup = {
+    id: 'documents',
+    label: 'Documents and artifacts',
+    description: CHAT_TOOL_PERMISSIONS_DOCUMENTS_DESCRIPTION,
+    ...(isDocumentWriteAlwaysAllowed
+      ? { warning: DOCUMENT_ALWAYS_ALLOW_WARNING }
+      : {}),
+    ...(documentsErrorMessage.value
+      ? { error: documentsErrorMessage.value }
+      : {}),
+    tools: documentTools.value.map((tool) => {
+      return {
+        name: tool.name,
+        title: tool.title,
+        mode: tool.mode,
+        modes: TOOL_PERMISSION_MODES,
+      }
+    }),
+  }
+
+  return [memoryGroup, runCodeGroup, webSearchGroup, documentsGroup]
 })
 
 const links = computed<ChatToolLink[]>(() => {
@@ -322,7 +388,7 @@ const links = computed<ChatToolLink[]>(() => {
 function openBesidkaTools() {
   sidePanel.push({
     viewKey: BESIDKA_TOOL_PERMISSIONS_PANEL_KEY,
-    title: BESIDKA_PANEL_TITLE,
+    title: BESIDKA_TOOL_PERMISSIONS_TITLE,
     component: BesidkaToolPermissions,
   })
 }
@@ -344,6 +410,12 @@ async function retryGroup(groupId: string) {
 
   if (groupId === 'web-search') {
     await webSearch.refresh()
+
+    return
+  }
+
+  if (groupId === 'documents') {
+    await documents.refresh()
   }
 }
 
@@ -364,6 +436,12 @@ async function setTool(name: string, mode: ToolPermissionMode) {
 
   if (name === WEB_SEARCH_PRIVATE_READ_PERMISSION_NAME) {
     await webSearch.save(mode)
+
+    return
+  }
+
+  if (isDocumentPermissionName(name)) {
+    await documents.save(name, mode)
   }
 }
 

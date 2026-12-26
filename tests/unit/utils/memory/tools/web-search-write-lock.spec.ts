@@ -5,13 +5,24 @@ import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { resolveToolLoop } from '~~/server/utils/ai/tool-loop'
 import {
   createChatSearchBudget,
-  presetMemoryWriteLock,
 } from '~~/server/utils/memory/tools/chat-search-budget'
 import { CHAT_SEARCH_MAX_CALLS_PER_TURN } from '~~/server/utils/memory/tools/constants'
 import { getMemoryTools } from '~~/server/utils/memory/tools/memory-tools'
 import { createMemoryTestDb } from '../../../../setup/helpers/memory-db'
+import {
+  createUntrustedContentGuard,
+  presetUntrustedContent,
+} from '~~/server/utils/tool-approval/untrusted-results'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
 
 const OWNER = 1
+const NO_CONTENT = {
+  requestedTools: [] as string[],
+  holdsUntrustedKnowledge: false,
+  holdsArtifactContext: false,
+  holdsSkillText: false,
+  holdsPastChatExcerpts: false,
+}
 const USER_MESSAGE = 'What are the best hosting providers for Nuxt apps?'
 const INJECTED_WRITE = {
   category: 'preferences',
@@ -98,7 +109,8 @@ describe('memory write lock for web-search sends', () => {
   })
 
   async function runSend(requestedTools: string[]) {
-    const budget = createChatSearchBudget()
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
     const { tools } = getMemoryTools({
       db: testDb.db,
       userId: OWNER,
@@ -110,14 +122,14 @@ describe('memory write lock for web-search sends', () => {
       budget,
     })
 
-    presetMemoryWriteLock(budget, {
+    presetUntrustedContent(state, {
+      ...NO_CONTENT,
       requestedTools,
-      holdsUntrustedKnowledge: false,
     })
 
     const toolLoop = resolveToolLoop(tools, {
       chatSearchSteps: CHAT_SEARCH_MAX_CALLS_PER_TURN,
-      guard: budget,
+      guard: createUntrustedContentGuard(state),
     })
     const result = streamText({
       model: createScriptedModel(),
@@ -170,10 +182,11 @@ describe('memory write lock for web-search sends', () => {
   })
 
   it('locks on project knowledge in the prompt without a web search', () => {
-    const budget = createChatSearchBudget()
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
 
-    presetMemoryWriteLock(budget, {
-      requestedTools: [],
+    presetUntrustedContent(state, {
+      ...NO_CONTENT,
       holdsUntrustedKnowledge: true,
     })
 
@@ -181,11 +194,11 @@ describe('memory write lock for web-search sends', () => {
   })
 
   it('locks on pre-retrieved past-chat excerpts without a web search', () => {
-    const budget = createChatSearchBudget()
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
 
-    presetMemoryWriteLock(budget, {
-      requestedTools: [],
-      holdsUntrustedKnowledge: false,
+    presetUntrustedContent(state, {
+      ...NO_CONTENT,
       holdsPastChatExcerpts: true,
     })
 
@@ -193,23 +206,23 @@ describe('memory write lock for web-search sends', () => {
   })
 
   it('stays unlocked when no past-chat excerpts were pre-retrieved', () => {
-    const budget = createChatSearchBudget()
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
 
-    presetMemoryWriteLock(budget, {
-      requestedTools: [],
-      holdsUntrustedKnowledge: false,
-      holdsPastChatExcerpts: false,
+    presetUntrustedContent(state, {
+      ...NO_CONTENT,
     })
 
     expect(budget.untrustedResultSeen).toBe(false)
   })
 
   it('does not lock for image generation alone', () => {
-    const budget = createChatSearchBudget()
+    const state = createApprovalState()
+    const budget = createChatSearchBudget(state)
 
-    presetMemoryWriteLock(budget, {
+    presetUntrustedContent(state, {
+      ...NO_CONTENT,
       requestedTools: ['image_generation'],
-      holdsUntrustedKnowledge: false,
     })
 
     expect(budget.untrustedResultSeen).toBe(false)

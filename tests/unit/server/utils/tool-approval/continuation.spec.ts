@@ -59,6 +59,20 @@ vi.mock('~~/server/utils/memory/tools/permissions', () => {
   return { ...memoryPermissionMocks }
 })
 
+const documentPermissionMocks = vi.hoisted(() => ({
+  setDocumentPermission: vi.fn(async () => undefined),
+}))
+
+vi.mock('~~/server/utils/documents/tool-permissions', async (
+  importOriginal,
+) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/documents/tool-permissions')
+  >()
+
+  return { ...actual, ...documentPermissionMocks }
+})
+
 const webSearchPermissionMocks = vi.hoisted(() => ({
   setWebSearchPrivateReadMode: vi.fn(async () => undefined),
 }))
@@ -1036,11 +1050,28 @@ describe('memory tool permissions on replay and Always allow', () => {
           .toBe('ask')
         expect(resolveReplayPermissionMode(
           'native',
-          'create_artifact',
+          'future_tool',
           undefined,
           { memory_write: 'blocked' },
         )).toBe('ask')
       })
+
+    it('reads a document or artifact tool from its live entry, and Blocked '
+      + 'without one', () => {
+      for (const mode of ['blocked', 'ask', 'allow'] as const) {
+        expect(resolveReplayPermissionMode(
+          'native',
+          'create_document',
+          undefined,
+          undefined,
+          undefined,
+          mode,
+        )).toBe(mode)
+      }
+
+      expect(resolveReplayPermissionMode('native', 'read_document'))
+        .toBe('blocked')
+    })
   })
 
   describe('decideContinuation', () => {
@@ -1183,6 +1214,124 @@ describe('memory tool permissions on replay and Always allow', () => {
         expect(memoryPermissionMocks.setMemoryToolPermission)
           .not.toHaveBeenCalled()
       })
+  })
+})
+
+describe('document and artifact permissions on replay (BES-556)', () => {
+  function documentEntries(
+    mode: 'blocked' | 'ask' | 'allow',
+  ): Map<string, SendToolEntry> {
+    return new Map([
+      'create_artifact',
+      'update_artifact',
+      'create_document',
+    ].map((toolName) => {
+      return [
+        toolName,
+        buildNativeApprovalEntry(toolName, { mode, isDefault: false }),
+      ]
+    }))
+  }
+
+  function documentAnswer(remember: 'once' | 'always' = 'once') {
+    return {
+      response: { approvalId: 'approval-1', approved: true, remember },
+      record: pendingRecord({
+        family: 'native',
+        toolName: 'create_artifact',
+        connectorId: null,
+        definitionHash: null,
+        rememberOptions: ['once', 'always'],
+      }),
+    }
+  }
+
+  async function apply(
+    entries: Map<string, SendToolEntry>,
+    remember: 'once' | 'always',
+    approved = true,
+  ) {
+    const logger = { set: vi.fn() }
+
+    documentPermissionMocks.setDocumentPermission.mockClear()
+    await applyRememberGrants({
+      db: {} as never,
+      userId: 7,
+      chatPublicId: 'chat-1',
+      decisions: [{
+        approvalId: 'approval-1',
+        toolCallId: 'call-1',
+        toolName: 'create_artifact',
+        approved,
+        remember,
+      } as never],
+      entries,
+      logger: logger as never,
+    })
+
+    return logger
+  }
+
+  it('denies an approved write whose setting is Blocked by now', () => {
+    const [decision] = decideContinuation({
+      answers: [documentAnswer('always')],
+      entries: documentEntries('blocked'),
+      state: createApprovalState(),
+    })
+
+    expect(decision).toMatchObject({
+      approved: false,
+      denialReason: 'blocked',
+      reason: TOOL_APPROVAL_DENIAL_TEXT.blocked,
+    })
+  })
+
+  it('runs an approved write on Needs approval and keeps Always allow', () => {
+    const [decision] = decideContinuation({
+      answers: [documentAnswer('always')],
+      entries: documentEntries('ask'),
+      state: createApprovalState(),
+    })
+
+    expect(decision).toMatchObject({
+      approved: true,
+      denialReason: null,
+      remember: 'always',
+    })
+  })
+
+  it('stores Always allow for the setting, applies it to the rest of the '
+    + 'reply and logs it', async () => {
+    const entries = documentEntries('ask')
+    const logger = await apply(entries, 'always')
+
+    expect(documentPermissionMocks.setDocumentPermission)
+      .toHaveBeenCalledWith(7, 'native__write_artifacts', 'allow', {})
+    expect(entries.get('create_artifact')?.permissionMode).toBe('allow')
+    expect(entries.get('update_artifact')?.permissionMode).toBe('allow')
+    expect(entries.get('create_document')?.permissionMode).toBe('ask')
+    expect(logger.set).toHaveBeenCalledWith({
+      attributes: {
+        documentPermissions: {
+          action: 'permission-set',
+          tool: 'native__write_artifacts',
+          mode: 'allow',
+          source: 'card',
+        },
+      },
+    })
+  })
+
+  it('stores nothing for Allow once or a denial', async () => {
+    await apply(documentEntries('ask'), 'once')
+
+    expect(documentPermissionMocks.setDocumentPermission)
+      .not.toHaveBeenCalled()
+
+    await apply(documentEntries('ask'), 'always', false)
+
+    expect(documentPermissionMocks.setDocumentPermission)
+      .not.toHaveBeenCalled()
   })
 })
 

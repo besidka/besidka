@@ -855,7 +855,7 @@ describe('profile labs page', () => {
 
       expect(mocks.openPanel).toHaveBeenCalledWith(expect.objectContaining({
         viewKey: 'besidka-tool-permissions',
-        title: 'Tool permissions',
+        title: 'Besidka tool permissions',
       }))
     })
 

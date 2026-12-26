@@ -917,8 +917,9 @@ Add an entry here in the same change that adds a document.
   the per-chat Besidka row in the connector picker, the approval step and
   Besidka grants in the chat panel, and the Chat tool permissions panel
   (BES-537: Memory and Run code groups, links to Besidka and connector
-  tools, its entry points) with the memory write lock that asks for
-  approval instead of a 403
+  tools, its entry points; BES-556: the Documents and artifacts group and
+  its modes) with the memory write lock that asks for approval instead of a
+  403 and shares one classifier with the approval taint
 - `docs/mcp-marketplaces.md` - Where the `/mcp` server is listed (official
   MCP Registry, Claude, ChatGPT, Cursor, Google Connected Apps) and why Grok,
   Meta Muse, Microsoft 365, Salesforce and AWS do not fit; `server.json`, the
