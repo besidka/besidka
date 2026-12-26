@@ -7283,6 +7283,9 @@ could not be confirmed, never as done.
   nor notifications. So the comment-only path rests on the help page and on
   `canComment`. If Google refuses it, the batch is atomic, nothing is written
   and the user sees `google_refused`.
+- Checked on a preview the same day, on the user's own client: in a Doc shared
+  by link the call added both suggestions under the account's name, left the
+  text as it was, and `google__docs_edit` refused the same Doc.
 - **Not checked live:** a call with comment-only access, and whether an API
   suggestion sends that email. Both need a second Google account. The card and
   the Privacy Policy say "may email".
