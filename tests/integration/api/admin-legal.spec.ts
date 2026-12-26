@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import { LEGAL_NOTICES } from '#shared/utils/legal-notices'
 import * as schema from '~~/server/db/schema'
 import { isAdminUser } from '~~/server/utils/features/evaluate'
@@ -58,6 +59,7 @@ const runtimeConfig = (await import('#app/nuxt')).useRuntimeConfig() as
 
 const NOTICE = LEGAL_NOTICES[0]
 const OWNER_EMAIL = 'owner@example.com'
+const ADMIN_SESSION_TOKEN = 'admin-session-token'
 const ADMIN_CONFIG = {
   adminEmails: OWNER_EMAIL,
   featuresDisabled: '',
@@ -120,6 +122,17 @@ describe('admin legal API routes', () => {
     return user!.id
   }
 
+  async function seedAdminSession(steppedUpAt: Date | null): Promise<void> {
+    const userId = await seedUser(OWNER_EMAIL)
+
+    await testDb.db.insert(schema.sessions).values({
+      userId,
+      token: ADMIN_SESSION_TOKEN,
+      expiresAt: new Date('2026-12-02T10:00:00.000Z'),
+      steppedUpAt,
+    })
+  }
+
   async function readApprovals() {
     return await testDb.db.select().from(schema.legalNoticeApprovals)
   }
@@ -128,7 +141,7 @@ describe('admin legal API routes', () => {
     return await testDb.db.select().from(schema.featureAuditLog)
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-02T10:00:00.000Z'))
     resetApprovedConsentVersionMemo()
@@ -155,6 +168,10 @@ describe('admin legal API routes', () => {
     runtimeConfig.legalNoticeSweepEnabled = false
     mocks.logger.set.mockClear()
     mocks.assertNotCrossSiteRequest.mockClear()
+    vi.stubGlobal('useUserSession', async () => ({
+      session: { token: ADMIN_SESSION_TOKEN },
+    }))
+    await seedAdminSession(new Date('2026-11-02T09:55:00.000Z'))
   })
 
   afterEach(() => {
@@ -200,7 +217,6 @@ describe('admin legal API routes', () => {
   })
 
   it('approves and withdraws a notice with audit rows', async () => {
-    await seedUser(OWNER_EMAIL)
     await seedUser('reader@example.test')
     mocks.routerParams = { id: NOTICE.id }
     mocks.body = { recipientEstimate: 2 }
@@ -225,6 +241,23 @@ describe('admin legal API routes', () => {
       ['legal-notice.approve', 1, 'ui'],
       ['legal-notice.withdraw', 1, 'ui'],
     ])
+  })
+
+  it.each([
+    ['no code', null],
+    ['a code older than 10 minutes', new Date('2026-11-02T09:49:59.000Z')],
+  ])('refuses an approval in a session with %s', async (_label, date) => {
+    await testDb.db.update(schema.sessions).set({ steppedUpAt: date })
+    mocks.routerParams = { id: NOTICE.id }
+    mocks.body = { recipientEstimate: 0 }
+
+    await expect(callRoute('legal/notices/[id]/approve.post.ts'))
+      .rejects.toMatchObject({
+        status: 403,
+        code: ADMIN_STEP_UP_REQUIRED,
+      })
+    expect(await readApprovals()).toEqual([])
+    expect(await readAudit()).toEqual([])
   })
 
   it.each([

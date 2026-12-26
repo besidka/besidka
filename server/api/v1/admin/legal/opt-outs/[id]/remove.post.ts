@@ -8,7 +8,7 @@ import { removeLegalNoticeOptOut } from '~~/server/utils/legal/admin'
 
 export default defineEventHandler(async (event) => {
   const adminContext = await requireAdmin(event)
-  const context = createFeatureAdminWriteContext(event, adminContext)
+  const context = await createFeatureAdminWriteContext(event, adminContext)
 
   return {
     optOut: await removeLegalNoticeOptOut(context, readAdminIdParam(event)),

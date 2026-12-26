@@ -284,6 +284,26 @@ describe('pending approval records', () => {
         .toMatchObject({ toolCallId: record.toolCallId })
     })
 
+  it.each([
+    ['lite', 'lite'],
+    ['deep', 'deep'],
+    ['ultra', undefined],
+    [undefined, undefined],
+  ])('reads the Exa level %s back as %s (BES-746)', async (stored, level) => {
+    const kv = createFakeKv()
+    const record = pendingRecord()
+
+    kv.values.set(toolApprovalKey(APPROVAL_ID), JSON.stringify({
+      ...record,
+      snapshot: { ...record.snapshot, exaSearchLevel: stored },
+    }))
+
+    const loaded = await getToolApproval(kv as never, APPROVAL_ID)
+
+    expect(loaded).toMatchObject({ toolCallId: record.toolCallId })
+    expect(loaded!.snapshot.exaSearchLevel).toBe(level)
+  })
+
   it('refuses to write a record it could not read back', async () => {
     const kv = createFakeKv()
 

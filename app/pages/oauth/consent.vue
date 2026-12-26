@@ -175,6 +175,7 @@
 </template>
 <script setup lang="ts">
 import { parseError } from 'evlog'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import {
   buildApprovedMcpScope,
   defaultSelectedMcpScopes,
@@ -274,6 +275,14 @@ function isRequestExpired(): boolean {
   return !expiresAt || new Date(expiresAt).getTime() < Date.now()
 }
 
+function sendDecision(accept: boolean) {
+  return $auth.client.oauth2.consent(
+    accept
+      ? { accept: true, scope: buildApprovedScope() }
+      : { accept: false },
+  )
+}
+
 async function submit(accept: boolean) {
   if (isSubmitting.value || (accept && !canApprove.value)) {
     return
@@ -301,11 +310,18 @@ async function submit(accept: boolean) {
       return
     }
 
-    const consentResult = await $auth.client.oauth2.consent(
-      accept
-        ? { accept: true, scope: buildApprovedScope() }
-        : { accept: false },
-    )
+    let consentResult = await sendDecision(accept)
+
+    if (consentResult.error?.code === ADMIN_STEP_UP_REQUIRED) {
+      if (!await requestAdminStepUp()) {
+        isSubmitting.value = false
+
+        return
+      }
+
+      consentResult = await sendDecision(accept)
+    }
+
     const { data, error: consentRequestError } = consentResult
 
     if (consentRequestError) {
