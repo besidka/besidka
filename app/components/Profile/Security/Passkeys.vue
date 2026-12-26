@@ -21,6 +21,7 @@
             text="Sign out"
             size="sm"
             mode="error"
+            class="hitslop"
             :disabled="isProcessing"
             @click="sessionFreshness.signOutForFreshSession"
           />

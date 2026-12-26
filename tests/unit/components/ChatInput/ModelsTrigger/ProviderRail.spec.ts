@@ -44,11 +44,11 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
 
     expect(openai.attributes('aria-label'))
       .toBe('Show OpenAI models only — 3 models')
-    expect(openai.attributes('data-tip')).toBe('OpenAI — 3 models')
+    expect(openai.attributes('data-tooltip')).toBe('OpenAI — 3 models')
     expect(openai.attributes('aria-pressed')).toBe('false')
     expect(google.attributes('aria-label'))
       .toBe('Show Google AI Studio models only — 2 models')
-    expect(google.attributes('data-tip')).toBe('Google AI Studio — 2 models')
+    expect(google.attributes('data-tooltip')).toBe('Google AI Studio — 2 models')
   })
 
   it('hides the favorites filter until the user has a favorite', async () => {
@@ -68,7 +68,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
 
     expect(favorites.attributes('aria-label'))
       .toBe('Show favorite models only')
-    expect(favorites.attributes('data-tip')).toBe('Favorites')
+    expect(favorites.attributes('data-tooltip')).toBe('Favorites')
     expect(favorites.attributes('aria-pressed')).toBe('false')
     expect(wrapper.find('.divider').exists()).toBe(true)
   })
@@ -172,7 +172,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
       const wrapper = await mountRail({ keylessProviderIds: ['openai'] })
       const openai = wrapper.get('[data-testid="models-picker-rail-openai"]')
 
-      expect(openai.attributes('data-tip'))
+      expect(openai.attributes('data-tooltip'))
         .toBe('OpenAI — API key required')
       expect(openai.attributes('aria-label'))
         .toBe('Show OpenAI models only — API key required')
@@ -196,7 +196,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
       ).toBe(false)
       expect(
         wrapper.get('[data-testid="models-picker-rail-openai"]')
-          .attributes('data-tip'),
+          .attributes('data-tooltip'),
       ).toBe('OpenAI — 3 models')
     })
 
@@ -264,7 +264,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
       })
       const openai = wrapper.get('[data-testid="models-picker-rail-openai"]')
 
-      expect(openai.attributes('data-tip')).toBe('OpenAI — 1 model')
+      expect(openai.attributes('data-tooltip')).toBe('OpenAI — 1 model')
       expect(openai.attributes('aria-label'))
         .toBe('Show OpenAI models only — 1 model')
     })
@@ -298,7 +298,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
         ).toBe(false)
         expect(
           wrapper.get('[data-testid="models-picker-rail-openai"]')
-            .attributes('data-tip'),
+            .attributes('data-tooltip'),
         ).toBe('OpenAI')
       })
 
@@ -316,6 +316,18 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
     })
   })
 
+  it('scrolls in a low window instead of running under the gateway row',
+    async () => {
+      const wrapper = await mountRail({ hasFavorites: true })
+      const rail = wrapper.get('[data-testid="models-picker-rail"]')
+      const openai = wrapper.get('[data-testid="models-picker-rail-openai"]')
+
+      expect(rail.classes()).toEqual(
+        expect.arrayContaining(['min-h-0', 'overflow-y-auto', 'no-scrollbar']),
+      )
+      expect(openai.classes()).not.toContain('tooltip')
+    })
+
   describe('sheet layout', () => {
     it('lays the providers out as a horizontal chip row', async () => {
       const wrapper = await mountRail({ layout: 'sheet', hasFavorites: true })
@@ -329,7 +341,7 @@ describe('ChatInput/ModelsTrigger/ProviderRail', () => {
       expect(openai.classes()).toEqual(
         expect.arrayContaining(['btn-sm', 'rounded-full', 'hitslop']),
       )
-      expect(openai.classes()).not.toContain('tooltip')
+      expect(openai.attributes('data-tooltip')).toBeFalsy()
       expect(wrapper.find('.divider').exists()).toBe(false)
     })
 

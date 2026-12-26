@@ -67,7 +67,7 @@
 <script setup lang="ts">
 import type { PickerLayout } from '~/types/models-picker'
 
-const POPOVER_ROOT_CLASS = 'bubble-without-background h-[60dvh] bg-base-100 border border-base-content/10 shadow-xl'
+const POPOVER_ROOT_CLASS = 'bubble-without-background h-[var(--models-popover-height,60dvh)] bg-base-100 border border-base-content/10 shadow-xl'
 const RAIL_ITEM_COUNT = 7
 
 const props = withDefaults(defineProps<{
