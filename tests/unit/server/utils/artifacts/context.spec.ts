@@ -24,8 +24,13 @@ const {
   buildArtifactContextBlock,
   neutralizeArtifactDelimiters,
 } = await import('~~/server/utils/artifacts/context')
-const { createArtifact, decodeArtifactId } = await import(
-  '~~/server/utils/artifacts/store'
+const {
+  appendArtifactVersion,
+  createArtifact,
+  decodeArtifactId,
+} = await import('~~/server/utils/artifacts/store')
+const { deleteArtifactVersion } = await import(
+  '~~/server/utils/artifacts/delete-version'
 )
 
 describe('buildArtifactContextBlock', () => {
@@ -101,6 +106,37 @@ describe('buildArtifactContextBlock', () => {
     const block = await build([], chat.id)
 
     expect(block).toContain(`id="${created.artifactId}"`)
+  })
+
+  it('names the versions the user deleted, and only then', async () => {
+    const artifactId = await seed('Counter', 'one', 1)
+
+    await appendArtifactVersion({
+      db: testDb.db,
+      storage,
+      userId,
+      artifactId,
+      content: 'two',
+      createdBy: 'model',
+    })
+
+    const before = await build([artifactId])
+
+    expect(before).toContain('version="2">')
+    expect(before).not.toContain('deleted-versions')
+
+    await deleteArtifactVersion({
+      db: testDb.db,
+      storage,
+      userId,
+      artifactId,
+      version: 2,
+    })
+
+    const after = await build([artifactId])
+
+    expect(after).toContain('version="1" deleted-versions="2">')
+    expect(after).toContain('the user deleted them later on purpose')
   })
 
   it('returns null without references', async () => {

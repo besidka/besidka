@@ -357,6 +357,24 @@ never saw the spec again).
     409. The client drops what went, shows "Some older versions could not
     be deleted" and loads the list again, so the version left shows as the
     newest. A single delete whose own file stays still answers 409.
+  - Deleting one version (BES-581) is done in the document preview: next to
+    the version switcher, **Delete vN** (`UiCountdownButton`) calls `DELETE
+    /api/v1/files/:id` without `versions`, so only that version's file, spec
+    and title go. It shows only when the open version has a file and another
+    ready version with a file exists; the last one is deleted from the
+    Documents page or the file manager. The preview then opens the newest
+    version left, and `documents:version-deleted` refreshes an open Documents
+    page. The other versions keep their numbers: the row stays `failed` /
+    `file_deleted`, so `revision` is never reused. The chat card of that
+    version says "This version was deleted", or "This document was deleted"
+    when no version is left, instead of a broken preview. `files:deleted`
+    makes an open card read its status again. When the newest version is the
+    deleted one, `read_document` answers the version before it with a note
+    that the change was deleted, not lost, placed before the spec. The
+    context line lists the newest version left and names the newer deleted
+    ones. Both are needed: the chat still holds the calls that made the
+    deleted version, and with the note alone a small model put the deleted
+    change back and told the user that it was missing.
   - The single confirm dialog says "Deletes all N versions of the
     document." The bulk one adds, when versioned documents are selected,
     how many files go in all, and the success toast names the older

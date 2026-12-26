@@ -407,6 +407,16 @@ export function useArtifactLibrary(filters: {
 
   onScopeDispose(removeDeletedHook)
 
+  const removeVersionDeletedHook = nuxtApp.hook(
+    'artifacts:version-deleted',
+    async (artifactId) => {
+      await refreshItem(artifactId)
+      await refreshTotals()
+    },
+  )
+
+  onScopeDispose(removeVersionDeletedHook)
+
   async function loadMore() {
     if (isLoadingMore.value || isDeleting.value || !hasMore.value) {
       return

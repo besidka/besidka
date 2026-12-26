@@ -58,7 +58,7 @@ vi.mock('~~/server/utils/mcp/private/artifacts', async (importOriginal) => {
 })
 
 const SCOPE = 'artifacts:read'
-const RESULT = { id: 'a1', title: 'Quiz', kind: 'html', version: 2, versions: [1, 2], content: 'hello' }
+const RESULT = { id: 'a1', title: 'Quiz', kind: 'html', version: 2, versions: [1, 2], deletedVersions: [], content: 'hello' }
 const VALID_INPUT = { id: 'a1' }
 const EXPECTED_CONTEXT = {
   db: { marker: 'db' },

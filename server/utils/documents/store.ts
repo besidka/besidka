@@ -51,6 +51,9 @@ export interface ChatDocumentSummary {
   createdAt: Date
   rootDocumentId: string | null
   revision: number | null
+  errorCode: string | null
+  /** Deleted versions newer than this one, oldest first. */
+  deletedRevisions?: number[]
 }
 
 function assertPositiveInteger(value: number, label: string): void {
@@ -500,12 +503,38 @@ export async function getDocumentIdsShownInChat(
   }))
 }
 
+function toNewestVersion(
+  versions: ChatDocumentSummary[],
+): ChatDocumentSummary {
+  const newestFirst = versions.toSorted((left, right) => {
+    return (right.revision ?? 1) - (left.revision ?? 1)
+  })
+  const keptIndex = newestFirst.findIndex((version) => {
+    return version.errorCode !== DOCUMENT_ERROR_CODES.fileDeleted
+  })
+  const newest = newestFirst[Math.max(keptIndex, 0)]!
+
+  if (keptIndex < 1) {
+    return newest
+  }
+
+  return {
+    ...newest,
+    deletedRevisions: newestFirst
+      .slice(0, keptIndex)
+      .map(version => version.revision ?? 1)
+      .reverse(),
+  }
+}
+
 /**
  * Newest documents of a chat, for the model context line. Only the owner's
  * rows, made in this chat or shown by one of its messages (a branch keeps
  * the cards of the chat it came from, so the model can version them there),
  * and only the newest of those versions of each document, so ten versions
- * of one document never push the other documents out of the list.
+ * of one document never push the other documents out of the list. A deleted
+ * version is listed only when no other version is left; the newer deleted
+ * ones are named next to the version that stays (BES-581).
  */
 export async function listChatDocuments(
   db: DbClient,
@@ -525,6 +554,7 @@ export async function listChatDocuments(
     createdAt: schema.documents.createdAt,
     rootDocumentId: schema.documents.rootDocumentId,
     revision: schema.documents.revision,
+    errorCode: schema.documents.errorCode,
   }
   const rows = await db.select(columns)
     .from(schema.documents)
@@ -554,18 +584,12 @@ export async function listChatDocuments(
     rows.push(...chunkRows)
   }
 
-  const newestByRoot = new Map<string, ChatDocumentSummary>()
+  const versionsByRoot = Map.groupBy(rows, row => row.rootDocumentId ?? row.id)
+  const newestVersions = [...versionsByRoot.values()].map((versions) => {
+    return toNewestVersion(versions)
+  })
 
-  for (const row of rows) {
-    const rootId = row.rootDocumentId ?? row.id
-    const current = newestByRoot.get(rootId)
-
-    if (!current || (row.revision ?? 1) > (current.revision ?? 1)) {
-      newestByRoot.set(rootId, row)
-    }
-  }
-
-  return [...newestByRoot.values()].sort((left, right) => {
+  return newestVersions.sort((left, right) => {
     return right.createdAt.getTime() - left.createdAt.getTime()
       || right.id.localeCompare(left.id)
   }).slice(0, Math.max(input.limit, 1))

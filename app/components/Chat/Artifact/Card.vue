@@ -55,6 +55,18 @@
       />
       Artifact unavailable
     </p>
+    <p
+      v-else-if="isVersionDeleted"
+      class="flex items-center gap-2 rounded-box border border-base-300 px-3 py-2 text-sm text-base-content/60"
+      data-testid="artifact-card-version-deleted"
+    >
+      <Icon
+        name="lucide:trash-2"
+        size="16"
+        class="shrink-0"
+      />
+      This version was deleted
+    </p>
     <button
       v-else
       type="button"
@@ -238,6 +250,14 @@ const isDeleted = computed<boolean>(() => {
   return model.value?.state === 'ready'
     && !!artifactId
     && panel.isDeleted(artifactId)
+})
+
+const isVersionDeleted = computed<boolean>(() => {
+  const current = model.value
+
+  return current?.state === 'ready'
+    && !!current.artifactId
+    && panel.isVersionDeleted(current.artifactId, current.version)
 })
 
 const isUnavailable = computed<boolean>(() => {

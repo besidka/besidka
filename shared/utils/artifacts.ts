@@ -122,6 +122,9 @@ export const ARTIFACT_BRIDGE_SYSTEM_PREFIX = [
   'other personal data.',
 ].join(' ')
 export const ARTIFACT_BULK_DELETE_MAX = 50
+export const ARTIFACT_VERSION_DELETED_CODE = 'artifact_version_deleted'
+export const ARTIFACT_LAST_VERSION_CODE = 'artifact_last_version'
+export const ARTIFACT_LEGAL_HOLD_CODE = 'artifact_legal_hold'
 
 export const ARTIFACT_DATA_PART_TYPE = 'data-artifact'
 export const ARTIFACT_ATTACHMENT_PART_TYPE = 'data-artifact-attachment'
@@ -174,12 +177,30 @@ export interface ArtifactVersionSummary {
   sizeBytes: number
   createdBy: ArtifactVersionCreatedBy
   createdAt: string
+  activePinnedShareCount: number
 }
 
+/**
+ * `deletedVersions` lists the numbers the artifact had once and that were
+ * deleted since; a number is never given to another version.
+ */
 export interface ArtifactDetail extends ArtifactSummary {
   totalBytes: number
   createdAt: string
   versions: ArtifactVersionSummary[]
+  deletedVersions: number[]
+}
+
+/**
+ * What `DELETE /api/v1/artifacts/:id/versions/:version` returns.
+ * `revokedShares` counts the active public links that were pinned to the
+ * deleted version and stopped working.
+ */
+export interface DeleteArtifactVersionResult {
+  artifactId: string
+  deletedVersion: number
+  currentVersion: number
+  revokedShares: number
 }
 
 export interface ArtifactShareSummary {
@@ -260,6 +281,7 @@ export interface AdminArtifactReportDetail extends AdminArtifactReportSummary {
   locationUrl: string | null
   reportedVersion: number | null
   currentVersion: number | null
+  versions: number[]
   previewVersion: number | null
 }
 

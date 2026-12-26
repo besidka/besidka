@@ -30,7 +30,8 @@ export const getArtifactBesidkaTool = defineBesidkaTool({
   title: 'Read an artifact',
   description: 'Read the full content of one version of a Besidka artifact '
     + '(the latest by default, up to 512 KB) together with its title, kind '
-    + 'and the list of version numbers. An artifact taken down after a '
+    + 'and the list of version numbers. deletedVersions lists the versions '
+    + 'that were deleted on purpose. An artifact taken down after a '
     + 'report is refused, and an artifact made in a chat that holds Google '
     + 'data is not found here. Requires signing in (artifacts:read).',
   inputSchema,
@@ -43,7 +44,8 @@ export const getArtifactBesidkaTool = defineBesidkaTool({
   chat: { expose: true, tier: 'read' },
   chatDescription: 'Read the full content of one artifact version (the latest by '
     + 'default, up to 512 KB) with its title, kind and the list of '
-    + 'version numbers. An artifact with Google content is withheld unless '
+    + 'version numbers. deletedVersions were deleted on purpose, not '
+    + 'lost. An artifact with Google content is withheld unless '
     + 'this chat already holds Google data.',
   handler: async (input: GetArtifactInput, context) => {
     const result = await getMcpArtifact(

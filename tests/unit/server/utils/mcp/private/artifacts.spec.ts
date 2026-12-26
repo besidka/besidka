@@ -153,6 +153,59 @@ describe('MCP artifact logic', () => {
     testDb.close()
   })
 
+  describe('delete one version', () => {
+    async function createWithTwoVersions() {
+      const artifact = await createOwned()
+
+      await updateMcpArtifact(context(), {
+        id: artifact.artifactId,
+        content: '<p>second</p>',
+      })
+
+      return artifact.artifactId
+    }
+
+    it('deletes only that version and reports what is current', async () => {
+      const id = await createWithTwoVersions()
+
+      await expect(deleteMcpArtifacts(context(), {
+        ids: [id],
+        version: 2,
+        confirm: true,
+      })).resolves.toEqual({
+        deleted: [],
+        held: [],
+        notFound: [],
+        deletedVersion: {
+          id,
+          version: 2,
+          currentVersion: 1,
+          revokedLinks: 0,
+        },
+      })
+      expect(countRows('artifacts')).toBe(1)
+      expect(storage.objects.size).toBe(1)
+    })
+
+    it('needs exactly one id and keeps the only version', async () => {
+      const id = await createWithTwoVersions()
+      const other = (await createOwned()).artifactId
+
+      await expect(deleteMcpArtifacts(context(), {
+        ids: [id, other],
+        version: 1,
+        confirm: true,
+      })).rejects.toMatchObject({ status: 400 })
+      await expect(deleteMcpArtifacts(context(), {
+        ids: [other],
+        version: 1,
+        confirm: true,
+      })).rejects.toMatchObject({ status: 409 })
+      expect(countRows('artifacts')).toBe(2)
+      expect(storage.objects.size).toBe(3)
+    })
+  })
+
   describe('feature flags', () => {
     it('refuses every tool with one generic error when artifacts.mcp is off',
       async () => {
@@ -665,12 +718,34 @@ describe('MCP artifact logic', () => {
           kind: 'html',
           version: 2,
           versions: [1, 2],
+          deletedVersions: [],
           content: '<p>second</p>',
         })
       await expect(getMcpArtifact(context(), {
         id: artifact.artifactId,
         version: 1,
       })).resolves.toMatchObject({ version: 1, content: '<p>hello world</p>' })
+    })
+
+    it('tells which versions were deleted', async () => {
+      const artifact = await createOwned()
+
+      await updateMcpArtifact(context(), {
+        id: artifact.artifactId,
+        content: '<p>second</p>',
+      })
+      await deleteMcpArtifacts(context(), {
+        ids: [artifact.artifactId],
+        version: 2,
+        confirm: true,
+      })
+
+      await expect(getMcpArtifact(context(), { id: artifact.artifactId }))
+        .resolves.toMatchObject({
+          version: 1,
+          versions: [1],
+          deletedVersions: [2],
+        })
     })
 
     it('answers 404 for a foreign id, an unknown id and a missing version',

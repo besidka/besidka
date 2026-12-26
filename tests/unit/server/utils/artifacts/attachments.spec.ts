@@ -172,6 +172,21 @@ describe('resolveArtifactAttachmentParts', () => {
     })
   })
 
+  it('moves an attachment of a deleted newest version to the current one',
+    async () => {
+      const id = await seed('Mine')
+
+      testDb.sqlite.prepare('update artifacts set last_version = 3').run()
+
+      await expect(resolve([text, attachment(id, { version: 3 })]))
+        .resolves.toEqual([
+          text,
+          expect.objectContaining({
+            data: expect.objectContaining({ version: 1 }),
+          }),
+        ])
+    })
+
   it('rejects a taken-down artifact with 451', async () => {
     const id = await seed('Removed')
 

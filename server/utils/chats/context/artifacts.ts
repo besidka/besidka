@@ -1,4 +1,4 @@
-import { and, gt, inArray, isNull, eq } from 'drizzle-orm'
+import { and, gt, inArray, isNull, eq, lte } from 'drizzle-orm'
 import {
   isDataArtifactAttachmentPart,
   isDataArtifactPart,
@@ -47,12 +47,12 @@ export function collectArtifactReferences(
 
 function pickLatestReferencedVersion(
   versions: ReferencedVersions,
-  currentVersion: number,
+  existingVersions: ReadonlySet<number>,
 ): { version: number, title: string } | null {
   let latest: { version: number, title: string } | null = null
 
   for (const [version, title] of versions) {
-    if (version < 1 || version > currentVersion) {
+    if (!existingVersions.has(version)) {
       continue
     }
 
@@ -76,9 +76,44 @@ function chunk<T>(items: T[]): T[][] {
 }
 
 /**
+ * The version numbers each artifact still has, up to its current one.
+ */
+async function loadExistingVersions(
+  db: DbClient,
+  ids: number[],
+): Promise<Map<number, Set<number>>> {
+  const rows = await db
+    .select({
+      artifactId: schema.artifactVersions.artifactId,
+      version: schema.artifactVersions.version,
+    })
+    .from(schema.artifactVersions)
+    .innerJoin(
+      schema.artifacts,
+      eq(schema.artifacts.id, schema.artifactVersions.artifactId),
+    )
+    .where(and(
+      inArray(schema.artifactVersions.artifactId, ids),
+      lte(schema.artifactVersions.version, schema.artifacts.currentVersion),
+    ))
+  const versions = new Map<number, Set<number>>()
+
+  for (const row of rows) {
+    const known = versions.get(row.artifactId) ?? new Set<number>()
+
+    known.add(row.version)
+    versions.set(row.artifactId, known)
+  }
+
+  return versions
+}
+
+/**
  * Loads the artifacts a chat's `data-artifact` parts reference, keeping only
  * those owned by the chat owner that still exist and are not taken down.
- * `version` is the newest version the messages reference. Private
+ * `version` is the newest version the messages reference that still exists.
+ * When every referenced version was deleted, a private list points at the
+ * current version and a public list leaves the artifact out. Private
  * (owner) lists report the current title and `latestVersion` =
  * `currentVersion`; public (shared chat) lists use the title of the shared
  * part and `latestVersion` = `version`, so a shared chat never reveals a
@@ -112,18 +147,29 @@ export async function loadChatContextArtifacts(input: {
         isNull(schema.artifacts.takedownAt),
       ))
 
+    if (rows.length === 0) {
+      continue
+    }
+
+    const existingVersions = await loadExistingVersions(
+      input.db,
+      rows.map(row => row.id),
+    )
+
     for (const row of rows) {
       const artifactId = encodeArtifactId(row.id)
-      const versions = references.get(artifactId)
-      const latest = versions
-        ? pickLatestReferencedVersion(versions, row.currentVersion)
-        : null
+      const isPublic = input.visibility === 'public'
+      const referenced = pickLatestReferencedVersion(
+        references.get(artifactId) ?? new Map(),
+        existingVersions.get(row.id) ?? new Set(),
+      )
+      const latest = referenced ?? (isPublic
+        ? null
+        : { version: row.currentVersion, title: row.title })
 
       if (!latest) {
         continue
       }
-
-      const isPublic = input.visibility === 'public'
 
       artifacts.set(artifactId, {
         title: isPublic ? latest.title : row.title,

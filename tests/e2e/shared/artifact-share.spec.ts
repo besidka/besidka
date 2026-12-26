@@ -216,6 +216,7 @@ async function mockOwnerRoutes(page: Page, state: ShareState) {
       takenDown: false,
       totalBytes: VERSION_CONTENT.sizeBytes,
       createdAt: CREATED_AT,
+      deletedVersions: [],
       versions: [{
         version: 1,
         sizeBytes: VERSION_CONTENT.sizeBytes,

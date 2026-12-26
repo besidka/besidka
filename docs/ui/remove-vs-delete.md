@@ -71,7 +71,14 @@ the same logic through `useCountdownConfirm()`
 (`UiCountdownRing`, `app/components/ui/CountdownRing.vue`): the row keeps its
 `text-error` color, gets a light `bg-error/10` while counting, shows the ring
 in place of the icon and Cancel as its text. Example: Delete photo in the
-profile photo menu (`Profile/Photo/EditButton.vue`).
+profile photo menu (`Profile/Photo/EditButton.vue`). A new row uses
+`UiCountdownMenuButton` (`app/components/ui/CountdownMenuButton.vue`), which
+holds all of this: `text`, `actionText`, `iconName`, `@confirm`, `@start`
+(to cancel a sibling's countdown) and `@announce` (text for a live region
+outside the menu). The menu calls `cancel()` when it closes. Its
+`onClickOutside` handler ignores a click with `isTrusted` false: the haptic
+feedback of the countdown clicks a hidden switch in the body, and that click
+would close the menu and stop the countdown.
 
 The ring is 18 px for `xs` and `sm` buttons and menu rows (9 px number) and
 22 px otherwise (11 px number), with a 1.5 px stroke, so the number never
@@ -81,7 +88,9 @@ Places that use the button now: Delete Account on Security
 (`pages/profile/security.vue`) and in the withdrawn consent block
 (`Profile/Security/PrivacyConsent.vue`), Delete on a provider key card
 (`Profile/Keys/ProviderKeyCard.vue`) and on the Cloudflare gateway
-credentials (`Profile/Keys/CloudflareGateway.vue`).
+credentials (`Profile/Keys/CloudflareGateway.vue`), Delete version and
+Delete artifact in the artifact panel menu (`Chat/Artifact/Detail.client.vue`)
+and Delete vN in the document preview (`Chat/DocumentPreview.vue`).
 
 When to still show a dialog as well: only when the user must read something
 new before the action, for example a warning that the key is used by live

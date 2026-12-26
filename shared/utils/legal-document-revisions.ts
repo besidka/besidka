@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'd5d2bbc78e1f3cfb7b3ff645787fae04adb41dde35ef773dc64fe248b023409a',
+    hash: 'bdf8bfe3974921eb18e2cf77bb627783a3aaf6aec45c862518e972c4b6174449',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
@@ -24,6 +24,15 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'originals as attachments today; same purpose and basis, the page '
       + 'pictures are not stored. No LEGAL_NOTICES entry or consent version '
       + 'bump. Covered by the standing approval of the owner of 2026-12-24. '
+      + 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
+      + 'user, a connected app with Delete your data, or a Besidka tool the '
+      + 'user approves can delete a single version of an artifact, with the '
+      + 'links fixed to it; the other versions, links and saved progress '
+      + 'stay. Said in the retention list and table, Connected AI apps and '
+      + 'the Besidka tools list. Judged MINOR (a finer deletion, no new '
+      + 'data, recipient, purpose, basis or longer retention): no notice, no '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
       + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
       + 'is used says that a file or note the user chooses to always include '
       + 'goes in full with every message in that project. Judged MINOR (the '

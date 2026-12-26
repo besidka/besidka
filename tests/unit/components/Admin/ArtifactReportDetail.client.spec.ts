@@ -75,6 +75,7 @@ function createDetail(
     locationUrl: 'https://besidka.test/artifacts/token-1',
     reportedVersion: null,
     currentVersion: 2,
+    versions: [1, 2],
     previewVersion: 2,
     ...overrides,
   }
@@ -158,6 +159,20 @@ describe('Admin/ArtifactReportDetail.client', () => {
         content: '<p>Quiz</p>',
       })
     })
+
+  it('says when the owner deleted the reported version', async () => {
+    const { wrapper } = await mountDetail(createDetail({
+      reportedVersion: 1,
+      versions: [2],
+      previewVersion: 2,
+    }))
+
+    expect(wrapper.get('[data-testid="admin-report-version-deleted"]').text())
+      .toContain('deleted the reported version')
+    expect(wrapper.findAll(
+      '[data-testid="admin-report-preview-version"] option',
+    ).map(option => option.text())).toEqual(['v2'])
+  })
 
   it('opens on the reported version and lets the admin pick another',
     async () => {

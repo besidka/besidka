@@ -1,4 +1,5 @@
 import { parseError } from 'evlog'
+import { isArtifactVersionDeletedCode } from '~/composables/artifacts'
 
 export const ARTIFACT_DELETE_CONSEQUENCES
   = 'All versions are deleted, active share links stop working and viewers\' '
@@ -7,6 +8,12 @@ export const ARTIFACT_DELETE_CONSEQUENCES
 
 const DELETE_ACTION = 'Delete'
 const ALREADY_DELETED_STATUS = 404
+
+export function describePinnedLinks(count: number): string {
+  return count === 1
+    ? 'A public link is pinned to this version and stops working.'
+    : `${count} public links are pinned to this version and stop working.`
+}
 
 export function reportArtifactDeleteResult(
   deletedCount: number,
@@ -36,6 +43,10 @@ export function reportArtifactDeleteResult(
  * it still shows that artifact, marks every card of it as deleted and tells
  * the chat context and the library list to drop it. An artifact that is gone
  * already (404) counts as deleted.
+ *
+ * Both actions start from a menu row with the 5-second countdown, so a dialog
+ * opens only when there is something new to read: public links that stop
+ * working or saved progress that goes too.
  */
 export function useArtifactDelete() {
   const nuxtApp = useNuxtApp()
@@ -72,9 +83,101 @@ export function useArtifactDelete() {
     }
   }
 
+  async function requestVersionDelete(
+    artifactId: string,
+    version: number,
+  ): Promise<{ currentVersion: number | null } | null> {
+    try {
+      const response = await $fetch(
+        `/api/v1/artifacts/${artifactId}/versions/${version}`,
+        { method: 'DELETE' },
+      )
+
+      useSuccessMessage(`Version ${version} deleted`)
+
+      return { currentVersion: response.currentVersion }
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      if (isArtifactVersionDeletedCode(parsedException.code)) {
+        return { currentVersion: null }
+      }
+
+      useErrorMessage(
+        parsedException.message || 'Failed to delete the version',
+        parsedException.why,
+      )
+
+      return null
+    }
+  }
+
+  /**
+   * Deletes one version and keeps the artifact. The panel moves to the
+   * version that is current now, and cards of the deleted version say so.
+   */
+  async function deleteVersion(input: {
+    artifactId: string
+    version: number
+    title: string
+    fallbackVersion: number | null
+    pinnedLinkCount: number
+  }): Promise<boolean> {
+    if (isDeleting.value) {
+      return false
+    }
+
+    isDeleting.value = true
+
+    const { artifactId, version } = input
+    let result: { currentVersion: number | null } | null
+
+    try {
+      if (input.pinnedLinkCount > 0) {
+        const confirmation = await useConfirm({
+          text: `Delete version ${version} of "${input.title}"?`,
+          subtitle: `${describePinnedLinks(input.pinnedLinkCount)} `
+            + 'This cannot be undone.',
+          alert: true,
+          actions: [DELETE_ACTION],
+        })
+
+        if (!confirmation) {
+          return false
+        }
+      }
+
+      result = await requestVersionDelete(artifactId, version)
+    } finally {
+      isDeleting.value = false
+    }
+
+    if (!result) {
+      return false
+    }
+
+    const currentVersion = result.currentVersion ?? input.fallbackVersion
+
+    panel.markVersionsDeleted(artifactId, [version], currentVersion)
+
+    if (
+      currentVersion !== null
+      && panel.state.value?.artifactId === artifactId
+      && panel.state.value.version === version
+    ) {
+      panel.selectVersion(currentVersion)
+    }
+
+    await nuxtApp.callHook('chat:context-changed')
+    await nuxtApp.callHook('artifacts:version-deleted', artifactId)
+
+    return true
+  }
+
   async function deleteArtifact(input: {
     artifactId: string
     title: string
+    needsDialog: boolean
   }): Promise<boolean> {
     if (isDeleting.value) {
       return false
@@ -83,7 +186,7 @@ export function useArtifactDelete() {
     isDeleting.value = true
 
     try {
-      const confirmation = await useConfirm({
+      const confirmation = !input.needsDialog || await useConfirm({
         text: `Delete "${input.title}"?`,
         subtitle: ARTIFACT_DELETE_CONSEQUENCES,
         alert: true,
@@ -109,5 +212,5 @@ export function useArtifactDelete() {
     return true
   }
 
-  return { isDeleting, deleteArtifact }
+  return { isDeleting, deleteArtifact, deleteVersion }
 }

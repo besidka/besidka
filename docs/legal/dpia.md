@@ -1065,7 +1065,8 @@ below as `planned` unless it says `built`.
   share links"), `artifacts:write` ("Create and edit your artifacts"),
   `artifacts:share` (above); deletion through the existing `data:delete`
   (`delete_artifacts`, at most 20 ids, `confirm: true`, also removes links and
-  viewer storage, never report rows or held content). Content at most 200,000
+  viewer storage, never report rows or held content; since BES-581 also one
+  version of one artifact with the links pinned to it). Content at most 200,000
   characters per create. No storage, bridge, report or takedown over MCP.
   Flags checked: `artifacts.mcp`, `artifacts`, `artifacts.share`,
   `artifacts.react`. The amendment to `docs/mcp-server.md` exclusion 2 is an

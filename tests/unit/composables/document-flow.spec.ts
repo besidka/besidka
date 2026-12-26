@@ -221,6 +221,30 @@ describe('useDocumentFlow client render', () => {
     expect(callsTo('POST', `/api/v1/documents/${id}/render`)).toHaveLength(0)
   })
 
+  it('reads the status again when its file is deleted on the page',
+    async () => {
+      const id = nextDocumentId()
+
+      mockRoutes(id, {
+        statuses: [
+          statusResponse(id, 'ready'),
+          statusResponse(id, 'failed', { errorCode: 'file_deleted' }),
+        ],
+      })
+
+      const { flow } = start(id)
+
+      await settle()
+      await useNuxtApp().callHook('files:deleted', ['another_file'])
+      expect(flow.status.value).toBe('ready')
+
+      await useNuxtApp().callHook('files:deleted', [FILE.id])
+      await settle()
+
+      expect(flow.status.value).toBe('failed')
+      expect(flow.document.value?.errorCode).toBe('file_deleted')
+    })
+
   it('unwraps a spec delivered under a spec key', async () => {
     const id = nextDocumentId()
 

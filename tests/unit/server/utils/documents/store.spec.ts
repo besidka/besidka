@@ -384,6 +384,7 @@ describe('document store', () => {
         createdAt: new Date('2026-11-11T10:00:00.000Z'),
         rootDocumentId: null,
         revision: null,
+        errorCode: null,
       })
     })
 

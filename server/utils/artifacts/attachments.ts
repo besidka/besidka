@@ -15,6 +15,7 @@ import {
 import {
   ARTIFACT_ERROR_CODES,
   decodeArtifactId,
+  getArtifactLastVersion,
 } from '~~/server/utils/artifacts/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -53,8 +54,10 @@ function isFeatureUnavailableError(exception: unknown): boolean {
  * costs nothing. Otherwise the caller needs the `artifacts` feature (404
  * `feature_unavailable` like every gated route, so a user without access
  * learns nothing), and every attached artifact must be the sender's own,
- * live and not taken down, at a version that exists. A missing or foreign
- * artifact is one and the same 400, so ids cannot be probed.
+ * live and not taken down, at a version it had. A missing or foreign
+ * artifact is one and the same 400, so ids cannot be probed. The model always
+ * reads the current version, so an attachment of a newer version that was
+ * deleted since is stored with the current one.
  *
  * `onUnavailable: 'drop'` is for a message that is already stored (a resend
  * or Regenerate): an attachment that no longer resolves, or all of them once
@@ -103,6 +106,7 @@ export async function resolveArtifactAttachmentParts<
         kind: schema.artifacts.kind,
         title: schema.artifacts.title,
         currentVersion: schema.artifacts.currentVersion,
+        lastVersion: schema.artifacts.lastVersion,
         takedownAt: schema.artifacts.takedownAt,
       })
       .from(schema.artifacts)
@@ -122,7 +126,7 @@ export async function resolveArtifactAttachmentParts<
     if (
       !row
       || row.currentVersion < 1
-      || attachment.data.version > row.currentVersion
+      || attachment.data.version > getArtifactLastVersion(row)
     ) {
       if (isDropping) {
         canonicalByPart.set(attachment, null)
@@ -145,7 +149,7 @@ export async function resolveArtifactAttachmentParts<
 
     canonicalByPart.set(attachment, toArtifactAttachmentPart({
       artifactId: attachment.data.artifactId,
-      version: attachment.data.version,
+      version: Math.min(attachment.data.version, row.currentVersion),
       kind: row.kind,
       title: row.title,
     }) as unknown as TPart)
