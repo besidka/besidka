@@ -966,7 +966,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read the full content of one version of a Besidka artifact (the latest by default, up to 512 KB) together with its title, kind and the list of version numbers. An artifact taken down after a report is refused, and an artifact made in a chat that holds Google data is not found here. Requires signing in (artifacts:read).",
+      "description": "Read the full content of one version of a Besidka artifact (the latest by default, up to 512 KB) together with its title, kind and the list of version numbers. deletedVersions lists the versions that were deleted on purpose. An artifact taken down after a report is refused, and an artifact made in a chat that holds Google data is not found here. Requires signing in (artifacts:read).",
       "inputSchema": {
         "properties": {
           "id": {

@@ -233,6 +233,7 @@ export async function getMcpArtifact(
     versions: detail.versions.map((entry) => {
       return entry.version
     }),
+    deletedVersions: detail.deletedVersions,
     content: version.content,
   }
 }

@@ -300,7 +300,7 @@
         "expose": true,
         "tier": "read"
       },
-      "chatDescription": "Read the full content of one artifact version (the latest by default, up to 512 KB) with its title, kind and the list of version numbers. An artifact with Google content is withheld unless this chat already holds Google data.",
+      "chatDescription": "Read the full content of one artifact version (the latest by default, up to 512 KB) with its title, kind and the list of version numbers. deletedVersions were deleted on purpose, not lost. An artifact with Google content is withheld unless this chat already holds Google data.",
       "hasSummary": false
     },
     {
