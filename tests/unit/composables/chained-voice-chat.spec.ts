@@ -159,6 +159,23 @@ describe('useChainedVoiceChat', () => {
     expect(chained.getSetupNotice()).toEqual({ kind: 'no-device-voice' })
   })
 
+  it('says once what Google may do with data of a free key', () => {
+    const chained = useChainedVoiceChat()
+
+    dictationModel.value = findDictation('gemini-3.5-transcribe')
+
+    expect(chained.getFirstUseNotice()).toMatchObject({
+      dataNote: expect.stringContaining('may use your recording'),
+    })
+
+    speechModel.value = findReadAloudModel('gemini-3.8-flash-tts')
+
+    const { dataNote } = chained.getFirstUseNotice() as { dataNote: string }
+
+    expect(dataNote).toContain('your recording and the text')
+    expect(dataNote.match(/free Gemini API key/g)).toHaveLength(1)
+  })
+
   it('needs both companies to be accepted', async () => {
     const chained = useChainedVoiceChat()
 

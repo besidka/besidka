@@ -165,6 +165,47 @@ describe('voice chat on dictation and read aloud', () => {
     expect(list('spent').at(-1)).toEqual({ type: 'spent', cost: 0.01 })
   })
 
+  it('keeps speaking while the next sound is made', async () => {
+    const { transport, say, services, list, listSpoken, lastQuestionId }
+      = await connected()
+
+    await say('Tell me about the app.')
+    transport.speak(lastQuestionId(), 'One.')
+    await hear(SILENCE_RMS, 0.2)
+
+    expect(listSpoken()).toEqual(['One.'])
+
+    services.synthesize.mockImplementationOnce(() => new Promise(() => {}))
+    transport.speak(lastQuestionId(), 'Two.')
+    await hear(SILENCE_RMS, 3)
+
+    const heardAfterFirst = list('voice-text').length
+
+    await hear(SILENCE_RMS, 2)
+
+    expect(list('voice-text').length).toBeGreaterThan(heardAfterFirst)
+
+    transport.stopSpeaking()
+
+    const heardAfterStop = list('voice-text').length
+
+    await hear(SILENCE_RMS, 2)
+
+    expect(list('voice-text')).toHaveLength(heardAfterStop)
+  })
+
+  it('does not call the first sound speech before it is there', async () => {
+    const { transport, say, services, list, lastQuestionId }
+      = await connected()
+
+    services.synthesize.mockImplementationOnce(() => new Promise(() => {}))
+    await say('Tell me about the app.')
+    transport.speak(lastQuestionId(), 'One.')
+    await hear(SILENCE_RMS, 3)
+
+    expect(list('voice-text')).toEqual([])
+  })
+
   it('does not pay for sound far ahead of the voice', async () => {
     const { transport, say, listSynthesized, lastQuestionId }
       = await connected()

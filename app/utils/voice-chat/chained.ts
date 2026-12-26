@@ -145,6 +145,8 @@ export function createChainedVoiceTransport(
   let waitingSinceMs = 0
   let parts: SpokenPart[] = []
   let loading: AbortController | null = null
+  let loadingKind: VoiceTextKind | null = null
+  let isAnswerHeard = false
   let isPaused = false
   let devicePart: SpokenPart | null = null
   let deviceTimer: ReturnType<typeof setTimeout> | undefined
@@ -221,6 +223,7 @@ export function createChainedVoiceTransport(
     silence.restart()
 
     if (text) {
+      isAnswerHeard = true
       spokenText = `${spokenText} ${text}`.slice(-MAX_REMEMBERED_CHARACTERS)
     }
 
@@ -231,10 +234,19 @@ export function createChainedVoiceTransport(
     })
   }
 
+  /** Between two sounds of one answer the voice only takes a breath. */
+  function getSpeakingKind(): VoiceTextKind | null {
+    if (isPaused) {
+      return null
+    }
+
+    return devicePart?.kind
+      ?? player.getPlayingKind()
+      ?? (loading && isAnswerHeard ? loadingKind : null)
+  }
+
   function onTick(): void {
-    const kind = isPaused
-      ? null
-      : devicePart?.kind ?? player.getPlayingKind()
+    const kind = getSpeakingKind()
 
     if (kind && readClock() - lastPulseMs >= VOICE_PULSE_MS) {
       sendVoiceText('', kind)
@@ -314,6 +326,7 @@ export function createChainedVoiceTransport(
     const controller = new AbortController()
 
     loading = controller
+    loadingKind = part.kind
 
     try {
       const samples = await requestSound(part, controller.signal)
@@ -377,6 +390,7 @@ export function createChainedVoiceTransport(
     parts = []
     loading?.abort()
     loading = null
+    isAnswerHeard = false
     isPaused = false
     isAnswerDue = false
     player.clear()

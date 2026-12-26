@@ -28,6 +28,11 @@ import { readSpeechUsage, requestSpeech } from '~/utils/read-aloud/request'
 import type { ChainedVoiceServices } from '~/utils/voice-chat/chained'
 import { getSpokenNotice } from '~/utils/voice-chat/spoken-notices'
 
+/** One note instead of two, when Google gets both the voice and the text. */
+const GEMINI_DATA_NOTE = 'On a free Gemini API key, Google may use your '
+  + 'recording and the text to improve its products, and people may review '
+  + 'them.'
+
 /** The user agreed that the voice goes to the model of the start only. */
 function createModelChangedError(): Error {
   return Object.assign(new Error('The dictation model has changed'), {
@@ -129,19 +134,26 @@ export function useChainedVoiceChat() {
       : entry.providerName
   }
 
-  function getFirstUseNotice(): VoiceCallNotice {
-    const notes = [
-      dictationModel.value?.model.dataNote,
-      speechModel.value?.dataNote,
-    ].filter(note => note !== undefined)
+  function describeDataUse(): string {
+    const dictation = dictationModel.value
+    const notes = [dictation?.model.dataNote, speechModel.value?.dataNote]
+      .filter(note => note !== undefined)
+    const isGoogleOnly = dictation?.route === 'google'
+      && speechModel.value?.route === 'google'
 
+    return isGoogleOnly && notes.length > 1
+      ? GEMINI_DATA_NOTE
+      : [...new Set(notes)].join(' ')
+  }
+
+  function getFirstUseNotice(): VoiceCallNotice {
     return {
       kind: 'first-use-chained',
       dictation: describeDictationRecipients(),
       speech: speechModel.value
         ? describeReadAloudRecipients(speechModel.value)
         : null,
-      dataNote: [...new Set(notes)].join(' '),
+      dataNote: describeDataUse(),
     }
   }
 
