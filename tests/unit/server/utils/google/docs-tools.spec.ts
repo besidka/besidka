@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { z } from 'zod'
 import {
   GOOGLE_DOCS_EDIT_TOOL_NAME,
   GOOGLE_DOCS_REPLACE_TOOL_NAME,
@@ -113,6 +114,24 @@ describe('buildGoogleDocsTools', () => {
           ? 'user-approval'
           : 'not-applicable',
       )
+    }
+  })
+
+  it('refuses hidden text in the input schema, before any card', async () => {
+    const { tools } = await build()
+
+    for (const toolName of [
+      GOOGLE_DOCS_EDIT_TOOL_NAME,
+      GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
+    ]) {
+      const schema = tools[toolName]!.inputSchema as unknown as z.ZodType
+      const hidden = `Looks good${'\uFE01\uFE02'.repeat(8)}`
+
+      expect(schema.safeParse(INPUT).success).toBe(true)
+      expect(schema.safeParse({
+        fileId: 'f_1',
+        changes: [{ type: 'insert_after', anchor: 'Intro', text: hidden }],
+      }).success, toolName).toBe(false)
     }
   })
 

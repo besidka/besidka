@@ -453,7 +453,7 @@ const GOOGLE_ALWAYS_ALLOW_TOOL_WRITE_WARNINGS: Readonly<
   [GOOGLE_SHEETS_EDIT_TOOL_NAME]: 'Always allow lets the model change '
     + 'cells, formulas and number formats in a Google Sheet you picked '
     + 'without asking. The old values stay only in the version history. '
-    + 'Besidka changes only Docs and Sheets that you own and have not '
+    + 'Always allow covers only Docs and Sheets that you own and have not '
     + 'shared.',
 }
 

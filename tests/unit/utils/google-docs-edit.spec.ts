@@ -91,21 +91,47 @@ describe('google-docs-edit', () => {
       .toEqual({ ok: true, value: content })
   })
 
-  it('refuses new text with characters the card would not show', () => {
-    const hidden = String.fromCodePoint(0xE0041, 0xE0042)
+  describe('text the approval card would not show', () => {
+    const selectors = Array.from('hidden', (character) => {
+      return String.fromCodePoint(0xFE00 + character.charCodeAt(0) % 16)
+    }).join('')
 
-    for (const text of [`ok${hidden}`, 'so\u00ADft', 'a\u3164b']) {
+    it.each([
+      ['Unicode tags', `ok${String.fromCodePoint(0xE0041, 0xE0042)}`],
+      ['variation selectors', `Looks good${selectors}`],
+      ['one selector after a letter', 'a\uFE0F'],
+      ['two selectors after an emoji', '\u2764\uFE0F\uFE0F'],
+      ['supplementary selectors', `a${String.fromCodePoint(0xE0100)}`],
+      ['a blank braille pattern', 'a\u2800b'],
+      ['a soft hyphen', 'so\u00ADft'],
+      ['a Hangul filler', 'a\u3164b'],
+      ['a musical format character', `a${String.fromCodePoint(0x1D173)}`],
+      ['a shorthand format character', `a${String.fromCodePoint(0x1BCA0)}`],
+      ['an unassigned ignorable', 'a\u2065b'],
+    ])('refuses new text with %s, in every Docs tool', (_label, text) => {
       expect(validateDocsEditChanges([
         { type: 'insert_after', anchor: 'Intro', text },
       ]).ok).toBe(false)
       expect(validateDocsEditChanges([
         { type: 'replace', find: 'Intro', replaceWith: text },
       ]).ok).toBe(false)
-    }
+      expect(validateDocsReplaceContent(text).ok).toBe(false)
+    })
 
-    expect(validateDocsEditChanges([
-      { type: 'replace', find: 'so\u00ADft', replaceWith: 'soft \u2764\uFE0F' },
-    ]).ok).toBe(true)
+    it('takes a normal emoji', () => {
+      const text = 'Done \u2764\uFE0F 1\uFE0F\u20E3 \u{1F600}'
+
+      expect(validateDocsEditChanges([
+        { type: 'insert_after', anchor: 'Intro', text },
+      ]).ok).toBe(true)
+      expect(validateDocsReplaceContent(text).ok).toBe(true)
+    })
+
+    it('takes a quoted text that already holds one', () => {
+      expect(validateDocsEditChanges([
+        { type: 'replace', find: 'so\u00ADft', replaceWith: 'soft' },
+      ]).ok).toBe(true)
+    })
   })
 
   it('marks the card of a shared Doc, and only that one', () => {

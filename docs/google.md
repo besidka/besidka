@@ -7260,9 +7260,12 @@ Sheet stays refused.
 
 **The card** says that other people will see the suggestions, with the user's
 name, and that Google may email the owner. New text (for all Docs tools) with
-invisible or direction-changing characters, Unicode tags included, is refused
-before the card appears, so the card shows all that is written. A quoted old
-text may hold them, because it comes from the document.
+an invisible or direction-changing character is refused by the input schema,
+so no card appears and the model gets the reason. The check is
+`findHiddenCharacters`, the one of the skills: every format and default
+ignorable character (Unicode tags, variation selectors, fillers) and the blank
+braille pattern, but not the parts of a normal emoji. A quoted old text may
+hold some of them, because it comes from the document and is not written.
 
 **Revision guard.** `documents.get` gives a `revisionId` only to a user with
 edit access. For a commenter the batch has no `requiredRevisionId`: it goes

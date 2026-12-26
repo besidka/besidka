@@ -1,5 +1,6 @@
 import { findMarkdownDocumentRefusal } from '#shared/utils/google-drive-write'
 import { GOOGLE_TOOL_NAME_PREFIX } from '#shared/utils/google-tool-approvals'
+import { findHiddenCharacters } from '#shared/utils/skills/hidden-characters'
 
 export const GOOGLE_DOCS_EDIT_TOOL_NAME = `${GOOGLE_TOOL_NAME_PREFIX}docs_edit`
 export const GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME
@@ -98,23 +99,15 @@ export function hasUnsafeDocsCharacter(text: string): boolean {
   return UNSAFE_CHARACTER_PATTERN.test(text)
 }
 
-const HIDDEN_CHARACTER_PATTERN = new RegExp([
-  '[\\u00AD\\u061C\\u115F\\u1160\\u3164\\uFFA0]',
-  '\\u034F',
-  '\\u17B4',
-  '\\u17B5',
-  '[\\u180B-\\u180F]',
-  '[\\u{E0000}-\\u{E0FFF}]',
-].join('|'), 'u')
-
 /**
  * Characters that show nothing on the approval card, such as Unicode tag
- * characters. New text must not hold them, because they could carry text
- * the user never saw into a document. A quoted text may hold them: it is
- * already in the document.
+ * characters or a row of variation selectors. New text must not hold them,
+ * because they could carry text the user never saw into a document. The parts
+ * of a normal emoji may stay. A quoted text may hold them: it is already in
+ * the document and is not written.
  */
 export function hasHiddenDocsCharacter(text: string): boolean {
-  return HIDDEN_CHARACTER_PATTERN.test(text)
+  return findHiddenCharacters(text).length > 0
 }
 
 export type GoogleDocsValidation<Value>
@@ -293,7 +286,10 @@ export function validateDocsReplaceContent(
     return refuse(GOOGLE_DOCS_REFUSAL_TEXT.contentTooLong)
   }
 
-  if (hasUnsafeDocsCharacter(normalized)) {
+  if (
+    hasUnsafeDocsCharacter(normalized)
+    || hasHiddenDocsCharacter(normalized)
+  ) {
     return refuse(GOOGLE_DOCS_REFUSAL_TEXT.unsafeText)
   }
 

@@ -150,7 +150,17 @@ const changeSchema = z.discriminatedUnion('type', [
 const editInputSchema = z.object({
   fileId: fileIdSchema,
   changes: z.array(changeSchema).min(1).max(GOOGLE_DOCS_EDIT_MAX_CHANGES),
-}).strict()
+}).strict().superRefine((callInput, context) => {
+  const changes = validateDocsEditChanges(callInput.changes)
+
+  if (!changes.ok) {
+    context.addIssue({
+      code: 'custom',
+      path: ['changes'],
+      message: changes.message,
+    })
+  }
+})
 
 const replaceInputSchema = z.object({
   fileId: fileIdSchema,
