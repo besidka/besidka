@@ -21,7 +21,7 @@ describe('ChatInput/ModelsTrigger/Skeleton', () => {
     const wrapper = await mountSuspended(Skeleton)
     const root = wrapper.get('[data-testid="models-picker-skeleton"]')
 
-    expect(root.classes()).toContain('h-[60dvh]')
+    expect(root.classes()).toContain('h-[var(--models-popover-height,60dvh)]')
     expect(root.classes()).toContain('bubble-without-background')
     expect(root.find('.border-r').exists()).toBe(true)
   })
@@ -33,7 +33,7 @@ describe('ChatInput/ModelsTrigger/Skeleton', () => {
     const root = wrapper.get('[data-testid="models-picker-skeleton"]')
 
     expect(root.classes()).toContain('flex-1')
-    expect(root.classes()).not.toContain('h-[60dvh]')
+    expect(root.classes()).not.toContain('h-[var(--models-popover-height,60dvh)]')
     expect(root.find('.border-r').exists()).toBe(false)
     expect(root.find('[class*="h-(--field-sm)"].w-14').exists()).toBe(true)
   })

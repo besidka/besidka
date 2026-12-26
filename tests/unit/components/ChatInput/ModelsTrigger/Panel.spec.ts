@@ -1203,10 +1203,25 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         expect(root.classes()).toEqual(
           expect.arrayContaining(['flex-1', 'min-h-0']),
         )
-        expect(root.classes()).not.toContain('max-h-[60dvh]')
+        expect(root.classes()).not.toContain('max-h-[var(--models-popover-height,60dvh)]')
         expect(root.classes()).not.toContain('shadow-xl')
         expect(wrapper.get('[data-testid="models-picker-results"]').classes())
           .toEqual(expect.arrayContaining(['overscroll-contain', 'min-h-0']))
+
+        wrapper.unmount()
+      })
+
+    it('lets the popover list shrink, so it never covers the gateway row',
+      async () => {
+        const wrapper = await mountPanel()
+        const results = wrapper.get('[data-testid="models-picker-results"]')
+        const body = wrapper.get('[data-testid="models-picker-body"]')
+
+        expect(results.classes()).toContain('min-h-0')
+        expect(results.classes()).not.toContain('min-h-[14rem]')
+        expect(body.classes()).toEqual(
+          expect.arrayContaining(['min-h-0', 'before:h-56']),
+        )
 
         wrapper.unmount()
       })
@@ -1215,7 +1230,10 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       const wrapper = await mountPanel()
 
       expect(wrapper.get('div').classes()).toEqual(
-        expect.arrayContaining(['max-h-[60dvh]', 'shadow-xl']),
+        expect.arrayContaining([
+          'max-h-[var(--models-popover-height,60dvh)]',
+          'shadow-xl',
+        ]),
       )
       expect(wrapper.find('details.dropdown').exists()).toBe(true)
       expect(wrapper.find('[data-testid="models-picker-filter-section"]')
