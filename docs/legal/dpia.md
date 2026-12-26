@@ -1715,6 +1715,28 @@ after 30 s in the background; `store: false` where the provider has it (not xAI,
 which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
 `docs/chats/voice-chat.md`.
 
+### 3.22 Tasks that go on in the background -- built behind `tool-approvals.background` (`internal`, opt-in in Labs)
+
+(a) **Purpose.** Finish a long reply with connector, Besidka or Google tools
+after the user closed the page. (b) **Flow.** The user turns the feature on in
+Labs, sets a cost limit and sends a message. When the page leaves, the server
+stores what is done, and a Cloudflare Workflow asks the app to run the next
+rounds of the same reply. Each round goes through the normal chat route for the
+user who owns the chat, with the same checks: consent, keys, tool permissions,
+the Google data recipient check and the limits. (c) **Without the user
+present.** Only tools that the user already lets run without asking can run. A
+call that needs an approval ends the run and waits up to 24 hours. Nothing is
+approved automatically. (d) **Limits.** 10 rounds, the user's cost limit for
+each task (checked between steps, so the last step can pass it), 3 rounds when
+the price of the model is not known, 3 tasks at a time. Stop works from every
+device. (e) **Stored.** `chat_background_runs`: ids, states, the cost limit, the
+origin and time zone of the page, the hash of a token, a short error; 30 days.
+The Workflow keeps ids, the token and states for at most 3 days. (f)
+**Recipients.** None beyond those of the chat itself. (g) **Notices.** A push
+has a fixed text without a title or content. (h) **Before it opens to users:**
+the Privacy Policy and the Terms must describe it. Detail:
+`docs/chats/background-tasks.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -1995,6 +2017,9 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 130 | The internal step route is called by someone else, or a D1 restore revives a finished run | Low | Medium | Random token per run, only its hash stored; the route checks the job's state and step; a lost run ends after one hour; the evidence prefix is swept | built | Low |
 | 131 | The open microphone of a voice chat picks up bystanders' voices and words for the whole call and sends them to the voice provider without their knowledge (BES-702) | Medium | Medium | A start only by the user after a first-use notice; a visible state and a mute button; an end after silence, after 30 minutes, on leaving the chat and in the background; nothing stored by Besidka as sound; the Terms duty and the Privacy Policy paragraph | built | Medium, the user controls the room |
 | 132 | A voice chat gives the voice provider text of a chat with another provider, which the user may not expect (BES-702) | Medium | Medium | The first-use notice names it, and the server refuses a call without it; only text parts of the last messages and the answers during the call, no files, tool results or memory; the Google data recipient check; the user's own key of a provider they picked | built | Low to medium |
+| 133 | A tool changes or sends something while the user does not watch (BES-418) | Medium | Medium | Only tools that the user set to run without asking; every other call ends the run and waits for the user; off until the user turns it on; Stop from every device; the chat shows every call; a call that was cut is marked as unknown and is not repeated by the server | built | Low to medium |
+| 134 | A task spends more on the user's key than they expect after they left (BES-418) | Medium | Low | A cost limit for each task ($2 at the start), at most 10 rounds, 3 rounds without a known price, 3 tasks at a time, a push at the end; the limit is checked between steps, and the text of the setting says that the cost can be a little higher | built | Low |
+| 135 | The internal step route is called by someone else, runs for the wrong user, or a D1 restore revives a run (BES-418) | Low | High | Random token per run, only its hash stored; the user comes from the stored row; the route checks the state and claims each round once; the same 404 for every refusal; the restore runbook ends active runs; a sweep settles lost runs after 20 minutes | built | Low |
 
 ## 6. Residual risks
 

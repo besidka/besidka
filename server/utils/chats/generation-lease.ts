@@ -17,6 +17,8 @@ export const GENERATION_LEASE_STALE_MS = GENERATION_GUARD_HEARTBEAT_INTERVAL_MS
   + GENERATION_LEASE_READ_CACHE_TTL_SECONDS * 1000
   + 20_000
 export const GENERATION_STOPPED_REASON = 'stopped-by-user'
+/** The step was cut so that the reply goes on in the background (BES-418). */
+export const GENERATION_HANDOVER_REASON = 'background-handover'
 export const GENERATION_TAKEOVER_SETTLE_MS = 300
 
 const LEASE_READ_OPTIONS = {
@@ -265,6 +267,8 @@ export async function stopGenerationLease(
 
 export interface DisconnectedRunEnd {
   leaseReleased: boolean
+  /** The run ends its step, and the background part goes on (BES-418). */
+  handedOver?: boolean
   error?: string
 }
 

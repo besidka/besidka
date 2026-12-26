@@ -4,6 +4,7 @@ import { defineEventHandler } from 'nuxt/server'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import { parseReasoningLevel } from '#shared/utils/reasoning'
+import { resolveBackgroundTaskSettings } from '#shared/utils/background-tasks'
 import { resolveResearchSettings } from '#shared/utils/research-custom'
 import {
   parseImageUploadFormat,
@@ -95,6 +96,7 @@ export default defineEventHandler(async (event) => {
       voiceInput: true,
       voiceChat: true,
       research: true,
+      backgroundTasks: true,
     },
   })
   const migration = await migrateAboutMe(
@@ -143,5 +145,6 @@ export default defineEventHandler(async (event) => {
     voiceInput: resolveVoiceInputSettings(settings?.voiceInput),
     voiceChat: resolveVoiceChatSettings(settings?.voiceChat),
     research: resolveResearchSettings(settings?.research),
+    backgroundTasks: resolveBackgroundTaskSettings(settings?.backgroundTasks),
   }
 })

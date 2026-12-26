@@ -4,7 +4,7 @@
     class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-base-content/70"
     :class="{
       '[--block-trim-bottom:0.375rem] [--block-trim-top:0.375rem]':
-        view.kind === 'running',
+        view.kind === 'running' || view.kind === 'background',
     }"
     role="status"
     aria-live="polite"
@@ -22,9 +22,26 @@
       Working through a long task · round {{ view.round }} of
       {{ view.maxRounds }}
     </span>
+    <span
+      v-else-if="view.kind === 'background'"
+      class="inline-flex items-center gap-2"
+      data-testid="chat-tool-rounds-background"
+    >
+      <span
+        class="loading loading-dots loading-xs"
+        aria-hidden="true"
+      />
+      Working in the background · round {{ view.round }} of
+      {{ view.maxRounds }}
+    </span>
     <template v-else-if="view.kind === 'paused'">
       <span data-testid="chat-tool-rounds-paused">
-        Paused after round {{ view.round }} of {{ view.maxRounds }}.
+        <template v-if="view.note">
+          {{ view.note }}
+        </template>
+        <template v-else>
+          Paused after round {{ view.round }} of {{ view.maxRounds }}.
+        </template>
       </span>
       <button
         type="button"
@@ -54,13 +71,23 @@
 <script setup lang="ts">
 import type { UIMessage } from 'ai'
 import {
+  describeBackgroundPause,
+  isBackgroundRunActive,
+} from '#shared/utils/background-tasks'
+import {
   TOOL_ROUNDS_PER_MESSAGE,
   readEndingToolBudget,
 } from '#shared/utils/tool-rounds'
 
 type ToolRoundsView
   = | { kind: 'running', round: number, maxRounds: number }
-    | { kind: 'paused', round: number, maxRounds: number }
+    | { kind: 'background', round: number, maxRounds: number }
+    | {
+      kind: 'paused'
+      round: number
+      maxRounds: number
+      note: string | null
+    }
     | { kind: 'limit', round: number, maxRounds: number }
 
 const props = defineProps<{
@@ -87,6 +114,17 @@ const view = computed<ToolRoundsView | null>(() => {
       : null
   }
 
+  const run = controller.backgroundRun.value
+  const ownRun = run?.messageId === props.message.id ? run : null
+
+  if (isBackgroundRunActive(ownRun?.status)) {
+    return {
+      kind: 'background',
+      round: Math.max(ownRun?.round ?? 1, 1),
+      maxRounds: TOOL_ROUNDS_PER_MESSAGE,
+    }
+  }
+
   const budget = readEndingToolBudget(props.message.parts)
 
   if (!budget) {
@@ -103,6 +141,13 @@ const view = computed<ToolRoundsView | null>(() => {
     return null
   }
 
-  return { kind: 'paused', round: budget.round, maxRounds: budget.maxRounds }
+  return {
+    kind: 'paused',
+    round: budget.round,
+    maxRounds: budget.maxRounds,
+    note: ownRun && ownRun.round >= budget.round
+      ? describeBackgroundPause(ownRun)
+      : null,
+  }
 })
 </script>

@@ -36,6 +36,12 @@ const CHAT_PUBLIC_ID = 'chat-1'
 const USER_MESSAGE_ID = 'user-public-1'
 
 const mocks = vi.hoisted(() => ({
+  leavePage: null as null | (() => void),
+  backgroundStarts: [] as Array<Record<string, any>>,
+  backgroundUpdates: [] as Array<unknown[]>,
+  isBackgroundTaken: false,
+  isBackgroundActive: true,
+  activeBackgroundRun: null as null | Record<string, any>,
   runCodeRequestMode: 'ask' as 'blocked' | 'ask' | 'allow',
   mergedStreams: [] as ReadableStream[],
   writers: [] as Array<{ write: ReturnType<typeof vi.fn> }>,
@@ -100,6 +106,38 @@ const mocks = vi.hoisted(() => ({
     chatSettings: [] as Array<Record<string, any>>,
     audit: [] as Array<Record<string, any>>,
     settlements: [] as Array<Record<string, any>>,
+  },
+}))
+
+vi.mock('~~/server/utils/chats/stream-disconnect', async importOriginal => ({
+  ...await importOriginal<
+    typeof import('~~/server/utils/chats/stream-disconnect')
+  >(),
+  withClientDisconnectResponse: (response: unknown, onCancel: () => void) => {
+    mocks.leavePage = onCancel
+
+    return response
+  },
+}))
+
+vi.mock('~~/server/utils/chats/background/start', () => ({
+  startBackgroundRun: async (input: Record<string, any>) => {
+    mocks.backgroundStarts.push(input)
+
+    return mocks.isBackgroundTaken ? null : 'background-1'
+  },
+}))
+
+vi.mock('~~/server/utils/chats/background/runs', async importOriginal => ({
+  ...await importOriginal<
+    typeof import('~~/server/utils/chats/background/runs')
+  >(),
+  findActiveBackgroundRun: async () => mocks.activeBackgroundRun,
+  isBackgroundRunStillActive: async () => mocks.isBackgroundActive,
+  updateBackgroundRun: async (_db: unknown, ...values: unknown[]) => {
+    mocks.backgroundUpdates.push(values)
+
+    return true
   },
 }))
 
@@ -908,6 +946,7 @@ async function request(input: {
   steps?: Array<Array<Record<string, unknown>>>
   servers: MockMcpServer[]
   scripted?: ReturnType<typeof createScriptedModel>
+  context?: Record<string, unknown>
 }): Promise<RequestResult> {
   const { model, doStream } = input.scripted ?? createScriptedModel(
     input.steps ?? [textChunks('Unused.')],
@@ -942,6 +981,7 @@ async function request(input: {
   const result = await handler({
     params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
     body: input.body,
+    ...(input.context ? { context: input.context } : {}),
     res: { headers: new Headers() },
   } as any)
 
@@ -1095,6 +1135,12 @@ describe('tool approval continuation', () => {
     mocks.mergedStreams = []
     mocks.writers = []
     mocks.flags = new Set(['connectors', 'tool-approvals', 'google.drive'])
+    mocks.leavePage = null
+    mocks.backgroundStarts = []
+    mocks.backgroundUpdates = []
+    mocks.isBackgroundTaken = false
+    mocks.isBackgroundActive = true
+    mocks.activeBackgroundRun = null
     mocks.runCodeRequestMode = 'ask'
     mocks.holdsSkillText = false
     mocks.memoryToolsEnabled = false
@@ -6598,6 +6644,333 @@ describe('tool approval continuation', () => {
         message: 'This round was interrupted',
       })
       expect(mocks.updates).toHaveLength(0)
+    })
+
+    describe('in the background (BES-418)', () => {
+      const sendBody = {
+        model: MODEL_ID,
+        tools: [],
+        reasoning: 'off',
+        connectorIds: ['conn-linear'],
+        messages: [{
+          id: USER_MESSAGE_ID,
+          role: 'user',
+          parts: [{ type: 'text', text: 'Go through every issue' }],
+        }],
+      }
+
+      function createLeavingModel(leaveAtCall: number, usage = createUsage()) {
+        let callIndex = 0
+        const doStream = vi.fn(async () => {
+          callIndex += 1
+
+          if (callIndex === leaveAtCall) {
+            mocks.leavePage?.()
+            await Promise.resolve()
+          }
+
+          const chunks = toolCallChunks(`call-${callIndex}`, LIST_ISSUES, {
+            page: callIndex,
+          }).map(chunk => chunk.type === 'finish' ? { ...chunk, usage } : chunk)
+
+          return { stream: simulateReadableStream({ chunks: chunks as any }) }
+        })
+
+        return { model: new MockLanguageModelV4({ doStream }), doStream }
+      }
+
+      /** Its second step never ends by itself. */
+      function createHangingModel(onHang: () => void) {
+        let callIndex = 0
+        const doStream = vi.fn(async (options: any) => {
+          callIndex += 1
+
+          if (callIndex === 1) {
+            return {
+              stream: simulateReadableStream({
+                chunks: toolCallChunks('call-1', LIST_ISSUES, {}) as any,
+              }),
+            }
+          }
+
+          return {
+            stream: new ReadableStream({
+              start(controller) {
+                controller.enqueue({ type: 'text-start', id: 'half' })
+                controller.enqueue({
+                  type: 'text-delta',
+                  id: 'half',
+                  delta: 'Half a sentence',
+                })
+                options.abortSignal.addEventListener('abort', () => {
+                  controller.error(options.abortSignal.reason)
+                })
+                onHang()
+              },
+            }) as any,
+          }
+        })
+
+        return { model: new MockLanguageModelV4({ doStream }), doStream }
+      }
+
+      function storePausedReply() {
+        mocks.chatMessages.push(
+          {
+            id: 'row-user',
+            publicId: USER_MESSAGE_ID,
+            role: 'user',
+            parts: sendBody.messages[0]!.parts,
+            tools: [],
+            reasoning: 'off',
+            usage: null,
+            createdAt: new Date(),
+          },
+          {
+            id: 'row-assistant',
+            publicId: 'assistant-1',
+            role: 'assistant',
+            parts: [
+              { type: 'text', text: 'Working.' },
+              {
+                type: 'data-tool-budget',
+                id: 'tool-budget-1',
+                data: {
+                  round: 1,
+                  maxRounds: 10,
+                  reason: 'paused',
+                  model: MODEL_ID,
+                  gateway: null,
+                  reasoning: 'off',
+                  connectorIds: ['conn-linear'],
+                },
+              },
+            ],
+            tools: [],
+            reasoning: 'off',
+            usage: null,
+            createdAt: new Date(),
+          },
+        )
+      }
+
+      beforeEach(() => {
+        mocks.flags.add('tool-approvals.background')
+      })
+
+      it('ends the step after the page left and hands the task over',
+        async () => {
+          const scripted = createLeavingModel(1)
+          const { inserts } = await request({
+            servers: [linear],
+            scripted,
+            body: sendBody,
+          })
+          const assistant = inserts.find(value => value.role === 'assistant')
+
+          expect(scripted.doStream).toHaveBeenCalledTimes(1)
+          expect(linear.callCount('tools/call')).toBe(1)
+          expect(assistant?.parts.at(-1)).toMatchObject({
+            type: 'data-tool-budget',
+            data: { round: 1, reason: 'paused' },
+          })
+          expect(mocks.backgroundStarts).toHaveLength(1)
+          expect(mocks.backgroundStarts[0]).toMatchObject({
+            origin: 'disconnect',
+            messageId: assistant?.publicId,
+            round: 1,
+            costLimitUsd: 2,
+          })
+          expect(mocks.backgroundUpdates).toEqual([[
+            'background-1',
+            ['handover'],
+            expect.objectContaining({
+              status: 'waiting',
+              startCostUsd: expect.any(Number),
+            }),
+          ]])
+        })
+
+      it('stops the reply as before while the feature is off', async () => {
+        mocks.flags.delete('tool-approvals.background')
+
+        await request({
+          servers: [linear],
+          scripted: createLeavingModel(1),
+          body: sendBody,
+        })
+
+        expect(mocks.backgroundStarts).toHaveLength(0)
+      })
+
+      it('stops the reply when Stop took the run first', async () => {
+        mocks.isBackgroundTaken = true
+
+        const { inserts } = await request({
+          servers: [linear],
+          scripted: createLeavingModel(2),
+          body: sendBody,
+        })
+        const assistant = inserts.find(value => value.role === 'assistant')
+
+        expect(mocks.backgroundUpdates).toHaveLength(0)
+        expect(assistant?.parts.at(-1)).not.toMatchObject({
+          type: 'data-tool-budget',
+        })
+      })
+
+      it('stores the finished steps when the last one takes too long',
+        async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+          try {
+            const pending = request({
+              servers: [linear],
+              scripted: createHangingModel(() => {
+                mocks.leavePage?.()
+              }),
+              body: sendBody,
+            })
+
+            let isDone = false
+
+            pending.finally(() => {
+              isDone = true
+            })
+
+            for (let tick = 0; tick < 400 && !isDone; tick += 1) {
+              await vi.advanceTimersByTimeAsync(100)
+              await new Promise(resolve => setImmediate(resolve))
+            }
+
+            const { inserts } = await pending
+            const assistant = inserts.find((value) => {
+              return value.role === 'assistant'
+            })
+
+            expect(JSON.stringify(assistant?.parts))
+              .not.toContain('Half a sentence')
+            expect(assistant?.parts).toEqual(expect.arrayContaining([
+              expect.objectContaining({ state: 'output-available' }),
+            ]))
+            expect(assistant?.parts.at(-1)).toMatchObject({
+              type: 'data-tool-budget',
+              data: { reason: 'paused' },
+            })
+            expect(assistant?.usage).toBeTruthy()
+          } finally {
+            vi.useRealTimers()
+          }
+        })
+
+      it('offers the next round to the background when a round ends',
+        async () => {
+          await request({
+            servers: [linear],
+            scripted: createWorkingModel(),
+            body: sendBody,
+          })
+
+          expect(mocks.backgroundStarts).toHaveLength(1)
+          expect(mocks.backgroundStarts[0]).toMatchObject({
+            origin: 'round-end',
+            round: 1,
+          })
+        })
+
+      it('starts nothing after a finished answer', async () => {
+        await request({
+          servers: [linear],
+          steps: [textChunks('Done.')],
+          body: sendBody,
+        })
+
+        expect(mocks.backgroundStarts).toHaveLength(0)
+      })
+
+      it('never runs a call that needs approval', async () => {
+        storePausedReply()
+
+        const background = {
+          id: 'background-1',
+          endedRunIds: ['page-run'],
+          costLimitUsd: 2,
+          spentUsd: 0,
+        }
+
+        await request({
+          servers: [linear],
+          steps: [toolCallChunks('call-9', CREATE_ISSUE, { title: 'New' })],
+          body: { continue: { messageId: 'assistant-1', round: 2 } },
+          context: { chatBackgroundRound: background },
+        })
+
+        const { parts } = mocks.updates.at(-1)!
+
+        expect(linear.callCount('tools/call')).toBe(0)
+        expect(parts).toContainEqual(expect.objectContaining({
+          toolCallId: 'call-9',
+          state: 'approval-requested',
+        }))
+        expect(background).toMatchObject({ outcome: { isFailed: false } })
+        expect(mocks.backgroundStarts).toHaveLength(0)
+      })
+
+      it('pauses a background round at the cost limit', async () => {
+        storePausedReply()
+
+        const scripted = createLeavingModel(0, {
+          inputTokens: {
+            total: 10_000_000,
+            noCache: 10_000_000,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 20, text: 20, reasoning: undefined },
+        } as ReturnType<typeof createUsage>)
+
+        await request({
+          servers: [linear],
+          scripted,
+          body: { continue: { messageId: 'assistant-1', round: 2 } },
+          context: {
+            chatBackgroundRound: {
+              id: 'background-1',
+              endedRunIds: [],
+              costLimitUsd: 0.5,
+              spentUsd: 0,
+            },
+          },
+        })
+
+        expect(scripted.doStream).toHaveBeenCalledTimes(1)
+        expect(mocks.updates.at(-1)!.parts.at(-1)).toMatchObject({
+          type: 'data-tool-budget',
+          data: { round: 2, reason: 'paused' },
+        })
+      })
+
+      it('keeps the page out while the background works', async () => {
+        storePausedReply()
+        mocks.activeBackgroundRun = { id: 'background-1', status: 'running' }
+
+        const { doStream } = await request({
+          servers: [linear],
+          body: { continue: { messageId: 'assistant-1', round: 2 } },
+        })
+
+        expect(doStream).not.toHaveBeenCalled()
+        expect(writtenChunks()).toContainEqual(expect.objectContaining({
+          type: 'data-generation-pending',
+        }))
+        await expect(request({
+          servers: [linear],
+          body: {
+            ...sendBody,
+            messages: [{ ...sendBody.messages[0], id: 'user-public-2' }],
+          },
+        })).rejects.toMatchObject({ status: 409 })
+      })
     })
   })
 })

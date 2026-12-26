@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { getLegalNoticeById } from '#shared/utils/legal-notices'
+import { BACKGROUND_COST_LIMITS_USD } from '#shared/utils/background-tasks'
 import { reasoningLevels } from '#shared/utils/reasoning'
 import {
   RESEARCH_PRESETS,
@@ -42,6 +43,10 @@ export const imageUploadQualitySchema = z.number()
 export const researchSettingsSchema = z.object({
   preset: z.enum(RESEARCH_PRESETS),
   searchProvider: z.enum(RESEARCH_SEARCH_PROVIDERS).nullable(),
+})
+
+export const backgroundTaskSettingsSchema = z.object({
+  costLimitUsd: z.literal(BACKGROUND_COST_LIMITS_USD),
 })
 
 export const LEGAL_NOTICE_ID_MAX_CHARS = 100

@@ -324,6 +324,16 @@ const featureList = [
       + 'untrusted content.',
     available: true,
   }),
+  internalFeature({
+    key: 'tool-approvals.background',
+    title: 'Finish tasks in the background',
+    description: 'A long task with connectors or Besidka and Google tools '
+      + 'goes on after you close the chat. It stops at your cost limit and '
+      + 'waits when a tool needs your approval.',
+    parent: 'tool-approvals',
+    spend: 'background',
+    available: true,
+  }),
   releasedFeature({
     key: 'besidka-tools',
     title: 'Besidka tools',

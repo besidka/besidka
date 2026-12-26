@@ -149,6 +149,7 @@ export function logClientDisconnect(input: {
       attributes: {
         generationGuard: {
           leaseReleased: outcome.leaseReleased,
+          ...(outcome.handedOver ? { handedOver: true } : {}),
           ...(outcome.error ? { endRunError: outcome.error } : {}),
         },
       },
