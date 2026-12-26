@@ -9,7 +9,7 @@ An artifact is a web page, diagram or small app that the model builds for you. I
 **Use it**
 
 1. Ask for something you can look at, such as a quiz, a chart, an SVG image or a Mermaid diagram.
-2. Click the artifact card in the reply. On a wide screen, the first artifact in a chat opens by itself.
+2. Click the artifact card in the reply. The card of an SVG image shows the image. On a wide screen, the first artifact in a chat opens by itself.
 3. Switch between the **Preview** and **Code** tabs.
 4. Ask for changes in the chat. Each change makes a new version.
 5. Pick an older version in the version drop-down next to the tabs if you want it back.

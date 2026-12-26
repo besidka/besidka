@@ -566,17 +566,5 @@ function onModalClosed() {
   }
 }
 
-watch(open, (isOpen) => {
-  if (!modal.value) {
-    return
-  }
-
-  if (isOpen) {
-    modal.value.showModal()
-
-    return
-  }
-
-  modal.value.close()
-}, { immediate: true, flush: 'post' })
+useOpenDialog(open, modal)
 </script>

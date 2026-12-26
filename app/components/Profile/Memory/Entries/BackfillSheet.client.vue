@@ -793,21 +793,10 @@ async function stopBuilding() {
   }
 }
 
-watch(open, (isOpen) => {
-  if (!modal.value) {
-    return
-  }
-
-  if (isOpen) {
-    modal.value.showModal()
-    openSession()
-
-    return
-  }
-
-  closeSession()
-  modal.value.close()
-}, { immediate: true, flush: 'post' })
+useOpenDialog(open, modal, {
+  onOpen: openSession,
+  onClose: closeSession,
+})
 
 watch(isRunning, syncPolling)
 
