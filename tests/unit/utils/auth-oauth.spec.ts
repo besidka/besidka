@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   purgeUserData: vi.fn(async () => undefined),
   purgeUserOAuthData: vi.fn(async () => undefined),
   keepMcpAdminScopesForAdmins: vi.fn(),
+  isOnlyOwnerOfSharedOrganization: vi.fn(async () => false),
 }))
 
 vi.mock('~~/server/utils/mcp/admin-scopes', () => ({
@@ -51,6 +52,10 @@ vi.mock('evlog', async (importOriginal) => {
 
   return { ...original, log: { ...original.log, info: mocks.logInfo } }
 })
+
+vi.mock('~~/server/utils/organizations/cleanup', () => ({
+  isOnlyOwnerOfSharedOrganization: mocks.isOnlyOwnerOfSharedOrganization,
+}))
 
 vi.mock('~~/server/utils/account/purge-user-data', () => ({
   purgeUserData: mocks.purgeUserData,
@@ -614,6 +619,19 @@ describe('auth hardening for the OAuth authorization server', () => {
     await expect(options.user!.deleteUser!.beforeDelete!(
       { id: '9', email: 'user@example.com' } as any,
     )).rejects.toThrow('d1 down')
+    expect(mocks.purgeUserData).not.toHaveBeenCalled()
+  })
+
+  it('purges nothing while a shared organization needs its owner', async () => {
+    const options = await importAuthOptions()
+
+    mocks.purgeUserOAuthData.mockClear()
+    mocks.isOnlyOwnerOfSharedOrganization.mockResolvedValueOnce(true)
+
+    await expect(options.user!.deleteUser!.beforeDelete!(
+      { id: '9', email: 'user@example.com' } as any,
+    )).rejects.toThrow('only owner')
+    expect(mocks.purgeUserOAuthData).not.toHaveBeenCalled()
     expect(mocks.purgeUserData).not.toHaveBeenCalled()
   })
 

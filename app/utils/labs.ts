@@ -29,6 +29,7 @@ const labsFeatureIcons: Record<string, string> = {
   'besidka-tools': 'lucide:wrench',
   'voice-chat': 'lucide:audio-lines',
   'read-aloud': 'lucide:volume-2',
+  'organizations': 'lucide:building-2',
   'ui.side-panel-demo': 'lucide:panel-right',
 }
 

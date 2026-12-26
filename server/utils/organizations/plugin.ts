@@ -1,0 +1,121 @@
+import type { FeatureKv } from '~~/server/utils/features/evaluate'
+import { APIError } from 'better-auth/api'
+import { organization } from 'better-auth/plugins'
+import { eq } from 'drizzle-orm'
+import { ORGANIZATION_INVITATION_TTL_SECONDS } from '#shared/utils/organizations'
+import * as schema from '~~/server/db/schema'
+import {
+  cancelOpenInvitations,
+  countFreeOrganizationSeats,
+  getOrganizationRole,
+  getOrganizationSeats,
+  loadOrganizationAccess,
+  readInvitationJoinState,
+} from '~~/server/utils/organizations/access'
+import { withLastOwnerAnswer } from '~~/server/utils/organizations/last-owner'
+
+interface OrganizationWithSeats {
+  id: string
+  seats?: number | null
+}
+
+/**
+ * The organization plugin of Better Auth with Besidka's rules (BES-759).
+ * `server/utils/organizations/guard.ts` runs before every endpoint of it and
+ * decides which ones exist and who may call them.
+ */
+export function createOrganizationPlugin(
+  db: ReturnType<typeof useDb>,
+  kv: FeatureKv,
+) {
+  const plugin = organization({
+    creatorRole: 'owner',
+    async allowUserToCreateOrganization(user) {
+      return (await loadOrganizationAccess(db, kv, Number(user.id))).canCreate
+    },
+    membershipLimit(_user, target) {
+      return getOrganizationSeats(target as OrganizationWithSeats)
+    },
+    // Open invitations take a seat, so nobody gets an invitation that they
+    // cannot accept.
+    invitationLimit({ organization: target }) {
+      return countFreeOrganizationSeats(db, target as OrganizationWithSeats)
+    },
+    invitationExpiresIn: ORGANIZATION_INVITATION_TTL_SECONDS,
+    requireEmailVerificationOnInvitation: true,
+    organizationHooks: {
+      async beforeAcceptInvitation({ invitation, user }) {
+        const state = await readInvitationJoinState(
+          db,
+          invitation,
+          Number(user.id),
+        )
+
+        if (!state.isInviterAllowed) {
+          throw new APIError('FORBIDDEN', {
+            message: 'The person who invited you can no longer invite people '
+              + 'to this organization. Ask for a new invitation.',
+            code: 'INVITATION_NO_LONGER_VALID',
+          })
+        }
+
+        if (state.isAlreadyMember) {
+          throw new APIError('CONFLICT', {
+            message: 'You are already a member of this organization',
+            code: 'USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION',
+          })
+        }
+      },
+      // The plugin finds the invitation by its serial id alone, whatever its
+      // status, and lets an admin cancel the invitation of an owner.
+      async beforeCancelInvitation({ invitation, cancelledBy }) {
+        const role = await getOrganizationRole(
+          db,
+          Number(cancelledBy.id),
+          Number(invitation.organizationId),
+        )
+
+        if (invitation.role === 'owner' && role !== 'owner') {
+          throw new APIError('FORBIDDEN', {
+            message: 'Only an owner can cancel the invitation of an owner',
+            code: 'YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION',
+          })
+        }
+
+        if (invitation.status !== 'pending') {
+          throw new APIError('BAD_REQUEST', {
+            message: 'This invitation is not open any more',
+            code: 'INVITATION_NOT_FOUND',
+          })
+        }
+      },
+      // A removed person must not come back through an invitation that is
+      // still open, such as one left behind by a failed answer.
+      async afterRemoveMember({ user, organization: target }) {
+        await cancelOpenInvitations(db, Number(target.id), user.email)
+      },
+      // The organization goes first. The database keeps the last owner of an
+      // organization that exists, so the plugin could not empty it otherwise.
+      async beforeDeleteOrganization({ organization: target }) {
+        await db.delete(schema.organizations)
+          .where(eq(schema.organizations.id, Number(target.id)))
+      },
+    },
+    schema: {
+      organization: {
+        additionalFields: {
+          seats: { type: 'number', required: false, input: false },
+        },
+      },
+      member: { modelName: 'organizationMember' },
+      invitation: { modelName: 'organizationInvitation' },
+    },
+  })
+  const { endpoints } = plugin
+
+  endpoints.leaveOrganization = withLastOwnerAnswer(endpoints.leaveOrganization)
+  endpoints.removeMember = withLastOwnerAnswer(endpoints.removeMember)
+  endpoints.updateMemberRole = withLastOwnerAnswer(endpoints.updateMemberRole)
+
+  return plugin
+}

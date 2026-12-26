@@ -164,7 +164,8 @@ public route on its own. Released today: `connectors`, `connectors.oauth`,
 `research.mcp`, `voice-chat`, `google.docs-edit` and `skills.scripts`
 (2026-12-25), `artifacts.storage`, `artifacts.llm-bridge` and `read-aloud`
 (2026-12-26).
-Not released: `artifacts.share` (see `docs/artifacts.md`).
+Not released: `artifacts.share` (see `docs/artifacts.md`), `organizations` and
+`organizations.create` (see `docs/organizations.md`).
 `tests/unit/utils/features/registry.spec.ts` lists them and fails when the list and the registry differ. The other flags
 below are still seeded as internal and off.
 
