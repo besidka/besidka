@@ -80,13 +80,13 @@ describe('Projects/Knowledge/Item', () => {
       .toBe(true)
   })
 
-  it('keeps the meta line on its own row on mobile', async () => {
+  it('keeps the meta line on its own row, so the name stays readable', async () => {
     const wrapper = await mountItem()
     const meta = wrapper.get('[data-testid="knowledge-item-type"]')
       .element.parentElement!
 
     expect(meta.className).toContain('col-span-2')
-    expect(meta.className).toContain('sm:col-span-1')
+    expect(meta.className).not.toContain('sm:col-span-1')
   })
 
   it('names folder items by their relative path', async () => {
