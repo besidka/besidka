@@ -436,6 +436,29 @@ export const LEGAL_NOTICES = [
       + 'texts of a change stay in your chat. See the Privacy Policy.',
     ],
   },
+  {
+    id: '2026-12-read-aloud',
+    documents: ['privacy-policy', 'terms-of-use'],
+    publishedAt: '2026-12-27T08:00:00Z',
+    sendFrom: '2026-12-27T08:00:00Z',
+    effectiveAt: '2027-02-03',
+    alreadyAvailable: true,
+    summary: [
+      'Read aloud. You can now have a reply read to you when you ask for it. '
+      + 'A voice of your device reads it, and the text goes nowhere. If you '
+      + 'have a key for a voice of OpenAI, Google or xAI, or pick a voice of '
+      + 'DeepSeek, Qwen or a gateway, the text of the reply goes to that '
+      + 'provider, also when another provider wrote it. Besidka asks you '
+      + 'before the first time.',
+      'Voice chats without a live voice model. If you turned on voice chats '
+      + 'in Labs, they now also work with your voice input model and your '
+      + 'read aloud voice. Then your phrases go through Besidka to the '
+      + 'provider or gateway of your voice input model, and the answers to '
+      + 'that of the voice. Besidka names both before the first one.',
+      'Besidka does not store the sound. DeepSeek and Qwen need your separate '
+      + 'consent. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

@@ -480,7 +480,7 @@ how-tos live on ONE shared page, `/help`, not on one page per feature.
 - **One content file per feature.** `content/help/<id>.md` (the `help`
   collection in `content.config.ts`) is rendered as a section with the anchor
   `/help#<id>`: `artifacts`, `documents`, `run-code`, `deep-research`,
-  `voice-chat`, `connectors`, `google`, `google-data`, `skills`,
+  `voice-chat`, `read-aloud`, `connectors`, `google`, `google-data`, `skills`,
   `context-panel`, `labs`. A file can later be promoted to its own indexable page if Search Console shows
   real demand for it. Bodies have no Markdown headings, so heading ids cannot clash across
   sections (`tests/unit/content/help.spec.ts` checks this, the links, and that
@@ -575,6 +575,12 @@ are superseded by it). The pass of 2026-10-20 changed:
   `priceDate` was not bumped, because the other cells were not re-checked.
   The Besidka cell names no provider, because OpenAI, Google and xAI keys and
   Vercel AI Gateway all work (BES-703, BES-711).
+- **Read aloud on 2026-12-26 (BES-704).** New row "Written replies read
+  aloud". OpenAI documents Read Aloud in its release notes and help pages, and
+  Google's page about the voice of Gemini names the Listen button of a
+  response, so both say yes. No page of Anthropic lists it for written replies,
+  only voice mode. `priceDate` was not bumped, because the other cells were not
+  re-checked.
 - **Custom deep research on 2026-12-25 (BES-310).** New row "Deep research on
   models from several companies", from pages that are already in
   `comparison.sources`: ChatGPT and Gemini run it on their own models, and

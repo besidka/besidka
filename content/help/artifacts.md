@@ -1,6 +1,6 @@
 ---
 title: Using artifacts
-order: 4
+order: 5
 description: Ask the model for a page, diagram or small app, open it beside the chat and save your progress in it.
 updatedAt: '2026-12-26'
 ---

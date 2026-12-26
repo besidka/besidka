@@ -1,7 +1,9 @@
 # Read aloud (BES-704)
 
 "Read aloud" in the menu of a reply reads its text with a voice. The flag is
-`read-aloud` (`shared/utils/features/registry.ts`), internal for now.
+`read-aloud` (`shared/utils/features/registry.ts`), released to every account
+without a Labs opt-in, because a reply is read only when the user asks for it.
+The notice `2026-12-read-aloud` went out with the change that opened it.
 
 ## Who reads
 

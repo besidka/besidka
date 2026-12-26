@@ -224,6 +224,7 @@ describe('profile features routes', () => {
           'auto-web-search.feedback',
           'voice-input',
           'voice-chat',
+          'read-aloud',
           'feedback',
         ])
       })

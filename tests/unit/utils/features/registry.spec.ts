@@ -47,6 +47,7 @@ const RELEASED_FEATURE_KEYS = [
   'auto-web-search.feedback',
   'voice-input',
   'voice-chat',
+  'read-aloud',
   'feedback',
 ] as const
 

@@ -138,7 +138,7 @@ Add an entry here in the same change that adds a document.
   cleanup, voice chats on dictation and read aloud for keys without a live
   voice model (BES-704), and what is not built yet
 - `docs/chats/read-aloud.md` - Read aloud (text to speech for a reply,
-  BES-704, flag `read-aloud`, internal): the voice of the device or a provider
+  BES-704, flag `read-aloud`): the voice of the device or a provider
   voice on the user's key, the catalog of 8 routes and why no OpenAI `tts-1`
   model is in it, how a reply is cut into parts, the speech route and its check
   order, OpenAI over a Realtime socket, playback and its iOS unlock, cost on

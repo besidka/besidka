@@ -11,6 +11,7 @@ const EXPECTED_SECTIONS = [
   'run-code',
   'deep-research',
   'voice-chat',
+  'read-aloud',
   'connectors',
   'google',
   'google-data',
