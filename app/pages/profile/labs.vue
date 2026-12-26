@@ -156,7 +156,7 @@
                     class="shrink-0"
                     aria-hidden="true"
                   />
-                  {{ describeMissingKeyKind(kind) }}
+                  {{ describeMissingKeyKind(kind, feature.key) }}
                 </NuxtLink>
               </span>
               <input

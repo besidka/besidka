@@ -4,6 +4,7 @@ import type { FeatureAdminContext } from '~~/server/utils/features/admin'
 import { createError } from 'evlog'
 import { getRequestHeader } from 'nuxt/server'
 import { z } from 'zod'
+import { assertAdminStepUp } from '~~/server/utils/admin/step-up'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
@@ -44,15 +45,17 @@ export function assertSameOriginAdminRequest(event: RequestEvent): void {
 
 /**
  * Builds the write context for an admin route that already passed
- * `requireAdmin`: rejects requests that are not same-origin, and captures
- * the database, KV, the acting admin and the rollout switch.
+ * `requireAdmin`: rejects requests that are not same-origin or whose session
+ * has no fresh authenticator code, and captures the database, KV, the acting
+ * admin and the rollout switch.
  */
-export function createFeatureAdminWriteContext(
+export async function createFeatureAdminWriteContext(
   event: RequestEvent,
   adminContext: FeatureRequestContext,
-): FeatureAdminContext {
+): Promise<FeatureAdminContext> {
   assertNotCrossSiteRequest(event)
   assertSameOriginAdminRequest(event)
+  await assertAdminStepUp(adminContext)
 
   return {
     db: useDb(),

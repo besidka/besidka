@@ -327,6 +327,7 @@ import { getExaWebSearchTools } from '~~/server/utils/search/exa'
 import {
   DEFAULT_EXA_SEARCH_LEVEL,
   EXA_SEARCH_LEVELS,
+  normalizeExaSearchLevel,
 } from '#shared/utils/exa-search-level'
 import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 import {
@@ -4872,6 +4873,7 @@ export default defineEventHandler(async (event) => {
                   gateway: gatewayId ?? null,
                   reasoning: reasoningLevel,
                   connectorIds: connectorsRun?.connectorIds ?? [],
+                  exaSearchLevel,
                 },
                 logger: aiLogger,
               })
@@ -4997,6 +4999,7 @@ export default defineEventHandler(async (event) => {
               gateway: gatewayId ?? null,
               reasoning: reasoningLevel,
               connectorIds: connectorsRun?.connectorIds ?? [],
+              exaSearchLevel,
             },
             hashArgs: hashConnectorArgs,
             db,
@@ -5710,11 +5713,11 @@ async function isGenerationLive(key: string): Promise<boolean> {
  * is interrupted and never re-run; the claim itself is taken right before
  * the stream starts), and the budget part the reply ends with: below the
  * round limit, the round the client asked for is the next one, and nothing
- * in the reply waits for approval. Model, gateway, reasoning and connectors
- * come from that part (written by the server, read from D1), the tools from
- * the turn's stored user message, never from the request body. The round
- * starts a fresh approval state that already counts the connector and
- * Besidka results the reply holds as taint.
+ * in the reply waits for approval. Model, gateway, reasoning, connectors and
+ * the Exa search level come from that part (written by the server, read from
+ * D1), the tools from the turn's stored user message, never from the request
+ * body. The round starts a fresh approval state that already counts the
+ * connector and Besidka results the reply holds as taint.
  */
 async function prepareToolRoundContinuation(input: {
   event: RequestEvent
@@ -5834,7 +5837,7 @@ async function prepareToolRoundContinuation(input: {
       gateway: gateway?.data,
       tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: reasoning.data,
-      exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
+      exaSearchLevel: normalizeExaSearchLevel(budget.exaSearchLevel),
       webSearchMode: 'always',
       connectorIds: budget.connectorIds.slice(0, CONNECTORS_PER_USER),
       messages: [{
@@ -5906,10 +5909,10 @@ function decideToolBudgetPart(input: {
  * lease or a claim is live, reports an interruption when a claim lapsed or
  * the stored reply still waits, and otherwise replays the stored reply),
  * the generation lease of the message, and the stored turn
- * and pending records with their owners. The model, gateway, reasoning and
- * connectors come from the pending record snapshot and the tools from the
- * turn's stored user message, never from the request body. Auto web search
- * is skipped (`always` keeps the stored tools as they are).
+ * and pending records with their owners. The model, gateway, reasoning,
+ * connectors and Exa search level come from the pending record snapshot and
+ * the tools from the turn's stored user message, never from the request body.
+ * Auto web search is skipped (`always` keeps the stored tools as they are).
  */
 async function prepareToolApprovalContinuation(input: {
   event: RequestEvent
@@ -6054,7 +6057,7 @@ async function prepareToolApprovalContinuation(input: {
       gateway: gateway?.data,
       tools: withRunCodeTool(readResumeTools(turn.user.tools), keepsRunCode),
       reasoning: snapshot.reasoning,
-      exaSearchLevel: DEFAULT_EXA_SEARCH_LEVEL,
+      exaSearchLevel: normalizeExaSearchLevel(snapshot.exaSearchLevel),
       webSearchMode: 'always',
       connectorIds: snapshot.connectorIds,
       messages: [{

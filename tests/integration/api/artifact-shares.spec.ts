@@ -77,10 +77,13 @@ vi.mock('~~/server/utils/features/context', async () => {
       userId: mocks.sessionUserId || null,
       rules: mocks.rules,
       userState: null,
-      config: getFeatureEvaluationConfig({
-        featuresHostMode: 'byok',
-        featuresDisabled: mocks.featuresDisabled,
-      }),
+      config: {
+        ...getFeatureEvaluationConfig({
+          featuresHostMode: 'byok',
+          featuresDisabled: mocks.featuresDisabled,
+        }),
+        requireAdminTwoFactor: false,
+      },
       isAdmin: mocks.isAdmin,
       exposures: new Set<string>(),
     }),

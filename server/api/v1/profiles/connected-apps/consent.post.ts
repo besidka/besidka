@@ -7,6 +7,7 @@ import {
   readValidatedBody,
   sendRedirect,
 } from 'nuxt/server'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import { buildApprovedMcpScope } from '#shared/utils/mcp-oauth-scopes'
 import { OAUTH_CONSENT_ERROR_PARAM } from '#shared/utils/oauth-consent-errors'
 import type { OAuthConsentErrorCode } from '#shared/utils/oauth-consent-errors'
@@ -121,6 +122,12 @@ function readRedirectUrl(payload: unknown): string | null {
   }
 
   return url
+}
+
+function readErrorCode(payload: unknown): unknown {
+  return payload && typeof payload === 'object' && 'code' in payload
+    ? payload.code
+    : null
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -240,6 +247,10 @@ export default defineEventHandler(async (event) => {
 
   if (response.status === TOO_MANY_REQUESTS) {
     return returnToConsentPage('rate_limited')
+  }
+
+  if (readErrorCode(payload) === ADMIN_STEP_UP_REQUIRED) {
+    return returnToConsentPage('code_required')
   }
 
   const redirectUrl = response.ok ? readRedirectUrl(payload) : null

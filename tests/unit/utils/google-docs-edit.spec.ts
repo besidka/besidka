@@ -64,6 +64,33 @@ describe('google-docs-edit', () => {
     expect(validateDocsReplaceContent('\n \n')).toMatchObject({ ok: false })
   })
 
+  it.each([
+    ['an image', 'Text ![](https://example.com/a.png)', 'image'],
+    ['a reference image', '![a][b]\n\n[b]: https://example.com/a.png', 'image'],
+    ['an HTML image', '<img src="https://example.com/a.png">', 'HTML'],
+    ['an HTML comment', 'Text <!-- note -->', 'HTML'],
+    ['a script link', '[a](javascript:alert)', 'link'],
+    ['a data link', '[a]: data:text/html,x', 'link'],
+  ])('refuses %s in the full replace content and on its card',
+    (_label, content, message) => {
+      const result = validateDocsReplaceContent(content)
+
+      expect(result.ok).toBe(false)
+      expect(!result.ok && result.message).toContain(message)
+      expect(readDocsApprovalView(
+        GOOGLE_DOCS_REPLACE_TOOL_NAME,
+        { fileId: 'f', content },
+      )).toBeNull()
+    })
+
+  it('accepts plain Markdown with web and mail links', () => {
+    const content = '# Plan\n\n- 1 < 2\n- [site](https://example.com)\n'
+      + '- [mail](mailto:a@example.com)\n\n| a | b |\n| - | - |\n| 1 | 2 |'
+
+    expect(validateDocsReplaceContent(content))
+      .toEqual({ ok: true, value: content })
+  })
+
   it('reads a card view only for the two Docs tools', () => {
     const input = { fileId: 'f', changes: [{ type: 'delete', find: 'x' }] }
 

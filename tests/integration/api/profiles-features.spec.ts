@@ -209,12 +209,14 @@ describe('profile features routes', () => {
           'connectors.oauth',
           'connectors.registry',
           'google.drive',
+          'google.docs-edit',
           'google.byo',
           'google.calendar',
           'google.gmail',
           'skills',
           'skills.import-url',
           'skills.commands',
+          'skills.scripts',
           'tool-approvals',
           'besidka-tools',
           'auto-web-search.feedback',
@@ -284,6 +286,7 @@ describe('profile features routes', () => {
 
       expect(keysOf(await callRoute('index.get.ts'))).toEqual([
         'google.drive',
+        'google.docs-edit',
         'google.byo',
         'google.calendar',
         'google.gmail',
@@ -295,7 +298,10 @@ describe('profile features routes', () => {
         }),
       }))
 
-      expect(keysOf(await callRoute('index.get.ts'))).toEqual(['google.drive'])
+      expect(keysOf(await callRoute('index.get.ts'))).toEqual([
+        'google.drive',
+        'google.docs-edit',
+      ])
     })
 
     it('reports a non-spending feature as on until the user switches it off',

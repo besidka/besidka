@@ -102,7 +102,6 @@
   "app/components/Profile/Skills/List.vue": 2,
   "app/components/Profile/Skills/ProblemList.vue": 1,
   "app/components/Profile/Skills/RenameForm.vue": 1,
-  "app/components/Profile/Skills/ScriptsDialog.client.vue": 2,
   "app/components/Profile/Skills/Settings.vue": 4,
   "app/components/Profile/Skills/UpdateReview.client.vue": 4,
   "app/components/Profile/Skills/Versions.vue": 4,

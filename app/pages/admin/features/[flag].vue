@@ -385,10 +385,12 @@ async function saveRule() {
   isSaving.value = true
 
   try {
-    await $fetch(
-      `/api/v1/admin/features/${encodeURIComponent(flagKey.value)}/rule`,
-      { method: 'PATCH', body: buildPatch() },
-    )
+    await withAdminStepUp(() => {
+      return $fetch(
+        `/api/v1/admin/features/${encodeURIComponent(flagKey.value)}/rule`,
+        { method: 'PATCH', body: buildPatch() },
+      )
+    })
     await refresh()
     resetDraft()
     useSuccessMessage('Rule saved')

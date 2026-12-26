@@ -458,11 +458,11 @@ faqs:
   - question: Can Besidka use my past chats and project files?
     answer: Yes, and you decide how. With Search and reference chats on, which is the default, the model can search your earlier chats, and every time it does, the answer shows a Searched your chats step with links to the chats it used. A project can hold files, notes and its own memory, which only that project's chats use. To keep one chat out of all of this, switch on Don't use this chat for memory. The chat stays in your history, but memory no longer reads it, the model cannot search it, and entries generated only from that chat are removed.
   - question: Can Besidka use my Google Drive, Gmail and Calendar?
-    answer: Only if you switch it on in Labs. With Besidka's own Google client you pick files in Google's file picker, and Besidka reads only those files, never the rest of your Drive. For Gmail, Calendar and a search of your whole Drive, you connect your own Google client, a free Google Cloud project that takes about ten minutes to set up ([video guide](/guides/google-oauth-client)). Besidka can then search and read your mail, create drafts, list your events and add an event without guests. It never sends an email and never invites anyone. Google content goes only to AI providers whose terms say they do not train on API data, and you can disconnect at any time. [The Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar) lists everything.
+    answer: Only if you switch it on in Labs. With Besidka's own Google client you pick files in Google's file picker, and Besidka reads only those files, never the rest of your Drive. If you ask for it, the model can also change a Google Doc or Sheet you picked, as long as you own it and it is not shared, and it asks you before each change, unless you set that tool to Always allow in your own Google client. For Gmail, Calendar and a search of your whole Drive, you connect your own Google client, a free Google Cloud project that takes about ten minutes to set up ([video guide](/guides/google-oauth-client)). Besidka can then search and read your mail, create drafts, list your events and add an event without guests. It never sends an email and never invites anyone. Google content goes only to AI providers whose terms say they do not train on API data, and you can disconnect at any time. [The Privacy Policy](/privacy-policy#google-drive-gmail-and-calendar) lists everything.
   - question: What are connectors?
     answer: A connector links your chats to a remote MCP server, so the model can use that server's tools. You can add your own server or pick one from the directory, and servers that need a sign-in use OAuth. A tool that changes or deletes something asks first. Besidka shows an approval card with what the tool will do before the call runs. Plain read-only tools may run without asking. You can set any tool to always allow or to block.
   - question: What are skills and slash commands?
-    answer: A skill is a set of instructions, with optional reference files, that a model loads when it needs them. It follows the open Agent Skills format and works on any model. Write one in Besidka, start from a template, or import an archive, pasted text or a GitHub link. An imported skill stays off until you review it. Type / in the chat input to run a skill as a command.
+    answer: A skill is a set of instructions, with optional reference files, that a model loads when it needs them. It follows the open Agent Skills format and works on any model. Write one in Besidka, start from a template, or import an archive, pasted text or a GitHub link. An imported skill stays off until you review it. Type / in the chat input to run a skill as a command. If a skill ships scripts, a Claude model can run them in Anthropic's code sandbox on your own Anthropic key, once you switch on Code execution and Skill scripts in Labs.
   - question: What are smart checks with TypeSafe AI?
     answer: Optional extra checks that run on a second key, from TypeSafe AI. Its Jev model is a decision model, not a chat model. It answers short yes/no questions, such as whether a message needs a web search, whether a memory entry holds sensitive data, or whether a project file hides instructions aimed at the AI. There are seven checks, each with its own switch, and a slow or failed check never blocks you. A check costs a fraction of a cent on your own TypeSafe AI account, and Besidka works fully without the key. [How to get a TypeSafe AI API key](/guides/typesafe-ai-api-key) explains each check, what it sends and how well it works.
   - question: Can I see what a chat made and used?
@@ -523,7 +523,7 @@ features:
     body: Send images, PDFs and Word, Excel and PowerPoint files. Files are stored in Besidka's Cloudflare R2 storage under your account's quota, or in your own bucket if you self-host, and can be reused across different chats.
   - icon: google-brand:drive
     title: Google Drive
-    body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. Opt-in in Labs.
+    body: Pick files from Google Drive in the + menu. Besidka reads only the files you pick, never the rest of your Drive, and keeps a copy in your file library. The model can suggest edits in a Doc or change cells in a Sheet that you own and have not shared. Opt-in in Labs.
   - icon: google-brand:gmail
     title: Gmail
     body: With your own Google client, the model can search and read your mail and write drafts that Besidka never sends. Opt-in in Labs.
@@ -574,52 +574,56 @@ steps:
     title: 3. Start chatting
     body: Open a new chat, pick your model, and go. You pay your provider or gateway directly. Besidka adds nothing on top.
 video:
-  src: /videos/demo.mp4?v=9
+  src: /videos/demo.mp4?v=10
   poster: /promo/poster.webp?v=5
-  caption: A 77-second tour of Besidka
+  caption: A 99-second tour of Besidka
   qualities:
-    - src: /videos/demo-1080.mp4?v=9
+    - src: /videos/demo-1080.mp4?v=10
       size: 1080
       label: 1080p
-    - src: /videos/demo.mp4?v=9
+    - src: /videos/demo.mp4?v=10
       size: 720
       label: 720p
-    - src: /videos/demo-360.mp4?v=9
+    - src: /videos/demo-360.mp4?v=10
       size: 360
       label: 360p
   captions:
-    - src: /videos/demo.en.vtt?v=9
+    - src: /videos/demo.en.vtt?v=10
       label: English
       srclang: en
       default: true
   markers:
     - time: "0:00"
       label: Any model
-    - time: "0:06"
+    - time: "0:07"
       label: Desktop and phone
-    - time: "0:10"
-      label: Voice input
-    - time: "0:20"
-      label: Search and cost
-    - time: "0:26"
-      label: Images and files
-    - time: "0:31"
-      label: Projects
-    - time: "0:34"
-      label: Code and diagrams
-    - time: "0:37"
+    - time: "0:11"
       label: Reasoning
-    - time: "0:43"
+    - time: "0:15"
+      label: Search and cost
+    - time: "0:22"
+      label: Deep research
+    - time: "0:32"
+      label: Voice input
+    - time: "0:41"
+      label: Voice chats
+    - time: "0:51"
+      label: Images
+    - time: "0:54"
+      label: Documents
+    - time: "0:59"
       label: Artifacts
-    - time: "0:47"
-      label: Documents and code
-    - time: "0:55"
-      label: Connectors and approvals
-    - time: "1:01"
+    - time: "1:03"
+      label: Code and diagrams
+    - time: "1:11"
+      label: Projects and files
+    - time: "1:17"
       label: Google
-    - time: "1:07"
+    - time: "1:24"
+      label: Connectors and approvals
+    - time: "1:30"
       label: Skills and commands
-    - time: "1:13"
+    - time: "1:36"
       label: Get started
   thumbnails: true
 ---

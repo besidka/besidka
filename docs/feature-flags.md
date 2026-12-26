@@ -161,9 +161,10 @@ public route on its own. Released today: `connectors`, `connectors.oauth`,
 `artifacts.mcp`, `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`),
 `files.office`, `code-execution`, `code-execution.files`, `feedback`
 (2026-12-14) and `research.custom` (and `.max`), `research.export` and
-`research.mcp` (2026-12-25). Not released:
-`artifacts.share`, `artifacts.storage`, `artifacts.llm-bridge` and
-`skills.scripts` (see `docs/artifacts.md` and `docs/skills.md`). `tests/unit/utils/features/registry.spec.ts`
+`research.mcp`, `voice-chat`, `google.docs-edit` and `skills.scripts`
+(2026-12-25). Not released:
+`artifacts.share`, `artifacts.storage` and `artifacts.llm-bridge`
+(see `docs/artifacts.md`). `tests/unit/utils/features/registry.spec.ts`
 lists them and fails when the list and the registry differ. The other flags
 below are still seeded as internal and off.
 
@@ -173,7 +174,7 @@ Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `code-execution`
 (and `.files`, `.skills`), `connectors` (and `.oauth`, `.registry`,
 `.native`), `google.drive` (and `google.byo`, `google.gmail`,
-`google.calendar`), `skills` (and `.import-url`, `.commands`, `.scripts`),
+`google.calendar`), `skills` (and `.import-url`, `.commands`),
 `tool-approvals`, `besidka-tools`, and `ui.side-panel-demo`. Of the `connectors` flags only
 `connectors` and `connectors.oauth` are `available: true` (C-4, still
 `internal`, so admin- and grant-only); `.registry` and `.native` stay
@@ -368,9 +369,13 @@ and the secret in the previews base config. Without 2FA an admin is not even
 an `admin` for `allowRoles`. The owner must turn on TOTP before the first
 admin use.
 
-Known limits, accepted for v1: `twoFactorEnabled` is enrollment, not proof
-that this session passed a 2FA challenge (passkey and OAuth sign-ins skip the
-challenge, `docs/auth-security.md`); and a `CI=true` var or secret on a
+Every admin write also needs an authenticator code typed in the same session in
+the last 10 minutes (BES-615, `docs/auth-security.md`, "Fresh code before admin
+changes"), so an admin session that skipped the challenge (passkey and OAuth
+sign-ins do) can read but not change anything.
+
+Known limits, accepted for v1: for reads, `twoFactorEnabled` is enrollment, not
+proof that this session passed a 2FA challenge; and a `CI=true` var or secret on a
 deployed Worker would drop the 2FA rule, as it already drops email
 verification in `server/utils/auth.ts`. Never set `CI` on a deployed
 Worker.
