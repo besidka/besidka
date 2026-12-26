@@ -90,7 +90,7 @@
         :source="source"
         :share-slug="shareSlug"
         :streamed-content="svgPreview.streamedContent"
-        @fail="failedPreviewKey = svgPreview.key"
+        @fail="onPreviewFail"
       />
       <span class="flex items-center gap-3 p-3">
         <span
@@ -159,10 +159,15 @@
 
 <script setup lang="ts">
 import type {
+  ArtifactLoadFailure,
   ArtifactPanelSource,
   ArtifactPanelTarget,
 } from '~/composables/artifacts'
-import { getArtifactViewKey } from '~/composables/artifacts'
+import {
+  getArtifactViewKey,
+  isArtifactUnavailableStatus,
+  isArtifactVersionDeletedCode,
+} from '~/composables/artifacts'
 import {
   ARTIFACT_KIND_ICONS,
   ARTIFACT_KIND_LABELS,
@@ -425,6 +430,30 @@ watch([model, isActive], ([current, active]) => {
     })
   }
 }, { immediate: true })
+
+function onPreviewFail(failure?: ArtifactLoadFailure) {
+  if (!svgPreview.value) {
+    return
+  }
+
+  const { key, artifactId, version } = svgPreview.value
+
+  failedPreviewKey.value = key
+
+  if (!failure) {
+    return
+  }
+
+  if (isArtifactVersionDeletedCode(failure.code)) {
+    panel.markVersionsDeleted(artifactId, [version])
+
+    return
+  }
+
+  if (isArtifactUnavailableStatus(failure.status)) {
+    panel.markUnavailable(artifactId)
+  }
+}
 
 function onOpen() {
   if (!target.value || !canOpen.value || isActive.value) {

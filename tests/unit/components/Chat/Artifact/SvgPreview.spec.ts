@@ -5,7 +5,8 @@ import SvgPreview from '../../../../../app/components/Chat/Artifact/SvgPreview.v
 
 enableAutoUnmount(afterEach)
 
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"></svg>'
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3">'
+  + '<circle r="1"/></svg>'
 const ARTIFACT_ID = 'a'.repeat(20)
 
 const { observers, fetchMock, createObjectURL } = vi.hoisted(() => ({
@@ -106,7 +107,21 @@ describe('ChatArtifactSvgPreview', () => {
 
     await scrollIntoView()
 
+    expect(wrapper.emitted('fail')).toEqual([
+      [expect.objectContaining({ ok: false, status: 500 })],
+    ])
+  })
+
+  it('never hands a drawing that would freeze the page to an image', async () => {
+    const copies = '<use href="#s0"/>'.repeat(10_000)
+    const wrapper = await mountPreview({
+      streamedContent: `<svg><g id="s0"><path d="M0 0h9"/></g>${copies}</svg>`,
+    })
+
+    await scrollIntoView()
+
     expect(wrapper.emitted('fail')).toHaveLength(1)
+    expect(createObjectURL).not.toHaveBeenCalled()
   })
 
   it('reports content without an SVG and an image that broke', async () => {
@@ -114,7 +129,7 @@ describe('ChatArtifactSvgPreview', () => {
 
     await scrollIntoView()
 
-    expect(empty.emitted('fail')).toHaveLength(1)
+    expect(empty.emitted('fail')).toEqual([[]])
 
     const broken = await mountPreview({ streamedContent: SVG })
 

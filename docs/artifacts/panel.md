@@ -14,6 +14,7 @@ The sandboxed runtime that renders the artifact is a separate Worker, see
 | `app/components/Chat/Artifact/Card.vue` | The card in the assistant message, for owner and shared chats |
 | `app/components/Chat/Artifact/SvgPreview.vue` | The image above the row of an SVG card |
 | `app/utils/artifact-svg-image.ts` | `buildSvgImageMarkup()`: an SVG source as a file for `<img>` |
+| `app/utils/artifact-svg-cost.ts` | `estimateSvgDrawingCost()`: how much work an SVG is to draw |
 | `app/components/Chat/Artifact/Detail.client.vue` | The side panel view: Preview and Code tabs, version select, actions, runtime errors, shared banner |
 | `app/components/Chat/Artifact/Frame.client.vue` | The runtime iframe and the host end of `@besidka/artifacts-protocol` |
 | `app/composables/artifact-host-actions.ts` | `useArtifactHostActions()`: the Frame's Copy, diagram viewer and display mode hooks (A-14) |
@@ -64,9 +65,46 @@ the image loads, so the chat does not jump.
 - The source comes from the stream for an artifact that was just created, and
   otherwise from the version route of the owner or of the shared chat. The
   request starts when the card is near the screen.
-- No preview while the SVG streams. When the version or the image does not
-  load, the card returns to its plain look. The deleted and unavailable states
-  do not change.
+- No preview while the SVG streams. When the image does not load or the source
+  has nothing to draw, the card returns to its plain look. When the version
+  route answers that the version or the artifact is gone, the card shows the
+  same state as after opening it.
+- No preview for an SVG that is too much work to draw (below). The plain card
+  still opens it in the panel.
+
+#### Drawing cost limit
+
+An `<img>` runs no scripts, but the browser draws it on the thread of the page.
+A few nested `<use>` elements, each with three copies of the one before, make
+59,049 shapes from 1 KB of text: a model that is asked for a fractal writes
+exactly that, and the chat did not answer for seconds. In the panel this
+happens after a click. The preview must not do it on its own.
+
+`estimateSvgDrawingCost()` counts the elements as if every reference (`<use>`,
+mask, clip path, pattern, marker, filter) were a copy of its target. Each
+element is counted once and remembered, so the estimate takes a few
+milliseconds even for a bomb. Masks, clip paths and filter steps weigh more,
+long paths and texts weigh by their length. Above `SVG_PREVIEW_MAX_COST`
+(8,000) there is no preview. Measured in desktop Chromium at the size of the
+card:
+
+| SVG | Cost | Page blocked | Painted after |
+|---|---|---|---|
+| The Besidka logo | 810 | 6 ms | 79 ms |
+| Chart with 200 bars and labels | 690 | 13 ms | 68 ms |
+| 1,500 texts | 3,900 | 41 ms | 69 ms |
+| 38 blurred shapes | 4,000 | 5 ms | 263 ms |
+| 440 masked shapes | 7,500 | 8 ms | 391 ms |
+| A path of 79 KB | 7,900 | 6 ms | 328 ms |
+| Fractal, 6 levels | 8,004 | 27 ms | 64 ms |
+| Fractal, 8 levels | 72,000 | 312 ms | |
+| Masks in masks, 5 levels | 2,300,000 | | over 15 s |
+
+What the estimate cannot follow counts as too much: a circle of references,
+nesting deeper than 200, an SVG or CSS file inside a data URL, and escaped or
+otherwise hidden references in CSS. The reader of the source uses no regular
+expression that can go back over the text, because the source can be 512 KB.
+A new way to reference an element in SVG or CSS needs a case here.
 
 The card is `aria-live="polite"` and marks itself active while its view is
 open on its version. Persisted cards of one artifact share the view key
@@ -471,6 +509,8 @@ drops the root element, which no browser does.
 - `tests/unit/composables/artifacts.spec.ts`
 - `tests/unit/utils/artifact-export.spec.ts`,
   `tests/unit/utils/artifact-parts.spec.ts`,
+  `tests/unit/utils/artifact-svg-image.spec.ts`,
+  `tests/unit/utils/artifact-svg-cost.spec.ts`,
   `tests/unit/utils/artifact-frame-policy.spec.ts`,
   `tests/unit/utils/sanitize-diagram-svg.spec.ts`
 - `tests/integration/api/shared-artifacts.spec.ts`,

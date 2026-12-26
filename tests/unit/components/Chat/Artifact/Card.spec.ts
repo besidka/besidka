@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChatArtifactCard from '../../../../../app/components/Chat/Artifact/Card.vue'
 import { useArtifactPanel } from '../../../../../app/composables/artifacts'
 import { useSidePanel } from '../../../../../app/composables/side-panel'
+import { ARTIFACT_VERSION_DELETED_CODE } from '../../../../../shared/utils/artifacts'
 
 enableAutoUnmount(afterEach)
 
@@ -426,6 +427,32 @@ describe('ChatArtifactCard', () => {
         .toBe(false)
       expect(wrapper.find('.size-10').exists()).toBe(true)
       expect(wrapper.get('.badge-ghost').text()).toBe('AI-generated')
+    })
+
+    it.each([
+      {
+        failure: { status: 410, code: ARTIFACT_VERSION_DELETED_CODE },
+        testId: 'artifact-card-version-deleted',
+      },
+      {
+        failure: { status: 404 },
+        testId: 'artifact-card-unavailable',
+      },
+    ])('tells what is gone when the preview learns it', async ({
+      failure,
+      testId,
+    }) => {
+      const wrapper = await mountSuspended(ChatArtifactCard, {
+        props: { part: SVG_PART, source: 'owner' },
+      })
+
+      wrapper.getComponent({ name: 'ChatArtifactSvgPreview' })
+        .vm.$emit('fail', { ok: false, message: 'Gone', ...failure })
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find(`[data-testid="${testId}"]`).exists()).toBe(true)
+      expect(wrapper.find('[data-testid="artifact-card"]').exists())
+        .toBe(false)
     })
 
     it('has no preview while the SVG streams or for other kinds', async () => {

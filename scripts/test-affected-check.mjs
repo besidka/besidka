@@ -315,6 +315,7 @@ export function getAffectedTests(changedFiles) {
   const artifactsUiTests = [
     'tests/unit/components/Chat/Artifact/Card.spec.ts',
     'tests/unit/components/Chat/Artifact/SvgPreview.spec.ts',
+    'tests/unit/utils/artifact-svg-cost.spec.ts',
     'tests/unit/utils/artifact-svg-image.spec.ts',
     'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
     'tests/unit/components/Chat/Artifact/CodeView.client.spec.ts',

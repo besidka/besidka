@@ -30,7 +30,10 @@
 </template>
 
 <script setup lang="ts">
-import type { ArtifactPanelSource } from '~/composables/artifacts'
+import type {
+  ArtifactLoadFailure,
+  ArtifactPanelSource,
+} from '~/composables/artifacts'
 import { loadArtifactVersion } from '~/composables/artifacts'
 import {
   buildSvgImageMarkup,
@@ -47,7 +50,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  fail: []
+  fail: [failure?: ArtifactLoadFailure]
 }>()
 
 const PREVIEW_ROOT_MARGIN = '400px 0px'
@@ -106,7 +109,13 @@ async function loadContent() {
     shareSlug: props.shareSlug,
   }, { notify: false })
 
-  showContent(result.ok ? result.value.content : '')
+  if (!result.ok) {
+    emit('fail', result)
+
+    return
+  }
+
+  showContent(result.value.content)
 }
 
 function showContent(value: string) {

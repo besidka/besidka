@@ -1,3 +1,9 @@
+import {
+  estimateSvgDrawingCost,
+  hasSvgDrawing,
+  SVG_PREVIEW_MAX_COST,
+} from '~/utils/artifact-svg-cost'
+
 export const SVG_IMAGE_MIME_TYPE = 'image/svg+xml'
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
@@ -25,8 +31,9 @@ function readPixels(value: string | null): string | null {
 
 /**
  * The markup of an SVG artifact as a file for `<img>`, or `null` when there is
- * no SVG in it. A browser reads such a file as strict XML and scales it only
- * with a `viewBox`. The side panel is as tolerant as HTML, so a source without
+ * no SVG in it, nothing to draw, or too much to draw without a click. A
+ * browser reads such a file as strict XML and scales it only with a `viewBox`.
+ * The side panel is as tolerant as HTML, so a source without
  * `xmlns` or with an open tag would work there and break here. Both parsers
  * build an inert document: nothing in the source runs or loads.
  *
@@ -39,7 +46,11 @@ export function buildSvgImageMarkup(
 ): string | null {
   const root = parseSvgRoot(content)
 
-  if (!root) {
+  if (
+    !root
+    || !hasSvgDrawing(root)
+    || estimateSvgDrawingCost(root) > SVG_PREVIEW_MAX_COST
+  ) {
     return null
   }
 
