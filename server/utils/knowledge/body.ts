@@ -5,7 +5,9 @@ import type { z } from 'zod'
 
 export const KNOWLEDGE_BODY_LIMITS = {
   itemsBatch: 6.25 * 1024 * 1024,
+  itemText: 4.25 * 1024 * 1024,
   note: 640 * 1024,
+  readingPages: 8.25 * 1024 * 1024,
   small: 64 * 1024,
 } as const
 

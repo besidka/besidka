@@ -230,6 +230,26 @@
         </button>
       </div>
 
+      <div
+        v-if="reading.run.value && !isReadingShown"
+        role="status"
+        class="
+          alert alert-soft flex flex-wrap items-center justify-between gap-2
+        "
+        :class="reading.isWorking.value ? 'alert-info' : 'alert-warning'"
+        data-testid="knowledge-reading-banner"
+      >
+        <span class="min-w-0 break-words">{{ readingBannerText }}</span>
+        <button
+          type="button"
+          class="btn btn-sm hitslop"
+          data-testid="knowledge-reading-show"
+          @click="showReading"
+        >
+          {{ reading.isWorking.value ? 'Show progress' : 'Show' }}
+        </button>
+      </div>
+
       <p
         v-if="!hasItems && preparingRows.length === 0"
         class="rounded-box bg-base-200/60 px-4 py-3 text-sm opacity-70"
@@ -310,8 +330,16 @@
       :can-send-pdf="modelContext.acceptsPdf"
       :patch-item="knowledge.patchItem"
       :allow-item="knowledge.allowItem"
+      :reading-model="readingModel"
+      :reading-run="reading.run.value"
+      :get-item-text="knowledge.getItemText"
       @remove="removeItem"
       @readd="replaceItemFile"
+      @read="reading.start"
+      @stop-reading="reading.stop"
+      @resume-reading="reading.resume"
+      @save-reading="reading.save"
+      @discard-reading="reading.discard"
     />
     <LazyProjectsKnowledgeLibraryPicker
       v-model:open="isLibraryOpen"
@@ -383,6 +411,13 @@ const knowledge = useProjectKnowledge(projectIdRef)
 const upload = useKnowledgeUpload(projectIdRef, knowledge)
 const folders = useKnowledgeFolderMemory(projectIdRef)
 const modelContext = useKnowledgeModelContext()
+const readingModel = useKnowledgeReadingModel()
+const reading = useKnowledgeReading({
+  projectId: projectIdRef,
+  model: readingModel,
+  saveText: knowledge.saveReadText,
+  onSaved: onReadingSaved,
+})
 const { selection } = useSelectedModelInfo()
 const { data: storageStats, refresh: refreshStorage } = await useLazyFetch(
   '/api/v1/storage',
@@ -476,6 +511,27 @@ const isUploadRunningInBackground = computed<boolean>(() => {
   return upload.phase.value === 'running' && !isUploadSheetOpen.value
 })
 
+const isReadingShown = computed<boolean>(() => {
+  return isItemSheetOpen.value
+    && selectedItemId.value === reading.run.value?.itemId
+})
+
+const readingBannerText = computed<string>(() => {
+  const run = reading.run.value
+
+  if (!run) {
+    return ''
+  }
+
+  if (run.phase === 'paused') {
+    return `${run.itemName} is not finished yet`
+  }
+
+  return run.kind === 'image' || run.totalPages === null
+    ? `Reading ${run.itemName}`
+    : `Reading ${run.itemName}: ${run.readPages} of ${run.totalPages} pages`
+})
+
 const linkedFileIds = computed<string[]>(() => {
   return knowledge.items.value.flatMap((item) => {
     return item.fileId ? [item.fileId] : []
@@ -546,6 +602,30 @@ function openItem(item: KnowledgeItem) {
   }
 
   isItemSheetOpen.value = true
+}
+
+function showReading() {
+  selectedItemId.value = reading.run.value?.itemId ?? null
+  isItemSheetOpen.value = selectedItemId.value !== null
+}
+
+function onReadingSaved(item: KnowledgeItem) {
+  refreshStorage()
+
+  if (item.extractStatus === 'flagged') {
+    useInfoMessage(
+      'Text saved, review it',
+      `${getKnowledgeItemName(item)} may hold a prompt injection. Besidka `
+      + 'leaves it out of your chats until you allow it.',
+    )
+
+    return
+  }
+
+  useInfoMessage(
+    'Text saved',
+    `Your chats can now use the text of ${getKnowledgeItemName(item)}.`,
+  )
 }
 
 async function onFilesChosen(event: Event) {
@@ -820,6 +900,10 @@ async function removeItem(item: KnowledgeItem) {
     )
 
     return
+  }
+
+  if (reading.run.value?.itemId === item.id) {
+    reading.discard()
   }
 
   if (selectedItemId.value === item.id) {

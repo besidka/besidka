@@ -1,5 +1,9 @@
 import type { KnowledgeItem } from '../../../shared/types/project-knowledge.d'
-import type { KnowledgeModelContext } from '../../../app/types/knowledge-ui.d'
+import type {
+  KnowledgeModelContext,
+  KnowledgeReadingModel,
+  KnowledgeReadingRun,
+} from '../../../app/types/knowledge-ui.d'
 
 export function createKnowledgeItem(
   overrides: Partial<KnowledgeItem> = {},
@@ -66,3 +70,47 @@ export function sumKnowledgeTotals(items: KnowledgeItem[]) {
     items: 0,
   })
 }
+
+export function createKnowledgeReadingModel(
+  overrides: Partial<KnowledgeReadingModel> = {},
+): KnowledgeReadingModel {
+  return {
+    modelId: 'vision-model',
+    gatewayId: null,
+    name: 'Vision Model',
+    recipientName: 'Test Provider',
+    seesImages: true,
+    inputPrice: 1,
+    outputPrice: 5,
+    ...overrides,
+  }
+}
+
+export function createKnowledgeReadingRun(
+  overrides: Partial<KnowledgeReadingRun> = {},
+): KnowledgeReadingRun {
+  return {
+    itemId: 'scan',
+    itemName: 'scan.pdf',
+    kind: 'page',
+    phase: 'reading',
+    totalPages: 3,
+    readPages: 1,
+    hasText: true,
+    costUsd: 0,
+    error: null,
+    ...overrides,
+  }
+}
+
+export const scannedPdfItem = createKnowledgeItem({
+  id: 'scan',
+  title: 'scan.pdf',
+  fileId: 'file-1',
+  mediaType: 'application/pdf',
+  extractor: 'client-unpdf',
+  extractStatus: 'no-text',
+  pageCount: 3,
+  textBytes: 0,
+  latinChars: 0,
+})

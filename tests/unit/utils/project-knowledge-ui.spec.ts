@@ -129,6 +129,12 @@ describe('project-knowledge-ui', () => {
       [{ title: 'deck.pptx', extractor: 'client-pptx' }, 'Slides'],
       [{ title: 'deck.pptx', extractor: null }, 'Slides'],
       [{ mediaType: 'image/png', fileId: 'file-2', title: 'shot' }, 'Image'],
+      [{
+        mediaType: 'image/png',
+        fileId: 'file-2',
+        title: 'shot',
+        extractor: 'transcribed',
+      }, 'Image'],
       [{ title: 'a.ts' }, 'Text'],
     ] as const)('labels %j as %s', (overrides, label) => {
       expect(getKnowledgeItemTypeLabel(createItem(overrides))).toBe(label)

@@ -147,6 +147,12 @@ export const knowledgeExtractedTextSchema = z.object({
   text: extractedTextField,
 })
 
+export const knowledgeReadTextSchema = z.object({
+  text: extractedTextField.refine(value => value.trim().length > 0, {
+    message: 'Text must not be empty',
+  }),
+})
+
 export const knowledgeItemCreateSchema = z
   .object({
     fileId: z.string().min(1).nullable().optional(),

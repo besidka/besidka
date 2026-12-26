@@ -3,7 +3,10 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { computed, defineComponent, h, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeItem, KnowledgeMode } from '../../../../../shared/types/project-knowledge.d'
-import type { KnowledgeModelContext } from '../../../../../app/types/knowledge-ui.d'
+import type {
+  KnowledgeModelContext,
+  KnowledgeReadingRun,
+} from '../../../../../app/types/knowledge-ui.d'
 import type {
   KnowledgeUploadEntry,
   KnowledgeUploadPhase,
@@ -12,6 +15,9 @@ import Panel from '../../../../../app/components/Projects/Knowledge/Panel.vue'
 import {
   createKnowledgeItem,
   createKnowledgeModelContext,
+  createKnowledgeReadingModel,
+  createKnowledgeReadingRun,
+  scannedPdfItem,
   sumKnowledgeTotals,
 } from '../../../../setup/helpers/knowledge-ui-fixtures'
 
@@ -36,6 +42,14 @@ mockNuxtImport('useProjectKnowledge', () => () => mocks.state.knowledge)
 mockNuxtImport('useKnowledgeUpload', () => () => mocks.state.upload)
 mockNuxtImport('useKnowledgeModelContext', () => () => {
   return computed(() => mocks.modelContext.value)
+})
+mockNuxtImport('useKnowledgeReadingModel', () => () => {
+  return computed(() => createKnowledgeReadingModel())
+})
+mockNuxtImport('useKnowledgeReading', () => (options: any) => {
+  mocks.state.readingOptions = options
+
+  return mocks.state.reading
 })
 mockNuxtImport('useSelectedModelInfo', () => () => ({
   selection: computed(() => mocks.state.selection.value),
@@ -133,6 +147,20 @@ const stubs = {
   LazyProjectsKnowledgeLibraryPicker: LibraryStub,
   ProjectsKnowledgeLibraryPicker: LibraryStub,
   ProfileMemoryCacheInfo: CacheInfoStub,
+}
+
+function createReading() {
+  return {
+    run: shallowRef<KnowledgeReadingRun | null>(null),
+    isWorking: computed(() => {
+      return mocks.state.reading.run.value?.phase === 'reading'
+    }),
+    start: vi.fn(),
+    resume: vi.fn(),
+    stop: vi.fn(),
+    save: vi.fn(),
+    discard: vi.fn(),
+  }
 }
 
 const readme = createKnowledgeItem({ id: 'readme', title: 'README.md' })
@@ -322,6 +350,7 @@ describe('Projects/Knowledge/Panel', () => {
   beforeEach(() => {
     window.localStorage.clear()
     createState()
+    mocks.state.reading = createReading()
     mocks.modelContext.value = createKnowledgeModelContext({
       acceptsPdf: true,
     }) satisfies KnowledgeModelContext
@@ -1482,6 +1511,69 @@ describe('Projects/Knowledge/Panel', () => {
       await flushPromises()
 
       expect(mocks.state.upload.reset).toHaveBeenCalled()
+    })
+  })
+
+  describe('read with a model', () => {
+    it('shows a run while its sheet is closed and opens it', async () => {
+      mocks.state.items.value = [scannedPdfItem]
+
+      const wrapper = await mountPanel()
+
+      expect(wrapper.find('[data-testid="knowledge-reading-banner"]').exists())
+        .toBe(false)
+
+      mocks.state.reading.run.value = createKnowledgeReadingRun()
+      await flushPromises()
+
+      const banner = byTestId(wrapper, 'knowledge-reading-banner')
+
+      expect(banner.text()).toContain('Reading scan.pdf: 1 of 3 pages')
+      expect(banner.classes()).toContain('alert-info')
+
+      await byTestId(wrapper, 'knowledge-reading-show').trigger('click')
+
+      expect(byTestId(wrapper, 'stub-item-sheet').attributes()).toMatchObject({
+        'data-open': 'true',
+        'data-item-id': 'scan',
+      })
+      expect(wrapper.find('[data-testid="knowledge-reading-banner"]').exists())
+        .toBe(false)
+    })
+
+    it('says that a paused run is not finished', async () => {
+      const wrapper = await mountPanel()
+
+      mocks.state.reading.run.value = createKnowledgeReadingRun({
+        phase: 'paused',
+      })
+      await flushPromises()
+
+      const banner = byTestId(wrapper, 'knowledge-reading-banner')
+
+      expect(banner.text()).toContain('scan.pdf is not finished yet')
+      expect(banner.classes()).toContain('alert-warning')
+    })
+
+    it('tells the user when the text is saved or needs a review', async () => {
+      await mountPanel()
+
+      const { onSaved } = mocks.state.readingOptions
+
+      onSaved({ ...scan, extractStatus: 'ready' })
+
+      expect(mocks.info).toHaveBeenLastCalledWith(
+        'Text saved',
+        expect.stringContaining('scan.pdf'),
+      )
+      expect(mocks.refreshStorage).toHaveBeenCalled()
+
+      onSaved({ ...scan, extractStatus: 'flagged' })
+
+      expect(mocks.info).toHaveBeenLastCalledWith(
+        'Text saved, review it',
+        expect.stringContaining('until you allow it'),
+      )
     })
   })
 

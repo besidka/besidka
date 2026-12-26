@@ -459,6 +459,31 @@ export function useProjectKnowledge(
     }
   }
 
+  async function saveReadText(
+    itemId: string,
+    text: string,
+  ): Promise<ProjectKnowledgeOutcome<KnowledgeItem>> {
+    const outcome = await runMutation<KnowledgeItem>(
+      (id) => {
+        return $fetch<KnowledgeItem>(`${itemUrl(id, itemId)}/text`, {
+          method: 'PUT',
+          body: { text },
+        })
+      },
+      (id, result) => {
+        patchSummary(id, (summary) => {
+          return withItems(summary, upsertItems(summary.items, [result]))
+        })
+      },
+    )
+
+    if (outcome.ok) {
+      refresh()
+    }
+
+    return outcome
+  }
+
   function commit(
     body: KnowledgeCommitInput = {},
   ): Promise<ProjectKnowledgeOutcome<KnowledgeCommitResult>> {
@@ -504,6 +529,7 @@ export function useProjectKnowledge(
     createNote,
     updateNote,
     getItemText,
+    saveReadText,
     commit,
   }
 }

@@ -99,7 +99,6 @@ export function getKnowledgeItemTypeLabel(
     || PDF_EXTENSION_PATTERN.test(name)
     || item.extractor === 'client-unpdf'
     || item.extractor === 'worker-unpdf'
-    || item.extractor === 'transcribed'
   ) {
     return 'PDF'
   }

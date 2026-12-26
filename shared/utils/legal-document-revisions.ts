@@ -11,10 +11,20 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e24d26ec679e521491a8923e10c137d7eae0e2f178e8040d19112c07665d7f2d',
+    hash: '05a93b054adb0010412e6c50b240ca1de4b601856bb241562cd9a0007d996cf3',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
-    note: 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+    note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
+      + 'memory holds, the legal basis row of project knowledge, the '
+      + 'prompt-injection screening row, the provider and gateway rows and '
+      + 'the row of short-lived markers say that the user can have the '
+      + 'picked model read a scanned PDF or an image of a project. Judged '
+      + 'MINOR: opt-in, started by the user for one file, on their own key, '
+      + 'to the provider or gateway they already picked, which gets the same '
+      + 'originals as attachments today; same purpose and basis, the page '
+      + 'pictures are not stored. No LEGAL_NOTICES entry or consent version '
+      + 'bump. Covered by the standing approval of the owner of 2026-12-24. '
+      + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
       + 'is used says that a file or note the user chooses to always include '
       + 'goes in full with every message in that project. Judged MINOR (the '
       + 'user picks it, same data, recipients, purpose and basis; full '

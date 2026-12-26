@@ -129,7 +129,7 @@ else. No operator-paid AI calls, no unbounded per-user growth in D1.
 |---|---|---|
 | Knowledge budget, full-inject vs search, image/PDF modality gating, tool registration | The **chat-send model**: `body.model` (direct) or `body.gateway` + model (gateway). Recomputed on every send, stateless | `server/api/v1/chats/[slug]/index.post.ts`: `knowledgeSendModel` is built from the request model or gateway and passed to `resolveSendKnowledge`, and the main `streamText` uses the same resolved model instance |
 | Memory extraction and the project memory refresh | `resolveMemoryModel`: setting → "same as chat" (newest assistant `usage.model` among recent messages) → cheapest fallback | `resolveMemoryModel` in `server/utils/memory/resolve-model.ts`, called from the extraction pass in `server/utils/memory/extract.ts`, `refreshProjectMemoryFromChats` in `server/utils/projects/memory-refresh.ts`, the backfill (`server/utils/memory/backfill.ts` and the estimate in `server/api/v1/memory/backfill/index.get.ts`) and the instruct flow (`server/utils/memory/instruct.ts`). Never from the send path |
-| Optional user-chosen background work (image captions, scanned-PDF transcription, file summaries) | Same resolver, `scope: 'project'`, or the model the user picks in that dialog | Sections 7.2, 7.3 |
+| Reading scans and images, started by the user | The model in the **chat picker**, on the user's key, with no fallback | `resolveKnowledgeReadingTarget` in `server/utils/knowledge/reading.ts`, section 7.2.1 |
 | Cost numbers in the caching alert and capacity meter | The model in the **chat picker** (`usePreferenceStorage()` + `useSelectedModelInfo()`, client-side) | Section 11 |
 
 "Same as chat" for memory means "the model of the newest assistant message
@@ -619,10 +619,38 @@ opens, so the main app bundle does not grow:
   (`fileId` null), so the quota counts it once and the upload allow-list
   does not change. The server re-validates the text: strict UTF-8, no NUL,
   ≤ 2 MB per item, length caps.
-- **Scanned PDFs** (near-empty text per page) are flagged "No text found".
-  The user chooses: native PDF on PDF-capable models (7.4), or a one-off
-  "Transcribe with <model>" on their own key. That stores the transcription
-  as the item's text (vision model required, cost shown before running).
+- **Scanned PDFs and images** have no text of their own and are flagged "No
+  text found". The original still goes to models that read PDFs or see
+  images (7.4). To make it searchable for every model, the user can have a
+  model read it (7.2.1).
+
+#### 7.2.1 Reading scans and images with a model (BES-219)
+
+- **Only on the user's key, only when the user starts it.** The model is the
+  one in the chat picker; the item sheet names the model, who gets the pages
+  and the estimated cost (`estimateKnowledgeReadingCost`) before the start.
+  A gateway is used only when the picked model is a gateway model. There is
+  no fallback to another model or key: without a key, or with a model that
+  does not see images, the run is refused.
+- **The browser makes the pictures** (`app/utils/knowledge-page-images.ts`):
+  it downloads the original, renders each page with `unpdf` to a JPEG of at
+  most 1,568 px on the long side, and sends up to 4 pages per request to
+  `POST .../items/[itemId]/read`. The Worker makes one model call per page,
+  in parallel, so one bad page never costs the others.
+- **Nothing is stored until the end.** The read route returns text; the
+  browser keeps it and saves the whole file with `PUT .../text`
+  (`saveReadKnowledgeText`), which sets the extractor to `transcribed`,
+  indexes it and runs the same injection screening as any other text.
+  Pictures are never stored, and neither pictures nor text are logged.
+- **A run can stop and go on.** Pages that were read are kept in the tab, so
+  the user never pays for a page twice. A partly read file can be saved: the
+  missing pages are named in the text, as is a page cut by the output limit.
+  Closing the tab loses an unsaved run, so the browser warns first.
+- **Text from a model can have mistakes.** The sheet says so, shows the text
+  and offers to read the file again, also with another model.
+- **Limits**: `KNOWLEDGE_READING` in
+  `shared/utils/project-knowledge-reading.ts`, 300 requests an hour per user.
+  The project's 2 MB text limit applies to the result.
 
 ### 7.3 In-Worker fallback (P2)
 
@@ -968,8 +996,8 @@ D1 storage 5 GB included then $0.75 / GB-month, 10 GB hard cap per database
 The panel lists items (files, notes, folders as groups) with name, type,
 size, ~tokens and status (`ready`, `preparing…`, `no text found`,
 `failed – retry`). Actions: "Add files", "Add folder", "New note", edit
-description, remove, per-PDF "Send as PDF", per-scan "Transcribe with
-<model>". A quota line reads "Knowledge text 1.2 MB of your 20 MB storage".
+description, remove, per-PDF "Send as PDF", per-scan reading with a
+model. A quota line reads "Knowledge text 1.2 MB of your 20 MB storage".
 
 ### 11.2 Capacity meter
 
@@ -1121,10 +1149,9 @@ to HTML, `read-excel-file`, text decoding, ignore rules, SHA-256),
 `app/utils/knowledge-html-to-markdown.ts` (main-thread `turndown`), the new
 dependencies, and the knowledge tool chips.
 
-**K4: Later, each independent.** Done in BES-219: always included items (5.6)
-and PPTX (7.2). Open: calibration EMA; image
-captions and scanned-PDF transcription (user key); provider Files API ids
-for native PDFs; prebuilt pack index; in-Worker `unpdf` fallback;
+**K4: Later, each independent.** Done in BES-219: always included items (5.6),
+PPTX (7.2), and scans and images read by a model on the user's key (7.2.1).
+Open: calibration EMA; provider Files API ids for native PDFs; prebuilt pack index; in-Worker `unpdf` fallback;
 provider-hosted retrieval opt-in (6.5); Chromium re-sync
 polish.
 
