@@ -29,6 +29,7 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 const {
   deleteProviderSkill,
   ensureProviderSkill,
+  releaseProviderCopiesForNewKey,
   listLiveProviderCopies,
   removeAllProviderCopies,
   removeProviderCopy,
@@ -90,6 +91,107 @@ describe('provider upload', () => {
   afterEach(() => {
     testDb.close()
     vi.unstubAllGlobals()
+  })
+
+  describe('releaseProviderCopiesForNewKey', () => {
+    const NEW_KEY = 'sk-ant-new'
+
+    async function seedCopy(savedKey: string = API_KEY) {
+      await testDb.db.insert(schema.keys).values({
+        userId,
+        provider: 'anthropic',
+        apiKey: savedKey,
+      })
+
+      return await seedScriptSkill({
+        providerSkillId: 'skill_01',
+        providerSkillVersion: '1:1759178010',
+        providerUploadedName: 'bsk-c-api',
+      })
+    }
+
+    function createFetcher(input: {
+      newKeySees: boolean
+      deleteStatus: number
+    }) {
+      return vi.fn(async (_url: FetchInput, init?: RequestInit) => {
+        const headers = init?.headers as Record<string, string>
+
+        if (headers['x-api-key'] === NEW_KEY) {
+          return input.newKeySees
+            ? jsonResponse({ id: 'skill_01' })
+            : jsonResponse({ error: { type: 'not_found_error' } }, 404)
+        }
+
+        return jsonResponse({}, input.deleteStatus)
+      })
+    }
+
+    async function release(fetcher: ReturnType<typeof createFetcher>) {
+      return await releaseProviderCopiesForNewKey({
+        db: testDb.db,
+        userId,
+        newApiKey: NEW_KEY,
+        logger: mocks.logger,
+        fetcher: fetcher as unknown as typeof fetch,
+      })
+    }
+
+    function deleteKeys(fetcher: ReturnType<typeof createFetcher>) {
+      return fetcher.mock.calls.filter(([, init]) => {
+        return init?.method === 'DELETE'
+      }).map(([, init]) => {
+        return (init?.headers as Record<string, string>)['x-api-key']
+      })
+    }
+
+    beforeEach(() => {
+      vi.stubGlobal('useDecryptText', async (text: string) => text)
+    })
+
+    it('keeps a copy that the new key sees', async () => {
+      const skill = await seedCopy()
+      const fetcher = createFetcher({ newKeySees: true, deleteStatus: 200 })
+
+      expect(await release(fetcher)).toEqual([])
+      expect(deleteKeys(fetcher)).toEqual([])
+      expect((await loadOwnedSkill(testDb.db, userId, skill.id)))
+        .toMatchObject({ providerSkillId: 'skill_01' })
+    })
+
+    it('deletes another workspace copy with the old key', async () => {
+      const skill = await seedCopy()
+      const fetcher = createFetcher({ newKeySees: false, deleteStatus: 200 })
+
+      expect(await release(fetcher)).toEqual([])
+      expect(deleteKeys(fetcher)).toEqual([API_KEY])
+      expect((await loadOwnedSkill(testDb.db, userId, skill.id)))
+        .toMatchObject({ providerSkillId: null })
+    })
+
+    it('names the copies that the old key could not delete', async () => {
+      const skill = await seedCopy()
+      const fetcher = createFetcher({ newKeySees: false, deleteStatus: 401 })
+
+      expect(await release(fetcher))
+        .toEqual([{ skillId: skill.id, name: 'claude-api' }])
+    })
+
+    it('asks nothing when the same key is saved again', async () => {
+      await seedCopy(NEW_KEY)
+
+      const fetcher = createFetcher({ newKeySees: false, deleteStatus: 200 })
+
+      expect(await release(fetcher)).toEqual([])
+      expect(fetcher).not.toHaveBeenCalled()
+    })
+
+    it('asks nothing without a live copy', async () => {
+      const fetcher = createFetcher({ newKeySees: false, deleteStatus: 200 })
+
+      expect(await release(fetcher)).toEqual([])
+      expect(fetcher).not.toHaveBeenCalled()
+    })
   })
 
   describe('ensureProviderSkill', () => {
@@ -183,15 +285,18 @@ describe('provider upload', () => {
       )
     })
 
-    it('reuses the copy while current_version is the uploaded version', async () => {
+    async function ensureCurrentCopy(input: {
+      fetcher: (url: FetchInput, init?: RequestInit) => Promise<Response>
+    }) {
       const skill = await seedScriptSkill({
         providerSkillId: 'skill_01',
         providerSkillVersion: '1:1759178010',
         providerUploadedName: 'bsk-c-api',
       })
-      const uploader = vi.fn()
-      const fetcher = vi.fn()
-
+      const uploader = vi.fn(async () => {
+        return { providerSkillId: 'skill_02', latestVersion: '1760000000' }
+      })
+      const fetcher = vi.fn(input.fetcher)
       const reference = await ensureProviderSkill({
         db: testDb.db,
         bucket,
@@ -200,15 +305,58 @@ describe('provider upload', () => {
         apiKey: API_KEY,
         logger: mocks.logger,
         uploader,
-        fetcher,
+        fetcher: fetcher as unknown as typeof fetch,
+      })
+
+      return { skill, reference, uploader, fetcher }
+    }
+
+    it('reuses the current copy while the key still sees it', async () => {
+      const { reference, uploader, fetcher } = await ensureCurrentCopy({
+        fetcher: async () => jsonResponse({ id: 'skill_01' }),
       })
 
       expect(uploader).not.toHaveBeenCalled()
-      expect(fetcher).not.toHaveBeenCalled()
+      expect(fetcher).toHaveBeenCalledTimes(1)
+      expect(String(fetcher.mock.calls[0]![0]))
+        .toBe('https://api.anthropic.com/v1/skills/skill_01')
+      expect(fetcher.mock.calls[0]![1]?.method).toBe('GET')
       expect(reference).toMatchObject({
         providerSkillId: 'skill_01',
         providerVersion: '1759178010',
       })
+    })
+
+    it('uploads again when the key does not know the copy', async () => {
+      const { skill, reference, uploader, fetcher } = await ensureCurrentCopy({
+        fetcher: async () => jsonResponse(
+          { type: 'error', error: { type: 'not_found_error' } },
+          404,
+        ),
+      })
+      const stored = await loadOwnedSkill(testDb.db, userId, skill.id)
+
+      expect(uploader).toHaveBeenCalledTimes(1)
+      expect(fetcher).toHaveBeenCalledTimes(1)
+      expect(reference.providerSkillId).toBe('skill_02')
+      expect(stored).toMatchObject({
+        providerSkillId: 'skill_02',
+        providerSkillVersion: '1:1760000000',
+        providerDeletedAt: null,
+      })
+    })
+
+    it.each([
+      ['a server error', async () => jsonResponse({}, 500)],
+      ['a 404 that is not about the skill', async () => jsonResponse({}, 404)],
+      ['a network failure', async () => {
+        throw new TypeError('network')
+      }],
+    ])('keeps the current copy on %s', async (_label, fetcher) => {
+      const { reference, uploader } = await ensureCurrentCopy({ fetcher })
+
+      expect(uploader).not.toHaveBeenCalled()
+      expect(reference.providerSkillId).toBe('skill_01')
     })
 
     it('replaces the copy lazily when the version differs', async () => {

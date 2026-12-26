@@ -326,6 +326,52 @@ describe('Profile/Keys/ProviderKeyCard', () => {
       .toBe(true)
   })
 
+  it.each(['valid', 'rejected'])(
+    'keeps the names of left skill copies in the card when the key is %s',
+    async (checkStatus) => {
+      summaryFor([{ provider: 'anthropic', hasKey: true }])
+
+      const defaultFetch = mocks.fetch.getMockImplementation()!
+      let isFirstSave = true
+
+      mocks.fetch.mockImplementation((url: string, options?: unknown) => {
+        if (url === '/api/v1/profiles/keys/check') {
+          return Promise.resolve({ status: checkStatus })
+        }
+
+        if (url === '/api/v1/profiles/keys/anthropic') {
+          const answer = isFirstSave
+            ? { leftSkillCopies: ['data-report', 'bsk-c-api'] }
+            : undefined
+
+          isFirstSave = false
+
+          return Promise.resolve(answer)
+        }
+
+        return defaultFetch(url, options)
+      })
+
+      const wrapper = await mountCard('anthropic')
+      const boxSelector = '[data-testid="api-key-left-skill-copies"]'
+
+      expect(wrapper.find(boxSelector).exists()).toBe(false)
+
+      for (const key of ['sk-ant-other-workspace', 'sk-ant-once-more']) {
+        await apiKeyInput(wrapper).setValue(key)
+        await wrapper.get('form').trigger('submit')
+        await vi.waitFor(() => {
+          expect(wrapper.get(boxSelector).text())
+            .toContain('data-report, bsk-c-api')
+          expect(apiKeyInput(wrapper).element.value).toBe('')
+        })
+      }
+
+      expect(wrapper.find('[data-testid="api-key-check-rejected"]').exists())
+        .toBe(checkStatus === 'rejected')
+    },
+  )
+
   it('deletes the key only when the countdown ends', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])
 

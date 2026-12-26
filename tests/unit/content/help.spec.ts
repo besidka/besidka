@@ -23,7 +23,6 @@ const CLOSED_FEATURE_PATTERNS: Array<[string, RegExp]> = [
   ['public artifact links', /public (artifact )?links?|share an artifact/i],
   ['artifact saved progress', /saved progress|viewer storage/i],
   ['artifact model bridge', /llm bridge|artifacts? that (call|ask) a model/i],
-  ['skill scripts', /skill scripts?/i],
   ['saving to Google Drive', /save (it |files? )?to (google )?drive/i],
   ['Drive writes', /create (a )?(drive )?folder|\brenam(e|es|ing)\b.*\bdrive|\bmov(e|es|ing)\b.*\bdrive/i],
   ['Besidka tools', /besidka tools/i],

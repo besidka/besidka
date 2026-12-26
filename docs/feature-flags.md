@@ -161,9 +161,10 @@ public route on its own. Released today: `connectors`, `connectors.oauth`,
 `artifacts.mcp`, `documents` (and `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.mcp`),
 `files.office`, `code-execution`, `code-execution.files`, `feedback`
 (2026-12-14) and `research.custom` (and `.max`), `research.export` and
-`research.mcp` (2026-12-25). Not released:
-`artifacts.share`, `artifacts.storage`, `artifacts.llm-bridge` and
-`skills.scripts` (see `docs/artifacts.md` and `docs/skills.md`). `tests/unit/utils/features/registry.spec.ts`
+`research.mcp`, `voice-chat`, `google.docs-edit` and `skills.scripts`
+(2026-12-25). Not released:
+`artifacts.share`, `artifacts.storage` and `artifacts.llm-bridge`
+(see `docs/artifacts.md`). `tests/unit/utils/features/registry.spec.ts`
 lists them and fails when the list and the registry differ. The other flags
 below are still seeded as internal and off.
 
@@ -173,7 +174,7 @@ Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:
 `code-execution`
 (and `.files`, `.skills`), `connectors` (and `.oauth`, `.registry`,
 `.native`), `google.drive` (and `google.byo`, `google.gmail`,
-`google.calendar`), `skills` (and `.import-url`, `.commands`, `.scripts`),
+`google.calendar`), `skills` (and `.import-url`, `.commands`),
 `tool-approvals`, `besidka-tools`, and `ui.side-panel-demo`. Of the `connectors` flags only
 `connectors` and `connectors.oauth` are `available: true` (C-4, still
 `internal`, so admin- and grant-only); `.registry` and `.native` stay
