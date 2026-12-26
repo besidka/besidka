@@ -638,7 +638,7 @@ const deleteArtifactButton = useTemplateRef<{ reset: () => void }>(
 )
 const deleteAnnouncement = shallowRef<string>('')
 
-onClickOutside(actionsMenu, closeActionsMenu, { detectIframe: true })
+onClickOutside(actionsMenu, onPressOutsideActionsMenu, { detectIframe: true })
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(actionsMenu)
 
 useDropdownKeyboard(actionsMenu)
@@ -996,6 +996,18 @@ function closeActionsMenu() {
   if (actionsMenu.value?.open) {
     actionsMenu.value.open = false
   }
+}
+
+/**
+ * The haptic feedback of a countdown clicks a hidden switch in the body. Only
+ * a press of the user closes the menu, or the countdown would stop itself.
+ */
+function onPressOutsideActionsMenu(event: Event) {
+  if (event.type === 'click' && !event.isTrusted) {
+    return
+  }
+
+  closeActionsMenu()
 }
 
 function onActionsMenuToggle() {

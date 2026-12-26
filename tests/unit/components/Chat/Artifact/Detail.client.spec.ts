@@ -1808,16 +1808,32 @@ describe('ChatArtifactDetail actions menu', () => {
     })
   }
 
-  it('closes on a pointer press outside', async () => {
-    const { menu } = await openMenu()
+  function pressOutside(options: { isTrusted: boolean }) {
+    const click = new MouseEvent('click', { bubbles: true })
 
+    Object.defineProperty(click, 'isTrusted', { value: options.isTrusted })
     document.body.dispatchEvent(
       new PointerEvent('pointerdown', { bubbles: true }),
     )
-    document.body.click()
+    document.body.dispatchEvent(click)
+  }
+
+  it('closes on a pointer press outside', async () => {
+    const { menu } = await openMenu()
+
+    pressOutside({ isTrusted: true })
     await flushPromises()
 
     expect(menu.open).toBe(false)
+  })
+
+  it('stays open when haptic feedback clicks its hidden switch', async () => {
+    const { menu } = await openMenu()
+
+    pressOutside({ isTrusted: false })
+    await flushPromises()
+
+    expect(menu.open).toBe(true)
   })
 
   it('closes when focus moves into an iframe', async () => {

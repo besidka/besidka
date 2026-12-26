@@ -75,7 +75,10 @@ profile photo menu (`Profile/Photo/EditButton.vue`). A new row uses
 `UiCountdownMenuButton` (`app/components/ui/CountdownMenuButton.vue`), which
 holds all of this: `text`, `actionText`, `iconName`, `@confirm`, `@start`
 (to cancel a sibling's countdown) and `@announce` (text for a live region
-outside the menu). The menu calls `cancel()` when it closes.
+outside the menu). The menu calls `cancel()` when it closes. Its
+`onClickOutside` handler ignores a click with `isTrusted` false: the haptic
+feedback of the countdown clicks a hidden switch in the body, and that click
+would close the menu and stop the countdown.
 
 The ring is 18 px for `xs` and `sm` buttons and menu rows (9 px number) and
 22 px otherwise (11 px number), with a 1.5 px stroke, so the number never
