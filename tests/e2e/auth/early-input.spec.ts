@@ -112,7 +112,10 @@ test.describe('Submit before the page is interactive', () => {
       const documentRequests: string[] = []
 
       page.on('request', (request) => {
-        if (request.isNavigationRequest()) {
+        if (
+          request.isNavigationRequest()
+          && request.frame() === page.mainFrame()
+        ) {
           documentRequests.push(request.url())
         }
       })
