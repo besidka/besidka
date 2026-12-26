@@ -3,7 +3,10 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeItem } from '../../../../../shared/types/project-knowledge.d'
 import ItemEditSheet from '../../../../../app/components/Projects/Knowledge/ItemEditSheet.client.vue'
-import { createKnowledgeItem } from '../../../../setup/helpers/knowledge-ui-fixtures'
+import {
+  createKnowledgeItem,
+  createKnowledgeReadingModel,
+} from '../../../../setup/helpers/knowledge-ui-fixtures'
 
 const mocks = vi.hoisted(() => ({
   info: vi.fn(),
@@ -45,6 +48,9 @@ async function mountSheet(options: SheetOptions = {}) {
       canSendPdf: options.canSendPdf ?? true,
       patchItem: mocks.patchItem,
       allowItem: mocks.allowItem,
+      readingModel: createKnowledgeReadingModel(),
+      readingRun: null,
+      getItemText: vi.fn(),
       open: false,
     },
     global: {
@@ -215,8 +221,50 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
       expect(wrapper.text()).toContain(
         'Send as PDF, with images, to models that read PDFs',
       )
-      expect(byTestId(wrapper, 'knowledge-item-sheet-transcribe').text())
-        .toBe('Transcribing scanned pages with a model is coming soon.')
+    })
+
+    it('offers to read the pages with a model', async () => {
+      const wrapper = await mountSheet({ item: scannedPdf })
+
+      await byTestId(wrapper, 'knowledge-reading-start').trigger('click')
+
+      expect(wrapper.emitted('read')).toEqual([[scannedPdf]])
+    })
+
+    it('puts the offer right under the message, above the other fields',
+      async () => {
+        const wrapper = await mountSheet({ item: scannedPdf })
+        const reading = byTestId(wrapper, 'knowledge-reading').element
+        const message = byTestId(
+          wrapper,
+          'knowledge-item-sheet-extract-message',
+        ).element
+
+        expect(message.nextElementSibling).toBe(reading)
+      })
+
+    it('does not offer it for a PDF with its own text', async () => {
+      const wrapper = await mountSheet({
+        item: { ...scannedPdf, extractStatus: 'ready' },
+      })
+
+      expect(wrapper.find('[data-testid="knowledge-reading"]').exists())
+        .toBe(false)
+    })
+
+    it('offers it for an image and says who can use it now', async () => {
+      const wrapper = await mountSheet({
+        item: createKnowledgeItem({
+          title: 'photo.png',
+          fileId: 'file-2',
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+        }),
+      })
+
+      expect(byTestId(wrapper, 'knowledge-item-sheet-extract-message').text())
+        .toBe('Only models that see images can use this file now.')
+      expect(byTestId(wrapper, 'knowledge-reading').exists()).toBe(true)
     })
 
     it('marks a PDF without text as not screened for prompt injection',

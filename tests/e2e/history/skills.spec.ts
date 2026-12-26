@@ -5,10 +5,10 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { ensureEmailVerified } from '../helpers/local-database'
 import {
   createSkillByApi,
   E2E_ADMIN_EMAIL,
-  markEmailVerified,
   openGrantedMember,
   openSignedInPage,
   readUserId,
@@ -49,7 +49,7 @@ test('a member uploads a skill, reviews it, installs it and turns it on', async 
   const adminPage = await openSignedInPage(browser, admin)
   const page = await openSignedInPage(browser, member)
 
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(adminPage, E2E_ADMIN_EMAIL)
 
   const withReleasedFlag = await page.request.get('/api/v1/skills')
 

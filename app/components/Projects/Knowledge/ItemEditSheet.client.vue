@@ -87,6 +87,21 @@
                 </p>
               </div>
             </div>
+            <ProjectsKnowledgeReading
+              v-if="isReadingVisible"
+              ref="reading"
+              :item="item"
+              :model="readingModel"
+              :run="readingRun"
+              :disabled="isSaving"
+              :get-item-text="getItemText"
+              @start="emit('read', item)"
+              @stop="emit('stop-reading')"
+              @resume="emit('resume-reading')"
+              @pick-model="emit('pick-reading-model', $event)"
+              @save="emit('save-reading')"
+              @discard="emit('discard-reading')"
+            />
             <div class="grid gap-1">
               <label
                 class="text-sm font-semibold"
@@ -175,13 +190,6 @@
               >
                 {{ modelName }} does not read PDFs. Pick a chat model that
                 does to send this file as a PDF, with its images.
-              </p>
-              <p
-                v-if="item.extractStatus === 'no-text'"
-                class="text-sm text-base-content/70"
-                data-testid="knowledge-item-sheet-transcribe"
-              >
-                Transcribing scanned pages with a model is coming soon.
               </p>
             </section>
             <div
@@ -279,11 +287,21 @@
 </template>
 
 <script setup lang="ts">
+import type { ModelSelection } from '#shared/types/model-selection.d'
 import type { KnowledgeItem } from '#shared/types/project-knowledge.d'
 import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import { formatApproxTokens } from '#shared/utils/prompt-cache-estimate'
+import {
+  canReadKnowledgeItemWithModel,
+  getKnowledgeReadingKind,
+} from '#shared/utils/project-knowledge-reading'
+import type {
+  KnowledgeReadingModel,
+  KnowledgeReadingRun,
+} from '~/types/knowledge-ui.d'
 import type {
   KnowledgeItemPatchInput,
+  KnowledgeItemTextResult,
   ProjectKnowledgeError,
   ProjectKnowledgeOutcome,
 } from '~/types/project-knowledge.d'
@@ -298,11 +316,22 @@ const props = defineProps<{
     patch: KnowledgeItemPatchInput,
   ) => Promise<ProjectKnowledgeOutcome<unknown>>
   allowItem: (id: string) => Promise<ProjectKnowledgeOutcome<unknown>>
+  readingModel: KnowledgeReadingModel
+  readingRun: Readonly<KnowledgeReadingRun> | null
+  getItemText: (
+    id: string,
+  ) => Promise<ProjectKnowledgeOutcome<KnowledgeItemTextResult>>
 }>()
 
 const emit = defineEmits<{
-  remove: [item: KnowledgeItem]
-  readd: [item: KnowledgeItem]
+  'remove': [item: KnowledgeItem]
+  'readd': [item: KnowledgeItem]
+  'read': [item: KnowledgeItem]
+  'stop-reading': []
+  'resume-reading': []
+  'pick-reading-model': [selection: ModelSelection]
+  'save-reading': []
+  'discard-reading': []
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -312,6 +341,7 @@ const descriptionId = useId()
 const descriptionCounterId = useId()
 const modal = useTemplateRef<HTMLDialogElement>('modal')
 const removeButton = useTemplateRef<{ cancel: () => void }>('removeButton')
+const reading = useTemplateRef<{ cancelDiscard: () => void }>('reading')
 
 const draftDescription = shallowRef<string>('')
 const draftSendAsNativePdf = shallowRef<boolean>(false)
@@ -332,9 +362,7 @@ const removeVerb = computed<string>(() => {
 })
 
 const removeActionText = computed<string>(() => {
-  return isOnlyCopy.value
-    ? `Deleting ${itemName.value}`
-    : `Removing ${itemName.value} from this project`
+  return props.item ? describeKnowledgeRemoval(props.item) : 'Removing'
 })
 
 const typeLabel = computed<string>(() => {
@@ -367,6 +395,10 @@ const extractMessage = computed<string>(() => {
     return describeKnowledgeExtractError(props.item.extractError)
   }
 
+  if (isImage.value) {
+    return 'Only models that see images can use this file now.'
+  }
+
   return 'Besidka found no text in this file.'
 })
 
@@ -377,6 +409,14 @@ const normalizedDescription = computed<string>(() => {
 const isDescriptionOverLimit = computed<boolean>(() => {
   return normalizedDescription.value.length
     > KNOWLEDGE_LIMITS.maxDescriptionChars
+})
+
+const isImage = computed<boolean>(() => {
+  return !!props.item && getKnowledgeReadingKind(props.item) === 'image'
+})
+
+const isReadingVisible = computed<boolean>(() => {
+  return !!props.item && canReadKnowledgeItemWithModel(props.item)
 })
 
 const isPdfSectionVisible = computed<boolean>(() => {
@@ -490,6 +530,7 @@ async function allow() {
 
 function onModalClosed() {
   removeButton.value?.cancel()
+  reading.value?.cancelDiscard()
   open.value = false
 }
 

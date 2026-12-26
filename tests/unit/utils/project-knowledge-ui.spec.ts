@@ -9,10 +9,12 @@ import {
   describeKnowledgeAccountWarning,
   describeKnowledgeExtractError,
   describeKnowledgeFailureDetails,
+  describeKnowledgeRemoval,
   estimateKnowledgeItemTokens,
   formatKnowledgeBytes,
   getKnowledgeItemName,
   getKnowledgeItemTypeLabel,
+  getKnowledgeTextRoom,
   groupKnowledgeItems,
   isKnowledgeAccountLimitReached,
   isKnowledgePdf,
@@ -129,6 +131,12 @@ describe('project-knowledge-ui', () => {
       [{ title: 'deck.pptx', extractor: 'client-pptx' }, 'Slides'],
       [{ title: 'deck.pptx', extractor: null }, 'Slides'],
       [{ mediaType: 'image/png', fileId: 'file-2', title: 'shot' }, 'Image'],
+      [{
+        mediaType: 'image/png',
+        fileId: 'file-2',
+        title: 'shot',
+        extractor: 'transcribed',
+      }, 'Image'],
       [{ title: 'a.ts' }, 'Text'],
     ] as const)('labels %j as %s', (overrides, label) => {
       expect(getKnowledgeItemTypeLabel(createItem(overrides))).toBe(label)
@@ -618,5 +626,58 @@ describe('project-knowledge-ui', () => {
       expect(copy.summary).toBe('Nothing is sent yet')
       expect(copy.headline).toBe('Project knowledge · 0 tokens')
     })
+  })
+})
+
+describe('getKnowledgeTextRoom', () => {
+  const MEGABYTE = 1024 * 1024
+  const item = createItem({ id: 'scan', textBytes: 0 })
+
+  it('gives an empty project the whole limit of one item', () => {
+    expect(getKnowledgeTextRoom({
+      itemId: 'scan',
+      items: [item],
+      projectTextBytes: 0,
+      storage: { used: 0, total: 20 * MEGABYTE },
+    })).toEqual({ bytes: KNOWLEDGE_LIMITS.maxItemTextBytes, limit: 'project' })
+  })
+
+  it('takes away the text of the other items, not its own old text', () => {
+    expect(getKnowledgeTextRoom({
+      itemId: 'scan',
+      items: [{ ...item, textBytes: MEGABYTE / 2 }],
+      projectTextBytes: 1.5 * MEGABYTE,
+      storage: null,
+    })).toEqual({ bytes: MEGABYTE, limit: 'project' })
+  })
+
+  it('knows when the file storage is what runs out', () => {
+    expect(getKnowledgeTextRoom({
+      itemId: 'scan',
+      items: [item],
+      projectTextBytes: 0,
+      storage: { used: 20 * MEGABYTE - 100, total: 20 * MEGABYTE },
+    })).toEqual({ bytes: 100, limit: 'storage' })
+  })
+
+  it('is never below zero', () => {
+    expect(getKnowledgeTextRoom({
+      itemId: 'scan',
+      items: [item],
+      projectTextBytes: 0,
+      storage: { used: 2, total: 1 },
+    }).bytes).toBe(0)
+  })
+})
+
+describe('describeKnowledgeRemoval', () => {
+  it('says what is gone for good', () => {
+    expect(describeKnowledgeRemoval(createItem())).toBe('Deleting README.md')
+    expect(describeKnowledgeRemoval(createItem({ fileId: 'file-1' })))
+      .toBe('Removing README.md from this project')
+    expect(describeKnowledgeRemoval(createItem({
+      fileId: 'file-1',
+      extractor: 'transcribed',
+    }))).toBe('Removing README.md and deleting the text a model read from it')
   })
 })

@@ -19,6 +19,9 @@ import {
 } from '#shared/utils/project-knowledge-path'
 import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import {
+  canReadKnowledgeItemWithModel,
+} from '#shared/utils/project-knowledge-reading'
+import {
   knowledgeTextByteLength,
 } from '#shared/utils/project-knowledge-schemas'
 import type {
@@ -1433,6 +1436,131 @@ async function readUpdatedRow(
   return row
 }
 
+interface ItemRowValues extends KnowledgeCharCounts {
+  title: string
+  description: string | null
+  contentHash: string | null
+  textBytes: number
+  extractor: KnowledgeItemRow['extractor']
+  extractStatus: KnowledgeItemRow['extractStatus']
+  extractError: string | null
+}
+
+/**
+ * Writes new values to one item, and its text when `text` is not null. The
+ * row goes first, by one guarded UPDATE that enforces the project text cap
+ * and the user quota for the growth only, so nothing is written to R2 unless
+ * the new size fits. When the R2 write fails, the row is put back (matched
+ * on this update's own `updatedAt`, so a newer edit is never clobbered) and
+ * the request fails. `updatedAt` always moves at least one second past its
+ * previous value, so a pack build sees every change. Answers `false` when the
+ * guard refused the row or the row is gone.
+ */
+async function writeItemRowAndText(
+  context: KnowledgeIngestContext,
+  current: KnowledgeItemRow,
+  input: {
+    itemId: number
+    values: ItemRowValues
+    text: string | null
+    maxStorageBytes: number
+    operation: string
+  },
+): Promise<boolean> {
+  const { userId, projectId, logger } = context
+  const { itemId, values, text, maxStorageBytes, operation } = input
+  const growthBytes = values.textBytes - current.textBytes
+  const updatedAtSeconds = Math.max(
+    Math.floor(Date.now() / 1000),
+    Math.floor(current.updatedAt.getTime() / 1000) + 1,
+  )
+  let updatedRows: Array<{ id: number }>
+
+  try {
+    updatedRows = await useDb().all<{ id: number }>(sql`
+      update project_knowledge_items set
+        title = ${values.title},
+        description = ${values.description},
+        content_hash = ${values.contentHash},
+        text_bytes = ${values.textBytes},
+        latin_chars = ${values.latinChars},
+        cyrillic_chars = ${values.cyrillicChars},
+        other_chars = ${values.otherChars},
+        extractor = ${values.extractor},
+        extract_status = ${values.extractStatus},
+        extract_error = ${values.extractError},
+        updated_at = ${updatedAtSeconds}
+      where id = ${itemId}
+        and user_id = ${userId}
+        and project_id = ${projectId}
+        and (${growthBytes} <= 0 or (
+          (
+            select coalesce(sum(text_bytes), 0) from project_knowledge_items
+            where project_id = ${projectId} and user_id = ${userId}
+          ) + ${growthBytes} <= ${KNOWLEDGE_LIMITS.maxProjectTextBytes}
+          and ${userStorageUsedBytesSql(userId)} + ${growthBytes}
+            <= ${maxStorageBytes}
+        ))
+      returning id
+    `)
+  } catch (exception) {
+    if (isUniqueViolation(exception)) {
+      throw exception
+    }
+
+    recordKnowledgeError(logger, `${operation}-row`, exception)
+
+    throw createItemSaveError()
+  }
+
+  if (updatedRows.length === 0) {
+    return false
+  }
+
+  if (text === null) {
+    return true
+  }
+
+  try {
+    await putKnowledgeItemText({ userId, projectId, itemId, text })
+  } catch (exception) {
+    recordKnowledgeError(logger, `${operation}-text`, exception)
+
+    try {
+      await useDb().run(sql`
+        update project_knowledge_items set
+          title = ${current.title},
+          description = ${current.description},
+          content_hash = ${current.contentHash},
+          text_bytes = ${current.textBytes},
+          latin_chars = ${current.latinChars},
+          cyrillic_chars = ${current.cyrillicChars},
+          other_chars = ${current.otherChars},
+          extractor = ${current.extractor},
+          extract_status = ${current.extractStatus},
+          extract_error = ${current.extractError},
+          updated_at = ${Math.floor(current.updatedAt.getTime() / 1000)}
+        where id = ${itemId}
+          and user_id = ${userId}
+          and project_id = ${projectId}
+          and updated_at = ${updatedAtSeconds}
+      `)
+    } catch (revertException) {
+      recordKnowledgeError(
+        logger,
+        `${operation}-revert-row`,
+        revertException,
+      )
+    }
+
+    await invalidateStorageCache(userId, logger)
+
+    throw createItemSaveError()
+  }
+
+  return true
+}
+
 /**
  * Updates a note. Only a title or body change commits (the index line is
  * read live, so a description edit does not). A changed body is hashed
@@ -1441,16 +1569,9 @@ async function readUpdatedRow(
  * is a repair: the body is written even when it equals the stored hash, and
  * the row comes back `ready` with its error cleared. A new body is screened
  * for prompt injection and comes back `flagged` when Jev flags it; a note
- * that is only renamed keeps its status. The row
- * is updated first, by one guarded UPDATE that enforces the project text cap
- * and the user quota for the growth only, so nothing is written to R2 unless
- * the new size fits; the new text is written second, and when that write
- * fails the row is put back (matched on the update's own `updatedAt`, so a
- * newer edit is never clobbered) and the request fails. The row's
- * `updatedAt` always moves to at least one second past its previous value,
- * so a pack build comparing `updatedAt` sees every change even when two
- * edits land within the same second.
-  */
+ * that is only renamed keeps its status. The write itself is
+ * `writeItemRowAndText`.
+ */
 export async function updateKnowledgeNote(
   context: KnowledgeIngestContext,
   current: KnowledgeItemRow,
@@ -1460,7 +1581,7 @@ export async function updateKnowledgeNote(
     throw createNoteNotFoundError()
   }
 
-  const { userId, projectId, logger } = context
+  const { userId, logger } = context
   const title = input.title === undefined
     ? current.title
     : normalizeKnowledgeTitle(input.title)
@@ -1493,7 +1614,6 @@ export async function updateKnowledgeNote(
       otherChars: current.otherChars,
     }
     : countKnowledgeChars(nextBody)
-  const growthBytes = textBytes - current.textBytes
   let maxStorageBytes = 0
 
   if (isBodyChanged) {
@@ -1528,49 +1648,34 @@ export async function updateKnowledgeNote(
   const nextExtractStatus = nextBody === null
     ? current.extractStatus
     : isFlagged ? 'flagged' : 'ready'
-  const updatedAtSeconds = Math.max(
-    Math.floor(Date.now() / 1000),
-    Math.floor(current.updatedAt.getTime() / 1000) + 1,
-  )
-  let updatedRows: Array<{ id: number }>
+  let isWritten: boolean
 
   try {
-    updatedRows = await useDb().all<{ id: number }>(sql`
-      update project_knowledge_items set
-        title = ${title},
-        description = ${description},
-        content_hash = ${nextHash},
-        text_bytes = ${textBytes},
-        latin_chars = ${charCounts.latinChars},
-        cyrillic_chars = ${charCounts.cyrillicChars},
-        other_chars = ${charCounts.otherChars},
-        extract_status = ${nextExtractStatus},
-        extract_error = ${isBodyChanged ? null : current.extractError},
-        updated_at = ${updatedAtSeconds}
-      where id = ${itemId}
-        and user_id = ${userId}
-        and project_id = ${projectId}
-        and (${growthBytes} <= 0 or (
-          (
-            select coalesce(sum(text_bytes), 0) from project_knowledge_items
-            where project_id = ${projectId} and user_id = ${userId}
-          ) + ${growthBytes} <= ${KNOWLEDGE_LIMITS.maxProjectTextBytes}
-          and ${userStorageUsedBytesSql(userId)} + ${growthBytes}
-            <= ${maxStorageBytes}
-        ))
-      returning id
-    `)
+    isWritten = await writeItemRowAndText(context, current, {
+      itemId,
+      values: {
+        title,
+        description,
+        contentHash: nextHash,
+        textBytes,
+        ...charCounts,
+        extractor: current.extractor,
+        extractStatus: nextExtractStatus,
+        extractError: isBodyChanged ? null : current.extractError,
+      },
+      text: nextBody,
+      maxStorageBytes,
+      operation: 'note-update',
+    })
   } catch (exception) {
     if (isUniqueViolation(exception)) {
       throw createConflictError(duplicateNoteConflict)
     }
 
-    recordKnowledgeError(logger, 'note-update-row', exception)
-
-    throw createItemSaveError()
+    throw exception
   }
 
-  if (updatedRows.length === 0) {
+  if (!isWritten) {
     const stillThere = await selectItemRows(context, [current.id])
 
     if (!stillThere.has(current.id)) {
@@ -1582,43 +1687,6 @@ export async function updateKnowledgeNote(
       newTextBytes: textBytes,
       replacedTextBytes: current.textBytes,
     })
-  }
-
-  async function revertUpdatedRow(): Promise<void> {
-    try {
-      await useDb().run(sql`
-        update project_knowledge_items set
-          title = ${current.title},
-          description = ${current.description},
-          content_hash = ${current.contentHash},
-          text_bytes = ${current.textBytes},
-          latin_chars = ${current.latinChars},
-          cyrillic_chars = ${current.cyrillicChars},
-          other_chars = ${current.otherChars},
-          extract_status = ${current.extractStatus},
-          extract_error = ${current.extractError},
-          updated_at = ${Math.floor(current.updatedAt.getTime() / 1000)}
-        where id = ${itemId}
-          and user_id = ${userId}
-          and project_id = ${projectId}
-          and updated_at = ${updatedAtSeconds}
-      `)
-    } catch (exception) {
-      recordKnowledgeError(logger, 'note-update-revert-row', exception)
-    }
-  }
-
-  if (nextBody !== null) {
-    try {
-      await putKnowledgeItemText({ userId, projectId, itemId, text: nextBody })
-    } catch (exception) {
-      recordKnowledgeError(logger, 'note-update-text', exception)
-
-      await revertUpdatedRow()
-      await invalidateStorageCache(userId, logger)
-
-      throw createItemSaveError()
-    }
   }
 
   if (nextBody !== null) {
@@ -1796,6 +1864,106 @@ export async function allowFlaggedKnowledgeItem(
       knowledge: { operation: 'allow-flagged' },
     },
   })
+
+  return toKnowledgeItemWire(savedRow)
+}
+
+function createNotReadableError() {
+  return createError({
+    message: 'A model cannot read this item',
+    status: 422,
+    why: 'Only an image, or a PDF that has no text of its own, can be read '
+      + 'by a model',
+    fix: 'Refresh the project knowledge list',
+  })
+}
+
+/**
+ * Stores the text a model read from a scanned PDF or an image (BES-219). The
+ * user started that run on their own key; the pages were read by
+ * `knowledge/reading.ts`, and the client sends the assembled text. The item
+ * keeps its original and its `contentHash` (the hash of the original file, so
+ * a folder sync still sees it as unchanged). The text is screened for prompt
+ * injection like every other knowledge text, then committed to the pack.
+ */
+export async function saveReadKnowledgeText(
+  context: KnowledgeIngestContext,
+  current: KnowledgeItemRow,
+  text: string,
+): Promise<KnowledgeItem> {
+  if (!canReadKnowledgeItemWithModel(current)) {
+    throw createNotReadableError()
+  }
+
+  const itemId = decodeKnowledgeEntityId(current.id)
+
+  if (itemId === null) {
+    throw createItemNotFoundError()
+  }
+
+  const textBytes = knowledgeTextByteLength(text)
+  const maxStorageBytes = await assertKnowledgeCapacity(context, {
+    existing: await readProjectFingerprints(context),
+    newItems: 0,
+    newTextBytes: textBytes,
+    replacedTextBytes: current.textBytes,
+  })
+  const { isFlagged, isUnscreened } = await screenKnowledgeText(context, text)
+  const isWritten = await writeItemRowAndText(context, current, {
+    itemId,
+    values: {
+      title: current.title,
+      description: current.description,
+      contentHash: current.contentHash,
+      textBytes,
+      ...countKnowledgeChars(text),
+      extractor: 'transcribed',
+      extractStatus: isFlagged ? 'flagged' : 'ready',
+      extractError: null,
+    },
+    text,
+    maxStorageBytes,
+    operation: 'read-text',
+  })
+
+  if (!isWritten) {
+    const stillThere = await selectItemRows(context, [current.id])
+
+    if (!stillThere.has(current.id)) {
+      throw createItemNotFoundError()
+    }
+
+    return await throwGuardFailure(context, {
+      newItems: 0,
+      newTextBytes: textBytes,
+      replacedTextBytes: current.textBytes,
+    })
+  }
+
+  await invalidateStorageCache(context.userId, context.logger)
+  await commitKnowledgeProject(context)
+
+  const unscreenedCount = await queueUnscreenedItems(context, [
+    isUnscreened ? itemId : null,
+  ])
+
+  context.logger.set({
+    attributes: {
+      knowledge: {
+        operation: 'read-text',
+        textBytes,
+        flagged: isFlagged,
+        unscreened: unscreenedCount,
+      },
+    },
+  })
+
+  const savedRow = (await selectItemRows(context, [current.id]))
+    .get(current.id)
+
+  if (!savedRow) {
+    throw createItemNotFoundError()
+  }
 
   return toKnowledgeItemWire(savedRow)
 }
