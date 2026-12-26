@@ -11,9 +11,9 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'b6c992ed490461cff7c35efc9f6e4160fa33e5c5e36a4a5a006bf25b918282e5',
+    hash: 'f117c06cbb8427709d5a506add34222c18cfa5e8d371df80dcaed5222b0025fe',
     classification: 'material',
-    noticeId: '2026-12-artifact-progress-ai',
+    noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
       + 'user, a connected app with Delete your data, or a Besidka tool the '
       + 'user approves can delete a single version of an artifact, with the '
@@ -23,6 +23,18 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'data, recipient, purpose, basis or longer retention): no notice, no '
       + 'consent version bump. Covered by the standing approval of the owner '
       + 'of 2026-12-24. '
+      + 'SUGGESTIONS IN SHARED GOOGLE DOCS (BES-554, 2026-12-26): the '
+      + 'assistant can add suggestions to a picked Google Doc that is '
+      + 'shared, belongs to someone else or is on a shared drive, when '
+      + 'Google lets the user comment on it or edit it. The text says that '
+      + 'other people see them with the name of the user, that Google may '
+      + 'email the owner, that each call asks on both clients, and that the '
+      + 'stored change can quote what other people wrote. The old text '
+      + 'promised changes only in files the user owns and has not shared. '
+      + 'MATERIAL (other people see what is written), announced by '
+      + '2026-12-google-shared-doc-suggestions, banner and change history. '
+      + 'No email and no consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. '
       + 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
       + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
       + 'requests from artifacts each have a separate explicit first-use '

@@ -44,6 +44,7 @@ const {
 const PICKED_DRIVE_TOOLS = [
   'google__docs_edit',
   'google__docs_replace',
+  'google__docs_suggest_shared',
   'google__drive_list_picked',
   'google__drive_read_file',
   'google__drive_save_file',
@@ -166,7 +167,9 @@ describe('Google tool permissions', () => {
     )
 
     expect(PICKED_DRIVE_TOOLS.map(name => onOwnClient.get(name)))
-      .toEqual(PICKED_DRIVE_TOOLS.map(() => 'allow'))
+      .toEqual(PICKED_DRIVE_TOOLS.map((name) => {
+        return name === 'google__docs_suggest_shared' ? 'ask' : 'allow'
+      }))
     expect(PICKED_DRIVE_TOOLS.map(name => onBesidka.get(name)))
       .toEqual(PICKED_DRIVE_TOOLS.map(() => 'ask'))
     expect(await testDb.db.select().from(schema.besidkaToolPermissions))
@@ -342,8 +345,9 @@ describe('Google tool permissions', () => {
         ownClientRunsPickedDrive,
       )
 
-      expect(allowed.applied).toHaveLength(tools.length)
-      expect(allowed.unchanged).toHaveLength(0)
+      expect(allowed.applied).toHaveLength(tools.length - 1)
+      expect(allowed.unchanged.map(tool => tool.name))
+        .toEqual(['google__docs_suggest_shared'])
     })
 
     it('splits a request into the tools that take "allow" and the rest', () => {
@@ -355,6 +359,7 @@ describe('Google tool permissions', () => {
       expect(allowed.unchanged.map(tool => tool.name).sort()).toEqual([
         'google__docs_edit',
         'google__docs_replace',
+        'google__docs_suggest_shared',
         'google__drive_list_picked',
         'google__drive_read_file',
         'google__drive_save_file',

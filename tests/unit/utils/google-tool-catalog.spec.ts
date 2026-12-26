@@ -214,6 +214,8 @@ describe('google tool catalog', () => {
         google__drive_read_file: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
         google__drive_save_file: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__docs_edit: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
+        google__docs_suggest_shared:
+          GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__docs_replace: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__sheets_edit: GOOGLE_TOOL_APPROVAL_LABELS.asksEveryTime,
         google__drive_search: GOOGLE_TOOL_APPROVAL_LABELS.needsApproval,
@@ -341,6 +343,7 @@ describe('google tool catalog', () => {
         google__drive_read_file: null,
         google__drive_save_file: null,
         google__docs_edit: null,
+        google__docs_suggest_shared: null,
         google__docs_replace: null,
         google__sheets_edit: null,
         google__drive_search: 'Always allow lets the model read this '
@@ -380,6 +383,7 @@ describe('google tool catalog', () => {
         'google__drive_read_file',
         'google__drive_save_file',
         'google__docs_edit',
+        'google__docs_suggest_shared',
         'google__docs_replace',
         'google__sheets_edit',
       ])
@@ -528,6 +532,23 @@ describe('google tool catalog', () => {
         expect([...getGoogleToolModes(tool, 'besidka')])
           .toEqual(['blocked', 'ask'])
       }
+    })
+
+    it('never allows suggestions in a shared Doc without asking', () => {
+      const shared = findGoogleCatalogTool('google__docs_suggest_shared')!
+
+      expect(resolveGoogleToolClient(shared, {
+        grantedScopes: [GOOGLE_SCOPES.drive],
+      }).client).toBe('byo')
+      expect(isGoogleToolAlwaysAllowable(shared, 'byo')).toBe(false)
+      expect(isGoogleToolAlwaysAllowable(shared.name, 'byo')).toBe(false)
+      expect([...getGoogleToolModes(shared, 'byo')])
+        .toEqual(['blocked', 'ask'])
+      expect(getGoogleToolAlwaysAllowWarning(shared, 'byo')).toBeNull()
+      expect(readGoogleToolPermissionMode(shared.name, 'allow', 'byo'))
+        .toBe('ask')
+      expect(getGoogleToolAlwaysAllowHint('othersSeeIt'))
+        .toBe('other people see what it writes')
     })
 
     it('never allows a tool on a client it cannot run on', () => {

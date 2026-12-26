@@ -10,6 +10,7 @@ export type GoogleDocsEditFailureCode
     | 'not_google_doc'
     | 'not_own_unshared'
     | 'no_edit_access'
+    | 'no_suggest_access'
     | 'api_disabled'
     | 'api_disabled_own'
     | 'google_refused'
@@ -31,11 +32,16 @@ export const GOOGLE_DOCS_EDIT_FAILURE_MESSAGES: Readonly<
     + 'Pass the file_id from google__drive_list_picked as fileId.',
   not_google_doc: 'Only a Google Doc can be edited in place. For any other '
     + 'file, make a corrected copy and save it with google__drive_save_file.',
-  not_own_unshared: 'Besidka edits only Google Docs the user owns that are '
-    + 'not shared with anyone and not on a shared drive. Tell the user, and '
-    + 'offer a corrected copy saved with google__drive_save_file instead.',
+  not_own_unshared: 'This Google Doc is shared, on a shared drive or owned '
+    + 'by someone else, so this tool does not change it. Nothing was changed. '
+    + 'Such a Doc takes only suggestions, with google__docs_suggest_shared. '
+    + 'Without that tool, offer a corrected copy saved with '
+    + 'google__drive_save_file.',
   no_edit_access: 'Google Drive says the user cannot edit this Google Doc, '
     + 'so nothing was changed. Offer a corrected copy instead.',
+  no_suggest_access: 'Google Drive says the user can only view this Google '
+    + 'Doc, so nothing was changed. Suggestions need Commenter or Editor '
+    + 'access from the owner. Tell the user.',
   api_disabled: 'The Google Docs API is not turned on for Besidka\'s Google '
     + 'project, so Docs cannot be changed in place yet. Nothing was changed. '
     + 'Tell the user this is a setup problem on Besidka\'s side, and offer '
