@@ -9,25 +9,26 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
 const LEVELS_MODEL_TITLE_REASONING = 'minimal'
 
 async function readQwenApiKey(userId: number): Promise<string> {
-  const data = await useDb().query.keys.findFirst({
-    where: { userId, provider: 'qwen' },
-    columns: { apiKey: true },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'qwen',
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'Qwen API key not found. Please set it up in the settings.',
       status: 401,
     })
   }
 
-  return await useDecryptText(data.apiKey)
+  return await key.decrypt()
 }
 
 /**

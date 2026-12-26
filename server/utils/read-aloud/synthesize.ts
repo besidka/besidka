@@ -4,7 +4,6 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createXai } from '@ai-sdk/xai'
 import type { ReadAloudModel, ReadAloudVoice } from '#shared/types/read-aloud.d'
 import { getReadAloudKeyProviderId } from '#shared/utils/read-aloud'
-import type * as schema from '~~/server/db/schema'
 import {
   getCloudflareGatewayCredentials,
 } from '~~/server/utils/gateways/cloudflare'
@@ -20,7 +19,7 @@ import {
 } from '~~/server/utils/read-aloud/audio'
 import type { SpeechAudio } from '~~/server/utils/read-aloud/audio'
 import { speakWithOpenAi } from '~~/server/utils/read-aloud/openai-speech'
-import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import {
   isRecord,
   readString,
@@ -55,8 +54,6 @@ export type SpeechCredentials
   = | { type: 'key', apiKey: string }
     | { type: 'cloudflare', credentials: CloudflareGatewayCredentials }
 
-type KeyProvider = typeof schema.keys.$inferSelect['provider']
-
 export async function readSpeechCredentials(
   userId: number,
   model: ReadAloudModel,
@@ -67,10 +64,10 @@ export async function readSpeechCredentials(
     return credentials ? { type: 'cloudflare', credentials } : null
   }
 
-  const apiKey = await getDecryptedProviderKey(
-    userId,
-    getReadAloudKeyProviderId(model.route) as KeyProvider,
-  )
+  const apiKey = await readApiKey({
+    scope: personalKeyScope(userId),
+    provider: getReadAloudKeyProviderId(model.route),
+  })
 
   return apiKey ? { type: 'key', apiKey } : null
 }

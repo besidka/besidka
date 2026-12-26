@@ -723,6 +723,8 @@ import {
   assertProviderTransferConsent,
   requireLegalConsent,
 } from '~~/server/utils/legal/consent'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { ResolvedKey } from '~~/server/utils/keys/resolver'
 
 const chatSendBodySchema = z.object({
   model: z.string().nonempty(),
@@ -1228,16 +1230,17 @@ export default defineEventHandler(async (event) => {
     logger,
   })
 
-  let encryptedBraveApiKey: string | undefined
-  let encryptedExaApiKey: string | undefined
+  let braveKey: ResolvedKey | null = null
+  let exaKey: ResolvedKey | null = null
 
   if (candidateBraveSearch) {
-    const braveKey = await db.query.keys.findFirst({
-      where: { userId, provider: 'brave' },
-      columns: { apiKey: true },
+    braveKey = await resolveKey({
+      db,
+      scope: personalKeyScope(userId),
+      provider: 'brave',
     })
 
-    if (!braveKey?.apiKey) {
+    if (!braveKey) {
       throw createError({
         message: 'A Brave Search API key is required for this tool.',
         status: 400,
@@ -1245,17 +1248,16 @@ export default defineEventHandler(async (event) => {
         fix: 'Add one at /profile/keys → Search Providers.',
       })
     }
-
-    encryptedBraveApiKey = braveKey.apiKey
   }
 
   if (candidateExaSearch) {
-    const exaKey = await db.query.keys.findFirst({
-      where: { userId, provider: 'exa' },
-      columns: { apiKey: true },
+    exaKey = await resolveKey({
+      db,
+      scope: personalKeyScope(userId),
+      provider: 'exa',
     })
 
-    if (!exaKey?.apiKey) {
+    if (!exaKey) {
       throw createError({
         message: 'An Exa API key is required for this tool.',
         status: 400,
@@ -1263,8 +1265,6 @@ export default defineEventHandler(async (event) => {
         fix: 'Add one at /profile/keys → Search Providers.',
       })
     }
-
-    encryptedExaApiKey = exaKey.apiKey
   }
 
   const skillSelectionPlan = holdsGoogleData
@@ -1718,11 +1718,11 @@ export default defineEventHandler(async (event) => {
   const selectedExaSearch = selectedTools.includes('web_search_exa')
 
   if (!selectedBraveSearch) {
-    encryptedBraveApiKey = undefined
+    braveKey = null
   }
 
   if (!selectedExaSearch) {
-    encryptedExaApiKey = undefined
+    exaKey = null
   }
 
   if (
@@ -2463,9 +2463,9 @@ export default defineEventHandler(async (event) => {
     ? await resolveExternalSearchScreener({ db, userId, logger: aiLogger })
     : null
 
-  if (externalSearchProvider === 'brave' && encryptedBraveApiKey) {
+  if (externalSearchProvider === 'brave' && braveKey) {
     const { tools: braveTools } = await getBraveWebSearchTools(
-      await useDecryptText(encryptedBraveApiKey),
+      await braveKey.decrypt(),
       externalSearchBudget,
       aiLogger,
       externalSearchScreener,
@@ -2477,9 +2477,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  if (externalSearchProvider === 'exa' && encryptedExaApiKey) {
+  if (externalSearchProvider === 'exa' && exaKey) {
     const { tools: exaTools } = await getExaWebSearchTools(
-      await useDecryptText(encryptedExaApiKey),
+      await exaKey.decrypt(),
       exaSearchLevel,
       externalSearchBudget,
       aiLogger,

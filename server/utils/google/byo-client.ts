@@ -7,6 +7,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { resolveGoogleOAuthClient } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -129,11 +130,11 @@ function parseStoredClient(
 }
 
 /**
- * The user's own OAuth client, decrypted. The only place that decrypts
- * the stored client: it lives in one `keys` row of the
- * `google-oauth-client` kind as one encrypted JSON value holding the
- * client id and secret, and the time the user acknowledged that the project
- * is theirs (absent on a client saved before the acknowledgement existed).
+ * The user's own OAuth client, decrypted. The only caller of
+ * `resolveGoogleOAuthClient`: the client lives in one `keys` row of the
+ * `google-oauth-client` kind as one encrypted JSON value holding the client
+ * id and secret, and the time the user acknowledged that the project is
+ * theirs (absent on a client saved before the acknowledgement existed).
  * `null` when nothing is stored or the value cannot be decrypted or read.
  * The secret never leaves the server.
  */
@@ -142,20 +143,16 @@ export async function readGoogleByoClient(
   userId: number,
   logger?: LoggerLike,
 ): Promise<GoogleByoStoredClient | null> {
-  const [row] = await db
-    .select({ apiKey: schema.keys.apiKey })
-    .from(schema.keys)
-    .where(isOwnKeyRow(userId))
-    .limit(1)
+  const stored = await resolveGoogleOAuthClient({ db, userId })
 
-  if (!row) {
+  if (!stored) {
     return null
   }
 
   let plain: string
 
   try {
-    plain = await useDecryptText(row.apiKey)
+    plain = await stored.decrypt()
   } catch (exception) {
     logUnreadable(logger, exception)
 

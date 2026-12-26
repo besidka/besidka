@@ -345,7 +345,13 @@ function createDb() {
           })),
         },
         keys: {
-          findFirst: vi.fn(async () => ({ apiKey: 'encrypted-key' })),
+          findFirst: vi.fn(async (query: {
+            where: { provider: string }
+          }) => {
+            return query.where.provider === 'typesafe'
+              ? undefined
+              : { apiKey: 'encrypted-key' }
+          }),
         },
         messages: {
           findFirst: vi.fn(async () => undefined),

@@ -52,6 +52,7 @@ import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -134,14 +135,11 @@ async function openSearchClient(
   }
 
   const [key, screenResults] = await Promise.all([
-    db.query.keys.findFirst({
-      where: { userId, provider },
-      columns: { apiKey: true },
-    }),
+    resolveKey({ db, scope: personalKeyScope(userId), provider }),
     resolveExternalSearchScreener({ db, userId, logger }),
   ])
 
-  if (!key?.apiKey) {
+  if (!key) {
     const label = SEARCH_KEY_LABELS[provider]
 
     throw createError({
@@ -156,7 +154,7 @@ async function openSearchClient(
 
   return createResearchSearchClient({
     provider,
-    apiKey: await useDecryptText(key.apiKey),
+    apiKey: await key.decrypt(),
     searchLevel: budget.searchLevel ?? DEFAULT_EXA_SEARCH_LEVEL,
     rates: resolveExternalSearchRates(config),
     nativeSearchUsd: resolveNativeSearchPrice(config, job.selection).usd,

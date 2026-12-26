@@ -18,7 +18,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
 import {
   VoiceChatProviderError,
@@ -272,7 +272,10 @@ export async function hangUpVoiceCall(
   }
 
   try {
-    const apiKey = await getDecryptedProviderKey(call.userId, call.provider)
+    const apiKey = await readApiKey({
+      scope: personalKeyScope(call.userId),
+      provider: call.provider,
+    })
 
     if (!apiKey) {
       return

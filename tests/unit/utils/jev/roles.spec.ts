@@ -13,10 +13,6 @@ const mocks = vi.hoisted(() => ({
   decrypt: vi.fn(),
 }))
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 function createDb(input: {
   key?: { apiKey: string } | Error
   typesafeRoles?: Record<string, boolean> | null
@@ -60,6 +56,7 @@ function createLogger() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
   mocks.decrypt.mockReset().mockImplementation(async (value: string) => {
     return value.replace(/^encrypted:/, '')
   })

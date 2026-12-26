@@ -13,6 +13,7 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const GENERATION_INFO_RETRY_DELAY_MS = 2000
 const GENERATION_INFO_MAX_ATTEMPTS = 8
@@ -42,17 +43,12 @@ export async function useVercelGateway(
   logger?: { set: (fields: Record<string, unknown>) => void },
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: keyProviderIdForGateway('vercel'),
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: keyProviderIdForGateway('vercel'),
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'Vercel AI Gateway API key not found',
       status: 401,
@@ -62,7 +58,7 @@ export async function useVercelGateway(
   }
 
   const client = createGateway({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
   })
   const catalogModel = await findGatewayCatalogModel(
     () => getCachedGatewayCatalog('vercel', { logger }),

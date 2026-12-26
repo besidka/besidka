@@ -47,6 +47,7 @@ import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-s
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const VOICE_INPUT_RATE_LIMIT = { window: 60, max: 40 }
 
@@ -312,13 +313,10 @@ export default defineEventHandler(async (
   }
 
   const settings = await readVoiceInputSettings(db, userId)
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: { provider: true },
+  const keyProviders = await listKeyProviders({
+    db,
+    scope: personalKeyScope(userId),
   })
-  const keyProviders = new Set(savedKeys.map((key) => {
-    return key.provider as string
-  }))
   const entry = resolveVoiceInputModel(
     providers,
     settings.model,

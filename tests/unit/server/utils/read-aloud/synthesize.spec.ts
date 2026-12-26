@@ -12,8 +12,9 @@ const mocks = vi.hoisted(() => ({
   speakWithOpenAi: vi.fn(),
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: mocks.getKey,
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: mocks.getKey,
 }))
 vi.mock('~~/server/utils/gateways/cloudflare', () => ({
   getCloudflareGatewayCredentials: mocks.getCloudflare,
@@ -77,7 +78,10 @@ describe('readSpeechCredentials', () => {
 
     expect(await readSpeechCredentials(7, findModel('vercel')))
       .toEqual({ type: 'key', apiKey: 'user-key' })
-    expect(mocks.getKey).toHaveBeenCalledWith(7, 'vercel-gateway')
+    expect(mocks.getKey).toHaveBeenCalledWith({
+      scope: { userId: 7, space: { type: 'personal' } },
+      provider: 'vercel-gateway',
+    })
   })
 
   it('has nothing without a key', async () => {

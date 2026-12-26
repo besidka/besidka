@@ -42,6 +42,7 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { unwrapRetryError } from '~~/server/utils/chats/provider-error-summary'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { JevRerankModelResolver } from '~~/server/utils/jev/rerank'
+import { isGeminiKeyPaidTier, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -66,12 +67,10 @@ export async function readGeminiPaidTierConfirmed(
   logger?: LoggerLike,
 ): Promise<boolean> {
   try {
-    const row = await db.query.keys.findFirst({
-      where: { userId, provider: 'google' },
-      columns: { paidTierConfirmedAt: true },
+    return await isGeminiKeyPaidTier({
+      db,
+      scope: personalKeyScope(userId),
     })
-
-    return !!row?.paidTierConfirmedAt
   } catch (exception) {
     logger?.set({
       attributes: {

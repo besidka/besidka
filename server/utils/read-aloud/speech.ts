@@ -34,6 +34,7 @@ import {
   readProviderReason,
   unwrapGatewayError,
 } from '~~/server/utils/voice-input/provider-errors'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -70,15 +71,15 @@ async function readSpeechModel(
   userId: number,
 ): Promise<{ settings: ReadAloudSettings, model: ReadAloudModel | null }> {
   const settings = await readReadAloudSettings(db, userId)
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: { provider: true },
+  const keyProviders = await listKeyProviders({
+    db,
+    scope: personalKeyScope(userId),
   })
 
   return {
     settings,
     model: resolveReadAloudModel(settings.model, (keyProviderId) => {
-      return savedKeys.some(key => key.provider === keyProviderId)
+      return keyProviders.has(keyProviderId)
     }),
   }
 }

@@ -44,8 +44,9 @@ vi.mock('~~/server/utils/research/adapters', () => ({
   getResearchAdapter: () => ({ cancel: mocks.cancelHosted }),
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: async () => 'provider-key',
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: async () => 'provider-key',
 }))
 
 const {

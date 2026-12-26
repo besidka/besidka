@@ -9,7 +9,6 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import type {
   CustomResearchSelection,
 } from '~~/server/utils/research/custom/types.d'
-import type * as schema from '~~/server/db/schema'
 import { createError } from 'evlog'
 import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
 import { getModel } from '#shared/utils/model'
@@ -43,6 +42,8 @@ import {
 } from '~~/server/utils/gateways/catalog'
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import {
   assertModelTransferConsent,
   readLegalConsent,
@@ -56,8 +57,6 @@ import {
 } from '~~/server/utils/research/custom/estimate'
 
 type DbClient = ReturnType<typeof useDb>
-
-type KeyProviderId = typeof schema.keys.$inferSelect['provider']
 
 export interface CustomResearchSetupInput {
   db: DbClient
@@ -163,19 +162,6 @@ async function resolveModel(
   }
 }
 
-async function readSavedKeyProviders(
-  db: DbClient,
-  userId: number,
-  providerIds: KeyProviderId[],
-): Promise<Set<string>> {
-  const saved = await db.query.keys.findMany({
-    where: { userId, provider: { in: providerIds } },
-    columns: { provider: true },
-  })
-
-  return new Set(saved.map(key => key.provider))
-}
-
 function hasNativeSearch(selection: CustomResearchSelection): boolean {
   const { model } = getModel(selection.modelId)
 
@@ -221,10 +207,14 @@ export async function resolveCustomResearchSetup(
 
   assertModelTransferConsent(await readLegalConsent(userId, db), selection)
 
-  const savedProviders = await readSavedKeyProviders(db, userId, [
-    keyProviderId as KeyProviderId,
-    ...RESEARCH_KEY_SEARCH_PROVIDERS,
-  ])
+  const savedProviders = await listKeyProviders({
+    db,
+    scope: personalKeyScope(userId),
+    providers: [
+      keyProviderId as UsableKeyProviderId,
+      ...RESEARCH_KEY_SEARCH_PROVIDERS,
+    ],
+  })
 
   if (!isMock && !savedProviders.has(keyProviderId)) {
     const label = selection.gatewayId

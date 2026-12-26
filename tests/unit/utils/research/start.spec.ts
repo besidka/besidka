@@ -64,7 +64,7 @@ const mocks = vi.hoisted(() => ({
     timeEstimate: '5–15 min',
     maxToolCalls: 30,
   })),
-  getDecryptedProviderKey: vi.fn(async () => 'decrypted-api-key'),
+  readApiKey: vi.fn(async () => 'decrypted-api-key'),
   buildResearchAssistModelInstance: vi.fn(async () => ({}) as any),
   rewriteResearchBrief: vi.fn(async () => 'rewritten brief'),
   getResearchAdapter: vi.fn(() => ({
@@ -89,8 +89,9 @@ vi.mock('#shared/utils/research', () => ({
   getModelResearch: mocks.getModelResearch,
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: mocks.getDecryptedProviderKey,
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: mocks.readApiKey,
 }))
 
 vi.mock('~~/server/utils/research/assist-model', () => ({
@@ -220,7 +221,7 @@ describe('startResearchJobForChat', () => {
       timeEstimate: '5–15 min',
       maxToolCalls: 30,
     } as any)
-    mocks.getDecryptedProviderKey.mockResolvedValue('decrypted-api-key')
+    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
     mocks.buildResearchAssistModelInstance.mockResolvedValue({} as any)
     mocks.rewriteResearchBrief.mockResolvedValue('rewritten brief')
     mocks.getResearchAdapter.mockReturnValue({
@@ -620,7 +621,7 @@ describe('resolveResearchStartContext', () => {
       timeEstimate: '5–15 min',
       maxToolCalls: 30,
     } as any)
-    mocks.getDecryptedProviderKey.mockResolvedValue('decrypted-api-key')
+    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
   })
 
   it('rejects with 400 when the model is not found', async () => {
@@ -667,11 +668,11 @@ describe('resolveResearchStartContext', () => {
       status: 400,
       message: 'This model is no longer available.',
     })
-    expect(mocks.getDecryptedProviderKey).not.toHaveBeenCalled()
+    expect(mocks.readApiKey).not.toHaveBeenCalled()
   })
 
   it('rejects with 401 when no API key is saved for the provider', async () => {
-    mocks.getDecryptedProviderKey.mockResolvedValue(null)
+    mocks.readApiKey.mockResolvedValue(null)
 
     const { resolveResearchStartContext } = await importStart()
 

@@ -40,10 +40,6 @@ vi.mock('ai', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 function apiError(statusCode: number | undefined) {
   return new APICallError({
     message: 'failed',
@@ -68,6 +64,7 @@ const WEB_SEARCH_QUESTIONS = {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
   mocks.useRealDecide = false
   mocks.decide.mockReset()
   mocks.decrypt.mockReset()

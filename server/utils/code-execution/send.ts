@@ -25,6 +25,7 @@ import { resolveSendFeatures } from '~~/server/utils/features/send-features'
 import { sanitizeContainerFileName } from '~~/server/utils/code-execution/file-types'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import { uploadInputFiles } from '~~/server/utils/code-execution/input-files'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 export const GEMINI_2_5_MODEL_PREFIX = 'gemini-2.5'
 
@@ -453,19 +454,19 @@ export async function startCodeExecutionSession(input: {
   logger: LoggerLike
   fetcher?: typeof fetch
 }): Promise<CodeExecutionSession> {
-  const key = await useDb().query.keys.findFirst({
-    where: { userId: input.userId, provider: input.provider },
-    columns: { apiKey: true },
+  const key = await resolveKey({
+    scope: personalKeyScope(input.userId),
+    provider: input.provider,
   })
 
-  if (!key?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'An API key is required for this provider.',
       status: 401,
     })
   }
 
-  const apiKey = await useDecryptText(key.apiKey)
+  const apiKey = await key.decrypt()
   const tracker = createProviderResourceTracker({
     provider: input.provider,
     apiKey,

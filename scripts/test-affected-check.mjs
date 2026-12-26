@@ -1786,6 +1786,8 @@ export function getAffectedTests(changedFiles) {
   const keysApiTests = [
     'tests/unit/server/utils/keys-rate-limit.spec.ts',
     'tests/unit/server/utils/keys/check.spec.ts',
+    'tests/unit/server/utils/keys/resolver.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
     'tests/integration/api/profile-keys-check.spec.ts',
     'tests/unit/server/utils/google/token-boundary.spec.ts',
     'tests/integration/api/profile-keys-qwen.spec.ts',
@@ -4125,6 +4127,32 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/composables\/user-keys\.ts$/,
       tests: [...userKeysTests, ...keysApiTests],
+    },
+    {
+      pattern: /^server\/utils\/keys\/resolver\.ts$/,
+      tests: [
+        ...keysApiTests,
+        ...providerReasoningWiringTests,
+        ...gatewayChatTests,
+        ...externalSearchTests,
+        ...jevFoundationTests,
+        ...deepResearchTests,
+        ...researchCustomTests,
+        ...codeExecutionServerTests,
+        ...skillsScriptsTests,
+        ...voiceInputServerTests,
+        ...voiceChatServerTests,
+        ...readAloudServerTests,
+        ...memoryModelTests,
+        ...memoryExtractionTests,
+        ...artifactsBridgeServerTests,
+        ...googleByoClientTests,
+        ...googleDataGuardTests,
+      ],
+    },
+    {
+      pattern: /^(server|shared|workers|packages)\/.*\.ts$/,
+      tests: ['tests/unit/server/utils/keys/boundary.spec.ts'],
     },
     {
       pattern:

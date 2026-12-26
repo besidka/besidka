@@ -5,6 +5,7 @@ import { recordKeyCheckFailedActivation } from '~~/server/utils/analytics/activa
 import { checkProviderKey, isKeyCheckSupported } from '~~/server/utils/keys/check'
 import type { KeyCheckResult } from '~~/server/utils/keys/check'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const RATE_LIMIT_RULE = { window: 60, max: 10 }
 const RATE_LIMIT_KEY_PREFIX = 'keys-rate-limit:check:post'
@@ -43,9 +44,9 @@ export default defineEventHandler(async (event) => {
   )
 
   const userId = parseInt(session.user.id)
-  const savedKey = await useDb().query.keys.findFirst({
-    where: { userId, provider },
-    columns: { apiKey: true },
+  const savedKey = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider,
   })
 
   if (!savedKey) {
@@ -59,7 +60,7 @@ export default defineEventHandler(async (event) => {
 
   const result = await checkProviderKey(
     provider,
-    await useDecryptText(savedKey.apiKey),
+    await savedKey.decrypt(),
   )
 
   logger.set({

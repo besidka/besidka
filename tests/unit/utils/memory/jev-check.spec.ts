@@ -26,10 +26,6 @@ vi.mock('ai', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 const ART9_QUESTIONS = [
   'health',
   'religion-or-belief',
@@ -122,6 +118,7 @@ function createChecker(logger?: { set: (value: any) => void }) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
   mocks.decide.mockReset()
   mocks.decrypt.mockReset().mockImplementation(async (value: string) => {
     return value.replace(/^encrypted:/, '')

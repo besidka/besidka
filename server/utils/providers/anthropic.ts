@@ -10,6 +10,7 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 export const ANTHROPIC_AUTOMATIC_CACHE_CONTROL = {
   type: 'ephemeral',
@@ -76,17 +77,12 @@ export async function useAnthropic(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'anthropic',
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'anthropic',
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'Anthropic API key not found. Please set it up in the settings.',
       status: 401,
@@ -94,7 +90,7 @@ export async function useAnthropic(
   }
 
   const anthropic = createAnthropic({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
   })
   const { model: modelData } = getModel(model)
 

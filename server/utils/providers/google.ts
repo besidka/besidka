@@ -9,6 +9,7 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const GEMINI_2_5_MODEL_PREFIX = 'gemini-2.5'
 
@@ -18,17 +19,12 @@ export async function useGoogle(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'google',
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'google',
   })
 
-  if (!data) {
+  if (!key) {
     throw createError({
       message: 'Google key not found. Please set it up in the settings.',
       status: 401,
@@ -36,7 +32,7 @@ export async function useGoogle(
   }
 
   const google = createGoogleGenerativeAI({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
   })
   const { model: modelData } = getModel(model)
 

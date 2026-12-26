@@ -76,8 +76,9 @@ vi.mock('~~/server/utils/voice-input/settings', () => ({
   readVoiceInputSettings: async () => ({ language: mocks.language }),
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: async () => mocks.apiKey,
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: async () => mocks.apiKey,
 }))
 
 vi.mock('~~/server/utils/google/data-guard', () => ({
