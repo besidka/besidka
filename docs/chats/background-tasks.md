@@ -134,7 +134,7 @@ argument or key. The Worker keeps what `docs/research-orchestrator.md` lists.
 The owner decides when. The Privacy Policy and the Terms do not mention this
 feature yet, because no user has it. They must first say that a task can go on
 and spend after the page is closed, what the limit does and what a push says.
-The Art. 30 record (row 10f) and the DPIA (3.22, risks 133 to 135) describe it
+The Art. 30 record (row 10f) and the DPIA (3.22, risks 134 to 136) describe it
 already.
 
 ## Tests

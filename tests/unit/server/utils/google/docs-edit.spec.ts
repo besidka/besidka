@@ -242,6 +242,133 @@ describe('editGoogleDoc', () => {
       .toBe(false)
   })
 
+  it('does not report success when Google saved no suggestion', async () => {
+    const google = createGoogle({
+      documents: [documentWith(['Hello world'], 'rev-1')],
+      batchAnswers: [{
+        status: 200,
+        body: { commentUpdateState: 'ALL_FAILED_UNKNOWN_REASON' },
+      }],
+    })
+
+    const result = await editGoogleDoc({
+      ...baseInput(google.fetchImpl),
+      changes: [{ type: 'delete', find: 'world' }],
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'failed',
+      step: 'write',
+    })
+    expect(result).not.toHaveProperty('httpStatus')
+  })
+
+  describe('in a Doc other people can open', () => {
+    it.each([
+      ['shared by the user', { shared: true }],
+      ['owned by someone else', { ownedByMe: false, shared: true }],
+      ['on a shared drive', {
+        ownedByMe: undefined,
+        shared: undefined,
+        driveId: '0Drive',
+      }],
+    ])('suggests with the revision guard in a Doc %s', async (_label, metadata) => {
+      const google = createGoogle({
+        metadata: { ...OWN_DOC, ...metadata },
+        documents: [documentWith(['Hello world'], 'rev-1')],
+      })
+
+      const result = await editGoogleDoc({
+        ...baseInput(google.fetchImpl),
+        access: 'shared',
+        changes: [{ type: 'delete', find: 'world' }],
+      })
+
+      expect(result).toMatchObject({ status: 'ok', suggestions: 1 })
+      expect(JSON.parse(google.calls.at(-1)?.body ?? '{}').writeControl)
+        .toEqual({ requiredRevisionId: 'rev-1', writeMode: 'SUGGEST' })
+    })
+
+    it('suggests as a commenter, who gets no revision id', async () => {
+      const google = createGoogle({
+        metadata: {
+          ...OWN_DOC,
+          ownedByMe: false,
+          shared: true,
+          capabilities: { canEdit: false, canComment: true },
+        },
+        documents: [{
+          ...documentWith(['Hello world'], ''),
+          revisionId: undefined,
+        }],
+      })
+
+      const result = await editGoogleDoc({
+        ...baseInput(google.fetchImpl),
+        access: 'shared',
+        changes: [{ type: 'delete', find: 'world' }],
+      })
+
+      expect(result).toMatchObject({ status: 'ok' })
+      expect(JSON.parse(google.calls.at(-1)?.body ?? '{}').writeControl)
+        .toEqual({ writeMode: 'SUGGEST' })
+    })
+
+    it('stops when an editor gets no revision id', async () => {
+      const google = createGoogle({
+        metadata: { ...OWN_DOC, shared: true },
+        documents: [{
+          ...documentWith(['Hello world'], ''),
+          revisionId: undefined,
+        }],
+      })
+
+      const result = await editGoogleDoc({
+        ...baseInput(google.fetchImpl),
+        access: 'shared',
+        changes: [{ type: 'delete', find: 'world' }],
+      })
+
+      expect(result).toMatchObject({ status: 'failed', code: 'unreadable' })
+    })
+
+    it.each([
+      ['the user can only view', { capabilities: { canEdit: false, canComment: false } }, 'no_suggest_access'],
+      ['has no stated access', { capabilities: undefined }, 'no_suggest_access'],
+      ['is in the trash', { trashed: true }, 'not_found'],
+      ['is not a Google Doc', { mimeType: 'text/plain' }, 'not_google_doc'],
+    ])('refuses a file that %s', async (_label, metadata, code) => {
+      const google = createGoogle({
+        metadata: { ...OWN_DOC, shared: true, ...metadata },
+      })
+
+      const result = await editGoogleDoc({
+        ...baseInput(google.fetchImpl),
+        access: 'shared',
+        changes: [{ type: 'delete', find: 'x' }],
+      })
+
+      expect(result).toMatchObject({ status: 'failed', code })
+      expect(google.calls).toHaveLength(1)
+    })
+
+    it('never replaces the content of a shared Doc', async () => {
+      const google = createGoogle({ metadata: { ...OWN_DOC, shared: true } })
+
+      const result = await replaceGoogleDocContent({
+        ...baseInput(google.fetchImpl),
+        content: 'New',
+      })
+
+      expect(result).toMatchObject({
+        status: 'failed',
+        code: 'not_own_unshared',
+      })
+      expect(google.calls).toHaveLength(1)
+    })
+  })
+
   it('reads and plans again once when the revision moved', async () => {
     const google = createGoogle({
       documents: [

@@ -417,6 +417,25 @@ export const LEGAL_NOTICES = [
       + '& consent. See the Privacy Policy.',
     ],
   },
+  {
+    id: '2026-12-google-shared-doc-suggestions',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-26T14:00:00Z',
+    sendFrom: '2026-12-26T14:00:00Z',
+    effectiveAt: '2027-02-02',
+    alreadyAvailable: true,
+    summary: [
+      'Shared Google Docs. The assistant can now suggest changes in a Google '
+      + 'Doc you picked that is shared or belongs to someone else, if Google '
+      + 'lets you comment on it or edit it. It never changes the text '
+      + 'directly and never replaces the document.',
+      'Everyone who can comment on or edit the document can see the '
+      + 'suggestions with your name, and Google may email its owner. The '
+      + 'owner or an editor accepts or rejects them.',
+      'Besidka asks you every time, also with your own Google client. The '
+      + 'texts of a change stay in your chat. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {

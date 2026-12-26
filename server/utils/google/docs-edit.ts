@@ -6,6 +6,7 @@ import type { GoogleDocsEditFailureCode } from '~~/server/utils/google/docs-edit
 import {
   beforeEditWrite,
   checkEditTarget,
+  checkSuggestTarget,
   classifyEditFailure,
   googleEditFetchOptions,
   readEditAccessToken,
@@ -28,6 +29,7 @@ const GOOGLE_DOC_MIME_TYPE = 'application/vnd.google-apps.document'
 
 export const GOOGLE_DOCS_DOCUMENT_MAX_BYTES = 2 * 1024 * 1024
 
+const SUGGESTIONS_NOT_SAVED_STATE = 'ALL_FAILED_UNKNOWN_REASON'
 const REVISION_MISMATCH_TEXT = 'does not match the latest revision'
 
 /**
@@ -97,13 +99,14 @@ function failed(
 
 interface DocsDocument {
   document: Record<string, unknown>
-  revisionId: string
+  revisionId: string | null
 }
 
 async function readDocsDocument(
   input: GoogleEditCallInput,
   target: GoogleEditTarget,
   accessToken: string,
+  needsRevision: boolean,
 ): Promise<
   | { ok: true, value: DocsDocument }
   | { ok: false, failure: DocsAnswerFailure }
@@ -138,11 +141,13 @@ async function readDocsDocument(
 
   const revisionId = response.body.revisionId
 
-  if (typeof revisionId !== 'string' || !revisionId) {
-    return { ok: false, failure: { code: 'unreadable' } }
+  if (typeof revisionId === 'string' && revisionId) {
+    return { ok: true, value: { document: response.body, revisionId } }
   }
 
-  return { ok: true, value: { document: response.body, revisionId } }
+  return needsRevision
+    ? { ok: false, failure: { code: 'unreadable' } }
+    : { ok: true, value: { document: response.body, revisionId: null } }
 }
 
 function isRevisionMismatch(
@@ -167,11 +172,14 @@ async function sendBatchUpdate(
   target: GoogleEditTarget,
   accessToken: string,
   requests: DocsBatchRequest[],
-  revisionId: string,
+  revisionId: string | null,
 ): Promise<'ok' | 'revision_moved' | GoogleAnswerFailure> {
   const body = JSON.stringify({
     requests,
-    writeControl: { requiredRevisionId: revisionId, writeMode: 'SUGGEST' },
+    writeControl: {
+      ...(revisionId === null ? {} : { requiredRevisionId: revisionId }),
+      writeMode: 'SUGGEST',
+    },
   })
   const response = await googleFetchJson(
     `${DOCS_DOCUMENTS_URL}/${target.driveFileId}:batchUpdate`,
@@ -187,7 +195,9 @@ async function sendBatchUpdate(
   )
 
   if (response.ok) {
-    return 'ok'
+    return response.body?.commentUpdateState === SUGGESTIONS_NOT_SAVED_STATE
+      ? { code: 'failed' }
+      : 'ok'
   }
 
   if (isRevisionMismatch(response.status, response.body)) {
@@ -195,6 +205,33 @@ async function sendBatchUpdate(
   }
 
   return classifyEditFailure(response.status, response.body, input.token)
+}
+
+export type GoogleDocsSuggestAccess = 'own' | 'shared'
+
+async function checkDocAccess(
+  input: GoogleEditCallInput,
+  target: GoogleEditTarget,
+  accessToken: string,
+  access: GoogleDocsSuggestAccess = 'own',
+): ReturnType<typeof checkSuggestTarget> {
+  if (access === 'shared') {
+    return await checkSuggestTarget(
+      input,
+      target,
+      accessToken,
+      GOOGLE_DOC_MIME_TYPE,
+    )
+  }
+
+  const refusal = await checkEditTarget(
+    input,
+    target,
+    accessToken,
+    GOOGLE_DOC_MIME_TYPE,
+  )
+
+  return refusal === null ? { ok: true, canEdit: true } : { ok: false, refusal }
 }
 
 /**
@@ -205,9 +242,19 @@ async function sendBatchUpdate(
  * is sent with the read's `requiredRevisionId`. When someone changed the
  * document in between, it is read and planned once more; a second move
  * refuses with `changed`. The batch is atomic: a refusal changes nothing.
+ * Google can answer 200 and still say that it saved no suggestion; then it
+ * may have changed the text, so the result is an unconfirmed write.
+ *
+ * `access` decides which Docs pass the Drive check. `own` takes only a Doc
+ * the user owns and has not shared. `shared` takes any Doc the user may edit
+ * or comment on. Google gives a commenter no revision id, so that one write
+ * goes without the revision guard, right after the read.
  */
 export async function editGoogleDoc(
-  input: GoogleEditCallInput & { changes: readonly GoogleDocsChange[] },
+  input: GoogleEditCallInput & {
+    changes: readonly GoogleDocsChange[]
+    access?: GoogleDocsSuggestAccess
+  },
 ): Promise<GoogleDocsEditResult> {
   const target = await readPickedEditTarget(
     input.db,
@@ -225,22 +272,26 @@ export async function editGoogleDoc(
     return failed('token', token.code)
   }
 
-  const refusal = await beforeEditWrite(input, () => {
-    return checkEditTarget(
-      input,
-      target,
-      token.accessToken,
-      GOOGLE_DOC_MIME_TYPE,
-    )
+  const check = await beforeEditWrite(input, () => {
+    return checkDocAccess(input, target, token.accessToken, input.access)
   })
 
-  if (refusal) {
-    return failed('drive_check', refusal)
+  if ('code' in check) {
+    return failed('drive_check', check)
+  }
+
+  if (!check.ok) {
+    return failed('drive_check', check.refusal)
   }
 
   for (const attempt of [0, 1]) {
     const read = await beforeEditWrite(input, () => {
-      return readDocsDocument(input, target, token.accessToken)
+      return readDocsDocument(
+        input,
+        target,
+        token.accessToken,
+        check.canEdit,
+      )
     })
 
     if ('code' in read) {

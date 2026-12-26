@@ -442,6 +442,8 @@ const GOOGLE_DRIVE_EDIT_INFO_TEXT = 'Besidka can open only the Google Drive '
   + 'Google file only when you pick a Google Doc or Google Sheet that you own '
   + 'and have not shared, and only after you approve the change, unless you '
   + 'set the tool to Always allow, which only your own Google client offers. '
+  + 'In a Google Doc that is shared or belongs to someone else it can only '
+  + 'add suggestions, and it asks you every time. '
   + 'Saving a Besidka file to Google Drive creates a new Drive file after you '
   + 'approve it. The copies are deleted when Google access ends.'
 
@@ -585,6 +587,10 @@ function isToolAlwaysAllowable(tool: GoogleToolCatalogEntry): boolean {
 }
 
 function getUnavailableHint(tool: GoogleToolCatalogEntry): string {
+  if (tool.asksOnEveryClient) {
+    return getGoogleToolAlwaysAllowHint('othersSeeIt')
+  }
+
   return tool.ownClientScopes?.length
     && permissions.ownDriveClient.value === 'usable'
     ? getGoogleToolAlwaysAllowHint('ownClientNeedsWrite')
@@ -670,20 +676,25 @@ async function onSetGroup(
   await permissions.save({ service: entry.value.service, kind }, mode)
 }
 
+const hasAppReviewTool = computed<boolean>(() => {
+  return toolGroups.value.some((group) => {
+    return group.tools.some((tool) => {
+      return !tool.asksOnEveryClient && !isToolAlwaysAllowable(tool)
+    })
+  })
+})
+
 const toolsIntro = computed<string>(() => {
   const listedTools = toolGroups.value.flatMap(group => group.tools)
   const canAlwaysAllow = listedTools.some((tool) => {
     return isToolAlwaysAllowable(tool)
-  })
-  const hasAppReviewTool = listedTools.some((tool) => {
-    return !isToolAlwaysAllowable(tool)
   })
   const intro = canAlwaysAllow
     ? 'Besidka asks before a Google tool runs, unless you set it to Always '
     + 'allow.'
     : 'Besidka asks before a Google tool runs.'
 
-  return hasAppReviewTool
+  return hasAppReviewTool.value
     ? `${intro} Tools that use Besidka's own Google app always ask: a read can `
     + 'be allowed for one chat from its approval, and saving or changing a '
     + 'file asks every time.'
@@ -691,11 +702,7 @@ const toolsIntro = computed<string>(() => {
 })
 
 const isAlwaysAllowNoteShown = computed<boolean>(() => {
-  const hasAppReviewTool = toolGroups.value.some((group) => {
-    return group.tools.some(tool => !isToolAlwaysAllowable(tool))
-  })
-
-  return hasAppReviewTool && isOwnClientAvailable.value
+  return hasAppReviewTool.value && isOwnClientAvailable.value
 })
 
 const ownDriveClientLine = computed<string | null>(() => {

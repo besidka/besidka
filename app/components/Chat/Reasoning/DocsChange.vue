@@ -36,7 +36,23 @@
           </li>
         </ol>
       </div>
+      <div
+        v-if="view.isShared"
+        class="mt-1 px-1 pb-1"
+        data-testid="reasoning-approval-step-docs-change-shared"
+      >
+        <p class="font-medium text-warning">
+          Other people will see these suggestions
+        </p>
+        <p class="mt-0.5 text-base-content/60">
+          This Doc is shared or belongs to someone else. Everyone who can
+          comment on it or edit it sees them at once, with your name, and
+          Google may email the owner. Nothing is overwritten: the owner or
+          an editor accepts or rejects each one.
+        </p>
+      </div>
       <p
+        v-else
         class="mt-1 px-1 pb-1 text-base-content/60"
         data-testid="reasoning-approval-step-docs-change-note"
       >
