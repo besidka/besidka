@@ -231,6 +231,18 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
       expect(wrapper.emitted('read')).toEqual([[scannedPdf]])
     })
 
+    it('puts the offer right under the message, above the other fields',
+      async () => {
+        const wrapper = await mountSheet({ item: scannedPdf })
+        const reading = byTestId(wrapper, 'knowledge-reading').element
+        const message = byTestId(
+          wrapper,
+          'knowledge-item-sheet-extract-message',
+        ).element
+
+        expect(message.nextElementSibling).toBe(reading)
+      })
+
     it('does not offer it for a PDF with its own text', async () => {
       const wrapper = await mountSheet({
         item: { ...scannedPdf, extractStatus: 'ready' },

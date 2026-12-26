@@ -87,6 +87,20 @@
                 </p>
               </div>
             </div>
+            <ProjectsKnowledgeReading
+              v-if="isReadingVisible"
+              ref="reading"
+              :item="item"
+              :model="readingModel"
+              :run="readingRun"
+              :disabled="isSaving"
+              :get-item-text="getItemText"
+              @start="emit('read', item)"
+              @stop="emit('stop-reading')"
+              @resume="emit('resume-reading')"
+              @save="emit('save-reading')"
+              @discard="emit('discard-reading')"
+            />
             <div class="grid gap-1">
               <label
                 class="text-sm font-semibold"
@@ -177,20 +191,6 @@
                 does to send this file as a PDF, with its images.
               </p>
             </section>
-            <ProjectsKnowledgeReading
-              v-if="isReadingVisible"
-              ref="reading"
-              :item="item"
-              :model="readingModel"
-              :run="readingRun"
-              :disabled="isSaving"
-              :get-item-text="getItemText"
-              @start="emit('read', item)"
-              @stop="emit('stop-reading')"
-              @resume="emit('resume-reading')"
-              @save="emit('save-reading')"
-              @discard="emit('discard-reading')"
-            />
             <div
               v-if="saveError"
               role="alert"
