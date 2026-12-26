@@ -12,6 +12,7 @@ import {
   buildRequestPrompt,
 } from '~~/server/utils/research/custom/prompts'
 import {
+  asksForRussian,
   hasOnlyUkrainianLetters,
   isRussianText,
   isUkrainianRequest,
@@ -30,6 +31,7 @@ const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
 
 const RUSSIAN_NAME_PATTERN = /^(russian|русский|російська)/iu
+const UKRAINIAN_NAME_PATTERN = /^(ukrainian|украинский|українська)/iu
 
 interface PlanAnswer {
   plan: ResearchPlan
@@ -65,13 +67,19 @@ function resolvePlanLanguage(
 
 /**
  * A short Ukrainian question above a text in another language, such as "Чи це
- * правда?", sometimes gets a plan in Russian.
+ * правда?", sometimes gets a plan in Russian. A plan that names any other
+ * language is what the user asked for.
  */
-function isMistakenlyRussian({ ownWords, plan }: PlanAnswer): boolean {
-  const isRussian = RUSSIAN_NAME_PATTERN.test(plan.language ?? '')
-    || isRussianText(JSON.stringify([plan.title, plan.parts]))
+function isMistakenlyRussian(
+  { ownWords, plan }: PlanAnswer,
+  brief: string,
+): boolean {
+  const language = plan.language ?? 'Ukrainian'
+  const isRussian = RUSSIAN_NAME_PATTERN.test(language)
+    || (UKRAINIAN_NAME_PATTERN.test(language)
+      && isRussianText(JSON.stringify([plan.title, plan.parts])))
 
-  return isRussian && isUkrainianRequest(ownWords)
+  return isRussian && isUkrainianRequest(ownWords) && !asksForRussian(brief)
 }
 
 function parsePlanAnswer(text: string, maxParts: number): PlanAnswer | null {
@@ -227,7 +235,7 @@ export async function planResearch(
   let plan = answer?.plan
     ?? createFallbackResearchPlan(subject ?? brief, maxParts)
 
-  if (answer && isMistakenlyRussian(answer)) {
+  if (answer && isMistakenlyRussian(answer, brief)) {
     plan = await correctPlanLanguage(input, subject, plan)
   }
 

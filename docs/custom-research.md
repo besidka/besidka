@@ -108,10 +108,13 @@ asks for `advance` between rounds and for the named steps in a round.
   and Claude Haiku 5.5 sometimes took it for Russian. The prompt alone did not
   stop that, so the server checks `ownWords` (`isUkrainianRequest`): Ukrainian
   letters or words that Russian does not have, no letter that only Russian has,
-  and no mention of Russian, because the user can ask for a report in it. When
-  the plan names Russian or is written in it all the same, the server asks once
-  more and names Ukrainian. The clarifying questions do the same. No other case
-  costs a second request.
+  and no mention of another language, because the user can ask for a report in it.
+  An ask for Russian counts anywhere in the brief. When the plan names Russian all
+  the same, or names Ukrainian or nothing and is written in Russian, the server
+  asks once more and names Ukrainian. A plan that names any other language is
+  believed: Bulgarian and Belarusian share letters with Russian. The clarifying
+  questions are asked for again in the same way. A Ukrainian question about Russia
+  itself is never corrected.
 - **One sentence carries the chat into the run** (BES-741). "How much do they
   cost" after a talk about batteries once gave a report on heat pumps.
   `buildResearchChatContext` takes the text of up to 8 of the last messages,

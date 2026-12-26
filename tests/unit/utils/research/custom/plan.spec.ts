@@ -235,6 +235,20 @@ describe('planResearch', () => {
     })
 
     it.each([
+      ['Bulgarian', 'Проверка на фактите за пазара, които търсите'],
+      ['Belarusian', 'Праверка фактаў: рынак электрамабіляў'],
+      ['Serbian', 'Провера навода о тржишту'],
+      ['English', 'Overview of the насос market'],
+    ])('believes a plan in %s', async (language, title) => {
+      const { requests, result } = run(
+        JSON.stringify({ ...russian, language, title }),
+      )
+
+      expect(await result).toMatchObject({ language, title })
+      expect(requests).toHaveLength(1)
+    })
+
+    it.each([
       ['Это правда?', 'Russian'],
       ['Чи це правда? Звіт російською', 'Russian'],
     ])('leaves the plan for %j in %s', async (ownWords, language) => {

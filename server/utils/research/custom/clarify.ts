@@ -34,7 +34,7 @@ import type {
   CustomResearchSelection,
 } from '~~/server/utils/research/custom/types.d'
 import {
-  isRussianText,
+  isCyrillicButNotUkrainian,
   isUkrainianRequest,
 } from '~~/server/utils/research/custom/ukrainian'
 import {
@@ -100,7 +100,7 @@ function hasMistakenlyRussianQuestions(text: string): boolean {
 
   return answer !== null
     && isUkrainianRequest(answer.ownWords)
-    && isRussianText(JSON.stringify(answer.questions))
+    && isCyrillicButNotUkrainian(JSON.stringify(answer.questions))
 }
 
 /** No question at all is a valid answer, so a text without JSON is one too. */
