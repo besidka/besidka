@@ -12,6 +12,8 @@ The sandboxed runtime that renders the artifact is a separate Worker, see
 | File | Role |
 | --- | --- |
 | `app/components/Chat/Artifact/Card.vue` | The card in the assistant message, for owner and shared chats |
+| `app/components/Chat/Artifact/SvgPreview.vue` | The image above the row of an SVG card |
+| `app/utils/artifact-svg-image.ts` | `buildSvgImageMarkup()`: an SVG source as a file for `<img>` |
 | `app/components/Chat/Artifact/Detail.client.vue` | The side panel view: Preview and Code tabs, version select, actions, runtime errors, shared banner |
 | `app/components/Chat/Artifact/Frame.client.vue` | The runtime iframe and the host end of `@besidka/artifacts-protocol` |
 | `app/composables/artifact-host-actions.ts` | `useArtifactHostActions()`: the Frame's Copy, diagram viewer and display mode hooks (A-14) |
@@ -45,6 +47,26 @@ artifactId, version, content, toolCallId, errorText }`.
 | unavailable | "Artifact unavailable" (a ready card whose version answered 403, 404 or 410) | Not clickable |
 | deleted | "Artifact deleted" (a ready card whose artifact the owner deleted from the panel or History in this session, `markDeleted()`) | Not clickable |
 | version deleted | "This version was deleted" (a ready card whose version is gone while the artifact has others, `isVersionDeleted()`) | Not clickable |
+
+### Image preview of an SVG
+
+A `ready` card of kind `svg` shows the drawing above its row (BES-573). The
+whole card stays one button that opens the panel. The width, radius, border,
+loading effect and AI-generated badge are those of the generated image card,
+and the frame is 4:3 like in the image carousel. The frame has its size before
+the image loads, so the chat does not jump.
+
+- The SVG is a blob file in `<img>`, so its scripts do not run and it loads
+  nothing from outside. It never goes into the DOM of the page.
+- `buildSvgImageMarkup()` repairs what the panel accepts and an image file does
+  not: no `xmlns`, an open tag, HTML entities, a size without a `viewBox`. It
+  also sets `color` from the theme, so `currentColor` looks as in the panel.
+- The source comes from the stream for an artifact that was just created, and
+  otherwise from the version route of the owner or of the shared chat. The
+  request starts when the card is near the screen.
+- No preview while the SVG streams. When the version or the image does not
+  load, the card returns to its plain look. The deleted and unavailable states
+  do not change.
 
 The card is `aria-live="polite"` and marks itself active while its view is
 open on its version. Persisted cards of one artifact share the view key

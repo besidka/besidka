@@ -87,6 +87,17 @@ const documentCard = {
     status: 'spec_ready',
   },
 }
+const artifactId = 'bubbleSpacingArtifact'
+/** No `xmlns` and an open tag: HTML shows it, an image file would not. */
+const SVG_SOURCE = '<svg viewBox="0 0 4 3"><circle cx=2 cy=1 r=1></svg>'
+const svgArtifact = {
+  type: 'data-artifact',
+  data: { artifactId, version: 1, kind: 'svg', title: 'Sun' },
+}
+const pageArtifact = {
+  type: 'data-artifact',
+  data: { artifactId, version: 2, kind: 'html', title: 'Page' },
+}
 const research = {
   type: 'data-research',
   data: {
@@ -201,6 +212,13 @@ const combinations: FixtureMessage[] = [
     metadata: searched,
   },
   {
+    id: 'text-svg-artifact',
+    role: 'assistant',
+    parts: [reasoning, text(TEXT), svgArtifact, pageArtifact],
+  },
+  { id: 'svg-artifact', role: 'assistant', parts: [svgArtifact] },
+  { id: 'page-artifact', role: 'assistant', parts: [pageArtifact, text(TEXT)] },
+  {
     id: 'research',
     role: 'assistant',
     parts: [research, reasoning, text(TEXT), ...sources],
@@ -292,6 +310,14 @@ const researchJob = {
 }
 
 async function openFixture(page: Page): Promise<void> {
+  await page.route(`**/api/v1/artifacts/${artifactId}/versions/1`, (route) => {
+    return route.fulfill({
+      json: {
+        ...svgArtifact.data,
+        content: SVG_SOURCE,
+      },
+    })
+  })
   await page.route('**/api/v1/chats/bubble-spacing/research*', async (route) => {
     await route.fulfill({ json: { job: researchJob } })
   })
@@ -537,6 +563,20 @@ for (const screen of screens) {
         }
       })
       await expectEvenSpacing(page.locator('.chat-bubble'), expected)
+    })
+
+    test('an SVG artifact shows its image in the card', async ({ page }) => {
+      await openFixture(page)
+
+      const preview = page.getByTestId('artifact-card-preview').last()
+
+      await preview.scrollIntoViewIfNeeded()
+      await expect.poll(() => {
+        return preview.locator('img').evaluate((image) => {
+          return (image as HTMLImageElement).naturalWidth
+        })
+      }).toBeGreaterThan(0)
+      await expect(preview.locator('.skeleton')).toHaveCount(0)
     })
 
     test('home page bubbles have the same spaces', async ({ page }) => {

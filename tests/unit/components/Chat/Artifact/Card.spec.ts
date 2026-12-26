@@ -384,4 +384,90 @@ describe('ChatArtifactCard', () => {
       })
       expect(useArtifactPanel().stream.value?.status).toBe('done')
     })
+
+  describe('SVG preview', () => {
+    const SVG_PART = {
+      type: 'data-artifact',
+      data: { ...READY_PART.data, kind: 'svg', title: 'Sun' },
+    }
+
+    it('shows the image above the row, without the icon', async () => {
+      const wrapper = await mountSuspended(ChatArtifactCard, {
+        props: { part: SVG_PART, source: 'owner' },
+      })
+      const card = wrapper.get('[data-testid="artifact-card"]')
+
+      expect(card.find('[data-testid="artifact-card-preview"]').exists())
+        .toBe(true)
+      expect(card.get('[data-testid="artifact-card-preview-ai-badge"]').text())
+        .toBe('AI-generated')
+      expect(card.find('.badge-ghost').exists()).toBe(false)
+      expect(card.find('.size-10').exists()).toBe(false)
+      expect(card.get('[data-testid="artifact-card-kind"]').text()).toBe('SVG')
+
+      await wrapper.get('[data-testid="artifact-card-preview"]')
+        .trigger('click')
+
+      expect(useArtifactPanel().state.value).toMatchObject({
+        artifactId: 'art_1',
+        version: 2,
+      })
+    })
+
+    it('returns to the plain card when the preview fails', async () => {
+      const wrapper = await mountSuspended(ChatArtifactCard, {
+        props: { part: SVG_PART, source: 'owner' },
+      })
+
+      wrapper.getComponent({ name: 'ChatArtifactSvgPreview' }).vm.$emit('fail')
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.find('[data-testid="artifact-card-preview"]').exists())
+        .toBe(false)
+      expect(wrapper.find('.size-10').exists()).toBe(true)
+      expect(wrapper.get('.badge-ghost').text()).toBe('AI-generated')
+    })
+
+    it('has no preview while the SVG streams or for other kinds', async () => {
+      const streaming = await mountSuspended(ChatArtifactCard, {
+        props: {
+          part: streamingPart({ kind: 'svg', title: 'Sun', content: '<svg>' }),
+          source: 'owner',
+        },
+      })
+      const page = await mountSuspended(ChatArtifactCard, {
+        props: { part: READY_PART, source: 'owner' },
+      })
+
+      expect(streaming.find('[data-testid="artifact-card-preview"]').exists())
+        .toBe(false)
+      expect(page.find('[data-testid="artifact-card-preview"]').exists())
+        .toBe(false)
+    })
+
+    it('hands over the streamed SVG of a new artifact only', async () => {
+      const output = { ...SVG_PART.data, version: 1 }
+      const part = {
+        type: 'tool-create_artifact',
+        toolCallId: 'call_1',
+        state: 'output-available',
+        input: { kind: 'svg', title: 'Sun', content: '<svg></svg>' },
+        output,
+      }
+      const created = await mountSuspended(ChatArtifactCard, {
+        props: { part, source: 'owner' },
+      })
+      const updated = await mountSuspended(ChatArtifactCard, {
+        props: {
+          part: { ...part, type: 'tool-update_artifact' },
+          source: 'owner',
+        },
+      })
+
+      expect(created.getComponent({ name: 'ChatArtifactSvgPreview' })
+        .props('streamedContent')).toBe('<svg></svg>')
+      expect(updated.getComponent({ name: 'ChatArtifactSvgPreview' })
+        .props('streamedContent')).toBe('')
+    })
+  })
 })
