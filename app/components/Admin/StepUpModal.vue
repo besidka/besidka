@@ -82,6 +82,7 @@ import {
 } from '#shared/utils/admin-step-up'
 
 const CODE_LENGTH = 6
+const WRONG_CODE = 'INVALID_CODE'
 
 const $auth = useAuth()
 const route = useRoute()
@@ -125,7 +126,7 @@ async function showVerifyError(error: { code?: string, message?: string }) {
     return
   }
 
-  if (error.code === $auth.errorCodes.INVALID_CODE?.code) {
+  if (error.code === WRONG_CODE) {
     useErrorMessage(
       'Wrong code',
       'Check your authenticator app and try again.',

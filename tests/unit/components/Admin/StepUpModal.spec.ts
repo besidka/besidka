@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useAuth', () => () => ({
-  errorCodes: { INVALID_CODE: { code: 'INVALID_CODE' } },
   client: { twoFactor: { verifyTotp: mocks.verifyTotp } },
   signOut: mocks.signOut,
 }))
