@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -342,7 +342,52 @@ describe('document versions', () => {
 
     expect(read).toMatchObject({ documentId: first.documentId, revision: 1 })
     expect(read.note).toContain('Version 2 was saved and then deleted')
-    expect(read.note).toContain('Do not add the changes of version 2 back')
+    expect(read.note).toContain('not add the changes of version 2 back')
+    expect(Object.keys(read).indexOf('note'))
+      .toBeLessThan(Object.keys(read).indexOf('spec'))
+  })
+
+  it('names the deleted newer versions in the context line', async () => {
+    const first = await create(PDF_SPEC)
+    const second = await create({
+      ...withText('Leave on Saturday'),
+      revisionOf: first.documentId,
+    })
+    const third = await create({
+      ...withText('Leave on Sunday'),
+      revisionOf: second.documentId,
+    })
+
+    expect(await buildDocumentsContextLine(testDb.db, { userId, chatId }))
+      .not.toContain('deleted')
+
+    await testDb.db.update(schema.documents)
+      .set({ title: null, status: 'failed', errorCode: 'file_deleted' })
+      .where(inArray(schema.documents.id, [
+        second.documentId,
+        third.documentId,
+      ]))
+
+    const line = await buildDocumentsContextLine(testDb.db, { userId, chatId })
+
+    expect(line).toContain(
+      `"Trip plan" (PDF, id ${first.documentId}, `
+      + 'newer deleted versions: 2, 3)',
+    )
+    expect(line).toContain('never call them lost or missing')
+  })
+
+  it('still lists a document when all its versions are deleted', async () => {
+    const only = await create(PDF_SPEC)
+
+    await testDb.db.update(schema.documents)
+      .set({ title: null, status: 'failed', errorCode: 'file_deleted' })
+      .where(eq(schema.documents.id, only.documentId))
+
+    const line = await buildDocumentsContextLine(testDb.db, { userId, chatId })
+
+    expect(line).toContain(`"Untitled" (PDF, id ${only.documentId})`)
+    expect(line).not.toContain('newer deleted versions')
   })
 
   it('withholds a Google-marked document outside a Google chat',

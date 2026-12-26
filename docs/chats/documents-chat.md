@@ -368,8 +368,11 @@ never saw the spec again).
     when no version is left, instead of a broken preview. `files:deleted`
     makes an open card read its status again. When the newest version is the
     deleted one, `read_document` answers the version before it with a note
-    that the change was deleted, not lost. Without it a model put the deleted
-    change back and told the user that it was never saved.
+    that the change was deleted, not lost, placed before the spec. The
+    context line lists the newest version left and names the newer deleted
+    ones. Both are needed: the chat still holds the calls that made the
+    deleted version, and with the note alone a small model put the deleted
+    change back and told the user that it was missing.
   - The single confirm dialog says "Deletes all N versions of the
     document." The bulk one adds, when versioned documents are selected,
     how many files go in all, and the success toast names the older

@@ -16,6 +16,11 @@ import {
 import { createViewImagesTool } from '~~/server/utils/documents/view-images-tool'
 import { listChatDocuments } from '~~/server/utils/documents/store'
 
+const DELETED_VERSIONS_NOTICE = ' The versions named as deleted were saved '
+  + 'and then deleted, although this chat still shows how they were made. '
+  + 'Their changes are gone on purpose: never call them lost or missing, '
+  + 'and leave them out of the next version unless the user asks for them.'
+
 type DbClient = ReturnType<typeof useDb>
 
 const CONTEXT_TITLE_MAX_CHARACTERS = 60
@@ -79,9 +84,16 @@ export async function buildDocumentsContextLine(
     const version = (document.revision ?? 1) > 1
       ? `, version ${document.revision}`
       : ''
+    const deleted = document.deletedRevisions?.length
+      ? `, newer deleted versions: ${document.deletedRevisions.join(', ')}`
+      : ''
 
     return `"${toSingleLineTitle(document.title)}" `
-      + `(${label}${version}, id ${document.id})`
+      + `(${label}${version}, id ${document.id}${deleted})`
+  })
+
+  const hasDeletedVersions = documents.some((document) => {
+    return !!document.deletedRevisions?.length
   })
 
   return 'Documents already created in this chat '
@@ -91,6 +103,7 @@ export async function buildDocumentsContextLine(
     + 'then create_document with the whole changed spec and revisionOf set '
     + 'to that id, which saves a new version of the same document. Create a '
     + 'new document only when the user asks for one.'
+    + (hasDeletedVersions ? DELETED_VERSIONS_NOTICE : '')
 }
 
 export const documentsCapability = defineCapability({

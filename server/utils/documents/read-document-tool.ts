@@ -83,8 +83,8 @@ export interface ReadDocumentToolOutput {
   format: DocumentFormat
   title: string | null
   revision: number
-  spec: unknown
   note?: string
+  spec: unknown
   rendered?: ReadDocumentRendered
 }
 
@@ -178,10 +178,12 @@ function buildOlderVersionNote(input: {
   const { newestRevision, revision } = input
 
   if (input.isNewestDeleted) {
-    return `Version ${newestRevision} was saved and then deleted, so this is `
-      + `version ${revision} and a new version starts from it. Do not add `
-      + `the changes of version ${newestRevision} back, and never say that `
-      + 'they were lost or not saved, unless the user asks for them.'
+    return `Version ${newestRevision} was saved and then deleted on purpose, `
+      + `so this is version ${revision} and a new version starts from it. The `
+      + 'spec below is complete: change only what the user asks for now. Do '
+      + `not add the changes of version ${newestRevision} back, and never say `
+      + 'that they were lost, missing or not saved, unless the user asks for '
+      + 'them.'
   }
 
   return `Version ${newestRevision} of this document can no longer be read, `
@@ -398,7 +400,6 @@ export function createReadDocumentTool(
           format: latest.format,
           title: latest.title,
           revision,
-          spec: JSON.parse(specText),
           ...(newestRevision > revision
             ? {
               note: buildOlderVersionNote({
@@ -408,6 +409,7 @@ export function createReadDocumentTool(
               }),
             }
             : {}),
+          spec: JSON.parse(specText),
           ...(rendered ? { rendered } : {}),
         }
       },
