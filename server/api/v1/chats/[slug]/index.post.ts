@@ -4054,14 +4054,18 @@ export default defineEventHandler(async (event) => {
           writer.write(omittedContextFilesPart)
         }
 
-        if (!isResume && knowledgeContext?.notice) {
-          writer.write({
+        const knowledgeNoticePart = !isResume && knowledgeContext?.notice
+          ? {
             type: KNOWLEDGE_NOTICE_PART_TYPE,
             data: {
               modelName: model?.name ?? modelId,
               notice: knowledgeContext.notice,
             } satisfies KnowledgeNoticeData,
-          })
+          } as const
+          : undefined
+
+        if (knowledgeNoticePart) {
+          writer.write(knowledgeNoticePart)
         }
 
         if (pastChatPreRetrieval) {
@@ -4936,6 +4940,9 @@ export default defineEventHandler(async (event) => {
             : undefined,
           omittedContextFilesPart: omittedContextFilesPart
             ? omittedContextFilesPart as unknown as UIMessage['parts'][number]
+            : undefined,
+          knowledgeNoticePart: knowledgeNoticePart
+            ? knowledgeNoticePart as unknown as UIMessage['parts'][number]
             : undefined,
           googleToolOutcomeOf: googleSendPlan.callLog.outcomeOf,
           resume: resume && resumedStoredMessage
@@ -7365,6 +7372,7 @@ async function persistAssistantMessageFromStream(input: {
   skillActivationParts?: UIMessage['parts']
   googleToolsWithheldPart?: UIMessage['parts'][number]
   omittedContextFilesPart?: UIMessage['parts'][number]
+  knowledgeNoticePart?: UIMessage['parts'][number]
   googleToolOutcomeOf?: (toolCallId: string) => GoogleToolCallRecord | undefined
   getConnectorSecrets?: () => string[]
   isGoogleDerived?: () => boolean
@@ -7506,6 +7514,9 @@ async function persistAssistantMessageFromStream(input: {
                     : []),
                   ...(input.omittedContextFilesPart
                     ? [input.omittedContextFilesPart]
+                    : []),
+                  ...(input.knowledgeNoticePart
+                    ? [input.knowledgeNoticePart]
                     : []),
                   ...(input.skillActivationParts ?? []),
                   ...partsBeforeSizeGuard,

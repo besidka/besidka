@@ -1017,7 +1017,7 @@ describe('project knowledge send-path wiring', () => {
     + 'does not fit the model', async () => {
     stubChatProvider({ contextLength: 8000 })
 
-    const { doStream, writtenParts } = await runSend({
+    const { assistantInsert, doStream, writtenParts } = await runSend({
       scenario: {
         mode: 'full',
         items: [{ latinChars: 40_000, textBytes: 40_000 }],
@@ -1025,10 +1025,13 @@ describe('project knowledge send-path wiring', () => {
       steps: [createTextChunks('The fifth of May.')],
     })
 
-    expect(findKnowledgeNotice(writtenParts)).toEqual({
+    const notice = {
       type: 'data-knowledge-notice',
       data: { modelName: 'GPT-5 mini', notice: 'full-does-not-fit' },
-    })
+    }
+
+    expect(findKnowledgeNotice(writtenParts)).toEqual(notice)
+    expect(assistantInsert?.parts).toContainEqual(notice)
     expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
       mode: 'search',
       reason: 'does-not-fit',
