@@ -20,6 +20,11 @@ const mocks = vi.hoisted(() => ({
   shipStat: vi.fn(),
   keyProviders: ['openai'] as string[],
   waitUntil: vi.fn(),
+  addVoiceCallCost: vi.fn(),
+}))
+
+vi.mock('~~/server/utils/voice-chat/calls', () => ({
+  addVoiceCallCost: mocks.addVoiceCallCost,
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -912,6 +917,49 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(loggedText()).toContain(`"errorCode":"provider-${providerStatus}"`)
     expect(loggedText()).toContain('"providerReason":"refused"')
     expect(loggedText()).not.toContain('SECRET INPUT')
+  })
+
+  describe('of a voice chat', () => {
+    const meta = {
+      dictationId: 'dictation-1234',
+      sequence: 0,
+      voiceCallId: 'pub-1',
+    }
+
+    it('adds the cost to the call', async () => {
+      mocks.settings.noticeAckProviders = ['openai']
+
+      const { usage } = await callRoute(createEvent({ meta }))
+
+      expect(mocks.addVoiceCallCost)
+        .toHaveBeenCalledWith(expect.anything(), 5, 'pub-1', usage.cost)
+    })
+
+    it('adds nothing for dictation or a failed phrase', async () => {
+      mocks.settings.noticeAckProviders = ['openai']
+      await callRoute(createEvent())
+      mocks.transcription.mockRejectedValue(new Error('network'))
+      await failureOf(callRoute(createEvent({ meta })))
+
+      expect(mocks.addVoiceCallCost).not.toHaveBeenCalled()
+    })
+
+    it('keeps the words when the cost cannot be saved', async () => {
+      mocks.settings.noticeAckProviders = ['openai']
+      mocks.addVoiceCallCost.mockRejectedValueOnce(new Error('D1 is busy'))
+
+      const { text } = await callRoute(createEvent({ meta }))
+
+      expect(text).toBe(AUDIO_TEXT)
+    })
+
+    it('sends no voice to a provider that was not accepted', async () => {
+      const failure = await failureOf(callRoute(createEvent({ meta })))
+
+      expect(failure)
+        .toMatchObject({ status: 409, code: 'voice-chat-notice-required' })
+      expect(mocks.transcription).not.toHaveBeenCalled()
+    })
   })
 
   it('maps any other provider failure to a generic 502', async () => {

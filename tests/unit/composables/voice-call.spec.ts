@@ -3,7 +3,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { computed, defineComponent, h, ref, shallowRef } from 'vue'
 import { resolveVoiceChatSettings } from '#shared/utils/voice-chat'
 import { useVoiceCall } from '~/composables/voice-call'
-import type { VoiceCallChat, VoiceCallReply } from '~/types/voice-call'
+import type {
+  VoiceCallChat,
+  VoiceCallNotice,
+  VoiceCallReply,
+} from '~/types/voice-call'
+import { DeviceVoiceMissingError } from '~/utils/voice-chat/chained'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
 import type {
   VoiceTransportEvent,
@@ -19,7 +24,33 @@ const mocks = vi.hoisted(() => ({
   heldWakeLocks: 0,
   setVoiceChat: vi.fn(async () => true),
   fetch: vi.fn(),
+  stopSpeaking: vi.fn(),
+  unlockDevice: vi.fn(),
 }))
+
+const chained = {
+  id: 'dictation-read-aloud',
+  isOffered: ref<boolean>(false),
+  hasVoiceKey: ref<boolean>(true),
+  isDeviceVoice: ref<boolean>(false),
+  dictationModel: ref({ route: 'deepseek' }),
+  speechModel: ref({ route: 'xai' }),
+  isAccepted: ref<boolean>(true),
+  hasConsents: ref<boolean>(true),
+  speech: ref<string>('xAI'),
+  getSetupNotice: vi.fn<() => VoiceCallNotice | null>(() => null),
+  getFirstUseNotice: (): VoiceCallNotice => ({
+    kind: 'first-use-chained',
+    dictation: 'DeepSeek',
+    speech: chained.speech.value,
+    dataNote: '',
+  }),
+  isAcknowledged: () => chained.isAccepted.value,
+  acknowledge: vi.fn(async () => {}),
+  hasTransferConsents: () => chained.hasConsents.value,
+  requestTransferConsents: vi.fn(async () => true),
+  createServices: vi.fn(),
+}
 
 const settings = ref(resolveVoiceChatSettings({
   noticeAckProviders: ['openai'],
@@ -27,6 +58,7 @@ const settings = ref(resolveVoiceChatSettings({
 const keyProviders = ref<string[]>(['openai'])
 
 mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useChainedVoiceChat', () => () => chained)
 mockNuxtImport('useFeature', () => {
   return () => computed(() => ({ enabled: true, active: true, variant: null }))
 })
@@ -73,6 +105,31 @@ vi.mock('~/utils/voice-chat/level-meter', () => ({
 vi.mock('~/utils/voice-chat/heard-sound', () => ({
   playHeardSound: () => {},
 }))
+vi.mock('~/utils/read-aloud/device-voice', async importActual => ({
+  ...await importActual<typeof import('~/utils/read-aloud/device-voice')>(),
+  unlockDeviceVoice: mocks.unlockDevice,
+}))
+vi.mock('~/utils/voice-chat/chained', async importActual => ({
+  ...await importActual<typeof import('~/utils/voice-chat/chained')>(),
+  createChainedVoiceTransport: (options: VoiceTransportOptions) => {
+    mocks.options = options
+
+    return {
+      connect: async (exchange: VoiceExchange) => {
+        await exchange({ type: 'chained' })
+        options.onEvent({ type: 'ready' })
+      },
+      speak: mocks.speak,
+      announce: mocks.speak,
+      fill: () => {},
+      dropSpeech: () => {},
+      stopSpeaking: mocks.stopSpeaking,
+      inform: () => {},
+      setMuted: mocks.setMuted,
+      close: async () => options.onEvent({ type: 'closed', isLost: false }),
+    }
+  },
+}))
 vi.mock('~/utils/voice-chat/openai-live', () => ({
   createOpenAiLiveTransport: (options: VoiceTransportOptions) => {
     mocks.options = options
@@ -109,6 +166,14 @@ vi.mock('~/utils/voice-chat/openai-live', () => ({
 }))
 
 const requests: { url: string, body: any }[] = []
+const LIVE_PRICE = {
+  unit: 'minute',
+  activePerMinute: 0.05,
+  standbyPerMinute: 0.02,
+  minimumActiveSeconds: 15,
+}
+
+let startedPrice: typeof LIVE_PRICE | null = LIVE_PRICE
 let turnsStatus = 200
 let turnsDelayMs = 0
 let startDelayMs = 0
@@ -172,6 +237,12 @@ describe('useVoiceCall', () => {
     turnsDelayMs = 0
     startDelayMs = 0
     closeDelayMs = 0
+    chained.isOffered.value = false
+    chained.isDeviceVoice.value = false
+    chained.isAccepted.value = true
+    chained.hasConsents.value = true
+    chained.speech.value = 'xAI'
+    chained.getSetupNotice.mockReturnValue(null)
     keyProviders.value = ['openai']
     settings.value = resolveVoiceChatSettings({
       noticeAckProviders: ['openai'],
@@ -212,12 +283,7 @@ describe('useVoiceCall', () => {
         ? {
           call: { id: 'call-1', voiceName: 'Gleam' },
           transport: { type: 'webrtc', sdp: 'v=0' },
-          price: {
-            unit: 'minute',
-            activePerMinute: 0.05,
-            standbyPerMinute: 0.02,
-            minimumActiveSeconds: 15,
-          },
+          price: startedPrice,
           limits: { maxCallSeconds: 1_800, maxStandbySeconds: 300 },
         }
         : url.endsWith('/end') ? { chatCost: 0.07 } : {}
@@ -250,7 +316,7 @@ describe('useVoiceCall', () => {
       keyProviders.value = []
       await call.start(true)
 
-      expect(call.notice.value).toEqual({ kind: 'no-key', model: null })
+      expect(call.notice.value).toMatchObject({ kind: 'no-key', model: null })
 
       keyProviders.value = ['vercel-gateway']
       await call.start(true)
@@ -264,6 +330,11 @@ describe('useVoiceCall', () => {
       expect(requests).toEqual([])
 
       keyProviders.value = ['openai']
+      await call.start(true)
+
+      expect(call.notice.value).toMatchObject({ kind: 'first-use' })
+      expect(mocks.openMicrophone).not.toHaveBeenCalled()
+
       await call.start(true)
 
       expect(mocks.setVoiceChat)
@@ -612,5 +683,155 @@ describe('useVoiceCall', () => {
     })
 
     expect(call.status.value).toBe('speaking')
+  })
+
+  describe('on dictation and read aloud', () => {
+    beforeEach(() => {
+      chained.isOffered.value = true
+      keyProviders.value = ['deepseek', 'xai-tts']
+      startedPrice = null
+    })
+
+    afterEach(() => {
+      startedPrice = LIVE_PRICE
+    })
+
+    async function startCall() {
+      const { call } = await mountCall()
+
+      call.bindChat(createChat('CHAT').chat)
+      await call.start()
+
+      return call
+    }
+
+    it('starts without a key of a live voice model', async () => {
+      const call = await startCall()
+
+      expect(call.isChained.value).toBe(true)
+      expect(call.hasVoiceChatKey.value).toBe(true)
+      expect(call.status.value).toBe('listening')
+      expect(requests[0]!.body).toMatchObject({
+        model: 'dictation-read-aloud',
+        transport: { type: 'chained' },
+      })
+      expect(mocks.unlockDevice).not.toHaveBeenCalled()
+    })
+
+    it('prefers a live voice model that has a key', async () => {
+      keyProviders.value = ['openai', 'deepseek']
+
+      const call = await startCall()
+
+      expect(call.isChained.value).toBe(false)
+      expect(requests[0]!.body.transport.type).toBe('webrtc')
+    })
+
+    it('accepts only the companies that the notice named', async () => {
+      chained.isAccepted.value = false
+
+      const call = await startCall()
+
+      expect(call.notice.value).toEqual(chained.getFirstUseNotice())
+      expect(mocks.openMicrophone).not.toHaveBeenCalled()
+
+      chained.speech.value = 'OpenRouter and on to ElevenLabs'
+      await call.start(true)
+
+      expect(call.notice.value).toMatchObject({
+        speech: 'OpenRouter and on to ElevenLabs',
+      })
+      expect(chained.acknowledge).not.toHaveBeenCalled()
+      expect(mocks.openMicrophone).not.toHaveBeenCalled()
+
+      await call.start(true)
+
+      expect(chained.acknowledge).toHaveBeenCalledOnce()
+      expect(call.status.value).toBe('listening')
+    })
+
+    it('opens the microphone inside the press', async () => {
+      const { call } = await mountCall()
+
+      chained.isDeviceVoice.value = true
+      call.bindChat(createChat('CHAT').chat)
+
+      const starting = call.start()
+
+      expect(mocks.unlockDevice).toHaveBeenCalledOnce()
+      expect(mocks.openMicrophone).toHaveBeenCalledOnce()
+      await starting
+    })
+
+    it('starts nothing while something is missing', async () => {
+      chained.getSetupNotice.mockReturnValue({ kind: 'pick-dictation' })
+
+      const call = await startCall()
+
+      expect(call.notice.value).toEqual({ kind: 'pick-dictation' })
+
+      chained.getSetupNotice.mockReturnValue(null)
+      chained.hasConsents.value = false
+      await call.start()
+
+      expect(chained.requestTransferConsents).toHaveBeenCalledOnce()
+      expect(mocks.openMicrophone).not.toHaveBeenCalled()
+    })
+
+    it('adds up what each request cost', async () => {
+      const call = await startCall()
+
+      emit({ type: 'spent', cost: 0.01 })
+      emit({ type: 'spent', cost: 0.02 })
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(call.cost.value).toBeCloseTo(0.03)
+    })
+
+    it('tells the transport to stop paying for silence', async () => {
+      const call = await startCall()
+
+      call.stopAnswer()
+
+      expect(mocks.stopSpeaking).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ['dictation', 'voice-input-no-credits', 'deepseek'],
+      ['read-aloud', 'read-aloud-no-credits', 'xai'],
+      ['read-aloud', 'read-aloud-failed', null],
+    ] as const)('ends when %s is refused with %s',
+      async (service, code, keyProvider) => {
+        const call = await startCall()
+
+        emit({
+          type: 'failed',
+          service,
+          exception: Object.assign(new Error('Refused'), {
+            status: 402,
+            data: { status: 402, message: 'Refused', data: { code } },
+          }),
+        })
+        await vi.advanceTimersByTimeAsync(1_000)
+
+        expect(call.isActive.value).toBe(false)
+        expect(call.notice.value).toMatchObject({
+          kind: 'failed',
+          keyProvider,
+        })
+      })
+
+    it('names a language that the device cannot speak', async () => {
+      const call = await startCall()
+
+      emit({
+        type: 'failed',
+        service: 'read-aloud',
+        exception: new DeviceVoiceMissingError(),
+      })
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(call.notice.value).toEqual({ kind: 'no-device-voice' })
+    })
   })
 })

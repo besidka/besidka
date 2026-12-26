@@ -8,12 +8,13 @@ import {
   resolveReadAloudSettings,
 } from '#shared/utils/read-aloud'
 import {
+  isChainedVoiceChatNext,
   mergeVoiceChatSettings,
   resolveVoiceChatModel,
   resolveVoiceChatSettings,
   VOICE_CHAT_FEATURE_KEY,
 } from '#shared/utils/voice-chat'
-import { computed, nextTick, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -50,6 +51,7 @@ mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 const keyedProviderIds = shallowRef<string[]>([])
 
 const isVoiceChatOn = shallowRef<boolean>(false)
+const isChainedOffered = shallowRef<boolean>(false)
 const isReadAloudOn = shallowRef<boolean>(false)
 const readAloud = shallowRef<ReadAloudSettings>(resolveReadAloudSettings(null))
 const voiceChat = shallowRef<VoiceChatSettings>(resolveVoiceChatSettings(null))
@@ -70,6 +72,23 @@ mockNuxtImport('useVoiceCall', () => {
         return keyedProviderIds.value.includes(keyProviderId)
       })
     }),
+    isChained: computed(() => {
+      return isChainedOffered.value
+        && isChainedVoiceChatNext(voiceChat.value.model, (keyProviderId) => {
+          return keyedProviderIds.value.includes(keyProviderId)
+        })
+    }),
+    hasVoiceChatKey: computed(() => {
+      return ['openai', 'google', 'xai', 'vercel-gateway'].some((id) => {
+        return keyedProviderIds.value.includes(id)
+      }) || isChainedOffered.value
+    }),
+    chained: {
+      isOffered: isChainedOffered,
+      hasVoiceKey: ref<boolean>(true),
+      isDeviceVoice: ref<boolean>(true),
+      modelsText: ref<string>('Dictation: A. Read aloud: B.'),
+    },
   })
 })
 
@@ -828,6 +847,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
 
       beforeEach(() => {
         isVoiceChatOn.value = true
+        isChainedOffered.value = false
       })
 
       it('has no switch while voice chats are off', async () => {
@@ -875,6 +895,33 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
           .toHaveBeenLastCalledWith({ presentation: 'masculine' })
         expect(wrapper.get('[data-testid="voice-chat-settings-voice"]').text())
           .toContain('Puck')
+        wrapper.unmount()
+      })
+
+      it('offers dictation and read aloud below the live models', async () => {
+        isChainedOffered.value = true
+
+        const wrapper = await mountVoiceChat()
+        const row = wrapper.get(
+          '[data-testid="voice-chat-model-dictation-read-aloud"]',
+        )
+
+        expect(row.text()).toContain('By use')
+        await row.trigger('click')
+        await flushPromises()
+
+        expect(mocks.setVoiceChat)
+          .toHaveBeenCalledWith({ model: 'dictation-read-aloud' })
+        expect(wrapper.get('[data-testid="voice-chat-chained-models"]').text())
+          .toContain('Dictation: A. Read aloud: B.')
+
+        await wrapper.get('[data-testid="models-picker-rail-openai"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find(
+          '[data-testid="voice-chat-model-dictation-read-aloud"]',
+        ).exists()).toBe(false)
         wrapper.unmount()
       })
 

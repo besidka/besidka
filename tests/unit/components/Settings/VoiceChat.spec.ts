@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
 import {
+  isChainedVoiceChatNext,
   mergeVoiceChatSettings,
   resolveVoiceChatModel,
   resolveVoiceChatSettings,
@@ -16,6 +17,8 @@ const keyProviders = ref<string[]>(['openai'])
 const areKeysLoading = ref<boolean>(false)
 const settings = ref<VoiceChatSettings>(resolveVoiceChatSettings(null))
 const language = ref<string | null>(null)
+const isChainedOffered = ref<boolean>(false)
+const hasDictationKey = ref<boolean>(false)
 const setVoiceChat = vi.fn(async (patch) => {
   settings.value = mergeVoiceChatSettings(settings.value, patch)
 
@@ -43,6 +46,21 @@ mockNuxtImport('useVoiceCall', () => {
         return keyProviders.value.includes(provider)
       })
     }),
+    isChained: computed(() => {
+      return isChainedOffered.value
+        && isChainedVoiceChatNext(settings.value.model, (provider) => {
+          return keyProviders.value.includes(provider)
+        })
+    }),
+    chained: {
+      isOffered: isChainedOffered,
+      isPicked: computed(() => {
+        return settings.value.model === 'dictation-read-aloud'
+      }),
+      hasVoiceKey: hasDictationKey,
+      isDeviceVoice: ref<boolean>(true),
+      modelsText: ref<string>('Dictation: A. Read aloud: B.'),
+    },
   })
 })
 
@@ -72,6 +90,8 @@ describe('Settings VoiceChat', () => {
     areKeysLoading.value = false
     settings.value = resolveVoiceChatSettings(null)
     language.value = null
+    isChainedOffered.value = false
+    hasDictationKey.value = false
     played.length = 0
     setVoiceChat.mockClear()
     pause.mockClear()
@@ -198,5 +218,55 @@ describe('Settings VoiceChat', () => {
     expect(wrapper.text()).toContain('Add a key from Google on')
     expect(wrapper.get('[data-testid="voice-chat-settings-add-key"]')
       .attributes('to')).toBe('/profile/keys?provider=google')
+  })
+
+  it.each(['menu', 'page'] as const)(
+    'offers a voice chat on dictation and read aloud (%s)',
+    async (variant) => {
+      isChainedOffered.value = true
+      hasDictationKey.value = true
+
+      const wrapper = await mountSuspended(VoiceChat, { props: { variant } })
+
+      await wrapper.get('[data-testid="voice-chat-settings-model"]')
+        .setValue('dictation-read-aloud')
+      await nextTick()
+
+      expect(setVoiceChat)
+        .toHaveBeenCalledWith({ model: 'dictation-read-aloud' })
+      expect(wrapper.find('[data-testid="voice-chat-settings-voice"]')
+        .exists()).toBe(false)
+      expect(wrapper.text()).toContain('Dictation: A. Read aloud: B.')
+
+      await wrapper.get('[data-testid="voice-chat-settings-model"]')
+        .setValue('gpt-live-1.2')
+      await nextTick()
+
+      expect(readVoice(wrapper)).toBe('gleam')
+    },
+  )
+
+  it('uses dictation and read aloud when no key has a voice model',
+    async () => {
+      isChainedOffered.value = true
+      hasDictationKey.value = true
+      keyProviders.value = ['deepseek']
+
+      const wrapper = await mountSuspended(VoiceChat)
+      const select = wrapper.get('[data-testid="voice-chat-settings-model"]')
+
+      expect((select.element as HTMLSelectElement).value)
+        .toBe('dictation-read-aloud')
+      expect(wrapper.text()).not.toContain('Add a key from')
+    })
+
+  it('names the key that dictation and read aloud need', async () => {
+    isChainedOffered.value = true
+    keyProviders.value = ['anthropic']
+
+    const wrapper = await mountSuspended(VoiceChat)
+
+    expect(wrapper.text()).toContain('needs a key with a dictation model')
+    expect(wrapper.text()).toContain('Add a key from')
   })
 })

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   findDeviceVoice,
+  isDeviceVoiceMissing,
   isDeviceVoiceSupported,
   speakWithDevice,
   stopDeviceVoice,
@@ -50,6 +51,16 @@ describe('the voice of the device', () => {
     synthesis.voices = [synthesis.voices[0]!]
 
     expect(findDeviceVoice('uk')).toBeNull()
+  })
+
+  it('is missing only when the browser has given its list', () => {
+    expect(isDeviceVoiceMissing(['uk'])).toBe(false)
+    expect(isDeviceVoiceMissing(['ja', 'en-US'])).toBe(false)
+    expect(isDeviceVoiceMissing(['ja-JP'])).toBe(true)
+
+    synthesis.voices = []
+
+    expect(isDeviceVoiceMissing(['ja-JP'])).toBe(false)
   })
 
   it('takes the region of the user first', () => {

@@ -69,7 +69,59 @@ describe('ChatInput VoiceCall Notice', () => {
     expect(wrapper.find('[data-testid="voice-call-notice-add-key"]').exists())
       .toBe(false)
     expect(wrapper.get('[data-testid="voice-call-notice-pick-model"]')
-      .attributes('to')).toBe('/profile/preferences')
+      .attributes('to')).toBe('/profile/preferences#voice-input')
+  })
+
+  it('names both services of a voice chat without a live model', async () => {
+    const wrapper = await mountNotice({
+      kind: 'first-use-chained',
+      dictation: 'DeepSeek',
+      speech: 'OpenRouter and on to ElevenLabs',
+      dataNote: 'A note.',
+    })
+
+    expect(wrapper.text()).toContain('Your voice goes to DeepSeek')
+    expect(wrapper.text())
+      .toContain('The answers go to OpenRouter and on to ElevenLabs')
+    expect(wrapper.text()).toContain('does not keep the audio. A note.')
+
+    await wrapper.get('[data-testid="voice-call-notice-start"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('start')).toHaveLength(1)
+  })
+
+  it('says that the text stays on a device that reads', async () => {
+    const wrapper = await mountNotice({
+      kind: 'first-use-chained',
+      dictation: 'DeepSeek',
+      speech: null,
+      dataNote: '',
+    })
+
+    expect(wrapper.text()).toContain('goes to no voice provider')
+  })
+
+  it.each<[VoiceCallNotice, string, string]>([
+    [
+      { kind: 'pick-dictation' },
+      'voice-call-notice-pick-model',
+      '/profile/preferences#voice-input',
+    ],
+    [
+      { kind: 'no-device-voice' },
+      'voice-call-notice-pick-model',
+      '/profile/preferences#voice-input',
+    ],
+    [
+      { kind: 'no-speech-key', route: 'xai', providerName: 'xAI' },
+      'voice-call-notice-add-key',
+      '/profile/keys?provider=xai',
+    ],
+  ])('leads from %o to the place that fixes it', async (notice, id, to) => {
+    const wrapper = await mountNotice(notice)
+
+    expect(wrapper.get(`[data-testid="${id}"]`).attributes('to')).toBe(to)
   })
 
   it.each<[VoiceCallNotice, string]>([

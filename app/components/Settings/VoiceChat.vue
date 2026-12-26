@@ -11,42 +11,42 @@
       Voice for voice chats
     </span>
     <template v-if="!isChainedShown">
-    <ChatInputToolsMenuSegmented
-      v-if="!isPage"
-      :name="`${groupId}-presentation`"
-      legend="Voice for voice chats"
-      :labelledby="`${groupId}-title`"
-      :options="presentationSegments"
-      :model-value="voiceChat.presentation"
-      :disabled="disabled || isWithoutKey"
-      @update:model-value="setVoiceChat({ presentation: $event })"
-    />
-    <div
-      v-else
-      role="radiogroup"
-      :aria-labelledby="`${groupId}-title`"
-      :aria-describedby="`${groupId}-description`"
-      class="tabs tabs-box tabs-sm w-full"
-      data-testid="voice-chat-settings-presentation"
-    >
-      <label
-        v-for="option in VOICE_PRESENTATION_OPTIONS"
-        :key="option.value"
-        class="tab grow basis-0 flex-nowrap gap-1 px-1"
+      <ChatInputToolsMenuSegmented
+        v-if="!isPage"
+        :name="`${groupId}-presentation`"
+        legend="Voice for voice chats"
+        :labelledby="`${groupId}-title`"
+        :options="presentationSegments"
+        :model-value="voiceChat.presentation"
+        :disabled="disabled || isWithoutKey"
+        @update:model-value="setVoiceChat({ presentation: $event })"
+      />
+      <div
+        v-else
+        role="radiogroup"
+        :aria-labelledby="`${groupId}-title`"
+        :aria-describedby="`${groupId}-description`"
+        class="tabs tabs-box tabs-sm w-full"
+        data-testid="voice-chat-settings-presentation"
       >
-        <input
-          type="radio"
-          :name="`${groupId}-presentation`"
-          :aria-label="option.label"
-          :value="option.value"
-          :checked="voiceChat.presentation === option.value"
-          :disabled="disabled || isWithoutKey"
-          :data-testid="`voice-chat-settings-${option.value}`"
-          @change="setVoiceChat({ presentation: option.value })"
+        <label
+          v-for="option in VOICE_PRESENTATION_OPTIONS"
+          :key="option.value"
+          class="tab grow basis-0 flex-nowrap gap-1 px-1"
         >
-        {{ option.label }}
-      </label>
-    </div>
+          <input
+            type="radio"
+            :name="`${groupId}-presentation`"
+            :aria-label="option.label"
+            :value="option.value"
+            :checked="voiceChat.presentation === option.value"
+            :disabled="disabled || isWithoutKey"
+            :data-testid="`voice-chat-settings-${option.value}`"
+            @change="setVoiceChat({ presentation: option.value })"
+          >
+          {{ option.label }}
+        </label>
+      </div>
     </template>
     <select
       class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"

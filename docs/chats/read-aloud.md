@@ -68,6 +68,10 @@ way, so a request holds only the number of a part.
 
 ## The route
 
+`server/utils/read-aloud/speech.ts` holds what this route shares with the speech
+route of a [voice chat](voice-chat.md): the model, its key, the notice, the
+consent, the request to the provider and the cost.
+
 `POST /api/v1/read-aloud/speech` with `{ chatSlug, messageId, piece, model }`.
 Checks, in this order: same site, session, flag, 60 requests a minute, body,
 legal consent, the model (409 when it changed in another tab), the key, the
@@ -112,5 +116,5 @@ a shared chat do not carry it.
 
 - A recorded sample for the voices of OpenAI, Qwen, DeepSeek and ElevenLabs. The
   voices of Google and xAI use the recordings of voice chats.
-- Reading while the reply is still written.
-- Voice chats for keys without a live voice model.
+- Reading while the reply is still written. A voice chat does that, see
+  "Without a live voice model" in [voice chat](voice-chat.md).

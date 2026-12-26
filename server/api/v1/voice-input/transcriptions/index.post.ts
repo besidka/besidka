@@ -364,6 +364,21 @@ export default defineEventHandler(async (
     throw exception
   }
 
+  const isNoticeMissing = meta.data.voiceCallId
+    && !settings.noticeAckProviders.includes(entry.route)
+
+  if (isNoticeMissing) {
+    voiceLog.outcome = 'notice-required'
+
+    throw createError({
+      message: 'Your dictation model has changed',
+      status: 409,
+      code: 'voice-chat-notice-required',
+      why: 'The voice chat started with a model of another provider.',
+      fix: 'Start the voice chat again.',
+    })
+  }
+
   const startedAt = Date.now()
   let result: Awaited<ReturnType<typeof runVoiceInputTranscription>>
 

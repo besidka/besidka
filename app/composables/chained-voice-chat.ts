@@ -28,6 +28,17 @@ import { readSpeechUsage, requestSpeech } from '~/utils/read-aloud/request'
 import type { ChainedVoiceServices } from '~/utils/voice-chat/chained'
 import { getSpokenNotice } from '~/utils/voice-chat/spoken-notices'
 
+/** The user agreed that the voice goes to the model of the start only. */
+function createModelChangedError(): Error {
+  return Object.assign(new Error('The dictation model has changed'), {
+    status: 409,
+    data: {
+      message: 'Your dictation model has changed',
+      data: { fix: 'Start the voice chat again.' },
+    },
+  })
+}
+
 /**
  * The two halves of a voice chat without a live voice model (BES-704): the
  * dictation model and the read aloud model of the user, or the voice of the
@@ -217,11 +228,16 @@ export function useChainedVoiceChat() {
   ): ChainedVoiceServices {
     const dictationId = ulid().toLowerCase()
     const { language } = dictationSettings.value
+    const usedDictationId = dictationModel.value?.id
     const usedSpeechModel = speechModel.value
 
     return {
       isDeviceVoice: !usedSpeechModel,
       async transcribe({ wav, sequence }, signal) {
+        if (dictationModel.value?.id !== usedDictationId) {
+          throw createModelChangedError()
+        }
+
         const form = new FormData()
 
         form.append(

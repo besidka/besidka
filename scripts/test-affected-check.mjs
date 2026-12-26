@@ -3472,6 +3472,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/voice-chat/settings.spec.ts',
     'tests/unit/server/utils/voice-chat/socket-sessions.spec.ts',
     'tests/unit/server/api/voice-chat-calls.spec.ts',
+    'tests/unit/server/api/voice-chat-chained.spec.ts',
+    'tests/unit/server/api/voice-input-transcriptions.spec.ts',
     'tests/unit/utils/ai/chat-instructions.spec.ts',
     'tests/integration/api/chats-project-instructions.spec.ts',
     'tests/integration/api/profile-settings.spec.ts',
@@ -3481,6 +3483,10 @@ export function getAffectedTests(changedFiles) {
   const voiceChatClientTests = [
     'tests/unit/utils/voice-chat/bridge.spec.ts',
     'tests/unit/utils/voice-chat/call.spec.ts',
+    'tests/unit/utils/voice-chat/chained.spec.ts',
+    'tests/unit/utils/voice-chat/decode-speech.spec.ts',
+    'tests/unit/utils/voice-chat/echo.spec.ts',
+    'tests/unit/utils/voice-chat/spoken-notices.spec.ts',
     'tests/unit/utils/voice-chat/google-live.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
     'tests/unit/utils/voice-chat/pcm.spec.ts',
@@ -3492,6 +3498,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const voiceChatScreenTests = [
     'tests/unit/composables/voice-call.spec.ts',
+    'tests/unit/composables/chained-voice-chat.spec.ts',
     'tests/unit/pages/chats-new.spec.ts',
     'tests/unit/pages/chats/[slug].spec.ts',
     'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
@@ -7161,7 +7168,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(shared\/utils\/voice-chat(-models)?\.ts|shared\/types\/voice-chat\.d\.ts|server\/db\/schemas\/(voice-calls|chats|user-settings)\.ts|server\/utils\/voice-chat\/[a-z-]+\.ts|server\/api\/v1\/voice-chat\/.+\.ts|\.drizzle\/migrations\/[^/]+_slow_whiplash\/.*)$/,
+      pattern: /^(shared\/utils\/voice-chat(-models|-chained)?\.ts|shared\/types\/voice-chat\.d\.ts|server\/utils\/read-aloud\/speech\.ts|server\/api\/v1\/voice-input\/.+\.ts|server\/db\/schemas\/(voice-calls|chats|user-settings)\.ts|server\/utils\/voice-chat\/[a-z-]+\.ts|server\/api\/v1\/voice-chat\/.+\.ts|\.drizzle\/migrations\/[^/]+_slow_whiplash\/.*)$/,
       tests: voiceChatServerTests,
     },
     {
@@ -7169,13 +7176,15 @@ export function getAffectedTests(changedFiles) {
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {
-      pattern: /^(app\/composables\/(voice-call|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
       tests: voiceChatScreenTests,
     },
     {
-      pattern: /^(app\/components\/Settings\/VoiceChat(Voice)?\.vue|app\/utils\/voice-chat\/presentation\.ts|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|shared\/utils\/voice-chat(-models)?\.ts)$/,
+      pattern: /^(app\/components\/Settings\/VoiceChat(Voice)?\.vue|app\/utils\/voice-chat\/presentation\.ts|app\/composables\/user-setting\.ts|app\/utils\/voice-chat\/samples\.ts|public\/voice-chat\/samples\/.+\.mp3|app\/composables\/(voice-call|chained-voice-chat)\.ts|shared\/utils\/voice-chat(-models|-chained)?\.ts)$/,
       tests: [
         'tests/unit/components/Settings/VoiceChat.spec.ts',
+        'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+        'tests/unit/composables/chained-voice-chat.spec.ts',
         'tests/unit/utils/voice-chat/samples.spec.ts',
       ],
     },

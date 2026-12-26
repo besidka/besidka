@@ -1723,6 +1723,20 @@ after 30 s in the background; `store: false` where the provider has it (not xAI,
 which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
 `docs/chats/voice-chat.md`.
 
+**Without a live voice model (BES-704).** For a user whose keys have none, or
+who picks it: the phrases of the user go through the Worker to the voice input
+model (section 3.18), all words go to the chat model, and the browser sends the
+text of the answers, in parts of at most 600 characters, through the Worker to
+the read aloud model (section 3.23) or reads them with a voice of the device.
+Phrases and sound stay in Worker memory for one request. No earlier message goes
+to either service. The `voice_calls` row has the provider `chained`, no session
+id, and the sum of the estimated costs. Recipients, consents (the separate voice
+consent for the phrases, the chat consent for the answers of DeepSeek and Qwen)
+and the Google data check are those of 3.18 and 3.23. The first-use notice names
+both recipients, and the server refuses a start, a phrase or a spoken part
+without it. It is offered only while voice chat, voice input and read aloud are
+all on for the account.
+
 ### 3.22 Tasks that go on in the background -- built behind `tool-approvals.background` (`internal`, opt-in in Labs)
 
 (a) **Purpose.** Finish a long reply with connector, Besidka or Google tools
