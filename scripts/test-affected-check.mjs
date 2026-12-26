@@ -460,6 +460,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/Document/Blocks.spec.ts',
     'tests/unit/components/Chat/Document/Slide.spec.ts',
     'tests/unit/components/Chat/Document/Image.spec.ts',
+    'tests/unit/components/Chat/Document/ImageRow.spec.ts',
     'tests/unit/utils/chats/share-pii-check.spec.ts',
     'tests/unit/utils/chats/request-schema.spec.ts',
     'tests/unit/utils/message-metadata.spec.ts',
@@ -3344,6 +3345,23 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/mcp/private/research.spec.ts',
     'tests/integration/api/chats-research-cancel.spec.ts',
     'tests/integration/api/research-custom.spec.ts',
+  ]
+  const chatBackgroundTests = [
+    'tests/unit/server/utils/chats/background/decide.spec.ts',
+    'tests/unit/server/utils/chats/background/handover.spec.ts',
+    'tests/unit/server/utils/chats/background/interrupted-parts.spec.ts',
+    'tests/unit/server/utils/chats/background/runs.spec.ts',
+    'tests/unit/server/plugins/chat-background-sweep.spec.ts',
+    'tests/unit/components/Chat/ToolRounds.spec.ts',
+    'tests/unit/components/Profile/BackgroundTasks/CostLimit.spec.ts',
+    'tests/unit/composables/chat-background-run.spec.ts',
+    'tests/unit/composables/chat.tool-approvals.spec.ts',
+    'tests/unit/pages/profile/labs.spec.ts',
+    'tests/integration/api/chats-background-step.spec.ts',
+    'tests/integration/api/chats-detail.spec.ts',
+    'tests/integration/api/chats-stop.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
   ]
   const researchCustomTests = [
     'tests/unit/utils/research-custom.spec.ts',
@@ -6467,6 +6485,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(workers\/research-orchestrator\/.*|shared\/utils\/research-workflow-protocol\.ts)$/,
       tests: researchOrchestratorTests,
+    },
+    {
+      pattern:
+        /^(shared\/(types\/background-tasks\.d|utils\/(background-tasks|tool-rounds|research-workflow-protocol))\.ts|server\/db\/schemas\/chat-background-runs\.ts|server\/utils\/chats\/(background\/.*|generation-lease|stream-disconnect|stopped-replies)\.ts|server\/utils\/research\/custom\/(token|workflow|keep-alive)\.ts|server\/api\/v1\/internal\/chats\/background\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/(background-run\.get|index\.(get|post)|stop\.post)\.ts|server\/plugins\/chat-background-sweep\.ts|app\/composables\/(chat|chat-background-run|tool-rounds)\.ts|app\/components\/Profile\/BackgroundTasks\/.*\.vue|app\/components\/Chat\/ToolRounds\.vue|tests\/setup\/helpers\/memory-extraction-db\.ts)$/,
+      tests: chatBackgroundTests,
     },
     {
       pattern:

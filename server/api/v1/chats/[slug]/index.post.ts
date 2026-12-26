@@ -6,6 +6,7 @@ import type {
   ModelMessage,
   ToolSet,
   UIMessageStreamWriter,
+  StopCondition,
 } from 'ai'
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { GatewayProvider } from '@ai-sdk/gateway'
@@ -71,6 +72,7 @@ import {
 } from '#shared/utils/reasoning'
 import { resolveReasoningLevelForModel } from '~~/server/utils/providers/reasoning'
 import type { FormattedTools } from '~~/server/types/tools.d'
+import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
 import type { SearchRates, SearchUsage } from '~~/server/utils/ai/search-usage'
 import type { WebSearchStep } from '~~/server/utils/ai/web-search-cost'
 import { createError, createRequestLogger, log } from 'evlog'
@@ -209,6 +211,16 @@ import {
   readGenerationLeaseState,
   startGenerationRun,
 } from '~~/server/utils/chats/generation-lease'
+import { readBackgroundRound } from '~~/server/utils/chats/background/context'
+import { createChatHandover } from '~~/server/utils/chats/background/handover'
+import type { ChatHandover } from '~~/server/utils/chats/background/handover'
+import {
+  createToolBudgetPart,
+  settleInterruptedParts,
+} from '~~/server/utils/chats/background/interrupted-parts'
+import { resolvePageAccess } from '~~/server/utils/chats/background/page-access'
+import { getUsageCostUsd } from '~~/server/utils/chats/background/runs'
+import { readBackgroundTaskSettings } from '~~/server/utils/chats/background/settings'
 import { generationInProgressKvKey } from '~~/server/utils/chats/generation-in-progress'
 import { startStreamHeartbeat } from '~~/server/utils/chats/stream-heartbeat'
 import { CHAT_GOOGLE_DATA_PART_TYPE } from '#shared/utils/google-data-recipient'
@@ -219,6 +231,7 @@ import {
 import {
   deleteStoppedReplies,
   finalizeStoppedReplyParts,
+  isReplaceableReply,
   findStoppedRepliesAfter,
   loadMessagesAfterUserMessage,
   takeTurnReplies,
@@ -852,6 +865,28 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const backgroundRound = readBackgroundRound(event)
+  const isBackgroundActive = (await resolveSendFeatures(
+    event,
+    [BACKGROUND_TASKS_FEATURE_KEY],
+    logger,
+  )).isFeatureActive(BACKGROUND_TASKS_FEATURE_KEY)
+
+  if (isBackgroundActive && !backgroundRound) {
+    const access = await resolvePageAccess({
+      db,
+      chat,
+      request: 'messages' in body.data
+        ? { kind: 'send', messageId: body.data.messages[0]?.id }
+        : { kind: 'continuation' },
+      logger,
+    })
+
+    if (access === 'wait') {
+      return createGenerationPendingResponse()
+    }
+  }
+
   let holdsGoogleData = chatHoldsGoogleData({
     googleDataAt: chat.googleDataAt,
     messages: chat.messages,
@@ -890,6 +925,7 @@ export default defineEventHandler(async (event) => {
       userId,
       chat,
       request: roundRequest,
+      endedRunIds: backgroundRound?.endedRunIds,
       logger,
     })
 
@@ -3753,6 +3789,29 @@ export default defineEventHandler(async (event) => {
   let claimHeartbeats: ClaimHeartbeats | null = null
   const generationRunId = body.data.runId ?? createGenerationRunId()
   const generationAbort = new AbortController()
+  const handover = areToolRoundsActive
+    && (isBackgroundActive || backgroundRound)
+    ? createChatHandover({
+      db,
+      background: backgroundRound,
+      start: {
+        event,
+        db,
+        userId,
+        chatId: chat.id,
+        messageId: assistantMessagePublicId,
+        sourceRunId: generationRunId,
+        round: toolRound,
+        costLimitUsd: backgroundRound?.costLimitUsd
+          ?? (await readBackgroundTaskSettings(db, userId)).costLimitUsd,
+        appOrigin: resolveRequestOrigin(event),
+        timeZone: body.data.timeZone,
+        logger,
+      },
+      abort: reason => generationAbort.abort(reason),
+      logger,
+    })
+    : null
 
   const continuationClaimIds = !resume
     ? []
@@ -3952,12 +4011,22 @@ export default defineEventHandler(async (event) => {
           ? [supersededRunId, ...stoppedRunIds]
           : stoppedRunIds,
         onStopped: () => {
+          if (isResume && handover?.isFollowed()) {
+            handover.cut()
+
+            return
+          }
+
           generationAbort.abort(GENERATION_STOPPED_REASON)
         },
       })
 
       activeGenerationRun = generationGuardHeartbeat
 
+      let backgroundSettlement: Parameters<ChatHandover['settle']>[0] = {
+        continues: false,
+        costUsd: null,
+      }
       let settleRun: () => void = () => undefined
       const runSettled = new Promise<void>((resolve) => {
         settleRun = resolve
@@ -4322,17 +4391,12 @@ export default defineEventHandler(async (event) => {
             ...(parsedTools.toolChoice && !isResume
               ? { toolChoice: parsedTools.toolChoice }
               : {}),
-            ...(toolLoopOptions && isRunCodeRequestOffered
-              ? {
-                ...toolLoopOptions,
-                stopWhen: toolLoopOptions.stopWhen
-                  ? [
-                    ...[toolLoopOptions.stopWhen].flat(),
-                    hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
-                  ]
-                  : hasToolCall(RUN_CODE_REQUEST_TOOL_NAME),
-              }
-              : toolLoopOptions ?? {}),
+            ...withLoopStops(toolLoopOptions, [
+              ...(isRunCodeRequestOffered
+                ? [hasToolCall(RUN_CODE_REQUEST_TOOL_NAME)]
+                : []),
+              ...(handover ? [stopsForBackground] : []),
+            ]),
             ...(streamTimeout ? { timeout: streamTimeout } : {}),
             abortSignal: generationAbort.signal,
             providerOptions,
@@ -4383,10 +4447,10 @@ export default defineEventHandler(async (event) => {
         const pendingStepContent: unknown[] = []
         let toolExecutionErrorCount = 0
 
-        function buildLiveMessageMetadata(
+        function buildRequestUsage(
           totalUsage: LanguageModelUsage,
           steps: readonly SearchAnswerContinuationStep[],
-        ) {
+        ): MessageUsage | undefined {
           const gatewayCost = resolveLiveGatewayCost({
             gatewayId,
             steps,
@@ -4430,7 +4494,8 @@ export default defineEventHandler(async (event) => {
               knowledgeMode: knowledgeContext.decision.mode,
             })
             : usageWithEstimate
-          const requestUsage = addAutoWebSearchUsage(
+
+          return addAutoWebSearchUsage(
             usageWithKnowledge,
             autoWebSearchOutcome,
             {
@@ -4438,6 +4503,32 @@ export default defineEventHandler(async (event) => {
               searchProvider: autoWebSearchProvider,
             },
           )
+        }
+
+        function stopsForBackground(
+          { steps }: { steps: readonly SearchAnswerContinuationStep[] },
+        ): boolean {
+          const isOverLimit = backgroundRound !== null
+            && (backgroundRound.spentUsd ?? 0)
+            + (getUsageCostUsd(buildRequestUsage(
+              sumLanguageModelUsages(steps.map(step => step.usage)),
+              steps,
+            )) ?? 0) >= backgroundRound.costLimitUsd
+
+          if (!handover || !(handover.shouldPause() || isOverLimit)) {
+            return false
+          }
+
+          handover.markPaused()
+
+          return true
+        }
+
+        function buildLiveMessageMetadata(
+          totalUsage: LanguageModelUsage,
+          steps: readonly SearchAnswerContinuationStep[],
+        ) {
+          const requestUsage = buildRequestUsage(totalUsage, steps)
           const usage = resume
             ? sumMessageUsages(resume.assistant.usage, requestUsage)
             : requestUsage
@@ -4788,7 +4879,8 @@ export default defineEventHandler(async (event) => {
                 || await generationGuardHeartbeat.confirmState() !== 'current'
             },
             isContinuedInNextRound: () => {
-              return areToolRoundsActive && didRequestRunCode
+              return areToolRoundsActive
+                && (didRequestRunCode || handover?.isPaused() === true)
             },
             startContinuation: startSearchAnswerContinuation,
             buildFinishMessageMetadata: (continuation) => {
@@ -4856,6 +4948,13 @@ export default defineEventHandler(async (event) => {
         const summarizedUiMessageStream = skippedFilesSummary
           ? skippedFilesSummary.stream as typeof codeExecutedUiMessageStream
           : codeExecutedUiMessageStream
+        const toolBudgetSnapshot = {
+          model: modelId,
+          gateway: gatewayId ?? null,
+          reasoning: reasoningLevel,
+          connectorIds: connectorsRun?.connectorIds ?? [],
+          exaSearchLevel,
+        }
         const answeredUiMessageStream = areToolRoundsActive
           ? withToolBudgetPart(
             summarizedUiMessageStream as ReadableStream<UIMessageChunk>,
@@ -4868,13 +4967,8 @@ export default defineEventHandler(async (event) => {
                 approval: toolApprovalSend,
                 isPaused: toolApprovalCollector.isPaused(),
                 didRequestRunCode,
-                snapshot: {
-                  model: modelId,
-                  gateway: gatewayId ?? null,
-                  reasoning: reasoningLevel,
-                  connectorIds: connectorsRun?.connectorIds ?? [],
-                  exaSearchLevel,
-                },
+                isHandedOver: handover?.isPaused() === true,
+                snapshot: toolBudgetSnapshot,
                 logger: aiLogger,
               })
             },
@@ -4946,10 +5040,53 @@ export default defineEventHandler(async (event) => {
             )
           },
           getCodeExecutionFileIds: codeExecutionStream?.getSavedFileIds,
-          getRunState: generationGuardHeartbeat.confirmState,
+          getRunState: async () => {
+            if (await handover?.isStopped()) {
+              generationGuardHeartbeat.markStopped()
+            }
+
+            return await generationGuardHeartbeat.confirmState()
+          },
+          cutReply: handover
+            ? {
+              isCut: handover.isCut,
+              storesAfterStop: () => isResume && handover.isFollowed(),
+              budgetPart: createToolBudgetPart({
+                ...toolBudgetSnapshot,
+                round: toolRound,
+                maxRounds: TOOL_ROUNDS_PER_MESSAGE,
+                reason: 'paused',
+              }),
+              getUsage: () => {
+                return finishedSteps.length > 0
+                  ? buildRequestUsage(
+                    sumLanguageModelUsages(finishedSteps.map((step) => {
+                      return step.usage
+                    })),
+                    finishedSteps,
+                  )
+                  : undefined
+              },
+            }
+            : undefined,
           userMessagePublicId: isResume ? undefined : newMessage.id,
         })
         const wasPersisted = persistResult.persisted
+
+        backgroundSettlement = {
+          continues: persistResult.continuesInRound === true,
+          costUsd: persistResult.costUsd ?? null,
+        }
+
+        if (backgroundRound) {
+          backgroundRound.outcome = {
+            isFailed: !wasPersisted || !(
+              persistResult.answered
+              || persistResult.continuesInRound
+              || toolApprovalCollector.isPaused()
+            ),
+          }
+        }
 
         if (persistResult.stopped) {
           aiLogger.set({
@@ -5076,6 +5213,8 @@ export default defineEventHandler(async (event) => {
           wasPersisted
           && !persistResult.emptyAnswerFailure
           && !generationAbort.signal.aborted
+          && !handover?.isFollowed()
+          && !(handover && persistResult.continuesInRound)
           && cfCtx?.waitUntil
         ) {
           const runtimeConfig = useRuntimeConfig()
@@ -5213,6 +5352,7 @@ export default defineEventHandler(async (event) => {
           }
 
           await generationGuardHeartbeat.release()
+          await handover?.settle(backgroundSettlement)
         } finally {
           settleRun()
         }
@@ -5232,9 +5372,20 @@ export default defineEventHandler(async (event) => {
         runId: generationRunId,
         isStoppedRun: generationAbort.signal.aborted,
         waitUntil: cfCtx?.waitUntil?.bind(cfCtx),
-        endRun: isResume
+        endRun: isResume && !handover
           ? undefined
           : async () => {
+            if (
+              !generationAbort.signal.aborted
+              && await handover?.request()
+            ) {
+              return { leaseReleased: false, handedOver: true }
+            }
+
+            if (isResume) {
+              return { leaseReleased: false }
+            }
+
             if (activeGenerationRun) {
               activeGenerationRun.markStopped()
             } else {
@@ -5698,8 +5849,13 @@ async function expireStoppedContinuationClaims(input: {
  * the user stopped, or one whose holder missed its heartbeat window, does
  * not count: the request takes it over (`readGenerationLeaseState`).
  */
-async function isGenerationLive(key: string): Promise<boolean> {
-  const leaseState = await readGenerationLeaseState(useKV(), key)
+async function isGenerationLive(
+  key: string,
+  endedRunIds?: readonly string[],
+): Promise<boolean> {
+  const leaseState = await readGenerationLeaseState(useKV(), key, {
+    stoppedRunIds: endedRunIds,
+  })
 
   return leaseState.state === 'live'
 }
@@ -5725,6 +5881,8 @@ async function prepareToolRoundContinuation(input: {
   userId: number
   chat: { id: string, messages: ContinuationChatRow[] }
   request: ToolRoundContinuationBody['continue']
+  /** Runs that are known to have ended, so their lease does not count. */
+  endedRunIds?: readonly string[]
   logger: LoggerLike
 }): Promise<PreparedToolApprovalContinuation> {
   const { event, db, userId, chat, request, logger } = input
@@ -5748,6 +5906,7 @@ async function prepareToolRoundContinuation(input: {
 
   if (await isGenerationLive(
     generationInProgressKvKey(chat.id, request.messageId),
+    input.endedRunIds,
   )) {
     return { response: createGenerationPendingResponse() }
   }
@@ -5863,6 +6022,7 @@ function decideToolBudgetPart(input: {
   approval: ReturnType<typeof createSendToolApproval>
   isPaused: boolean
   didRequestRunCode: boolean
+  isHandedOver: boolean
   snapshot: Omit<ToolBudgetPartData, 'round' | 'maxRounds' | 'reason'>
   logger: LoggerLike
 }): ToolBudgetPartData | null {
@@ -5881,7 +6041,9 @@ function decideToolBudgetPart(input: {
       reachedCallLimit: (denials['connector-calls'] ?? 0) > 0
         || (denials['built-in-calls'] ?? 0) > 0,
       ranTaskTools: counters.connectorCalls + counters.builtInCalls > 0,
-    })
+    }) ?? (input.isHandedOver && !input.isPaused && !input.hadError
+      ? 'paused'
+      : null)
 
   if (!reason) {
     return null
@@ -7281,8 +7443,58 @@ interface PersistAssistantMessageResult {
   emptyAnswerFailure: boolean
   answered: boolean
   stopped?: boolean
+  /** The known cost of the whole reply, also of its earlier rounds. */
+  costUsd?: number | null
   continuesInRound?: boolean
   pausedParts?: UIMessage['parts']
+}
+
+type LoopOptions = Partial<Pick<
+  Parameters<typeof streamText>[0],
+  'stopWhen' | 'prepareStep' | 'timeout'
+>>
+
+/** The tool loop with more reasons to end between two steps. */
+function withLoopStops(
+  options: LoopOptions | undefined,
+  stops: StopCondition<ToolSet>[],
+): LoopOptions {
+  if (!options || stops.length === 0) {
+    return options ?? {}
+  }
+
+  return {
+    ...options,
+    stopWhen: options.stopWhen
+      ? [...[options.stopWhen].flat(), ...stops] as StopCondition<ToolSet>[]
+      : stops,
+  }
+}
+
+/**
+ * The next round starts only from a reply that ends with the mark. A reply
+ * that waits for approval gets none: the answer starts the next step.
+ */
+function withCutReplyMark(
+  parts: UIMessage['parts'],
+  mark: UIMessage['parts'][number],
+): UIMessage['parts'] {
+  return hasAwaitingApprovalToolPart(parts) ? parts : [...parts, mark]
+}
+
+/**
+ * What a reply that was cut in the middle of a step is stored with, so that
+ * a later round goes on from it (`createChatHandover`). A round that the user
+ * stops in the open page is never stored. One that works without its page is
+ * (`storesAfterStop`), whether it was cut or came to its own end after the
+ * Stop: the user sees what it did and can continue.
+ */
+interface CutReplyInput {
+  isCut: () => boolean
+  storesAfterStop: () => boolean
+  budgetPart: UIMessage['parts'][number]
+  /** The usage of the steps that ended before the cut. */
+  getUsage: () => MessageUsage | undefined
 }
 
 async function persistAssistantMessageFromStream(input: {
@@ -7320,6 +7532,7 @@ async function persistAssistantMessageFromStream(input: {
   approvedToolResults?: readonly ApprovedToolResult[]
   getCodeExecutionFileIds?: () => string[]
   getRunState?: () => Promise<GenerationRunState>
+  cutReply?: CutReplyInput
   userMessagePublicId?: string
   pastChatChipPart?: UIMessage['parts'][number]
   skillActivationParts?: UIMessage['parts']
@@ -7370,15 +7583,29 @@ async function persistAssistantMessageFromStream(input: {
     }
 
     const runState = await input.getRunState?.() ?? 'current'
+    const cutReply = isAborted
+      && input.cutReply?.isCut()
+      && (runState === 'current' || input.cutReply.storesAfterStop())
+      ? input.cutReply
+      : undefined
+    const storesEndedRound = runState === 'stopped'
+      && !isAborted
+      && input.cutReply?.storesAfterStop() === true
     const storesStoppedReply = runState === 'stopped'
+      && !cutReply
       && !input.resume
       && input.userMessagePublicId !== undefined
 
     if (
       !responseMessage
       || runState === 'taken-over'
-      || (isAborted && !storesStoppedReply)
-      || (runState === 'stopped' && !storesStoppedReply)
+      || (isAborted && !storesStoppedReply && !cutReply)
+      || (
+        runState === 'stopped'
+        && !storesStoppedReply
+        && !storesEndedRound
+        && !cutReply
+      )
     ) {
       input.logger.set({
         attributes: {
@@ -7402,10 +7629,17 @@ async function persistAssistantMessageFromStream(input: {
       await input.ensureGoogleDataFlag?.()
     }
 
+    const streamedParts = cutReply
+      ? withCutReplyMark(
+        settleInterruptedParts(
+          responseMessage.parts,
+          input.resume?.storedPartCount ?? 0,
+        ),
+        cutReply.budgetPart,
+      )
+      : responseMessage.parts as UIMessage['parts']
     const responseParts = finalizeCodeExecutionParts(
-      rewriteDocumentToolParts(
-        rewriteArtifactToolParts(responseMessage.parts as UIMessage['parts']),
-      ),
+      rewriteDocumentToolParts(rewriteArtifactToolParts(streamedParts)),
     )
     const gatewayImageResult = input.gatewayId
       ? await persistGatewayGeneratedImageParts({
@@ -7483,7 +7717,7 @@ async function persistAssistantMessageFromStream(input: {
       ? finalizeStoppedReplyParts(persistedParts)
       : persistedParts
 
-    if (!hasMeaningfulAssistantParts(finalParts)) {
+    if (!hasMeaningfulAssistantParts(finalParts) && !cutReply) {
       return { persisted: false, emptyAnswerFailure: false, answered: false }
     }
 
@@ -7603,6 +7837,8 @@ async function persistAssistantMessageFromStream(input: {
         },
       })
     }
+
+    usage ??= cutReply?.getUsage()
 
     if (input.autoWebSearch) {
       input.logger.set({
@@ -7824,6 +8060,9 @@ async function persistAssistantMessageFromStream(input: {
 
     return {
       persisted: true,
+      costUsd: getUsageCostUsd(input.resume
+        ? sumMessageUsages(input.resume.previousUsage, usage)
+        : usage),
       stopped: storesStoppedReply,
       continuesInRound,
       emptyAnswerFailure: ranFollowUpToolWithoutAnswer,
@@ -7985,7 +8224,7 @@ async function readTurnBeforeReply(input: {
       isAnswered: false,
       stoppedReplies: turnReplies.filter((message) => {
         return message.role === 'assistant'
-          && hasReplyStoppedPart(message.parts)
+          && isReplaceableReply(message.parts)
       }),
     }
   } catch (exception) {

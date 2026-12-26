@@ -9,6 +9,7 @@ import {
   imageUploadQualitySchema,
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
+  backgroundTaskSettingsSchema,
   researchSettingsSchema,
 } from '#shared/utils/user-settings-schemas'
 import { readAloudSettingsPatchSchema } from '#shared/utils/read-aloud'
@@ -79,6 +80,7 @@ export default defineEventHandler(async (event) => {
     voiceChat: voiceChatSettingsPatchSchema.optional(),
     readAloud: readAloudSettingsPatchSchema.optional(),
     research: researchSettingsSchema.optional(),
+    backgroundTasks: backgroundTaskSettingsSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -197,6 +199,10 @@ export default defineEventHandler(async (event) => {
 
   if (body.data.research !== undefined) {
     fieldUpdates.research = body.data.research
+  }
+
+  if (body.data.backgroundTasks !== undefined) {
+    fieldUpdates.backgroundTasks = body.data.backgroundTasks
   }
 
   const memoryModelChoices: MemoryModelChoiceToValidate[] = []

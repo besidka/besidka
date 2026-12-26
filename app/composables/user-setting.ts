@@ -17,8 +17,13 @@ import {
   parseImageUploadQuality,
 } from '#shared/utils/image-upload-format'
 import { parseError } from 'evlog'
+import type {
+  BackgroundCostLimitUsd,
+  BackgroundTaskSettings,
+} from '#shared/types/background-tasks.d'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
+import { resolveBackgroundTaskSettings } from '#shared/utils/background-tasks'
 import { resolveResearchSettings } from '#shared/utils/research-custom'
 import type {
   VoiceChatSettings,
@@ -124,6 +129,10 @@ export function useUserSetting() {
   )
   const serverResearch = useState<ResearchSettings | null>(
     'user-settings:research',
+    () => null,
+  )
+  const serverBackgroundTasks = useState<BackgroundTaskSettings | null>(
+    'user-settings:background-tasks',
     () => null,
   )
   const serverVoiceChat = useState<VoiceChatSettings | null>(
@@ -339,6 +348,10 @@ export function useUserSetting() {
     return resolveResearchSettings(serverResearch.value)
   })
 
+  const backgroundTasks = computed<BackgroundTaskSettings>(() => {
+    return resolveBackgroundTaskSettings(serverBackgroundTasks.value)
+  })
+
   const allowExternalLinks = computed<boolean>(() => {
     if (
       !activeUserId.value
@@ -533,6 +546,9 @@ export function useUserSetting() {
         ? resolveVoiceInputSettings(response.voiceInput)
         : null
       serverResearch.value = resolveResearchSettings(response.research)
+      serverBackgroundTasks.value = resolveBackgroundTaskSettings(
+        response.backgroundTasks,
+      )
       serverVoiceChat.value = response.voiceChat ?? null
       serverReadAloud.value = response.readAloud ?? null
       serverNotificationPromptState.value
@@ -579,6 +595,7 @@ export function useUserSetting() {
       serverAllowExternalLinks.value = null
       serverVoiceInput.value = null
       serverResearch.value = null
+      serverBackgroundTasks.value = null
       serverVoiceChat.value = null
       serverReadAloud.value = null
       serverNotificationPromptState.value = null
@@ -1061,6 +1078,34 @@ export function useUserSetting() {
     }
   }
 
+  /** What one task may spend after the page closes. */
+  async function setBackgroundCostLimit(
+    costLimitUsd: BackgroundCostLimitUsd,
+  ): Promise<boolean> {
+    const previousSettings = backgroundTasks.value
+    const settings: BackgroundTaskSettings = { costLimitUsd }
+
+    settingsError.value = null
+    serverBackgroundTasks.value = settings
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { backgroundTasks: settings },
+      })
+
+      return true
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      serverBackgroundTasks.value = previousSettings
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
+    }
+  }
+
   async function setNotificationPromptState(value: boolean) {
     settingsError.value = null
 
@@ -1372,6 +1417,7 @@ export function useUserSetting() {
     serverAllowExternalLinks.value = null
     serverVoiceInput.value = null
     serverResearch.value = null
+    serverBackgroundTasks.value = null
     serverVoiceChat.value = null
     serverReadAloud.value = null
     serverNotificationPromptState.value = null
@@ -1395,6 +1441,8 @@ export function useUserSetting() {
     allowExternalLinks,
     voiceInput,
     research,
+    backgroundTasks,
+    setBackgroundCostLimit,
     voiceChat,
     readAloud,
     notificationPromptState,

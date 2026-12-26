@@ -1827,7 +1827,7 @@ standing approval of legal changes of 2026-12-24.
   user can open it now, so the text ships without a `LEGAL_NOTICES` entry.
   **The change that opens the flag must add the notice** (banner and change
   history, no email).
-- **Records.** Art. 30 row 4c, DPIA section 3.22 and risk 134.
+- **Records.** Art. 30 row 4c, DPIA section 3.23 and risk 137.
 
 ## 2026-12-26 Brave and Exa search text (BES-685): decisions
 

@@ -59,6 +59,7 @@ describe('evlog-auth middleware', () => {
 
     await runMiddleware('/api/_nuxt_icon/lucide.json')
     await runMiddleware('/api/auth/get-session')
+    await runMiddleware('/api/v1/internal/chats/background/step')
 
     expect(useServerAuth).not.toHaveBeenCalled()
   })

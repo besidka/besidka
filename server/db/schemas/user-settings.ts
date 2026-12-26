@@ -3,6 +3,7 @@ import type {
   ArtifactConsents,
   ProviderTransferConsents,
 } from '#shared/types/legal-consent.d'
+import type { BackgroundTaskSettings } from '#shared/types/background-tasks.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
@@ -71,6 +72,8 @@ export const userSettings = snakeCase.table(
     voiceChat: text({ mode: 'json' }).$type<Partial<VoiceChatSettings>>(),
     artifactConsents: text({ mode: 'json' }).$type<ArtifactConsents>(),
     readAloud: text({ mode: 'json' }).$type<Partial<ReadAloudSettings>>(),
+    backgroundTasks: text({ mode: 'json' })
+      .$type<Partial<BackgroundTaskSettings>>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),

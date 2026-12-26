@@ -2,6 +2,7 @@ import { SPEC_LIMITS } from './v1.ts'
 import type {
   Block,
   DocumentSpec,
+  ImageRef,
   ListItem,
   Run,
 } from './v1.ts'
@@ -109,9 +110,20 @@ function blockLines(block: Block): number {
     }
     case 'image':
       return IMAGE_LINES_AT_FULL_WIDTH * (block.widthPercent / 100)
+    case 'imageRow':
+      return IMAGE_LINES_AT_FULL_WIDTH * ((block.widthPercent ?? 100) / 100)
+        / block.images.length
     case 'pageBreak':
       return 0
   }
+}
+
+export function getBlockImages(block: Block): readonly ImageRef[] {
+  if (block.type === 'image') {
+    return [block]
+  }
+
+  return block.type === 'imageRow' ? block.images : []
 }
 
 export function estimatePages(blocks: readonly Block[]): number {
@@ -126,8 +138,9 @@ export function estimatePages(blocks: readonly Block[]): number {
     }
 
     const lines = blockLines(block) + BLOCK_GAP_LINES
+    const isImage = getBlockImages(block).length > 0
 
-    if (block.type === 'image' && used > 0 && used + lines > LINES_PER_PAGE) {
+    if (isImage && used > 0 && used + lines > LINES_PER_PAGE) {
       pages += 1
       used = 0
     }
@@ -148,12 +161,26 @@ interface Counters {
   images: number
 }
 
-function countBlockImages(blocks: readonly Block[]): number {
-  return blocks.filter(block => block.type === 'image').length
+function getSpecImages(spec: DocumentSpec): ImageRef[] {
+  if (spec.format === 'xlsx') {
+    return []
+  }
+
+  if (spec.format === 'pptx') {
+    return spec.slides.flatMap((slide) => {
+      return [
+        ...(slide.image ? [slide.image] : []),
+        ...(slide.images ?? []),
+        ...(slide.columns ?? []).flat().flatMap(getBlockImages),
+      ]
+    })
+  }
+
+  return spec.blocks.flatMap(getBlockImages)
 }
 
 function countSpec(spec: DocumentSpec): Counters {
-  const counters: Counters = { cells: 0, images: 0 }
+  const counters: Counters = { cells: 0, images: getSpecImages(spec).length }
 
   if (spec.format === 'xlsx') {
     for (const sheet of spec.sheets) {
@@ -162,16 +189,6 @@ function countSpec(spec: DocumentSpec): Counters {
         return total + row.length
       }, 0)
     }
-  } else if (spec.format === 'pptx') {
-    for (const slide of spec.slides) {
-      counters.images += slide.image ? 1 : 0
-
-      for (const column of slide.columns || []) {
-        counters.images += countBlockImages(column)
-      }
-    }
-  } else {
-    counters.images += countBlockImages(spec.blocks)
   }
 
   return counters
@@ -186,31 +203,7 @@ export function countImages(spec: DocumentSpec): number {
 }
 
 export function collectImageIds(spec: DocumentSpec): string[] {
-  const ids: string[] = []
-
-  if (spec.format === 'pptx') {
-    for (const slide of spec.slides) {
-      if (slide.image) {
-        ids.push(slide.image.fileId)
-      }
-
-      for (const column of slide.columns || []) {
-        for (const block of column) {
-          if (block.type === 'image') {
-            ids.push(block.fileId)
-          }
-        }
-      }
-    }
-  } else if (spec.format !== 'xlsx') {
-    for (const block of spec.blocks) {
-      if (block.type === 'image') {
-        ids.push(block.fileId)
-      }
-    }
-  }
-
-  return ids
+  return getSpecImages(spec).map(image => image.fileId)
 }
 
 /**

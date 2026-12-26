@@ -8,8 +8,10 @@
       :src="url"
       :alt="alt"
       loading="lazy"
-      class="max-h-96 w-auto max-w-full rounded-box border border-base-300 object-contain"
+      class="max-w-full rounded-box border border-base-300"
+      :class="isInRow ? 'size-full object-cover' : 'max-h-96 w-auto object-contain'"
       data-testid="document-image"
+      @load="onLoad"
       @error="hasFailed = true"
     >
   </figure>
@@ -33,10 +35,20 @@ const props = defineProps<{
   fileId: string
   alt: string
   testId: string
+  isInRow?: boolean
 }>()
+const emit = defineEmits<{ ratio: [ratio: number] }>()
 
 const hasFailed = shallowRef<boolean>(false)
 const url = useDocumentImageUrl(() => props.fileId)
+
+function onLoad(event: Event) {
+  const { naturalWidth, naturalHeight } = event.target as HTMLImageElement
+
+  if (naturalWidth > 0 && naturalHeight > 0) {
+    emit('ratio', naturalWidth / naturalHeight)
+  }
+}
 
 watch(url, () => {
   hasFailed.value = false

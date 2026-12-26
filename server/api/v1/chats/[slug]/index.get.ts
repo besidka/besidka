@@ -1,6 +1,7 @@
 import { createError } from 'evlog'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import * as schema from '~~/server/db/schema'
+import { findVisibleBackgroundRun } from '~~/server/utils/chats/background/runs'
 import { resolveActiveShareBySlug } from '~~/server/utils/chats/share'
 import { reconstructGeneratedImageParts } from '~~/server/utils/files/reconstruct-generated-image-parts'
 import { markDeletedConnectorImages } from '~~/server/utils/files/connector-images'
@@ -109,6 +110,7 @@ export default defineEventHandler(async (event) => {
     messagesWithGeneratedImages,
     voiceCalls,
     latestResearchJob,
+    backgroundRun,
   ] = await Promise.all([
     restoreMessageImages(),
     listChatVoiceCalls(db, userId, chat.id),
@@ -116,6 +118,7 @@ export default defineEventHandler(async (event) => {
       where: { chatId: chat.id },
       orderBy: { id: 'desc' },
     }),
+    findVisibleBackgroundRun(db, chat.id),
   ])
 
   const { googleDataAt, ...chatColumns } = chat
@@ -134,6 +137,7 @@ export default defineEventHandler(async (event) => {
     )
       ? toResearchJobView(latestResearchJob)
       : null,
+    backgroundRun,
   }
 })
 
