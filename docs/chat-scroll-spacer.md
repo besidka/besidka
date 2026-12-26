@@ -45,7 +45,7 @@ events in `app/composables/chat-scroll-spacer.ts` today:
 | The assistant message is the last one and the status is `ready` | `captureMessageDimensions()` then `adjustSpacerAfterResponse()` after a 150 ms debounce | The final adjust. Runs once per message id |
 | Regenerate (`chat:regenerate`) | `pushUserMessageToTop()` | Pins the user message again |
 | Continuation (`chat:continue`) | `pinUserMessageForContinuation()` | Pins and stores the scroll target |
-| The messages container resizes while a continuation target is stored | `onMessagesResize()` then `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Grows the spacer and returns to the target |
+| The messages container resizes while a continuation target is stored | `onMessagesResize()` then `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Moves the target when the user message changed its height, grows the spacer and returns to the target |
 | The messages container resizes after a turn was placed, until the reader moves the view | `onMessagesResize()` then `followPushedUserMessage()`, `followFinishedReply()` or `scrollToContentBottom()` | Places the turn again from the real heights. See [A placement follows late heights](#a-placement-follows-late-heights) |
 | Composer height report (`chat-input:height`) | `scheduleFitSpacerToInputHeight()` then `fitSpacerToInputHeight()`; `growSpacerToClearInput()` | Updates `inputHeight`. Fits the spacer while no push has run and no user message exists. After a push it only grows a spacer that is smaller than the composer. With a draft typed it only updates `inputHeight` |
 | Scroll button, focus or typing in the composer (`chat:scroll-to-bottom`) | the hook handler, `resetSpacer()` for a tall last pair | Scrolls to the end |
@@ -517,6 +517,24 @@ content resize. When it needs more than the current spacer, it grows the
 spacer, waits a tick and scrolls instantly back to the stored target. Content
 growth never shrinks the spacer.
 
+The target itself follows the user message (BES-749). Its text comes from an
+async Markdown component, and the parser (266 KB) loads with the first message
+sent on a page, so on a slow connection the approval card can be on screen, and
+answered, while the user message is still an empty 36px bubble. The pin was
+then measured from that bubble, and the final placement kept it: the chat ended
+at the first line of a long message instead of its last three, 548px away from
+a plain send at 430x932, with the reply pushed down by the same amount.
+`movePinWithUserMessage()` compares the last user message with
+`userMessageData` and moves both stored targets by the difference of the pin
+formula. It runs on every content resize of a continuation and once more in
+`adjustSpacerAfterResponse()`, because the status watcher has cleared the live
+target by then and no resize would reach it. A press in the messages, a scroll
+or a key that ends a placement also ends this
+(`isPinFollowingUserMessage`), so a box the reader opens in the user message
+does not move the view. The moved pin ends at its own formula, so it can sit
+12px away from a plain send (1280x800), like a pin the reader had scrolled away
+from. It stays there when the reply finishes, instead of moving once more.
+
 What counts as a user takeover (the spacer still grows, but the view is left
 where the user put it; the flag is reset by every new pin):
 
@@ -566,7 +584,11 @@ long one (22 sentences) with and without a second approval, and with the view
 scrolled 60px away from the pin first. From just before the click until 2 s
 after the reply finished, no frame moves the user message top or `scrollTop`
 by more than 2px, except one instant frame where the view is moved to the pin;
-the final layout equals a plain send. The spec reuses
+the final layout equals a plain send. The sampler starts only when the text of
+the user message is there: that text moves the bubble by 4px when it replaces
+the empty row, which failed the spec on a busy runner. The late text has its
+own case, which holds back every script from the send until the card was
+answered and allows for the 12px above. The spec reuses
 `tests/e2e/helpers/composer-metrics.ts` with `composer-overlays-spacer.spec.ts`.
 
 ### A long message on a slow device

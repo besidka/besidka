@@ -60,6 +60,11 @@ const SETTLED_PIN_DISTANCE = 24
 const SCROLL_AWAY_FROM_PIN_BY = 60
 const POST_REPLY_OBSERVATION_MS = 2_000
 const SLOW_DEVICE_CPU_RATE = 4
+/**
+ * A pin that had to move ends at its own formula, which can sit 12px from
+ * the place of a plain send. See docs/chat-scroll-spacer.md.
+ */
+const MOVED_PIN_OFFSET = 12
 
 function textChunks(id: string, text: string) {
   return [
@@ -354,12 +359,19 @@ async function send(page: Page, prompt: string = PROMPT) {
   await page.getByTestId('send-message').click()
 }
 
+/**
+ * The text of the user message comes from an async Markdown component whose
+ * parser loads with the first message, so on a busy machine it can render
+ * after the reply. The layout is not settled before that.
+ */
 async function waitUntilReady(page: Page, text: string) {
   await expect(
     page.locator('button[data-testid="stop-generation"]').first(),
   ).toBeHidden({ timeout: 30_000 })
   await expect(page.locator('[data-role="assistant"]').last())
     .toContainText(text, { timeout: 30_000 })
+  await expect(page.locator('[data-role="user"]').last())
+    .toContainText(/\S/, { timeout: 30_000 })
   await settleLayout(page)
 }
 
@@ -566,6 +578,79 @@ for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
 
       return below >= 0 && above >= 0
     }).toBe(true)
+  })
+}
+
+/**
+ * Holds every script the page asks for from now on, which keeps the Markdown
+ * parser out and the user message empty, as on a slow connection.
+ */
+async function holdScripts(page: Page): Promise<() => void> {
+  let release = () => {}
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route('**/_nuxt/**', async (route: Route) => {
+    await released
+    await route.continue()
+  })
+
+  return release
+}
+
+for (const { name, size } of SHORT_REPLY_VIEWPORTS) {
+  test(`${name}: a long message whose text renders after the approval was answered ends where a plain send does`, async ({
+    browser,
+  }) => {
+    const plainPage = await openMember(
+      browser,
+      `e2e-approval-scroll-late-plain-${name}`,
+      size,
+      'short-plain',
+    )
+
+    await openChatCase(plainPage, CASE_URL)
+    await settleLayout(plainPage)
+    await send(plainPage, LONG_PROMPT)
+    await waitUntilReady(plainPage, SHORT_AFTER_END)
+
+    const plain = await readComposerMetrics(plainPage)
+
+    await plainPage.context().close()
+
+    const page = await openMember(
+      browser,
+      `e2e-approval-scroll-late-${name}`,
+      size,
+      'short-delayed',
+    )
+
+    await openChatCase(page, CASE_URL)
+    await settleLayout(page)
+
+    const releaseScripts = await holdScripts(page)
+
+    await send(page, LONG_PROMPT)
+
+    const bubble = page.getByTestId('tool-approval-bubble')
+    const lastUser = page.locator('[data-role="user"]').last()
+
+    await expect(bubble).toBeVisible({ timeout: 30_000 })
+    await settleLayout(page)
+    await expect(lastUser).toHaveText('')
+    await bubble.getByTestId('reasoning-approval-step-allow-once').click()
+    await expect(bubble).toHaveCount(0)
+    await expect(lastUser).toHaveText('')
+    releaseScripts()
+    await waitUntilReady(page, SHORT_AFTER_END)
+
+    const final = await readComposerMetrics(page)
+
+    expect(Math.abs(final.lastUserTop - plain.lastUserTop))
+      .toBeLessThanOrEqual(LAYOUT_TOLERANCE + MOVED_PIN_OFFSET)
+    expect(Math.abs(final.spacerHeight - plain.spacerHeight))
+      .toBeLessThanOrEqual(LAYOUT_TOLERANCE + MOVED_PIN_OFFSET)
   })
 }
 
