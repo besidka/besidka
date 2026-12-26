@@ -1560,6 +1560,7 @@ export function getAffectedTests(changedFiles) {
 
   const twoFactorTests = [
     ...authSignInMatrixTests,
+    'tests/unit/composables/auth-error-codes.spec.ts',
     'tests/unit/components/ui/Form/Otp.spec.ts',
     'tests/unit/pages/(auth)/2fa.spec.ts',
     'tests/unit/pages/(auth)/signin.spec.ts',
@@ -5614,6 +5615,14 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/db\/schemas\/(auth|two-factor|passkeys)\.ts|server\/utils\/custom-db-types\.ts|lib\/auth\.ts|server\/utils\/auth\.ts|app\/composables\/auth\.ts|app\/pages\/\(auth\)\/(signin|2fa)\.vue|app\/components\/ui\/Form\/Otp\.vue|app\/components\/Profile\/Security\/(TwoFactor|BackupCodes|Passkeys)\.vue|app\/pages\/profile\/security\.vue|app\/utils\/(qr-code|webauthn)\.ts)$/,
       tests: twoFactorTests,
+    },
+    {
+      pattern: /^app\/utils\/auth-error-codes\.ts$/,
+      tests: [
+        ...accountSecurityHubTests,
+        ...twoFactorTests,
+        ...accountEmailPasswordTests,
+      ],
     },
     {
       pattern:

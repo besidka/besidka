@@ -742,11 +742,12 @@ to add an API key rather than an empty chat. `shared/utils/auth-redirect.ts`
 owns the rule:
 
 - `resolveSafeNextPath` is an open-redirect guard. It accepts only same-origin
-  relative paths whose pathname is allowlisted: `/profile/keys` and
-  `/chats/new`. On `/profile/keys` it keeps only `provider` (a direct provider,
+  relative paths whose pathname is allowlisted, such as `/profile/keys`,
+  `/profile/security` (the way back after the "Recent sign-in required"
+  notice) and `/chats/new`. On `/profile/keys` it keeps only `provider` (a direct provider,
   an enabled gateway or a search provider id from `provider-meta`) and `tab`
   (`providers`, `search`, `gateways`); every other query key is dropped, as are
-  the hash and anything on `/chats/new`. Anything else resolves to `null` and
+  the hash and anything on `/chats/new` and `/profile/security`. Anything else resolves to `null` and
   the normal default applies.
 - `next` is threaded through the email verification callback, OAuth, passkey
   and 2FA sign-in, and the guest middleware (`app/middleware/00.auth.global.ts`),

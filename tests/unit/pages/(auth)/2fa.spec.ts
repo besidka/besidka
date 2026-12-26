@@ -240,6 +240,27 @@ describe('two-factor verification page', () => {
       )
       expect(mocks.navigateTo).toHaveBeenCalledWith('/signin')
     })
+
+  it('names the wrong codes when the challenge has no attempts left',
+    async () => {
+      mocks.verifyTotp.mockResolvedValue({
+        data: null,
+        error: errorCodes.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE,
+      })
+
+      const useErrorMessage = vi.spyOn(messagesComposable, 'useErrorMessage')
+      const wrapper = await mountSuspended(TwoFactorPage)
+
+      await codeInput(wrapper).setValue('123456')
+      await flushPromises()
+
+      expect(useErrorMessage).toHaveBeenCalledWith(
+        'Too many wrong codes',
+        'Please sign in again to start a new verification.',
+      )
+      expect(mocks.navigateTo).toHaveBeenCalledWith('/signin')
+    })
+
   it('navigates to the safe next value after a successful verification',
     async () => {
       mockRoute.query = { next: '/profile/keys?provider=google' }

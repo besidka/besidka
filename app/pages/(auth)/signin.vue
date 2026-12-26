@@ -224,7 +224,6 @@ const data = shallowReactive<Data>({
 
 const {
   signIn,
-  errorCodes: _errorCodes,
   lastLoginMethod,
   options,
 } = useAuth()

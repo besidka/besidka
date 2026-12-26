@@ -1,3 +1,8 @@
+import {
+  SECURITY_PAGE_PATHNAME,
+  appendNextToPath,
+} from '#shared/utils/auth-redirect'
+
 export interface SessionFreshnessNotice {
   title: string
   description: string
@@ -20,7 +25,7 @@ export function useSessionFreshnessError() {
 
   async function signOutForFreshSession() {
     await $auth.signOut({
-      redirectTo: '/signin',
+      redirectTo: appendNextToPath('/signin', SECURITY_PAGE_PATHNAME),
     })
   }
 

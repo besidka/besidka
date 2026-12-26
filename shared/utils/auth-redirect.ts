@@ -23,6 +23,7 @@ export const KEYS_PAGE_TAB_IDS = [
 
 const KEYS_PAGE_PATHNAME = '/profile/keys'
 const NEW_CHAT_PATHNAME = '/chats/new'
+export const SECURITY_PAGE_PATHNAME = '/profile/security'
 const URL_PARSE_BASE = 'http://localhost'
 const NEXT_MAX_LENGTH = 200
 const LAST_CONTROL_CODE_POINT = 0x1f
@@ -131,6 +132,10 @@ export function resolveSafeNextPath(value: unknown): string | null {
 
   if (parsedUrl.pathname === NEW_CHAT_PATHNAME) {
     return NEW_CHAT_PATHNAME
+  }
+
+  if (parsedUrl.pathname === SECURITY_PAGE_PATHNAME) {
+    return SECURITY_PAGE_PATHNAME
   }
 
   if (parsedUrl.pathname === GOOGLE_CONNECTORS_PATH) {
