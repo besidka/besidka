@@ -20,6 +20,7 @@ const OTHER_OBJECT_DELETE_SITES = [
   'server/utils/files/office-text.ts',
   'server/utils/documents/cleanup.ts',
   'server/utils/documents/store.ts',
+  'server/utils/artifacts/delete-version.ts',
   'server/utils/artifacts/store.ts',
   'server/utils/feedback/images.ts',
   'server/utils/knowledge/purge.ts',
