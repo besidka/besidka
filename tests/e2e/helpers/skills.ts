@@ -51,6 +51,21 @@ export async function openSignedInPage(
   return page
 }
 
+/**
+ * The write locks the database for the whole server (see `signUpByApi()`), so
+ * it runs only for the first sign-in of the shared admin.
+ */
+async function ensureEmailVerified(page: Page, email: string) {
+  const response = await page.request.get('/api/auth/get-session')
+  const session = await response.json()
+
+  if (session.user.emailVerified) {
+    return
+  }
+
+  markEmailVerified(email)
+}
+
 export async function readUserId(page: Page): Promise<number> {
   const response = await page.request.get('/api/auth/get-session')
   const session = await response.json()
@@ -73,7 +88,7 @@ export async function openGrantedMember(
   const adminPage = await openSignedInPage(browser, admin)
   const page = await openSignedInPage(browser, member)
 
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(adminPage, E2E_ADMIN_EMAIL)
 
   const userId = await readUserId(page)
 
