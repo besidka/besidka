@@ -17,8 +17,10 @@ bottom sheet that matches the "+" tools sheet
 | Gateway row | `ModelsTrigger/GatewayRail.vue` |
 | Keyboard height | `app/composables/visual-viewport-inset.ts` |
 
-`Panel.vue` also runs inside the memory settings model modal
-(`Profile/Memory/ModelPicker.client.vue`). Every sheet difference sits behind
+`Panel.vue` also runs inside a modal, `ModelsTrigger/PickerModal.vue`, for a
+model that is not the model of the chat: the memory settings
+(`Profile/Memory/ModelPicker.client.vue`) and the reading of scans
+(`Projects/Knowledge/ReadingModelButton.vue`). Every sheet difference sits behind
 its `layout` prop (`'popover' | 'sheet'`, default `'popover'`), so that modal
 and the desktop dropdown render exactly as before.
 

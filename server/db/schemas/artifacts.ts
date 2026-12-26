@@ -29,6 +29,7 @@ export const artifacts = snakeCase.table(
     kind: text({ enum: ARTIFACT_KINDS }).notNull(),
     title: text().notNull(),
     currentVersion: integer({ mode: 'number' }).notNull(),
+    lastVersion: integer({ mode: 'number' }),
     totalBytes: integer({ mode: 'number' }).notNull(),
     createdVia: text({ enum: ARTIFACT_CREATED_VIA }).notNull(),
     takedownAt: integer({ mode: 'timestamp' }),

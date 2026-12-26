@@ -236,11 +236,7 @@ const {
   toggle,
   onEscape,
 } = useCountdownConfirm({
-  actionText: () => {
-    return isKnowledgeItemOnlyCopy(props.item)
-      ? `Deleting ${name.value}`
-      : `Removing ${name.value} from this project`
-  },
+  actionText: () => describeKnowledgeRemoval(props.item),
   disabled: () => props.isRemoving,
   onConfirm: () => emit('remove', props.item),
 })

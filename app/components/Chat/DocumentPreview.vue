@@ -63,24 +63,43 @@
           :convert-format="getDriveConvertFormat(format)"
         />
         <slot name="header-actions" />
-        <span class="grow" />
-        <select
+        <div
           v-if="versionOptions.length"
-          class="select select-sm w-auto"
-          aria-label="Version"
-          data-testid="document-preview-version-select"
-          :value="documentId"
-          :disabled="versionOptions.length < 2"
-          @change="onVersionChange"
+          class="ml-auto flex items-center justify-end gap-2"
+          :class="{ 'min-w-48': deletableVersion }"
+          data-testid="document-preview-versions"
         >
-          <option
-            v-for="version in versionOptions"
-            :key="version.id"
-            :value="version.id"
+          <select
+            class="select select-sm w-auto"
+            aria-label="Version"
+            data-testid="document-preview-version-select"
+            :value="documentId"
+            :disabled="versionOptions.length < 2"
+            @change="onVersionChange"
           >
-            v{{ version.revision }}
-          </option>
-        </select>
+            <option
+              v-for="version in versionOptions"
+              :key="version.id"
+              :value="version.id"
+            >
+              v{{ version.revision }}
+            </option>
+          </select>
+          <UiCountdownButton
+            v-if="deletableVersion"
+            :text="`Delete v${deletableVersion.revision}`"
+            :action-text="`Deleting version ${deletableVersion.revision}`"
+            mode="error"
+            size="sm"
+            ghost
+            icon-name="lucide:trash-2"
+            :icon-size="16"
+            class="hitslop"
+            :disabled="isDeletingVersion"
+            data-testid="document-preview-delete-version"
+            @confirm="onDeleteVersion"
+          />
+        </div>
       </div>
     </header>
     <p
@@ -198,6 +217,7 @@ interface DocumentVersionOption {
   format: DocumentFormat
   title: string | null
   status: DocumentStatus
+  fileId: string | null
 }
 
 const props = defineProps<{
@@ -285,6 +305,46 @@ function onVersionChange(event: Event) {
     documentId: version.id,
     format: version.format,
     title: version.title || props.title,
+  })
+}
+
+const { isDeletingVersion, deleteDocumentVersion } = useDocumentVersionDelete()
+
+const otherVersions = computed<DocumentVersionOption[]>(() => {
+  return versionOptions.value.filter((version) => {
+    return version.id !== props.documentId
+  })
+})
+
+const deletableVersion = computed<DocumentVersionOption | null>(() => {
+  const version = versionOptions.value.find((option) => {
+    return option.id === props.documentId
+  })
+
+  return version?.status === 'ready'
+    && version.fileId
+    && otherVersions.value.length > 0
+    ? version
+    : null
+})
+
+async function onDeleteVersion() {
+  const version = deletableVersion.value
+  const [newest] = otherVersions.value
+
+  if (!version?.fileId || !newest) {
+    return
+  }
+
+  await deleteDocumentVersion({
+    documentId: version.id,
+    fileId: version.fileId,
+    revision: version.revision,
+    next: {
+      documentId: newest.id,
+      format: newest.format,
+      title: newest.title || props.title,
+    },
   })
 }
 

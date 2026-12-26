@@ -384,6 +384,10 @@ export function useDocumentLibrary(filters: {
 
   onScopeDispose(clearSkeletonTimer)
 
+  onScopeDispose(nuxtApp.hook('documents:version-deleted', async () => {
+    await refresh()
+  }))
+
   function applyServerTotals(response: {
     total: number
     formatCounts: DocumentFormatCounts

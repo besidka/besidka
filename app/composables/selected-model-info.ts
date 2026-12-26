@@ -1,4 +1,5 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
+import type { ModelSelection } from '#shared/types/model-selection.d'
 
 /**
  * Resolves what the currently-selected model should be called, from whichever
@@ -8,9 +9,12 @@ import type { GatewayModel } from '#shared/types/gateways.d'
  * `vendor/model` form) until the cache is populated. `useChatInput()`'s
  * `hydrateGatewayCatalog()` watcher is what actually populates that cache
  * eagerly for a restored gateway selection — this composable only reads it.
+ *
+ * Pass `selection` to describe a model other than the one of the chat picker.
  */
-export function useSelectedModelInfo() {
-  const { selection } = useUserModel()
+export function useSelectedModelInfo(
+  selection: Ref<ModelSelection> = useUserModel().selection,
+) {
   const gatewayCatalogCache = useGatewayCatalogCache()
 
   const gatewayModel = computed<GatewayModel | null>(() => {

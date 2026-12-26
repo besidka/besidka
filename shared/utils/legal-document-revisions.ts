@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '1db30ef5c161f47c74bf323a40e7a1eb5a63fa9d85f9cbfc2e2996f0ecbcb2da',
+    hash: '60a676f63131ebed43d52d2c599289fc6e4833daa9fb36f4670aff02c85a652a',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
@@ -20,6 +20,25 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'The recipients of voice input and read aloud, no new one. Needs the '
       + 'internal flag read-aloud; MATERIAL with the notice of the change '
       + 'that opens it. '
+      + 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
+      + 'memory holds, the legal basis row of project knowledge, the '
+      + 'prompt-injection screening row, the provider and gateway rows and '
+      + 'the row of short-lived markers say that the user can have the '
+      + 'picked model read a scanned PDF or an image of a project. Judged '
+      + 'MINOR: opt-in, started by the user for one file, on their own key, '
+      + 'to the provider or gateway they already picked, which gets the same '
+      + 'originals as attachments today; same purpose and basis, the page '
+      + 'pictures are not stored. No LEGAL_NOTICES entry or consent version '
+      + 'bump. Covered by the standing approval of the owner of 2026-12-24. '
+      + 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
+      + 'user, a connected app with Delete your data, or a Besidka tool the '
+      + 'user approves can delete a single version of an artifact, with the '
+      + 'links fixed to it; the other versions, links and saved progress '
+      + 'stay. Said in the retention list and table, Connected AI apps and '
+      + 'the Besidka tools list. Judged MINOR (a finer deletion, no new '
+      + 'data, recipient, purpose, basis or longer retention): no notice, no '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
       + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
       + 'is used says that a file or note the user chooses to always include '
       + 'goes in full with every message in that project. Judged MINOR (the '

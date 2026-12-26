@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentPermissions } from '#shared/utils/document-tool-permissions'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
+import { HANDOVER_DEADLINE_MS } from '~~/server/utils/chats/background/handover'
 import { TOOL_APPROVAL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream, tool } from 'ai'
@@ -6772,9 +6773,13 @@ describe('tool approval continuation', () => {
         return { model: new MockLanguageModelV4({ doStream }), doStream }
       }
 
-      /** Its second step never ends by itself. */
+      /**
+       * Its second step never ends by itself. `onHang` runs once, after the
+       * route has read the text of that step.
+       */
       function createHangingModel(onHang: () => void) {
         let callIndex = 0
+        let hasHung = false
         const doStream = vi.fn(async (options: any) => {
           callIndex += 1
 
@@ -6798,7 +6803,12 @@ describe('tool approval continuation', () => {
                 options.abortSignal.addEventListener('abort', () => {
                   controller.error(options.abortSignal.reason)
                 })
-                onHang()
+              },
+              pull() {
+                if (!hasHung) {
+                  hasHung = true
+                  setImmediate(onHang)
+                }
               },
             }) as any,
           }
@@ -6914,46 +6924,28 @@ describe('tool approval continuation', () => {
 
       it('stores the finished steps when the last one takes too long',
         async () => {
-          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+          const { inserts } = await request({
+            servers: [linear],
+            scripted: createHangingModel(() => {
+              vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+              mocks.leavePage?.()
+              vi.advanceTimersByTime(HANDOVER_DEADLINE_MS)
+              vi.useRealTimers()
+            }),
+            body: sendBody,
+          })
+          const assistant = inserts.find(value => value.role === 'assistant')
 
-          try {
-            const pending = request({
-              servers: [linear],
-              scripted: createHangingModel(() => {
-                mocks.leavePage?.()
-              }),
-              body: sendBody,
-            })
-
-            let isDone = false
-
-            pending.finally(() => {
-              isDone = true
-            })
-
-            for (let tick = 0; tick < 400 && !isDone; tick += 1) {
-              await vi.advanceTimersByTimeAsync(100)
-              await new Promise(resolve => setImmediate(resolve))
-            }
-
-            const { inserts } = await pending
-            const assistant = inserts.find((value) => {
-              return value.role === 'assistant'
-            })
-
-            expect(JSON.stringify(assistant?.parts))
-              .not.toContain('Half a sentence')
-            expect(assistant?.parts).toEqual(expect.arrayContaining([
-              expect.objectContaining({ state: 'output-available' }),
-            ]))
-            expect(assistant?.parts.at(-1)).toMatchObject({
-              type: 'data-tool-budget',
-              data: { reason: 'paused' },
-            })
-            expect(assistant?.usage).toBeTruthy()
-          } finally {
-            vi.useRealTimers()
-          }
+          expect(JSON.stringify(assistant?.parts))
+            .not.toContain('Half a sentence')
+          expect(assistant?.parts).toEqual(expect.arrayContaining([
+            expect.objectContaining({ state: 'output-available' }),
+          ]))
+          expect(assistant?.parts.at(-1)).toMatchObject({
+            type: 'data-tool-budget',
+            data: { reason: 'paused' },
+          })
+          expect(assistant?.usage).toBeTruthy()
         })
 
       it('offers the next round to the background when a round ends',

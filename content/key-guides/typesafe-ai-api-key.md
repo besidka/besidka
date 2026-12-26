@@ -134,7 +134,7 @@ A prompt injection is text written to give orders to an AI that reads it, hidden
 
 - **Sent:** the extracted text of project files and notes, in chunks of about 2,000 tokens, and the title and snippet of each Brave or Exa result. Where skills are available, also the text of a skill whose review screen you open, in the same chunks; it only points at passages and never blocks the skill.
 - **If it fails:** files are added anyway and checked again later, usually within the hour. Search results are used unscreened.
-- **Not covered:** results of a chat model's own built-in web search, which go straight to the model, and anything a PDF holds outside its text layer, such as a scan.
+- **Not covered:** results of a chat model's own built-in web search, which go straight to the model, and anything a PDF holds outside its text layer, such as a scan. When you have a model read a scan or an image of a project, the text it writes down is screened like any other project file.
 
 ### Search re-ranking
 

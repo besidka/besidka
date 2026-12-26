@@ -67,6 +67,8 @@ Yes. **Project knowledge** is files (text, code, PDF, Word, Excel, PowerPoint an
 
 In **Auto** mode, which is the default, Besidka sends all of it with each message when it fits. The limit is the smaller of 64,000 tokens and 7% of the context window of the model you are using. If it does not fit, the model gets tools to search and read the files. You can switch a project to **Always include everything** or **Always search**. You can also press the pin next to one file or note to always include it: its full content then goes with every message, even while the model searches the rest. The capacity meter on the project shows the numbers for the model you picked.
 
+A scanned PDF or an image has no text to search. Open it in the project and press the read button: a model looks at each page, on your own API key, and writes the text down. It is the model you picked in the chat, or another one you pick right there for reading only. You see the estimated cost before you start, you can stop at any time, and only you can start it. The model has to be one that sees images. Its text can have mistakes, so check it before you rely on it.
+
 Knowledge text counts toward your storage quota, and a project holds up to 2 MB of extracted text. Because knowledge is your own material and not something Besidka inferred about you, it is not run through the sensitive-data filter below. It does go to the provider of the model you chat with, so do not attach what you would not send there. If you add a TypeSafe AI key, project files and notes are also screened for hidden instructions when you add or edit them; a flagged file waits for your review, stays out of your chats until you choose **Allow anyway**, and nothing is deleted.
 
 ## Can Besidka search my past chats?

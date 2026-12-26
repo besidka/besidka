@@ -31,6 +31,7 @@ import type {
   KnowledgeItemTypeLabel,
   KnowledgeMeterCopy,
   KnowledgeModelContext,
+  KnowledgeTextRoom,
 } from '~/types/knowledge-ui.d'
 
 export type KnowledgeUnsentReason
@@ -113,7 +114,6 @@ export function getKnowledgeItemTypeLabel(
     || PDF_EXTENSION_PATTERN.test(name)
     || item.extractor === 'client-unpdf'
     || item.extractor === 'worker-unpdf'
-    || item.extractor === 'transcribed'
   ) {
     return 'PDF'
   }
@@ -276,6 +276,44 @@ export function isKnowledgeItemOnlyCopy(item: KnowledgeItem): boolean {
   return item.fileId === null
 }
 
+/**
+ * The room for the text of one item. Its old text counts as free, because
+ * reading a file again replaces it.
+ */
+export function getKnowledgeTextRoom(input: {
+  itemId: string
+  items: KnowledgeItem[]
+  projectTextBytes: number
+  storage: { used: number, total: number } | null
+}): KnowledgeTextRoom {
+  const { itemId, items, projectTextBytes, storage } = input
+  const ownBytes = items.find(item => item.id === itemId)?.textBytes ?? 0
+  const projectBytes = Math.min(
+    KNOWLEDGE_LIMITS.maxItemTextBytes,
+    KNOWLEDGE_LIMITS.maxProjectTextBytes - projectTextBytes + ownBytes,
+  )
+  const storageBytes = storage
+    ? storage.total - storage.used + ownBytes
+    : Infinity
+
+  return storageBytes < projectBytes
+    ? { bytes: Math.max(0, storageBytes), limit: 'storage' }
+    : { bytes: Math.max(0, projectBytes), limit: 'project' }
+}
+
+/** What the countdown says while an item is taken out of the project. */
+export function describeKnowledgeRemoval(item: KnowledgeItem): string {
+  const name = getKnowledgeItemName(item)
+
+  if (isKnowledgeItemOnlyCopy(item)) {
+    return `Deleting ${name}`
+  }
+
+  return item.extractor === 'transcribed'
+    ? `Removing ${name} and deleting the text a model read from it`
+    : `Removing ${name} from this project`
+}
+
 function resolveUnsentReason(
   item: KnowledgeItem,
   model: KnowledgeModelContext,
@@ -334,8 +372,8 @@ export function describeKnowledgeUnsentReason(
     case 'does-not-fit':
       return `It does not fit ${modelName}, so the model searches it instead.`
     case 'unsupported':
-      return `${modelName} can't get this file here. It goes only to models `
-        + 'that read images or PDFs.'
+      return `${modelName} can't get this file here. Open the file and let a `
+        + 'model read it, then its text goes along instead.'
     case 'image-limit':
       return `At most ${KNOWLEDGE_LIMITS.maxFullInjectImages} images go `
         + 'along with one message.'

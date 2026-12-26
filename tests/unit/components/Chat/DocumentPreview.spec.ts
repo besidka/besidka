@@ -10,6 +10,7 @@ enableAutoUnmount(afterEach)
 const state = vi.hoisted(() => ({
   versions: { value: null as unknown },
   openPreview: vi.fn(),
+  deleteVersion: vi.fn(),
   spec: { value: null as unknown },
   specStatus: { value: 'success' as string },
   specError: { value: null as unknown },
@@ -77,6 +78,13 @@ mockNuxtImport('useLazyFetch', () => {
 
 mockNuxtImport('useDocumentPreview', () => {
   return () => ({ open: state.openPreview })
+})
+
+mockNuxtImport('useDocumentVersionDelete', () => {
+  return () => ({
+    isDeletingVersion: false,
+    deleteDocumentVersion: state.deleteVersion,
+  })
 })
 
 mockNuxtImport('getDocumentFileUrls', () => {
@@ -190,6 +198,7 @@ beforeEach(() => {
   state.images.value = null
   state.versions.value = null
   state.openPreview.mockReset()
+  state.deleteVersion.mockReset()
   state.requests.length = 0
   state.refreshSpec.mockReset()
   state.refreshStatus.mockReset()
@@ -594,7 +603,14 @@ describe('ChatDocumentPreview', () => {
     const props = { format: 'pdf', viewUrl: '/v', downloadUrl: '/d' }
 
     function version(id: string, revision: number, status = 'ready') {
-      return { id, revision, format: 'pdf', title: `Plan v${revision}`, status }
+      return {
+        id,
+        revision,
+        format: 'pdf',
+        title: `Plan v${revision}`,
+        status,
+        fileId: status === 'ready' ? `file_${revision}` : null,
+      }
     }
 
     it('lists ready versions newest first with the open one selected',
@@ -647,6 +663,62 @@ describe('ChatDocumentPreview', () => {
 
       expect(select.text()).toBe('v1')
       expect(select.attributes('disabled')).toBeDefined()
+    })
+
+    it('deletes the open version after the countdown and goes to the newest',
+      async () => {
+        state.versions.value = {
+          versions: [
+            version('doc_1', 1),
+            version('doc_2', 2),
+            version('doc_3', 3),
+          ],
+        }
+
+        const wrapper = await mountPreview({ ...props, documentId: 'doc_2' })
+        const button = wrapper
+          .get(testId('document-preview-delete-version'))
+
+        expect(button.text()).toBe('Delete v2')
+        expect(button.classes()).toContain('hitslop')
+
+        vi.useFakeTimers()
+
+        try {
+          await button.trigger('click')
+          await vi.advanceTimersByTimeAsync(4900)
+          expect(state.deleteVersion).not.toHaveBeenCalled()
+
+          await vi.advanceTimersByTimeAsync(200)
+        } finally {
+          vi.useRealTimers()
+        }
+
+        expect(state.deleteVersion).toHaveBeenCalledWith({
+          documentId: 'doc_2',
+          fileId: 'file_2',
+          revision: 2,
+          next: { documentId: 'doc_3', format: 'pdf', title: 'Plan v3' },
+        })
+      })
+
+    it.each([
+      { name: 'the only version', versions: [version('doc_1', 1)] },
+      {
+        name: 'the only version with a file',
+        versions: [version('doc_1', 1), version('doc_2', 2, 'failed')],
+      },
+      {
+        name: 'a version without a file',
+        versions: [version('doc_1', 1, 'failed'), version('doc_2', 2)],
+      },
+    ])('offers no delete for $name', async ({ versions }) => {
+      state.versions.value = { versions }
+
+      const wrapper = await mountPreview({ ...props, documentId: 'doc_1' })
+
+      expect(wrapper.find(testId('document-preview-delete-version')).exists())
+        .toBe(false)
     })
 
     it('shows no switcher before the versions load', async () => {

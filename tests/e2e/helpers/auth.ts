@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test'
 
 const DEFAULT_PASSWORD = 'Password123!'
 const BODY_SNIPPET_MAX_LENGTH = 400
+const SIGN_UP_ATTEMPTS = 4
+const SIGN_UP_RETRY_DELAY_MS = 250
 const CONSENT_COOKIE_NAME = 'cookies_consent'
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365
 const SIGN_UP_ENDPOINTS = [
@@ -163,16 +165,36 @@ export async function postAuthRequest(
   ].join('\n'))
 }
 
+/**
+ * Some specs write to the local D1 file with `wrangler d1 execute` while the
+ * server runs. The local D1 does not wait for the lock of another process, so
+ * a sign-up of the other lane at that moment fails with `SQLITE_BUSY`, which
+ * Better Auth answers as `FAILED_TO_CREATE_USER`. The user was not created.
+ */
 export async function signUpByApi(
   page: Page,
   user: E2EAuthUser,
 ): Promise<AuthRequestResult> {
-  return postAuthRequest(page, SIGN_UP_ENDPOINTS, {
+  const payload = {
     name: user.name,
     email: user.email,
     password: user.password,
     callbackURL: '/signin',
-  })
+  }
+
+  for (let attempt = 1; attempt < SIGN_UP_ATTEMPTS; attempt++) {
+    try {
+      return await postAuthRequest(page, SIGN_UP_ENDPOINTS, payload)
+    } catch (exception) {
+      if (!String(exception).includes('FAILED_TO_CREATE_USER')) {
+        throw exception
+      }
+
+      await page.waitForTimeout(SIGN_UP_RETRY_DELAY_MS)
+    }
+  }
+
+  return postAuthRequest(page, SIGN_UP_ENDPOINTS, payload)
 }
 
 export async function signInByApi(

@@ -13,7 +13,7 @@ import type {
   ArtifactReportLocation,
 } from '~~/server/utils/artifacts/report-emails'
 import type { ArtifactRow, ArtifactShareRow } from '~~/server/utils/artifacts/shares'
-import { and, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { ARTIFACT_LEGAL_HOLD_MONTHS } from '#shared/utils/artifacts'
 import * as schema from '~~/server/db/schema'
 import {
@@ -244,12 +244,27 @@ async function resolveChatShareUrl(
   return share?.slug ? `${baseUrl}/shared/${share.slug}` : null
 }
 
+async function listExistingVersions(
+  db: Pick<DbClient, 'select'>,
+  artifactId: number,
+): Promise<number[]> {
+  const rows = await db
+    .select({ version: schema.artifactVersions.version })
+    .from(schema.artifactVersions)
+    .where(eq(schema.artifactVersions.artifactId, artifactId))
+    .orderBy(asc(schema.artifactVersions.version))
+
+  return rows.map(row => row.version)
+}
+
 /**
  * One report with everything the admin drawer needs: the full details, the
  * decision statement, the exact reported URL (the decrypted
  * `/artifacts/<token>` link, or the shared chat URL) and the version to
  * preview: the version the reporter saw, else the link's pinned one, else the
- * current one. The URL goes to the admin only and is never logged.
+ * current one. When the owner deleted that version since, the preview falls
+ * back to the current one and `versions` (what still exists) shows the gap.
+ * The URL goes to the admin only and is never logged.
  */
 export async function getArtifactReportForAdmin(input: {
   db: DbClient
@@ -280,6 +295,12 @@ export async function getArtifactReportForAdmin(input: {
   const summary = toReportSummary(row, now)
   const reportedVersion = row.report.reportedVersion ?? null
   const currentVersion = summary.artifact?.currentVersion ?? null
+  const versions = summary.artifact
+    ? await listExistingVersions(input.db, row.report.artifactId)
+    : []
+  const wantedVersion = reportedVersion
+    ?? row.share?.pinnedVersion
+    ?? currentVersion
 
   return {
     ...summary,
@@ -289,9 +310,10 @@ export async function getArtifactReportForAdmin(input: {
     locationUrl,
     reportedVersion,
     currentVersion,
-    previewVersion: currentVersion === null
-      ? null
-      : reportedVersion ?? row.share?.pinnedVersion ?? currentVersion,
+    versions,
+    previewVersion: wantedVersion !== null && versions.includes(wantedVersion)
+      ? wantedVersion
+      : currentVersion,
   }
 }
 

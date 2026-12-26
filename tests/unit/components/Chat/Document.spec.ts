@@ -385,7 +385,7 @@ describe('ChatDocument', () => {
       expect(retry).toHaveBeenCalledTimes(1)
     })
 
-    it.each(['file_deleted', 'spec_missing', 'spec_expired'])(
+    it.each(['spec_missing', 'spec_expired'])(
       'hides Try again for the unrecoverable code %s',
       async (errorCode) => {
         flowStatus.value = 'failed'
@@ -405,6 +405,50 @@ describe('ChatDocument', () => {
           .toBe(false)
       },
     )
+
+    it.each([
+      { revision: 2, text: 'This version was deleted' },
+      { revision: 1, text: 'This document was deleted' },
+    ])('says quietly that version $revision is gone', async (testCase) => {
+      flowStatus.value = 'failed'
+      flowError.value = 'Gone.'
+      flowDocument.value = {
+        ...READY_DOCUMENT,
+        rootDocumentId: `doc_deleted_${testCase.revision}`,
+        revision: testCase.revision,
+        status: 'failed',
+        file: null,
+        errorCode: 'file_deleted',
+      }
+
+      const wrapper = await mountCard({ part: OWNER_PART })
+
+      expect(wrapper.get(testId('document-card-status')).text())
+        .toBe(testCase.text)
+      expect(wrapper.find(testId('document-card-error')).exists()).toBe(false)
+      expect(wrapper.find(testId('document-card-actions')).exists())
+        .toBe(false)
+    })
+
+    it('stops calling a deleted version newer', async () => {
+      flowDocument.value = {
+        ...READY_DOCUMENT,
+        rootDocumentId: 'doc_forget',
+        revision: 1,
+      }
+
+      const older = await mountCard({ part: OWNER_PART })
+      const versions = useDocumentVersions()
+
+      versions.registerRevision('doc_forget', 2)
+      await nextTick()
+      expect(older.find(testId('document-card-newer')).exists()).toBe(true)
+
+      versions.markRevisionDeleted('doc_forget', 2)
+      await nextTick()
+      expect(older.find(testId('document-card-newer')).exists()).toBe(false)
+      expect(older.get(testId('document-card-revision')).text()).toBe('v1')
+    })
 
     it('keeps Try again for a retryable error code', async () => {
       flowStatus.value = 'failed'

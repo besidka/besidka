@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
@@ -11,6 +10,7 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { ensureEmailVerified } from '../helpers/local-database'
 
 const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const DOCUMENT_URL = '/chats/test?scenario=document&messages=1'
@@ -179,19 +179,6 @@ function buildDocumentWithImage(): Buffer {
   return Buffer.from(archive)
 }
 
-function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
-
 async function signInWithOfficeAttachments(page: Page) {
   const admin = {
     ...createUniqueUser('e2e-admin'),
@@ -200,7 +187,7 @@ async function signInWithOfficeAttachments(page: Page) {
   }
 
   await authenticateUserByApi(page, admin)
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(page, E2E_ADMIN_EMAIL)
 
   const features = await page.request.get('/api/v1/features')
 

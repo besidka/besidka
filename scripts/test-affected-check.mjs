@@ -286,6 +286,7 @@ export function getAffectedTests(changedFiles) {
   const artifactsCoreTests = [
     ...artifactsBridgeServerTests,
     'tests/unit/server/utils/artifacts/store.spec.ts',
+    'tests/unit/server/utils/artifacts/delete-version.spec.ts',
     'tests/unit/server/utils/artifacts/access.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-retention.spec.ts',
     'tests/unit/server/utils/artifacts/viewer-storage-request.spec.ts',
@@ -432,6 +433,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/document-flow.spec.ts',
     'tests/unit/composables/document-render.spec.ts',
     'tests/unit/composables/document-versions.spec.ts',
+    'tests/unit/composables/document-version-delete.spec.ts',
     'tests/unit/server/capabilities/documents.spec.ts',
     'tests/unit/server/utils/documents/claim.spec.ts',
     'tests/unit/server/utils/documents/cleanup.spec.ts',
@@ -862,6 +864,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/project-knowledge-policy.spec.ts',
     'tests/unit/utils/project-knowledge-budget.spec.ts',
     'tests/unit/utils/project-knowledge-included.spec.ts',
+    'tests/unit/utils/project-knowledge-reading.spec.ts',
     'tests/unit/utils/project-knowledge-schemas.spec.ts',
     'tests/unit/utils/project-knowledge-path.spec.ts',
     'tests/unit/utils/knowledge-hash.spec.ts',
@@ -895,6 +898,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/projects-knowledge-ownership.spec.ts',
     'tests/integration/api/projects-knowledge-items.spec.ts',
     'tests/integration/api/projects-knowledge-notes.spec.ts',
+    'tests/integration/api/projects-knowledge-reading.spec.ts',
     'tests/integration/api/projects-knowledge-injection-screening.spec.ts',
     'tests/integration/api/projects-knowledge-commit.spec.ts',
     'tests/integration/api/projects-knowledge-summary.spec.ts',
@@ -1493,6 +1497,10 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/project-knowledge-ui.spec.ts',
     'tests/unit/utils/reasoning.spec.ts',
     'tests/unit/composables/knowledge-extract.spec.ts',
+    'tests/unit/composables/knowledge-reading.spec.ts',
+    'tests/unit/composables/knowledge-reading-model.spec.ts',
+    'tests/unit/utils/knowledge-page-images.spec.ts',
+    'tests/unit/utils/project-knowledge-reading.spec.ts',
     'tests/unit/composables/project-knowledge.spec.ts',
     'tests/unit/composables/knowledge-upload.spec.ts',
     'tests/unit/composables/project-knowledge-model.spec.ts',
@@ -1502,6 +1510,9 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Projects/Knowledge/Item.spec.ts',
     'tests/unit/components/Projects/Knowledge/ItemList.spec.ts',
     'tests/unit/components/Projects/Knowledge/ItemEditSheet.spec.ts',
+    'tests/unit/components/Projects/Knowledge/Reading.spec.ts',
+    'tests/unit/components/Projects/Knowledge/ReadingModelButton.spec.ts',
+    'tests/unit/utils/knowledge-reading-model-filter.spec.ts',
     'tests/unit/components/Projects/Knowledge/NoteEditor.spec.ts',
     'tests/unit/components/Projects/Knowledge/UploadSheet.spec.ts',
     'tests/unit/components/Projects/Knowledge/LibraryPicker.spec.ts',
@@ -5010,7 +5021,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/(components\/Chat\/(Document|DocumentPreview|Document\/.*)\.vue|composables\/(document-(flow|render|versions|images)|chat)\.ts|workers\/document-render\.ts|utils\/document-(parts|ui)\.ts|types\/document-render\.d\.ts)|server\/(api\/v1\/documents\/.*|capabilities\/(documents|index)\.ts|db\/schemas\/documents\.ts|utils\/documents\/(?!renderer\.ts$).*|utils\/chats\/(persist-user-message|share|share-public-parts|branch|lifecycle)\.ts|utils\/files\/(chat-deletion-cleanup|cleanup-expired-files|delete-files)\.ts|utils\/ai\/tool-loop\.ts|utils\/account\/purge-user-data\.ts|api\/v1\/shared\/\[slug\]\/index\.get\.ts|api\/v1\/chats\/shares\/\[slug\]\/branch\.post\.ts|api\/v1\/chats\/history\/delete\/bulk\.post\.ts)|shared\/utils\/(documents|message-metadata)\.ts|tests\/setup\/helpers\/documents-db\.ts)$/,
+        /^(app\/(components\/Chat\/(Document|DocumentPreview|Document\/.*)\.vue|composables\/(document-(flow|render|versions|version-delete|images)|chat)\.ts|workers\/document-render\.ts|utils\/document-(parts|ui)\.ts|types\/document-render\.d\.ts)|server\/(api\/v1\/documents\/.*|capabilities\/(documents|index)\.ts|db\/schemas\/documents\.ts|utils\/documents\/(?!renderer\.ts$).*|utils\/chats\/(persist-user-message|share|share-public-parts|branch|lifecycle)\.ts|utils\/files\/(chat-deletion-cleanup|cleanup-expired-files|delete-files)\.ts|utils\/ai\/tool-loop\.ts|utils\/account\/purge-user-data\.ts|api\/v1\/shared\/\[slug\]\/index\.get\.ts|api\/v1\/chats\/shares\/\[slug\]\/branch\.post\.ts|api\/v1\/chats\/history\/delete\/bulk\.post\.ts)|shared\/utils\/(documents|message-metadata)\.ts|tests\/setup\/helpers\/documents-db\.ts)$/,
       tests: documentsChatTests,
     },
     {
@@ -5796,7 +5807,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/workers\/knowledge-extract\.ts|app\/components\/Projects\/Knowledge\/.*\.vue|app\/components\/Profile\/Memory\/CacheInfo\.vue|app\/composables\/(knowledge-extract|knowledge-upload|project-knowledge|project-knowledge-model|project-knowledge-folders)\.ts|app\/utils\/(knowledge-html-to-markdown|knowledge-upload-plan|knowledge-folder|knowledge-title|knowledge-zip|project-knowledge-ui|reasoning)\.ts|app\/types\/(knowledge-extract|knowledge-ui|project-knowledge)\.d\.ts|tests\/setup\/helpers\/knowledge-(fixtures|ui-fixtures)\.ts)$/,
+        /^(app\/workers\/knowledge-extract\.ts|app\/components\/Projects\/Knowledge\/.*\.vue|app\/components\/ChatInput\/ModelsTrigger\/PickerModal\.vue|app\/components\/Profile\/Memory\/CacheInfo\.vue|app\/composables\/(knowledge-extract|knowledge-reading|knowledge-reading-model|knowledge-upload|project-knowledge|project-knowledge-model|project-knowledge-folders)\.ts|app\/utils\/(knowledge-html-to-markdown|knowledge-page-images|knowledge-reading-model-filter|knowledge-upload-plan|knowledge-folder|knowledge-title|knowledge-zip|project-knowledge-ui|reasoning)\.ts|app\/types\/(knowledge-extract|knowledge-ui|project-knowledge)\.d\.ts|tests\/setup\/helpers\/knowledge-(fixtures|ui-fixtures)\.ts)$/,
       tests: projectKnowledgeClientTests,
     },
     {
@@ -5849,7 +5860,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/pages\/profile\/memory\.vue|app\/components\/Profile\/Memory\/.*\.vue|app\/components\/Projects\/MemoryCard\.vue|app\/composables\/(memory-settings|memory-projects|memory-backfill)\.ts|app\/utils\/(memory-backfill|memory-legacy-about-me|memory-model-filter)\.ts|shared\/utils\/(prompt-cache-estimate|memory-index-estimate|memory-recommended-models|memory-about-me|memory-import-limits)\.ts|app\/utils\/memory-entry-labels\.ts|app\/types\/(memory-settings|memory-entries)\.d\.ts|app\/utils\/memory-model-filter\.ts|shared\/utils\/memory-policy\.ts|shared\/types\/memory\.d\.ts)$/,
+        /^(app\/pages\/profile\/memory\.vue|app\/components\/Profile\/Memory\/.*\.vue|app\/components\/ChatInput\/ModelsTrigger\/PickerModal\.vue|app\/components\/Projects\/MemoryCard\.vue|app\/composables\/(memory-settings|memory-projects|memory-backfill)\.ts|app\/utils\/(memory-backfill|memory-legacy-about-me|memory-model-filter)\.ts|shared\/utils\/(prompt-cache-estimate|memory-index-estimate|memory-recommended-models|memory-about-me|memory-import-limits)\.ts|app\/utils\/memory-entry-labels\.ts|app\/types\/(memory-settings|memory-entries)\.d\.ts|app\/utils\/memory-model-filter\.ts|shared\/utils\/memory-policy\.ts|shared\/types\/memory\.d\.ts)$/,
       tests: memoryTabTests,
     },
     {
@@ -6136,7 +6147,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|included|schemas|path)))\.ts$/,
+      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|included|reading|schemas|path)))\.ts$/,
       tests: projectKnowledgeContractTests,
     },
     {
@@ -6171,7 +6182,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(server\/utils\/knowledge\/(access|ingest|body|rate-limit)\.ts|server\/api\/v1\/projects\/\[id\]\/knowledge\/.*\.ts)$/,
+      pattern: /^(server\/utils\/knowledge\/(access|ingest|reading|body|rate-limit)\.ts|server\/api\/v1\/projects\/\[id\]\/knowledge\/.*\.ts)$/,
       tests: knowledgeIngestTests,
     },
     {
@@ -6211,7 +6222,7 @@ export function getAffectedTests(changedFiles) {
       tests: projectKnowledgeRetrievalTests,
     },
     {
-      pattern: /^shared\/utils\/project-knowledge-(policy|budget|included|schemas)\.ts$/,
+      pattern: /^shared\/utils\/project-knowledge-(policy|budget|included|reading|schemas)\.ts$/,
       tests: [
         ...projectKnowledgeContractTests,
         ...projectKnowledgeRetrievalTests,
@@ -7129,9 +7140,12 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/utils/profile-photo-tool-parts.spec.ts'],
     },
     {
-      pattern: /^(app\/components\/ui\/Countdown(Button|Ring)\.vue|app\/composables\/countdown-confirm\.ts)$/,
+      pattern: /^(app\/components\/ui\/Countdown(Button|MenuButton|Ring)\.vue|app\/composables\/countdown-confirm\.ts)$/,
       tests: [
         'tests/unit/components/ui/CountdownButton.spec.ts',
+        'tests/unit/components/ui/CountdownMenuButton.spec.ts',
+        'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
+        'tests/unit/components/Chat/DocumentPreview.spec.ts',
         'tests/unit/components/Profile/Photo/EditButton.spec.ts',
         'tests/unit/pages/profile/security.spec.ts',
         'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',

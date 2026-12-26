@@ -246,7 +246,10 @@ global `artifacts` rule off in `/admin` until the steps below are done.
   the decision emails already sent, and do not send them again.
 - **Deletions.** Artifacts and viewer storage deleted in the window come back
   as rows. Replay the deletes (artifact ids, viewer resets) from Axiom; their
-  R2 objects are already gone, so reads answer 410 until then.
+  R2 objects are already gone, so reads answer 410 until then. A single
+  version deleted in the window (`attributes.artifacts`, operation
+  `delete-version`) comes back the same way, and so do the links pinned to
+  it: replay it too.
 - **Ids.** Public artifact ids are encoded from the integer row id, so an
   artifact created in the window can get the same public id as one created
   after the restore. Record `SELECT name, seq FROM sqlite_sequence` before the

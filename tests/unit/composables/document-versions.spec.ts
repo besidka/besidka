@@ -12,7 +12,7 @@ mockNuxtImport('useRoute', () => {
 describe('useDocumentVersions', () => {
   beforeEach(() => {
     mockRoute.path = '/chats/chat-a'
-    useState<Record<string, number>>('documents:latest-revisions').value = {}
+    useState('documents:known-revisions').value = {}
   })
 
   it('keeps the highest version reported for a document', () => {
@@ -36,5 +36,18 @@ describe('useDocumentVersions', () => {
     mockRoute.path = '/chats/chat-a'
 
     expect(useDocumentVersions().getLatestRevision('doc_root')).toBe(1)
+  })
+
+  it('forgets a deleted version but still counts it as a version', () => {
+    const versions = useDocumentVersions()
+
+    versions.registerRevision('doc_root', 1)
+    versions.registerRevision('doc_root', 2)
+    versions.markRevisionDeleted('doc_root', 2)
+    versions.registerRevision('doc_root', 2)
+
+    expect(versions.getLatestRevision('doc_root')).toBe(1)
+    expect(versions.hasSeveralVersions('doc_root')).toBe(true)
+    expect(versions.hasSeveralVersions('doc_other')).toBe(false)
   })
 })

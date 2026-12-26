@@ -179,6 +179,14 @@
             </option>
           </select>
         </div>
+        <p
+          v-if="isReportedVersionDeleted"
+          class="text-xs text-base-content/70"
+          data-testid="admin-report-version-deleted"
+        >
+          The owner deleted the reported version
+          v{{ report.reportedVersion }}.
+        </p>
         <div
           class="relative h-80 overflow-hidden rounded-box border border-base-300 bg-base-100"
           data-testid="admin-report-preview"
@@ -384,11 +392,14 @@ const canRestore = computed<boolean>(() => {
 })
 
 const previewVersionOptions = computed<number[]>(() => {
-  const currentVersion = report.value?.currentVersion ?? 0
+  return report.value?.versions ?? []
+})
 
-  return Array.from({ length: currentVersion }, (_item, index) => {
-    return index + 1
-  })
+const isReportedVersionDeleted = computed<boolean>(() => {
+  const reportedVersion = report.value?.reportedVersion ?? null
+
+  return reportedVersion !== null
+    && !previewVersionOptions.value.includes(reportedVersion)
 })
 
 const restoreLabel = computed<string>(() => {

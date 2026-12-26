@@ -445,6 +445,40 @@ describe('GET /api/v1/chats/[slug]/context', () => {
       expect(response.kindCounts.artifact).toBe(1)
     })
 
+    it.each([
+      { deletedVersions: [2], version: 1 },
+      { deletedVersions: [1, 2], version: 3 },
+    ])('points at version $version when $deletedVersions were deleted',
+      async ({ deletedVersions, version }) => {
+        testDb.insertChat({ id: 1, userId: OWNER_ID, slug: CHAT_SLUG })
+        testDb.insertMessage({
+          id: 1,
+          chatId: 1,
+          role: 'assistant',
+          parts: [
+            artifactPart('pub-5', 1, 'Quiz'),
+            artifactPart('pub-5', 2, 'Quiz v2'),
+          ],
+        })
+        testDb.insertArtifact({
+          id: 5,
+          userId: OWNER_ID,
+          title: 'Quiz v3',
+          currentVersion: 3,
+          deletedVersions,
+        })
+        mocks.artifactsActive = true
+        stubServerGlobals(testDb, { user: { id: String(OWNER_ID) } })
+
+        const handler = await loadHandler()
+        const response = await handler(createEvent(CHAT_SLUG))
+
+        expect(response.outputs[0]?.meta).toMatchObject({
+          version,
+          latestVersion: 3,
+        })
+      })
+
     it('omits artifacts when the feature is not active', async () => {
       seedArtifactChat()
       stubServerGlobals(testDb, { user: { id: String(OWNER_ID) } })

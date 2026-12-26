@@ -47,7 +47,10 @@ export const knowledgeRoutes = {
   itemPatch: 'items/[itemId]/index.patch',
   itemAllow: 'items/[itemId]/allow.patch',
   itemDelete: 'items/[itemId]/index.delete',
-  itemText: 'items/[itemId]/text.get',
+  itemText: 'items/[itemId]/text/index.get',
+  itemOriginal: 'items/[itemId]/original.get',
+  itemRead: 'items/[itemId]/read.post',
+  itemTextSave: 'items/[itemId]/text/index.put',
   noteCreate: 'notes/index.post',
   notePatch: 'notes/[itemId].patch',
 } as const

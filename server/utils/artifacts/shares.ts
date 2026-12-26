@@ -28,6 +28,7 @@ import {
   createArtifactNotFoundError,
   decodeArtifactId,
   findOwnedArtifact,
+  hasArtifactVersion,
 } from '~~/server/utils/artifacts/store'
 import { decodePublicId, encodePublicId } from '~~/server/utils/custom-db-types'
 import { useDecryptText, useEncryptText } from '~~/server/utils/encryption'
@@ -255,25 +256,31 @@ function createShareInvalidInputError(why: string, fix?: string) {
   })
 }
 
-function assertPinnedVersion(
+async function assertPinnedVersion(
+  db: DbClient,
+  artifact: Pick<ArtifactRow, 'id' | 'currentVersion'>,
   pinnedVersion: number | null,
-  currentVersion: number,
-): void {
+): Promise<void> {
   if (pinnedVersion === null) {
     return
   }
 
+  const isPossible = Number.isSafeInteger(pinnedVersion)
+    && pinnedVersion >= 1
+    && pinnedVersion <= artifact.currentVersion
+
   if (
-    !Number.isSafeInteger(pinnedVersion)
-    || pinnedVersion < 1
-    || pinnedVersion > currentVersion
+    isPossible
+    && await hasArtifactVersion(db, artifact.id, pinnedVersion)
   ) {
-    throw createShareInvalidInputError(
-      `Version ${pinnedVersion} does not exist; the latest is `
-      + `${currentVersion}`,
-      'Pin an existing version or always show the latest one',
-    )
+    return
   }
+
+  throw createShareInvalidInputError(
+    `Version ${pinnedVersion} does not exist; the latest is `
+    + `${artifact.currentVersion}`,
+    'Pin an existing version or always show the latest one',
+  )
 }
 
 interface ArtifactShareCapState {
@@ -482,7 +489,7 @@ export async function assertArtifactShareable(input: {
   )
 
   assertNotTakenDown(artifact)
-  assertPinnedVersion(input.pinnedVersion, artifact.currentVersion)
+  await assertPinnedVersion(input.db, artifact, input.pinnedVersion)
 
   if (artifact.googleDerivedAt) {
     throw createError({
@@ -577,6 +584,14 @@ export async function createArtifactShare(
         and revoked_at is null and takedown_at is null
         and (expires_at is null or expires_at > ${nowSeconds})
     ) < ${ARTIFACT_SHARE_MAX_ACTIVE}
+    and (
+      ${input.pinnedVersion} is null
+      or exists (
+        select 1 from artifact_versions
+        where artifact_id = ${artifact.id}
+          and version = ${input.pinnedVersion}
+      )
+    )
     returning id
   `)
 

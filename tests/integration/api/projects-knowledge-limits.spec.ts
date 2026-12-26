@@ -67,6 +67,8 @@ const BODY_ROUTES: Array<{
   { route: 'commit', cap: KNOWLEDGE_BODY_LIMITS.small, needsItem: false },
   { route: 'mode', cap: KNOWLEDGE_BODY_LIMITS.small, needsItem: false },
   { route: 'itemPatch', cap: KNOWLEDGE_BODY_LIMITS.small, needsItem: true },
+  { route: 'itemRead', cap: KNOWLEDGE_BODY_LIMITS.readingPages, needsItem: true },
+  { route: 'itemTextSave', cap: KNOWLEDGE_BODY_LIMITS.itemText, needsItem: true },
 ]
 
 function oversizedStream(totalBytes: number): ReadableStream<Uint8Array> {
@@ -175,6 +177,8 @@ describe('project knowledge request limits', () => {
       expect(KNOWLEDGE_BODY_LIMITS).toEqual({
         itemsBatch: 6.25 * 1024 * 1024,
         note: 640 * 1024,
+        itemText: 4.25 * 1024 * 1024,
+        readingPages: 8.25 * 1024 * 1024,
         small: 64 * 1024,
       })
     })

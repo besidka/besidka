@@ -519,6 +519,10 @@ describe('useProjectKnowledge', () => {
         name: 'updateNote',
         run: knowledge => knowledge.updateNote('item-1', { title: 'T2' }),
       },
+      {
+        name: 'saveReadText',
+        run: knowledge => knowledge.saveReadText('item-1', 'Text'),
+      },
       { name: 'getItemText', run: knowledge => knowledge.getItemText('item-1') },
       { name: 'commit', run: knowledge => knowledge.commit({}) },
       { name: 'setMode', run: knowledge => knowledge.setMode('full') },
@@ -731,6 +735,25 @@ describe('useProjectKnowledge', () => {
       )
       expect(outcome.ok).toBe(true)
       expect(summaryData.value?.items[0]?.title).toBe('Renamed')
+      expect(refreshSummary).toHaveBeenCalled()
+    })
+
+    it('saveReadText replaces the text and patches the item', async () => {
+      const item = createItem({ id: 'item-1', extractor: 'transcribed' })
+
+      mocks.fetchMock.mockResolvedValueOnce(item)
+
+      const knowledge = useProjectKnowledge('project-shape-8')
+      const outcome = await knowledge.saveReadText('item-1', '## Page 1')
+
+      await flushAsync()
+
+      expect(mocks.fetchMock).toHaveBeenCalledWith(
+        '/api/v1/projects/project-shape-8/knowledge/items/item-1/text',
+        { method: 'PUT', body: { text: '## Page 1' } },
+      )
+      expect(outcome.ok).toBe(true)
+      expect(summaryData.value?.items[0]?.extractor).toBe('transcribed')
       expect(refreshSummary).toHaveBeenCalled()
     })
 

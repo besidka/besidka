@@ -54,58 +54,18 @@
         </div>
       </div>
     </fieldset>
-    <Teleport to="body">
-      <dialog
-        ref="modal"
-        data-testid="memory-model-modal"
-        class="js-memory-model-modal modal modal-bottom sm:modal-middle"
-        :aria-labelledby="headingId"
-        @cancel.prevent
-        @close="onModalClosed"
-      >
-        <div class="modal-box max-w-2xl max-h-[80vh] flex flex-col">
-          <div class="mb-4 flex shrink-0 items-center justify-between gap-2">
-            <h3
-              :id="headingId"
-              class="text-xl font-bold"
-            >
-              {{ label }}
-            </h3>
-            <form method="dialog">
-              <button
-                class="btn btn-sm btn-circle btn-ghost"
-                aria-label="Close"
-                data-testid="memory-model-modal-close"
-              >
-                <Icon name="lucide:x" size="16" />
-              </button>
-            </form>
-          </div>
-          <div class="relative flex-1 min-h-0 overflow-hidden">
-            <ChatInputModelsTriggerPanel
-              v-if="hasBeenOpened"
-              ref="panel"
-              :is-open="isModalOpen"
-              :selected-model-id="modelValue?.model ?? null"
-              :selected-gateway-id="modelValue?.gateway ?? null"
-              :filter-model="isMemoryModelSelectable"
-              :filter-gateway-model="isMemoryGatewayModelSelectable"
-              :recommended-model-ids="recommendedModelIds"
-              recommended-filter
-              class="!shadow-none"
-              @select="onModelSelected"
-              @close="closeModal"
-            />
-          </div>
-        </div>
-        <form
-          method="dialog"
-          class="modal-backdrop"
-        >
-          <button>Close</button>
-        </form>
-      </dialog>
-    </Teleport>
+    <ChatInputModelsTriggerPickerModal
+      ref="modal"
+      :heading="label"
+      :selected-model-id="modelValue?.model ?? null"
+      :selected-gateway-id="modelValue?.gateway ?? null"
+      :filter-model="isMemoryModelSelectable"
+      :filter-gateway-model="isMemoryGatewayModelSelectable"
+      :recommended-model-ids="recommendedModelIds"
+      recommended-filter
+      @select="onModelSelected"
+      @closed="isChoosingModel = false"
+    />
   </div>
 </template>
 
@@ -124,16 +84,10 @@ defineProps<{
 
 const modelValue = defineModel<ModelChoice | null>({ required: true })
 
-const headingId = useId()
 const groupName = `memory-model-${useId()}`
-const modal = useTemplateRef<HTMLDialogElement>('modal')
-const panel = useTemplateRef<{ prepareOpen: () => void | Promise<void> }>(
-  'panel',
-)
+const modal = useTemplateRef<{ open: () => Promise<void> }>('modal')
 const gatewayCatalogCache = useGatewayCatalogCache()
 
-const hasBeenOpened = shallowRef<boolean>(false)
-const isModalOpen = shallowRef<boolean>(false)
 const isChoosingModel = shallowRef<boolean>(false)
 
 const hasSpecificModel = computed<boolean>(() => {
@@ -174,35 +128,7 @@ const triggerIconProviderId = computed<string | null>(() => {
 })
 
 async function openModal() {
-  if (!modal.value || modal.value.open) {
-    return
-  }
-
-  hasBeenOpened.value = true
-  isModalOpen.value = true
-
-  await nextTick()
-
-  modal.value.showModal()
-
-  await nextTick()
-
-  await panel.value?.prepareOpen()
-}
-
-function closeModal() {
-  if (modal.value?.open) {
-    modal.value.close()
-  }
-}
-
-function onModalClosed() {
-  if (modal.value?.open) {
-    return
-  }
-
-  isModalOpen.value = false
-  isChoosingModel.value = false
+  await modal.value?.open()
 }
 
 function selectSameAsChat() {
@@ -228,7 +154,5 @@ function onModelSelected(selection: {
     model: selection.modelId,
     gateway: selection.gatewayId,
   }
-
-  closeModal()
 }
 </script>
