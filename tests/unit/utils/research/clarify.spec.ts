@@ -100,7 +100,8 @@ describe('the chat before the topic', () => {
     expect(first).toContain(chatContext)
     expect(last).not.toContain(chatContext)
     expect(last).toContain(quote(
-      `What the request is about: Home batteries\n\nTopic: ${topic}`,
+      `What the request is about: Home batteries\n\nTopic: ${topic}\n\n`
+      + 'Write the questions and options in the language of the topic above.',
     ))
   })
 

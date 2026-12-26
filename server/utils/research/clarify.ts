@@ -12,6 +12,10 @@ import {
 } from '~~/server/utils/research/custom/prompts'
 import { describeResearchSubject } from '~~/server/utils/research/subject'
 
+/** At the end, because small models follow the end the most. */
+const TOPIC_LANGUAGE_REMINDER = 'Write the questions and options in the '
+  + 'language of the topic above.'
+
 /** The request for the questions and the one for the brief see no chat. */
 async function describeSubject(input: {
   instance: LanguageModel
@@ -72,6 +76,7 @@ export async function generateResearchClarifications(
     ...(subject ? [SUBJECT_RULE] : []),
     '',
     ...formatTopic(input.topic, subject),
+    ...(subject ? ['', TOPIC_LANGUAGE_REMINDER] : []),
   ].join('\n')
 
   const { output } = await generateText({

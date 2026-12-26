@@ -20,10 +20,12 @@ const INSTRUCTIONS = [
   + 'health, family, home, work, money, customers. Name a public figure or a '
   + 'company only when the request itself asks about them. When the request is '
   + 'clear without the chat, only repeat its own subject.',
-  'Write the sentence in the language of the request, also when the chat is '
-  + 'in another one.',
+  'First name the language of the words between <request> and </request> in '
+  + '"language". Then write the sentence in that language, also when the chat '
+  + 'is in another one or is about another country.',
   'Answer with JSON only, in this shape:',
-  '{"subject":"What the request is about"}',
+  '{"language":"Language of the request","subject":"What the request is '
+  + 'about"}',
 ].join('\n')
 
 /**
