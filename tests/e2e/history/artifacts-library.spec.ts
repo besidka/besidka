@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
@@ -6,6 +5,7 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { ensureEmailVerified } from '../helpers/local-database'
 
 const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const LIVE_ID = 'E2eLibLiveArtifact1'
@@ -109,19 +109,6 @@ test.beforeEach(async ({ context }) => {
     },
   ])
 })
-
-function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
 
 async function fulfillJson(route: Route, json: unknown, status = 200) {
   await route.fulfill({
@@ -266,7 +253,7 @@ async function signInWithArtifacts(page: Page) {
   }
 
   await authenticateUserByApi(page, admin)
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(page, E2E_ADMIN_EMAIL)
 
   const features = await page.request.get('/api/v1/features')
   const payload = await features.json()

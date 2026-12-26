@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import {
@@ -6,6 +5,7 @@ import {
   createUniqueUser,
   waitForHydration,
 } from '../helpers/auth'
+import { ensureEmailVerified } from '../helpers/local-database'
 
 const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const TEST_CHAT_ID = 'test-chat-short'
@@ -77,19 +77,6 @@ async function sendMessage(page: Page, message: string) {
 
   await input.fill(message)
   await input.press('Enter')
-}
-
-function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
 }
 
 function buildArtifactChunks(): unknown[] {
@@ -310,7 +297,7 @@ async function signInWithArtifacts(page: Page) {
   }
 
   await authenticateUserByApi(page, admin)
-  markEmailVerified(E2E_ADMIN_EMAIL)
+  await ensureEmailVerified(page, E2E_ADMIN_EMAIL)
 
   const features = await page.request.get('/api/v1/features')
 

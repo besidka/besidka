@@ -1,28 +1,15 @@
-import { execFileSync } from 'node:child_process'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import {
   authenticateUserByApi,
   createUniqueUser,
 } from './auth'
+import { ensureEmailVerified } from './local-database'
 
 export const E2E_ADMIN_EMAIL = 'e2e-admin@example.com'
 const CONSENT_COOKIE_NAME = 'cookies_consent'
 const ONE_DAY_IN_SECONDS = 60 * 60 * 24
 const GRANTED_FLAGS: readonly string[] = ['skills', 'skills.commands']
-
-export function markEmailVerified(email: string) {
-  execFileSync('pnpm', [
-    'exec',
-    'wrangler',
-    'd1',
-    'execute',
-    'DB',
-    '--local',
-    '--command',
-    `update users set email_verified = 1 where email = '${email}'`,
-  ], { stdio: 'ignore' })
-}
 
 export async function openSignedInPage(
   browser: Browser,
@@ -49,21 +36,6 @@ export async function openSignedInPage(
   await authenticateUserByApi(page, user)
 
   return page
-}
-
-/**
- * The write locks the database for the whole server (see `signUpByApi()`), so
- * it runs only for the first sign-in of the shared admin.
- */
-async function ensureEmailVerified(page: Page, email: string) {
-  const response = await page.request.get('/api/auth/get-session')
-  const session = await response.json()
-
-  if (session.user.emailVerified) {
-    return
-  }
-
-  markEmailVerified(email)
 }
 
 export async function readUserId(page: Page): Promise<number> {
