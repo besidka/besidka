@@ -30,13 +30,13 @@ carousel:
     alt: An answer with its reasoning steps expanded and a Reasoning High tile in the chat input, next to the tools menu open on its Reasoning section with High selected.
     caption: Reasoning steps and effort
   - src: /carousel/web-search-prices.webp
-    alt: Search provider settings with prices per 1,000 searches for Brave, Exa Lite, Auto and Deep, and the built-in search of Gemini, Anthropic, OpenAI and DeepSeek.
+    alt: Search provider settings with prices per 1,000 searches for Brave, Exa Lite, Auto and Deep, and the built-in search of Gemini, Anthropic, OpenAI, DeepSeek, xAI, Kimi and Qwen.
     caption: Web search providers and their prices
   - src: /carousel/exa-search-levels.webp
     alt: The chat tools menu with Web search set to Exa and its depth row, Lite $4/1k, Auto $7/1k and Deep $12/1k with Deep active, next to the message info cards for a Lite answer (~$0.004) and a Deep answer (~$0.012).
     caption: Pick Lite, Auto or Deep for Exa web search, and see what each answer cost
   - src: /carousel/research.webp
-    alt: The start card of a deep research run with Claude Haiku 5.5, with a choice of 60, 120 or 200 sources, Exa or Brave Search, an estimated cost of $0.09 to $0.17 and a cost limit of $0.20.
+    alt: The start card of a deep research run with Claude Haiku 5.5, with a choice of 60, 120 or 200 sources, a choice of Exa, Brave Search or built-in search, the reasoning level, an estimated cost of $0.09 to $0.17 and a cost limit of $0.20.
     caption: Deep research with any model, sources and cost limit you set
   - src: /carousel/deep-research.webp
     alt: A deep research report from Gemini Deep Research with its trace of searches and pages read.
@@ -48,7 +48,7 @@ carousel:
     alt: A voice chat on a desktop and on a phone. The question and the answer about one day in Lisbon stand in the chat as text, and the call bar shows Speaking, a moving waveform, the time, the estimated cost of about $0.02, the voice name Gleam and buttons to stop, mute and end the voice chat.
     caption: Talk with the model you picked and hear the answer
   - src: /carousel/image-generation.webp
-    alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image tile above the message box.
+    alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image generation tile above the message box.
     caption: Image generation in the chat
   - src: /carousel/documents.webp
     alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report as a table of daily totals.
@@ -57,13 +57,13 @@ carousel:
     alt: A chat where the model built a Solar System Quiz as an HTML artifact, shown as a card in the chat and open in the side panel with Preview and Code tabs, a version switcher and the first question answered.
     caption: "Interactive artifacts: quizzes, charts, small apps"
   - src: /carousel/code-and-diagrams.webp
-    alt: A light-theme chat answer with a syntax-highlighted TypeScript snippet and a rendered sequence diagram of a Worker reading from KV and falling back to D1.
+    alt: A light-theme chat answer with a syntax-highlighted TypeScript snippet and a rendered sequence diagram of a Worker reading from KV and falling back to D1, with buttons to edit, enlarge, download and copy the diagram.
     caption: Highlighted code and rendered diagrams
   - src: /carousel/code-execution.webp
     alt: A chat where the model ran Python in a sandbox to simulate 10,000 rolls of two dice, with the saved bar chart in the reply and the side panel showing the code and its output.
     caption: Run code in a sandbox, charts saved to your files
   - src: /carousel/projects.webp
-    alt: A project page with a Project knowledge panel listing two notes, a text file and a PDF under a capacity meter, next to the Project memory card with entries grouped as Essentials, Areas and Topics.
+    alt: A project page with the choice of how Besidka uses the project knowledge, Auto, Always include everything or Always search, above two notes and a text file, next to the Project memory card with entries grouped as Essentials, Areas and Topics.
     caption: Projects with memory, files and notes
   - src: /carousel/memory.webp
     alt: The Memory page with Use memory on, Generate memory from chats off and Search and reference chats on, next to What Besidka remembers with a Tell Besidka what to remember or change box and entries grouped as You and Topics.
@@ -84,7 +84,7 @@ carousel:
     alt: A chat message that starts with a simple-english skill chip, followed by an Applied skill step and the answer rewritten in plain English.
     caption: Agent Skills on any model, run with a /command
   - src: /carousel/smart-checks.webp
-    alt: The Smart checks tab of the API keys page with a saved TypeSafe AI key and its TypeSafe AI checks list, Memory checks switched on, next to the chat tools menu with Web search set to Built-in and the Auto toggle on, explaining that TypeSafe AI decides per message whether a web search is needed.
+    alt: The TypeSafe AI card of the API keys page with a saved key and its list of checks, Memory checks and Auto web search switched on, next to the chat tools menu with Web search set to Built-in and the Auto toggle on, explaining that TypeSafe AI decides per message whether a web search is needed.
     caption: Optional smart checks on your own TypeSafe AI key
   - src: /carousel/shared-chats.webp
     alt: A shared Besidka chat open at besidka.com/shared, readable without an account, with a button to add it to your own chats.
