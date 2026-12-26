@@ -414,6 +414,12 @@ condensed by the Vue compiler, so they render as before (checked in
   `takedown_at` of the links and the artifact's `takedown_at`). Deleting the
   artifact (`deleteArtifacts`) still removes its link rows together with its
   versions and viewer storage.
+- Deleting one version (`deleteArtifactVersion`, BES-581) revokes the active
+  links pinned to it (soft, like any revoke) and leaves the links that follow
+  the current version. A link cannot be pinned to a deleted version: the
+  create insert checks that the version row exists. A report about a deleted
+  version stays; the admin preview falls back to the current version and says
+  so.
 - Report rows are never deleted with the artifact; the report sweep removes
   closed ones after 12 months (24 for a copyright removal).
 - A D1 restore revives revoked and taken-down links, restores, report

@@ -118,6 +118,7 @@ export interface DocumentVersionSummary {
   format: DocumentRow['format']
   title: string | null
   status: DocumentRow['status']
+  fileId: string | null
 }
 
 /**
@@ -135,6 +136,7 @@ export async function listDocumentVersions(
     format: schema.documents.format,
     title: schema.documents.title,
     status: schema.documents.status,
+    fileId: schema.documents.fileId,
   })
     .from(schema.documents)
     .where(and(

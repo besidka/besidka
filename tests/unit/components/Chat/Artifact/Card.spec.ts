@@ -46,6 +46,7 @@ function resetState() {
   useArtifactPanel().latestVersions.value = {}
   useArtifactPanel().stream.value = null
   useState('artifact-panel:deleted').value = {}
+  useState('artifact-panel:deleted-versions').value = {}
   useState('artifact-panel:unavailable').value = {}
   window.sessionStorage.clear()
 }
@@ -294,6 +295,21 @@ describe('ChatArtifactCard', () => {
       .toContain('Artifact deleted')
     expect(wrapper.find('[data-testid="artifact-card-unavailable"]').exists())
       .toBe(false)
+    expect(wrapper.find('[data-testid="artifact-card"]').exists()).toBe(false)
+  })
+
+  it('says when only this version was deleted', async () => {
+    useArtifactPanel().markVersionsDeleted(
+      READY_PART.data.artifactId,
+      [READY_PART.data.version],
+    )
+
+    const wrapper = await mountSuspended(ChatArtifactCard, {
+      props: { part: READY_PART, source: 'owner' },
+    })
+
+    expect(wrapper.get('[data-testid="artifact-card-version-deleted"]').text())
+      .toContain('This version was deleted')
     expect(wrapper.find('[data-testid="artifact-card"]').exists()).toBe(false)
   })
 

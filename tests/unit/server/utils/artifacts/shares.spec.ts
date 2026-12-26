@@ -214,6 +214,15 @@ describe('artifact shares', () => {
       await expect(share({ pinnedVersion: 1 })).resolves.toBeTruthy()
     })
 
+    it('refuses to pin a deleted version', async () => {
+      testDb.sqlite.prepare(
+        'update artifacts set current_version = 2, last_version = 2',
+      ).run()
+
+      await expect(share({ pinnedVersion: 2 }))
+        .rejects.toMatchObject({ status: 400 })
+    })
+
     it('refuses a foreign or taken-down artifact', async () => {
       await expect(share({ userId: strangerId }))
         .rejects.toMatchObject({ status: 404 })

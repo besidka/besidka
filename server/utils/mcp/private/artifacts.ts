@@ -26,6 +26,7 @@ import {
   findOwnedArtifact,
   readArtifactVersion,
 } from '~~/server/utils/artifacts/store'
+import { deleteArtifactVersion } from '~~/server/utils/artifacts/delete-version'
 import { detectSharePii } from '~~/server/utils/chats/share-pii-check'
 import {
   evaluateFeature,
@@ -541,14 +542,50 @@ export async function shareMcpArtifact(
   }
 }
 
+async function deleteMcpArtifactVersion(
+  context: McpArtifactContext,
+  ids: string[],
+  version: number,
+) {
+  const [artifactId] = ids
+
+  if (!artifactId || ids.length > 1) {
+    throw createInvalidInputError(
+      'Pass exactly one id to delete a single version.',
+    )
+  }
+
+  const result = await deleteArtifactVersion({
+    db: context.db,
+    storage: context.storage,
+    userId: context.userId,
+    artifactId,
+    version,
+    logger: context.logger,
+  })
+
+  return {
+    deleted: [],
+    held: [],
+    notFound: [],
+    deletedVersion: {
+      id: result.artifactId,
+      version: result.deletedVersion,
+      currentVersion: result.currentVersion,
+      revokedLinks: result.revokedShares,
+    },
+  }
+}
+
 /**
  * Deletes owned artifacts through the store: versions, links and viewer
  * storage go, `artifact_reports` rows never do, and an artifact under a
- * legal hold is skipped and reported in `held`.
+ * legal hold is skipped and reported in `held`. With `version` it deletes
+ * only that version of the one artifact in `ids`.
  */
 export async function deleteMcpArtifacts(
   context: McpArtifactContext,
-  input: { ids: string[], confirm: boolean },
+  input: { ids: string[], version?: number, confirm: boolean },
 ) {
   await assertMcpArtifactsAvailable(context, { active: false, flags: [] })
 
@@ -559,6 +596,11 @@ export async function deleteMcpArtifacts(
   }
 
   const ids = [...new Set(input.ids)]
+
+  if (input.version !== undefined) {
+    return deleteMcpArtifactVersion(context, ids, input.version)
+  }
+
   const result = await deleteArtifacts({
     db: context.db,
     storage: context.storage,

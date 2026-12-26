@@ -30,6 +30,7 @@ Some artifacts, such as a quiz or a tracker, can remember what you enter. The fi
 - Withdraw either consent in **Profile → Security → Privacy & consent**. If you withdraw the one for saved progress, everything your artifacts saved is deleted.
 - If an artifact reports an error, press **Ask to fix**. Besidka fills the message box with a fix request. You send it yourself.
 - Press **+**, then **Add artifact**, to attach up to three earlier artifacts to a new message and keep working on them.
-- Find all your artifacts on the **Artifacts** tab of your history pages. **Delete artifact** removes every version.
+- Find all your artifacts on the **Artifacts** tab of your history pages. **Delete artifact** deletes every version.
+- Delete only one version in the artifact's actions menu: open that version and choose **Delete version**. The other versions stay.
 - An artifact made from Google content can use only your direct provider keys, not a gateway.
 - Artifacts are on for everyone. Only AI requests from an artifact need a switch in Labs.

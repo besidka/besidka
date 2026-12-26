@@ -44,6 +44,7 @@ artifactId, version, content, toolCallId, errorText }`.
 | `failed` | `alert-error` with "Couldn't save …" and the tool error text | Not clickable |
 | unavailable | "Artifact unavailable" (a ready card whose version answered 403, 404 or 410) | Not clickable |
 | deleted | "Artifact deleted" (a ready card whose artifact the owner deleted from the panel or History in this session, `markDeleted()`) | Not clickable |
+| version deleted | "This version was deleted" (a ready card whose version is gone while the artifact has others, `isVersionDeleted()`) | Not clickable |
 
 The card is `aria-live="polite"` and marks itself active while its view is
 open on its version. Persisted cards of one artifact share the view key
@@ -128,7 +129,9 @@ The detail view:
   `resolveArtifactVersionRefresh()`.
 - Actions menu: Copy code, Download source, Download as HTML (Markdown only),
   Share link, Reset saved progress, Full width and, last under a divider,
-  **Delete artifact** (owner only, `text-error`). It closes on a press outside,
+  **Delete version N** and **Delete artifact** (owner only, `text-error`, both
+  with the 5-second countdown in the row, `UiCountdownMenuButton`). It closes
+  on a press outside,
   on `window` blur when focus moves into the artifact iframe (VueUse
   `onClickOutside` with `detectIframe`; a click inside the sandboxed frame never reaches the host document), on Esc
   (focus returns to the trigger), when Tab moves focus out of it, on choosing
@@ -168,9 +171,10 @@ The detail view:
   Until the artifact detail has loaded the button is disabled, except on an
   owned chat page, where a failed detail load falls back to filling that
   chat's composer.
-- **Delete artifact** asks for a confirmation (all versions deleted, active
-  share links stop working, viewers' saved progress removed, the chat message
-  keeps a "deleted artifact" placeholder), then posts the id to
+- **Delete artifact** runs the countdown. A dialog follows only when there is
+  something new to read: active share links stop working, saved progress is
+  deleted too, or the artifact detail has not loaded, so neither is known. It
+  then posts the id to
   `POST /api/v1/artifacts/delete/bulk`, the same route as History → Artifacts
   and MCP `delete_artifacts`, so quota, R2 objects, shares and storage are
   cleaned the same way. On success the panel closes, `markDeleted()` turns the
@@ -181,6 +185,38 @@ The detail view:
   counts as deleted. The panel only closes when it still shows that artifact.
   The item is hidden for shared
   chats, `/artifacts/<token>` pages and while the artifact streams.
+- **Delete version N** (BES-581) deletes only the version on screen with
+  `DELETE /api/v1/artifacts/<id>/versions/<version>`
+  (`deleteArtifactVersion`). The row shows only when the artifact has another
+  version: the only version left goes with the whole artifact.
+  - The other versions keep their numbers. When the newest one goes, the
+    highest version left becomes current, and `artifacts.last_version` keeps
+    the highest number ever used, so the next edit never reuses a number an
+    old chat card points to.
+  - Active public links pinned to that version are revoked in the same
+    request. When there are any, a dialog says how many after the countdown.
+    Links that follow the current version stay and show the new current one.
+    Saved progress belongs to the artifact and stays.
+  - The row goes first, in one D1 batch that also needs another version to
+    exist, so two requests can never delete the last two versions. Then the
+    R2 object goes, with one retry; if it stays, the row comes back and the
+    route answers 503.
+  - Errors: 404 (not yours or never existed), 409 (the only version, or a
+    legal hold), 410 with `code: 'artifact_version_deleted'` (already gone),
+    451 (taken down).
+  - The panel switches to the version that is current now, the card of the
+    deleted one says "This version was deleted", and the
+    `artifacts:version-deleted` hook refreshes the row and the used storage
+    in an open History list. An old card opened after a reload reads the 410
+    and offers "Show vN". The version select marks such a version
+    "(deleted)" until another one is picked. The detail route returns
+    `deletedVersions`, so a deleted newest version is never offered as "vN
+    is available".
+  - Shared chats leave a deleted version out of the panel list and show the
+    unavailable card in the message. MCP and Besidka tools do the same delete
+    with `version` on `delete_artifacts`.
+  - Only one countdown runs at a time, and closing the menu or switching the
+    version cancels it.
 - A failed generation (`stream.status === 'failed'`) shows
   `alert alert-error alert-soft` with the tool error text over both tabs
   instead of a skeleton or a partial preview.
@@ -267,7 +303,7 @@ The detail view:
 | Versions | All stored versions | Only versions referenced by the shared chat |
 | Copy, download | Yes | Yes |
 | Ask to fix | Yes, from any place the panel opens | No |
-| Delete artifact | Yes | No |
+| Delete artifact, delete one version | Yes | No |
 | Report | No | Yes (no session needed) |
 | Banner | None | "AI-generated by a Besidka user, not reviewed by Besidka. Never enter passwords or payment details here." plus `<meta name="ai-generated">` |
 | Auto-open | First streamed artifact, docked layout only | Never |

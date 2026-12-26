@@ -539,12 +539,12 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Permanently delete Besidka artifacts with all their versions, their public links and the progress visitors saved in them. Artifacts under a legal hold are not deleted and come back in `held`; ids that are not yours or do not exist come back in `notFound`. Deleted artifacts cannot be restored. Requires signing in (data:delete).",
+      "description": "Permanently delete Besidka artifacts with all their versions, their public links and the progress visitors saved in them. Artifacts under a legal hold are not deleted and come back in `held`; ids that are not yours or do not exist come back in `notFound`. With `version` and one id, only that version is deleted with the public links pinned to it: the other versions keep their numbers, and the only version left cannot be deleted this way. Deleted artifacts and versions cannot be restored. Requires signing in (data:delete).",
       "inputSchema": {
         "properties": {
           "confirm": {
             "const": true,
-            "description": "Must be true: deleted artifacts cannot be restored",
+            "description": "Must be true: deleted artifacts and versions cannot be restored",
             "type": "boolean"
           },
           "ids": {
@@ -557,6 +557,12 @@
             "maxItems": 20,
             "minItems": 1,
             "type": "array"
+          },
+          "version": {
+            "description": "Delete only this version and keep the others. Needs exactly one id. Leave it out to delete whole artifacts",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [

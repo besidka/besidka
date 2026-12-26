@@ -27,6 +27,7 @@ import {
   createArtifactNotFoundError,
   decodeArtifactId,
   encodeArtifactId,
+  getArtifactLastVersion,
 } from '~~/server/utils/artifacts/store'
 
 type DbClient = ReturnType<typeof useDb>
@@ -62,6 +63,35 @@ function activeShareCountSql(now: Date) {
         or ${schema.artifactShares.expiresAt} > ${nowSeconds}
       )
   )`.mapWith(Number)
+}
+
+function activePinnedShareCountSql(now: Date) {
+  const nowSeconds = Math.floor(now.getTime() / 1000)
+
+  return sql<number>`(
+    select count(*) from ${schema.artifactShares}
+    where ${schema.artifactShares.artifactId}
+        = ${schema.artifactVersions.artifactId}
+      and ${schema.artifactShares.pinnedVersion}
+        = ${schema.artifactVersions.version}
+      and ${schema.artifactShares.revokedAt} is null
+      and ${schema.artifactShares.takedownAt} is null
+      and (
+        ${schema.artifactShares.expiresAt} is null
+        or ${schema.artifactShares.expiresAt} > ${nowSeconds}
+      )
+  )`.mapWith(Number)
+}
+
+function listDeletedVersions(
+  existing: readonly number[],
+  lastVersion: number,
+): number[] {
+  const known = new Set(existing)
+
+  return Array.from({ length: lastVersion }, (_item, index) => {
+    return index + 1
+  }).filter(version => !known.has(version))
 }
 
 export function summarySelection(now: Date) {
@@ -281,7 +311,10 @@ export async function getArtifactDetail(input: {
 
   const now = input.now ?? new Date()
   const [row] = await input.db
-    .select(summarySelection(now))
+    .select({
+      ...summarySelection(now),
+      lastVersion: schema.artifacts.lastVersion,
+    })
     .from(schema.artifacts)
     .leftJoin(schema.chats, originChatJoin())
     .where(and(
@@ -301,6 +334,7 @@ export async function getArtifactDetail(input: {
       sizeBytes: schema.artifactVersions.sizeBytes,
       createdBy: schema.artifactVersions.createdBy,
       createdAt: schema.artifactVersions.createdAt,
+      activePinnedShareCount: activePinnedShareCountSql(now),
     })
     .from(schema.artifactVersions)
     .where(eq(schema.artifactVersions.artifactId, internalId))
@@ -316,7 +350,12 @@ export async function getArtifactDetail(input: {
         sizeBytes: version.sizeBytes,
         createdBy: version.createdBy,
         createdAt: version.createdAt.toISOString(),
+        activePinnedShareCount: Number(version.activePinnedShareCount),
       }
     }),
+    deletedVersions: listDeletedVersions(
+      versions.map(version => version.version),
+      getArtifactLastVersion(row),
+    ),
   }
 }

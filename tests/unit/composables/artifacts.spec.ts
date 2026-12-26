@@ -434,6 +434,33 @@ describe('resolveArtifactVersionRefresh', () => {
 describe('useArtifactPanel version tracking', () => {
   beforeEach(() => {
     useArtifactPanel().latestVersions.value = {}
+    useState('artifact-panel:deleted-versions').value = {}
+  })
+
+  it('goes back to the current version when the newest one is deleted', () => {
+    const panel = useArtifactPanel()
+
+    panel.noteVersion('Art1Art1Art1Art1', 3)
+    panel.open(target({ artifactId: 'Art1Art1Art1Art1', version: 2 }))
+    panel.markVersionsDeleted('Art1Art1Art1Art1', [3], 2)
+    panel.noteVersion('Art1Art1Art1Art1', 3)
+
+    expect(panel.getLatestVersion('Art1Art1Art1Art1')).toBe(2)
+    expect(panel.isVersionDeleted('Art1Art1Art1Art1', 3)).toBe(true)
+    expect(panel.isVersionDeleted('Art1Art1Art1Art1', 2)).toBe(false)
+    expect(panel.isUnavailable('Art1Art1Art1Art1')).toBe(false)
+    expect(panel.state.value?.isVersionPinned).toBe(false)
+  })
+
+  it('keeps the newest version when an older one is deleted', () => {
+    const panel = useArtifactPanel()
+
+    panel.noteVersion('Art1Art1Art1Art1', 3)
+    panel.open(target({ artifactId: 'Art1Art1Art1Art1', version: 2 }))
+    panel.markVersionsDeleted('Art1Art1Art1Art1', [1], 3)
+
+    expect(panel.getLatestVersion('Art1Art1Art1Art1')).toBe(3)
+    expect(panel.state.value?.isVersionPinned).toBe(true)
   })
 
   it('keeps the highest version noted per artifact', () => {

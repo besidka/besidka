@@ -120,6 +120,10 @@ describe('delete_artifacts tool', () => {
     expect(schema.safeParse({ ids: ids(1), confirm: false }).success)
       .toBe(false)
     expect(schema.safeParse({ ids: ids(1) }).success).toBe(false)
+    expect(schema.safeParse({ ids: ids(1), version: 2, confirm: true })
+      .success).toBe(true)
+    expect(schema.safeParse({ ids: ids(1), version: 0, confirm: true })
+      .success).toBe(false)
   })
 
   it('counts against the delete limiter', async () => {
@@ -144,6 +148,7 @@ describe('delete_artifacts tool', () => {
         deleted_count: 1,
         held_count: 0,
         not_found_count: 0,
+        is_version_delete: false,
       },
     })
   })

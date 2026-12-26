@@ -60,6 +60,7 @@ export interface ChatContextTestArtifact {
   title: string
   kind?: string
   currentVersion: number
+  deletedVersions?: number[]
   takedownAtSeconds?: number | null
 }
 
@@ -161,7 +162,20 @@ export function createChatContextTestDb(): ChatContextTestDb {
       takedown_at integer,
       takedown_reason text,
       legal_hold_until integer,
-      google_derived_at integer
+      google_derived_at integer,
+      last_version integer
+    );
+
+    CREATE TABLE artifact_versions (
+      id integer PRIMARY KEY,
+      created_at integer NOT NULL,
+      artifact_id integer NOT NULL,
+      version integer NOT NULL,
+      r2_key text NOT NULL,
+      sha256 text NOT NULL,
+      size_bytes integer NOT NULL,
+      created_by text NOT NULL,
+      model_id text
     );
   `)
 
@@ -294,6 +308,26 @@ export function createChatContextTestDb(): ChatContextTestDb {
       'chat',
       input.takedownAtSeconds ?? null,
     )
+
+    for (let version = 1; version <= input.currentVersion; version++) {
+      if (input.deletedVersions?.includes(version)) {
+        continue
+      }
+
+      sqlite.prepare(
+        'insert into artifact_versions (created_at, artifact_id, version,'
+        + ' r2_key, sha256, size_bytes, created_by)'
+        + ' values (?, ?, ?, ?, ?, ?, ?)',
+      ).run(
+        BASE_TIMESTAMP_SECONDS,
+        input.id,
+        version,
+        `artifacts/${input.id}/v${version}`,
+        'hash',
+        100,
+        'model',
+      )
+    }
   }
 
   function insertVoiceCall(

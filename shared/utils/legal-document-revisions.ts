@@ -11,10 +11,19 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '6dfa34beeba9644b18faec8ec139d48a8d95451eb8e418c2ea006955cc078399',
+    hash: 'b6c992ed490461cff7c35efc9f6e4160fa33e5c5e36a4a5a006bf25b918282e5',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
-    note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
+    note: 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
+      + 'user, a connected app with Delete your data, or a Besidka tool the '
+      + 'user approves can delete a single version of an artifact, with the '
+      + 'links fixed to it; the other versions, links and saved progress '
+      + 'stay. Said in the retention list and table, Connected AI apps and '
+      + 'the Besidka tools list. Judged MINOR (a finer deletion, no new '
+      + 'data, recipient, purpose, basis or longer retention): no notice, no '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
+      + 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
       + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
       + 'requests from artifacts each have a separate explicit first-use '
       + 'consent, recorded with its version and withdrawn on its own in '

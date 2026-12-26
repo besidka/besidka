@@ -81,6 +81,20 @@
             v{{ version.revision }}
           </option>
         </select>
+        <UiCountdownButton
+          v-if="deletableVersion"
+          :text="`Delete v${deletableVersion.revision}`"
+          :action-text="`Deleting version ${deletableVersion.revision}`"
+          mode="error"
+          size="sm"
+          ghost
+          icon-name="lucide:trash-2"
+          :icon-size="16"
+          class="hitslop"
+          :disabled="isDeletingVersion"
+          data-testid="document-preview-delete-version"
+          @confirm="onDeleteVersion"
+        />
       </div>
     </header>
     <p
@@ -198,6 +212,7 @@ interface DocumentVersionOption {
   format: DocumentFormat
   title: string | null
   status: DocumentStatus
+  fileId: string | null
 }
 
 const props = defineProps<{
@@ -285,6 +300,46 @@ function onVersionChange(event: Event) {
     documentId: version.id,
     format: version.format,
     title: version.title || props.title,
+  })
+}
+
+const { isDeletingVersion, deleteDocumentVersion } = useDocumentVersionDelete()
+
+const otherVersions = computed<DocumentVersionOption[]>(() => {
+  return versionOptions.value.filter((version) => {
+    return version.id !== props.documentId
+  })
+})
+
+const deletableVersion = computed<DocumentVersionOption | null>(() => {
+  const version = versionOptions.value.find((option) => {
+    return option.id === props.documentId
+  })
+
+  return version?.status === 'ready'
+    && version.fileId
+    && otherVersions.value.length > 0
+    ? version
+    : null
+})
+
+async function onDeleteVersion() {
+  const version = deletableVersion.value
+  const [newest] = otherVersions.value
+
+  if (!version?.fileId || !newest) {
+    return
+  }
+
+  await deleteDocumentVersion({
+    documentId: version.id,
+    fileId: version.fileId,
+    revision: version.revision,
+    next: {
+      documentId: newest.id,
+      format: newest.format,
+      title: newest.title || props.title,
+    },
   })
 }
 

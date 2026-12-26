@@ -12,6 +12,7 @@ import {
   ARTIFACT_KINDS,
   ARTIFACT_MAX_VERSIONS,
   ARTIFACT_TITLE_MAX,
+  ARTIFACT_VERSION_DELETED_CODE,
   ARTIFACT_VERSION_MAX_BYTES,
 } from '#shared/utils/artifacts'
 import * as schema from '~~/server/db/schema'
@@ -381,6 +382,46 @@ export async function createArtifact(
   }
 }
 
+/**
+ * The highest version number this artifact ever had. It is above
+ * `currentVersion` once the newest version was deleted, so a number is never
+ * given twice and a chat card of a deleted version never opens another one.
+ */
+export function getArtifactLastVersion(
+  artifact: Pick<
+    typeof schema.artifacts.$inferSelect,
+    'currentVersion' | 'lastVersion'
+  >,
+): number {
+  return Math.max(artifact.currentVersion, artifact.lastVersion ?? 0)
+}
+
+export function createArtifactVersionDeletedError() {
+  return createError({
+    message: 'This version was deleted',
+    status: 410,
+    code: ARTIFACT_VERSION_DELETED_CODE,
+    why: 'The owner deleted this version; other versions still exist',
+  })
+}
+
+export async function hasArtifactVersion(
+  db: DbClient,
+  artifactId: number,
+  version: number,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: schema.artifactVersions.id })
+    .from(schema.artifactVersions)
+    .where(and(
+      eq(schema.artifactVersions.artifactId, artifactId),
+      eq(schema.artifactVersions.version, version),
+    ))
+    .limit(1)
+
+  return !!row
+}
+
 export async function findOwnedArtifact(
   db: DbClient,
   userId: number,
@@ -481,12 +522,15 @@ export async function appendArtifactVersion(
     throw createVersionConflictError()
   }
 
-  if (artifact.currentVersion >= ARTIFACT_MAX_VERSIONS) {
+  const lastVersion = getArtifactLastVersion(artifact)
+
+  if (lastVersion >= ARTIFACT_MAX_VERSIONS) {
     throw createError({
       message: `This artifact has reached ${ARTIFACT_MAX_VERSIONS} versions`,
       status: 409,
       code: ARTIFACT_ERROR_CODES.versionCap,
-      why: `An artifact keeps at most ${ARTIFACT_MAX_VERSIONS} versions`,
+      why: `An artifact gets at most ${ARTIFACT_MAX_VERSIONS} versions, `
+        + 'and deleted ones count too',
       fix: 'Create a new artifact',
     })
   }
@@ -502,7 +546,7 @@ export async function appendArtifactVersion(
     db: input.db,
   })
 
-  const version = artifact.currentVersion + 1
+  const version = lastVersion + 1
   const sha256 = await sha256Hex(bytes)
   const r2Key = buildArtifactR2Key(input.userId, internalId, version)
 
@@ -615,7 +659,9 @@ async function readStoredVersion(
     .limit(1)
 
   if (!versionRow) {
-    throw createArtifactNotFoundError()
+    throw version >= 1 && version <= getArtifactLastVersion(artifact)
+      ? createArtifactVersionDeletedError()
+      : createArtifactNotFoundError()
   }
 
   const content = await readObjectText(storage, versionRow.r2Key)
@@ -643,8 +689,9 @@ async function readStoredVersion(
 /**
  * Reads one version (the current one by default) of an owned artifact.
  * 404 for an unknown or foreign id or version, 451 for an artifact taken
- * down after a report, 410 when the D1 row exists but its R2 object is gone
- * (for example after a D1 Time Travel restore).
+ * down after a report, 410 (`artifact_version_deleted`) for a version its
+ * owner deleted, 410 (`artifact_content_missing`) when the D1 row exists but
+ * its R2 object is gone (for example after a D1 Time Travel restore).
  */
 export async function readArtifactVersion(
   input: ReadArtifactVersionInput,
@@ -708,7 +755,7 @@ export async function readArtifactVersionForShare(
     internalId,
   )
 
-  if (!artifact || input.version > artifact.currentVersion) {
+  if (!artifact || input.version > getArtifactLastVersion(artifact)) {
     throw createArtifactNotFoundError()
   }
 
@@ -743,7 +790,10 @@ export async function readResolvedArtifactVersion(input: {
   artifact: typeof schema.artifacts.$inferSelect
   version: number
 }): Promise<ArtifactVersionContent> {
-  if (input.version < 1 || input.version > input.artifact.currentVersion) {
+  if (
+    input.version < 1
+    || input.version > getArtifactLastVersion(input.artifact)
+  ) {
     throw createArtifactNotFoundError()
   }
 

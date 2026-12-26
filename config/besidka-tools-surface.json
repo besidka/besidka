@@ -148,7 +148,7 @@
         "expose": true,
         "tier": "ask-every-time"
       },
-      "chatDescription": "Permanently delete artifacts with all versions, public links and the progress visitors saved. This cannot be undone.",
+      "chatDescription": "Permanently delete artifacts with all versions, public links and the progress visitors saved, or one version of one artifact with `version`. This cannot be undone.",
       "hasSummary": true
     },
     {

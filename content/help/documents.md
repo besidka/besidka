@@ -19,5 +19,6 @@ The model can write a PDF, Word, Excel or PowerPoint file for you. You can also 
 - The model reads the text of an attached Office file, not the file itself. This works the same on every provider.
 - Besidka converts an old .xls file to .xlsx in your browser. Old .doc and .ppt files, macro files and password-protected files are refused. Save them as .docx or .pptx. Each file can be up to 20 MB.
 - If a file fails to build, the card offers **Try again**.
+- Each change makes a new version. Press **Preview** and pick a version at the top. **Delete v2** (or another number) next to it deletes only the open version.
 - Made files are on the **Documents** tab of your history pages.
 - Documents are on for everyone. You do not need Labs.
