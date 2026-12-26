@@ -38,6 +38,8 @@ export const SPEC_LIMITS = {
   totalCellsMax: 100000,
   estimatedPagesMax: 200,
   imagesMax: 20,
+  rowImagesMin: 2,
+  rowImagesMax: 4,
   serializedMax: 200000,
   serializedMaxWorkbook: 2000000,
 } as const
@@ -196,11 +198,28 @@ const tableBlockSchema = z.strictObject({
   })
 })
 
+const imageRefSchema = z.strictObject({
+  fileId: text(SPEC_LIMITS.fileIdMax),
+  alt: text(SPEC_LIMITS.imageAltMax),
+})
+
+const rowImagesSchema = z.array(imageRefSchema)
+  .min(SPEC_LIMITS.rowImagesMin)
+  .max(SPEC_LIMITS.rowImagesMax)
+
+const widthPercentSchema = z.number().int().min(10).max(100)
+
 const imageBlockSchema = z.strictObject({
   type: z.literal('image'),
   fileId: text(SPEC_LIMITS.fileIdMax),
   alt: text(SPEC_LIMITS.imageAltMax),
-  widthPercent: z.number().int().min(10).max(100),
+  widthPercent: widthPercentSchema,
+})
+
+const imageRowBlockSchema = z.strictObject({
+  type: z.literal('imageRow'),
+  images: rowImagesSchema,
+  widthPercent: widthPercentSchema.optional(),
 })
 
 const quoteBlockSchema = z.strictObject({
@@ -225,6 +244,7 @@ export const blockSchema = z.discriminatedUnion('type', [
   listBlockSchema,
   tableBlockSchema,
   imageBlockSchema,
+  imageRowBlockSchema,
   quoteBlockSchema,
   codeBlockSchema,
   pageBreakBlockSchema,
@@ -257,11 +277,6 @@ export const pdfSpecSchema = z.strictObject({
   blocks: blocksSchema,
 })
 
-const imageRefSchema = z.strictObject({
-  fileId: text(SPEC_LIMITS.fileIdMax),
-  alt: text(SPEC_LIMITS.imageAltMax),
-})
-
 const slideSchema = z.strictObject({
   layout: z.enum(['title', 'title-content', 'two-column', 'section', 'image']),
   title: text(SPEC_LIMITS.titleMax),
@@ -273,6 +288,7 @@ const slideSchema = z.strictObject({
     z.array(blockSchema).max(SPEC_LIMITS.slideColumnBlocksMax),
   ]).optional(),
   image: imageRefSchema.optional(),
+  images: rowImagesSchema.optional(),
   notes: z.string().max(SPEC_LIMITS.slideNotesMax).optional(),
 }).superRefine((slide, context) => {
   if (slide.layout === 'two-column' && !slide.columns) {
@@ -283,11 +299,27 @@ const slideSchema = z.strictObject({
     })
   }
 
-  if (slide.layout === 'image' && !slide.image) {
+  if (slide.layout === 'image' && !slide.image && !slide.images) {
     context.addIssue({
       code: 'custom',
       path: ['image'],
-      message: 'The image layout requires an image',
+      message: 'The image layout requires an image, or images for a row',
+    })
+  }
+
+  if (slide.image && slide.images) {
+    context.addIssue({
+      code: 'custom',
+      path: ['images'],
+      message: 'Use image or images, not both',
+    })
+  }
+
+  if (slide.layout !== 'image' && slide.images) {
+    context.addIssue({
+      code: 'custom',
+      path: ['images'],
+      message: 'Only the image layout takes images',
     })
   }
 })
@@ -454,7 +486,9 @@ export type HeadingBlock = z.infer<typeof headingBlockSchema>
 export type ParagraphBlock = z.infer<typeof paragraphBlockSchema>
 export type ListBlock = z.infer<typeof listBlockSchema>
 export type TableBlock = z.infer<typeof tableBlockSchema>
+export type ImageRef = z.infer<typeof imageRefSchema>
 export type ImageBlock = z.infer<typeof imageBlockSchema>
+export type ImageRowBlock = z.infer<typeof imageRowBlockSchema>
 export type QuoteBlock = z.infer<typeof quoteBlockSchema>
 export type CodeBlock = z.infer<typeof codeBlockSchema>
 export type Slide = z.infer<typeof slideSchema>
