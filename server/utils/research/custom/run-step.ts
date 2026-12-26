@@ -149,15 +149,23 @@ function getWritingReserveUsd(job: CustomResearchJob, brief: string): number {
 
 async function runPlanStep(work: ResearchStepWork): Promise<void> {
   const { brief, input, keep, now, signal, tracker } = work
+  const chatContext = await input.evidence.readChatContext() ?? ''
   const plan = await planResearch({
     model: await input.getModel(),
     tracker,
     signal,
     brief,
-    chatContext: await input.evidence.readChatContext() ?? '',
+    chatContext,
     maxParts: input.job.budget.caps.segments,
     now,
   })
+
+  if (chatContext && !plan.subject) {
+    input.logger?.set({
+      research: { jobId: input.job.id, phase: RESEARCH_PLAN_STEP },
+      attributes: { research: { isSubjectMissing: true } },
+    })
+  }
 
   await keep(() => input.evidence.writePlan(plan))
 }

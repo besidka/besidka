@@ -9,18 +9,16 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import {
   buildPlanInstructions,
-  buildPlanPrompt,
   buildRequestPrompt,
 } from '~~/server/utils/research/custom/prompts'
 import {
+  describeResearchSubject,
   parseResearchJson,
-  parseResearchSubject,
-  SUBJECT_INSTRUCTIONS,
 } from '~~/server/utils/research/subject'
 
 const PLAN_OUTPUT_TOKENS = 8000
 const SUBJECT_OUTPUT_TOKENS = 1000
-const ATTEMPTS = 2
+const PLAN_ATTEMPTS = 2
 const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
@@ -115,37 +113,42 @@ interface PlanResearchInput {
   now: number
 }
 
-/**
- * Asks until the answer can be read, `null` when it never can. Throws only
- * when the model cannot answer.
- */
-async function requestJson<Answer>(
+async function requestText(
   input: PlanResearchInput,
-  request: {
-    instructions: string
-    prompt: string
-    outputTokens: number
-    parse: (text: string) => Answer | null
-  },
-): Promise<Answer | null> {
+  request: { instructions: string, prompt: string, outputTokens: number },
+): Promise<{ text: string, error: unknown }> {
   const { model, signal, tracker } = input
 
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
-    const { text, error } = await generateResearchText({
-      model,
-      tracker,
-      signal,
-      instructions: request.instructions,
-      prompt: request.prompt,
-      maxOutputTokens: addReasoningRoom(
-        request.outputTokens,
-        model.reasoningLevel,
-      ),
-    })
-    const answer = request.parse(text)
+  return await generateResearchText({
+    model,
+    tracker,
+    signal,
+    instructions: request.instructions,
+    prompt: request.prompt,
+    maxOutputTokens: addReasoningRoom(
+      request.outputTokens,
+      model.reasoningLevel,
+    ),
+  })
+}
 
-    if (answer) {
-      return answer
+/** `null` when the model twice writes no plan that can be read. */
+async function requestPlan(
+  input: PlanResearchInput,
+  subject: string | undefined,
+): Promise<ResearchPlan | null> {
+  const { brief, maxParts, now } = input
+
+  for (let attempt = 1; attempt <= PLAN_ATTEMPTS; attempt += 1) {
+    const { error, text } = await requestText(input, {
+      instructions: buildPlanInstructions(maxParts, now, subject),
+      prompt: buildRequestPrompt(brief, subject),
+      outputTokens: PLAN_OUTPUT_TOKENS,
+    })
+    const plan = parseResearchPlan(text, maxParts)
+
+    if (plan) {
+      return plan
     }
 
     if (error) {
@@ -160,21 +163,25 @@ async function requestJson<Answer>(
 export async function planResearch(
   input: PlanResearchInput,
 ): Promise<ResearchPlan> {
-  const { brief, chatContext, maxParts, now } = input
-  const subject = chatContext
-    ? await requestJson(input, {
-      instructions: SUBJECT_INSTRUCTIONS,
-      prompt: buildRequestPrompt(brief, chatContext),
-      outputTokens: SUBJECT_OUTPUT_TOKENS,
-      parse: parseResearchSubject,
-    }) ?? undefined
-    : undefined
-  const plan = await requestJson(input, {
-    instructions: buildPlanInstructions(maxParts, now, subject),
-    prompt: buildPlanPrompt(brief, subject),
-    outputTokens: PLAN_OUTPUT_TOKENS,
-    parse: text => parseResearchPlan(text, maxParts),
-  }) ?? createFallbackResearchPlan(subject ?? brief, maxParts)
+  const { brief, chatContext, maxParts } = input
+  const subject = await describeResearchSubject({
+    request: brief,
+    chatContext,
+    generate: async (request) => {
+      const { error, text } = await requestText(input, {
+        ...request,
+        outputTokens: SUBJECT_OUTPUT_TOKENS,
+      })
+
+      if (error && !text) {
+        throw error
+      }
+
+      return text
+    },
+  })
+  const plan = await requestPlan(input, subject)
+    ?? createFallbackResearchPlan(subject ?? brief, maxParts)
 
   return subject ? { ...plan, subject } : plan
 }

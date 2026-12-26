@@ -18,15 +18,16 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { resolveResearchModel } from '~~/server/utils/research/custom/model'
 import {
   buildRequestPrompt,
-  getChatRules,
   OWN_WORDS_FIELD,
   OWN_WORDS_RULE,
   OWN_WORDS_STEP,
+  SUBJECT_RULE,
 } from '~~/server/utils/research/custom/prompts'
 import {
   isResearchMockTopic,
   requireCustomResearch,
 } from '~~/server/utils/research/custom/start'
+import { describeResearchSubject } from '~~/server/utils/research/subject'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 import type {
   CustomResearchSelection,
@@ -49,7 +50,7 @@ const questionsSchema = z.object({
   })),
 })
 
-function buildInstructions(chatContext: string): string {
+function buildInstructions(subject: string | undefined): string {
   return [
     'A user wants a deep web research report. Write the clarifying questions '
     + 'whose answers would change the report the most, such as audience, time '
@@ -61,7 +62,7 @@ function buildInstructions(chatContext: string): string {
     `${OWN_WORDS_STEP} Then write the questions and options in the language of `
     + '"ownWords", also when the user asks for a report in another one. '
     + OWN_WORDS_RULE,
-    ...getChatRules(chatContext),
+    ...(subject ? [SUBJECT_RULE] : []),
     'Answer with JSON only, in this shape:',
     `{${OWN_WORDS_FIELD}"questions":[{"question":"First question?",`
     + '"options":["One","Two"]}]}',
@@ -143,7 +144,7 @@ function toSelection(
   }
 }
 
-/** One request to the picked model, on the user's key. */
+/** One request to the picked model on the user's key, two in a chat. */
 export async function clarifyCustomResearch(input: {
   event: RequestEvent
   logger: LoggerLike
@@ -171,30 +172,51 @@ export async function clarifyCustomResearch(input: {
     chatSlug,
     topic,
   })
-  const { error, text } = await generateResearchText({
-    model,
-    instructions: buildInstructions(chatContext),
-    prompt: buildRequestPrompt(topic, chatContext),
-    maxOutputTokens: CLARIFY_OUTPUT_TOKENS,
-    tracker: createIdleTracker(),
-    signal: AbortSignal.timeout(CLARIFY_TIMEOUT_MS),
-  })
+  const signal = AbortSignal.timeout(CLARIFY_TIMEOUT_MS)
 
-  if (error) {
-    throw createError({
-      ...normalizeChatError({
-        error,
-        event,
-        providerId: gatewayId ?? selection.providerId ?? undefined,
-        code: 'clarification-failed',
-        message: 'Could not prepare research questions.',
-      }),
+  async function generate(
+    request: { instructions: string, prompt: string },
+  ): Promise<string> {
+    const { error, text } = await generateResearchText({
+      ...request,
+      model,
+      maxOutputTokens: CLARIFY_OUTPUT_TOKENS,
+      tracker: createIdleTracker(),
+      signal,
     })
+
+    if (error) {
+      throw createError({
+        ...normalizeChatError({
+          error,
+          event,
+          providerId: gatewayId ?? selection.providerId ?? undefined,
+          code: 'clarification-failed',
+          message: 'Could not prepare research questions.',
+        }),
+      })
+    }
+
+    return text
   }
 
+  const subject = await describeResearchSubject({
+    request: topic,
+    chatContext,
+    generate,
+  })
+  const text = await generate({
+    instructions: buildInstructions(subject),
+    prompt: buildRequestPrompt(topic, subject),
+  })
   const questions = parseResearchQuestions(text)
 
-  logger.set({ questionsCount: questions.length })
+  logger.set({
+    questionsCount: questions.length,
+    ...(chatContext && !subject
+      ? { attributes: { research: { isSubjectMissing: true } } }
+      : {}),
+  })
 
   return { questions }
 }

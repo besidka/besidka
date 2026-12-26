@@ -3308,6 +3308,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/advance.spec.ts',
     'tests/unit/utils/research/custom/budget.spec.ts',
     'tests/unit/utils/research/custom/citations.spec.ts',
+    'tests/unit/utils/research/custom/clarify.spec.ts',
     'tests/unit/utils/research/custom/cost.spec.ts',
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',

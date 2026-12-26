@@ -85,18 +85,23 @@ describe('the chat before the topic', () => {
 
   const topic = 'What do they cost?'
 
-  it('reaches the questions of a hosted agent', async () => {
-    const { model, calls } = createModel(JSON.stringify(CLARIFICATIONS))
+  it('reaches the questions of a hosted agent only as a sentence', async () => {
+    const { model, calls } = createModel(
+      '{"subject":"Home batteries"}', JSON.stringify(CLARIFICATIONS),
+    )
 
-    await generateResearchClarifications({
+    expect(await generateResearchClarifications({
       instance: model, topic, chatContext,
-    })
+    })).toEqual(CLARIFICATIONS)
 
-    expect(JSON.stringify(calls[0]!.prompt))
-      .toContain(quote(
-        `<chat>\n${chatContext}\n</chat>\n\nTopic: ${topic}\n\n`
-        + 'Write the questions in the language of the topic above',
-      ))
+    const [first, last] = calls.map(({ prompt }) => JSON.stringify(prompt))
+
+    expect(calls).toHaveLength(2)
+    expect(first).toContain(chatContext)
+    expect(last).not.toContain(chatContext)
+    expect(last).toContain(quote(
+      `What the request is about: Home batteries\n\nTopic: ${topic}`,
+    ))
   })
 
   it('reaches the brief only as a sentence', async () => {

@@ -11,15 +11,18 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'b955213f596a9e6364fbd838502f120f7f2cbe11c6addb29b9894354b86b2b89',
+    hash: '3e9473db98324f415f8d01e7b2ce87f46d8c26df5e5f31df64dd90f058450482',
     classification: 'material',
     noticeId: '2026-12-google-edits-skill-scripts',
     note: 'DEEP RESEARCH READS THE END OF THE CHAT (BES-741, 2026-12-26): a '
       + 'research request inside a chat now sends the text of up to 8 of the '
       + 'last messages, about 6,000 characters, to the model the user picked '
       + '(for a hosted research agent to a smaller model of the same '
-      + 'provider), for the questions and for one sentence about the '
-      + 'subject. It replaces the sentence '
+      + 'provider), only to write one sentence about the subject, which '
+      + 'goes on to the questions, the plan, the searches and the report. '
+      + 'The replies of the assistant among them can repeat files, memory '
+      + 'or connector results, and a copy stays in R2 until the run ends; '
+      + 'the text says both. It replaces the sentence '
       + 'that the rest of the chat is not sent. The Google section says that '
       + 'a hosted agent gets no earlier messages in a chat with Google data. '
       + 'Same recipient, purpose, basis, country and retention, but it '

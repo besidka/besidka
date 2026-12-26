@@ -106,17 +106,19 @@ asks for `advance` between rounds and for the named steps in a round.
 - **One sentence carries the chat into the run** (BES-741). "How much do they
   cost" after a talk about batteries once gave a report on heat pumps.
   `buildResearchChatContext` takes the text of up to 8 of the last messages,
-  1,500 characters of each and 6,000 in all. Only two requests get it, in a
-  `<chat>` block before `<request>`: the one for the clarifying questions, and a
-  small one at the start of the plan step that writes the subject of the request
-  (`server/utils/research/subject.ts`, at most 300 characters, `subject` in
-  `plan.json`). The plan, the parts and the report get that sentence with the
-  brief. Do not give the chat to the plan to save the request: its questions
-  become searches, and a plan that saw a chat about an illness asked about
-  "medical refrigerators" (Claude Haiku 5.5, 2 of 7 runs), although the prompt
-  forbade it. Because the plan sees no chat, the language comes from the request
-  alone, too. A first message gets the same prompts as before. When a model
-  twice writes no subject that can be read, the run knows only the request.
+  1,500 characters of each and 6,000 in all. Only one kind of request gets it, in
+  a `<chat>` block before `<request>`: `describeResearchSubject`
+  (`server/utils/research/subject.ts`) writes the subject of the request in at
+  most 300 characters. It runs before the clarifying questions and again at the
+  start of the plan step (`subject` in `plan.json`). The questions, the plan, the
+  parts and the report get that sentence. Do not give them the chat to save the
+  request, because what they write goes into searches. In tests with Claude Haiku
+  5.5 a plan that saw a chat about an illness asked about "medical
+  refrigerators", although the prompt forbade it, and clarifying questions named
+  a customer. An answered question is part of the brief. Because nothing else
+  sees the chat, the language comes from the request alone, too. A first message
+  gets the same prompts as before. When a model twice writes no subject that can
+  be read, the run knows only the request and the log says `isSubjectMissing`.
 - **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
