@@ -866,15 +866,20 @@ const hasReadAloudKey = computed<boolean>(() => {
   })
 })
 
-const isVoiceChipVisible = computed<boolean>(() => {
-  const hasKey: Record<VoiceKind, boolean> = {
-    'dictation': hasVoiceKey.value,
-    'chat': hasVoiceChatKey.value,
-    'read-aloud': hasReadAloudKey.value,
+function hasKeyForVoiceKind(kind: VoiceKind): boolean {
+  switch (kind) {
+    case 'chat':
+      return hasVoiceChatKey.value
+    case 'read-aloud':
+      return hasReadAloudKey.value
+    default:
+      return hasVoiceKey.value
   }
+}
 
+const isVoiceChipVisible = computed<boolean>(() => {
   return props.voiceInput
-    && voiceKindOptions.value.some(({ value }) => hasKey[value])
+    && voiceKindOptions.value.some(({ value }) => hasKeyForVoiceKind(value))
 })
 
 /**
