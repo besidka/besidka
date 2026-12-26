@@ -575,12 +575,11 @@ are superseded by it). The pass of 2026-10-20 changed:
   `priceDate` was not bumped, because the other cells were not re-checked.
   The Besidka cell names no provider, because OpenAI, Google and xAI keys and
   Vercel AI Gateway all work (BES-703, BES-711).
-- **Read aloud on 2026-12-26 (BES-704).** New row "Written replies read
-  aloud". OpenAI documents Read Aloud in its release notes and help pages, and
-  Google's page about the voice of Gemini names the Listen button of a
-  response, so both say yes. No page of Anthropic lists it for written replies,
-  only voice mode. `priceDate` was not bumped, because the other cells were not
-  re-checked.
+- **Read aloud on 2026-12-26 (BES-704): no row.** ChatGPT has Read Aloud,
+  Gemini has a Listen button and Anthropic names read aloud apart from voice
+  mode (its help page on voice mode), so the row would not set Besidka apart.
+  No page of Anthropic says which plans have it, so the Claude cell could not
+  be checked for Pro. The feature card and the FAQ present the feature.
 - **Custom deep research on 2026-12-25 (BES-310).** New row "Deep research on
   models from several companies", from pages that are already in
   `comparison.sources`: ChatGPT and Gemini run it on their own models, and

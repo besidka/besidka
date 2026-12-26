@@ -198,14 +198,6 @@ comparison:
         - Yes, in the mobile app
         - yes
         - Not listed by T3
-    - label: Written replies read aloud
-      group: Voice
-      values:
-        - Yes, by your device or on your own key
-        - yes
-        - yes
-        - Not listed by Anthropic
-        - Not listed by T3
     - label: Image generation
       group: Images, files and apps
       values:
@@ -394,8 +386,6 @@ comparison:
       url: https://support.google.com/gemini/answer/17011627
     - label: Gemini Live
       url: https://support.google.com/gemini/answer/15274899
-    - label: Gemini voice for Listen
-      url: https://support.google.com/gemini/answer/15277943
     - label: Claude pricing
       url: https://claude.com/pricing
     - label: Claude Pro plan
@@ -520,7 +510,7 @@ features:
     body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key, from about 3 cents a minute, or on your dictation model and a read aloud voice. Opt-in in Labs.
   - icon: lucide:volume-2
     title: Read aloud
-    body: Listen to any reply. A voice of your device reads for free, or pick a natural AI voice on your own key for about 1 to 3 cents a minute.
+    body: Listen to any reply. A voice of your device reads for free, or pick a natural AI voice on your own key, most for about 1 to 3 cents a minute.
   - icon: lucide:image-plus
     title: AI image generation
     body: Generate one image at a time with supported OpenAI, Google and xAI models. Besidka saves each result privately in your file library so you can preview and download it.
