@@ -117,8 +117,12 @@ asks for `advance` between rounds and for the named steps in a round.
   refrigerators", although the prompt forbade it, and clarifying questions named
   a customer. A small model (Gemini 3.5 Flash-Lite) also wrote the customer into
   the sentence itself in 5 of 6 plans. So the model lists the private names of
-  the chat in the same answer, and code checks the sentence for them: it asks
-  once more, then removes the words. A name in the request itself stays. An
+  the chat in the same answer, and code (`private-names.ts`) checks the sentence
+  for them: it asks once more, then removes them. A name in the request itself
+  stays, and so does a word that the chat also uses as an ordinary one: a check
+  of single words took "heat pump" out of the subject because of the customer
+  "Heat Pump Service AB". German writes every noun with a capital letter, so
+  there a word that stands outside the name stays, too. An
   answered question is part of the brief. Because nothing else
   sees the chat, the language comes from the request alone, too. A first message
   gets the same prompts as before. When a model twice writes no subject that can

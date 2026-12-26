@@ -1,10 +1,9 @@
 import { z } from 'zod'
 import { wrapResearchRequest } from '~~/server/utils/research/custom/prompts'
+import { checkPrivateNames } from '~~/server/utils/research/private-names'
 
 const ATTEMPTS = 2
 const SUBJECT_CHARACTERS = 300
-
-const NAME_WORD_CHARACTERS = 4
 
 /** The name goes into later prompts, so it can hold nothing but a name. */
 export const LANGUAGE_PATTERN = /^\p{L}[\p{L}\p{M} ()-]{1,39}$/u
@@ -105,39 +104,11 @@ export function parseResearchSubject(text: string): SubjectAnswer | null {
   }
 }
 
-function getWords(text: string): string[] {
-  return text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
-}
-
-/**
- * The words of the private names that stand in the subject. The user may name
- * someone in the request, which goes to the search anyway. A short word such
- * as "Jan" counts only as part of the whole name.
- */
-function findPrivateWords(answer: SubjectAnswer, request: string): string[] {
-  const requestWords = new Set(getWords(request))
-  const subjectWords = getWords(answer.text)
-  const subjectText = ` ${subjectWords.join(' ')} `
-
-  return answer.privateNames.flatMap((name) => {
-    const nameWords = getWords(name)
-    const isWhole = subjectText.includes(` ${nameWords.join(' ')} `)
-
-    return nameWords.filter((word) => {
-      return (isWhole || word.length >= NAME_WORD_CHARACTERS)
-        && subjectWords.includes(word)
-        && !requestWords.has(word)
-    })
-  })
-}
-
-function removeWords(text: string, words: string[]): string {
-  return text
-    .replace(/[\p{L}\p{M}\p{N}]+/gu, (word) => {
-      return words.includes(word.toLowerCase()) ? '' : word
-    })
-    .replace(/\s+/g, ' ')
-    .trim()
+function formatNamesReminder(names: string[]): string {
+  return names.length > 0
+    ? `\n\nThe subject must not name these: ${names.join('; ')}. Leave `
+    + 'them out and keep the product or service that the request is about.'
+    : ''
 }
 
 /**
@@ -159,8 +130,8 @@ export async function describeResearchSubject(input: {
   }) => Promise<string>
 }): Promise<ResearchSubject | undefined> {
   const { chatContext, generate, request } = input
-  let named: SubjectAnswer | undefined
-  let privateWords: string[] = []
+  let subject: ResearchSubject | undefined
+  let names: string[] = []
 
   if (!chatContext) {
     return undefined
@@ -171,28 +142,28 @@ export async function describeResearchSubject(input: {
       instructions: INSTRUCTIONS,
       prompt: `<chat>\n${chatContext}\n</chat>\n\n${
         wrapResearchRequest(request)
-      }${
-        named
-          ? `\n\nDo not write these words: ${privateWords.join(', ')}`
-          : ''
-      }`,
+      }${formatNamesReminder(names)}`,
     }))
 
     if (!answer) {
       continue
     }
 
-    const words = findPrivateWords(answer, request)
+    const { language, text } = answer
+    const check = checkPrivateNames({
+      text,
+      privateNames: [...names, ...answer.privateNames],
+      request,
+      chatContext,
+    })
 
-    if (!words.length) {
-      return { text: answer.text, language: answer.language }
+    if (!check.names.length) {
+      return { text, language }
     }
 
-    named = answer
-    privateWords = [...new Set([...privateWords, ...words])]
+    subject = check.cleaned ? { text: check.cleaned, language } : undefined
+    names = check.names
   }
 
-  const text = named && removeWords(named.text, privateWords)
-
-  return text ? { text, language: named?.language } : undefined
+  return subject
 }

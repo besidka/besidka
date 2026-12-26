@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'fc8def58769a90d8874a95c4442573509e88f283c6b7551e67cdebbf84e3eb8c',
+    hash: '934db1e68a3f340cfa933b75cd753176bae33eb4562cb8a7178c1c936be32680',
     classification: 'material',
     noticeId: '2026-12-google-edits-skill-scripts',
     note: 'DEEP RESEARCH READS THE END OF THE CHAT (BES-741, 2026-12-26): a '
@@ -22,7 +22,9 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'goes on to the questions, the plan, the searches and the report. '
       + 'The replies of the assistant among them can repeat files, memory '
       + 'or connector results, and a copy stays in R2 until the run ends; '
-      + 'the text says both. It replaces the sentence '
+      + 'the text says both. The questions before the start card take two to '
+      + 'three small requests inside a chat, not one, outside of the '
+      + 'estimate and the limit. It replaces the sentence '
       + 'that the rest of the chat is not sent. The Google section says that '
       + 'a hosted agent gets no earlier messages in a chat with Google data. '
       + 'Same recipient, purpose, basis, country and retention, but it '
@@ -336,10 +338,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: 'b61f84dab90dd09d8e3e54aaf7ecc100f1fa445634646f8644ff7ef6ad3b4f89',
+    hash: 'b0fb12e1b3273d5c9ffb90d2bfe22ca812eff805da21a320a80b62b008d5ac4d',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
-    note: 'Brave and Exa search text (BES-685, 2026-12-26): the model can '
+    note: 'Deep research reads the end of the chat (BES-741, 2026-12-26): the '
+      + 'questions before the start card take two to three small requests '
+      + 'inside a chat, not one, outside of the estimate and the limit; '
+      + 'judged minor, no new notice. '
+      + 'Brave and Exa search text (BES-685, 2026-12-26): the model can '
       + 'write a search query from other text of the chat too, not only from '
       + 'the prompt, as before; judged minor, no new notice. '
       + 'Deep research with the search of every direct provider (BES-725, '

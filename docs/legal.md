@@ -1597,8 +1597,12 @@ of legal changes (2026-12-24).
   results, and the policy says so. A copy of these messages stays in R2 until
   the run ends, like the working notes.
 - **Search queries** can name what the request points to. The prompt asks for
-  nothing else from the chat, which is an instruction and not a check, and the
-  policy says so.
+  nothing else from the chat. Code checks the sentence for the private names that
+  the model lists, not the queries, and the policy says that this does not catch
+  everything.
+- **Requests before the start card.** The questions were one request outside of
+  the estimate and the limit. Inside a chat they are two to three small ones, and
+  the policy and the Terms say so.
 - **Hosted research agents** work the same way. In a chat with Google data they
   get no earlier messages, because their searches leave the allow-list. This
   makes the known gap (DPIA item 38) smaller.
