@@ -10,6 +10,7 @@
     >
       Voice for voice chats
     </span>
+    <template v-if="!isChainedShown">
     <ChatInputToolsMenuSegmented
       v-if="!isPage"
       :name="`${groupId}-presentation`"
@@ -46,12 +47,13 @@
         {{ option.label }}
       </label>
     </div>
+    </template>
     <select
       class="select select-sm w-full min-w-0 pointer-coarse:min-h-11"
       aria-label="Voice chat model"
       :aria-describedby="`${groupId}-description`"
       data-testid="voice-chat-settings-model"
-      :value="shownModel.id"
+      :value="isChainedShown ? CHAINED_VOICE_CHAT_ID : shownModel.id"
       :disabled="disabled"
       @change="onModelChange"
     >
@@ -63,8 +65,18 @@
       >
         {{ option.name }} ({{ describeProvider(option) }})
       </option>
+      <option
+        v-if="chained.isOffered.value"
+        :value="CHAINED_VOICE_CHAT_ID"
+        :disabled="!chained.hasVoiceKey.value && !isChainedShown"
+      >
+        {{ CHAINED_VOICE_CHAT_NAME }} ({{ chained.hasVoiceKey.value
+          ? 'your own models'
+          : 'needs a key with a dictation model' }})
+      </option>
     </select>
     <SettingsVoiceChatVoice
+      v-if="!isChainedShown"
       :model="shownModel"
       :is-voice-locked="isWithoutKey"
       :disabled="disabled"
@@ -76,12 +88,17 @@
       :class="descriptionClass"
       data-testid="voice-chat-settings-description"
     >
-      <template v-if="modelToPick">
+      <template v-if="isChainedShown">
+        {{ chained.modelsText.value }} You pick them in the settings of voice
+        input and of reading aloud. Each request costs what its model costs,
+        on your own key. Answers start later than with a live voice model.
+      </template>
+      <template v-else-if="modelToPick">
         Pick {{ modelToPick.name }} ({{ modelToPick.providerName }}) above to
         use voice chats with your key.
       </template>
       <template v-else-if="isWithoutKey">
-        Add a key from {{ neededProviderNames }} on
+        Add a key from {{ neededProviderNames }}{{ dictationKeyHint }} on
         <NuxtLink
           :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
           class="link"
@@ -118,6 +135,10 @@ import {
   VOICE_CHAT_PROVIDER_NAMES,
 } from '#shared/utils/voice-chat'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
+import {
+  CHAINED_VOICE_CHAT_ID,
+  CHAINED_VOICE_CHAT_NAME,
+} from '#shared/utils/voice-chat-chained'
 import type { SegmentedOption } from '~/types/chat-input-tools'
 import { VOICE_PRESENTATION_OPTIONS } from '~/utils/voice-chat/presentation'
 
@@ -158,7 +179,13 @@ const descriptionClass = computed<string>(() => {
 const groupId = useId()
 const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
-const { model } = useVoiceCall()
+const { model, isChained, chained } = useVoiceCall()
+
+/** Without any key that works, the live models are what to add a key for. */
+const isChainedShown = computed<boolean>(() => {
+  return chained.isPicked.value
+    || (isChained.value && chained.hasVoiceKey.value)
+})
 
 const isWithoutKey = computed<boolean>(() => {
   return savedKeyProviderIds.value !== null && !model.value
@@ -180,6 +207,12 @@ const modelToPick = computed<VoiceChatModel | null>(() => {
 
 const neededProviderNames = computed<string>(() => {
   return savedModel.value?.providerName ?? VOICE_CHAT_PROVIDER_NAMES
+})
+
+const dictationKeyHint = computed<string>(() => {
+  return chained.isOffered.value && !savedModel.value
+    ? ', or any key with a dictation model,'
+    : ''
 })
 
 function hasKey(option: VoiceChatModel): boolean {

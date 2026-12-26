@@ -9,6 +9,7 @@ import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
 import { addReadAloudUsage } from '#shared/utils/read-aloud-usage'
 import { formatVoiceInputDuration } from '#shared/utils/voice-input'
+import { isChainedVoiceChatId } from '#shared/utils/voice-chat-chained'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import {
   formatMessageCost,
@@ -491,11 +492,14 @@ export function formatChatCostReport(cost: ChatCost): string {
   }
 
   for (const voiceChat of cost.voiceChats) {
-    lines.push(
-      '',
-      fitReportLine(`Voice chat, ${voiceChat.model}`),
-      fitReportLine(`  via ${voiceChat.provider}`),
-    )
+    const isChained = isChainedVoiceChatId(voiceChat.model)
+
+    lines.push('', fitReportLine(`Voice chat, ${voiceChat.model}`))
+
+    if (!isChained) {
+      lines.push(fitReportLine(`  via ${voiceChat.provider}`))
+    }
+
     lines.push(reportRow('Calls', formatReportCount(voiceChat.calls), 2))
     lines.push(reportRow(
       'Time',

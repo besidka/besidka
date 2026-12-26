@@ -47,6 +47,21 @@
         </span>
       </p>
     </template>
+    <template
+      v-else-if="isChained"
+      #selected
+    >
+      <span class="text-xs font-semibold leading-4">
+        Models
+      </span>
+      <p
+        class="text-xs leading-4 text-base-content/60"
+        data-testid="voice-chat-chained-models"
+      >
+        {{ chained.modelsText.value }} Change them in the Dictation and Read
+        aloud lists.
+      </p>
+    </template>
   </ChatInputModelsTriggerVoiceOptionList>
 </template>
 
@@ -58,6 +73,11 @@ import {
   getVoiceChatRoute,
   summarizeVoiceChatPrice,
 } from '#shared/utils/voice-chat'
+import {
+  CHAINED_VOICE_CHAT_ID,
+  CHAINED_VOICE_CHAT_NAME,
+  isChainedVoiceChatId,
+} from '#shared/utils/voice-chat-chained'
 import type {
   VoiceOptionListHandle,
   VoiceOptionRow,
@@ -66,6 +86,8 @@ import { VOICE_PRESENTATION_OPTIONS } from '~/utils/voice-chat/presentation'
 
 const props = withDefaults(defineProps<{
   models: VoiceChatModel[]
+  /** Offers a voice chat on dictation and read aloud below the models. */
+  hasChainedOption?: boolean
   listboxId: string
   /** The picker stays mounted while it is closed. */
   isOpen?: boolean
@@ -73,6 +95,7 @@ const props = withDefaults(defineProps<{
   hasActiveFilters?: boolean
   emptyMessage?: string
 }>(), {
+  hasChainedOption: false,
   isOpen: true,
   isHighlightVisible: true,
   hasActiveFilters: false,
@@ -90,13 +113,36 @@ const presentationSegments = VOICE_PRESENTATION_OPTIONS.map((option) => {
 
 const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
-const { model: usedModel } = useVoiceCall()
+const { model: usedModel, isChained, chained } = useVoiceCall()
 
 const list = useTemplateRef<VoiceOptionListHandle>('list')
 const hasSampleFailed = shallowRef<boolean>(false)
 
+const chainedRow = computed<VoiceOptionRow>(() => {
+  return {
+    id: CHAINED_VOICE_CHAT_ID,
+    name: CHAINED_VOICE_CHAT_NAME,
+    vendorId: '',
+    iconName: 'lucide:mic',
+    providerName: 'dictation provider',
+    isGateway: false,
+    isSelected: isChained.value && chained.hasVoiceKey.value,
+    isMissingKey: !chained.hasVoiceKey.value,
+    priceSummary: 'By use',
+    price: 'The prices of your dictation and read aloud models, on your '
+      + 'own keys',
+    description: 'Works without a live voice model. Your dictation model '
+      + 'writes down what you say, the chat model answers, and your read '
+      + 'aloud model or this device speaks. Answers start later than with a '
+      + 'live voice model.',
+    voices: chained.isDeviceVoice.value
+      ? 'The voice of this device'
+      : 'The voice you picked for Read aloud',
+  }
+})
+
 const rows = computed<VoiceOptionRow[]>(() => {
-  return props.models.map((model) => {
+  const modelRows = props.models.map((model): VoiceOptionRow => {
     return {
       id: model.id,
       name: model.name,
@@ -114,6 +160,8 @@ const rows = computed<VoiceOptionRow[]>(() => {
       dataNote: model.dataNote,
     }
   })
+
+  return props.hasChainedOption ? [...modelRows, chainedRow.value] : modelRows
 })
 
 function isMissingKey(model: VoiceChatModel): boolean {
@@ -136,6 +184,14 @@ function describeVoices(model: VoiceChatModel): string {
 
 /** The list stays open, because the voice of the model is chosen next. */
 async function select(modelId: string) {
+  if (isChainedVoiceChatId(modelId)) {
+    if (await setVoiceChat({ model: modelId })) {
+      useSuccessMessage('Voice chats now use dictation and read aloud')
+    }
+
+    return
+  }
+
   const model = props.models.find(({ id }) => id === modelId)
 
   if (!model || !await setVoiceChat({ model: model.id })) {

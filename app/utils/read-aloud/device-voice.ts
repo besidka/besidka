@@ -17,6 +17,28 @@ export function warmUpDeviceVoices(): void {
   }
 }
 
+/** An iPhone lets a page speak later only after it spoke in a press. */
+export function unlockDeviceVoice(): void {
+  if (isDeviceVoiceSupported()) {
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+  }
+}
+
+/**
+ * True when the browser has given its list and none of these languages has
+ * an installed voice. An empty list only means that it is not loaded yet.
+ */
+export function isDeviceVoiceMissing(languages: readonly string[]): boolean {
+  if (!isDeviceVoiceSupported()) {
+    return true
+  }
+
+  return window.speechSynthesis.getVoices().length > 0
+    && !languages.some((language) => {
+      return findDeviceVoice(language.toLowerCase().split('-')[0]!)
+    })
+}
+
 export function findDeviceVoice(language: string): SpeechSynthesisVoice | null {
   if (!isDeviceVoiceSupported()) {
     return null

@@ -2,6 +2,7 @@ import type { VoiceCallStartResponse } from '#shared/types/voice-chat.d'
 import {
   getVoiceChatKeyProviderId,
   getVoiceChatRoute,
+  isChainedVoiceChatNext,
   resolveVoiceChatModel,
   resolveVoiceChatVoice,
   VOICE_CHAT_MAX_CALL_SECONDS,
@@ -9,8 +10,17 @@ import {
   VOICE_CHAT_PROVIDER_NAMES,
   voiceCallStartSchema,
 } from '#shared/utils/voice-chat'
+import {
+  CHAINED_VOICE_CHAT_ID,
+  CHAINED_VOICE_CHAT_NAME,
+  isChainedVoiceChatId,
+} from '#shared/utils/voice-chat-chained'
+import { READ_ALOUD_FEATURE_KEY } from '#shared/utils/read-aloud'
+import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
+import { requireFeature } from '~~/server/utils/features/guards'
+import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
@@ -25,6 +35,7 @@ import {
   deleteVoiceCallClaim,
   hangUpVoiceCall,
 } from '~~/server/utils/voice-chat/calls'
+import { openChainedVoice } from '~~/server/utils/voice-chat/chained'
 import { buildVoiceChatInstructions } from '~~/server/utils/voice-chat/instructions'
 import {
   createVoiceChatStartError,
@@ -67,6 +78,16 @@ async function readChatForCall(
   return chat
 }
 
+function createModelChangedError() {
+  return createError({
+    message: 'Your voice chat model has changed',
+    status: 409,
+    code: 'voice-chat-model-changed',
+    why: 'It was changed in another tab or on another device.',
+    fix: 'Reload the page, then start the voice chat again.',
+  })
+}
+
 function createCallConflictError() {
   return createError({
     message: 'Another voice chat is starting',
@@ -77,6 +98,93 @@ function createCallConflictError() {
   })
 }
 
+async function replaceOpenCalls(
+  db: DbClient,
+  userId: number,
+  voiceLog: Record<string, unknown>,
+  logger: LoggerLike,
+): Promise<void> {
+  const replacedCalls = await closeOpenVoiceCalls(db, userId)
+
+  for (const replacedCall of replacedCalls) {
+    await hangUpVoiceCall(replacedCall, logger)
+  }
+
+  voiceLog.replacedCalls = replacedCalls.length
+}
+
+/**
+ * Starts a call without a live voice model (BES-704): dictation, the chat
+ * model and read aloud. No provider session opens here, so nothing costs
+ * money until the user speaks. Each phrase and each spoken text is a request
+ * of its own, which checks its key and adds its cost to this call.
+ */
+async function startChainedCall(input: {
+  db: DbClient
+  userId: number
+  logger: LoggerLike
+  voiceLog: Record<string, unknown>
+  legalConsent: Awaited<ReturnType<typeof requireLegalConsent>>
+  chatSlug: string | null | undefined
+}): Promise<VoiceCallStartResponse> {
+  const { db, userId, logger, voiceLog } = input
+
+  voiceLog.provider = 'chained'
+  voiceLog.model = CHAINED_VOICE_CHAT_ID
+
+  const voice = await openChainedVoice(input)
+  const chat = input.chatSlug
+    ? await readChatForCall(db, userId, input.chatSlug)
+    : null
+
+  if (voice.recipient) {
+    await assertGoogleDataRecipient({
+      holdsGoogleData: chat ? chatHoldsGoogleData(chat) : false,
+      db,
+      userId,
+      recipient: voice.recipient,
+      gatewaySafeguardsSent: false,
+      site: 'voice-chat',
+      isVoiceChat: true,
+      logger,
+    })
+  }
+
+  await replaceOpenCalls(db, userId, voiceLog, logger)
+
+  const call = await claimVoiceCall(db, {
+    userId,
+    chatId: chat?.id ?? null,
+    model: { id: CHAINED_VOICE_CHAT_ID, provider: 'chained' },
+    voice: voice.id,
+  })
+
+  if (!call) {
+    voiceLog.outcome = 'conflict'
+
+    throw createCallConflictError()
+  }
+
+  voiceLog.outcome = 'ok'
+
+  return {
+    call: {
+      id: call.id,
+      provider: 'chained',
+      model: CHAINED_VOICE_CHAT_ID,
+      modelName: CHAINED_VOICE_CHAT_NAME,
+      voice: voice.id,
+      voiceName: voice.name,
+    },
+    transport: { type: 'chained' },
+    price: null,
+    limits: {
+      maxCallSeconds: VOICE_CHAT_MAX_CALL_SECONDS,
+      maxStandbySeconds: VOICE_CHAT_MAX_STANDBY_SECONDS,
+    },
+  }
+}
+
 /**
  * Starts a two-way voice call (BES-702). Checks run in this order: same
  * site, session, flag, rate limit, body, legal consent, the voice model and
@@ -85,7 +193,8 @@ function createCallConflictError() {
  * after that the provider creates the session that costs money. The user's
  * key never leaves the server; the audio goes straight between the browser
  * and the provider or gateway. The wide event holds counts and codes, never the
- * session description, the seed or the voice setting.
+ * session description, the seed or the voice setting. A call without a live
+ * voice model takes the way of `startChainedCall`.
  */
 export default defineEventHandler(async (
   event,
@@ -105,16 +214,40 @@ export default defineEventHandler(async (
     })
   }
 
-  await requireLegalConsent(userId)
-
+  const legalConsent = await requireLegalConsent(userId)
   const settings = await readVoiceChatSettings(db, userId)
   const savedKeys = await db.query.keys.findMany({
     where: { userId },
     columns: { provider: true },
   })
-  const model = resolveVoiceChatModel(settings.model, (keyProviderId) => {
+
+  function hasKey(keyProviderId: string): boolean {
     return savedKeys.some(key => key.provider === keyProviderId)
-  })
+  }
+
+  const isChained = isChainedVoiceChatNext(settings.model, hasKey)
+
+  if (body.data.transport.type === 'chained') {
+    await requireFeature(event, VOICE_INPUT_FEATURE_KEY)
+    await requireFeature(event, READ_ALOUD_FEATURE_KEY)
+
+    if (!isChained || !isChainedVoiceChatId(body.data.model)) {
+      voiceLog.outcome = 'model-changed'
+
+      throw createModelChangedError()
+    }
+
+    return await startChainedCall({
+      db,
+      userId,
+      logger,
+      voiceLog,
+      legalConsent,
+      chatSlug: body.data.chatSlug,
+    })
+  }
+
+  const model = resolveVoiceChatModel(settings.model, hasKey)
   const route = model ? getVoiceChatRoute(model) : null
   const apiKey = route
     ? await getDecryptedProviderKey(userId, getVoiceChatKeyProviderId(route))
@@ -143,13 +276,7 @@ export default defineEventHandler(async (
   if (!isSameModel) {
     voiceLog.outcome = 'model-changed'
 
-    throw createError({
-      message: 'Your voice chat model has changed',
-      status: 409,
-      code: 'voice-chat-model-changed',
-      why: 'It was changed in another tab or on another device.',
-      fix: 'Reload the page, then start the voice chat again.',
-    })
+    throw createModelChangedError()
   }
 
   if (!settings.noticeAckProviders.includes(route)) {
@@ -186,14 +313,9 @@ export default defineEventHandler(async (
   const voiceInputSettings = await readVoiceInputSettings(db, userId)
   const voice = resolveVoiceChatVoice(model, settings)
   const seed = buildVoiceChatSeed(chat?.messages ?? [])
-  const replacedCalls = await closeOpenVoiceCalls(db, userId)
-
-  for (const replacedCall of replacedCalls) {
-    await hangUpVoiceCall(replacedCall, logger)
-  }
 
   voiceLog.seedMessages = seed.length
-  voiceLog.replacedCalls = replacedCalls.length
+  await replaceOpenCalls(db, userId, voiceLog, logger)
 
   const call = await claimVoiceCall(db, {
     userId,

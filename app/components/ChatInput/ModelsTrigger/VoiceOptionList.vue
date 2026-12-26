@@ -42,7 +42,13 @@
                   Add your {{ row.providerName }} API key to use this model.
                 </span>
                 <span class="w-full xs:w-auto min-w-0 flex items-center gap-1.5">
+                  <Icon
+                    v-if="row.iconName"
+                    :name="row.iconName"
+                    class="!size-3.5 shrink-0 text-base-content/40"
+                  />
                   <ProviderIcon
+                    v-else
                     :provider-id="row.vendorId"
                     :label="row.vendorId"
                     class="!size-3.5 shrink-0 text-base-content/40"
@@ -142,7 +148,10 @@
               >
                 {{ row.dataNote }}
               </p>
-              <p class="mt-2 text-base-content/50">
+              <p
+                v-if="row.priceSource"
+                class="mt-2 text-base-content/50"
+              >
                 Price checked {{ row.priceCheckedAt }}.
                 <a
                   :href="row.priceSource"

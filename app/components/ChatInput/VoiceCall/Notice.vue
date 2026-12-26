@@ -17,7 +17,7 @@
         <span class="min-w-0">
           {{ text }}
           <NuxtLink
-            v-if="notice.kind === 'first-use'"
+            v-if="isFirstUse"
             to="/privacy-policy#voice-chats"
             class="link link-accent"
             target="_blank"
@@ -28,7 +28,7 @@
       </span>
       <span class="ms-auto flex shrink-0 gap-3">
         <button
-          v-if="notice.kind === 'first-use'"
+          v-if="isFirstUse"
           type="button"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-start"
@@ -38,16 +38,16 @@
           Start talking
         </button>
         <NuxtLink
-          v-if="notice.kind === 'no-key'"
-          :to="`/profile/keys?provider=${notice.model?.route ?? 'openai'}`"
+          v-if="missingKeyProvider"
+          :to="`/profile/keys?provider=${missingKeyProvider}`"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-add-key"
         >
           Add a key
         </NuxtLink>
         <NuxtLink
-          v-if="notice.kind === 'pick-model'"
-          to="/profile/preferences"
+          v-if="isPreferencesNeeded"
+          to="/profile/preferences#voice-input"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-call-notice-pick-model"
         >
@@ -67,7 +67,7 @@
           data-testid="voice-call-notice-dismiss"
           @click="emit('dismiss')"
         >
-          {{ notice.kind === 'first-use' ? 'Not now' : 'Dismiss' }}
+          {{ isFirstUse ? 'Not now' : 'Dismiss' }}
         </button>
       </span>
     </div>
@@ -97,6 +97,26 @@ const ENDED_TEXT: Partial<Record<VoiceChatEndReason, string>> = {
   'error': 'The voice chat ended: the microphone was disconnected.',
 }
 
+const isFirstUse = computed<boolean>(() => {
+  return ['first-use', 'first-use-chained'].includes(props.notice.kind)
+})
+
+const isPreferencesNeeded = computed<boolean>(() => {
+  return ['pick-model', 'pick-dictation', 'no-device-voice']
+    .includes(props.notice.kind)
+})
+
+const missingKeyProvider = computed<string | null>(() => {
+  switch (props.notice.kind) {
+    case 'no-key':
+      return props.notice.model?.route ?? 'openai'
+    case 'no-speech-key':
+      return props.notice.route
+    default:
+      return null
+  }
+})
+
 const iconName = computed<string>(() => {
   switch (props.notice.kind) {
     case 'denied':
@@ -106,6 +126,7 @@ const iconName = computed<string>(() => {
     case 'failed':
       return 'lucide:circle-alert'
     case 'no-key':
+    case 'no-speech-key':
       return 'lucide:key-round'
     default:
       return 'lucide:audio-lines'
@@ -121,11 +142,30 @@ const text = computed<string>(() => {
         + 'together with the last messages of this chat and the answers it '
         + 'reads aloud. Besidka does not keep the audio.'
         + (notice.dataNote ? ` ${notice.dataNote}` : '')
+    case 'first-use-chained':
+      return `Your voice goes to ${notice.dictation} to be written down. `
+        + (notice.speech
+          ? `The answers go to ${notice.speech} to be read aloud. Each uses `
+          + 'your own key. '
+          : 'It uses your own key. This device reads the answers aloud, so '
+            + 'their text goes to no voice provider. ')
+          + `Besidka does not keep the audio. ${notice.dataNote}`.trim()
+    case 'pick-dictation':
+      return 'Pick a dictation model in Preferences. A voice chat uses it to '
+        + 'write down what you say.'
+    case 'no-speech-key':
+      return `Your read aloud model needs a key from ${notice.providerName}.`
+    case 'no-device-voice':
+      return 'This device has no installed voice for the language of the '
+        + 'voice chat. Pick a read aloud model in Preferences.'
     case 'no-key':
       return notice.model
         ? `Your voice chat model needs a key from ${
           notice.model.providerName}.`
-        : `Voice chats need a key from ${VOICE_CHAT_PROVIDER_NAMES}.`
+        : `Voice chats need a key from ${VOICE_CHAT_PROVIDER_NAMES}${
+          notice.isDictationKeyEnough
+            ? ', or any key with a dictation model'
+            : ''}.`
     case 'pick-model':
       return `Pick ${notice.modelName} (${notice.providerName}) in `
         + 'Preferences to use voice chats with your key.'

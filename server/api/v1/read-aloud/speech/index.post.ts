@@ -1,50 +1,29 @@
-import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
-import type { ReadAloudModel } from '#shared/types/read-aloud.d'
 import {
-  computeReadAloudCost,
   getReadAloudPieces,
-  getReadAloudRecipientId,
-  isReadAloudGateway,
   READ_ALOUD_FEATURE_KEY,
   READ_ALOUD_PIECES_HEADER,
-  READ_ALOUD_USAGE_HEADER,
   readAloudSpeechSchema,
-  resolveReadAloudModel,
-  resolveReadAloudVoice,
 } from '#shared/utils/read-aloud'
 import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
 import { assertNotCrossSiteRequest } from '~~/server/utils/cross-site-guard'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
-import {
-  assertProviderTransferConsent,
-  requireLegalConsent,
-} from '~~/server/utils/legal/consent'
+import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { measureSpeechSeconds } from '~~/server/utils/read-aloud/audio'
 import {
-  createReadAloudProviderError,
-} from '~~/server/utils/read-aloud/errors'
-import { readReadAloudSettings } from '~~/server/utils/read-aloud/settings'
-import {
-  READ_ALOUD_TIMEOUT_MS,
-  readSpeechCredentials,
-  synthesizeSpeech,
-} from '~~/server/utils/read-aloud/synthesize'
-import type { SpeechAudio } from '~~/server/utils/read-aloud/audio'
+  createSpeech,
+  createSpeechResponse,
+  getReadAloudRecipient,
+  openSpeechAccess,
+} from '~~/server/utils/read-aloud/speech'
 import { recordReadAloudUsage } from '~~/server/utils/read-aloud/usage'
 import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
-import {
-  readErrorCode,
-  readProviderReason,
-  unwrapGatewayError,
-} from '~~/server/utils/voice-input/provider-errors'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -81,13 +60,6 @@ async function readMessage(
   }
 
   return { chat, message }
-}
-
-/** The provider whose data transfer needs its own consent, if any. */
-function getTransferProviderId(model: ReadAloudModel): string | null {
-  return model.route === 'deepseek' || model.route === 'qwen'
-    ? model.route
-    : null
 }
 
 /**
@@ -145,59 +117,15 @@ export default defineEventHandler(async (event) => {
 
   const legalConsent = await requireLegalConsent(userId)
   const db = useDb()
-  const settings = await readReadAloudSettings(db, userId)
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: { provider: true },
+  const access = await openSpeechAccess({
+    db,
+    userId,
+    modelId: body.data.model,
+    legalConsent,
+    speechLog,
   })
-  const model = resolveReadAloudModel(settings.model, (keyProviderId) => {
-    return savedKeys.some(key => key.provider === keyProviderId)
-  })
 
-  if (model && model.id !== body.data.model) {
-    speechLog.outcome = 'model-changed'
-
-    throw createError({
-      message: 'Your read aloud model has changed',
-      status: 409,
-      code: 'read-aloud-model-changed',
-      why: 'It was changed in another tab or on another device.',
-      fix: 'Reload the page, then try again.',
-    })
-  }
-
-  const credentials = model ? await readSpeechCredentials(userId, model) : null
-
-  if (!model || !credentials) {
-    speechLog.outcome = 'no-key'
-
-    throw createError({
-      message: 'This voice needs a provider key',
-      status: 422,
-      code: 'read-aloud-no-key',
-      why: 'No key for the picked read aloud model is saved.',
-      fix: 'Add the key in Profile, API keys, or pick another read aloud '
-        + 'model in Preferences.',
-    })
-  }
-
-  speechLog.route = model.route
-  speechLog.model = model.id
   speechLog.piece = body.data.piece
-
-  if (!settings.noticeAckRecipients.includes(getReadAloudRecipientId(model))) {
-    speechLog.outcome = 'notice-required'
-
-    throw createError({
-      message: 'Accept the read aloud notice first',
-      status: 409,
-      code: 'read-aloud-notice-required',
-      why: 'The text of the reply goes to the voice provider.',
-      fix: 'Read the notice and press Continue.',
-    })
-  }
-
-  assertProviderTransferConsent(legalConsent, getTransferProviderId(model))
 
   const { chat, message } = await readMessage(
     db,
@@ -210,11 +138,7 @@ export default defineEventHandler(async (event) => {
     holdsGoogleData: chatHoldsGoogleData(chat),
     db,
     userId,
-    recipient: {
-      providerId: model.route,
-      gatewayId: isReadAloudGateway(model.route) ? model.route : null,
-      modelId: model.apiId,
-    },
+    recipient: getReadAloudRecipient(access.model),
     gatewaySafeguardsSent: false,
     site: 'read-aloud',
     isReadAloud: true,
@@ -237,50 +161,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const voice = resolveReadAloudVoice(model, settings)
-  const startedAt = Date.now()
-  let audio: SpeechAudio
-
-  try {
-    audio = await synthesizeSpeech(credentials, {
-      model,
-      voice,
-      text,
-      abortSignal: AbortSignal.timeout(READ_ALOUD_TIMEOUT_MS),
-    })
-  } catch (exception) {
-    const failure = unwrapGatewayError(exception)
-
-    speechLog.outcome = 'error'
-    speechLog.providerLatencyMs = Date.now() - startedAt
-    speechLog.errorCode = readErrorCode(failure)
-    speechLog.providerReason = readProviderReason(failure)
-
-    if (!APICallError.isInstance(failure)) {
-      speechLog.exception = exceptionSummary(failure)
-    }
-
-    throw createReadAloudProviderError(failure, model.providerName)
-  }
-
-  const seconds = Math.round(measureSpeechSeconds(audio) * 10) / 10
-  const usage = {
-    model: model.id,
-    route: model.route,
-    characters: text.length,
-    seconds,
-    requests: 1,
-    cost: computeReadAloudCost(model, text, seconds),
-  }
-
-  Object.assign(speechLog, {
-    outcome: 'ok',
-    providerLatencyMs: Date.now() - startedAt,
-    characters: usage.characters,
-    seconds,
-    audioBytes: audio.bytes.length,
-    cost: usage.cost,
-  })
+  const { audio, usage } = await createSpeech(access, text, speechLog)
 
   try {
     await recordReadAloudUsage(db, message.id, usage)
@@ -288,13 +169,7 @@ export default defineEventHandler(async (event) => {
     speechLog.usageError = exceptionSummary(exception)
   }
 
-  return new Response(audio.bytes as Uint8Array<ArrayBuffer>, {
-    headers: {
-      'Content-Type': audio.mediaType,
-      'Cache-Control': 'private, no-store',
-      'X-Content-Type-Options': 'nosniff',
-      [READ_ALOUD_PIECES_HEADER]: String(pieces.length),
-      [READ_ALOUD_USAGE_HEADER]: JSON.stringify(usage),
-    },
+  return createSpeechResponse(audio, usage, {
+    [READ_ALOUD_PIECES_HEADER]: String(pieces.length),
   })
 })

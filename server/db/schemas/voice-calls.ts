@@ -1,7 +1,7 @@
 import type { VoiceCallTokenUsage } from '#shared/types/voice-chat.d'
 import {
+  VOICE_CALL_PROVIDER_IDS,
   VOICE_CHAT_END_REASONS,
-  VOICE_CHAT_PROVIDER_IDS,
 } from '#shared/utils/voice-chat'
 import { gatewayIds } from '#shared/utils/gateways'
 import { sql } from 'drizzle-orm'
@@ -25,7 +25,7 @@ export const voiceCalls = snakeCase.table(
     ...defaultSchemaWithPublicId,
     userId: integer({ mode: 'number' }).notNull(),
     chatId: publicId(),
-    provider: text({ enum: VOICE_CHAT_PROVIDER_IDS }).notNull(),
+    provider: text({ enum: VOICE_CALL_PROVIDER_IDS }).notNull(),
     gateway: text({ enum: gatewayIds }),
     model: text().notNull(),
     voice: text().notNull(),

@@ -18,6 +18,7 @@ import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
 import { providers } from '~~/providers'
 import { consumeMemoryRateLimit } from '~~/server/utils/auth-rate-limit'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { requireFeature } from '~~/server/utils/features/guards'
 import {
   assertLegalConsent,
@@ -25,6 +26,7 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { addVoiceCallCost } from '~~/server/utils/voice-chat/calls'
 import {
   NO_CREDIT_REASONS,
   PROVIDER_PAYMENT_STATUS,
@@ -171,7 +173,8 @@ function getNoModelReason(
  * stays in memory for this request only. Nothing of the audio, the text or
  * the context is logged, cached or stored; the wide event carries counts,
  * the model and the cost, and the language is only counted in daily totals
- * with no ids (BES-23).
+ * with no ids (BES-23). A phrase of a voice chat adds its cost to that call
+ * (BES-704).
  */
 export default defineEventHandler(async (
   event,
@@ -420,6 +423,14 @@ export default defineEventHandler(async (
   )
 
   event.res.headers.set('Cache-Control', 'no-store')
+
+  if (meta.data.voiceCallId) {
+    try {
+      await addVoiceCallCost(db, userId, meta.data.voiceCallId, cost)
+    } catch (exception) {
+      voiceLog.usageError = exceptionSummary(exception)
+    }
+  }
 
   return {
     text: result.text,

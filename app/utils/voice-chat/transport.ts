@@ -11,6 +11,13 @@ import type { VoiceTranscriptDelta } from '~/utils/voice-chat/bridge'
  */
 export type VoiceTextKind = 'answer' | 'filler' | 'talk'
 
+/** The two services of a voice chat without a live voice model. */
+export type VoiceCallService = 'dictation' | 'read-aloud'
+
+/** What the voice tells the user besides the answer. */
+export type VoiceNoticeId
+  = 'approval' | 'failed' | 'onScreen' | 'silent' | 'unheard'
+
 export type VoiceTransportEvent
   = | { type: 'ready' }
     | { type: 'user-text', delta: VoiceTranscriptDelta }
@@ -26,6 +33,10 @@ export type VoiceTransportEvent
     | { type: 'standby' }
     | { type: 'active' }
     | { type: 'error', code: string }
+    /** USD that one request of the call cost, where each has its own. */
+    | { type: 'spent', cost: number }
+    /** A request of the call was refused for good, so the call cannot go on. */
+    | { type: 'failed', service: VoiceCallService, exception: unknown }
     /** No more events follow. `lost` means that nobody asked for the end. */
     | { type: 'closed', isLost: boolean }
 
@@ -68,8 +79,15 @@ export interface VoiceTransport {
   connect: (exchange: VoiceExchange) => Promise<void>
   /** Gives a text to be spoken, as a part of the answer to a question. */
   speak: (questionId: string, text: string) => void
-  /** Asks the voice to tell the user something in its own words. */
-  announce: (questionId: string, instruction: string) => void
+  /**
+   * Asks the voice to tell the user something in its own words. A voice that
+   * only reads texts has a sentence of its own for the `noticeId`.
+   */
+  announce: (
+    questionId: string,
+    instruction: string,
+    noticeId: VoiceNoticeId,
+  ) => void
   /**
    * Asks the voice for a word while the user waits. It is no part of the
    * answer: the answer goes first, and an interruption drops only this.
@@ -77,6 +95,11 @@ export interface VoiceTransport {
   fill: (questionId: string, instruction: string) => void
   /** Forgets the texts of this answer that the voice has not started yet. */
   dropSpeech: (questionId: string) => void
+  /**
+   * The user wants silence now. Only where the app itself makes the voice:
+   * each more sentence would cost money.
+   */
+  stopSpeaking?: () => void
   /** Gives a fact that the voice may use later but does not say now. */
   inform: (questionId: string | null, text: string) => void
   setMuted: (isMuted: boolean) => void

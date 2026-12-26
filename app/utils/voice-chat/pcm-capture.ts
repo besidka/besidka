@@ -14,17 +14,16 @@ export interface PcmCapture {
 }
 
 /**
- * Reads the microphone as 24 kHz sound for a voice provider that takes it
- * over a socket. The tracks stay open: the call stops them.
+ * Reads the microphone frame after frame, about 30 ms each, at the rate of
+ * the context. The tracks stay open: the call stops them.
  */
-export async function startPcmCapture(
+export async function startFrameCapture(
   context: AudioContext,
   microphone: MediaStream,
-  onChunk: (base64: string) => void,
+  onFrame: (frame: VoiceInputFrame) => void,
 ): Promise<PcmCapture> {
   await context.audioWorklet.addModule(captureWorkletUrl)
 
-  const resample = createPcmResampler(context.sampleRate)
   const source = context.createMediaStreamSource(microphone)
   const node = new AudioWorkletNode(context, 'voice-input-capture', {
     numberOfInputs: 1,
@@ -32,11 +31,37 @@ export async function startPcmCapture(
     channelCount: 1,
     channelCountMode: 'explicit',
   })
+
+  node.port.onmessage = (event: MessageEvent<VoiceInputFrame>) => {
+    onFrame(event.data)
+  }
+  source.connect(node)
+
+  return {
+    stop() {
+      node.port.onmessage = null
+      node.port.postMessage('stop')
+      node.disconnect()
+      source.disconnect()
+    },
+  }
+}
+
+/**
+ * Reads the microphone as 24 kHz sound for a voice provider that takes it
+ * over a socket.
+ */
+export async function startPcmCapture(
+  context: AudioContext,
+  microphone: MediaStream,
+  onChunk: (base64: string) => void,
+): Promise<PcmCapture> {
+  const resample = createPcmResampler(context.sampleRate)
   let frames: Float32Array[] = []
   let length = 0
 
-  node.port.onmessage = (event: MessageEvent<VoiceInputFrame>) => {
-    const frame = resample(event.data.samples)
+  return await startFrameCapture(context, microphone, ({ samples }) => {
+    const frame = resample(samples)
 
     frames.push(frame)
     length += frame.length
@@ -56,15 +81,5 @@ export async function startPcmCapture(
     frames = []
     length = 0
     onChunk(encodePcm(chunk))
-  }
-  source.connect(node)
-
-  return {
-    stop() {
-      node.port.onmessage = null
-      node.port.postMessage('stop')
-      node.disconnect()
-      source.disconnect()
-    },
-  }
+  })
 }

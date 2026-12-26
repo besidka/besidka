@@ -14,6 +14,7 @@ import {
   findVoiceChatModelToPick,
   getVoiceChatKeyProviderId,
   getVoiceChatRoute,
+  isChainedVoiceChatNext,
   resolveVoiceChatModel,
   VOICE_CHAT_FEATURE_KEY,
   VOICE_CHAT_MAX_TURN_CHARACTERS,
@@ -34,12 +35,24 @@ import type {
 } from '~/types/voice-call'
 import type { VoiceLocalTurn } from '~/utils/voice-chat/bridge'
 import type { VoiceCall } from '~/utils/voice-chat/call'
+import {
+  createChainedVoiceTransport,
+  DeviceVoiceMissingError,
+} from '~/utils/voice-chat/chained'
 import { createVoiceCall } from '~/utils/voice-chat/call'
 import { playHeardSound } from '~/utils/voice-chat/heard-sound'
 import type { VoiceLevel, VoiceLevelMeter } from '~/utils/voice-chat/level-meter'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
+import {
+  unlockDeviceVoice,
+  warmUpDeviceVoices,
+} from '~/utils/read-aloud/device-voice'
 import { createLevelMeter } from '~/utils/voice-chat/level-meter'
-import type { VoiceTransport } from '~/utils/voice-chat/transport'
+import type {
+  VoiceCallService,
+  VoiceTransport,
+  VoiceTransportOptions,
+} from '~/utils/voice-chat/transport'
 import { VoiceTransportError } from '~/utils/voice-chat/transport'
 import { createVoiceTransport } from '~/utils/voice-chat/transports'
 import {
@@ -70,7 +83,24 @@ const KEY_PROBLEM_CODES = [
   'voice-chat-no-credits',
   'voice-chat-key-expired',
   'voice-chat-key-refused',
+  'voice-input-no-credits',
+  'voice-input-key-expired',
+  'voice-input-key-scope',
+  'voice-input-gateway-key',
+  'read-aloud-no-credits',
+  'read-aloud-key-expired',
+  'read-aloud-key-refused',
 ]
+
+const NOTICE_CODES = [
+  'voice-chat-notice-required',
+  'read-aloud-notice-required',
+]
+
+/** Starts the call on dictation and read aloud, without a voice model. */
+const CHAINED_ROUTE = 'chained'
+
+type VoiceCallRoute = VoiceChatRouteId | typeof CHAINED_ROUTE
 
 const SILENT_LEVEL: VoiceLevel = { level: 0, voice: false }
 
@@ -84,6 +114,10 @@ interface ActiveCall {
   audioContext: AudioContext
   meter: VoiceLevelMeter
   usage: VoiceCallUsage
+  /** USD of the requests of a call that has no price of its own. */
+  spent: number
+  /** Why a call on dictation and read aloud could not go on. */
+  failure: { service: VoiceCallService, exception: unknown } | null
   isEnding: boolean
   /** The user pressed Stop and has not spoken since. */
   isSilenced: boolean
@@ -132,6 +166,17 @@ function toEndReason(reason: VoiceChatEndReason): VoiceChatClientEndReason {
   return reason === 'replaced' ? 'provider' : reason
 }
 
+/**
+ * The notice stays open while the user picks another model. Then the press
+ * agrees to nothing, because the text on the screen named someone else.
+ */
+function isSameNotice(
+  accepted: VoiceCallNotice | null,
+  current: VoiceCallNotice,
+): boolean {
+  return JSON.stringify(accepted) === JSON.stringify(current)
+}
+
 function isVoiceCallSupported(): boolean {
   return window.isSecureContext
     && Boolean(navigator.mediaDevices?.getUserMedia)
@@ -144,6 +189,7 @@ export function useVoiceCall() {
   const { savedKeyProviderIds } = useUserKeys()
   const { voiceChat: settings, setVoiceChat } = useUserSetting()
   const { handleConsentError } = useLegalConsent()
+  const chained = useChainedVoiceChat()
 
   const status = useState<VoiceCallStatus>('voice-call:status', () => 'idle')
   const notice = useState<VoiceCallNotice | null>(
@@ -177,11 +223,20 @@ export function useVoiceCall() {
     return resolveVoiceChatModel(settings.value.model, hasSavedKey)
   })
 
+  /** The next call runs on dictation and read aloud. */
+  const isChained = computed<boolean>(() => {
+    return chained.isOffered.value
+      && isChainedVoiceChatNext(settings.value.model, hasSavedKey)
+  })
+
   /** Voice chats work with some key, maybe not with the saved model. */
   const hasVoiceChatKey = computed<boolean>(() => {
-    return VOICE_CHAT_ROUTE_IDS.some((route) => {
+    const hasLiveKey = VOICE_CHAT_ROUTE_IDS.some((route) => {
       return hasSavedKey(getVoiceChatKeyProviderId(route))
     })
+
+    return hasLiveKey
+      || (chained.isOffered.value && chained.hasVoiceKey.value)
   })
 
   const isAvailable = computed<boolean>(() => {
@@ -427,7 +482,9 @@ export function useVoiceCall() {
 
     isStarting.value = false
 
-    if (ended.id && reason !== 'hangup' && reason !== 'page-closed') {
+    if (ended.failure) {
+      showServiceError(ended.failure.service, ended.failure.exception)
+    } else if (ended.id && reason !== 'hangup' && reason !== 'page-closed') {
       notice.value = { kind: 'ended', reason }
     }
 
@@ -503,7 +560,7 @@ export function useVoiceCall() {
     }
   }
 
-  function startClock(price: VoiceChatPrice): void {
+  function startClock(price: VoiceChatPrice | null): void {
     const startedAt = Date.now()
 
     function tick(): void {
@@ -511,6 +568,13 @@ export function useVoiceCall() {
       const standbySeconds = active?.usage.standbySeconds ?? 0
 
       elapsedSeconds.value = elapsed
+
+      if (!price) {
+        cost.value = active?.spent ?? cost.value
+
+        return
+      }
+
       cost.value = computeVoiceCallCost(price, {
         activeSeconds: Math.max(0, elapsed - standbySeconds),
         standbySeconds,
@@ -553,7 +617,15 @@ export function useVoiceCall() {
 
     const { message, fix, code } = parseError(exception)
 
-    if (code === 'voice-chat-notice-required' && model.value) {
+    const isNoticeMissing = NOTICE_CODES.includes(code ?? '')
+
+    if (isNoticeMissing && isChained.value) {
+      notice.value = chained.getFirstUseNotice()
+
+      return
+    }
+
+    if (isNoticeMissing && model.value) {
       notice.value = {
         kind: 'first-use',
         recipients: describeVoiceChatRecipients(model.value),
@@ -572,6 +644,91 @@ export function useVoiceCall() {
       keyProvider: isKeyProblem && model.value
         ? getVoiceChatRoute(model.value)
         : null,
+    }
+  }
+
+  /** A half of a call on dictation and read aloud was refused. */
+  async function showServiceError(
+    service: VoiceCallService,
+    exception: unknown,
+  ): Promise<void> {
+    if (exception instanceof DeviceVoiceMissingError) {
+      notice.value = { kind: 'no-device-voice' }
+
+      return
+    }
+
+    if (await handleConsentError(exception)) {
+      return
+    }
+
+    const { message, fix, code } = parseError(exception)
+    const isDictation = service === 'dictation'
+    const keyProvider = isDictation
+      ? chained.dictationModel.value?.route
+      : chained.speechModel.value?.route
+    const fallback = isDictation
+      ? 'Your words could not be written down'
+      : 'The answer could not be read aloud'
+
+    notice.value = {
+      kind: 'failed',
+      message: message || fallback,
+      fix: fix ?? 'Try again in a moment.',
+      keyProvider: KEY_PROBLEM_CODES.includes(code ?? '')
+        ? keyProvider ?? null
+        : null,
+    }
+  }
+
+  /**
+   * True when a call on dictation and read aloud may open the microphone in
+   * this press. Otherwise a notice or a dialog tells what is missing.
+   */
+  function prepareChainedCall(
+    isNoticeAccepted: boolean,
+    acceptedNotice: VoiceCallNotice | null,
+  ): boolean {
+    const firstUseNotice = chained.getFirstUseNotice()
+    const setupNotice = chained.getSetupNotice()
+
+    if (setupNotice) {
+      notice.value = setupNotice
+
+      return false
+    }
+
+    if (!chained.hasTransferConsents()) {
+      askTransferConsents()
+
+      return false
+    }
+
+    const isAccepted = chained.isAcknowledged()
+      || (isNoticeAccepted && isSameNotice(acceptedNotice, firstUseNotice))
+
+    if (!isAccepted) {
+      notice.value = firstUseNotice
+
+      return false
+    }
+
+    if (chained.isDeviceVoice.value) {
+      unlockDeviceVoice()
+    }
+
+    return true
+  }
+
+  async function askTransferConsents(): Promise<void> {
+    if (!await chained.requestTransferConsents()) {
+      return
+    }
+
+    if (chained.isAcknowledged()) {
+      useSuccessMessage('Consent saved', 'Start the voice chat again.')
+    } else {
+      notice.value = chained.getFirstUseNotice()
     }
   }
 
@@ -610,10 +767,24 @@ export function useVoiceCall() {
       return
     }
 
+    const acceptedNotice = notice.value
+
     notice.value = null
 
     if (!isVoiceCallSupported()) {
       notice.value = { kind: 'unavailable' }
+
+      return
+    }
+
+    if (isChained.value) {
+      if (prepareChainedCall(isNoticeAccepted, acceptedNotice)) {
+        await openCall({
+          route: CHAINED_ROUTE,
+          modelId: chained.id,
+          acknowledge: isNoticeAccepted ? chained.acknowledge : null,
+        })
+      }
 
       return
     }
@@ -650,19 +821,35 @@ export function useVoiceCall() {
     }
 
     const route = getVoiceChatRoute(voiceModel)
-    const isAcknowledged = isNoticeAccepted
-      || settings.value.noticeAckProviders.includes(route)
+    const firstUseNotice: VoiceCallNotice = {
+      kind: 'first-use',
+      recipients: describeVoiceChatRecipients(voiceModel),
+      dataNote: voiceModel.dataNote,
+    }
+    const isAcknowledged = settings.value.noticeAckProviders.includes(route)
+      || (isNoticeAccepted && isSameNotice(acceptedNotice, firstUseNotice))
 
     if (!isAcknowledged) {
-      notice.value = {
-        kind: 'first-use',
-        recipients: describeVoiceChatRecipients(voiceModel),
-        dataNote: voiceModel.dataNote,
-      }
+      notice.value = firstUseNotice
 
       return
     }
 
+    await openCall({
+      route,
+      modelId: voiceModel.id,
+      acknowledge: isNoticeAccepted
+        ? () => setVoiceChat({ noticeAckProviders: [route] })
+        : null,
+    })
+  }
+
+  async function openCall(input: {
+    route: VoiceCallRoute
+    modelId: string
+    /** Saves the notice that the user has just accepted. */
+    acknowledge: (() => Promise<unknown>) | null
+  }): Promise<void> {
     startAttempt += 1
 
     const attempt = startAttempt
@@ -681,8 +868,8 @@ export function useVoiceCall() {
     let microphone: MediaStream
 
     try {
-      if (isNoticeAccepted) {
-        await setVoiceChat({ noticeAckProviders: [route] })
+      if (input.acknowledge) {
+        await input.acknowledge()
       }
 
       if (attempt !== startAttempt) {
@@ -714,16 +901,28 @@ export function useVoiceCall() {
     }
 
     await connect({
-      route,
-      modelId: voiceModel.id,
+      route: input.route,
+      modelId: input.modelId,
       microphone,
       audioContext,
       speaker,
     })
   }
 
+  function createTransport(
+    route: VoiceCallRoute,
+    options: VoiceTransportOptions,
+  ): VoiceTransport {
+    return route === CHAINED_ROUTE
+      ? createChainedVoiceTransport(
+        options,
+        chained.createServices(() => active?.id ?? null),
+      )
+      : createVoiceTransport(route, options)
+  }
+
   async function connect(input: {
-    route: VoiceChatRouteId
+    route: VoiceCallRoute
     modelId: string
     microphone: MediaStream
     audioContext: AudioContext
@@ -748,13 +947,26 @@ export function useVoiceCall() {
       onUsage,
       onEnd: reason => onEnd(started, reason),
     })
-    const transport = createVoiceTransport(input.route, {
+    const transport = createTransport(input.route, {
       microphone,
       speaker,
       audioContext,
       onEvent: (event) => {
         if (event.type === 'error' && event.code === 'playback-blocked') {
           playSoundAfterTap(speaker)
+        }
+
+        if (event.type === 'spent') {
+          started.spent += event.cost
+
+          return
+        }
+
+        if (event.type === 'failed') {
+          started.failure = event
+          call.end('error')
+
+          return
         }
 
         if (event.type === 'user-text' || event.type === 'question') {
@@ -778,6 +990,8 @@ export function useVoiceCall() {
       audioContext,
       meter: createLevelMeter(audioContext, microphone),
       usage: { activeSeconds: 0, standbySeconds: 0 },
+      spent: 0,
+      failure: null,
       isEnding: false,
       isSilenced: false,
       endReason: null,
@@ -833,7 +1047,7 @@ export function useVoiceCall() {
 
     isStarting.value = false
 
-    if (started.price && active === started) {
+    if (active === started) {
       startClock(started.price)
     }
   }
@@ -882,6 +1096,7 @@ export function useVoiceCall() {
       getCallChat()?.stop()
     }
 
+    active.transport.stopSpeaking?.()
     setSilenced(active, true)
   }
 
@@ -915,6 +1130,7 @@ export function useVoiceCall() {
       questionMessageId = nextChat.lastUserMessageId()
     }
 
+    warmUpDeviceVoices()
     stopReplyWatch?.()
     chat = nextChat
     stopReplyWatch = nextChat.reply
@@ -972,6 +1188,8 @@ export function useVoiceCall() {
     voiceName: readonly(voiceName),
     notice,
     model,
+    isChained,
+    chained,
     readLevel,
     start,
     end,

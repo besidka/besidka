@@ -10,6 +10,7 @@ import type {
   VoiceChatVoice,
 } from '#shared/types/voice-chat.d'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { isChainedVoiceChatId } from '#shared/utils/voice-chat-chained'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 
 export const VOICE_CHAT_FEATURE_KEY = 'voice-chat'
@@ -18,6 +19,17 @@ export const VOICE_CHAT_FEATURE_KEY = 'voice-chat'
 export const VOICE_CHAT_PROVIDER_IDS = ['openai', 'google', 'xai'] as const
 
 export type VoiceChatProviderId = typeof VOICE_CHAT_PROVIDER_IDS[number]
+
+/**
+ * The `provider` of a stored call. A chained call has no voice provider of
+ * its own (see `voice-chat-chained.ts`).
+ */
+export const VOICE_CALL_PROVIDER_IDS = [
+  ...VOICE_CHAT_PROVIDER_IDS,
+  'chained',
+] as const
+
+export type VoiceCallProviderId = typeof VOICE_CALL_PROVIDER_IDS[number]
 
 /** Gateways whose live voice models a browser can reach by itself. */
 export const VOICE_CHAT_GATEWAY_IDS = ['vercel'] as const
@@ -122,6 +134,9 @@ export const voiceCallStartSchema = z.object({
     }).strict(),
     z.object({
       type: z.literal('websocket'),
+    }).strict(),
+    z.object({
+      type: z.literal('chained'),
     }).strict(),
   ]),
 }).strict()
@@ -257,7 +272,8 @@ export function listVoiceChatVoices(
  * The model of the next call: the saved one while it exists and has a key,
  * else the default model of the first provider with a key. A saved model
  * without a key never moves to another provider on its own, and a gateway
- * runs a call only when its model is the saved one.
+ * runs a call only when its model is the saved one. Null as well when the
+ * user picked dictation and read aloud instead of a live voice model.
  */
 export function resolveVoiceChatModel(
   savedModelId: string | null,
@@ -265,6 +281,10 @@ export function resolveVoiceChatModel(
 ): VoiceChatModel | null {
   function isReady(model: VoiceChatModel): boolean {
     return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
+  }
+
+  if (isChainedVoiceChatId(savedModelId)) {
+    return null
   }
 
   const savedModel = savedModelId ? findVoiceChatModel(savedModelId) : null
@@ -286,7 +306,8 @@ export function findVoiceChatModelToPick(
   savedModelId: string | null,
   hasKey: (keyProviderId: string) => boolean,
 ): VoiceChatModel | null {
-  const isModelKnown = savedModelId && findVoiceChatModel(savedModelId)
+  const isModelKnown = isChainedVoiceChatId(savedModelId)
+    || (savedModelId && findVoiceChatModel(savedModelId))
 
   if (isModelKnown || resolveVoiceChatModel(savedModelId, hasKey)) {
     return null
@@ -295,6 +316,24 @@ export function findVoiceChatModelToPick(
   return VOICE_CHAT_MODELS.find((model) => {
     return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
   }) ?? null
+}
+
+/**
+ * True when the next call runs on dictation and read aloud: the user picked
+ * them, or no key of the user has a live voice model. A picked live model
+ * that lost its key never moves here on its own.
+ */
+export function isChainedVoiceChatNext(
+  savedModelId: string | null,
+  hasKey: (keyProviderId: string) => boolean,
+): boolean {
+  if (isChainedVoiceChatId(savedModelId)) {
+    return true
+  }
+
+  return !findVoiceChatModel(savedModelId ?? '')
+    && !resolveVoiceChatModel(savedModelId, hasKey)
+    && !findVoiceChatModelToPick(savedModelId, hasKey)
 }
 
 /**

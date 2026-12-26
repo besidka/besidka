@@ -439,8 +439,8 @@ import { prepareSkillsForSend } from '~~/server/utils/skills/runtime/send'
 import { listBuiltinSkillsForSend } from '~~/server/utils/skills/builtin-access'
 import {
   findOpenVoiceCall,
-  getVoiceCallRecipient,
   listSpokenQuestionIds,
+  readVoiceCallRecipient,
   resolveSendVoiceCall,
   SPOKEN_REPLY_INSTRUCTION,
   withSpokenReplyReminders,
@@ -1766,12 +1766,16 @@ export default defineEventHandler(async (event) => {
     resumedVoiceCallId,
   )
 
-  if (listeningCall) {
+  const voiceRecipient = listeningCall
+    ? await readVoiceCallRecipient(db, listeningCall)
+    : null
+
+  if (voiceRecipient) {
     await assertGoogleDataRecipient({
       holdsGoogleData,
       db,
       userId,
-      recipient: getVoiceCallRecipient(listeningCall),
+      recipient: voiceRecipient,
       gatewaySafeguardsSent: false,
       site: 'voice-chat-send',
       isVoiceChat: true,
@@ -3390,14 +3394,14 @@ export default defineEventHandler(async (event) => {
           logger: aiLogger,
         })
 
-        if (!decision.allowed || !listeningCall) {
+        if (!decision.allowed || !voiceRecipient) {
           return decision.allowed
         }
 
         const voiceDecision = await decideGoogleDataGuard({
           db,
           userId,
-          recipient: getVoiceCallRecipient(listeningCall),
+          recipient: voiceRecipient,
           gatewaySafeguardsSent: false,
           logger: aiLogger,
         })

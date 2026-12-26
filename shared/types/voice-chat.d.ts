@@ -1,4 +1,5 @@
 import type {
+  VoiceCallProviderId,
   VoiceChatEndReason,
   VoiceChatGatewayId,
   VoiceChatPresentation,
@@ -128,6 +129,8 @@ export interface VoiceCallUsage extends VoiceCallSeconds {
 export type VoiceCallOffer
   = | { type: 'webrtc', sdp: string }
     | { type: 'websocket' }
+    /** No session with a voice provider: see `voice-chat-chained.ts`. */
+    | { type: 'chained' }
 
 /**
  * What the browser needs to finish the connection. The subprotocols of a
@@ -136,6 +139,7 @@ export type VoiceCallOffer
  */
 export type VoiceCallAnswer
   = | { type: 'webrtc', sdp: string }
+    | { type: 'chained' }
     | {
       type: 'websocket'
       url: string
@@ -147,14 +151,15 @@ export type VoiceCallAnswer
 export interface VoiceCallStartResponse {
   call: {
     id: string
-    provider: VoiceChatProviderId
+    provider: VoiceCallProviderId
     model: string
     modelName: string
     voice: string
     voiceName: string
   }
   transport: VoiceCallAnswer
-  price: VoiceChatPrice
+  /** Null when each request of the call has its own price. */
+  price: VoiceChatPrice | null
   limits: {
     maxCallSeconds: number
     maxStandbySeconds: number

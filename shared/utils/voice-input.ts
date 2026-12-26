@@ -110,6 +110,8 @@ export const voiceInputMetaSchema = z.object({
   language: z.string().regex(languageCodePattern).max(20).nullable()
     .optional(),
   context: z.string().max(VOICE_INPUT_MAX_CONTEXT_CHARACTERS).optional(),
+  /** The voice chat that the phrase belongs to: its cost goes there. */
+  voiceCallId: z.string().min(1).max(64).optional(),
 }).strict()
 
 export type VoiceInputMeta = z.infer<typeof voiceInputMetaSchema>

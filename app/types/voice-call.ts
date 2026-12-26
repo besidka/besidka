@@ -3,6 +3,8 @@ import type {
   VoiceChatEndReason,
   VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
+import type { ReadAloudRouteId } from '#shared/utils/read-aloud'
+import type { VoiceInputRouteId } from '#shared/utils/voice-input'
 import type { VoiceLocalTurn } from '~/utils/voice-chat/bridge'
 import type { VoiceCallState } from '~/utils/voice-chat/call'
 
@@ -59,8 +61,24 @@ export interface VoiceCallNoticeModel {
 
 export type VoiceCallNotice
   = | { kind: 'first-use', recipients: string, dataNote?: string }
+    /** No live voice model: `speech` is null when the device speaks. */
+    | {
+      kind: 'first-use-chained'
+      dictation: string
+      speech: string | null
+      dataNote: string
+    }
+    /** Dictation works with some key, but no model is picked. */
+    | { kind: 'pick-dictation' }
+    | { kind: 'no-speech-key', route: ReadAloudRouteId, providerName: string }
+    | { kind: 'no-device-voice' }
     /** Without a model, no provider is picked and any of them will do. */
-    | { kind: 'no-key', model: VoiceCallNoticeModel | null }
+    | {
+      kind: 'no-key'
+      model: VoiceCallNoticeModel | null
+      /** A key that only works for dictation is enough as well. */
+      isDictationKeyEnough?: boolean
+    }
     /** The saved key works only with a model that the user has to pick. */
     | { kind: 'pick-model', modelName: string, providerName: string }
     | { kind: 'denied' }
@@ -72,5 +90,6 @@ export type VoiceCallNotice
       message: string
       fix: string
       /** Set when the key is the problem: whose key it is. */
-      keyProvider: VoiceChatRouteId | null
+      keyProvider: VoiceChatRouteId | VoiceInputRouteId | ReadAloudRouteId
+        | null
     }

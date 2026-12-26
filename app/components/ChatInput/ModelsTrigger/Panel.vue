@@ -284,6 +284,7 @@
           ref="voiceList"
           :key="`chat-${activeGateway?.id ?? 'direct'}`"
           :models="voiceChatVisibleModels"
+          :has-chained-option="isChainedOptionVisible"
           :is-open="isOpen"
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
@@ -548,11 +549,13 @@ import {
 } from '#shared/utils/read-aloud'
 import { READ_ALOUD_MODELS } from '#shared/utils/read-aloud-models'
 import {
-  getVoiceChatKeyProviderId,
   getVoiceChatRoute,
   VOICE_CHAT_FEATURE_KEY,
-  VOICE_CHAT_ROUTE_IDS,
 } from '#shared/utils/voice-chat'
+import {
+  CHAINED_VOICE_CHAT_ID,
+  CHAINED_VOICE_CHAT_NAME,
+} from '#shared/utils/voice-chat-chained'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import type { SegmentedOption } from '~/types/chat-input-tools'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
@@ -626,6 +629,17 @@ interface VoicePickerEntry {
   route: string
   gateway?: string | null
   isLegacy: boolean
+}
+
+/** It belongs to no provider, so only the list without a filter has it. */
+const CHAINED_VOICE_CHAT_ENTRY: VoicePickerEntry = {
+  id: CHAINED_VOICE_CHAT_ID,
+  modelId: CHAINED_VOICE_CHAT_ID,
+  name: CHAINED_VOICE_CHAT_NAME,
+  provider: '',
+  route: '',
+  gateway: null,
+  isLegacy: false,
 }
 
 const VOICE_KIND_OPTIONS: SegmentedOption<VoiceKind>[] = [
@@ -714,7 +728,12 @@ const {
   selectedModelId: selectedVoiceModelId,
 } = useVoiceInputKeys()
 const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
-const { model: usedVoiceChatModel } = useVoiceCall()
+const {
+  model: usedVoiceChatModel,
+  isChained: isVoiceChatChained,
+  hasVoiceChatKey,
+  chained: chainedVoiceChat,
+} = useVoiceCall()
 const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
 const { model: usedReadAloudModel } = useReadAloud()
 const voiceLanguageId = useId()
@@ -842,20 +861,14 @@ const voiceKindText = computed<VoiceKindText>(() => {
 const selectedVoiceId = computed<string | null>(() => {
   switch (voiceKind.value) {
     case 'chat':
-      return usedVoiceChatModel.value?.id ?? null
+      return isVoiceChatChained.value
+        ? CHAINED_VOICE_CHAT_ID
+        : usedVoiceChatModel.value?.id ?? null
     case 'read-aloud':
       return usedReadAloudModel.value?.id ?? null
     default:
       return selectedVoiceModelId.value
   }
-})
-
-const hasVoiceChatKey = computed<boolean>(() => {
-  return VOICE_CHAT_ROUTE_IDS.some((route) => {
-    return savedKeyProviderIds.value?.includes(
-      getVoiceChatKeyProviderId(route),
-    )
-  })
 })
 
 const hasReadAloudKey = computed<boolean>(() => {
@@ -916,7 +929,7 @@ const dictationEntries = computed<TranscriptionModelEntry[]>(() => {
 
 const voiceEntries = computed<VoicePickerEntry[]>(() => {
   if (voiceKind.value === 'chat') {
-    return VOICE_CHAT_MODELS.map((model) => {
+    const entries = VOICE_CHAT_MODELS.map((model): VoicePickerEntry => {
       return {
         id: model.id,
         modelId: model.apiId,
@@ -927,6 +940,10 @@ const voiceEntries = computed<VoicePickerEntry[]>(() => {
         isLegacy: false,
       }
     })
+
+    return chainedVoiceChat.isOffered.value
+      ? [...entries, CHAINED_VOICE_CHAT_ENTRY]
+      : entries
   }
 
   if (voiceKind.value === 'read-aloud') {
@@ -1068,6 +1085,10 @@ const voiceChatVisibleModels = computed<VoiceChatModel[]>(() => {
   return VOICE_CHAT_MODELS.filter((model) => {
     return voiceVisibleIds.value.includes(model.id)
   })
+})
+
+const isChainedOptionVisible = computed<boolean>(() => {
+  return voiceVisibleIds.value.includes(CHAINED_VOICE_CHAT_ID)
 })
 
 const readAloudVisibleModels = computed<ReadAloudModel[]>(() => {
