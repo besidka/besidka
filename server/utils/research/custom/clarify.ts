@@ -18,6 +18,7 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import { resolveResearchModel } from '~~/server/utils/research/custom/model'
 import {
   buildRequestPrompt,
+  getForcedLanguageRule,
   OWN_WORDS_FIELD,
   OWN_WORDS_RULE,
   OWN_WORDS_STEP,
@@ -33,6 +34,10 @@ import type {
   CustomResearchSelection,
 } from '~~/server/utils/research/custom/types.d'
 import {
+  isCyrillicButNotUkrainian,
+  isUkrainianRequest,
+} from '~~/server/utils/research/custom/ukrainian'
+import {
   MOCK_RESEARCH_CLARIFICATIONS,
 } from '~~/server/utils/research/mock-clarifications'
 
@@ -44,13 +49,21 @@ const QUESTION_CHARACTERS = 300
 const OPTION_CHARACTERS = 80
 
 const questionsSchema = z.object({
+  ownWords: z.string().default('').catch(''),
   questions: z.array(z.object({
     question: z.string().trim().min(1),
     options: z.array(z.string().trim().min(1)).default([]),
   })),
 })
 
-function buildInstructions(subject: string | undefined): string {
+function buildInstructions(
+  subject: string | undefined,
+  language?: string,
+): string {
+  const languageRule = language
+    ? getForcedLanguageRule(language)
+    : OWN_WORDS_RULE
+
   return [
     'A user wants a deep web research report. Write the clarifying questions '
     + 'whose answers would change the report the most, such as audience, time '
@@ -61,7 +74,7 @@ function buildInstructions(subject: string | undefined): string {
     + 'else an empty list.',
     `${OWN_WORDS_STEP} Then write the questions and options in the language of `
     + '"ownWords", also when the user asks for a report in another one. '
-    + OWN_WORDS_RULE,
+    + languageRule,
     ...(subject ? [SUBJECT_RULE] : []),
     'Answer with JSON only, in this shape:',
     `{${OWN_WORDS_FIELD}"questions":[{"question":"First question?",`
@@ -69,27 +82,34 @@ function buildInstructions(subject: string | undefined): string {
   ].join('\n')
 }
 
+function parseAnswer(text: string): z.infer<typeof questionsSchema> | null {
+  try {
+    const value: unknown = JSON.parse(
+      text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1),
+    )
+
+    return questionsSchema.safeParse(value).data ?? null
+  } catch {
+    return null
+  }
+}
+
+/** The model sometimes answers "Чи це правда?" with questions in Russian. */
+function hasMistakenlyRussianQuestions(text: string): boolean {
+  const answer = parseAnswer(text)
+
+  return answer !== null
+    && isUkrainianRequest(answer.ownWords)
+    && isCyrillicButNotUkrainian(JSON.stringify(answer.questions))
+}
+
 /** No question at all is a valid answer, so a text without JSON is one too. */
 export function parseResearchQuestions(
   text: string,
 ): ResearchClarificationQuestion[] {
-  let value: unknown
+  const questions = parseAnswer(text)?.questions ?? []
 
-  try {
-    value = JSON.parse(
-      text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1),
-    )
-  } catch {
-    return []
-  }
-
-  const parsed = questionsSchema.safeParse(value)
-
-  if (!parsed.success) {
-    return []
-  }
-
-  return parsed.data.questions
+  return questions
     .slice(0, MAX_QUESTIONS)
     .map(({ question, options }, index): ResearchClarificationQuestion => {
       const id = `question-${index + 1}`
@@ -206,11 +226,20 @@ export async function clarifyCustomResearch(input: {
     generate,
   })
   const subject = described?.text
-  const text = await generate({
-    instructions: buildInstructions(subject),
-    prompt: buildRequestPrompt(topic, subject),
-  })
-  const questions = parseResearchQuestions(text)
+
+  async function requestQuestions(language?: string): Promise<string> {
+    return await generate({
+      instructions: buildInstructions(subject, language),
+      prompt: buildRequestPrompt(topic, subject),
+    })
+  }
+
+  const text = await requestQuestions()
+  const questions = parseResearchQuestions(
+    hasMistakenlyRussianQuestions(text)
+      ? await requestQuestions('Ukrainian').catch(() => text)
+      : text,
+  )
 
   logger.set({
     questionsCount: questions.length,

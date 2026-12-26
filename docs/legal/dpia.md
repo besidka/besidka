@@ -1625,8 +1625,8 @@ data reach the page. (f) **Measures.** Art. 30 M16; detail in
 (a) **Purpose.** Answer a research request with many searches and a cited
 report, on any chat model the user holds a key for. (b) **Flow.** The user
 turns on Deep research and sends the request. The chosen model gets it to
-write clarifying questions: one request, or two to three inside a chat. They are
-billed and are in no estimate, cap or statistic. The user may answer, and presses start on a card with the size,
+write clarifying questions: one or two requests, or two to four inside a chat.
+They are billed and are in no estimate, cap or statistic. The user may answer, and presses start on a card with the size,
 the search provider, the estimate and the cost cap. With an unknown price the
 card says so and the run has no cap, only its limits of searches, page reads
 and time. The Worker `besidka-research` (a Cloudflare Workflow) only calls
