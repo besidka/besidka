@@ -50,6 +50,10 @@ with the key in a header. It works only in the Workers runtime, not in
 `pnpm run dev`. The model is a chat model, so fixed instructions tell it to read
 word for word. It can still change a word, and the picker says so.
 
+OpenRouter checks the balance before a request against the longest sound that the
+model can make. So Gemini can answer 402 on a small balance that is enough for
+the other voices (seen on 2026-12-26).
+
 A file address in an answer is read only over HTTPS on the expected host
 (`downloadSpeech`), without redirects.
 

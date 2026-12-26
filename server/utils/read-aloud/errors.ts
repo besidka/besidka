@@ -59,10 +59,10 @@ export function createReadAloudProviderError(
 
   if (statusCode === 402 || (reason && NO_CREDIT_REASONS.has(reason))) {
     return createError({
-      message: `Your ${providerName} account is out of credits`,
+      message: `Your ${providerName} account needs more credits`,
       status: PROVIDER_PAYMENT_STATUS,
       code: 'read-aloud-no-credits',
-      why: `${providerName} needs credits on your account to read aloud.`,
+      why: `${providerName} refused to start: the balance is too low.`,
       fix: `Add credits in your ${providerName} account, or pick another `
         + 'read aloud model in Preferences.',
     })

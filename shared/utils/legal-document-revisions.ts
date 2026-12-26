@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'aeb2bb14ba0b639f1cf0b795771539256502867a90afb1c84e382ca717021c3f',
+    hash: 'b8c32a7ac89ee9b09dab63e917f0ba7d1b510db9b48eba6249dbd7f8707f67c5',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '
