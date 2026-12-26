@@ -11,6 +11,7 @@ import { getChatSearchTools } from '~~/server/utils/memory/tools/index'
 import { normalizeSearchText } from '~~/server/utils/search/text'
 import { buildStemmedSearchText } from '~~/server/utils/search/tokens'
 import { createSearchIndexTestDb } from '../../../../setup/helpers/search-index-db'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
 
 const toolOptions = { toolCallId: 'call-1', messages: [] }
 
@@ -34,7 +35,7 @@ describe('getChatSearchTools', () => {
       db: testDb.db,
       userId: 1,
       currentChatId: encodePublicId(9999),
-      budget: createChatSearchBudget(),
+      budget: createChatSearchBudget(createApprovalState()),
       ...overrides,
     })
 
@@ -179,7 +180,7 @@ describe('getChatSearchTools', () => {
   })
 
   it('shares one budget across both tools and blocks the fourth call', async () => {
-    const budget = createChatSearchBudget()
+    const budget = createChatSearchBudget(createApprovalState())
     const tools = buildTools({ budget })
 
     await tools.search_chats!.execute({ query: 'borscht' }, toolOptions)
@@ -196,7 +197,7 @@ describe('getChatSearchTools', () => {
   })
 
   it('throws the budget error before touching the database', async () => {
-    const budget = createChatSearchBudget(0)
+    const budget = createChatSearchBudget(createApprovalState(), 0)
     const untouchableDb = new Proxy({}, {
       get() {
         throw new Error('database accessed')
@@ -213,8 +214,8 @@ describe('getChatSearchTools', () => {
   })
 
   it('uses a fresh budget for each request', async () => {
-    const exhausted = createChatSearchBudget(1)
-    const fresh = createChatSearchBudget()
+    const exhausted = createChatSearchBudget(createApprovalState(), 1)
+    const fresh = createChatSearchBudget(createApprovalState())
     const exhaustedTools = buildTools({ budget: exhausted })
     const freshTools = buildTools({ budget: fresh })
 

@@ -24,6 +24,7 @@ import type {
 import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
 import type { SkillReadBucket } from '~~/server/utils/skills/versions/read'
+import { untrustedTaintOfToolResult } from '~~/server/utils/tool-approval/untrusted-results'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -256,7 +257,7 @@ export async function prepareSkillScriptsForSend(input: {
         definitionHash,
       },
       summary: buildSkillScriptsApprovalSummary(skillNames),
-      taint: null,
+      taint: untrustedTaintOfToolResult(SKILL_SCRIPTS_GATE_TOOL_NAME),
       readSource: null,
       connector: null,
     })

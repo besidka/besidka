@@ -13,6 +13,7 @@ import { getChatSearchTools } from '~~/server/utils/memory/tools'
 import { normalizeSearchText } from '~~/server/utils/search/text'
 import { buildStemmedSearchText } from '~~/server/utils/search/tokens'
 import { createSearchIndexTestDb } from '../../setup/helpers/search-index-db'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -151,7 +152,7 @@ describe('TypeSafe AI re-ranking on the real tools', () => {
       db: testDb.db,
       userId: USER_ID,
       currentChatId: encodePublicId(9999),
-      budget: createChatSearchBudget(),
+      budget: createChatSearchBudget(createApprovalState()),
       ...(input.withRerank
         ? {
           resolveRerankModel: createJevRerankModelResolver({

@@ -2,7 +2,8 @@ import type { UIMessage } from 'ai'
 import type { DataDocumentPart } from '#shared/utils/documents'
 import {
   isAwaitingApprovalToolPart,
-  toStoredAwaitingApprovalToolPart,
+  isDeniedApprovalToolPart,
+  toStoredApprovalToolPart,
 } from '#shared/utils/tool-approval-parts'
 import {
   DOCUMENT_DATA_PART_TYPE,
@@ -48,7 +49,8 @@ function isReadDocumentToolPart(record: Record<string, unknown>): boolean {
  * A `read_document` call is stored without the spec it returned: the spec
  * stays in R2, so `messages.parts` never holds document text. A finished call
  * keeps the document id, format, title and version; a failed one a fixed
- * error text; an unfinished one is dropped.
+ * error text; one that waits for approval or was denied its document id and
+ * approval; an unfinished one is dropped.
  */
 function toStoredReadDocumentPart(
   record: Record<string, unknown>,
@@ -57,10 +59,19 @@ function toStoredReadDocumentPart(
   const documentId = typeof input?.documentId === 'string'
     ? input.documentId
     : undefined
+  const storedInput = documentId ? { documentId } : {}
+
+  if (isAwaitingApprovalToolPart(record) || isDeniedApprovalToolPart(record)) {
+    return toStoredApprovalToolPart(
+      { ...record, type: DOCUMENT_READ_TOOL_PART_TYPE },
+      storedInput,
+    ) as unknown as MessagePart
+  }
+
   const base = {
     type: DOCUMENT_READ_TOOL_PART_TYPE,
     toolCallId: record.toolCallId,
-    input: documentId ? { documentId } : {},
+    input: storedInput,
   }
 
   if (record.state === 'output-error') {
@@ -142,9 +153,9 @@ function toFailedToolPart(part: Record<string, unknown>): MessagePart {
  * Rewrites the `create_document` tool parts of an assistant message for
  * persistence so `messages.parts` never holds a document spec: a finished
  * call becomes a small `data-document` reference, a failed call keeps only
- * its format and a fixed error text, a call that waits for approval keeps
- * only its format, title and approval id, and an unfinished call (an
- * interrupted stream) is dropped. A `read_document` call loses the spec it
+ * its format and a fixed error text, a call that waits for approval or was
+ * denied keeps only its format, title and approval, and an unfinished call
+ * (an interrupted stream) is dropped. A `read_document` call loses the spec it
  * returned. Every other part is returned unchanged.
  */
 export function rewriteDocumentToolParts(
@@ -200,12 +211,15 @@ export function rewriteDocumentToolParts(
       continue
     }
 
-    if (isAwaitingApprovalToolPart(record)) {
+    if (
+      isAwaitingApprovalToolPart(record)
+      || isDeniedApprovalToolPart(record)
+    ) {
       const input = readRecord(record.input)
       const format = isDocumentFormat(input?.format) ? input.format : undefined
       const title = typeof input?.title === 'string' ? input.title : undefined
 
-      rewritten.push(toStoredAwaitingApprovalToolPart(record, {
+      rewritten.push(toStoredApprovalToolPart(record, {
         ...(format ? { format } : {}),
         ...(title ? { title } : {}),
       }) as unknown as MessagePart)

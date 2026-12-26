@@ -43,12 +43,14 @@ vi.mock(
 
     return {
       ...actual,
-      presetMemoryWriteLock: (
-        ...args: Parameters<typeof actual.presetMemoryWriteLock>
+      createChatSearchBudget: (
+        ...args: Parameters<typeof actual.createChatSearchBudget>
       ) => {
-        mocks.lockedBudgets.push(args[0])
+        const budget = actual.createChatSearchBudget(...args)
 
-        return actual.presetMemoryWriteLock(...args)
+        mocks.lockedBudgets.push(budget)
+
+        return budget
       },
     }
   },

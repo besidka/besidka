@@ -170,7 +170,7 @@ describe('getDocumentPartView tool parts', () => {
   })
 
   it('keeps a plain error sentence as the reason', () => {
-    const view = getDocumentPartView(toolPart('output-denied', {
+    const view = getDocumentPartView(toolPart('output-error', {
       errorText: 'Too many documents in one reply.',
     }))
 
@@ -179,6 +179,12 @@ describe('getDocumentPartView tool parts', () => {
       errorTitle: '',
       errorText: 'Too many documents in one reply.',
     })
+  })
+
+  it('shows no failed card for a call the user denied', () => {
+    expect(getDocumentPartView(toolPart('output-denied', {
+      approval: { id: 'approval-1', approved: false },
+    }))).toBeNull()
   })
 
   it('returns null for unknown tool states', () => {

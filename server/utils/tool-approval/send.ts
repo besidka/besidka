@@ -10,11 +10,15 @@ import type {
 } from 'ai'
 import { createError } from 'evlog'
 import { CONNECTOR_UNAPPROVED_CALL_TEXT } from '#shared/utils/connectors-parts'
-import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { CODE_EXECUTION_TOOL_NAME, SAVE_RUN_CODE_FILES_TOOL_NAME } from '#shared/utils/code-execution'
 import {
   isBesidkaChatToolName,
 } from '#shared/utils/besidka-tool-permissions'
+import {
+  DOCUMENT_PERMISSION_DEFAULT,
+  getDocumentPermissionName,
+} from '#shared/utils/document-tool-permissions'
+import type { DocumentPermission } from '#shared/utils/document-tool-permissions'
 import {
   GOOGLE_TOOL_NAME_PREFIX,
   canOfferGoogleTools,
@@ -111,6 +115,7 @@ import type {
   ToolApprovalDecision,
   ToolApprovalDescriptor,
   ToolApprovalGrant,
+  ToolApprovalRule,
 } from '~~/server/utils/tool-approval/policy'
 import {
   connectorReadSource,
@@ -124,6 +129,12 @@ import {
 import type { ApprovalState } from '~~/server/utils/tool-approval/state'
 import { SEND_TOOL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
 import type { SendToolDenialKind } from '~~/server/utils/tool-approval/denial-texts'
+import {
+  isWebReadToolName,
+  presetUntrustedContent,
+  untrustedTaintOfToolResult,
+} from '~~/server/utils/tool-approval/untrusted-results'
+import type { PresetUntrustedContent } from '~~/server/utils/tool-approval/untrusted-results'
 
 type KvNamespace = Parameters<typeof putToolApproval>[0]
 
@@ -135,15 +146,10 @@ const NATIVE_TOOL_SUMMARIES: Record<string, string> = {
   create_artifact: 'Besidka wants to create an artifact',
   update_artifact: 'Besidka wants to update an artifact',
   create_document: 'Besidka wants to create a document',
+  read_document: 'Besidka wants to read a document',
+  view_images: 'Besidka wants to look at images',
   request_run_code: 'Besidka wants to turn on Run code',
 }
-
-const PROVIDER_READ_TOOL_NAMES = new Set<string>([
-  'web_search_preview',
-  'web_search',
-  'google_search',
-  'url_context',
-])
 
 /**
  * Everything the send knows about one tool the model can call, keyed by the
@@ -153,9 +159,11 @@ const PROVIDER_READ_TOOL_NAMES = new Set<string>([
  * hash it was given for, so a changed tool no longer matches; since the
  * owner decision of 2026-11-20 they run the call before any rule about
  * outside content, a source switch or the always-ask tier.
- * `permissionMode` is the user's mode for a Besidka tool or for
- * `memory_write` and `memory_forget` (Blocked, Needs approval, Always
- * allow); every other tool is decided as `ask`.
+ * `permissionMode` is the user's mode for a Besidka tool, for
+ * `memory_write` and `memory_forget` or for a document or artifact tool
+ * (Blocked, Needs approval, Always allow); every other tool is decided as
+ * `ask`. `isPermissionDefault` marks a mode the user never chose, which only
+ * rule 18 tells apart.
  * `summarize` writes the summary of one call from its input (a Besidka
  * tool's registry summarizer); without it every call shows `summary`.
  * `describe` writes a fuller summary with one lookup (the titles of the
@@ -190,6 +198,7 @@ export interface SendToolEntry {
   preview?: (input: unknown) => string | null
   failsWithoutRunning?: (input: unknown) => boolean
   permissionMode?: ToolPermissionMode
+  isPermissionDefault?: boolean
   taint: ToolApprovalTaintKind | null
   readSource: string | null
   userGrants?: SendToolUserGrants
@@ -267,7 +276,7 @@ export interface SendToolApproval {
   ) => ToolSet | undefined
   canAsk: () => boolean
   consumeClearedCall: (call: ClearedCallCheck) => boolean
-  consumeUserSettingCall: (call: ClearedCallCheck) => boolean
+  consumeClearedMemoryCall: (call: ClearedCallCheck) => boolean
   markApprovedByUser: (call: ApprovedCall) => void
   isApprovedByUser: (call: ClearedCallCheck) => boolean
   consumeApprovedCall: (toolCallId: string) => void
@@ -291,7 +300,6 @@ interface NativeToolClass {
   writesMemory: boolean
   onlyConnectorOrSkillTaint: boolean
   readsPrivateData: boolean
-  taint: ToolApprovalTaintKind | null
 }
 
 const NATIVE_WRITE: NativeToolClass = {
@@ -299,7 +307,6 @@ const NATIVE_WRITE: NativeToolClass = {
   writesMemory: false,
   onlyConnectorOrSkillTaint: false,
   readsPrivateData: false,
-  taint: null,
 }
 
 const NATIVE_READ: NativeToolClass = {
@@ -352,6 +359,14 @@ function summarizePrivateReadSearch(input: unknown): string {
   }
 
   return clampSummary(`Query: ${query.trim()}`)
+}
+
+/**
+ * Whether a native tool may have to wait for the user: every write, and a
+ * read the user set to Needs approval (rule 18).
+ */
+function isAskingNativeEntry(entry: SendToolEntry): boolean {
+  return entry.descriptor.access !== 'read' || entry.permissionMode === 'ask'
 }
 
 function payloadBytes(value: unknown): number {
@@ -585,7 +600,7 @@ export function buildGoogleApprovalEntry(input: {
     ...(!returnsContent && input.taintsRun
       ? { taintsRun: input.taintsRun }
       : {}),
-    taint: returnsContent ? 'google' : null,
+    taint: untrustedTaintOfToolResult(input.toolName),
     readSource: returnsContent ? TOOL_APPROVAL_GOOGLE_READ_SOURCE : null,
     userGrants: {
       always: null,
@@ -665,11 +680,11 @@ function countsAsBuiltInCall(entry: SendToolEntry): boolean {
 }
 
 /**
- * How a native tool counts for the approval policy. Memory writes are writes
+ * How a native tool counts for the approval policy; the taint its result
+ * brings is `untrustedTaintOfToolResult`'s to say. Memory writes are writes
  * that count every taint; artifact and document writes are writes that count
- * only connector and skill taint. The lookups are reads, and each records the
- * taint its result brings (web pages, other chats, project knowledge or a
- * stored document, skill text); the ones that read the user's own data
+ * only connector, skill and Google taint. The lookups are reads, and the ones
+ * that read the user's own data
  * (chats, memory, project knowledge, documents) also record the Besidka
  * read source, so a later connector call asks `cross-source`. Provider
  * tools other than the web search, grounding and URL context family, and any
@@ -688,8 +703,8 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
     return { ...NATIVE_WRITE, onlyConnectorOrSkillTaint: true }
   }
 
-  if (isWebSearchTool(toolName) || PROVIDER_READ_TOOL_NAMES.has(toolName)) {
-    return { ...NATIVE_READ, taint: 'web' }
+  if (isWebReadToolName(toolName)) {
+    return NATIVE_READ
   }
 
   if (isMemoryToolName(toolName)) {
@@ -702,15 +717,12 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
     || toolName === DOCUMENT_READ_TOOL_NAME
     || toolName === VIEW_IMAGES_TOOL_NAME
   ) {
-    return { ...NATIVE_READ, readsPrivateData: true, taint: 'knowledge' }
-  }
-
-  if (isSkillToolName(toolName)) {
-    return { ...NATIVE_READ, taint: 'skill' }
+    return { ...NATIVE_READ, readsPrivateData: true }
   }
 
   if (
-    toolName === 'generate_image'
+    isSkillToolName(toolName)
+    || toolName === 'generate_image'
     || toolName === SAVE_RUN_CODE_FILES_TOOL_NAME
     || isToolIndexLoadToolName(toolName)
   ) {
@@ -726,12 +738,18 @@ export function classifyNativeTool(toolName: string): NativeToolClass {
  * mode for a search after a private read only when it can matter.
  */
 export function sendsWebSearch(tools: ToolSet | undefined): boolean {
-  return Object.keys(tools ?? {}).some((toolName) => {
-    return classifyNativeTool(toolName).taint === 'web'
-  })
+  return Object.keys(tools ?? {}).some(isWebReadToolName)
 }
 
-export function buildNativeApprovalEntry(toolName: string): SendToolEntry {
+/**
+ * The approval entry of one of Besidka's own chat tools. A document or
+ * artifact tool carries the user's setting (`documentPermission`, rule 18);
+ * without one it keeps the default.
+ */
+export function buildNativeApprovalEntry(
+  toolName: string,
+  documentPermission: DocumentPermission = DOCUMENT_PERMISSION_DEFAULT,
+): SendToolEntry {
   const nativeClass = classifyNativeTool(toolName)
 
   return {
@@ -748,7 +766,13 @@ export function buildNativeApprovalEntry(toolName: string): SendToolEntry {
     summary: clampSummary(
       NATIVE_TOOL_SUMMARIES[toolName] ?? `Besidka wants to run ${toolName}`,
     ),
-    taint: nativeClass.taint,
+    ...(getDocumentPermissionName(toolName)
+      ? {
+        permissionMode: documentPermission.mode,
+        isPermissionDefault: documentPermission.isDefault,
+      }
+      : {}),
+    taint: untrustedTaintOfToolResult(toolName),
     readSource: nativeClass.readsPrivateData
       ? TOOL_APPROVAL_BESIDKA_READ_SOURCE
       : null,
@@ -812,7 +836,7 @@ export function buildConnectorApprovalEntry(input: {
     summary: clampSummary(
       `${input.connectorTitle} wants to run ${input.exposedName}`,
     ),
-    taint: 'connector',
+    taint: untrustedTaintOfToolResult(input.exposedName),
     readSource: connectorReadSource(input.connectorId),
     userGrants: {
       always: toGrant(input.grantHashes?.always),
@@ -864,13 +888,17 @@ export function buildMemoryApprovalEntries(
   })
 }
 
+const ALWAYS_GRANT_RULES: ReadonlySet<ToolApprovalRule> = new Set<
+  ToolApprovalRule
+>([6, 12, 16, 18])
+
 /**
  * Which of the user's own grants let a call run without asking: `chat` for
  * rule 7 and for a Google read that rule 11 let run, `always` for rule 6 (a
  * connector "always" grant or a Besidka tool set to Always allow), for a
- * Google tool that rule 11 let run under Always allow and for rule 12 (a
- * memory tool set to Always allow). Null
- * when no grant decided it.
+ * Google tool that rule 11 let run under Always allow, for rule 12 (a
+ * memory tool set to Always allow) and for rule 18 (a document or artifact
+ * tool the user set to Always allow). Null when no grant decided it.
  */
 function userGrantScopeOf(
   decision: ToolApprovalDecision,
@@ -883,9 +911,7 @@ function userGrantScopeOf(
     return 'chat'
   }
 
-  return decision.rule === 6 || decision.rule === 12 || decision.rule === 16
-    ? 'always'
-    : null
+  return ALWAYS_GRANT_RULES.has(decision.rule) ? 'always' : null
 }
 
 function policyDenialKind(
@@ -967,7 +993,6 @@ export function createSendToolApproval(input: {
   state: ApprovalState
   priorChatGrantRuns?: ReadonlyMap<string, number>
   priorAlwaysGrantRuns?: ReadonlyMap<string, number>
-  isMemoryWriteLocked?: () => boolean
   webSearchPrivateReadMode?: () => ToolPermissionMode
 }): SendToolApproval {
   const { state } = input
@@ -1030,7 +1055,7 @@ export function createSendToolApproval(input: {
   }
   const clearedCalls = new Map<string, ClearedCall>()
   const approvedCalls = new Map<string, ClearedCall>()
-  const userSettingCalls = new Map<string, ClearedCall>()
+  const clearedMemoryCalls = new Map<string, ClearedCall>()
 
   function matchesApprovedCall(call: ClearedCallCheck): boolean {
     if (typeof call.toolCallId !== 'string') {
@@ -1282,8 +1307,8 @@ export function createSendToolApproval(input: {
         ? null
         : chatGrantOf(toolCall.toolName, entry),
       isAlwaysGrantDefault: entry.userGrants?.isAlwaysDefault === true,
+      isPermissionDefault: entry.isPermissionDefault === true,
       googleEgressGrant: entry.userGrants?.googleEgress ?? null,
-      hasUntrustedMemoryLock: input.isMemoryWriteLocked?.() === true,
     })
     const grantScope = decision.rule === 6
       && entry.userGrants?.isAlwaysDefault
@@ -1321,8 +1346,8 @@ export function createSendToolApproval(input: {
         )
       }
 
-      if (decision.rule === 12) {
-        userSettingCalls.set(toolCall.toolCallId, {
+      if (entry.descriptor.writesMemory === true) {
+        clearedMemoryCalls.set(toolCall.toolCallId, {
           toolName: toolCall.toolName,
           inputJson: toInputJson(toolCall.input),
         })
@@ -1479,7 +1504,7 @@ export function createSendToolApproval(input: {
     }
 
     return entry.descriptor.family === 'native'
-      && entry.descriptor.access !== 'read'
+      && isAskingNativeEntry(entry)
       && entry.descriptor.writesMemory !== true
   }
 
@@ -1512,17 +1537,20 @@ export function createSendToolApproval(input: {
   }
 
   /**
-   * Whether the call was cleared by the user's own setting (rule 12: a
-   * memory tool set to Always allow), with the same tool call id, name and
-   * input. Single use: the first check that matches uses it up, so it lifts
+   * Whether the policy let this memory write run without asking, with the
+   * same tool call id, name and input: the user set it to Always allow (rule
+   * 12), or the send held no untrusted content when the step began (rule 8).
+   * The lock reads the live taint, which a lookup of the same step may have
+   * raised since; the write was already written by then, so the decision
+   * stands. Single use: the first check that matches uses it up, so it lifts
    * the memory write lock for that one call and no other.
    */
-  function consumeUserSettingCall(call: ClearedCallCheck): boolean {
+  function consumeClearedMemoryCall(call: ClearedCallCheck): boolean {
     if (typeof call.toolCallId !== 'string') {
       return false
     }
 
-    const cleared = userSettingCalls.get(call.toolCallId)
+    const cleared = clearedMemoryCalls.get(call.toolCallId)
 
     if (
       !cleared
@@ -1532,7 +1560,7 @@ export function createSendToolApproval(input: {
       return false
     }
 
-    userSettingCalls.delete(call.toolCallId)
+    clearedMemoryCalls.delete(call.toolCallId)
 
     return true
   }
@@ -1750,6 +1778,7 @@ export function createSendToolApproval(input: {
       descriptor: entry.descriptor,
       state,
       permissionMode: entry.permissionMode ?? 'ask',
+      isPermissionDefault: entry.isPermissionDefault === true,
     }).status.type !== 'not-applicable'
   }
 
@@ -1791,15 +1820,16 @@ export function createSendToolApproval(input: {
 
   /**
    * Whether a call of this send could wait for the user: any tool that is
-   * not a native read, or a web search Besidka runs itself next to a native
-   * read of the user's data (policy rule 17).
+   * not a native read, a native read the user set to Needs approval (rule
+   * 18), or a web search Besidka runs itself next to a native read of the
+   * user's data (policy rule 17).
    */
   function canAsk(): boolean {
     const registered = [...entries.values()]
 
     return registered.some((entry) => {
       return entry.descriptor.family !== 'native'
-        || entry.descriptor.access !== 'read'
+        || isAskingNativeEntry(entry)
     }) || (
       registered.some(isOwnWebSearchEntry)
       && registered.some(entry => Boolean(entry.readSource))
@@ -1814,7 +1844,7 @@ export function createSendToolApproval(input: {
     guardNativeWrites,
     canAsk,
     consumeClearedCall,
-    consumeUserSettingCall,
+    consumeClearedMemoryCall,
     markApprovedByUser: (call) => {
       const approved = {
         toolName: call.toolName,
@@ -2216,9 +2246,9 @@ export function hasGuardedProviderTool(
 
 /**
  * Records, before the first model step, the untrusted content the send
- * already puts in front of the model, with the same triggers as the memory
- * write lock (`presetMemoryWriteLock`) plus a chat branched from a public
- * share, files the user attached to this message (`file`, so no
+ * already puts in front of the model: the triggers that count with tool
+ * approvals on or off (`presetUntrustedContent`) plus a chat branched from a
+ * public share, files the user attached to this message (`file`, so no
  * remembered approval runs a tool in a send that holds a document), an
  * earlier Besidka tool result in the chat (`besidka`) and content from
  * Google already in the chat (`google`, `chatHoldsGoogleData`), which makes
@@ -2230,12 +2260,7 @@ export function hasGuardedProviderTool(
  */
 export function presetApprovalTaint(
   state: ApprovalState,
-  send: {
-    requestedTools: readonly unknown[]
-    holdsUntrustedKnowledge: boolean
-    holdsArtifactContext: boolean
-    holdsSkillText: boolean
-    holdsPastChatExcerpts: boolean
+  send: PresetUntrustedContent & {
     isBranchedFromShare: boolean
     holdsUserAttachments?: boolean
     holdsBesidkaToolHistory?: boolean
@@ -2243,21 +2268,10 @@ export function presetApprovalTaint(
     holdsGoogleToolContent?: boolean
   },
 ): void {
-  if (send.requestedTools.some(isWebSearchTool)) {
-    recordTaint(state, 'web')
-  }
+  presetUntrustedContent(state, send)
 
-  if (send.holdsUntrustedKnowledge || send.holdsPastChatExcerpts) {
-    recordTaint(state, 'knowledge')
-    recordRead(state, TOOL_APPROVAL_BESIDKA_READ_SOURCE)
-  }
-
-  if (send.holdsArtifactContext || send.holdsUserAttachments) {
+  if (send.holdsUserAttachments) {
     recordTaint(state, 'file')
-  }
-
-  if (send.holdsSkillText) {
-    recordTaint(state, 'skill')
   }
 
   if (send.isBranchedFromShare) {

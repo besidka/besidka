@@ -6,6 +6,7 @@ export const CHAT_TOOL_PERMISSIONS_GROUP_IDS = [
   'memory',
   'run-code',
   'web-search',
+  'documents',
 ] as const
 
 export type ChatToolPermissionsGroupId
@@ -28,6 +29,11 @@ export const CHAT_TOOL_PERMISSIONS_WEB_SEARCH_DESCRIPTION = 'Whether the '
   + 'model may search the web after it read your memory, project knowledge, '
   + 'past chats or a connector in the same message. A search before such a '
   + 'read never asks.'
+
+export const CHAT_TOOL_PERMISSIONS_DOCUMENTS_DESCRIPTION = 'Whether the '
+  + 'model may read, create and edit documents and artifacts in your chats. '
+  + 'An artifact you attach is always part of what the model sees, so '
+  + 'reading has no setting for artifacts.'
 
 export const CHAT_TOOL_PERMISSIONS_FIXED_RULES = 'Some rules always apply: '
   + 'nothing is saved to memory after Google Drive, Gmail or Calendar '

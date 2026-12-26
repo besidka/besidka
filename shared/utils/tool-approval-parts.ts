@@ -214,6 +214,18 @@ export function isAwaitingApprovalToolPart(part: unknown): boolean {
     && AWAITING_APPROVAL_STATES.has(part.state)
 }
 
+/**
+ * A tool part the user or a setting refused before it ran. Its error is the
+ * refusal, so it is not a failed call.
+ */
+export function isDeniedApprovalToolPart(part: unknown): boolean {
+  return isRecord(part)
+    && isToolPartType(part.type)
+    && part.state === 'output-denied'
+    && isRecord(part.approval)
+    && typeof part.approval.id === 'string'
+}
+
 export function isToolApprovalDataPart(
   part: unknown,
 ): part is ToolApprovalDataPart {
@@ -249,12 +261,13 @@ export function hasAwaitingApprovalToolPart(parts: unknown): boolean {
 }
 
 /**
- * A tool part that waits for approval, reduced for `messages.parts`: the
- * type, call id, state and approval id stay, the input is replaced by the
- * given summary fields, and the signature is never kept. The exact input
- * the user approves lives only in the pending KV record.
+ * A tool part that waits for approval or was denied, reduced for
+ * `messages.parts`: the type, call id, state, approval id and the reason of
+ * a denial stay, the input is replaced by the given summary fields, and the
+ * signature is never kept. The exact input the user approves lives only in
+ * the pending KV record.
  */
-export function toStoredAwaitingApprovalToolPart(
+export function toStoredApprovalToolPart(
   part: Record<string, unknown>,
   input: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -272,6 +285,10 @@ export function toStoredAwaitingApprovalToolPart(
         : {}),
       ...(typeof approval.approved === 'boolean'
         ? { approved: approval.approved }
+        : {}),
+      ...(part.state === 'output-denied'
+        && typeof approval.reason === 'string'
+        ? { reason: approval.reason }
         : {}),
     },
   }

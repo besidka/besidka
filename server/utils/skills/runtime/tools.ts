@@ -18,7 +18,7 @@ import {
   normalizeSkillEntryName,
 } from '#shared/utils/skills/path'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
-import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { SkillJevKv } from '~~/server/utils/skills/jev/store'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
@@ -104,9 +104,7 @@ export function getSkillTools(input: {
   let readFileCalls = 0
 
   function markUntrusted() {
-    if (input.guard) {
-      input.guard.untrustedResultSeen = true
-    }
+    input.guard?.markUntrusted('skill')
   }
 
   function findSkill(name: string): RuntimeSkillRow {

@@ -30,6 +30,7 @@ import {
   GOOGLE_TOOL_NAME_PREFIX,
   isGoogleToolName,
 } from '#shared/utils/google-tool-approvals'
+import { getDocumentPermissionName } from '#shared/utils/document-tool-permissions'
 import { MEMORY_ALWAYS_ALLOW_TOOL_NAME } from '#shared/utils/memory-tool-permissions'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { WEB_SEARCH_PRIVATE_READ_REASON_TEXT } from '#shared/utils/web-search-permission'
@@ -104,6 +105,8 @@ const NATIVE_APPROVAL_TITLES: Record<string, string> = {
   create_artifact: 'Create an artifact',
   update_artifact: 'Update an artifact',
   create_document: 'Create a document',
+  read_document: 'Read a document',
+  view_images: 'Look at images',
   request_run_code: 'Turn on Run code',
   run_skill_scripts: 'Run skill scripts',
   web_search: 'Search the web',
@@ -369,8 +372,14 @@ export function getAlwaysAllowHint(
       + 'files. Change it in Memory settings.'
   }
 
+  if (!isBesidka && getDocumentPermissionName(toolName)) {
+    return 'Runs without asking in every chat. Change it in Chat tool '
+      + 'permissions.'
+  }
+
   return isBesidka
-    ? 'Runs without asking in every chat. Change it in Tool permissions.'
+    ? 'Runs without asking in every chat. Change it in Besidka tool '
+    + 'permissions.'
     : 'Runs without asking in every chat until the tool changes. '
       + 'Remove it in the chat panel.'
 }
@@ -481,11 +490,16 @@ export function getApprovalReasonText(
   }
 
   if (isBesidkaChatToolName(toolName)) {
-    return 'Asks before each use. Change it in Tool permissions in Labs.'
+    return 'Asks before each use. Change it in Besidka tool permissions in '
+      + 'Labs.'
   }
 
   if (parseConnectorToolName(toolName)) {
     return 'Asks before each use. Change it in the connector\'s tool settings.'
+  }
+
+  if (getDocumentPermissionName(toolName)) {
+    return 'Asks before each use. Change it in Chat tool permissions.'
   }
 
   return 'Runs only after you allow it'

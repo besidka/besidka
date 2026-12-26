@@ -288,6 +288,10 @@ import {
   isApprovalInputShortened,
   isMemoryAlwaysAllowToolName,
 } from '~/utils/tool-approval-step'
+import {
+  getDocumentAlwaysAllowWarning,
+  getDocumentPermissionName,
+} from '#shared/utils/document-tool-permissions'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
@@ -357,7 +361,11 @@ const alwaysAllowWarning = computed<string>(() => {
     return WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING
   }
 
-  return ''
+  const documentPermission = getDocumentPermissionName(props.model.toolName)
+
+  return documentPermission
+    ? getDocumentAlwaysAllowWarning([documentPermission])
+    : ''
 })
 
 const isBubble = computed<boolean>(() => {

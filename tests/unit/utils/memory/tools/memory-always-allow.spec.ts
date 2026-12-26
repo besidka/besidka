@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import {
   createChatSearchBudget,
-  presetMemoryWriteLock,
 } from '~~/server/utils/memory/tools/chat-search-budget'
 import {
   buildMemoryWriteDescriptions,
@@ -55,8 +54,8 @@ describe('memory tools with Always allow', () => {
       allowsWrite?: () => boolean
     } = {},
   ) {
-    const budget = createChatSearchBudget()
     const approval = createSendToolApproval({ state: createApprovalState() })
+    const budget = createChatSearchBudget(approval.state)
     const { tools } = getMemoryTools({
       db: testDb.db,
       userId: OWNER,
@@ -68,7 +67,7 @@ describe('memory tools with Always allow', () => {
       ...(options.allowsWrite ? { allowsWrite: options.allowsWrite } : {}),
       budget,
       isApprovedByUser: approval.isApprovedByUser,
-      consumeUserSettingCall: approval.consumeUserSettingCall,
+      consumeClearedMemoryCall: approval.consumeClearedMemoryCall,
       asksForApproval: true,
       permissionModes: modes,
     })
@@ -80,10 +79,6 @@ describe('memory tools with Always allow', () => {
 
     const requestedTools = options.requestedTools ?? ['web_search']
 
-    presetMemoryWriteLock(budget, {
-      requestedTools,
-      holdsUntrustedKnowledge: false,
-    })
     presetApprovalTaint(approval.state, {
       requestedTools,
       holdsUntrustedKnowledge: false,

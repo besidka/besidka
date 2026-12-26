@@ -46,6 +46,11 @@ const NON_GOOGLE_TAINT_KINDS = TOOL_APPROVAL_TAINT_KINDS.filter((kind) => {
   return kind !== 'google'
 })
 
+const DOCUMENT_DEFAULT = {
+  permissionMode: 'allow',
+  isPermissionDefault: true,
+} as const
+
 function grant(
   overrides: Partial<ToolApprovalGrant> = {},
 ): ToolApprovalGrant {
@@ -345,9 +350,11 @@ describe('resolveToolApproval rules', () => {
         })
 
         expect(decide(descriptor, {
+          ...DOCUMENT_DEFAULT,
           state: stateWith(['web', 'knowledge', 'file']),
         }).rule, toolName).toBe(8)
         expect(decide(descriptor, {
+          ...DOCUMENT_DEFAULT,
           state: stateWith(['connector']),
         }).rule, toolName).toBe(2)
       }
@@ -945,22 +952,6 @@ describe('resolveToolApproval rules', () => {
       expect(decision.rememberOptions).toEqual(['once', 'always'])
     })
 
-    it('asks memory_write when only the memory write lock is set', () => {
-      const decision = decide(memoryWriteTool(), {
-        hasUntrustedMemoryLock: true,
-      })
-
-      expect(decision.rule).toBe(2)
-      expect(decision.reason).toBe('untrusted-output')
-      expect(decision.rememberOptions).toEqual(['once', 'always'])
-      expect(decide(memoryWriteTool(), {
-        hasUntrustedMemoryLock: true,
-        permissionMode: 'allow',
-      }).rule).toBe(12)
-      expect(decide(nativeTool(), { hasUntrustedMemoryLock: true }).rule)
-        .toBe(8)
-    })
-
     it('lets memory_write through on a clean send under both modes', () => {
       expect(decide(memoryWriteTool()).rule).toBe(8)
       expect(decide(memoryWriteTool(), { permissionMode: 'allow' }).rule)
@@ -968,20 +959,13 @@ describe('resolveToolApproval rules', () => {
     })
 
     it('does not lift the taint rule for any other native write', () => {
-      for (const toolName of ['create_artifact', 'create_document', TOOL_NAME]) {
-        const decision = decide(nativeTool({
-          toolName,
-          ...(toolName === TOOL_NAME
-            ? {}
-            : { onlyConnectorOrSkillTaint: true }),
-        }), {
-          state: stateWith(['connector']),
-          permissionMode: 'allow',
-        })
+      const decision = decide(nativeTool(), {
+        state: stateWith(['connector']),
+        permissionMode: 'allow',
+      })
 
-        expect(decision.rule, toolName).toBe(2)
-        expect(decision.rememberOptions, toolName).toEqual(['once'])
-      }
+      expect(decision.rule).toBe(2)
+      expect(decision.rememberOptions).toEqual(['once'])
     })
 
     it('does not treat a marked non-memory tool as a memory setting', () => {
@@ -1015,6 +999,107 @@ describe('resolveToolApproval rules', () => {
       expect(clampRemember(write, 'chat')).toBe('once')
       expect(isRememberAllowed(forget, 'always')).toBe(false)
       expect(clampRemember(forget, 'always')).toBe('once')
+    })
+  })
+
+  describe('rule 18, the setting of a document or artifact tool', () => {
+    const writes = ['create_document', 'create_artifact', 'update_artifact']
+    const reads = ['read_document', 'view_images']
+
+    function documentWrite(toolName: string) {
+      return nativeTool({ toolName, onlyConnectorOrSkillTaint: true })
+    }
+
+    function documentRead(toolName: string) {
+      return nativeTool({ toolName, access: 'read' })
+    }
+
+    it('denies every tool set to Blocked', () => {
+      for (const descriptor of [
+        ...writes.map(documentWrite),
+        ...reads.map(documentRead),
+      ]) {
+        expect(decide(descriptor, { permissionMode: 'blocked' }).status)
+          .toEqual({ type: 'denied', reason: 'blocked' })
+      }
+    })
+
+    it('asks every time on Needs approval, reads included', () => {
+      for (const descriptor of [
+        ...writes.map(documentWrite),
+        ...reads.map(documentRead),
+      ]) {
+        const decision = decide(descriptor, { permissionMode: 'ask' })
+
+        expect(decision.rule, descriptor.toolName).toBe(18)
+        expect(decision.reason).toBe('default')
+        expect(decision.rememberOptions).toEqual(['once', 'always'])
+      }
+    })
+
+    it('names the content as the reason once a write follows it', () => {
+      expect(decide(documentWrite('create_document'), {
+        permissionMode: 'ask',
+        state: stateWith(['connector']),
+      }).reason).toBe('untrusted-output')
+      expect(decide(documentRead('read_document'), {
+        permissionMode: 'ask',
+        state: stateWith(['connector']),
+      }).reason).toBe('default')
+    })
+
+    it('runs on the user\'s own Always allow, also after connector or skill '
+      + 'content', () => {
+      for (const toolName of writes) {
+        expect(decide(documentWrite(toolName), {
+          permissionMode: 'allow',
+          state: stateWith(['connector', 'skill']),
+        }).rule, toolName).toBe(18)
+      }
+    })
+
+    it('keeps the question after connector or skill content while the '
+      + 'setting is only the default, and offers Always allow', () => {
+      for (const kind of ['connector', 'skill'] as const) {
+        const decision = decide(documentWrite('create_document'), {
+          ...DOCUMENT_DEFAULT,
+          state: stateWith([kind]),
+        })
+
+        expect(decision.rule).toBe(2)
+        expect(decision.rememberOptions).toEqual(['once', 'always'])
+      }
+
+      expect(decide(documentWrite('create_document'), DOCUMENT_DEFAULT).rule)
+        .toBe(8)
+      expect(decide(documentRead('read_document'), {
+        ...DOCUMENT_DEFAULT,
+        state: stateWith(['connector']),
+      }).rule).toBe(1)
+    })
+
+    it.each(['ask', 'allow'] as const)(
+      'asks a write once only after Google content on mode %s',
+      (permissionMode) => {
+        for (const toolName of writes) {
+          const decision = decide(documentWrite(toolName), {
+            permissionMode,
+            state: stateWith(['google']),
+          })
+
+          expect(decision.status, toolName).toMatchObject({
+            type: 'user-approval',
+          })
+          expect(decision.rememberOptions, toolName).toEqual(['once'])
+        }
+      },
+    )
+
+    it('leaves a connector or Besidka tool with the same name alone', () => {
+      expect(decide(besidkaTool({ toolName: 'create_document' })).rule)
+        .not.toBe(18)
+      expect(decide(connectorTool({ toolName: 'create_artifact' })).rule)
+        .not.toBe(18)
     })
   })
 
@@ -1105,7 +1190,7 @@ describe('resolveToolApproval rules', () => {
           toolName: 'create_artifact',
           onlyConnectorOrSkillTaint: true,
         }),
-        { state: stateWith(['google']) },
+        { ...DOCUMENT_DEFAULT, state: stateWith(['google']) },
       ).rule).toBe(2)
       expect(decide(
         besidkaTool({ toolName: MEMORY_WRITE_TOOL_NAME }),

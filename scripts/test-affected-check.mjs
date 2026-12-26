@@ -3175,6 +3175,41 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
   ]
 
+  const documentPermissionTests = [
+    'tests/integration/api/document-permissions.spec.ts',
+    'tests/integration/api/chats-tool-approval-request.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/unit/composables/document-permissions.spec.ts',
+    'tests/unit/utils/document-tool-permissions.spec.ts',
+    'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
+    'tests/unit/utils/tool-approval-step.spec.ts',
+    'tests/unit/server/capabilities/documents.spec.ts',
+    'tests/unit/server/utils/documents/approval-entries.spec.ts',
+    'tests/unit/server/utils/documents/document-revisions.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/continuation.spec.ts',
+  ]
+
+  const untrustedResultsTests = [
+    'tests/unit/server/utils/tool-approval/untrusted-results.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/round-state.spec.ts',
+    'tests/unit/server/utils/skills/runtime/send.spec.ts',
+    'tests/unit/server/utils/skills/runtime/tools.spec.ts',
+    'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
+    'tests/unit/server/utils/connectors/send-tools.spec.ts',
+    'tests/unit/utils/ai/tool-loop.spec.ts',
+    'tests/unit/utils/memory/tools/chat-search-budget.spec.ts',
+    'tests/unit/utils/memory/tools/memory-always-allow.spec.ts',
+    'tests/unit/utils/memory/tools/memory-tools.spec.ts',
+    'tests/unit/utils/memory/tools/web-search-write-lock.spec.ts',
+    'tests/integration/api/chats-memory.spec.ts',
+    'tests/integration/api/chats-external-search.spec.ts',
+    'tests/integration/api/chats-project-knowledge.spec.ts',
+  ]
+
   const webSearchPermissionTests = [
     'tests/integration/api/web-search-private-read-permission.spec.ts',
     'tests/integration/api/chats-chat-search-tools.spec.ts',
@@ -4905,6 +4940,16 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(shared\/utils\/web-search-permission\.ts|server\/utils\/search\/private-read-permission(-route)?\.ts|server\/api\/v1\/web-search\/.*\.ts|server\/utils\/tool-approval\/(policy|send|continuation|denial-texts)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/web-search-permission\.ts|app\/utils\/(tool-approval-step|chat-tool-permissions)\.ts|app\/components\/Profile\/ChatTools\/.*\.vue)$/,
       tests: webSearchPermissionTests,
+    },
+    {
+      pattern:
+        /^(shared\/utils\/document-tool-permissions\.ts|server\/utils\/documents\/(tool-permissions|tool-permissions-route|approval-entries|read-document-tool|create-document-tool)\.ts|server\/api\/v1\/document-permissions\/.*\.ts|server\/capabilities\/(documents|artifacts|types)\.ts|server\/utils\/tool-approval\/(policy|send|continuation)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/document-permissions\.ts|app\/utils\/(tool-approval-step|chat-tool-permissions)\.ts|app\/components\/Profile\/ChatTools\/.*\.vue|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue)$/,
+      tests: documentPermissionTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/tool-approval\/(untrusted-results|send|state|round-state)\.ts|server\/utils\/ai\/tool-loop\.ts|server\/utils\/memory\/tools\/(chat-search-budget|memory-tools)\.ts|server\/utils\/skills\/(send-container-options|runtime\/(send|tools))\.ts|server\/utils\/besidka-tools\/chat-adapter\.ts|server\/utils\/connectors\/send-tools\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|tests\/setup\/helpers\/untrusted-content\.ts)$/,
+      tests: untrustedResultsTests,
     },
     {
       pattern: /^server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts$/,

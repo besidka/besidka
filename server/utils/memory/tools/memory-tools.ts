@@ -330,18 +330,18 @@ export function assertUserRequestQuote(
 /**
  * The untrusted-output lock of `memory_write` and `memory_forget`. A call the
  * user approved in the chat (`approvedByUser`, only possible with the
- * `tool-approvals` flag) or cleared with their Always allow setting
- * (`clearedBySetting`, single use per call) supersedes it; the quote check
+ * `tool-approvals` flag) or that the approval policy let run
+ * (`clearedByPolicy`, single use per call) supersedes it; the quote check
  * and the compliance gate of the write still run.
  */
 function assertNoUntrustedContentSeen(
   budget: ChatSearchBudget,
-  lift: { approvedByUser: boolean, clearedBySetting: boolean },
+  lift: { approvedByUser: boolean, clearedByPolicy: boolean },
 ): void {
   if (
     !budget.untrustedResultSeen
     || lift.approvedByUser
-    || lift.clearedBySetting
+    || lift.clearedByPolicy
   ) {
     return
   }
@@ -883,7 +883,7 @@ export function getMemoryTools(input: {
     toolName: string
     input: unknown
   }) => boolean
-  consumeUserSettingCall?: (call: {
+  consumeClearedMemoryCall?: (call: {
     toolCallId: string | undefined
     toolName: string
     input: unknown
@@ -985,7 +985,7 @@ export function getMemoryTools(input: {
 
     return {
       approvedByUser: input.isApprovedByUser?.(call) === true,
-      clearedBySetting: input.consumeUserSettingCall?.(call) === true,
+      clearedByPolicy: input.consumeClearedMemoryCall?.(call) === true,
     }
   }
   const isBlocked = (toolName: MemoryPermissionToolName) => {
