@@ -14,7 +14,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
     hash: '60a676f63131ebed43d52d2c599289fc6e4833daa9fb36f4670aff02c85a652a',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-27): the text is '
+    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
       + 'unchanged. MATERIAL: the notice 2026-12-read-aloud (banner and '
       + 'change history, no email) announces Read aloud and the voice chats '
       + 'without a live voice model below. No consent version bump. The '
@@ -416,7 +416,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
     hash: 'a9c93990a0fb2d3f20dad416d0942308e7620a5b37f49bdcf94b394ff13093db',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-27): the text is '
+    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
       + 'unchanged; the notice 2026-12-read-aloud announces the bullets on '
       + 'read aloud and on voice chats without a live voice model below. The '
       + 'earlier notice on this record was 2026-12-artifact-progress-ai. '

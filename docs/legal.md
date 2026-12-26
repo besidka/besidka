@@ -1980,13 +1980,13 @@ China and Singapore. See `docs/legal-memory-sensitive-data.md`.
 - **Records.** Art. 30 rows 33 and 34, DPIA 3.17 and risks 101, 105 and 133,
   pre-check rows 13, 14 and 18.
 
-## 2026-12-27 Read aloud and voice chats without a live voice model open to everyone (BES-704): decisions
+## 2026-12-26 Read aloud and voice chats without a live voice model open to everyone (BES-704): decisions
 
 - **What opens.** `read-aloud` becomes `releasedFeature`. It also opens voice
   chats on dictation and read aloud, which need this flag.
 - **Notice `2026-12-read-aloud`** (banner and change history). It rests on the
   owner's standing approval of legal changes of 2026-12-24. `publishedAt` and
-  `sendFrom` are `2026-12-27T08:00:00Z`, `effectiveAt` is `2027-02-03`, and
+  `sendFrom` are `2026-12-26T19:15:00Z`, `effectiveAt` is `2027-02-03`, and
   `alreadyAvailable` is true. If the change goes live more than a day later,
   all three move. The app shows only the newest notice, so it replaces
   `2026-12-google-shared-doc-suggestions`. Accepted, as before.

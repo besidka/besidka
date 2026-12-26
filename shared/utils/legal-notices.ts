@@ -439,8 +439,8 @@ export const LEGAL_NOTICES = [
   {
     id: '2026-12-read-aloud',
     documents: ['privacy-policy', 'terms-of-use'],
-    publishedAt: '2026-12-27T08:00:00Z',
-    sendFrom: '2026-12-27T08:00:00Z',
+    publishedAt: '2026-12-26T19:15:00Z',
+    sendFrom: '2026-12-26T19:15:00Z',
     effectiveAt: '2027-02-03',
     alreadyAvailable: true,
     summary: [
