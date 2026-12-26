@@ -1,5 +1,9 @@
 # Artifact share links, reports and takedown (A-7, BES-269)
 
+> Admins and accounts with a grant only (`artifacts.share`). The owner decided
+> on 2026-12-25 to open links to everyone only after they have their own domain
+> and Cloudflare account (BES-743, DPIA risk 54).
+
 Public links to one artifact at `besidka.com/artifacts/<token>`, the report flow for
 everyone who sees them (DSA Art. 16 notice), and the admin decisions and
 direct takedowns with a statement of reasons (DSA Art. 17). This page is the

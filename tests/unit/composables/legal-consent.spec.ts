@@ -1,6 +1,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import type { LegalConsentState } from '#shared/types/legal-consent.d'
 import {
   readConsentRefusal,
@@ -316,6 +317,64 @@ describe('useLegalConsent', () => {
       expect(mocks.fetch).toHaveBeenCalledWith(
         '/api/v1/profiles/consent/transfers/withdraw',
         { method: 'POST', body: { provider: 'qwen', purpose: 'voice' } },
+      )
+    })
+  })
+
+  describe('artifact consents (BES-740)', () => {
+    it('is not granted before the state is loaded', () => {
+      expect(useLegalConsent().isArtifactConsentGranted('storage'))
+        .toBe(false)
+    })
+
+    it('reads each purpose on its own', async () => {
+      mocks.fetch.mockResolvedValue(consentState({
+        artifacts: [
+          {
+            purpose: 'storage',
+            consentedAt: '2026-12-26T00:00:00.000Z',
+            withdrawnAt: null,
+            isGranted: true,
+          },
+          {
+            purpose: 'ai',
+            consentedAt: null,
+            withdrawnAt: null,
+            isGranted: false,
+          },
+        ],
+      }))
+
+      const consent = useLegalConsent()
+
+      await consent.load()
+
+      expect(consent.isArtifactConsentGranted('storage')).toBe(true)
+      expect(consent.isArtifactConsentGranted('ai')).toBe(false)
+    })
+
+    it('sends the version of the text with a consent', async () => {
+      mocks.fetch.mockResolvedValue(consentState())
+
+      const consent = useLegalConsent()
+
+      await consent.giveArtifactConsent('storage')
+      await consent.withdrawArtifactConsent('ai')
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/profiles/consent/artifacts',
+        {
+          method: 'POST',
+          body: {
+            purpose: 'storage',
+            version: ARTIFACT_CONSENT_VERSION,
+            artifactConsent: true,
+          },
+        },
+      )
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/profiles/consent/artifacts/withdraw',
+        { method: 'POST', body: { purpose: 'ai' } },
       )
     })
   })

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { CURRENT_CONSENT_VERSION } from '~~/server/utils/legal/consent'
+import type { LegalConsentState } from '#shared/types/legal-consent.d'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import {
   LEGAL_CONSENT_ERROR_CODE,
   TRANSFER_CONSENT_ERROR_CODE,
@@ -345,6 +347,88 @@ describe('legal consent gate', () => {
         .where(eq(schema.userSettings.userId, userId))
 
       await expect(createChat()).rejects.toMatchObject({ status: 403 })
+    })
+  })
+
+  describe('artifact consents (BES-740)', () => {
+    const ROUTE = 'profiles/consent/artifacts/index.post'
+    const WITHDRAW = 'profiles/consent/artifacts/withdraw.post'
+
+    function grant(purpose: string, version = ARTIFACT_CONSENT_VERSION) {
+      return call(ROUTE, { purpose, version, artifactConsent: true })
+    }
+
+    function readArtifacts(state: unknown) {
+      const { artifacts } = state as LegalConsentState
+
+      return Object.fromEntries(artifacts.map((consent) => {
+        return [consent.purpose, consent.isGranted]
+      }))
+    }
+
+    it('records each purpose on its own', async () => {
+      expect(readArtifacts(await grant('storage')))
+        .toEqual({ storage: true, ai: false })
+      expect(readArtifacts(await grant('ai')))
+        .toEqual({ storage: true, ai: true })
+      expect(readArtifacts(await call(WITHDRAW, { purpose: 'storage' })))
+        .toEqual({ storage: false, ai: true })
+    })
+
+    it('keeps the version, the dates and nothing else', async () => {
+      await grant('storage')
+      await call(WITHDRAW, { purpose: 'storage' })
+
+      const row = await testDb.db.query.userSettings.findFirst({
+        where: { userId },
+      })
+
+      expect(row?.artifactConsents).toEqual({
+        storage: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: expect.any(Number),
+          withdrawnAt: expect.any(Number),
+        },
+      })
+    })
+
+    it('records no withdrawal for a consent that was never given',
+      async () => {
+        await grant('ai')
+        await call(WITHDRAW, { purpose: 'storage' })
+
+        const row = await testDb.db.query.userSettings.findFirst({
+          where: { userId },
+        })
+
+        expect(Object.keys(row?.artifactConsents ?? {})).toEqual(['ai'])
+      })
+
+    it.each([
+      ['an unticked box', { purpose: 'ai', artifactConsent: false }],
+      ['an unknown purpose', { purpose: 'other', artifactConsent: true }],
+    ])('answers 400 for %s', async (_label, body) => {
+      await expect(call(ROUTE, { version: ARTIFACT_CONSENT_VERSION, ...body }))
+        .rejects.toMatchObject({ status: 400 })
+    })
+
+    it('answers 409 for the text of another version', async () => {
+      await expect(grant('ai', '2026-01-a'))
+        .rejects.toMatchObject({ status: 409 })
+    })
+
+    it('answers 400 for a withdrawal without a purpose', async () => {
+      await expect(call(WITHDRAW, {}))
+        .rejects.toMatchObject({ status: 400 })
+    })
+
+    it('checks the origin and the session on both routes', async () => {
+      vi.stubGlobal('useUserSession', vi.fn(async () => null))
+
+      await expect(grant('ai')).rejects.toMatchObject({ status: 401 })
+      await expect(call(WITHDRAW, { purpose: 'ai' }))
+        .rejects.toMatchObject({ status: 401 })
+      expect(mocks.assertNotCrossSiteRequest).toHaveBeenCalledTimes(2)
     })
   })
 

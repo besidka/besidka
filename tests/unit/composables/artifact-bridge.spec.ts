@@ -11,8 +11,13 @@ import {
   useArtifactBridge,
 } from '../../../app/composables/artifact-bridge'
 
-const { fetchMock } = vi.hoisted(() => ({
+const { fetchMock, giveConsentMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
+  giveConsentMock: vi.fn(),
+}))
+
+mockNuxtImport('useLegalConsent', () => () => ({
+  giveArtifactConsent: giveConsentMock,
 }))
 
 mockNuxtImport('$fetch', () => fetchMock)
@@ -34,6 +39,9 @@ function createDeferred<Value>(): Deferred<Value> {
   return { promise, resolve, reject }
 }
 
+const LUNA = { modelId: 'gpt-6-luna', gatewayId: null }
+const HAIKU = { modelId: 'claude-haiku-5-5', gatewayId: null }
+
 const BRIDGE_URL = '/api/v1/artifacts/art_1/bridge'
 const COMPLETE_URL = '/api/v1/artifacts/art_1/complete'
 
@@ -44,6 +52,7 @@ const INFO: ArtifactBridgeInfo = {
       name: 'GPT-6 Luna',
       providerId: 'openai',
       providerName: 'OpenAI',
+      gatewayId: null,
       inputPricePerMillion: 0.1,
       outputPricePerMillion: 0.5,
     },
@@ -52,6 +61,7 @@ const INFO: ArtifactBridgeInfo = {
       name: 'Claude Haiku 5.5',
       providerId: 'anthropic',
       providerName: 'Anthropic',
+      gatewayId: null,
       inputPricePerMillion: 0.1,
       outputPricePerMillion: 0.5,
     },
@@ -59,6 +69,9 @@ const INFO: ArtifactBridgeInfo = {
   defaultModelId: 'gpt-6-luna',
   remaining: { hour: 30, day: 200 },
   limits: { hour: 30, day: 200 },
+  consentGranted: true,
+  gatewaysAllowed: true,
+  unavailableGateways: [],
 }
 
 function completion(text: string = 'Hello') {
@@ -332,7 +345,7 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       await promise
 
       expect(fetchMock).toHaveBeenCalledWith(BRIDGE_URL)
@@ -389,7 +402,7 @@ describe('useArtifactBridge', () => {
         await flushPromises()
 
         expect(bridge.pending.value?.infoError?.message)
-          .toBe('This needs a direct provider key')
+          .toBe('This needs your own API key')
 
         bridge.cancel()
         await rejectionOf(promise)
@@ -405,7 +418,7 @@ describe('useArtifactBridge', () => {
         const promise = bridge.complete({ prompt: 'Explain' })
 
         await flushPromises()
-        bridge.allow('claude-haiku-5-5', false)
+        bridge.allow(HAIKU, false)
 
         await expect(promise).resolves.toEqual({ text: 'Plants make sugar' })
         expect(completeCalls()).toHaveLength(1)
@@ -430,7 +443,7 @@ describe('useArtifactBridge', () => {
         })
 
         await flushPromises()
-        bridge.allow('gpt-6-luna', false)
+        bridge.allow(LUNA, false)
         await promise
 
         expect(completeCalls()[0]![1].body).toEqual({
@@ -446,7 +459,7 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain', system: '' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       await promise
 
       expect(completeCalls()[0]![1].body).not.toHaveProperty('system')
@@ -457,7 +470,7 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
 
       expect(Object.keys(await promise)).toEqual(['text'])
     })
@@ -472,7 +485,7 @@ describe('useArtifactBridge', () => {
         const promise = bridge.complete({ prompt: 'Explain' })
 
         await flushPromises()
-        bridge.allow('gpt-6-luna', false)
+        bridge.allow(LUNA, false)
 
         expect(bridge.pending.value?.isRunning).toBe(true)
 
@@ -491,8 +504,8 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
+      bridge.allow(LUNA, false)
       await flushPromises()
 
       expect(completeCalls()).toHaveLength(1)
@@ -504,7 +517,7 @@ describe('useArtifactBridge', () => {
     it('does nothing when there is no open request', async () => {
       const bridge = createBridge()
 
-      await bridge.allow('gpt-6-luna', false)
+      await bridge.allow(LUNA, false)
 
       expect(fetchMock).not.toHaveBeenCalled()
     })
@@ -521,7 +534,7 @@ describe('useArtifactBridge', () => {
         const promise = bridge.complete({ prompt: 'Explain' })
 
         await flushPromises()
-        await bridge.allow('gpt-6-luna', false)
+        await bridge.allow(LUNA, false)
 
         expect(bridge.pending.value).toMatchObject({
           isRunning: false,
@@ -552,8 +565,8 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      await bridge.allow('gpt-6-luna', false)
-      await bridge.allow('gpt-6-luna', false)
+      await bridge.allow(LUNA, false)
+      await bridge.allow(LUNA, false)
 
       await expect(promise).resolves.toEqual({ text: 'Second time' })
       expect(bridge.pending.value).toBeNull()
@@ -579,11 +592,11 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      await bridge.allow('gpt-6-luna', false)
+      await bridge.allow(LUNA, false)
 
       expect(bridge.pending.value?.error).not.toBeNull()
 
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
 
       expect(bridge.pending.value?.error).toBeNull()
       expect(bridge.pending.value?.isRunning).toBe(true)
@@ -620,7 +633,7 @@ describe('useArtifactBridge', () => {
         const promise = bridge.complete({ prompt: 'Explain' })
 
         await flushPromises()
-        await bridge.allow('gpt-6-luna', false)
+        await bridge.allow(LUNA, false)
         bridge.cancel()
 
         await expect(promise).rejects.toMatchObject({
@@ -639,7 +652,7 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      await bridge.allow('gpt-6-luna', false)
+      await bridge.allow(LUNA, false)
       bridge.cancel()
 
       await expect(promise).rejects.toMatchObject({
@@ -699,7 +712,7 @@ describe('useArtifactBridge', () => {
       const promise = bridge.complete({ prompt: 'Explain' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       bridge.cancel()
 
       expect(bridge.pending.value).not.toBeNull()
@@ -729,7 +742,7 @@ describe('useArtifactBridge', () => {
 
       expect(bridge.pending.value?.prompt).toBe('Second')
 
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
 
       await expect(second).resolves.toEqual({ text: 'Hello' })
     })
@@ -755,7 +768,7 @@ describe('useArtifactBridge', () => {
 
         await rejectionOf(bridge.complete({ prompt: 'Second' }))
         await flushPromises()
-        bridge.allow('gpt-6-luna', false)
+        bridge.allow(LUNA, false)
 
         await expect(first).resolves.toEqual({ text: 'Hello' })
       })
@@ -769,7 +782,7 @@ describe('useArtifactBridge', () => {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
 
       await expect(bridge.complete({ prompt: 'Second' })).rejects
         .toMatchObject({ code: ERROR_CODES.rateLimited })
@@ -783,7 +796,7 @@ describe('useArtifactBridge', () => {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       await first
 
       const second = bridge.complete({ prompt: 'Second' })
@@ -797,12 +810,108 @@ describe('useArtifactBridge', () => {
     })
   })
 
+  describe('gateway models and the consent (BES-740)', () => {
+    const GATEWAY = {
+      modelId: 'anthropic/claude-haiku-5-5',
+      gatewayId: 'openrouter' as const,
+    }
+
+    it('sends the gateway only for a gateway model', async () => {
+      const bridge = createBridge()
+      const first = bridge.complete({ prompt: 'First' })
+
+      await flushPromises()
+      bridge.allow(GATEWAY, true)
+      await first
+      await bridge.complete({ prompt: 'Second' })
+
+      expect(completeCalls()).toHaveLength(2)
+
+      for (const [, options] of completeCalls()) {
+        expect(options.body).toMatchObject(GATEWAY)
+      }
+    })
+
+    it('saves the consent before the request', async () => {
+      giveConsentMock.mockImplementation(async () => {
+        expect(completeCalls()).toHaveLength(0)
+
+        return true
+      })
+
+      const bridge = createBridge()
+      const promise = bridge.complete({ prompt: 'Explain' })
+
+      await flushPromises()
+      await bridge.allow(LUNA, false, true)
+      await promise
+
+      expect(giveConsentMock).toHaveBeenCalledExactlyOnceWith('ai')
+      expect(completeCalls()).toHaveLength(1)
+    })
+
+    it('sends nothing when the consent was not saved', async () => {
+      giveConsentMock.mockResolvedValue(false)
+
+      const bridge = createBridge()
+      const promise = bridge.complete({ prompt: 'Explain' })
+
+      await flushPromises()
+      await bridge.allow(LUNA, false, true)
+
+      expect(completeCalls()).toHaveLength(0)
+      expect(bridge.pending.value?.isRunning).toBe(false)
+
+      bridge.cancel()
+
+      expect(await rejectionOf(promise))
+        .toMatchObject({ code: ERROR_CODES.declinedByViewer })
+    })
+
+    it('sends nothing when the frame closes while the consent is saved',
+      async () => {
+        const saved = createDeferred<boolean>()
+
+        giveConsentMock.mockReturnValue(saved.promise)
+
+        const bridge = createBridge()
+        const promise = bridge.complete({ prompt: 'Explain' })
+
+        await flushPromises()
+
+        const allowing = bridge.allow(LUNA, false, true)
+
+        bridge.dispose()
+        saved.resolve(true)
+        await allowing
+
+        expect(completeCalls()).toHaveLength(0)
+        expect(await rejectionOf(promise)).toBeInstanceOf(RpcError)
+      })
+
+    it('does not save a consent that was given before', async () => {
+      const bridge = createBridge()
+      const promise = bridge.complete({ prompt: 'Explain' })
+
+      await flushPromises()
+      bridge.allow(LUNA, false)
+      await promise
+
+      expect(giveConsentMock).not.toHaveBeenCalled()
+    })
+
+    it('maps a missing consent to the consent error', () => {
+      expect(toBridgeRpcError(fetchError(403, 'artifact-consent')))
+        .toMatchObject({ code: ERROR_CODES.consentRequired })
+    })
+  })
+
   describe('remembering the choice', () => {
     async function allowAndRemember(bridge: ReturnType<typeof createBridge>) {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('claude-haiku-5-5', true)
+      bridge.allow(HAIKU, true)
       await first
       fetchMock.mockClear()
     }
@@ -847,7 +956,7 @@ describe('useArtifactBridge', () => {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       await first
 
       const second = bridge.complete({ prompt: 'Second' })
@@ -871,7 +980,7 @@ describe('useArtifactBridge', () => {
       expect(bridge.pending.value?.allowRemember).toBe(false)
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', true)
+      bridge.allow(LUNA, true)
       await first
 
       const second = bridge.complete({ prompt: 'Second' })
@@ -991,7 +1100,7 @@ describe('useArtifactBridge', () => {
       const fresh = bridge.complete({ prompt: 'Fresh' })
 
       await flushPromises()
-      bridge.allow('claude-haiku-5-5', true)
+      bridge.allow(HAIKU, true)
       await fresh
       fetchMock.mockClear()
 
@@ -1068,7 +1177,7 @@ describe('useArtifactBridge', () => {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', true)
+      bridge.allow(LUNA, true)
       bridge.dispose()
       await rejectionOf(first)
 
@@ -1103,7 +1212,7 @@ describe('useArtifactBridge', () => {
       const first = bridge.complete({ prompt: 'First' })
 
       await flushPromises()
-      bridge.allow('gpt-6-luna', false)
+      bridge.allow(LUNA, false)
       bridge.dispose()
       await rejectionOf(first)
 

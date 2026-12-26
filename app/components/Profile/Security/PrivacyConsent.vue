@@ -189,6 +189,71 @@
           </template>
         </ul>
       </div>
+      <div class="grid gap-2">
+        <p class="text-sm font-bold">
+          Artifacts
+        </p>
+        <ul
+          class="grid gap-2"
+          data-testid="privacy-consent-artifacts"
+        >
+          <li
+            v-for="consent in state.artifacts"
+            :key="consent.purpose"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-content/10 px-4 py-3"
+            :data-testid="`privacy-consent-artifact-${consent.purpose}`"
+          >
+            <div class="text-sm">
+              <p class="font-medium">
+                {{ artifactConsentTexts[consent.purpose].label }}
+              </p>
+              <p class="text-base-content/70">
+                <template v-if="consent.isGranted && consent.consentedAt">
+                  You consented on
+                  <UiLocalDate :value="consent.consentedAt" />.
+                </template>
+                <template v-else-if="consent.withdrawnAt">
+                  Withdrawn on <UiLocalDate :value="consent.withdrawnAt" />.
+                  {{ ARTIFACT_CONSENT_ASKED[consent.purpose] }}
+                </template>
+                <template v-else>
+                  Not given. {{ ARTIFACT_CONSENT_ASKED[consent.purpose] }}
+                </template>
+              </p>
+              <p
+                v-if="consent.isGranted && consent.purpose === 'storage'"
+                class="text-base-content/70"
+              >
+                If you withdraw it, everything your artifacts saved is
+                deleted.
+              </p>
+            </div>
+            <UiCountdownButton
+              v-if="consent.isGranted && consent.purpose === 'storage'"
+              size="xs"
+              ghost
+              class="hitslop min-w-24"
+              text="Withdraw and delete"
+              action-text="Deleting all saved progress"
+              :disabled="isSaving"
+              data-testid="privacy-consent-artifact-withdraw-storage"
+              @confirm="withdrawArtifactStorage"
+            />
+            <UiButton
+              v-else-if="consent.isGranted"
+              mode="error"
+              size="xs"
+              ghost
+              normal-case
+              class="hitslop min-w-24"
+              text="Withdraw"
+              :disabled="isSaving"
+              data-testid="privacy-consent-artifact-withdraw-ai"
+              @click="withdrawArtifactRequests"
+            />
+          </li>
+        </ul>
+      </div>
       <p
         class="text-sm text-base-content/70"
         data-testid="privacy-consent-connectors"
@@ -206,10 +271,17 @@
 </template>
 
 <script setup lang="ts">
+import type { ArtifactConsentPurpose } from '#shared/utils/artifact-consent'
+import { artifactConsentTexts } from '#shared/utils/artifact-consent'
 import type {
   ProviderTransferConsentState,
   TransferConsentProviderId,
 } from '#shared/types/legal-consent.d'
+
+const ARTIFACT_CONSENT_ASKED: Record<ArtifactConsentPurpose, string> = {
+  storage: 'Asked when an artifact can save your progress.',
+  ai: 'Asked when an artifact wants to ask an AI model.',
+}
 
 const {
   state,
@@ -218,6 +290,7 @@ const {
   openConsentModal,
   withdrawConsent,
   withdrawTransferConsent,
+  withdrawArtifactConsent,
 } = useLegalConsent()
 const {
   isDeleting,
@@ -265,6 +338,33 @@ async function withdraw() {
     'Besidka will not send new messages or store new content until you '
     + 'consent again. You can still delete your account below.',
   )
+}
+
+async function withdrawArtifactStorage() {
+  if (await withdrawArtifactConsent('storage')) {
+    useInfoMessage(
+      'Saved progress deleted',
+      'Your artifacts do not save anything until you consent again.',
+    )
+  }
+}
+
+async function withdrawArtifactRequests() {
+  const result = await useConfirm({
+    text: 'Withdraw your consent to AI requests from artifacts?',
+    subtitle: 'Your artifacts cannot ask an AI model until you consent '
+      + 'again. Your keys stay saved.',
+    actions: ['Withdraw'],
+    labelDecline: 'Cancel',
+  })
+
+  if (!result) {
+    return
+  }
+
+  if (await withdrawArtifactConsent('ai')) {
+    useInfoMessage('AI requests from artifacts stopped')
+  }
 }
 
 async function withdrawTransfer(

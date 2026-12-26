@@ -10,6 +10,7 @@ import {
   ARTIFACT_BRIDGE_SYSTEM_PREFIX,
   ARTIFACT_BRIDGE_TIMEOUT_MS,
 } from '#shared/utils/artifacts'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -30,7 +31,27 @@ const mocks = vi.hoisted(() => ({
   generateText: vi.fn(),
   writeDataPoint: vi.fn(),
   findBridgeModelOverride: null as null | ((...args: any[]) => unknown),
+  gatewayCatalog: vi.fn(),
+  useGateway: vi.fn(),
 }))
+
+vi.mock('~~/server/utils/gateways/catalog', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/gateways/catalog')
+    >(),
+    getCachedGatewayCatalog: mocks.gatewayCatalog,
+  }
+})
+
+vi.mock('~~/server/utils/gateways/index', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/gateways/index')
+    >(),
+    useGateway: mocks.useGateway,
+  }
+})
 
 vi.mock('~~/server/utils/artifacts/bridge', async (importOriginal) => {
   const original = await importOriginal<
@@ -184,6 +205,14 @@ describe('artifact bridge completion API', () => {
     mocks.generateText.mockResolvedValue(completionOf())
     mocks.writeDataPoint.mockReset()
     mocks.findBridgeModelOverride = null
+    mocks.gatewayCatalog.mockReset()
+    mocks.gatewayCatalog.mockResolvedValue([])
+    mocks.useGateway.mockReset()
+    mocks.useGateway.mockResolvedValue({
+      instance: { id: 'gateway-model' },
+      reasoning: undefined,
+      providerOptions: {},
+    })
 
     factories = {}
 
@@ -623,6 +652,171 @@ describe('artifact bridge completion API', () => {
       })
   })
 
+  describe('consent for AI requests from artifacts (BES-740)', () => {
+    it.each([
+      ['no consent', null],
+      ['only the consent for saved progress', {
+        storage: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: 1000,
+          withdrawnAt: null,
+        },
+      }],
+      ['a withdrawn consent', {
+        ai: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: 1000,
+          withdrawnAt: 2000,
+        },
+      }],
+      ['the consent for an older text', {
+        ai: { version: '2026-01-a', consentedAt: 1000, withdrawnAt: null },
+      }],
+    ])('answers 403 with %s and never calls the model',
+      async (_label, artifactConsents) => {
+        const userId = await switchToUser({ artifactConsents })
+
+        await seedKey(testDb.db, userId, 'openai')
+        await createArtifactFor(userId)
+
+        await expect(call()).rejects.toMatchObject({
+          status: 403,
+          data: { reason: 'artifact-consent', purpose: 'ai' },
+        })
+        expect(mocks.generateText).not.toHaveBeenCalled()
+        expect(kv.entries.size).toBe(0)
+      })
+  })
+
+  describe('gateway models (BES-740)', () => {
+    const CATALOG_MODEL = {
+      id: GATEWAY_MODEL_ID,
+      name: 'Claude Haiku 5.5',
+      pricing: { input: '0.000001', output: '0.000002' },
+      modalities: { input: ['text'], output: ['text'] },
+    }
+    const REQUEST = { modelId: GATEWAY_MODEL_ID, gatewayId: 'openrouter' }
+
+    beforeEach(() => {
+      mocks.gatewayCatalog.mockResolvedValue([CATALOG_MODEL])
+    })
+
+    it('calls the picked gateway with the key of the viewer', async () => {
+      await seedProviderKey('openrouter')
+
+      const { result } = await call(REQUEST)
+
+      expect(mocks.useGateway).toHaveBeenCalledWith(
+        'openrouter',
+        String(ownerId),
+        GATEWAY_MODEL_ID,
+        [],
+        'off',
+        mocks.logger,
+      )
+      expect(result).toMatchObject({
+        modelId: GATEWAY_MODEL_ID,
+        gatewayId: 'openrouter',
+        costUsd: expect.closeTo(0.0002),
+      })
+      expect(readKvCount(hourKey())).toBe(1)
+    })
+
+    it('reports the amount the gateway billed when it is known',
+      async () => {
+        await seedProviderKey('openrouter')
+        mocks.generateText.mockResolvedValue({
+          ...completionOf(),
+          providerMetadata: { openrouter: { usage: { cost: 0.0123 } } },
+        })
+
+        expect((await call(REQUEST)).result.costUsd).toBe(0.0123)
+      })
+
+    it('caps the output at what the model can write', async () => {
+      await seedProviderKey('openrouter')
+      mocks.gatewayCatalog.mockResolvedValue([
+        { ...CATALOG_MODEL, maxOutputTokens: 300 },
+      ])
+
+      await call(REQUEST)
+
+      expect(mocks.generateText).toHaveBeenCalledWith(
+        expect.objectContaining({ maxOutputTokens: 300 }),
+      )
+    })
+
+    it.each([
+      ['there is no key for it', 'openai', [CATALOG_MODEL]],
+      ['the model is not in its list', 'openrouter', []],
+      ['the model makes images', 'openrouter', [
+        { ...CATALOG_MODEL, modalities: { input: [], output: ['image'] } },
+      ]],
+    ] as const)('answers 400 when %s', async (_label, provider, catalog) => {
+      if (provider !== 'openai') {
+        await seedProviderKey(provider)
+      }
+
+      mocks.gatewayCatalog.mockResolvedValue(catalog)
+
+      await expect(call(REQUEST)).rejects.toMatchObject({
+        status: 400,
+        data: { reason: BRIDGE_NO_KEY },
+      })
+      expect(mocks.useGateway).not.toHaveBeenCalled()
+      expect(kv.entries.size).toBe(0)
+    })
+
+    it('answers 400 for an unknown gateway', async () => {
+      await expect(call({ ...REQUEST, gatewayId: 'other' }))
+        .rejects.toMatchObject({ status: 400 })
+    })
+
+    it('answers 502 without upstream text when the list cannot be read',
+      async () => {
+        await seedProviderKey('openrouter')
+        mocks.gatewayCatalog.mockRejectedValue(new Error('upstream text'))
+
+        await expect(call(REQUEST)).rejects.toMatchObject({
+          status: 502,
+          why: 'The model list of OpenRouter could not be read.',
+        })
+        expect(kv.entries.size).toBe(0)
+      })
+
+    it.each([
+      ['a maker in China', 'deepseek/deepseek-flash', 'deepseek'],
+      ['a router', 'openrouter/auto', 'router'],
+    ])('answers 403 for %s without a transfer consent',
+      async (_label, modelId, provider) => {
+        await seedProviderKey('openrouter')
+        mocks.gatewayCatalog.mockResolvedValue([
+          { ...CATALOG_MODEL, id: modelId },
+        ])
+
+        await expect(call({ modelId, gatewayId: 'openrouter' }))
+          .rejects.toMatchObject({
+            status: 403,
+            data: { reason: 'transfer-consent', provider },
+          })
+        expect(mocks.generateText).not.toHaveBeenCalled()
+      })
+
+    it('never sends an artifact with Google data to a gateway', async () => {
+      const schema = await import('~~/server/db/schema')
+      const { eq } = await import('drizzle-orm')
+
+      await seedProviderKey('openrouter')
+      await testDb.db.update(schema.artifacts)
+        .set({ googleDerivedAt: new Date(1_700_000_000_000) })
+        .where(eq(schema.artifacts.id, internalId))
+
+      await expect(call(REQUEST)).rejects.toMatchObject({ status: 403 })
+      expect(mocks.useGateway).not.toHaveBeenCalled()
+      expect(mocks.generateText).not.toHaveBeenCalled()
+    })
+  })
+
   describe('an artifact written in a chat that holds Google data', () => {
     async function markArtifact(originChatId: string | null) {
       const schema = await import('~~/server/db/schema')
@@ -701,7 +895,7 @@ describe('artifact bridge completion API', () => {
   })
 
   describe('model and key resolution', () => {
-    it('answers 400 bridge_no_key for a gateway model id', async () => {
+    it('answers 400 for a gateway model id without its gateway', async () => {
       await seedProviderKey('vercel-gateway')
 
       await expect(call({ modelId: GATEWAY_MODEL_ID })).rejects.toMatchObject({

@@ -16,6 +16,11 @@ import { createError } from 'evlog'
 // @ts-ignore
 import { env } from 'cloudflare:workers'
 import * as schema from '~~/server/db/schema'
+import {
+  artifactConsentCondition,
+  assertArtifactConsent,
+  readLegalConsent,
+} from '~~/server/utils/legal/consent'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -130,6 +135,11 @@ async function describeRefusedStorageWrite(
   input: PutArtifactStorageValueInput,
   valueBytes: number,
 ) {
+  assertArtifactConsent(
+    await readLegalConsent(input.viewerUserId, input.db),
+    'storage',
+  )
+
   const [existing] = await input.db
     .select({ bytes: schema.artifactStorage.bytes })
     .from(schema.artifactStorage)
@@ -159,7 +169,10 @@ async function describeRefusedStorageWrite(
  * same SQL statement that writes the row (`INSERT ... SELECT ... WHERE`
  * over the other keys of the viewer, then `ON CONFLICT DO UPDATE`), and D1
  * runs one statement atomically, so parallel writes cannot overshoot a cap.
- * A statement that writes no row means a cap refused the value (BES-260).
+ * The statement checks the saved-progress consent the same way, so a save
+ * that races a withdrawal cannot store anything after it. A statement that
+ * writes no row means the consent is gone or a cap refused the value
+ * (BES-260, BES-740).
  */
 export async function putArtifactStorageValue(
   input: PutArtifactStorageValueInput,
@@ -194,6 +207,7 @@ export async function putArtifactStorageValue(
         and viewer_user_id = ${input.viewerUserId}
         and key <> ${input.key}
     ) < ${ARTIFACT_STORAGE_MAX_KEYS}
+    and ${artifactConsentCondition(input.viewerUserId, 'storage')}
     on conflict (artifact_id, viewer_user_id, key) do update set
       value = excluded.value,
       bytes = excluded.bytes,
@@ -233,10 +247,12 @@ export async function resetArtifactStorage(
 }
 
 /**
- * 120 writes per minute per viewer and artifact, on the Workers Rate Limiting
- * binding `ARTIFACT_STORAGE_RATE_LIMITER` (BES-506). The binding costs no KV
- * write per save, where the KV counter it replaced cost one write (at $5 per
- * million) on top of the D1 row. It is per location and eventually
+ * 120 writes per minute per viewer, for all their artifacts together
+ * (BES-740), on the Workers Rate Limiting binding
+ * `ARTIFACT_STORAGE_RATE_LIMITER` (BES-506). Counting per artifact would let
+ * one account multiply the limit by the number of its artifacts. The binding
+ * costs no KV write per save, where the KV counter it replaced cost one write
+ * (at $5 per million) on top of the D1 row. It is per location and eventually
  * consistent, so it is a flood guard, not exact accounting; the byte and key
  * caps in D1 still bound what one viewer stores. Like the consents and
  * skills limiters it lets the save go ahead, noted on the wide event, when
@@ -244,7 +260,7 @@ export async function resetArtifactStorage(
  */
 export async function enforceArtifactStorageWriteLimit(
   event: Pick<RequestEvent, 'res'>,
-  scope: Pick<ArtifactStorageScope, 'artifactInternalId' | 'viewerUserId'>,
+  scope: Pick<ArtifactStorageScope, 'viewerUserId'>,
   logger?: { set: (fields: Record<string, unknown>) => void },
 ): Promise<void> {
   const limiter = env.ARTIFACT_STORAGE_RATE_LIMITER as
@@ -264,7 +280,7 @@ export async function enforceArtifactStorageWriteLimit(
 
   try {
     success = (await limiter.limit({
-      key: `${scope.viewerUserId}:${scope.artifactInternalId}`,
+      key: String(scope.viewerUserId),
     })).success
   } catch (exception) {
     logger?.set({

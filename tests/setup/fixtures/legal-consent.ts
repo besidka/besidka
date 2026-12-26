@@ -1,7 +1,14 @@
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import { CURRENT_CONSENT_VERSION } from '~~/server/utils/legal/consent'
 
 export const LEGAL_CONSENT_GRANTED_AT = new Date('2026-10-01T00:00:00.000Z')
+
+const grantedArtifactConsent = {
+  version: ARTIFACT_CONSENT_VERSION,
+  consentedAt: LEGAL_CONSENT_GRANTED_AT.getTime(),
+  withdrawnAt: null,
+}
 
 export const grantedLegalConsentValues = {
   termsAcceptedAt: LEGAL_CONSENT_GRANTED_AT,
@@ -10,6 +17,10 @@ export const grantedLegalConsentValues = {
   sensitiveContentConsentAt: LEGAL_CONSENT_GRANTED_AT,
   sensitiveContentConsentVersion: CURRENT_CONSENT_VERSION,
   sensitiveContentConsentWithdrawnAt: null,
+  artifactConsents: {
+    storage: grantedArtifactConsent,
+    ai: grantedArtifactConsent,
+  },
 }
 
 export function createGrantedLegalConsentRecord(

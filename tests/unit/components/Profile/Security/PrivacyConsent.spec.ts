@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   openConsentModal: vi.fn(),
   withdrawConsent: vi.fn(),
   withdrawTransferConsent: vi.fn(),
+  withdrawArtifactConsent: vi.fn(),
   requestAccountDeletion: vi.fn(),
   confirm: vi.fn(),
   useInfoMessage: vi.fn(),
@@ -24,6 +25,7 @@ mockNuxtImport('useLegalConsent', () => () => ({
   openConsentModal: mocks.openConsentModal,
   withdrawConsent: mocks.withdrawConsent,
   withdrawTransferConsent: mocks.withdrawTransferConsent,
+  withdrawArtifactConsent: mocks.withdrawArtifactConsent,
 }))
 mockNuxtImport('useAccountDeletion', () => () => ({
   isDeleting: shallowRef(false),
@@ -108,6 +110,20 @@ function consentState(
         isVoiceGranted: false,
       },
     ],
+    artifacts: [
+      {
+        purpose: 'storage',
+        consentedAt: '2026-12-26T00:00:00.000Z',
+        withdrawnAt: null,
+        isGranted: true,
+      },
+      {
+        purpose: 'ai',
+        consentedAt: null,
+        withdrawnAt: null,
+        isGranted: false,
+      },
+    ],
     ...overrides,
   }
 }
@@ -121,9 +137,77 @@ describe('Privacy & consent block', () => {
     mocks.withdrawConsent.mockResolvedValue(true)
     mocks.withdrawTransferConsent.mockReset()
     mocks.withdrawTransferConsent.mockResolvedValue(true)
+    mocks.withdrawArtifactConsent.mockReset()
+    mocks.withdrawArtifactConsent.mockResolvedValue(true)
     mocks.requestAccountDeletion.mockReset()
     mocks.confirm.mockReset()
     mocks.confirm.mockResolvedValue({ index: 0 })
+  })
+
+  describe('artifacts (BES-740)', () => {
+    const STORAGE = '[data-testid="privacy-consent-artifact-storage"]'
+    const AI = '[data-testid="privacy-consent-artifact-ai"]'
+    const WITHDRAW_AI
+      = '[data-testid="privacy-consent-artifact-withdraw-ai"]'
+
+    function grantAi() {
+      mocks.state = shallowRef(consentState({
+        artifacts: [{
+          purpose: 'ai',
+          consentedAt: '2026-12-26T00:00:00.000Z',
+          withdrawnAt: null,
+          isGranted: true,
+        }],
+      }))
+    }
+
+    it('shows both consents and warns before saved progress is deleted',
+      async () => {
+        const wrapper = await mountSuspended(PrivacyConsent)
+
+        expect(wrapper.get(STORAGE).text()).toContain('You consented on')
+        expect(wrapper.get(STORAGE).text())
+          .toContain('everything your artifacts saved is deleted')
+        expect(wrapper.get(AI).text()).toContain('Not given')
+        expect(wrapper.find(WITHDRAW_AI).exists()).toBe(false)
+      })
+
+    it('deletes the saved progress only after the countdown', async () => {
+      const wrapper = await mountSuspended(PrivacyConsent)
+      const button = wrapper.get(STORAGE).getComponent(UiCountdownButton)
+
+      expect(mocks.withdrawArtifactConsent).not.toHaveBeenCalled()
+
+      button.vm.$emit('confirm')
+      await flushPromises()
+
+      expect(mocks.withdrawArtifactConsent)
+        .toHaveBeenCalledExactlyOnceWith('storage')
+    })
+
+    it('stops AI requests after the confirmation', async () => {
+      grantAi()
+
+      const wrapper = await mountSuspended(PrivacyConsent)
+
+      await wrapper.get(WITHDRAW_AI).trigger('click')
+      await flushPromises()
+
+      expect(mocks.withdrawArtifactConsent)
+        .toHaveBeenCalledExactlyOnceWith('ai')
+    })
+
+    it('keeps the consent when the confirmation is canceled', async () => {
+      grantAi()
+      mocks.confirm.mockResolvedValue(null)
+
+      const wrapper = await mountSuspended(PrivacyConsent)
+
+      await wrapper.get(WITHDRAW_AI).trigger('click')
+      await flushPromises()
+
+      expect(mocks.withdrawArtifactConsent).not.toHaveBeenCalled()
+    })
   })
 
   it('shows the version consented to and offers withdrawal', async () => {

@@ -19,7 +19,29 @@ const mocks = vi.hoisted(() => ({
   requireFeature: vi.fn(),
   logger: { set: vi.fn() },
   sessionUserId: 0,
+  gatewayCatalog: vi.fn(),
+  cloudflareCatalog: vi.fn(),
+  cloudflareCredentials: vi.fn(),
 }))
+
+vi.mock('~~/server/utils/gateways/catalog', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/gateways/catalog')
+    >(),
+    getCachedGatewayCatalog: mocks.gatewayCatalog,
+    getCachedCloudflareGatewayCatalog: mocks.cloudflareCatalog,
+  }
+})
+
+vi.mock('~~/server/utils/gateways/cloudflare', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/gateways/cloudflare')
+    >(),
+    getCloudflareGatewayCredentials: mocks.cloudflareCredentials,
+  }
+})
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { publicIdMockFactory } = await import(
@@ -57,6 +79,7 @@ interface BridgeModelRow {
   name: string
   providerId: string
   providerName: string
+  gatewayId: string | null
   inputPricePerMillion: number | null
   outputPricePerMillion: number | null
 }
@@ -151,6 +174,12 @@ describe('artifact bridge models API', () => {
       return { active: true }
     })
     mocks.logger.set.mockReset()
+    mocks.gatewayCatalog.mockReset()
+    mocks.gatewayCatalog.mockResolvedValue([])
+    mocks.cloudflareCatalog.mockReset()
+    mocks.cloudflareCatalog.mockResolvedValue([])
+    mocks.cloudflareCredentials.mockReset()
+    mocks.cloudflareCredentials.mockResolvedValue(null)
 
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => kv)
@@ -284,21 +313,14 @@ describe('artifact bridge models API', () => {
   })
 
   describe('models', () => {
-    it('lists only direct providers the viewer has a key for', async () => {
-      await startAs({}, ['openai', 'anthropic', 'vercel-gateway'])
+    it('lists the direct providers the viewer has a key for', async () => {
+      await startAs({}, ['openai', 'anthropic'])
 
       const { result } = await read()
 
       expect(providersOf(result.models)).toEqual(['openai', 'anthropic'])
-    })
-
-    it('never lists gateway models for a gateway-only viewer', async () => {
-      await startAs({}, ['vercel-gateway', 'openrouter'])
-
-      const { result } = await read()
-
-      expect(result.models).toEqual([])
-      expect(result.defaultModelId).toBeNull()
+      expect(mocks.gatewayCatalog).not.toHaveBeenCalled()
+      expect(mocks.cloudflareCredentials).not.toHaveBeenCalled()
     })
 
     it('answers an empty list and no default without any key', async () => {
@@ -376,6 +398,7 @@ describe('artifact bridge models API', () => {
         name: expect.any(String),
         providerId: 'openai',
         providerName: 'OpenAI',
+        gatewayId: null,
         inputPricePerMillion: 0.1,
         outputPricePerMillion: 0.5,
       })
@@ -389,6 +412,153 @@ describe('artifact bridge models API', () => {
 
       expect(text).not.toContain('encrypted')
       expect(text).not.toContain('vercel-gateway')
+    })
+  })
+
+  describe('gateway models (BES-740)', () => {
+    const HAIKU = {
+      id: 'anthropic/claude-haiku-5-5',
+      name: 'Claude Haiku 5.5',
+      pricing: { input: '0.0000001', output: '0.0000005' },
+      modalities: { input: ['text'], output: ['text'] },
+    }
+    const DEEPSEEK = {
+      id: 'deepseek/deepseek-flash',
+      name: 'DeepSeek Flash',
+      modalities: { input: ['text'], output: ['text'] },
+    }
+    const PAINTER = {
+      id: 'openai/painter',
+      name: 'Painter',
+      modalities: { input: ['text'], output: ['image'] },
+    }
+
+    function gatewayModels(result: { models: BridgeModelRow[] }) {
+      return result.models.filter((model) => {
+        return model.gatewayId !== null
+      })
+    }
+
+    it('lists them after the direct models, with the gateway prices',
+      async () => {
+        await startAs({}, ['openrouter', 'openai'])
+        mocks.gatewayCatalog.mockResolvedValue([HAIKU])
+
+        const { result } = await read()
+
+        expect(result.models[0].providerId).toBe('openai')
+        expect(result.models.at(-1)).toEqual({
+          id: HAIKU.id,
+          name: HAIKU.name,
+          providerId: 'openrouter',
+          providerName: 'OpenRouter',
+          gatewayId: 'openrouter',
+          inputPricePerMillion: expect.closeTo(0.1),
+          outputPricePerMillion: expect.closeTo(0.5),
+        })
+        expect(result.defaultModelId).toBe('gpt-6-luna')
+      })
+
+    it('never picks one as the default', async () => {
+      await startAs({}, ['vercel-gateway'])
+      mocks.gatewayCatalog.mockResolvedValue([HAIKU])
+
+      const { result } = await read()
+
+      expect(gatewayModels(result)).toHaveLength(1)
+      expect(result.defaultModelId).toBeNull()
+    })
+
+    it('leaves out image models and makers without a transfer consent',
+      async () => {
+        await startAs({}, ['openrouter'])
+        mocks.gatewayCatalog.mockResolvedValue([HAIKU, DEEPSEEK, PAINTER])
+
+        const { result } = await read()
+
+        expect(gatewayModels(result).map(model => model.id))
+          .toEqual([HAIKU.id])
+      })
+
+    it('adds a maker once its transfer consent exists', async () => {
+      await startAs(
+        { providerTransferConsents: GRANTED_TRANSFERS },
+        ['openrouter'],
+      )
+      mocks.gatewayCatalog.mockResolvedValue([DEEPSEEK])
+
+      const { result } = await read()
+
+      expect(gatewayModels(result).map(model => model.id))
+        .toEqual([DEEPSEEK.id])
+    })
+
+    it('reads the Cloudflare catalog with the credentials of the viewer',
+      async () => {
+        const credentials = { accountId: 'account', apiKey: 'key' }
+
+        await startAs({}, ['cloudflare-gateway'])
+        mocks.cloudflareCredentials.mockResolvedValue(credentials)
+        mocks.cloudflareCatalog.mockResolvedValue([HAIKU])
+
+        const { result } = await read()
+
+        expect(mocks.cloudflareCredentials)
+          .toHaveBeenCalledWith(String(ownerId))
+        expect(mocks.cloudflareCatalog.mock.calls[0]![0]).toBe(credentials)
+        expect(gatewayModels(result)[0]!.gatewayId).toBe('cloudflare')
+      })
+
+    it('names a gateway whose list cannot be read and keeps the others',
+      async () => {
+        await startAs({}, ['openrouter', 'vercel-gateway', 'openai'])
+        mocks.gatewayCatalog.mockImplementation(async (gatewayId: string) => {
+          if (gatewayId === 'vercel') {
+            throw new Error('secret upstream text')
+          }
+
+          return [HAIKU]
+        })
+
+        const { result } = await read()
+
+        expect(result.unavailableGateways).toEqual(['Vercel AI Gateway'])
+        expect(gatewayModels(result)).toHaveLength(1)
+        expect(JSON.stringify(result)).not.toContain('secret upstream')
+      })
+
+    it('offers no gateway for an artifact with Google data', async () => {
+      const schema = await import('~~/server/db/schema')
+      const { eq } = await import('drizzle-orm')
+
+      await startAs({}, ['openrouter', 'openai'])
+      mocks.gatewayCatalog.mockResolvedValue([HAIKU])
+      await testDb.db.update(schema.artifacts)
+        .set({ googleDerivedAt: new Date(1_700_000_000_000) })
+        .where(eq(schema.artifacts.id, internalId))
+
+      const { result } = await read()
+
+      expect(result.gatewaysAllowed).toBe(false)
+      expect(gatewayModels(result)).toEqual([])
+      expect(mocks.gatewayCatalog).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('consent for AI requests (BES-740)', () => {
+    it('says that the consent is given', async () => {
+      await startAs({}, ['openai'])
+
+      expect((await read()).result.consentGranted).toBe(true)
+    })
+
+    it('says that it is missing, and still lists the models', async () => {
+      await startAs({ artifactConsents: null }, ['openai'])
+
+      const { result } = await read()
+
+      expect(result.consentGranted).toBe(false)
+      expect(result.models.length).toBeGreaterThan(0)
     })
   })
 

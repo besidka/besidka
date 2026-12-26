@@ -4,8 +4,8 @@
 artifact (a grading quiz, a hint generator) ask a model. The sandbox has no
 network, so the runtime sends `besidka/complete` on its MessagePort; the
 parent shows a confirmation modal, and Besidka calls the model on the
-**viewer's own direct provider key**. Nothing runs without the viewer's
-click.
+**viewer's own key**: a direct provider key, or a gateway key when the viewer
+picks a gateway model. Nothing runs without the viewer's click.
 
 ## Who gets `complete()`
 
@@ -17,11 +17,34 @@ passes no `complete` handler: the protocol answers `-32601` and the runtime
 says "AI completions are not available here", so artifact code can hide its
 AI buttons.
 
-The registry gives the flag `spend: 'foreground'`, and `internalFeature`
-turns every spending flag into `optIn: 'required'`. A grant alone is not
-enough: the viewer also needs the Labs toggle on (`feature_opt_ins`). The
-ticket expected `optIn: 'none'` but said to follow the registry if it
-differs; it does.
+The flag is released (BES-740) with `spend: 'foreground'`, and every spending
+flag gets `optIn: 'required'`: the viewer needs the Labs toggle on
+(`feature_opt_ins`).
+
+The first request also asks for the consent for AI requests from artifacts
+(`docs/artifacts.md`, "Consents for saved progress and AI requests"): an
+unticked box in the same modal. Allow stays disabled until it is ticked, and
+the consent is saved before the request is sent.
+
+## Gateways (BES-740)
+
+- `GET .../bridge` lists the direct models first, then the text models of every
+  gateway the viewer has a key for (`server/utils/artifacts/bridge-gateways.ts`,
+  from the same cached catalogs as the model picker). The modal groups them and
+  marks a gateway group with "(gateway)".
+- A gateway model is never the default, also when the viewer has no direct key:
+  then the modal starts on "Choose a model". A direct key never goes through a
+  gateway.
+- `POST .../complete` takes an optional `gatewayId`. Without it, a gateway model
+  id is refused like any unknown model.
+- An artifact made from Google content never goes to a gateway
+  (`gatewaysAllowed: false`, 403 on the route), like a chat with Google data.
+- A gateway vendor or a router model needs its transfer consent, as in a chat.
+  Models without it are left out of the list.
+- The cost is what the gateway reports as billed (OpenRouter, Vercel), else the
+  tokens at the catalog price, else `null`, never 0.
+- A gateway whose list cannot be read is named in `unavailableGateways`, so the
+  modal can say so.
 
 ## Flow
 
@@ -48,8 +71,9 @@ differs; it does.
    posts `POST /api/v1/artifacts/<id>/complete` and resolves `{ text }`.
    Errors stay inline in the modal (`Try again` or Cancel, which rejects with
    the mapped code).
-5. Cancel has focus on open. Allow counts only after it has been enabled
-   for 700 ms, and a pointer click only when the press also started on
+5. Cancel has focus on open. Allow counts only 700 ms after the request is
+   ready to send (a missing consent tick does not restart that time), and a
+   pointer click only when the press also started on
    Allow after the modal opened, so a click or tap aimed at the artifact
    (which can open the modal at any moment) cannot land on Allow. A native
    `close` (a second Esc) while a request runs reopens the modal, so a
@@ -68,12 +92,15 @@ differs; it does.
 `complete.post.ts` order: `requireFeature('artifacts.llm-bridge')` →
 session → params and body (zod) → `resolveArtifactViewerAccess` (the owner
 only since BES-506: shared artifacts are view only, the route never reads a
-share token, and anyone else gets 404) → `readLegalConsent` + `assertLegalConsent` →
-model must be a direct provider (`getModel`; gateways and unknown ids fail)
+share token, and anyone else gets 404) → `readLegalConsent` + `assertLegalConsent`
++ `assertArtifactConsent('ai')` →
+the model must be a direct model (`getModel`) or, with `gatewayId`, a text model
+of that gateway's catalog
 → `assertProviderTransferConsent` (DeepSeek, Moonshot AI, Qwen) → saved key
 for that provider (`readAvailableKeys`, `findArtifactBridgeModel`) else 400
-`bridge_no_key` → caps → `instantiateDirectModel` (reasoning minimal:
-OpenAI `low`, others `off`) → `generateText` with no tools, no memory, no
+`bridge_no_key` → caps → `instantiateDirectModel` for a direct key or
+`instantiateMemoryModel` for a gateway (reasoning minimal: OpenAI `low`,
+others `off`) → `generateText` with no tools, no memory, no
 history, no web search, `AbortSignal.timeout(30s)`.
 
 | Cap | Value | KV key (prefix `artifact-bridge`) |
@@ -124,7 +151,7 @@ behavior is unchanged (its specs pass untouched).
 | --- | --- | --- |
 | Cancel, Esc, frame closed | `-32011` | The viewer declined this AI completion. |
 | 429 (caps) or a second open request | `-32012` | Too many AI completions. Try again later. |
-| 403 legal or transfer consent | `-32010` | The viewer has not allowed AI completions for this artifact. |
+| 403 legal, artifact or transfer consent | `-32010` | The viewer has not allowed AI completions for this artifact. |
 | other 4xx (no key, not owner) | `-32013` | AI completions are not allowed for this artifact. |
 | 5xx | `-32603` | The AI completion failed. |
 
@@ -137,5 +164,5 @@ use the codes above.
 Public links never get the bridge (BES-506, owner decision of 2026-11-29: a
 shared artifact is for showing, not for working in; see
 `docs/artifacts/shares.md`). Until then `bridgeAllowed` per link allowed it.
-Streaming, tools, images, gateways, a host-paid model and MCP access are out
+Streaming, tools, images, a host-paid model and MCP access are out
 of scope (MCP never spends keys).

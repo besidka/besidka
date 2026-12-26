@@ -11,6 +11,7 @@ import {
   ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS,
   ARTIFACT_BRIDGE_NO_KEY_CODE,
 } from '#shared/utils/artifacts'
+import type { GatewayId } from '#shared/types/gateways.d'
 import { parseError } from 'evlog'
 import type { ArtifactPanelSource } from '~/composables/artifacts'
 
@@ -19,6 +20,11 @@ export interface ArtifactBridgeModeInput {
   featureActive: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
+}
+
+export interface ArtifactBridgeModelChoice {
+  modelId: string
+  gatewayId: GatewayId | null
 }
 
 export interface ArtifactBridgeError {
@@ -103,7 +109,11 @@ export function toBridgeRpcError(exception: unknown): RpcError {
 
   if (
     status === 403
-    && (reason === 'legal-consent' || reason === 'transfer-consent')
+    && (
+      reason === 'legal-consent'
+      || reason === 'transfer-consent'
+      || reason === 'artifact-consent'
+    )
   ) {
     return new RpcError(ERROR_CODES.consentRequired, 'Consent required')
   }
@@ -121,7 +131,7 @@ function toBridgeError(exception: unknown): ArtifactBridgeError {
 
   return {
     message: reason === ARTIFACT_BRIDGE_NO_KEY_CODE
-      ? 'This needs a direct provider key'
+      ? 'This needs your own API key'
       : parsed.message || 'The AI request failed',
     why: parsed.why,
     link: parsed.link,
@@ -138,12 +148,15 @@ function declined(): RpcError {
  * text, unless the viewer ticked "Don't ask again" for this artifact in
  * this panel session (owner chats only; forgotten when the frame closes).
  * One request is held at a time: a second call while the modal is open is
- * refused as rate-limited, and closing the frame declines the open one.
+ * refused as rate-limited, and closing the frame declines the open one. The
+ * first request also asks for the consent for AI requests from artifacts
+ * (BES-740), which is saved before anything is sent.
  */
 export function useArtifactBridge(options: ArtifactBridgeOptions) {
+  const { giveArtifactConsent } = useLegalConsent()
   const pending = shallowRef<PendingArtifactCompletion | null>(null)
   let handle: PendingHandle | null = null
-  let rememberedModelId: string | null = null
+  let rememberedChoice: ArtifactBridgeModelChoice | null = null
   let isBusy = false
   let generation = 0
 
@@ -156,7 +169,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
   async function requestCompletion(
     artifactId: string,
     params: CompleteParams,
-    modelId: string,
+    choice: ArtifactBridgeModelChoice,
   ): Promise<ArtifactBridgeCompletion> {
     return await $fetch(
       `/api/v1/artifacts/${encodeURIComponent(artifactId)}/complete`,
@@ -165,7 +178,8 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
         body: {
           prompt: params.prompt,
           ...(params.system ? { system: params.system } : {}),
-          modelId,
+          modelId: choice.modelId,
+          ...(choice.gatewayId ? { gatewayId: choice.gatewayId } : {}),
           maxOutputTokens: params.maxOutputTokens
             ?? ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS,
         },
@@ -206,7 +220,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
       throw new RpcError(ERROR_CODES.rateLimited, 'Another request is open')
     }
 
-    if (rememberedModelId) {
+    if (rememberedChoice) {
       const callGeneration = generation
 
       isBusy = true
@@ -215,13 +229,13 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
         const result = await requestCompletion(
           artifactId,
           params,
-          rememberedModelId,
+          rememberedChoice,
         )
 
         return { text: result.text }
       } catch (exception) {
         if (callGeneration === generation) {
-          rememberedModelId = null
+          rememberedChoice = null
         }
 
         throw toBridgeRpcError(exception)
@@ -255,7 +269,11 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
     })
   }
 
-  async function allow(modelId: string, remember: boolean) {
+  async function allow(
+    choice: ArtifactBridgeModelChoice,
+    remember: boolean,
+    givesConsent: boolean = false,
+  ) {
     const current = pending.value
     const currentHandle = handle
 
@@ -265,6 +283,24 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
 
     patchPending({ isRunning: true, error: null })
 
+    if (givesConsent) {
+      const isSaved = await giveArtifactConsent('ai')
+
+      if (handle !== currentHandle) {
+        return
+      }
+
+      if (!isSaved) {
+        patchPending({ isRunning: false })
+
+        return
+      }
+
+      patchPending({
+        info: current.info && { ...current.info, consentGranted: true },
+      })
+    }
+
     try {
       const result = await requestCompletion(
         current.artifactId,
@@ -273,7 +309,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
           system: current.system,
           maxOutputTokens: current.maxOutputTokens,
         },
-        modelId,
+        choice,
       )
 
       if (handle !== currentHandle) {
@@ -281,7 +317,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
       }
 
       if (remember && current.allowRemember) {
-        rememberedModelId = modelId
+        rememberedChoice = choice
       }
 
       currentHandle.resolve({ text: result.text })
@@ -318,7 +354,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
     generation += 1
     handle?.reject(declined())
     settle()
-    rememberedModelId = null
+    rememberedChoice = null
   }
 
   return { pending, complete, allow, cancel, dispose }

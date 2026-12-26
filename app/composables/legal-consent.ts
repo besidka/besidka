@@ -3,6 +3,8 @@ import type {
   ProviderTransferConsentState,
   TransferConsentProviderId,
 } from '#shared/types/legal-consent.d'
+import type { ArtifactConsentPurpose } from '#shared/utils/artifact-consent'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import type { TransferConsentPurpose } from '#shared/utils/legal-consent'
 import {
   LEGAL_CONSENT_ERROR_CODE,
@@ -218,6 +220,17 @@ export function useLegalConsent() {
     return findTransfer(providerId)?.isVoiceGranted === true
   }
 
+  /**
+   * Whether the person consented to one use of artifacts (BES-740). It stays
+   * false while the state is not loaded, so nothing is saved or sent before
+   * the answer is known.
+   */
+  function isArtifactConsentGranted(purpose: ArtifactConsentPurpose): boolean {
+    return state.value?.artifacts?.some((consent) => {
+      return consent.purpose === purpose && consent.isGranted
+    }) === true
+  }
+
   function showConsentModal() {
     consentResolver?.(false)
     consentResolver = null
@@ -424,6 +437,32 @@ export function useLegalConsent() {
     })
   }
 
+  async function giveArtifactConsent(
+    purpose: ArtifactConsentPurpose,
+  ): Promise<boolean> {
+    return await runSave(() => {
+      return $fetch('/api/v1/profiles/consent/artifacts', {
+        method: 'POST',
+        body: {
+          purpose,
+          version: ARTIFACT_CONSENT_VERSION,
+          artifactConsent: true,
+        },
+      })
+    })
+  }
+
+  async function withdrawArtifactConsent(
+    purpose: ArtifactConsentPurpose,
+  ): Promise<boolean> {
+    return await runSave(() => {
+      return $fetch('/api/v1/profiles/consent/artifacts/withdraw', {
+        method: 'POST',
+        body: { purpose },
+      })
+    })
+  }
+
   return {
     state,
     isCurrent,
@@ -447,5 +486,8 @@ export function useLegalConsent() {
     withdrawConsent,
     giveTransferConsent,
     withdrawTransferConsent,
+    isArtifactConsentGranted,
+    giveArtifactConsent,
+    withdrawArtifactConsent,
   }
 }

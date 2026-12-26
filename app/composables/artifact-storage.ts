@@ -2,13 +2,14 @@ import { ERROR_CODES, RpcError } from '@besidka/artifacts-protocol'
 import type {
   HostStorageHandlers,
   JsonValue,
-  StorageMode,
 } from '@besidka/artifacts-protocol'
 import type {
   ArtifactStorageSnapshot,
   ArtifactStorageTotals,
 } from '#shared/utils/artifacts'
 import {
+  ARTIFACT_STORAGE_MAX_BYTES,
+  ARTIFACT_STORAGE_MAX_KEYS,
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
   getUtf8ByteLength,
   isArtifactStorageKey,
@@ -19,21 +20,36 @@ export interface ArtifactStorageState extends ArtifactStorageTotals {
   persistent: boolean
 }
 
+/**
+ * - `memory`: the host offers no storage and the runtime keeps values itself.
+ * - `draft`: the host keeps the values in the page and sends them nowhere.
+ * - `persistent`: the values are saved on the server.
+ */
+export type ArtifactStorageMode = 'memory' | 'draft' | 'persistent'
+
 export interface ArtifactStorageModeInput {
   loggedIn: boolean
   featureActive: boolean
+  consented: boolean
   source: ArtifactPanelSource
   artifactId: string | null | undefined
 }
 
 export interface ArtifactStorageSessionInput {
-  artifactId: string
+  /** Without an id the session is a draft until `persist()` names one. */
+  artifactId: string | null
   onChange?: (state: ArtifactStorageState) => void
+  /**
+   * The server already had saved progress for a draft, so the draft was
+   * dropped and this session writes nothing. Start a new one.
+   */
+  onSuperseded?: () => void
 }
 
 export interface ArtifactStorageSession {
   handlers: HostStorageHandlers
   ready: () => Promise<void>
+  persist: (artifactId: string) => Promise<void>
 }
 
 type StorageRequest = <Result>(
@@ -47,20 +63,48 @@ type StorageRequest = <Result>(
 const writeChains = new Map<string, Promise<unknown>>()
 
 /**
- * Persistent storage is offered only to a signed-in viewer with their own
- * `artifacts.storage` flag, for a saved artifact opened from their own chat.
- * Everyone else, shared chats and public link viewers included, gets
- * `memory`, so the runtime keeps values in the frame and no storage request
- * reaches the server (BES-506).
+ * Whether the viewer could keep saved progress for this artifact, once they
+ * consent: signed in, with their own `artifacts.storage` flag, for a saved
+ * artifact opened from their own chat. Shared chats and public link viewers
+ * never can (BES-506).
+ */
+export function canArtifactStoreProgress(
+  input: Omit<ArtifactStorageModeInput, 'consented'>,
+): boolean {
+  return input.loggedIn
+    && input.featureActive
+    && !!input.artifactId
+    && input.source === 'owner'
+}
+
+/**
+ * Persistent storage needs everything in `canArtifactStoreProgress()` and
+ * the viewer's consent for saved progress (BES-740). A viewer who could give
+ * that consent, now or once the artifact is saved, gets a `draft`: nothing
+ * reaches the server, and the values are still there when they choose to
+ * save. Everyone else gets `memory`.
  */
 export function resolveArtifactStorageMode(
   input: ArtifactStorageModeInput,
-): StorageMode {
-  if (!input.loggedIn || !input.featureActive || !input.artifactId) {
-    return 'memory'
+): ArtifactStorageMode {
+  if (input.consented && canArtifactStoreProgress(input)) {
+    return 'persistent'
   }
 
-  return input.source === 'owner' ? 'persistent' : 'memory'
+  return input.loggedIn && input.featureActive && input.source === 'owner'
+    ? 'draft'
+    : 'memory'
+}
+
+const STORAGE_CALL_PATTERN
+  = /\bbesidka\b[\s\S]{0,40}?\bstorage\b|\bstorage\b[^;]{0,60}?\bbesidka\b/
+
+/**
+ * Whether the source of an artifact calls `window.besidka.storage`, so the
+ * offer to save progress is shown only where it changes something.
+ */
+export function usesArtifactStorage(source: string): boolean {
+  return STORAGE_CALL_PATTERN.test(source)
 }
 
 function readStatus(exception: unknown): number {
@@ -98,7 +142,12 @@ export function toStorageRpcError(exception: unknown): RpcError {
     return new RpcError(ERROR_CODES.rateLimited, 'Too many saves')
   }
 
-  if (status === 403 && readErrorReason(exception) === 'legal-consent') {
+  const reason = readErrorReason(exception)
+
+  if (
+    status === 403
+    && (reason === 'legal-consent' || reason === 'artifact-consent')
+  ) {
     return new RpcError(ERROR_CODES.consentRequired, 'Consent required')
   }
 
@@ -165,55 +214,125 @@ function createRequest(): StorageRequest {
 }
 
 /**
- * Answers `besidka/storage/*` for one frame session of a saved artifact.
- * The first request loads the viewer's snapshot once (after any write still
- * in flight from an earlier frame of the same artifact), so `get` and
- * `list` never hit the network again. Writes go to the server one at a time
- * per artifact, so a slow response can never overwrite a newer value, and
- * update the snapshot only after the server accepted them.
+ * Answers `besidka/storage/*` for one frame session of an artifact.
+ *
+ * With an artifact id the first request loads the viewer's snapshot once
+ * (after any write still in flight from an earlier frame of the same
+ * artifact), so `get` and `list` never hit the network again. Writes go to
+ * the server one at a time per artifact, so a slow response can never
+ * overwrite a newer value, and update the snapshot only after the server
+ * accepted them.
+ *
+ * Without an id the session is a draft: values stay in the page, within the
+ * limits of the server, and no request is sent. `persist()` sends them and
+ * makes the same session persistent, so the artifact keeps running. A draft
+ * never replaces progress that the server already has: then the session
+ * stops and calls `onSuperseded`. When sending fails, the next request of the
+ * artifact tries again.
  */
 export function createArtifactStorageSession(
   input: ArtifactStorageSessionInput,
 ): ArtifactStorageSession {
   const request = createRequest()
   const values = new Map<string, JsonValue>()
+  const sentDraft = new Map<string, string>()
   const totals: ArtifactStorageTotals = { keys: 0, bytes: 0 }
+  let artifactId = input.artifactId
+  let isDraft = !input.artifactId
+  let isSuperseded = false
   let snapshot: Promise<void> | null = null
 
   function emitChange() {
     input.onChange?.({ persistent: true, ...totals })
   }
 
-  function load(): Promise<void> {
-    if (snapshot) {
-      return snapshot
+  function setTotals(result: ArtifactStorageTotals) {
+    totals.keys = result.keys
+    totals.bytes = result.bytes
+  }
+
+  function isFromDraft(items: ArtifactStorageSnapshot['items']): boolean {
+    return items.every((item) => {
+      return sentDraft.get(item.key) === JSON.stringify(item.value)
+    })
+  }
+
+  async function sendDraft(id: string): Promise<void> {
+    for (const [key, value] of values) {
+      sentDraft.set(key, JSON.stringify(value))
+      setTotals(await request<ArtifactStorageTotals>(
+        storagePath(id, key),
+        { method: 'PUT', body: { value } },
+      ))
+    }
+  }
+
+  async function synchronize(id: string): Promise<void> {
+    const result = await request<ArtifactStorageSnapshot>(storagePath(id))
+
+    if (isDraft && !isFromDraft(result.items)) {
+      isSuperseded = true
+      input.onSuperseded?.()
+
+      return
     }
 
-    snapshot = (async () => {
-      await waitForArtifactStorageWrites(input.artifactId)
+    setTotals(result)
 
-      try {
-        const result = await request<ArtifactStorageSnapshot>(
-          storagePath(input.artifactId),
-        )
-
-        values.clear()
-
-        for (const item of result.items) {
-          values.set(item.key, (item.value ?? null) as JsonValue)
-        }
-
-        totals.keys = result.keys
-        totals.bytes = result.bytes
-        emitChange()
-      } catch (exception) {
-        snapshot = null
-
-        throw toStorageRpcError(exception)
+    if (isDraft) {
+      await sendDraft(id)
+      isDraft = false
+    } else {
+      for (const item of result.items) {
+        values.set(item.key, (item.value ?? null) as JsonValue)
       }
-    })()
+    }
 
-    return snapshot
+    emitChange()
+  }
+
+  async function load(): Promise<void> {
+    const id = artifactId
+
+    if (id) {
+      snapshot ??= enqueueWrite(id, async () => {
+        try {
+          await synchronize(id)
+        } catch (exception) {
+          snapshot = null
+
+          throw toStorageRpcError(exception)
+        }
+      })
+
+      await snapshot
+    }
+
+    if (isSuperseded) {
+      throw new RpcError(ERROR_CODES.internalError, 'Session replaced')
+    }
+  }
+
+  function setDraftValue(key: string, value: JsonValue) {
+    const others = [...values].filter(([other]) => other !== key)
+    const bytes = [...others.map(([, other]) => other), value]
+      .reduce<number>((sum, item) => {
+        return sum + getUtf8ByteLength(JSON.stringify(item))
+      }, 0)
+
+    if (
+      others.length >= ARTIFACT_STORAGE_MAX_KEYS
+      || bytes > ARTIFACT_STORAGE_MAX_BYTES
+    ) {
+      throw new RpcError(ERROR_CODES.invalidParams, 'Value rejected')
+    }
+
+    values.set(key, value)
+  }
+
+  async function persist(id: string): Promise<void> {
+    artifactId = id
+    await load()
   }
 
   const handlers: HostStorageHandlers = {
@@ -229,18 +348,24 @@ export function createArtifactStorageSession(
       assertWritableValue(value)
       await load()
 
+      const id = artifactId
       const sent = cloneValue(value)
 
-      await enqueueWrite(input.artifactId, async () => {
+      if (!id) {
+        setDraftValue(key, sent)
+
+        return {}
+      }
+
+      await enqueueWrite(id, async () => {
         try {
           const result = await request<ArtifactStorageTotals>(
-            storagePath(input.artifactId, key),
+            storagePath(id, key),
             { method: 'PUT', body: { value: sent } },
           )
 
           values.set(key, sent)
-          totals.keys = result.keys
-          totals.bytes = result.bytes
+          setTotals(result)
           emitChange()
         } catch (exception) {
           throw toStorageRpcError(exception)
@@ -253,16 +378,23 @@ export function createArtifactStorageSession(
       assertKey(key)
       await load()
 
-      await enqueueWrite(input.artifactId, async () => {
+      const id = artifactId
+
+      if (!id) {
+        values.delete(key)
+
+        return {}
+      }
+
+      await enqueueWrite(id, async () => {
         try {
           const result = await request<ArtifactStorageTotals>(
-            storagePath(input.artifactId, key),
+            storagePath(id, key),
             { method: 'DELETE' },
           )
 
           values.delete(key)
-          totals.keys = result.keys
-          totals.bytes = result.bytes
+          setTotals(result)
           emitChange()
         } catch (exception) {
           throw toStorageRpcError(exception)
@@ -282,7 +414,7 @@ export function createArtifactStorageSession(
     },
   }
 
-  return { handlers, ready: load }
+  return { handlers, ready: load, persist }
 }
 
 /**

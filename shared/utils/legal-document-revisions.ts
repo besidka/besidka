@@ -11,10 +11,21 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a2441fa095f55f2d8e91d6676c0d29274b0aa94db937735782253218a514cdea',
+    hash: '6dfa34beeba9644b18faec8ec139d48a8d95451eb8e418c2ea006955cc078399',
     classification: 'material',
-    noticeId: '2026-12-google-edits-skill-scripts',
-    note: 'Deep research asks again for questions in the wrong language '
+    noticeId: '2026-12-artifact-progress-ai',
+    note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
+      + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
+      + 'requests from artifacts each have a separate explicit first-use '
+      + 'consent, recorded with its version and withdrawn on its own in '
+      + 'Privacy & consent; withdrawing the one for saved progress deletes '
+      + 'it all. AI requests are off until the user turns them on in Labs, '
+      + 'and can now also go through an AI gateway the user picks, never for '
+      + 'an artifact made from Google content; the three gateways are named '
+      + 'as recipients. MATERIAL (new recipients, a new '
+      + 'consent), announced by 2026-12-artifact-progress-ai, banner '
+      + 'and change history. No email and no consent version bump. '
+      + 'Deep research asks again for questions in the wrong language '
       + '(BES-742, 2026-12-26): one or two small requests before the start '
       + 'card, or two to four inside a chat, instead of the numbers below. '
       + 'Judged MINOR (same recipient, purpose and data), no new notice or '
@@ -343,10 +354,15 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: '6acb178dab3717669a9da3ceb23ea4fa2f68c9766816009b5603d30ece1d2a35',
+    hash: '84f96332bc7ae84abb2066b9fed1ccea6a24b6aad9b7557ee1d944020905d319',
     classification: 'material',
-    noticeId: '2026-12-voice-chats',
-    note: 'Deep research asks again for questions in the wrong language '
+    noticeId: '2026-12-artifact-progress-ai',
+    note: 'AI requests of artifacts for every account (BES-740, '
+      + '2026-12-26): the bullet on key costs includes the AI requests '
+      + 'of artifacts that the user allows (it no longer names artifacts of '
+      + 'other people, which cannot make requests since BES-506). MATERIAL, '
+      + 'announced by 2026-12-artifact-progress-ai. '
+      + 'Deep research asks again for questions in the wrong language '
       + '(BES-742, 2026-12-26): one or two small requests before the start '
       + 'card, or two to four inside a chat, instead of the numbers below; '
       + 'judged minor, no new notice. '

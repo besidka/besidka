@@ -1,3 +1,4 @@
+import type { ArtifactConsentPurpose } from '#shared/utils/artifact-consent'
 import type {
   TransferConsentProviderKey,
   TransferConsentRouteKind,
@@ -16,6 +17,23 @@ export type ProviderTransferConsents = Partial<
     ProviderTransferConsent
   >
 >
+
+export interface ArtifactConsent {
+  version: string
+  consentedAt: number
+  withdrawnAt: number | null
+}
+
+export type ArtifactConsents = Partial<
+  Record<ArtifactConsentPurpose, ArtifactConsent>
+>
+
+export interface ArtifactConsentState {
+  purpose: ArtifactConsentPurpose
+  consentedAt: string | null
+  withdrawnAt: string | null
+  isGranted: boolean
+}
 
 export type LegalConsentStatus
   = 'current'
@@ -46,4 +64,5 @@ export interface LegalConsentState {
   sensitiveContentConsentVersion: string | null
   sensitiveContentConsentWithdrawnAt: string | null
   transfers: ProviderTransferConsentState[]
+  artifacts: ArtifactConsentState[]
 }

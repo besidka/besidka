@@ -162,10 +162,9 @@ public route on its own. Released today: `connectors`, `connectors.oauth`,
 `files.office`, `code-execution`, `code-execution.files`, `feedback`
 (2026-12-14) and `research.custom` (and `.max`), `research.export` and
 `research.mcp`, `voice-chat`, `google.docs-edit` and `skills.scripts`
-(2026-12-25). Not released:
-`artifacts.share`, `artifacts.storage` and `artifacts.llm-bridge`
-(see `docs/artifacts.md`). `tests/unit/utils/features/registry.spec.ts`
-lists them and fails when the list and the registry differ. The other flags
+(2026-12-25), `artifacts.storage` and `artifacts.llm-bridge` (2026-12-26).
+Not released: `artifacts.share` (see `docs/artifacts.md`).
+`tests/unit/utils/features/registry.spec.ts` lists them and fails when the list and the registry differ. The other flags
 below are still seeded as internal and off.
 
 Seed flags at stage `internal`, `default: false`, `allowRoles: ['admin']`:

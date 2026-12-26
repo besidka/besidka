@@ -12,7 +12,7 @@ const {
   serializeArtifactStorageValue,
 } = await import('~~/server/utils/artifacts/viewer-storage')
 
-const SCOPE = { artifactInternalId: 7, viewerUserId: 3 }
+const SCOPE = { viewerUserId: 3 }
 
 describe('enforceArtifactStorageWriteLimit', () => {
   let headers: Headers
@@ -35,13 +35,13 @@ describe('enforceArtifactStorageWriteLimit', () => {
     )
   }
 
-  it('asks the binding under the viewer and artifact key', async () => {
+  it('asks the binding under the key of the viewer', async () => {
     const limit = vi.fn(async () => ({ success: true }))
 
     mocks.env.ARTIFACT_STORAGE_RATE_LIMITER = { limit }
 
     await expect(enforce()).resolves.toBeUndefined()
-    expect(limit).toHaveBeenCalledWith({ key: '3:7' })
+    expect(limit).toHaveBeenCalledWith({ key: '3' })
     expect(logger.set).not.toHaveBeenCalled()
   })
 

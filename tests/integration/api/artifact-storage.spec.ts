@@ -8,6 +8,7 @@ import {
   ARTIFACT_STORAGE_MAX_VALUE_BYTES,
   ARTIFACT_STORAGE_WRITE_LIMIT,
 } from '#shared/utils/artifacts'
+import { ARTIFACT_CONSENT_VERSION } from '#shared/utils/artifact-consent'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -54,6 +55,9 @@ const { createArtifact, decodeArtifactId } = await import(
 )
 const { createArtifactShare } = await import(
   '~~/server/utils/artifacts/shares'
+)
+const { withdrawArtifactConsent } = await import(
+  '~~/server/utils/legal/consent'
 )
 const { serializeArtifactStorageValue } = await import(
   '~~/server/utils/artifacts/viewer-storage'
@@ -725,10 +729,9 @@ describe('artifact viewer storage API', () => {
   describe('write rate limit', () => {
     function exhaustLimit(
       viewerUserId: number = ownerId,
-      artifact: number = internalId,
       count: number = ARTIFACT_STORAGE_WRITE_LIMIT.max,
     ) {
-      limiter.counts.set(`${viewerUserId}:${artifact}`, count)
+      limiter.counts.set(String(viewerUserId), count)
     }
 
     it('answers 429 with Retry-After on the 121st save in a minute',
@@ -751,7 +754,7 @@ describe('artifact viewer storage API', () => {
       })
 
     it('allows the 120th save and refuses the next', async () => {
-      exhaustLimit(ownerId, internalId, ARTIFACT_STORAGE_WRITE_LIMIT.max - 1)
+      exhaustLimit(ownerId, ARTIFACT_STORAGE_WRITE_LIMIT.max - 1)
 
       await put('score', 1)
 
@@ -763,7 +766,7 @@ describe('artifact viewer storage API', () => {
         await put('first', 1)
         await put('second', 2)
 
-        expect(limiter.counts.get(`${ownerId}:${internalId}`)).toBe(2)
+        expect(limiter.counts.get(String(ownerId))).toBe(2)
         expect(kv.put).not.toHaveBeenCalled()
         expect(kv.entries.size).toBe(0)
       })
@@ -783,9 +786,30 @@ describe('artifact viewer storage API', () => {
       expect(limiter.limit).not.toHaveBeenCalled()
     })
 
-    it('limits each viewer and artifact on their own', async () => {
-      exhaustLimit(strangerId, internalId)
-      exhaustLimit(ownerId, internalId + 1000)
+    it('limits all artifacts of one viewer together', async () => {
+      const second = await createArtifact({
+        db: testDb.db,
+        storage: blobStore,
+        userId: ownerId,
+        kind: 'html',
+        title: 'Second quiz',
+        content: '<p>Question 2</p>',
+        createdVia: 'chat',
+        createdBy: 'model',
+      })
+
+      exhaustLimit(ownerId, ARTIFACT_STORAGE_WRITE_LIMIT.max - 1)
+      await put('score', 1)
+
+      await expect(call('put', {
+        id: second.artifactId,
+        key: 'score',
+        body: { value: 1 },
+      })).rejects.toMatchObject({ status: 429 })
+    })
+
+    it('limits each viewer on their own', async () => {
+      exhaustLimit(strangerId)
 
       await expect(put('score', 1)).resolves.toBeDefined()
     })
@@ -850,7 +874,7 @@ describe('artifact viewer storage API', () => {
 
       await put('score', 1)
 
-      expect(limiter.counts.get(`${ownerId}:${internalId}`)).toBe(1)
+      expect(limiter.counts.get(String(ownerId))).toBe(1)
       expect(limiter.limit.mock.invocationCallOrder[0])
         .toBeLessThan(readBody.mock.invocationCallOrder[0]!)
     })
@@ -860,7 +884,7 @@ describe('artifact viewer storage API', () => {
         const readBody = vi.fn()
 
         limiter.counts.set(
-          `${ownerId}:${internalId}`,
+          String(ownerId),
           ARTIFACT_STORAGE_WRITE_LIMIT.max,
         )
         vi.stubGlobal('readValidatedBody', readBody)
@@ -1029,6 +1053,110 @@ describe('artifact viewer storage API', () => {
       await expect(put('bad key', 1))
         .rejects.toMatchObject({ status: 400 })
     })
+  })
+
+  describe('consent for saved progress (BES-740)', () => {
+    const NO_CONSENT = {
+      status: 403,
+      data: { reason: 'artifact-consent', purpose: 'storage' },
+    }
+
+    async function setConsents(value: unknown) {
+      await testDb.db.update(schema.userSettings)
+        .set({ artifactConsents: value as never })
+        .where(eq(schema.userSettings.userId, ownerId))
+    }
+
+    it.each([
+      ['no consent', null],
+      ['only the consent for AI requests', {
+        ai: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: 1000,
+          withdrawnAt: null,
+        },
+      }],
+      ['a withdrawn consent', {
+        storage: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: 1000,
+          withdrawnAt: 2000,
+        },
+      }],
+      ['the consent for an older text', {
+        storage: {
+          version: '2026-01-a',
+          consentedAt: 1000,
+          withdrawnAt: null,
+        },
+      }],
+    ])('refuses to read and save with %s', async (_label, consents) => {
+      await setConsents(consents)
+
+      await expect(call('list')).rejects.toMatchObject(NO_CONSENT)
+      await expect(put('score', 1)).rejects.toMatchObject(NO_CONSENT)
+      await expect(readRows(ownerId)).resolves.toHaveLength(0)
+    })
+
+    it('saves again after a new consent', async () => {
+      await setConsents({
+        storage: {
+          version: ARTIFACT_CONSENT_VERSION,
+          consentedAt: 3000,
+          withdrawnAt: 2000,
+        },
+      })
+
+      await expect(put('score', 1)).resolves.toBeDefined()
+    })
+
+    it('still lets the owner delete without the consent', async () => {
+      await seedRows(ownerId, 2)
+      await setConsents(null)
+
+      await call('remove', { key: 'seed-0' })
+      await call('reset')
+
+      await expect(readRows(ownerId)).resolves.toHaveLength(0)
+    })
+
+    it('stores nothing when the consent is withdrawn during a save',
+      async () => {
+        vi.stubGlobal('readValidatedBody', async (
+          event: { body: unknown },
+          validate: (value: unknown) => unknown,
+        ) => {
+          await withdrawArtifactConsent(ownerId, 'storage', testDb.db)
+
+          return validate(event.body)
+        })
+
+        await expect(put('score', 1)).rejects.toMatchObject(NO_CONSENT)
+        await expect(readRows(ownerId)).resolves.toHaveLength(0)
+      })
+
+    it('withdrawing deletes the saved progress of this viewer only',
+      async () => {
+        await seedRows(ownerId, 2)
+        await seedRows(ownerId, 1, 10, internalId + 1000)
+        await seedRows(strangerId, 1)
+
+        await withdrawArtifactConsent(ownerId, 'storage', testDb.db)
+
+        const rows = await testDb.db.select().from(schema.artifactStorage)
+
+        expect(rows.map(row => row.viewerUserId)).toEqual([strangerId])
+      })
+
+    it('withdrawing the consent for AI requests keeps the progress',
+      async () => {
+        await seedRows(ownerId, 2)
+
+        await withdrawArtifactConsent(ownerId, 'ai', testDb.db)
+
+        await expect(readRows(ownerId)).resolves.toHaveLength(2)
+        await expect(put('score', 1)).resolves.toBeDefined()
+      })
   })
 
   describe('isolation between viewers', () => {

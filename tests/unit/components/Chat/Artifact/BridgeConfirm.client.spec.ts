@@ -21,6 +21,7 @@ const LUNA = {
   name: 'GPT-6 Luna',
   providerId: 'openai',
   providerName: 'OpenAI',
+  gatewayId: null,
   inputPricePerMillion: 0.1,
   outputPricePerMillion: 0.5,
 }
@@ -30,6 +31,7 @@ const HAIKU = {
   name: 'Claude Haiku 5.5',
   providerId: 'anthropic',
   providerName: 'Anthropic',
+  gatewayId: null,
   inputPricePerMillion: 0.1,
   outputPricePerMillion: 0.5,
 }
@@ -39,6 +41,7 @@ const PRICEY = {
   name: 'Pricey',
   providerId: 'google',
   providerName: 'Google AI Studio',
+  gatewayId: null,
   inputPricePerMillion: 1000,
   outputPricePerMillion: 1000,
 }
@@ -48,8 +51,19 @@ const UNPRICED = {
   name: 'Unpriced',
   providerId: 'xai',
   providerName: 'xAI',
+  gatewayId: null,
   inputPricePerMillion: null,
   outputPricePerMillion: null,
+}
+
+const ROUTED = {
+  id: 'anthropic/claude-haiku-5-5',
+  name: 'Claude Haiku 5.5',
+  providerId: 'openrouter',
+  providerName: 'OpenRouter',
+  gatewayId: 'openrouter' as const,
+  inputPricePerMillion: 0.2,
+  outputPricePerMillion: 0.6,
 }
 
 const INFO: ArtifactBridgeInfo = {
@@ -57,6 +71,9 @@ const INFO: ArtifactBridgeInfo = {
   defaultModelId: HAIKU.id,
   remaining: { hour: 12, day: 150 },
   limits: { hour: 30, day: 200 },
+  consentGranted: true,
+  gatewaysAllowed: true,
+  unavailableGateways: [],
 }
 
 function createPending(
@@ -77,6 +94,16 @@ function createPending(
     lastFailure: null,
     ...overrides,
   }
+}
+
+type TestModel = ArtifactBridgeInfo['models'][number]
+
+function keyOf(model: TestModel) {
+  return `${model.gatewayId ?? 'direct'}:${model.id}`
+}
+
+function choiceOf(model: TestModel) {
+  return { modelId: model.id, gatewayId: model.gatewayId }
 }
 
 function byTestId(testId: string) {
@@ -280,35 +307,92 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
   })
 
   describe('models', () => {
-    it('lists every model with its provider name', async () => {
-      const wrapper = await mountConfirm()
-      const labels = wrapper.findAll(`${byTestId('artifact-bridge-model')} option`)
-        .map((option) => {
-          return option.text()
+    function readGroups(
+      wrapper: Awaited<ReturnType<typeof mountConfirm>>,
+    ) {
+      return wrapper
+        .findAll(`${byTestId('artifact-bridge-model')} optgroup`)
+        .map((group) => {
+          return [
+            group.attributes('label'),
+            group.findAll('option').map(option => option.text()),
+          ]
         })
+    }
 
-      expect(labels).toEqual([
-        'OpenAI · GPT-6 Luna',
-        'Anthropic · Claude Haiku 5.5',
-        'Google AI Studio · Pricey',
-        'xAI · Unpriced',
+    it('lists every model under its provider', async () => {
+      expect(readGroups(await mountConfirm())).toEqual([
+        ['OpenAI', ['GPT-6 Luna']],
+        ['Anthropic', ['Claude Haiku 5.5']],
+        ['Google AI Studio', ['Pricey']],
+        ['xAI', ['Unpriced']],
       ])
+    })
+
+    it('lists gateway models in a group that says gateway', async () => {
+      const wrapper = await mountConfirm({
+        info: { ...INFO, models: [HAIKU, ROUTED] },
+      })
+
+      expect(readGroups(wrapper)).toEqual([
+        ['Anthropic', ['Claude Haiku 5.5']],
+        ['OpenRouter (gateway)', ['Claude Haiku 5.5']],
+      ])
+
+      await wrapper.find(byTestId('artifact-bridge-model'))
+        .setValue(keyOf(ROUTED))
+
+      expect(wrapper.find(byTestId('artifact-bridge-cost')).text())
+        .toContain('billed by OpenRouter')
+
+      await pressAllow(wrapper)
+
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(ROUTED), false, false]])
     })
 
     it('selects the default model from the server', async () => {
       const wrapper = await mountConfirm()
       const select = wrapper.find(byTestId('artifact-bridge-model'))
 
-      expect((select.element as HTMLSelectElement).value).toBe(HAIKU.id)
+      expect((select.element as HTMLSelectElement).value).toBe(keyOf(HAIKU))
     })
 
-    it('falls back to the first model without a default', async () => {
+    it('asks for a choice when there is no default model', async () => {
       const wrapper = await mountConfirm({
-        info: { ...INFO, defaultModelId: null },
+        info: { ...INFO, models: [ROUTED], defaultModelId: null },
       })
       const select = wrapper.find(byTestId('artifact-bridge-model'))
 
-      expect((select.element as HTMLSelectElement).value).toBe(LUNA.id)
+      expect((select.element as HTMLSelectElement).value).toBe('')
+      expect(select.find('option').text()).toBe('Choose a model')
+      expect(wrapper.find(byTestId('artifact-bridge-allow'))
+        .attributes('disabled')).toBeDefined()
+    })
+
+    it('says when gateways cannot be used for Google data', async () => {
+      const wrapper = await mountConfirm({
+        info: { ...INFO, gatewaysAllowed: false },
+      })
+
+      expect(wrapper.find(byTestId('artifact-bridge-gateway-note')).text())
+        .toContain('This artifact holds Google data')
+    })
+
+    it('names a gateway whose models could not be loaded', async () => {
+      const wrapper = await mountConfirm({
+        info: { ...INFO, unavailableGateways: ['OpenRouter'] },
+      })
+
+      expect(wrapper.find(byTestId('artifact-bridge-gateway-note')).text())
+        .toContain('The models of OpenRouter could not be loaded')
+    })
+
+    it('shows no gateway note otherwise', async () => {
+      const wrapper = await mountConfirm()
+
+      expect(wrapper.find(byTestId('artifact-bridge-gateway-note')).exists())
+        .toBe(false)
     })
 
     it('selects the default once the models arrive', async () => {
@@ -320,18 +404,18 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
       await wrapper.setProps({ pending: createPending() })
 
       expect((wrapper.find(byTestId('artifact-bridge-model')).element as
-        HTMLSelectElement).value).toBe(HAIKU.id)
+        HTMLSelectElement).value).toBe(keyOf(HAIKU))
     })
 
     it('keeps the viewer choice when the pending state changes', async () => {
       const wrapper = await mountConfirm()
       const select = wrapper.find(byTestId('artifact-bridge-model'))
 
-      await select.setValue(PRICEY.id)
+      await select.setValue(keyOf(PRICEY))
       await wrapper.setProps({ pending: createPending({ isRunning: true }) })
 
       expect((wrapper.find(byTestId('artifact-bridge-model')).element as
-        HTMLSelectElement).value).toBe(PRICEY.id)
+        HTMLSelectElement).value).toBe(keyOf(PRICEY))
     })
   })
 
@@ -384,7 +468,7 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
       const wrapper = await mountConfirm()
 
       await wrapper.find(byTestId('artifact-bridge-model'))
-        .setValue(PRICEY.id)
+        .setValue(keyOf(PRICEY))
 
       expect(costLine(wrapper)).toContain('about $')
       expect(costLine(wrapper)).toContain('billed by Google AI Studio')
@@ -395,7 +479,7 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
         const wrapper = await mountConfirm()
 
         await wrapper.find(byTestId('artifact-bridge-model'))
-          .setValue(UNPRICED.id)
+          .setValue(keyOf(UNPRICED))
 
         expect(costLine(wrapper))
           .toContain('unknown (no published price)')
@@ -504,7 +588,8 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
 
       await pressAllow(wrapper)
 
-      expect(wrapper.emitted('allow')).toEqual([[HAIKU.id, false]])
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(HAIKU), false, false]])
     })
 
     it('emits allow with the chosen model and the ticked checkbox',
@@ -512,12 +597,13 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
         const wrapper = await mountConfirm()
 
         await wrapper.find(byTestId('artifact-bridge-model'))
-          .setValue(LUNA.id)
+          .setValue(keyOf(LUNA))
         await wrapper.find(byTestId('artifact-bridge-remember'))
           .setValue(true)
         await pressAllow(wrapper)
 
-        expect(wrapper.emitted('allow')).toEqual([[LUNA.id, true]])
+        expect(wrapper.emitted('allow'))
+          .toEqual([[choiceOf(LUNA), true, false]])
       })
 
     it('shows Try again instead of Allow after an error', async () => {
@@ -534,6 +620,57 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
 
       expect(wrapper.find(byTestId('artifact-bridge-allow')).text())
         .toBe('Allow')
+    })
+  })
+
+  describe('consent for AI requests (BES-740)', () => {
+    const CHECKBOX = byTestId('artifact-bridge-consent-checkbox')
+
+    it('is not asked for again once it is given', async () => {
+      const wrapper = await mountConfirm()
+
+      expect(wrapper.find(CHECKBOX).exists()).toBe(false)
+    })
+
+    it('says why Allow is off, and Allow works at once after the tick',
+      async () => {
+        const hint = byTestId('artifact-bridge-consent-hint')
+        const wrapper = await mountConfirm({
+          info: { ...INFO, consentGranted: false },
+        })
+
+        expect(wrapper.find(hint).exists()).toBe(true)
+
+        vi.setSystemTime(Date.now() + ARMING_DELAY_MS)
+        await wrapper.find(CHECKBOX).setValue(true)
+
+        expect(wrapper.find(hint).exists()).toBe(false)
+
+        await pressAllow(wrapper, { waitMs: 0 })
+
+        expect(wrapper.emitted('allow'))
+          .toEqual([[choiceOf(HAIKU), false, true]])
+      })
+
+    it('starts unticked and blocks Allow until it is ticked', async () => {
+      const wrapper = await mountConfirm({
+        info: { ...INFO, consentGranted: false },
+      })
+      const checkbox = wrapper.find(CHECKBOX)
+
+      expect((checkbox.element as HTMLInputElement).checked).toBe(false)
+      expect(wrapper.find(byTestId('artifact-bridge-allow'))
+        .attributes('disabled')).toBeDefined()
+
+      await pressAllow(wrapper)
+
+      expect(wrapper.emitted('allow')).toBeUndefined()
+
+      await checkbox.setValue(true)
+      await pressAllow(wrapper)
+
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(HAIKU), false, true]])
     })
   })
 
@@ -555,7 +692,8 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
 
       await pressAllow(wrapper, { pointer: false })
 
-      expect(wrapper.emitted('allow')).toEqual([[HAIKU.id, false]])
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(HAIKU), false, false]])
     })
 
     it('ignores a pointer click within 700 ms as well', async () => {
@@ -572,7 +710,8 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
 
       await pressAllow(wrapper)
 
-      expect(wrapper.emitted('allow')).toEqual([[HAIKU.id, false]])
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(HAIKU), false, false]])
     })
 
     it('ignores a pointer click without a pointerdown on Allow',
@@ -720,7 +859,7 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
         })
         const noKey = wrapper.find(byTestId('artifact-bridge-no-key'))
 
-        expect(noKey.text()).toContain('This needs a direct provider key')
+        expect(noKey.text()).toContain('This needs your own API key')
         expect(noKey.find('a').attributes('href')).toBe('/profile/keys')
         expect(wrapper.find(byTestId('artifact-bridge-model')).exists())
           .toBe(false)
@@ -840,7 +979,8 @@ describe('Chat/Artifact/BridgeConfirm.client', () => {
 
       await pressAllow(wrapper)
 
-      expect(wrapper.emitted('allow')).toEqual([[HAIKU.id, false]])
+      expect(wrapper.emitted('allow'))
+        .toEqual([[choiceOf(HAIKU), false, false]])
     })
   })
 })

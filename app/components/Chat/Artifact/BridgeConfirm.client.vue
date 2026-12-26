@@ -78,10 +78,10 @@
           >
             <div>
               <p class="font-medium">
-                This needs a direct provider key
+                This needs your own API key
               </p>
               <p>
-                Artifacts use only your own provider keys, not gateways.
+                Artifacts ask a model only with your own keys.
                 <NuxtLink
                   to="/profile/keys"
                   class="link"
@@ -101,18 +101,31 @@
               </label>
               <select
                 :id="modelSelectId"
-                v-model="selectedModelId"
+                v-model="selectedModelKey"
                 class="select select-sm w-full"
                 data-testid="artifact-bridge-model"
                 :disabled="pending.isRunning"
               >
                 <option
-                  v-for="model in models"
-                  :key="model.id"
-                  :value="model.id"
+                  v-if="!pending.info?.defaultModelId"
+                  value=""
+                  disabled
                 >
-                  {{ model.providerName }} · {{ model.name }}
+                  Choose a model
                 </option>
+                <optgroup
+                  v-for="group in modelGroups"
+                  :key="group.label"
+                  :label="group.label"
+                >
+                  <option
+                    v-for="option in group.options"
+                    :key="option.key"
+                    :value="option.key"
+                  >
+                    {{ option.name }}
+                  </option>
+                </optgroup>
               </select>
             </fieldset>
             <ul
@@ -137,20 +150,54 @@
             </ul>
             <label
               v-if="pending.allowRemember"
-              class="label cursor-pointer gap-2 text-sm whitespace-normal"
+              class="label cursor-pointer items-start gap-3 text-sm whitespace-normal"
             >
               <input
                 v-model="remember"
                 type="checkbox"
-                class="checkbox checkbox-sm"
+                class="checkbox checkbox-sm mt-0.5"
                 data-testid="artifact-bridge-remember"
                 :disabled="pending.isRunning"
               >
-              Don't ask again for this artifact until I close it. Later
-              requests are sent without showing them, up to
-              {{ pending.info?.remaining.hour ?? 0 }} more this hour.
+              <span>
+                Don't ask again for this artifact until I close it. Later
+                requests are sent without showing them, up to
+                {{ pending.info?.remaining.hour ?? 0 }} more this hour.
+              </span>
             </label>
+            <fieldset
+              v-if="needsConsent"
+              class="fieldset"
+              data-testid="artifact-bridge-consent"
+            >
+              <legend class="fieldset-legend">
+                {{ consentText.label }}
+              </legend>
+              <p class="text-sm text-base-content/80">
+                {{ consentText.explanation }}
+              </p>
+              <label class="mt-1 flex cursor-pointer items-start gap-3 text-sm">
+                <input
+                  v-model="isConsentGiven"
+                  type="checkbox"
+                  class="checkbox checkbox-sm mt-0.5"
+                  data-testid="artifact-bridge-consent-checkbox"
+                  :disabled="pending.isRunning"
+                >
+                <span>
+                  <strong>{{ ARTIFACT_CONSENT_LEAD }}</strong>
+                  {{ consentText.statement }}
+                </span>
+              </label>
+            </fieldset>
           </template>
+          <p
+            v-if="gatewayNote"
+            class="text-sm text-base-content/70"
+            data-testid="artifact-bridge-gateway-note"
+          >
+            {{ gatewayNote }}
+          </p>
 
           <div
             v-if="pending.error"
@@ -179,6 +226,13 @@
           </div>
         </div>
 
+        <p
+          v-if="isRequestReady && isConsentMissing"
+          class="shrink-0 text-sm text-base-content/70"
+          data-testid="artifact-bridge-consent-hint"
+        >
+          To allow it, give your consent at the end of this window.
+        </p>
         <div class="modal-action mt-0 shrink-0">
           <button
             ref="cancelButton"
@@ -213,7 +267,15 @@
 
 <script setup lang="ts">
 import { buildArtifactBridgeSystem } from '#shared/utils/artifacts'
-import type { PendingArtifactCompletion } from '~/composables/artifact-bridge'
+import type { ArtifactBridgeModel } from '#shared/utils/artifacts'
+import {
+  ARTIFACT_CONSENT_LEAD,
+  artifactConsentTexts,
+} from '#shared/utils/artifact-consent'
+import type {
+  ArtifactBridgeModelChoice,
+  PendingArtifactCompletion,
+} from '~/composables/artifact-bridge'
 import {
   countLines,
   estimateArtifactBridgeMaxCost,
@@ -227,17 +289,28 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  allow: [modelId: string, remember: boolean]
+  allow: [
+    choice: ArtifactBridgeModelChoice,
+    remember: boolean,
+    givesConsent: boolean,
+  ]
   cancel: []
 }>()
 
+interface ModelGroup {
+  label: string
+  options: { key: string, name: string }[]
+}
+
 const ALLOW_ARMING_DELAY_MS = 700
+const consentText = artifactConsentTexts.ai
 
 const modal = useTemplateRef<HTMLDialogElement>('modal')
 const cancelButton = useTemplateRef<HTMLButtonElement>('cancelButton')
 const modelSelectId = useId()
-const selectedModelId = shallowRef<string>('')
+const selectedModelKey = shallowRef<string>('')
 const remember = shallowRef<boolean>(false)
+const isConsentGiven = shallowRef<boolean>(false)
 
 let armedAt = 0
 let pressedAllowSinceOpen = false
@@ -249,8 +322,46 @@ const models = computed(() => {
 
 const selectedModel = computed(() => {
   return models.value.find((model) => {
-    return model.id === selectedModelId.value
+    return toModelKey(model) === selectedModelKey.value
   }) ?? null
+})
+
+const modelGroups = computed<ModelGroup[]>(() => {
+  const groups = new Map<string, ModelGroup>()
+
+  for (const model of models.value) {
+    const label = model.gatewayId
+      ? `${model.providerName} (gateway)`
+      : model.providerName
+    const group = groups.get(label) ?? { label, options: [] }
+
+    group.options.push({ key: toModelKey(model), name: model.name })
+    groups.set(label, group)
+  }
+
+  return [...groups.values()]
+})
+
+const needsConsent = computed<boolean>(() => {
+  return props.pending.info?.consentGranted === false
+})
+
+const gatewayNote = computed<string>(() => {
+  const info = props.pending.info
+
+  if (!info) {
+    return ''
+  }
+
+  if (!info.gatewaysAllowed) {
+    return 'This artifact holds Google data, so only your direct provider '
+      + 'keys can be used, not gateways.'
+  }
+
+  return info.unavailableGateways.length
+    ? `The models of ${info.unavailableGateways.join(' and ')} could not be `
+    + 'loaded. Check the key in Profile → API keys or try again later.'
+    : ''
 })
 
 const systemText = computed<string>(() => {
@@ -305,7 +416,7 @@ const remainingText = computed<string>(() => {
     + 'today'
 })
 
-const canAllow = computed<boolean>(() => {
+const isRequestReady = computed<boolean>(() => {
   return !props.pending.isRunning
     && !props.pending.isLoadingInfo
     && !!selectedModel.value
@@ -313,8 +424,16 @@ const canAllow = computed<boolean>(() => {
     && (props.pending.info?.remaining.day ?? 0) > 0
 })
 
-watch(canAllow, (allowed) => {
-  armedAt = allowed ? Date.now() : 0
+const isConsentMissing = computed<boolean>(() => {
+  return needsConsent.value && !isConsentGiven.value
+})
+
+const canAllow = computed<boolean>(() => {
+  return isRequestReady.value && !isConsentMissing.value
+})
+
+watch(isRequestReady, (isReady) => {
+  armedAt = isReady ? Date.now() : 0
 }, { immediate: true })
 
 watch(() => props.pending.info, (info) => {
@@ -322,8 +441,18 @@ watch(() => props.pending.info, (info) => {
     return
   }
 
-  selectedModelId.value = info.defaultModelId ?? info.models[0]?.id ?? ''
+  const defaultModel = info.models.find((model) => {
+    return !model.gatewayId && model.id === info.defaultModelId
+  })
+
+  selectedModelKey.value = defaultModel ? toModelKey(defaultModel) : ''
 }, { immediate: true })
+
+function toModelKey(
+  model: Pick<ArtifactBridgeModel, 'id' | 'gatewayId'>,
+): string {
+  return `${model.gatewayId ?? 'direct'}:${model.id}`
+}
 
 function onCancel() {
   if (props.pending.isRunning) {
@@ -352,15 +481,16 @@ function onDialogClosed() {
 }
 
 /**
- * Allow counts only after it has been enabled for a moment, and a pointer
- * click only when the press also started on Allow after the modal opened,
- * so a click or tap aimed at the artifact (which may open this modal at
+ * Allow counts only after the request has been ready for a moment, and a
+ * pointer click only when the press also started on Allow after the modal
+ * opened, so a click or tap aimed at the artifact (which may open this modal at
  * any time) cannot land on Allow by accident.
  */
 function onAllowClick(event: MouseEvent) {
   const isKeyboardClick = event.detail === 0
+  const model = selectedModel.value
 
-  if (!canAllow.value || !armedAt) {
+  if (!canAllow.value || !armedAt || !model) {
     return
   }
 
@@ -373,7 +503,12 @@ function onAllowClick(event: MouseEvent) {
   }
 
   pressedAllowSinceOpen = false
-  emit('allow', selectedModelId.value, remember.value)
+  emit(
+    'allow',
+    { modelId: model.id, gatewayId: model.gatewayId },
+    remember.value,
+    needsConsent.value && isConsentGiven.value,
+  )
 }
 
 onMounted(async () => {

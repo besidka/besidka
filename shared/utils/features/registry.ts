@@ -82,17 +82,18 @@ const featureList = [
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.storage',
-    title: 'Artifact storage',
-    description: 'Artifacts that keep their own data between visits.',
+    title: 'Saved progress in artifacts',
+    description: 'Artifacts that keep what you enter between visits.',
     parent: 'artifacts',
     available: true,
   }),
-  internalFeature({
+  releasedFeature({
     key: 'artifacts.llm-bridge',
     title: 'Artifacts that call a model',
-    description: 'Artifacts that ask a model questions with your API keys.',
+    description: 'Artifacts that ask a model questions with your own '
+      + 'provider or gateway keys. Nothing is sent until you allow it.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
     parent: 'artifacts',

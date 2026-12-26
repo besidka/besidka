@@ -397,6 +397,26 @@ export const LEGAL_NOTICES = [
       + 'skills after you approve the exact new text. See the Privacy Policy.',
     ],
   },
+  {
+    id: '2026-12-artifact-progress-ai',
+    documents: ['privacy-policy', 'terms-of-use'],
+    publishedAt: '2026-12-26T08:00:00Z',
+    sendFrom: '2026-12-26T08:00:00Z',
+    effectiveAt: '2027-02-01',
+    alreadyAvailable: true,
+    summary: [
+      'Saved progress. Your own artifacts, such as a quiz, can now save what '
+      + 'you enter. Nothing is saved until you give a separate consent. If you '
+      + 'withdraw it, Besidka deletes everything your artifacts saved.',
+      'AI requests from artifacts. Your own artifacts can now ask an AI model '
+      + 'with your own provider key, or with an AI gateway if you pick one. '
+      + 'This is off until you turn it on in Labs. You see the first request, '
+      + 'give a separate consent and allow it. Besidka stores neither the '
+      + 'request nor the answer.',
+      'You can withdraw each consent on its own in Profile, Security, Privacy '
+      + '& consent. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {
