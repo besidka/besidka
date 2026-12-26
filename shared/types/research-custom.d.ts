@@ -1,4 +1,5 @@
 import type { GatewayId } from './gateways.d'
+import type { ReasoningLevel } from './reasoning.d'
 
 export type ResearchEngine = 'provider' | 'custom'
 
@@ -48,6 +49,11 @@ export interface ResearchBudget {
   pricePerMillion: ResearchPricePerMillion | null
   searchLevel: 'lite' | 'auto' | 'deep' | null
   estimate: ResearchCostEstimate
+  /**
+   * The level that every request of the run uses. Missing when the model has
+   * no levels, and in runs from before the choice: those use the lowest one.
+   */
+  reasoning?: ReasoningLevel
   /** Set only by the research mock of local and test environments. */
   mock?: true
 }
@@ -96,6 +102,8 @@ export interface CustomResearchStartOptions {
   preset: ResearchPreset
   /** `null` picks Exa, then Brave, then the search of the model. */
   searchProvider: ResearchSearchProvider | null
+  /** What the composer shows. The server fits it to the model. */
+  reasoning?: ReasoningLevel
   /** `null` only when the price of the run is unknown. */
   costCapUsd: number | null
 }

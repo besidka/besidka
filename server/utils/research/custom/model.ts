@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
   DirectModelInstance,
 } from '~~/server/utils/ai/resolve-cheapest-model'
@@ -7,6 +8,10 @@ import type {
 } from '~~/server/utils/research/custom/types.d'
 import type { MemoryModelLogger } from '~~/server/utils/memory/resolve-model'
 import { getModel } from '#shared/utils/model'
+import {
+  getThinkingBudgetProvider,
+  type ThinkingBudgetProvider,
+} from '~~/server/utils/research/custom/reasoning'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
 import { useQwenResponses } from '~~/server/utils/providers/qwen'
 import {
@@ -20,6 +25,10 @@ const FALLBACK_OUTPUT_LIMIT = 8000
 export interface ResearchModel {
   model: LanguageModel
   reasoning: DirectModelInstance['reasoning']
+  /** The level that the user chose, `off` for the lowest one. */
+  reasoningLevel: ReasoningLevel
+  /** Set when the model takes a number of tokens instead of a level. */
+  thinkingBudgetProvider?: ThinkingBudgetProvider | null
   providerOptions: DirectModelInstance['providerOptions']
   /** The most that this model can write in one answer. */
   outputLimit: number
@@ -56,28 +65,37 @@ async function resolveOutputLimit(
 export async function resolveNativeResearchModel(
   selection: CustomResearchSelection,
   userId: number,
+  reasoningLevel: ReasoningLevel = 'off',
 ): Promise<ResearchModel | null> {
   if (selection.providerId !== 'qwen') {
     return null
   }
 
   const [{ instance, providerOptions }, outputLimit] = await Promise.all([
-    useQwenResponses(userId, selection.modelId),
+    useQwenResponses(userId, selection.modelId, reasoningLevel),
     resolveOutputLimit(selection),
   ])
 
-  return { model: instance, reasoning: undefined, providerOptions, outputLimit }
+  return {
+    model: instance,
+    reasoning: undefined,
+    reasoningLevel,
+    providerOptions,
+    outputLimit,
+  }
 }
 
 /**
  * Builds the model of a run on the user's own key, direct or through the
  * gateway that the user picked, and checks the consent for the transfer to
- * its provider again. None of the provider's own tools are on.
+ * its provider again. None of the provider's own tools are on. Without a level
+ * the model reasons as little as it can.
  */
 export async function resolveResearchModel(
   selection: CustomResearchSelection,
   userId: number,
   logger?: MemoryModelLogger,
+  { reasoning }: { reasoning?: ReasoningLevel } = {},
 ): Promise<ResearchModel> {
   const [instance, outputLimit] = await Promise.all([
     instantiateMemoryModel(
@@ -89,9 +107,15 @@ export async function resolveResearchModel(
       },
       userId,
       logger,
+      { reasoning },
     ),
     resolveOutputLimit(selection),
   ])
 
-  return { ...instance, outputLimit }
+  return {
+    ...instance,
+    reasoningLevel: reasoning ?? 'off',
+    thinkingBudgetProvider: getThinkingBudgetProvider(selection),
+    outputLimit,
+  }
 }

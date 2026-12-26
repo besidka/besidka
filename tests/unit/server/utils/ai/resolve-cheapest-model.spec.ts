@@ -320,6 +320,28 @@ describe('instantiateDirectModel', () => {
     })
   })
 
+  it.each([
+    ['openai', 'useOpenAI'],
+    ['google', 'useGoogle'],
+    ['anthropic', 'useAnthropic'],
+    ['xai', 'useXai'],
+    ['deepseek', 'useDeepSeek'],
+    ['moonshotai', 'useMoonshotAi'],
+    ['qwen', 'useQwen'],
+  ])('asks %s for the level of the caller', async (providerId, factoryName) => {
+    const factory = stubFactory(factoryName, 'high')
+
+    const instance = await instantiateDirectModel(
+      providerId,
+      'some-model',
+      9,
+      'high',
+    )
+
+    expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'high')
+    expect(instance.reasoning).toBe('high')
+  })
+
   it('stringifies the user id for the provider factory', async () => {
     const factory = stubFactory('useAnthropic')
 

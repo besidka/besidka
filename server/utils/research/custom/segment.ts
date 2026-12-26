@@ -1,5 +1,8 @@
 import type { StopCondition, ToolSet } from 'ai'
 import { stepCountIs } from 'ai'
+import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
+import type { ResearchPricePerMillion } from '#shared/types/research-custom.d'
+import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import type {
   ResearchNotes,
   ResearchPlan,
@@ -17,10 +20,14 @@ import type {
 } from '~~/server/utils/research/custom/native-search'
 import type { ResearchTracker } from '~~/server/utils/research/custom/tracker'
 import { createError } from 'evlog'
+import {
+  getAffordableOutputTokens,
+} from '~~/server/utils/research/custom/budget'
 import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
+import { fitReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import { createResearchLimiter } from '~~/server/utils/research/custom/limiter'
 import {
   buildNotesPrompt,
@@ -55,6 +62,8 @@ export interface ResearchSegmentInput {
   allowance: ResearchSegmentAllowance
   /** `null` when the run has no cost cap. */
   costShareUsd: number | null
+  pricePerMillion: ResearchPricePerMillion | null
+  tokenFamily: KnowledgeTokenFamily
   /** How long the model may search before it has to write. */
   searchMs: number
   now: number
@@ -73,6 +82,23 @@ function isCostShareSpent(input: ResearchSegmentInput): boolean {
 
   return tracker.getKnownCostUsd() + 2 * tracker.getLastRequestCostUsd()
     >= input.costShareUsd
+}
+
+/** The room for the reasoning shrinks with the money of the segment. */
+function getNotesOutputTokens(
+  input: ResearchSegmentInput,
+  text: string,
+): number {
+  return fitReasoningRoom({
+    answerTokens: NOTES_OUTPUT_TOKENS,
+    reasoningLevel: input.model.reasoningLevel,
+    affordableTokens: getAffordableOutputTokens({
+      costCapUsd: input.costShareUsd,
+      usage: input.tracker.getProgress().usage,
+      pricePerMillion: input.pricePerMillion,
+      inputTokens: estimateMemoryTokens(text, input.tokenFamily),
+    }),
+  })
 }
 
 function hasCitation(notes: string): boolean {
@@ -130,8 +156,10 @@ export async function researchSegment(
     canReadPages: client.readPage !== null && allowance.pageReads > 0,
     searchCalls: allowance.searchCalls,
     pageReads: allowance.pageReads,
+    language: input.plan.language,
     now: input.now,
   })
+  const prompt = buildSegmentPrompt(input)
 
   tracker.addTrace({ kind: 'thought', text: part.title })
 
@@ -141,8 +169,8 @@ export async function researchSegment(
     tracker,
     signal: searchSignal,
     instructions,
-    prompt: buildSegmentPrompt(input),
-    maxOutputTokens: NOTES_OUTPUT_TOKENS,
+    prompt,
+    maxOutputTokens: getNotesOutputTokens(input, `${instructions}\n${prompt}`),
     tools: toolbox.tools,
     stopWhen: [stepCountIs(RESEARCH_SEGMENT_MAX_TOOL_STEPS), shouldStop],
   })
@@ -166,18 +194,23 @@ export async function researchSegment(
     return { title: part.title, notes: loop.text, sources: sources.list() }
   }
 
+  const notesPrompt = buildNotesPrompt({
+    brief,
+    part,
+    language: input.plan.language,
+    digest: sources.toDigest(DIGEST_CHARACTERS),
+  })
   const written = await generateResearchText({
     maxRateLimitWaitMs: RESEARCH_RATE_LIMIT_WAIT_MS,
     model,
     tracker,
     signal,
     instructions,
-    prompt: buildNotesPrompt({
-      brief,
-      part,
-      digest: sources.toDigest(DIGEST_CHARACTERS),
-    }),
-    maxOutputTokens: NOTES_OUTPUT_TOKENS,
+    prompt: notesPrompt,
+    maxOutputTokens: getNotesOutputTokens(
+      input,
+      `${instructions}\n${notesPrompt}`,
+    ),
   })
 
   if (!written.text) {

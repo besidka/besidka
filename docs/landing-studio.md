@@ -288,7 +288,7 @@ more colons, indented two spaces:
 | `:home-features{set="features"}`     | `features`                             | the full feature grid; on phones rows that open on tap, like the FAQ |
 | `:home-features{set="benefits"}`     | `benefits`                             | customer-outcome benefits grid (3 items); on phones full-width tiles |
 | `:home-testimonials`                 | `useCases` (optional)                  | **unused by the landing**: the "Who is it for?" bubble is plain markdown now; component and key kept for reuse |
-| `:home-comparison`                   | `comparison`                           | competitor comparison table with cost footnote   |
+| `:home-comparison`                   | `comparison`                           | short table of the rows without a `group`, the other rows behind one button by topic, the cost note, then the method and the sources behind "How we compared" (BES-736) |
 | `:home-video`                        | `video`                                | custom Video.js v10 player (DaisyUI-themed): quality switch, captions, chapter markers, hover thumbnails; streamed from CMS_BUCKET with Range |
 | `:home-faq`                          | `faqs`                                 | also emitted as FAQPage structured data          |
 | `:home-stars`                        | — (live from `/api/v1/github/stars`)   | live GitHub star count                           |
@@ -306,7 +306,7 @@ more colons, indented two spaces:
 | `features`   | array of objects     | `icon`, `title`, `body` per feature                        |
 | `benefits`   | array of objects     | `icon`, `title`, `body` — customer-outcome wording         |
 | `useCases`   | array of objects     | optional and currently unused (see `:home-testimonials`); `icon`, `persona`, `scenario`, `payoff` |
-| `comparison` | object               | `caption`, `columns[]`, `rows[]{label, values[]}`          |
+| `comparison` | object               | `caption`, `columns[]`, `rows[]{label, group?, values[]}`, `moreLabel?`, `note?`, `method?`, `priceDate?`, `sources[]?`; see "The comparison table" below |
 | `video`      | object               | `src`, `poster?`, `caption?`, `qualities[]{src,size,label?}`, `captions[]{src,label,srclang,default?}`, `markers[]{time:"m:ss",label}`, `thumbnails?` — see Demo video player note below |
 | `faqs`       | array of objects     | `question`, `answer` — also powers FAQPage JSON-LD         |
 
@@ -333,6 +333,25 @@ not cover.
 Icons use [Lucide](https://lucide.dev) names, e.g. `lucide:layers`. Links
 starting with `http(s)://` open in a new tab automatically; `#anchors` and
 `/paths` stay in the same tab.
+
+### The comparison table
+
+The table had grown to 26 rows and 7 columns, so nobody could read it on a phone
+(BES-736). The owner chose this layout on 2026-12-25:
+
+- **A row without `group` is always visible.** Keep these to about 8, only where
+  Besidka differs from the subscriptions. Every new feature gets a row **with** a
+  `group`, so it goes behind the button and the short table stays short.
+- **Rows with the same `group` form one topic**, in the order in which the groups
+  first appear. Keep them in the "One order for every list of features" above.
+- **One column per service, not per plan.** Where the plans of a service differ,
+  the cell says so (`Yes, limited on Go`), and `method` names the plans.
+- **Cell values:** `yes` and `no` show a mark. Words after `Yes,` or `No,` go
+  under the row name (`Yes, in the mobile app`). `Not listed by ...` shows a
+  dash. Other text, for example a price, is shown in the cell, one line per part
+  between commas, so keep it to a word or two.
+- The parser is `app/utils/comparison-cell.ts`. The Markdown version for agents
+  prints the values as written, so they must read well on their own.
 
 ---
 
@@ -475,7 +494,7 @@ is published in Studio, the rebuild + redeploy refreshes it.
 
 #### Assets
 
-The video is a real 77-second silent promo, not a placeholder. Renditions
+The video is a real 99-second silent promo, not a placeholder. Renditions
 (bucket key = local filename in `.files/`):
 
 | Key | Rendition |
@@ -530,13 +549,19 @@ day. Version the URLs in `content/index.md` instead of renaming objects: bump
 the change that replaces the files (the poster is a static file served with
 `max-age=0, must-revalidate`, so its query only keeps the pair in step). The
 route reads the name from the router param, so the query never reaches the
-allow-list or the R2 key. Then upload with `--force`. The captions file did
-not change, so `demo.en.vtt` keeps its URL.
+allow-list or the R2 key. Bump the captions URL too when `demo.en.vtt` changes.
+Then upload with `--force`.
 
 On 2026-10-26 the three renditions were replaced (`?v=2`): frame 0 is now the
 composed hook title, the same image as the new poster, and from frame 1 on the
 video is unchanged (same 1620 frames, captions and markers). The splice and
 its checks are described under "First frame" in `docs/key-guides.md`.
+
+Since 2026-12-25 (`?v=10`, BES-744) the promo also shows deep research on any
+model and a voice chat, and every scene was captured again from the current UI.
+The research scene replays a real run with Claude Haiku 5.5 and Exa: 60 sources
+for $0.13. The voice chat uses the real interface with a mocked provider and a
+demo conversation. Chats, files and connectors in the video are demo data.
 
 #### Serving: one R2 read per request
 
@@ -638,7 +663,7 @@ measurements.
   $0: tens of thousands of Worker requests and R2 Class B reads against 10M
   free each, and R2 egress is free.
 - **Why not static CMAF HLS on R2 now.**
-  - The clips run 34-77 s, so adaptive bitrate has nothing to adapt to: the
+  - The clips run 34-99 s, so adaptive bitrate has nothing to adapt to: the
     player would pick a rendition once and finish before it could switch.
   - A play costs roughly 10-12 requests (master playlist, media playlist,
     init segment, then the segments) against a few Range reads for one MP4.
@@ -676,10 +701,11 @@ measurements.
   turned into a Blob-URL WebVTT chapters track, which the Video.js time slider
   renders as segments separated by gaps (cue-point pins are not implemented
   upstream, https://github.com/videojs/v10/issues/1442). A click near a
-  chapter start snaps to it. The promo has thirteen chapters: Any model, Desktop
-  and phone, Search and cost, Images and files, Projects, Code and diagrams,
-  Reasoning, Artifacts, Documents and code, Connectors and approvals, Google,
-  Skills and commands, Get started.
+  chapter start snaps to it. The promo has sixteen chapters: Any model,
+  Desktop and phone, Reasoning, Search and cost, Deep research, Voice input,
+  Voice chats, Images, Documents, Artifacts, Code and diagrams, Projects and
+  files, Google, Connectors and approvals, Skills and commands, Get started.
+  They follow the order of the feature list on the home page.
 - **Hover thumbnails** are generated on the client: mediabunny streams the MP4
   via `UrlSource` (Range) and decodes frames with `CanvasSink` into a sprite,
   exposed as a Blob-URL WebVTT storyboard track (cues carry `#xywh` into the

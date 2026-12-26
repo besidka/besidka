@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="absolute z-10 bottom-full -translate-y-2 max-sm:right-0 sm:left-1/2 sm:-translate-x-1/2"
-  >
+  <div class="mb-2 self-end sm:self-center">
     <UiButton
       data-testid="scroll-to-bottom"
       circle

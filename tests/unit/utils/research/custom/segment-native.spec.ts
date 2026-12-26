@@ -53,6 +53,8 @@ function setUp(
     priorNotes: [],
     allowance: { searchCalls: 3, pageReads: 0, sources: 15 },
     costShareUsd: null,
+    pricePerMillion: { input: 1, output: 5 },
+    tokenFamily: 'default',
     searchMs: 10_000,
     now: Date.now(),
     ...changes,
@@ -111,6 +113,20 @@ describe('researchSegment with the search of the model', () => {
     expect(usage.searchCalls).toBe(2)
     expect(usage.searchCostUsd).toBeCloseTo(0.02)
     expect(trace).toContainEqual({ kind: 'search', text: 'pump tax' })
+  })
+
+  it('names the language of the plan', async () => {
+    const { input, model } = setUp(() => ({
+      native: [
+        { query: 'pumps', pages: getPages('one') },
+        { text: 'A fact.', cites: ['https://one.com/a'] },
+      ],
+    }), { plan: { language: 'Ukrainian', title: 'Pumps', parts: [part] } })
+
+    await researchSegment(input)
+
+    expect(model.requests[0]!.prompt)
+      .toContain('Write in Ukrainian, also when')
   })
 
   it('keeps the cited pages when there are too many', async () => {
@@ -214,6 +230,29 @@ describe('researchSegment with the search of the model', () => {
     await researchSegment(input)
 
     expect(createRequest).toHaveBeenCalledWith(1)
+  })
+
+  it('gives the reasoning no more room than the share pays for', async () => {
+    async function getLimit(costShareUsd: number | null) {
+      const { input, model } = setUp(() => ({
+        native: [
+          { query: 'prices', pages: getPages('a') },
+          { text: 'Cheap.', cites: ['https://a.com/a'] },
+        ],
+      }), { costShareUsd })
+
+      await researchSegment({
+        ...input,
+        model: { ...input.model, reasoningLevel: 'high' },
+      })
+
+      return model.limits[0]!
+    }
+
+    expect(await getLimit(null)).toBe(36_000)
+    expect(await getLimit(0.2)).toBeLessThan(36_000)
+    expect(await getLimit(0.2)).toBeGreaterThanOrEqual(12_000)
+    expect(await getLimit(0.06)).toBe(12_000)
   })
 
   it('sends nothing when the share cannot pay for one search', async () => {

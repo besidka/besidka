@@ -166,7 +166,8 @@ button already marks that edge. Order and rules:
 
 No tile renders until `isModelCapabilityResolved` is true, and the search and
 reasoning tiles follow their sections' visibility (hidden for deep research
-and while image creation is on or required). This keeps the race-sampler
+models and while image creation is on or required). Custom deep research on a chat
+model hides only the search tile: its run uses the reasoning level (BES-733). This keeps the race-sampler
 guarantee in `tests/e2e/chat/gateway-image-generation.spec.ts`.
 
 ## Attach files is the one row for files (BES-450)

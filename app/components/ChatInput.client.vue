@@ -31,12 +31,14 @@
       v-if="$device.isDesktop && !isResearchMode"
       @files-dropped="uploadFiles"
     />
-    <LazyChatScroll v-show="isChatScrollButtonVisible" />
     <div
       v-show="visible && !anyMessagesSelected"
-      class="absolute bottom-full left-0 right-0 flex flex-col"
+      class="absolute bottom-full left-0 right-0 flex flex-col pointer-events-none *:pointer-events-auto"
       data-testid="chat-input-overlays"
     >
+      <LazyChatScroll
+        v-show="isChatScrollButtonVisible && !commands.isOpen.value"
+      />
       <ChatInputCommandPicker
         ref="commandPicker"
         :is-open="commands.isOpen.value"
@@ -1341,7 +1343,7 @@ const canRunSkillScripts = computed<boolean>(() => {
 
 const isReasoningSectionVisible = computed<boolean>(() => {
   return (isReasoningSupported.value || isReasoningAlwaysOn.value)
-    && !isResearchMode.value
+    && !isDeepResearchModel.value
     && !isImageGenerationActive.value
 })
 

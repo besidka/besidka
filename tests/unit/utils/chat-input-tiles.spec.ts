@@ -859,6 +859,16 @@ describe('buildChatInputTiles deep research tile', () => {
     })
   })
 
+  it('keeps the reasoning of the user next to it', () => {
+    const tiles = buildChatInputTiles(createState({
+      customResearch,
+      reasoning: { level: 'high' },
+    }))
+
+    expect(tiles.map(tile => tile.id).slice(-2))
+      .toEqual(['deep-research', 'reasoning'])
+  })
+
   it('is hidden while the mode is off', () => {
     const tiles = buildChatInputTiles(createState({
       customResearch: { ...customResearch, enabled: false },

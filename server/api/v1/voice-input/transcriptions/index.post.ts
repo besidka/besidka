@@ -13,6 +13,7 @@ import {
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
 import type { VoiceInputRouteId } from '#shared/utils/voice-input'
+import { GatewayError } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
@@ -25,6 +26,11 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  NO_CREDIT_REASONS,
+  PROVIDER_PAYMENT_STATUS,
+  PROVIDER_REFUSAL_STATUS,
+} from '~~/server/utils/voice-chat/provider-errors'
 import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-stats'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
@@ -40,6 +46,17 @@ type WaitUntilContext = {
       waitUntil?: (promise: Promise<unknown>) => void
     }
   }
+}
+
+/**
+ * The SDK of Vercel AI Gateway wraps every refusal in its own error. The cause
+ * inside holds the status and the reason, like the error of any other route.
+ */
+function unwrapGatewayError(exception: unknown): unknown {
+  return GatewayError.isInstance(exception)
+    && APICallError.isInstance(exception.cause)
+    ? exception.cause
+    : exception
 }
 
 function readErrorCode(exception: unknown): string {
@@ -116,6 +133,21 @@ const EXPIRED_KEY_REASONS = new Set([
   'expired_api_key',
 ])
 
+/** Google and xAI answer 400 for a key that they do not know. */
+const REFUSED_KEY_TEXT = /API_KEY_INVALID|\b(incorrect|invalid) api key\b/i
+
+function isRefusedKey(exception: unknown): boolean {
+  if (!APICallError.isInstance(exception)) {
+    return false
+  }
+
+  const { statusCode, responseBody } = exception
+
+  return statusCode === 401
+    || statusCode === 403
+    || (statusCode === 400 && REFUSED_KEY_TEXT.test(responseBody ?? ''))
+}
+
 function createProviderError(
   exception: unknown,
   providerName: string,
@@ -133,17 +165,15 @@ function createProviderError(
   const statusCode = APICallError.isInstance(exception)
     ? exception.statusCode
     : undefined
-  const isKeyProblem = statusCode === 401 || statusCode === 403
-
+  const isKeyProblem = isRefusedKey(exception)
   const providerReason = readProviderReason(exception)
-
   const isExpiredKey = !!providerReason
     && EXPIRED_KEY_REASONS.has(providerReason)
 
   if (isKeyProblem && isExpiredKey) {
     return createError({
       message: `Your ${providerName} key has expired`,
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-key-expired',
       why: `${providerName} says this key expired or was revoked.`,
       fix: `Create a new key in the ${providerName} dashboard and replace `
@@ -151,10 +181,13 @@ function createProviderError(
     })
   }
 
-  if (statusCode === 402) {
+  if (
+    statusCode === 402
+    || (providerReason && NO_CREDIT_REASONS.has(providerReason))
+  ) {
     return createError({
       message: `Your ${providerName} account is out of credits`,
-      status: 502,
+      status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-input-no-credits',
       why: `${providerName} needs credits on your account to run this `
         + 'voice model.',
@@ -166,7 +199,7 @@ function createProviderError(
   if (providerReason === CLOUDFLARE_MISSING_PROVIDER_KEY) {
     return createError({
       message: 'Your AI Gateway needs this provider\'s key',
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-gateway-key',
       why: 'Your Cloudflare AI Gateway requires a stored provider key for '
         + 'partner models, and none is stored for this one.',
@@ -178,7 +211,7 @@ function createProviderError(
   if (isKeyProblem && providerReason === 'missing-scope') {
     return createError({
       message: `Your ${providerName} key cannot use speech-to-text`,
-      status: 502,
+      status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-key-scope',
       why: `${providerName} says this key has no permission for audio `
         + 'transcription. Restricted keys allow only the endpoints you pick.',
@@ -191,7 +224,9 @@ function createProviderError(
     message: isKeyProblem
       ? `${providerName} refused your key`
       : 'The phrase could not be transcribed',
-    status: 502,
+    status: isKeyProblem || statusCode === 429
+      ? PROVIDER_REFUSAL_STATUS
+      : 502,
     code: 'voice-input-provider-error',
     why: isKeyProblem
       ? `${providerName} answered ${statusCode} for the speech-to-text call.`
@@ -432,10 +467,12 @@ export default defineEventHandler(async (
       context: meta.data.context,
     })
   } catch (exception) {
+    const failure = unwrapGatewayError(exception)
+
     voiceLog.providerLatencyMs = Date.now() - startedAt
     voiceLog.outcome = 'error'
-    voiceLog.errorCode = readErrorCode(exception)
-    voiceLog.providerReason = readProviderReason(exception)
+    voiceLog.errorCode = readErrorCode(failure)
+    voiceLog.providerReason = readProviderReason(failure)
 
     if (
       exception instanceof Error
@@ -444,7 +481,7 @@ export default defineEventHandler(async (
       throw exception
     }
 
-    throw createProviderError(exception, entry.providerName)
+    throw createProviderError(failure, entry.providerName)
   }
 
   const characters = result.text.length

@@ -43,6 +43,8 @@ function setUp(
     priorNotes: [],
     allowance: { searchCalls: 3, pageReads: 2, sources: 15 },
     costShareUsd: null,
+    pricePerMillion: { input: 1, output: 5 },
+    tokenFamily: 'default',
     searchMs: 10_000,
     now: Date.now(),
     ...changes,
@@ -79,6 +81,25 @@ describe('researchSegment', () => {
       expect(tracker.getProgress().usage.searchCalls).toBe(3)
     })
 
+  it('gives the reasoning no more room than the share pays for', async () => {
+    async function getLimit(costShareUsd: number | null) {
+      const { input, model } = setUp(() => 'Notes [S1]')
+
+      await researchSegment({
+        ...input,
+        model: { ...input.model, reasoningLevel: 'high' },
+        costShareUsd,
+      })
+
+      return model.limits[0]!
+    }
+
+    expect(await getLimit(null)).toBe(24_000)
+    expect(await getLimit(0.1)).toBeLessThan(20_000)
+    expect(await getLimit(0.1)).toBeGreaterThan(8000)
+    expect(await getLimit(0.01)).toBe(8000)
+  })
+
   it('asks for the notes when the model never stops searching', async () => {
     const { input, model } = setUp((request) => {
       return isNotesRequest(request) ? 'Late notes [S2]' : searchFor('again')
@@ -88,6 +109,23 @@ describe('researchSegment', () => {
     expect(notes.notes).toBe('Late notes [S2]')
     expect(model.requests).toHaveLength(RESEARCH_SEGMENT_MAX_TOOL_STEPS + 1)
     expect(model.requests.at(-1)!.toolNames).toEqual([])
+  })
+
+  it('names the language of the plan in every request', async () => {
+    const { input, model } = setUp((request) => {
+      return isNotesRequest(request) ? 'Notes [S1]' : searchFor('again')
+    }, {
+      plan: { language: 'Ukrainian', title: 'Heat pumps', parts: [part] },
+    })
+
+    await researchSegment(input)
+
+    for (const request of model.requests) {
+      expect(request.prompt).toContain('Write in Ukrainian, also when')
+    }
+
+    expect(model.requests.at(-1)!.prompt)
+      .toContain('Write your notes now, in Ukrainian, from')
   })
 
   it('searches the questions of the plan for a model without tool calls',

@@ -163,7 +163,7 @@ export default defineContentConfig({
             caption: z
               .string()
               .optional()
-              .describe('Accessible table caption (shown visually below table)'),
+              .describe('Accessible table caption, for screen readers only'),
             columns: z
               .array(z.string())
               .default([])
@@ -174,21 +174,40 @@ export default defineContentConfig({
                   label: z
                     .string()
                     .describe('Row label describing the criterion'),
+                  group: z
+                    .string()
+                    .optional()
+                    .describe(
+                      'Topic heading behind the button. Leave it empty only'
+                      + ' for a row of the short table that is always shown.',
+                    ),
                   values: z
                     .array(z.string())
                     .default([])
                     .describe(
-                      'Cell values matching column order; use ✓ yes / ✗ no'
-                      + ' + sr-only text via the component',
+                      'Cell values matching column order. "yes" and "no" show'
+                      + ' a mark, "Yes, in the mobile app" adds a line under'
+                      + ' the row name, "Not listed" shows a dash, any other'
+                      + ' short text is shown as written.',
                     ),
                 }),
               )
               .default([])
               .describe('Table rows'),
+            moreLabel: z
+              .string()
+              .optional()
+              .describe('Button that opens the rows with a group'),
             note: z
               .string()
               .optional()
               .describe('Worked cost example shown below the table'),
+            method: z
+              .string()
+              .optional()
+              .describe(
+                'How the plans were compared, shown behind "How we compared"',
+              ),
             priceDate: z
               .string()
               .optional()

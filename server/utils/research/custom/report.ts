@@ -15,6 +15,7 @@ import { generateResearchText } from '~~/server/utils/research/custom/generate'
 import {
   RESEARCH_RATE_LIMIT_WAIT_MS,
 } from '~~/server/utils/research/custom/rate-limit'
+import { addReasoningRoom } from '~~/server/utils/research/custom/reasoning'
 import {
   buildReportInstructions,
   buildReportPrompt,
@@ -58,18 +59,28 @@ export async function writeResearchReport(input: {
 }): Promise<ResearchReport> {
   const { brief, model, notes, plan, tracker } = input
   const merged = mergeResearchNotes(notes)
-  const instructions = buildReportInstructions(input.preset, input.now)
+  const instructions = buildReportInstructions(
+    input.preset,
+    plan.language,
+    input.now,
+  )
   const prompt = buildReportPrompt({
     brief,
     title: plan.title,
     merged,
     missingParts: getMissingParts(plan, notes),
+    language: plan.language,
   })
   const affordableTokens = input.getAffordableTokens(
     `${instructions}\n${prompt}`,
   )
 
-  if (affordableTokens < MIN_REPORT_OUTPUT_TOKENS) {
+  const { reasoningLevel } = model
+
+  if (
+    affordableTokens
+    < addReasoningRoom(MIN_REPORT_OUTPUT_TOKENS, reasoningLevel)
+  ) {
     throw createError({
       message: 'The cost limit leaves no room for the report.',
       status: 402,
@@ -85,7 +96,10 @@ export async function writeResearchReport(input: {
     signal: input.signal,
     instructions,
     prompt,
-    maxOutputTokens: Math.min(REPORT_OUTPUT_TOKENS, affordableTokens),
+    maxOutputTokens: Math.min(
+      addReasoningRoom(REPORT_OUTPUT_TOKENS, reasoningLevel),
+      affordableTokens,
+    ),
   })
   const isComplete = !written.error && written.finishReason === 'stop'
 

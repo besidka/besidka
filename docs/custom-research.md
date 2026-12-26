@@ -27,7 +27,7 @@ OpenAI or Google as its provider, so code that calls a hosted agent asks
 | `engine` | `custom`, or null for a hosted agent |
 | `gateway_id` | The gateway of the model, or null for a direct provider |
 | `search_provider` | `brave`, `exa` or `native` (the search of the model's provider). One run uses one of them |
-| `budget` | The limits, the price and the estimate at the start of the run |
+| `budget` | The limits, the price, the estimate and the reasoning level at the start of the run |
 | `cost_cap_usd` | The cost limit that the user accepted |
 | `progress` | Phase and totals, written only between steps |
 | `workflow_instance_id`, `step_token_hash` | The background run and the SHA-256 of its token |
@@ -50,6 +50,9 @@ cascade from the job.
 | Standard (default) | 120 | 24 | 40 | 8 | 7 min | 12 min |
 | Maximum | 200 | 40 | 60 | 12 | 10 min | 15 min |
 
+- The times are for Off and Low. Medium gets a quarter more and High half more,
+  rounded up to whole minutes, so Maximum on High ends at 23 minutes (see
+  "Reasoning").
 - The limits are split between the segments before they start
   (`getResearchSegmentAllowance`). Segments that run at the same time need no
   shared counter and cannot overspend.
@@ -85,6 +88,21 @@ asks for `advance` between rounds and for the named steps in a round.
   that cannot be read. A model that never calls a tool gets the results of the
   plan's own questions. A model that searches until its limit is asked for the
   notes in a request without tools, so no provider needs a forced tool choice.
+- **One language from the plan to the report** (BES-737). The plan names the
+  language of the report before it writes anything else (`language` in
+  `plan.json`), and every later prompt repeats that name. A rule alone was not
+  enough: Claude Haiku 5.5 wrote four of five plans for an English question
+  about prices in Germany in German, and the parts and the report followed. A
+  plan without a usable name falls back to `RESEARCH_LANGUAGE_RULE`: the
+  language that the user asks for, else the one of the user's own words, never
+  the one of a quote, however long it is. The plan copies those words first
+  (`ownWords`, which nothing reads), because "Fact-check please:" before a long
+  Ukrainian text got a Ukrainian plan without that step. Keep the order
+  `ownWords`, `language`, `title`: with the title before the language, the
+  question about Germany got a German plan again in every try. Keep the name
+  about the report, not about the request: when the plan named the language of
+  the request, an English question that asked for a report in Ukrainian got an
+  English one.
 - **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
@@ -113,6 +131,46 @@ asks for `advance` between rounds and for the named steps in a round.
 - **Cancel.** A step reads the job after every model request and stops when the
   job has ended. It checks the job again before it writes its result, and deletes
   what it wrote when the run ended in between.
+
+## Reasoning
+
+The user's reasoning level stays in the input while deep research is on, and
+every request of the run uses it: the plan, the segments and the report
+(BES-733). Only the short request for the questions before the start keeps the
+lowest level.
+
+- **One function decides the level.** The start card and the server both call
+  `resolveResearchReasoning`, so the card shows what will run. It follows the
+  rules of a chat: a level that the model does not have becomes one that it has,
+  and a model that cannot stop reasoning gets its default level instead of Off,
+  which can be high. OpenAI gets Low instead of Off, because without a level it
+  would use its own default. The card then says "Off is not available here".
+- **No choice, no level.** A model without levels, and Cloudflare AI Gateway,
+  which does not forward a level, show no row on the card and run as before.
+- **The level is in `budget.reasoning`**, so it needs no column of its own. A
+  run without it (older than the choice, or a model without levels) uses the
+  lowest level.
+- **Room for the answer.** Most providers count the reasoning inside the output
+  limit, so the limit of each request grows with the level
+  (`addReasoningRoom`: 1.5, 2 and 3 times). Otherwise a long reasoning could cut
+  the report off. The money that is left limits both together: the rest of the cap
+  for the report, the share of the part for its notes. A part always keeps the room
+  that it has without reasoning (`fitReasoningRoom`).
+- **A small balance at OpenRouter.** It holds back the price of the whole limit
+  before a request starts, and refuses with 402 when the balance is lower. Such a
+  request goes out once more without the room for the reasoning
+  (`fitToSmallBalance`).
+- **Models with a token budget.** Claude 4.5 and Gemini 2.5 take a number of
+  tokens instead of a level, and the SDK derives it from the longest answer of
+  the model. `limitResearchOutput` sets a smaller one that fits the request.
+- **Time.** `getResearchTimeFactor` stretches the limits of the run and of each
+  step.
+- **Money.** The estimate, the lowest cap and the reserve for the report add the
+  reasoning tokens of the level (`REASONING_TOKENS`), because providers bill them
+  as output.
+- **Qwen** searches through the Responses API, where `reasoning.effort` sets the
+  level and `none` turns the thinking off. Covered by tests only, there is no
+  key for a live check.
 
 ## Evidence and sources
 
@@ -205,7 +263,7 @@ searches and the marks for all of them.
   is older than deep research and applies to both.
 - **Qwen needs another API.** In chat completions its search returns no addresses,
   so a segment runs through DashScope's Responses API (`useQwenResponses()`,
-  nothing stored, thinking off). Only the models in
+  nothing stored, the level of the user as `reasoning.effort`). Only the models in
   `QWEN_RESPONSES_SEARCH_MODEL_IDS` have the tool there. The plan and the report
   stay on chat completions.
 - **The cost limit is approximate.** Nothing can stop a request between two
@@ -322,7 +380,8 @@ do not write `attributes.ai.webSearch*` from research code.
   started, so a follow-up question never starts a second paid run.
 - **Before the start** (`useCustomResearchSetup`): the questions of the model,
   then the start card with the size, the search provider when there is a choice,
-  the price, the longest time and the cost limit. Nothing is written until the
+  the reasoning level, the price, the longest time and the cost limit. A change
+  of the level in the input asks for a new estimate. Nothing is written until the
   user presses "Start research". "Cancel" gives the topic back to the input.
 - **During the run** the same card as for the hosted agents shows the sources,
   the searches, the money and the last steps. "Write report now" appears after
@@ -427,7 +486,19 @@ was not compared with the bills of the providers.
 | Claude Sonnet 5.6 | 60 of 60 | 12 | 1 min 34 s | $0.64 |
 | Claude Opus 5.6 | 60 of 60 | 12 | 1 min 53 s | $1.06 |
 
-- In them one search added 5,000 to 6,000 tokens to the context, and a part
-  read them again after each search. The estimate uses 7,000.
+- Runs with a reasoning level (BES-733), 60 sources, 2026-12-25, with the search
+  of the model:
+
+| Model | Reasoning | Output tokens | Time | Cost | Estimate |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | Low | 22,159 | 1 min 22 s | $0.15 | $0.10 to $0.17 |
+| Claude Haiku 5.5 | High | 66,525 | 3 min 36 s | $0.18 | $0.10 to $0.20 |
+| Claude Haiku 4.5 | High | 16,522 | 2 min 50 s | $0.32 | $0.36 to $0.90 |
+| Claude Sonnet 5.6 | High | 30,204 | 2 min 30 s | $0.86 | $0.65 to $1.69 |
+
+- No report was cut off, and no run came near its time limit. Haiku 4.5 takes a
+  token budget and used little of it, so it ended below its estimate.
+- In the runs of BES-714 one search added 5,000 to 6,000 tokens to the context,
+  and a part read them again after each search. The estimate uses 7,000.
 - Gemini 3.5 Flash Lite made only 7 searches and read no page, so its report is
   thinner than the others.

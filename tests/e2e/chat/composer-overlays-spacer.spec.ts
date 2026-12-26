@@ -260,3 +260,43 @@ test('opening and closing the command picker does not change the composer height
   await expect(picker).toHaveCount(0)
   await expectComposerHeightUnchanged(page, baseline.composerHeight)
 })
+
+for (const width of [MOBILE_VIEWPORT.width, 1280]) {
+  test(`the scroll button stays clear of the overlays at ${width}px`, async ({
+    browser,
+  }) => {
+    const page = await openMobileMember(browser, `e2e-overlay-scroll-${width}`, [
+      'connectors',
+      'skills',
+      'skills.commands',
+    ])
+
+    await page.setViewportSize({ ...MOBILE_VIEWPORT, width })
+    await mockLinearConnector(page)
+    await openCase(page, '/chats/test?scenario=short&messages=20')
+    await settle(page)
+
+    const textarea = page.getByTestId('chat-input-textarea')
+    const scrollButton = page.getByTestId('scroll-to-bottom')
+    const suggestion = page.getByTestId('connector-suggestion')
+
+    await textarea.fill(CONNECTOR_PROMPT)
+    await textarea.blur()
+    await expect(suggestion).toBeVisible()
+
+    await page.getByTestId('chat-messages-container').evaluate((element) => {
+      element.parentElement!.scrollTop -= 1_000
+    })
+    await expect(scrollButton).toBeVisible()
+    await settle(page)
+
+    const buttonBox = (await scrollButton.boundingBox())!
+    const suggestionBox = (await suggestion.boundingBox())!
+
+    expect(buttonBox.y + buttonBox.height)
+      .toBeLessThanOrEqual(suggestionBox.y)
+
+    await scrollButton.click()
+    await expect(scrollButton).toBeHidden()
+  })
+}

@@ -35,12 +35,16 @@ mockNuxtImport('useGoogleDataRecipientReason', () => () => ({
   holdsGoogleData,
 }))
 
-function createGatewayModel(toolCall: boolean): GatewayModel {
+function createGatewayModel(
+  toolCall: boolean,
+  supportsReasoning?: boolean,
+): GatewayModel {
   return {
     id: 'moonshotai/kimi-k2',
     name: 'Kimi K2',
     modalities: { input: ['text'], output: ['text'] },
     toolCall,
+    supportsReasoning,
   } as unknown as GatewayModel
 }
 
@@ -154,5 +158,38 @@ describe('useComposerDeepResearch', () => {
       model: 'moonshotai/kimi-k2',
       gateway: 'openrouter',
     })
+  })
+
+  it('tells which level a run of a direct model uses', () => {
+    const deepResearch = useComposerDeepResearch()
+
+    selection.value = { source: 'direct', modelId: 'gpt-5.4-mini' }
+
+    expect(deepResearch.resolveReasoning('high')).toBe('high')
+    expect(deepResearch.resolveReasoning('off')).toBe('low')
+    expect(deepResearch.resolveReasoning(undefined)).toBeNull()
+    expect(deepResearch.isReasoningToggle.value).toBe(false)
+
+    selection.value = { source: 'direct', modelId: 'qwen3.6-27b' }
+
+    expect(deepResearch.isReasoningToggle.value).toBe(true)
+  })
+
+  it('tells which level a run through a gateway uses', () => {
+    const deepResearch = useComposerDeepResearch()
+
+    selection.value = {
+      source: 'gateway',
+      gatewayId: 'openrouter',
+      modelId: 'moonshotai/kimi-k2',
+    }
+    gatewayModel.value = createGatewayModel(true, true)
+
+    expect(deepResearch.resolveReasoning('high')).toBe('high')
+    expect(deepResearch.isReasoningToggle.value).toBe(false)
+
+    gatewayModel.value = createGatewayModel(true, false)
+
+    expect(deepResearch.resolveReasoning('high')).toBeNull()
   })
 })

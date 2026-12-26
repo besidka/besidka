@@ -93,21 +93,18 @@ comparison:
   caption: How Besidka compares to popular AI chat subscriptions
   columns:
     - Besidka
-    - ChatGPT Go
-    - ChatGPT Plus
-    - Google AI Plus
-    - Google AI Pro
-    - Claude Pro
+    - ChatGPT
+    - Gemini
+    - Claude
     - T3 Chat
+  moreLabel: Voice, memory, files and more
   rows:
-    - label: Monthly fee
+    - label: Monthly fee, US list price
       values:
         - Free
-        - $8/mo
-        - $20/mo
-        - $4.99/mo
-        - $19.99/mo
-        - $17–20/mo
+        - Go $8, Plus $20
+        - Plus $4.99, Pro $19.99
+        - $17–20
         - Not listed by T3
     - label: Pay only for what you use
       values:
@@ -116,13 +113,16 @@ comparison:
         - no
         - no
         - no
-        - no
-        - no
-    - label: Open source
+    - label: Per-message cost breakdown
       values:
         - yes
         - no
         - no
+        - no
+        - Not listed by T3
+    - label: Open source
+      values:
+        - yes
         - no
         - no
         - no
@@ -134,207 +134,173 @@ comparison:
         - no
         - no
         - no
-        - no
-        - no
     - label: Multi-provider models
       values:
         - yes
         - no
         - no
         - no
-        - no
-        - no
         - yes
-    - label: Image generation
-      values:
-        - yes
-        - yes
-        - yes
-        - yes
-        - yes
-        - no
-        - Not listed by T3
-    - label: Shareable chat links
-      values:
-        - yes
-        - Link + branch, no access controls
-        - Link + branch, no access controls
-        - Link + branch, no access controls
-        - Link + branch, no access controls
-        - Link or email invite, view-only
-        - Not listed by T3
     - label: Bring your own keys
       values:
         - Required
         - no
         - no
         - no
-        - no
-        - no
-        - Supported, limits not public
-    - label: Bring your own search key (Brave / Exa)
-      values:
-        - yes
-        - no
-        - no
-        - no
-        - no
-        - no
-        - Not listed by T3
-    - label: Route through your own AI gateway (BYOK)
-      values:
-        - yes
-        - no
-        - no
-        - no
-        - no
-        - no
-        - Not listed by T3
-    - label: Voice input (dictation)
-      values:
-        - Yes, on your OpenAI or Google key
-        - yes
-        - yes
-        - yes
-        - yes
-        - yes
-        - Not listed by T3
-    - label: Voice chats (talk and hear the answer)
-      values:
-        - Yes, on your own key
-        - yes
-        - yes
-        - In the mobile app
-        - In the mobile app
-        - yes
-        - Not listed by T3
-    - label: Deep research
-      values:
-        - yes
-        - Limited
-        - yes
-        - yes
-        - yes
-        - yes
-        - Not listed by T3
+        - Yes, limits not public
     - label: Deep research on models from several companies
       values:
         - yes
         - no
         - no
         - no
-        - no
-        - no
         - Not listed by T3
-    - label: Per-message cost breakdown
+    - label: Route through your own AI gateway (BYOK)
+      group: Keys, search and research
       values:
         - yes
         - no
         - no
         - no
+        - Not listed by T3
+    - label: Bring your own search key (Brave / Exa)
+      group: Keys, search and research
+      values:
+        - yes
         - no
         - no
+        - no
         - Not listed by T3
-    - label: Memory you can read, edit and delete
+    - label: Deep research
+      group: Keys, search and research
       values:
         - yes
-        - Yes, controls vary by plan
-        - Yes, controls vary by plan
-        - US only, Google AI plan needed
-        - US only, Google AI plan needed
-        - yes
-        - Not listed by T3
-    - label: Search your past chats from a new chat
-      values:
-        - yes
-        - yes
-        - yes
-        - yes
+        - Yes, limited on Go
         - yes
         - yes
         - Not listed by T3
-    - label: Projects with their own files and memory
+    - label: Voice input (dictation)
+      group: Voice
       values:
+        - Yes, on your OpenAI or Google key
         - yes
         - yes
-        - yes
-        - Notebooks and skills with files
-        - Notebooks and skills with files
         - yes
         - Not listed by T3
-    - label: Keep one chat out of memory but in your history
+    - label: Voice chats (talk and hear the answer)
+      group: Voice
+      values:
+        - Yes, on your own key
+        - yes
+        - Yes, in the mobile app
+        - yes
+        - Not listed by T3
+    - label: Image generation
+      group: Images, files and apps
       values:
         - yes
-        - Temporary Chat, left out of history
-        - Temporary Chat, left out of history
-        - Temporary chat, left out of history
-        - Temporary chat, left out of history
+        - yes
+        - yes
+        - no
+        - Not listed by T3
+    - label: PDF, Word, Excel and PowerPoint files from a chat
+      group: Images, files and apps
+      values:
+        - yes
+        - Not listed by OpenAI
+        - Yes, PDF, Word and Excel; PowerPoint only in Tasks
         - yes
         - Not listed by T3
     - label: Interactive apps built in a chat
+      group: Images, files and apps
       values:
         - yes
-        - Sites need Plus or Pro
-        - ChatGPT Sites
-        - Canvas with app preview
-        - Canvas with app preview
-        - Artifacts
-        - Not listed by T3
-    - label: PDF, Word, Excel and PowerPoint files from a chat
-      values:
-        - yes
-        - Not listed by OpenAI
-        - Not listed by OpenAI
-        - PDF, Word and Excel; PowerPoint only in Tasks
-        - PDF, Word and Excel; PowerPoint only in Tasks
-        - yes
+        - Yes, ChatGPT Sites on Plus or Pro
+        - Yes, Canvas with app preview
+        - Yes, Artifacts
         - Not listed by T3
     - label: Run code in a sandbox
+      group: Images, files and apps
       values:
-        - Opt-in, on your provider key
+        - Yes, opt-in, on your provider key
         - yes
-        - yes
-        - Not listed by Google
         - Not listed by Google
         - yes
         - Not listed by T3
-    - label: Connect your own MCP servers
+    - label: Projects with their own files and memory
+      group: Projects, memory and past chats
       values:
         - yes
-        - Not listed by OpenAI
-        - Not listed by OpenAI
-        - US only, personal accounts, web
-        - US only, personal accounts, web
+        - yes
+        - Yes, notebooks and skills with files
+        - yes
+        - Not listed by T3
+    - label: Memory you can read, edit and delete
+      group: Projects, memory and past chats
+      values:
+        - yes
+        - Yes, controls vary by plan
+        - Yes, US only, Google AI plan needed
+        - yes
+        - Not listed by T3
+    - label: Search your past chats from a new chat
+      group: Projects, memory and past chats
+      values:
+        - yes
+        - yes
+        - yes
+        - yes
+        - Not listed by T3
+    - label: Keep one chat out of memory but in your history
+      group: Projects, memory and past chats
+      values:
+        - yes
+        - No, a temporary chat is left out of history
+        - No, a temporary chat is left out of history
         - yes
         - Not listed by T3
     - label: Google Drive, Gmail and Calendar in a chat
+      group: Connections and sharing
       values:
-        - Drive files you pick; Gmail and Calendar need your own Google client
-        - Not listed by OpenAI
-        - yes
-        - Yes, via Connected apps
+        - Yes, Drive files you pick; Gmail and Calendar need your own Google client
+        - Yes, on Plus, not listed for Go
         - Yes, via Connected apps
         - yes
         - Not listed by T3
-    - label: Skills loaded on demand
+    - label: Connect your own MCP servers
+      group: Connections and sharing
       values:
         - yes
         - Not listed by OpenAI
-        - Not listed by OpenAI
+        - Yes, US only, personal accounts, web
         - yes
+        - Not listed by T3
+    - label: Skills loaded on demand
+      group: Connections and sharing
+      values:
+        - yes
+        - Not listed by OpenAI
         - yes
         - yes
         - Not listed by T3
     - label: Optional extra checks on your own key (TypeSafe AI)
+      group: Connections and sharing
       values:
         - yes
         - no
         - no
         - no
-        - no
-        - no
         - Not listed by T3
-  note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.6's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.6 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.6 or $12 on Opus 5.6. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount. Web search, image generation, voice input, voice chats and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
+    - label: Shareable chat links
+      group: Connections and sharing
+      values:
+        - yes
+        - Yes, link + branch, no access controls
+        - Yes, link + branch, no access controls
+        - Yes, link or email invite, view-only
+        - Not listed by T3
+  note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.6's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.6 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.6 or $12 on Opus 5.6. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount.
+  method: ChatGPT means the Go and Plus plans, Gemini means Google AI Plus and Google AI Pro, and Claude means Claude Pro. Web search, image generation, voice input, voice chats and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
   priceDate: "2026-11-30"
   sources:
     - label: ChatGPT Go
@@ -472,7 +438,7 @@ faqs:
   - question: Can I choose how deep web search goes?
     answer: Yes, with your own Exa key. You pick a search level for each message in the web search menu of the chat input, and the price shows next to every level. Lite costs $4 per 1,000 searches and is the fastest, Auto costs $7 per 1,000 and is the default, and Deep costs $12 per 1,000, searches in several steps and is slower. Exa bills your own key, and the info menu of each answer shows what its search cost.
   - question: Does Besidka support deep research like ChatGPT?
-    answer: "Yes, and you pick the model. Switch it on once in Labs, then turn on Deep research in the + menu, and almost any chat model runs the research on your own keys: Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen or a model from a gateway. With a direct key, most models search the web themselves, so you need no other key. You can also add a Brave Search or Exa key, and through a gateway you need one. The model may ask a few questions first, then it plans the work, reads up to 60 or 120 sources and writes a report with links to them. A second switch in Labs raises that to 200 sources. With an Exa key it also reads full pages; with a Brave key it works from longer search extracts. It runs in the background, so you can close the tab, and a push notification tells you when the report is ready. In our test runs, a report from up to 60 sources took from half a minute to five minutes and cost from about $0.04 with a small Gemini model to about $0.76 with Claude Sonnet 5.6, search included. One with 193 sources took about three and a half minutes and $0.43 with Claude Haiku 5.5. With a Google key you can also run Google's own Gemini Deep Research agents, at roughly $1 to $7 per report."
+    answer: "Yes, and you pick the model. Switch it on once in Labs, then turn on Deep research in the + menu, and almost any chat model runs the research on your own keys: Claude, GPT, Gemini, Grok, DeepSeek, Kimi, Qwen or a model from a gateway. With a direct key, most models search the web themselves, so you need no other key. You can also add a Brave Search or Exa key, and through a gateway you need one. The model may ask a few questions first, then it plans the work, reads up to 60 or 120 sources and writes a report with links to them. A second switch in Labs raises that to 200 sources. With an Exa key it also reads full pages; with a Brave key it works from longer search extracts. The reasoning level that you choose applies to the whole research: a higher one takes longer and costs more. It runs in the background, so you can close the tab, and a push notification tells you when the report is ready. In our test runs at the lowest reasoning level, a report from up to 60 sources took from half a minute to five minutes and cost from about $0.04 with a small Gemini model to about $0.76 with Claude Sonnet 5.6, search included. One with 193 sources took about three and a half minutes and $0.43 with Claude Haiku 5.5. With a Google key you can also run Google's own Gemini Deep Research agents, at roughly $1 to $7 per report."
   - question: Can I stop deep research or limit what it costs?
     answer: "Yes. Before a run starts you see an estimate and set a cost limit, and the search stops before it reaches that limit. When Claude, GPT, Gemini, Grok or Qwen searches the web itself, the limit is approximate, because one request can run several searches. The last request can end slightly above it, and the short request that prepares the questions before the start is billed on top. When the price of a model is unknown, Besidka says so and limits the searches, pages and time instead. When the model searches itself, only the time limit is exact. While it runs you see the sources, the searches and the money spent so far. Press Write report now to get a report from what it has found, or Cancel to end it without a report. You pay your providers for what the run used until then. The limit works inside Besidka and does not change the limits of your provider account."
   - question: Can I dictate messages instead of typing?
@@ -608,52 +574,56 @@ steps:
     title: 3. Start chatting
     body: Open a new chat, pick your model, and go. You pay your provider or gateway directly. Besidka adds nothing on top.
 video:
-  src: /videos/demo.mp4?v=9
+  src: /videos/demo.mp4?v=10
   poster: /promo/poster.webp?v=5
-  caption: A 77-second tour of Besidka
+  caption: A 99-second tour of Besidka
   qualities:
-    - src: /videos/demo-1080.mp4?v=9
+    - src: /videos/demo-1080.mp4?v=10
       size: 1080
       label: 1080p
-    - src: /videos/demo.mp4?v=9
+    - src: /videos/demo.mp4?v=10
       size: 720
       label: 720p
-    - src: /videos/demo-360.mp4?v=9
+    - src: /videos/demo-360.mp4?v=10
       size: 360
       label: 360p
   captions:
-    - src: /videos/demo.en.vtt?v=9
+    - src: /videos/demo.en.vtt?v=10
       label: English
       srclang: en
       default: true
   markers:
     - time: "0:00"
       label: Any model
-    - time: "0:06"
+    - time: "0:07"
       label: Desktop and phone
-    - time: "0:10"
-      label: Voice input
-    - time: "0:20"
-      label: Search and cost
-    - time: "0:26"
-      label: Images and files
-    - time: "0:31"
-      label: Projects
-    - time: "0:34"
-      label: Code and diagrams
-    - time: "0:37"
+    - time: "0:11"
       label: Reasoning
-    - time: "0:43"
+    - time: "0:15"
+      label: Search and cost
+    - time: "0:22"
+      label: Deep research
+    - time: "0:32"
+      label: Voice input
+    - time: "0:41"
+      label: Voice chats
+    - time: "0:51"
+      label: Images
+    - time: "0:54"
+      label: Documents
+    - time: "0:59"
       label: Artifacts
-    - time: "0:47"
-      label: Documents and code
-    - time: "0:55"
-      label: Connectors and approvals
-    - time: "1:01"
+    - time: "1:03"
+      label: Code and diagrams
+    - time: "1:11"
+      label: Projects and files
+    - time: "1:17"
       label: Google
-    - time: "1:07"
+    - time: "1:24"
+      label: Connectors and approvals
+    - time: "1:30"
       label: Skills and commands
-    - time: "1:13"
+    - time: "1:36"
       label: Get started
   thumbnails: true
 ---

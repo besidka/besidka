@@ -1,6 +1,7 @@
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 import type { SupportedProviderId } from '#shared/types/providers.d'
+import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { createError } from 'evlog'
 import { providers } from '~~/providers'
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
@@ -109,23 +110,27 @@ function toProviderOptions(
 }
 
 /**
- * Builds a text model on the user's own direct provider key with reasoning
- * kept minimal (OpenAI `low`, every other provider `off`), no files and no
- * gateway. Transfer consent must be checked by the caller first.
+ * Builds a text model on the user's own direct provider key, without files
+ * and without a gateway. Reasoning is minimal (OpenAI `low`, every other
+ * provider `off`) unless the caller asks for a level. Transfer consent must
+ * be checked by the caller first.
  */
 export async function instantiateDirectModel(
   providerId: string | null,
   modelId: string,
   userId: number,
+  requestedReasoning?: ReasoningLevel,
 ): Promise<DirectModelInstance> {
   const userIdValue = userId.toString()
+  const reasoningLevel = requestedReasoning
+    ?? (providerId === 'openai' ? 'low' : 'off')
 
   if (providerId === 'google') {
     const { instance, reasoning, providerOptions } = await useGoogle(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
@@ -140,7 +145,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'low',
+      reasoningLevel,
     )
 
     return {
@@ -155,7 +160,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
@@ -170,7 +175,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
@@ -185,7 +190,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
@@ -200,7 +205,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
@@ -215,7 +220,7 @@ export async function instantiateDirectModel(
       userIdValue,
       modelId,
       [],
-      'off',
+      reasoningLevel,
     )
 
     return {
