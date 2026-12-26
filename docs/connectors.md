@@ -1989,8 +1989,9 @@ calls) now runs in rounds that continue the same reply:
   writes a
   `data-tool-budget` part before `finish`
   (`server/utils/ai/tool-rounds.ts`): `{ round, maxRounds, reason: 'steps'
-  | 'calls', model, gateway, reasoning, connectorIds }`. It is stored with
-  the reply, dropped from shares and branches, and never reaches the model.
+  | 'calls', model, gateway, reasoning, connectorIds, exaSearchLevel }`. It is
+  stored with the reply, dropped from shares and branches, and never reaches
+  the model.
 - The client sends `{ continue: { messageId, round } }`
   (`toolRoundContinuationBodySchema`, round 2 to 10) by itself through the
   AI SDK's `sendAutomaticallyWhen`, once per round, only after a successful
@@ -2342,9 +2343,9 @@ the buttons (L6) come later. Where this differs from sections 7.1 to 7.4:
   stored, the route writes per approval the pending record (`input`,
   `signature`, `toolCallId`, family, access, connector id, hash, reason,
   `rememberOptions`, summary, `auditCallId`, a snapshot of model, gateway,
-  reasoning and connector ids), then the turn record (pending ids
-  and the serialized state with `rounds` 1 and the step count) and the
-  per-chat index. A connector call also gets a `connector_tool_calls` row
+  reasoning, connector ids and Exa search level), then the turn record
+  (pending ids and the serialized state with `rounds` 1 and the step count)
+  and the per-chat index. A connector call also gets a `connector_tool_calls` row
   with `outcome='pending'` and `approval='pending'` (both columns are plain
   `text`, the enum lives only in `shared/utils/connectors-policy.ts`, so the
   new value needs no migration), whose id goes into the pending record for
@@ -2409,11 +2410,10 @@ Where this differs from sections 7.2 and 7.6:
   `{ messages: [user] }` body or
   `{ approval: { messageId, responses: [{ approvalId, approved, remember, reason? }] } }`
   (1 to 10 responses, each approval id once, `reason` at most 500
-  characters). Model, gateway, reasoning and connectors come from the
-  pending record snapshot, the tools from the stored user message of the
-  turn (image generation dropped, code execution kept without re-uploading
-  files), never from the body. The Exa search level falls back to the
-  default and auto web search is skipped.
+  characters). Model, gateway, reasoning, connectors and the Exa search
+  level (BES-746) come from the pending record snapshot, the tools from the
+  stored user message of the turn (image generation dropped, code execution
+  kept without re-uploading files), never from the body. Auto web search is skipped.
 - **Order of checks, before anything runs.** Chat owner (404), the
   `tool-approvals` flag (404 when off), 30 answers a minute per user
   (`tool-approval-rate:<userId>`, 429; a KV error fails closed with 503), the

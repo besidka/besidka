@@ -557,16 +557,18 @@ async function save() {
   isSaving.value = true
 
   try {
-    const result = await $fetch(
-      `/api/v1/admin/users/${props.userId}/storage-plan`,
-      {
-        method: 'PUT',
-        body: {
-          ...nextPlan.value,
-          expectedUpdatedAt: props.storage.updatedAt,
+    const result = await withAdminStepUp(() => {
+      return $fetch(
+        `/api/v1/admin/users/${props.userId}/storage-plan`,
+        {
+          method: 'PUT',
+          body: {
+            ...nextPlan.value,
+            expectedUpdatedAt: props.storage.updatedAt,
+          },
         },
-      },
-    )
+      )
+    })
 
     useSuccessMessage(result.changed ? 'Plan saved' : 'Nothing changed')
     emit('saved')

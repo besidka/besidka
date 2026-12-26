@@ -484,13 +484,15 @@ async function onAction() {
   isActing.value = true
 
   try {
-    await $fetch(`/api/v1/admin/artifact-reports/${value.id}/action`, {
-      method: 'POST',
-      body: {
-        action: action.value,
-        statement: statement.value.trim(),
-        scope: scope.value,
-      },
+    await withAdminStepUp(() => {
+      return $fetch(`/api/v1/admin/artifact-reports/${value.id}/action`, {
+        method: 'POST',
+        body: {
+          action: action.value,
+          statement: statement.value.trim(),
+          scope: scope.value,
+        },
+      })
     })
 
     statement.value = ''
@@ -529,14 +531,18 @@ async function onRestore() {
     return
   }
 
+  const body = restoresArtifact
+    ? { artifactId: value.artifact.id }
+    : { shareId: value.share?.id }
+
   isRestoring.value = true
 
   try {
-    await $fetch('/api/v1/admin/artifact-takedowns/restore', {
-      method: 'POST',
-      body: restoresArtifact
-        ? { artifactId: value.artifact.id }
-        : { shareId: value.share?.id },
+    await withAdminStepUp(() => {
+      return $fetch('/api/v1/admin/artifact-takedowns/restore', {
+        method: 'POST',
+        body,
+      })
     })
 
     useSuccessMessage('Restored')
