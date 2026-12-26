@@ -460,6 +460,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/Document/Blocks.spec.ts',
     'tests/unit/components/Chat/Document/Slide.spec.ts',
     'tests/unit/components/Chat/Document/Image.spec.ts',
+    'tests/unit/components/Chat/Document/ImageRow.spec.ts',
     'tests/unit/utils/chats/share-pii-check.spec.ts',
     'tests/unit/utils/chats/request-schema.spec.ts',
     'tests/unit/utils/message-metadata.spec.ts',

@@ -1,11 +1,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { unzipSync } from 'fflate'
 import { extractText, getDocumentProxy, getMeta } from 'unpdf'
-import { describe, expect, it } from 'vitest'
+import { PDFPage } from 'pdf-lib'
+import { describe, expect, it, vi } from 'vitest'
 import { parseDocumentSpec } from '@besidka/doc-renderer/spec'
 import type { DocumentSpec } from '@besidka/doc-renderer/spec'
 import { RenderError, render } from '@besidka/doc-renderer/render'
 import type { RenderResult } from '@besidka/doc-renderer/render'
+import { layoutImageRow } from '~~/packages/doc-renderer/src/render/images'
 import { validate } from '@besidka/doc-renderer/validate'
 import {
   loadFonts,
@@ -445,6 +447,109 @@ describe('provenance options', () => {
       )
 
       expect(validated.ok && validated.provenance, name).toBe('ai')
+    }
+  })
+})
+
+describe('image rows (BES-578)', () => {
+  const row = [
+    { fileId: 'chart-revenue.png', alt: 'Revenue' },
+    { fileId: 'chart-regions.png', alt: 'Regions' },
+  ]
+  const blocks = [
+    { type: 'heading', level: 1, text: 'Charts' },
+    { type: 'imageRow', images: row },
+    { type: 'paragraph', runs: [{ text: 'After the row' }] },
+  ]
+
+  it('gives every image of a row the same height inside the width', () => {
+    const { height, widths } = layoutImageRow(
+      [{ width: 1200, height: 800 }, { width: 800, height: 1200 }],
+      500,
+      1000,
+      10,
+    )
+
+    expect(widths[0]! + widths[1]! + 10).toBeCloseTo(500)
+    expect(widths[0]! / height).toBeCloseTo(1.5)
+    expect(widths[1]! / height).toBeCloseTo(2 / 3)
+    expect(layoutImageRow(
+      [{ width: 100, height: 1000 }, { width: 100, height: 1000 }],
+      500,
+      300,
+      10,
+    )).toEqual({ height: 300, widths: [30, 30] })
+  })
+
+  it('puts the images of a PDF row next to each other', async () => {
+    const drawn = vi.spyOn(PDFPage.prototype, 'drawImage')
+
+    try {
+      const result = await renderSpec(parseSpec({
+        specVersion: 1,
+        format: 'pdf',
+        title: 'Row',
+        pageSize: 'A4',
+        blocks,
+      }))
+      const [first, second] = drawn.mock.calls.map(call => call[1]!)
+
+      expect(result.stats.pages).toBe(1)
+      expect(drawn).toHaveBeenCalledTimes(2)
+      expect(second?.y).toBe(first?.y)
+      expect(second?.height).toBe(first?.height)
+      expect(second?.x).toBeCloseTo(
+        Number(first?.x) + Number(first?.width) + 8,
+      )
+    } finally {
+      drawn.mockRestore()
+    }
+  })
+
+  it('makes a DOCX row a table without lines, one image per cell',
+    async () => {
+      const xml = parts(await renderSpec(parseSpec({
+        specVersion: 1,
+        format: 'docx',
+        title: 'Row',
+        blocks,
+      })))['word/document.xml'] ?? ''
+      const table = xml.slice(xml.indexOf('<w:tbl>'), xml.indexOf('</w:tbl>'))
+      const widths = [...table.matchAll(/<w:gridCol w:w="(\d+)"/g)]
+        .map(match => Number(match[1]))
+
+      expect(table.match(/<w:tr>|<w:tr /g)).toHaveLength(1)
+      expect(table.match(/<w:tc>/g)).toHaveLength(2)
+      expect(table.match(/<w:drawing>/g)).toHaveLength(2)
+      expect(table).toContain('descr="Revenue"')
+      expect(table).toContain('<w:tblLayout w:type="fixed"/>')
+      expect(table).not.toContain('w:val="single"')
+      expect(widths[0]! + widths[1]!).toBeLessThanOrEqual(9000)
+    })
+
+  it('puts a row on an image slide and in a slide column', async () => {
+    const slides = parts(await renderSpec(parseSpec({
+      specVersion: 1,
+      format: 'pptx',
+      title: 'Row',
+      aspect: '16:9',
+      slides: [
+        { layout: 'image', title: 'Charts', images: row },
+        {
+          layout: 'two-column',
+          title: 'Charts',
+          columns: [blocks.slice(2), blocks.slice(1, 2)],
+        },
+      ],
+    })))
+
+    for (const name of ['slide1', 'slide2']) {
+      const xml = slides[`ppt/slides/${name}.xml`] ?? ''
+      const pictures = xml.split('<p:pic>').slice(1)
+      const tops = pictures.map(picture => /<a:off x="\d+" y="(\d+)"/.exec(picture)?.[1])
+
+      expect(pictures, name).toHaveLength(2)
+      expect(tops[0], name).toBe(tops[1])
     }
   })
 })
