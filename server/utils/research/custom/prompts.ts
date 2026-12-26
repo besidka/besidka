@@ -44,7 +44,8 @@ export const RESEARCH_LANGUAGE_RULE = 'The language of the report is the '
 
 /**
  * Copying the user's own words first makes a small model separate them from a
- * quote before it picks a language. Nothing reads the copy.
+ * quote before it picks a language. The server reads the copy only to notice
+ * Ukrainian that the model took for Russian.
  */
 export const OWN_WORDS_STEP = 'The user wrote only what stands between '
   + '<request> and </request>. First copy up to 20 of the user\'s own words '
@@ -91,11 +92,24 @@ function getToday(now: number): string {
   return `Today is ${new Date(now).toISOString().slice(0, 10)}.`
 }
 
+/** For a request whose language the server knows better than the model. */
+export function getForcedLanguageRule(language: string): string {
+  return `The user writes in ${language}, not in Russian, and wants the answer `
+    + `in ${language}. A quoted or pasted text in another language changes `
+    + 'nothing about that.'
+}
+
 export function buildPlanInstructions(
   maxParts: number,
   now: number,
   subject?: string,
+  /** Set when an earlier plan came in a wrong language. */
+  language?: string,
 ): string {
+  const languageRule = language
+    ? getForcedLanguageRule(language)
+    : RESEARCH_LANGUAGE_RULE
+
   return [
     'You plan web research. Split the brief into independent parts that '
     + 'together answer it completely. Different researchers work on the parts '
@@ -109,14 +123,15 @@ export function buildPlanInstructions(
     PRIVACY_RULE,
     `${OWN_WORDS_STEP} Then name the language of the report in "language", in `
     + 'English. Write the title and all parts and questions in that language. '
-    + RESEARCH_LANGUAGE_RULE,
+    + languageRule,
     ...(subject
       ? [`${SUBJECT_RULE} Name it in the title and in every question.`]
       : []),
     getToday(now),
     'Answer with JSON only, in this shape:',
-    `{${OWN_WORDS_FIELD}"language":"Language that the user asks for, else `
-    + 'that of ownWords","title":"Title of the report",'
+    `{${OWN_WORDS_FIELD}"language":"${
+      language ?? 'Language that the user asks for, else that of ownWords'
+    }","title":"Title of the report",`
     + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')

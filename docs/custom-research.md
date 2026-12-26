@@ -96,13 +96,25 @@ asks for `advance` between rounds and for the named steps in a round.
   plan without a usable name falls back to `RESEARCH_LANGUAGE_RULE`: the
   language that the user asks for, else the one of the user's own words, never
   the one of a quote, however long it is. The plan copies those words first
-  (`ownWords`, which nothing reads), because "Fact-check please:" before a long
+  (`ownWords`), because "Fact-check please:" before a long
   Ukrainian text got a Ukrainian plan without that step. Keep the order
   `ownWords`, `language`, `title`: with the title before the language, the
   question about Germany got a German plan again in every try. Keep the name
   about the report, not about the request: when the plan named the language of
   the request, an English question that asked for a report in Ukrainian got an
   English one.
+- **A Russian answer to a Ukrainian question is asked for again** (BES-742).
+  "Чи це правда?" above an English text has none of the letters і, ї, є and ґ,
+  and Claude Haiku 5.5 sometimes took it for Russian. The prompt alone did not
+  stop that, so the server checks `ownWords` (`isUkrainianRequest`): Ukrainian
+  letters or words that Russian does not have, no letter that only Russian has,
+  and no mention of another language, because the user can ask for a report in it.
+  An ask for Russian counts anywhere in the brief. When the plan names Russian all
+  the same, or names Ukrainian or nothing and is written in Russian, the server
+  asks once more and names Ukrainian. A plan that names any other language is
+  believed: Bulgarian and Belarusian share letters with Russian. The clarifying
+  questions are asked for again in the same way. A Ukrainian question about Russia
+  itself is never corrected.
 - **One sentence carries the chat into the run** (BES-741). "How much do they
   cost" after a talk about batteries once gave a report on heat pumps.
   `buildResearchChatContext` takes the text of up to 8 of the last messages,

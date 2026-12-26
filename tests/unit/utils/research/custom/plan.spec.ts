@@ -186,6 +186,79 @@ describe('planResearch', () => {
     expect(requests[0]!.prompt).not.toMatch(/chat|is about/)
   })
 
+  describe('with a short Ukrainian question', () => {
+    const russian = {
+      ownWords: 'Чи це правда?',
+      language: 'Russian',
+      ...plan,
+      title: 'Проверка фактов о рынке',
+    }
+
+    it('asks once more for a Ukrainian plan', async () => {
+      const { requests, result } = run([
+        JSON.stringify(russian),
+        JSON.stringify({
+          ...russian,
+          language: 'Ukrainian',
+          title: 'Перевірка',
+        }),
+      ])
+
+      expect(await result).toMatchObject({
+        language: 'Ukrainian',
+        title: 'Перевірка',
+      })
+      expect(requests).toHaveLength(2)
+      expect(requests[0]!.prompt).toContain(quotedRule)
+      expect(requests[1]!.prompt).not.toContain(quotedRule)
+      expect(requests[1]!.prompt).toContain('The user writes in Ukrainian')
+    })
+
+    it('asks once more when only the text is Russian', async () => {
+      const { requests, result } = run(
+        JSON.stringify({ ...russian, language: 'Ukrainian' }),
+      )
+
+      await result
+
+      expect(requests).toHaveLength(2)
+    })
+
+    it('keeps the plan and the language when that fails', async () => {
+      const { requests, result } = run([JSON.stringify(russian), 'Sorry.'])
+
+      expect(await result).toMatchObject({
+        language: 'Ukrainian',
+        title: russian.title,
+      })
+      expect(requests).toHaveLength(3)
+    })
+
+    it.each([
+      ['Bulgarian', 'Проверка на фактите за пазара, които търсите'],
+      ['Belarusian', 'Праверка фактаў: рынак электрамабіляў'],
+      ['Serbian', 'Провера навода о тржишту'],
+      ['English', 'Overview of the насос market'],
+    ])('believes a plan in %s', async (language, title) => {
+      const { requests, result } = run(
+        JSON.stringify({ ...russian, language, title }),
+      )
+
+      expect(await result).toMatchObject({ language, title })
+      expect(requests).toHaveLength(1)
+    })
+
+    it.each([
+      ['Это правда?', 'Russian'],
+      ['Чи це правда? Звіт російською', 'Russian'],
+    ])('leaves the plan for %j in %s', async (ownWords, language) => {
+      const { requests, result } = run(JSON.stringify({ ...russian, ownWords }))
+
+      expect((await result).language).toBe(language)
+      expect(requests).toHaveLength(1)
+    })
+  })
+
   it('goes on with a general plan when the model cannot write one',
     async () => {
       const { requests, result } = run('Sorry, here are some thoughts.')

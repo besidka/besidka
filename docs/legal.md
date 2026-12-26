@@ -1601,8 +1601,9 @@ of legal changes (2026-12-24).
   the model lists, not the queries, and the policy says that this does not catch
   everything.
 - **Requests before the start card.** The questions were one request outside of
-  the estimate and the limit. Inside a chat they are two to three small ones, and
-  the policy and the Terms say so.
+  the estimate and the limit. Now they are one or two, because questions in the
+  wrong language are asked for again (BES-742), and two to four small ones inside
+  a chat. The policy and the Terms say so.
 - **Hosted research agents** work the same way. In a chat with Google data they
   get no earlier messages, because their searches leave the allow-list. This
   makes the known gap (DPIA item 38) smaller.
