@@ -33,6 +33,7 @@ export const knowledgeExtractors = [
   'client-unpdf',
   'client-mammoth',
   'client-xlsx',
+  'client-pptx',
   'transcribed',
   'worker-unpdf',
   'note',
@@ -53,6 +54,7 @@ export const KNOWLEDGE_BUDGET = {
   contextWindowShare: 0.07,
   searchReturnShare: 0.85,
   absoluteCapTokens: 64_000,
+  alwaysIncludedWindowShare: 0.5,
   estimateMargin: 1.15,
   unknownContextWindowTokens: 128_000,
   defaultReservedOutputTokens: 16_384,
@@ -151,7 +153,12 @@ export const knowledgeTextExtensions = [
 
 export const knowledgeTextFileNames = ['Dockerfile', 'Makefile'] as const
 
-export const knowledgeDocumentExtensions = ['pdf', 'docx', 'xlsx'] as const
+export const knowledgeDocumentExtensions = [
+  'pdf',
+  'docx',
+  'xlsx',
+  'pptx',
+] as const
 
 export const knowledgeImageExtensions = [
   'png',

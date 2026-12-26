@@ -11,10 +11,17 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '1445a13ff03990e73983c65d9d0861684b08dc7372d991787fe754b13ac93e93',
+    hash: 'e6f6559e39bec4ca1a1c7f568c66549fff08db11a5afbaa7293d4582e904c2b0',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
-    note: 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '
+    note: 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+      + 'is used says that a file or note the user chooses to always include '
+      + 'goes in full with every message in that project. Judged MINOR (the '
+      + 'user picks it, same data, recipients, purpose and basis; full '
+      + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
+      + 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '
       + 'lines under stored data, legal basis, recipients, transfers, logs, '
       + 'retention, sensitive information, Google data, connected apps and '
       + 'built-in commands. The voice of the device sends nothing; a voice of '

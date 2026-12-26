@@ -219,6 +219,21 @@ describe('createKnowledgeSearcher search', () => {
     expect(everything.hits).toHaveLength(2)
   })
 
+  it('leaves out excluded items before the limit counts', () => {
+    const searcher = createSearcher([
+      ...Array.from({ length: 30 }, (_unused, index) => {
+        return chunk('item-a', index, 'Shared keyword keyword.')
+      }),
+      chunk('item-b', 0, 'Shared keyword in a much longer note about ducks.'),
+    ])
+    const result = searcher.search({
+      query: 'keyword',
+      excludeItemIds: ['item-a'],
+    })
+
+    expect(result.hits.map(hit => hit.itemId)).toEqual(['item-b'])
+  })
+
   it('returns pack text with item title and path, not index content', () => {
     const searcher = createSearcher([
       chunk('item-a', 0, 'Body text about quokkas.', 'Intro > Animals'),

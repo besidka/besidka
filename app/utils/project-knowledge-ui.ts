@@ -10,6 +10,13 @@ import {
   KNOWLEDGE_LIMITS,
 } from '#shared/utils/project-knowledge-policy'
 import {
+  computeAlwaysIncludedRoom,
+  planAlwaysIncluded,
+} from '#shared/utils/project-knowledge-included'
+import type {
+  AlwaysIncludedPlan,
+} from '#shared/utils/project-knowledge-included'
+import {
   decideKnowledgeMode,
   estimateKnowledgeTokens,
 } from '#shared/utils/project-knowledge-budget'
@@ -26,6 +33,17 @@ import type {
   KnowledgeModelContext,
 } from '~/types/knowledge-ui.d'
 
+export type KnowledgeUnsentReason
+  = | 'does-not-fit'
+    | 'unsupported'
+    | 'image-limit'
+
+export interface KnowledgeUnsentItem {
+  id: string
+  name: string
+  reason: KnowledgeUnsentReason
+}
+
 export interface KnowledgeMeterState {
   tokens: number
   budgetTokens: number
@@ -35,6 +53,12 @@ export interface KnowledgeMeterState {
   percentage: number
   fillPercentage: number
   isOverBudget: boolean
+  /** What the always included items add to a message in search mode. */
+  included: AlwaysIncludedPlan
+  /** The tokens that go along with every message in the current mode. */
+  sentTokens: number
+  /** Items the user expects in every message that this model does not get. */
+  unsentItems: KnowledgeUnsentItem[]
   perMessageCost: number | null
   perMessageCachedCost: number | null
 }
@@ -42,10 +66,14 @@ export interface KnowledgeMeterState {
 const PDF_MEDIA_TYPE = 'application/pdf'
 const DOCX_EXTENSION_PATTERN = /\.docx$/i
 const SHEET_EXTENSION_PATTERN = /\.xlsx$/i
+const SLIDES_EXTENSION_PATTERN = /\.pptx$/i
 const PDF_EXTENSION_PATTERN = /\.pdf$/i
 const TRAILING_ZERO_PATTERN = /\.0 /
 const PERCENT = 100
 const ACCOUNT_ITEMS_WARNING_SHARE = 0.9
+const MAX_WARNING_NAMES = 3
+const OVER_BUDGET_WARNING = 'This is above the recommended budget for this '
+  + 'model, so every message carries a lot of context.'
 
 const extractErrorMessages: Record<string, string> = {
   'ios-update-required': 'Update iOS to extract PDFs, or add it as a PDF '
@@ -53,6 +81,8 @@ const extractErrorMessages: Record<string, string> = {
   'too-large': 'This file is too large to read.',
   'too-many-pages': 'This PDF has too many pages to read '
     + `(limit ${KNOWLEDGE_LIMITS.maxPdfPages}).`,
+  'password-protected': 'This file is protected with a password. Remove the '
+    + 'password, then add it again.',
   'binary': 'This looks like a binary file, not text.',
   'not-utf8': 'This file is not valid UTF-8 text.',
   'unsupported': 'This file type is not supported.',
@@ -100,6 +130,13 @@ export function getKnowledgeItemTypeLabel(
     || SHEET_EXTENSION_PATTERN.test(name)
   ) {
     return 'Sheet'
+  }
+
+  if (
+    item.extractor === 'client-pptx'
+    || SLIDES_EXTENSION_PATTERN.test(name)
+  ) {
+    return 'Slides'
   }
 
   if (mediaType.startsWith('image/')) {
@@ -216,6 +253,132 @@ function toCharCounts(item: KnowledgeItem): KnowledgeCharCounts {
   }
 }
 
+/**
+ * True when the item has something to send with every message: its text, the
+ * image itself or the pages of a PDF.
+ */
+export function canAlwaysIncludeKnowledgeItem(item: KnowledgeItem): boolean {
+  if (item.extractStatus === 'flagged') {
+    return false
+  }
+
+  return item.extractStatus === 'ready'
+    || (item.fileId !== null && (item.mediaType ?? '').startsWith('image/'))
+    || (item.sendAsNativePdf && isKnowledgePdf(item))
+}
+
+/**
+ * True when deleting the item destroys its only copy. The library keeps the
+ * original of a PDF or an image, so taking one out of a project loses
+ * nothing; the text of any other file or note is gone for good.
+ */
+export function isKnowledgeItemOnlyCopy(item: KnowledgeItem): boolean {
+  return item.fileId === null
+}
+
+function resolveUnsentReason(
+  item: KnowledgeItem,
+  model: KnowledgeModelContext,
+): KnowledgeUnsentReason {
+  return isActiveImage(item, model) ? 'image-limit' : 'unsupported'
+}
+
+/**
+ * Items the user expects in every message, but this model does not get. While
+ * the project is searched these are the always included items, otherwise all
+ * items: the send includes everything then, the pinned images first.
+ */
+function listUnsentItems(input: {
+  items: KnowledgeItem[]
+  included: AlwaysIncludedPlan
+  isSearched: boolean
+  model: KnowledgeModelContext
+}): KnowledgeUnsentItem[] {
+  const { items, included, isSearched, model } = input
+  const { omittedIds, unsupportedIds }: Pick<
+    AlwaysIncludedPlan,
+    'omittedIds' | 'unsupportedIds'
+  > = isSearched
+    ? included
+    : {
+      omittedIds: [],
+      unsupportedIds: planIncludedItems([
+        ...items.filter(item => item.pinned),
+        ...items.filter(item => !item.pinned),
+      ], model).unsupportedIds,
+    }
+
+  return items.flatMap((item) => {
+    const isOmitted = omittedIds.includes(item.id)
+
+    if (!isOmitted && !unsupportedIds.includes(item.id)) {
+      return []
+    }
+
+    return [{
+      id: item.id,
+      name: getKnowledgeItemName(item),
+      reason: isOmitted
+        ? 'does-not-fit' as const
+        : resolveUnsentReason(item, model),
+    }]
+  })
+}
+
+/** Why one always included item is not in the messages to this model. */
+export function describeKnowledgeUnsentReason(
+  reason: KnowledgeUnsentReason,
+  modelName: string,
+): string {
+  switch (reason) {
+    case 'does-not-fit':
+      return `It does not fit ${modelName}, so the model searches it instead.`
+    case 'unsupported':
+      return `${modelName} can't get this file here. It goes only to models `
+        + 'that read images or PDFs.'
+    case 'image-limit':
+      return `At most ${KNOWLEDGE_LIMITS.maxFullInjectImages} images go `
+        + 'along with one message.'
+  }
+}
+
+function planIncludedItems(
+  items: KnowledgeItem[],
+  model: KnowledgeModelContext,
+): AlwaysIncludedPlan {
+  let attachedImages = 0
+
+  const candidates = items
+    .filter(item => canAlwaysIncludeKnowledgeItem(item))
+    .map((item) => {
+      const isAttachedImage = isActiveImage(item, model)
+        && attachedImages < KNOWLEDGE_LIMITS.maxFullInjectImages
+
+      if (isAttachedImage) {
+        attachedImages += 1
+      }
+
+      return {
+        id: item.id,
+        mediaTokens: isAttachedImage || isActiveNativePdf(item, model)
+          ? estimateKnowledgeItemTokens(item, model)
+          : null,
+        textTokens: item.extractStatus === 'ready'
+          ? estimateKnowledgeTokens({
+            counts: toCharCounts(item),
+            family: model.family,
+          })
+          : null,
+      }
+    })
+
+  return planAlwaysIncluded(candidates, computeAlwaysIncludedRoom({
+    contextWindow: model.contextWindow,
+    maxOutputTokens: model.maxOutputTokens,
+    usedTokens: 0,
+  }))
+}
+
 export function estimateKnowledgeItemTokens(
   item: KnowledgeItem,
   model: KnowledgeModelContext,
@@ -287,14 +450,19 @@ export function computeKnowledgeMeter(input: {
   const percentage = decision.budgetTokens > 0
     ? Math.round(tokens / decision.budgetTokens * PERCENT)
     : 0
+  const included = planIncludedItems(
+    items.filter(item => item.pinned),
+    model,
+  )
+  const sentTokens = decision.mode === 'search' ? included.tokens : tokens
   const perMessageCost = model.inputPrice === null
     ? null
     : estimatePromptCacheCost({
-      tokens,
+      tokens: sentTokens,
       turns: 1,
       inputPrice: model.inputPrice,
     }).uncached
-  const perMessageCachedCost = resolveCachedCost(tokens, model)
+  const perMessageCachedCost = resolveCachedCost(sentTokens, model)
 
   return {
     tokens,
@@ -305,6 +473,14 @@ export function computeKnowledgeMeter(input: {
     percentage,
     fillPercentage: Math.min(PERCENT, percentage),
     isOverBudget: tokens > decision.budgetTokens,
+    included,
+    sentTokens,
+    unsentItems: listUnsentItems({
+      items,
+      included,
+      isSearched: mode === 'search' || decision.mode === 'search',
+      model,
+    }),
     perMessageCost,
     perMessageCachedCost,
   }
@@ -415,7 +591,10 @@ export function buildKnowledgeMeterCopy(input: {
       barLabel: `Budget for ${modelName}: ${budget}`,
       summary: 'Nothing is sent yet',
       costLine: null,
-      warning: windowNote,
+      warning: joinWarnings(
+        describeUnsentItems(state.unsentItems, modelName),
+        windowNote,
+      ),
     }
   }
 
@@ -424,28 +603,37 @@ export function buildKnowledgeMeterCopy(input: {
     : `${state.percentage}% of ${modelName}'s full-context budget (${budget})`
 
   if (decision.mode === 'full') {
+    const hasUnsentItems = state.unsentItems.length > 0
+
     return {
       headline,
       barLabel,
       summary: mode === 'full'
-        ? 'Always include is on: all files are sent with every message'
-        : 'All files are sent with every message',
+        ? `Always include is on: all ${
+          hasUnsentItems ? 'other ' : ''
+        }files are sent with every message`
+        : `All ${
+          hasUnsentItems ? 'other ' : ''
+        }files are sent with every message`,
       costLine: describeCostLine(state),
-      warning: state.isOverBudget
-        ? 'This is above the recommended budget for this model, so every '
-        + 'message carries a lot of context.'
-        : windowNote,
+      warning: joinWarnings(
+        describeUnsentItems(state.unsentItems, modelName),
+        state.isOverBudget ? OVER_BUDGET_WARNING : windowNote,
+      ),
     }
   }
+
+  const includedCopy = describeIncludedItems(state, modelName)
 
   if (mode === 'search') {
     return {
       headline,
       barLabel,
-      summary: `Always search is on: ${modelName} searches the files `
+      summary: includedCopy.summary
+        ?? `Always search is on: ${modelName} searches the files `
         + 'when needed, nothing is added to every message',
-      costLine: null,
-      warning: windowNote,
+      costLine: includedCopy.costLine,
+      warning: includedCopy.warning ?? windowNote,
     }
   }
 
@@ -453,20 +641,113 @@ export function buildKnowledgeMeterCopy(input: {
     return {
       headline,
       barLabel: `does not fit ${modelName}'s context window`,
-      summary: `${modelName} searches the files when needed · switch to `
+      summary: includedCopy.summary
+        ?? `${modelName} searches the files when needed · switch to `
         + 'a larger model to include everything',
-      costLine: null,
-      warning: 'Always include does not fit this model, so it searches '
+      costLine: includedCopy.costLine,
+      warning: joinWarnings(
+        'Always include everything does not fit this model, so it searches '
         + 'instead.',
+        includedCopy.warning,
+      ),
     }
   }
 
   return {
     headline,
     barLabel,
-    summary: `${modelName} searches the files when needed · switch to a `
+    summary: includedCopy.summary
+      ?? `${modelName} searches the files when needed · switch to a `
       + 'larger model to include everything',
-    costLine: null,
-    warning: windowNote,
+    costLine: includedCopy.costLine,
+    warning: includedCopy.warning ?? windowNote,
+  }
+}
+
+function joinWarnings(...warnings: Array<string | null>): string | null {
+  return warnings.filter(warning => warning !== null).join(' ') || null
+}
+
+function formatItemNames(items: KnowledgeUnsentItem[]): string {
+  const names = items
+    .slice(0, MAX_WARNING_NAMES)
+    .map(item => item.name)
+    .join(', ')
+  const restCount = items.length - MAX_WARNING_NAMES
+
+  return restCount > 0 ? `${names} and ${restCount} more` : names
+}
+
+/** Names the items this model does not get, one sentence for each reason. */
+function describeUnsentItems(
+  unsentItems: KnowledgeUnsentItem[],
+  modelName: string,
+): string | null {
+  function describe(
+    reason: KnowledgeUnsentReason,
+    describeNames: (names: string, isOne: boolean) => string,
+  ): string | null {
+    const items = unsentItems.filter(item => item.reason === reason)
+
+    return items.length > 0
+      ? describeNames(formatItemNames(items), items.length === 1)
+      : null
+  }
+
+  return joinWarnings(
+    describe('does-not-fit', (names, isOne) => {
+      return isOne
+        ? `${names} does not fit ${modelName}, so the model searches it `
+        + 'instead.'
+        : `${names} do not fit ${modelName}, so the model searches them `
+          + 'instead.'
+    }),
+    describe('unsupported', (names, isOne) => {
+      return `${names} ${isOne ? 'is' : 'are'} not sent: ${modelName} can't `
+        + `get ${isOne ? 'this file' : 'these files'} here.`
+    }),
+    describe('image-limit', (names, isOne) => {
+      return `${names} ${isOne ? 'is' : 'are'} not sent: at most ${
+        KNOWLEDGE_LIMITS.maxFullInjectImages
+      } images go along with one message.`
+    }),
+  )
+}
+
+function formatItemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`
+}
+
+/**
+ * Search mode with always included items: what goes along with every
+ * message, what it costs, and a warning when some of it is not sent.
+ */
+function describeIncludedItems(
+  state: KnowledgeMeterState,
+  modelName: string,
+): {
+  summary: string | null
+  costLine: string | null
+  warning: string | null
+} {
+  const { included } = state
+  const includedCount = included.mediaIds.length + included.textIds.length
+  const unsentWarning = describeUnsentItems(state.unsentItems, modelName)
+
+  if (includedCount === 0) {
+    return { summary: null, costLine: null, warning: unsentWarning }
+  }
+
+  const budgetWarning = included.tokens > state.budgetTokens
+    ? OVER_BUDGET_WARNING
+    : null
+
+  return {
+    summary: `${formatItemCount(includedCount)} (~${
+      formatApproxTokens(included.tokens)
+    } tokens) sent with every message, ${modelName} searches the rest when `
+    + 'needed',
+    costLine: describeCostLine(state),
+    warning: unsentWarning ?? budgetWarning,
   }
 }

@@ -15,6 +15,8 @@ mockNuxtImport('useInfoMessage', () => mocks.info)
 
 enableAutoUnmount(afterEach)
 
+const COUNTDOWN_MS = 5000
+
 const scannedPdf = createKnowledgeItem({
   id: 'pdf-1',
   title: 'scan.pdf',
@@ -307,6 +309,22 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
 
         expect(wrapper.emitted('readd')).toEqual([[failed]])
       })
+
+    it.each([
+      { fileId: null, verb: 'Delete' },
+      { fileId: 'file-1', verb: 'Remove' },
+    ])('says $verb when the library file is $fileId', async (input) => {
+      const wrapper = await mountSheet({
+        item: { ...failed, fileId: input.fileId },
+      })
+
+      expect(byTestId(wrapper, 'knowledge-item-sheet-remove').text())
+        .toBe(input.verb)
+      expect(byTestId(wrapper, 'knowledge-item-sheet-readd').text())
+        .toBe(`${input.verb} and add again`)
+      expect(byTestId(wrapper, 'knowledge-item-sheet-extract-message').text())
+        .toContain(`${input.verb} it, then add the file again.`)
+    })
   })
 
   describe('an item flagged as a possible prompt injection', () => {
@@ -368,13 +386,31 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
     })
   })
 
-  it('emits remove from the Remove button', async () => {
+  it('removes after the countdown of the Remove button', async () => {
     const item = createKnowledgeItem()
     const wrapper = await mountSheet({ item })
 
+    vi.useFakeTimers()
     await byTestId(wrapper, 'knowledge-item-sheet-remove').trigger('click')
 
+    expect(wrapper.emitted('remove')).toBeUndefined()
+
+    vi.advanceTimersByTime(COUNTDOWN_MS)
+    vi.useRealTimers()
+
     expect(wrapper.emitted('remove')).toEqual([[item]])
+  })
+
+  it('stops the countdown when the sheet closes', async () => {
+    const wrapper = await mountSheet({ item: createKnowledgeItem() })
+
+    vi.useFakeTimers()
+    await byTestId(wrapper, 'knowledge-item-sheet-remove').trigger('click')
+    await byTestId(wrapper, 'knowledge-item-sheet').trigger('close')
+    vi.advanceTimersByTime(COUNTDOWN_MS)
+    vi.useRealTimers()
+
+    expect(wrapper.emitted('remove')).toBeUndefined()
   })
 
   it('closes from Cancel and the labeled close button', async () => {

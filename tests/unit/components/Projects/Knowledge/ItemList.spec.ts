@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeItem } from '../../../../../shared/types/project-knowledge.d'
 import ItemList from '../../../../../app/components/Projects/Knowledge/ItemList.vue'
 import {
@@ -9,6 +9,12 @@ import {
 } from '../../../../setup/helpers/knowledge-ui-fixtures'
 
 enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const COUNTDOWN_MS = 5000
 
 const items: KnowledgeItem[] = [
   createKnowledgeItem({ id: 'loose', title: 'Loose.md' }),
@@ -140,14 +146,19 @@ describe('Projects/Knowledge/ItemList', () => {
       .attributes('disabled')).toBeDefined()
   })
 
-  it('passes edit and remove up from the rows', async () => {
+  it('passes edit, remove and always include up from the rows', async () => {
     const wrapper = await mountList()
 
     await wrapper.get('[data-testid="knowledge-item-edit"]').trigger('click')
+    await wrapper.get('[data-testid="knowledge-item-include"]')
+      .trigger('click')
+    vi.useFakeTimers()
     await wrapper.get('[data-testid="knowledge-item-remove"]')
       .trigger('click')
+    vi.advanceTimersByTime(COUNTDOWN_MS)
 
     expect(wrapper.emitted('edit')?.[0]).toEqual([items[0]])
+    expect(wrapper.emitted('toggle-include')?.[0]).toEqual([items[0]])
     expect(wrapper.emitted('remove')?.[0]).toEqual([items[0]])
   })
 

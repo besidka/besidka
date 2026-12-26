@@ -249,7 +249,7 @@ describe('useKnowledgeExtraction result shaping', () => {
     expect(result.contentHash).toBe(HASH)
   })
 
-  it('does not request an original upload for text, DOCX and XLSX', async () => {
+  it('does not request an original upload for text and Office files', async () => {
     const docx = await extractWith(new File(['x'], 'a.docx'), {
       extractor: 'client-mammoth',
       html: '<p>text</p>',
@@ -261,6 +261,16 @@ describe('useKnowledgeExtraction result shaping', () => {
 
     expect(docx.needsOriginalUpload).toBe(false)
     expect(xlsx.needsOriginalUpload).toBe(false)
+
+    const pptx = await extractWith(new File(['x'], 'a.pptx'), {
+      extractor: 'client-pptx',
+    })
+
+    expect(pptx.needsOriginalUpload).toBe(false)
+    expect(pptx.mediaType).toBe(
+      'application/vnd.openxmlformats-officedocument'
+      + '.presentationml.presentation',
+    )
   })
 
   it('converts DOCX HTML to Markdown on the main thread', async () => {

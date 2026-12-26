@@ -19,6 +19,7 @@ export interface OmittedContextFilesData {
 
 export type KnowledgeNotice
   = | 'full-does-not-fit'
+    | 'included-does-not-fit'
     | 'media-omitted'
     | 'unavailable'
 

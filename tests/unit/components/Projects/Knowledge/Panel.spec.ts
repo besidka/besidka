@@ -67,6 +67,8 @@ mockNuxtImport('removeKnowledgeDirectoryHandle', () => {
 
 enableAutoUnmount(afterEach)
 
+const COUNTDOWN_MS = 5000
+
 function stubSheet(name: string, testId: string) {
   return defineComponent({
     name,
@@ -1071,34 +1073,47 @@ describe('Projects/Knowledge/Panel', () => {
         .attributes('data-item-id')).toBe('note')
     })
 
-    it('confirms before removing, then removes and toasts', async () => {
-      const wrapper = await mountPanel()
+    async function pressRemove(wrapper: Wrapper, name: string) {
       const row = wrapper.findAll('[data-testid="knowledge-item"]')
-        .find(item => item.text().includes('README.md'))!
+        .find(item => item.text().includes(name))!
 
+      vi.useFakeTimers()
       await row.get('[data-testid="knowledge-item-remove"]').trigger('click')
+      vi.advanceTimersByTime(COUNTDOWN_MS)
+      vi.useRealTimers()
       await flushPromises()
+    }
 
-      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
-        text: 'Remove "README.md"?',
-        alert: true,
-        actions: ['Remove'],
-      }))
+    it('removes a file after the countdown, without a dialog', async () => {
+      setItems([{ ...readme, fileId: 'file-1' }])
+
+      const wrapper = await mountPanel()
+
+      await pressRemove(wrapper, 'README.md')
+
+      expect(mocks.confirm).not.toHaveBeenCalled()
       expect(mocks.state.knowledge.removeItem).toHaveBeenCalledWith('readme')
-      expect(mocks.info).toHaveBeenCalledWith('Removed', expect.any(String))
+      expect(mocks.info)
+        .toHaveBeenCalledWith('Removed', 'File removed from this project.')
       expect(mocks.refreshStorage).toHaveBeenCalled()
     })
 
-    it('does nothing when the removal is declined', async () => {
-      mocks.confirm.mockResolvedValue(null)
+    it('says that a file without a copy in the library was deleted',
+      async () => {
+        const wrapper = await mountPanel()
 
+        await pressRemove(wrapper, 'README.md')
+
+        expect(mocks.info).toHaveBeenCalledWith('Deleted', 'File deleted.')
+      })
+
+    it('says that a note was deleted', async () => {
       const wrapper = await mountPanel()
 
-      await wrapper.get('[data-testid="knowledge-item-remove"]')
-        .trigger('click')
-      await flushPromises()
+      await pressRemove(wrapper, 'Notes')
 
-      expect(mocks.state.knowledge.removeItem).not.toHaveBeenCalled()
+      expect(mocks.state.knowledge.removeItem).toHaveBeenCalledWith('note')
+      expect(mocks.info).toHaveBeenCalledWith('Deleted', 'Note deleted.')
     })
 
     it('reports a failed removal', async () => {
@@ -1109,11 +1124,84 @@ describe('Projects/Knowledge/Panel', () => {
 
       const wrapper = await mountPanel()
 
-      await wrapper.get('[data-testid="knowledge-item-remove"]')
+      await pressRemove(wrapper, 'README.md')
+
+      expect(mocks.error).toHaveBeenCalledWith('Could not remove', 'Locked')
+      expect(mocks.info).not.toHaveBeenCalled()
+    })
+
+    it('always includes an item and can stop it', async () => {
+      const wrapper = await mountPanel()
+
+      await wrapper.get('[data-testid="knowledge-item-include"]')
         .trigger('click')
       await flushPromises()
 
-      expect(mocks.error).toHaveBeenCalledWith('Could not remove', 'Locked')
+      expect(mocks.state.knowledge.patchItem)
+        .toHaveBeenCalledWith('readme', { pinned: true })
+      expect(mocks.info)
+        .toHaveBeenCalledWith('Always included', expect.any(String))
+
+      setItems([{ ...readme, pinned: true }])
+      await flushPromises()
+      await wrapper.get('[data-testid="knowledge-item-include"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.state.knowledge.patchItem)
+        .toHaveBeenLastCalledWith('readme', { pinned: false })
+      expect(mocks.info)
+        .toHaveBeenLastCalledWith('No longer always included', expect.any(String))
+    })
+
+    it('says that an included image does not go to a text-only model',
+      async () => {
+        const image = {
+          ...readme,
+          title: 'sign.png',
+          fileId: 'file-1',
+          mediaType: 'image/png',
+          extractStatus: 'no-text' as const,
+          latinChars: 0,
+        }
+
+        mocks.modelContext.value = createKnowledgeModelContext({
+          acceptsImages: false,
+        })
+        setItems([image])
+
+        const wrapper = await mountPanel()
+
+        mocks.state.knowledge.patchItem.mockImplementation(async () => {
+          setItems([{ ...image, pinned: true }])
+
+          return { ok: true }
+        })
+        await wrapper.get('[data-testid="knowledge-item-include"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(mocks.info).toHaveBeenCalledWith(
+          'Always included, but not sent now',
+          expect.stringContaining('can\'t get this file'),
+        )
+        expect(wrapper.get('[data-testid="knowledge-item-unsent"]').text())
+          .toBe('included, not sent now')
+      })
+
+    it('reports a failed change of always include', async () => {
+      mocks.state.knowledge.patchItem.mockResolvedValue({
+        ok: false,
+        parsed: { message: 'Not saved', why: 'Offline' },
+      })
+
+      const wrapper = await mountPanel()
+
+      await wrapper.get('[data-testid="knowledge-item-include"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.error).toHaveBeenCalledWith('Not saved', 'Offline')
       expect(mocks.info).not.toHaveBeenCalled()
     })
 
