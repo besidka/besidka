@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  CHAT_BACKGROUND_MAX_ROUNDS,
+  CHAT_BACKGROUND_STEP_ROUTE,
   RESEARCH_MAX_ROUNDS,
   RESEARCH_STEP_ROUTE,
   type ResearchStepRequest,
@@ -26,7 +28,11 @@ interface RecordedStep {
 
 function createStepRunner(attempts: number = 1) {
   const recorded: RecordedStep[] = []
+  const sleeps: { name: string, durationMs: number }[] = []
   const step: ResearchStepRunner = {
+    sleep: async (name, durationMs) => {
+      sleeps.push({ name, durationMs })
+    },
     do: async (name, config, callback) => {
       recorded.push({ name, config })
 
@@ -44,7 +50,7 @@ function createStepRunner(attempts: number = 1) {
     },
   }
 
-  return { step, recorded }
+  return { step, recorded, sleeps }
 }
 
 function createApp(
@@ -229,6 +235,61 @@ describe('runResearch', () => {
     expect(publicFetch.mock.calls[0]?.[0].url).toBe(
       `https://pr-7-besidka.chernenko.workers.dev${RESEARCH_STEP_ROUTE}`,
     )
+  })
+
+  it('calls the chat route for a chat task', async () => {
+    const { step } = createStepRunner()
+    const { env, requests } = createApp(answerRounds([
+      { state: 'run', steps: [{ name: 'round-2', timeoutSeconds: 600 }] },
+    ]))
+
+    await expect(runResearch({ env, params: { ...params, task: 'chat' }, step }))
+      .resolves.toEqual({ rounds: 2 })
+    expect(new Set(requests.map(({ url }) => url)))
+      .toEqual(new Set([`https://besidka.com${CHAT_BACKGROUND_STEP_ROUTE}`]))
+    expect(requests.map(({ body }) => body.step))
+      .toEqual(['advance', 'round-2', 'advance'])
+  })
+
+  it('sleeps between two questions when the app says wait', async () => {
+    const { step, sleeps } = createStepRunner()
+    const { env, requests } = createApp(answerRounds([
+      { state: 'wait', seconds: 10 },
+      { state: 'wait', seconds: 30 },
+    ]))
+
+    await expect(runResearch({ env, params: { ...params, task: 'chat' }, step }))
+      .resolves.toEqual({ rounds: 3 })
+    expect(sleeps).toEqual([
+      { name: 'wait-1', durationMs: 10_000 },
+      { name: 'wait-2', durationMs: 30_000 },
+    ])
+    expect(requests).toHaveLength(3)
+  })
+
+  it('refuses a task that it does not know', async () => {
+    const { step } = createStepRunner()
+    const { env, fetchApp } = createApp(() => {
+      return Response.json({ state: 'finished' })
+    })
+
+    await expect(runResearch({
+      env,
+      params: { ...params, task: 'toString' as 'chat' },
+      step,
+    })).rejects.toThrow('task is not known')
+    expect(fetchApp).not.toHaveBeenCalled()
+  })
+
+  it('stops a chat task that only waits', async () => {
+    const { step, sleeps } = createStepRunner()
+    const { env } = createApp(() => {
+      return Response.json({ state: 'wait', seconds: 1 })
+    })
+
+    await expect(runResearch({ env, params: { ...params, task: 'chat' }, step }))
+      .rejects.toThrow('did not finish')
+    expect(sleeps).toHaveLength(CHAT_BACKGROUND_MAX_ROUNDS)
   })
 
   it('stops a run that never finishes', async () => {
