@@ -11,9 +11,9 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '05a93b054adb0010412e6c50b240ca1de4b601856bb241562cd9a0007d996cf3',
+    hash: '009f64be2973c7599b3a723a48f56db805d756d564402799a595a64c7e8a840c',
     classification: 'material',
-    noticeId: '2026-12-artifact-progress-ai',
+    noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'READING SCANS AND IMAGES WITH A MODEL (BES-219, 2026-12-26): What '
       + 'memory holds, the legal basis row of project knowledge, the '
       + 'prompt-injection screening row, the provider and gateway rows and '
@@ -31,6 +31,18 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
       + 'consent version bump. Covered by the standing approval of the owner '
       + 'of 2026-12-24. '
+      + 'SUGGESTIONS IN SHARED GOOGLE DOCS (BES-554, 2026-12-26): the '
+      + 'assistant can add suggestions to a picked Google Doc that is '
+      + 'shared, belongs to someone else or is on a shared drive, when '
+      + 'Google lets the user comment on it or edit it. The text says that '
+      + 'other people see them with the name of the user, that Google may '
+      + 'email the owner, that each call asks on both clients, and that the '
+      + 'stored change can quote what other people wrote. The old text '
+      + 'promised changes only in files the user owns and has not shared. '
+      + 'MATERIAL (other people see what is written), announced by '
+      + '2026-12-google-shared-doc-suggestions, banner and change history. '
+      + 'No email and no consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. '
       + 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
       + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
       + 'requests from artifacts each have a separate explicit first-use '

@@ -1898,3 +1898,27 @@ China and Singapore. See `docs/legal-memory-sensitive-data.md`.
 - **`CURRENT_CONSENT_VERSION` is unchanged** and no email is approved.
 - **Records.** Art. 30 rows 29, 30, 31 and M12, DPIA 3.13 and risks 50, 52, 54
   and 59.
+
+## 2026-12-26 Suggestions in shared Google Docs (BES-554): decisions
+
+- **What changes.** The assistant can add suggestions to a picked Google Doc
+  that is shared, belongs to someone else or is on a shared drive. The owner
+  asked for the ticket in chat on 2026-12-26. The flag is `google.docs-edit`,
+  open to everyone since BES-739.
+- **Why a notice.** The Privacy Policy and the notices
+  `2026-12-google-docs-edit` and `2026-12-google-edits-skill-scripts` said
+  that only Docs the user owns and has not shared are changed. Now other
+  people see what is written, so the change is material.
+- **Notice `2026-12-google-shared-doc-suggestions`** (banner and change
+  history). It rests on the owner's standing approval of legal changes of
+  2026-12-24. `publishedAt` and `sendFrom` are `2026-12-26T14:00:00Z`,
+  `effectiveAt` is `2027-02-02`, and `alreadyAvailable` is true. If the change
+  goes live more than a day later, all three move. The app shows only the
+  newest notice, so it replaces `2026-12-artifact-progress-ai`. Accepted, as
+  before.
+- **No Always allow.** The tool asks every time on both clients, so nothing
+  reaches other people without the user's approval of the exact text.
+- **`CURRENT_CONSENT_VERSION` is unchanged** and no email is approved. The
+  Terms of Use do not change.
+- **Records.** Art. 30 rows 33 and 34, DPIA 3.17 and risks 101, 105 and 133,
+  pre-check rows 13, 14 and 18.
