@@ -14,6 +14,13 @@ import {
   createZipWithDeclaredSizes,
   toArrayBuffer,
 } from '../../setup/helpers/knowledge-fixtures'
+import {
+  notesXml,
+  pptxPackage,
+  runParagraphXml,
+  shapeXml,
+  slideXml,
+} from '../../fixtures/documents/extract/builders'
 
 vi.mock('mammoth', async (importOriginal) => {
   const original = await importOriginal<{ default: MammothModule }>()
@@ -186,6 +193,7 @@ describe('extractKnowledgeBytes routing and limits', () => {
       extractKnowledgeBytes({ name: 'a.pdf', bytes: toBuffer('nope') }),
       extractKnowledgeBytes({ name: 'a.docx', bytes: toBuffer('nope') }),
       extractKnowledgeBytes({ name: 'a.xlsx', bytes: toBuffer('nope') }),
+      extractKnowledgeBytes({ name: 'a.pptx', bytes: toBuffer('nope') }),
     ])
 
     for (const result of results) {
@@ -372,6 +380,73 @@ describe('extractKnowledgeBytes XLSX', () => {
   })
 })
 
+describe('extractKnowledgeBytes pptx', () => {
+  it('returns titles, text and speaker notes of every slide', async () => {
+    const bytes = toArrayBuffer(pptxPackage([
+      {
+        xml: slideXml(
+          shapeXml([runParagraphXml('Plan')], '<p:ph type="title"/>')
+          + shapeXml([runParagraphXml('Запуск у жовтні')]),
+        ),
+        notesXml: notesXml(shapeXml(
+          [runParagraphXml('Mention the budget')],
+          '<p:ph type="body" idx="1"/>',
+        )),
+      },
+      { xml: slideXml(shapeXml([runParagraphXml('Goals')])) },
+    ]))
+
+    const result = await extractKnowledgeBytes({ name: 'deck.pptx', bytes })
+
+    expect(result).toEqual({
+      extractor: 'client-pptx',
+      extractStatus: 'ready',
+      extractError: null,
+      text: [
+        '## Slide 1',
+        '',
+        '### Plan',
+        '',
+        'Запуск у жовтні',
+        '',
+        'Speaker notes: Mention the budget',
+        '',
+        '## Slide 2',
+        '',
+        'Goals',
+      ].join('\n'),
+      pageCount: null,
+      contentHash: sha256(bytes),
+    })
+  })
+
+  it('reports a deck with only pictures as no-text', async () => {
+    const result = await extractKnowledgeBytes({
+      name: 'pictures.pptx',
+      bytes: toArrayBuffer(pptxPackage([{ xml: slideXml('') }])),
+    })
+
+    expect(result.extractor).toBe('client-pptx')
+    expect(result.extractStatus).toBe('no-text')
+  })
+
+  it('says that a deck has a password', async () => {
+    const bytes = new Uint8Array(4096)
+
+    bytes.set([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])
+    bytes.set(Buffer.from('EncryptionInfo', 'utf16le'), 1024)
+    bytes.set(Buffer.from('EncryptedPackage', 'utf16le'), 2048)
+
+    const result = await extractKnowledgeBytes({
+      name: 'locked.pptx',
+      bytes: toArrayBuffer(bytes),
+    })
+
+    expect(result.extractStatus).toBe('failed')
+    expect(result.extractError).toBe('password-protected')
+  })
+})
+
 const MEGABYTE = 1024 * 1024
 
 function toForgedBuffer(
@@ -384,6 +459,7 @@ function toForgedBuffer(
 describe.each([
   { extension: 'docx', extractor: 'client-mammoth', unreadable: 'docx-failed' },
   { extension: 'xlsx', extractor: 'client-xlsx', unreadable: 'xlsx-failed' },
+  { extension: 'pptx', extractor: 'client-pptx', unreadable: 'pptx-failed' },
 ])('extractKnowledgeBytes $extension zip limits', (
   { extension, extractor, unreadable },
 ) => {

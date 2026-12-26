@@ -37,11 +37,14 @@ const SECTION_SEPARATOR_BYTES = 2
 const TRUNCATION_NOTICE = '(output truncated at the size limit)'
 const PDF_PASSWORD_EXCEPTION = 'PasswordException'
 const PDF_INVALID_EXCEPTION = 'InvalidPDFException'
+const ENCRYPTED_OFFICE_CODE = 'ooxml_encrypted'
+const TOO_LARGE_CODE = 'too-large'
 
 const failureCodes = {
   pdf: 'pdf-failed',
   docx: 'docx-failed',
   xlsx: 'xlsx-failed',
+  pptx: 'pptx-failed',
   generic: 'extract-failed',
 } as const
 
@@ -76,7 +79,7 @@ function hasIteratorGlobal(): boolean {
 
 function extractText(bytes: ArrayBuffer): ExtractionOutcome {
   if (bytes.byteLength > KNOWLEDGE_LIMITS.maxTextFileBytes) {
-    return createFailure('text', 'too-large')
+    return createFailure('text', TOO_LARGE_CODE)
   }
 
   if (bytes.byteLength === 0) {
@@ -179,7 +182,7 @@ function inspectZipLimits(
     || summary.uncompressedBytes > MAX_ZIP_UNCOMPRESSED_BYTES
     || summary.largestEntryBytes > MAX_ZIP_ENTRY_BYTES
   ) {
-    return createFailure(extractor, 'too-large')
+    return createFailure(extractor, TOO_LARGE_CODE)
   }
 
   return null
@@ -464,6 +467,45 @@ async function extractXlsx(bytes: ArrayBuffer): Promise<ExtractionOutcome> {
   return { extractor: 'client-xlsx', extractStatus: 'ready', text }
 }
 
+/**
+ * Slides are read by the same extractor the server uses for chat attachments,
+ * so a deck gives the same text in both places: titles, text, tables and
+ * speaker notes. It never throws, and it tells a file with a password apart
+ * from a broken one, so only the size limits are checked before it.
+ */
+async function extractPptx(bytes: ArrayBuffer): Promise<ExtractionOutcome> {
+  const zipFailure = inspectZipLimits(bytes, 'client-pptx', failureCodes.pptx)
+
+  if (zipFailure?.extractError === TOO_LARGE_CODE) {
+    return zipFailure
+  }
+
+  const { extractOfficeText } = await import('@besidka/doc-renderer/extract')
+  const { status, text, errorCode } = extractOfficeText(
+    new Uint8Array(bytes),
+    'pptx',
+  )
+
+  if (status === 'ready') {
+    return { extractor: 'client-pptx', extractStatus: 'ready', text }
+  }
+
+  if (status === 'empty') {
+    return createNoText('client-pptx')
+  }
+
+  if (status === 'too_large') {
+    return createFailure('client-pptx', TOO_LARGE_CODE)
+  }
+
+  return createFailure(
+    'client-pptx',
+    errorCode === ENCRYPTED_OFFICE_CODE
+      ? 'password-protected'
+      : failureCodes.pptx,
+  )
+}
+
 async function extractDocument(
   extension: string,
   bytes: ArrayBuffer,
@@ -481,6 +523,14 @@ async function extractDocument(
       return await extractDocx(bytes)
     } catch {
       return createFailure('client-mammoth', failureCodes.docx)
+    }
+  }
+
+  if (extension === 'pptx') {
+    try {
+      return await extractPptx(bytes)
+    } catch {
+      return createFailure('client-pptx', failureCodes.pptx)
     }
   }
 
@@ -540,7 +590,7 @@ export async function extractKnowledgeBytes(
   { name, bytes }: { name: string, bytes: ArrayBuffer },
 ): Promise<KnowledgeWorkerResult> {
   if (bytes.byteLength > KNOWLEDGE_LIMITS.maxOriginalFileBytes) {
-    return toWorkerResult(createFailure('text', 'too-large'), '')
+    return toWorkerResult(createFailure('text', TOO_LARGE_CODE), '')
   }
 
   let contentHash: string

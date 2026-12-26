@@ -10,6 +10,13 @@ import {
   KNOWLEDGE_LIMITS,
 } from '#shared/utils/project-knowledge-policy'
 import {
+  computeAlwaysIncludedRoom,
+  planAlwaysIncluded,
+} from '#shared/utils/project-knowledge-included'
+import type {
+  AlwaysIncludedPlan,
+} from '#shared/utils/project-knowledge-included'
+import {
   decideKnowledgeMode,
   estimateKnowledgeTokens,
 } from '#shared/utils/project-knowledge-budget'
@@ -35,6 +42,10 @@ export interface KnowledgeMeterState {
   percentage: number
   fillPercentage: number
   isOverBudget: boolean
+  /** What the always included items add to a message in search mode. */
+  included: AlwaysIncludedPlan
+  /** The tokens that go along with every message in the current mode. */
+  sentTokens: number
   perMessageCost: number | null
   perMessageCachedCost: number | null
 }
@@ -42,10 +53,13 @@ export interface KnowledgeMeterState {
 const PDF_MEDIA_TYPE = 'application/pdf'
 const DOCX_EXTENSION_PATTERN = /\.docx$/i
 const SHEET_EXTENSION_PATTERN = /\.xlsx$/i
+const SLIDES_EXTENSION_PATTERN = /\.pptx$/i
 const PDF_EXTENSION_PATTERN = /\.pdf$/i
 const TRAILING_ZERO_PATTERN = /\.0 /
 const PERCENT = 100
 const ACCOUNT_ITEMS_WARNING_SHARE = 0.9
+const OVER_BUDGET_WARNING = 'This is above the recommended budget for this '
+  + 'model, so every message carries a lot of context.'
 
 const extractErrorMessages: Record<string, string> = {
   'ios-update-required': 'Update iOS to extract PDFs, or add it as a PDF '
@@ -53,6 +67,8 @@ const extractErrorMessages: Record<string, string> = {
   'too-large': 'This file is too large to read.',
   'too-many-pages': 'This PDF has too many pages to read '
     + `(limit ${KNOWLEDGE_LIMITS.maxPdfPages}).`,
+  'password-protected': 'This file is protected with a password. Remove the '
+    + 'password, then add it again.',
   'binary': 'This looks like a binary file, not text.',
   'not-utf8': 'This file is not valid UTF-8 text.',
   'unsupported': 'This file type is not supported.',
@@ -100,6 +116,13 @@ export function getKnowledgeItemTypeLabel(
     || SHEET_EXTENSION_PATTERN.test(name)
   ) {
     return 'Sheet'
+  }
+
+  if (
+    item.extractor === 'client-pptx'
+    || SLIDES_EXTENSION_PATTERN.test(name)
+  ) {
+    return 'Slides'
   }
 
   if (mediaType.startsWith('image/')) {
@@ -216,6 +239,57 @@ function toCharCounts(item: KnowledgeItem): KnowledgeCharCounts {
   }
 }
 
+/**
+ * True when the item has something to send with every message: its text, the
+ * image itself or the pages of a PDF.
+ */
+export function canAlwaysIncludeKnowledgeItem(item: KnowledgeItem): boolean {
+  if (item.extractStatus === 'flagged') {
+    return false
+  }
+
+  return item.extractStatus === 'ready'
+    || (item.fileId !== null && (item.mediaType ?? '').startsWith('image/'))
+    || (item.sendAsNativePdf && isKnowledgePdf(item))
+}
+
+function planIncludedItems(
+  items: KnowledgeItem[],
+  model: KnowledgeModelContext,
+): AlwaysIncludedPlan {
+  let attachedImages = 0
+
+  const candidates = items
+    .filter(item => item.pinned && canAlwaysIncludeKnowledgeItem(item))
+    .map((item) => {
+      const isAttachedImage = isActiveImage(item, model)
+        && attachedImages < KNOWLEDGE_LIMITS.maxFullInjectImages
+
+      if (isAttachedImage) {
+        attachedImages += 1
+      }
+
+      return {
+        id: item.id,
+        mediaTokens: isAttachedImage || isActiveNativePdf(item, model)
+          ? estimateKnowledgeItemTokens(item, model)
+          : null,
+        textTokens: item.extractStatus === 'ready'
+          ? estimateKnowledgeTokens({
+            counts: toCharCounts(item),
+            family: model.family,
+          })
+          : null,
+      }
+    })
+
+  return planAlwaysIncluded(candidates, computeAlwaysIncludedRoom({
+    contextWindow: model.contextWindow,
+    maxOutputTokens: model.maxOutputTokens,
+    usedTokens: 0,
+  }))
+}
+
 export function estimateKnowledgeItemTokens(
   item: KnowledgeItem,
   model: KnowledgeModelContext,
@@ -287,14 +361,16 @@ export function computeKnowledgeMeter(input: {
   const percentage = decision.budgetTokens > 0
     ? Math.round(tokens / decision.budgetTokens * PERCENT)
     : 0
+  const included = planIncludedItems(items, model)
+  const sentTokens = decision.mode === 'search' ? included.tokens : tokens
   const perMessageCost = model.inputPrice === null
     ? null
     : estimatePromptCacheCost({
-      tokens,
+      tokens: sentTokens,
       turns: 1,
       inputPrice: model.inputPrice,
     }).uncached
-  const perMessageCachedCost = resolveCachedCost(tokens, model)
+  const perMessageCachedCost = resolveCachedCost(sentTokens, model)
 
   return {
     tokens,
@@ -305,6 +381,8 @@ export function computeKnowledgeMeter(input: {
     percentage,
     fillPercentage: Math.min(PERCENT, percentage),
     isOverBudget: tokens > decision.budgetTokens,
+    included,
+    sentTokens,
     perMessageCost,
     perMessageCachedCost,
   }
@@ -432,20 +510,22 @@ export function buildKnowledgeMeterCopy(input: {
         : 'All files are sent with every message',
       costLine: describeCostLine(state),
       warning: state.isOverBudget
-        ? 'This is above the recommended budget for this model, so every '
-        + 'message carries a lot of context.'
+        ? OVER_BUDGET_WARNING
         : windowNote,
     }
   }
+
+  const includedCopy = describeIncludedItems(state, modelName)
 
   if (mode === 'search') {
     return {
       headline,
       barLabel,
-      summary: `Always search is on: ${modelName} searches the files `
+      summary: includedCopy.summary
+        ?? `Always search is on: ${modelName} searches the files `
         + 'when needed, nothing is added to every message',
-      costLine: null,
-      warning: windowNote,
+      costLine: includedCopy.costLine,
+      warning: includedCopy.warning ?? windowNote,
     }
   }
 
@@ -453,20 +533,67 @@ export function buildKnowledgeMeterCopy(input: {
     return {
       headline,
       barLabel: `does not fit ${modelName}'s context window`,
-      summary: `${modelName} searches the files when needed · switch to `
+      summary: includedCopy.summary
+        ?? `${modelName} searches the files when needed · switch to `
         + 'a larger model to include everything',
-      costLine: null,
-      warning: 'Always include does not fit this model, so it searches '
-        + 'instead.',
+      costLine: includedCopy.costLine,
+      warning: 'Always include everything does not fit this model, so it '
+        + 'searches instead.',
     }
   }
 
   return {
     headline,
     barLabel,
-    summary: `${modelName} searches the files when needed · switch to a `
+    summary: includedCopy.summary
+      ?? `${modelName} searches the files when needed · switch to a `
       + 'larger model to include everything',
-    costLine: null,
-    warning: windowNote,
+    costLine: includedCopy.costLine,
+    warning: includedCopy.warning ?? windowNote,
+  }
+}
+
+function formatItemCount(count: number): string {
+  return `${count} ${count === 1 ? 'item' : 'items'}`
+}
+
+/**
+ * Search mode with always included items: what goes along with every
+ * message, what it costs, and a warning when some of it does not fit.
+ */
+function describeIncludedItems(
+  state: KnowledgeMeterState,
+  modelName: string,
+): {
+  summary: string | null
+  costLine: string | null
+  warning: string | null
+} {
+  const { included } = state
+  const includedCount = included.mediaIds.length + included.textIds.length
+  const omittedCount = included.omittedIds.length
+  const omittedWarning = omittedCount > 0
+    ? `${formatItemCount(omittedCount)} you always include ${
+      omittedCount === 1 ? 'does' : 'do'
+    } not fit ${modelName}, so it searches ${
+      omittedCount === 1 ? 'it' : 'them'
+    } instead.`
+    : null
+
+  if (includedCount === 0) {
+    return { summary: null, costLine: null, warning: omittedWarning }
+  }
+
+  const budgetWarning = included.tokens > state.budgetTokens
+    ? OVER_BUDGET_WARNING
+    : null
+
+  return {
+    summary: `${formatItemCount(includedCount)} (~${
+      formatApproxTokens(included.tokens)
+    } tokens) sent with every message, ${modelName} searches the rest when `
+    + 'needed',
+    costLine: describeCostLine(state),
+    warning: omittedWarning ?? budgetWarning,
   }
 }

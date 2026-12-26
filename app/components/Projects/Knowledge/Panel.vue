@@ -50,7 +50,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-sm"
+        class="btn btn-sm hitslop"
         data-testid="knowledge-retry"
         @click="knowledge.refresh()"
       >
@@ -127,13 +127,16 @@
           outline
           icon-name="lucide:notebook-pen"
           text="New note"
+          class="hitslop"
           data-testid="knowledge-new-note"
           @click="openNewNote"
         />
         <div class="hidden sm:contents">
           <button
             type="button"
-            class="btn btn-sm normal-case btn-ghost btn-ghost-legacy"
+            class="
+              btn btn-sm normal-case btn-ghost btn-ghost-legacy hitslop
+            "
             :disabled="upload.isBusy.value"
             data-testid="knowledge-add-folder"
             @click="openFolderPicker"
@@ -147,7 +150,9 @@
           <button
             v-if="canPickDirectory"
             type="button"
-            class="btn btn-sm normal-case btn-ghost btn-ghost-legacy"
+            class="
+              btn btn-sm normal-case btn-ghost btn-ghost-legacy hitslop
+            "
             :disabled="upload.isBusy.value || isReadingFolder"
             data-testid="knowledge-sync-folder"
             @click="pickSyncedFolder"
@@ -217,7 +222,7 @@
         </span>
         <button
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm hitslop"
           data-testid="knowledge-upload-show"
           @click="isUploadSheetOpen = true"
         >
@@ -241,8 +246,10 @@
         :syncable-folder-ids="syncableFolderIds"
         :syncing-folder-id="syncingFolderId"
         :removing-id="removingId"
+        :pinning-id="pinningId"
         @edit="openItem"
-        @remove="removeWithConfirm"
+        @remove="removeItem"
+        @toggle-include="toggleAlwaysInclude"
         @sync="syncFolder"
       />
     </div>
@@ -303,7 +310,7 @@
       :can-send-pdf="modelContext.acceptsPdf"
       :patch-item="knowledge.patchItem"
       :allow-item="knowledge.allowItem"
-      @remove="removeWithConfirm"
+      @remove="removeItem"
       @readd="replaceItemFile"
     />
     <LazyProjectsKnowledgeLibraryPicker
@@ -393,6 +400,7 @@ const isLibraryOpen = shallowRef<boolean>(false)
 const isReadingFolder = shallowRef<boolean>(false)
 const selectedItemId = shallowRef<string | null>(null)
 const removingId = shallowRef<string | null>(null)
+const pinningId = shallowRef<string | null>(null)
 const syncingFolderId = shallowRef<string | null>(null)
 const itemToReplace = shallowRef<KnowledgeItem | null>(null)
 const replacingItemId = shallowRef<string | null>(null)
@@ -448,11 +456,7 @@ const cacheTokens = computed<number | undefined>(() => {
     model: modelContext.value,
   })
 
-  if (state.decision.mode !== 'full' || state.tokens <= 0) {
-    return undefined
-  }
-
-  return state.tokens
+  return state.sentTokens > 0 ? state.sentTokens : undefined
 })
 
 const preparingRows = computed<KnowledgePreparingRow[]>(() => {
@@ -800,27 +804,20 @@ async function onModeSelect(mode: KnowledgeMode) {
   }
 }
 
-async function removeWithConfirm(item: KnowledgeItem) {
-  const confirmation = await useConfirm({
-    text: `Remove "${getKnowledgeItemName(item)}"?`,
-    subtitle: 'Besidka stops using it in this project. This cannot be undone.',
-    alert: true,
-    actions: ['Remove'],
-    labelDecline: 'Cancel',
-  })
-
-  if (!confirmation) {
-    return
-  }
-
+async function removeItem(item: KnowledgeItem) {
   removingId.value = item.id
 
   const outcome = await knowledge.removeItem(item.id)
 
   removingId.value = null
 
+  const isNote = item.kind === 'note'
+
   if (!outcome.ok) {
-    reportFailure('Failed to remove the item', outcome.parsed)
+    reportFailure(
+      isNote ? 'Failed to delete the note' : 'Failed to remove the file',
+      outcome.parsed,
+    )
 
     return
   }
@@ -830,8 +827,41 @@ async function removeWithConfirm(item: KnowledgeItem) {
     isNoteEditorOpen.value = false
   }
 
-  useInfoMessage('Removed', 'Knowledge item removed.')
+  useInfoMessage(
+    isNote ? 'Deleted' : 'Removed',
+    isNote ? 'Note deleted.' : 'File removed from this project.',
+  )
   refreshStorage()
+}
+
+async function toggleAlwaysInclude(item: KnowledgeItem) {
+  const pinned = !item.pinned
+
+  pinningId.value = item.id
+
+  const outcome = await knowledge.patchItem(item.id, { pinned })
+
+  pinningId.value = null
+
+  if (!outcome.ok) {
+    reportFailure('Failed to change the item', outcome.parsed)
+
+    return
+  }
+
+  if (!pinned) {
+    useInfoMessage(
+      'No longer always included',
+      'It follows the setting of the project again.',
+    )
+
+    return
+  }
+
+  useInfoMessage(
+    'Always included',
+    'Every message in this project now carries its full content.',
+  )
 }
 
 function onUploadCancel() {

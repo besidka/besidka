@@ -398,8 +398,23 @@ and code × 0.9, rounded down to 0.1. These are the values in
 - "Always include everything" is still bounded by `fits`. When it does not
   fit, the send searches, the assistant turn carries a notice, and the meter
   is red. Nothing is truncated silently.
-- **Per-file pin** ("always include this file, even in search mode") is
-  K4.
+- **Per-item "Always include"** (`pinned`, BES-219) works in every mode. While
+  the project is searched, the whole content of such a file or note goes along
+  with each message, next to the file index, which marks it as already
+  included. `shared/utils/project-knowledge-included.ts` decides what fits,
+  for the server and for the capacity meter:
+  - Room: half of the context window (`alwaysIncludedWindowShare`), and never
+    more than what the history, the reply and the index leave free. It is not
+    held to the 7% budget, because it is the user's explicit choice; the meter
+    warns above that budget and shows the cost per message.
+  - The history cut reserves this room first (`estimateKnowledgeReserveTokens`),
+    so an item does not drop out of a chat because the chat grew.
+  - A PDF that is sent with its pages falls back to its text when the pages do
+    not fit. An item that does not fit at all stays searchable, the send
+    carries the `included-does-not-fit` notice and the meter names it.
+  - Such a send holds document text, so the memory and approval locks of a full
+    send apply to it (`holdsUntrustedKnowledge`).
+  - In full mode the pinned images come first in the cap of ten.
 - `PCT` and `ABS_CAP` stay constants in v1.
 
 ## 6. Retrieval above the budget
@@ -578,7 +593,7 @@ opens, so the main app bundle does not grow:
 | PDF | `unpdf` 2.2.x (pdf.js 6.5 serverless build) [S23] | MIT (pdf.js Apache-2.0) | ~503 KB | `extractText` per page. Plain text, no tables. Optional heading/table heuristics from `extractTextItems` (font sizes, positions). Needs the global `Iterator` (Safari ≥ 18.4) |
 | DOCX | `mammoth` 1.13 → HTML **in the Worker** (DOM-free), then `turndown` 7.2 + `@joplin/turndown-plugin-gfm` → Markdown **on the main thread** [S37] | BSD-2 / MIT / MIT | ~101 KB + ~7 KB + plugin | `turndown` parses HTML with `DOMParser`, which a dedicated Web Worker lacks. Converting a few hundred KB of HTML on the main thread is fast. Headings, lists and tables survive; borders and styles do not |
 | XLSX | `read-excel-file` 9.3, its `read-excel-file/web-worker` entry [S38] | MIT | ~14 KB | Each sheet becomes a Markdown table, capped rows per sheet |
-| PPTX | `officeparser` slim (K4, nice-to-have) [S39] | MIT | ~1.7 MB raw | Only maintained option found |
+| PPTX | `extractOfficeText` of `@besidka/doc-renderer` (BES-219) | first-party | small, `fflate` only | The extractor of chat attachments, so a deck gives the same text in both places: slide titles, text, tables and speaker notes. `officeparser` [S39] was not needed |
 | Text, MD, code | native `TextDecoder` | — | 0 | Strict UTF-8; reject NUL bytes |
 
 - **Rejected**: `markitdown` is Python only. The community JS ports
@@ -600,7 +615,7 @@ opens, so the main app bundle does not grow:
   where a model can use it. **PDFs and images** go through the existing
   upload path first (R2 + `files` row, quota; both types are already on the
   chat allow-list), and the item references that `fileId`. **Text, MD, code,
-  DOCX and XLSX** keep no original: the extracted Markdown is the item
+  DOCX, XLSX and PPTX** keep no original: the extracted Markdown is the item
   (`fileId` null), so the quota counts it once and the upload allow-list
   does not change. The server re-validates the text: strict UTF-8, no NUL,
   ≤ 2 MB per item, length caps.
@@ -654,7 +669,8 @@ Knowledge uses its own allow-list by **extension plus content sniffing** (the
 chat MIME list stays unchanged): `md, mdx, txt, csv, tsv, json, jsonc, yaml,
 yml, toml, xml, html, css, scss, js, mjs, cjs, ts, tsx, jsx, vue, svelte, py,
 rb, go, rs, java, kt, swift, c, h, cpp, hpp, cs, php, sh, sql, graphql,
-proto, ini, Dockerfile, Makefile`, plus PDF, DOCX, XLSX and PNG/JPEG/WebP.
+proto, ini, Dockerfile, Makefile`, plus PDF, DOCX, XLSX, PPTX and
+PNG/JPEG/WebP.
 Text files are capped at 1 MB.
 
 The chat attachment list is separate and still unchanged for everything
@@ -663,8 +679,9 @@ and `.pptx` too (BES-370, `docs/files.md` "Office attachments"). That path
 extracts the text on the server, when the file is stored, with the
 `besidka-doc-renderer` satellite, and keeps it as a `<storageKey>.text.md`
 sidecar. Knowledge extraction (K1 to K3) is unchanged: it still runs in the
-browser worker with its own limits and never reads that sidecar, so the two
-extractors can disagree on a file and neither feeds the other.
+browser worker with its own limits and never reads that sidecar, so for DOCX
+and XLSX the two extractors can disagree on a file and neither feeds the
+other. PPTX uses the same extractor in both places.
 
 ## 8. Folders
 
@@ -717,7 +734,7 @@ migration safety rules in `.claude/rules/database.md`.
 | `textBytes` | UTF-8 size of the extracted text object in R2; counts toward quota |
 | `latinChars`, `cyrillicChars`, `otherChars` | for per-family token estimates |
 | `extractStatus`, `extractError` | `ready` \| `no-text` \| `failed`; short code only |
-| `extractor` | `client-unpdf` \| `client-mammoth` \| `client-xlsx` \| `text` \| `transcribed` \| `worker-unpdf` |
+| `extractor` | `client-unpdf` \| `client-mammoth` \| `client-xlsx` \| `client-pptx` \| `text` \| `transcribed` \| `worker-unpdf` |
 | `sendAsNativePdf`, `pinned` | nullable booleans, null = false |
 
 About 400 bytes per row. **`projects`** gains `knowledgeMode` (text, null =
@@ -971,6 +988,13 @@ Project knowledge · 40k tokens
 Kimi K2.6 searches the files when needed · switch to a larger model to include everything
 ```
 
+```
+2 items (~12k tokens) sent with every message, Kimi K2.6 searches the rest when needed
+· ≈ $0.007 per message, < $0.01 when cached
+```
+
+The last one is a searched project with always included items (5.6).
+
 Under the meter is the mode selector (Auto / Always include everything /
 Always search, one sentence each with the cost consequence). A gateway
 model without `contextLength` reads "Context window unknown, assuming
@@ -1097,10 +1121,11 @@ to HTML, `read-excel-file`, text decoding, ignore rules, SHA-256),
 `app/utils/knowledge-html-to-markdown.ts` (main-thread `turndown`), the new
 dependencies, and the knowledge tool chips.
 
-**K4: Later, each independent.** Pinned files; calibration EMA; image
+**K4: Later, each independent.** Done in BES-219: always included items (5.6)
+and PPTX (7.2). Open: calibration EMA; image
 captions and scanned-PDF transcription (user key); provider Files API ids
-for native PDFs; prebuilt pack index; in-Worker `unpdf` fallback; PPTX via
-`officeparser`; provider-hosted retrieval opt-in (6.5); Chromium re-sync
+for native PDFs; prebuilt pack index; in-Worker `unpdf` fallback;
+provider-hosted retrieval opt-in (6.5); Chromium re-sync
 polish.
 
 **Umbrella-only one-liners**: the `purgeUserData` call,

@@ -46,6 +46,13 @@
       >
         {{ typeLabel }}
       </span>
+      <span
+        v-if="isAlwaysIncluded"
+        class="badge badge-soft badge-accent badge-sm"
+        data-testid="knowledge-item-included"
+      >
+        always included
+      </span>
       <span data-testid="knowledge-item-size">{{ sizeLabel }}</span>
       <span
         v-if="isMounted"
@@ -95,10 +102,32 @@
         {{ item.extractStatus === 'ready' ? 'ready' : 'no text found' }}
       </span>
     </div>
-    <div class="order-2 flex shrink-0 items-center gap-1 sm:order-3">
+    <div class="order-2 flex shrink-0 items-center gap-4 sm:order-3">
+      <button
+        v-if="isIncludeVisible"
+        v-tooltip="item.pinned ? 'Stop always including' : 'Always include'"
+        type="button"
+        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square hitslop"
+        :class="{ 'btn-active text-accent': item.pinned }"
+        :aria-label="`Always include ${name}`"
+        :aria-pressed="item.pinned"
+        :disabled="isPinning"
+        data-testid="knowledge-item-include"
+        @click="emit('toggle-include', item)"
+      >
+        <span
+          v-if="isPinning"
+          class="loading loading-spinner loading-xs"
+        />
+        <Icon
+          v-else
+          name="lucide:pin"
+          size="16"
+        />
+      </button>
       <button
         type="button"
-        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square"
+        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square hitslop"
         :aria-label="`Edit ${name}`"
         data-testid="knowledge-item-edit"
         @click="emit('edit', item)"
@@ -110,22 +139,42 @@
       </button>
       <button
         type="button"
-        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square text-error"
-        :aria-label="`Remove ${name}`"
+        class="btn btn-sm hitslop"
+        :class="isCounting
+          ? 'btn-error normal-case'
+          : 'btn-ghost btn-ghost-legacy btn-square text-error'"
+        :aria-label="isCounting ? activeLabel : `${removeVerb} ${name}`"
         :disabled="isRemoving"
+        :data-countdown-state="isCounting ? 'counting' : 'idle'"
         data-testid="knowledge-item-remove"
-        @click="emit('remove', item)"
+        @click="toggle"
+        @keydown.esc="onEscape"
       >
         <span
           v-if="isRemoving"
           class="loading loading-spinner loading-xs"
         />
+        <template v-else-if="isCounting">
+          <UiCountdownRing
+            :seconds-left="secondsLeft"
+            :seconds="countdownSeconds"
+            size="sm"
+          />
+          {{ cancelText }}
+        </template>
         <Icon
           v-else
           name="lucide:trash-2"
           size="16"
         />
       </button>
+      <span
+        class="sr-only"
+        aria-live="assertive"
+        role="status"
+      >
+        {{ announcement }}
+      </span>
     </div>
   </li>
 </template>
@@ -138,11 +187,13 @@ const props = defineProps<{
   item: KnowledgeItem
   tokens: number | null
   isRemoving?: boolean
+  isPinning?: boolean
 }>()
 
 const emit = defineEmits<{
-  edit: [item: KnowledgeItem]
-  remove: [item: KnowledgeItem]
+  'edit': [item: KnowledgeItem]
+  'remove': [item: KnowledgeItem]
+  'toggle-include': [item: KnowledgeItem]
 }>()
 
 const isMounted = shallowRef<boolean>(false)
@@ -153,6 +204,37 @@ onMounted(() => {
 
 const name = computed<string>(() => {
   return getKnowledgeItemName(props.item)
+})
+
+const removeVerb = computed<string>(() => {
+  return props.item.kind === 'note' ? 'Delete' : 'Remove'
+})
+
+const isIncludeVisible = computed<boolean>(() => {
+  return props.item.pinned || canAlwaysIncludeKnowledgeItem(props.item)
+})
+
+const isAlwaysIncluded = computed<boolean>(() => {
+  return props.item.pinned && canAlwaysIncludeKnowledgeItem(props.item)
+})
+
+const {
+  isCounting,
+  secondsLeft,
+  seconds: countdownSeconds,
+  cancelText,
+  announcement,
+  activeLabel,
+  toggle,
+  onEscape,
+} = useCountdownConfirm({
+  actionText: () => {
+    return props.item.kind === 'note'
+      ? `Deleting ${name.value}`
+      : `Removing ${name.value} from this project`
+  },
+  disabled: () => props.isRemoving,
+  onConfirm: () => emit('remove', props.item),
 })
 
 const tokensLabel = computed<string | null>(() => {

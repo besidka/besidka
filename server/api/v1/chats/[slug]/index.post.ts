@@ -250,6 +250,7 @@ import {
 } from '~~/server/utils/knowledge/pack'
 import {
   estimateHistoryTokens,
+  estimateKnowledgeReserveTokens,
   holdsUntrustedKnowledge,
   resolveProjectKnowledgeContext,
   withMemoryApprovalNotice,
@@ -2804,6 +2805,11 @@ export default defineEventHandler(async (event) => {
     artifactToolsRegistered,
     documentToolsRegistered,
   ].filter(Boolean).length
+  const knowledgeData = await loadSendKnowledgeData(
+    userId,
+    chat.projectId,
+    aiLogger,
+  )
   const {
     messages: historyForModel,
     omittedMessages: omittedHistoryMessages,
@@ -2813,7 +2819,11 @@ export default defineEventHandler(async (event) => {
     chatInstructions,
     artifactContextBlock,
     toolGroupCount,
-    hasProject: chat.projectId !== null,
+    knowledgeReserveTokens: resolveKnowledgeReserveTokens(
+      chat.projectId,
+      knowledgeData,
+      knowledgeSendModel,
+    ),
     resumedParts: resume?.assistant.parts ?? null,
     fileSizesByStorageKey,
     logger: aiLogger,
@@ -2828,7 +2838,7 @@ export default defineEventHandler(async (event) => {
   ]
   const knowledge = await resolveSendKnowledge({
     userId,
-    projectId: chat.projectId,
+    knowledgeData,
     model: knowledgeSendModel,
     toolsAllowed: toolCallingAllowed,
     newMessageParts: newMessage.parts as UIMessage['parts'],
@@ -6302,6 +6312,11 @@ interface StoredKnowledgeMessage {
   usage: MessageUsage | null
 }
 
+interface SendKnowledgeData {
+  projectId: number
+  data: KnowledgeSendData
+}
+
 interface SendKnowledge {
   context: ProjectKnowledgeContext
   mediaTurns: UIMessage[]
@@ -6623,7 +6638,13 @@ async function prepareKnowledgeExcerpts(
       resolveRerankModel,
       logger,
     })
-    const excerpts = buildKnowledgeExcerpts({ searcher, userText, hits })
+    const excerpts = buildKnowledgeExcerpts({
+      searcher,
+      userText,
+      hits: hits.filter((hit) => {
+        return !context.includedItemIds.includes(hit.itemId)
+      }),
+    })
 
     logger.set({
       attributes: { knowledge: { preRetrieval: excerpts !== null } },
@@ -6672,16 +6693,13 @@ function fitSendHistory(input: {
   chatInstructions: string | undefined
   artifactContextBlock: string | null
   toolGroupCount: number
-  hasProject: boolean
+  knowledgeReserveTokens: number
   resumedParts: UIMessage['parts'] | null
   fileSizesByStorageKey: ReadonlyMap<string, number>
   logger: LoggerLike
 }): HistoryBudgetResult {
   const { contextWindow } = input.model
   const family = resolveKnowledgeTokenFamily(input.model)
-  const knowledgeTokens = input.hasProject
-    ? computeKnowledgeBudget(contextWindow).budgetTokens
-    : 0
   const resumedTokens = input.resumedParts
     ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
     : 0
@@ -6694,7 +6712,7 @@ function fitSendHistory(input: {
     otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
       + estimateTextTokens(input.artifactContextBlock ?? '', family)
       + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
-      + knowledgeTokens,
+      + input.knowledgeReserveTokens,
     extraTokens: resumedTokens,
     estimateTokens: (turn) => {
       return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
@@ -6714,6 +6732,41 @@ function fitSendHistory(input: {
 }
 
 /**
+ * The knowledge rows of the chat's project, read once for both the history
+ * cut and the knowledge context. `null` for a chat outside a project and for
+ * a project without knowledge. It never throws.
+ */
+async function loadSendKnowledgeData(
+  userId: number,
+  chatProjectId: string | null,
+  logger: LoggerLike,
+): Promise<SendKnowledgeData | null> {
+  const projectId = chatProjectId ? safeDecodePublicId(chatProjectId) : null
+
+  if (projectId === null) {
+    return null
+  }
+
+  const data = await loadKnowledgeSendData({ userId, projectId, logger })
+
+  return data ? { projectId, data } : null
+}
+
+function resolveKnowledgeReserveTokens(
+  chatProjectId: string | null,
+  knowledge: SendKnowledgeData | null,
+  model: KnowledgeSendModel,
+): number {
+  if (knowledge) {
+    return estimateKnowledgeReserveTokens(knowledge.data.items, model)
+  }
+
+  return chatProjectId === null
+    ? 0
+    : computeKnowledgeBudget(model.contextWindow).budgetTokens
+}
+
+/**
  * Everything project knowledge adds to one send: the resolved context, the
  * converted media turns and the pre-retrieval excerpts. `null` for a chat
  * outside a project, a project without knowledge, or any failure, which is
@@ -6721,7 +6774,7 @@ function fitSendHistory(input: {
  */
 async function resolveSendKnowledge(input: {
   userId: number
-  projectId: string | null
+  knowledgeData: SendKnowledgeData | null
   model: KnowledgeSendModel
   toolsAllowed: boolean
   newMessageParts: UIMessage['parts']
@@ -6738,25 +6791,13 @@ async function resolveSendKnowledge(input: {
   scheduleBackgroundWork: ScheduleBackgroundWork | undefined
   logger: LoggerLike
 }): Promise<SendKnowledge | null> {
-  const projectId = input.projectId
-    ? safeDecodePublicId(input.projectId)
-    : null
-
-  if (projectId === null) {
+  if (!input.knowledgeData) {
     return null
   }
 
+  const { projectId, data } = input.knowledgeData
+
   try {
-    const data = await loadKnowledgeSendData({
-      userId: input.userId,
-      projectId,
-      logger: input.logger,
-    })
-
-    if (!data) {
-      return null
-    }
-
     input.logger.set({
       attributes: {
         knowledge: {

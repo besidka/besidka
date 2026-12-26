@@ -11,10 +11,17 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '6dfa34beeba9644b18faec8ec139d48a8d95451eb8e418c2ea006955cc078399',
+    hash: 'e24d26ec679e521491a8923e10c137d7eae0e2f178e8040d19112c07665d7f2d',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
-    note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
+    note: 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+      + 'is used says that a file or note the user chooses to always include '
+      + 'goes in full with every message in that project. Judged MINOR (the '
+      + 'user picks it, same data, recipients, purpose and basis; full '
+      + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
+      + 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
       + 'ACCOUNT (BES-740, 2026-12-26): saved progress and AI '
       + 'requests from artifacts each have a separate explicit first-use '
       + 'consent, recorded with its version and withdrawn on its own in '

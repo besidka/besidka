@@ -8,6 +8,7 @@ export type KnowledgeItemTypeLabel
   = | 'PDF'
     | 'DOCX'
     | 'Sheet'
+    | 'Slides'
     | 'Note'
     | 'Text'
     | 'Image'

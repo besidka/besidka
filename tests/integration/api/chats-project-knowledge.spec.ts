@@ -1414,6 +1414,20 @@ describe('project knowledge send-path wiring', () => {
         .toBe('output-error')
     })
 
+    it('refuses memory_write on a search-mode send with an always included '
+      + 'item', async () => {
+      mocks.isMemoryToolsEnabled = true
+
+      const { assistantInsert } = await runSend({
+        scenario: { mode: 'search', items: [{ pinned: true }] },
+        steps: memoryWriteSteps(),
+      })
+
+      expect(mocks.memoryWriteSawUntrustedResult).toEqual([true])
+      expect(findMemoryWritePart(assistantInsert)?.state)
+        .toBe('output-error')
+    })
+
     it('still allows memory_write on a search-mode send with only the file '
       + 'index', async () => {
       mocks.isMemoryToolsEnabled = true
@@ -1430,6 +1444,46 @@ describe('project knowledge send-path wiring', () => {
       expect(findMemoryWritePart(assistantInsert)?.state)
         .toBe('output-available')
     })
+  })
+
+  describe('always included items', () => {
+    const ALWAYS_INCLUDED = { id: 'note-rules', title: 'Rules', pinned: true }
+
+    it('sends their text with the file index in search mode and records '
+      + 'the tokens', async () => {
+      const { assistantInsert, doStream } = await runSend({
+        scenario: { mode: 'search', items: [{}, ALWAYS_INCLUDED] },
+        steps: [createTextChunks('The fifth of May.')],
+      })
+      const callOptions = doStream.mock.calls[0]?.[0] as any
+      const systemPrompt = readSystemPrompt(callOptions)
+
+      expect(systemPrompt).toContain('<project_files>')
+      expect(systemPrompt).toContain('<document id="note-rules"')
+      expect(systemPrompt).not.toContain('<document id="note-aurora"')
+      expect(readToolNames(callOptions))
+        .toContain('search_project_knowledge')
+      expect(assistantInsert?.usage).toEqual(expect.objectContaining({
+        knowledgeMode: 'search',
+      }))
+      expect(assistantInsert?.usage.knowledgeTokens).toBeGreaterThan(0)
+    })
+
+    it('does not quote them again in the excerpts of a tool-less model',
+      async () => {
+        stubChatProvider({ toolCall: false })
+
+        const { doStream } = await runSend({
+          scenario: { mode: 'search', items: [ALWAYS_INCLUDED] },
+          steps: [createTextChunks('The fifth of May.')],
+        })
+        const callOptions = doStream.mock.calls[0]?.[0] as any
+
+        expect(readSystemPrompt(callOptions))
+          .toContain('<document id="note-rules"')
+        expect(readTurnText(readUserTurns(callOptions).at(-1)))
+          .not.toContain('<project_knowledge_excerpts>')
+      })
   })
 
   describe('lazy pack loading', () => {
@@ -2028,6 +2082,31 @@ describe('project knowledge send-path wiring', () => {
         mode: 'full',
         reason: 'within-budget',
       }))
+    })
+
+    it('keeps an always included item in a chat that is cut', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream } = await runSend({
+        scenario: {
+          mode: 'search',
+          items: [{}, {
+            id: 'note-rules',
+            pinned: true,
+            latinChars: QWEN_SIZED_WINDOW,
+          }],
+        },
+        messages: longChatRows({
+          ...measuredAssistantUsage,
+          inputTokens: 250_000,
+          firstStepInputTokens: 250_000,
+        }),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(doStream)).toContain(OMITTED_HISTORY_NOTE)
+      expect(readSystemPrompt(doStream.mock.calls[0]?.[0]))
+        .toContain('<document id="note-rules"')
     })
 
     it('leaves out the oldest turns when the chat exceeds the window '

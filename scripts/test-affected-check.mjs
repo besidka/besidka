@@ -860,6 +860,7 @@ export function getAffectedTests(changedFiles) {
   const projectKnowledgeContractTests = [
     'tests/unit/utils/project-knowledge-policy.spec.ts',
     'tests/unit/utils/project-knowledge-budget.spec.ts',
+    'tests/unit/utils/project-knowledge-included.spec.ts',
     'tests/unit/utils/project-knowledge-schemas.spec.ts',
     'tests/unit/utils/project-knowledge-path.spec.ts',
     'tests/unit/utils/knowledge-hash.spec.ts',
@@ -6028,7 +6029,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|schemas|path)))\.ts$/,
+      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|included|schemas|path)))\.ts$/,
       tests: projectKnowledgeContractTests,
     },
     {
@@ -6103,7 +6104,7 @@ export function getAffectedTests(changedFiles) {
       tests: projectKnowledgeRetrievalTests,
     },
     {
-      pattern: /^shared\/utils\/project-knowledge-(policy|budget|schemas)\.ts$/,
+      pattern: /^shared\/utils\/project-knowledge-(policy|budget|included|schemas)\.ts$/,
       tests: [
         ...projectKnowledgeContractTests,
         ...projectKnowledgeRetrievalTests,

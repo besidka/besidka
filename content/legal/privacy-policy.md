@@ -347,7 +347,7 @@ The check uses fixed word and pattern rules in English, Ukrainian, Polish and Ru
 
 - **Use memory** (on unless you turn it off): a short index of your memory is added to each message you send. It holds your profile and preferences text and a one-line description of every other entry. The assistant can read a full entry when it needs it. In a project, the project's entries are used, plus your account entries if the project is set to use them.
 - **Search and reference chats** (on unless you turn it off): the assistant can search your earlier chats and read short excerpts from them. You see it as a visible step with links. Your current chat is not searched. In a project that does not use account memory, only that project's chats are searched.
-- **Project knowledge** is added to messages in that project in full when it fits the model's limits, and is searched and quoted otherwise.
+- **Project knowledge** is added to messages in that project in full when it fits the model's limits, and is searched and quoted otherwise. A file or note you choose to always include is added in full to every message in that project, as long as it fits.
 
 ### Who receives memory
 

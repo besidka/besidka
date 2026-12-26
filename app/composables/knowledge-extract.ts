@@ -22,6 +22,8 @@ const mediaTypesByExtension: Record<string, string> = {
     + '.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument'
     + '.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument'
+    + '.presentationml.presentation',
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',

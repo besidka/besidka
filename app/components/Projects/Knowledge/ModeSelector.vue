@@ -76,8 +76,9 @@ const options: ModeOption[] = [
   {
     mode: 'search',
     label: 'Always search',
-    description: 'The model looks files up only when it needs them. The '
-      + 'cheapest per message, but it can miss files it never searches.',
+    description: 'The model looks files up only when it needs them, except '
+      + 'the ones you always include. The cheapest per message, but it can '
+      + 'miss files it never searches.',
   },
 ]
 </script>

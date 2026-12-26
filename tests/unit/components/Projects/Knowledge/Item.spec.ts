@@ -2,12 +2,18 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { createSSRApp, nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeItem } from '../../../../../shared/types/project-knowledge.d'
 import Item from '../../../../../app/components/Projects/Knowledge/Item.vue'
 import { createKnowledgeItem } from '../../../../setup/helpers/knowledge-ui-fixtures'
 
 enableAutoUnmount(afterEach)
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const COUNTDOWN_MS = 5000
 
 async function mountItem(
   item: KnowledgeItem = createKnowledgeItem(),
@@ -161,17 +167,94 @@ describe('Projects/Knowledge/Item', () => {
       .toBe(false)
   })
 
-  it('emits edit from the name and the edit button, and remove', async () => {
+  it('emits edit from the name and the edit button', async () => {
     const item = createKnowledgeItem()
     const wrapper = await mountItem(item)
 
     await wrapper.get('[data-testid="knowledge-item-open"]').trigger('click')
     await wrapper.get('[data-testid="knowledge-item-edit"]').trigger('click')
-    await wrapper.get('[data-testid="knowledge-item-remove"]')
-      .trigger('click')
 
     expect(wrapper.emitted('edit')).toEqual([[item], [item]])
+  })
+
+  it('removes after the countdown, and a second press cancels', async () => {
+    const item = createKnowledgeItem()
+    const wrapper = await mountItem(item)
+    const button = wrapper.get('[data-testid="knowledge-item-remove"]')
+
+    vi.useFakeTimers()
+    await button.trigger('click')
+
+    expect(button.text()).toContain('Cancel')
+    expect(button.attributes('aria-label')).toBe(
+      'Removing README.md from this project in 5. Press again to cancel.',
+    )
+
+    await button.trigger('click')
+    vi.advanceTimersByTime(COUNTDOWN_MS)
+
+    expect(wrapper.emitted('remove')).toBeUndefined()
+
+    await button.trigger('click')
+    vi.advanceTimersByTime(COUNTDOWN_MS)
+
     expect(wrapper.emitted('remove')).toEqual([[item]])
+  })
+
+  it('says Delete for a note, which cannot come back', async () => {
+    const wrapper = await mountItem(createKnowledgeItem({
+      kind: 'note',
+      title: 'Rules',
+    }))
+
+    expect(wrapper.get('[data-testid="knowledge-item-remove"]')
+      .attributes('aria-label')).toBe('Delete Rules')
+  })
+
+  it('offers to always include the item', async () => {
+    const item = createKnowledgeItem()
+    const wrapper = await mountItem(item)
+    const button = wrapper.get('[data-testid="knowledge-item-include"]')
+
+    expect(button.attributes('aria-pressed')).toBe('false')
+    expect(button.attributes('aria-label')).toBe('Always include README.md')
+    expect(button.attributes('data-tooltip')).toBe('Always include')
+    expect(wrapper.find('[data-testid="knowledge-item-included"]').exists())
+      .toBe(false)
+
+    await button.trigger('click')
+
+    expect(wrapper.emitted('toggle-include')).toEqual([[item]])
+  })
+
+  it('marks an always included item', async () => {
+    const wrapper = await mountItem(createKnowledgeItem({ pinned: true }))
+    const button = wrapper.get('[data-testid="knowledge-item-include"]')
+
+    expect(button.attributes('aria-pressed')).toBe('true')
+    expect(button.attributes('data-tooltip')).toBe('Stop always including')
+    expect(text(wrapper, 'knowledge-item-included')).toBe('always included')
+  })
+
+  it('hides the option for an item with nothing to send', async () => {
+    const wrapper = await mountItem(createKnowledgeItem({
+      extractStatus: 'failed',
+    }))
+
+    expect(wrapper.find('[data-testid="knowledge-item-include"]').exists())
+      .toBe(false)
+  })
+
+  it('lets the user turn it off when the item lost its text', async () => {
+    const wrapper = await mountItem(createKnowledgeItem({
+      extractStatus: 'flagged',
+      pinned: true,
+    }))
+
+    expect(wrapper.find('[data-testid="knowledge-item-include"]').exists())
+      .toBe(true)
+    expect(wrapper.find('[data-testid="knowledge-item-included"]').exists())
+      .toBe(false)
   })
 
   it('labels the icon buttons with the item name', async () => {

@@ -7,13 +7,24 @@ import type {
 } from '#shared/types/project-knowledge.d'
 import {
   addKnowledgeCharCounts,
+  computeKnowledgeBudget,
   countKnowledgeChars,
   decideKnowledgeMode,
   estimateKnowledgeTextTokens,
   estimateKnowledgeTokens,
   resolveKnowledgeTokenFamily,
 } from '#shared/utils/project-knowledge-budget'
-import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
+import {
+  computeAlwaysIncludedRoom,
+  planAlwaysIncluded,
+} from '#shared/utils/project-knowledge-included'
+import type {
+  AlwaysIncludedPlan,
+} from '#shared/utils/project-knowledge-included'
+import {
+  KNOWLEDGE_BUDGET,
+  KNOWLEDGE_LIMITS,
+} from '#shared/utils/project-knowledge-policy'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type {
@@ -47,6 +58,7 @@ export interface KnowledgeMediaPart {
 
 export type KnowledgeContextNotice
   = | 'full-does-not-fit'
+    | 'included-does-not-fit'
     | 'media-omitted'
     | 'unavailable'
 
@@ -54,6 +66,10 @@ export interface ProjectKnowledgeContext {
   decision: KnowledgeDecision
   knowledgeTokens: number
   systemBlock: string | null
+  /** The system block quotes document text, not only the file index. */
+  holdsDocumentText: boolean
+  /** Items whose whole content is in this send. */
+  includedItemIds: string[]
   registerTools: boolean
   preRetrieval: boolean
   mediaParts: KnowledgeMediaPart[]
@@ -394,8 +410,13 @@ function describeItemSize(
 function renderIndexLine(
   item: KnowledgeSendItem,
   family: KnowledgeTokenFamily,
+  isIncluded: boolean,
 ): string {
-  const details = [describeItemType(item), describeItemSize(item, family)]
+  const details = [
+    describeItemType(item),
+    describeItemSize(item, family),
+    isIncluded ? 'already included in full' : null,
+  ]
     .filter(detail => detail !== null)
     .join(', ')
   const description = item.description ? toIndexText(item.description) : ''
@@ -457,11 +478,13 @@ function sortPinnedFirst(items: KnowledgeSendItem[]): KnowledgeSendItem[] {
  * Renders the search-mode file index. Items are listed one per line until
  * the index token budget is spent; the rest collapse into one line per
  * top-level folder, and into a single summary line once even those lines no
- * longer fit.
+ * longer fit. An always included item is marked, so the model does not
+ * search for text that it already has.
  */
 function buildFileIndex(
   items: KnowledgeSendItem[],
   family: KnowledgeTokenFamily,
+  includedItemIds: ReadonlySet<string>,
 ): string | null {
   const entries = sortPinnedFirst(items.filter(isIndexable))
 
@@ -474,7 +497,11 @@ function buildFileIndex(
     family,
   )
   const renderedLines = entries.map((entry) => {
-    const line = renderIndexLine(entry, family)
+    const line = renderIndexLine(
+      entry,
+      family,
+      includedItemIds.has(entry.id),
+    )
 
     return { line, tokens: estimateTextTokens(`${line}\n`, family) }
   })
@@ -588,6 +615,7 @@ function logDecision(
         tokens: context.knowledgeTokens,
         budget: context.decision.budgetTokens,
         items: itemCount,
+        includedItems: context.includedItemIds.length,
         contextWindowKnown: context.decision.contextWindowKnown,
         notice: context.notice,
       },
@@ -614,24 +642,6 @@ function decide(
   })
 }
 
-function createSearchContext(
-  input: ResolveProjectKnowledgeContextInput,
-  decision: KnowledgeDecision,
-  family: KnowledgeTokenFamily,
-  notice: KnowledgeContextNotice | null,
-): ProjectKnowledgeContext {
-  return {
-    decision: { ...decision, mode: 'search' },
-    knowledgeTokens: 0,
-    systemBlock: buildFileIndex(input.data.items, family),
-    registerTools: input.toolsAllowed,
-    preRetrieval: !input.toolsAllowed,
-    mediaParts: [],
-    notice,
-    getSearcher: createSearcherLoader(input.data, input.logger),
-  }
-}
-
 function estimateInjectedTokens(
   documents: InjectedDocument[],
   mediaPlan: MediaPlan,
@@ -649,12 +659,170 @@ function estimateInjectedTokens(
   })
 }
 
+/**
+ * The tokens each always included item costs as an attached file and as
+ * text. A PDF that is sent with its pages keeps its text as the fallback.
+ */
+function planPinnedItems(
+  pinnedItems: KnowledgeSendItem[],
+  mediaPlan: MediaPlan,
+  family: KnowledgeTokenFamily,
+  roomTokens: number,
+): AlwaysIncludedPlan {
+  const imageIds = new Set(mediaPlan.images.map(item => item.id))
+  const nativePdfIds = new Set(mediaPlan.nativePdfs.map(item => item.id))
+
+  return planAlwaysIncluded(pinnedItems.map((item) => {
+    return {
+      id: item.id,
+      mediaTokens: getMediaTokens(item, imageIds, nativePdfIds),
+      textTokens: item.extractStatus === 'ready'
+        ? estimateKnowledgeTextTokens(getItemCounts(item), family)
+        : null,
+    }
+  }), roomTokens)
+}
+
+function getMediaTokens(
+  item: KnowledgeSendItem,
+  imageIds: ReadonlySet<string>,
+  nativePdfIds: ReadonlySet<string>,
+): number | null {
+  if (imageIds.has(item.id)) {
+    return KNOWLEDGE_LIMITS.imageTokens
+  }
+
+  if (nativePdfIds.has(item.id)) {
+    return (item.pageCount ?? 0) * KNOWLEDGE_LIMITS.nativePdfPageTokens
+  }
+
+  return null
+}
+
+function keepItems(
+  items: KnowledgeSendItem[],
+  ids: string[],
+): KnowledgeSendItem[] {
+  return items.filter(item => ids.includes(item.id))
+}
+
+interface IncludedContent {
+  documents: InjectedDocument[]
+  mediaPlan: MediaPlan
+  notice: KnowledgeContextNotice | null
+}
+
+/**
+ * Everything the always included items add to a send in search mode: their
+ * text from the pack and the files that go along with it. The pack is read
+ * only when at least one of them is sent as text.
+ */
+async function resolveIncludedContent(
+  input: ResolveProjectKnowledgeContextInput,
+  family: KnowledgeTokenFamily,
+  usedTokens: number,
+): Promise<IncludedContent> {
+  const pinnedItems = input.data.items.filter(item => item.pinned)
+  const mediaPlan = planMedia(pinnedItems, input.model)
+  const plan = planPinnedItems(
+    pinnedItems,
+    mediaPlan,
+    family,
+    computeAlwaysIncludedRoom({
+      contextWindow: input.model.contextWindow,
+      maxOutputTokens: input.model.maxOutputTokens,
+      usedTokens,
+    }),
+  )
+  const fittingMedia: MediaPlan = {
+    images: keepItems(mediaPlan.images, plan.mediaIds),
+    nativePdfs: keepItems(mediaPlan.nativePdfs, plan.mediaIds),
+    imagesOmitted: mediaPlan.imagesOmitted,
+  }
+  const textItems = keepItems(pinnedItems, plan.textIds)
+  const pack = textItems.length > 0 ? await input.data.loadPack() : null
+  const documents = pack ? collectInjectedDocuments(pack, textItems) : []
+
+  return {
+    documents,
+    mediaPlan: fittingMedia,
+    notice: resolveIncludedNotice({
+      isTextMissing: textItems.length > 0 && documents.length === 0,
+      hasOmittedItems: plan.omittedIds.length > 0,
+      imagesOmitted: mediaPlan.imagesOmitted,
+    }),
+  }
+}
+
+function resolveIncludedNotice(input: {
+  isTextMissing: boolean
+  hasOmittedItems: boolean
+  imagesOmitted: boolean
+}): KnowledgeContextNotice | null {
+  if (input.isTextMissing) {
+    return 'unavailable'
+  }
+
+  if (input.hasOmittedItems) {
+    return 'included-does-not-fit'
+  }
+
+  return input.imagesOmitted ? 'media-omitted' : null
+}
+
+/**
+ * Search mode: the model gets the file index and looks up the rest, except
+ * the always included (pinned) items, whose whole content goes along with
+ * every message.
+ */
+async function createSearchContext(
+  input: ResolveProjectKnowledgeContextInput,
+  decision: KnowledgeDecision,
+  family: KnowledgeTokenFamily,
+  notice: KnowledgeContextNotice | null,
+): Promise<ProjectKnowledgeContext> {
+  const usedTokens = input.messageTokens + (
+    input.measuredHistoryTokens
+    ?? input.estimated.systemTokens
+    + input.estimated.historyTokens
+    + input.estimated.toolTokens
+  )
+  const included = await resolveIncludedContent(input, family, usedTokens)
+  const { documents, mediaPlan } = included
+  const includedItemIds = [
+    ...documents.map(document => document.item.id),
+    ...mediaPlan.images.map(item => item.id),
+    ...mediaPlan.nativePdfs.map(item => item.id),
+  ]
+  const fileIndex = buildFileIndex(
+    input.data.items,
+    family,
+    new Set(includedItemIds),
+  )
+  const systemBlock = [fileIndex, buildFullBlock(documents)]
+    .filter(Boolean)
+    .join('\n\n')
+
+  return {
+    decision: { ...decision, mode: 'search' },
+    knowledgeTokens: estimateInjectedTokens(documents, mediaPlan, family),
+    systemBlock: systemBlock || null,
+    holdsDocumentText: documents.length > 0,
+    includedItemIds,
+    registerTools: input.toolsAllowed,
+    preRetrieval: !input.toolsAllowed,
+    mediaParts: buildMediaParts(mediaPlan),
+    notice: notice ?? included.notice,
+    getSearcher: createSearcherLoader(input.data, input.logger),
+  }
+}
+
 async function resolveContext(
   input: ResolveProjectKnowledgeContextInput,
 ): Promise<ProjectKnowledgeContext> {
   const { data, model } = input
   const family = resolveKnowledgeTokenFamily(model)
-  const mediaPlan = planMedia(data.items, model)
+  const mediaPlan = planMedia(sortPinnedFirst(data.items), model)
   const textItems = getTextItems(data.items, mediaPlan)
   const candidateTokens = estimateKnowledgeTokens({
     counts: addKnowledgeCharCounts(...textItems.map(getItemCounts)),
@@ -672,6 +840,8 @@ async function resolveContext(
       decision,
       knowledgeTokens: 0,
       systemBlock: null,
+      holdsDocumentText: false,
+      includedItemIds: [],
       registerTools: false,
       preRetrieval: false,
       mediaParts: [],
@@ -700,6 +870,12 @@ async function resolveContext(
     decision,
     knowledgeTokens: estimateInjectedTokens(documents, mediaPlan, family),
     systemBlock: buildFullBlock(documents),
+    holdsDocumentText: documents.length > 0,
+    includedItemIds: [
+      ...documents.map(document => document.item.id),
+      ...mediaPlan.images.map(item => item.id),
+      ...mediaPlan.nativePdfs.map(item => item.id),
+    ],
     registerTools: false,
     preRetrieval: false,
     mediaParts: buildMediaParts(mediaPlan),
@@ -715,6 +891,8 @@ function createUnavailableContext(
     decision: decide(input, 'auto', 0),
     knowledgeTokens: 0,
     systemBlock: null,
+    holdsDocumentText: false,
+    includedItemIds: [],
     registerTools: false,
     preRetrieval: false,
     mediaParts: [],
@@ -727,13 +905,15 @@ function createUnavailableContext(
  * Decides how project knowledge reaches one send and builds everything the
  * route needs from that decision: the system block (full text or the search
  * file index), the tool and pre-retrieval switches, and the media parts.
- * The pack is read only in full mode; in search mode the searcher fetches it
- * lazily on the first tool call. It never throws: any failure degrades to
- * "no knowledge" with the `unavailable` notice and a message-only log.
+ * The pack is read in full mode and for always included (pinned) items; other
+ * search sends fetch it lazily on the first tool call. It never throws: any
+ * failure degrades to "no knowledge" with the `unavailable` notice and a
+ * message-only log.
  * `knowledgeTokens` is the raw estimate of what was actually injected: only
  * documents present in both the pack and the ready D1 items, plus the
- * attached media. It is 0 outside full mode, and a full block that ends up
- * empty because the pack lacks every item degrades to search mode.
+ * attached media. In search mode it counts only the always included items. A
+ * full block that ends up empty because the pack lacks every item degrades to
+ * search mode.
  */
 export async function resolveProjectKnowledgeContext(
   input: ResolveProjectKnowledgeContextInput,
@@ -761,12 +941,42 @@ export async function resolveProjectKnowledgeContext(
 export function holdsUntrustedKnowledge(
   context: Pick<
     ProjectKnowledgeContext,
-    'decision' | 'systemBlock' | 'mediaParts'
+    'holdsDocumentText' | 'mediaParts'
   >,
 ): boolean {
-  if (context.mediaParts.length > 0) {
-    return true
+  return context.mediaParts.length > 0 || context.holdsDocumentText
+}
+
+/**
+ * The room to keep for project knowledge when a long chat is cut to fit the
+ * context window: the usual budget, or more when the always included items
+ * need it, so they do not drop out of a chat that grows.
+ */
+export function estimateKnowledgeReserveTokens(
+  items: KnowledgeSendItem[],
+  model: KnowledgeSendModel,
+): number {
+  const { budgetTokens } = computeKnowledgeBudget(model.contextWindow)
+  const pinnedItems = items.filter(item => item.pinned)
+
+  if (pinnedItems.length === 0) {
+    return budgetTokens
   }
 
-  return context.decision.mode === 'full' && context.systemBlock !== null
+  const plan = planPinnedItems(
+    pinnedItems,
+    planMedia(pinnedItems, model),
+    resolveKnowledgeTokenFamily(model),
+    computeAlwaysIncludedRoom({
+      contextWindow: model.contextWindow,
+      maxOutputTokens: model.maxOutputTokens,
+      usedTokens: 0,
+    }),
+  )
+
+  return Math.max(
+    budgetTokens,
+    Math.ceil(plan.tokens * KNOWLEDGE_BUDGET.estimateMargin)
+    + KNOWLEDGE_LIMITS.indexTokenBudget,
+  )
 }
