@@ -1,13 +1,19 @@
 import { and, desc, eq } from 'drizzle-orm'
 import type {
+  ChatContextReadAloud,
   ChatContextResponse,
   ChatContextVoiceChat,
   ChatContextVoiceInput,
 } from '#shared/types/chat-context.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
+import type { MessageReadAloud } from '#shared/types/read-aloud.d'
 import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import { CHAT_CONTEXT_MAX_MESSAGES } from '#shared/utils/chat-context'
+import {
+  sumReadAloudCost,
+  sumReadAloudSeconds,
+} from '#shared/utils/read-aloud-usage'
 import {
   sumMessageVoiceInputCost,
   sumMessageVoiceInputSeconds,
@@ -43,6 +49,7 @@ export interface ChatContextMessageRow {
   tools?: unknown
   usage: MessageUsage | null
   voiceInput?: MessageVoiceInput[] | null
+  readAloud?: MessageReadAloud | null
   createdAt: Date | null
 }
 
@@ -88,6 +95,7 @@ export function getContextCost(rows: readonly ChatContextMessageRow[]) {
         parts: row.parts,
         usage: row.usage,
         voiceInput: row.voiceInput,
+        readAloud: row.readAloud,
         createdAt: row.createdAt ?? undefined,
       })
     })
@@ -115,6 +123,26 @@ export function getContextVoiceInput(
   }
 
   return { amount, seconds }
+}
+
+export function getContextReadAloud(
+  rows: readonly ChatContextMessageRow[],
+): ChatContextReadAloud | null {
+  const records = rows
+    .filter(row => row.role === 'assistant')
+    .map(row => row.readAloud)
+  const seconds = records.reduce((sum, record) => {
+    return sum + sumReadAloudSeconds(record)
+  }, 0)
+
+  if (seconds <= 0) {
+    return null
+  }
+
+  return {
+    amount: records.reduce((sum, record) => sum + sumReadAloudCost(record), 0),
+    seconds,
+  }
 }
 
 export function getContextVoiceChat(
@@ -157,6 +185,7 @@ export async function loadChatContextRows(
       : {
         usage: schema.messages.usage,
         voiceInput: schema.messages.voiceInput,
+        readAloud: schema.messages.readAloud,
       }),
     createdAt: schema.messages.createdAt,
   })
@@ -172,6 +201,7 @@ export async function loadChatContextRows(
         ...row,
         usage: row.usage ?? null,
         voiceInput: row.voiceInput ?? null,
+        readAloud: row.readAloud ?? null,
       }
     }),
     truncated,
@@ -292,6 +322,7 @@ export async function loadOwnedChatContext(
       ) ?? null,
       voiceInput: getContextVoiceInput(rows),
       voiceChat,
+      readAloud: getContextReadAloud(rows),
       models: collectContextModels(rows),
     },
     ...context,

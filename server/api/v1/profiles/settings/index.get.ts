@@ -1,3 +1,4 @@
+import { resolveReadAloudSettings } from '#shared/utils/read-aloud'
 import { resolveVoiceChatSettings } from '#shared/utils/voice-chat'
 import { resolveVoiceInputSettings } from '#shared/utils/voice-input'
 import { defineEventHandler } from 'nuxt/server'
@@ -95,6 +96,7 @@ export default defineEventHandler(async (event) => {
       dismissedLegalNoticeIds: true,
       voiceInput: true,
       voiceChat: true,
+      readAloud: true,
       research: true,
       backgroundTasks: true,
     },
@@ -144,6 +146,7 @@ export default defineEventHandler(async (event) => {
     dismissedLegalNoticeIds: settings?.dismissedLegalNoticeIds ?? [],
     voiceInput: resolveVoiceInputSettings(settings?.voiceInput),
     voiceChat: resolveVoiceChatSettings(settings?.voiceChat),
+    readAloud: resolveReadAloudSettings(settings?.readAloud),
     research: resolveResearchSettings(settings?.research),
     backgroundTasks: resolveBackgroundTaskSettings(settings?.backgroundTasks),
   }

@@ -136,6 +136,12 @@ Add an entry here in the same change that adds a document.
   usage, end and turns routes and their check order, what goes to the voice
   provider, the female and male voice setting per provider, seconds and cost,
   cleanup, and what is not built yet
+- `docs/chats/read-aloud.md` - Read aloud (text to speech for a reply,
+  BES-704, flag `read-aloud`, internal): the voice of the device or a provider
+  voice on the user's key, the catalog of 8 routes and why no OpenAI `tts-1`
+  model is in it, how a reply is cut into parts, the speech route and its check
+  order, OpenAI over a Realtime socket, playback and its iOS unlock, cost on
+  the message, and what is not built
 - `docs/chats/context-panel.md` - The chat context panel: the contextual
   fifth pill slot (Chat button with an outputs badge on owned and shared chat
   pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through

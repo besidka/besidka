@@ -12,7 +12,7 @@ import {
   NEW_TURN_PAUSE_MS,
 } from '~/utils/voice-chat/bridge'
 import { createPauseFiller } from '~/utils/voice-chat/pause-filler'
-import { createSpeechText } from '~/utils/voice-chat/speech-text'
+import { createSpeechText } from '#shared/utils/speech-text'
 import type {
   VoiceTextKind,
   VoiceTransport,

@@ -1745,6 +1745,28 @@ has a fixed text without a title or content. (h) **Before it opens to users:**
 the Privacy Policy and the Terms must describe it. Detail:
 `docs/chats/background-tasks.md`.
 
+### 3.23 Read aloud (text to speech) -- flag `read-aloud`, internal
+
+(a) **Purpose.** Read one reply of the assistant aloud, at the user's request
+each time. (b) **Flow.** With a voice of the device the browser reads and
+nothing is sent. With a voice of a provider the server takes the saved reply
+from the database, leaves out code blocks, tables and files, and sends it in parts of
+at most 600 characters to the provider or gateway the user picked, on the
+user's own key, also when another provider wrote the reply (risk 137). The
+request holds only the number of the part, never a text, so the route cannot
+be used to speak anything else. (c) **Stored.** No sound. A usage record with
+the message (model, route, characters, seconds, requests, estimated cost) and
+the settings in `user_settings.read_aloud`. (d) **Recipients.** OpenAI, Google,
+xAI, DeepSeek or Qwen, or a gateway and behind it Google, xAI or ElevenLabs, as
+independent controllers under the user's own account. A chat with Google data
+passes the same recipient check as a message; gateways are refused there. (e)
+**Art. 9.** No voice of a person is processed. Special categories in the reply
+are covered by the chat consent. (f) **Measures.** A first-use notice for each
+provider, and for each company behind a gateway, that the server checks; the transfer consent for DeepSeek and Qwen;
+no gateway, DeepSeek or Qwen without a choice; the device voice as a choice
+that sends nothing; ownership of the chat checked; logs with counts only.
+Detail: `docs/chats/read-aloud.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -2029,6 +2051,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 134 | A tool changes or sends something while the user does not watch (BES-418) | Medium | Medium | Only tools that the user set to run without asking; every other call ends the run and waits for the user; off until the user turns it on; Stop from every device; the chat shows every call; a call that was cut is marked as unknown and is not repeated by the server | built | Low to medium |
 | 135 | A task spends more on the user's key than they expect after they left (BES-418) | Medium | Low | A cost limit for each task ($2 at the start), at most 10 rounds, 3 rounds without a known price, 3 tasks at a time, a push at the end; the limit is checked between steps, and the text of the setting says that the cost can be a little higher | built | Low |
 | 136 | The internal step route is called by someone else, runs for the wrong user, or a D1 restore revives a run (BES-418) | Low | High | Random token per run, only its hash stored; the user comes from the stored row; the route checks the state and claims each round once; the same 404 for every refusal; the restore runbook ends active runs; a sweep settles lost runs after 20 minutes | built | Low |
+| 137 | Read aloud gives the provider of the voice the text of a reply that another provider wrote, which the user may not expect (BES-704) | Low | Medium | The first-use notice names the recipient and the server refuses a request without it; only the reply the user chose, no other message, file, tool result or memory; the Google data recipient check; a free voice of the device that sends nothing | built | Low |
 
 ## 6. Residual risks
 

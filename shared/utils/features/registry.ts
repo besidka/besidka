@@ -378,6 +378,19 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
+  /**
+   * Read aloud spends the user's own key, but only on an explicit press of
+   * "Read aloud", like voice input, so it needs no Labs opt-in (BES-704).
+   */
+  internalFeature({
+    key: 'read-aloud',
+    title: 'Read aloud',
+    description: 'Listen to a reply. The voice of the device is free, and a '
+      + 'text to speech model runs on your own provider or gateway key.',
+    spend: 'none',
+    optIn: 'none',
+    available: true,
+  }),
   releasedFeature({
     key: 'feedback',
     title: 'Feedback',

@@ -96,6 +96,18 @@
             {{ formatMessageCost(voiceChatCost.amount, true) }}
           </span>
           <span
+            v-if="readAloudCost"
+            v-tooltip="readAloudTitle"
+            class="badge badge-soft badge-sm gap-1"
+            data-testid="chat-context-read-aloud-cost"
+          >
+            <Icon
+              name="lucide:volume-2"
+              size="12"
+            />
+            {{ formatMessageCost(readAloudCost.amount, true) }}
+          </span>
+          <span
             v-if="isShared"
             class="badge badge-soft badge-success badge-sm gap-1"
             data-testid="chat-context-shared"
@@ -416,6 +428,7 @@ import {
 import type {
   ChatContextChat,
   ChatContextItem,
+  ChatContextReadAloud,
   ChatContextVoiceChat,
   ChatContextVoiceInput,
 } from '#shared/types/chat-context.d'
@@ -510,6 +523,17 @@ const voiceChatTitle = computed<string>(() => {
   const seconds = voiceChatCost.value?.seconds ?? 0
 
   return `Voice chat, ${formatVoiceInputDuration(seconds)}. `
+    + 'Included in the chat total, estimated'
+})
+
+const readAloudCost = computed<ChatContextReadAloud | null>(() => {
+  return data.value?.kind === 'owned' ? data.value.chat.readAloud : null
+})
+
+const readAloudTitle = computed<string>(() => {
+  const seconds = readAloudCost.value?.seconds ?? 0
+
+  return `Read aloud, ${formatVoiceInputDuration(seconds)}. `
     + 'Included in the chat total, estimated'
 })
 
