@@ -13,6 +13,7 @@ import {
   evaluateFeature,
   isFeatureActive,
 } from '~~/server/utils/features/evaluate'
+import { isAnyOrganizationMember } from '~~/server/utils/organizations/access'
 
 const clientFeatureKeys = FEATURE_KEYS.filter((key) => {
   return FEATURE_REGISTRY[key].exposeToClient
@@ -37,6 +38,9 @@ export default defineEventHandler(async (event) => {
   const payload: ClientFeaturesPayload = {
     features,
     isAdmin: context.isAdmin,
+    hasOrganizations: features.organizations?.active === true
+      || (context.userId !== null
+        && await isAnyOrganizationMember(useDb(), context.userId)),
   }
 
   return payload

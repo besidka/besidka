@@ -155,6 +155,7 @@ const SEARCH_DEBOUNCE_MS = 180
 const route = useRoute()
 const { loggedIn } = useAuth()
 const isAdmin = useIsAdmin()
+const hasOrganizations = useHasOrganizations()
 const artifactsFeature = useFeature('artifacts')
 const documentsFeature = useFeature('documents')
 const skillsFeature = useFeature('skills')
@@ -335,6 +336,14 @@ function buildSettingsGroup(): SearchModalGroup<SearchModalEntry> {
         label: 'Connected apps',
         run: () => goTo('/profile/connected-apps'),
       },
+      ...(hasOrganizations.value
+        ? [{
+          id: 'search-option-organizations',
+          iconName: 'lucide:building-2',
+          label: 'Organizations',
+          run: () => goTo('/profile/organizations'),
+        }]
+        : []),
       {
         id: 'search-option-labs',
         iconName: 'lucide:flask-conical',

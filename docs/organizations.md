@@ -5,8 +5,9 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759):** the tables, the roles and the endpoints. There is no page,
-no invitation email, no organization key and no organization space yet.
+**Today (BES-759, BES-760):** the tables, the roles, the endpoints, the pages
+and the invitation emails. There is no organization key and no organization
+space yet.
 
 ## Who sees it
 
@@ -22,8 +23,8 @@ people in with grants in `/admin`. Without the flag every endpoint answers 404.
 `update-member-role`, `leave` and `delete` still answer them, with the same
 role, two-factor and fresh code checks (`isWayOut` in the guard). Otherwise an
 only owner could neither hand the organization over nor delete it, and so never
-delete their account. A page for organizations must show these steps to such a
-member too (BES-760).
+delete their account. The pages show these steps to such a member too
+("Pages" below).
 
 The number of seats is `organizations.seats`. Null means
 `DEFAULT_ORGANIZATION_SEATS` (`shared/utils/organizations.ts`). No endpoint
@@ -38,7 +39,7 @@ one is refused.
 
 | Table | Holds |
 |---|---|
-| `organizations` | Name, slug, seats. `logo` and `metadata` belong to the plugin and stay empty |
+| `organizations` | Name, slug, seats, and the file name of the logo. `metadata` belongs to the plugin and stays empty |
 | `organization_members` | One row per person and organization, with one role |
 | `organization_invitations` | Address, role, status, end date and who sent it |
 
@@ -106,6 +107,54 @@ Why there is a guard and not only the plugin:
 - Changes name their organization and never use the active one, so a second tab
   cannot send a change to the wrong organization.
 
+## Pages
+
+| Page | For |
+|---|---|
+| `/profile/organizations` | Invitations to me, my organizations, "Create organization" |
+| `/profile/organizations/new` | People with `organizations.create` |
+| `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, and Leave |
+| `/organizations/<slug>/invitations` | Owners and admins with the feature |
+| `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
+| `/organizations/invitations/<id>` | The invited person, before they accept |
+
+- The area has its own layout (`app/layouts/organization.vue`) and never shows
+  anything of the site admin pages. Everybody uses the same sign-in.
+- The Organizations tab in the profile and the row in the search popup depend
+  on `hasOrganizations` of `GET /api/v1/features`: the feature is on, or the
+  person is a member of some organization. Eight tabs do not fit with their
+  labels, so then only the open tab shows its label.
+- A member who lost the feature sees members, roles, hand over, leave and
+  delete, and no invitations, name, logo or Remove.
+- An owner or admin without two-factor authentication sees a link to Security
+  and Leave.
+- `/organizations/**` cannot be framed, is `noindex`, and is not in the sitemap
+  or open to crawlers.
+
+The pages read Besidka's own routes under `/api/v1/organizations/`
+(`server/utils/organizations/request.ts` holds their checks, the same as in the
+guard) and change things through the endpoints of the plugin. Somebody who is
+not a member gets the same 404 as for an organization that does not exist.
+
+**The address of an organization (slug).** `organizationSlugSchema` refuses
+`new` and `invitations`, which are pages, and every slug with `debug`, `login`,
+`uploads`, `php` or `aws`: the firewall in front of production answers 403 for a
+path with these words (`docs/agent-readiness.md`).
+
+## Logo
+
+- The file is `organization-logos/<organization id>/<uuid>.<png|jpg|webp>` in
+  R2, and `organizations.logo` holds only the file name. It belongs to the
+  organization: it is not in the files of the person who uploaded it, does not
+  count toward their storage, and stays when they leave.
+- The dialog is the one of the profile photo (`UiImageUploadModal`). The browser
+  cuts a square of at most 512 px. The server takes PNG, JPEG or WebP up to
+  2 MB, checks the bytes and strips metadata like for a profile photo
+  (`docs/profile-photo.md`), and allows 20 changes an hour.
+- Members see it, and people with an invitation that works.
+- A new logo replaces the old one only if nobody changed it in between (409).
+  Deleting the organization deletes its folder.
+
 ## Invitations
 
 An invitation ends after 7 days, works once, and only for a verified account
@@ -121,6 +170,26 @@ their address.
 Only an owner cancels the invitation of an owner, and only an open invitation
 can be canceled.
 
+**The email.** `server/utils/organizations/invitation-email.ts` sends an
+`ActionEmail` with the name of the organization, the name and address of the
+sender, the role and the end date. It says nothing about whether the address has
+an account.
+
+- Limits: 5 emails a day to one address and 50 a day from one sender, because
+  these people never asked for an email. If KV does not answer, no email goes
+  out.
+- A failed or limited email does not lose the invitation. The answer has
+  `isEmailSent: false`, and the page tells the sender to use "Copy link".
+- Whoever sends an invitation again becomes its sender, so an invitation from a
+  removed admin works again after another admin sends it.
+- Links use the host of the request if it is one of ours, so a preview links to
+  itself. In dev the link is only printed in the server log.
+
+**Old rows.** `server/plugins/organization-invitation-sweep.ts` runs on the
+hourly cron and deletes every invitation, of any status, 30 days after its end
+date (`ORGANIZATION_INVITATION_RETENTION_DAYS`). The rows hold addresses of
+people who never joined.
+
 ## Deleting an account
 
 - The only owner of an organization that has other members cannot delete their
@@ -135,14 +204,18 @@ can be canceled.
 
 ## Open
 
-- Pages, invitation emails and the end of old invitation rows, which hold the
-  addresses of people who never joined: BES-760. An accepted invitation to an
-  address that the person changed later also stays until then.
 - Spaces, organization keys, switches, the site admin page and usage: BES-761
   to BES-765.
-- Legal texts, before anyone except the site admin gets the flag: BES-769.
+- Legal texts, before anyone except the site admin gets the flag: BES-769. They
+  must cover the invitation email to people without an account, which is not in
+  `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, and
+  the logo.
 
 ## Tests
+
+`tests/integration/api/organizations-area.spec.ts` covers the routes of the
+pages, the logo and the sweep. The pages have unit tests in
+`tests/unit/pages/organizations/` and `tests/unit/components/Organization/`.
 
 `tests/integration/api/organizations.spec.ts` runs the real Better Auth
 instance on a real SQLite database with the committed migrations: the whole

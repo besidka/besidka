@@ -1,0 +1,102 @@
+import { parseError } from 'evlog'
+import type { SentOrganizationInvitation } from '#shared/types/organizations.d'
+
+/**
+ * Calls an endpoint of the organization plugin. When the server wants a fresh
+ * authenticator code, it asks for one and calls again.
+ */
+export function postOrganization<Result = unknown>(
+  action: string,
+  body: Record<string, unknown>,
+): Promise<Result> {
+  return withAdminStepUp(() => {
+    return $fetch<Result>(`/api/auth/organization/${action}`, {
+      method: 'POST',
+      body,
+    })
+  })
+}
+
+/** One change at a time, with its error shown to the user. */
+export function useOrganizationChange() {
+  const isPending = shallowRef<boolean>(false)
+
+  /** Resolves to true once the change is saved. */
+  async function run(
+    change: () => Promise<unknown>,
+    failureMessage: string,
+  ): Promise<boolean> {
+    isPending.value = true
+
+    try {
+      await change()
+
+      return true
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      useErrorMessage(
+        parsedException.message || failureMessage,
+        parsedException.why,
+      )
+
+      return false
+    } finally {
+      isPending.value = false
+    }
+  }
+
+  return { isPending, run }
+}
+
+/**
+ * The invitation is saved even when its email did not go out, and then its
+ * sender has to pass the link on.
+ */
+export function announceInvitation(
+  invitation: SentOrganizationInvitation | null,
+): void {
+  if (!invitation) {
+    return
+  }
+
+  if (invitation.isEmailSent) {
+    useSuccessMessage(`The invitation is on its way to ${invitation.email}`)
+
+    return
+  }
+
+  useWarningMessage(
+    'The invitation is saved, but the email was not sent',
+    'Copy its link below and send it yourself, or try again later.',
+  )
+}
+
+export function uploadOrganizationLogo(
+  slug: string,
+  file: File,
+): Promise<unknown> {
+  return withAdminStepUp(() => {
+    return $fetch(`/api/v1/organizations/${slug}/logo`, {
+      method: 'PUT',
+      body: file,
+      headers: { 'Content-Type': file.type },
+    })
+  })
+}
+
+/**
+ * Where a person goes after an organization is gone for them. Without the
+ * feature and without another organization, the list page is a 404.
+ */
+export function useOrganizationExit(): () => Promise<void> {
+  const { refreshFeatures } = useFeatures()
+  const hasOrganizations = useHasOrganizations()
+
+  return async () => {
+    await refreshFeatures()
+    await navigateTo(hasOrganizations.value
+      ? '/profile/organizations'
+      : '/chats/new')
+  }
+}

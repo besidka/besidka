@@ -410,6 +410,9 @@ export default defineNuxtConfig({
     '/**': { headers: { 'Referrer-Policy': 'strict-origin' } },
     '/privacy': { redirect: { to: '/privacy-policy', statusCode: 301 } },
     '/terms': { redirect: { to: '/terms-of-use', statusCode: 301 } },
+    '/organizations': {
+      redirect: { to: '/profile/organizations', statusCode: 302 },
+    },
     ...contentPathRedirects,
     ...Object.fromEntries(
       MCP_DISABLED_TOOLKIT_ROUTES.map((route) => {
@@ -425,7 +428,7 @@ export default defineNuxtConfig({
       },
     },
     ...Object.fromEntries(
-      ['/signin', '/signup', '/2fa'].map((route) => {
+      ['/signin', '/signup', '/2fa', '/organizations/**'].map((route) => {
         return [route, { headers: frameProtectionHeaders }]
       }),
     ),
@@ -636,6 +639,7 @@ export default defineNuxtConfig({
       '/new-password',
       '/2fa',
       '/oauth/',
+      '/organizations/',
       '/_studio',
       '/__nuxt_studio',
       '/__nuxt_content/',
@@ -785,6 +789,7 @@ export default defineNuxtConfig({
       '/2fa',
       '/help',
       '/oauth/**',
+      '/organizations/**',
       '/artifacts',
       '/artifacts/**',
       '/_studio',

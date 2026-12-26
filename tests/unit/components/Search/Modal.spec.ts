@@ -25,6 +25,7 @@ const showPinToggle = ref<boolean>(false)
 const sidebarPinned = ref<boolean>(false)
 const loggedIn = ref<boolean>(true)
 const isAdmin = ref<boolean>(false)
+const hasOrganizations = ref<boolean>(false)
 const artifactsActive = ref<boolean>(false)
 const documentsActive = ref<boolean>(false)
 const skillsActive = ref<boolean>(false)
@@ -69,6 +70,10 @@ mockNuxtImport('useFeature', () => {
 
 mockNuxtImport('useIsAdmin', () => {
   return () => isAdmin
+})
+
+mockNuxtImport('useHasOrganizations', () => {
+  return () => hasOrganizations
 })
 
 mockNuxtImport('useRoute', () => {
@@ -143,6 +148,7 @@ describe('Search/Modal.client', () => {
   beforeEach(() => {
     loggedIn.value = true
     isAdmin.value = false
+    hasOrganizations.value = false
     artifactsActive.value = false
     documentsActive.value = false
     skillsActive.value = false
@@ -274,6 +280,27 @@ describe('Search/Modal.client', () => {
       'search-option-cookies',
     ])
   })
+
+  it('adds the Organizations row before Labs for people who have them',
+    async () => {
+      hasOrganizations.value = true
+      useSearchModal().isModalOpen.value = true
+
+      const wrapper = await mountModal()
+      await nextTick()
+
+      const ids = wrapper.findAll('[role="option"]')
+        .map(option => option.attributes('id'))
+
+      expect(ids[ids.indexOf('search-option-labs') - 1])
+        .toBe('search-option-organizations')
+
+      await wrapper.find('#search-option-organizations').trigger('click')
+
+      expect(mocks.navigateToMock)
+        .toHaveBeenCalledWith('/profile/organizations')
+    },
+  )
 
   it('adds the Artifacts row after Projects only with the artifacts feature',
     async () => {

@@ -36,6 +36,10 @@ shapes exist:
   Most use `NoticeEmail.vue`; the connected-app notice uses `ActionEmail.vue`
   because it carries a "Review connected apps" link.
 
+- **Organization invitations** (`ActionEmail.vue`), sent by
+  `server/utils/organizations/invitation-email.ts`, see
+  `docs/organizations.md`. Not in the registry until BES-769, because only the
+  site admin can send them today.
 - **Legal change notices** (`LegalNoticeEmail.vue`), sent by the
   `legal-notice-sweep` cron job, see
   [Legal change notices](#legal-change-notices).

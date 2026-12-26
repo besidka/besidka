@@ -87,12 +87,18 @@
               <NuxtLink
                 v-for="tab in tabs"
                 :key="tab.to"
+                v-tooltip="isTabActive(tab) || !isCompact ? '' : tab.label"
                 :to="tab.to"
                 class="tab grow gap-1"
                 :class="{ 'tab-active': isTabActive(tab) }"
               >
                 <Icon :name="tab.icon" size="16" />
-                <span :class="{ 'max-lg:sr-only': !isTabActive(tab) }">
+                <span
+                  :class="{
+                    'max-lg:sr-only': !isTabActive(tab),
+                    'sr-only': !isTabActive(tab) && isCompact,
+                  }"
+                >
                   {{ tab.label }}
                 </span>
               </NuxtLink>
@@ -131,7 +137,9 @@ interface ProfileTab {
   childRoutes: string[]
 }
 
-const tabs: ProfileTab[] = [
+const hasOrganizations = useHasOrganizations()
+
+const tabs = computed<ProfileTab[]>(() => [
   {
     to: '/profile/security',
     label: 'Security',
@@ -168,13 +176,24 @@ const tabs: ProfileTab[] = [
     icon: 'lucide:plug',
     childRoutes: [],
   },
+  ...(hasOrganizations.value
+    ? [{
+      to: '/profile/organizations',
+      label: 'Organizations',
+      icon: 'lucide:building-2',
+      childRoutes: [],
+    }]
+    : []),
   {
     to: '/profile/labs',
     label: 'Labs',
     icon: 'lucide:flask-conical',
     childRoutes: [],
   },
-]
+])
+
+/** An eighth label does not fit the row, so only the open tab keeps its own. */
+const isCompact = computed<boolean>(() => tabs.value.length > 7)
 
 function isTabActive(tab: ProfileTab) {
   if (currentRoute.path === tab.to) {

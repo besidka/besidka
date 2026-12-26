@@ -6,6 +6,9 @@ import {
   createSoleOwnerError,
   isLastOwnerViolation,
 } from '~~/server/utils/organizations/last-owner'
+import {
+  deleteOrganizationLogos,
+} from '~~/server/utils/organizations/logo-objects'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -124,6 +127,11 @@ export async function purgeUserOrganizations(
       ),
     ))
     .returning({ id: organizations.id })
+
+  for (const { id } of deletedOrganizations) {
+    await deleteOrganizationLogos(id)
+  }
+
   const ownMemberships = await deleteMemberships()
   const invitations = await db
     .delete(organizationInvitations)

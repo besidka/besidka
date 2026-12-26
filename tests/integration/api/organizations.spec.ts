@@ -804,6 +804,145 @@ describe('organizations through Better Auth', () => {
     })
   })
 
+  describe('invitation emails', () => {
+    function sentEmails() {
+      return vi.mocked(sendTemplateEmail).mock.calls.map(([email]) => email)
+    }
+
+    it('sends the link to the address and says that it did', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+      const invited = await invite(owner, organizationId, 'New@Example.test')
+
+      expect(invited.payload).toMatchObject({
+        isEmailSent: true,
+        inviterId: String(owner.id),
+      })
+      expect(sentEmails()).toMatchObject([{
+        to: 'new@example.test',
+        subject: 'Join Acme on Besidka',
+        template: 'ActionEmail',
+        props: {
+          intro: expect.stringContaining('owner (owner@example.test)'),
+          url: `https://besidka.com/organizations/invitations/${
+            invited.payload.id
+          }`,
+        },
+      }])
+    })
+
+    it('keeps the invitation when the email fails', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+
+      vi.mocked(sendTemplateEmail).mockRejectedValueOnce(new Error('quota'))
+
+      const invited = await invite(owner, organizationId, 'new@example.test')
+
+      expect(invited).toMatchObject({
+        status: 200,
+        payload: { isEmailSent: false },
+      })
+      expect(await db().select().from(schema.organizationInvitations))
+        .toMatchObject([{ status: 'pending' }])
+    })
+
+    it('stops the emails to one address after five in a day', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+      const body = {
+        organizationId,
+        email: 'new@example.test',
+        role: 'member',
+        resend: true,
+      }
+      const results: unknown[] = []
+
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const response = await harness.request(
+          '/api/auth/organization/invite-member',
+          { body, cookie: owner.cookie },
+        )
+
+        results.push((await response.json() as Payload).isEmailSent)
+      }
+
+      expect(results).toEqual([true, true, true, true, true, false])
+      expect(sentEmails()).toHaveLength(5)
+      expect(await db().select().from(schema.organizationInvitations))
+        .toHaveLength(1)
+    })
+
+    it('makes whoever sends it again answer for it', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const admin = await createPerson('admin')
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+      const memberId = await addMember(organizationId, admin, 'admin')
+      const invited = await invite(admin, organizationId, guest.email)
+
+      await call(owner, 'remove-member', {
+        organizationId, memberIdOrEmail: memberId,
+      })
+
+      const accept = () => call(guest, 'accept-invitation', {
+        invitationId: invited.payload.id,
+      })
+
+      expect((await accept()).status).toBe(403)
+
+      const resent = await call(owner, 'invite-member', {
+        organizationId, email: guest.email, role: 'member', resend: true,
+      })
+
+      expect(resent.payload).toMatchObject({
+        id: invited.payload.id,
+        inviterId: String(owner.id),
+      })
+      expect((await accept()).status).toBe(200)
+    })
+
+    it('replaces an expired invitation with a new one', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+
+      await invite(owner, organizationId, 'new@example.test')
+      await db().update(schema.organizationInvitations)
+        .set({ expiresAt: new Date(Date.now() - 60_000) })
+      await call(owner, 'invite-member', {
+        organizationId,
+        email: 'new@example.test',
+        role: 'member',
+        resend: true,
+      })
+
+      expect(await db().select().from(schema.organizationInvitations))
+        .toMatchObject([{ status: 'canceled' }, { status: 'pending' }])
+    })
+  })
+
+  it('deletes the logos together with the organization', async () => {
+    const storage = {
+      list: vi.fn(async () => {
+        return { objects: [{ key: 'organization-logos/1/logo.png' }] }
+      }),
+      delete: vi.fn(async () => {}),
+    }
+
+    vi.stubGlobal('useFileStorage', () => storage)
+
+    const owner = await createPerson('owner', { canCreate: true })
+    const organizationId = await createOrganization(owner)
+
+    expect((await call(owner, 'delete', { organizationId })).status).toBe(200)
+    expect(storage.list).toHaveBeenCalledWith({
+      prefix: 'organization-logos/1/',
+    })
+    expect(storage.delete).toHaveBeenCalledWith([
+      'organization-logos/1/logo.png',
+    ])
+  })
+
   describe('account deletion', () => {
     function requestDeletion(person: Person) {
       harness.kv.values.clear()

@@ -1,4 +1,3 @@
-import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
@@ -12,7 +11,13 @@ import {
   loadOrganizationAccess,
   readInvitationJoinState,
 } from '~~/server/utils/organizations/access'
+import {
+  deliverInvitationEmail,
+} from '~~/server/utils/organizations/invitation-email'
 import { withLastOwnerAnswer } from '~~/server/utils/organizations/last-owner'
+import {
+  deleteOrganizationLogos,
+} from '~~/server/utils/organizations/logo-objects'
 
 interface OrganizationWithSeats {
   id: string
@@ -26,7 +31,8 @@ interface OrganizationWithSeats {
  */
 export function createOrganizationPlugin(
   db: ReturnType<typeof useDb>,
-  kv: FeatureKv,
+  kv: ReturnType<typeof useKV>,
+  resolveOrigin: (request?: Request) => string,
 ) {
   const plugin = organization({
     creatorRole: 'owner',
@@ -43,7 +49,24 @@ export function createOrganizationPlugin(
     },
     invitationExpiresIn: ORGANIZATION_INVITATION_TTL_SECONDS,
     requireEmailVerificationOnInvitation: true,
+    // The plugin answers with this same `invitation` object and swallows
+    // every error of this function, so the result is written onto it.
+    async sendInvitationEmail(
+      { invitation, organization: target, inviter },
+      request,
+    ) {
+      Object.assign(invitation, await deliverInvitationEmail(db, kv, {
+        invitation,
+        organizationName: target.name,
+        inviter: inviter.user,
+        origin: resolveOrigin(request),
+      }))
+    },
     organizationHooks: {
+      // Only an expired one can still be there. The new row replaces it.
+      async beforeCreateInvitation({ invitation, organization: target }) {
+        await cancelOpenInvitations(db, Number(target.id), invitation.email)
+      },
       async beforeAcceptInvitation({ invitation, user }) {
         const state = await readInvitationJoinState(
           db,
@@ -99,6 +122,7 @@ export function createOrganizationPlugin(
       async beforeDeleteOrganization({ organization: target }) {
         await db.delete(schema.organizations)
           .where(eq(schema.organizations.id, Number(target.id)))
+        await deleteOrganizationLogos(Number(target.id))
       },
     },
     schema: {

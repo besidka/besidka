@@ -25,6 +25,8 @@ export interface OrganizationAccess {
   canCreate: boolean
   isTwoFactorMissing: boolean
   isStepUpRequired: boolean
+  /** The address that invitations are matched with, null until verified. */
+  verifiedEmail: string | null
 }
 
 /**
@@ -59,6 +61,9 @@ export async function loadOrganizationAccess(
     isTwoFactorMissing: config.requireAdminTwoFactor
       && userState?.twoFactorEnabled !== true,
     isStepUpRequired: config.requireAdminTwoFactor,
+    verifiedEmail: userState?.emailVerified
+      ? userState.email?.toLowerCase() ?? null
+      : null,
   }
 }
 
@@ -123,6 +128,16 @@ export async function isAnyOrganizationMember(
   return member !== undefined
 }
 
+/** An owner invites anyone, an admin anyone except an owner. */
+export function isInviterRoleEnough(
+  inviterRole: string,
+  invitedRole: string,
+): boolean {
+  return invitedRole === 'owner'
+    ? inviterRole === 'owner'
+    : isOrganizationManagerRole(inviterRole)
+}
+
 export interface InvitationJoinState {
   isInviterAllowed: boolean
   isAlreadyMember: boolean
@@ -161,9 +176,7 @@ export async function readInvitationJoinState(
   })?.role
 
   return {
-    isInviterAllowed: invitation.role === 'owner'
-      ? inviterRole === 'owner'
-      : isOrganizationManagerRole(inviterRole ?? ''),
+    isInviterAllowed: isInviterRoleEnough(inviterRole ?? '', invitation.role),
     isAlreadyMember: members.some(member => member.userId === userId),
   }
 }

@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 const skillsActive = ref<boolean>(false)
+const hasOrganizations = ref<boolean>(false)
+
+mockNuxtImport('useHasOrganizations', () => () => hasOrganizations)
 
 mockNuxtImport('useFeature', () => {
   return (key: string) => computed(() => {
@@ -47,6 +50,7 @@ async function mountLayout() {
 describe('profile layout', () => {
   beforeEach(() => {
     skillsActive.value = false
+    hasOrganizations.value = false
   })
 
   it('lists Security, API Keys, Memory, Preferences, Storage, Connected apps and Labs tabs in that order', async () => {
@@ -72,6 +76,27 @@ describe('profile layout', () => {
       '/profile/storage',
       '/profile/connected-apps',
       '/profile/labs',
+    ])
+  })
+
+  it('shows Organizations to people who have them, on one row', async () => {
+    mocks.routePath = '/profile/organizations/new'
+    hasOrganizations.value = true
+
+    const wrapper = await mountLayout()
+    const tabs = wrapper.findAll('nav[aria-label="Account sections"] a')
+    const hidden = tabs.filter(tab => tab.find('span.sr-only').exists())
+
+    expect(tabs[6]?.text()).toBe('Organizations')
+    expect(tabs[6]?.classes()).toContain('tab-active')
+    expect(hidden.map(tab => tab.text())).toEqual([
+      'Security',
+      'API Keys',
+      'Memory',
+      'Preferences',
+      'Storage',
+      'Connected apps',
+      'Labs',
     ])
   })
 

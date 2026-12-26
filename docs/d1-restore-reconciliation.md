@@ -844,6 +844,10 @@ and cost, no audio and no text. After the account and chat replay, run:
   first statement (`organization_last_owner`), a deleted account was the only
   owner: make another member an owner, or delete the row in `organizations`
   first.
+- Logos are in R2 and a restore of D1 does not bring them back. A logo that was
+  changed or deleted in the window has a row that points to a missing file: the
+  page shows the building icon. Clear it with `UPDATE organizations SET logo =
+  NULL WHERE id = <id>`, or upload the logo again.
 
 ## Feedback
 
