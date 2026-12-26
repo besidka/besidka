@@ -1,6 +1,6 @@
 <template>
   <div
-    class="flex items-start gap-2"
+    class="flex gap-2"
     :style="{ width: `${widthPercent ?? 100}%` }"
   >
     <ChatDocumentImage
