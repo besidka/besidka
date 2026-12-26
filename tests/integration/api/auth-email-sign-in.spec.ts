@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isRecentSignIn } from '#shared/utils/recent-sign-in'
+import * as schema from '~~/server/db/schema'
 import { hashAuthStorageKey } from '~~/server/utils/auth-secondary-storage'
 import { AUTH_SMOKE_HEADER } from '~~/server/utils/auth-smoke-bypass'
 import {
@@ -240,6 +242,29 @@ describe('email and password sign-in through the real Better Auth handler',
         expect(names).toContain(hashedKey)
         expect(names.join('\n')).not.toContain(token)
         expect(await sessionEmail(cookie)).toBe(email)
+      })
+
+      it('gives a new sign-in time to every sign-in and keeps it when the '
+        + 'session is extended', async () => {
+        const { cookie } = await signInWithTokenCookie()
+        const { db } = harness.testDb
+        const [signedIn] = await db.select().from(schema.sessions)
+
+        expect(isRecentSignIn(signedIn!.createdAt, Date.now())).toBe(true)
+
+        const oldSignIn = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)
+        const soon = new Date(Date.now() + 60 * 60 * 1000)
+
+        await db.update(schema.sessions)
+          .set({ createdAt: oldSignIn, expiresAt: soon })
+        harness.kv.values.clear()
+
+        expect(await sessionEmail(cookie)).toBe(email)
+
+        const [extended] = await db.select().from(schema.sessions)
+
+        expect(extended!.expiresAt.getTime()).toBeGreaterThan(soon.getTime())
+        expect(isRecentSignIn(extended!.createdAt, Date.now())).toBe(false)
       })
 
       it('accepts a session stored under its plain key until sign-out',

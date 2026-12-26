@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   error: vi.fn(),
   refresh: vi.fn(),
+  confirm: vi.fn(),
 }))
 
 interface Row {
@@ -26,6 +27,7 @@ const fetchError = ref<unknown>(null)
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.error)
+mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useLazyFetch', () => {
   return () => ({
     data,
@@ -38,6 +40,10 @@ mockNuxtImport('useLazyFetch', () => {
 const SEARCH = 'google__gmail_search'
 const READ_THREAD = 'google__gmail_read_thread'
 const LIST_EVENTS = 'google__calendar_list_events'
+
+function returnPath(): string {
+  return '/chats/connectors?panel=google-gmail'
+}
 
 function seed() {
   data.value = {
@@ -86,7 +92,7 @@ describe('useGoogleToolPermissions', () => {
   })
 
   it('lists the stored modes', () => {
-    const { tools } = useGoogleToolPermissions()
+    const { tools } = useGoogleToolPermissions(returnPath)
 
     expect(modesOf(tools.value)).toEqual({
       [SEARCH]: 'ask',
@@ -95,13 +101,33 @@ describe('useGoogleToolPermissions', () => {
     })
   })
 
+  it('takes the change back and asks for a new sign-in when the server '
+    + 'wants a recent one', async () => {
+    mocks.confirm.mockResolvedValue(null)
+    mocks.fetch.mockRejectedValue({
+      data: {
+        message: 'Sign in again to continue',
+        data: { code: 'recent_sign_in_required' },
+      },
+    })
+
+    const { tools, save } = useGoogleToolPermissions(returnPath)
+
+    await save({ tool: SEARCH }, 'allow')
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(1)
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(modesOf(tools.value)[SEARCH]).toBe('ask')
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+  })
+
   it('shows a change at once and keeps the server list on success',
     async () => {
       const pending = deferred<{ tools: Row[] }>()
 
       mocks.fetch.mockReturnValueOnce(pending.promise)
 
-      const { tools, save, isSaving } = useGoogleToolPermissions()
+      const { tools, save, isSaving } = useGoogleToolPermissions(returnPath)
       const saving = save({ tool: SEARCH }, 'blocked')
 
       expect(modesOf(tools.value)[SEARCH]).toBe('blocked')
@@ -150,7 +176,7 @@ describe('useGoogleToolPermissions', () => {
         data: { message: 'Not found', why: 'Not available for this account' },
       }))
 
-      const { tools, save, announcement } = useGoogleToolPermissions()
+      const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
 
       await save({ tool: SEARCH }, 'blocked')
 
@@ -165,7 +191,7 @@ describe('useGoogleToolPermissions', () => {
 
       mocks.fetch.mockReturnValueOnce(pending.promise)
 
-      const { tools, save } = useGoogleToolPermissions()
+      const { tools, save } = useGoogleToolPermissions(returnPath)
       const saving = save({ service: 'gmail' }, 'blocked')
 
       expect(modesOf(tools.value)).toEqual({
@@ -199,7 +225,7 @@ describe('useGoogleToolPermissions', () => {
         }],
       })
 
-      const { save, announcement } = useGoogleToolPermissions()
+      const { save, announcement } = useGoogleToolPermissions(returnPath)
 
       await save({ tool: SEARCH }, 'blocked')
 
@@ -225,7 +251,7 @@ describe('useGoogleToolPermissions', () => {
     mocks.fetch.mockReturnValueOnce(first.promise)
     mocks.fetch.mockReturnValueOnce(second.promise)
 
-    const { tools, save } = useGoogleToolPermissions()
+    const { tools, save } = useGoogleToolPermissions(returnPath)
     const savingFirst = save({ tool: SEARCH }, 'blocked')
     const savingSecond = save({ tool: READ_THREAD }, 'blocked')
 
@@ -247,7 +273,7 @@ describe('useGoogleToolPermissions', () => {
     mocks.fetch.mockReturnValueOnce(first.promise)
     mocks.fetch.mockReturnValueOnce(second.promise)
 
-    const { tools, save, announcement } = useGoogleToolPermissions()
+    const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
     const savingFirst = save({ tool: SEARCH }, 'blocked')
     const savingSecond = save({ service: 'gmail' }, 'ask')
 
@@ -309,7 +335,7 @@ describe('useGoogleToolPermissions', () => {
     mocks.fetch.mockReturnValueOnce(first.promise)
     mocks.fetch.mockReturnValueOnce(second.promise)
 
-    const { tools, save } = useGoogleToolPermissions()
+    const { tools, save } = useGoogleToolPermissions(returnPath)
     const savingFirst = save({ tool: SEARCH }, 'blocked')
     const savingSecond = save({ service: 'gmail' }, 'ask')
 
@@ -369,7 +395,7 @@ describe('useGoogleToolPermissions', () => {
       mocks.fetch.mockReturnValueOnce(first.promise)
       mocks.fetch.mockReturnValueOnce(second.promise)
 
-      const { tools, save } = useGoogleToolPermissions()
+      const { tools, save } = useGoogleToolPermissions(returnPath)
       const savingFirst = save({ tool: SEARCH }, 'blocked')
       const savingSecond = save({ service: 'gmail' }, 'ask')
 
@@ -441,7 +467,7 @@ describe('useGoogleToolPermissions', () => {
 
       mocks.fetch.mockReturnValueOnce(pending.promise)
 
-      const { tools, save, announcement } = useGoogleToolPermissions()
+      const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
       const saving = save({ service: 'gmail', kind: 'read' }, 'blocked')
 
       expect(modesOf(tools.value)).toEqual({
@@ -501,7 +527,7 @@ describe('useGoogleToolPermissions', () => {
 
       mocks.fetch.mockReturnValueOnce(pending.promise)
 
-      const { tools, save, announcement } = useGoogleToolPermissions()
+      const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
       const saving = save({ tool: SEARCH }, 'allow')
 
       expect(modesOf(tools.value)[SEARCH]).toBe('allow')
@@ -578,7 +604,7 @@ describe('useGoogleToolPermissions', () => {
 
     mocks.fetch.mockReturnValueOnce(pending.promise)
 
-    const { tools, save, announcement } = useGoogleToolPermissions()
+    const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
     const saving = save({ service: 'drive', kind: 'read' }, 'allow')
 
     expect(modesOf(tools.value)).toEqual({
@@ -651,7 +677,7 @@ describe('useGoogleToolPermissions', () => {
 
     mocks.fetch.mockReturnValueOnce(pending.promise)
 
-    const { tools, save, ownDriveClient } = useGoogleToolPermissions()
+    const { tools, save, ownDriveClient } = useGoogleToolPermissions(returnPath)
     const saving = save({ service: 'drive' }, 'allow')
 
     expect(modesOf(tools.value)).toEqual({
@@ -690,7 +716,7 @@ describe('useGoogleToolPermissions', () => {
       unchanged: [],
     })
 
-    const { save, ownDriveClient } = useGoogleToolPermissions()
+    const { save, ownDriveClient } = useGoogleToolPermissions(returnPath)
 
     await save({ tool: SEARCH }, 'blocked')
 
@@ -698,7 +724,7 @@ describe('useGoogleToolPermissions', () => {
   })
 
   it('reads a missing reason as not available', () => {
-    const { ownDriveClient } = useGoogleToolPermissions()
+    const { ownDriveClient } = useGoogleToolPermissions(returnPath)
 
     expect(ownDriveClient.value).toBe('not-available')
   })
@@ -706,7 +732,7 @@ describe('useGoogleToolPermissions', () => {
   it('rolls every tool of a failed group back together', async () => {
     mocks.fetch.mockRejectedValueOnce(new Error('Nope'))
 
-    const { tools, save, announcement } = useGoogleToolPermissions()
+    const { tools, save, announcement } = useGoogleToolPermissions(returnPath)
 
     await save({ service: 'gmail', kind: 'read' }, 'blocked')
 
@@ -748,7 +774,7 @@ describe('useGoogleToolPermissions', () => {
         ],
       }))
 
-      const { tools, save } = useGoogleToolPermissions()
+      const { tools, save } = useGoogleToolPermissions(returnPath)
 
       await save({ tool: SEARCH }, 'blocked')
 
@@ -770,7 +796,7 @@ describe('useGoogleToolPermissions', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
       mocks.fetch.mockImplementation(async () => ({ tools: data.value!.tools }))
 
-      const { save } = useGoogleToolPermissions()
+      const { save } = useGoogleToolPermissions(returnPath)
 
       await save({ tool: SEARCH }, 'blocked')
       await save({ tool: READ_THREAD }, 'blocked')
@@ -785,10 +811,10 @@ describe('useGoogleToolPermissions', () => {
       statusCode: 404,
     })
 
-    expect(useGoogleToolPermissions().isUnavailable.value).toBe(true)
+    expect(useGoogleToolPermissions(returnPath).isUnavailable.value).toBe(true)
 
     fetchError.value = Object.assign(new Error('Failed'), { statusCode: 500 })
 
-    expect(useGoogleToolPermissions().isUnavailable.value).toBe(false)
+    expect(useGoogleToolPermissions(returnPath).isUnavailable.value).toBe(false)
   })
 })

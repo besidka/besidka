@@ -1571,6 +1571,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/profile/security.spec.ts',
     'tests/unit/utils/qr-code.spec.ts',
     'tests/unit/utils/webauthn.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const landingTests = [
@@ -1867,6 +1868,20 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
     'tests/unit/composables/google-connection.spec.ts',
     'tests/unit/utils/auth-oauth.spec.ts',
+  ]
+
+  const recentSignInTests = [
+    'tests/unit/composables/recent-sign-in.spec.ts',
+    'tests/unit/composables/google-entries.spec.ts',
+    'tests/unit/composables/google-tool-permissions.spec.ts',
+    'tests/unit/components/Profile/Google/OwnClient.spec.ts',
+    'tests/unit/components/Profile/Connectors/GoogleDetailPanel.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
+    'tests/integration/api/google-tool-permissions.spec.ts',
+    'tests/integration/api/auth-email-sign-in.spec.ts',
+    'tests/integration/api/auth-social-sign-in.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const googleByoClientTests = [
@@ -3906,6 +3921,11 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(shared\/utils\/recent-sign-in\.ts|server\/utils\/auth-recent-sign-in\.ts|app\/composables\/recent-sign-in\.ts)$/,
+      tests: recentSignInTests,
+    },
+    {
       pattern: /^server\/db\/schemas\/auth\.ts$/,
       tests: ['tests/unit/db/accounts-provider-account-id.spec.ts'],
     },
@@ -3915,6 +3935,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
+        'tests/integration/api/auth-passkey-registration.spec.ts',
         'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
       ],
     },

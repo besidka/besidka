@@ -8,6 +8,7 @@ import { GOOGLE_CALLBACKS_PER_WINDOW } from '~~/server/utils/google/route'
 import { loadGoogleToolPermissionModes } from '~~/server/utils/google/tool-permissions'
 import {
   createMemoryExtractionTestDb,
+  seedSession,
   seedUser,
 } from '../../setup/helpers/memory-extraction-db'
 import type {
@@ -38,6 +39,7 @@ import type {
   FakeGoogle,
 } from '../../setup/helpers/google-connections'
 
+const SESSION_TOKEN = 'session-token'
 const ORIGIN = 'https://pr-12-besidka.chernenko.workers.dev'
 const CALLBACK_LIMIT = GOOGLE_CALLBACKS_PER_WINDOW
 const AUTH = 'https://www.googleapis.com/auth/'
@@ -409,6 +411,7 @@ describe('Google bring-your-own client routes', () => {
     bucket = createFakeBucket()
     userId = await seedUser(testDb.db)
     sessionUserId = userId
+    await seedSession(testDb.db, userId, { token: SESSION_TOKEN })
     useGoogle()
     restoreRuntimeConfig = await useGoogleRuntimeConfig()
     vi.stubGlobal('useDb', () => testDb.db)
@@ -420,7 +423,10 @@ describe('Google bring-your-own client routes', () => {
     })
     vi.stubGlobal('useUserSession', async () => {
       return sessionUserId > 0
-        ? { user: { id: String(sessionUserId) } }
+        ? {
+          user: { id: String(sessionUserId) },
+          session: { token: SESSION_TOKEN },
+        }
         : null
     })
     vi.stubGlobal('useUnauthorizedError', () => {
@@ -700,6 +706,106 @@ describe('Google bring-your-own client routes', () => {
 
       expect((await call('status')).result.byo).toBeNull()
     })
+  })
+
+  describe('recent sign-in', () => {
+    const REFUSAL = {
+      status: 403,
+      code: 'recent_sign_in_required',
+      message: 'Sign in again to continue',
+    }
+
+    async function useSessionAge(ageMinutes: number) {
+      await testDb.db.delete(schema.sessions)
+      await seedSession(testDb.db, userId, {
+        token: SESSION_TOKEN,
+        ageMinutes,
+      })
+    }
+
+    beforeEach(async () => {
+      await seedGoogleByoAccess(testDb.db, userId)
+    })
+
+    it('saves the first client after a sign-in from the last ten minutes',
+      async () => {
+        await useSessionAge(9)
+
+        expect(await saveClient()).toMatchObject({ saved: true })
+      })
+
+    it('refuses to save or replace the client after an older sign-in',
+      async () => {
+        await useSessionAge(11)
+
+        expect(await failureOf(saveClient())).toMatchObject(REFUSAL)
+        expect(await storedClientRows()).toEqual([])
+
+        await seedStoredClient()
+
+        const [before] = await storedClientRows()
+
+        expect(await failureOf(saveClient(BYO_CLIENT_ID, 'GOCSPX-replaced')))
+          .toMatchObject(REFUSAL)
+        expect((await storedClientRows())[0]!.apiKey).toBe(before!.apiKey)
+      })
+
+    it.each([
+      ['expired', { expiresInMinutes: -1 }],
+      ['ended', null],
+    ])('refuses a session that is %s in the database but still cached',
+      async (_label, patch) => {
+        await testDb.db.delete(schema.sessions)
+
+        if (patch) {
+          await seedSession(testDb.db, userId, {
+            token: SESSION_TOKEN,
+            ...patch,
+          })
+        }
+
+        expect(await failureOf(saveClient())).toMatchObject(REFUSAL)
+      })
+
+    it.each([
+      ['gmail-read', ['gmail-read']],
+      ['gmail-compose', ['gmail-compose']],
+      ['drive-write', ['drive-read', 'drive-write']],
+    ])('refuses to start a connection with %s after an older sign-in',
+      async (_label, capabilities) => {
+        await seedStoredClient()
+        await useSessionAge(11)
+
+        expect(await failureOf(call('start', { body: { capabilities } })))
+          .toMatchObject(REFUSAL)
+
+        await useSessionAge(0)
+
+        expect((await startByo(capabilities)).hostname)
+          .toBe('accounts.google.com')
+      })
+
+    it('starts a connection with only read access to Drive after an older '
+      + 'sign-in', async () => {
+      await seedStoredClient()
+      await useSessionAge(60 * 24)
+
+      expect((await startByo(['drive-read'])).hostname)
+        .toBe('accounts.google.com')
+    })
+
+    it('disconnects and deletes the client after an older sign-in',
+      async () => {
+        await saveClient()
+        await connectByo(['drive-read'])
+        await useSessionAge(60 * 24)
+
+        await call('disconnect', { body: { clientMode: 'byo' } })
+
+        expect(await connectionRow('byo')).toBeNull()
+        expect((await call('remove')).result).toMatchObject({ deleted: true })
+        expect(await storedClientRows()).toEqual([])
+      })
   })
 
   describe('saving the client', () => {

@@ -1012,6 +1012,15 @@ preferred user verification. The plugin's own `/passkey/*` endpoints
 handle registration and sign-in; `Profile/Security` surfaces add,
 list, and remove.
 
+Adding a passkey needs a sign-in from the last ten minutes. The `before` hook
+in `server/utils/auth.ts` checks both registration endpoints
+(`PASSKEY_REGISTRATION_PATHS`) with `isRecentSignInSession`, which reads the
+D1 session row, and answers 403 `SESSION_NOT_FRESH`. Better Auth's own limit
+there is `session.freshAge`, one day. Without the shorter one, a stolen
+session could add its own passkey, sign in with it, and pass every check for a
+recent sign-in (BES-509, `docs/google.md` section 10.3). Unlinking a sign-in
+method keeps the limit of one day.
+
 ### Known limitation: passkeys don't work on versioned preview URLs
 
 Preview hosts changed with the move to Cloudflare Workers Previews (see

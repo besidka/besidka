@@ -1,5 +1,5 @@
 import type { BetterAuthPlugin } from 'better-auth'
-import { betterAuth } from 'better-auth'
+import { BASE_ERROR_CODES, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import {
   captcha,
@@ -77,6 +77,7 @@ import {
   appendBetterAuthLog,
   sanitizeBetterAuthLog,
 } from '~~/server/utils/auth-logging'
+import { isRecentSignInSession } from '~~/server/utils/auth-recent-sign-in'
 import { createSettledInstanceCache } from '~~/server/utils/auth-instance'
 import { withAuthSmokeBypass } from '~~/server/utils/auth-smoke-bypass'
 import { buildAuthRateLimitCustomRules } from '~~/server/utils/auth-rate-limit'
@@ -88,6 +89,16 @@ const DEFAULT_SITE_URL = 'https://besidka.com'
 const OAUTH_CLIENT_REGISTRATION_PATH = '/oauth2/register'
 const OAUTH_CONSENT_PATH = '/oauth2/consent'
 const VERIFY_TOTP_PATH = '/two-factor/verify-totp'
+
+/**
+ * Better Auth asks for a session younger than a day here. A new passkey is a
+ * new way to sign in, so a stolen session could add one, sign in with it and
+ * pass every check for a recent sign-in (BES-509).
+ */
+const PASSKEY_REGISTRATION_PATHS = new Set([
+  '/passkey/generate-register-options',
+  '/passkey/verify-registration',
+])
 const OAUTH_GRANT_TYPES = ['authorization_code', 'refresh_token'] as const
 
 export const DISABLED_AUTH_PATHS = [
@@ -723,6 +734,25 @@ function createAuth() {
               message: 'Too many wrong codes in this session',
               code: ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED,
             })
+          }
+
+          return
+        }
+
+        if (PASSKEY_REGISTRATION_PATHS.has(ctx.path)) {
+          const sessionToken = await ctx.getSignedCookie(
+            ctx.context.authCookies.sessionToken.name,
+            ctx.context.secret,
+          )
+
+          if (
+            sessionToken
+            && !await isRecentSignInSession(db, sessionToken)
+          ) {
+            throw APIError.from(
+              'FORBIDDEN',
+              BASE_ERROR_CODES.SESSION_NOT_FRESH,
+            )
           }
 
           return
