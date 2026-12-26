@@ -25,7 +25,7 @@ import {
   getUserMessageText,
   normalizeResearchAnswers,
 } from '~~/server/utils/research/job-claim'
-import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
@@ -96,10 +96,10 @@ export async function resolveResearchStartContext(
     })
   }
 
-  const apiKey = await getDecryptedProviderKey(
-    input.userId,
-    supportedProviderId,
-  )
+  const apiKey = await readApiKey({
+    scope: personalKeyScope(input.userId),
+    provider: supportedProviderId,
+  })
 
   if (!apiKey) {
     throw createError({

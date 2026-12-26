@@ -13,7 +13,8 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createXai } from '@ai-sdk/xai'
 import { createError } from 'evlog'
-import type * as schema from '~~/server/db/schema'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import {
   transcribeWithCloudflare,
   transcribeWithOpenRouter,
@@ -47,28 +48,14 @@ export interface VoiceInputTranscriptionResult {
   providerCost: number | null
 }
 
-type KeyProvider = typeof schema.keys.$inferSelect['provider']
-
 async function readProviderKey(
   userId: number,
   route: VoiceInputRouteId,
 ): Promise<string | null> {
-  const provider = getVoiceInputRouteKeyProviderId(route) as KeyProvider
-  const row = await useDb().query.keys.findFirst({
-    where: {
-      userId,
-      provider,
-    },
-    columns: {
-      apiKey: true,
-    },
+  return await readApiKey({
+    scope: personalKeyScope(userId),
+    provider: getVoiceInputRouteKeyProviderId(route) as UsableKeyProviderId,
   })
-
-  if (!row?.apiKey) {
-    return null
-  }
-
-  return await useDecryptText(row.apiKey)
 }
 
 function toBaseLanguage(language: string): string {

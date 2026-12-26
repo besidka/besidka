@@ -70,10 +70,6 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await publicIdMockFactory()
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: async (value: string) => `decrypted-${value}`,
-}))
-
 vi.mock('~~/server/utils/memory/resolve-model', async (importOriginal) => {
   const original = await importOriginal<
     typeof import('~~/server/utils/memory/resolve-model')
@@ -178,6 +174,10 @@ describe('extractChatMemory pre-filter', () => {
   let loggerSet: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
+    vi.stubGlobal(
+      'useDecryptText',
+      async (value: string) => `decrypted-${value}`,
+    )
     testDb = createMemoryExtractionTestDb()
     userId = await seedUser(testDb.db, {
       memoryEnabled: true,

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   getResearchAdapter: vi.fn(),
   mockResearchAdapter: { cancel: vi.fn(async () => undefined) },
-  getDecryptedProviderKey: vi.fn(async () => 'decrypted-api-key'),
+  readApiKey: vi.fn(async () => 'decrypted-api-key'),
   loggerSet: vi.fn(),
   logResearchRun: vi.fn(async () => undefined),
 }))
@@ -16,8 +16,9 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
   mockResearchAdapter: mocks.mockResearchAdapter,
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: mocks.getDecryptedProviderKey,
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: mocks.readApiKey,
 }))
 
 vi.mock('~~/server/utils/research/run-log', () => ({
@@ -125,7 +126,7 @@ describe('research cancel API', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
-    mocks.getDecryptedProviderKey.mockResolvedValue('decrypted-api-key')
+    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {

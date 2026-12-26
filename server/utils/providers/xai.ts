@@ -9,6 +9,7 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 export async function useXai(
   userId: string,
@@ -17,17 +18,12 @@ export async function useXai(
   requestedReasoning: ReasoningLevel,
   cacheKey?: string,
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'xai',
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'xai',
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'xAI API key not found. Please set it up in the settings.',
       status: 401,
@@ -35,7 +31,7 @@ export async function useXai(
   }
 
   const xai = createXai({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
     ...(cacheKey ? { headers: { 'x-grok-conv-id': cacheKey } } : {}),
   })
   const { model: modelData } = getModel(model)

@@ -10,6 +10,7 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 export async function useDeepSeek(
   userId: string,
@@ -18,24 +19,19 @@ export async function useDeepSeek(
   requestedReasoning: ReasoningLevel,
   logger?: LoggerLike,
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'deepseek',
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'deepseek',
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'DeepSeek API key not found. Please set it up in the settings.',
       status: 401,
     })
   }
 
-  const apiKey = await useDecryptText(data.apiKey)
+  const apiKey = await key.decrypt()
   const deepseek = createDeepSeek({ apiKey })
   const { model: modelData } = getModel(model)
 

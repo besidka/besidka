@@ -26,10 +26,6 @@ vi.mock('ai', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 const CARD_NUMBER = '4111 1111 1111 1111'
 
 function testModel() {
@@ -95,6 +91,7 @@ function rerank(input: {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
   mocks.decide.mockReset()
   mocks.decrypt.mockReset().mockImplementation(async (value: string) => value)
 })

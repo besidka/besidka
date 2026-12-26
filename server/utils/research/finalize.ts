@@ -26,7 +26,7 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
-import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import {
   buildResearchAssistantParts,
   notifyResearchReady,
@@ -81,7 +81,10 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
-  const apiKey = await getDecryptedProviderKey(job.userId, providerId)
+  const apiKey = await readApiKey({
+    scope: personalKeyScope(job.userId),
+    provider: providerId,
+  })
 
   if (!apiKey) {
     await markJobTerminal(

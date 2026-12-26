@@ -6,7 +6,7 @@ import type {
 } from 'ai'
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { JEV_MODEL_ID } from '#shared/utils/jev-policy'
-import { useDecryptText } from '~~/server/utils/encryption'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -136,16 +136,11 @@ export async function readJevApiKey(input: {
   db: DbClient
   userId: number
 }): Promise<string | null> {
-  const row = await input.db.query.keys.findFirst({
-    where: { userId: input.userId, provider: JEV_KEY_PROVIDER },
-    columns: { apiKey: true },
+  return await readApiKey({
+    db: input.db,
+    scope: personalKeyScope(input.userId),
+    provider: JEV_KEY_PROVIDER,
   })
-
-  if (!row?.apiKey) {
-    return null
-  }
-
-  return useDecryptText(row.apiKey)
 }
 
 function readProbabilities(

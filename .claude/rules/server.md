@@ -88,6 +88,12 @@ Nuxt MCP resources (`resource://nuxt-com/*`) directly: one read takes more than
   import { getReasoningStepsCount } from '../../utils/chats/test/steps-count'
   ```
 
+## Saved keys
+
+A feature that needs a provider, search or gateway key asks
+`server/utils/keys/resolver.ts` and never queries the `keys` table. See
+`docs/providers/keys.md`.
+
 ## Configuration
 
 Runtime config lives in `nuxt.config.ts`. Secrets go in `.dev.vars`, which git

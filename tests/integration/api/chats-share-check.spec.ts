@@ -39,10 +39,6 @@ vi.mock('evlog', () => ({
   },
 }))
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: async (value: string) => `decrypted-${value}`,
-}))
-
 vi.mock('~~/server/utils/logging/request-logger', () => ({
   useRequestLogger: () => ({ set: mocks.loggerSet }),
 }))
@@ -135,6 +131,10 @@ describe('POST /api/v1/chats/[slug]/share/check', () => {
   let session: { user: { id: string } } | null
 
   beforeEach(async () => {
+    vi.stubGlobal(
+      'useDecryptText',
+      async (value: string) => `decrypted-${value}`,
+    )
     vi.resetModules()
     mocks.decide.mockReset()
     mocks.loggerSet.mockReset()

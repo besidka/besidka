@@ -17,6 +17,7 @@ import * as schema from '~~/server/db/schema'
 import { ANTHROPIC_API_VERSION } from '~~/server/utils/code-execution/container-files'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import {
   loadVersionFiles,
   readBlobBytes,
@@ -115,16 +116,11 @@ export async function loadAnthropicApiKey(
   db: DbClient,
   userId: number,
 ): Promise<string | null> {
-  const key = await db.query.keys.findFirst({
-    where: { userId, provider: 'anthropic' },
-    columns: { apiKey: true },
+  return await readApiKey({
+    db,
+    scope: personalKeyScope(userId),
+    provider: 'anthropic',
   })
-
-  if (!key?.apiKey) {
-    return null
-  }
-
-  return await useDecryptText(key.apiKey)
 }
 
 /**

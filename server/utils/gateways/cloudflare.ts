@@ -6,6 +6,7 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const CLOUDFLARE_DEFAULT_GATEWAY_ID = 'default'
 const CLOUDFLARE_COLLECT_LOG_PAYLOAD_HEADER = 'cf-aig-collect-log-payload'
@@ -76,24 +77,19 @@ function parseCloudflareCredentials(
 export async function getCloudflareGatewayCredentials(
   userId: string,
 ): Promise<CloudflareGatewayCredentials | undefined> {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: keyProviderIdForGateway('cloudflare'),
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: keyProviderIdForGateway('cloudflare'),
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     return undefined
   }
 
   let decrypted: string
 
   try {
-    decrypted = await useDecryptText(data.apiKey)
+    decrypted = await key.decrypt()
   } catch {
     return undefined
   }

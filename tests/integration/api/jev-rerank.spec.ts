@@ -29,10 +29,6 @@ vi.mock('ai', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 const USER_ID = 1
 const WINNER_MARKER = 'winner'
 const CHAT_COUNT = 6
@@ -208,6 +204,7 @@ describe('TypeSafe AI re-ranking on the real tools', () => {
   }
 
   beforeEach(() => {
+    vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
     testDb = createSearchIndexTestDb()
     seedChats()
     keyRow = undefined

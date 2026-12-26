@@ -38,6 +38,8 @@ import {
   memoryExtractionErrorSummary,
 } from '~~/server/utils/memory/extract-error'
 import { extractChatMemory } from '~~/server/utils/memory/extract'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import { currentLegalConsentCondition } from '~~/server/utils/legal/consent'
 import { loadApprovedConsentVersion } from '~~/server/utils/legal/consent-version'
 import { MEMORY_EXTRACTION_LIMITS } from '~~/server/utils/memory/extract-limits'
@@ -50,8 +52,6 @@ import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
 type DbClient = ReturnType<typeof useDb>
 
 type MemoryBackfillJobRow = typeof schema.memoryBackfillJobs.$inferSelect
-
-type KeyProvider = typeof schema.keys.$inferSelect['provider']
 
 type JobRef = Pick<MemoryBackfillJobRow, 'id' | 'userId'>
 
@@ -304,16 +304,13 @@ async function isStoredModelKeyAvailable(
     return false
   }
 
-  const [key] = await db
-    .select({ id: schema.keys.id })
-    .from(schema.keys)
-    .where(and(
-      eq(schema.keys.userId, job.userId),
-      eq(schema.keys.provider, provider as KeyProvider),
-    ))
-    .limit(1)
+  const keyProviders = await listKeyProviders({
+    db,
+    scope: personalKeyScope(job.userId),
+    providers: [provider as UsableKeyProviderId],
+  })
 
-  return !!key
+  return keyProviders.has(provider)
 }
 
 async function countEligibleChats(

@@ -9,6 +9,7 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const DEFAULT_IMAGE_MODEL_ID = 'gpt-image-2.6-flare'
 
@@ -25,17 +26,12 @@ export async function useOpenAI(
   cacheKey?: string,
   codeInterpreterFileIds: string[] = [],
 ) {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: 'openai',
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: 'openai',
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'OpenAI API key not found. Please set it up in the settings.',
       status: 401,
@@ -43,7 +39,7 @@ export async function useOpenAI(
   }
 
   const openai = createOpenAI({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
   })
   const { model: modelData } = getModel(model)
 

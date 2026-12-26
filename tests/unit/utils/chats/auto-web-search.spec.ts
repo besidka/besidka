@@ -42,10 +42,6 @@ vi.mock('ai', async (importOriginal) => {
   }
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: (value: string) => mocks.decrypt(value),
-}))
-
 const QUESTION_ID = JEV_AUTO_WEB_SEARCH.questionId
 const SPECIFIC_QUESTION_ID = JEV_AUTO_WEB_SEARCH_SPECIFIC_WORK.questionId
 const PRACTICAL_QUESTION_ID = JEV_AUTO_WEB_SEARCH_PRACTICAL.questionId
@@ -126,6 +122,7 @@ function baseInput(
 }
 
 beforeEach(() => {
+  vi.stubGlobal('useDecryptText', (value: string) => mocks.decrypt(value))
   mocks.decide.mockReset().mockResolvedValue(answer(0.05))
   mocks.decrypt.mockReset().mockImplementation(async (value: string) => {
     return value.replace(/^encrypted:/, '')

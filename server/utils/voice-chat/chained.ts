@@ -19,6 +19,7 @@ import {
   openSpeechAccess,
 } from '~~/server/utils/read-aloud/speech'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -49,17 +50,15 @@ async function assertDictationReady(
   voiceLog: Record<string, unknown>,
 ): Promise<void> {
   const settings = await readVoiceInputSettings(db, userId)
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: { provider: true },
+  const keyProviders = await listKeyProviders({
+    db,
+    scope: personalKeyScope(userId),
   })
   const entry = resolveVoiceInputModel(
     providers,
     settings.model,
     (route: VoiceInputRouteId) => {
-      const keyProviderId = getVoiceInputRouteKeyProviderId(route)
-
-      return savedKeys.some(key => key.provider === keyProviderId)
+      return keyProviders.has(getVoiceInputRouteKeyProviderId(route))
     },
   )
 

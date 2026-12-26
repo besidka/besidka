@@ -61,10 +61,6 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await publicIdMockFactory()
 })
 
-vi.mock('~~/server/utils/encryption', () => ({
-  useDecryptText: async (value: string) => `decrypted-${value}`,
-}))
-
 vi.mock('~~/server/utils/logging/request-logger', () => ({
   useRequestLogger: () => ({ set: mocks.loggerSet }),
 }))
@@ -205,6 +201,10 @@ describe('TypeSafe AI Jev on memory write paths', () => {
   let userId: number
 
   beforeEach(async () => {
+    vi.stubGlobal(
+      'useDecryptText',
+      async (value: string) => `decrypted-${value}`,
+    )
     vi.resetModules()
     mocks.decide.mockReset()
     mocks.generateText.mockReset()

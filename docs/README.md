@@ -523,6 +523,11 @@ Add an entry here in the same change that adds a document.
   trap, per-gateway cost capture and the blended-vs-search double-count
   guard, gateway reasoning/web-search/image-generation/prompt-caching
   mechanisms, and the `GatewayModel.toolCall` Brave/Exa gate
+- `docs/providers/keys.md` - Which saved key a request uses (BES-758): the one
+  resolver in `server/utils/keys/resolver.ts`, the scope (user and space), the
+  kinds of keys, what it refuses, the files that may still touch the `keys`
+  table and the test that guards the list, and how to add a provider or a
+  space
 - `docs/providers/conversation-state.md` - Why Besidka does not use
   provider-side conversation state (OpenAI `previous_response_id` and the
   Conversations API, Anthropic message threads), decided on 2026-11-03: neither

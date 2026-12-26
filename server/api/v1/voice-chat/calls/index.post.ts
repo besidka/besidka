@@ -23,7 +23,7 @@ import { requireFeature } from '~~/server/utils/features/guards'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { getDecryptedProviderKey } from '~~/server/utils/research/keys'
+import { listKeyProviders, personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
 import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
@@ -217,13 +217,11 @@ export default defineEventHandler(async (
 
   const legalConsent = await requireLegalConsent(userId)
   const settings = await readVoiceChatSettings(db, userId)
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: { provider: true },
-  })
+  const scope = personalKeyScope(userId)
+  const keyProviders = await listKeyProviders({ db, scope })
 
   function hasKey(keyProviderId: string): boolean {
-    return savedKeys.some(key => key.provider === keyProviderId)
+    return keyProviders.has(keyProviderId)
   }
 
   const isChained = isChainedVoiceChatNext(settings.model, hasKey)
@@ -252,7 +250,11 @@ export default defineEventHandler(async (
   const model = resolveVoiceChatModel(settings.model, hasKey)
   const route = model ? getVoiceChatRoute(model) : null
   const apiKey = route
-    ? await getDecryptedProviderKey(userId, getVoiceChatKeyProviderId(route))
+    ? await readApiKey({
+      db,
+      scope,
+      provider: getVoiceChatKeyProviderId(route),
+    })
     : null
 
   if (!model || !route || !apiKey) {

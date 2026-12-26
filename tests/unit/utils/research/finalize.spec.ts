@@ -60,7 +60,7 @@ const mocks = vi.hoisted(() => ({
     result: vi.fn(),
     cancel: vi.fn(),
   },
-  getDecryptedProviderKey: vi.fn(async () => 'decrypted-api-key'),
+  readApiKey: vi.fn(async () => 'decrypted-api-key'),
   logResearchRun: vi.fn(async () => undefined),
   insertMessageWithPublicId: vi.fn(async () => ({
     id: 'message-db-id',
@@ -76,8 +76,9 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
   mockResearchAdapter: mocks.mockResearchAdapter,
 }))
 
-vi.mock('~~/server/utils/research/keys', () => ({
-  getDecryptedProviderKey: mocks.getDecryptedProviderKey,
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  readApiKey: mocks.readApiKey,
 }))
 
 vi.mock('~~/server/utils/chats/insert-message', () => ({
@@ -169,7 +170,7 @@ describe('finalizeResearchJob', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getDecryptedProviderKey.mockResolvedValue('decrypted-api-key')
+    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
     mocks.insertMessageWithPublicId.mockResolvedValue({
       id: 'message-db-id',
       publicId: 'assistant-public-id',
@@ -196,7 +197,7 @@ describe('finalizeResearchJob', () => {
     })
 
     expect(outcome).toBe('already-finalized')
-    expect(mocks.getDecryptedProviderKey).not.toHaveBeenCalled()
+    expect(mocks.readApiKey).not.toHaveBeenCalled()
   })
 
   it('is a no-op when the job already terminated as failed or canceled', async () => {
@@ -240,7 +241,7 @@ describe('finalizeResearchJob', () => {
   })
 
   it('marks the job failed when the API key is no longer available', async () => {
-    mocks.getDecryptedProviderKey.mockResolvedValue(null)
+    mocks.readApiKey.mockResolvedValue(null)
 
     const { finalizeResearchJob } = await importFinalize()
     const { db, set } = createDb()

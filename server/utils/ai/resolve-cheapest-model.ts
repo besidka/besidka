@@ -7,6 +7,7 @@ import { providers } from '~~/providers'
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import { withoutUnconsentedTransferProviders } from '~~/server/utils/legal/consent'
 import { isUsableMemoryCatalogModel } from '~~/server/utils/memory/catalog-usability'
+import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -54,16 +55,10 @@ export async function readAvailableKeys(
   db: DbClient,
   legalConsent: LegalConsentRecord,
 ): Promise<Set<string>> {
-  const savedKeys = await db.query.keys.findMany({
-    where: { userId },
-    columns: {
-      provider: true,
-    },
+  const providerIds = await listKeyProviders({
+    db,
+    scope: personalKeyScope(userId),
   })
-
-  const providerIds = new Set<string>(savedKeys.map((key) => {
-    return key.provider
-  }))
 
   return withoutUnconsentedTransferProviders(providerIds, legalConsent)
 }

@@ -9,6 +9,7 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
+import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 
 const ANTHROPIC_MODEL_ID_PREFIX = 'anthropic/'
 
@@ -20,17 +21,12 @@ export async function useOpenRouterGateway(
   logger?: { set: (fields: Record<string, unknown>) => void },
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
-  const data = await useDb().query.keys.findFirst({
-    where: {
-      userId: parseInt(userId),
-      provider: keyProviderIdForGateway('openrouter'),
-    },
-    columns: {
-      apiKey: true,
-    },
+  const key = await resolveKey({
+    scope: personalKeyScope(userId),
+    provider: keyProviderIdForGateway('openrouter'),
   })
 
-  if (!data?.apiKey) {
+  if (!key) {
     throw createError({
       message: 'OpenRouter API key not found',
       status: 401,
@@ -40,7 +36,7 @@ export async function useOpenRouterGateway(
   }
 
   const openrouter = createOpenRouter({
-    apiKey: await useDecryptText(data.apiKey),
+    apiKey: await key.decrypt(),
     compatibility: 'strict',
   })
   const isWebSearchRequested = requestedTools.includes('web_search')
