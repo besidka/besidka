@@ -509,8 +509,8 @@ to a checker applies only after it is merged.
 
 ### `pr-ops.yml` - PR Ops
 
-Opens, edits and merges pull requests and attaches screenshots, so that no
-agent needs the owner's computer for it (BES-645). Start it with the client,
+Opens, edits and merges pull requests, attaches screenshots and deletes leftover
+branches, so that no agent needs the owner's computer for it (BES-645). Start it with the client,
 which waits for the result:
 
 ```bash
@@ -518,6 +518,7 @@ node scripts/pr.mjs open --title 'fix(chat): ...' --body-file body.md
 node scripts/pr.mjs edit 123 --body-file body.md
 node scripts/pr.mjs attach 123 01-picker-light.png 02-picker-dark.png
 node scripts/pr.mjs merge 123 --sha <reviewed head commit>
+node scripts/pr.mjs delete-branch fix/BES-1-dropped --sha <its last commit>
 ```
 
 `merge` needs no typed approval. `scripts/ci/pr-ops.mjs` refuses it unless the
@@ -546,6 +547,14 @@ token would not start CI.
 `attach` reads the files from `pr-media/<number>/<batch>/` in the preview R2
 bucket, where the client puts them, and deletes them after the upload. It fails
 when it does not find or attach exactly as many files as the client sent.
+
+`delete-branch` removes the branch of dropped work, because a cloud session
+cannot delete a remote branch itself (BES-756). A merge already deletes its own
+branch. It refuses every name that is not `<type>/BES-<n>-<summary>`, so `main`,
+`content/studio` and `data/linear-docs-map` are safe, a branch that an open pull
+request uses, and a branch whose head is not the given commit. The run prints
+that commit. To restore the branch, push the commit again:
+`git fetch origin <commit> && git push origin <commit>:refs/heads/<branch>`.
 
 ### `preview-sign-in.yml` - Preview sign-in
 

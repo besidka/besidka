@@ -18,6 +18,10 @@
  *   the consent version, the text of a legal page and any other migration need
  *   `OWNER_APPROVED=true`, set only after the owner approved that change.
  *
+ * `delete-branch` (BES-756) removes the branch of dropped work. It refuses a
+ * branch without a project name, which covers `main` and the service branches,
+ * a branch with an open pull request, and one whose head is not `PR_HEAD_SHA`.
+ *
  * Every value arrives through the environment, never through the shell.
  */
 
@@ -36,6 +40,7 @@ const TYPES = 'feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
   + '|security|legal|kludge|ai|content'
 const TITLE_PATTERN = new RegExp(`^(?:${TYPES})(?:\\([\\w./-]+\\))?!?: \\S`)
 const BRANCH_PATTERN = new RegExp(`^(?:${TYPES})/BES-\\d+-[a-z0-9.-]+$`)
+const COMMIT_PATTERN = /^[0-9a-f]{40}$/
 // Nuxt Studio commits here, see studio-publish.mjs.
 export const STUDIO_BRANCH = 'content/studio'
 // Jobs that wait for the merge themselves, or that only set the CI status.
@@ -85,6 +90,31 @@ export function assertBranch(branch) {
     throw new Error(
       `The branch "${branch}" does not match <type>/BES-<n>-<summary>`,
     )
+  }
+}
+
+/**
+ * `pulls` holds the open pull requests from this branch and into it.
+ */
+export function assertDeletable(branch, { headSha, currentSha, pulls }) {
+  if (!BRANCH_PATTERN.test(branch)) {
+    throw new Error(
+      `Only a <type>/BES-<n>-<summary> branch can be deleted, not "${branch}"`,
+    )
+  }
+
+  if (!COMMIT_PATTERN.test(headSha)) {
+    throw new Error('head-sha must be the full head commit of the branch')
+  }
+
+  if (currentSha !== headSha) {
+    throw new Error(`The head of ${branch} is ${currentSha}, not ${headSha}`)
+  }
+
+  if (pulls.length) {
+    const numbers = pulls.map(pull => `#${pull.number}`).join(', ')
+
+    throw new Error(`${branch} is used by an open pull request: ${numbers}`)
   }
 }
 
@@ -199,7 +229,7 @@ export function assertOwnerRules(files, { isApproved, readFile }) {
 export function assertMergeable(pull, { repository, headSha }) {
   const problems = []
 
-  if (!/^[0-9a-f]{40}$/.test(headSha)) {
+  if (!COMMIT_PATTERN.test(headSha)) {
     problems.push('head-sha must be the full reviewed commit')
   }
 
@@ -529,6 +559,23 @@ function mergePullRequest({ repository, input }) {
   report(`Merged #${number} as ${sha}`)
 }
 
+function deleteBranch({ repository, input }) {
+  const { branch, headSha } = input
+
+  // Before the name goes into an API path.
+  assertBranch(branch)
+
+  const [owner] = repository.split('/')
+  const { object } = api(`repos/${repository}/git/ref/heads/${branch}`)
+  const pulls = [`head=${owner}:${branch}`, `base=${branch}`].flatMap(
+    filter => api(`repos/${repository}/pulls?state=open&${filter}`),
+  )
+
+  assertDeletable(branch, { headSha, currentSha: object.sha, pulls })
+  api(`repos/${repository}/git/refs/heads/${branch}`, { method: 'DELETE' })
+  report(`Deleted ${branch}, its last commit was ${headSha}`)
+}
+
 async function main() {
   const { env } = process
   const input = {
@@ -543,10 +590,11 @@ async function main() {
     isOwnerApproved: env.OWNER_APPROVED === 'true',
   }
   const operations = {
-    open: openPullRequest,
-    edit: editPullRequest,
-    attach: attachMedia,
-    merge: mergePullRequest,
+    'open': openPullRequest,
+    'edit': editPullRequest,
+    'attach': attachMedia,
+    'merge': mergePullRequest,
+    'delete-branch': deleteBranch,
   }
   const operation = operations[env.OPERATION]
 
@@ -554,7 +602,9 @@ async function main() {
     throw new Error(`Unknown operation "${env.OPERATION}"`)
   }
 
-  if (env.OPERATION !== 'open' && !/^[1-9]\d*$/.test(input.number)) {
+  const isBranchOperation = ['open', 'delete-branch'].includes(env.OPERATION)
+
+  if (!isBranchOperation && !/^[1-9]\d*$/.test(input.number)) {
     throw new Error('A pull request number is required')
   }
 
