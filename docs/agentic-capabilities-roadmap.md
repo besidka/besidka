@@ -5,7 +5,10 @@ Older dated notes in this file and in other docs use the new numbers.
 
 2026-12-01: phases 0 to 3 are live for all users (see #1202); open items are listed under 'Open after phases 0 to 3'
 
-Status: **phases 0 to 4 live** (plan written 2026-11-08). This
+2026-12-26: phase 5 is live too. Phases 6 and 7 wait until the first stable
+version is out. What comes before it: `docs/stable-version-plan.md`.
+
+Status: **phases 0 to 5 live** (plan written 2026-11-08). This
 file is the source of truth for the program. The Linear project
 "Agentic capabilities" (P-BES-3) holds the tickets, and the Linear document of
 the same name points here once the docs sync has mirrored this file. Every
@@ -45,9 +48,9 @@ research run or anything else that spends a key does not
 | 3b Google | Drive Picker with `drive.file`, built-in Drive tools, BYO Google OAuth client for Gmail and full Drive, Calendar | BES-230 | **Live for all users since 2026-11-30 (#1202):** the four `google.*` flags (`google.drive`, `google.byo`, `google.gmail`, `google.calendar`), each still behind the user's Labs opt-in. Merged on 2026-11-28 (umbrella #1015); the Google Cloud project is in production (`docs/google.md` section 4.5). The own Google client is open to every user (#1178). Built: the Drive Picker with `drive.file`, also in the installed iPhone app (#1171); Gmail search, read and draft (never sent); Calendar list, free and busy and create event without guests; Drive search and write tools (folder, file, rename, move, save), which ask for approval; per-chat service switches, per-tool Blocked or Always allow, the data guard by model provider; created-file cards, a preview and Download. **Google Sheets, Docs and Slides arrive as real .xlsx, .docx and .pptx files**, work with Run code, and save back to Drive (#1207, BES-519 step 1). Run code shows as reasoning steps, Office files get output cards, and the built-in `google-sheets`, `google-docs` and `google-slides` skills ship (#1215). The Google files guide is public (#1209, #1211). Legal: G-10 (#1176), breach runbook lines (#1199), the Limited Use line on the connection pages (#1200). Decided 2026-11-28: no Partner Marketing Hub request (BES-479), the key stays a Worker secret, no stricter injection mitigation for Always allow. **Google Docs and Sheets edits in place** (`google.docs-edit`) are open to everyone since 2026-12-25 (BES-739). **Open:** BES-519 step 2 (a Blocked, Ask or Always allow setting for content a Google tool read) and Google brand verification of the consent screen (pending on 2026-11-28, not rechecked). Not verified: G-12 (launch content), iOS Safari and PWA checks. Design: `docs/google.md` |
 | 3c Skills and commands | Agent Skills for any model: write one in the app, start from a template, or add one by archive (zip, `.skill`), pasted text, GitHub link or MCP; versions (20 kept), slash commands, MCP tools to create, edit, rename and delete; scripts in provider containers (Anthropic only, behind `skills.scripts`) and sharing by link (S-13, later) | BES-231 | **Live for all users since 2026-11-30 (#1202):** `skills`, `skills.import-url`, `skills.commands`. Built: tables (#864), import and review (#865, #867, #869), editor and versions (#868, #870), runtime with Auto mode (#871), commands and the `/` picker (#888), MCP tools (#924), execution and intent (#925), review copy and corpus guard (#927), project skills (#929), TypeSafe AI screening and selector (#930, #934), scripts in Anthropic containers (#933), built-in Google Workspace skills (#1215); design in `docs/skills.md`. Legal: S-7 (BES-294) closed by #1201 and #1203. `skills.scripts` is open to everyone since 2026-12-25 (BES-739), off until turned on in Labs; checked with a real key on 2026-12-11. Not verified: S-9 (launch content); S-13 and S-2U are later |
 | 4 Research | Custom deep research on any tool-calling model with Brave/Exa, 5 to 10 minutes, about 200 sources, Workflows orchestration | BES-227 | **Live for all users since 2026-12-25 (BES-503):** `research.custom` and `research.custom.max` (both need the Labs opt-in, because they spend the user's keys), `research.export`, `research.mcp`. Built: orchestrator Worker (BES-245), budget and estimate (BES-251), step engine (BES-255), background run and statistics (BES-263), UI and picker (BES-271), live runs (BES-284), legal (BES-289), export (BES-274), MCP tools (BES-279), Claude's own web search (BES-714), launch content (BES-310). Design: `docs/custom-research.md` and `docs/research-orchestrator.md`. History: `docs/deep-research.md` and `docs/deep-research-failed-attempt.md` |
-| 5 Voice | Voice input and output | not ticketed | Roadmap only |
-| 6 Scheduled routines | Scheduled tasks that reuse artifacts, research, documents and connectors; background spend behind Labs opt-in | not ticketed | Roadmap only |
-| 7 Browser agent | An agent that drives a browser, shown in the side panel | not ticketed | Roadmap only |
+| 5 Voice | Voice input, read aloud and voice chats on the user's own keys | BES-16, BES-23, BES-704 | **Live.** Designs: `docs/chats/voice-input.md` and the voice entries in `docs/README.md` |
+| 6 Scheduled routines | Scheduled tasks that reuse artifacts, research, documents and connectors; background spend behind Labs opt-in | BES-790 | **Postponed until the first stable version** (owner, 2026-12-26) |
+| 7 Browser agent | An agent that drives a browser, shown in the side panel | BES-791 | **Postponed until the first stable version** (owner, 2026-12-26) |
 | Computer use | | not ticketed | Deferred indefinitely |
 
 Launch content, 2026-11-30 to 2026-12-01 (all merged):
@@ -462,8 +465,11 @@ Per `docs/stacked-prs.md` ("Native stack"):
 
 ## 10. Roadmap phases 5 to 7
 
-- **Phase 5, voice:** speech in and out on the user's own provider keys.
-  Related Linear issues: BES-16, BES-23.
+Phases 6 and 7 are postponed until the first stable version is out (owner,
+2026-12-26, `docs/stable-version-plan.md`).
+
+- **Phase 5, voice (live):** speech in and out on the user's own provider keys.
+  Linear issues: BES-16, BES-23, BES-704.
 - **Phase 6, scheduled routines:** tasks that run on a schedule and reuse
   the research Workflow, `DOC_RENDERER`, artifacts and connectors. Every
   routine spends keys in the background, so it requires a Labs opt-in and a

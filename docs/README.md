@@ -710,12 +710,20 @@ Add an entry here in the same change that adds a document.
   per-send fit check), R2 text and packs, the owner decisions, and, now that
   it is implemented, the K0 to K3 as-built sections (15, 16.5 to 16.7: DOCX
   and XLSX ZIP-bomb limits, the send path, the spike results)
+- `docs/stable-version-plan.md` - What comes before the first stable version
+  (Linear P-BES-5, owner order of 2026-12-26): organizations with shared keys,
+  roles, spaces, email domain and single sign-on; self-hosting through Nuxt
+  host layers (Cloudflare, Docker on a VPS or Coolify, Vercel, AWS), why SQLite
+  and Turso instead of Postgres, features left out of the build, the installer;
+  docs on Docus and the blog; and the results of the proof of concept that ran
+  without Cloudflare
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates
   (0 foundation, 1 artifacts, 2 documents and code execution, 3a connectors,
-  3b Google, 3c skills, 4 custom research; 5 voice, 6 scheduled
-  routines, 7 browser agent as roadmap only; computer use deferred), the
+  3b Google, 3c skills, 4 custom research, 5 voice; 6 scheduled routines and
+  7 browser agent postponed until the first stable version; computer use
+  deferred), the
   per-track compliance pre-check and launch-content tickets, execution
   order, the owner decisions of 2026-11-07 (Flagship later, artifacts
   runtime on its own `workers.dev` Worker, `artifacts:share`, hybrid document
