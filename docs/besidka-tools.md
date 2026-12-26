@@ -280,6 +280,11 @@ cover the table.
 - **Always allow, picked by the user**: a write also runs after connector or
   skill content and is marked "Ran without asking". The panel and the card
   show a warning line about it.
+- **What is stored**: a call that waits or was denied stays in the message
+  without its content: the kind or format, the title or the document id, and
+  the approval (`toStoredApprovalToolPart`). So the card can be answered after
+  a reload, and a denied call keeps its "Denied" step. It shows no "Couldn't
+  save" card, because nothing failed.
 - **Google content**: a write after it always asks, with Allow once only, in
   every mode except Blocked. Always allow and the grant do not apply.
 - **Unknown stored value**: read as Blocked.
