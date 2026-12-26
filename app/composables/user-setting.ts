@@ -24,6 +24,14 @@ import type {
   VoiceChatSettings,
   VoiceChatSettingsPatch,
 } from '#shared/types/voice-chat.d'
+import type {
+  ReadAloudSettings,
+  ReadAloudSettingsPatch,
+} from '#shared/types/read-aloud.d'
+import {
+  mergeReadAloudSettings,
+  resolveReadAloudSettings,
+} from '#shared/utils/read-aloud'
 import {
   mergeVoiceChatSettings,
   resolveVoiceChatSettings,
@@ -120,6 +128,10 @@ export function useUserSetting() {
   )
   const serverVoiceChat = useState<VoiceChatSettings | null>(
     'user-settings:voice-chat',
+    () => null,
+  )
+  const serverReadAloud = useState<ReadAloudSettings | null>(
+    'user-settings:read-aloud',
     () => null,
   )
   const isLoadingSettings = useState<boolean>(
@@ -313,6 +325,10 @@ export function useUserSetting() {
 
   const voiceChat = computed<VoiceChatSettings>(() => {
     return resolveVoiceChatSettings(serverVoiceChat.value)
+  })
+
+  const readAloud = computed<ReadAloudSettings>(() => {
+    return resolveReadAloudSettings(serverReadAloud.value)
   })
 
   const voiceInput = computed<VoiceInputSettings>(() => {
@@ -518,6 +534,7 @@ export function useUserSetting() {
         : null
       serverResearch.value = resolveResearchSettings(response.research)
       serverVoiceChat.value = response.voiceChat ?? null
+      serverReadAloud.value = response.readAloud ?? null
       serverNotificationPromptState.value
         = response.notificationPromptState ?? null
 
@@ -563,6 +580,7 @@ export function useUserSetting() {
       serverVoiceInput.value = null
       serverResearch.value = null
       serverVoiceChat.value = null
+      serverReadAloud.value = null
       serverNotificationPromptState.value = null
       serverSidebarPinned.value = null
       serverFavoriteModels.value = null
@@ -909,6 +927,48 @@ export function useUserSetting() {
       }
 
       serverVoiceChat.value = previousValue
+
+      const parsedException = parseError(exception)
+
+      settingsError.value = parsedException.message
+        || 'Failed to save profile settings'
+
+      return false
+    } finally {
+      isSavingSettings.value = false
+    }
+  }
+
+  /**
+   * Saves part of the read aloud settings, for the next reading. The
+   * change shows at once and is undone when the server refuses it.
+   */
+  async function setReadAloud(patch: ReadAloudSettingsPatch) {
+    settingsError.value = null
+
+    if (!activeUserId.value) {
+      return false
+    }
+
+    const currentUserId = activeUserId.value
+    const previousValue = serverReadAloud.value
+
+    serverReadAloud.value = mergeReadAloudSettings(readAloud.value, patch)
+    isSavingSettings.value = true
+
+    try {
+      await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { readAloud: patch },
+      })
+
+      return true
+    } catch (exception) {
+      if (activeUserId.value !== currentUserId) {
+        return false
+      }
+
+      serverReadAloud.value = previousValue
 
       const parsedException = parseError(exception)
 
@@ -1313,6 +1373,7 @@ export function useUserSetting() {
     serverVoiceInput.value = null
     serverResearch.value = null
     serverVoiceChat.value = null
+    serverReadAloud.value = null
     serverNotificationPromptState.value = null
     serverSidebarPinned.value = null
     serverFavoriteModels.value = null
@@ -1335,6 +1396,7 @@ export function useUserSetting() {
     voiceInput,
     research,
     voiceChat,
+    readAloud,
     notificationPromptState,
     sidebarPinned,
     favoriteModels,
@@ -1353,6 +1415,7 @@ export function useUserSetting() {
     setVoiceInput,
     setResearch,
     setVoiceChat,
+    setReadAloud,
     setNotificationPromptState,
     setSidebarPinned,
     setFavoriteModels,

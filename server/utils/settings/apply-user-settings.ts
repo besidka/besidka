@@ -1,6 +1,7 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
 import type { VoiceInputSettings } from '#shared/types/voice-input.d'
@@ -40,6 +41,7 @@ export interface UserSettingsFieldUpdates {
   dismissedLegalNoticeIds?: string[]
   voiceInput?: VoiceInputSettings
   voiceChat?: VoiceChatSettings
+  readAloud?: ReadAloudSettings
   research?: ResearchSettings
 }
 

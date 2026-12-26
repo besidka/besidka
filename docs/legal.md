@@ -1792,6 +1792,43 @@ the legal changes that voice chats need (2026-12-24).
 - **Google data.** The kind of a Google step and its count reach only a voice
   provider that may get Google data, because no other call offers those tools.
 
+## 2026-12-26 Read aloud (BES-704): decisions
+
+Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's
+standing approval of legal changes of 2026-12-24.
+
+- **Text before release.** The Privacy Policy section "Read aloud" and the
+  Terms go live while the `read-aloud` flag is `internal`.
+- **Two ways.** The voice of the device reads without sending anything: the
+  app uses only voices with `localService`, because Chrome also lists online
+  voices of Google. A voice of a provider gets the text of the one reply the
+  user chose, from the server, on the user's own key.
+- **New flow, no new recipient of Besidka.** The provider of the voice can be
+  another one than the provider of the chat, so it gets a reply that, for
+  example, Anthropic wrote. The first-use notice names the recipient, the
+  route checks that it was accepted, and it is asked for each provider and
+  gateway. All recipients, ElevenLabs behind a gateway among them, are already
+  named for chats or voice input.
+- **Never a silent choice of a gateway, DeepSeek or Qwen.** Without a choice
+  only Google, OpenAI and xAI are used, in this order, and else the device.
+- **Transfer.** DeepSeek and Qwen need the transfer consent of the chats. The
+  voice consent of voice input covers recordings of the user, and none exist
+  here. No Moonshot AI voice exists.
+- **Google data.** The recipient check of a message runs for the voice too.
+  DeepSeek, Qwen and every gateway are refused in such a chat, because the
+  speech requests cannot ask for zero data retention.
+- **Basis.** Contract, Art. 6(1)(b), at the user's request each time. Special
+  categories: the chat consent `2026-11-a`. `CURRENT_CONSENT_VERSION` stays
+  unchanged. No voice of the user is processed.
+- **AI Act, Art. 50.** The user presses "Read aloud" on a reply of an AI, the
+  notice and the policy say that the voice is made by AI, and the sound is
+  not offered as a file.
+- **Classification (WP260).** Material once users can open the feature. No
+  user can open it now, so the text ships without a `LEGAL_NOTICES` entry.
+  **The change that opens the flag must add the notice** (banner and change
+  history, no email).
+- **Records.** Art. 30 row 4c, DPIA section 3.22 and risk 134.
+
 ## 2026-12-26 Brave and Exa search text (BES-685): decisions
 
 Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's

@@ -71,6 +71,24 @@
         @start="voiceCall.start(true)"
         @dismiss="voiceCall.notice.value = null"
       />
+      <ChatInputReadAloudNotice
+        v-if="readAloud.notice.value"
+        :notice="readAloud.notice.value"
+        @start="readAloud.acknowledge"
+        @use-device="readAloud.switchToDevice"
+        @dismiss="readAloud.dismissNotice"
+      />
+      <ChatInputReadAloudPlayer
+        v-if="readAloud.isActive.value"
+        :status="readAloud.status.value"
+        :piece="readAloud.piece.value"
+        :piece-count="readAloud.pieceCount.value"
+        :cost="readAloud.cost.value"
+        :voice-name="readAloud.voiceName.value"
+        @pause="readAloud.pause"
+        @resume="readAloud.resume"
+        @stop="readAloud.stop"
+      />
     </div>
     <span
       class="sr-only"
@@ -1123,6 +1141,17 @@ const voiceCall = useVoiceCall()
 watch(voiceCall.isActive, (isActive) => {
   if (isActive) {
     openChatInputPopover.value = null
+  }
+})
+
+const readAloud = useReadAloud()
+
+/** The microphone would hear the voice that reads. */
+watch(() => {
+  return voiceInput.isActive.value || voiceCall.isActive.value
+}, (isActive) => {
+  if (isActive) {
+    readAloud.stop()
   }
 })
 

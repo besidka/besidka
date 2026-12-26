@@ -274,7 +274,7 @@ const GPT_LIVE_VOICES: VoiceChatVoice[] = [
  * not list `pulcherrima`, which the docs name. The last two are made for
  * Ukrainian.
  */
-const GEMINI_LIVE_VOICES: VoiceChatVoice[] = [
+export const GEMINI_LIVE_VOICES: VoiceChatVoice[] = [
   {
     id: 'achernar',
     name: 'Achernar',
@@ -467,7 +467,7 @@ const GEMINI_LIVE_VOICES: VoiceChatVoice[] = [
  * The Grok voices with the gender that the voice list of xAI's API states.
  * xAI calls all of them multilingual.
  */
-const GROK_VOICE_VOICES: VoiceChatVoice[] = [
+export const GROK_VOICE_VOICES: VoiceChatVoice[] = [
   { id: 'altair', name: 'Altair', presentation: 'masculine' },
   { id: 'ara', name: 'Ara', presentation: 'feminine' },
   { id: 'atlas', name: 'Atlas', presentation: 'masculine' },

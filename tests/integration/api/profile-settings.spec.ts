@@ -30,6 +30,7 @@ interface SettingsRecord {
   dismissedLegalNoticeIds: string[] | null
   voiceInput: Record<string, unknown> | null
   voiceChat: Record<string, unknown> | null
+  readAloud: Record<string, unknown> | null
   research: Record<string, unknown> | null
 }
 
@@ -61,6 +62,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   dismissedLegalNoticeIds: null,
   voiceInput: null,
   voiceChat: null,
+  readAloud: null,
   research: null,
 }
 
@@ -96,6 +98,12 @@ const memoryDefaults = {
     presentation: 'feminine',
     voices: {},
     noticeAckProviders: [],
+  },
+  readAloud: {
+    model: null,
+    presentation: 'feminine',
+    voices: {},
+    noticeAckRoutes: [],
   },
   research: {
     preset: 'standard',

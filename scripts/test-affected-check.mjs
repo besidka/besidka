@@ -3468,7 +3468,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-chat/pcm.spec.ts',
     'tests/unit/utils/voice-chat/progress.spec.ts',
     'tests/unit/utils/voice-chat/reply.spec.ts',
-    'tests/unit/utils/voice-chat/speech-text.spec.ts',
+    'tests/unit/utils/speech-text.spec.ts',
     'tests/unit/utils/voice-chat/vercel-live.spec.ts',
     'tests/unit/utils/voice-chat/xai-voice.spec.ts',
   ]
@@ -3479,6 +3479,40 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
     'tests/unit/components/ChatInput/VoiceCall/Notice.spec.ts',
     'tests/e2e/chat/voice-call.spec.ts',
+  ]
+  const readAloudServerTests = [
+    'tests/unit/utils/read-aloud.spec.ts',
+    'tests/unit/utils/speech-text.spec.ts',
+    'tests/unit/server/utils/read-aloud/audio.spec.ts',
+    'tests/unit/server/utils/read-aloud/errors.spec.ts',
+    'tests/unit/server/utils/read-aloud/openai-speech.spec.ts',
+    'tests/unit/server/utils/read-aloud/settings.spec.ts',
+    'tests/unit/server/utils/read-aloud/synthesize.spec.ts',
+    'tests/unit/server/utils/read-aloud/usage.spec.ts',
+    'tests/unit/server/api/read-aloud-speech.spec.ts',
+    'tests/unit/server/utils/google/data-guard.spec.ts',
+    'tests/unit/server/utils/usage/chat-cost.spec.ts',
+    'tests/unit/server/utils/usage/usage-stats.spec.ts',
+    'tests/unit/utils/message-metadata.spec.ts',
+    'tests/integration/api/profile-settings.spec.ts',
+  ]
+  const readAloudClientTests = [
+    'tests/unit/composables/read-aloud.spec.ts',
+    'tests/unit/utils/read-aloud/device-voice.spec.ts',
+    'tests/unit/utils/read-aloud/language.spec.ts',
+    'tests/unit/utils/read-aloud/request.spec.ts',
+    'tests/unit/components/ChatInput/ReadAloud/Notice.spec.ts',
+    'tests/unit/components/ChatInput/ReadAloud/Player.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/unit/components/Chat/ContextMenu.client.spec.ts',
+    'tests/unit/components/Chat/ContextPanel.spec.ts',
+    'tests/unit/components/Settings/ReadAloud.spec.ts',
+    'tests/unit/components/Settings/VoiceChat.spec.ts',
+    'tests/unit/components/QuickSettings/Modal.spec.ts',
+    'tests/unit/pages/profile/preferences.spec.ts',
+    'tests/unit/pages/chats/[slug].spec.ts',
+    'tests/e2e/chat/read-aloud.spec.ts',
   ]
   const voiceInputClientTests = [
     'tests/unit/utils/voice-input/vad.spec.ts',
@@ -7074,6 +7108,22 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/Legal/TransferConsentModal.spec.ts',
         'tests/unit/components/Profile/Security/PrivacyConsent.spec.ts',
       ],
+    },
+    {
+      pattern: /^(shared\/utils\/(read-aloud(-models|-usage)?|speech-text|voice-chat-models)\.ts|shared\/types\/read-aloud\.d\.ts)$/,
+      tests: [...readAloudServerTests, ...readAloudClientTests],
+    },
+    {
+      pattern: /^(server\/utils\/(read-aloud\/[a-z-]+|voice-input\/provider-errors|google\/data-guard)\.ts|server\/api\/v1\/read-aloud\/.+\.ts|server\/db\/schemas\/(chats|user-settings)\.ts|\.drizzle\/migrations\/[^/]+_quick_grim_reaper\/.*)$/,
+      tests: readAloudServerTests,
+    },
+    {
+      pattern: /^(app\/utils\/read-aloud\/[a-z-]+\.ts|app\/composables\/(read-aloud|voice-sample)\.ts|app\/types\/(read-aloud|voice-option)\.ts|app\/components\/(ChatInput\/ReadAloud\/[A-Za-z]+|Settings\/(ReadAloud|VoiceChat)(Voice)?|ChatInput\/ModelsTrigger\/(ReadAloudModelList|VoiceOptionList|VoiceChatModelList)|QuickSettings\/Modal\.client|Chat\/Context(Menu\.client|Panel))\.vue|app\/pages\/(chats\/\[slug\]|profile\/preferences)\.vue)$/,
+      tests: readAloudClientTests,
+    },
+    {
+      pattern: /^(app\/components\/ChatInput(\.client|\/ReadAloud\/[A-Za-z]+)\.vue|app\/composables\/read-aloud\.ts)$/,
+      tests: [...readAloudClientTests, ...SPACER_SUITES],
     },
     {
       pattern: /^server\/(utils\/voice-input\/[a-z-]+\.ts|api\/v1\/voice-input\/.+\.ts|plugins\/voice-input-language-sweep\.ts)$/,

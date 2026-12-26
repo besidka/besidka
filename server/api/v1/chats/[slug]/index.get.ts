@@ -63,6 +63,7 @@ export default defineEventHandler(async (event) => {
           usage: true,
           voiceInput: true,
           voiceCallId: true,
+          readAloud: true,
         },
       },
     },

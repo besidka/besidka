@@ -1,3 +1,4 @@
+import type { MessageReadAloud } from './read-aloud.d'
 import type { MessageVoiceInput } from './voice-input.d'
 import type { KnowledgeDecisionMode } from '#shared/types/project-knowledge.d'
 import type { AutoWebSearchOutcome } from '#shared/utils/auto-web-search'
@@ -78,4 +79,5 @@ export type ChatMessageMetadata = {
   usage?: MessageUsage
   createdAt?: string | number | Date
   voiceInput?: MessageVoiceInput[]
+  readAloud?: MessageReadAloud
 }

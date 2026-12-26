@@ -1723,6 +1723,28 @@ after 30 s in the background; `store: false` where the provider has it (not xAI,
 which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
 `docs/chats/voice-chat.md`.
 
+### 3.22 Read aloud (text to speech) -- flag `read-aloud`, internal
+
+(a) **Purpose.** Read one reply of the assistant aloud, at the user's request
+each time. (b) **Flow.** With a voice of the device the browser reads and
+nothing is sent. With a voice of a provider the server takes the saved reply
+from the database, leaves out code, tables and files, and sends it in parts of
+at most 600 characters to the provider or gateway the user picked, on the
+user's own key, also when another provider wrote the reply (risk 134). The
+request holds only the number of the part, never a text, so the route cannot
+be used to speak anything else. (c) **Stored.** No sound. A usage record with
+the message (model, route, characters, seconds, requests, estimated cost) and
+the settings in `user_settings.read_aloud`. (d) **Recipients.** OpenAI, Google,
+xAI, DeepSeek or Qwen, or a gateway and behind it Google, xAI or ElevenLabs, as
+independent controllers under the user's own account. A chat with Google data
+passes the same recipient check as a message; gateways are refused there. (e)
+**Art. 9.** No voice of a person is processed. Special categories in the reply
+are covered by the chat consent. (f) **Measures.** A first-use notice for each
+provider that the server checks; the transfer consent for DeepSeek and Qwen;
+no gateway, DeepSeek or Qwen without a choice; the device voice as a choice
+that sends nothing; ownership of the chat checked; logs with counts only.
+Detail: `docs/chats/read-aloud.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -2004,6 +2026,7 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 131 | The open microphone of a voice chat picks up bystanders' voices and words for the whole call and sends them to the voice provider without their knowledge (BES-702) | Medium | Medium | A start only by the user after a first-use notice; a visible state and a mute button; an end after silence, after 30 minutes, on leaving the chat and in the background; nothing stored by Besidka as sound; the Terms duty and the Privacy Policy paragraph | built | Medium, the user controls the room |
 | 132 | A voice chat gives the voice provider text of a chat with another provider, which the user may not expect (BES-702) | Medium | Medium | The first-use notice names it, and the server refuses a call without it; only text parts of the last messages and the answers during the call, no files, tool results or memory; the Google data recipient check; the user's own key of a provider they picked | built | Low to medium |
 | 133 | A suggestion in a shared Google Doc shows other people something the user did not mean to show them: a mistake of the model, text of the chat (a mail, memory, another file), or text that a prompt injection placed there (BES-554, pre-check rows 13, 14 and 18) | Medium | Medium | A tool of its own (`google__docs_suggest_shared`), so an earlier choice of Always allow for the user's own Docs never reaches a shared one; every call asks, Allow once only, on both clients, and a stored "allow" reads as asking; the card shows the full old and new text and warns that other people will see it; suggestions only (`writeMode: SUGGEST`), never a direct change or a replace; new text with invisible or direction-changing characters (Unicode tags, variation selectors, fillers) is refused before the card appears, so text cannot be hidden from the card that way; only a file the user picked, checked live in Drive (not in the trash, comment or edit access); at most 20 changes a call; the owner or an editor can reject each suggestion; no document text in results or logs | built | Medium: the user can approve without reading, people with access may see a suggestion before it is rejected, and Google may email the owner |
+| 134 | Read aloud gives the provider of the voice the text of a reply that another provider wrote, which the user may not expect (BES-704) | Low | Medium | The first-use notice names the recipient and the server refuses a request without it; only the reply the user chose, no other message, file, tool result or memory; the Google data recipient check; a free voice of the device that sends nothing | built | Low |
 
 ## 6. Residual risks
 

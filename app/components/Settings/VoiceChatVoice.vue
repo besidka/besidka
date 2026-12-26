@@ -96,8 +96,7 @@ function onVoiceChange(event: Event): void {
   })
 }
 
-const isPlaying = shallowRef<boolean>(false)
-let sample: HTMLAudioElement | null = null
+const { isPlaying, hasFailed, toggle, stop: stopSample } = useVoiceSample()
 
 const sampleLabel = computed<string>(() => {
   return isPlaying.value
@@ -105,42 +104,15 @@ const sampleLabel = computed<string>(() => {
     : `Listen to ${selectedVoice.value.name}`
 })
 
-function stopSample(): void {
-  sample?.pause()
-  sample = null
-  isPlaying.value = false
-}
-
-async function toggleSample(): Promise<void> {
-  if (isPlaying.value) {
-    stopSample()
-
-    return
-  }
-
-  const audio = new Audio(getVoiceSampleUrl(
+function toggleSample(): void {
+  toggle(getVoiceSampleUrl(
     props.model.samplesFolder,
     selectedVoice.value.id,
     voiceInput.value.language ?? navigator.language,
   ))
-
-  sample = audio
-  isPlaying.value = true
-  emit('sampleFailed', false)
-  audio.addEventListener('ended', stopSample)
-
-  try {
-    await audio.play()
-  } catch {
-    if (sample === audio) {
-      stopSample()
-      emit('sampleFailed', true)
-    }
-  }
 }
 
+watch(hasFailed, value => emit('sampleFailed', value))
 watch(() => `${props.model.id}:${selectedVoice.value.id}`, stopSample)
 watch(() => props.isHidden, stopSample)
-
-onBeforeUnmount(stopSample)
 </script>
