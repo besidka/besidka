@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { MessageUsage } from '#shared/types/message-usage.d'
+import type { MessageReadAloud } from '#shared/types/read-aloud.d'
 import type { MessageVoiceInput } from '#shared/types/voice-input.d'
 import type { ModelTool } from '#shared/types/providers.d'
 import { persistedMessageRoles } from '#shared/utils/chat-message-role'
@@ -78,6 +79,7 @@ export const messages = snakeCase.table(
     usage: text({ mode: 'json' }).$type<MessageUsage>(),
     voiceInput: text({ mode: 'json' }).$type<MessageVoiceInput[]>(),
     voiceCallId: publicId(),
+    readAloud: text({ mode: 'json' }).$type<MessageReadAloud>(),
     publicId: text('public_id').unique().$defaultFn(() => ulid()),
   }, table => [
     uniqueIndex('uq_message_chat').on(table.id, table.chatId),

@@ -11,7 +11,12 @@ import type {
   SearchProvider,
 } from '#shared/types/message-usage.d'
 import type { ModelTool } from '#shared/types/providers.d'
+import type { MessageReadAloud } from '#shared/types/read-aloud.d'
 import type { MessageVoiceInput } from '#shared/types/voice-input.d'
+import {
+  sumReadAloudCost,
+  sumReadAloudSeconds,
+} from '#shared/utils/read-aloud-usage'
 import {
   sumMessageVoiceInputCost,
   sumMessageVoiceInputSeconds,
@@ -43,6 +48,9 @@ export type MessageMenuInfo = {
   voiceCost?: number
   voiceSeconds?: number
   voiceModels?: string[]
+  readAloudCost?: number
+  readAloudSeconds?: number
+  readAloudModels?: string[]
 }
 
 export type DisplayCost = {
@@ -100,6 +108,7 @@ export function getMessageMetadata(
     usage: metadata.usage,
     createdAt: metadata.createdAt ?? message.createdAt,
     voiceInput: metadata.voiceInput,
+    readAloud: metadata.readAloud,
   }
 }
 
@@ -117,6 +126,7 @@ export function hydrateMessageUsage<
     usage?: MessageUsage | null
     createdAt?: string | number | Date | null
     voiceInput?: MessageVoiceInput[] | null
+    readAloud?: MessageReadAloud | null
   },
 >(message: T): T & { metadata: ChatMessageMetadata } {
   return {
@@ -127,6 +137,7 @@ export function hydrateMessageUsage<
       ...(message.voiceInput?.length
         ? { voiceInput: message.voiceInput }
         : {}),
+      ...(message.readAloud ? { readAloud: message.readAloud } : {}),
     },
   }
 }
@@ -456,6 +467,23 @@ export function getPerMessageVoiceCost(
   }
 }
 
+/** What reading this reply aloud with a paid voice cost, all times. */
+export function getPerMessageReadAloudCost(
+  messages: MenuMessage[],
+  messageIndex: number,
+): DisplayCost | undefined {
+  const message = messages[messageIndex]
+  const readAloud = message?.role === 'assistant'
+    ? getMessageMetadata(message).readAloud
+    : undefined
+
+  if (!readAloud) {
+    return undefined
+  }
+
+  return { amount: sumReadAloudCost(readAloud), isEstimated: true }
+}
+
 // searchCost is independent of the token split (see getPerMessageSearchCost),
 // so it is accumulated separately from getPerMessageCost rather than being
 // gated by the same continue that skips messages with no token cost.
@@ -471,6 +499,7 @@ function sumMessageCosts(
     const cost = getPerMessageCost(messages, index)
     const searchCost = getPerMessageSearchCost(messages, index)
     const voiceCost = getPerMessageVoiceCost(messages, index)
+      ?? getPerMessageReadAloudCost(messages, index)
 
     if (voiceCost !== undefined) {
       hasCost = true
@@ -550,10 +579,18 @@ export function resolveMessageMenuInfo(
   if (message.role === 'assistant') {
     const usage = metadata.usage
     const providerDisplay = resolveProviderDisplay(usage)
+    const readAloudCost = getPerMessageReadAloudCost(messages, messageIndex)
 
     return {
       role: 'assistant',
       createdAt: metadata.createdAt,
+      ...(readAloudCost
+        ? {
+          readAloudCost: readAloudCost.amount,
+          readAloudSeconds: sumReadAloudSeconds(metadata.readAloud),
+          readAloudModels: Object.keys(metadata.readAloud ?? {}),
+        }
+        : {}),
       model: usage?.model,
       providerId: providerDisplay?.providerId,
       providerLabel: providerDisplay?.providerLabel,

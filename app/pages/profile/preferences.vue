@@ -221,9 +221,11 @@
       </div>
     </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard
-      v-if="isVoiceInputActive || isVoiceChatActive"
+      v-if="isVoiceInputActive || isVoiceChatActive || isReadAloudActive"
       id="voice-input"
-      :heading="isVoiceChatActive ? 'Voice' : 'Voice input'"
+      :heading="isVoiceChatActive || isReadAloudActive
+        ? 'Voice'
+        : 'Voice input'"
       class="scroll-mt-20"
     >
       <template #icon>
@@ -253,6 +255,11 @@
           v-if="isVoiceChatActive"
           variant="page"
           data-testid="preferences-voice-chat"
+        />
+        <SettingsReadAloud
+          v-if="isReadAloudActive"
+          variant="page"
+          data-testid="preferences-read-aloud"
         />
       </div>
     </ProfileSecuritySectionCard>
@@ -312,6 +319,7 @@
 <script setup lang="ts">
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
+import { READ_ALOUD_FEATURE_KEY } from '#shared/utils/read-aloud'
 import { VOICE_CHAT_FEATURE_KEY } from '#shared/utils/voice-chat'
 
 interface LevelOption {
@@ -362,6 +370,10 @@ const isVoiceInputActive = computed<boolean>(() => {
 const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
 const isVoiceChatActive = computed<boolean>(() => {
   return voiceChatFeature.value.active
+})
+const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
+const isReadAloudActive = computed<boolean>(() => {
+  return readAloudFeature.value.active
 })
 
 const {

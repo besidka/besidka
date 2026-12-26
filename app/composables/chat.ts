@@ -1771,6 +1771,15 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     chatSdk,
   })
 
+  const backgroundRun = useChatBackgroundRun({
+    chatSlug,
+    initialRun: chat.backgroundRun ?? null,
+    isStreaming: () => isChatStreaming.value,
+    setMessages: (messages) => {
+      sdkMessages.value = messages as typeof sdkMessages.value
+    },
+  })
+
   const customResearch = useCustomResearchSetup(chatSlug)
   const researchTurnMessageId = shallowRef<string | null>(null)
 
@@ -1796,6 +1805,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const shouldBlockGenerationRecovery = computed<boolean>(() => {
     return isResearchModelSelected.value
       || currentResearchJob.value !== null
+      || backgroundRun.isActive.value
       || (lastMessage.value !== undefined
         && lastMessage.value.id === researchTurnMessageId.value)
   })
@@ -1807,7 +1817,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const isLoading = computed<boolean>(() => {
     return shouldShowGenericLoadingIndicator(
       chatSdk.status,
-      isAwaitingGeneration.value,
+      isAwaitingGeneration.value || backgroundRun.isActive.value,
       lastMessage.value,
     )
   })
@@ -1817,9 +1827,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       || isAwaitingGeneration.value
       || waitingForPreviousReplySince.value > 0
       || isResearchJobActive.value
+      || backgroundRun.isActive.value
   })
 
   const displayStop = computed<boolean>(() => {
+    if (backgroundRun.isActive.value) {
+      return true
+    }
+
     return (
       ['submitted', 'streaming'].includes(chatSdk.status)
       || waitingForPreviousReplySince.value > 0
@@ -1894,7 +1909,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
           return
         }
 
-        chatSdk.regenerate()
+        regenerateUnlessInBackground()
       }, getGenerationRetryDelayMs(pendingRetryAttempts))
 
       return
@@ -1902,7 +1917,32 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
     isStopped.value = false
     wakeLock.acquire()
-    chatSdk.regenerate()
+    regenerateUnlessInBackground()
+  }
+
+  /**
+   * Resends the last question, unless the server went on with its reply in
+   * the background when the connection dropped. Then the page follows it.
+   */
+  async function regenerateUnlessInBackground(): Promise<void> {
+    if (!backgroundRun.isEnabled.value) {
+      chatSdk.regenerate()
+
+      return
+    }
+
+    if (await backgroundRun.check()) {
+      waitingForPreviousReplySince.value = 0
+      isAwaitingGeneration.value = false
+      pendingRetryAttempts = 0
+      wakeLock.release()
+
+      return
+    }
+
+    if (!['submitted', 'streaming'].includes(chatSdk.status)) {
+      chatSdk.regenerate()
+    }
   }
 
   function scheduleGenerationRetry(): void {
@@ -1940,17 +1980,25 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     isAwaitingGeneration.value = true
     isStopped.value = false
     wakeLock.acquire()
-    chatSdk.regenerate()
+    regenerateUnlessInBackground()
   }
 
   function handleVisibilityChange(): void {
-    if (document.visibilityState === 'visible') {
-      markStreamActivity()
-      recoverIfInterrupted()
+    if (document.visibilityState !== 'visible') {
+      return
+    }
+
+    markStreamActivity()
+    recoverIfInterrupted()
+
+    if (backgroundRun.isActive.value) {
+      backgroundRun.check()
     }
   }
 
   onMounted(() => {
+    backgroundRun.start()
+
     if (
       shouldRecoverGeneration(chat?.messages ?? [])
       && shouldAutoRegenerate.value
@@ -1984,6 +2032,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     clearStreamStallCheck()
     reasoningSegmentTracker.reset()
     disposeChatResearch()
+    backgroundRun.dispose()
     wakeLock.release()
     isChatStreaming.value = false
   })
@@ -2162,6 +2211,15 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
     if (isResearchJobActive.value) {
       useWarningMessage('Research in progress — please wait.')
+
+      return
+    }
+
+    if (backgroundRun.isActive.value) {
+      useWarningMessage(
+        'A task still works in this chat',
+        'Wait until it ends, or stop it first.',
+      )
 
       return
     }
@@ -2395,6 +2453,19 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   }
 
   function stop() {
+    if (backgroundRun.isActive.value && !isChatStreaming.value) {
+      const messageId = backgroundRun.run.value?.messageId
+
+      if (messageId) {
+        pendingStopRequest = requestGenerationStop(messageId)
+      }
+
+      backgroundRun.markStopped()
+      endGenerationLocally()
+
+      return
+    }
+
     const leaseMessageId = isTestChat.value || !displayStop.value
       ? null
       : findGenerationLeaseMessageId()
@@ -2413,7 +2484,9 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
    * the request kept streaming in the background until the next visit
    * dropped it, the run died with it, nothing was stored and the return
    * visit waited for a stale lease (owner report, 2026-11-21). A wait for
-   * another run only ends the local polling, as Cancel does.
+   * another run only ends the local polling, as Cancel does. With tasks in
+   * the background on, leaving only drops the request: the server finishes a
+   * task without the page and stops any other reply, as for a closed tab.
    */
   function stopGenerationOnLeave(): void {
     if (!displayStop.value) {
@@ -2423,7 +2496,11 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     const isWaitingOnly = waitingForPreviousReplySince.value > 0
       && !['submitted', 'streaming'].includes(chatSdk.status)
 
-    if (!isWaitingOnly && !isTestChat.value) {
+    if (
+      !isWaitingOnly
+      && !isTestChat.value
+      && !backgroundRun.isEnabled.value
+    ) {
       const leaseMessageId = findGenerationLeaseMessageId()
 
       if (leaseMessageId) {
@@ -2962,6 +3039,8 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
   const toolRoundController: ToolRoundController = {
     activeRound: activeToolRound,
+    backgroundRun: backgroundRun.run,
+    isBackgroundStopping: backgroundRun.isStopping,
     isRequestActive: isChatStreaming,
     isWaitingForUser: computed<boolean>(() => {
       return isToolRoundHalted.value || deferredToolRound.value !== null
@@ -2976,7 +3055,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   provide(TOOL_ROUND_CONTROLLER_KEY, toolRoundController)
 
   if (import.meta.client) {
-    useEventListener(document, 'visibilitychange', () => {
+    useEventListener(document, 'visibilitychange', async () => {
       const deferred = deferredToolRound.value
 
       if (
@@ -2989,6 +3068,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       }
 
       deferredToolRound.value = null
+
+      if (
+        backgroundRun.isEnabled.value
+        && await backgroundRun.check()
+        && backgroundRun.run.value?.status !== 'waiting'
+      ) {
+        return
+      }
 
       const next = findNextToolRound(sdkMessages.value)
 

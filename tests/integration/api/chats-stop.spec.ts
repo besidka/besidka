@@ -125,7 +125,11 @@ describe('POST /api/v1/chats/:slug/stop', () => {
       )).toEqual({ state: 'free' })
       expect(mocks.loggerSet).toHaveBeenCalledWith(expect.objectContaining({
         attributes: {
-          generationStop: { hadLease: true, runIds: ['run-1'] },
+          generationStop: {
+            hadLease: true,
+            hadBackgroundRun: false,
+            runIds: ['run-1'],
+          },
         },
       }))
     })

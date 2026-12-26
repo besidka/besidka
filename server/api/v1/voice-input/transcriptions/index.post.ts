@@ -13,7 +13,6 @@ import {
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
 import type { VoiceInputRouteId } from '#shared/utils/voice-input'
-import { GatewayError } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
@@ -31,6 +30,14 @@ import {
   PROVIDER_PAYMENT_STATUS,
   PROVIDER_REFUSAL_STATUS,
 } from '~~/server/utils/voice-chat/provider-errors'
+import {
+  CLOUDFLARE_MISSING_PROVIDER_KEY,
+  isExpiredKeyReason,
+  isRefusedKey,
+  readErrorCode,
+  readProviderReason,
+  unwrapGatewayError,
+} from '~~/server/utils/voice-input/provider-errors'
 import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-stats'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
@@ -46,106 +53,6 @@ type WaitUntilContext = {
       waitUntil?: (promise: Promise<unknown>) => void
     }
   }
-}
-
-/**
- * The SDK of Vercel AI Gateway wraps every refusal in its own error. The cause
- * inside holds the status and the reason, like the error of any other route.
- */
-function unwrapGatewayError(exception: unknown): unknown {
-  return GatewayError.isInstance(exception)
-    && APICallError.isInstance(exception.cause)
-    ? exception.cause
-    : exception
-}
-
-function readErrorCode(exception: unknown): string {
-  if (APICallError.isInstance(exception)) {
-    return exception.statusCode ? `provider-${exception.statusCode}` : 'provider'
-  }
-
-  if (exception instanceof Error && exception.name === 'TimeoutError') {
-    return 'provider-timeout'
-  }
-
-  return 'provider-error'
-}
-
-const PROVIDER_ERROR_TOKEN = /^[\w.-]{1,64}$/
-
-/**
- * A fixed, content-free reason for a provider failure, read from the
- * provider's error type and code (never its message text, which can echo
- * input). `missing-scope` is OpenAI's restricted key without audio access.
- */
-export function readProviderReason(exception: unknown): string | null {
-  if (!APICallError.isInstance(exception)) {
-    return null
-  }
-
-  const body = exception.responseBody ?? ''
-
-  if (/missing scopes?|insufficient permissions/i.test(body)) {
-    return 'missing-scope'
-  }
-
-  const data = exception.data as {
-    error?: { code?: unknown, type?: unknown, status?: unknown }
-    errors?: { code?: unknown }[]
-    code?: unknown
-  } | undefined
-  const cloudflareCode = Array.isArray(data?.errors)
-    ? data.errors[0]?.code
-    : undefined
-
-  if (typeof cloudflareCode === 'number' && Number.isInteger(cloudflareCode)) {
-    return `cloudflare-${cloudflareCode}`
-  }
-
-  const candidates = [
-    data?.error?.code,
-    data?.error?.type,
-    data?.error?.status,
-    data?.code,
-  ]
-
-  for (const candidate of candidates) {
-    if (typeof candidate === 'number' && Number.isInteger(candidate)) {
-      return String(candidate)
-    }
-
-    if (typeof candidate === 'string' && PROVIDER_ERROR_TOKEN.test(candidate)) {
-      return candidate
-    }
-  }
-
-  return null
-}
-
-/**
- * Cloudflare answers 2044 when a partner model needs a provider key stored
- * in the AI Gateway ("Require provider credentials" is on) and none is.
- */
-const CLOUDFLARE_MISSING_PROVIDER_KEY = 'cloudflare-2044'
-
-const EXPIRED_KEY_REASONS = new Set([
-  'expired_secret_key',
-  'expired_api_key',
-])
-
-/** Google and xAI answer 400 for a key that they do not know. */
-const REFUSED_KEY_TEXT = /API_KEY_INVALID|\b(incorrect|invalid) api key\b/i
-
-function isRefusedKey(exception: unknown): boolean {
-  if (!APICallError.isInstance(exception)) {
-    return false
-  }
-
-  const { statusCode, responseBody } = exception
-
-  return statusCode === 401
-    || statusCode === 403
-    || (statusCode === 400 && REFUSED_KEY_TEXT.test(responseBody ?? ''))
 }
 
 function createProviderError(
@@ -167,8 +74,7 @@ function createProviderError(
     : undefined
   const isKeyProblem = isRefusedKey(exception)
   const providerReason = readProviderReason(exception)
-  const isExpiredKey = !!providerReason
-    && EXPIRED_KEY_REASONS.has(providerReason)
+  const isExpiredKey = isExpiredKeyReason(providerReason)
 
   if (isKeyProblem && isExpiredKey) {
     return createError({

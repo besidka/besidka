@@ -37,7 +37,7 @@ const PERIOD_DAYS: Record<UsageStatsPeriod, number | null> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVITY_MARGIN_SECONDS = 24 * 60 * 60
-const KV_KEY_PREFIX = 'usage-stats-v2'
+const KV_KEY_PREFIX = 'usage-stats-v3'
 const RATE_LIMIT_KEY_PREFIX = 'usage-stats-runs'
 
 export interface UsageStatsCounts {
@@ -55,6 +55,11 @@ export interface UsageStatsModel {
 
 export interface UsageStatsVoiceChats {
   calls: number
+  seconds: number
+  cost: number
+}
+
+export interface UsageStatsReadAloud {
   seconds: number
   cost: number
 }
@@ -77,6 +82,7 @@ export interface UsageStats {
   cost: { amount: number, isEstimated: boolean } | null
   unpricedReplies: number
   voiceChats: UsageStatsVoiceChats
+  readAloud: UsageStatsReadAloud
   models: UsageStatsModel[]
   activeDays: number
   periodDays: number
@@ -185,6 +191,16 @@ const VOICE_CHATS_STATEMENT = `SELECT
   COALESCE(SUM(cost), 0) AS cost
 FROM voice_calls
 WHERE user_id = ? AND started_at >= ?`
+
+/** Replies of the period that a paid voice read aloud. */
+const READ_ALOUD_STATEMENT = `SELECT
+  COALESCE(SUM(json_extract(entry.value, '$.seconds')), 0) AS seconds,
+  COALESCE(SUM(json_extract(entry.value, '$.cost')), 0) AS cost
+FROM chats c
+JOIN messages m ON m.chat_id = c.id
+JOIN json_each(m.read_aloud) entry
+WHERE c.user_id = ? AND c.activity_at >= ? AND m.created_at >= ?
+  AND m.read_aloud IS NOT NULL`
 
 interface StatementResult<Row> {
   rows: Row[]
@@ -313,6 +329,7 @@ export function summarizeUsageStats(input: {
   rows: readonly UsageStatsGroupRow[]
   counts: UsageStatsCountsRow
   voiceChats?: UsageStatsVoiceChats
+  readAloud?: UsageStatsReadAloud
 }): UsageStats {
   const { rows } = input
   const today = formatReportDate(input.now)
@@ -387,6 +404,17 @@ export function summarizeUsageStats(input: {
     costAmount += voiceChats.cost
   }
 
+  const readAloud = {
+    seconds: Number(input.readAloud?.seconds) || 0,
+    cost: Number(input.readAloud?.cost) || 0,
+  }
+
+  if (readAloud.cost > 0) {
+    hasCost = true
+    isEstimated = true
+    costAmount += readAloud.cost
+  }
+
   const activeDays = [...messagesByDay.keys()].sort()
   const busiest = [...messagesByDay.entries()].sort((left, right) => {
     return right[1] - left[1] || right[0].localeCompare(left[0])
@@ -407,6 +435,7 @@ export function summarizeUsageStats(input: {
     cost: hasCost ? { amount: costAmount, isEstimated } : null,
     unpricedReplies,
     voiceChats,
+    readAloud,
     models: [...models.values()].sort((left, right) => {
       return right.replies - left.replies
         || left.model.localeCompare(right.model)
@@ -431,7 +460,7 @@ function cacheKey(userId: number, period: UsageStatsPeriod): string {
 
 /**
  * Deletes the user's cached stats of every period
- * (`usage-stats-v2:<userId>:*`),
+ * (`usage-stats-v3:<userId>:*`),
  * for the account purge: the cache holds the user's model names, token and
  * cost totals and activity, and would otherwise sit until its TTL ends. One
  * delete after the other, since KV has no batch delete. A failure is logged
@@ -554,12 +583,18 @@ export async function getUsageStats(input: {
     VOICE_CHATS_STATEMENT,
     [userId, sinceSeconds],
   )
+  const readAloud = await runStatement<UsageStatsReadAloud>(
+    db,
+    READ_ALOUD_STATEMENT,
+    [userId, activeSinceSeconds, sinceSeconds],
+  )
   const stats = summarizeUsageStats({
     period,
     now,
     since,
     rows: grouped.rows,
     voiceChats: voiceChats.rows[0],
+    readAloud: readAloud.rows[0],
     counts: counts.rows[0] ?? {
       chats: 0,
       projects: 0,
@@ -578,7 +613,8 @@ export async function getUsageStats(input: {
         groupedRows: grouped.rows.length,
         rowsRead: (grouped.rowsRead ?? 0)
           + (counts.rowsRead ?? 0)
-          + (voiceChats.rowsRead ?? 0),
+          + (voiceChats.rowsRead ?? 0)
+          + (readAloud.rowsRead ?? 0),
       },
     },
   })
@@ -670,6 +706,17 @@ export function formatUsageStatsReport(
       reportRow('Voice chats', formatReportCount(stats.voiceChats.calls)),
       reportRow('Time', formatVoiceInputDuration(stats.voiceChats.seconds), 2),
       reportRow('Cost', formatMessageCost(stats.voiceChats.cost, true), 2),
+    )
+  }
+
+  if (stats.readAloud.seconds > 0) {
+    lines.push(
+      '',
+      reportRow(
+        'Read aloud',
+        formatVoiceInputDuration(stats.readAloud.seconds),
+      ),
+      reportRow('Cost', formatMessageCost(stats.readAloud.cost, true), 2),
     )
   }
 

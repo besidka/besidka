@@ -12,6 +12,7 @@ import {
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType,
@@ -22,6 +23,8 @@ import { stampOoxml } from '../stamp/ooxml.ts'
 import type {
   Block,
   DocxSpec,
+  ImageRef,
+  ImageRowBlock,
   ListItem,
   Run,
 } from '../spec/v1.ts'
@@ -35,11 +38,15 @@ import {
 } from './common.ts'
 import type { RenderOptions, RenderResult } from './common.ts'
 import { RenderError } from './errors.ts'
+import { layoutImageRow, requireImage } from './images.ts'
 import type { PreparedImage } from './images.ts'
 
 const BODY_FONT = { sans: 'Arial', serif: 'Times New Roman' } as const
 const CODE_FONT = 'Courier New'
 const TEXT_WIDTH_PIXELS = 600
+const IMAGE_ROW_GAP_PIXELS = 10
+const IMAGE_ROW_MAX_HEIGHT_PIXELS = 800
+const TWIPS_PER_PIXEL = 15
 const BODY_SIZE_HALF_POINTS = 22
 const HEADING_SIZES_HALF_POINTS = [0, 40, 32, 28, 24]
 const HEADING_LEVELS = [
@@ -195,6 +202,77 @@ function buildTable(
   })
 }
 
+function buildImageRun(
+  image: PreparedImage,
+  alt: ImageRef['alt'],
+  width: number,
+  height: number,
+): ImageRun {
+  return new ImageRun({
+    type: image.kind === 'png' ? 'png' : 'jpg',
+    data: image.bytes,
+    transformation: { width, height },
+    altText: {
+      name: alt.slice(0, 80),
+      title: alt.slice(0, 80),
+      description: alt,
+    },
+  })
+}
+
+/**
+ * A row of images is a table with fixed columns and no lines. Images one
+ * after another in a paragraph would wrap to a second line in an editor whose
+ * page or font is a little different.
+ */
+function buildImageRow(block: ImageRowBlock, context: DocxContext): Table {
+  const images = block.images.map((image) => {
+    return requireImage(context.images, image.fileId)
+  })
+  const { height, widths } = layoutImageRow(
+    images,
+    TEXT_WIDTH_PIXELS * (block.widthPercent ?? 100) / 100,
+    IMAGE_ROW_MAX_HEIGHT_PIXELS,
+    IMAGE_ROW_GAP_PIXELS,
+  )
+  const pixelWidths = widths.map(width => Math.max(1, Math.floor(width)))
+  const cellWidths = pixelWidths.map((width, index) => {
+    const gap = index < images.length - 1 ? IMAGE_ROW_GAP_PIXELS : 0
+
+    return (width + gap) * TWIPS_PER_PIXEL
+  })
+  const border = { style: BorderStyle.NONE, size: 0, color: 'auto' }
+  const borders = { top: border, bottom: border, left: border, right: border }
+
+  return new Table({
+    layout: TableLayoutType.FIXED,
+    width: {
+      size: cellWidths.reduce((total, width) => total + width, 0),
+      type: WidthType.DXA,
+    },
+    columnWidths: cellWidths,
+    borders: { ...borders, insideHorizontal: border, insideVertical: border },
+    rows: [new TableRow({
+      cantSplit: true,
+      children: images.map((image, index) => {
+        return new TableCell({
+          borders,
+          width: { size: cellWidths[index] as number, type: WidthType.DXA },
+          margins: { top: 0, bottom: 0, left: 0, right: 0 },
+          children: [new Paragraph({
+            children: [buildImageRun(
+              image,
+              block.images[index]?.alt as string,
+              pixelWidths[index] as number,
+              Math.max(1, Math.round(height)),
+            )],
+          })],
+        })
+      }),
+    })],
+  })
+}
+
 function buildBlock(block: Block, context: DocxContext): DocxChild[] {
   switch (block.type) {
     case 'heading':
@@ -225,29 +303,20 @@ function buildBlock(block: Block, context: DocxContext): DocxChild[] {
         new Paragraph({ spacing: { after: 120 } }),
       ]
     case 'image': {
-      const image = context.images.get(block.fileId)
-
-      if (!image) {
-        throw new RenderError('missing_asset', `Image ${block.fileId} was not provided`)
-      }
-
+      const image = requireImage(context.images, block.fileId)
       const width = Math.round(TEXT_WIDTH_PIXELS * block.widthPercent / 100)
       const height = Math.round(width * image.height / image.width)
 
       return [new Paragraph({
         spacing: { after: 120 },
-        children: [new ImageRun({
-          type: image.kind === 'png' ? 'png' : 'jpg',
-          data: image.bytes,
-          transformation: { width, height },
-          altText: {
-            name: block.alt.slice(0, 80),
-            title: block.alt.slice(0, 80),
-            description: block.alt,
-          },
-        })],
+        children: [buildImageRun(image, block.alt, width, height)],
       })]
     }
+    case 'imageRow':
+      return [
+        buildImageRow(block, context),
+        new Paragraph({ spacing: { after: 120 } }),
+      ]
     case 'quote':
       return [new Paragraph({
         indent: { left: 480 },

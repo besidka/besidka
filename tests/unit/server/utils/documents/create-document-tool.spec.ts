@@ -194,6 +194,16 @@ describe('create_document tool', () => {
       }
     })
 
+    it('tells the model how to put images side by side (BES-578)', () => {
+      expect(buildDocumentToolDescription(['pdf'])).toContain(
+        '{"type":"imageRow","images":[{"fileId","alt"}],"widthPercent?"} '
+        + '(2-4 images side by side)',
+      )
+      expect(buildDocumentToolDescription(['pptx'])).toContain(
+        'images: 2-4 side by side',
+      )
+    })
+
     it('names docx as the default only when docx is offered', () => {
       expect(buildDocumentToolDescription(DOCUMENT_FORMATS)).toContain(
         'When they name none, a text document',
@@ -616,6 +626,28 @@ describe('create_document tool', () => {
 
       expect(output).toMatchObject({ stats: { images: 1 } })
       expect(second).toMatchObject({ stats: { images: 1 } })
+    })
+
+    it('checks the owner of every image in a row (BES-578)', async () => {
+      const own = await seedFile(userId, 'image/png', 'a.png')
+      const alsoOwn = await seedFile(userId, 'image/jpeg', 'b.jpg')
+      const foreign = await seedFile(otherUserId, 'image/png', 'foreign.png')
+      const rowSpec = (fileIds: string[]) => {
+        return {
+          ...createImageSpec(own),
+          blocks: [{
+            type: 'imageRow',
+            images: fileIds.map(fileId => ({ fileId, alt: 'Photo' })),
+          }],
+        }
+      }
+
+      await expect(createTool().execute(rowSpec([own, foreign]), {}))
+        .rejects.toMatchObject({
+          code: DOCUMENT_TOOL_ERROR_CODES.unknownImage,
+        })
+      await expect(createTool().execute(rowSpec([own, alsoOwn]), {}))
+        .resolves.toMatchObject({ stats: { images: 2 } })
     })
 
     it('refuses an image of another user', async () => {

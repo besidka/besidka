@@ -1,6 +1,6 @@
 /**
  * Cuts the streamed Markdown reply of the chat model into pieces the voice
- * can speak (BES-702). Code, tables, images and addresses stay on the
+ * can speak (BES-702, BES-704). Code, tables, images and addresses stay on the
  * screen. Pieces end at a sentence, so the voice starts early and never
  * stops in the middle of a word.
  */
@@ -45,8 +45,13 @@ function toSpokenLine(line: string): string {
     .trim()
 }
 
-function getMaxPieceCharacters(text: string): number {
+/** A script with a token or more for each character, such as Chinese. */
+export function isDenseText(text: string): boolean {
   return DENSE_SCRIPT.test(text.slice(0, MAX_PIECE_CHARACTERS))
+}
+
+function getMaxPieceCharacters(text: string): number {
+  return isDenseText(text)
     ? MAX_DENSE_PIECE_CHARACTERS
     : MAX_PIECE_CHARACTERS
 }

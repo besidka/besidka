@@ -8,7 +8,10 @@ import {
   stallErrorCodeOf,
   withVisibleTimeoutErrors,
 } from '~~/server/utils/ai/stream-stall'
-import { GENERATION_STOPPED_REASON } from '~~/server/utils/chats/generation-lease'
+import {
+  GENERATION_HANDOVER_REASON,
+  GENERATION_STOPPED_REASON,
+} from '~~/server/utils/chats/generation-lease'
 
 async function collect(
   chunks: UIMessageChunk[],
@@ -101,15 +104,18 @@ describe('withVisibleTimeoutErrors', () => {
     )
   })
 
-  it('keeps the abort of a run the user stopped', async () => {
+  it.each([
+    ['a run the user stopped', GENERATION_STOPPED_REASON],
+    ['a step that goes on in the background', GENERATION_HANDOVER_REASON],
+  ])('keeps the abort of %s', async (_name, reason) => {
     const { output, toErrorText } = await collect([
       { type: 'start' },
-      { type: 'abort', reason: GENERATION_STOPPED_REASON },
+      { type: 'abort', reason },
     ])
 
     expect(output).toEqual([
       { type: 'start' },
-      { type: 'abort', reason: GENERATION_STOPPED_REASON },
+      { type: 'abort', reason },
     ])
     expect(toErrorText).not.toHaveBeenCalled()
   })

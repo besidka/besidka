@@ -1334,3 +1334,32 @@ describe('hasDocumentPart', () => {
     })).toEqual([])
   })
 })
+
+describe('what was read aloud', () => {
+  const readAloud = {
+    'grok-tts': {
+      route: 'xai' as const,
+      characters: 100,
+      seconds: 60,
+      requests: 2,
+      cost: 0.02,
+    },
+  }
+
+  it('counts for a reply and for the chat, without its own usage', () => {
+    const messages = [
+      { id: 'u1', role: 'user', parts: [], readAloud },
+      { id: 'a1', role: 'assistant', parts: [], readAloud },
+    ].map(message => hydrateMessageUsage(message))
+
+    expect(getChatTotalCost(messages))
+      .toEqual({ amount: 0.02, isEstimated: true })
+    expect(resolveMessageMenuInfo(messages, 'a1')).toMatchObject({
+      readAloudCost: 0.02,
+      readAloudSeconds: 60,
+      readAloudModels: ['grok-tts'],
+    })
+    expect(resolveMessageMenuInfo(messages, 'u1'))
+      .not.toHaveProperty('readAloudCost')
+  })
+})
