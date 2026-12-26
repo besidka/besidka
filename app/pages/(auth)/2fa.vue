@@ -146,8 +146,13 @@ async function handleVerifyError(error: { code?: string, message?: string }) {
     error.code === errorCodes.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE?.code
     || error.code === errorCodes.INVALID_TWO_FACTOR_COOKIE?.code
   ) {
+    const isOutOfAttempts = error.code
+      === errorCodes.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE?.code
+
     useErrorMessage(
-      'Sign-in attempt timed out',
+      isOutOfAttempts
+        ? 'Too many wrong codes'
+        : 'Sign-in attempt timed out',
       'Please sign in again to start a new verification.',
     )
     await navigateTo(appendSignedOAuthQueryToPath(
