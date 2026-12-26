@@ -5,13 +5,48 @@ import type {
 } from '#shared/types/research.d'
 import { Output, generateText } from 'ai'
 import {
+  formatResearchSubject,
   OWN_WORDS_RULE,
   RESEARCH_LANGUAGE_RULE,
+  SUBJECT_RULE,
 } from '~~/server/utils/research/custom/prompts'
+import type { ResearchSubject } from '~~/server/utils/research/subject'
+import { describeResearchSubject } from '~~/server/utils/research/subject'
+
+/** The request for the questions and the one for the brief see no chat. */
+async function describeSubject(input: {
+  instance: LanguageModel
+  topic: string
+  chatContext?: string
+}): Promise<ResearchSubject | undefined> {
+  return await describeResearchSubject({
+    request: input.topic,
+    chatContext: input.chatContext,
+    generate: async (request) => {
+      const { text } = await generateText({
+        ...request,
+        model: input.instance,
+      })
+
+      return text
+    },
+  })
+}
+
+function formatTopic(
+  topic: string,
+  subject: ResearchSubject | undefined,
+): string[] {
+  return subject
+    ? [formatResearchSubject(subject.text), '', `Topic: ${topic}`]
+    : [`Topic: ${topic}`]
+}
 
 interface GenerateResearchClarificationsInput {
   instance: LanguageModel
   topic: string
+  /** The end of the chat before the topic, empty when there is none. */
+  chatContext?: string
 }
 
 export async function generateResearchClarifications(
@@ -28,6 +63,7 @@ export async function generateResearchClarifications(
     note: z.string().optional(),
   })
 
+  const subject = await describeSubject(input)
   const prompt = [
     'A user wants a deep research report on the topic below.',
     'Generate 2 to 4 short clarifying questions that would meaningfully',
@@ -37,8 +73,12 @@ export async function generateResearchClarifications(
     'Give each question a stable, unique id.',
     'Write in the language of the user\'s own words, also when the user asks',
     `for a report in another one. ${OWN_WORDS_RULE}`,
+    ...(subject ? [SUBJECT_RULE] : []),
     '',
-    `Topic: ${input.topic}`,
+    ...formatTopic(input.topic, subject),
+    ...(subject?.language
+      ? ['', `Write the questions and options in ${subject.language}.`]
+      : []),
   ].join('\n')
 
   const { output } = await generateText({
@@ -62,6 +102,7 @@ interface RewriteResearchBriefInput {
   instance: LanguageModel
   topic: string
   answers: ResearchAnswer[]
+  chatContext?: string
 }
 
 export async function rewriteResearchBrief(
@@ -69,7 +110,11 @@ export async function rewriteResearchBrief(
 ): Promise<string> {
   const { text } = await generateText({
     model: input.instance,
-    prompt: buildRewritePrompt(input.topic, input.answers),
+    prompt: buildRewritePrompt(
+      input.topic,
+      input.answers,
+      await describeSubject(input),
+    ),
   })
 
   return text.trim()
@@ -78,6 +123,7 @@ export async function rewriteResearchBrief(
 function buildRewritePrompt(
   topic: string,
   answers: ResearchAnswer[],
+  subject: ResearchSubject | undefined,
 ): string {
   const lines = [
     'Rewrite the research request below into a single, maximally specific',
@@ -91,9 +137,10 @@ function buildRewritePrompt(
     'report include inline citations for every factual claim.',
     'Write the brief in the language of the report and ask for the report',
     `in that language. ${RESEARCH_LANGUAGE_RULE}`,
+    ...(subject ? [`${SUBJECT_RULE} Name it in the brief.`] : []),
     'Return only the rewritten brief, with no preamble or explanation.',
     '',
-    `Topic: ${topic}`,
+    ...formatTopic(topic, subject),
   ]
 
   if (answers.length > 0) {

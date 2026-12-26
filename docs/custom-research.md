@@ -75,7 +75,7 @@ asks for `advance` between rounds and for the named steps in a round.
 | Step | Does | Leaves behind |
 |---|---|---|
 | `advance` | Gives up lost steps, adds up the usage, decides what comes next, ends the run | `progress` on the job |
-| `plan` | One request: splits the brief into parts | `plan.json` |
+| `plan` | One request: splits the brief into parts. In a chat, a small request before it writes the subject | `plan.json` |
 | `segment-<n>` | The model searches and reads in a loop, then writes notes with source ids. Two run at the same time | `notes/segment-<n>.json` |
 | `report`, `report-2` | One request: the report from all notes. The second is the only retry | `reports/<step>.json` |
 
@@ -103,6 +103,30 @@ asks for `advance` between rounds and for the named steps in a round.
   about the report, not about the request: when the plan named the language of
   the request, an English question that asked for a report in Ukrainian got an
   English one.
+- **One sentence carries the chat into the run** (BES-741). "How much do they
+  cost" after a talk about batteries once gave a report on heat pumps.
+  `buildResearchChatContext` takes the text of up to 8 of the last messages,
+  1,500 characters of each and 6,000 in all. Only one kind of request gets it, in
+  a `<chat>` block before `<request>`: `describeResearchSubject`
+  (`server/utils/research/subject.ts`) writes the subject of the request in at
+  most 300 characters. It runs before the clarifying questions and again at the
+  start of the plan step (`subject` in `plan.json`). The questions, the plan, the
+  parts and the report get that sentence. Do not give them the chat to save the
+  request, because what they write goes into searches. In tests with Claude Haiku
+  5.5 a plan that saw a chat about an illness asked about "medical
+  refrigerators", although the prompt forbade it, and clarifying questions named
+  a customer. A small model (Gemini 3.5 Flash-Lite) also wrote the customer into
+  the sentence itself in 5 of 6 plans. So the model lists the private names of
+  the chat in the same answer, and code (`private-names.ts`) checks the sentence
+  for them: it asks once more, then removes them. A name in the request itself
+  stays, and so does a word that the chat also uses as an ordinary one: a check
+  of single words took "heat pump" out of the subject because of the customer
+  "Heat Pump Service AB". German writes every noun with a capital letter, so
+  there a word that stands outside the name stays, too. An
+  answered question is part of the brief. Because nothing else
+  sees the chat, the language comes from the request alone, too. A first message
+  gets the same prompts as before. When a model twice writes no subject that can
+  be read, the run knows only the request and the log says `isSubjectMissing`.
 - **A small account waits, and can still lose a part.** A new Kimi account may send three
   requests a minute, one at a time, and one search a second. A refused search is
   sent again up to four times (`withRateLimitRetry`), and the searches of
@@ -301,6 +325,10 @@ searches and the marks for all of them.
   search provider that the user confirmed, the cost cap and the number of active
   runs. The estimate uses the same code, so a run never starts on terms that the
   start card did not show.
+- **The chat of the request.** `clarify` and `estimate` take an optional
+  `chatSlug`, which must be a chat of the user. The server reads the messages
+  itself (`server/utils/research/chat-context.ts`), so no client can put text
+  into that block.
 - **No Google data.** A run writes its own search queries, so it does not start
   in a chat that holds Google data.
 - **The report is posted once** (`finishCustomResearch`). The job reserves the id
@@ -444,6 +472,10 @@ tokens of the plan, the segments and the report, plus the searches and page
 reads. The cap that the start card offers is the high end, rounded up to 5
 cents, from $0.05 to $25.
 
+- The end of the chat counts once, for the request that writes the subject, and
+  the subject in every request (BES-741). At most this adds a request of about
+  3,500 tokens and 100 tokens to each later one. The request for the clarifying
+  questions is outside of the estimate, as before.
 - The token numbers in `server/utils/research/custom/estimate.ts` are
   assumptions about the shape of a run. The live runs below confirm them.
 - An unknown price of the model or of a search gives no price, never 0. The

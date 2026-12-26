@@ -37,6 +37,20 @@ function createInput(
 }
 
 describe('estimateResearchCost', () => {
+  it('counts the chat once and its subject in every request', () => {
+    const plain = estimateResearchCost(createInput())
+    const inChat = estimateResearchCost(createInput('standard', {
+      chatContext: 'User: Tell me about home batteries. '.repeat(100),
+    }))
+    const added = inChat.inputTokens.high - plain.inputTokens.high
+
+    expect(added).toBeGreaterThan(5000)
+    expect(added).toBeLessThan(10_000)
+    expect(inChat.outputTokens.high - plain.outputTokens.high).toBe(300)
+    expect(estimateResearchCost(createInput('standard', { chatContext: '' })))
+      .toEqual(plain)
+  })
+
   it('prices the searches and the page reads of Exa', () => {
     const estimate = estimateResearchCost(createInput('max'))
 

@@ -85,6 +85,7 @@ function createEstimate(
 }
 
 async function mountCard(props: {
+  chatSlug?: string
   isSubmitting?: boolean
   lastOptions?: CustomResearchStartOptions
   reasoning?: ReasoningLevel
@@ -110,6 +111,12 @@ describe('Chat/DeepResearchStart', () => {
     mocks.isNativeSearchHosted = true
     mocks.reasoningLevel = null
     research.value = { preset: 'standard', searchProvider: null }
+  })
+
+  it('names the chat, whose end is part of the price', async () => {
+    await mountCard({ chatSlug: 'chat-1' })
+
+    expect(mocks.fetch.mock.calls[0]?.[1].body.chatSlug).toBe('chat-1')
   })
 
   it('shows the price, the time and the limit before the start', async () => {

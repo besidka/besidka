@@ -344,8 +344,9 @@ export const LEGAL_NOTICES = [
       + 'turn it on in Labs.',
       'It runs in the background and goes on after you close the page. You '
       + 'see an estimate first, and a cost limit when the price is known.',
-      'Your question goes to the model you pick, and its search queries go to '
-      + 'Exa, Brave or the provider of the model. Besidka keeps the report '
+      'Your question goes to the model you pick, together with the last '
+      + 'messages before it when you ask inside a chat. Its search queries go '
+      + 'to Exa, Brave or the provider of the model. Besidka keeps the report '
       + 'and its links, not the text of the pages.',
       'The Terms of Use now say not to research private persons without a '
       + 'lawful reason.',

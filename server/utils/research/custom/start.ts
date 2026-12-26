@@ -59,6 +59,8 @@ export interface CustomResearchRequest {
   options: CustomResearchStartOptions
   messageParts: UIMessage['parts']
   answers?: ResearchAnswer[]
+  /** The end of the chat before the message, none in a new chat. */
+  chatContext?: string
 }
 
 export interface PreparedCustomResearch {
@@ -132,6 +134,7 @@ export async function prepareCustomResearch(
     modelId: input.model,
     options,
     brief,
+    chatContext: input.chatContext,
     isMock,
     logger,
   })
@@ -164,7 +167,13 @@ async function launch(
   const workflow = getResearchWorkflow()
   const instanceId = workflow ? ulid() : null
 
-  await openResearchEvidence(jobId).writeBrief(prepared.brief)
+  const evidence = openResearchEvidence(jobId)
+
+  await evidence.writeBrief(prepared.brief)
+
+  if (input.chatContext) {
+    await evidence.writeChatContext(input.chatContext)
+  }
 
   const started = await db
     .update(researchJobs)
@@ -181,7 +190,7 @@ async function launch(
     .returning({ id: researchJobs.id })
 
   if (started.length === 0) {
-    await clearResearchEvidence(openResearchEvidence(jobId), jobId, logger)
+    await clearResearchEvidence(evidence, jobId, logger)
 
     return
   }

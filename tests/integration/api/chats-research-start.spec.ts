@@ -227,6 +227,41 @@ describe('research start API', () => {
     expect(marked.batch).toHaveBeenCalledTimes(1)
   })
 
+  it('hands over the chat before the message, but no Google data', async () => {
+    const handler = await getStartHandler()
+    const messages = [
+      { role: 'user', text: 'Tell me about home batteries' },
+      { role: 'assistant', text: 'They store solar power.' },
+    ].map(({ role, text }, index) => ({
+      id: `m${index}`,
+      publicId: `p${index}`,
+      role,
+      parts: [{ type: 'text', text }],
+      tools: [],
+      reasoning: 'off',
+    }))
+    const request = {
+      params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+      body: {
+        model: 'gemini-deep-research',
+        userMessage: {
+          id: 'user-message-1',
+          parts: [{ type: 'text', text: 'What do they cost?' }],
+        },
+      },
+    } as any
+
+    vi.stubGlobal('useDb', () => createDb({ messages }).db)
+    await handler(request)
+
+    expect(mocks.startResearchJobForChat).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        chatContext: 'User: Tell me about home batteries\n\n'
+          + 'Assistant: They store solar power.',
+      }),
+    )
+  })
+
   it('passes clarification answers through to the start helper', async () => {
     const handler = await getStartHandler()
     const { db } = createDb()

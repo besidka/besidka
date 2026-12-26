@@ -58,6 +58,24 @@ export function wrapResearchRequest(text: string): string {
   return `<request>\n${text}\n</request>`
 }
 
+/** For a request that gets the subject instead of the chat. */
+export const SUBJECT_RULE = 'The line before the request says what the '
+  + 'request is about. The line does not choose the language.'
+
+export function formatResearchSubject(subject: string): string {
+  return `What the request is about: ${subject}`
+}
+
+/** The subject comes from the chat, which the reader of this never sees. */
+export function buildRequestPrompt(
+  request: string,
+  subject: string | undefined,
+): string {
+  return subject
+    ? `${formatResearchSubject(subject)}\n\n${wrapResearchRequest(request)}`
+    : wrapResearchRequest(request)
+}
+
 /** A plan without the name of a language leaves the choice to the model. */
 function getLanguageName(language: string | undefined): string {
   return language ?? 'the language of the report'
@@ -73,7 +91,11 @@ function getToday(now: number): string {
   return `Today is ${new Date(now).toISOString().slice(0, 10)}.`
 }
 
-export function buildPlanInstructions(maxParts: number, now: number): string {
+export function buildPlanInstructions(
+  maxParts: number,
+  now: number,
+  subject?: string,
+): string {
   return [
     'You plan web research. Split the brief into independent parts that '
     + 'together answer it completely. Different researchers work on the parts '
@@ -88,6 +110,9 @@ export function buildPlanInstructions(maxParts: number, now: number): string {
     `${OWN_WORDS_STEP} Then name the language of the report in "language", in `
     + 'English. Write the title and all parts and questions in that language. '
     + RESEARCH_LANGUAGE_RULE,
+    ...(subject
+      ? [`${SUBJECT_RULE} Name it in the title and in every question.`]
+      : []),
     getToday(now),
     'Answer with JSON only, in this shape:',
     `{${OWN_WORDS_FIELD}"language":"Language that the user asks for, else `
@@ -95,10 +120,6 @@ export function buildPlanInstructions(maxParts: number, now: number): string {
     + '"parts":[{"title":"Name of the part",'
     + '"questions":["First question","Second question"]}]}',
   ].join('\n')
-}
-
-export function buildPlanPrompt(brief: string): string {
-  return wrapResearchRequest(brief)
 }
 
 function formatPart(part: ResearchPlanPart): string {

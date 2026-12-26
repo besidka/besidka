@@ -58,6 +58,14 @@ describe('useCustomResearchSetup', () => {
     expect(setup.answers.value).toEqual([answer])
   })
 
+  it('names the chat that the topic continues', async () => {
+    mocks.fetch.mockResolvedValue({ questions: [] })
+
+    await useCustomResearchSetup('chat-1').begin('Bees')
+
+    expect(mocks.fetch.mock.calls[0]?.[1].body.chatSlug).toBe('chat-1')
+  })
+
   it('sends the gateway of the picked model', async () => {
     mocks.gateway = 'openrouter'
     mocks.fetch.mockResolvedValue({ questions: [] })

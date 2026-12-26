@@ -59,6 +59,14 @@ const SEGMENT_OUTPUT_TOKENS = { low: 2000, high: 5000 }
 
 const PLAN_INPUT_TOKENS = 2000
 
+/** The sentence about the subject, which every later request repeats. */
+const SUBJECT_TOKENS = 100
+
+/** The request that writes this sentence from the end of the chat. */
+const SUBJECT_INPUT_TOKENS = 500
+
+const SUBJECT_OUTPUT_TOKENS = { low: 100, high: 300 }
+
 const PLAN_OUTPUT_TOKENS = { low: 700, high: 2500 }
 
 const NOTES_TOKENS_PER_SEGMENT = 1500
@@ -119,6 +127,8 @@ export interface EstimateResearchCostInput {
   nativeSearchPrice: NativeSearchPrice
   pricePerMillion: ResearchPricePerMillion | null
   brief: string
+  /** The end of the chat, which only the request before the plan reads. */
+  chatContext?: string
   tokenFamily: KnowledgeTokenFamily
   /** The level of the run, when the model has levels. */
   reasoning?: ReasoningLevel | null
@@ -289,17 +299,27 @@ function estimateReportInputTokens(
 function estimateTokens(
   input: EstimateResearchCostInput,
   briefTokens: number,
+  chatTokens: number,
   end: EstimateEnd,
 ): { input: number, output: number } {
   const { caps, reasoning } = input
   const researchInput = estimateResearchInputTokens(input, briefTokens, end)
+  const subject = chatTokens > 0
+    ? {
+      input: SUBJECT_INPUT_TOKENS + briefTokens + chatTokens,
+      output: SUBJECT_OUTPUT_TOKENS[end]
+        + REASONING_TOKENS[reasoning ?? 'off'].plan[end],
+    }
+    : { input: 0, output: 0 }
 
   return {
-    input: PLAN_INPUT_TOKENS
+    input: subject.input
+      + PLAN_INPUT_TOKENS
       + briefTokens
       + researchInput
       + estimateReportInputTokens(caps, briefTokens),
-    output: getOutputTokens('plan', end, reasoning)
+    output: subject.output
+      + getOutputTokens('plan', end, reasoning)
       + caps.segments * getOutputTokens('segment', end, reasoning)
       + getOutputTokens('report', end, reasoning),
   }
@@ -354,9 +374,14 @@ function getSearchCostUsd(input: EstimateResearchCostInput): number | null {
 export function estimateResearchCost(
   input: EstimateResearchCostInput,
 ): ResearchCostEstimate {
+  const chatTokens = estimateMemoryTokens(
+    input.chatContext ?? '',
+    input.tokenFamily,
+  )
   const briefTokens = estimateMemoryTokens(input.brief, input.tokenFamily)
-  const low = estimateTokens(input, briefTokens, 'low')
-  const high = estimateTokens(input, briefTokens, 'high')
+    + (chatTokens > 0 ? SUBJECT_TOKENS : 0)
+  const low = estimateTokens(input, briefTokens, chatTokens, 'low')
+  const high = estimateTokens(input, briefTokens, chatTokens, 'high')
   const searchUsd = getSearchCostUsd(input)
   const isPriceKnown = input.pricePerMillion !== null && searchUsd !== null
 

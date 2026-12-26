@@ -7,6 +7,9 @@ import { mapResearchProviderError } from '~~/server/utils/chats/errors'
 import { useChatProvider } from '~~/server/utils/chats/provider'
 import { buildResearchAssistModelInstance } from '~~/server/utils/research/assist-model'
 import {
+  loadSendableResearchChatContext,
+} from '~~/server/utils/research/chat-context'
+import {
   generateResearchClarifications,
 } from '~~/server/utils/research/clarify'
 import {
@@ -26,6 +29,7 @@ export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, z.object({
     model: z.string().nonempty(),
     topic: z.string().min(1).max(MAX_USER_MESSAGE_TEXT_LENGTH),
+    chatSlug: z.ulid().optional(),
     custom: z.object({
       gateway: z.enum(gatewayIds).optional(),
     }).optional(),
@@ -59,6 +63,7 @@ export default defineEventHandler(async (event) => {
       modelId: body.data.model,
       gatewayId: body.data.custom.gateway ?? null,
       topic: body.data.topic,
+      chatSlug: body.data.chatSlug,
     })
   }
 
@@ -100,6 +105,13 @@ export default defineEventHandler(async (event) => {
     return MOCK_RESEARCH_CLARIFICATIONS
   }
 
+  const chatContext = await loadSendableResearchChatContext({
+    db: useDb(),
+    userId,
+    chatSlug: body.data.chatSlug,
+    topic: body.data.topic,
+  })
+
   try {
     const instance: LanguageModel = await buildResearchAssistModelInstance(
       userId,
@@ -109,6 +121,7 @@ export default defineEventHandler(async (event) => {
     const clarifications = await generateResearchClarifications({
       instance,
       topic: body.data.topic,
+      chatContext,
     })
 
     logger.set({ questionsCount: clarifications.questions.length })
