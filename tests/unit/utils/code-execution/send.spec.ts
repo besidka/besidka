@@ -233,6 +233,13 @@ describe('buildCodeExecutionInstruction', () => {
     expect(CODE_EXECUTION_INSTRUCTION).toContain('never write other')
   })
 
+  it('does not offer code as a way around blocked documents', async () => {
+    const { CODE_EXECUTION_INSTRUCTION } = await loadSend()
+
+    expect(CODE_EXECUTION_INSTRUCTION)
+      .toContain('block documents, do not make these files in code either')
+  })
+
   it('names the attached files and tells the model to read them, not retype them', async () => {
     const { buildCodeExecutionInstruction } = await loadSend()
     const instruction = buildCodeExecutionInstruction([

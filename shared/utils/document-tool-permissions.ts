@@ -113,7 +113,8 @@ const WARNING_SUBJECTS: Partial<Record<DocumentPermissionName, string>> = {
 
 const BLOCKED_ACTIONS: Record<DocumentPermissionName, string> = {
   native__read_documents: 'reading documents',
-  native__write_documents: 'creating and editing documents',
+  native__write_documents: 'creating and editing documents (PDF, Word, '
+    + 'PowerPoint and Excel files)',
   native__write_artifacts: 'creating and editing artifacts',
 }
 

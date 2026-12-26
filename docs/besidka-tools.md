@@ -276,9 +276,10 @@ cover the table.
   document and artifact tools, not the sandbox. The model could still write a
   .docx in code (Claude Haiku did in 1 of 6 live runs), so with a write Blocked
   the prompt line also tells it not to make the same file with Run code or a
-  skill script. That is an instruction, not enforcement, so the panel text
-  says that a file made with Run code follows the Run code setting. Run code
-  stays on, because charts and data work need it.
+  skill script, and so does the Run code instruction. That is an instruction,
+  not enforcement, so the panel text says that a file made with Run code
+  follows the Run code setting. Run code stays on, because charts and data
+  work need it.
 - **Needs approval**: every call asks, reads included (rule 18, reason
   `default`, or `untrusted-output` for a write after untrusted content). The
   card offers Allow once and Always allow. Always allow

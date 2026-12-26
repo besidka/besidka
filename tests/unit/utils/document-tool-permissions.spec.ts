@@ -20,6 +20,11 @@ describe('buildBlockedDocumentToolsLine', () => {
     expect(line).toContain('Run code or a skill script')
   })
 
+  it('names the file types, so a PDF counts as a document', () => {
+    expect(buildBlockedDocumentToolsLine(['native__write_documents']))
+      .toContain('PDF, Word, PowerPoint and Excel files')
+  })
+
   it('says nothing about Run code when only reading is Blocked', () => {
     const line = buildBlockedDocumentToolsLine(['native__read_documents'])
 
