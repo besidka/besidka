@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '3e9473db98324f415f8d01e7b2ce87f46d8c26df5e5f31df64dd90f058450482',
+    hash: 'fc8def58769a90d8874a95c4442573509e88f283c6b7551e67cdebbf84e3eb8c',
     classification: 'material',
     noticeId: '2026-12-google-edits-skill-scripts',
     note: 'DEEP RESEARCH READS THE END OF THE CHAT (BES-741, 2026-12-26): a '
@@ -30,6 +30,21 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + '2026-12-deep-research names it; its dates are unchanged, no email, '
       + 'no consent version bump. Covered by the standing approval of the '
       + 'owner of 2026-12-24. '
+      + 'BRAVE AND EXA SEARCH TEXT (BES-685, 2026-12-26): the retention '
+      + 'table names the text of Brave and Exa results in a reply that waits '
+      + 'for an approval or its next round (up to 24 hours, as before). The '
+      + 'search provider you choose says what a request holds, what the '
+      + 'model can put into a query and what is stored with the reply. '
+      + 'Corrects the text about a web search after the model read the '
+      + 'user\'s data: since BES-630 (2026-12-15) it asks with the exact '
+      + 'query by default, and the setting Search after reading your data '
+      + 'decides. The log line adds the Exa search level and price. Judged '
+      + 'MINOR (same recipients, purpose, basis, country and retention; '
+      + 'the old text promised a refusal, but such a search needs the '
+      + 'user\'s approval or Always allow, and with Tool approvals switched '
+      + 'off in Labs there was no guard before either). No LEGAL_NOTICES '
+      + 'entry or consent version bump. Covered by the standing approval of '
+      + 'the owner of 2026-12-24. '
       + 'DEEP RESEARCH WITH THE SEARCH OF EVERY DIRECT PROVIDER (BES-725, '
       + '2026-12-25): the search of the model\'s own provider, until now only '
       + 'Anthropic, now also OpenAI, Google, xAI, DeepSeek, Moonshot AI and '
@@ -321,10 +336,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: '0cb5a1dbcc05d9340b88ec1f4c28c727308fbeac77c76910a17c8c243ec4394a',
+    hash: 'b61f84dab90dd09d8e3e54aaf7ecc100f1fa445634646f8644ff7ef6ad3b4f89',
     classification: 'material',
     noticeId: '2026-12-voice-chats',
-    note: 'Deep research with the search of every direct provider (BES-725, '
+    note: 'Brave and Exa search text (BES-685, 2026-12-26): the model can '
+      + 'write a search query from other text of the chat too, not only from '
+      + 'the prompt, as before; judged minor, no new notice. '
+      + 'Deep research with the search of every direct provider (BES-725, '
       + '2026-12-25): the provider of the model bills its searches, and the '
       + 'cost limit and the number of searches are approximate for five of '
       + 'them, so time is the limit that always holds; judged minor. '
