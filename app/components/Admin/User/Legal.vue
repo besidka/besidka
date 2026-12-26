@@ -170,14 +170,18 @@ async function toggleEmails() {
 
   try {
     if (props.legal.emailOptOutDay) {
-      await $fetch(`/api/v1/admin/legal/opt-outs/${props.userId}/remove`, {
-        method: 'POST',
+      await withAdminStepUp(() => {
+        return $fetch(`/api/v1/admin/legal/opt-outs/${props.userId}/remove`, {
+          method: 'POST',
+        })
       })
       useSuccessMessage('Legal notice emails are on for this account')
     } else {
-      await $fetch('/api/v1/admin/legal/opt-outs', {
-        method: 'POST',
-        body: { userId: props.userId },
+      await withAdminStepUp(() => {
+        return $fetch('/api/v1/admin/legal/opt-outs', {
+          method: 'POST',
+          body: { userId: props.userId },
+        })
       })
       useSuccessMessage('Legal notice emails are off for this account')
     }

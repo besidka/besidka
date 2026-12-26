@@ -15,7 +15,7 @@ const bodySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const adminContext = await requireAdmin(event)
-  const context = createFeatureAdminWriteContext(event, adminContext)
+  const context = await createFeatureAdminWriteContext(event, adminContext)
   const id = readFeedbackReferenceParam(event)
   const body = await readValidatedBody(event, bodySchema.safeParse)
 

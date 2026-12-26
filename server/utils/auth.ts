@@ -33,6 +33,15 @@ import {
 } from '#shared/utils/mcp-oauth-scopes'
 import { keepMcpAdminScopesForAdmins } from '~~/server/utils/mcp/admin-scopes'
 import {
+  guardAdminScopeAuthorization,
+  isAdminScopeStepUpNeeded,
+} from '~~/server/utils/mcp/admin-step-up'
+import { claimStepUpAttempt, recordStepUp } from '~~/server/utils/admin/step-up'
+import {
+  ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED,
+  ADMIN_STEP_UP_REQUIRED,
+} from '#shared/utils/admin-step-up'
+import {
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
   OAUTH_REFRESH_TOKEN_TTL_SECONDS,
 } from '~~/server/utils/oauth/token-ttl'
@@ -78,6 +87,7 @@ const IMAGE_REJECTING_PATHS = new Set(['/update-user', '/sign-up/email'])
 const DEFAULT_SITE_URL = 'https://besidka.com'
 const OAUTH_CLIENT_REGISTRATION_PATH = '/oauth2/register'
 const OAUTH_CONSENT_PATH = '/oauth2/consent'
+const VERIFY_TOTP_PATH = '/two-factor/verify-totp'
 const OAUTH_GRANT_TYPES = ['authorization_code', 'refresh_token'] as const
 
 export const DISABLED_AUTH_PATHS = [
@@ -699,12 +709,55 @@ function createAuth() {
           return
         }
 
+        if (ctx.path === VERIFY_TOTP_PATH) {
+          const sessionToken = await ctx.getSignedCookie(
+            ctx.context.authCookies.sessionToken.name,
+            ctx.context.secret,
+          )
+
+          if (
+            sessionToken
+            && await claimStepUpAttempt(db, sessionToken) === 'exhausted'
+          ) {
+            throw new APIError('TOO_MANY_REQUESTS', {
+              message: 'Too many wrong codes in this session',
+              code: ADMIN_STEP_UP_ATTEMPTS_EXHAUSTED,
+            })
+          }
+
+          return
+        }
+
         if (ctx.path === OAUTH_CONSENT_PATH) {
           await stripMcpAdminScopesFromConsent(ctx.body, async () => {
             const session = await getSessionFromCtx(ctx)
 
             return session ? Number(session.user.id) : null
           })
+
+          if (
+            ctx.body?.accept === true
+            && readConsentScopes(ctx.body).some(isMcpAdminScope)
+          ) {
+            const session = await getSessionFromCtx(ctx)
+
+            if (await isAdminScopeStepUpNeeded(
+              db,
+              session
+                ? {
+                  userId: Number(session.user.id),
+                  token: session.session.token,
+                }
+                : null,
+              readConsentScopes(ctx.body),
+            )) {
+              throw new APIError('FORBIDDEN', {
+                message: 'Confirm it\'s you with a code from your '
+                  + 'authenticator app',
+                code: ADMIN_STEP_UP_REQUIRED,
+              })
+            }
+          }
 
           return
         }
@@ -720,7 +773,19 @@ function createAuth() {
             )
           }
 
-          return
+          const session = await getSessionFromCtx(ctx)
+          const guardedQuery = await guardAdminScopeAuthorization(
+            db,
+            session
+              ? {
+                userId: Number(session.user.id),
+                token: session.session.token,
+              }
+              : null,
+            ctx.query ?? {},
+          )
+
+          return guardedQuery ? { context: { query: guardedQuery } } : undefined
         }
 
         if (!IMAGE_REJECTING_PATHS.has(ctx.path)) {
@@ -788,6 +853,17 @@ function createAuth() {
           }
 
           if (isAPIError(ctx.context.returned)) {
+            return
+          }
+
+          if (ctx.path === VERIFY_TOTP_PATH) {
+            const sessionToken = ctx.context.newSession?.session.token
+              ?? ctx.context.session?.session.token
+
+            if (sessionToken) {
+              await recordStepUp(db, sessionToken)
+            }
+
             return
           }
 

@@ -454,10 +454,12 @@ async function submitSteps() {
   isSaving.value = true
 
   try {
-    await $fetch(
-      `/api/v1/admin/features/${encodeURIComponent(props.flag)}/schedules`,
-      { method: 'POST', body: { steps } },
-    )
+    await withAdminStepUp(() => {
+      return $fetch(
+        `/api/v1/admin/features/${encodeURIComponent(props.flag)}/schedules`,
+        { method: 'POST', body: { steps } },
+      )
+    })
     rows.value = []
     emit('changed')
     useSuccessMessage(
@@ -490,11 +492,13 @@ async function cancelStep(schedule: FeatureScheduleStepView) {
   isSaving.value = true
 
   try {
-    await $fetch(
-      `/api/v1/admin/features/${encodeURIComponent(props.flag)}`
-      + `/schedules/${schedule.id}/cancel`,
-      { method: 'POST' },
-    )
+    await withAdminStepUp(() => {
+      return $fetch(
+        `/api/v1/admin/features/${encodeURIComponent(props.flag)}`
+        + `/schedules/${schedule.id}/cancel`,
+        { method: 'POST' },
+      )
+    })
     emit('changed')
     useSuccessMessage('Step canceled')
   } catch (exception) {

@@ -719,6 +719,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/mcp/tools/set-feature-access.spec.ts',
     'tests/unit/server/utils/mcp/private/features.spec.ts',
     'tests/unit/server/utils/mcp/admin-scopes.spec.ts',
+    'tests/unit/server/utils/mcp/admin-step-up.spec.ts',
     'tests/unit/server/mcp/tools/branch-chat.spec.ts',
     'tests/unit/server/mcp/tools/create-file.spec.ts',
     'tests/unit/server/mcp/tools/create-document.spec.ts',
@@ -1378,6 +1379,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/mcp/tools/set-feature-access.spec.ts',
     'tests/unit/server/utils/mcp/private/features.spec.ts',
     'tests/unit/server/utils/mcp/admin-scopes.spec.ts',
+    'tests/unit/server/utils/mcp/admin-step-up.spec.ts',
     'tests/unit/server/utils/mcp/tool-scopes.spec.ts',
     'tests/unit/utils/auth-oauth.spec.ts',
     'tests/integration/api/profiles-connected-apps-consent.spec.ts',
@@ -1396,6 +1398,17 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Search/Modal.spec.ts',
     'tests/integration/api/google-byo.spec.ts',
     'tests/unit/utils/google-byo.spec.ts',
+  ]
+
+  const adminStepUpTests = [
+    'tests/unit/server/utils/admin/step-up.spec.ts',
+    'tests/unit/server/utils/mcp/admin-step-up.spec.ts',
+    'tests/unit/composables/admin-step-up.spec.ts',
+    'tests/unit/components/Admin/StepUpModal.spec.ts',
+    'tests/integration/api/auth-admin-step-up.spec.ts',
+    'tests/integration/api/admin-features.spec.ts',
+    'tests/integration/api/admin-legal.spec.ts',
+    'tests/integration/api/profiles-connected-apps-consent.spec.ts',
   ]
 
   const adminUsersTests = [
@@ -5601,6 +5614,11 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/db\/schemas\/(auth|two-factor|passkeys)\.ts|server\/utils\/custom-db-types\.ts|lib\/auth\.ts|server\/utils\/auth\.ts|app\/composables\/auth\.ts|app\/pages\/\(auth\)\/(signin|2fa)\.vue|app\/components\/ui\/Form\/Otp\.vue|app\/components\/Profile\/Security\/(TwoFactor|BackupCodes|Passkeys)\.vue|app\/pages\/profile\/security\.vue|app\/utils\/(qr-code|webauthn)\.ts)$/,
       tests: twoFactorTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/(admin\/step-up|mcp\/admin-(step-up|scopes)|auth|features\/admin-request)\.ts|server\/db\/schemas\/auth\.ts|shared\/utils\/(admin-step-up|oauth-consent-errors)\.ts|app\/composables\/admin-step-up\.ts|app\/components\/Admin\/StepUpModal\.vue|app\/pages\/oauth\/consent\.vue|tests\/setup\/helpers\/auth-harness\.ts|tests\/e2e\/helpers\/totp\.ts)$/,
+      tests: adminStepUpTests,
     },
     {
       pattern: /^app\/composables\/session-freshness\.ts$/,

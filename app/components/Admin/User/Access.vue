@@ -151,9 +151,11 @@ async function addTester() {
   isSaving.value = true
 
   try {
-    await $fetch('/api/v1/admin/roles', {
-      method: 'POST',
-      body: { userId: props.userId, role: 'tester' },
+    await withAdminStepUp(() => {
+      return $fetch('/api/v1/admin/roles', {
+        method: 'POST',
+        body: { userId: props.userId, role: 'tester' },
+      })
     })
     useSuccessMessage('This account is now a tester')
     emit('changed')
@@ -174,11 +176,15 @@ async function removeTester() {
     return
   }
 
+  const roleId = testerRole.value.id
+
   isSaving.value = true
 
   try {
-    await $fetch(`/api/v1/admin/roles/${testerRole.value.id}/revoke`, {
-      method: 'POST',
+    await withAdminStepUp(() => {
+      return $fetch(`/api/v1/admin/roles/${roleId}/revoke`, {
+        method: 'POST',
+      })
     })
     useSuccessMessage('Tester role removed')
     emit('changed')

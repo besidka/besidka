@@ -569,6 +569,22 @@ describe('connected apps consent form API', () => {
     })
   })
 
+  it('says that managing feature access needs a code', async () => {
+    authHandler.mockResolvedValue(betterAuthResponse(
+      { message: 'Confirm it\'s you', code: 'admin_step_up_required' },
+      { status: 403 },
+    ))
+
+    const handler = await getHandler()
+    const body = validBody()
+    const response = await handler(createEvent(body))
+
+    expect(response).toEqual({
+      location: consentErrorUrl(body.oauth_query, 'code_required'),
+      status: SEE_OTHER,
+    })
+  })
+
   it.each([400, 500])('maps a Better Auth %i to failed', async (status) => {
     authHandler.mockResolvedValue(
       betterAuthResponse({ message: 'nope' }, { status }),

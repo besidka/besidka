@@ -485,8 +485,10 @@ async function syncNow() {
 
   try {
     for (let run = 0; run < MAX_SYNC_RUNS; run += 1) {
-      const result = await $fetch('/api/v1/admin/connectors/registry/sync', {
-        method: 'POST',
+      const result = await withAdminStepUp(() => {
+        return $fetch('/api/v1/admin/connectors/registry/sync', {
+          method: 'POST',
+        })
       })
 
       syncStatus.value = result
