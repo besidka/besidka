@@ -19,6 +19,7 @@ import {
 import {
   GOOGLE_DOCS_EDIT_TOOL_NAME,
   GOOGLE_DOCS_REPLACE_TOOL_NAME,
+  GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
 } from '#shared/utils/google-docs-edit'
 import { GOOGLE_SHEETS_EDIT_TOOL_NAME } from '#shared/utils/google-sheets-edit'
 import {
@@ -52,6 +53,7 @@ export interface GoogleToolCatalogEntry {
   neededCapability: GoogleCapability
   flag: FeatureKey
   ownClientScopes?: readonly GoogleScope[]
+  asksOnEveryClient?: true
 }
 
 export const GOOGLE_TOOL_APPROVAL_LABELS = {
@@ -108,6 +110,17 @@ export const GOOGLE_TOOL_CATALOG: readonly GoogleToolCatalogEntry[] = [
     neededCapability: 'drive-picked',
     flag: 'google.docs-edit',
     ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
+  },
+  {
+    name: GOOGLE_DOCS_SUGGEST_SHARED_TOOL_NAME,
+    service: 'drive',
+    kind: 'write',
+    title: 'Suggest changes in a shared Google Doc',
+    client: 'besidka',
+    neededCapability: 'drive-picked',
+    flag: 'google.docs-edit',
+    ownClientScopes: OWN_CLIENT_DRIVE_WRITE_SCOPES,
+    asksOnEveryClient: true,
   },
   {
     name: GOOGLE_DOCS_REPLACE_TOOL_NAME,
@@ -275,6 +288,7 @@ export const GOOGLE_TOOL_ALWAYS_ALLOW_HINTS = {
   appReview: 'this connection goes through Google\'s app review',
   ownClientNeedsWrite: 'it needs Change files access on your own Google '
     + 'client',
+  othersSeeIt: 'other people see what it writes',
 } as const
 
 export const GOOGLE_TOOL_PERMISSION_MODES = ['blocked', 'ask', 'allow'] as const
@@ -318,7 +332,7 @@ export function findGoogleCatalogTool(
 
 export type GoogleToolClientSource = Pick<
   GoogleToolCatalogEntry,
-  'client' | 'ownClientScopes'
+  'client' | 'ownClientScopes' | 'asksOnEveryClient'
 >
 
 export interface GoogleToolClient {
@@ -365,8 +379,10 @@ function canRunOnOwnClient(tool: GoogleToolClientSource): boolean {
  * `client` is that client, from `resolveGoogleToolClient`; without it the
  * catalog client counts, so a picked-file Drive tool (Besidka's client,
  * whose connection goes through Google's app review) keeps asking unless a
- * caller resolved it to the own client. Takes a catalog entry or a tool
- * name; an unknown name is never allowable.
+ * caller resolved it to the own client. A tool with `asksOnEveryClient`
+ * (suggestions in a shared Google Doc, which other people see at once) is
+ * never allowable. Takes a catalog entry or a tool name; an unknown name is
+ * never allowable.
  */
 export function isGoogleToolAlwaysAllowable(
   tool: string | GoogleToolClientSource,
@@ -374,7 +390,7 @@ export function isGoogleToolAlwaysAllowable(
 ): boolean {
   const entry = typeof tool === 'string' ? findGoogleCatalogTool(tool) : tool
 
-  if (entry === null) {
+  if (entry === null || entry.asksOnEveryClient) {
     return false
   }
 
@@ -397,7 +413,8 @@ export function getGoogleToolModes(
 /**
  * Why Always allow is off for a Google tool the user cannot always allow:
  * the own client lacks Change files access (`ownClientNeedsWrite`, a
- * picked-file tool while the own client runs the reads), else app review.
+ * picked-file tool while the own client runs the reads), other people see
+ * the result (`othersSeeIt`, `asksOnEveryClient`), else app review.
  */
 export function getGoogleToolAlwaysAllowHint(
   reason: keyof typeof GOOGLE_TOOL_ALWAYS_ALLOW_HINTS = 'appReview',
@@ -436,7 +453,7 @@ const GOOGLE_ALWAYS_ALLOW_TOOL_WRITE_WARNINGS: Readonly<
   [GOOGLE_SHEETS_EDIT_TOOL_NAME]: 'Always allow lets the model change '
     + 'cells, formulas and number formats in a Google Sheet you picked '
     + 'without asking. The old values stay only in the version history. '
-    + 'Besidka changes only Docs and Sheets that you own and have not '
+    + 'Always allow covers only Docs and Sheets that you own and have not '
     + 'shared.',
 }
 

@@ -22,7 +22,7 @@ type DbClient = ReturnType<typeof useDb>
 
 const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files'
 const TARGET_FIELDS = 'id,name,mimeType,ownedByMe,shared,driveId,trashed,'
-  + 'capabilities/canEdit'
+  + 'capabilities(canEdit,canComment)'
 const GATE_REFUSED_STATUS = 404
 
 /**
@@ -288,19 +288,23 @@ export function classifyEditFailure(
   return { code: 'failed', ...detail }
 }
 
-/**
- * The live Drive check before every write: a Google file of `mimeType` the
- * user owns, not
- * shared with anyone, outside any shared drive, not trashed and editable.
- * Every unstated value counts as not allowed: only an explicit
- * `shared: false` and `ownedByMe: true` pass.
- */
-export async function checkEditTarget(
+interface EditTargetMetadata {
+  body: Record<string, unknown>
+  canEdit: boolean
+  canComment: boolean
+}
+
+type EditTargetRefusal = GoogleAnswerFailure | GoogleEditAccessCode
+
+async function readEditTargetMetadata(
   input: GoogleEditCallInput,
   target: GoogleEditTarget,
   accessToken: string,
   mimeType: string,
-): Promise<GoogleAnswerFailure | GoogleEditAccessCode | null> {
+): Promise<
+  | { ok: true, metadata: EditTargetMetadata }
+  | { ok: false, refusal: EditTargetRefusal }
+> {
   const url = `${DRIVE_FILES_URL}/${target.driveFileId}`
     + `?supportsAllDrives=true&fields=${encodeURIComponent(TARGET_FIELDS)}`
   const response = await googleFetchJson(
@@ -310,20 +314,64 @@ export async function checkEditTarget(
   )
 
   if (!response.ok || !response.body) {
-    return classifyEditFailure(response.status, response.body, input.token)
+    return {
+      ok: false,
+      refusal: classifyEditFailure(
+        response.status,
+        response.body,
+        input.token,
+      ),
+    }
   }
 
   const body = response.body
-  const capabilities = body.capabilities as { canEdit?: unknown } | undefined
+  const capabilities = body.capabilities as
+    | { canEdit?: unknown, canComment?: unknown }
+    | undefined
 
   if (body.mimeType !== mimeType) {
-    return 'wrong_type'
+    return { ok: false, refusal: 'wrong_type' }
   }
 
   if (body.trashed === true) {
-    return 'not_found'
+    return { ok: false, refusal: 'not_found' }
   }
 
+  return {
+    ok: true,
+    metadata: {
+      body,
+      canEdit: capabilities?.canEdit === true,
+      canComment: capabilities?.canComment === true,
+    },
+  }
+}
+
+/**
+ * The live Drive check before every write that changes a file directly or
+ * that may run without asking: a Google file of `mimeType` the user owns, not
+ * shared with anyone, outside any shared drive, not trashed and editable.
+ * Every unstated value counts as not allowed: only an explicit
+ * `shared: false` and `ownedByMe: true` pass.
+ */
+export async function checkEditTarget(
+  input: GoogleEditCallInput,
+  target: GoogleEditTarget,
+  accessToken: string,
+  mimeType: string,
+): Promise<EditTargetRefusal | null> {
+  const read = await readEditTargetMetadata(
+    input,
+    target,
+    accessToken,
+    mimeType,
+  )
+
+  if (!read.ok) {
+    return read.refusal
+  }
+
+  const { body, canEdit } = read.metadata
   const isOwnUnshared = body.ownedByMe === true
     && body.shared === false
     && (body.driveId === undefined || body.driveId === null)
@@ -332,7 +380,40 @@ export async function checkEditTarget(
     return 'not_own_unshared'
   }
 
-  return capabilities?.canEdit === true ? null : 'no_edit_access'
+  return canEdit ? null : 'no_edit_access'
+}
+
+/**
+ * The live Drive check before suggestions in a Doc that may be shared, owned
+ * by someone else or on a shared drive: a file of `mimeType`, not trashed,
+ * that the user may edit or comment on. `canEdit` tells the caller whether
+ * Google gives a revision id, which it does only to an editor.
+ */
+export async function checkSuggestTarget(
+  input: GoogleEditCallInput,
+  target: GoogleEditTarget,
+  accessToken: string,
+  mimeType: string,
+): Promise<
+  | { ok: true, canEdit: boolean }
+  | { ok: false, refusal: EditTargetRefusal | 'no_suggest_access' }
+> {
+  const read = await readEditTargetMetadata(
+    input,
+    target,
+    accessToken,
+    mimeType,
+  )
+
+  if (!read.ok) {
+    return read
+  }
+
+  const { canEdit, canComment } = read.metadata
+
+  return canEdit || canComment
+    ? { ok: true, canEdit }
+    : { ok: false, refusal: 'no_suggest_access' }
 }
 
 /**

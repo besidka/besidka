@@ -1,8 +1,7 @@
 import {
   RESEARCH_ADVANCE_STEP,
-  RESEARCH_MAX_ROUNDS,
   RESEARCH_PROTOCOL_VERSION,
-  RESEARCH_STEP_ROUTE,
+  getWorkflowTaskRoute,
   isAllowedResearchOrigin,
   parseResearchAdvanceResponse,
   type ResearchAdvanceResponse,
@@ -32,12 +31,17 @@ export interface ResearchStepRunner {
     config: ResearchStepConfig,
     callback: () => Promise<Result>,
   ) => Promise<Result>
+  sleep: (name: string, durationMs: number) => Promise<void>
 }
 
 export interface RunResearchInput {
   env: ResearchOrchestratorEnv
   params: Readonly<ResearchWorkflowParams>
   step: ResearchStepRunner
+}
+
+type AppCallInput = Pick<RunResearchInput, 'env' | 'params'> & {
+  route: string
 }
 
 export type ResearchStepOutcome = 'answered' | 'failed'
@@ -58,18 +62,18 @@ const ADVANCE_CONFIG: ResearchStepConfig = {
 }
 
 async function callApp(
-  input: Pick<RunResearchInput, 'env' | 'params'>,
+  input: AppCallInput,
   step: string,
   timeoutMs: number,
 ): Promise<Response> {
-  const { env, params } = input
+  const { env, params, route } = input
   const body: ResearchStepRequest = {
     version: RESEARCH_PROTOCOL_VERSION,
     jobId: params.jobId,
     token: params.token,
     step,
   }
-  const request = new Request(new URL(RESEARCH_STEP_ROUTE, params.origin), {
+  const request = new Request(new URL(route, params.origin), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -87,7 +91,7 @@ async function callApp(
  * is not such an answer.
  */
 async function advance(
-  input: Pick<RunResearchInput, 'env' | 'params'>,
+  input: AppCallInput,
 ): Promise<ResearchAdvanceResponse> {
   const response = await callApp(
     input,
@@ -126,7 +130,7 @@ async function advance(
  * `advance` decides how to go on without a step that was lost.
  */
 async function runStep(
-  input: RunResearchInput,
+  input: RunResearchInput & AppCallInput,
   plan: ResearchStepPlan,
 ): Promise<ResearchStepOutcome> {
   const timeoutMs = plan.timeoutSeconds * 1000
@@ -152,10 +156,10 @@ async function runStep(
 }
 
 /**
- * Drives one research job. It holds no research logic: the app names the
- * steps of every round, does the work and keeps the state. The step names
- * come from saved step results, so a replay after a restart repeats the same
- * path.
+ * Drives one research job, or the background part of one chat reply. It holds
+ * no logic of either: the app names the steps of every round, does the work
+ * and keeps the state. The step names come from saved step results, so a
+ * replay after a restart repeats the same path.
  */
 export async function runResearch(
   input: RunResearchInput,
@@ -166,12 +170,20 @@ export async function runResearch(
     throw new Error('The callback origin is not allowed')
   }
 
-  for (let round = 1; round <= RESEARCH_MAX_ROUNDS; round += 1) {
+  const target = getWorkflowTaskRoute(params.task)
+
+  if (!target) {
+    throw new Error('The task is not known')
+  }
+
+  const callInput = { ...input, route: target.route }
+
+  for (let round = 1; round <= target.maxRounds; round += 1) {
     const plan = await step.do<ResearchAdvanceResponse>(
       `${RESEARCH_ADVANCE_STEP}-${round}`,
       ADVANCE_CONFIG,
       () => {
-        return advance(input)
+        return advance(callInput)
       },
     )
 
@@ -179,10 +191,16 @@ export async function runResearch(
       return { rounds: round }
     }
 
+    if (plan.state === 'wait') {
+      await step.sleep(`wait-${round}`, plan.seconds * 1000)
+
+      continue
+    }
+
     await Promise.all(plan.steps.map((stepPlan) => {
-      return runStep(input, stepPlan)
+      return runStep(callInput, stepPlan)
     }))
   }
 
-  throw new Error(`The run did not finish in ${RESEARCH_MAX_ROUNDS} rounds`)
+  throw new Error(`The run did not finish in ${target.maxRounds} rounds`)
 }
