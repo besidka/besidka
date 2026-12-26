@@ -51,7 +51,7 @@ carousel:
     alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image generation tile above the message box.
     caption: Image generation in the chat
   - src: /carousel/documents.webp
-    alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report as a table of daily totals.
+    alt: A chat answer with a Weekly Sales Report document card for a Word file, with Preview, Download and Save to Google Drive buttons, next to the side panel previewing the report with its summary and the table of daily totals.
     caption: PDF, Word, Excel and PowerPoint from a chat
   - src: /carousel/artifacts.webp
     alt: A chat where the model built a Solar System Quiz as an HTML artifact, shown as a card in the chat and open in the side panel with Preview and Code tabs, a version switcher and the first question answered.
@@ -78,7 +78,7 @@ carousel:
     alt: A chat message with two Google Drive files attached, Project plan and Q4 budget, followed by the steps Listed Google Drive files and Read a file from Google Drive and a short summary of the plan.
     caption: Pick files from Google Drive, copied into the chat only when you choose them
   - src: /carousel/connectors.webp
-    alt: The Connectors page with a Trip Notes server connected and the tool settings panel open, listing List notes as read-only and Always allow, and Save note as a write tool that needs approval.
+    alt: The Connectors page with a Trip Notes server connected and the tool settings panel open, listing List notes as a read-only tool set to Always allow, and one write tool that needs approval.
     caption: Your own MCP servers, with approval for every change
   - src: /carousel/skills.webp
     alt: A chat message that starts with a simple-english skill chip, followed by an Applied skill step and the answer rewritten in plain English.
