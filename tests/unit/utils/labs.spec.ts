@@ -97,6 +97,22 @@ describe('labs utils', () => {
       .toEqual(['provider', 'search'])
   })
 
+  it('asks for the one provider key that skill scripts can use', () => {
+    const feature = createFeature({
+      key: 'skills.scripts',
+      requires: { keyKinds: ['provider'] },
+    })
+
+    expect(findMissingKeyKinds(feature, (providerId) => {
+      return providerId === 'anthropic' ? 'missing' : 'saved'
+    })).toEqual(['provider'])
+    expect(findMissingKeyKinds(feature, (providerId) => {
+      return providerId === 'anthropic' ? 'saved' : 'missing'
+    })).toEqual([])
+    expect(describeMissingKeyKind('provider', 'skills.scripts'))
+      .toBe('Needs your own Anthropic API key')
+  })
+
   describe('findOffAncestors', () => {
     const chain = [
       createFeature({ key: 'a', title: 'A' }),

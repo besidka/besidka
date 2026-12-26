@@ -15,8 +15,8 @@ Labs is a page of switches for features on your account. It is not a paid plan, 
 
 **Good to know**
 
-- Among the switches that start off are **Code execution**, **Code execution with files**, **Deep research on any model**, **Google Drive**, **Your own Google client**, **Gmail**, **Google Calendar** and **Voice chat**.
-- The **Code execution**, **Deep research** and **Voice chat** switches show "Uses your API keys". Your providers bill that use.
+- Among the switches that start off are **Code execution**, **Code execution with files**, **Deep research on any model**, **Skill scripts**, **Google Drive**, **Your own Google client**, **Gmail**, **Google Calendar** and **Voice chat**.
+- The **Code execution**, **Deep research**, **Skill scripts** and **Voice chat** switches show "Uses your API keys". Your providers bill that use.
 - **Artifacts**, **Documents**, **Connectors** and **Skills** are on for everyone. You can still switch them off.
 - If you saved a Google client, turning off **Your own Google client** or **Google Drive** asks you to confirm and deletes it.
 - **Include my account in gradual rollouts and experiments** lets you opt out at any time.

@@ -2915,6 +2915,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/besidka-tools/chat-settings.spec.ts',
     'tests/unit/utils/features/skills-registry.spec.ts',
     'tests/unit/utils/code-execution/send.spec.ts',
+    'tests/integration/api/profile-keys-anthropic.spec.ts',
     'tests/integration/api/chats-code-execution.spec.ts',
   ]
 
@@ -5506,7 +5507,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/skills\/scripts\.ts|server\/utils\/skills\/(provider-upload|send-container-options|scripts-toggle|cleanup)\.ts|server\/api\/v1\/skills\/\[id\]\/scripts\/.*\.ts|server\/api\/v1\/profiles\/keys\/anthropic\/skill-copies\/.*\.ts|server\/utils\/tool-approval\/(policy|continuation)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|shared\/utils\/features\/registry\.ts)$/,
+        /^(shared\/utils\/skills\/scripts\.ts|server\/utils\/skills\/(provider-upload|send-container-options|scripts-toggle|cleanup)\.ts|server\/api\/v1\/skills\/\[id\]\/scripts\/.*\.ts|server\/api\/v1\/profiles\/keys\/anthropic\/(skill-copies\/.*|index\.post)\.ts|tests\/integration\/api\/profile-keys-anthropic\.spec\.ts|server\/utils\/tool-approval\/(policy|continuation)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|shared\/utils\/features\/registry\.ts)$/,
       tests: skillsScriptsTests,
     },
     {

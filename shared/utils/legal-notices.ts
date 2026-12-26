@@ -373,6 +373,30 @@ export const LEGAL_NOTICES = [
       + 'you. See the Privacy Policy.',
     ],
   },
+  {
+    id: '2026-12-google-edits-skill-scripts',
+    documents: ['privacy-policy'],
+    publishedAt: '2026-12-26T00:00:00Z',
+    sendFrom: '2026-12-26T00:00:00Z',
+    effectiveAt: '2027-01-31',
+    alreadyAvailable: true,
+    summary: [
+      'Editing Google files. The assistant can now change a Google Doc or a '
+      + 'Google Sheet that you picked and own and that is not shared with '
+      + 'anyone. Changes to a Doc arrive as suggestions, or replace the whole '
+      + 'content if you approve that separately. Cells of a Sheet change '
+      + 'directly. The old content stays in the version history.',
+      'Each change asks you first. Only if you use your own Google client can '
+      + 'you set these tools to Always allow. The text and the cells of a '
+      + 'change stay in the chat.',
+      'Skill scripts. A Claude model can now run the scripts of a skill in '
+      + 'Anthropic\'s code sandbox, on your own Anthropic key. This is off '
+      + 'until you turn it on in Labs. Besidka then copies the files of the '
+      + 'skills you allow to your own Anthropic account.',
+      'In a chat that holds Google data, the assistant can change one of your '
+      + 'skills after you approve the exact new text. See the Privacy Policy.',
+    ],
+  },
 ] as const satisfies readonly LegalNotice[]
 
 export function parseNoticeInstant(value: string): number {
