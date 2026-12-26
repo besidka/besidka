@@ -4,6 +4,7 @@ import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import type { KnowledgeModelContext } from '~/types/knowledge-ui.d'
 import {
   buildKnowledgeMeterCopy,
+  canAlwaysIncludeKnowledgeItem,
   computeKnowledgeMeter,
   describeKnowledgeAccountWarning,
   describeKnowledgeExtractError,
@@ -125,6 +126,8 @@ describe('project-knowledge-ui', () => {
       [{ mediaType: 'application/pdf', fileId: 'file-1' }, 'PDF'],
       [{ extractor: 'client-mammoth', title: 'plan' }, 'DOCX'],
       [{ title: 'budget.xlsx', extractor: 'client-xlsx' }, 'Sheet'],
+      [{ title: 'deck.pptx', extractor: 'client-pptx' }, 'Slides'],
+      [{ title: 'deck.pptx', extractor: null }, 'Slides'],
       [{ mediaType: 'image/png', fileId: 'file-2', title: 'shot' }, 'Image'],
       [{ title: 'a.ts' }, 'Text'],
     ] as const)('labels %j as %s', (overrides, label) => {
@@ -305,15 +308,15 @@ describe('project-knowledge-ui', () => {
     })
 
     it('prices a message with and without caching', () => {
-      const items = [createItem({ latinChars: 3_500_000 })]
-      const cached = meterFor(items, createModel())
+      const items = [createItem({ latinChars: 350_000 })]
+      const cached = meterFor(items, createModel(), 'full')
       const uncachedGateway = meterFor(items, createModel({
         isCachingAvailable: false,
-      }))
+      }), 'full')
       const unpriced = meterFor(items, createModel({ inputPrice: null }))
 
-      expect(cached.perMessageCost).toBeCloseTo(3)
-      expect(cached.perMessageCachedCost).toBeCloseTo(0.3)
+      expect(cached.perMessageCost).toBeCloseTo(0.3)
+      expect(cached.perMessageCachedCost).toBeCloseTo(0.03)
       expect(uncachedGateway.perMessageCachedCost).toBeNull()
       expect(unpriced.perMessageCost).toBeNull()
       expect(unpriced.perMessageCachedCost).toBeNull()
@@ -327,6 +330,85 @@ describe('project-knowledge-ui', () => {
 
       expect(state.decision.notice).toBe('full-does-not-fit')
       expect(state.decision.mode).toBe('search')
+    })
+  })
+
+  describe('always included items', () => {
+    const pinned = createItem({ id: 'rules', pinned: true, latinChars: 35_000 })
+    const other = createItem({ id: 'other', latinChars: 350_000 })
+
+    it('sends only the included items in search mode', () => {
+      const state = meterFor([pinned, other], createModel(), 'search')
+
+      expect(state.decision.mode).toBe('search')
+      expect(state.included.textIds).toEqual(['rules'])
+      expect(state.included.tokens).toBe(10_000)
+      expect(state.sentTokens).toBe(10_000)
+      expect(state.perMessageCost).toBeCloseTo(0.03)
+    })
+
+    it('sends everything in full mode whatever is included', () => {
+      const state = meterFor([pinned, other], createModel(), 'full')
+
+      expect(state.sentTokens).toBe(state.tokens)
+    })
+
+    it('reports an item that does not fit half of the window', () => {
+      const state = meterFor([
+        createItem({ id: 'huge', pinned: true, latinChars: 350_000 }),
+        pinned,
+      ], createModel({ contextWindow: 128_000 }))
+
+      expect(state.included.omittedIds).toEqual(['huge'])
+      expect(state.included.textIds).toEqual(['rules'])
+    })
+
+    it('counts at most ten images', () => {
+      const images = Array.from({ length: 12 }, (_value, index) => {
+        return createItem({
+          id: `image-${index}`,
+          fileId: `file-${index}`,
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          pinned: true,
+          latinChars: 0,
+          textBytes: 0,
+        })
+      })
+      const state = meterFor(
+        [...images, other],
+        createModel({ acceptsImages: true }),
+        'search',
+      )
+
+      expect(state.included.mediaIds).toHaveLength(10)
+      expect(state.included.omittedIds).toEqual([])
+    })
+
+    it.each([
+      [{ extractStatus: 'ready' }, true],
+      [{ extractStatus: 'no-text' }, false],
+      [{ extractStatus: 'failed' }, false],
+      [{ extractStatus: 'flagged' }, false],
+      [{
+        extractStatus: 'no-text',
+        mediaType: 'image/png',
+        fileId: 'file-1',
+      }, true],
+      [{
+        extractStatus: 'no-text',
+        mediaType: 'application/pdf',
+        fileId: 'file-1',
+        sendAsNativePdf: true,
+      }, true],
+      [{
+        extractStatus: 'no-text',
+        mediaType: 'application/pdf',
+        fileId: 'file-1',
+      }, false],
+    ] as const)('can include %j: %s', (overrides, expected) => {
+      expect(canAlwaysIncludeKnowledgeItem(createItem(overrides)))
+        .toBe(expected)
     })
   })
 
@@ -386,6 +468,118 @@ describe('project-knowledge-ui', () => {
 
       expect(copy.summary).toContain('Always search is on')
       expect(copy.costLine).toBeNull()
+    })
+
+    it('names the included items and their cost in search mode', () => {
+      const copy = copyFor([
+        createItem({ id: 'rules', pinned: true, latinChars: 35_000 }),
+        createItem({ id: 'other', latinChars: 350_000 }),
+      ], createModel(), 'search')
+
+      expect(copy.summary).toBe(
+        '1 item (~10k tokens) sent with every message, Test Model searches '
+        + 'the rest when needed',
+      )
+      expect(copy.costLine).toBe('≈ $0.030 per message, < $0.01 when cached')
+      expect(copy.warning).toBeNull()
+    })
+
+    it('warns about an included item that does not fit', () => {
+      const copy = copyFor([
+        createItem({ id: 'huge', pinned: true, latinChars: 350_000 }),
+      ], createModel({ contextWindow: 128_000 }))
+
+      expect(copy.warning).toBe(
+        'README.md does not fit Test Model, so the model searches it instead.',
+      )
+      expect(copy.costLine).toBeNull()
+    })
+
+    function createImage(id: string, overrides: Partial<KnowledgeItem> = {}) {
+      return createItem({
+        id,
+        title: `${id}.png`,
+        fileId: id,
+        mediaType: 'image/png',
+        extractStatus: 'no-text',
+        latinChars: 0,
+        ...overrides,
+      })
+    }
+
+    it('names an included image and scan that the model does not get', () => {
+      const scan = createItem({
+        id: 'scan',
+        title: 'scan.pdf',
+        fileId: 'scan',
+        mediaType: 'application/pdf',
+        extractStatus: 'no-text',
+        latinChars: 0,
+        pageCount: 3,
+        sendAsNativePdf: true,
+        pinned: true,
+      })
+      const copy = copyFor([
+        createItem(),
+        scan,
+        createImage('sign', { pinned: true }),
+        createImage('free'),
+      ], createModel({ acceptsImages: false, acceptsPdf: false }), 'search')
+
+      expect(copy.warning).toBe(
+        'scan.pdf, sign.png are not sent: Test Model can\'t get these files '
+        + 'here.',
+      )
+    })
+
+    it('does not warn when the model gets the image', () => {
+      const copy = copyFor(
+        [createImage('sign', { pinned: true })],
+        createModel({ acceptsImages: true }),
+        'search',
+      )
+
+      expect(copy.warning).toBeNull()
+    })
+
+    it('names the images above the limit of one message', () => {
+      const images = Array.from(
+        { length: KNOWLEDGE_LIMITS.maxFullInjectImages + 5 },
+        (_unused, index) => createImage(`p${index}`, { pinned: true }),
+      )
+      const copy = copyFor(
+        images,
+        createModel({ acceptsImages: true }),
+        'search',
+      )
+
+      expect(copy.warning).toBe(
+        'p10.png, p11.png, p12.png and 2 more are not sent: at most 10 images '
+        + 'go along with one message.',
+      )
+    })
+
+    it('says in full mode which files stay out', () => {
+      const copy = copyFor(
+        [createItem(), createImage('sign')],
+        createModel({ acceptsImages: false }),
+        'full',
+      )
+
+      expect(copy.summary).toBe(
+        'Always include is on: all other files are sent with every message',
+      )
+      expect(copy.warning).toBe(
+        'sign.png is not sent: Test Model can\'t get this file here.',
+      )
+    })
+
+    it('warns when the included items are above the budget', () => {
+      const copy = copyFor([
+        createItem({ id: 'big', pinned: true, latinChars: 70_000 }),
+      ], createModel({ contextWindow: 128_000 }), 'search')
+
+      expect(copy.warning).toContain('above the recommended budget')
     })
 
     it('warns when a forced include is above the budget', () => {

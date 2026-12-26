@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a7c2a3c6ef71327e10337c98733dd8aa9bfa34c79e6814b7278c42112a5f4010',
+    hash: 'b9ed9fe6205f2f6c99b1b4d55fd8caf413a09bad18166475d3d932f91dab784f',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'DELETE ONE VERSION OF AN ARTIFACT (BES-581, 2026-12-26): the '
@@ -21,6 +21,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'stay. Said in the retention list and table, Connected AI apps and '
       + 'the Besidka tools list. Judged MINOR (a finer deletion, no new '
       + 'data, recipient, purpose, basis or longer retention): no notice, no '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
+      + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+      + 'is used says that a file or note the user chooses to always include '
+      + 'goes in full with every message in that project. Judged MINOR (the '
+      + 'user picks it, same data, recipients, purpose and basis; full '
+      + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
       + 'consent version bump. Covered by the standing approval of the owner '
       + 'of 2026-12-24. '
       + 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '

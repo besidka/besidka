@@ -9,6 +9,7 @@ import {
 import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import {
   estimateHistoryTokens,
+  estimateKnowledgeReserveTokens,
   holdsUntrustedKnowledge,
   resolveProjectKnowledgeContext,
   withMemoryApprovalNotice,
@@ -634,6 +635,20 @@ describe('resolveProjectKnowledgeContext', () => {
       expect(holdsUntrustedKnowledge(context)).toBe(false)
     })
 
+    it('is true for an always included item in search mode', async () => {
+      const { data } = makeData({
+        items: [
+          makeItem({ id: 'a', latinChars: 350, pinned: true }),
+          makeTextItem('b', 100),
+        ],
+        pack: makePack([{ itemId: 'a', chunks: ['alpha'] }]),
+        mode: 'search',
+      })
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(holdsUntrustedKnowledge(context)).toBe(true)
+    })
+
     it('is false for a send with no knowledge', async () => {
       const { data } = makeData({ items: [] })
       const context = await resolveProjectKnowledgeContext(makeInput(data))
@@ -1257,6 +1272,275 @@ describe('resolveProjectKnowledgeContext', () => {
       expect(context.decision.mode).toBe('search')
       expect(context.mediaParts).toEqual([])
       expect(context.notice).toBeNull()
+    })
+  })
+
+  describe('always included items', () => {
+    function pinnedItem(
+      id: string,
+      tokens: number,
+      overrides: Partial<KnowledgeSendItem> = {},
+    ) {
+      return makeItem({
+        id,
+        pinned: true,
+        latinChars: tokensToLatinChars(tokens),
+        ...overrides,
+      })
+    }
+
+    function pinnedPdf(pageCount: number) {
+      return pinnedItem('pdf', 1000, {
+        mediaType: 'application/pdf',
+        sizeBytes: MEGABYTE,
+        pageCount,
+        sendAsNativePdf: true,
+        storageKey: 'users/1/pdf.pdf',
+      })
+    }
+
+    it('adds their text next to the file index in search mode', async () => {
+      const { data } = makeData({
+        items: [makeTextItem('other', 100), pinnedItem('rules', 200)],
+        pack: makePack([
+          { itemId: 'other', chunks: ['other text'] },
+          { itemId: 'rules', chunks: ['always ', 'be kind'] },
+        ]),
+        mode: 'search',
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.decision.mode).toBe('search')
+      expect(context.registerTools).toBe(true)
+      expect(context.includedItemIds).toEqual(['rules'])
+      expect(context.knowledgeTokens).toBe(200)
+      expect(context.systemBlock).toContain('always be kind')
+      expect(context.systemBlock).not.toContain('other text')
+      expect(context.systemBlock).toMatch(
+        /\[rules\][^\n]*already included in full/,
+      )
+      expect(context.systemBlock).toMatch(/\[other\] docs\/other\.md \(md, /)
+      expect(context.systemBlock!.indexOf('</project_files>'))
+        .toBeLessThan(context.systemBlock!.indexOf('<project_knowledge>'))
+      expect(context.notice).toBeNull()
+    })
+
+    it('adds them when everything together is over the budget', async () => {
+      const { data } = makeData({
+        items: [makeTextItem('big', 200_000), pinnedItem('rules', 200)],
+        pack: makePack([{ itemId: 'rules', chunks: ['be kind'] }]),
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.decision.reason).toBe('over-budget')
+      expect(context.includedItemIds).toEqual(['rules'])
+    })
+
+    it('works for a model without tools', async () => {
+      const { data } = makeData({
+        items: [makeTextItem('other', 100), pinnedItem('rules', 200)],
+        pack: makePack([{ itemId: 'rules', chunks: ['be kind'] }]),
+        mode: 'search',
+      })
+
+      const context = await resolveProjectKnowledgeContext(
+        makeInput(data, { toolsAllowed: false }),
+      )
+
+      expect(context.preRetrieval).toBe(true)
+      expect(context.systemBlock).toContain('be kind')
+    })
+
+    it('leaves out an item that does not fit and says so', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('huge', 90_000), pinnedItem('rules', 200)],
+        pack: makePack([
+          { itemId: 'huge', chunks: ['huge text'] },
+          { itemId: 'rules', chunks: ['be kind'] },
+        ]),
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data, {
+        model: { ...BASE_MODEL, contextWindow: 128_000 },
+      }))
+
+      expect(context.includedItemIds).toEqual(['rules'])
+      expect(context.systemBlock).not.toContain('huge text')
+      expect(context.notice).toBe('included-does-not-fit')
+    })
+
+    it('counts the measured history of the chat', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('rules', 20_000)],
+        pack: makePack([{ itemId: 'rules', chunks: ['be kind'] }]),
+        mode: 'search',
+      })
+      const model = { ...BASE_MODEL, contextWindow: 128_000 }
+
+      const short = await resolveProjectKnowledgeContext(
+        makeInput(data, { model, measuredHistoryTokens: 1000 }),
+      )
+      const long = await resolveProjectKnowledgeContext(
+        makeInput(data, { model, measuredHistoryTokens: 90_000 }),
+      )
+
+      expect(short.includedItemIds).toEqual(['rules'])
+      expect(long.includedItemIds).toEqual([])
+      expect(long.notice).toBe('included-does-not-fit')
+    })
+
+    it('attaches an included image and PDF, and nothing else', async () => {
+      const image = pinnedItem('img', 0, {
+        mediaType: 'image/png',
+        extractStatus: 'no-text',
+        storageKey: 'users/1/img.png',
+      })
+      const { data, loadPack } = makeData({
+        items: [image, pinnedPdf(2), { ...image, id: 'free', pinned: false }],
+        pack: makePack([]),
+        mode: 'search',
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.mediaParts.map(part => part.url))
+        .toEqual(['/files/users/1/img.png', '/files/users/1/pdf.pdf'])
+      expect(context.knowledgeTokens).toBe(
+        KNOWLEDGE_LIMITS.imageTokens + 2 * KNOWLEDGE_LIMITS.nativePdfPageTokens,
+      )
+      expect(loadPack).not.toHaveBeenCalled()
+    })
+
+    it('sends the text of a PDF whose pages do not fit', async () => {
+      const { data } = makeData({
+        items: [pinnedPdf(200)],
+        pack: makePack([{ itemId: 'pdf', chunks: ['pdf text'] }]),
+        mode: 'search',
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data, {
+        model: { ...BASE_MODEL, contextWindow: 200_000 },
+      }))
+
+      expect(context.mediaParts).toEqual([])
+      expect(context.systemBlock).toContain('pdf text')
+    })
+
+    it('says when the stored text cannot be read', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('rules', 200)],
+        pack: null,
+        mode: 'search',
+      })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.includedItemIds).toEqual([])
+      expect(context.systemBlock).toContain('[rules]')
+      expect(context.systemBlock).not.toContain('already included')
+      expect(context.notice).toBe('unavailable')
+    })
+
+    it('says that an included image and scan do not reach the model',
+      async () => {
+        const image = pinnedItem('img', 0, {
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          storageKey: 'users/1/img.png',
+        })
+        const scan = { ...pinnedPdf(2), extractStatus: 'no-text' as const }
+        const model = { ...BASE_MODEL, inputModalities: ['text'] }
+
+        for (const item of [image, scan]) {
+          const { data } = makeData({
+            items: [item],
+            pack: makePack([]),
+            mode: 'search',
+          })
+          const context = await resolveProjectKnowledgeContext(
+            makeInput(data, { model }),
+          )
+
+          expect(context.mediaParts).toEqual([])
+          expect(context.notice).toBe('media-omitted')
+        }
+      })
+
+    it('says nothing about a free image in a searched project', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('img', 0, {
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          storageKey: 'users/1/img.png',
+          pinned: false,
+        })],
+        pack: makePack([]),
+        mode: 'search',
+      })
+      const context = await resolveProjectKnowledgeContext(makeInput(data, {
+        model: { ...BASE_MODEL, inputModalities: ['text'] },
+      }))
+
+      expect(context.notice).toBeNull()
+    })
+
+    it('says nothing when the text goes along instead of the pages',
+      async () => {
+        const { data } = makeData({
+          items: [pinnedPdf(2)],
+          pack: makePack([{ itemId: 'pdf', chunks: ['pdf text'] }]),
+          mode: 'search',
+        })
+        const context = await resolveProjectKnowledgeContext(makeInput(data, {
+          model: { ...BASE_MODEL, inputModalities: ['text'] },
+        }))
+
+        expect(context.systemBlock).toContain('pdf text')
+        expect(context.notice).toBeNull()
+      })
+
+    it('says so when the pack misses one of the included items', async () => {
+      const { data } = makeData({
+        items: [pinnedItem('rules', 200), pinnedItem('new', 200)],
+        pack: makePack([{ itemId: 'rules', chunks: ['be kind'] }]),
+        mode: 'search',
+      })
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.includedItemIds).toEqual(['rules'])
+      expect(context.notice).toBe('unavailable')
+    })
+
+    it('attaches included images before the others in full mode', async () => {
+      const items = Array.from({ length: 12 }, (_unused, index) => {
+        return makeItem({
+          id: `img-${index}`,
+          mediaType: 'image/png',
+          extractStatus: 'no-text',
+          pinned: index === 11,
+          storageKey: `users/1/img-${index}.png`,
+        })
+      })
+      const { data } = makeData({ items, pack: makePack([]) })
+
+      const context = await resolveProjectKnowledgeContext(makeInput(data))
+
+      expect(context.decision.mode).toBe('full')
+      expect(context.mediaParts).toHaveLength(10)
+      expect(context.mediaParts[0]?.url).toBe('/files/users/1/img-11.png')
+    })
+
+    it('reserves room for them when a long chat is cut', () => {
+      const model = { ...BASE_MODEL, contextWindow: 200_000 }
+
+      expect(estimateKnowledgeReserveTokens([makeTextItem('a', 100)], model))
+        .toBe(14_000)
+      expect(estimateKnowledgeReserveTokens([pinnedItem('a', 20_000)], model))
+        .toBe(23_000 + KNOWLEDGE_LIMITS.indexTokenBudget)
+      expect(estimateKnowledgeReserveTokens([pinnedItem('a', 1000)], model))
+        .toBe(14_000)
     })
   })
 

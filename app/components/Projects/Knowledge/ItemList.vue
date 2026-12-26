@@ -111,7 +111,7 @@
           <button
             v-if="syncableFolderIds.includes(group.folderId)"
             type="button"
-            class="btn btn-ghost btn-ghost-legacy btn-sm shrink-0"
+            class="btn btn-ghost btn-ghost-legacy btn-sm shrink-0 hitslop"
             :disabled="syncingFolderId !== null"
             :aria-label="`Sync ${group.name} now`"
             data-testid="knowledge-group-sync"
@@ -143,8 +143,11 @@
             :item="item"
             :tokens="tokensFor(item)"
             :is-removing="removingId === item.id"
+            :is-pinning="pinningId === item.id"
+            :unsent-reason="unsentReasons[item.id]"
             @edit="emit('edit', $event)"
             @remove="emit('remove', $event)"
+            @toggle-include="emit('toggle-include', $event)"
           />
         </ul>
       </li>
@@ -161,8 +164,11 @@
         :item="item"
         :tokens="tokensFor(item)"
         :is-removing="removingId === item.id"
+        :is-pinning="pinningId === item.id"
+        :unsent-reason="unsentReasons[item.id]"
         @edit="emit('edit', $event)"
         @remove="emit('remove', $event)"
+        @toggle-include="emit('toggle-include', $event)"
       />
     </ul>
   </div>
@@ -185,18 +191,23 @@ const props = withDefaults(defineProps<{
   syncableFolderIds?: string[]
   syncingFolderId?: string | null
   removingId?: string | null
+  pinningId?: string | null
+  unsentReasons?: Record<string, string>
 }>(), {
   folderNames: () => ({}),
   preparingRows: () => [],
   syncableFolderIds: () => [],
   syncingFolderId: null,
   removingId: null,
+  pinningId: null,
+  unsentReasons: () => ({}),
 })
 
 const emit = defineEmits<{
-  edit: [item: KnowledgeItem]
-  remove: [item: KnowledgeItem]
-  sync: [folderId: string]
+  'edit': [item: KnowledgeItem]
+  'remove': [item: KnowledgeItem]
+  'toggle-include': [item: KnowledgeItem]
+  'sync': [folderId: string]
 }>()
 
 const KNOWLEDGE_FILTER_MIN_ITEMS = 6

@@ -262,6 +262,7 @@ import {
 } from '~~/server/utils/knowledge/pack'
 import {
   estimateHistoryTokens,
+  estimateKnowledgeReserveTokens,
   holdsUntrustedKnowledge,
   resolveProjectKnowledgeContext,
   withMemoryApprovalNotice,
@@ -705,6 +706,7 @@ import {
 } from '#shared/utils/run-code-request'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
+import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import {
   SKIPPED_FILES_SUMMARY_INSTRUCTIONS,
   mergeContinuationResults,
@@ -2875,6 +2877,11 @@ export default defineEventHandler(async (event) => {
     artifactToolsRegistered,
     documentToolsRegistered,
   ].filter(Boolean).length
+  const knowledgeData = await loadSendKnowledgeData(
+    userId,
+    chat.projectId,
+    aiLogger,
+  )
   const {
     messages: historyForModel,
     omittedMessages: omittedHistoryMessages,
@@ -2884,7 +2891,11 @@ export default defineEventHandler(async (event) => {
     chatInstructions,
     artifactContextBlock,
     toolGroupCount,
-    hasProject: chat.projectId !== null,
+    knowledgeReserveTokens: resolveKnowledgeReserveTokens(
+      chat.projectId,
+      knowledgeData,
+      knowledgeSendModel,
+    ),
     resumedParts: resume?.assistant.parts ?? null,
     fileSizesByStorageKey,
     logger: aiLogger,
@@ -2899,7 +2910,7 @@ export default defineEventHandler(async (event) => {
   ]
   const knowledge = await resolveSendKnowledge({
     userId,
-    projectId: chat.projectId,
+    knowledgeData,
     model: knowledgeSendModel,
     toolsAllowed: toolCallingAllowed,
     newMessageParts: newMessage.parts as UIMessage['parts'],
@@ -4145,14 +4156,18 @@ export default defineEventHandler(async (event) => {
           writer.write(omittedContextFilesPart)
         }
 
-        if (!isResume && knowledgeContext?.notice) {
-          writer.write({
-            type: 'data-knowledge-notice',
+        const knowledgeNoticePart = !isResume && knowledgeContext?.notice
+          ? {
+            type: KNOWLEDGE_NOTICE_PART_TYPE,
             data: {
               modelName: model?.name ?? modelId,
               notice: knowledgeContext.notice,
             } satisfies KnowledgeNoticeData,
-          })
+          } as const
+          : undefined
+
+        if (knowledgeNoticePart) {
+          writer.write(knowledgeNoticePart)
         }
 
         if (pastChatPreRetrieval) {
@@ -5052,6 +5067,9 @@ export default defineEventHandler(async (event) => {
             : undefined,
           omittedContextFilesPart: omittedContextFilesPart
             ? omittedContextFilesPart as unknown as UIMessage['parts'][number]
+            : undefined,
+          knowledgeNoticePart: knowledgeNoticePart
+            ? knowledgeNoticePart as unknown as UIMessage['parts'][number]
             : undefined,
           googleToolOutcomeOf: googleSendPlan.callLog.outcomeOf,
           resume: resume && resumedStoredMessage
@@ -6488,6 +6506,7 @@ function countCarriedFileParts(modelContextMessages: UIMessage[]): number {
 }
 
 const FILE_BYTES_PER_ESTIMATED_TOKEN = 4
+const MAX_BINARY_FILE_TOKENS = KNOWLEDGE_LIMITS.nativePdfPageTokens * 10
 const BASE64_BYTES_PER_CHARACTER = 3 / 4
 
 interface StoredKnowledgeMessage {
@@ -6495,6 +6514,11 @@ interface StoredKnowledgeMessage {
   publicId: string | null
   parts: UIMessage['parts']
   usage: MessageUsage | null
+}
+
+interface SendKnowledgeData {
+  projectId: number
+  data: KnowledgeSendData
 }
 
 interface SendKnowledge {
@@ -6525,6 +6549,12 @@ function readFilePartBytes(
   return storageKey ? fileSizesByStorageKey.get(storageKey) ?? 0 : 0
 }
 
+/**
+ * The bytes of a PDF or an Office file say little about its tokens: a scan of
+ * a few pages can have 10 MB. Such a file counts at most as a ten page PDF,
+ * so one large file never cuts a chat or pushes the always included project
+ * items out of a message by itself.
+ */
 function estimatePartTokens(
   part: UIMessage['parts'][number],
   family: KnowledgeTokenFamily,
@@ -6542,10 +6572,14 @@ function estimatePartTokens(
     return KNOWLEDGE_LIMITS.imageTokens
   }
 
-  return Math.ceil(
+  const tokens = Math.ceil(
     readFilePartBytes(part.url, fileSizesByStorageKey)
     / FILE_BYTES_PER_ESTIMATED_TOKEN,
   )
+
+  return part.mediaType.startsWith('text/')
+    ? tokens
+    : Math.min(tokens, MAX_BINARY_FILE_TOKENS)
 }
 
 function estimateNewMessageTokens(
@@ -6813,7 +6847,11 @@ async function prepareKnowledgeExcerpts(
 
     const { hits } = await searchKnowledgeWithRerank({
       searcher,
-      search: { query: userText, strict: true },
+      search: {
+        query: userText,
+        strict: true,
+        excludeItemIds: context.includedItemIds,
+      },
       keepAtLeast: KNOWLEDGE_LIMITS.preRetrievalMaxChunks,
       resolveRerankModel,
       logger,
@@ -6834,24 +6872,13 @@ async function prepareKnowledgeExcerpts(
   }
 }
 
-/**
- * The bytes of a PDF or an Office file say little about its tokens: a scan of
- * a few pages can have 10 MB. Such a file counts at most as a ten page PDF
- * here, so a chat is never cut only because of one large file.
- */
 function estimateTurnTokens(
   messages: UIMessage[],
   family: KnowledgeTokenFamily,
   fileSizesByStorageKey: ReadonlyMap<string, number>,
 ): number {
   return messages.flatMap(message => message.parts).reduce((total, part) => {
-    const tokens = estimatePartTokens(part, family, fileSizesByStorageKey)
-    const isBinary = part.type === 'file'
-      && !part.mediaType.startsWith('text/')
-
-    return total + (isBinary
-      ? Math.min(tokens, KNOWLEDGE_LIMITS.nativePdfPageTokens * 10)
-      : tokens)
+    return total + estimatePartTokens(part, family, fileSizesByStorageKey)
   }, 0)
 }
 
@@ -6867,16 +6894,13 @@ function fitSendHistory(input: {
   chatInstructions: string | undefined
   artifactContextBlock: string | null
   toolGroupCount: number
-  hasProject: boolean
+  knowledgeReserveTokens: number
   resumedParts: UIMessage['parts'] | null
   fileSizesByStorageKey: ReadonlyMap<string, number>
   logger: LoggerLike
 }): HistoryBudgetResult {
   const { contextWindow } = input.model
   const family = resolveKnowledgeTokenFamily(input.model)
-  const knowledgeTokens = input.hasProject
-    ? computeKnowledgeBudget(contextWindow).budgetTokens
-    : 0
   const resumedTokens = input.resumedParts
     ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
     : 0
@@ -6889,7 +6913,7 @@ function fitSendHistory(input: {
     otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
       + estimateTextTokens(input.artifactContextBlock ?? '', family)
       + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
-      + knowledgeTokens,
+      + input.knowledgeReserveTokens,
     extraTokens: resumedTokens,
     estimateTokens: (turn) => {
       return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
@@ -6909,6 +6933,41 @@ function fitSendHistory(input: {
 }
 
 /**
+ * The knowledge rows of the chat's project, read once for both the history
+ * cut and the knowledge context. `null` for a chat outside a project and for
+ * a project without knowledge. It never throws.
+ */
+async function loadSendKnowledgeData(
+  userId: number,
+  chatProjectId: string | null,
+  logger: LoggerLike,
+): Promise<SendKnowledgeData | null> {
+  const projectId = chatProjectId ? safeDecodePublicId(chatProjectId) : null
+
+  if (projectId === null) {
+    return null
+  }
+
+  const data = await loadKnowledgeSendData({ userId, projectId, logger })
+
+  return data ? { projectId, data } : null
+}
+
+function resolveKnowledgeReserveTokens(
+  chatProjectId: string | null,
+  knowledge: SendKnowledgeData | null,
+  model: KnowledgeSendModel,
+): number {
+  if (knowledge) {
+    return estimateKnowledgeReserveTokens(knowledge.data.items, model)
+  }
+
+  return chatProjectId === null
+    ? 0
+    : computeKnowledgeBudget(model.contextWindow).budgetTokens
+}
+
+/**
  * Everything project knowledge adds to one send: the resolved context, the
  * converted media turns and the pre-retrieval excerpts. `null` for a chat
  * outside a project, a project without knowledge, or any failure, which is
@@ -6916,7 +6975,7 @@ function fitSendHistory(input: {
  */
 async function resolveSendKnowledge(input: {
   userId: number
-  projectId: string | null
+  knowledgeData: SendKnowledgeData | null
   model: KnowledgeSendModel
   toolsAllowed: boolean
   newMessageParts: UIMessage['parts']
@@ -6933,25 +6992,13 @@ async function resolveSendKnowledge(input: {
   scheduleBackgroundWork: ScheduleBackgroundWork | undefined
   logger: LoggerLike
 }): Promise<SendKnowledge | null> {
-  const projectId = input.projectId
-    ? safeDecodePublicId(input.projectId)
-    : null
-
-  if (projectId === null) {
+  if (!input.knowledgeData) {
     return null
   }
 
+  const { projectId, data } = input.knowledgeData
+
   try {
-    const data = await loadKnowledgeSendData({
-      userId: input.userId,
-      projectId,
-      logger: input.logger,
-    })
-
-    if (!data) {
-      return null
-    }
-
     input.logger.set({
       attributes: {
         knowledge: {
@@ -7571,6 +7618,7 @@ async function persistAssistantMessageFromStream(input: {
   skillActivationParts?: UIMessage['parts']
   googleToolsWithheldPart?: UIMessage['parts'][number]
   omittedContextFilesPart?: UIMessage['parts'][number]
+  knowledgeNoticePart?: UIMessage['parts'][number]
   googleToolOutcomeOf?: (toolCallId: string) => GoogleToolCallRecord | undefined
   getConnectorSecrets?: () => string[]
   isGoogleDerived?: () => boolean
@@ -7733,6 +7781,9 @@ async function persistAssistantMessageFromStream(input: {
                     : []),
                   ...(input.omittedContextFilesPart
                     ? [input.omittedContextFilesPart]
+                    : []),
+                  ...(input.knowledgeNoticePart
+                    ? [input.knowledgeNoticePart]
                     : []),
                   ...(input.skillActivationParts ?? []),
                   ...partsBeforeSizeGuard,

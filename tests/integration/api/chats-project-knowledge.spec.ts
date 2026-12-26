@@ -42,6 +42,9 @@ const QWEN_SIZED_WINDOW = 262_144
 const GATEWAY_FALLBACK_BUDGET = 8960
 const IMAGE_SIZE_BYTES = 2048
 const SMALL_WINDOW = 200_000
+const TINY_WINDOW = 30_000
+const LARGE_PDF_STORAGE_KEY = 'user-1-contract.pdf'
+const LARGE_PDF_BYTES = 5 * 1024 * 1024
 const LONG_TEXT_CHARS = 300_000
 
 /**
@@ -153,6 +156,23 @@ vi.mock('~~/server/utils/knowledge/pack', () => ({
     return mocks.commitKnowledgeChange(input)
   },
 }))
+
+vi.mock('~~/server/utils/files/file-governance', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/files/file-governance')
+    >(),
+    validateMessageFilePolicy: vi.fn(async () => undefined),
+    getOwnedFilesByStorageKeys: vi.fn(async () => {
+      return new Map([[LARGE_PDF_STORAGE_KEY, {
+        storageKey: LARGE_PDF_STORAGE_KEY,
+        name: 'contract.pdf',
+        type: 'application/pdf',
+        size: LARGE_PDF_BYTES,
+      }]])
+    }),
+  }
+})
 
 vi.mock('~~/server/utils/files/assistant-files', () => ({
   getModelContextFileStorageKeys: vi.fn(() => []),
@@ -556,6 +576,7 @@ async function runSend(input: {
   providerTools?: Record<string, unknown>
   gateway?: { toolCall: boolean, contextLength?: number }
   userText?: string
+  userFileParts?: Array<Record<string, unknown>>
   hasWaitUntil?: boolean
   awaitScheduled?: boolean
 }) {
@@ -613,7 +634,10 @@ async function runSend(input: {
       messages: [{
         id: 'user-public-1',
         role: 'user',
-        parts: [{ type: 'text', text: input.userText ?? USER_TEXT }],
+        parts: [
+          { type: 'text', text: input.userText ?? USER_TEXT },
+          ...(input.userFileParts ?? []),
+        ],
       }],
     },
   } as any)
@@ -753,7 +777,6 @@ describe('project knowledge send-path wiring', () => {
       'useUserSession',
       vi.fn().mockResolvedValue({ user: { id: '1' } }),
     )
-    vi.stubGlobal('validateMessageFilePolicy', vi.fn(async () => undefined))
     vi.stubGlobal('convertFilesForAI', vi.fn(async (
       messages: Array<{ parts: Array<Record<string, unknown>> }>,
     ) => {
@@ -994,7 +1017,7 @@ describe('project knowledge send-path wiring', () => {
     + 'does not fit the model', async () => {
     stubChatProvider({ contextLength: 8000 })
 
-    const { doStream, writtenParts } = await runSend({
+    const { assistantInsert, doStream, writtenParts } = await runSend({
       scenario: {
         mode: 'full',
         items: [{ latinChars: 40_000, textBytes: 40_000 }],
@@ -1002,10 +1025,13 @@ describe('project knowledge send-path wiring', () => {
       steps: [createTextChunks('The fifth of May.')],
     })
 
-    expect(findKnowledgeNotice(writtenParts)).toEqual({
+    const notice = {
       type: 'data-knowledge-notice',
       data: { modelName: 'GPT-5 mini', notice: 'full-does-not-fit' },
-    })
+    }
+
+    expect(findKnowledgeNotice(writtenParts)).toEqual(notice)
+    expect(assistantInsert?.parts).toContainEqual(notice)
     expect(readKnowledgeAttributes()).toEqual(expect.objectContaining({
       mode: 'search',
       reason: 'does-not-fit',
@@ -1414,6 +1440,20 @@ describe('project knowledge send-path wiring', () => {
         .toBe('output-error')
     })
 
+    it('refuses memory_write on a search-mode send with an always included '
+      + 'item', async () => {
+      mocks.isMemoryToolsEnabled = true
+
+      const { assistantInsert } = await runSend({
+        scenario: { mode: 'search', items: [{ pinned: true }] },
+        steps: memoryWriteSteps(),
+      })
+
+      expect(mocks.memoryWriteSawUntrustedResult).toEqual([true])
+      expect(findMemoryWritePart(assistantInsert)?.state)
+        .toBe('output-error')
+    })
+
     it('still allows memory_write on a search-mode send with only the file '
       + 'index', async () => {
       mocks.isMemoryToolsEnabled = true
@@ -1430,6 +1470,46 @@ describe('project knowledge send-path wiring', () => {
       expect(findMemoryWritePart(assistantInsert)?.state)
         .toBe('output-available')
     })
+  })
+
+  describe('always included items', () => {
+    const ALWAYS_INCLUDED = { id: 'note-rules', title: 'Rules', pinned: true }
+
+    it('sends their text with the file index in search mode and records '
+      + 'the tokens', async () => {
+      const { assistantInsert, doStream } = await runSend({
+        scenario: { mode: 'search', items: [{}, ALWAYS_INCLUDED] },
+        steps: [createTextChunks('The fifth of May.')],
+      })
+      const callOptions = doStream.mock.calls[0]?.[0] as any
+      const systemPrompt = readSystemPrompt(callOptions)
+
+      expect(systemPrompt).toContain('<project_files>')
+      expect(systemPrompt).toContain('<document id="note-rules"')
+      expect(systemPrompt).not.toContain('<document id="note-aurora"')
+      expect(readToolNames(callOptions))
+        .toContain('search_project_knowledge')
+      expect(assistantInsert?.usage).toEqual(expect.objectContaining({
+        knowledgeMode: 'search',
+      }))
+      expect(assistantInsert?.usage.knowledgeTokens).toBeGreaterThan(0)
+    })
+
+    it('does not quote them again in the excerpts of a tool-less model',
+      async () => {
+        stubChatProvider({ toolCall: false })
+
+        const { doStream } = await runSend({
+          scenario: { mode: 'search', items: [ALWAYS_INCLUDED] },
+          steps: [createTextChunks('The fifth of May.')],
+        })
+        const callOptions = doStream.mock.calls[0]?.[0] as any
+
+        expect(readSystemPrompt(callOptions))
+          .toContain('<document id="note-rules"')
+        expect(readTurnText(readUserTurns(callOptions).at(-1)))
+          .not.toContain('<project_knowledge_excerpts>')
+      })
   })
 
   describe('lazy pack loading', () => {
@@ -2030,6 +2110,31 @@ describe('project knowledge send-path wiring', () => {
       }))
     })
 
+    it('keeps an always included item in a chat that is cut', async () => {
+      stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
+
+      const { doStream } = await runSend({
+        scenario: {
+          mode: 'search',
+          items: [{}, {
+            id: 'note-rules',
+            pinned: true,
+            latinChars: QWEN_SIZED_WINDOW,
+          }],
+        },
+        messages: longChatRows({
+          ...measuredAssistantUsage,
+          inputTokens: 250_000,
+          firstStepInputTokens: 250_000,
+        }),
+        steps: [createTextChunks('The fifth of May.')],
+      })
+
+      expect(readHistoryPrompt(doStream)).toContain(OMITTED_HISTORY_NOTE)
+      expect(readSystemPrompt(doStream.mock.calls[0]?.[0]))
+        .toContain('<document id="note-rules"')
+    })
+
     it('leaves out the oldest turns when the chat exceeds the window '
       + '(BES-221)', async () => {
       stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
@@ -2217,7 +2322,14 @@ describe('project knowledge send-path wiring', () => {
           }))
         })
 
-      it('counts an earlier non-image file by its byte size', async () => {
+      const LARGE_PDF = {
+        type: 'file',
+        mediaType: 'application/pdf',
+        url: `/files/${LARGE_PDF_STORAGE_KEY}`,
+        filename: 'contract.pdf',
+      }
+
+      function stubConvertedFiles(mediaType: string) {
         vi.stubGlobal('convertFilesForAI', vi.fn(async (
           messages: Array<{ parts: Array<Record<string, unknown>> }>,
         ) => {
@@ -2229,7 +2341,7 @@ describe('project knowledge send-path wiring', () => {
                   return part.type === 'file'
                     ? {
                       ...part,
-                      url: `data:application/pdf;base64,${'A'.repeat(1_000_000)}`,
+                      url: `data:${mediaType};base64,${'A'.repeat(1_000_000)}`,
                     }
                     : part
                 }),
@@ -2238,14 +2350,14 @@ describe('project knowledge send-path wiring', () => {
             missingFiles: [],
           }
         }))
+      }
+
+      it('counts an earlier large PDF, as ten pages at most', async () => {
+        stubConvertedFiles('application/pdf')
+        stubChatProvider({ contextLength: TINY_WINDOW })
 
         await runSend({
-          messages: earlierFileRows([{
-            type: 'file',
-            mediaType: 'application/pdf',
-            url: '/files/user-1/contract.pdf',
-            filename: 'contract.pdf',
-          }]),
+          messages: earlierFileRows([LARGE_PDF]),
           steps: [createTextChunks('The fifth of May.')],
         })
 
@@ -2254,6 +2366,31 @@ describe('project knowledge send-path wiring', () => {
           reason: 'does-not-fit',
         }))
       })
+
+      it.each([
+        { place: 'the history', input: { messages: earlierFileRows([LARGE_PDF]) } },
+        { place: 'the new message', input: { userFileParts: [LARGE_PDF] } },
+      ])('keeps an always included item with a large PDF in $place',
+        async ({ input }) => {
+          stubConvertedFiles('application/pdf')
+          stubChatProvider({
+            contextLength: SMALL_WINDOW,
+            inputModalities: ['text', 'pdf'],
+          })
+
+          const { doStream, writtenParts } = await runSend({
+            ...input,
+            scenario: { mode: 'search', items: [{ pinned: true }] },
+            steps: [createTextChunks('The fifth of May.')],
+          })
+
+          expect(readSystemPrompt(doStream.mock.calls[0]?.[0]))
+            .toContain('<document id="note-aurora"')
+          expect(findKnowledgeNotice(writtenParts)).toBeUndefined()
+          expect(writtenParts).not.toContainEqual(expect.objectContaining({
+            type: 'data-omitted-context-files',
+          }))
+        })
     })
   })
 })

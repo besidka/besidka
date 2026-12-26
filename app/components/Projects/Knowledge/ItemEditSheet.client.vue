@@ -18,7 +18,7 @@
           </h3>
           <form method="dialog">
             <button
-              class="btn btn-sm btn-circle btn-ghost"
+              class="btn btn-sm btn-circle btn-ghost hitslop"
               aria-label="Close"
               data-testid="knowledge-item-sheet-close"
             >
@@ -83,7 +83,7 @@
                   v-if="item.extractStatus === 'failed'"
                   class="text-sm"
                 >
-                  Remove it, then add the file again.
+                  {{ removeVerb }} it, then add the file again.
                 </p>
               </div>
             </div>
@@ -214,28 +214,34 @@
           </div>
         </div>
         <div
-          class="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2"
+          class="
+            mt-4 flex shrink-0 flex-wrap items-center justify-between gap-x-3
+            gap-y-4
+          "
         >
-          <UiButton
-            mode="error"
-            outline
-            size="sm"
+          <UiCountdownButton
+            ref="removeButton"
+            :text="removeVerb"
+            :action-text="removeActionText"
             icon-name="lucide:trash-2"
-            text="Remove"
-            normal-case
+            :icon-size="16"
+            size="sm"
+            outline
+            class="hitslop"
             :disabled="isSaving || !item"
             data-testid="knowledge-item-sheet-remove"
-            @click="emitRemove"
+            @confirm="emitRemove"
           />
-          <div class="flex gap-2">
+          <div class="flex gap-3">
             <UiButton
               v-if="item?.extractStatus === 'failed'"
               mode="neutral"
               outline
               size="sm"
-              text="Remove and add again"
+              :text="`${removeVerb} and add again`"
               normal-case
               :disabled="isSaving"
+              class="hitslop"
               data-testid="knowledge-item-sheet-readd"
               @click="emitReadd"
             />
@@ -246,6 +252,7 @@
               text="Cancel"
               normal-case
               :disabled="isSaving"
+              class="hitslop"
               data-testid="knowledge-item-sheet-cancel"
               @click="open = false"
             />
@@ -254,6 +261,7 @@
               normal-case
               :text="isSaving ? 'Saving...' : 'Save'"
               :disabled="isSaveDisabled"
+              class="hitslop"
               data-testid="knowledge-item-sheet-save"
               @click="save"
             />
@@ -303,6 +311,7 @@ const headingId = useId()
 const descriptionId = useId()
 const descriptionCounterId = useId()
 const modal = useTemplateRef<HTMLDialogElement>('modal')
+const removeButton = useTemplateRef<{ cancel: () => void }>('removeButton')
 
 const draftDescription = shallowRef<string>('')
 const draftSendAsNativePdf = shallowRef<boolean>(false)
@@ -312,6 +321,20 @@ const saveError = shallowRef<ProjectKnowledgeError | null>(null)
 
 const itemName = computed<string>(() => {
   return props.item ? getKnowledgeItemName(props.item) : 'Knowledge item'
+})
+
+const isOnlyCopy = computed<boolean>(() => {
+  return props.item !== null && isKnowledgeItemOnlyCopy(props.item)
+})
+
+const removeVerb = computed<string>(() => {
+  return isOnlyCopy.value ? 'Delete' : 'Remove'
+})
+
+const removeActionText = computed<string>(() => {
+  return isOnlyCopy.value
+    ? `Deleting ${itemName.value}`
+    : `Removing ${itemName.value} from this project`
 })
 
 const typeLabel = computed<string>(() => {
@@ -466,6 +489,7 @@ async function allow() {
 }
 
 function onModalClosed() {
+  removeButton.value?.cancel()
   open.value = false
 }
 
