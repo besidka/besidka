@@ -8,7 +8,14 @@ import {
 import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib'
 import { PINNED_DOCUMENT_DATE } from '../constants.ts'
 import { buildPdfXmp } from '../provenance.ts'
-import type { Block, ListItem, PdfSpec, Run, TableBlock } from '../spec/v1.ts'
+import type {
+  Block,
+  ImageRowBlock,
+  ListItem,
+  PdfSpec,
+  Run,
+  TableBlock,
+} from '../spec/v1.ts'
 import { SPEC_LIMITS } from '../spec/v1.ts'
 import { VALIDATION_LIMITS } from '../validate/rules.ts'
 import {
@@ -22,7 +29,8 @@ import {
 } from './common.ts'
 import type { RenderOptions, RenderResult } from './common.ts'
 import { RenderError } from './errors.ts'
-import type { PreparedImage } from './images.ts'
+import { layoutImageRow, requireImage } from './images.ts'
+import type { ImageRowLayout, PreparedImage } from './images.ts'
 
 type FontKey = 'regular' | 'bold' | 'italic'
 type Align = 'left' | 'center' | 'right' | 'justify'
@@ -65,6 +73,7 @@ const BODY_SIZE = 11
 const LINE_FACTOR = 1.4
 const HEADING_SIZES = [0, 22, 17, 14, 12]
 const BLOCK_GAP = 7
+const IMAGE_ROW_GAP = 8
 const LIST_INDENT = 18
 const CELL_PADDING = 4
 const FOOTER_SIZE = 8
@@ -674,12 +683,7 @@ async function renderImage(
   layout: Layout,
   block: Extract<Block, { type: 'image' }>,
 ): Promise<void> {
-  const image = layout.images.get(block.fileId)
-
-  if (!image) {
-    throw new RenderError('missing_asset', `Image ${block.fileId} was not provided`)
-  }
-
+  const image = requireImage(layout.images, block.fileId)
   const embedded = await embedImage(layout, block.fileId, image)
   const maxWidth = layout.contentWidth * block.widthPercent / 100
   const maxHeight = layout.page.height - MARGIN * 2 - 30
@@ -694,6 +698,43 @@ async function renderImage(
     width,
     height,
   })
+  layout.cursor -= height + BLOCK_GAP
+}
+
+function measureImageRow(
+  layout: Layout,
+  block: ImageRowBlock,
+): ImageRowLayout {
+  return layoutImageRow(
+    block.images.map(image => requireImage(layout.images, image.fileId)),
+    layout.contentWidth * (block.widthPercent ?? 100) / 100,
+    layout.page.height - MARGIN * 2 - 30,
+    IMAGE_ROW_GAP,
+  )
+}
+
+async function renderImageRow(
+  layout: Layout,
+  block: ImageRowBlock,
+): Promise<void> {
+  const { height, widths } = measureImageRow(layout, block)
+  let x = MARGIN
+
+  layout.ensureSpace(height)
+
+  for (const [index, { fileId }] of block.images.entries()) {
+    const image = requireImage(layout.images, fileId)
+    const width = widths[index] as number
+
+    layout.current.drawImage(await embedImage(layout, fileId, image), {
+      x,
+      y: layout.cursor - height,
+      width,
+      height,
+    })
+    x += width + IMAGE_ROW_GAP
+  }
+
   layout.cursor -= height + BLOCK_GAP
 }
 
@@ -837,6 +878,17 @@ function imageHeight(
     * Math.min(maxWidth / image.width, maxHeight / image.height)
 }
 
+function followingImageHeight(
+  layout: Layout,
+  next: Block | undefined,
+): number {
+  if (next?.type === 'image') {
+    return imageHeight(layout, next)
+  }
+
+  return next?.type === 'imageRow' ? measureImageRow(layout, next).height : 0
+}
+
 async function renderBlock(
   layout: Layout,
   block: Block,
@@ -844,11 +896,7 @@ async function renderBlock(
 ): Promise<void> {
   switch (block.type) {
     case 'heading':
-      renderHeading(
-        layout,
-        block,
-        next?.type === 'image' ? imageHeight(layout, next) : 0,
-      )
+      renderHeading(layout, block, followingImageHeight(layout, next))
       return
     case 'paragraph':
       renderParagraph(layout, block.runs, block.align ?? 'left')
@@ -861,6 +909,9 @@ async function renderBlock(
       return
     case 'image':
       await renderImage(layout, block)
+      return
+    case 'imageRow':
+      await renderImageRow(layout, block)
       return
     case 'quote':
       renderQuote(layout, block.runs)

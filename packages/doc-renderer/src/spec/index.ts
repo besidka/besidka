@@ -43,6 +43,8 @@ export type {
   DocxSpec,
   HeadingBlock,
   ImageBlock,
+  ImageRef,
+  ImageRowBlock,
   ListBlock,
   ListItem,
   ParagraphBlock,
