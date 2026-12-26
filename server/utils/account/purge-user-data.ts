@@ -22,6 +22,7 @@ import { purgeUserToolApprovals } from '~~/server/utils/tool-approval/cleanup'
 import { deleteAutoWebSearchFeedbackForUser } from '~~/server/utils/chats/auto-web-search-feedback'
 import { deleteVoiceCallsForUser } from '~~/server/utils/voice-chat/calls'
 import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
+import { purgeUserOrganizations } from '~~/server/utils/organizations/cleanup'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
 import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
@@ -67,6 +68,9 @@ export interface PurgeUserDataResult {
   besidkaChatSettingsDeleted: number
   toolApprovalClaimsDeleted: number
   googleConnectionsDeleted: number
+  organizationsDeleted: number
+  organizationMembershipsDeleted: number
+  organizationInvitationsDeleted: number
   fileCacheKeysInvalidated: number
   imageGenerationLocksDeleted: number
   verificationsDeleted: number
@@ -113,6 +117,9 @@ export interface PurgeUserDataResult {
  *   - Google connections: the `google_connections` rows (no FK to `users`),
  *     after a best-effort revocation of every stored grant at Google under
  *     a ten-second deadline,
+ *   - organizations: the memberships, the organizations without another
+ *     member, and the invitations that the user sent or received (no FK to
+ *     `users`),
  *   - custom research: active runs are canceled, and the page extracts that
  *     they keep under `research/<jobId>/` in R2 are deleted; the job rows go
  *     with their chats,
@@ -418,6 +425,26 @@ export async function purgeUserData(
     throw exception
   }
 
+  let organizationPurge: Awaited<ReturnType<typeof purgeUserOrganizations>>
+
+  try {
+    organizationPurge = await purgeUserOrganizations(db, userId)
+  } catch (exception) {
+    logger.set({
+      accountPurge: {
+        phase: 'organizations-delete',
+        userId,
+      },
+      attributes: {
+        accountPurge: {
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+
+    throw exception
+  }
+
   for (const storageKey of storageKeys) {
     await invalidateFileCache(storageKey, logger)
   }
@@ -549,6 +576,7 @@ export async function purgeUserData(
     ...connectorPurge,
     ...toolApprovalPurge,
     ...googleConnectionPurge,
+    ...organizationPurge,
     fileCacheKeysInvalidated: storageKeys.length,
     imageGenerationLocksDeleted: imageGenerationLocks.length,
     verificationsDeleted: verifications.length,
@@ -583,6 +611,9 @@ export async function purgeUserData(
     besidkaChatSettingsDeleted,
     toolApprovalClaimsDeleted,
     googleConnectionsDeleted,
+    organizationsDeleted,
+    organizationMembershipsDeleted,
+    organizationInvitationsDeleted,
     featureGrantsDeleted,
     featureOptInsDeleted,
     userRolesDeleted,
@@ -624,6 +655,9 @@ export async function purgeUserData(
         besidkaChatSettingsDeleted,
         toolApprovalClaimsDeleted,
         googleConnectionsDeleted,
+        organizationsDeleted,
+        organizationMembershipsDeleted,
+        organizationInvitationsDeleted,
         featureGrantsDeleted,
         featureOptInsDeleted,
         userRolesDeleted,

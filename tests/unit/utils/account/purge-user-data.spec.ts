@@ -55,7 +55,14 @@ const googleConnectionPurgeCounts = {
   googleConnectionsDeleted: 2,
 }
 
+const organizationPurgeCounts = {
+  organizationsDeleted: 1,
+  organizationMembershipsDeleted: 2,
+  organizationInvitationsDeleted: 3,
+}
+
 const mocks = vi.hoisted(() => ({
+  purgeUserOrganizations: vi.fn(),
   invalidateFileCache: vi.fn(),
   invalidateStorageCache: vi.fn(),
   purgeUserFeatureAccess: vi.fn(),
@@ -97,6 +104,10 @@ vi.mock('~~/server/utils/research/custom/end', () => ({
 
 vi.mock('~~/server/utils/feedback/cleanup', () => ({
   purgeUserFeedback: mocks.purgeUserFeedback,
+}))
+
+vi.mock('~~/server/utils/organizations/cleanup', () => ({
+  purgeUserOrganizations: mocks.purgeUserOrganizations,
 }))
 
 vi.mock('~~/server/utils/account/purge-google-connections', () => ({
@@ -212,6 +223,7 @@ describe('purgeUserData', () => {
     mocks.purgeUserGoogleConnections.mockResolvedValue(
       googleConnectionPurgeCounts,
     )
+    mocks.purgeUserOrganizations.mockResolvedValue(organizationPurgeCounts)
   })
 
   it('removes every R2 object in a single batched delete call', async () => {
@@ -244,6 +256,7 @@ describe('purgeUserData', () => {
       ...connectorPurgeCounts,
       ...toolApprovalPurgeCounts,
       ...googleConnectionPurgeCounts,
+      ...organizationPurgeCounts,
       fileCacheKeysInvalidated: 3,
       imageGenerationLocksDeleted: 1,
       verificationsDeleted: 2,
@@ -437,6 +450,7 @@ describe('purgeUserData', () => {
           ...connectorPurgeCounts,
           ...toolApprovalPurgeCounts,
           ...googleConnectionPurgeCounts,
+          ...organizationPurgeCounts,
           ...featureAccessCounts,
           ...legalNoticePurgeCounts,
         },
@@ -716,6 +730,25 @@ describe('purgeUserData', () => {
     }))
   })
 
+  it('aborts and stays retryable when the organization purge fails', async () => {
+    const db = createDb([])
+    const kv = createKv()
+    const logger = { set: vi.fn() }
+
+    mocks.purgeUserOrganizations.mockRejectedValueOnce(new Error('d1 down'))
+    stubBindings(db, createStorage(), kv)
+
+    const { purgeUserData } = await importPurgeUserData()
+
+    await expect(purgeUserData({ userId: 21, logger })).rejects.toThrow(
+      'd1 down',
+    )
+    expect(kv.delete).not.toHaveBeenCalled()
+    expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
+      accountPurge: { phase: 'organizations-delete', userId: 21 },
+    }))
+  })
+
   it('purges knowledge objects even when the user has no files', async () => {
     const db = createDb([])
     const storage = createStorage(['knowledge/u7/p2/items/9.md'])
@@ -914,6 +947,7 @@ describe('purgeUserData', () => {
       ...connectorPurgeCounts,
       ...toolApprovalPurgeCounts,
       ...googleConnectionPurgeCounts,
+      ...organizationPurgeCounts,
       fileCacheKeysInvalidated: 0,
       imageGenerationLocksDeleted: 1,
       verificationsDeleted: 2,

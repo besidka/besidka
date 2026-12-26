@@ -1,0 +1,702 @@
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
+import {
+  DEFAULT_ORGANIZATION_SEATS,
+  ORGANIZATION_SOLE_OWNER,
+  ORGANIZATION_TWO_FACTOR_REQUIRED,
+} from '#shared/utils/organizations'
+import type { OrganizationRole } from '#shared/utils/organizations'
+import * as schema from '~~/server/db/schema'
+import {
+  createAuthHarness,
+  mergeCookies,
+} from '../../setup/helpers/auth-harness'
+import type { AuthHarness } from '../../setup/helpers/auth-harness'
+
+vi.mock('~~/server/utils/files/logger', () => ({
+  resolveServerLogger: () => ({ set: vi.fn() }),
+}))
+
+vi.mock('~~/server/utils/analytics/activation', () => ({
+  recordSignupActivation: vi.fn(async () => {}),
+  resolveSignupUtm: vi.fn(async () => null),
+}))
+
+const PASSWORD = 'Password123!'
+
+interface Person {
+  id: number
+  email: string
+  cookie: string
+}
+
+interface PersonOptions {
+  canUse?: boolean
+  canCreate?: boolean
+  isEmailVerified?: boolean
+  hasTwoFactor?: boolean
+}
+
+type Payload = Record<string, unknown> & { id: string, code?: string }
+
+describe('organizations through Better Auth', () => {
+  let harness: AuthHarness
+  let previousCi: string | undefined
+
+  function db() {
+    return harness.testDb.db
+  }
+
+  async function createPerson(
+    name: string,
+    options: PersonOptions = {},
+  ): Promise<Person> {
+    const { useServerAuth } = await import('~~/server/utils/auth')
+    const context = await useServerAuth().$context
+    const email = `${name}@example.test`
+    const user = await context.internalAdapter.createUser({
+      name,
+      email,
+      emailVerified: true,
+    })
+    const id = Number(user.id)
+
+    await context.internalAdapter.linkAccount({
+      userId: user.id,
+      providerId: 'credential',
+      accountId: user.id,
+      password: await context.password.hash(PASSWORD),
+    })
+
+    const flags = [
+      options.canUse === false ? null : 'organizations',
+      options.canCreate ? 'organizations.create' : null,
+    ].filter(flag => flag !== null)
+
+    if (flags.length > 0) {
+      await db().insert(schema.featureGrants).values(flags.map((flag) => {
+        return { userId: id, flag, effect: 'allow' as const }
+      }))
+    }
+
+    const cookie = await signIn(email)
+
+    await db().update(schema.users).set({
+      emailVerified: options.isEmailVerified !== false,
+      twoFactorEnabled: options.hasTwoFactor !== false,
+    }).where(eq(schema.users.id, id))
+    await db().update(schema.sessions).set({ steppedUpAt: new Date() })
+      .where(eq(schema.sessions.userId, id))
+    harness.kv.values.clear()
+
+    return { id, email, cookie: withoutSessionCache(cookie) }
+  }
+
+  function withoutSessionCache(cookie: string): string {
+    return cookie.split('; ')
+      .filter(part => !part.includes('session_data'))
+      .join('; ')
+  }
+
+  async function signIn(email: string): Promise<string> {
+    harness.kv.values.clear()
+
+    const response = await harness.request('/api/auth/sign-in/email', {
+      body: { email, password: PASSWORD },
+    })
+
+    expect(response.status).toBe(200)
+
+    return mergeCookies('', response)
+  }
+
+  async function call(
+    person: Person | null,
+    path: string,
+    body?: unknown,
+  ): Promise<{ status: number, payload: Payload }> {
+    harness.kv.values.clear()
+
+    const response = await harness.request(`/api/auth/organization/${path}`, {
+      body,
+      cookie: person?.cookie,
+    })
+    const text = await response.text()
+
+    return {
+      status: response.status,
+      payload: text ? JSON.parse(text) as Payload : {} as Payload,
+    }
+  }
+
+  async function createOrganization(
+    owner: Person,
+    slug: string = 'acme',
+  ): Promise<string> {
+    const created = await call(owner, 'create', { name: 'Acme', slug })
+
+    expect(created.status, JSON.stringify(created.payload)).toBe(200)
+
+    return created.payload.id
+  }
+
+  async function addMember(
+    organizationId: string,
+    person: Person,
+    role: OrganizationRole,
+  ): Promise<string> {
+    const [member] = await db().insert(schema.organizationMembers).values({
+      organizationId: Number(organizationId),
+      userId: person.id,
+      role,
+    }).returning()
+
+    return String(member!.id)
+  }
+
+  async function memberIdOf(
+    organizationId: string,
+    person: Person,
+  ): Promise<string> {
+    const members = await db().select().from(schema.organizationMembers)
+    const member = members.find((row) => {
+      return row.organizationId === Number(organizationId)
+        && row.userId === person.id
+    })
+
+    return String(member!.id)
+  }
+
+  async function roleOf(person: Person): Promise<string | undefined> {
+    const [member] = await db().select().from(schema.organizationMembers)
+      .where(eq(schema.organizationMembers.userId, person.id))
+
+    return member?.role
+  }
+
+  function invite(
+    inviter: Person,
+    organizationId: string,
+    email: string,
+    role: string = 'member',
+  ) {
+    return call(inviter, 'invite-member', { organizationId, email, role })
+  }
+
+  async function activeOrganizationOf(person: Person) {
+    const [session] = await db().select().from(schema.sessions)
+      .where(eq(schema.sessions.userId, person.id))
+
+    return session!.activeOrganizationId
+  }
+
+  beforeEach(async () => {
+    vi.resetModules()
+    previousCi = process.env.CI
+    process.env.CI = ''
+    harness = await createAuthHarness()
+  })
+
+  afterEach(() => {
+    harness.close()
+    process.env.CI = previousCi
+    vi.unstubAllGlobals()
+  })
+
+  it('creates, invites, accepts, changes a role and removes', async () => {
+    const owner = await createPerson('owner', { canCreate: true })
+    const guest = await createPerson('guest')
+    const organizationId = await createOrganization(owner)
+
+    expect(organizationId).toBe('1')
+    expect(await activeOrganizationOf(owner)).toBe('1')
+    expect(await roleOf(owner)).toBe('owner')
+
+    const invited = await invite(owner, organizationId, 'Guest@Example.test')
+
+    expect(invited.status, JSON.stringify(invited.payload)).toBe(200)
+
+    const mine = await call(guest, 'list-user-invitations')
+
+    expect(mine.payload).toMatchObject([
+      { id: invited.payload.id, organizationName: 'Acme', role: 'member' },
+    ])
+    expect((await call(guest, `get-invitation?id=${invited.payload.id}`)))
+      .toMatchObject({ status: 200, payload: { organizationName: 'Acme' } })
+
+    const accepted = await call(guest, 'accept-invitation', {
+      invitationId: invited.payload.id,
+    })
+
+    expect(accepted.status, JSON.stringify(accepted.payload)).toBe(200)
+    expect(await roleOf(guest)).toBe('member')
+    expect(await activeOrganizationOf(guest)).toBe('1')
+
+    const memberId = await memberIdOf(organizationId, guest)
+    const promoted = await call(owner, 'update-member-role', {
+      organizationId, memberId, role: 'admin',
+    })
+
+    expect(promoted.status, JSON.stringify(promoted.payload)).toBe(200)
+    expect(await roleOf(guest)).toBe('admin')
+
+    const listed = await call(
+      guest,
+      `list-members?organizationId=${organizationId}&limit=10`,
+    )
+
+    expect(listed).toMatchObject({ status: 200, payload: { total: 2 } })
+
+    const removed = await call(owner, 'remove-member', {
+      organizationId, memberIdOrEmail: memberId,
+    })
+
+    expect(removed.status, JSON.stringify(removed.payload)).toBe(200)
+    expect(await roleOf(guest)).toBeUndefined()
+    expect(await call(guest, 'get-organization?organizationId=1'))
+      .toMatchObject({ status: 403 })
+    expect((await call(guest, 'list')).payload).toEqual([])
+  })
+
+  it('renames, leaves and deletes', async () => {
+    const owner = await createPerson('owner', { canCreate: true })
+    const member = await createPerson('member')
+    const organizationId = await createOrganization(owner)
+
+    await addMember(organizationId, member, 'member')
+    await invite(owner, organizationId, 'later@example.test')
+
+    expect((await call(owner, 'update', {
+      organizationId, data: { name: '  Acme Labs  ', slug: 'acme-labs' },
+    })).status).toBe(200)
+    expect((await db().select().from(schema.organizations))[0])
+      .toMatchObject({ name: 'Acme Labs', slug: 'acme-labs', seats: null })
+    expect((await call(member, 'leave', { organizationId })).status).toBe(200)
+    expect(await call(owner, 'leave', { organizationId }))
+      .toMatchObject({ status: 400 })
+    expect((await call(owner, 'delete', { organizationId })).status).toBe(200)
+
+    expect(await db().select().from(schema.organizations)).toEqual([])
+    expect(await db().select().from(schema.organizationMembers)).toEqual([])
+    expect(await db().select().from(schema.organizationInvitations))
+      .toEqual([])
+    expect(await activeOrganizationOf(owner)).toBeNull()
+  })
+
+  it('keeps one account in several organizations and in none', async () => {
+    const owner = await createPerson('owner', { canCreate: true })
+    const first = await createOrganization(owner, 'first')
+    const second = await createOrganization(owner, 'second')
+
+    expect((await call(owner, 'list')).payload).toHaveLength(2)
+    expect(await activeOrganizationOf(owner)).toBe(second)
+    await call(owner, 'set-active', { organizationId: first })
+    expect(await activeOrganizationOf(owner)).toBe(first)
+    await call(owner, 'set-active', { organizationId: null })
+    expect(await activeOrganizationOf(owner)).toBeNull()
+    expect((await call(owner, 'create', { name: 'Other', slug: 'first' }))
+      .status).toBe(400)
+  })
+
+  describe('who is refused', () => {
+    it('hides everything without the feature', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const stranger = await createPerson('stranger', { canUse: false })
+      const organizationId = await createOrganization(owner)
+      const invited = await invite(owner, organizationId, stranger.email)
+
+      for (const [path, body] of [
+        ['list', undefined],
+        ['list-user-invitations', undefined],
+        ['create', { name: 'Mine', slug: 'mine' }],
+        ['accept-invitation', { invitationId: invited.payload.id }],
+      ] as const) {
+        expect((await call(stranger, path, body)).status, path).toBe(404)
+      }
+
+      expect((await call(null, 'list')).status).toBe(401)
+    })
+
+    it('lets only the allowed people create an organization', async () => {
+      const person = await createPerson('person')
+
+      expect((await call(person, 'create', { name: 'Mine', slug: 'mine' }))
+        .status).toBe(403)
+      expect(await db().select().from(schema.organizations)).toEqual([])
+    })
+
+    it('refuses every change and list by a member and a stranger', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const member = await createPerson('member')
+      const stranger = await createPerson('stranger')
+      const organizationId = await createOrganization(owner)
+
+      await addMember(organizationId, member, 'member')
+
+      const invited = await invite(owner, organizationId, 'new@example.test')
+      const ownerId = await memberIdOf(organizationId, owner)
+      const memberId = await memberIdOf(organizationId, member)
+      const before = await db().select().from(schema.organizationMembers)
+
+      for (const person of [member, stranger]) {
+        for (const [path, body] of [
+          ['update', { organizationId, data: { name: 'Taken' } }],
+          ['delete', { organizationId }],
+          ['invite-member', {
+            organizationId, email: 'friend@example.test', role: 'member',
+          }],
+          ['cancel-invitation', { invitationId: invited.payload.id }],
+          ['remove-member', { organizationId, memberIdOrEmail: ownerId }],
+          ['update-member-role', { organizationId, memberId, role: 'admin' }],
+          [`list-members?organizationId=${organizationId}`, undefined],
+          [`list-invitations?organizationId=${organizationId}`, undefined],
+        ] as const) {
+          const { status } = await call(person, path, body)
+
+          expect([400, 401, 403], `${person.email} ${path}`).toContain(status)
+        }
+      }
+
+      expect(await call(stranger, 'set-active', { organizationId }))
+        .toMatchObject({ status: 403 })
+      expect(await db().select().from(schema.organizationMembers))
+        .toEqual(before)
+      expect(await db().select().from(schema.organizationInvitations))
+        .toMatchObject([{ status: 'pending' }])
+      expect(await db().select().from(schema.organizations))
+        .toMatchObject([{ name: 'Acme' }])
+    })
+
+    it('keeps the owner out of reach of an admin', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const admin = await createPerson('admin')
+      const organizationId = await createOrganization(owner)
+      const adminId = await addMember(organizationId, admin, 'admin')
+      const ownerId = await memberIdOf(organizationId, owner)
+
+      for (const [path, body] of [
+        ['delete', { organizationId }],
+        ['remove-member', { organizationId, memberIdOrEmail: ownerId }],
+        ['update-member-role', {
+          organizationId, memberId: ownerId, role: 'member',
+        }],
+        ['update-member-role', {
+          organizationId, memberId: adminId, role: 'owner',
+        }],
+        ['invite-member', {
+          organizationId, email: 'second@example.test', role: 'owner',
+        }],
+      ] as const) {
+        const { status } = await call(admin, path, body)
+
+        expect([400, 403], path).toContain(status)
+      }
+
+      expect(await roleOf(owner)).toBe('owner')
+      expect(await roleOf(admin)).toBe('admin')
+      expect((await invite(admin, organizationId, 'new@example.test')).status)
+        .toBe(200)
+    })
+
+    it('does not reach a member of another organization', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const other = await createPerson('other', { canCreate: true })
+      const worker = await createPerson('worker')
+      const mine = await createOrganization(owner, 'mine')
+      const theirs = await createOrganization(other, 'theirs')
+      const workerId = await addMember(theirs, worker, 'member')
+      const invited = await invite(other, theirs, 'new@example.test')
+
+      for (const [path, body] of [
+        ['remove-member', {
+          organizationId: mine, memberIdOrEmail: workerId,
+        }],
+        ['update-member-role', {
+          organizationId: mine, memberId: workerId, role: 'admin',
+        }],
+        ['cancel-invitation', { invitationId: invited.payload.id }],
+      ] as const) {
+        const { status } = await call(owner, path, body)
+
+        expect([400, 403], path).toContain(status)
+      }
+
+      expect(await roleOf(worker)).toBe('member')
+    })
+
+    it('needs two-factor authentication and a fresh code', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+      const list = `list-members?organizationId=${organizationId}`
+
+      await db().update(schema.sessions).set({ steppedUpAt: null })
+
+      expect(await invite(owner, organizationId, 'new@example.test'))
+        .toMatchObject({
+          status: 403, payload: { code: ADMIN_STEP_UP_REQUIRED },
+        })
+      expect((await call(owner, list)).status).toBe(200)
+
+      await db().update(schema.sessions).set({ steppedUpAt: new Date() })
+      await db().update(schema.users).set({ twoFactorEnabled: false })
+
+      for (const [path, body] of [
+        [list, undefined],
+        ['delete', { organizationId }],
+        ['create', { name: 'Second', slug: 'second' }],
+      ] as const) {
+        expect(await call(owner, path, body), path).toMatchObject({
+          status: 403,
+          payload: { code: ORGANIZATION_TWO_FACTOR_REQUIRED },
+        })
+      }
+
+      expect((await call(owner, 'list')).status).toBe(200)
+    })
+  })
+
+  describe('invitations', () => {
+    it('belong to one verified address', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const guest = await createPerson('guest', { isEmailVerified: false })
+      const stranger = await createPerson('stranger')
+      const organizationId = await createOrganization(owner)
+      const { payload } = await invite(owner, organizationId, guest.email)
+
+      for (const person of [guest, stranger]) {
+        for (const [path, body] of [
+          [`get-invitation?id=${payload.id}`, undefined],
+          ['accept-invitation', { invitationId: payload.id }],
+          ['reject-invitation', { invitationId: payload.id }],
+        ] as const) {
+          expect((await call(person, path, body)).status, path).toBe(403)
+        }
+
+        expect(await roleOf(person)).toBeUndefined()
+      }
+    })
+
+    it.each(['removed', 'member'] as const)(
+      'stop working when the inviter is %s', async (state) => {
+        const owner = await createPerson('owner', { canCreate: true })
+        const admin = await createPerson('admin')
+        const guest = await createPerson('guest')
+        const organizationId = await createOrganization(owner)
+        const adminId = await addMember(organizationId, admin, 'admin')
+        const invited = await invite(admin, organizationId, guest.email)
+
+        if (state === 'removed') {
+          await call(owner, 'remove-member', {
+            organizationId, memberIdOrEmail: adminId,
+          })
+        } else {
+          await call(owner, 'update-member-role', {
+            organizationId, memberId: adminId, role: 'member',
+          })
+        }
+
+        const body = { invitationId: invited.payload.id }
+
+        expect(await call(guest, 'accept-invitation', body)).toMatchObject({
+          status: 403, payload: { code: 'INVITATION_NO_LONGER_VALID' },
+        })
+        expect(await roleOf(guest)).toBeUndefined()
+
+        await db().update(schema.organizationMembers).set({ role: 'admin' })
+          .where(eq(schema.organizationMembers.userId, admin.id))
+      })
+
+    it('work once, and not after they expire or are canceled', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+      const first = await invite(owner, organizationId, guest.email)
+
+      await call(owner, 'cancel-invitation', {
+        invitationId: first.payload.id,
+      })
+      expect((await call(guest, 'accept-invitation', {
+        invitationId: first.payload.id,
+      })).status).toBe(400)
+
+      const second = await invite(owner, organizationId, guest.email)
+      const body = { invitationId: second.payload.id }
+
+      await db().update(schema.organizationInvitations)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+      expect((await call(guest, 'accept-invitation', body)).status).toBe(400)
+
+      await db().update(schema.organizationInvitations)
+        .set({ expiresAt: new Date(Date.now() + 60_000) })
+
+      const answers = await Promise.all([
+        call(guest, 'accept-invitation', body),
+        call(guest, 'accept-invitation', body),
+      ])
+
+      expect(answers.filter(answer => answer.status === 200)).toHaveLength(1)
+      expect(await db().select().from(schema.organizationMembers))
+        .toHaveLength(2)
+    })
+
+    it('stop at the number of seats of the organization', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+
+      expect(DEFAULT_ORGANIZATION_SEATS).toBeGreaterThan(2)
+      await db().update(schema.organizations).set({ seats: 2 })
+
+      const invited = await invite(owner, organizationId, guest.email)
+
+      expect(invited.status).toBe(200)
+      expect((await invite(owner, organizationId, 'late@example.test')).status)
+        .toBe(403)
+
+      await db().update(schema.organizations).set({ seats: 1 })
+      expect((await call(guest, 'accept-invitation', {
+        invitationId: invited.payload.id,
+      })).status).toBe(403)
+      expect(await roleOf(guest)).toBeUndefined()
+    })
+  })
+
+  describe('input', () => {
+    it('takes only the fields that Besidka uses', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+
+      for (const [path, body] of [
+        ['create', { name: 'Big', slug: 'big', seats: 500 }],
+        ['create', { name: 'Logo', slug: 'logo', logo: 'https://x.test/a' }],
+        ['create', { name: 'Meta', slug: 'meta', metadata: { a: 1 } }],
+        ['create', { name: 'For other', slug: 'other', userId: '2' }],
+        ['create', { name: 'Slug', slug: 'Bad Slug' }],
+        ['create', { name: '   ', slug: 'blank' }],
+        ['update', { organizationId, data: { seats: 500 } }],
+        ['update', { organizationId, data: {} }],
+        ['update', { data: { name: 'No id' } }],
+        ['delete', { organizationId: '01' }],
+        ['delete', { organizationId: ' 1' }],
+        ['invite-member', {
+          organizationId, email: 'a@example.test', role: 'admin,owner',
+        }],
+        ['invite-member', {
+          organizationId, email: 'a@example.test', role: ['member'],
+        }],
+        ['list-members', undefined],
+        ['list-members?organizationId=1&organizationSlug=acme', undefined],
+        ['list-members?organizationId=1&filterField=role', undefined],
+        ['remove-member?organizationId=1', {
+          organizationId, memberIdOrEmail: '1',
+        }],
+      ] as const) {
+        expect(
+          (await call(owner, path, body)).status,
+          `${path} ${JSON.stringify(body)}`,
+        ).toBe(400)
+      }
+
+      expect(await db().select().from(schema.organizations))
+        .toMatchObject([{ slug: 'acme', seats: null }])
+    })
+
+    it('answers only on the listed endpoints', async () => {
+      const { organization } = await import('better-auth/plugins')
+      const { ORGANIZATION_REQUEST_RULES } = await import(
+        '~~/server/utils/organizations/guard'
+      )
+      const owner = await createPerson('owner', { canCreate: true })
+
+      await createOrganization(owner)
+
+      const plugin = organization({
+        teams: { enabled: true },
+        dynamicAccessControl: { enabled: true },
+      })
+      const paths = Object.values(plugin.endpoints).flatMap((endpoint) => {
+        const { path } = endpoint as { path?: string }
+
+        return path ? [path] : []
+      })
+
+      expect(paths).toEqual(
+        expect.arrayContaining(Object.keys(ORGANIZATION_REQUEST_RULES)),
+      )
+
+      const closed = paths.filter((path) => {
+        return !Object.hasOwn(ORGANIZATION_REQUEST_RULES, path)
+      })
+
+      expect(closed).toContain('/organization/get-full-organization')
+
+      for (const path of closed) {
+        const name = path.replace('/organization/', '')
+
+        expect((await call(owner, name)).status, path).toBe(404)
+        expect((await call(owner, name, {})).status, path).toBe(404)
+      }
+    })
+  })
+
+  describe('account deletion', () => {
+    function requestDeletion(person: Person) {
+      harness.kv.values.clear()
+
+      return harness.request('/api/auth/delete-user', {
+        body: { callbackURL: '/' },
+        cookie: person.cookie,
+      })
+    }
+
+    it('waits until a shared organization has another owner', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const member = await createPerson('member')
+      const organizationId = await createOrganization(owner)
+
+      await addMember(organizationId, member, 'admin')
+
+      const refused = await requestDeletion(owner)
+
+      expect(refused.status).toBe(409)
+      expect(await refused.json()).toMatchObject({
+        code: ORGANIZATION_SOLE_OWNER,
+      })
+
+      await db().update(schema.organizationMembers).set({ role: 'owner' })
+      expect((await requestDeletion(owner)).status).toBe(200)
+    })
+
+    it('takes the memberships, own organizations and invitations', async () => {
+      const { purgeUserOrganizations } = await import(
+        '~~/server/utils/organizations/cleanup'
+      )
+      const owner = await createPerson('owner', { canCreate: true })
+      const leaver = await createPerson('leaver', { canCreate: true })
+      const shared = await createOrganization(owner, 'shared')
+      const invited = await createOrganization(owner, 'invited')
+
+      await createOrganization(leaver, 'alone')
+      await addMember(shared, leaver, 'admin')
+      await invite(leaver, shared, 'by-leaver@example.test')
+      await invite(owner, invited, leaver.email)
+      await invite(owner, shared, 'stays@example.test')
+
+      expect(await purgeUserOrganizations(db(), leaver.id)).toEqual({
+        organizationsDeleted: 1,
+        organizationMembershipsDeleted: 2,
+        organizationInvitationsDeleted: 2,
+      })
+      expect(await db().select().from(schema.organizations))
+        .toMatchObject([{ slug: 'shared' }, { slug: 'invited' }])
+      expect(await db().select().from(schema.organizationInvitations))
+        .toMatchObject([{ email: 'stays@example.test' }])
+      expect(await purgeUserOrganizations(db(), 999)).toEqual({
+        organizationsDeleted: 0,
+        organizationMembershipsDeleted: 0,
+        organizationInvitationsDeleted: 0,
+      })
+    })
+  })
+})

@@ -742,6 +742,11 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
+- `docs/organizations.md` - Organizations (BES-759): the two flags, the tables
+  without foreign keys, what each role may do, two-factor authentication and
+  the fresh code for owners and admins, the guard in front of the Better Auth
+  organization plugin (a new endpoint stays closed), invitations that end with
+  the rights of the person who sent them, and account deletion
 - `docs/feature-flags.md` - Per-user feature access design (P0-2 to P0-10):
   the five tables (`user_roles`, `feature_flag_rules`, `feature_grants`,
   `feature_opt_ins`, `feature_audit_log`; no FK to `users`, explicit purge,

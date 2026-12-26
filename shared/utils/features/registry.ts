@@ -399,6 +399,24 @@ const featureList = [
     available: true,
   }),
   internalFeature({
+    key: 'organizations',
+    title: 'Organizations',
+    description: 'Create or join an organization with its own members and '
+      + 'roles.',
+    available: true,
+  }),
+  /**
+   * Decides who may create an organization. Everyone with `organizations`
+   * can join one by invitation.
+   */
+  internalFeature({
+    key: 'organizations.create',
+    title: 'Create organizations',
+    description: 'Create a new organization and become its owner.',
+    parent: 'organizations',
+    available: true,
+  }),
+  internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',
     description: 'A demo of the right-hand side panel.',

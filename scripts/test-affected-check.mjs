@@ -1436,6 +1436,11 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profiles-connected-apps-consent.spec.ts',
   ]
 
+  const organizationTests = [
+    'tests/integration/api/organizations.spec.ts',
+    'tests/unit/db/organizations-migration.spec.ts',
+  ]
+
   const adminUsersTests = [
     'tests/integration/server/admin-users.spec.ts',
     'tests/integration/api/admin-features.spec.ts',
@@ -5825,6 +5830,10 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^(server\/utils\/(admin\/step-up|mcp\/admin-(step-up|scopes)|auth|features\/admin-request)\.ts|server\/db\/schemas\/auth\.ts|shared\/utils\/(admin-step-up|oauth-consent-errors)\.ts|app\/composables\/admin-step-up\.ts|app\/components\/Admin\/StepUpModal\.vue|app\/pages\/oauth\/consent\.vue|tests\/setup\/helpers\/auth-harness\.ts|tests\/e2e\/helpers\/totp\.ts)$/,
       tests: adminStepUpTests,
+    },
+    {
+      pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_faulty_black_bird\/.*)$/,
+      tests: organizationTests,
     },
     {
       pattern: /^app\/composables\/session-freshness\.ts$/,

@@ -81,6 +81,13 @@ import { isRecentSignInSession } from '~~/server/utils/auth-recent-sign-in'
 import { createSettledInstanceCache } from '~~/server/utils/auth-instance'
 import { withAuthSmokeBypass } from '~~/server/utils/auth-smoke-bypass'
 import { buildAuthRateLimitCustomRules } from '~~/server/utils/auth-rate-limit'
+import { createOrganizationPlugin } from '~~/server/utils/organizations/plugin'
+import {
+  guardOrganizationRequest,
+  isOrganizationPath,
+} from '~~/server/utils/organizations/guard'
+import { isOnlyOwnerOfSharedOrganization } from '~~/server/utils/organizations/cleanup'
+import { ORGANIZATION_SOLE_OWNER } from '#shared/utils/organizations'
 
 type ServerAuth = ReturnType<typeof createAuth>
 
@@ -88,6 +95,7 @@ const IMAGE_REJECTING_PATHS = new Set(['/update-user', '/sign-up/email'])
 const DEFAULT_SITE_URL = 'https://besidka.com'
 const OAUTH_CLIENT_REGISTRATION_PATH = '/oauth2/register'
 const OAUTH_CONSENT_PATH = '/oauth2/consent'
+const DELETE_USER_PATH = '/delete-user'
 const VERIFY_TOTP_PATH = '/two-factor/verify-totp'
 
 /**
@@ -324,6 +332,22 @@ async function revokeSupersededOAuthConnections(
   }
 }
 
+async function assertNoSharedOrganizationLosesItsOwner(
+  db: ReturnType<typeof useDb>,
+  userId: number,
+): Promise<void> {
+  if (!await isOnlyOwnerOfSharedOrganization(db, userId)) {
+    return
+  }
+
+  throw new APIError('CONFLICT', {
+    message: 'You are the only owner of an organization that has other '
+      + 'members. Make someone else an owner or delete the organization '
+      + 'first.',
+    code: ORGANIZATION_SOLE_OWNER,
+  })
+}
+
 function isPreferencesConsentGranted(
   options: ModuleOptions | undefined,
   getCookie: (name: string) => string | null,
@@ -414,6 +438,7 @@ function createAuth() {
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
     }),
+    createOrganizationPlugin(db, kv),
   ]
 
   if (captchaOptions) {
@@ -621,6 +646,8 @@ function createAuth() {
           })
         },
         async beforeDelete(user) {
+          await assertNoSharedOrganizationLosesItsOwner(db, Number(user.id))
+
           const { purgeUserData, purgeUserOAuthData } = await import(
             '~~/server/utils/account/purge-user-data'
           )
@@ -716,6 +743,36 @@ function createAuth() {
             ctx.body,
             ctx.request?.headers.get('content-length'),
           )
+
+          return
+        }
+
+        if (isOrganizationPath(ctx.path)) {
+          const session = await getSessionFromCtx(ctx)
+          const input = await guardOrganizationRequest(db, kv, {
+            path: ctx.path,
+            body: ctx.body,
+            query: ctx.query,
+            session: session
+              ? {
+                userId: Number(session.user.id),
+                token: session.session.token,
+              }
+              : null,
+          })
+
+          return ctx.body ? { context: { body: input } } : undefined
+        }
+
+        if (ctx.path === DELETE_USER_PATH) {
+          const session = await getSessionFromCtx(ctx)
+
+          if (session) {
+            await assertNoSharedOrganizationLosesItsOwner(
+              db,
+              Number(session.user.id),
+            )
+          }
 
           return
         }
@@ -900,6 +957,25 @@ function createAuth() {
           const user = ctx.context.session?.user
 
           if (!user) {
+            return
+          }
+
+          if (isOrganizationPath(ctx.path)) {
+            if (ctx.body) {
+              resolveServerLogger().set({
+                userId: Number(user.id),
+                attributes: {
+                  organization: {
+                    action: ctx.path,
+                    organizationId: ctx.body.organizationId,
+                    memberId: ctx.body.memberId ?? ctx.body.memberIdOrEmail,
+                    invitationId: ctx.body.invitationId,
+                    role: ctx.body.role,
+                  },
+                },
+              })
+            }
+
             return
           }
 

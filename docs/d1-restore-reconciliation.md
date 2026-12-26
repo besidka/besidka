@@ -69,6 +69,7 @@ command below is for the operator, preview first.
 | Legal notice approvals given in the window | Gone; the notice stops being emailed | Low | No (the owner approves again) |
 | Consent version approved in the window (`legal_consent_version_approvals`) | Reverts to the older version once the `legal:consent-version:approved` KV cache (1 hour) and the isolate memo (1 minute) expire, so users who agreed to the newer version are asked again for the older one | Medium | No |
 | Legal notice email opt-outs added or removed in the window (`legal_notice_email_optouts`) | Added ones vanish and removed ones return, so a user who asked not to be mailed can be mailed | Medium | No |
+| Members removed, roles lowered, invitations canceled or accepted, organizations deleted in the window (`organization_members`, `organization_invitations`, `organizations`) | Return as they were at B: a removed member is a member again, a former admin is an admin again | High (access) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -822,6 +823,23 @@ and cost, no audio and no text. After the account and chat replay, run:
 - `UPDATE voice_calls SET ended_at = unixepoch(), end_reason = 'replaced'
   WHERE ended_at IS NULL`, so a restored open call blocks nobody. The next
   start of the same user would close it too.
+
+## Organizations
+
+`organizations`, `organization_members` and `organization_invitations`
+(BES-759, `docs/organizations.md`) have no FK and no cascade.
+
+- Replay the changes of the window from Axiom (`besidka-prod`):
+  `attributes.organization.action` holds the endpoint
+  (`/organization/remove-member`, `/organization/update-member-role`,
+  `/organization/leave`, `/organization/delete`), next to `organizationId`,
+  `memberId` and `role`.
+- Close every open invitation, because a canceled one works again:
+  `UPDATE organization_invitations SET status = 'canceled'
+  WHERE status = 'pending'`. Owners and admins send them again.
+- After the account replay: `DELETE FROM organization_members WHERE user_id NOT
+  IN (SELECT id FROM users)`, and `DELETE FROM organization_invitations WHERE
+  organization_id NOT IN (SELECT id FROM organizations)`.
 
 ## Feedback
 

@@ -162,6 +162,10 @@ abuse containment instead of raw burst suppression.
 | `/revoke-session` | 300s | 20 |
 | `/revoke-sessions` | 900s | 5 |
 | `/revoke-other-sessions` | 900s | 5 |
+| `/organization/create` | 900s | 5 |
+| `/organization/invite-member` | 900s | 30 |
+| `/organization/get-invitation` | 300s | 30 |
+| `/organization/accept-invitation` | 300s | 20 |
 | `/oauth2/register` | 60s | 60 |
 | `/oauth2/token` | 60s | 300 |
 | `/oauth2/authorize` | 60s | 60 |
@@ -1096,6 +1100,8 @@ needs an authenticator code typed in the same session in the last 10 minutes
   type a code. So approving it needs the code (`/oauth2/consent` answers the
   same 403), and `/oauth2/authorize` shows the consent page again instead of
   reusing a stored consent. With `prompt=none` the permission is dropped.
+- **Organizations.** Changes by an owner or admin of an organization need the
+  same code (`docs/organizations.md`).
 - **Not required in dev and CI**, like admin two-factor authentication itself
   (`isAdminTwoFactorRequired`).
 

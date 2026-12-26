@@ -31,6 +31,9 @@ export const sessions = snakeCase.table(
     userAgent: text(),
     steppedUpAt: integer({ mode: 'timestamp' }),
     stepUpAttempts: integer({ mode: 'number' }),
+    // Text, because Better Auth compares it with ids that it handles as
+    // strings. It is a hint: always check the membership too.
+    activeOrganizationId: text(),
   },
   table => [index('sessions_userId_idx').on(table.userId)],
 )
