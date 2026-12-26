@@ -32,6 +32,16 @@ export interface ChainedVoice {
   recipient: GoogleDataRecipient | null
 }
 
+function createNoticeError() {
+  return createError({
+    message: 'Accept the voice notice first',
+    status: 409,
+    code: 'voice-chat-notice-required',
+    why: 'Your voice goes to the provider of the dictation model.',
+    fix: 'Read the notice and press Start talking.',
+  })
+}
+
 async function assertDictationReady(
   db: DbClient,
   userId: number,
@@ -72,13 +82,7 @@ async function assertDictationReady(
   if (!settings.noticeAckProviders.includes(entry.route)) {
     voiceLog.outcome = 'notice-required'
 
-    throw createError({
-      message: 'Accept the voice notice first',
-      status: 409,
-      code: 'voice-chat-notice-required',
-      why: 'Your voice goes to the provider of the dictation model.',
-      fix: 'Read the notice and press Start talking.',
-    })
+    throw createNoticeError()
   }
 
   assertVoiceTransferConsent(
@@ -95,12 +99,20 @@ async function assertDictationReady(
 export async function openChainedVoice(input: {
   db: DbClient
   userId: number
+  /** The user has seen who hears and who speaks in a voice chat. */
+  isNoticeAccepted: boolean
   legalConsent: LegalConsent
   voiceLog: Record<string, unknown>
 }): Promise<ChainedVoice> {
-  const { db, userId, legalConsent, voiceLog } = input
+  const { db, userId, isNoticeAccepted, legalConsent, voiceLog } = input
 
   await assertDictationReady(db, userId, legalConsent, voiceLog)
+
+  if (!isNoticeAccepted) {
+    voiceLog.outcome = 'notice-required'
+
+    throw createNoticeError()
+  }
 
   if (await isDeviceVoiceUsed(db, userId)) {
     voiceLog.speechModel = DEVICE_VOICE_ID

@@ -112,6 +112,8 @@ export const voiceInputMetaSchema = z.object({
   context: z.string().max(VOICE_INPUT_MAX_CONTEXT_CHARACTERS).optional(),
   /** The voice chat that the phrase belongs to: its cost goes there. */
   voiceCallId: z.string().min(1).max(64).optional(),
+  /** The page expects this model: the user agreed to no other one. */
+  modelId: z.string().min(1).max(100).optional(),
 }).strict()
 
 export type VoiceInputMeta = z.infer<typeof voiceInputMetaSchema>

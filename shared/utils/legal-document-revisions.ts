@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '4620225be1be5d9f6565f88a1cc9db83967622a3944a693c3313e92a542cfe2c',
+    hash: '1db30ef5c161f47c74bf323a40e7a1eb5a63fa9d85f9cbfc2e2996f0ecbcb2da',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '

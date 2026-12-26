@@ -2,9 +2,9 @@ import type {
   VoiceCallProviderId,
   VoiceChatEndReason,
   VoiceChatGatewayId,
+  VoiceChatNoticeId,
   VoiceChatPresentation,
   VoiceChatProviderId,
-  VoiceChatRouteId,
 } from '#shared/utils/voice-chat'
 
 export interface VoiceChatVoice {
@@ -93,8 +93,8 @@ export interface VoiceChatSettings {
   model: string | null
   presentation: VoiceChatPresentation
   voices: Partial<Record<VoiceChatProviderId, VoiceChatProviderVoices>>
-  /** Routes whose "your voice goes to ..." notice the user accepted. */
-  noticeAckProviders: VoiceChatRouteId[]
+  /** Whose "your voice goes to ..." notice the user accepted. */
+  noticeAckProviders: VoiceChatNoticeId[]
 }
 
 export type VoiceChatSettingsPatch = Partial<VoiceChatSettings>

@@ -3523,6 +3523,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/voice-chat/decode-speech.spec.ts',
     'tests/unit/utils/voice-chat/echo.spec.ts',
     'tests/unit/utils/voice-chat/spoken-notices.spec.ts',
+    'tests/unit/utils/voice-chat/spoken-words.spec.ts',
     'tests/unit/utils/voice-chat/google-live.spec.ts',
     'tests/unit/utils/voice-chat/openai-live.spec.ts',
     'tests/unit/utils/voice-chat/pcm.spec.ts',

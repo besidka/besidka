@@ -5,6 +5,7 @@ import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
+import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import {
   createSpeech,
@@ -16,11 +17,11 @@ import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
-import { addVoiceCallCost } from '~~/server/utils/voice-chat/calls'
 import {
-  openVoiceChatRequest,
-  readVoiceCallParam,
-} from '~~/server/utils/voice-chat/route'
+  addVoiceCallCost,
+  findRunningChainedCall,
+} from '~~/server/utils/voice-chat/calls'
+import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
 
 const SPEECHES_PER_MINUTE = 60
 
@@ -69,17 +70,16 @@ export default defineEventHandler(async (event) => {
   }
 
   const legalConsent = await requireLegalConsent(userId)
-  const call = await readVoiceCallParam(event, db, userId)
 
-  if (call.provider !== 'chained' || call.endedAt) {
-    voiceLog.outcome = 'call-ended'
+  voiceLog.outcome = 'call-ended'
 
-    throw createError({
-      message: 'This voice call has ended',
-      status: 410,
-      code: 'voice-chat-call-ended',
-    })
-  }
+  const call = await findRunningChainedCall(
+    db,
+    userId,
+    getDecodedRouterParams(event).id ?? '',
+  )
+
+  voiceLog.outcome = 'started'
 
   const access = await openSpeechAccess({
     db,

@@ -796,6 +796,34 @@ describe('useVoiceCall', () => {
       expect(mocks.stopSpeaking).toHaveBeenCalledOnce()
     })
 
+    it('ends the answer when the user says "stop"', async () => {
+      await startCall()
+      emit({ type: 'stop-asked' })
+
+      expect(mocks.stopSpeaking).toHaveBeenCalledOnce()
+    })
+
+    it('says that another voice chat replaced this one', async () => {
+      const call = await startCall()
+
+      emit({
+        type: 'failed',
+        service: 'dictation',
+        exception: Object.assign(new Error('Ended'), {
+          status: 410,
+          data: {
+            status: 410,
+            message: 'You started another voice chat',
+            data: { code: 'voice-chat-call-replaced' },
+          },
+        }),
+      })
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(call.isActive.value).toBe(false)
+      expect(call.notice.value).toEqual({ kind: 'ended', reason: 'replaced' })
+    })
+
     it.each([
       ['dictation', 'voice-input-no-credits', 'deepseek'],
       ['read-aloud', 'read-aloud-no-credits', 'xai'],

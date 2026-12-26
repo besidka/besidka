@@ -125,6 +125,7 @@ async function startChainedCall(input: {
   logger: LoggerLike
   voiceLog: Record<string, unknown>
   legalConsent: Awaited<ReturnType<typeof requireLegalConsent>>
+  isNoticeAccepted: boolean
   chatSlug: string | null | undefined
 }): Promise<VoiceCallStartResponse> {
   const { db, userId, logger, voiceLog } = input
@@ -243,6 +244,7 @@ export default defineEventHandler(async (
       logger,
       voiceLog,
       legalConsent,
+      isNoticeAccepted: settings.noticeAckProviders.includes('chained'),
       chatSlug: body.data.chatSlug,
     })
   }

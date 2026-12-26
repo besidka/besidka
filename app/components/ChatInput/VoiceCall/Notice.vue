@@ -94,6 +94,8 @@ const ENDED_TEXT: Partial<Record<VoiceChatEndReason, string>> = {
   'limit': 'The voice chat ended at the 30-minute limit. You can start '
     + 'a new one.',
   'connection-lost': 'The voice chat ended: the connection was lost.',
+  'replaced': 'The voice chat ended: you started another one in a different '
+    + 'tab or on another device.',
   'error': 'The voice chat ended: the microphone was disconnected.',
 }
 

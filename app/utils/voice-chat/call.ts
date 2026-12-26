@@ -603,6 +603,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     speakPieces(finished, finished.speech.finish())
+    transport?.setReplyState?.('done')
     answer = null
 
     if (finished.isMutedByUser) {
@@ -635,6 +636,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     answer = null
+    transport?.setReplyState?.('done')
     announce(asked.id, 'failed')
     setState('listening')
   }
@@ -656,6 +658,7 @@ export function createVoiceCall(options: VoiceCallOptions) {
     }
 
     waiting.isWaitingForApproval = true
+    transport?.setReplyState?.('approval')
 
     if (waiting.hasNamedApproval) {
       return
@@ -695,8 +698,9 @@ export function createVoiceCall(options: VoiceCallOptions) {
     resumeReply() {
       const resumed = getCurrentAnswer()
 
-      if (resumed) {
+      if (resumed?.isWaitingForApproval) {
         resumed.isWaitingForApproval = false
+        transport?.setReplyState?.('running')
       }
     },
     end,

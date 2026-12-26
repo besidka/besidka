@@ -135,7 +135,10 @@ function setSettings(input: {
   dictation?: Partial<VoiceInputSettings>
   readAloud?: Partial<ReadAloudSettings>
 }) {
-  mocks.settings = resolveVoiceChatSettings(input.voiceChat)
+  mocks.settings = resolveVoiceChatSettings({
+    noticeAckProviders: ['chained'],
+    ...input.voiceChat,
+  })
   mocks.dictation = resolveVoiceInputSettings({
     model: 'deepseek-asr',
     noticeAckProviders: ['deepseek'],
@@ -253,6 +256,9 @@ describe('start of a voice chat on dictation and read aloud', () => {
   it.each([
     ['no dictation model', { dictation: { model: 'gpt-transcribe' } },
       422, 'voice-chat-no-dictation'],
+    ['an open notice of its own', {
+      voiceChat: { model: CHAINED_VOICE_CHAT_ID, noticeAckProviders: [] },
+    }, 409, 'voice-chat-notice-required'],
     ['an open dictation notice', { dictation: { noticeAckProviders: [] } },
       409, 'voice-chat-notice-required'],
     ['an open read aloud notice', { readAloud: { noticeAckRecipients: [] } },
@@ -329,6 +335,15 @@ describe('POST /voice-chat/calls/:id/speech', () => {
     await expect(speak()).rejects
       .toMatchObject({ status: 410, code: 'voice-chat-call-ended' })
     expect(mocks.synthesize).toHaveBeenCalledOnce()
+  })
+
+  it('tells that another call replaced this one', async () => {
+    await start()
+    await start()
+
+    await expect(speak()).rejects
+      .toMatchObject({ status: 410, code: 'voice-chat-call-replaced' })
+    expect(mocks.synthesize).not.toHaveBeenCalled()
   })
 
   it('refuses the call of another user and an unknown one', async () => {

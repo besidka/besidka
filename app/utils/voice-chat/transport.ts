@@ -14,6 +14,9 @@ export type VoiceTextKind = 'answer' | 'filler' | 'talk'
 /** The two services of a voice chat without a live voice model. */
 export type VoiceCallService = 'dictation' | 'read-aloud'
 
+/** `approval`: the reply waits for a tap on the screen. */
+export type VoiceReplyState = 'running' | 'approval' | 'done'
+
 /** What the voice tells the user besides the answer. */
 export type VoiceNoticeId
   = 'approval' | 'failed' | 'onScreen' | 'silent' | 'unheard'
@@ -33,6 +36,8 @@ export type VoiceTransportEvent
     | { type: 'standby' }
     | { type: 'active' }
     | { type: 'error', code: string }
+    /** The user said "stop" and nothing else: the same as the button. */
+    | { type: 'stop-asked' }
     /** USD that one request of the call cost, where each has its own. */
     | { type: 'spent', cost: number }
     /** A request of the call was refused for good, so the call cannot go on. */
@@ -100,6 +105,11 @@ export interface VoiceTransport {
    * each more sentence would cost money.
    */
   stopSpeaking?: () => void
+  /**
+   * Where the reply of the chat model is. Only where the app itself decides
+   * what is a question: a "yes" while the reply is not done is none.
+   */
+  setReplyState?: (state: VoiceReplyState) => void
   /** Gives a fact that the voice may use later but does not say now. */
   inform: (questionId: string | null, text: string) => void
   setMuted: (isMuted: boolean) => void

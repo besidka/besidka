@@ -10,12 +10,14 @@ import {
   CHAINED_VOICE_CHAT_ID,
   isChainedVoiceChatId,
 } from '#shared/utils/voice-chat-chained'
+import type { TranscriptionModelEntry } from '#shared/utils/voice-input'
 import {
   getReplacedVoiceInputModel,
   getVoiceInputTransferProviderId,
   isVoiceInputGatewayRoute,
   VOICE_INPUT_FEATURE_KEY,
 } from '#shared/utils/voice-input'
+import { providerMeta } from '#shared/utils/provider-meta'
 import { getProviders } from '#shared/utils/providers'
 import { ulid } from 'ulid'
 import type { VoiceCallNotice } from '~/types/voice-call'
@@ -32,6 +34,11 @@ import { getSpokenNotice } from '~/utils/voice-chat/spoken-notices'
 const GEMINI_DATA_NOTE = 'On a free Gemini API key, Google may use your '
   + 'recording and the text to improve its products, and people may review '
   + 'them.'
+
+/** The same name for one company in both halves. */
+function getCompanyName(entry: TranscriptionModelEntry): string {
+  return providerMeta[entry.route]?.shortLabel ?? entry.providerName
+}
 
 /** The user agreed that the voice goes to the model of the start only. */
 function createModelChangedError(): Error {
@@ -59,6 +66,7 @@ export function useChainedVoiceChat() {
     voiceChat: settings,
     voiceInput: dictationSettings,
     readAloud: readAloudSettings,
+    setVoiceChat,
     setVoiceInput,
     setReadAloud,
   } = useUserSetting()
@@ -94,7 +102,7 @@ export function useChainedVoiceChat() {
     const entry = dictationModel.value
     const readAloudModel = speechModel.value ?? speechModelWithoutKey.value
     const dictation = entry
-      ? `${entry.model.name} (${entry.providerName})`
+      ? `${entry.model.name} (${getCompanyName(entry)})`
       : 'no model picked yet'
     const speech = readAloudModel
       ? `${readAloudModel.name} (${readAloudModel.providerName})`
@@ -131,7 +139,7 @@ export function useChainedVoiceChat() {
 
     return isVoiceInputGatewayRoute(entry.route)
       ? `${entry.providerName} and the provider behind the model`
-      : entry.providerName
+      : getCompanyName(entry)
   }
 
   function describeDataUse(): string {
@@ -157,6 +165,10 @@ export function useChainedVoiceChat() {
     }
   }
 
+  /**
+   * A voice chat has a notice of its own, also for a user who accepted the
+   * ones of dictation and of reading aloud: those speak of no open microphone.
+   */
   function isAcknowledged(): boolean {
     const { noticeAckProviders } = dictationSettings.value
     const { noticeAckRecipients } = readAloudSettings.value
@@ -167,10 +179,12 @@ export function useChainedVoiceChat() {
         getReadAloudRecipientId(speechModel.value),
       )
 
-    return isDictationKnown && isSpeechKnown
+    return settings.value.noticeAckProviders.includes('chained')
+      && isDictationKnown
+      && isSpeechKnown
   }
 
-  /** The same acknowledgements that dictation and reading aloud save. */
+  /** Also saves the acknowledgements of dictation and of reading aloud. */
   async function acknowledge(): Promise<void> {
     const entry = dictationModel.value
 
@@ -190,6 +204,8 @@ export function useChainedVoiceChat() {
         noticeAckRecipients: [getReadAloudRecipientId(speechModel.value)],
       })
     }
+
+    await setVoiceChat({ noticeAckProviders: ['chained'] })
   }
 
   /** Only DeepSeek and Qwen need it, each for the voice and for the text. */
@@ -262,6 +278,7 @@ export function useChainedVoiceChat() {
           sequence,
           language,
           voiceCallId: getCallId() ?? undefined,
+          modelId: usedDictationId,
         }))
 
         const { text, usage } = await $fetch(

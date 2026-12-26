@@ -17,6 +17,7 @@ import { useChainedVoiceChat } from '~/composables/chained-voice-chat'
 
 const mocks = vi.hoisted(() => ({
   activeFeatures: [] as string[],
+  setVoiceChat: vi.fn(async () => true),
   setVoiceInput: vi.fn(async () => true),
   setReadAloud: vi.fn(async () => true),
   fetch: vi.fn(),
@@ -53,6 +54,7 @@ mockNuxtImport('useUserSetting', () => {
     voiceChat: settings,
     voiceInput: dictationSettings,
     readAloud: readAloudSettings,
+    setVoiceChat: mocks.setVoiceChat,
     setVoiceInput: mocks.setVoiceInput,
     setReadAloud: mocks.setReadAloud,
   })
@@ -170,7 +172,13 @@ describe('useChainedVoiceChat', () => {
 
     speechModel.value = findReadAloudModel('gemini-3.8-flash-tts')
 
-    const { dataNote } = chained.getFirstUseNotice() as { dataNote: string }
+    const { dictation, speech, dataNote } = chained.getFirstUseNotice() as {
+      dictation: string
+      speech: string
+      dataNote: string
+    }
+
+    expect([dictation, speech]).toEqual(['Google', 'Google'])
 
     expect(dataNote).toContain('your recording and the text')
     expect(dataNote.match(/free Gemini API key/g)).toHaveLength(1)
@@ -197,9 +205,17 @@ describe('useChainedVoiceChat', () => {
     expect(mocks.setVoiceInput).not.toHaveBeenCalled()
     expect(mocks.setReadAloud)
       .toHaveBeenCalledWith({ noticeAckRecipients: ['xai'] })
+    expect(mocks.setVoiceChat)
+      .toHaveBeenCalledWith({ noticeAckProviders: ['chained'] })
 
     readAloudSettings.value = resolveReadAloudSettings({
       noticeAckRecipients: ['xai'],
+    })
+
+    expect(chained.isAcknowledged()).toBe(false)
+
+    settings.value = resolveVoiceChatSettings({
+      noticeAckProviders: ['chained'],
     })
 
     expect(chained.isAcknowledged()).toBe(true)
@@ -248,7 +264,11 @@ describe('useChainedVoiceChat', () => {
 
     expect(url).toBe('/api/v1/voice-input/transcriptions')
     expect(JSON.parse(body.get('meta')))
-      .toMatchObject({ voiceCallId: 'call-1', sequence: 3 })
+      .toMatchObject({
+        voiceCallId: 'call-1',
+        sequence: 3,
+        modelId: 'gpt-transcribe',
+      })
 
     const sound = await services.synthesize('Hi.', signal)
 

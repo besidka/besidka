@@ -128,6 +128,7 @@ describe('ChatInput VoiceCall Notice', () => {
     [{ kind: 'ended', reason: 'limit' }, '30-minute limit'],
     [{ kind: 'ended', reason: 'connection-lost' }, 'connection was lost'],
     [{ kind: 'ended', reason: 'provider' }, 'The voice service ended'],
+    [{ kind: 'ended', reason: 'replaced' }, 'you started another one'],
     [{ kind: 'busy' }, 'in use by another app'],
   ])('explains %o', async (notice, text) => {
     const wrapper = await mountNotice(notice)

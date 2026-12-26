@@ -25,5 +25,9 @@ describe('isEchoOfVoice', () => {
   it('reads other alphabets', () => {
     expect(isEchoOfVoice('додай свої ключі', 'Спершу додай свої ключі.'))
       .toBe(true)
+    expect(isEchoOfVoice('意大利的首都是罗马', '你好，意大利的首都是罗马。'))
+      .toBe(true)
+    expect(isEchoOfVoice('法国有多少人口', '你好，意大利的首都是罗马。'))
+      .toBe(false)
   })
 })

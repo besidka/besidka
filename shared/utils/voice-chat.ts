@@ -47,6 +47,17 @@ export const VOICE_CHAT_ROUTE_IDS = [
 
 export type VoiceChatRouteId = typeof VOICE_CHAT_ROUTE_IDS[number]
 
+/**
+ * The first-use notices that a user can accept. A chained call has its own:
+ * the notices of dictation and of read aloud say nothing about a voice chat.
+ */
+export const VOICE_CHAT_NOTICE_IDS = [
+  ...VOICE_CHAT_ROUTE_IDS,
+  'chained',
+] as const
+
+export type VoiceChatNoticeId = typeof VOICE_CHAT_NOTICE_IDS[number]
+
 /** For a sentence about the keys that voice chats can use. */
 export const VOICE_CHAT_PROVIDER_NAMES = 'OpenAI, Google, xAI or Vercel AI '
   + 'Gateway'
@@ -115,8 +126,8 @@ export const voiceChatSettingsPatchSchema = z.object({
     google: providerVoicesSchema.optional(),
     xai: providerVoicesSchema.optional(),
   }).strict(),
-  noticeAckProviders: z.array(z.enum(VOICE_CHAT_ROUTE_IDS))
-    .max(VOICE_CHAT_ROUTE_IDS.length),
+  noticeAckProviders: z.array(z.enum(VOICE_CHAT_NOTICE_IDS))
+    .max(VOICE_CHAT_NOTICE_IDS.length),
 }).partial().strict()
 
 const secondsSchema = z.number().finite().min(0).max(86_400)

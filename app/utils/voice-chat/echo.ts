@@ -1,8 +1,10 @@
+import { listSpokenWords } from '~/utils/voice-chat/spoken-words'
+
 /** Two people rarely use the same pairs of words by chance. */
 const ECHO_PAIR_SHARE = 0.6
 
 function listWordPairs(text: string): string[] {
-  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const words = listSpokenWords(text)
 
   return words.slice(1).map((word, index) => `${words[index]} ${word}`)
 }

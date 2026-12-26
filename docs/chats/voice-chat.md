@@ -57,7 +57,7 @@ the chat and in Preferences.
 | Shared rules | `shared/utils/voice-chat.ts`: limits, zod schemas, model and voice choice, settings merge, seconds and cost. Types in `shared/types/voice-chat.d.ts` |
 | Table | `server/db/schemas/voice-calls.ts`, `messages.voice_call_id`, `user_settings.voice_chat` |
 | Routes | `server/api/v1/voice-chat/calls/` |
-| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `chained.ts`, `echo.ts`, `spoken-notices.ts` and `decode-speech.ts` (without a live voice model), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `pause-filler.ts` and `progress.ts` (what the voice says while the user waits), `heard-sound.ts`, and `shared/utils/speech-text.ts` (Markdown to spoken sentences, also for [read aloud](read-aloud.md)) |
+| Browser | `app/utils/voice-chat/`: `transport.ts` (the interface of a provider), `transports.ts` (picks one by route), `webrtc-session.ts` and `websocket-session.ts` (the two kinds of connection), `openai-live.ts`, `google-live.ts`, `xai-voice.ts` and `vercel-live.ts` (the events of each), `chained.ts`, `echo.ts`, `spoken-notices.ts`, `spoken-words.ts` and `decode-speech.ts` (without a live voice model), `pcm.ts`, `pcm-capture.ts` and `pcm-player.ts` (the sound of a socket), `silence-watch.ts` (standby where the provider has none), `bridge.ts` (what the user said becomes a question or small talk), `call.ts` (the rules of a call), `pause-filler.ts` and `progress.ts` (what the voice says while the user waits), `heard-sound.ts`, and `shared/utils/speech-text.ts` (Markdown to spoken sentences, also for [read aloud](read-aloud.md)) |
 | Screen | `app/composables/voice-call.ts` (the one call of the app), `app/composables/chained-voice-chat.ts` (the two models without a live one), `app/components/ChatInput/VoiceCall/` (start button, bar, notice), `app/components/Settings/VoiceChat.vue`, `app/components/Settings/VoiceChatVoice.vue` (the voice select with its sample, shared with the model picker), `app/components/ChatInput/ModelsTrigger/VoiceChatModelList.vue` |
 | Server helpers | `server/utils/voice-chat/`: `send.ts` (the mark and the spoken style in the send route), `route.ts` (common checks), `calls.ts` (rows, hang up, cleanup), `turns.ts`, `seed.ts`, `instructions.ts`, `sessions.ts` (picks the provider), `openai-live.ts`, `google-live.ts`, `xai-voice.ts`, `vercel-live.ts`, `provider-request.ts`, `provider-errors.ts`, `settings.ts` |
 
@@ -304,7 +304,16 @@ does not know the difference. The browser does what a live model does by itself:
   less than 12 s are left, because sound that nobody hears still costs money.
 - **Interruptions.** The voice pauses when the user speaks for 0.25 s. After two
   words or more it stops for good. After one word, a cough or an echo of the
-  voice itself (`echo.ts`) it goes on from the same moment.
+  voice itself (`echo.ts`) it goes on from the same moment. `spoken-words.ts`
+  counts the words, also in Chinese, Japanese or Thai, which have no spaces.
+- **"Stop"** and its like in the languages of the notices do what the button
+  does: the answer ends, on the screen too, and no question goes out.
+- **A single word** is no question until the reply is done (`setReplyState`),
+  or an "okay" during a web search would drop the answer.
+- **A tool that waits for a tap.** A new question drops the reply and its card.
+  So up to four words, such as "Yes, please go ahead", send nothing: the voice
+  says again that the permission waits on the screen. A longer sentence is a new
+  question.
 - **The voice of the device** cannot be paused and is not removed from the
   microphone by the browser. So the microphone rests while it speaks, and the
   user stops it with the button.
@@ -312,8 +321,12 @@ does not know the difference. The browser does what a live model does by itself:
   (`spoken-notices.ts`). Its sound is kept, so a repeat is free.
 - **Failures.** A lost connection is tried once more. A refusal ends the call and
   shows the reason, with a link to the key when the key is the cause.
-- **Another model picked during the call** ends it at the next phrase or part.
-  The notice named only the models of the start.
+- **Another model picked during the call** ends it at the next phrase or part,
+  also when another tab did it: each request names the model it expects. The
+  notice named only the models of the start.
+- **Another voice chat started** ends this one at the next phrase, part or usage
+  report. There is no session at a provider to hang up, so the routes answer 410
+  (`findRunningChainedCall`) before they call the provider.
 
 **The server.** The start route checks both halves (`chained.ts` in
 `server/utils/voice-chat/`) and opens no provider session.
@@ -322,9 +335,10 @@ because the answer is not saved yet, so it works only for a running call of the
 user. Both routes add their cost to `voice_calls.cost`, and the end route keeps
 that sum. The seconds are the length of the call.
 
-**Notices.** The first-use notice names who hears and who speaks. It saves the
-acknowledgements of dictation and of read aloud, so a user who accepted both
-there is not asked again.
+**Notices.** The first-use notice names who hears and who speaks. It saves
+`chained` in `noticeAckProviders`, and the acknowledgements of dictation and of
+read aloud. A user who accepted only those two is asked: they say nothing about
+an open microphone. A company that is new to the user brings the notice back.
 
 ## On the screen
 

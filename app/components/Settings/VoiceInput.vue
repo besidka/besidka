@@ -62,7 +62,7 @@
           {{ selectedEntry.gateway
             ? `Via ${selectedEntry.providerName}`
             : selectedEntry.providerName }} ·
-          {{ selectedEntry.model.price.display }}. Used only for dictation,
+          {{ selectedEntry.model.price.display }}. {{ usageText }}
           on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
           <span
             v-if="selectedRetireNotice"
@@ -91,8 +91,8 @@
           </template>
         </span>
         <template v-else>
-          Choose the model that turns your speech into text. Used only for
-          dictation, on your own key or account.
+          Choose the model that turns your speech into text.
+          {{ usageText }} on your own key or account.
         </template>
       </p>
     </div>
@@ -175,6 +175,8 @@ import type {
   TranscriptionModelEntry,
   VoiceInputRouteId,
 } from '#shared/utils/voice-input'
+import { READ_ALOUD_FEATURE_KEY } from '#shared/utils/read-aloud'
+import { VOICE_CHAT_FEATURE_KEY } from '#shared/utils/voice-chat'
 import { getProviders } from '#shared/utils/providers'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import {
@@ -221,6 +223,16 @@ const {
   selectedModelId,
 } = useVoiceInputKeys()
 const languageOptions = getVoiceInputLanguageOptions()
+
+const voiceChatFeature = useFeature(VOICE_CHAT_FEATURE_KEY)
+const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
+
+/** A voice chat uses this model too, where dictation can be a part of it. */
+const usageText = computed<string>(() => {
+  return voiceChatFeature.value.active && readAloudFeature.value.active
+    ? 'Used for dictation, and for voice chats without a live voice model,'
+    : 'Used only for dictation,'
+})
 
 const isWithoutKey = computed<boolean>(() => {
   return isKeysLoaded.value && !hasVoiceKey.value

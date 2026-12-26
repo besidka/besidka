@@ -1838,8 +1838,9 @@ standing approval of legal changes of 2026-12-24.
   the Worker, like dictation, and no earlier messages go to the voice services.
   So the Privacy Policy has a section of its own for it.
 - **No new recipient, purpose, basis or consent.** The first-use notice names
-  both companies and saves the same two acknowledgements as dictation and read
-  aloud. The server checks them at the start and with each phrase and part.
+  both companies. It has an acknowledgement of its own and also saves those of
+  dictation and read aloud. The server checks all three at the start, and that
+  of the company with each phrase and part.
 - **Transfer.** The phrases need the voice consent of DeepSeek or Qwen, the
   answers their chat consent.
 - **Google data.** The provider of the read aloud voice passes the recipient

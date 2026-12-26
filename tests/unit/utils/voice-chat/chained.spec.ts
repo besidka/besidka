@@ -273,6 +273,108 @@ describe('voice chat on dictation and read aloud', () => {
     ])
   })
 
+  it.each([
+    'Wait, how much is it?',
+    '等一下，我想问意大利的首都是哪里？',
+    'รอสักครู่ เมืองหลวงของอิตาลีคืออะไร',
+  ])('hears an interruption in any script: %s', async (text) => {
+    const { transport, say, list, lastQuestionId } = await connected()
+
+    mocks.soundSeconds = 20
+    await say('Tell me about the app.')
+    transport.speak(lastQuestionId(), 'The app is a chat for many models.')
+    await hear(SILENCE_RMS, 1)
+    await say(text)
+
+    expect(list('user-text').at(-1)!.delta.text).toBe(text)
+  })
+
+  it.each(['Stop.', 'Стоп!', '停'])('ends the answer after "%s"',
+    async (text) => {
+      const { transport, say, list, lastQuestionId } = await connected()
+
+      mocks.soundSeconds = 20
+      await say('Tell me about the app.')
+      transport.speak(lastQuestionId(), 'The app is a chat for many models.')
+      await hear(SILENCE_RMS, 1)
+      await say(text)
+
+      expect(list('stop-asked')).toHaveLength(1)
+      expect(list('question')).toHaveLength(1)
+    })
+
+  it('takes a single word for a question once the reply is done', async () => {
+    const { transport, say, list, lastQuestionId } = await connected()
+
+    await say('Shall we go on?')
+    transport.speak(lastQuestionId(), 'Do you want to?')
+    await hear(SILENCE_RMS, 4)
+    await say('Okay.')
+
+    expect(list('question')).toHaveLength(1)
+
+    transport.setReplyState!('done')
+    await say('Yes.')
+
+    expect(list('question')).toHaveLength(2)
+  })
+
+  describe('while the reply waits for a tap', () => {
+    async function waiting() {
+      const call = await connected()
+
+      await call.say('Send the letter to my colleague.')
+      call.transport.setReplyState!('approval')
+      call.transport.announce(call.lastQuestionId(), '', 'approval')
+      await hear(SILENCE_RMS, 4)
+
+      expect(call.listSpoken()).toEqual(['Notice approval.'])
+
+      return call
+    }
+
+    it.each(['Yes.', 'Yes, please go ahead.', '好的，请继续。'])(
+      'says again where to look after "%s"',
+      async (text) => {
+        const { say, list, listSpoken, services } = await waiting()
+
+        await say(text)
+        await hear(SILENCE_RMS, 4)
+
+        expect(list('question')).toHaveLength(1)
+        expect(list('stop-asked')).toEqual([])
+        expect(listSpoken()).toEqual(['Notice approval.', 'Notice approval.'])
+        expect(services.synthesize).toHaveBeenCalledOnce()
+      },
+    )
+
+    it('keeps the reply after a "stop", and speaks after the tap', async () => {
+      const { transport, say, list, listSpoken, lastQuestionId }
+        = await waiting()
+
+      transport.announce(lastQuestionId(), '', 'approval')
+      await hear(SILENCE_RMS, 0.3)
+      await say('Stop.')
+
+      expect(list('stop-asked')).toEqual([])
+      expect(list('question')).toHaveLength(1)
+
+      transport.setReplyState!('running')
+      transport.speak(lastQuestionId(), 'The letter is on its way.')
+      await hear(SILENCE_RMS, 2)
+
+      expect(listSpoken().at(-1)).toBe('The letter is on its way.')
+    })
+
+    it('takes a longer sentence for a new question', async () => {
+      const { say, list } = await waiting()
+
+      await say('No, send it to my sister in Rome.')
+
+      expect(list('question')).toHaveLength(2)
+    })
+  })
+
   it('pays once for a fixed sentence and says no early filler', async () => {
     const { transport, say, listSynthesized, listSpoken, services,
       lastQuestionId } = await connected()

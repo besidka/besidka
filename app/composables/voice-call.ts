@@ -269,7 +269,7 @@ export function useVoiceCall() {
       ) as VoiceCallUsageResponse
 
       if (endReason && active === reporting) {
-        await end('provider')
+        await end(endReason)
       }
     } catch {
       return
@@ -663,6 +663,13 @@ export function useVoiceCall() {
     }
 
     const { message, fix, code } = parseError(exception)
+
+    if (code === 'voice-chat-call-replaced') {
+      notice.value = { kind: 'ended', reason: 'replaced' }
+
+      return
+    }
+
     const isDictation = service === 'dictation'
     const keyProvider = isDictation
       ? chained.dictationModel.value?.route
@@ -958,6 +965,12 @@ export function useVoiceCall() {
 
         if (event.type === 'spent') {
           started.spent += event.cost
+
+          return
+        }
+
+        if (event.type === 'stop-asked') {
+          stopAnswer()
 
           return
         }

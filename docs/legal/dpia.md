@@ -1733,8 +1733,9 @@ to either service. The `voice_calls` row has the provider `chained`, no session
 id, and the sum of the estimated costs. Recipients, consents (the separate voice
 consent for the phrases, the chat consent for the answers of DeepSeek and Qwen)
 and the Google data check are those of 3.18 and 3.23. The first-use notice names
-both recipients, and the server refuses a start, a phrase or a spoken part
-without it. It is offered only while voice chat, voice input and read aloud are
+both recipients, and the server refuses a start without it, and a phrase or a
+spoken part for a company that was not accepted. It also refuses both when the
+call has ended, for example because another one replaced it. It is offered only while voice chat, voice input and read aloud are
 all on for the account.
 
 ### 3.22 Tasks that go on in the background -- built behind `tool-approvals.background` (`internal`, opt-in in Labs)

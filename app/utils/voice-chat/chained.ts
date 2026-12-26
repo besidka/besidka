@@ -13,8 +13,13 @@ import { startFrameCapture } from '~/utils/voice-chat/pcm-capture'
 import { createPcmPlayer } from '~/utils/voice-chat/pcm-player'
 import { createSilenceWatch } from '~/utils/voice-chat/silence-watch'
 import type { SpokenNoticeId } from '~/utils/voice-chat/spoken-notices'
+import {
+  countSpokenWords,
+  isStopRequest,
+} from '~/utils/voice-chat/spoken-words'
 import type {
   VoiceCallService,
+  VoiceReplyState,
   VoiceTextKind,
   VoiceTransport,
   VoiceTransportOptions,
@@ -51,6 +56,9 @@ const DEVICE_MAX_START_MS = 5_000
 const WAITING_NOTICE_AFTER_MS = 8_000
 
 const MAX_REMEMBERED_CHARACTERS = 1_500
+
+/** "Yes, please go ahead" is an answer to the card, not a new question. */
+const MAX_APPROVAL_ANSWER_WORDS = 4
 
 export interface ChainedVoiceServices {
   /** The device speaks, so no text leaves it and no sound can be paused. */
@@ -141,7 +149,7 @@ export function createChainedVoiceTransport(
   let question = ''
   let questionId: string | null = null
   let droppedQuestionId: string | null = null
-  let isAnswerDue = false
+  let replyState: VoiceReplyState = 'done'
   let waitingSinceMs = 0
   let parts: SpokenPart[] = []
   let loading: AbortController | null = null
@@ -167,7 +175,7 @@ export function createChainedVoiceTransport(
 
   const silence = createSilenceWatch({
     onEvent,
-    isAnswerDue: () => isAnswerDue || isVoiceBusy(),
+    isAnswerDue: () => replyState === 'running' || isVoiceBusy(),
   })
 
   const queue = new VoiceInputUploadQueue<{ text: string, cost: number }>({
@@ -392,7 +400,6 @@ export function createChainedVoiceTransport(
     loading = null
     isAnswerHeard = false
     isPaused = false
-    isAnswerDue = false
     player.clear()
 
     if (devicePart) {
@@ -406,10 +413,6 @@ export function createChainedVoiceTransport(
   function addPart(id: string, part: SpokenPart): void {
     if (id !== questionId || id === droppedQuestionId || isClosed) {
       return
-    }
-
-    if (part.kind !== 'filler') {
-      isAnswerDue = false
     }
 
     parts = [...parts.filter(waiting => waiting.kind !== 'filler'), part]
@@ -426,7 +429,7 @@ export function createChainedVoiceTransport(
     questionId = ulid()
     droppedQuestionId = null
     stopVoice()
-    isAnswerDue = true
+    replyState = 'running'
     waitingSinceMs = readClock()
     silence.restart()
     onEvent({
@@ -436,10 +439,33 @@ export function createChainedVoiceTransport(
     onEvent({ type: 'question', id: questionId, offsetMs: wordsEndMs })
   }
 
+  /** Also between two sounds of the answer. */
+  function isAnswerRunning(phrase: HeardPhrase): boolean {
+    return phrase.isOverVoice
+      || replyState === 'running'
+      || loading !== null
+      || parts.length > 0
+  }
+
+  /**
+   * A reply that waits for a tap must not be lost to a spoken "yes". The
+   * user hears once more where to look.
+   */
+  function onApprovalAnswer(phrase: HeardPhrase, text: string): void {
+    if (!isAnswerRunning(phrase) && questionId) {
+      addPart(questionId, {
+        kind: 'talk',
+        text: services.getNotice('approval', question),
+      })
+    } else if (isStopRequest(text)) {
+      stopVoice()
+    }
+  }
+
   /**
    * One word while an answer is on its way or is being read is a "yes" or
    * "uh-huh", and what the voice itself said can come back as an echo.
-   * Neither is a question.
+   * Neither is a question. A "stop" ends the answer.
    */
   function onUserWords(phrase: HeardPhrase, transcript: string): void {
     const text = transcript.trim()
@@ -448,12 +474,32 @@ export function createChainedVoiceTransport(
       return
     }
 
-    const isSideWord = !words
-      && (phrase.isOverVoice || isAnswerDue)
-      && !isInterruption(text)
+    const canBeEcho = phrase.isOverVoice || replyState === 'approval'
 
-    if (isSideWord || (phrase.isOverVoice && isEchoOfVoice(text, spokenText))) {
+    if (canBeEcho && isEchoOfVoice(text, spokenText)) {
       return
+    }
+
+    if (
+      !words
+      && replyState === 'approval'
+      && countSpokenWords(text) <= MAX_APPROVAL_ANSWER_WORDS
+    ) {
+      onApprovalAnswer(phrase, text)
+
+      return
+    }
+
+    if (!words && isAnswerRunning(phrase)) {
+      if (isStopRequest(text)) {
+        onEvent({ type: 'stop-asked' })
+
+        return
+      }
+
+      if (!isInterruption(text)) {
+        return
+      }
     }
 
     if (phrase.isOverVoice) {
@@ -606,15 +652,20 @@ export function createChainedVoiceTransport(
         text: services.getNotice('waiting', question),
       })
     },
+    setReplyState(state) {
+      replyState = state
+    },
     inform() {},
     dropSpeech(id) {
       if (id === questionId) {
         droppedQuestionId = id
+        replyState = 'done'
         stopVoice()
       }
     },
     stopSpeaking() {
       droppedQuestionId = questionId
+      replyState = 'done'
       stopVoice()
     },
     setMuted(isMuted) {

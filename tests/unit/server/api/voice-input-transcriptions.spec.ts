@@ -21,10 +21,12 @@ const mocks = vi.hoisted(() => ({
   keyProviders: ['openai'] as string[],
   waitUntil: vi.fn(),
   addVoiceCallCost: vi.fn(),
+  findRunningCall: vi.fn(),
 }))
 
 vi.mock('~~/server/utils/voice-chat/calls', () => ({
   addVoiceCallCost: mocks.addVoiceCallCost,
+  findRunningChainedCall: mocks.findRunningCall,
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -951,6 +953,36 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       const { text } = await callRoute(createEvent({ meta }))
 
       expect(text).toBe(AUDIO_TEXT)
+    })
+
+    it('sends no voice of a call that has ended', async () => {
+      mocks.settings.noticeAckProviders = ['openai']
+      mocks.findRunningCall.mockRejectedValueOnce(createError({
+        message: 'You started another voice chat',
+        status: 410,
+        code: 'voice-chat-call-replaced',
+      }))
+
+      const failure = await failureOf(callRoute(createEvent({ meta })))
+
+      expect(failure)
+        .toMatchObject({ status: 410, code: 'voice-chat-call-replaced' })
+      expect(mocks.findRunningCall)
+        .toHaveBeenCalledWith(expect.anything(), 5, 'pub-1')
+      expect(mocks.transcription).not.toHaveBeenCalled()
+      expect(loggedText()).toContain('"outcome":"call-ended"')
+    })
+
+    it('sends no voice to a model that the page does not know', async () => {
+      mocks.settings.noticeAckProviders = ['openai']
+
+      const failure = await failureOf(callRoute(createEvent({
+        meta: { ...meta, modelId: 'grok-voice-transcribe-2.0' },
+      })))
+
+      expect(failure)
+        .toMatchObject({ status: 409, code: 'voice-chat-model-changed' })
+      expect(mocks.transcription).not.toHaveBeenCalled()
     })
 
     it('sends no voice to a provider that was not accepted', async () => {

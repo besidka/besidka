@@ -148,6 +148,39 @@ export async function findVoiceCall(
 }
 
 /**
+ * A call without a live voice model has nothing at a provider to hang up. Each
+ * of its requests asks here, so a call that another one replaced stops.
+ */
+export async function findRunningChainedCall(
+  db: DbClient,
+  userId: number,
+  callId: string,
+): Promise<VoiceCallRow> {
+  const call = await findVoiceCall(db, userId, callId)
+
+  if (call.endReason === 'replaced') {
+    throw createError({
+      message: 'You started another voice chat',
+      status: 410,
+      code: 'voice-chat-call-replaced',
+      why: 'Only one voice chat can run at a time.',
+      fix: 'Go on in the new one, or start again here.',
+    })
+  }
+
+  if (call.provider !== 'chained' || call.endedAt) {
+    throw createError({
+      message: 'This voice chat has ended',
+      status: 410,
+      code: 'voice-chat-call-ended',
+      fix: 'Start a new one.',
+    })
+  }
+
+  return call
+}
+
+/**
  * Stores the seconds and tokens the browser reports, and the end of the call
  * with `endReason`. The cost comes from the catalog price, never from the
  * browser. A later report never lowers a count or changes how a call ended.
