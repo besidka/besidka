@@ -43,6 +43,7 @@ export const STOP_WORDS = [
 export interface KnowledgeSearchInput {
   query: string
   itemIds?: string[]
+  excludeItemIds?: string[]
   strict?: boolean
 }
 
@@ -230,8 +231,14 @@ export function createKnowledgeSearcher(input: {
       return { hits: [], operator: 'none' }
     }
 
-    const filter = itemIdFilter
-      ? (result: SearchResult) => itemIdFilter.has(result.itemId as string)
+    const excludedIds = new Set(searchInput.excludeItemIds)
+    const filter = itemIdFilter || excludedIds.size > 0
+      ? (result: SearchResult) => {
+        const itemId = result.itemId as string
+
+        return !excludedIds.has(itemId)
+          && (itemIdFilter?.has(itemId) ?? true)
+      }
       : undefined
     let operator: 'and' | 'or' = 'and'
     let results = index.search(stemmedQuery, { combineWith: 'AND', filter })

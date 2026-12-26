@@ -481,13 +481,17 @@ async function extractPptx(bytes: ArrayBuffer): Promise<ExtractionOutcome> {
   }
 
   const { extractOfficeText } = await import('@besidka/doc-renderer/extract')
-  const { status, text, errorCode } = extractOfficeText(
+  const { status, text, truncated, errorCode } = extractOfficeText(
     new Uint8Array(bytes),
     'pptx',
   )
 
   if (status === 'ready') {
-    return { extractor: 'client-pptx', extractStatus: 'ready', text }
+    return {
+      extractor: 'client-pptx',
+      extractStatus: 'ready',
+      text: truncated ? `${text}\n\n${TRUNCATION_NOTICE}` : text,
+    }
   }
 
   if (status === 'empty') {

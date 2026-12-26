@@ -7,6 +7,7 @@ import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
 import { CONNECTOR_IMAGE_PART_TYPE } from '#shared/utils/connector-image-parts'
 import { GOOGLE_TOOLS_WITHHELD_PART_TYPE } from '#shared/utils/google-tools-withheld'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
+import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import {
   buildConnectorUsedMarkerPart,
   CONNECTORS_NOTICE_PART_TYPE,
@@ -127,6 +128,7 @@ function isNonToolMessagePart(
     && type !== TOOL_BUDGET_PART_TYPE
     && type !== GOOGLE_TOOLS_WITHHELD_PART_TYPE
     && type !== OMITTED_CONTEXT_FILES_PART_TYPE
+    && type !== KNOWLEDGE_NOTICE_PART_TYPE
     && !type.startsWith('tool-')
 }
 

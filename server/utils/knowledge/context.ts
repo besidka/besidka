@@ -95,7 +95,8 @@ export interface ResolveProjectKnowledgeContextInput {
 interface MediaPlan {
   images: KnowledgeSendItem[]
   nativePdfs: KnowledgeSendItem[]
-  imagesOmitted: boolean
+  /** An image or a scan stays out of this send, with no text instead. */
+  isMediaOmitted: boolean
 }
 
 interface InjectedDocument {
@@ -201,7 +202,7 @@ function planMedia(
     return {
       images: [],
       nativePdfs: [],
-      imagesOmitted: imageCandidates.length > 0,
+      isMediaOmitted: hasUnsentMedia([...imageCandidates, ...pdfCandidates]),
     }
   }
 
@@ -245,8 +246,33 @@ function planMedia(
   return {
     images,
     nativePdfs,
-    imagesOmitted: imageCandidates.length > images.length,
+    isMediaOmitted: hasUnsentMedia([
+      ...imageCandidates.filter(item => !images.includes(item)),
+      ...pdfCandidates.filter(item => !nativePdfs.includes(item)),
+    ]),
   }
+}
+
+/** An image or a PDF that is not attached still goes along as its text. */
+function hasUnsentMedia(skippedItems: KnowledgeSendItem[]): boolean {
+  return skippedItems.some(item => item.extractStatus !== 'ready')
+}
+
+/**
+ * For a project whose only content is media that this model cannot get. In a
+ * searched project the user expects only the always included items.
+ */
+function isExpectedMediaOmitted(
+  input: ResolveProjectKnowledgeContextInput,
+  mediaPlan: MediaPlan,
+): boolean {
+  if (input.data.state.mode !== 'search') {
+    return mediaPlan.isMediaOmitted
+  }
+
+  const pinnedItems = input.data.items.filter(item => item.pinned)
+
+  return planMedia(pinnedItems, input.model).isMediaOmitted
 }
 
 function getTextItems(
@@ -737,7 +763,7 @@ async function resolveIncludedContent(
   const fittingMedia: MediaPlan = {
     images: keepItems(mediaPlan.images, plan.mediaIds),
     nativePdfs: keepItems(mediaPlan.nativePdfs, plan.mediaIds),
-    imagesOmitted: mediaPlan.imagesOmitted,
+    isMediaOmitted: mediaPlan.isMediaOmitted,
   }
   const textItems = keepItems(pinnedItems, plan.textIds)
   const pack = textItems.length > 0 ? await input.data.loadPack() : null
@@ -747,9 +773,9 @@ async function resolveIncludedContent(
     documents,
     mediaPlan: fittingMedia,
     notice: resolveIncludedNotice({
-      isTextMissing: textItems.length > 0 && documents.length === 0,
+      isTextMissing: documents.length < textItems.length,
       hasOmittedItems: plan.omittedIds.length > 0,
-      imagesOmitted: mediaPlan.imagesOmitted,
+      isMediaOmitted: mediaPlan.isMediaOmitted,
     }),
   }
 }
@@ -757,7 +783,7 @@ async function resolveIncludedContent(
 function resolveIncludedNotice(input: {
   isTextMissing: boolean
   hasOmittedItems: boolean
-  imagesOmitted: boolean
+  isMediaOmitted: boolean
 }): KnowledgeContextNotice | null {
   if (input.isTextMissing) {
     return 'unavailable'
@@ -767,7 +793,7 @@ function resolveIncludedNotice(input: {
     return 'included-does-not-fit'
   }
 
-  return input.imagesOmitted ? 'media-omitted' : null
+  return input.isMediaOmitted ? 'media-omitted' : null
 }
 
 /**
@@ -845,7 +871,7 @@ async function resolveContext(
       registerTools: false,
       preRetrieval: false,
       mediaParts: [],
-      notice: null,
+      notice: isExpectedMediaOmitted(input, mediaPlan) ? 'media-omitted' : null,
       getSearcher,
     }
   }
@@ -879,7 +905,7 @@ async function resolveContext(
     registerTools: false,
     preRetrieval: false,
     mediaParts: buildMediaParts(mediaPlan),
-    notice: mediaPlan.imagesOmitted ? 'media-omitted' : null,
+    notice: mediaPlan.isMediaOmitted ? 'media-omitted' : null,
     getSearcher,
   }
 }

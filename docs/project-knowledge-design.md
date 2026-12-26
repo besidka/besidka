@@ -408,10 +408,18 @@ and code × 0.9, rounded down to 0.1. These are the values in
     held to the 7% budget, because it is the user's explicit choice; the meter
     warns above that budget and shows the cost per message.
   - The history cut reserves this room first (`estimateKnowledgeReserveTokens`),
-    so an item does not drop out of a chat because the chat grew.
+    so an item does not drop out of a chat because the chat grew. A PDF or
+    Office file in the chat counts at most as ten PDF pages, whatever its size
+    in bytes, so an attached scan of 5 MB does not push the items out.
   - A PDF that is sent with its pages falls back to its text when the pages do
     not fit. An item that does not fit at all stays searchable, the send
     carries the `included-does-not-fit` notice and the meter names it.
+  - An image or a scan without text does not go to a model that cannot read it
+    (every gateway model, see 7), and at most ten images go with one message.
+    `planAlwaysIncluded` reports these in `unsupportedIds`, the send carries
+    `media-omitted`, the meter names the files, and the badge of the item
+    says "included, not sent now" with the reason. In full mode this covers
+    every item, not only the pinned ones.
   - Such a send holds document text, so the memory and approval locks of a full
     send apply to it (`holdsUntrustedKnowledge`).
   - In full mode the pinned images come first in the cap of ten.
@@ -810,7 +818,7 @@ Audit fixes in the limits (P3, findings 5 to 8 of the memory security audit):
   user's edit and could raise `text_bytes` past cap guards that never ran.
   `text_bytes` stays as it was (the quota keeps counting it until the user
   acts) and the character counts go to 0 so the meter stops counting text
-  that is not sent. A file item is repaired with "Remove and add again" (the
+  that is not sent. A file item is repaired with "Delete and add again" (the
   sheet already offers it for `failed`); a note is repaired by saving it
   again: `updateKnowledgeNote` treats a body on a non-`ready` note as a
   body change even when the hash is equal, writes the text, commits and sets
@@ -1517,8 +1525,9 @@ asks the umbrella session instead of editing it.
   query.
 - **Notice**: `data-knowledge-notice` (`KnowledgeNoticeData` in
   `shared/types/model-context.d.ts`) is written next to the omitted-files
-  notice. K3 must render it and filter it like `data-omitted-context-files`
-  in `app/composables/chat.ts`.
+  notice. `Chat/KnowledgeNotice.vue` renders it above the answer (texts in
+  `shared/utils/knowledge-notice.ts`). It is not content: `chat.ts` ignores
+  it when it looks for an answer, and shared chats and branches drop it.
 - **Known gaps handed to K3**: chips for the two knowledge tools
   (`app/utils/search-step.ts`, `SearchStep.vue`), and an existing bug shared
   with chat search where a tool's own 429 budget error renders as

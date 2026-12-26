@@ -20,7 +20,10 @@ export interface AlwaysIncludedCandidate {
 export interface AlwaysIncludedPlan {
   mediaIds: string[]
   textIds: string[]
+  /** Items with no room in this send. The model can still search them. */
   omittedIds: string[]
+  /** Items this model gets neither as a file nor as text. */
+  unsupportedIds: string[]
   tokens: number
 }
 
@@ -52,7 +55,8 @@ export function computeAlwaysIncludedRoom(input: {
  * Picks the always included items that fit the room, in the given order. An
  * item that does not fit as a file (a PDF with its pages) falls back to its
  * text. An item that does not fit at all is reported in `omittedIds`, and the
- * model can still search it.
+ * model can still search it. An item that this model cannot get at all, such
+ * as an image for a text-only model, is reported in `unsupportedIds`.
  */
 export function planAlwaysIncluded(
   candidates: AlwaysIncludedCandidate[],
@@ -62,6 +66,7 @@ export function planAlwaysIncluded(
     mediaIds: [],
     textIds: [],
     omittedIds: [],
+    unsupportedIds: [],
     tokens: 0,
   }
 
@@ -69,6 +74,8 @@ export function planAlwaysIncluded(
     const { id, mediaTokens, textTokens } = candidate
 
     if (mediaTokens === null && textTokens === null) {
+      plan.unsupportedIds.push(id)
+
       continue
     }
 

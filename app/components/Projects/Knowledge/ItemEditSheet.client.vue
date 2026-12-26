@@ -83,7 +83,7 @@
                   v-if="item.extractStatus === 'failed'"
                   class="text-sm"
                 >
-                  Remove it, then add the file again.
+                  {{ removeVerb }} it, then add the file again.
                 </p>
               </div>
             </div>
@@ -221,8 +221,8 @@
         >
           <UiCountdownButton
             ref="removeButton"
-            text="Remove"
-            :action-text="`Removing ${itemName} from this project`"
+            :text="removeVerb"
+            :action-text="removeActionText"
             icon-name="lucide:trash-2"
             :icon-size="16"
             size="sm"
@@ -238,7 +238,7 @@
               mode="neutral"
               outline
               size="sm"
-              text="Remove and add again"
+              :text="`${removeVerb} and add again`"
               normal-case
               :disabled="isSaving"
               class="hitslop"
@@ -321,6 +321,20 @@ const saveError = shallowRef<ProjectKnowledgeError | null>(null)
 
 const itemName = computed<string>(() => {
   return props.item ? getKnowledgeItemName(props.item) : 'Knowledge item'
+})
+
+const isOnlyCopy = computed<boolean>(() => {
+  return props.item !== null && isKnowledgeItemOnlyCopy(props.item)
+})
+
+const removeVerb = computed<string>(() => {
+  return isOnlyCopy.value ? 'Delete' : 'Remove'
+})
+
+const removeActionText = computed<string>(() => {
+  return isOnlyCopy.value
+    ? `Deleting ${itemName.value}`
+    : `Removing ${itemName.value} from this project`
 })
 
 const typeLabel = computed<string>(() => {

@@ -84,6 +84,10 @@
             v-if="m.role === 'assistant'"
             :message="m"
           />
+          <ChatKnowledgeNotice
+            v-if="m.role === 'assistant'"
+            :message="m"
+          />
           <ChatConnectorsNotice
             v-if="m.role === 'assistant'"
             :message="m"

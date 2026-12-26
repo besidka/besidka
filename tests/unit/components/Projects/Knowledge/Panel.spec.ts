@@ -1085,6 +1085,8 @@ describe('Projects/Knowledge/Panel', () => {
     }
 
     it('removes a file after the countdown, without a dialog', async () => {
+      setItems([{ ...readme, fileId: 'file-1' }])
+
       const wrapper = await mountPanel()
 
       await pressRemove(wrapper, 'README.md')
@@ -1095,6 +1097,15 @@ describe('Projects/Knowledge/Panel', () => {
         .toHaveBeenCalledWith('Removed', 'File removed from this project.')
       expect(mocks.refreshStorage).toHaveBeenCalled()
     })
+
+    it('says that a file without a copy in the library was deleted',
+      async () => {
+        const wrapper = await mountPanel()
+
+        await pressRemove(wrapper, 'README.md')
+
+        expect(mocks.info).toHaveBeenCalledWith('Deleted', 'File deleted.')
+      })
 
     it('says that a note was deleted', async () => {
       const wrapper = await mountPanel()
@@ -1142,6 +1153,41 @@ describe('Projects/Knowledge/Panel', () => {
       expect(mocks.info)
         .toHaveBeenLastCalledWith('No longer always included', expect.any(String))
     })
+
+    it('says that an included image does not go to a text-only model',
+      async () => {
+        const image = {
+          ...readme,
+          title: 'sign.png',
+          fileId: 'file-1',
+          mediaType: 'image/png',
+          extractStatus: 'no-text' as const,
+          latinChars: 0,
+        }
+
+        mocks.modelContext.value = createKnowledgeModelContext({
+          acceptsImages: false,
+        })
+        setItems([image])
+
+        const wrapper = await mountPanel()
+
+        mocks.state.knowledge.patchItem.mockImplementation(async () => {
+          setItems([{ ...image, pinned: true }])
+
+          return { ok: true }
+        })
+        await wrapper.get('[data-testid="knowledge-item-include"]')
+          .trigger('click')
+        await flushPromises()
+
+        expect(mocks.info).toHaveBeenCalledWith(
+          'Always included, but not sent now',
+          expect.stringContaining('can\'t get this file'),
+        )
+        expect(wrapper.get('[data-testid="knowledge-item-unsent"]').text())
+          .toBe('included, not sent now')
+      })
 
     it('reports a failed change of always include', async () => {
       mocks.state.knowledge.patchItem.mockResolvedValue({

@@ -309,6 +309,22 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
 
         expect(wrapper.emitted('readd')).toEqual([[failed]])
       })
+
+    it.each([
+      { fileId: null, verb: 'Delete' },
+      { fileId: 'file-1', verb: 'Remove' },
+    ])('says $verb when the library file is $fileId', async (input) => {
+      const wrapper = await mountSheet({
+        item: { ...failed, fileId: input.fileId },
+      })
+
+      expect(byTestId(wrapper, 'knowledge-item-sheet-remove').text())
+        .toBe(input.verb)
+      expect(byTestId(wrapper, 'knowledge-item-sheet-readd').text())
+        .toBe(`${input.verb} and add again`)
+      expect(byTestId(wrapper, 'knowledge-item-sheet-extract-message').text())
+        .toContain(`${input.verb} it, then add the file again.`)
+    })
   })
 
   describe('an item flagged as a possible prompt injection', () => {

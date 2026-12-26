@@ -144,6 +144,7 @@
             :tokens="tokensFor(item)"
             :is-removing="removingId === item.id"
             :is-pinning="pinningId === item.id"
+            :unsent-reason="unsentReasons[item.id]"
             @edit="emit('edit', $event)"
             @remove="emit('remove', $event)"
             @toggle-include="emit('toggle-include', $event)"
@@ -164,6 +165,7 @@
         :tokens="tokensFor(item)"
         :is-removing="removingId === item.id"
         :is-pinning="pinningId === item.id"
+        :unsent-reason="unsentReasons[item.id]"
         @edit="emit('edit', $event)"
         @remove="emit('remove', $event)"
         @toggle-include="emit('toggle-include', $event)"
@@ -190,6 +192,7 @@ const props = withDefaults(defineProps<{
   syncingFolderId?: string | null
   removingId?: string | null
   pinningId?: string | null
+  unsentReasons?: Record<string, string>
 }>(), {
   folderNames: () => ({}),
   preparingRows: () => [],
@@ -197,6 +200,7 @@ const props = withDefaults(defineProps<{
   syncingFolderId: null,
   removingId: null,
   pinningId: null,
+  unsentReasons: () => ({}),
 })
 
 const emit = defineEmits<{
