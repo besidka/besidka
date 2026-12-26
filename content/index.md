@@ -47,6 +47,9 @@ carousel:
   - src: /carousel/voice-chat.webp
     alt: A voice chat on a desktop and on a phone. The question and the answer about one day in Lisbon stand in the chat as text, and the call bar shows Speaking, a moving waveform, the time, the estimated cost of about $0.02, the voice name Gleam and buttons to stop, mute and end the voice chat.
     caption: Talk with the model you picked and hear the answer
+  - src: /carousel/read-aloud.webp
+    alt: A chat on a desktop and on a phone where the answer about sourdough bread is read aloud. A small player above the message box shows Reading aloud, the voice name Kore, the estimated cost of about $0.003 and buttons to pause and stop.
+    caption: Have a reply read to you, free or with an AI voice
   - src: /carousel/image-generation.webp
     alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image generation tile above the message box.
     caption: Image generation in the chat
