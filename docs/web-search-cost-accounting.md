@@ -825,6 +825,14 @@ the prices: `lite` returned HTTP 200 in 0.73s, 10/10 results with text and
 results with text and `costDollars.total: 0.012`. Both responses have the
 same shape as `auto`.
 
+- **The level stays for the whole reply (BES-746).** A search after an
+  approval and a search in a later round run at the level of the send. The
+  pending approval record (`snapshot.exaSearchLevel` in
+  `server/utils/tool-approval/kv.ts`) and the `data-tool-budget` part carry
+  it, because those requests have no composer settings of their own. A record
+  or a reply stored before the fix has no level and runs at `auto`. Before the
+  fix every continuation ran at `auto`, so a user who picked `lite` paid $7
+  per 1,000 searches instead of $4.
 - **Cost.** The vendor-reported `costDollars` still wins.
   `getExternalSearchCost()` falls back to `searches x rate` only when it is
   missing, picking the rate for the request's level

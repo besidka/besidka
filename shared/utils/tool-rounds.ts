@@ -1,4 +1,5 @@
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import type { ExaSearchLevel } from '#shared/utils/exa-search-level'
 
 export const TOOL_BUDGET_PART_TYPE = 'data-tool-budget'
 
@@ -34,6 +35,8 @@ export interface ToolBudgetPartData {
   gateway: string | null
   reasoning: ReasoningLevel
   connectorIds: string[]
+  /** Missing in replies stored before BES-746. */
+  exaSearchLevel?: ExaSearchLevel
 }
 
 export interface ToolBudgetDataPart {
