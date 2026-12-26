@@ -10,18 +10,15 @@ import {
   RESEARCH_LANGUAGE_RULE,
   SUBJECT_RULE,
 } from '~~/server/utils/research/custom/prompts'
+import type { ResearchSubject } from '~~/server/utils/research/subject'
 import { describeResearchSubject } from '~~/server/utils/research/subject'
-
-/** At the end, because small models follow the end the most. */
-const TOPIC_LANGUAGE_REMINDER = 'Write the questions and options in the '
-  + 'language of the topic above.'
 
 /** The request for the questions and the one for the brief see no chat. */
 async function describeSubject(input: {
   instance: LanguageModel
   topic: string
   chatContext?: string
-}): Promise<string | undefined> {
+}): Promise<ResearchSubject | undefined> {
   return await describeResearchSubject({
     request: input.topic,
     chatContext: input.chatContext,
@@ -36,9 +33,12 @@ async function describeSubject(input: {
   })
 }
 
-function formatTopic(topic: string, subject: string | undefined): string[] {
+function formatTopic(
+  topic: string,
+  subject: ResearchSubject | undefined,
+): string[] {
   return subject
-    ? [formatResearchSubject(subject), '', `Topic: ${topic}`]
+    ? [formatResearchSubject(subject.text), '', `Topic: ${topic}`]
     : [`Topic: ${topic}`]
 }
 
@@ -76,7 +76,9 @@ export async function generateResearchClarifications(
     ...(subject ? [SUBJECT_RULE] : []),
     '',
     ...formatTopic(input.topic, subject),
-    ...(subject ? ['', TOPIC_LANGUAGE_REMINDER] : []),
+    ...(subject?.language
+      ? ['', `Write the questions and options in ${subject.language}.`]
+      : []),
   ].join('\n')
 
   const { output } = await generateText({
@@ -121,7 +123,7 @@ export async function rewriteResearchBrief(
 function buildRewritePrompt(
   topic: string,
   answers: ResearchAnswer[],
-  subject: string | undefined,
+  subject: ResearchSubject | undefined,
 ): string {
   const lines = [
     'Rewrite the research request below into a single, maximally specific',

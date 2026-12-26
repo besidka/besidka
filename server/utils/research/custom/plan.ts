@@ -13,6 +13,7 @@ import {
 } from '~~/server/utils/research/custom/prompts'
 import {
   describeResearchSubject,
+  LANGUAGE_PATTERN,
   parseResearchJson,
 } from '~~/server/utils/research/subject'
 
@@ -22,9 +23,6 @@ const PLAN_ATTEMPTS = 2
 const MAX_QUESTIONS = 4
 const TITLE_CHARACTERS = 200
 const QUESTION_CHARACTERS = 400
-
-/** The name goes into later prompts, so it can hold nothing but a name. */
-const LANGUAGE_PATTERN = /^\p{L}[\p{L}\p{M} ()-]{1,39}$/u
 
 const RUSSIAN_NAME_PATTERN = /^(russian|русский|російська)/iu
 const UKRAINIAN_LETTERS = /[іїєґ]/iu
@@ -164,7 +162,7 @@ export async function planResearch(
   input: PlanResearchInput,
 ): Promise<ResearchPlan> {
   const { brief, chatContext, maxParts } = input
-  const subject = await describeResearchSubject({
+  const described = await describeResearchSubject({
     request: brief,
     chatContext,
     generate: async (request) => {
@@ -180,6 +178,7 @@ export async function planResearch(
       return text
     },
   })
+  const subject = described?.text
   const plan = await requestPlan(input, subject)
     ?? createFallbackResearchPlan(subject ?? brief, maxParts)
 

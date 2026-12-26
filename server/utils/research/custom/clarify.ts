@@ -200,11 +200,12 @@ export async function clarifyCustomResearch(input: {
     return text
   }
 
-  const subject = await describeResearchSubject({
+  const described = await describeResearchSubject({
     request: topic,
     chatContext,
     generate,
   })
+  const subject = described?.text
   const text = await generate({
     instructions: buildInstructions(subject),
     prompt: buildRequestPrompt(topic, subject),

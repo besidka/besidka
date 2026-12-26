@@ -115,7 +115,11 @@ asks for `advance` between rounds and for the named steps in a round.
   request, because what they write goes into searches. In tests with Claude Haiku
   5.5 a plan that saw a chat about an illness asked about "medical
   refrigerators", although the prompt forbade it, and clarifying questions named
-  a customer. An answered question is part of the brief. Because nothing else
+  a customer. A small model (Gemini 3.5 Flash-Lite) also wrote the customer into
+  the sentence itself in 5 of 6 plans. So the model lists the private names of
+  the chat in the same answer, and code checks the sentence for them: it asks
+  once more, then removes the words. A name in the request itself stays. An
+  answered question is part of the brief. Because nothing else
   sees the chat, the language comes from the request alone, too. A first message
   gets the same prompts as before. When a model twice writes no subject that can
   be read, the run knows only the request and the log says `isSubjectMissing`.

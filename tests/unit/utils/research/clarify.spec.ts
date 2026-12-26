@@ -87,7 +87,8 @@ describe('the chat before the topic', () => {
 
   it('reaches the questions of a hosted agent only as a sentence', async () => {
     const { model, calls } = createModel(
-      '{"subject":"Home batteries"}', JSON.stringify(CLARIFICATIONS),
+      '{"language":"en","subject":"Home batteries"}',
+      JSON.stringify(CLARIFICATIONS),
     )
 
     expect(await generateResearchClarifications({
@@ -101,7 +102,7 @@ describe('the chat before the topic', () => {
     expect(last).not.toContain(chatContext)
     expect(last).toContain(quote(
       `What the request is about: Home batteries\n\nTopic: ${topic}\n\n`
-      + 'Write the questions and options in the language of the topic above.',
+      + 'Write the questions and options in English.',
     ))
   })
 
