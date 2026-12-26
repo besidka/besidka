@@ -54,6 +54,29 @@ describe('useRecentSignIn', () => {
       })
     })
 
+  it('says that the form will be cleared only for a step with a form',
+    async () => {
+      mocks.confirm.mockResolvedValue(null)
+
+      const { promptOnRefusal } = useRecentSignIn()
+
+      promptOnRefusal(refusal('recent_sign_in_required'), RETURN_PATH)
+      await flushPromises()
+      promptOnRefusal(
+        refusal('recent_sign_in_required'),
+        RETURN_PATH,
+        { clearsForm: true },
+      )
+      await flushPromises()
+
+      const [plain, form] = mocks.confirm.mock.calls.map((call) => {
+        return call[0].subtitle
+      })
+
+      expect(plain).not.toContain('cleared')
+      expect(form).toContain('This form will be cleared')
+    })
+
   it('stays signed in when the user cancels', async () => {
     mocks.confirm.mockResolvedValue(null)
 

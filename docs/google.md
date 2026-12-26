@@ -1450,6 +1450,11 @@ guide says nothing about it beyond the generic instruction.
   and keeps it when it extends the session or when the user turns on 2FA. The
   answer is a 403 with the code `recent_sign_in_required`; the app shows a
   dialog that signs the user out and brings them back to the same place.
+- Adding a passkey needs a sign-in from the last ten minutes too, on the
+  server, because a passkey is a new way to sign in: a stolen session could
+  add one and sign in with it. Better Auth alone accepts a session up to a day
+  old there. The other ways to a new sign-in need the password, the mailbox or
+  a Google or GitHub account with the same email.
 - The own client's granted capabilities are sent again with every connect, so
   adding Calendar to a grant that holds Gmail also needs the recent sign-in.
 - What only takes access away never needs it: Disconnect, Delete client, "ask"

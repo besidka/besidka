@@ -1570,6 +1570,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/profile/security.spec.ts',
     'tests/unit/utils/qr-code.spec.ts',
     'tests/unit/utils/webauthn.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const landingTests = [
@@ -1879,6 +1880,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/google-tool-permissions.spec.ts',
     'tests/integration/api/auth-email-sign-in.spec.ts',
     'tests/integration/api/auth-social-sign-in.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const googleByoClientTests = [
@@ -3932,6 +3934,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
+        'tests/integration/api/auth-passkey-registration.spec.ts',
         'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
       ],
     },

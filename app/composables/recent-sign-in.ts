@@ -26,7 +26,7 @@ export function useRecentSignIn() {
     })
   }
 
-  async function openPrompt(returnPath: string) {
+  async function openPrompt(returnPath: string, clearsForm: boolean) {
     isPromptOpen = true
 
     try {
@@ -35,7 +35,9 @@ export function useRecentSignIn() {
         subtitle: 'This step can open your mail and files, so it needs a '
           + `sign-in from the last ${RECENT_SIGN_IN_WINDOW_MINUTES} minutes. `
           + 'You will be signed out and come back here after you sign in. '
-          + 'Then repeat the step.',
+          + (clearsForm
+            ? 'This form will be cleared, so fill it in again.'
+            : 'Then repeat the step.'),
         actions: ['Sign in again'],
         labelDecline: 'Cancel',
       })
@@ -51,15 +53,20 @@ export function useRecentSignIn() {
   /**
    * Opens the dialog when the server refused a step for an old sign-in, and
    * says whether it did. It does not wait for the answer, so several refused
-   * saves in a row open one dialog.
+   * saves in a row open one dialog. `clearsForm` adds that typed values are
+   * lost.
    */
-  function promptOnRefusal(exception: unknown, returnPath: string): boolean {
+  function promptOnRefusal(
+    exception: unknown,
+    returnPath: string,
+    { clearsForm = false }: { clearsForm?: boolean } = {},
+  ): boolean {
     if (parseError(exception).code !== RECENT_SIGN_IN_REQUIRED) {
       return false
     }
 
     if (!isPromptOpen) {
-      void openPrompt(returnPath)
+      void openPrompt(returnPath, clearsForm)
     }
 
     return true

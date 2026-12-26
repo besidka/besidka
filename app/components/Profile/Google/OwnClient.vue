@@ -984,7 +984,11 @@ async function saveClient() {
     announcement.value = 'Google OAuth client saved.'
   } catch (exception) {
     if (
-      recentSignIn.promptOnRefusal(exception, GOOGLE_CONNECT_KEYS_RETURN_PATH)
+      recentSignIn.promptOnRefusal(
+        exception,
+        GOOGLE_CONNECT_KEYS_RETURN_PATH,
+        { clearsForm: true },
+      )
     ) {
       return
     }
