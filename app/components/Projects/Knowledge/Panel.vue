@@ -437,6 +437,19 @@ const { data: storageStats, refresh: refreshStorage } = await useLazyFetch(
   '/api/v1/storage',
   { server: false },
 )
+const documentVisibility = useDocumentVisibility()
+
+/**
+ * The user can make room for a paused run in another tab, for example by
+ * deleting files or items there.
+ */
+watch(documentVisibility, (visibility) => {
+  if (visibility === 'visible' && reading.run.value?.phase === 'paused') {
+    knowledge.refresh()
+    refreshStorage()
+  }
+})
+
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 const folderInput = useTemplateRef<HTMLInputElement>('folderInput')
 

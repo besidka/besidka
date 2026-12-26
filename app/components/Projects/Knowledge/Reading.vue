@@ -391,8 +391,12 @@ const pausedText = computed<string>(() => {
 const continueText = computed<string>(() => {
   const readPages = ownRun.value?.readPages ?? 0
 
-  return isImage.value || readPages === 0
-    ? 'Try again'
+  if (isImage.value || readPages === 0) {
+    return 'Try again'
+  }
+
+  return missingPages.value === 1
+    ? 'Read the other page'
     : `Read the other ${formatPages(missingPages.value)}`
 })
 

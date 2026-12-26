@@ -1607,6 +1607,34 @@ describe('Projects/Knowledge/Panel', () => {
       expect(banner.classes()).toContain('alert-warning')
     })
 
+    it('looks for new room when the user comes back to a paused run',
+      async () => {
+        const visibility = vi.spyOn(document, 'visibilityState', 'get')
+        const comeBack = async () => {
+          visibility.mockReturnValue('hidden')
+          document.dispatchEvent(new Event('visibilitychange'))
+          await flushPromises()
+          visibility.mockReturnValue('visible')
+          document.dispatchEvent(new Event('visibilitychange'))
+          await flushPromises()
+        }
+
+        await mountPanel()
+        await comeBack()
+
+        expect(mocks.refreshStorage).not.toHaveBeenCalled()
+
+        mocks.state.reading.run.value = createKnowledgeReadingRun({
+          phase: 'paused',
+        })
+        await comeBack()
+
+        expect(mocks.refreshStorage).toHaveBeenCalledOnce()
+        expect(mocks.state.knowledge.refresh).toHaveBeenCalledOnce()
+
+        visibility.mockRestore()
+      })
+
     it('asks before leaving the page only while a run is open', async () => {
       await mountPanel()
 

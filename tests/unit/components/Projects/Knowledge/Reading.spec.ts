@@ -206,6 +206,14 @@ describe('Projects/Knowledge/Reading', () => {
     expect(find('stop').exists()).toBe(false)
   })
 
+  it('names one missing page without a number', async () => {
+    const { find } = await mountReading({
+      run: createKnowledgeReadingRun({ phase: 'paused', readPages: 2 }),
+    })
+
+    expect(find('continue').text()).toBe('Read the other page')
+  })
+
   it('goes on, saves or discards a paused run', async () => {
     const { wrapper, find } = await mountReading({
       run: createKnowledgeReadingRun({ phase: 'paused' }),
