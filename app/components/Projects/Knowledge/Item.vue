@@ -3,7 +3,6 @@
     class="
       rounded-box grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center
       gap-x-3 gap-y-1 p-3 hover:bg-base-content/5
-      sm:grid-cols-[minmax(0,1fr)_auto_auto]
     "
     :data-item-id="item.id"
     data-testid="knowledge-item"
@@ -36,8 +35,7 @@
     <div
       class="
         order-3 col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1
-        text-xs text-base-content/70 sm:order-2 sm:col-span-1
-        sm:justify-end
+        text-xs text-base-content/70
       "
     >
       <span
@@ -102,7 +100,7 @@
         {{ item.extractStatus === 'ready' ? 'ready' : 'no text found' }}
       </span>
     </div>
-    <div class="order-2 flex shrink-0 items-center gap-4 sm:order-3">
+    <div class="order-2 flex shrink-0 items-center gap-4">
       <button
         v-if="isIncludeVisible"
         v-tooltip="item.pinned ? 'Stop always including' : 'Always include'"
