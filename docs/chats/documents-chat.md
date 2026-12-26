@@ -366,7 +366,10 @@ never saw the spec again).
     `file_deleted`, so `revision` is never reused. The chat card of that
     version says "This version was deleted", or "This document was deleted"
     when no version is left, instead of a broken preview. `files:deleted`
-    makes an open card read its status again.
+    makes an open card read its status again. When the newest version is the
+    deleted one, `read_document` answers the version before it with a note
+    that the change was deleted, not lost. Without it a model put the deleted
+    change back and told the user that it was never saved.
   - The single confirm dialog says "Deletes all N versions of the
     document." The bulk one adds, when versioned documents are selected,
     how many files go in all, and the success toast names the older

@@ -1,6 +1,9 @@
 import { and, desc, eq, or, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
-import { DOCUMENT_DATA_PART_TYPE } from '#shared/utils/documents'
+import {
+  DOCUMENT_DATA_PART_TYPE,
+  DOCUMENT_ERROR_CODES,
+} from '#shared/utils/documents'
 import {
   getDocumentIdsShownInChat,
   getOwnedDocument,
@@ -73,6 +76,8 @@ export interface ChatDocumentRevisions {
   latestReadable: DocumentRow | null
   /** The highest version number this chat shows, readable or not. */
   newestRevision: number
+  /** The file of that highest version was deleted. */
+  isNewestDeleted: boolean
 }
 
 /**
@@ -109,6 +114,7 @@ export async function getChatDocumentRevisions(
   return {
     latestReadable: rows.find(row => row.specR2Key !== null) ?? null,
     newestRevision: rows[0] ? getDocumentRevision(rows[0]) : 0,
+    isNewestDeleted: rows[0]?.errorCode === DOCUMENT_ERROR_CODES.fileDeleted,
   }
 }
 

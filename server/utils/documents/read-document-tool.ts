@@ -164,6 +164,32 @@ export function buildReadDocumentModelOutput(
   }
 }
 
+/**
+ * Why the read answers an older version. A deleted version must not sound
+ * like lost work: the model would add its changes back, against the user who
+ * deleted them (BES-581). The file can also go without the user, when its
+ * storage time ends, so the note does not say who deleted it.
+ */
+function buildOlderVersionNote(input: {
+  newestRevision: number
+  revision: number
+  isNewestDeleted: boolean
+}): string {
+  const { newestRevision, revision } = input
+
+  if (input.isNewestDeleted) {
+    return `Version ${newestRevision} was saved and then deleted, so this is `
+      + `version ${revision} and a new version starts from it. Do not add `
+      + `the changes of version ${newestRevision} back, and never say that `
+      + 'they were lost or not saved, unless the user asks for them.'
+  }
+
+  return `Version ${newestRevision} of this document can no longer be read, `
+    + `so this is version ${revision}. Tell the user that a new version `
+    + `starts from version ${revision} and that changes made in version `
+    + `${newestRevision} are not in it.`
+}
+
 function readError(code: string, message: string) {
   return createError({ message, status: 400, code, why: message })
 }
@@ -291,12 +317,15 @@ export function createReadDocumentTool(
           )
         }
 
-        const { latestReadable: latest, newestRevision }
-          = await getChatDocumentRevisions(input.db, {
-            userId: input.userId,
-            chatId: input.chatId,
-            rootDocumentId: getDocumentRootId(scoped),
-          })
+        const {
+          latestReadable: latest,
+          newestRevision,
+          isNewestDeleted,
+        } = await getChatDocumentRevisions(input.db, {
+          userId: input.userId,
+          chatId: input.chatId,
+          rootDocumentId: getDocumentRootId(scoped),
+        })
 
         if (!latest?.specR2Key) {
           fail(
@@ -372,11 +401,11 @@ export function createReadDocumentTool(
           spec: JSON.parse(specText),
           ...(newestRevision > revision
             ? {
-              note: `Version ${newestRevision} of this document can no `
-                + `longer be read, so this is version ${revision}. Tell the `
-                + `user that a new version starts from version ${revision} `
-                + `and that changes made in version ${newestRevision} are `
-                + 'not in it.',
+              note: buildOlderVersionNote({
+                newestRevision,
+                revision,
+                isNewestDeleted,
+              }),
             }
             : {}),
           ...(rendered ? { rendered } : {}),

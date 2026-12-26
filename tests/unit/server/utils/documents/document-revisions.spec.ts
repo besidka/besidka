@@ -325,6 +325,26 @@ describe('document versions', () => {
     expect(read.note).toContain('Version 2 of this document')
   })
 
+  it('does not take a deleted newest version for lost work', async () => {
+    const first = await create(PDF_SPEC)
+    const second = await create({
+      ...withText('Leave on Saturday'),
+      revisionOf: first.documentId,
+    })
+
+    await testDb.db.update(schema.documents)
+      .set({ specR2Key: null, status: 'failed', errorCode: 'file_deleted' })
+      .where(eq(schema.documents.id, second.documentId))
+
+    const read = await readTool().execute({
+      documentId: second.documentId,
+    }, {}) as Record<string, unknown>
+
+    expect(read).toMatchObject({ documentId: first.documentId, revision: 1 })
+    expect(read.note).toContain('Version 2 was saved and then deleted')
+    expect(read.note).toContain('Do not add the changes of version 2 back')
+  })
+
   it('withholds a Google-marked document outside a Google chat',
     async () => {
       const marked = await createTool({ isGoogleDerived: () => true })
