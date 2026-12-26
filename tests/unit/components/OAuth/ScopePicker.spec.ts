@@ -120,8 +120,8 @@ describe('OAuth scope picker', () => {
 
         expect(lastSelection(wrapper)).toEqual(['chats:read', 'chats:write'])
         expect(noteOf(wrapper, 'chats:write')).toBeNull()
-        expect(noteOf(wrapper, 'files:read')).toBe('Off last time')
-        expect(noteOf(wrapper, 'data:delete')).toBe('Off last time')
+        expect(noteOf(wrapper, 'files:read')).toBe('Not allowed last time')
+        expect(noteOf(wrapper, 'data:delete')).toBe('Not allowed last time')
         expect(wrapper.get(choice).text()).toContain('What you allowed last')
         expect(wrapper.find(restore).exists()).toBe(false)
         expect(wrapper.get('[data-testid="oauth-write-warning"]').text())
@@ -137,7 +137,7 @@ describe('OAuth scope picker', () => {
       expect(lastSelection(wrapper)).toEqual(['chats:read'])
       expect(noteOf(wrapper, 'chats:write')).toBe('Allowed last time')
       expect(noteOf(wrapper, 'data:delete')).toBe('Allowed last time')
-      expect(noteOf(wrapper, 'files:read')).toBe('Off last time')
+      expect(noteOf(wrapper, 'files:read')).toBe('Not allowed last time')
 
       await wrapper.setProps({ modelValue: ['chats:read'] })
       await wrapper.get(restore).trigger('click')

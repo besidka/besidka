@@ -4,7 +4,7 @@
       {{ details.title }}
       <span
         v-if="note"
-        class="badge badge-soft badge-info badge-sm ml-1 align-middle"
+        class="badge badge-soft badge-info badge-sm align-middle"
         :data-testid="`oauth-scope-note-${scope}`"
       >{{ note }}</span>
     </span>

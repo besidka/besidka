@@ -30,7 +30,12 @@ describe('findPreviousConsent', () => {
 
   async function seedClient(
     clientId: string,
-    input: { name?: string, redirectUris?: string[], createdAt?: Date } = {},
+    input: {
+      name?: string
+      redirectUris?: string[]
+      createdAt?: Date
+      disabled?: boolean
+    } = {},
   ): Promise<OAuthClientIdentity> {
     const client = {
       clientId,
@@ -39,7 +44,10 @@ describe('findPreviousConsent', () => {
       createdAt: input.createdAt ?? day(1),
     }
 
-    await testDb.db.insert(schema.oauthClients).values(client)
+    await testDb.db.insert(schema.oauthClients).values({
+      ...client,
+      disabled: input.disabled ?? false,
+    })
 
     return client
   }
@@ -89,6 +97,23 @@ describe('findPreviousConsent', () => {
       })
     })
 
+  it('finds the consent of the same client behind many newer ones',
+    async () => {
+      const current = await seedClient('current')
+
+      await seedConsent('current', ['chats:write'])
+
+      for (let index = 0; index < 60; index++) {
+        await seedClient(`other-${index}`, { name: 'Cursor' })
+        await seedConsent(`other-${index}`, [], { updatedAt: day(2) })
+      }
+
+      expect(await find(current)).toEqual({
+        isSameClient: true,
+        scopes: ['chats:write'],
+      })
+    })
+
   it('uses the newest consent of earlier clients of the same app',
     async () => {
       const current = await seedClient('current', { createdAt: day(5) })
@@ -111,6 +136,7 @@ describe('findPreviousConsent', () => {
       redirectUris: [CALLBACK, 'https://evil.example/cb'],
     }],
     ['a later registration', { createdAt: day(9) }],
+    ['the same name that Besidka disabled', { disabled: true }],
   ])('ignores a client with %s', async (_label, patch) => {
     const current = await seedClient('current', { createdAt: day(5) })
 

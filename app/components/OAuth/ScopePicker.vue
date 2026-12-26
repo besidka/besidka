@@ -15,7 +15,7 @@
       <div class="grid gap-2">
         <p v-if="previous.isSameClient">
           You connected this app before. What you allowed last time is ticked,
-          and the rest is marked "Off last time".
+          and the rest is marked "Not allowed last time".
         </p>
         <p v-else>
           You connected an app with this name before. What it could read is
@@ -120,7 +120,7 @@ import {
 } from '#shared/utils/mcp-oauth-scopes'
 import type { PreviousMcpConsent } from '#shared/utils/mcp-oauth-scopes'
 
-const OFF_LAST_TIME = 'Off last time'
+const NOT_ALLOWED_LAST_TIME = 'Not allowed last time'
 const ALLOWED_LAST_TIME = 'Allowed last time'
 
 const props = withDefaults(defineProps<{
@@ -182,7 +182,7 @@ function describePrevious(scope: string): string {
   }
 
   if (!props.previous.scopes.includes(scope)) {
-    return OFF_LAST_TIME
+    return NOT_ALLOWED_LAST_TIME
   }
 
   return !props.previous.isSameClient && isMcpWriteScope(scope)

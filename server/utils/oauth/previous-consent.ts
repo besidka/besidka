@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { PreviousMcpConsent } from '#shared/utils/mcp-oauth-scopes'
 import * as schema from '~~/server/db/schema'
 import { findSupersededClientIds } from '~~/server/utils/oauth/revoke-superseded-clients'
@@ -12,7 +12,8 @@ const CONSENT_LIMIT = 50
  * a first connection. The consent of the same client wins. Without one, the
  * newest consent of an earlier client with the same name and the identical
  * redirect URIs counts, the match that `revokeSupersededClients` uses,
- * because claude.ai registers a new client on every reconnect. `isSameClient`
+ * because claude.ai registers a new client on every reconnect. A client that
+ * Besidka disabled does not count as an earlier one. `isSameClient`
  * tells the two apart: only the same client already holds these permissions,
  * and a name and redirect URIs are chosen by whoever registers a client.
  */
@@ -21,6 +22,24 @@ export async function findPreviousConsent(
   userId: number,
   current: OAuthClientIdentity,
 ): Promise<PreviousMcpConsent | null> {
+  const [ownConsent] = await db.select({
+    scopes: schema.oauthConsents.scopes,
+  })
+    .from(schema.oauthConsents)
+    .where(and(
+      eq(schema.oauthConsents.userId, userId),
+      eq(schema.oauthConsents.clientId, current.clientId),
+    ))
+    .orderBy(desc(schema.oauthConsents.updatedAt))
+    .limit(1)
+
+  if (ownConsent) {
+    return {
+      isSameClient: true,
+      scopes: parseStoredOAuthScopes(ownConsent.scopes),
+    }
+  }
+
   const consents = await db.select({
     clientId: schema.oauthConsents.clientId,
     scopes: schema.oauthConsents.scopes,
@@ -29,17 +48,6 @@ export async function findPreviousConsent(
     .where(eq(schema.oauthConsents.userId, userId))
     .orderBy(desc(schema.oauthConsents.updatedAt))
     .limit(CONSENT_LIMIT)
-
-  const ownConsent = consents.find((consent) => {
-    return consent.clientId === current.clientId
-  })
-
-  if (ownConsent) {
-    return {
-      isSameClient: true,
-      scopes: parseStoredOAuthScopes(ownConsent.scopes),
-    }
-  }
 
   if (!consents.length) {
     return null
@@ -52,9 +60,15 @@ export async function findPreviousConsent(
     createdAt: schema.oauthClients.createdAt,
   })
     .from(schema.oauthClients)
-    .where(inArray(
-      schema.oauthClients.clientId,
-      consents.map(consent => consent.clientId),
+    .where(and(
+      inArray(
+        schema.oauthClients.clientId,
+        consents.map(consent => consent.clientId),
+      ),
+      or(
+        isNull(schema.oauthClients.disabled),
+        eq(schema.oauthClients.disabled, false),
+      ),
     ))
   const matchedClientIds = findSupersededClientIds(current, candidates)
   const matchedConsent = consents.find((consent) => {

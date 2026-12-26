@@ -636,8 +636,8 @@ tick again, and gave back every read permission they had removed.
 
 | Who holds the last consent | Ticked | Marked |
 | --- | --- | --- |
-| The same `client_id` | exactly the stored scopes, writes too | the rest: "Off last time" |
-| An earlier client with the same name and the identical redirect URIs (`findSupersededClientIds`) | only the stored read scopes | stored writes: "Allowed last time", the rest: "Off last time" |
+| The same `client_id` | exactly the stored scopes, writes too | the rest: "Not allowed last time" |
+| An earlier client with the same name and the identical redirect URIs (`findSupersededClientIds`) | only the stored read scopes | stored writes: "Allowed last time", the rest: "Not allowed last time" |
 | Nobody | the read scopes | nothing |
 
 Why it does not widen access without the user:
