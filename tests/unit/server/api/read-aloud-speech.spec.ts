@@ -127,7 +127,7 @@ beforeEach(() => {
     bytes: new Uint8Array(16_000),
     mediaType: 'audio/mpeg',
   })
-  useSettings({ model: MODEL_ID, noticeAckRoutes: ['xai'] })
+  useSettings({ model: MODEL_ID, noticeAckRecipients: ['xai'] })
 
   testDb = createChatContextTestDb()
   testDb.sqlite.exec(`
@@ -282,11 +282,25 @@ describe('POST /read-aloud/speech', () => {
     testDb.sqlite.exec(
       'INSERT INTO keys (user_id, provider) VALUES (7, \'deepseek\')',
     )
-    useSettings({ model: 'deepseek-tts', noticeAckRoutes: ['deepseek'] })
+    useSettings({ model: 'deepseek-tts', noticeAckRecipients: ['deepseek'] })
 
     await read({ model: 'deepseek-tts' })
 
     expect(mocks.assertTransfer).toHaveBeenCalledWith('consent', 'deepseek')
+  })
+
+  it('asks again for another company behind an accepted gateway', async () => {
+    testDb.sqlite.exec(
+      'INSERT INTO keys (user_id, provider) VALUES (7, \'openrouter\')',
+    )
+    useSettings({
+      model: 'openrouter:elevenlabs/eleven-v4-turbo',
+      noticeAckRecipients: ['openrouter:google'],
+    })
+
+    await expect(read({ model: 'openrouter:elevenlabs/eleven-v4-turbo' }))
+      .rejects.toMatchObject({ code: 'read-aloud-notice-required' })
+    expect(mocks.synthesize).not.toHaveBeenCalled()
   })
 
   it('explains a refused key and records no cost', async () => {

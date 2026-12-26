@@ -84,8 +84,11 @@ export interface ReadAloudSettings {
   model: string | null
   presentation: VoiceChatPresentation
   voices: Partial<Record<ReadAloudVoiceSetId, ReadAloudSetVoices>>
-  /** Routes whose "the text goes to ..." notice the user accepted. */
-  noticeAckRoutes: ReadAloudRouteId[]
+  /**
+   * Who may get the text, from the notices that the user accepted: see
+   * `getReadAloudRecipientId`.
+   */
+  noticeAckRecipients: string[]
 }
 
 export type ReadAloudSettingsPatch = Partial<ReadAloudSettings>

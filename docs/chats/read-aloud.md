@@ -61,7 +61,7 @@ A file address in an answer is read only over HTTPS on the expected host
 
 `getReadAloudPieces()` cuts a reply into parts of at most 600 characters (the
 limit of Qwen) at the ends of sentences, with a short first part so that the
-voice starts soon. Code, tables, error cards, tool results, reasoning and files
+voice starts soon. Code blocks, tables, error cards, tool results, reasoning and files
 are left out. Brackets go away, because some voices take `[whisper]` as an
 instruction. The server and the browser cut the same saved parts in the same
 way, so a request holds only the number of a part.
@@ -74,6 +74,10 @@ legal consent, the model (409 when it changed in another tab), the key, the
 accepted notice, the transfer consent (DeepSeek, Qwen), the chat and its owner,
 the Google data guard. The text comes from the database, never from the
 request, so the route cannot speak other texts on the user's key.
+
+An accepted notice counts for one company: `xai`, or `openrouter:elevenlabs` for a
+model under a gateway (`getReadAloudRecipientId`). A gateway passes the text on
+to different companies, and the notice names one of them.
 
 The answer is the sound, with the number of parts and the usage in headers.
 Nothing of the text or the sound is stored or logged.
@@ -89,7 +93,11 @@ components, because the menu that starts it closes at once.
   bill it.
 - The parts of the last reply stay in memory, so hearing it again is free.
 - It stops on another chat, on leaving the page and when dictation or a voice
-  chat starts, because the microphone would hear it.
+  chat starts, and it does not start while one of them runs, because the
+  microphone would hear it.
+- Another model picked while a reply is read takes over at the next part that is
+  not loaded yet. When it needs a notice, the reading stops there and goes on
+  from the same part after the user agrees.
 
 ## Cost
 

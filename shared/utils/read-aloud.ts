@@ -77,13 +77,16 @@ const CHARACTERS_PER_TOKEN = 4
 
 const MAX_PIECES = 2_000
 
+/** The second line of a Markdown table with two columns or more. */
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/
+
 const HAN_CHARACTER = /\p{Script=Han}/gu
 
 export const DEFAULT_READ_ALOUD_SETTINGS: ReadAloudSettings = {
   model: null,
   presentation: 'feminine',
   voices: {},
-  noticeAckRoutes: [],
+  noticeAckRecipients: [],
 }
 
 const voiceIdSchema = z.string().min(1).max(64).optional()
@@ -98,8 +101,8 @@ export const readAloudSettingsPatchSchema = z.object({
   model: z.string().min(1).max(100).nullable(),
   presentation: z.enum(VOICE_CHAT_PRESENTATIONS),
   voices: z.partialRecord(z.enum(READ_ALOUD_VOICE_SET_IDS), setVoicesSchema),
-  noticeAckRoutes: z.array(z.enum(READ_ALOUD_ROUTE_IDS))
-    .max(READ_ALOUD_ROUTE_IDS.length),
+  noticeAckRecipients: z.array(z.string().refine(isReadAloudRecipientId))
+    .max(READ_ALOUD_MODELS.length),
 }).partial().strict()
 
 export const readAloudSpeechSchema = z.object({
@@ -117,7 +120,7 @@ export function resolveReadAloudSettings(
     ...DEFAULT_READ_ALOUD_SETTINGS,
     ...(value ?? {}),
     voices: value?.voices ?? {},
-    noticeAckRoutes: value?.noticeAckRoutes ?? [],
+    noticeAckRecipients: value?.noticeAckRecipients ?? [],
   }
 }
 
@@ -140,9 +143,9 @@ export function mergeReadAloudSettings(
     ...current,
     ...patch,
     voices,
-    noticeAckRoutes: [...new Set([
-      ...current.noticeAckRoutes,
-      ...(patch.noticeAckRoutes ?? []),
+    noticeAckRecipients: [...new Set([
+      ...current.noticeAckRecipients,
+      ...(patch.noticeAckRecipients ?? []),
     ])],
   }
 }
@@ -183,6 +186,23 @@ export function getReadAloudVendorId(model: ReadAloudModel): string {
     default:
       return model.voiceSet
   }
+}
+
+/**
+ * Who gets the text, for the accepted notices: the provider, or the gateway
+ * with the company behind the model. A gateway passes the text on to
+ * different companies, and the notice names one of them.
+ */
+export function getReadAloudRecipientId(model: ReadAloudModel): string {
+  return isReadAloudGateway(model.route)
+    ? `${model.route}:${getReadAloudVendorId(model)}`
+    : model.route
+}
+
+function isReadAloudRecipientId(recipientId: string): boolean {
+  return READ_ALOUD_MODELS.some((model) => {
+    return getReadAloudRecipientId(model) === recipientId
+  })
 }
 
 /** Who gets the text, for a sentence of the notice. */
@@ -333,6 +353,32 @@ export function getReadAloudText(parts: unknown): string {
   }).join('\n\n')
 }
 
+/**
+ * Takes out tables without a line at their sides. A reply that is still
+ * being written shows only later that a line was the head of such a table,
+ * so the cutter of the voice chats cannot do it.
+ */
+function dropLooseTables(text: string): string {
+  const lines = text.split('\n')
+  const kept: string[] = []
+  let isInTable = false
+
+  for (const line of lines) {
+    if (TABLE_DELIMITER.test(line) && kept.at(-1)?.includes('|')) {
+      kept.pop()
+      isInTable = true
+    } else if (isInTable && !line.includes('|')) {
+      isInTable = false
+    }
+
+    if (!isInTable) {
+      kept.push(line)
+    }
+  }
+
+  return kept.join('\n')
+}
+
 function getPieceLimit(text: string, index: number): number {
   const limit = isDenseText(text)
     ? MAX_DENSE_PIECE_CHARACTERS
@@ -350,7 +396,7 @@ function getPieceLimit(text: string, index: number): number {
  */
 export function getReadAloudPieces(parts: unknown): string[] {
   const speechText = createSpeechText()
-  const text = getReadAloudText(parts)
+  const text = dropLooseTables(getReadAloudText(parts))
   const sentences = [...speechText.add(text), ...speechText.finish()]
     .map(sentence => sentence.replace(/[[\]<>{}]/g, ' ')
       .replace(/\s+/g, ' ')

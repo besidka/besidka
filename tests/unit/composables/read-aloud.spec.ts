@@ -1,7 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, defineComponent, h, ref, shallowRef } from 'vue'
 import {
   mergeReadAloudSettings,
   resolveReadAloudSettings,
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 const settings = ref(resolveReadAloudSettings(null))
 const keyProviders = ref<string[] | null>([])
+const isRecording = shallowRef<boolean>(false)
 
 mockNuxtImport('useFeature', () => {
   return () => computed(() => ({ enabled: true, active: true, variant: null }))
@@ -103,6 +104,7 @@ async function mountReading() {
   await mountSuspended(defineComponent({
     setup() {
       reading = useReadAloud()
+      reading.bindMicrophone(computed(() => isRecording.value))
 
       return () => h('div')
     },
@@ -114,9 +116,27 @@ async function mountReading() {
 function useXai(isAccepted = true) {
   keyProviders.value = ['xai']
   settings.value = resolveReadAloudSettings({
-    noticeAckRoutes: isAccepted ? ['xai'] : [],
+    noticeAckRecipients: isAccepted ? ['xai'] : [],
   })
 }
+
+function pickModel(model: string) {
+  settings.value = mergeReadAloudSettings(settings.value, { model })
+}
+
+function acceptRecipient(recipientId: string) {
+  settings.value = mergeReadAloudSettings(settings.value, {
+    noticeAckRecipients: [recipientId],
+  })
+}
+
+function listRequestedParts() {
+  return mocks.fetchSpeech.mock.calls.map(([body]) => [body.model, body.piece])
+}
+
+const FOUR_PARTS = Array.from({ length: 4 }, (_value, index) => {
+  return `Part ${index} ${'goes on '.repeat(60)}to its end.`
+}).join(' ')
 
 let reading: ReturnType<typeof useReadAloud>
 
@@ -126,6 +146,7 @@ beforeEach(async () => {
   mocks.fetchSpeech.mockResolvedValue(createSound(1))
   settings.value = resolveReadAloudSettings(null)
   keyProviders.value = []
+  isRecording.value = false
   vi.stubGlobal('Audio', function () {
     return player
   })
@@ -185,9 +206,151 @@ describe('useReadAloud', () => {
     await reading.acknowledge()
     await flushPromises()
 
-    expect(settings.value.noticeAckRoutes).toEqual(['xai'])
+    expect(settings.value.noticeAckRecipients).toEqual(['xai'])
     expect(mocks.fetchSpeech).toHaveBeenCalledOnce()
     expect(reading.status.value).toBe('playing')
+  })
+
+  it('accepts only the company that the notice named', async () => {
+    useXai(false)
+    keyProviders.value = ['xai', 'openrouter']
+
+    await reading.start(createRequest())
+    pickModel('openrouter:elevenlabs/eleven-v4-turbo')
+    await reading.acknowledge()
+
+    expect(settings.value.noticeAckRecipients).toEqual([])
+    expect(mocks.fetchSpeech).not.toHaveBeenCalled()
+    expect(reading.notice.value).toMatchObject({
+      kind: 'first-use',
+      recipients: 'OpenRouter and on to ElevenLabs',
+    })
+
+    await reading.acknowledge()
+    await flushPromises()
+
+    expect(settings.value.noticeAckRecipients)
+      .toEqual(['openrouter:elevenlabs'])
+    expect(mocks.fetchSpeech).toHaveBeenCalledOnce()
+
+    pickModel('openrouter:google/gemini-3.8-flash-lite-tts')
+    await reading.start(createRequest())
+
+    expect(reading.notice.value).toMatchObject({
+      recipients: 'OpenRouter and on to Google',
+    })
+    expect(mocks.fetchSpeech).toHaveBeenCalledOnce()
+  })
+
+  it('goes on with another model that is picked while it reads', async () => {
+    useXai()
+    keyProviders.value = ['xai', 'google']
+    pickModel('grok-tts')
+    acceptRecipient('google')
+    mocks.fetchSpeech.mockImplementation(async () => createSound(4))
+
+    await reading.start(createRequest(FOUR_PARTS))
+    await flushPromises()
+    pickModel('gemini-3.8-flash-lite-tts')
+    player.onended!()
+    await flushPromises()
+
+    expect(listRequestedParts()).toEqual([['grok-tts', 0], ['grok-tts', 1]])
+
+    player.onended!()
+    await flushPromises()
+
+    expect(listRequestedParts().slice(2)).toEqual([
+      ['gemini-3.8-flash-lite-tts', 2],
+      ['gemini-3.8-flash-lite-tts', 3],
+    ])
+    expect(reading.piece.value).toBe(2)
+    expect(reading.notice.value).toBeNull()
+  })
+
+  it('goes on from the same part after the notice of another model',
+    async () => {
+      useXai()
+      keyProviders.value = ['xai', 'google']
+      pickModel('grok-tts')
+      mocks.fetchSpeech.mockImplementation(async () => createSound(4))
+
+      await reading.start(createRequest(FOUR_PARTS))
+      await flushPromises()
+      pickModel('gemini-3.8-flash-lite-tts')
+      player.onended!()
+      await flushPromises()
+      player.onended!()
+      await flushPromises()
+
+      expect(reading.isActive.value).toBe(false)
+      expect(reading.notice.value).toMatchObject({ recipients: 'Google' })
+
+      await reading.acknowledge()
+      await flushPromises()
+
+      expect(listRequestedParts()[2]).toEqual(['gemini-3.8-flash-lite-tts', 2])
+      expect(reading.piece.value).toBe(2)
+    })
+
+  it('restarts a part that the server refused for the old model', async () => {
+    useXai()
+    keyProviders.value = ['xai', 'google']
+    pickModel('grok-tts')
+    acceptRecipient('google')
+    mocks.fetchSpeech.mockImplementationOnce(async () => {
+      pickModel('gemini-3.8-flash-lite-tts')
+
+      throw Object.assign(new Error('x'), { status: 409 })
+    })
+
+    await reading.start(createRequest())
+    await flushPromises()
+
+    expect(listRequestedParts())
+      .toEqual([['grok-tts', 0], ['gemini-3.8-flash-lite-tts', 0]])
+    expect(reading.status.value).toBe('playing')
+  })
+
+  it('never reads while the microphone is on', async () => {
+    useXai()
+    isRecording.value = true
+    await reading.start(createRequest())
+
+    expect(mocks.fetchSpeech).not.toHaveBeenCalled()
+    expect(reading.notice.value).toEqual({ kind: 'microphone-on' })
+
+    isRecording.value = false
+    await flushPromises()
+
+    expect(reading.notice.value).toBeNull()
+
+    await reading.start(createRequest())
+    await flushPromises()
+
+    expect(reading.isActive.value).toBe(true)
+
+    isRecording.value = true
+    await flushPromises()
+
+    expect(reading.isActive.value).toBe(false)
+  })
+
+  it('does not start when recording begins during the consent', async () => {
+    useXai()
+    mocks.ensureSendConsent.mockImplementationOnce(async () => {
+      isRecording.value = true
+
+      return true
+    })
+    keyProviders.value = ['deepseek']
+    settings.value = resolveReadAloudSettings({
+      model: 'deepseek-tts', noticeAckRecipients: ['deepseek'],
+    })
+
+    await reading.start(createRequest())
+
+    expect(mocks.fetchSpeech).not.toHaveBeenCalled()
   })
 
   it('uses the device in place of the provider when asked', async () => {
@@ -331,7 +494,7 @@ describe('useReadAloud', () => {
   it('does not read when the transfer consent is refused', async () => {
     keyProviders.value = ['deepseek']
     settings.value = resolveReadAloudSettings({
-      model: 'deepseek-tts', noticeAckRoutes: ['deepseek'],
+      model: 'deepseek-tts', noticeAckRecipients: ['deepseek'],
     })
     mocks.ensureSendConsent.mockResolvedValueOnce(false)
 

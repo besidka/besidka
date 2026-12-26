@@ -16,7 +16,7 @@ beforeEach(() => {
     readAloud: {
       model: 'grok-tts',
       voices: { grok: { feminine: 'eve' } },
-      noticeAckRoutes: ['xai'],
+      noticeAckRecipients: ['xai'],
     },
   })
 })
@@ -29,7 +29,7 @@ describe('read aloud settings', () => {
       model: null,
       presentation: 'feminine',
       voices: {},
-      noticeAckRoutes: [],
+      noticeAckRecipients: [],
     })
   })
 
@@ -41,7 +41,7 @@ describe('read aloud settings', () => {
       model: 'device',
       presentation: 'feminine',
       voices: { grok: { feminine: 'eve' }, openai: { any: 'cedar' } },
-      noticeAckRoutes: ['xai'],
+      noticeAckRecipients: ['xai'],
     })
   })
 

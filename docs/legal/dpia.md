@@ -1728,7 +1728,7 @@ which keeps API data for 30 days); the key never reaches the browser; no approva
 (a) **Purpose.** Read one reply of the assistant aloud, at the user's request
 each time. (b) **Flow.** With a voice of the device the browser reads and
 nothing is sent. With a voice of a provider the server takes the saved reply
-from the database, leaves out code, tables and files, and sends it in parts of
+from the database, leaves out code blocks, tables and files, and sends it in parts of
 at most 600 characters to the provider or gateway the user picked, on the
 user's own key, also when another provider wrote the reply (risk 134). The
 request holds only the number of the part, never a text, so the route cannot
@@ -1740,7 +1740,7 @@ independent controllers under the user's own account. A chat with Google data
 passes the same recipient check as a message; gateways are refused there. (e)
 **Art. 9.** No voice of a person is processed. Special categories in the reply
 are covered by the chat consent. (f) **Measures.** A first-use notice for each
-provider that the server checks; the transfer consent for DeepSeek and Qwen;
+provider, and for each company behind a gateway, that the server checks; the transfer consent for DeepSeek and Qwen;
 no gateway, DeepSeek or Qwen without a choice; the device voice as a choice
 that sends nothing; ownership of the chat checked; logs with counts only.
 Detail: `docs/chats/read-aloud.md`.

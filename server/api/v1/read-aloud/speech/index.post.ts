@@ -5,6 +5,7 @@ import type { ReadAloudModel } from '#shared/types/read-aloud.d'
 import {
   computeReadAloudCost,
   getReadAloudPieces,
+  getReadAloudRecipientId,
   isReadAloudGateway,
   READ_ALOUD_FEATURE_KEY,
   READ_ALOUD_PIECES_HEADER,
@@ -184,7 +185,7 @@ export default defineEventHandler(async (event) => {
   speechLog.model = model.id
   speechLog.piece = body.data.piece
 
-  if (!settings.noticeAckRoutes.includes(model.route)) {
+  if (!settings.noticeAckRecipients.includes(getReadAloudRecipientId(model))) {
     speechLog.outcome = 'notice-required'
 
     throw createError({

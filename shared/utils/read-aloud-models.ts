@@ -382,7 +382,8 @@ export const READ_ALOUD_MODELS: ReadAloudModel[] = [
     providerName: 'DeepSeek',
     vendorName: 'DeepSeek',
     name: 'DeepSeek TTS',
-    description: 'Speech in 10 languages.',
+    description: 'Speech in 10 languages. The price is half of the list '
+      + 'price, a discount for a limited time.',
     price: { unit: 'character', perMillion: 22.5, charactersPerHan: 2 },
     priceSource: 'https://api-docs.deepseek.com/quick_start/pricing',
     priceCheckedAt: CHECKED_AT,

@@ -10,11 +10,16 @@ export interface ReadAloudRequest {
   parts: unknown
   /** What the loaded chat says about earlier readings of this reply. */
   saved?: MessageReadAloud
+  /** Where to go on after a notice stopped a running reading. */
+  fromPiece?: number
 }
 
 export type ReadAloudNotice
   = | {
     kind: 'first-use'
+    /** The model that the text is about, and who the user agrees to. */
+    modelId: string
+    recipientId: string
     recipients: string
     price: string
     dataNote?: string
@@ -22,6 +27,8 @@ export type ReadAloudNotice
   | { kind: 'no-key', providerName: string, route: ReadAloudRouteId }
   | { kind: 'no-device-voice' }
   | { kind: 'nothing-to-read' }
+  /** Dictation or a voice chat would hear the voice. */
+  | { kind: 'microphone-on' }
   | {
     kind: 'failed'
     message: string

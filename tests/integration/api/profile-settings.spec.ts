@@ -103,7 +103,7 @@ const memoryDefaults = {
     model: null,
     presentation: 'feminine',
     voices: {},
-    noticeAckRoutes: [],
+    noticeAckRecipients: [],
   },
   research: {
     preset: 'standard',

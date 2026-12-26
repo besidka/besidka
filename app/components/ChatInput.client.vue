@@ -1146,14 +1146,9 @@ watch(voiceCall.isActive, (isActive) => {
 
 const readAloud = useReadAloud()
 
-/** The microphone would hear the voice that reads. */
-watch(() => {
+readAloud.bindMicrophone(computed<boolean>(() => {
   return voiceInput.isActive.value || voiceCall.isActive.value
-}, (isActive) => {
-  if (isActive) {
-    readAloud.stop()
-  }
-})
+}))
 
 const isVoiceCallOffered = computed<boolean>(() => {
   return voiceCall.isAvailable.value

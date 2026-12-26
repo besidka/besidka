@@ -138,17 +138,18 @@ describe('read aloud voices', () => {
 describe('read aloud settings', () => {
   it('adds accepted notices and keeps the older ones', () => {
     const first = mergeReadAloudSettings(resolveReadAloudSettings(null), {
-      noticeAckRoutes: ['google'],
+      noticeAckRecipients: ['google'],
     })
 
-    expect(mergeReadAloudSettings(first, { noticeAckRoutes: ['xai'] }))
-      .toMatchObject({ noticeAckRoutes: ['google', 'xai'] })
+    expect(mergeReadAloudSettings(first, { noticeAckRecipients: ['xai'] }))
+      .toMatchObject({ noticeAckRecipients: ['google', 'xai'] })
   })
 
   it.each([
     { presentation: 'other' },
     { voices: { unknown: { any: 'x' } } },
-    { noticeAckRoutes: ['anthropic'] },
+    { noticeAckRecipients: ['anthropic'] },
+    { noticeAckRecipients: ['openrouter'] },
     { extra: true },
   ])('refuses %j', (patch) => {
     expect(readAloudSettingsPatchSchema.safeParse(patch).success).toBe(false)
@@ -168,6 +169,22 @@ describe('who gets the text', () => {
 })
 
 describe('getReadAloudPieces', () => {
+  it('leaves out tables with and without lines at their sides', () => {
+    const pieces = getReadAloudPieces(text([
+      'Use a | b in a pipe.',
+      '',
+      'Name | Price',
+      '--- | :---:',
+      'First | 10',
+      'Second | 20',
+      '',
+      '| Third | 30 |',
+      'After the table.',
+    ].join('\n')))
+
+    expect(pieces).toEqual(['Use a | b in a pipe. After the table.'])
+  })
+
   it('reads the prose and leaves out code, tables and other parts', () => {
     const pieces = getReadAloudPieces([
       { type: 'reasoning', text: 'Hidden thought.' },

@@ -10,11 +10,11 @@ import {
   DEVICE_VOICE_ID,
   findReadAloudModel,
   getReadAloudPieces,
+  getReadAloudRecipientId,
   READ_ALOUD_FEATURE_KEY,
   resolveReadAloudModel,
   resolveReadAloudVoice,
 } from '#shared/utils/read-aloud'
-import type { ReadAloudRouteId } from '#shared/utils/read-aloud'
 import {
   addReadAloudUsage,
   sumReadAloudCost,
@@ -34,6 +34,7 @@ import {
 import { detectSpeechLanguage } from '~/utils/read-aloud/language'
 import { fetchReadAloudSpeech } from '~/utils/read-aloud/request'
 import type { ReadAloudSpeech } from '~/utils/read-aloud/request'
+import type { ComputedRef } from 'vue'
 
 /** 10 ms of silence: playing it in the press lets the page play the rest. */
 const SILENCE = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
@@ -60,6 +61,8 @@ interface Reading {
 let reading: Reading | null = null
 /** What a notice starts again when the user agrees. */
 let waitingRequest: ReadAloudRequest | null = null
+/** Each message box tells whether dictation or a voice chat runs in it. */
+const microphones = new Set<ComputedRef<boolean>>()
 let speaker: HTMLAudioElement | null = null
 /** Sounds of the last reply, so hearing it again is free. */
 let sounds = new Map<string, Promise<ReadAloudSpeech>>()
@@ -121,6 +124,10 @@ export function useReadAloud() {
     })
   })
 
+  function isMicrophoneOn(): boolean {
+    return [...microphones].some(isOn => isOn.value)
+  }
+
   function isReadingMessage(id: string | null): boolean {
     return isActive.value && messageId.value === id
   }
@@ -181,14 +188,24 @@ export function useReadAloud() {
     }
   }
 
+  function getSoundKey(current: Reading, index: number): string {
+    const speechModel = current.model!
+    const voice = resolveReadAloudVoice(speechModel, settings.value)
+
+    return [speechModel.id, voice.id, index, current.pieces[index]].join('|')
+  }
+
+  /** The user has picked another model since this one was asked to read. */
+  function isModelReplaced(current: Reading): boolean {
+    return model.value?.id !== current.model?.id
+  }
+
   function loadPiece(
     current: Reading,
     index: number,
   ): Promise<ReadAloudSpeech> {
     const { model: speechModel, request } = current
-    const voice = resolveReadAloudVoice(speechModel!, settings.value)
-    const key = [speechModel!.id, voice.id, index, current.pieces[index]]
-      .join('|')
+    const key = getSoundKey(current, index)
     const saved = sounds.get(key)
 
     if (saved) {
@@ -216,6 +233,12 @@ export function useReadAloud() {
     exception: unknown,
   ): Promise<void> {
     if (reading !== current) {
+      return
+    }
+
+    if (isModelReplaced(current)) {
+      await restart(current)
+
       return
     }
 
@@ -262,7 +285,11 @@ export function useReadAloud() {
       audio.src = sound.url
       await audio.play()
 
-      if (current.piece + 1 < sound.pieces && reading === current) {
+      const isNextNeeded = current.piece + 1 < sound.pieces
+        && reading === current
+        && !isModelReplaced(current)
+
+      if (isNextNeeded) {
         loadPiece(current, current.piece + 1).catch(() => {})
       }
     } catch (exception) {
@@ -315,7 +342,25 @@ export function useReadAloud() {
     }
 
     current.piece += 1
+
+    const isLoaded = current.model
+      && sounds.has(getSoundKey(current, current.piece))
+
+    if (isModelReplaced(current) && !isLoaded) {
+      restart(current)
+
+      return
+    }
+
     playPiece(current)
+  }
+
+  /** Goes on from the same part with the model that is picked now. */
+  async function restart(current: Reading): Promise<void> {
+    const { request, piece: fromPiece } = current
+
+    stop()
+    await start({ ...request, fromPiece })
   }
 
   function open(
@@ -323,6 +368,14 @@ export function useReadAloud() {
     pieces: string[],
     voice: Pick<Reading, 'model' | 'deviceVoice'>,
   ): void {
+    if (isMicrophoneOn()) {
+      notice.value = { kind: 'microphone-on' }
+
+      return
+    }
+
+    const fromPiece = Math.min(request.fromPiece ?? 0, pieces.length - 1)
+
     if (soundsMessageId !== request.messageId) {
       dropSounds()
       soundsMessageId = request.messageId
@@ -342,13 +395,13 @@ export function useReadAloud() {
       request,
       pieces,
       ...voice,
-      piece: 0,
+      piece: fromPiece,
       abort: new AbortController(),
     }
     status.value = 'loading'
     messageId.value = request.messageId
     pieceCount.value = pieces.length
-    cost.value = 0
+    cost.value = fromPiece ? cost.value : 0
     voiceName.value = voice.model
       ? resolveReadAloudVoice(voice.model, settings.value).name
       : 'Device voice'
@@ -418,6 +471,12 @@ export function useReadAloud() {
       return
     }
 
+    if (isMicrophoneOn()) {
+      notice.value = { kind: 'microphone-on' }
+
+      return
+    }
+
     const pieces = getReadAloudPieces(request.parts)
 
     if (!pieces.length) {
@@ -446,9 +505,12 @@ export function useReadAloud() {
       return
     }
 
-    if (!settings.value.noticeAckRoutes.includes(model.value.route)) {
+    if (!settings.value.noticeAckRecipients
+      .includes(getReadAloudRecipientId(model.value))) {
       notice.value = {
         kind: 'first-use',
+        modelId: model.value.id,
+        recipientId: getReadAloudRecipientId(model.value),
         recipients: describeReadAloudRecipients(model.value),
         price: describeReadAloudPrice(model.value),
         dataNote: model.value.dataNote,
@@ -460,17 +522,27 @@ export function useReadAloud() {
     await startWithModel(model.value, request, pieces)
   }
 
-  /** The user read the notice about the provider and agreed. */
+  /**
+   * The user read the notice about the provider and agreed. The notice stays
+   * open while another model is picked: then nothing is accepted, and the
+   * start shows the notice of that model.
+   */
   async function acknowledge(): Promise<void> {
-    const route: ReadAloudRouteId | undefined = model.value?.route
+    if (notice.value?.kind !== 'first-use' || !waitingRequest) {
+      return
+    }
 
-    if (!route || !waitingRequest) {
+    const { modelId, recipientId } = notice.value
+
+    if (modelId !== model.value?.id) {
+      await start(waitingRequest)
+
       return
     }
 
     unlockSpeaker()
 
-    if (await setReadAloud({ noticeAckRoutes: [route] })) {
+    if (await setReadAloud({ noticeAckRecipients: [recipientId] })) {
       await start(waitingRequest)
     }
   }
@@ -511,6 +583,19 @@ export function useReadAloud() {
       window.speechSynthesis.resume()
       status.value = 'playing'
     }
+  }
+
+  /** A microphone would hear the voice, so only one of them runs. */
+  function bindMicrophone(isOn: ComputedRef<boolean>): void {
+    microphones.add(isOn)
+    onScopeDispose(() => microphones.delete(isOn))
+    watch(isOn, (isRecording) => {
+      if (isRecording) {
+        stop()
+      } else if (notice.value?.kind === 'microphone-on') {
+        notice.value = null
+      }
+    })
   }
 
   function dismissNotice(): void {
@@ -559,5 +644,6 @@ export function useReadAloud() {
     acknowledge,
     switchToDevice,
     dismissNotice,
+    bindMicrophone,
   }
 }

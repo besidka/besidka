@@ -127,6 +127,9 @@ const text = computed<string>(() => {
     case 'no-device-voice':
       return 'This device has no installed voice for the language of this '
         + 'reply. Pick a read aloud model in Preferences.'
+    case 'microphone-on':
+      return 'The microphone is on and would hear the voice. Stop the '
+        + 'dictation or the voice chat first.'
     case 'nothing-to-read':
       return 'This reply has no text to read aloud.'
     default:
