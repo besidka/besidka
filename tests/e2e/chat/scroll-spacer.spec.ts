@@ -465,6 +465,33 @@ test.describe('Long chat spacer and scroll behavior', () => {
     await expectGapNearInput(page)
   })
 
+  test('Case #3b: a reader who scrolls down during a long reply stays at its end', async ({
+    page,
+  }) => {
+    await openCase(
+      page,
+      '/chats/test?scenario=long&messages=1&regenerate',
+    )
+    await expect(
+      page.locator('[data-role="assistant"]').last(),
+    ).toContainText('Lorem ipsum dolor sit amet', { timeout: 30_000 })
+    await waitForScrollToSettle(page)
+
+    const stopButton = page.locator('button[data-testid="stop-generation"]')
+      .first()
+
+    await page.mouse.move(200, 300)
+    await expect(stopButton).toBeVisible()
+
+    while (await stopButton.isVisible()) {
+      await page.mouse.wheel(0, 2_000)
+      await page.waitForTimeout(50)
+    }
+
+    await page.waitForTimeout(600)
+    await expectGapNearInput(page)
+  })
+
   test('Case #4: a jump to an old message survives a new page width', async ({
     page,
   }) => {
