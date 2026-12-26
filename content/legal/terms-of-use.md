@@ -33,7 +33,7 @@ Besidka is a chat interface to third-party AI models. I provide the interface, t
 
 Instead, you may route a chat through your own account with an AI gateway (currently Vercel AI Gateway, Cloudflare AI Gateway or OpenRouter). Your prompts are then sent to that gateway using your gateway credentials, and the gateway passes them on to the model you selected.
 
-**I do not provide web search either.** You may add your own API key from a search provider (currently Brave Search or Exa) and turn it on for a message. The search query your model writes from your prompt is then sent to that search provider using your key.
+**I do not provide web search either.** You may add your own API key from a search provider (currently Brave Search or Exa) and turn it on for a message. The search query your model writes, from your prompt or from other text it has in the chat, is then sent to that search provider using your key.
 
 **The optional checks are not an AI model either.** You may add your own API key from **TypeSafe AI**, and Besidka then asks TypeSafe AI's Jev model short yes/no questions for the checks you leave on, such as whether a message needs a web search or whether a memory entry holds sensitive information. Jev adds no chat model and never answers your messages. A slow or failed check never blocks you, and Besidka works fully without the key. What each check sends is listed in the [Privacy Policy](/privacy-policy#typesafe-ai-checks).
 
