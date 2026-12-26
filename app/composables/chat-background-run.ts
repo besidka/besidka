@@ -8,8 +8,11 @@ import {
 
 const BACKGROUND_POLL_INTERVAL_MS = 5_000
 
-/** A round that Stop ended needs a few seconds to store what it did. */
-const STOPPED_REPLY_REFRESH_MS = [2_000, 7_000]
+/**
+ * When to load the reply again after a Stop. A round looks for a Stop every
+ * few seconds and then stores what it did.
+ */
+const STOPPED_REPLY_REFRESH_MS = [2_000, 7_000, 15_000]
 
 export interface UseChatBackgroundRunOptions {
   chatSlug: string
@@ -27,6 +30,7 @@ export function useChatBackgroundRun(options: UseChatBackgroundRunOptions) {
   const { chatSlug, isStreaming, setMessages } = options
   const feature = useFeature(BACKGROUND_TASKS_FEATURE_KEY)
   const run = shallowRef<BackgroundRunView | null>(options.initialRun)
+  const isStopping = shallowRef<boolean>(false)
   let pollIntervalId: ReturnType<typeof setInterval> | undefined
   let refreshTimeoutIds: ReturnType<typeof setTimeout>[] = []
   let isChecking = false
@@ -116,9 +120,18 @@ export function useChatBackgroundRun(options: UseChatBackgroundRunOptions) {
     }
 
     run.value = { ...run.value, status: 'stopped' }
+    isStopping.value = true
     syncPollLoop()
-    refreshTimeoutIds = STOPPED_REPLY_REFRESH_MS.map((delayMs) => {
-      return setTimeout(loadMessages, delayMs)
+    refreshTimeoutIds = STOPPED_REPLY_REFRESH_MS.map((delayMs, index) => {
+      const isLast = index === STOPPED_REPLY_REFRESH_MS.length - 1
+
+      return setTimeout(async () => {
+        await loadMessages()
+
+        if (isLast) {
+          isStopping.value = false
+        }
+      }, delayMs)
     })
   }
 
@@ -135,6 +148,7 @@ export function useChatBackgroundRun(options: UseChatBackgroundRunOptions) {
   return {
     run,
     isActive,
+    isStopping,
     isEnabled,
     check,
     markStopped,

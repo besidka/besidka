@@ -6950,6 +6950,80 @@ describe('tool approval continuation', () => {
         })
       })
 
+      it.each([
+        ['came to its own end', 0, [
+          textChunks('All issues are done.'),
+        ], { type: 'text', text: 'All issues are done.' }],
+        ['paused between two steps', 1, null, {
+          type: 'data-tool-budget',
+          data: { round: 2, reason: 'paused' },
+        }],
+      ] as const)('stores a background round that %s after a Stop',
+        async (_name, leaveAtCall, steps, lastPart) => {
+          storePausedReply()
+          mocks.stopMarkerSet = true
+
+          const background = {
+            id: 'background-1',
+            endedRunIds: ['page-run'],
+            costLimitUsd: 2,
+            spentUsd: 0,
+          }
+
+          await request({
+            servers: [linear],
+            ...(steps
+              ? { steps: [
+                toolCallChunks('call-1', LIST_ISSUES, {}),
+                ...steps,
+              ] }
+              : { scripted: createLeavingModel(leaveAtCall) }),
+            body: { continue: { messageId: 'assistant-1', round: 2 } },
+            context: { chatBackgroundRound: background },
+          })
+
+          const { parts } = mocks.updates.at(-1)!
+
+          expect(parts).toContainEqual(expect.objectContaining({
+            toolCallId: 'call-1',
+            state: 'output-available',
+          }))
+          expect(parts.at(-1)).toMatchObject(lastPart)
+          expect(background).toMatchObject({ outcome: { isFailed: false } })
+        })
+
+      it('stores a round of a page that left when Stop comes later',
+        async () => {
+          storePausedReply()
+          mocks.stopMarkerSet = true
+
+          await request({
+            servers: [linear],
+            scripted: createLeavingModel(1),
+            body: { continue: { messageId: 'assistant-1', round: 2 } },
+          })
+
+          expect(mocks.backgroundStarts).toHaveLength(1)
+          expect(mocks.updates.at(-1)!.parts.at(-1)).toMatchObject({
+            type: 'data-tool-budget',
+            data: { round: 2, reason: 'paused' },
+          })
+        })
+
+      it('stores nothing of a round that the user stopped in the page',
+        async () => {
+          storePausedReply()
+          mocks.stopMarkerSet = true
+
+          await request({
+            servers: [linear],
+            scripted: createWorkingModel(),
+            body: { continue: { messageId: 'assistant-1', round: 2 } },
+          })
+
+          expect(mocks.updates).toHaveLength(0)
+        })
+
       it('keeps the page out while the background works', async () => {
         storePausedReply()
         mocks.activeBackgroundRun = { id: 'background-1', status: 'running' }

@@ -11,8 +11,7 @@ import { createFakeKnowledgeKv } from '../../setup/helpers/knowledge-api'
 
 const mocks = vi.hoisted(() => ({
   emitEvent: vi.fn(async () => undefined),
-  isFeatureActive: vi.fn(() => true),
-  resolveFeatures: vi.fn(),
+  evaluateFeature: vi.fn(),
   localFetch: vi.fn(),
 }))
 
@@ -26,8 +25,8 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await publicIdMockFactory()
 })
 
-vi.mock('~~/server/utils/features/send-features', () => ({
-  resolveSendFeatures: mocks.resolveFeatures,
+vi.mock('~~/server/utils/features/context', () => ({
+  evaluateFeatureForEvent: mocks.evaluateFeature,
 }))
 
 vi.mock('~~/server/utils/scheduled-job-logger', () => ({
@@ -52,10 +51,7 @@ describe('background part of a chat reply API', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    mocks.isFeatureActive.mockReturnValue(true)
-    mocks.resolveFeatures.mockResolvedValue({
-      isFeatureActive: mocks.isFeatureActive,
-    })
+    mocks.evaluateFeature.mockResolvedValue({ active: true })
     testDb = createMemoryExtractionTestDb()
     userId = await seedUser(testDb.db)
     chat = await seedChat(testDb.db, userId)
@@ -158,7 +154,7 @@ describe('background part of a chat reply API', () => {
       const jobId = await seedRun({ stepTokenHash: hash })
 
       await storePausedReply()
-      mocks.isFeatureActive.mockReturnValue(false)
+      mocks.evaluateFeature.mockResolvedValue({ active: false })
 
       expect(await callStep({ version: 1, jobId, token, step: 'advance' }))
         .toEqual({ state: 'finished' })
@@ -166,6 +162,18 @@ describe('background part of a chat reply API', () => {
         status: 'paused',
         reason: 'feature-off',
       })
+    })
+
+    it('keeps the run when the flag cannot be read', async () => {
+      const { token, hash } = await createResearchStepToken()
+      const jobId = await seedRun({ stepTokenHash: hash })
+
+      await storePausedReply()
+      mocks.evaluateFeature.mockRejectedValue(new Error('D1 is busy'))
+
+      await expect(callStep({ version: 1, jobId, token, step: 'advance' }))
+        .rejects.toThrow('D1 is busy')
+      expect(await readRun(jobId)).toMatchObject({ status: 'waiting' })
     })
 
     it('runs a round and answers failed when it breaks', async () => {

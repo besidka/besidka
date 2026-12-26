@@ -4011,7 +4011,7 @@ export default defineEventHandler(async (event) => {
           ? [supersededRunId, ...stoppedRunIds]
           : stoppedRunIds,
         onStopped: () => {
-          if (backgroundRound && handover) {
+          if (isResume && handover?.isFollowed()) {
             handover.cut()
 
             return
@@ -5050,7 +5050,7 @@ export default defineEventHandler(async (event) => {
           cutReply: handover
             ? {
               isCut: handover.isCut,
-              storesAfterStop: backgroundRound !== null,
+              storesAfterStop: () => isResume && handover.isFollowed(),
               budgetPart: createToolBudgetPart({
                 ...toolBudgetSnapshot,
                 round: toolRound,
@@ -7484,13 +7484,14 @@ function withCutReplyMark(
 
 /**
  * What a reply that was cut in the middle of a step is stored with, so that
- * a later round goes on from it (`createChatHandover`). A page round that the
- * user stopped is never stored this way, a background round is
- * (`storesAfterStop`): the user sees what it did and can continue.
+ * a later round goes on from it (`createChatHandover`). A round that the user
+ * stops in the open page is never stored. One that works without its page is
+ * (`storesAfterStop`), whether it was cut or came to its own end after the
+ * Stop: the user sees what it did and can continue.
  */
 interface CutReplyInput {
   isCut: () => boolean
-  storesAfterStop: boolean
+  storesAfterStop: () => boolean
   budgetPart: UIMessage['parts'][number]
   /** The usage of the steps that ended before the cut. */
   getUsage: () => MessageUsage | undefined
@@ -7584,9 +7585,12 @@ async function persistAssistantMessageFromStream(input: {
     const runState = await input.getRunState?.() ?? 'current'
     const cutReply = isAborted
       && input.cutReply?.isCut()
-      && (runState === 'current' || input.cutReply.storesAfterStop)
+      && (runState === 'current' || input.cutReply.storesAfterStop())
       ? input.cutReply
       : undefined
+    const storesEndedRound = runState === 'stopped'
+      && !isAborted
+      && input.cutReply?.storesAfterStop() === true
     const storesStoppedReply = runState === 'stopped'
       && !cutReply
       && !input.resume
@@ -7596,7 +7600,12 @@ async function persistAssistantMessageFromStream(input: {
       !responseMessage
       || runState === 'taken-over'
       || (isAborted && !storesStoppedReply && !cutReply)
-      || (runState === 'stopped' && !storesStoppedReply && !cutReply)
+      || (
+        runState === 'stopped'
+        && !storesStoppedReply
+        && !storesEndedRound
+        && !cutReply
+      )
     ) {
       input.logger.set({
         attributes: {

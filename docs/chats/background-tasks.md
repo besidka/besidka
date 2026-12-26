@@ -79,6 +79,25 @@ place.
 - A round that started and stored nothing ends the run as `interrupted`. Its
   tools may have run.
 
+## Stop in the background
+
+Stop marks the run, sets the stop marker of the round and ends the Worker. The
+round then ends in one of two ways, and both store what it did:
+
+- its step runs too long, so it is cut like a long step on a disconnect;
+- its step ends first, so the round stores its own last answer or its own
+  `data-tool-budget` part.
+
+The same holds for a round of a page that left before the Stop. A round that
+the user stops in the open page stores nothing, as before.
+
+The chat shows "Stopping the background task" for up to 15 seconds, until the
+stored reply holds the round. Continue then runs the next round. When a round
+is lost (`failed`, or nothing stored after a Stop), its claim is used, so
+Continue sends a new message instead.
+
+## Two pages
+
 While a run is active, a resend of the page waits and another message answers
 409.
 
@@ -95,7 +114,8 @@ While a run is active, a resend of the page waits and another message answers
 ## When a run ends
 
 `completed`, `needs-approval`, `paused` (with `cost-limit`, `unknown-price`,
-`round-limit` or `feature-off`), `stopped` or `failed`. The push texts are fixed
+`round-limit` or `feature-off`), `stopped` or `failed`. When the flag cannot be
+read, the step fails and the Worker asks again. The push texts are fixed
 strings (`notify.ts`). A Stop and a switched off feature send none.
 
 `server/plugins/chat-background-sweep.ts` runs every 5 minutes. It settles runs

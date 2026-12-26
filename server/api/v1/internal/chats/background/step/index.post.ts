@@ -13,7 +13,7 @@ import { advanceBackgroundRun } from '~~/server/utils/chats/background/advance'
 import { readPlatformContext } from '~~/server/utils/chats/background/start'
 import { executeBackgroundStep } from '~~/server/utils/chats/background/step'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
-import { resolveSendFeatures } from '~~/server/utils/features/send-features'
+import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   createKeepAliveResponseStream,
@@ -40,7 +40,9 @@ function notFound(): never {
  * only by the `besidka-research` Worker. The token of the run is the whole
  * authorization, and it works only while the run is active. Every refusal is
  * the same 404. A round runs for the user who owns the run, whose id comes
- * from the stored row and never from the request.
+ * from the stored row and never from the request. When the flag cannot be
+ * read, the call fails and the Worker asks again, so a short database error
+ * does not look like a switched off feature.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -79,17 +81,16 @@ export default defineEventHandler(async (event) => {
       user: { id: String(run.userId) },
     } as unknown as typeof event.context.authSession
 
-    const features = await resolveSendFeatures(
+    const feature = await evaluateFeatureForEvent(
       event,
-      [BACKGROUND_TASKS_FEATURE_KEY],
-      logger,
+      BACKGROUND_TASKS_FEATURE_KEY,
       { recordExposure: false },
     )
 
     return await advanceBackgroundRun({
       db,
       run,
-      isFeatureActive: features.isFeatureActive(BACKGROUND_TASKS_FEATURE_KEY),
+      isFeatureActive: feature.active,
       runtime,
       logger,
     })

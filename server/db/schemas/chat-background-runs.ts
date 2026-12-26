@@ -56,5 +56,7 @@ export const chatBackgroundRuns = snakeCase.table(
     index('idx_chat_background_runs_status_created')
       .on(table.status, table.createdAt),
     index('idx_chat_background_runs_user').on(table.userId),
+    index('idx_chat_background_runs_chat_created')
+      .on(table.chatId, table.createdAt),
   ],
 )

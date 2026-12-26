@@ -3038,6 +3038,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   const toolRoundController: ToolRoundController = {
     activeRound: activeToolRound,
     backgroundRun: backgroundRun.run,
+    isBackgroundStopping: backgroundRun.isStopping,
     isRequestActive: isChatStreaming,
     isWaitingForUser: computed<boolean>(() => {
       return isToolRoundHalted.value || deferredToolRound.value !== null

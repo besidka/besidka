@@ -142,6 +142,12 @@ describe('useChatBackgroundRun', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     expect(setMessages).toHaveBeenCalledTimes(2)
+    expect(background.isStopping.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(setMessages).toHaveBeenCalledTimes(3)
+    expect(background.isStopping.value).toBe(false)
     expect(mocks.fetch).not.toHaveBeenCalledWith(
       '/api/v1/chats/slug-1/background-run',
     )
