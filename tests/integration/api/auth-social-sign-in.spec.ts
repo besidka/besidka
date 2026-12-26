@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
+import { isRecentSignIn } from '#shared/utils/recent-sign-in'
 import * as schema from '~~/server/db/schema'
 import {
   GITHUB_AUTHORIZE_URL,
@@ -221,6 +222,7 @@ describe.each<SocialProviderId>(['google', 'github'])(
         .where(eq(schema.sessions.userId, users[0]!.id))
 
       expect(sessions).toHaveLength(1)
+      expect(isRecentSignIn(sessions[0]!.createdAt, Date.now())).toBe(true)
       expect(loggedCallbackOutcomes()).toEqual([
         expect.objectContaining({ provider, outcome: 'success' }),
       ])

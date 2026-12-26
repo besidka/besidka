@@ -253,6 +253,28 @@ describe('useGoogleEntryActions', () => {
     expect(mocks.navigateTo).toHaveBeenCalled()
   })
 
+  it('asks for a new sign-in when the server wants a recent one', async () => {
+    setStatus({}, {})
+    mocks.confirm.mockResolvedValue(null)
+    mocks.fetch.mockRejectedValue({
+      data: {
+        message: 'Sign in again to continue',
+        data: { code: 'recent_sign_in_required' },
+      },
+    })
+
+    const actions = useGoogleEntryActions()
+
+    await actions.run(entryOf('google-gmail'))
+
+    expect(mocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ actions: ['Sign in again'] }),
+    )
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(mocks.navigateTo).not.toHaveBeenCalled()
+    expect(actions.isBusy.value).toBe(false)
+  })
+
   it('shows the server\'s reason when the connect cannot start', async () => {
     setStatus()
     mocks.fetch.mockRejectedValue({

@@ -8,6 +8,7 @@ import {
 } from '#shared/utils/google-tool-catalog'
 import { assertRequestBodyLength } from '~~/server/utils/artifacts/viewer-storage-request'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
+import { assertRecentSignIn } from '~~/server/utils/auth-recent-sign-in'
 import { enforceGoogleRateLimit } from '~~/server/utils/google/route'
 import {
   hasActiveGoogleByoConnection,
@@ -76,8 +77,11 @@ function describeTarget(
  * allows; everyone else gets the generic 400), and a group request applies
  * it to the members that take it and leaves the rest unchanged (a 400 when
  * none takes it). A name outside the catalog is a 400; a tool the user may
- * not reach is a 404. "ask" is the default and deletes the row. The answer
- * has the same shape as the `GET`.
+ * not reach is a 404. Always allow for a write tool that runs on the own
+ * client needs a sign-in from the last ten minutes (`assertRecentSignIn`,
+ * BES-509), and a group request that names one is refused as a whole. "ask"
+ * is the default and deletes the row. The answer has the same shape as the
+ * `GET`.
  */
 export default defineEventHandler(async (event) => {
   const {
@@ -154,6 +158,15 @@ export default defineEventHandler(async (event) => {
       why: 'Always allow applies only to a connected Google account of your own client',
       fix: 'Connect Google first, then turn Always allow on',
     })
+  }
+
+  const allowsOwnClientWrite = body.data.mode === 'allow'
+    && applied.some((tool) => {
+      return tool.kind === 'write' && clients.clientOf(tool.name) === 'byo'
+    })
+
+  if (allowsOwnClientWrite) {
+    await assertRecentSignIn()
   }
 
   await enforceGoogleRateLimit(

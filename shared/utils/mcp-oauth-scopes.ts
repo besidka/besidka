@@ -86,6 +86,38 @@ export function defaultSelectedMcpScopes(requestedScopes: string[]): string[] {
 }
 
 /**
+ * What the user allowed the last time they connected an app. `isSameClient`
+ * is false when another client with the same name and redirect URIs holds the
+ * consent, so the app on the page does not have these permissions yet.
+ */
+export interface PreviousMcpConsent {
+  isSameClient: boolean
+  scopes: string[]
+}
+
+/**
+ * The resource scopes the consent page ticks before the user touches it. A
+ * first connection gets `defaultSelectedMcpScopes`. A repeat approval starts
+ * from the last choice: all of it for the client that already holds it, and
+ * only its read scopes for a client that is merely matched by name and
+ * redirect URIs, because anyone can register a client with those.
+ */
+export function initialSelectedMcpScopes(
+  requestedScopes: string[],
+  previous: PreviousMcpConsent | null,
+): string[] {
+  if (!previous) {
+    return defaultSelectedMcpScopes(requestedScopes)
+  }
+
+  return requestedScopes.filter((scope) => {
+    return !isMcpIdentityScope(scope)
+      && previous.scopes.includes(scope)
+      && (previous.isSameClient || !isMcpWriteScope(scope))
+  })
+}
+
+/**
  * The scope string an approval grants: the requested identity scopes, which
  * are always included, plus the ticked resource scopes the app asked for.
  */

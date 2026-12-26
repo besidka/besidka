@@ -255,7 +255,9 @@ describe('Profile/Security/Passkeys', () => {
     await signOutButton.trigger('click')
 
     await vi.waitFor(() => {
-      expect(mocks.signOut).toHaveBeenCalledWith({ redirectTo: '/signin' })
+      expect(mocks.signOut).toHaveBeenCalledWith({
+        redirectTo: '/signin?next=%2Fprofile%2Fsecurity',
+      })
     })
   })
 

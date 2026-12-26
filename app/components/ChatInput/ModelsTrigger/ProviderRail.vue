@@ -2,22 +2,19 @@
   <div
     ref="rail"
     data-testid="models-picker-rail"
-    class="shrink-0 flex items-center border-base-content/10"
+    class="shrink-0 flex items-center no-scrollbar border-base-content/10"
     :class="isSheet
-      ? 'gap-1.5 px-2 py-1.5 overflow-x-auto no-scrollbar border-b'
-      : 'flex-col gap-1 p-1.5 border-r'
+      ? 'gap-1.5 px-2 py-1.5 overflow-x-auto border-b'
+      : 'flex-col gap-1 p-1.5 min-h-0 overflow-y-auto border-r'
     "
     :style="isSheet ? railFadeStyle : undefined"
   >
     <template v-if="hasFavorites">
       <button
+        v-tooltip="isSheet ? undefined : 'Favorites'"
         type="button"
         data-testid="models-picker-rail-favorites"
-        :class="[buttonClass, {
-          'btn-active text-warning': isFavoritesOnly,
-          'tooltip tooltip-soft tooltip-right': hasTooltip
-        }]"
-        data-tip="Favorites"
+        :class="[buttonClass, { 'btn-active text-warning': isFavoritesOnly }]"
         aria-label="Show favorite models only"
         :aria-pressed="isFavoritesOnly"
         @click="emit('toggleFavorites')"
@@ -35,19 +32,18 @@
       />
       <div
         v-else
-        class="divider my-0.5 h-px w-full before:h-px after:h-px"
+        class="divider shrink-0 my-0.5 h-px w-full before:h-px after:h-px"
       />
     </template>
     <button
       v-for="provider in providers"
       :key="provider.id"
+      v-tooltip="isSheet ? undefined : getProviderTip(provider)"
       type="button"
       :data-testid="`models-picker-rail-${provider.id}`"
       :class="[buttonClass, {
-        'btn-active text-accent': activeProviderId === provider.id,
-        'tooltip tooltip-soft tooltip-right': hasTooltip
+        'btn-active text-accent': activeProviderId === provider.id
       }]"
-      :data-tip="getProviderTip(provider)"
       :aria-label="getProviderLabel(provider)"
       :aria-pressed="activeProviderId === provider.id"
       @click="emit('toggleProvider', provider.id)"
@@ -111,7 +107,6 @@ const emit = defineEmits<{
   toggleFavorites: []
 }>()
 
-const { isDesktop } = useDevice()
 const isSheet = computed<boolean>(() => {
   return props.layout === 'sheet'
 })
@@ -119,10 +114,6 @@ const rail = useTemplateRef<HTMLDivElement>('rail')
 const { fadeStyle: railFadeStyle } = useScrollEdgeFade(() => {
   return isSheet.value ? rail.value : null
 }, 'x')
-
-const hasTooltip = computed<boolean>(() => {
-  return isDesktop && !isSheet.value
-})
 
 const buttonClass = computed<string>(() => {
   return isSheet.value

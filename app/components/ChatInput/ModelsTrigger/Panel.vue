@@ -232,8 +232,9 @@
       :capability-options="filterCapabilityOptions"
     />
     <div
+      data-testid="models-picker-body"
       class="flex flex-1 min-h-0"
-      :class="{ 'flex-col': isSheet }"
+      :class="isSheet ? 'flex-col' : POPOVER_BODY_CLASS"
     >
       <ChatInputModelsTriggerProviderRail
         v-if="isRailVisible"
@@ -260,11 +261,10 @@
       <div
         ref="resultsContainer"
         data-testid="models-picker-results"
-        class="flex-1 overflow-y-auto p-1.5"
+        class="flex-1 min-h-0 overflow-y-auto p-1.5"
         :class="{
           'pb-9': !activeGateway && !isVoiceMode && filteredModels.length,
-          'min-h-[14rem]': !isSheet,
-          'min-h-0 overscroll-contain': isSheet
+          'overscroll-contain': isSheet
         }"
         :style="isSheet ? resultsFadeStyle : undefined"
       >
@@ -548,7 +548,14 @@ import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
 import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
 
-const POPOVER_ROOT_CLASS = 'bubble-without-background max-h-[60dvh] bg-base-100 border border-base-content/10 shadow-xl'
+const POPOVER_ROOT_CLASS = 'bubble-without-background max-h-[var(--models-popover-height,60dvh)] bg-base-100 border border-base-content/10 shadow-xl'
+
+/**
+ * The strut keeps a short list 14rem high. It is not a `min-height` on the
+ * list, because the list must still shrink when the window is low. Otherwise
+ * it runs under the gateway row (BES-745).
+ */
+const POPOVER_BODY_CLASS = 'before:w-0 before:h-56 before:shrink-0'
 
 const GATEWAY_CAPABILITY_FILTER_TOOLS: Partial<
   Record<GatewayCapabilityFilter, ModelTool>

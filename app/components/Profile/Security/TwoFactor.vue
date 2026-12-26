@@ -25,6 +25,7 @@
           text="Sign out"
           size="sm"
           mode="error"
+          class="hitslop"
           :disabled="pending"
           @click="signOutToSetPassword"
         />

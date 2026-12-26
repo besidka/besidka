@@ -1576,6 +1576,7 @@ export function getAffectedTests(changedFiles) {
 
   const twoFactorTests = [
     ...authSignInMatrixTests,
+    'tests/unit/composables/auth-error-codes.spec.ts',
     'tests/unit/components/ui/Form/Otp.spec.ts',
     'tests/unit/pages/(auth)/2fa.spec.ts',
     'tests/unit/pages/(auth)/signin.spec.ts',
@@ -1586,6 +1587,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/profile/security.spec.ts',
     'tests/unit/utils/qr-code.spec.ts',
     'tests/unit/utils/webauthn.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const landingTests = [
@@ -1882,6 +1884,20 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/files/derived-keys-delete-sites.spec.ts',
     'tests/unit/composables/google-connection.spec.ts',
     'tests/unit/utils/auth-oauth.spec.ts',
+  ]
+
+  const recentSignInTests = [
+    'tests/unit/composables/recent-sign-in.spec.ts',
+    'tests/unit/composables/google-entries.spec.ts',
+    'tests/unit/composables/google-tool-permissions.spec.ts',
+    'tests/unit/components/Profile/Google/OwnClient.spec.ts',
+    'tests/unit/components/Profile/Connectors/GoogleDetailPanel.spec.ts',
+    'tests/integration/api/google-byo.spec.ts',
+    'tests/integration/api/google-byo-kill-switch.spec.ts',
+    'tests/integration/api/google-tool-permissions.spec.ts',
+    'tests/integration/api/auth-email-sign-in.spec.ts',
+    'tests/integration/api/auth-social-sign-in.spec.ts',
+    'tests/integration/api/auth-passkey-registration.spec.ts',
   ]
 
   const googleByoClientTests = [
@@ -3921,6 +3937,11 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(shared\/utils\/recent-sign-in\.ts|server\/utils\/auth-recent-sign-in\.ts|app\/composables\/recent-sign-in\.ts)$/,
+      tests: recentSignInTests,
+    },
+    {
       pattern: /^server\/db\/schemas\/auth\.ts$/,
       tests: ['tests/unit/db/accounts-provider-account-id.spec.ts'],
     },
@@ -3930,6 +3951,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         'tests/integration/api/auth-social-sign-in.spec.ts',
         'tests/integration/api/auth-email-sign-in.spec.ts',
+        'tests/integration/api/auth-passkey-registration.spec.ts',
         'tests/unit/server/utils/auth-smoke-bypass.spec.ts',
       ],
     },
@@ -5632,6 +5654,14 @@ export function getAffectedTests(changedFiles) {
       tests: twoFactorTests,
     },
     {
+      pattern: /^app\/utils\/auth-error-codes\.ts$/,
+      tests: [
+        ...accountSecurityHubTests,
+        ...twoFactorTests,
+        ...accountEmailPasswordTests,
+      ],
+    },
+    {
       pattern:
         /^(server\/utils\/(admin\/step-up|mcp\/admin-(step-up|scopes)|auth|features\/admin-request)\.ts|server\/db\/schemas\/auth\.ts|shared\/utils\/(admin-step-up|oauth-consent-errors)\.ts|app\/composables\/admin-step-up\.ts|app\/components\/Admin\/StepUpModal\.vue|app\/pages\/oauth\/consent\.vue|tests\/setup\/helpers\/auth-harness\.ts|tests\/e2e\/helpers\/totp\.ts)$/,
       tests: adminStepUpTests,
@@ -6799,8 +6829,9 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/integration/server/oauth-grant-sweep-plugin.spec.ts'],
     },
     {
-      pattern: /^(server\/api\/v1\/profiles\/connected-apps\/.*|server\/utils\/oauth\/(stored-scopes|narrow-consent-scopes|revoke-connected-app|revoke-superseded-clients))\.ts$/,
+      pattern: /^(server\/api\/v1\/profiles\/connected-apps\/.*|server\/utils\/oauth\/(stored-scopes|narrow-consent-scopes|previous-consent|revoke-connected-app|revoke-superseded-clients))\.ts$/,
       tests: [
+        'tests/integration/server/oauth-previous-consent.spec.ts',
         'tests/integration/api/profiles-connected-apps.spec.ts',
         'tests/integration/api/profiles-connected-apps-authorization-request.spec.ts',
         'tests/integration/api/profiles-connected-apps-consent.spec.ts',

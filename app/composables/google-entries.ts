@@ -102,8 +102,10 @@ export function useGoogleEntryActions() {
   const { data, refresh, isCalendarActive } = useGoogleEntries()
   const isBusy = useState<boolean>('google-entry:busy', () => false)
   const announcement = useState<string>('google-entry:announcement', () => '')
+  const recentSignIn = useRecentSignIn()
 
   async function startAuthorization(
+    entry: GoogleEntry,
     request: () => Promise<{ authorizationUrl: string }>,
     failureTitle: string,
   ) {
@@ -114,19 +116,26 @@ export function useGoogleEntryActions() {
 
       await navigateTo(authorizationUrl, { external: true })
     } catch (exception) {
+      isBusy.value = false
+
+      if (
+        recentSignIn.promptOnRefusal(exception, buildGoogleEntryPath(entry.id))
+      ) {
+        return
+      }
+
       const parsedException = parseError(exception)
 
       useErrorMessage(
         parsedException.message || failureTitle,
         parsedException.why,
       )
-      isBusy.value = false
     }
   }
 
   async function connect(entry: GoogleEntry) {
     if (entry.clientMode === 'besidka') {
-      await startAuthorization(() => {
+      await startAuthorization(entry, () => {
         return $fetch('/api/v1/google/oauth/start', {
           method: 'POST',
           body: { returnTo: buildGoogleEntryPath(entry.id) },
@@ -154,7 +163,7 @@ export function useGoogleEntryActions() {
       isCalendarActive.value,
     )
 
-    await startAuthorization(() => {
+    await startAuthorization(entry, () => {
       return $fetch('/api/v1/google/byo/start', {
         method: 'POST',
         body: { capabilities, returnTo: buildGoogleEntryPath(entry.id) },

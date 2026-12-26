@@ -5,6 +5,7 @@ import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
+  seedSession,
   seedUser,
 } from '../../setup/helpers/memory-extraction-db'
 import type {
@@ -31,6 +32,7 @@ import type {
   FakeGoogle,
 } from '../../setup/helpers/google-connections'
 
+const SESSION_TOKEN = 'session-token'
 const ORIGIN = 'https://besidka.com'
 const KILL_SWITCH = 'google.byo'
 const CHAT_SLUG = '01JX0000000000000000000000'
@@ -227,6 +229,7 @@ describe('Google own client kill switch', () => {
     bucket = createFakeBucket()
     google = createFakeGoogle()
     userId = await seedUser(testDb.db)
+    await seedSession(testDb.db, userId, { token: SESSION_TOKEN })
     restoreRuntimeConfig = await useGoogleRuntimeConfig()
     vi.stubGlobal('fetch', google.fetch)
     vi.stubGlobal('useDb', () => testDb.db)
@@ -237,7 +240,10 @@ describe('Google own client kill switch', () => {
       return cipher.replace(/^enc:/, '')
     })
     vi.stubGlobal('useUserSession', async () => {
-      return { user: { id: String(userId) } }
+      return {
+        user: { id: String(userId) },
+        session: { token: SESSION_TOKEN },
+      }
     })
     vi.stubGlobal('useUnauthorizedError', () => {
       return Object.assign(new Error('Unauthorized'), { status: 401 })

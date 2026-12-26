@@ -7,6 +7,7 @@ import {
   isGoogleOAuthClientId,
   isGoogleOAuthClientSecret,
 } from '#shared/utils/google-byo'
+import { assertRecentSignIn } from '~~/server/utils/auth-recent-sign-in'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import { requireGoogleByoAccess } from '~~/server/utils/google/byo-access'
 import {
@@ -71,7 +72,8 @@ function besidkaClientRefused() {
 /**
  * Saves or replaces the user's own Google OAuth client (`google.byo`
  * gate only) as one encrypted `keys` row of the
- * `google-oauth-client` kind. Besidka's own sign-in or Drive client is
+ * `google-oauth-client` kind. Needs a sign-in from the last ten minutes
+ * (`assertRecentSignIn`, BES-509). Besidka's own sign-in or Drive client is
  * refused. The secret is write-only: the answer only says it was saved.
  * Saving a different client id or a different secret first ends the
  * connection made with the old client (revoke, tokens cleared, Always allow
@@ -89,6 +91,9 @@ export default defineEventHandler(async (event) => {
     write: true,
     rateLimit: 'write',
   })
+
+  await assertRecentSignIn()
+
   const body = await readConnectorBody(event, bodySchema)
 
   if (body.acknowledged !== true) {

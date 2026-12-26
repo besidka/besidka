@@ -62,9 +62,12 @@ const SERVICE_LABELS: Readonly<Record<GoogleService, string>> = {
  * region. Whether a tool can be set to Always allow comes from the server
  * (`alwaysAllowable` on each tool, for the client that runs it now), and
  * `ownDriveClient` says why the picked-file Drive tools do or do not run on
- * the own client.
+ * the own client. The server refuses Always allow for a write tool of the own
+ * client after an old sign-in; `getReturnPath` says where the user comes back
+ * to after the new one.
  */
-export function useGoogleToolPermissions() {
+export function useGoogleToolPermissions(getReturnPath: () => string) {
+  const recentSignIn = useRecentSignIn()
   const { data, status, error, refresh } = useLazyFetch(
     '/api/v1/google/tool-permissions',
     { key: GOOGLE_TOOL_PERMISSIONS_KEY },
@@ -227,10 +230,15 @@ export function useGoogleToolPermissions() {
         )
       }
     } catch (exception) {
-      const parsedException = parseError(exception)
-
       needsRefresh = true
       announcement.value = ''
+
+      if (recentSignIn.promptOnRefusal(exception, getReturnPath())) {
+        return
+      }
+
+      const parsedException = parseError(exception)
+
       useErrorMessage(
         parsedException.message || 'Failed to save the permission',
         parsedException.why,

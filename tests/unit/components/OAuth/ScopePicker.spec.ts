@@ -81,6 +81,106 @@ describe('OAuth scope picker', () => {
     expect(wrapper.text()).toContain('Manage feature access (admin)')
   })
 
+  describe('after an earlier connection', () => {
+    const scopes = [
+      'openid',
+      'chats:read',
+      'files:read',
+      'chats:write',
+      'data:delete',
+    ]
+    const choice = '[data-testid="oauth-previous-choice"]'
+    const restore = '[data-testid="oauth-restore-previous"]'
+
+    function mountRepeat(isSameClient: boolean, allowed: string[]) {
+      return mountSuspended(ScopePicker, {
+        props: {
+          scopes,
+          modelValue: [],
+          previous: { isSameClient, scopes: allowed },
+        },
+      })
+    }
+
+    function noteOf(
+      wrapper: Awaited<ReturnType<typeof mountRepeat>>,
+      scope: string,
+    ): string | null {
+      const note = wrapper.find(`[data-testid="oauth-scope-note-${scope}"]`)
+
+      return note.exists() ? note.text() : null
+    }
+
+    it('starts the same client from its stored choice and marks the rest',
+      async () => {
+        const wrapper = await mountRepeat(
+          true,
+          ['openid', 'chats:read', 'chats:write'],
+        )
+
+        expect(lastSelection(wrapper)).toEqual(['chats:read', 'chats:write'])
+        expect(noteOf(wrapper, 'chats:write')).toBeNull()
+        expect(noteOf(wrapper, 'files:read')).toBe('Not allowed last time')
+        expect(noteOf(wrapper, 'data:delete')).toBe('Not allowed last time')
+        expect(wrapper.get(choice).text()).toContain('What you allowed last')
+        expect(wrapper.find(restore).exists()).toBe(false)
+        expect(wrapper.get('[data-testid="oauth-write-warning"]').text())
+          .not.toContain('off unless you turn it on')
+      })
+
+    it('never ticks a write scope for another client by itself', async () => {
+      const wrapper = await mountRepeat(
+        false,
+        ['chats:read', 'chats:write', 'data:delete'],
+      )
+
+      expect(lastSelection(wrapper)).toEqual(['chats:read'])
+      expect(noteOf(wrapper, 'chats:write')).toBe('Allowed last time')
+      expect(noteOf(wrapper, 'data:delete')).toBe('Allowed last time')
+      expect(noteOf(wrapper, 'files:read')).toBe('Not allowed last time')
+
+      await wrapper.setProps({ modelValue: ['chats:read'] })
+      await wrapper.get(restore).trigger('click')
+
+      expect(lastSelection(wrapper))
+        .toEqual(['chats:read', 'chats:write', 'data:delete'])
+    })
+
+    it('offers nothing to restore when only read scopes were allowed',
+      async () => {
+        const wrapper = await mountRepeat(false, ['chats:read'])
+
+        expect(wrapper.find(choice).exists()).toBe(true)
+        expect(wrapper.find(restore).exists()).toBe(false)
+      })
+
+    it('offers and restores nothing the app did not ask for or the user may '
+      + 'not give', async () => {
+      const wrapper = await mountSuspended(ScopePicker, {
+        props: {
+          scopes: ['chats:read', 'admin:features'],
+          modelValue: [],
+          previous: {
+            isSameClient: false,
+            scopes: ['chats:read', 'memory:write', 'admin:features'],
+          },
+        },
+      })
+
+      expect(lastSelection(wrapper)).toEqual(['chats:read'])
+      expect(wrapper.find(restore).exists()).toBe(false)
+    })
+
+    it('says nothing on a first connection', async () => {
+      const wrapper = await mountSuspended(ScopePicker, {
+        props: { scopes, modelValue: [], previous: null },
+      })
+
+      expect(wrapper.find(choice).exists()).toBe(false)
+      expect(noteOf(wrapper, 'data:delete')).toBeNull()
+    })
+  })
+
   it('selects read scopes and leaves write scopes off by default', async () => {
     const wrapper = await mountSuspended(ScopePicker, {
       props: { scopes: ALL_SCOPES, modelValue: [] },

@@ -135,6 +135,27 @@ export async function seedUser(
   return user!.id
 }
 
+/**
+ * A session row for the routes that read the sign-in time from D1
+ * (`assertRecentSignIn`).
+ */
+export async function seedSession(
+  db: TestDb,
+  userId: number,
+  input: { token: string, ageMinutes?: number, expiresInMinutes?: number },
+): Promise<void> {
+  const minute = 60 * 1000
+
+  await db.insert(schema.sessions).values({
+    userId,
+    token: input.token,
+    createdAt: new Date(Date.now() - (input.ageMinutes ?? 0) * minute),
+    expiresAt: new Date(
+      Date.now() + (input.expiresInMinutes ?? 24 * 60) * minute,
+    ),
+  })
+}
+
 export async function seedProject(
   db: TestDb,
   userId: number,

@@ -14,6 +14,7 @@ describe('resolveSafeNextPath', () => {
       '/profile/keys?provider=google&tab=providers',
     ],
     ['/chats/new', '/chats/new'],
+    ['/profile/security', '/profile/security'],
   ])('accepts %s', (input, expected) => {
     expect(resolveSafeNextPath(input)).toBe(expected)
   })
@@ -123,6 +124,15 @@ describe('resolveSafeNextPath', () => {
 
   it('drops the query and hash from /chats/new', () => {
     expect(resolveSafeNextPath('/chats/new?q=1#top')).toBe('/chats/new')
+  })
+
+  it('drops the query and hash from /profile/security', () => {
+    expect(resolveSafeNextPath('/profile/security?tab=x#passkeys'))
+      .toBe('/profile/security')
+  })
+
+  it('rejects a path under /profile/security', () => {
+    expect(resolveSafeNextPath('/profile/security/other')).toBeNull()
   })
 
   it('drops the hash from /profile/keys', () => {

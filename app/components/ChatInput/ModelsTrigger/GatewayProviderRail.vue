@@ -110,12 +110,6 @@ function getCountTestId(provider: GatewayProviderGroup): string {
   return `models-picker-gateway-provider-${provider.prefix}-count`
 }
 
-/**
- * A native `title` rather than the daisyUI tooltip the direct-provider rail
- * uses: this rail scrolls, and a scroll container force-computes `overflow-x`
- * to `auto`, which clips the tooltip's `::before` bubble as it reaches past
- * the rail's right edge. Browser chrome escapes the container instead.
- */
 function getProviderTitle(provider: GatewayProviderGroup): string {
   return `${provider.prefix} — ${formatModelCount(provider.count)}`
 }

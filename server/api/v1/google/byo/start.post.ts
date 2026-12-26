@@ -12,6 +12,8 @@ import {
   getGrantedCapabilities,
 } from '#shared/utils/google-connections'
 import { getCapabilityScopes } from '#shared/utils/google-scopes'
+import { RECENT_SIGN_IN_GOOGLE_CAPABILITIES } from '#shared/utils/recent-sign-in'
+import { assertRecentSignIn } from '~~/server/utils/auth-recent-sign-in'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import {
   checkGoogleByoAccess,
@@ -44,7 +46,9 @@ const bodySchema = z.object({
  * 403 unless `google.calendar` is also active for the user (the flag and
  * its Labs opt-in), and while it is not active the two Calendar scopes are
  * left out of the request even when the stored grant holds them, so they are
- * never requested without it.
+ * never requested without it. A connection that asks for `gmail-read`,
+ * `gmail-compose` or `drive-write`, or already holds one, needs a sign-in
+ * from the last ten minutes (`assertRecentSignIn`, BES-509).
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireGoogleByoAccess(event, {
@@ -93,6 +97,13 @@ export default defineEventHandler(async (event) => {
       why: 'The drive-write capability works only together with drive-read',
       fix: 'Tick Google Drive read access with Change files',
     })
+  }
+
+  const needsRecentSignIn = [...RECENT_SIGN_IN_GOOGLE_CAPABILITIES]
+    .some(capability => combinedCapabilities.has(capability))
+
+  if (needsRecentSignIn) {
+    await assertRecentSignIn()
   }
 
   event.res.headers.set('cache-control', 'no-store')

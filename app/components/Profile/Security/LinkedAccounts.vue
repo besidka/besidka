@@ -23,12 +23,14 @@
             to="/profile/email"
             text="Change email"
             size="sm"
+            class="hitslop"
           />
           <UiButton
             v-else-if="notice.action === 'sign-out'"
             text="Sign out"
             size="sm"
             mode="error"
+            class="hitslop"
             :disabled="isProcessing"
             @click="handleSignOut"
           />
