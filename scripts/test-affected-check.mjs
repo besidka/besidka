@@ -3504,6 +3504,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/ChatInput/VoiceCall/Bar.spec.ts',
     'tests/unit/components/ChatInput/VoiceCall/Notice.spec.ts',
     'tests/e2e/chat/voice-call.spec.ts',
+    'tests/e2e/chat/voice-call-chained.spec.ts',
   ]
   const readAloudServerTests = [
     'tests/unit/utils/read-aloud.spec.ts',
