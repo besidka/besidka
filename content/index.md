@@ -43,10 +43,13 @@ carousel:
     caption: Google's Deep Research agent with the full trace
   - src: /carousel/voice-input.webp
     alt: Voice input on a desktop and on a phone, with the message box in the Listening state, a moving waveform and a Stop button, while the dictated text "Plan a three-day trip to Lisbon in May. I love food markets and quiet museums" appears phrase by phrase.
-    caption: Dictate your message on your own OpenAI or Google key
+    caption: Dictate your message on your own key
   - src: /carousel/voice-chat.webp
     alt: A voice chat on a desktop and on a phone. The question and the answer about one day in Lisbon stand in the chat as text, and the call bar shows Speaking, a moving waveform, the time, the estimated cost of about $0.02, the voice name Gleam and buttons to stop, mute and end the voice chat.
     caption: Talk with the model you picked and hear the answer
+  - src: /carousel/read-aloud.webp
+    alt: A chat on a desktop and on a phone where the answer about sourdough bread is read aloud. A small player above the message box shows Reading aloud, the voice name Kore, the estimated cost of about $0.003 and buttons to pause and stop.
+    caption: Have a reply read to you, free or with an AI voice
   - src: /carousel/image-generation.webp
     alt: A chat where Nano Banana 2 generated a flat illustration of a sunset over pink mountains, with an Image generation tile above the message box.
     caption: Image generation in the chat
@@ -182,7 +185,7 @@ comparison:
     - label: Voice input (dictation)
       group: Voice
       values:
-        - Yes, on your OpenAI or Google key
+        - Yes, on your own key
         - yes
         - yes
         - yes
@@ -300,7 +303,7 @@ comparison:
         - Yes, link or email invite, view-only
         - Not listed by T3
   note: Besidka is free; you pay the AI provider for what you use. A casual user sending around 100 messages a month uses roughly 50 k input and 50 k output tokens. At Claude Sonnet 5.6's API rates ($2 input / $10 output per million tokens) that is about $0.60; on Claude Opus 5.6 ($4 / $20) about $1.20. Sending 1,000 messages a month lands near $6 on Sonnet 5.6 or $12 on Opus 5.6. Long chats resend earlier messages as input, so real input counts run higher, and prompt caching bills those repeated tokens at a discount.
-  method: ChatGPT means the Go and Plus plans, Gemini means Google AI Plus and Google AI Pro, and Claude means Claude Pro. Web search, image generation, voice input, voice chats and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
+  method: ChatGPT means the Go and Plus plans, Gemini means Google AI Plus and Google AI Pro, and Claude means Claude Pro. Web search, image generation, voice input, voice chats, AI voices that read replies and deep research are billed separately at the provider's published rates. There is no Besidka markup. Subscription prices are US list prices. The subscription apps bundle features and limits Besidka does not copy, and the free tiers of ChatGPT and Gemini cover plain text chat at no cost.
   priceDate: "2026-11-30"
   sources:
     - label: ChatGPT Go
@@ -444,9 +447,11 @@ faqs:
   - question: Can I dictate messages instead of typing?
     answer: Yes. When the message box is empty, the Send button turns into a microphone. Press it and talk, and your words appear in the box phrase by phrase while you speak. Nothing is sent until you press Send, so you can fix a word first. On a computer you can also hold Space in the message box to talk. Voice input detects your language on its own and runs on your own key, OpenAI's GPT Transcribe at $0.0045 a minute or Google's Gemini Transcribe 1 at about $0.0032 a minute, and its cost is added to the message it went into.
   - question: Does Besidka keep my voice recordings?
-    answer: No. Each phrase goes to the provider whose key you use, OpenAI or Google, to be turned into text. Besidka keeps the text and, with the message, a usage record of how many seconds you spoke and the estimated cost. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. You can turn voice input off in Labs.
+    answer: No. When you dictate, each phrase goes to the provider or gateway of the voice model you use, to be turned into text. Besidka keeps the text and, with the message, a usage record of how many seconds you spoke and the estimated cost. The audio is never saved, neither on Besidka's servers nor in your browser, and silence between phrases is never sent. The same goes for a voice chat on dictation and read aloud. In a voice chat with a live voice model, your voice goes straight from your browser to the voice provider or gateway. You can turn voice input off in Labs.
   - question: Can I talk with a model and hear its answers?
-    answer: "Yes, with your own OpenAI, Google or xAI key, or through Vercel AI Gateway. Switch on Voice chat once in Labs, then press the sound wave button in the message box and talk. The voice model you picked, OpenAI's GPT-Live 1.2, Google's Gemini Live 1 or xAI's Grok Voice 3.0, listens and speaks, and the model you picked for the chat, such as Claude, GPT, Gemini or DeepSeek, writes the answer. Each voice model has its own female and male voices, and you can listen to them before you choose. You can interrupt the answer at any time, and the conversation stays in the chat as text. The provider bills the voice to your key: $0.05 a minute for GPT-Live, usually $0.03 to $0.08 for Gemini Live, and $0.08 plus $0.004 for each text it reads for Grok Voice. The answers cost the same as in a typed chat, and the screen shows the time and the estimated cost while you talk. Your voice goes straight from your browser to the voice provider or gateway you picked, together with the last messages of the chat, and Besidka never stores the audio."
+    answer: "Yes, with your own OpenAI, Google or xAI key, or through Vercel AI Gateway. Switch on Voice chat once in Labs, then press the sound wave button in the message box and talk. The voice model you picked, OpenAI's GPT-Live 1.2, Google's Gemini Live 1 or xAI's Grok Voice 3.0, listens and speaks, and the model you picked for the chat, such as Claude, GPT, Gemini or DeepSeek, writes the answer. Each voice model has its own female and male voices, and you can listen to them before you choose. You can interrupt the answer at any time, and the conversation stays in the chat as text. The provider bills the voice to your key: $0.05 a minute for GPT-Live, usually $0.03 to $0.08 for Gemini Live, and $0.08 plus $0.004 for each text it reads for Grok Voice. The answers cost the same as in a typed chat, and the screen shows the time and the estimated cost while you talk. Your voice goes straight from your browser to the voice provider or gateway you picked, together with the last messages of the chat, and Besidka never stores the audio. Without a key for a live voice model you can still talk: your dictation model writes down what you say, and your device or an AI voice reads the answer. A DeepSeek or Qwen key is enough for that, an Anthropic or Moonshot AI key alone is not."
+  - question: Can Besidka read replies aloud?
+    answer: "Yes. Open the menu of a reply and choose Read aloud. A voice installed on your device reads for free, and the text stays on the device. For a more natural voice, use your own OpenAI, Google, xAI, DeepSeek or Qwen key, or a voice model you pick under your AI gateway. Most of these voices cost about 1 to 3 cents for a minute of speech, billed to your key, and the cost is added to the reply. The provider of the voice gets the text of the reply, and Besidka asks you before the first time. Code blocks and tables are left out, and the sound is never stored."
   - question: Can Besidka generate images and documents?
     answer: Yes to both. For images, select Create image with a supported OpenAI, Google or xAI chat model, and Besidka generates one image per request. For documents, ask a chat for a report, a spreadsheet or a slide deck, and the model builds a PDF, Word, Excel or PowerPoint file that you can preview in the chat and download. Both are stored privately in your file library. They count toward your storage quota and stay available to download. You can also attach Word, Excel and PowerPoint files, and the model reads the text in them.
   - question: What are artifacts?
@@ -499,10 +504,13 @@ features:
     body: Pick almost any model and let it search, read up to 200 sources and write a report with links while you do something else. You see an estimate and set a cost limit first, get a push notification when it is done, and can save the report as Word, PDF or an artifact. Opt-in in Labs, with a separate switch for 200 sources.
   - icon: lucide:mic
     title: Voice input
-    body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own OpenAI or Google key for less than half a cent a minute, and the audio is never stored.
+    body: Press the mic and talk. Your words appear in the message box phrase by phrase, ready to edit before you send. Runs on your own key, for less than half a cent a minute with OpenAI or Google, and the audio is never stored.
   - icon: lucide:audio-lines
     title: Voice chats
-    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key, from about 3 cents a minute. Opt-in in Labs.
+    body: Talk with the model you picked and hear its answer. Interrupt it at any time, and choose a female or male voice. Runs on your own OpenAI, Google or xAI key, from about 3 cents a minute, or on your dictation model and a read aloud voice. Opt-in in Labs.
+  - icon: lucide:volume-2
+    title: Read aloud
+    body: Listen to any reply. A voice of your device reads for free, or pick a natural AI voice on your own key, most for about 1 to 3 cents a minute.
   - icon: lucide:image-plus
     title: AI image generation
     body: Generate one image at a time with supported OpenAI, Google and xAI models. Besidka saves each result privately in your file library so you can preview and download it.

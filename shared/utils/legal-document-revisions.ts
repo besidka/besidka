@@ -13,8 +13,14 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
     hash: '60a676f63131ebed43d52d2c599289fc6e4833daa9fb36f4670aff02c85a652a',
     classification: 'material',
-    noticeId: '2026-12-google-shared-doc-suggestions',
-    note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
+    noticeId: '2026-12-read-aloud',
+    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
+      + 'unchanged. MATERIAL: the notice 2026-12-read-aloud (banner and '
+      + 'change history, no email) announces Read aloud and the voice chats '
+      + 'without a live voice model below. No consent version bump. The '
+      + 'earlier notice on this record was '
+      + '2026-12-google-shared-doc-suggestions. '
+      + 'Voice chats without a live voice model (BES-704, 2026-12-26): '
       + 'new part of Voice chats, and the lines on stored data, legal basis, '
       + 'transfers, logs, retention, Google data and sensitive information. '
       + 'The recipients of voice input and read aloud, no new one. Needs the '
@@ -409,8 +415,12 @@ export const LEGAL_DOCUMENT_REVISIONS = {
   'terms-of-use': {
     hash: 'a9c93990a0fb2d3f20dad416d0942308e7620a5b37f49bdcf94b394ff13093db',
     classification: 'material',
-    noticeId: '2026-12-artifact-progress-ai',
-    note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
+    noticeId: '2026-12-read-aloud',
+    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
+      + 'unchanged; the notice 2026-12-read-aloud announces the bullets on '
+      + 'read aloud and on voice chats without a live voice model below. The '
+      + 'earlier notice on this record was 2026-12-artifact-progress-ai. '
+      + 'Voice chats without a live voice model (BES-704, 2026-12-26): '
       + 'the bullet on voice chats and the license to transmit content name '
       + 'them, and the bullet on voice input names every provider. Internal '
       + 'flag; MATERIAL with the notice of the change that opens it. '

@@ -1776,7 +1776,7 @@ has a fixed text without a title or content. (h) **Before it opens to users:**
 the Privacy Policy and the Terms must describe it. Detail:
 `docs/chats/background-tasks.md`.
 
-### 3.23 Read aloud (text to speech) -- flag `read-aloud`, internal
+### 3.23 Read aloud (text to speech) -- flag `read-aloud`, open to every account
 
 (a) **Purpose.** Read one reply of the assistant aloud, at the user's request
 each time. (b) **Flow.** With a voice of the device the browser reads and

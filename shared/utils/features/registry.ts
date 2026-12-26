@@ -362,7 +362,7 @@ const featureList = [
     key: 'voice-input',
     title: 'Voice input',
     description: 'Dictate into the chat input with a speech-to-text model on '
-      + 'your own OpenAI or Google key.',
+      + 'your own provider or gateway key.',
     spend: 'none',
     optIn: 'none',
     requires: { bindings: [], keyKinds: ['provider'] },
@@ -373,7 +373,8 @@ const featureList = [
     title: 'Voice chat',
     description: 'Talk with your chat model out loud. The voice model runs on '
       + 'your own OpenAI, Google, xAI or Vercel AI Gateway key, and that '
-      + 'provider bills it.',
+      + 'provider bills it. Without one, your dictation model listens and '
+      + 'your read aloud voice speaks.',
     spend: 'foreground',
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
@@ -382,7 +383,7 @@ const featureList = [
    * Read aloud spends the user's own key, but only on an explicit press of
    * "Read aloud", like voice input, so it needs no Labs opt-in (BES-704).
    */
-  internalFeature({
+  releasedFeature({
     key: 'read-aloud',
     title: 'Read aloud',
     description: 'Listen to a reply. The voice of the device is free, and a '

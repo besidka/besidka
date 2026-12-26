@@ -324,7 +324,7 @@ not cover.
 
 1. The app itself, prices, models and keys
 2. Answers: reasoning, web search, then deep research right after it
-3. Voice: input, then chats
+3. Voice: input, chats, then read aloud
 4. What a chat creates: images, documents, artifacts, code
 5. Projects, memory, past chats and files
 6. Connected services: Google, connectors, skills, extra checks
