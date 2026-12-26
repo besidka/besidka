@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'efedfe822ed32b1f9df99724f15e68a74883f9a235e5e1c1310eeee7360be960',
+    hash: '4620225be1be5d9f6565f88a1cc9db83967622a3944a693c3313e92a542cfe2c',
     classification: 'material',
     noticeId: '2026-12-google-shared-doc-suggestions',
     note: 'Voice chats without a live voice model (BES-704, 2026-12-26): '
@@ -20,6 +20,13 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'The recipients of voice input and read aloud, no new one. Needs the '
       + 'internal flag read-aloud; MATERIAL with the notice of the change '
       + 'that opens it. '
+      + 'ALWAYS INCLUDED FILES IN PROJECTS (BES-219, 2026-12-26): How memory '
+      + 'is used says that a file or note the user chooses to always include '
+      + 'goes in full with every message in that project. Judged MINOR (the '
+      + 'user picks it, same data, recipients, purpose and basis; full '
+      + 'content was already sent when it fits). No LEGAL_NOTICES entry or '
+      + 'consent version bump. Covered by the standing approval of the owner '
+      + 'of 2026-12-24. '
       + 'READ ALOUD (BES-704, 2026-12-26): new section Read aloud, and its '
       + 'lines under stored data, legal basis, recipients, transfers, logs, '
       + 'retention, sensitive information, Google data, connected apps and '

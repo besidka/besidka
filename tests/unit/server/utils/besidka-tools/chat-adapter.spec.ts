@@ -16,6 +16,7 @@ import {
   createApprovalState,
   recordTaint,
 } from '~~/server/utils/tool-approval/state'
+import { createRecordingGuard } from '../../../../setup/helpers/untrusted-content'
 
 const mocks = vi.hoisted(() => ({
   listMcpProjects: vi.fn(),
@@ -142,7 +143,7 @@ async function build(input: {
   siteUrl?: string
 } = {}) {
   const logger = { set: vi.fn() }
-  const guard = { untrustedResultSeen: false }
+  const guard = createRecordingGuard()
   const run = await buildBesidkaChatTools({
     db: (input.db ?? {}) as never,
     userId: 7,

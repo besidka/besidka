@@ -5,11 +5,15 @@ import {
   createChatSearchBudget,
 } from '~~/server/utils/memory/tools/chat-search-budget'
 import { CHAT_SEARCH_MAX_CALLS_PER_TURN } from '~~/server/utils/memory/tools/constants'
+import {
+  createApprovalState,
+  recordTaint,
+} from '~~/server/utils/tool-approval/state'
 
 describe('createChatSearchBudget', () => {
   it('defaults to three calls per turn with none used', () => {
     expect(CHAT_SEARCH_MAX_CALLS_PER_TURN).toBe(3)
-    expect(createChatSearchBudget()).toEqual({
+    expect(createChatSearchBudget(createApprovalState())).toEqual({
       maxCalls: 3,
       usedCalls: 0,
       untrustedResultSeen: false,
@@ -17,22 +21,23 @@ describe('createChatSearchBudget', () => {
   })
 
   it('accepts a custom maximum', () => {
-    expect(createChatSearchBudget(5).maxCalls).toBe(5)
+    expect(createChatSearchBudget(createApprovalState(), 5).maxCalls).toBe(5)
   })
 
-  it('starts with no untrusted result seen and keeps the flag per budget',
-    () => {
-      const first = createChatSearchBudget()
-      const second = createChatSearchBudget()
+  it('reads the lock from the approval state of its own send', () => {
+    const state = createApprovalState()
+    const first = createChatSearchBudget(state)
+    const second = createChatSearchBudget(createApprovalState())
 
-      first.untrustedResultSeen = true
+    recordTaint(state, 'web')
 
-      expect(second.untrustedResultSeen).toBe(false)
-    })
+    expect(first.untrustedResultSeen).toBe(true)
+    expect(second.untrustedResultSeen).toBe(false)
+  })
 
   it('returns an independent budget on every call', () => {
-    const first = createChatSearchBudget()
-    const second = createChatSearchBudget()
+    const first = createChatSearchBudget(createApprovalState())
+    const second = createChatSearchBudget(createApprovalState())
 
     consumeChatSearchCall(first)
     consumeChatSearchCall(first)
@@ -44,7 +49,7 @@ describe('createChatSearchBudget', () => {
 
 describe('consumeChatSearchCall', () => {
   it('lets the first three calls through and counts them', () => {
-    const budget = createChatSearchBudget()
+    const budget = createChatSearchBudget(createApprovalState())
 
     for (let call = 1; call <= 3; call += 1) {
       expect(() => consumeChatSearchCall(budget)).not.toThrow()
@@ -53,7 +58,7 @@ describe('consumeChatSearchCall', () => {
   })
 
   it('throws a 429 on the fourth call without spending it', () => {
-    const budget = createChatSearchBudget()
+    const budget = createChatSearchBudget(createApprovalState())
 
     consumeChatSearchCall(budget)
     consumeChatSearchCall(budget)
@@ -78,7 +83,7 @@ describe('consumeChatSearchCall', () => {
   })
 
   it('keeps throwing once the budget is exhausted', () => {
-    const budget = createChatSearchBudget(1)
+    const budget = createChatSearchBudget(createApprovalState(), 1)
 
     consumeChatSearchCall(budget)
 

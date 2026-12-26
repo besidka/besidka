@@ -30,6 +30,7 @@ import {
 import { EXTERNAL_SEARCH_MAX_TOOL_STEPS } from '../../../../server/utils/search/search-budget'
 import { createImageGenerationTool } from '../../../../server/utils/ai/image-generation'
 import { createFixtureFollowUpTool } from '../../../fixtures/follow-up-turn-tool'
+import { createRecordingGuard } from '../../../setup/helpers/untrusted-content'
 
 vi.mock('~~/server/utils/files/file-governance', () => ({
   getEffectiveUserFilePolicy: vi.fn(),
@@ -563,7 +564,7 @@ describe('tool loop trigger', () => {
     const MODEL = { provider: 'openai.chat', modelId: 'gpt-5.5' }
 
     function createGuardedPrepareStep() {
-      const guard = { untrustedResultSeen: false }
+      const guard = createRecordingGuard()
       const options = resolveToolLoopOptions({
         fixture_search: createFixtureFollowUpTool(),
       }, { guard })
@@ -841,7 +842,7 @@ describe('untrusted tool results', () => {
   }
 
   async function runGuard(toolName: string) {
-    const guard = { untrustedResultSeen: false }
+    const guard = createRecordingGuard()
     const resolved = resolveToolLoop({
       lookup: withFollowUpTurn(tool({
         description: 'Lookup',
@@ -903,7 +904,7 @@ describe('untrusted tool results', () => {
     })
 
     it('flags a skill tool result as untrusted for the memory write guard', async () => {
-      const guard = { untrustedResultSeen: false }
+      const guard = createRecordingGuard()
       const options = resolveToolLoopOptions(createSkillTools(), {
         skillSteps: 4,
         guard,
@@ -969,7 +970,7 @@ describe('untrusted tool results', () => {
 
     it('flags a connector tool result as untrusted for the memory write '
       + 'guard', async () => {
-      const guard = { untrustedResultSeen: false }
+      const guard = createRecordingGuard()
       const options = resolveToolLoopOptions(createConnectorTools(), {
         connectorSteps: 4,
         guard,
@@ -1159,7 +1160,7 @@ describe('untrusted tool results', () => {
 
     it('flags the memory write guard from the first Brave result and '
       + 'never resets it over the longer loop', async () => {
-      const guard = { untrustedResultSeen: false }
+      const guard = createRecordingGuard()
       const options = resolveToolLoopOptions(createBraveTools(), {
         externalSearchSteps: EXTERNAL_SEARCH_MAX_TOOL_STEPS,
         guard,

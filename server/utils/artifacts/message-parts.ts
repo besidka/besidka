@@ -2,7 +2,8 @@ import type { UIMessage } from 'ai'
 import type { DataArtifactPart } from '#shared/utils/artifacts'
 import {
   isAwaitingApprovalToolPart,
-  toStoredAwaitingApprovalToolPart,
+  isDeniedApprovalToolPart,
+  toStoredApprovalToolPart,
 } from '#shared/utils/tool-approval-parts'
 import {
   ARTIFACT_DATA_PART_TYPE,
@@ -92,9 +93,9 @@ function toFailedToolPart(part: Record<string, unknown>): MessagePart {
  * Rewrites the artifact tool parts of an assistant message for persistence
  * so `messages.parts` never holds artifact content: a finished call becomes
  * a small `data-artifact` reference, a failed call keeps only its kind,
- * title and error text, a call that waits for approval keeps only its kind,
- * title and approval id, and an unfinished call (an interrupted stream) is
- * dropped. Every other part is returned unchanged.
+ * title and error text, a call that waits for approval or was denied keeps
+ * only its kind, title and approval, and an unfinished call (an interrupted
+ * stream) is dropped. Every other part is returned unchanged.
  */
 export function rewriteArtifactToolParts(
   parts: UIMessage['parts'],
@@ -126,8 +127,11 @@ export function rewriteArtifactToolParts(
       continue
     }
 
-    if (isAwaitingApprovalToolPart(record)) {
-      rewritten.push(toStoredAwaitingApprovalToolPart(
+    if (
+      isAwaitingApprovalToolPart(record)
+      || isDeniedApprovalToolPart(record)
+    ) {
+      rewritten.push(toStoredApprovalToolPart(
         record,
         readSummaryInput(record),
       ) as unknown as MessagePart)

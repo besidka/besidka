@@ -861,6 +861,7 @@ export function getAffectedTests(changedFiles) {
   const projectKnowledgeContractTests = [
     'tests/unit/utils/project-knowledge-policy.spec.ts',
     'tests/unit/utils/project-knowledge-budget.spec.ts',
+    'tests/unit/utils/project-knowledge-included.spec.ts',
     'tests/unit/utils/project-knowledge-schemas.spec.ts',
     'tests/unit/utils/project-knowledge-path.spec.ts',
     'tests/unit/utils/knowledge-hash.spec.ts',
@@ -3175,6 +3176,41 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
   ]
 
+  const documentPermissionTests = [
+    'tests/integration/api/document-permissions.spec.ts',
+    'tests/integration/api/chats-tool-approval-request.spec.ts',
+    'tests/integration/api/chats-tool-approval-continuation.spec.ts',
+    'tests/unit/composables/document-permissions.spec.ts',
+    'tests/unit/utils/document-tool-permissions.spec.ts',
+    'tests/unit/components/Profile/ChatTools/Permissions.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
+    'tests/unit/utils/tool-approval-step.spec.ts',
+    'tests/unit/server/capabilities/documents.spec.ts',
+    'tests/unit/server/utils/documents/approval-entries.spec.ts',
+    'tests/unit/server/utils/documents/document-revisions.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/continuation.spec.ts',
+  ]
+
+  const untrustedResultsTests = [
+    'tests/unit/server/utils/tool-approval/untrusted-results.spec.ts',
+    'tests/unit/server/utils/tool-approval/send.spec.ts',
+    'tests/unit/server/utils/tool-approval/round-state.spec.ts',
+    'tests/unit/server/utils/skills/runtime/send.spec.ts',
+    'tests/unit/server/utils/skills/runtime/tools.spec.ts',
+    'tests/unit/server/utils/besidka-tools/chat-adapter.spec.ts',
+    'tests/unit/server/utils/connectors/send-tools.spec.ts',
+    'tests/unit/utils/ai/tool-loop.spec.ts',
+    'tests/unit/utils/memory/tools/chat-search-budget.spec.ts',
+    'tests/unit/utils/memory/tools/memory-always-allow.spec.ts',
+    'tests/unit/utils/memory/tools/memory-tools.spec.ts',
+    'tests/unit/utils/memory/tools/web-search-write-lock.spec.ts',
+    'tests/integration/api/chats-memory.spec.ts',
+    'tests/integration/api/chats-external-search.spec.ts',
+    'tests/integration/api/chats-project-knowledge.spec.ts',
+  ]
+
   const webSearchPermissionTests = [
     'tests/integration/api/web-search-private-read-permission.spec.ts',
     'tests/integration/api/chats-chat-search-tools.spec.ts',
@@ -4915,6 +4951,16 @@ export function getAffectedTests(changedFiles) {
       tests: webSearchPermissionTests,
     },
     {
+      pattern:
+        /^(shared\/utils\/document-tool-permissions\.ts|server\/utils\/documents\/(tool-permissions|tool-permissions-route|approval-entries|read-document-tool|create-document-tool)\.ts|server\/api\/v1\/document-permissions\/.*\.ts|server\/capabilities\/(documents|artifacts|types)\.ts|server\/utils\/tool-approval\/(policy|send|continuation)\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|app\/composables\/document-permissions\.ts|app\/utils\/(tool-approval-step|chat-tool-permissions)\.ts|app\/components\/Profile\/ChatTools\/.*\.vue|app\/components\/Chat\/Reasoning\/ApprovalStep\.vue)$/,
+      tests: documentPermissionTests,
+    },
+    {
+      pattern:
+        /^(server\/utils\/tool-approval\/(untrusted-results|send|state|round-state)\.ts|server\/utils\/ai\/tool-loop\.ts|server\/utils\/memory\/tools\/(chat-search-budget|memory-tools)\.ts|server\/utils\/skills\/(send-container-options|runtime\/(send|tools))\.ts|server\/utils\/besidka-tools\/chat-adapter\.ts|server\/utils\/connectors\/send-tools\.ts|server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts|tests\/setup\/helpers\/untrusted-content\.ts)$/,
+      tests: untrustedResultsTests,
+    },
+    {
       pattern: /^server\/api\/v1\/chats\/\[slug\]\/index\.post\.ts$/,
       tests: [
         'tests/integration/api/chats-code-execution.spec.ts',
@@ -6089,7 +6135,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|schemas|path)))\.ts$/,
+      pattern: /^shared\/(types\/project-knowledge\.d|utils\/(knowledge-hash|project-knowledge-(policy|budget|included|schemas|path)))\.ts$/,
       tests: projectKnowledgeContractTests,
     },
     {
@@ -6164,7 +6210,7 @@ export function getAffectedTests(changedFiles) {
       tests: projectKnowledgeRetrievalTests,
     },
     {
-      pattern: /^shared\/utils\/project-knowledge-(policy|budget|schemas)\.ts$/,
+      pattern: /^shared\/utils\/project-knowledge-(policy|budget|included|schemas)\.ts$/,
       tests: [
         ...projectKnowledgeContractTests,
         ...projectKnowledgeRetrievalTests,
@@ -6288,7 +6334,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
+        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|KnowledgeNotice|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
       tests: ['tests/e2e/chat/bubble-spacing.spec.ts'],
     },
     {
@@ -6302,6 +6348,15 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern:
+        /^(app\/components\/Chat\/KnowledgeNotice\.vue|shared\/utils\/knowledge-notice\.ts)$/,
+      tests: [
+        'tests/unit/components/Chat/KnowledgeNotice.spec.ts',
+        'tests/unit/server/utils/chats/share-public-parts.spec.ts',
+        'tests/integration/api/chats-project-knowledge.spec.ts',
+      ],
+    },
+    {
       pattern: /^app\/components\/Chat\/OmittedContextFiles\.vue$/,
       tests: ['tests/unit/components/Chat/OmittedContextFiles.spec.ts'],
     },
@@ -6309,6 +6364,7 @@ export function getAffectedTests(changedFiles) {
       pattern:
         /^shared\/(utils\/model-context-omissions\.ts|types\/model-context\.d\.ts)$/,
       tests: [
+        'tests/unit/components/Chat/KnowledgeNotice.spec.ts',
         'tests/unit/utils/model-context-omissions.spec.ts',
         'tests/unit/components/Chat/OmittedContextFiles.spec.ts',
         'tests/integration/server/assistant-files.spec.ts',

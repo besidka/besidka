@@ -10,15 +10,19 @@ import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
 import { isChatSearchToolName } from '~~/server/utils/ai/chat-search-tools'
 import { isMemoryToolName } from '~~/server/utils/ai/memory-tools'
 import { isProjectKnowledgeToolName } from '~~/server/utils/ai/knowledge-tools'
-import { isArtifactToolName } from '~~/server/utils/artifacts/message-parts'
-import { isDocumentToolName } from '~~/server/utils/documents/message-parts'
 import { isSkillToolName } from '#shared/utils/skills/runtime'
-import { CONNECTOR_TOOL_NAME_PREFIX } from '#shared/utils/connectors-policy'
 import { isBesidkaChatToolName } from '#shared/utils/besidka-tool-permissions'
+import type { ToolApprovalTaintKind } from '#shared/utils/tool-approval-policy'
 import { isToolIndexLoadToolName } from '#shared/utils/tool-index'
 import { isExternalSearchToolName } from '~~/server/utils/ai/external-search-cost'
 import { resolveGoogleCacheWriteOptOut } from '~~/server/utils/ai/prompt-cache-control'
 import { TOOL_ROUND_PROGRESS_INSTRUCTIONS } from '~~/server/utils/ai/tool-rounds'
+import {
+  isConnectorToolName,
+  marksItsOwnRuns,
+  untrustedTaintOfToolResult,
+} from '~~/server/utils/tool-approval/untrusted-results'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 
 export const TOOL_LOOP_MAX_TOOL_STEPS = 3
 export const TOOL_LOOP_MAX_STEPS = TOOL_LOOP_MAX_TOOL_STEPS + 1
@@ -42,10 +46,6 @@ export interface ToolLoopOptions {
     toolMs: number
   }
   prepareStep: PrepareStepFunction<ToolSet>
-}
-
-export interface UntrustedContentGuard {
-  untrustedResultSeen: boolean
 }
 
 export interface ToolLoopBudget {
@@ -103,10 +103,6 @@ export function toolRequiresFollowUpTurn(tool: unknown): boolean {
   return (tool as Record<string, unknown>).requiresFollowUpTurn === true
 }
 
-export function isConnectorToolName(toolName: string): boolean {
-  return toolName.startsWith(CONNECTOR_TOOL_NAME_PREFIX)
-}
-
 function isBudgetedLookupToolName(toolName: string): boolean {
   return isChatSearchToolName(toolName) || isMemoryToolName(toolName)
 }
@@ -120,33 +116,57 @@ function isWebFollowUpToolName(toolName: string): boolean {
     && !isToolIndexLoadToolName(toolName)
 }
 
-function isUntrustedToolResultPart(part: unknown): boolean {
+/**
+ * The kind of untrusted content one finished tool part brought. An error of a
+ * tool whose runtime marks its own calls (connectors, Besidka and Google
+ * tools) does not count here: the runtime already marked it if the call ran,
+ * and a call refused before it ran brought nothing in.
+ */
+function untrustedKindOfPart(part: unknown): ToolApprovalTaintKind | null {
   if (typeof part !== 'object' || part === null) {
-    return false
+    return null
   }
 
   const { type, toolName } = part as { type?: unknown, toolName?: unknown }
 
-  return (type === 'tool-result' || type === 'tool-error')
-    && typeof toolName === 'string'
-    && !isMemoryToolName(toolName)
-    && !isArtifactToolName(toolName)
-    && !isDocumentToolName(toolName)
+  if (
+    typeof toolName !== 'string'
+    || (type !== 'tool-result' && type !== 'tool-error')
+    || (type === 'tool-error' && marksItsOwnRuns(toolName))
+  ) {
+    return null
+  }
+
+  return untrustedTaintOfToolResult(toolName)
 }
 
-function stepHasUntrustedToolResult(step: unknown): boolean {
-  if (typeof step !== 'object' || step === null) {
-    return false
+function untrustedKindsOfSteps(
+  steps: readonly unknown[],
+): Set<ToolApprovalTaintKind> {
+  const kinds = new Set<ToolApprovalTaintKind>()
+
+  for (const step of steps) {
+    if (typeof step !== 'object' || step === null) {
+      continue
+    }
+
+    const { content, toolResults } = step as {
+      content?: unknown
+      toolResults?: unknown
+    }
+
+    for (const parts of [content, toolResults]) {
+      for (const part of Array.isArray(parts) ? parts : []) {
+        const kind = untrustedKindOfPart(part)
+
+        if (kind) {
+          kinds.add(kind)
+        }
+      }
+    }
   }
 
-  const { content, toolResults } = step as {
-    content?: unknown
-    toolResults?: unknown
-  }
-
-  return [content, toolResults].some((parts) => {
-    return Array.isArray(parts) && parts.some(isUntrustedToolResultPart)
-  })
+  return kinds
 }
 
 function buildToolLoopFinalStepInstructions(
@@ -221,9 +241,9 @@ function isAnthropicGatewayModelId(modelId: string): boolean {
  * reads the entry, so the writes stay on for the progress note.
  *
  * On every step it also inspects the previous steps' tool results, including
- * provider-executed ones such as native web search, and raises
- * `guard.untrustedResultSeen` once any result belongs to a tool that is not a
- * memory tool. The flag is never reset and the declared tools are left
+ * provider-executed ones such as native web search, and marks each kind of
+ * untrusted content they brought (`untrustedTaintOfToolResult`) on the
+ * guard. A mark is never taken back and the declared tools are left
  * untouched, so the memory write tools can refuse the rest of the request
  * without churning the provider's prompt cache.
  *
@@ -239,8 +259,10 @@ function createToolLoopPrepareStep(
   onCacheWritesOff: () => void,
 ): PrepareStepFunction<ToolSet> {
   return ({ steps, stepNumber, model, instructions }) => {
-    if (guard && !guard.untrustedResultSeen && Array.isArray(steps)) {
-      guard.untrustedResultSeen = steps.some(stepHasUntrustedToolResult)
+    if (guard && Array.isArray(steps)) {
+      for (const kind of untrustedKindsOfSteps(steps)) {
+        guard.markUntrusted(kind)
+      }
     }
 
     if (stepNumber !== maxSteps - 1) {

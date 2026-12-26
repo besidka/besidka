@@ -11,6 +11,7 @@ import {
 } from '~~/server/utils/memory/tools/resumed-results'
 import { buildResumedAssistantMessages } from '~~/server/utils/tool-approval/continuation'
 import { createMemoryTestDb } from '../../../../setup/helpers/memory-db'
+import { createApprovalState } from '~~/server/utils/tool-approval/state'
 
 const OWNER = 1
 const STRANGER = 2
@@ -51,7 +52,7 @@ describe('loadResumedMemoryResults (BES-635)', () => {
       useAccountMemory: null,
       sourceMessageId: null,
       userMessageText: null,
-      budget: createChatSearchBudget(),
+      budget: createChatSearchBudget(createApprovalState()),
     })
     const input = toolName === 'memory_read' ? { id: encodePublicId(1) } : {}
     const output = await (tools as Record<string, ExecutableTool>)[toolName]!

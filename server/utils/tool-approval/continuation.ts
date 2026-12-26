@@ -70,8 +70,14 @@ import { TOOL_APPROVAL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-
 import { isGoogleOnceOnlyReadTool } from '#shared/utils/google-gmail-tools'
 import { SKILL_SCRIPTS_GRANT_KEY } from '#shared/utils/skills/scripts'
 import { addBesidkaChatGrant } from '~~/server/utils/besidka-tools/chat-settings'
+import { getDocumentPermissionName } from '#shared/utils/document-tool-permissions'
 import { isMemoryPermissionToolName } from '#shared/utils/memory-tool-permissions'
+import type { DocumentPermissionName } from '#shared/utils/document-tool-permissions'
 import { isRunCodeRequestToolName } from '#shared/utils/run-code-request'
+import {
+  allowDocumentToolsInSend,
+} from '~~/server/utils/documents/approval-entries'
+import { setDocumentPermission } from '~~/server/utils/documents/tool-permissions'
 import { setMemoryToolPermission } from '~~/server/utils/memory/tools/permissions'
 import {
   createApprovalState,
@@ -482,13 +488,16 @@ export async function loadContinuation(input: {
  * Blocked. `memory_write` and `memory_forget` read `memoryModes` the same
  * way (the stored memory permissions), so a memory tool the user set to
  * Blocked after approving does not run on resume; without `memoryModes` they
- * keep `ask`. A Google tool reads the stored Google modes the send resolved
- * (`googleModes`: Blocked, Needs approval or Always allow): a tool the
- * user set to Blocked after approving is denied as blocked, and a tool with
- * no stored mode means `ask`. Connector tools keep `ask`: their Blocked
- * state is the C-5 tool settings, which hide the tool from the live tool
- * set, so the replay reads it as missing. The registry is not imported here
- * on purpose: the chat route loads it only when an answer is a Besidka call.
+ * keep `ask`. A document or artifact tool reads the mode on its live entry
+ * (`entryMode`), which the send built from the stored setting; without one it
+ * fails closed as Blocked. A Google tool reads the stored Google modes the
+ * send resolved (`googleModes`: Blocked, Needs approval or Always allow): a
+ * tool the user set to Blocked after approving is denied as blocked, and a
+ * tool with no stored mode means `ask`. Connector tools keep `ask`: their
+ * Blocked state is the C-5 tool settings, which hide the tool from the live
+ * tool set, so the replay reads it as missing. The registry is not imported
+ * here on purpose: the chat route loads it only when an answer is a Besidka
+ * call.
  */
 export function resolveReplayPermissionMode(
   family: ToolFamily | null = null,
@@ -496,6 +505,7 @@ export function resolveReplayPermissionMode(
   besidkaModes: ReadonlyMap<string, ToolPermissionMode> = new Map(),
   memoryModes?: Partial<Record<string, ToolPermissionMode>>,
   googleModes: ReadonlyMap<string, ToolPermissionMode> = new Map(),
+  entryMode?: ToolPermissionMode,
 ): ToolPermissionMode {
   if (family === 'besidka') {
     return besidkaModes.get(toolName) ?? 'blocked'
@@ -503,6 +513,10 @@ export function resolveReplayPermissionMode(
 
   if (family === 'google') {
     return googleModes.get(toolName) ?? 'ask'
+  }
+
+  if (family === 'native' && getDocumentPermissionName(toolName)) {
+    return entryMode ?? 'blocked'
   }
 
   if (
@@ -577,6 +591,7 @@ export function decideContinuation(input: {
         input.besidkaPermissionModes,
         input.memoryPermissionModes,
         input.googlePermissionModes,
+        entry?.permissionMode,
       ),
     })
 
@@ -1016,7 +1031,7 @@ async function applyWebSearchPrivateReadRememberGrant(input: {
 
 /**
  * Whether an answered call is a web search Besidka runs itself, the only
- * native read that can wait for approval (policy rule 17).
+ * native read with web content that can wait for approval (policy rule 17).
  */
 export function isPrivateReadWebSearchDecision(
   decision: Pick<ContinuationDecision, 'toolName'>,
@@ -1025,6 +1040,48 @@ export function isPrivateReadWebSearchDecision(
   return entry?.descriptor.family === 'native'
     && entry.taint === 'web'
     && decision.toolName === entry.descriptor.toolName
+}
+
+/**
+ * "Always allow" on the card of a document or artifact tool stores the
+ * setting of its group row (BES-556) and applies it to the rest of this
+ * reply. A failure is logged; the answer itself still counts.
+ */
+async function applyDocumentRememberGrant(input: {
+  db: DbClient
+  userId: number
+  permissionName: DocumentPermissionName
+  entries: ReadonlyMap<string, SendToolEntry>
+  logger: LoggerLike
+}): Promise<void> {
+  try {
+    await setDocumentPermission(
+      input.userId,
+      input.permissionName,
+      'allow',
+      input.db,
+    )
+    allowDocumentToolsInSend(input.entries, input.permissionName)
+    input.logger.set({
+      attributes: {
+        documentPermissions: {
+          action: 'permission-set',
+          tool: input.permissionName,
+          mode: 'allow',
+          source: 'card',
+        },
+      },
+    })
+  } catch (exception) {
+    input.logger.set({
+      attributes: {
+        toolApproval: {
+          grant: 'failed',
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+  }
 }
 
 async function applyMemoryRememberGrant(input: {
@@ -1071,8 +1128,9 @@ async function applyMemoryRememberGrant(input: {
  * choice was already clamped to what the request offered: every connector
  * and Besidka prompt offers all three (the always-ask tier included since
  * the owner decision of 2026-11-20), a native tool never gets a grant even
- * if a choice slipped through, except `memory_write`, whose "always" sets the
- * stored memory permission to Always allow (`memory_forget` has none). The
+ * if a choice slipped through, except `memory_write` and the document and
+ * artifact tools, whose "always" sets their stored setting to Always allow
+ * (`memory_forget` has none). The
  * send and the replay
  * read back exactly these two values (`getConnectorTools`). For a Besidka
  * tool, "in this chat" stores the registry hash in the chat's
@@ -1102,6 +1160,26 @@ export async function applyRememberGrants(input: {
         db: input.db,
         userId: input.userId,
         decision,
+        logger: input.logger,
+      })
+
+      continue
+    }
+
+    const documentPermissionName = entry?.descriptor.family === 'native'
+      ? getDocumentPermissionName(decision.toolName)
+      : null
+
+    if (
+      decision.approved
+      && decision.remember === 'always'
+      && documentPermissionName
+    ) {
+      await applyDocumentRememberGrant({
+        db: input.db,
+        userId: input.userId,
+        permissionName: documentPermissionName,
+        entries: input.entries,
         logger: input.logger,
       })
 

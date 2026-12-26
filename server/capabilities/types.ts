@@ -1,6 +1,7 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
 import type { ToolSet } from 'ai'
 import type { Model } from '#shared/types/providers.d'
+import type { DocumentPermissionName } from '#shared/utils/document-tool-permissions'
 import type { FeatureKey } from '#shared/utils/features/registry'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
@@ -14,7 +15,9 @@ import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
  * before any parallel work starts. Tool factories never read the request
  * event. `model` is undefined for a gateway send (no curated model), so
  * `modelId` is the reliable id. `assistantMessageId` is the public id the
- * reply will be persisted under.
+ * reply will be persisted under. `blockedPermissions` are the document and
+ * artifact settings the user put on Blocked: their tools are left out, and
+ * the other tools must not name them.
  */
 export interface CapabilityToolContext {
   userId: number
@@ -31,6 +34,7 @@ export interface CapabilityToolContext {
   forwardsImages?: boolean
   reservedViewedImages?: ViewedImagesUsage
   requestImages?: RequestImageCounter
+  blockedPermissions?: readonly DocumentPermissionName[]
 }
 
 /**

@@ -3,7 +3,6 @@
     class="
       rounded-box grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center
       gap-x-3 gap-y-1 p-3 hover:bg-base-content/5
-      sm:grid-cols-[minmax(0,1fr)_auto_auto]
     "
     :data-item-id="item.id"
     data-testid="knowledge-item"
@@ -36,8 +35,7 @@
     <div
       class="
         order-3 col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1
-        text-xs text-base-content/70 sm:order-2 sm:col-span-1
-        sm:justify-end
+        text-xs text-base-content/70
       "
     >
       <span
@@ -45,6 +43,21 @@
         data-testid="knowledge-item-type"
       >
         {{ typeLabel }}
+      </span>
+      <span
+        v-if="isAlwaysIncluded && unsentReason"
+        v-tooltip="unsentReason"
+        class="badge badge-soft badge-warning badge-sm"
+        data-testid="knowledge-item-unsent"
+      >
+        included, not sent now
+      </span>
+      <span
+        v-else-if="isAlwaysIncluded"
+        class="badge badge-soft badge-accent badge-sm"
+        data-testid="knowledge-item-included"
+      >
+        always included
       </span>
       <span data-testid="knowledge-item-size">{{ sizeLabel }}</span>
       <span
@@ -95,10 +108,32 @@
         {{ item.extractStatus === 'ready' ? 'ready' : 'no text found' }}
       </span>
     </div>
-    <div class="order-2 flex shrink-0 items-center gap-1 sm:order-3">
+    <div class="order-2 flex shrink-0 items-center gap-4">
+      <button
+        v-if="isIncludeVisible"
+        v-tooltip="item.pinned ? 'Stop always including' : 'Always include'"
+        type="button"
+        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square hitslop"
+        :class="{ 'btn-active text-accent': item.pinned }"
+        :aria-label="`Always include ${name}`"
+        :aria-pressed="item.pinned"
+        :disabled="isPinning"
+        data-testid="knowledge-item-include"
+        @click="emit('toggle-include', item)"
+      >
+        <span
+          v-if="isPinning"
+          class="loading loading-spinner loading-xs"
+        />
+        <Icon
+          v-else
+          name="lucide:pin"
+          size="16"
+        />
+      </button>
       <button
         type="button"
-        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square"
+        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square hitslop"
         :aria-label="`Edit ${name}`"
         data-testid="knowledge-item-edit"
         @click="emit('edit', item)"
@@ -110,22 +145,42 @@
       </button>
       <button
         type="button"
-        class="btn btn-ghost btn-ghost-legacy btn-sm btn-square text-error"
-        :aria-label="`Remove ${name}`"
+        class="btn btn-sm hitslop"
+        :class="isCounting
+          ? 'btn-error normal-case'
+          : 'btn-ghost btn-ghost-legacy btn-square text-error'"
+        :aria-label="isCounting ? activeLabel : `${removeVerb} ${name}`"
         :disabled="isRemoving"
+        :data-countdown-state="isCounting ? 'counting' : 'idle'"
         data-testid="knowledge-item-remove"
-        @click="emit('remove', item)"
+        @click="toggle"
+        @keydown.esc="onEscape"
       >
         <span
           v-if="isRemoving"
           class="loading loading-spinner loading-xs"
         />
+        <template v-else-if="isCounting">
+          <UiCountdownRing
+            :seconds-left="secondsLeft"
+            :seconds="countdownSeconds"
+            size="sm"
+          />
+          {{ cancelText }}
+        </template>
         <Icon
           v-else
           name="lucide:trash-2"
           size="16"
         />
       </button>
+      <span
+        class="sr-only"
+        aria-live="assertive"
+        role="status"
+      >
+        {{ announcement }}
+      </span>
     </div>
   </li>
 </template>
@@ -138,11 +193,15 @@ const props = defineProps<{
   item: KnowledgeItem
   tokens: number | null
   isRemoving?: boolean
+  isPinning?: boolean
+  /** Why the selected model does not get this always included item. */
+  unsentReason?: string
 }>()
 
 const emit = defineEmits<{
-  edit: [item: KnowledgeItem]
-  remove: [item: KnowledgeItem]
+  'edit': [item: KnowledgeItem]
+  'remove': [item: KnowledgeItem]
+  'toggle-include': [item: KnowledgeItem]
 }>()
 
 const isMounted = shallowRef<boolean>(false)
@@ -153,6 +212,37 @@ onMounted(() => {
 
 const name = computed<string>(() => {
   return getKnowledgeItemName(props.item)
+})
+
+const removeVerb = computed<string>(() => {
+  return isKnowledgeItemOnlyCopy(props.item) ? 'Delete' : 'Remove'
+})
+
+const isIncludeVisible = computed<boolean>(() => {
+  return props.item.pinned || canAlwaysIncludeKnowledgeItem(props.item)
+})
+
+const isAlwaysIncluded = computed<boolean>(() => {
+  return props.item.pinned && canAlwaysIncludeKnowledgeItem(props.item)
+})
+
+const {
+  isCounting,
+  secondsLeft,
+  seconds: countdownSeconds,
+  cancelText,
+  announcement,
+  activeLabel,
+  toggle,
+  onEscape,
+} = useCountdownConfirm({
+  actionText: () => {
+    return isKnowledgeItemOnlyCopy(props.item)
+      ? `Deleting ${name.value}`
+      : `Removing ${name.value} from this project`
+  },
+  disabled: () => props.isRemoving,
+  onConfirm: () => emit('remove', props.item),
 })
 
 const tokensLabel = computed<string | null>(() => {

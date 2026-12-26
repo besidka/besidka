@@ -18,7 +18,10 @@ export const artifactsCapability = defineCapability({
   feature: 'artifacts',
   routesPrefix: ['artifacts'],
   async aiTools(context) {
-    if (!context.assistantMessageId) {
+    if (
+      !context.assistantMessageId
+      || context.blockedPermissions?.includes('native__write_artifacts')
+    ) {
       return {}
     }
 

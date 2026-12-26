@@ -25,9 +25,9 @@ export const WEB_SEARCH_PRIVATE_READ_MODE_DESCRIPTIONS: Record<
   blocked: 'Blocked: once the model reads your memory, project knowledge, past '
     + 'chats or a connector in a message, it does not search the web again '
     + 'in that message.',
-  ask: 'Needs approval: a Brave or Exa search after such a read shows you the '
-    + 'query before it runs. The provider\'s own web search cannot ask, so '
-    + 'it stays off after such a read.',
+  ask: 'Needs approval: a Brave, Exa, DeepSeek or Kimi search after such a '
+    + 'read shows you the query before it runs. The built-in web search of '
+    + 'other providers cannot ask, so it stays off after such a read.',
   allow: 'Always allow: the model searches the web whenever it needs to, also '
     + 'after it read your memory, project knowledge, past chats or a '
     + 'connector.',

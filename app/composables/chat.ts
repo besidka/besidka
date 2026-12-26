@@ -67,6 +67,7 @@ import {
   getConnectorToolCall,
 } from '#shared/utils/connectors-parts'
 import { GOOGLE_TOOLS_WITHHELD_PART_TYPE } from '#shared/utils/google-tools-withheld'
+import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import {
   DOCUMENT_DATA_PART_TYPE,
   isDocumentToolPartType,
@@ -688,6 +689,7 @@ export function hasMeaningfulAssistantParts(message: UIMessage | undefined) {
     }
 
     return part.type !== 'data-omitted-context-files'
+      && part.type !== KNOWLEDGE_NOTICE_PART_TYPE
       && part.type !== CONNECTORS_NOTICE_PART_TYPE
       && part.type !== GOOGLE_TOOLS_WITHHELD_PART_TYPE
       && !isPastChatPreRetrievalPart(part)
