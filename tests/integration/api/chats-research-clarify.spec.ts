@@ -81,6 +81,7 @@ describe('research clarify API', () => {
       model: researchCapableModel(),
     })
 
+    vi.stubGlobal('useDb', () => ({}))
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('createError', (input: {
       statusCode?: number
@@ -130,6 +131,7 @@ describe('research clarify API', () => {
     expect(mocks.generateResearchClarifications).toHaveBeenCalledWith({
       instance: {},
       topic: 'The future of renewable energy',
+      chatContext: '',
     })
   })
 

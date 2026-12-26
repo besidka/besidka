@@ -19,6 +19,8 @@ export interface ResearchPlanPart {
 export interface ResearchPlan {
   /** The language of the report, such as `English`, if the model named it. */
   language?: string
+  /** What the request means, in a chat where it points to earlier messages. */
+  subject?: string
   title: string
   parts: ResearchPlanPart[]
 }

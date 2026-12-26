@@ -3348,9 +3348,13 @@ export function getAffectedTests(changedFiles) {
   const researchCustomTests = [
     'tests/unit/utils/research-custom.spec.ts',
     'tests/unit/utils/research/hosted-provider.spec.ts',
+    'tests/unit/utils/research/chat-context.spec.ts',
+    'tests/unit/utils/research/private-names.spec.ts',
+    'tests/unit/utils/research/subject.spec.ts',
     'tests/unit/utils/research/custom/advance.spec.ts',
     'tests/unit/utils/research/custom/budget.spec.ts',
     'tests/unit/utils/research/custom/citations.spec.ts',
+    'tests/unit/utils/research/custom/clarify.spec.ts',
     'tests/unit/utils/research/custom/cost.spec.ts',
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',
@@ -3403,6 +3407,9 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/adapters/google.spec.ts',
     'tests/unit/utils/research/adapters/mock.spec.ts',
     'tests/unit/utils/research/run-log.spec.ts',
+    'tests/unit/utils/research/chat-context.spec.ts',
+    'tests/unit/utils/research/private-names.spec.ts',
+    'tests/unit/utils/research/subject.spec.ts',
     'tests/unit/utils/research/errors.spec.ts',
     'tests/unit/utils/research/finalize.spec.ts',
     'tests/unit/utils/research/sweep.spec.ts',
@@ -5161,7 +5168,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(hosted-provider|job-claim|job-view|report-message|run-log|runtime|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/(external-search-cost|google-search-cost|web-search-cost)\.ts|server\/utils\/providers\/(deepseek-web-search|qwen)\.ts|server\/utils\/search\/(freshness|injection-screening|moonshotai)\.ts|tests\/setup\/helpers\/research-(providers|run)\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
+        /^(server\/db\/schemas\/research-jobs\.ts|shared\/types\/research(-custom)?\.d\.ts|shared\/utils\/research-custom\.ts|server\/utils\/research\/(chat-context|hosted-provider|job-claim|job-view|report-message|run-log|runtime|subject|sweep)\.ts|server\/utils\/research\/custom\/.*\.ts|server\/utils\/ai\/(external-search-cost|google-search-cost|web-search-cost)\.ts|server\/utils\/providers\/(deepseek-web-search|qwen)\.ts|server\/utils\/search\/(freshness|injection-screening|moonshotai)\.ts|tests\/setup\/helpers\/research-(providers|run)\.ts|server\/api\/v1\/internal\/research\/.*\.ts|server\/api\/v1\/chats\/research\/.*\.ts|server\/api\/v1\/chats\/\[slug\]\/research\/.*\.ts)$/,
       tests: researchCustomTests,
     },
     {

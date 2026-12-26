@@ -1,4 +1,5 @@
 import type { ResearchAnswer } from '#shared/types/research.d'
+import { formatResearchSubject } from '~~/server/utils/research/custom/prompts'
 
 /**
  * What the run works from: the user's own words and answers. No request to a
@@ -20,4 +21,17 @@ export function buildResearchBrief(
       return `- ${answer.question.trim()} ${answer.answer.trim()}`
     }),
   ].join('\n')
+}
+
+/**
+ * For every step after the plan. Like the plan, they never see the chat, only
+ * the sentence that one request took from it.
+ */
+export function addResearchSubject(
+  brief: string,
+  subject: string | undefined,
+): string {
+  return subject
+    ? `${brief}\n\n${formatResearchSubject(subject)}`
+    : brief
 }

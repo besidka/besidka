@@ -270,6 +270,8 @@ const NATIVE_UNKNOWN_PRICE_NOTE = 'The price of this research is unknown, so it 
 
 const props = defineProps<{
   topic: string
+  /** Missing on the page of a new chat. */
+  chatSlug?: string
   answers: ResearchAnswer[]
   isSubmitting?: boolean
   /** What the user accepted before a start that failed. */
@@ -475,6 +477,7 @@ async function loadEstimate() {
         searchProvider: searchProvider.value,
         reasoning: props.reasoning,
         topic: props.topic,
+        chatSlug: props.chatSlug,
         answers: props.answers,
       },
       signal: controller.signal,

@@ -13,6 +13,7 @@
     v-if="answers"
     :class="itemClass"
     :topic="topic"
+    :chat-slug="chatSlug"
     :answers="answers"
     :last-options="lastOptions"
     :reasoning="reasoning"
@@ -42,6 +43,8 @@ defineOptions({ inheritAttrs: false })
 
 defineProps<{
   topic: string
+  /** Missing on the page of a new chat. */
+  chatSlug?: string
   clarification: ResearchClarificationResponse | null
   /** `null` until the questions are answered or skipped. */
   answers: ResearchAnswer[] | null

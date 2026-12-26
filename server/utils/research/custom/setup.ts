@@ -68,6 +68,7 @@ export interface CustomResearchSetupInput {
     'gateway' | 'preset' | 'searchProvider' | 'reasoning'
   >
   brief: string
+  chatContext?: string
   /** The research mock needs no key. */
   isMock: boolean
   logger?: LoggerLike
@@ -212,7 +213,7 @@ function resolveSearch(
 export async function resolveCustomResearchSetup(
   input: CustomResearchSetupInput,
 ): Promise<CustomResearchSetup> {
-  const { brief, db, isMock, options, userId } = input
+  const { brief, chatContext, db, isMock, options, userId } = input
   const { reasoning, selection } = await resolveModel(input)
   const keyProviderId = selection.gatewayId
     ? keyProviderIdForGateway(selection.gatewayId)
@@ -271,6 +272,7 @@ export async function resolveCustomResearchSetup(
     nativeSearchPrice,
     pricePerMillion,
     brief,
+    chatContext,
     tokenFamily,
     reasoning,
   })

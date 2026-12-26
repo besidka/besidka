@@ -47,6 +47,8 @@ export interface StartResearchJobInput {
   }
   model: string
   answers?: ResearchAnswer[]
+  /** The end of the chat before the message, none in a new chat. */
+  chatContext?: string
 }
 
 export interface StartResearchJobResult {
@@ -178,6 +180,7 @@ export async function startResearchJobForChat(
         ),
         topic,
         answers: answers ?? [],
+        chatContext: input.chatContext,
       })
 
     const started = await adapter.start({

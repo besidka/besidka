@@ -62,6 +62,10 @@ function createThoroughModel() {
       return PLAN
     }
 
+    if (request.prompt.includes('<chat>')) {
+      return '{"subject":"Heat pumps of the brand Acme"}'
+    }
+
     if (isWriting(request)) {
       return REPORT
     }
@@ -173,6 +177,25 @@ describe('a run of custom research', () => {
       where: { id: 'pub-1' },
     })
   }
+
+  it('shows the chat only to the request for the subject',
+    async () => {
+      const model = createThoroughModel()
+      const { evidence, runAll } = await createRun({ model })
+
+      await evidence.writeChatContext('User: My pump of Acme hums at night')
+      await runAll()
+
+      const [first, ...rest] = model.requests
+
+      expect(first!.prompt).toContain('hums at night')
+      expect(rest.length).toBeGreaterThan(2)
+
+      for (const { prompt } of rest) {
+        expect(prompt).toContain('Heat pumps of the brand Acme')
+        expect(prompt).not.toContain('hums at night')
+      }
+    })
 
   it('plans, researches in parallel and writes a cited report', async () => {
     const model = createThoroughModel()

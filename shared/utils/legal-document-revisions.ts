@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'd00992bb9935e68da5748212d31b92659d94241c01f55e0c58a49e1cd364e13b',
+    hash: 'e3176f74623ca5a383b96751d0629caf10854532dd66fb1780da15d9a6443aed',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
     note: 'SAVED PROGRESS AND AI REQUESTS OF ARTIFACTS FOR EVERY '
@@ -25,6 +25,24 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'as recipients. MATERIAL (new recipients, a new '
       + 'consent), announced by 2026-12-artifact-progress-ai, banner '
       + 'and change history. No email and no consent version bump. '
+      + 'DEEP RESEARCH READS THE END OF THE CHAT (BES-741, 2026-12-26): a '
+      + 'research request inside a chat now sends the text of up to 8 of the '
+      + 'last messages, about 6,000 characters, to the model the user picked '
+      + '(for a hosted research agent to a smaller model of the same '
+      + 'provider), only to write one sentence about the subject, which '
+      + 'goes on to the questions, the plan, the searches and the report. '
+      + 'The replies of the assistant among them can repeat files, memory '
+      + 'or connector results, and a copy stays in R2 until the run ends; '
+      + 'the text says both. The questions before the start card take two to '
+      + 'three small requests inside a chat, not one, outside of the '
+      + 'estimate and the limit. It replaces the sentence '
+      + 'that the rest of the chat is not sent. The Google section says that '
+      + 'a hosted agent gets no earlier messages in a chat with Google data. '
+      + 'Same recipient, purpose, basis, country and retention, but it '
+      + 'loosens a limit that the text published, so the notice '
+      + '2026-12-deep-research names it; its dates are unchanged, no email, '
+      + 'no consent version bump. Covered by the standing approval of the '
+      + 'owner of 2026-12-24. '
       + 'BRAVE AND EXA SEARCH TEXT (BES-685, 2026-12-26): the retention '
       + 'table names the text of Brave and Exa results in a reply that waits '
       + 'for an approval or its next round (up to 24 hours, as before). The '
@@ -331,7 +349,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: 'e60b9de4ada9e26d619733afac3228e655668707e4631447c3f952de7e2b0412',
+    hash: '3d7ce1ed81441a278027c535691e8e3f9ea261b8c192a295abd385f79a8d73b2',
     classification: 'material',
     noticeId: '2026-12-artifact-progress-ai',
     note: 'AI requests of artifacts for every account (BES-740, '
@@ -339,6 +357,10 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'of artifacts that the user allows (it no longer names artifacts of '
       + 'other people, which cannot make requests since BES-506). MATERIAL, '
       + 'announced by 2026-12-artifact-progress-ai. '
+      + 'Deep research reads the end of the chat (BES-741, 2026-12-26): the '
+      + 'questions before the start card take two to three small requests '
+      + 'inside a chat, not one, outside of the estimate and the limit; '
+      + 'judged minor, no new notice. '
       + 'Brave and Exa search text (BES-685, 2026-12-26): the model can '
       + 'write a search query from other text of the chat too, not only from '
       + 'the prompt, as before; judged minor, no new notice. '

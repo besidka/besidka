@@ -90,8 +90,11 @@ describe('the language of the plan', () => {
 })
 
 describe('planResearch', () => {
-  function run(text: string) {
-    const scripted = createScriptedResearchModel(() => text)
+  function run(text: string | string[], chatContext?: string) {
+    const answers = [text].flat()
+    const scripted = createScriptedResearchModel(() => {
+      return answers.length > 1 ? answers.shift()! : answers[0]!
+    })
 
     return {
       requests: scripted.requests,
@@ -104,6 +107,7 @@ describe('planResearch', () => {
         }),
         signal: new AbortController().signal,
         brief: 'Compare heat pumps.',
+        chatContext,
         maxParts: 4,
         now: Date.now(),
       }),
@@ -127,6 +131,59 @@ describe('planResearch', () => {
     expect(prompt).toContain(quotedRule)
     expect(prompt).toMatch(/\{\\"ownWords\\":.+\\"language\\":.+\\"title\\":/)
     expect(prompt).toContain('<request>\\nCompare heat pumps.\\n</request>')
+  })
+
+  describe('in a chat', () => {
+    const chatContext = 'User: Tell me about home batteries'
+
+    it('plans from the subject without the chat', async () => {
+      const { requests, result } = run(
+        ['{"subject":" Home\\nbatteries "}', JSON.stringify(plan)],
+        chatContext,
+      )
+
+      expect(await result).toMatchObject({
+        subject: 'Home batteries',
+        title: plan.title,
+      })
+      expect(requests).toHaveLength(2)
+      expect(requests[0]!.prompt).toContain(
+        `<chat>\\n${chatContext}\\n</chat>\\n\\n`
+        + '<request>\\nCompare heat pumps.\\n</request>',
+      )
+      expect(requests[1]!.prompt).not.toMatch(/<chat>|Tell me about/)
+      expect(requests[1]!.prompt).toContain(
+        'What the request is about: Home batteries\\n\\n<request>',
+      )
+    })
+
+    it('asks again for a subject that cannot be read', async () => {
+      const { requests, result } = run(
+        ['Batteries!', '{"subject":"Batteries"}', JSON.stringify(plan)],
+        chatContext,
+      )
+
+      expect((await result).subject).toBe('Batteries')
+      expect(requests).toHaveLength(3)
+    })
+
+    it('makes the general plan from the subject', async () => {
+      const { result } = run(['{"subject":"Batteries"}', 'Sorry.'], chatContext)
+
+      expect(await result).toEqual({
+        ...createFallbackResearchPlan('Batteries', 4),
+        subject: 'Batteries',
+      })
+    })
+  })
+
+  it('says nothing about a chat when nothing came before', async () => {
+    const { requests, result } = run(JSON.stringify(plan), '')
+
+    await result
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.prompt).not.toMatch(/chat|is about/)
   })
 
   it('goes on with a general plan when the model cannot write one',

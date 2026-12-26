@@ -1583,6 +1583,36 @@ same notice and gave standing approval for its legal text (2026-12-24).
   Google's redirect links and keeps no interim results after the run.
 - **Records.** Art. 30 row 5a, DPIA 3.20.
 
+## 2026-12-26 Deep research reads the end of the chat (BES-741): decisions
+
+Engineer-drafted, not lawyer-reviewed. It rests on the owner's standing approval
+of legal changes (2026-12-24).
+
+- **Text.** The Privacy Policy said that the rest of the chat is not sent. A
+  follow-up question then lost its subject. Now the model that the user picked
+  gets the text of up to 8 of the last messages, about 6,000 characters, only to
+  write one sentence that says what the request is about. Only that sentence
+  goes on to the questions, the plan, the searches and the report. The
+  assistant's replies among these messages can repeat files, memory or connector
+  results, and the policy says so. A copy of these messages stays in R2 until
+  the run ends, like the working notes.
+- **Search queries** can name what the request points to. The prompt asks for
+  nothing else from the chat. Code checks the sentence for the private names that
+  the model lists, not the queries, and the policy says that this does not catch
+  everything.
+- **Requests before the start card.** The questions were one request outside of
+  the estimate and the limit. Inside a chat they are two to three small ones, and
+  the policy and the Terms say so.
+- **Hosted research agents** work the same way. In a chat with Google data they
+  get no earlier messages, because their searches leave the allow-list. This
+  makes the known gap (DPIA item 38) smaller.
+- **Named in the notice `2026-12-deep-research`.** Recipient, purpose, basis,
+  country and retention are the same as for a chat message, but the change
+  loosens a limit that the policy had published. The notice is a day old and
+  takes effect on 2027-01-28, so its text names the change. Its dates do not
+  change, and no email goes out. `CURRENT_CONSENT_VERSION` is unchanged.
+- **Records.** Art. 30 row 5a, DPIA 3.20 and item 38.
+
 ## 2026-12-25 Log lines of deep research (BES-718): decisions
 
 Engineer-drafted, not lawyer-reviewed. The owner asked for the metrics and gave

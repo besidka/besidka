@@ -15,6 +15,8 @@ const DELETE_BATCH = 1000
 export interface ResearchEvidenceStore {
   writeBrief: (brief: string) => Promise<void>
   readBrief: () => Promise<string | null>
+  writeChatContext: (chatContext: string) => Promise<void>
+  readChatContext: () => Promise<string | null>
   writePlan: (plan: ResearchPlan) => Promise<void>
   readPlan: () => Promise<ResearchPlan | null>
   writeNotes: (step: string, notes: ResearchNotes) => Promise<void>
@@ -64,6 +66,8 @@ export function createResearchEvidenceStore(
   return {
     writeBrief: brief => write('brief', brief),
     readBrief: () => read<string>('brief'),
+    writeChatContext: chatContext => write('chat', chatContext),
+    readChatContext: () => read<string>('chat'),
     writePlan: plan => write('plan', plan),
     readPlan: () => read<ResearchPlan>('plan'),
     writeNotes: (step, notes) => write(`notes/${step}`, notes),

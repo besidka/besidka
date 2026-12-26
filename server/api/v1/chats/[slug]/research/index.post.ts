@@ -16,8 +16,10 @@ import {
   startCustomResearch,
 } from '~~/server/utils/research/custom/start'
 import { assertNoGoogleDataForResearch } from '~~/server/utils/research/custom/google-data'
+import { buildResearchChatContext } from '~~/server/utils/research/chat-context'
 import {
   assertNoActiveResearchJob,
+  getUserMessageText,
 } from '~~/server/utils/research/job-claim'
 import { startResearchJobForChat } from '~~/server/utils/research/start'
 import {
@@ -196,6 +198,10 @@ export default defineEventHandler(async (event) => {
 
   await assertNoActiveResearchJob(db, chat.id)
 
+  const messageParts = body.data.userMessage.parts as UIMessage['parts']
+  const chatContext = holdsGoogleData
+    ? ''
+    : buildResearchChatContext(chat.messages, getUserMessageText(messageParts))
   const customRequest = body.data.custom && {
     db,
     event,
@@ -203,8 +209,9 @@ export default defineEventHandler(async (event) => {
     userId,
     model: body.data.model,
     options: body.data.custom,
-    messageParts: body.data.userMessage.parts as UIMessage['parts'],
+    messageParts,
     answers: body.data.answers,
+    chatContext,
   }
   const prepared = customRequest
     ? await prepareCustomResearch(customRequest)
@@ -254,6 +261,7 @@ export default defineEventHandler(async (event) => {
     },
     model: body.data.model,
     answers: body.data.answers,
+    chatContext,
   })
 
   logger.set({ jobId: result.job.publicId, jobStatus: result.job.status })
