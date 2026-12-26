@@ -51,6 +51,7 @@ const emit = defineEmits<{
 }>()
 
 const PREVIEW_ROOT_MARGIN = '400px 0px'
+const SCROLLER_SELECTOR = '.js-chat-scroll-container, .js-page-content'
 
 const aiBadge = getAiImageBadge(false)
 const colorMode = useColorMode()
@@ -82,7 +83,9 @@ const { stop: stopObserving } = useIntersectionObserver(
     loadContent()
   },
   {
-    root: () => frame.value?.closest('.js-page-content') ?? null,
+    root: () => {
+      return frame.value?.closest<HTMLElement>(SCROLLER_SELECTOR) ?? null
+    },
     rootMargin: PREVIEW_ROOT_MARGIN,
   },
 )
