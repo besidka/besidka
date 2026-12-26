@@ -114,7 +114,8 @@ export const FORMAT_RULES: Record<DocumentFormat, string> = {
   docx: 'docx needs blocks.',
   pptx: 'pptx needs aspect "16:9" or "4:3" and slides. Slide layouts: '
     + 'title, title-content, section, two-column (needs columns: two block '
-    + 'arrays) and image (needs image {fileId, alt}); at most 12 bullets '
+    + 'arrays) and image (needs image {fileId, alt}, or images: 2-4 side '
+    + 'by side); at most 12 bullets '
     + '(each a runs array) per slide, 60 slides, optional notes.',
   xlsx: 'xlsx needs sheets {name, columns:[{header, type}], rows}. Column '
     + 'types: string, number, integer, currency, percent, date, boolean. A '
@@ -140,7 +141,8 @@ export const BLOCKS_DESCRIPTION = 'Blocks for pdf and docx: {"type":"heading",'
   + '[...]}]} (three levels at most), {"type":"table","header":bool,'
   + '"columns":[{"text","align?"}],"rows":[[runs,...]]} (every row has one '
   + 'runs array per column), {"type":"image","fileId","alt","widthPercent":'
-  + '10-100}, {"type":"quote","runs"}, {"type":"code","text","language?"}, '
+  + '10-100}, {"type":"imageRow","images":[{"fileId","alt"}],'
+  + '"widthPercent?"} (2-4 images side by side), {"type":"quote","runs"}, {"type":"code","text","language?"}, '
   + '{"type":"pageBreak"}. A run is {"text","bold?","italic?","underline?",'
   + '"code?","link?":{"href"}}.'
 
@@ -240,7 +242,7 @@ export function buildDocumentToolDescription(
     'at most 20: take it from an "Attached image ... (file_id: ...)" line for',
     'an image the user attached, or from a "Files made in this reply" line',
     'for one made in this chat; never URLs or data URIs. WebP and very large',
-    'images are converted to PNG or JPEG automatically.',
+    'images are converted automatically.',
     options.canViewImages
       ? `Before you place images, call ${VIEW_IMAGES_TOOL_NAME} with their `
       + 'file ids to '
@@ -271,7 +273,7 @@ export function buildDocumentToolDescription(
         + 'read_document with its id, then call this tool with the whole '
         + 'changed spec and `revisionOf` set to that id. It saves the next '
         + 'version of the',
-    'same document, which the user can switch between. Leave `revisionOf`',
+    'same document. Leave `revisionOf`',
     'out only when the user asks for a new, separate document.',
     hasBlockFormat ? BLOCKS_DESCRIPTION : '',
     ...formats.map(format => FORMAT_RULES[format]),

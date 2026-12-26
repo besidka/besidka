@@ -178,6 +178,13 @@
             >
               <ProfileCodeExecutionRunCodePermission />
             </li>
+            <li
+              v-if="hasBackgroundCostLimit(feature)"
+              class="border-t border-base-content/10 pt-4"
+              data-testid="labs-background-cost-limit-row"
+            >
+              <ProfileBackgroundTasksCostLimit />
+            </li>
           </template>
         </ul>
       </ProfileSecuritySectionCard>
@@ -236,6 +243,7 @@
 import type { LabsFeature } from '#shared/types/features.d'
 import type { FeatureKeyKind } from '#shared/utils/features/registry'
 import { parseError } from 'evlog'
+import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
 import { GOOGLE_BYO_CLIENT_REMOVING_FLAGS } from '#shared/utils/google-byo'
 import { GOOGLE_KEYS_TAB_PATH } from '#shared/utils/google-connectors'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
@@ -343,6 +351,10 @@ function hasRunCodePermission(feature: LabsFeature): boolean {
     && feature.optedIn
     && !isSaving(feature.key)
     && toolApprovalsFeature.value.active
+}
+
+function hasBackgroundCostLimit(feature: LabsFeature): boolean {
+  return feature.key === BACKGROUND_TASKS_FEATURE_KEY && isChecked(feature)
 }
 
 function hasToolPermissions(feature: LabsFeature): boolean {

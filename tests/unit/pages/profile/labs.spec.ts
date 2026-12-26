@@ -920,4 +920,29 @@ describe('profile labs page', () => {
         expect(mocks.openPanel).not.toHaveBeenCalled()
       })
   })
+  it('shows the background cost limit only while the feature is on',
+    async () => {
+      const parent = createFeature({
+        key: 'tool-approvals',
+        title: 'Tool approvals',
+      })
+      const row = '[data-testid="labs-background-cost-limit-row"]'
+      const off = createFeature({
+        key: 'tool-approvals.background',
+        title: 'Background tasks',
+        spend: 'background',
+        optIn: 'required',
+        parent: 'tool-approvals',
+        optedIn: false,
+        active: false,
+      })
+      const withoutLimit = await mountPage({ features: [parent, off] })
+      const withLimit = await mountPage({
+        features: [parent, { ...off, optedIn: true, active: true }],
+      })
+
+      expect(withoutLimit.find(row).exists()).toBe(false)
+      expect(withLimit.get('[data-testid="labs-feature-tool-approvals"]')
+        .find(row).exists()).toBe(true)
+    })
 })

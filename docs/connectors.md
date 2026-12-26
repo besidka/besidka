@@ -2031,28 +2031,11 @@ calls) now runs in rounds that continue the same reply:
   reply ends with a budget part shows Continue and never continues by
   itself.
 
-**Long-running connector tasks in the background (not built).** Rounds
-still need the page open: the Worker that runs a send dies with the client
-connection (`docs/chats/stuck-generation-guard.md`). A task that should keep
-working while the phone is closed and push when done, like deep research,
-needs a durable runner:
-
-- **Options.** A Workflows instance per task (one step per round,
-  `retries.limit: 0` on spending steps, as the agentic roadmap plans for the
-  orchestrator Worker), or a Durable Object per chat that runs rounds,
-  buffers chunks for a reconnecting client and holds the generation lease.
-  Either one calls the provider and the MCP servers on the user's stored
-  keys and connector credentials outside a request.
-- **Generation guard.** The lease would move from the request to the runner;
-  the client polls or subscribes, and a send to the same chat answers
-  "generation in progress" until the runner ends.
-- **Approvals.** A round that needs approval pauses the runner and sends a
-  push; the answer resumes it. Grants (section 7.12) decide how often that
-  happens.
-- **Cost and safety.** A per-task cap on rounds and spend the user sets, a
-  Stop that reaches the runner, push only for the end and for approvals, and
-  a legal check (processing without the user present; the DPIA row for
-  connectors) before it ships.
+**Tasks in the background (BES-418, 2026-12-26).** With the flag
+`tool-approvals.background` the rounds go on after the page is closed, driven by
+the `besidka-research` Worker, with a cost limit, a push at the end and a pause
+for every approval. A round that stops for that reason has the budget reason
+`paused`. See `docs/chats/background-tasks.md`.
 
 ## 7. Approvals
 

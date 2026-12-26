@@ -72,6 +72,11 @@ for a new document and a new spreadsheet or PDF never "needs Run code". The
 Run code instruction (`CODE_EXECUTION_INSTRUCTION`) says the same from the
 other side: code is for charts, editing an attached file or exact formatting.
 
+Two to four images go side by side with an `imageRow` block, or with `images`
+on an image slide (BES-578, `docs/chats/documents-spec-package.md`, "Images
+side by side"). The panel preview (`Chat/Document/ImageRow.vue`) shares the
+row by the proportions of the loaded images, so it looks like the file.
+
 ## Looking at images (`view_images`, BES-561)
 
 A file id says nothing about what an image shows. In the chat of BES-559 the

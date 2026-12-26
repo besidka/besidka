@@ -121,6 +121,7 @@ export function createMemoryTestDb(): MemoryTestDb {
       sensitive_content_consent_withdrawn_at integer,
       provider_transfer_consents text,
       artifact_consents text,
+      background_tasks text,
       typesafe_roles text,
       dismissed_legal_notice_ids text,
       voice_input text,

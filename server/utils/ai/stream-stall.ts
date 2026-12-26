@@ -1,6 +1,9 @@
 import type { UIMessageChunk } from 'ai'
 import type { ChatErrorCode } from '#shared/types/chat-errors.d'
-import { GENERATION_STOPPED_REASON } from '~~/server/utils/chats/generation-lease'
+import {
+  GENERATION_HANDOVER_REASON,
+  GENERATION_STOPPED_REASON,
+} from '~~/server/utils/chats/generation-lease'
 
 export const DEEPSEEK_FIRST_CHUNK_TIMEOUT_MS = 120_000
 export const DEEPSEEK_CHUNK_TIMEOUT_MS = 90_000
@@ -79,7 +82,9 @@ export function stallErrorCodeOf(reason: string | undefined): ChatErrorCode {
  * client shows like any failed reply. Before, a timeout ended the stream
  * with `abort`: the client treated it as a user Stop (no error, spinner
  * gone without a word) and persistence skipped the reply. The abort of a
- * run the user stopped (`GENERATION_STOPPED_REASON`) stays an `abort`.
+ * run the user stopped (`GENERATION_STOPPED_REASON`), or of a step that was
+ * cut to go on in the background (`GENERATION_HANDOVER_REASON`), stays an
+ * `abort`.
  */
 export function withVisibleTimeoutErrors(
   stream: ReadableStream<UIMessageChunk>,
@@ -98,7 +103,10 @@ export function withVisibleTimeoutErrors(
 
       const reason = typeof chunk.reason === 'string' ? chunk.reason : undefined
 
-      if (reason === GENERATION_STOPPED_REASON) {
+      if (
+        reason === GENERATION_STOPPED_REASON
+        || reason === GENERATION_HANDOVER_REASON
+      ) {
         controller.enqueue(chunk)
 
         return

@@ -93,6 +93,7 @@ function createDb(input: {
   chat?: ReturnType<typeof createChat> | null
   latestJob?: ReturnType<typeof createJob> | null
   files?: FileFixture[]
+  backgroundRun?: Record<string, unknown>
 } = {}) {
   const chatsFindFirst = vi.fn(async () => (
     input.chat === undefined ? createChat() : input.chat
@@ -121,6 +122,7 @@ function createDb(input: {
         chats: { findFirst: chatsFindFirst },
         researchJobs: { findFirst: researchJobsFindFirst },
         files: { findMany: filesFindMany },
+        chatBackgroundRuns: { findFirst: async () => input.backgroundRun },
       },
     },
     chatsFindFirst,
@@ -182,6 +184,31 @@ describe('chat detail API — activeResearchJob visibility', () => {
     expect(result.voiceChatCost).toBe(0.75)
     expect(listChatVoiceCalls).toHaveBeenCalledWith(db, 1, 'chat-1')
   })
+
+  it('returns the background part of the last reply, without its token',
+    async () => {
+      const view = {
+        id: 'run-1',
+        status: 'running',
+        reason: null,
+        messageId: 'assistant-1',
+        round: 2,
+        costLimitUsd: 2,
+        error: null,
+      }
+      const { db } = createDb({
+        backgroundRun: { ...view, stepTokenHash: 'secret', userId: 1 },
+      })
+
+      vi.stubGlobal('useDb', () => db)
+
+      const handler = await getChatHandler()
+      const result = await handler({
+        params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+      } as any)
+
+      expect(result.backgroundRun).toEqual(view)
+    })
 
   it('includes a pending job as the active research job', async () => {
     const handler = await getChatHandler()

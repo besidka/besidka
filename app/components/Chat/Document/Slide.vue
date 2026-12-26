@@ -51,6 +51,11 @@
         :alt="slide.image.alt"
         test-id="document-slide-image"
       />
+      <ChatDocumentImageRow
+        v-if="slide.images"
+        :images="slide.images"
+        data-testid="document-slide-image-row"
+      />
     </div>
     <div
       v-if="slide.notes"
