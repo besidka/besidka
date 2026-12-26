@@ -329,24 +329,17 @@ watch(search, () => {
   }
 })
 
-watch(open, (isOpen) => {
-  if (!modal.value) {
-    return
-  }
-
-  if (isOpen) {
+useOpenDialog(open, modal, {
+  onOpen: () => {
     selectedIds.value = []
     search.value = ''
     files.value = []
     serverOffset.value = 0
     total.value = 0
-    modal.value.showModal()
     fetchPage(0)
-
-    return
-  }
-
-  requestToken += 1
-  modal.value.close()
-}, { immediate: true, flush: 'post' })
+  },
+  onClose: () => {
+    requestToken += 1
+  },
+})
 </script>

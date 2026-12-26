@@ -1488,6 +1488,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const projectKnowledgeClientTests = [
+    'tests/unit/composables/open-dialog.spec.ts',
     'tests/unit/workers/knowledge-extract.spec.ts',
     'tests/unit/utils/knowledge-html-to-markdown.spec.ts',
     'tests/unit/utils/knowledge-upload-plan.spec.ts',
@@ -1522,6 +1523,7 @@ export function getAffectedTests(changedFiles) {
   ]
 
   const memoryTabTests = [
+    'tests/unit/composables/open-dialog.spec.ts',
     'tests/unit/pages/profile/memory.spec.ts',
     'tests/unit/components/Profile/Memory/ModelPicker.spec.ts',
     'tests/unit/components/Profile/Memory/Controls.spec.ts',
@@ -5796,6 +5798,13 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^app\/composables\/session-freshness\.ts$/,
       tests: [...accountSecurityHubTests, ...twoFactorTests],
+    },
+    {
+      pattern: /^app\/composables\/open-dialog\.ts$/,
+      tests: [
+        ...projectKnowledgeClientTests,
+        ...memoryTabTests,
+      ],
     },
     {
       pattern: /^app\/composables\/linked-accounts\.ts$/,

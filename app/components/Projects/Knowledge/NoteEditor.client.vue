@@ -523,23 +523,16 @@ function onModalClosed() {
   open.value = false
 }
 
-watch(open, (isOpen) => {
-  if (!modal.value) {
-    return
-  }
-
-  if (isOpen) {
+useOpenDialog(open, modal, {
+  onOpen: () => {
     resetDrafts()
-    modal.value.showModal()
 
     if (props.item) {
       loadNoteText(props.item)
     }
-
-    return
-  }
-
-  loadToken += 1
-  modal.value.close()
-}, { immediate: true, flush: 'post' })
+  },
+  onClose: () => {
+    loadToken += 1
+  },
+})
 </script>
