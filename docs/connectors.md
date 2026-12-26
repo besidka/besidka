@@ -896,7 +896,7 @@ message".
      the text, see section 6.5), truncates to
      64 KiB with a notice;
    - wraps it as `<untrusted_tool_result connector="<slug>" tool="<name>">…</untrusted_tool_result>`;
-   - sets `guard.untrustedResultSeen = true` and records the connector id in
+   - calls `guard.markUntrusted('connector')` and records the connector id in
      the send's set of read sources (rule F2);
    - writes one `connector_tool_calls` audit row.
 8. **Loop budget.** Every connector tool is marked with `withFollowUpTurn()`.
@@ -2051,11 +2051,12 @@ For every call, `toolApproval` (AI SDK, on `streamText`) returns
 `'not-applicable'` or `'user-approval'` with a reason, in this order:
 
 1. **F1, write after untrusted content.** The tool is not marked read-only by
-   the server, and `guard.untrustedResultSeen` is true: ask. Today
-   `prepareStep` sets the guard after any non-memory tool result
-   (`isUntrustedToolResultPart` in `server/utils/ai/tool-loop.ts`), so an
+   the server, and the send already holds untrusted content: ask.
+   `prepareStep` records it after every tool result that
+   `untrustedTaintOfToolResult` classifies as untrusted
+   (`server/utils/tool-approval/untrusted-results.ts`, BES-556), so an
    earlier connector result, web search result, knowledge read or skill
-   activation in the send all count. Connector and skill tools also set it in
+   activation in the send all count. Connector and skill tools also mark it in
    their `execute`, so the rule does not depend on `prepareStep` alone.
    "Always allow" does not apply. This is also what `docs/skills.md`
    requires while a skill is active.
@@ -2253,7 +2254,9 @@ the buttons (L6) come later. Where this differs from sections 7.1 to 7.4:
   with only lookups keep their call arguments exactly as before. Native
   memory, artifact and document tools are writes; lookups are reads. Only
   the artifact and document writes carry `onlyConnectorOrSkillTaint` (they
-  ask only after connector or skill output); memory writes and any native
+  ask only after connector or skill output, unless the user set a mode for
+  them in Chat tool permissions, rule 18, see `docs/besidka-tools.md`,
+  "Documents and artifacts"); memory writes and any native
   tool the classifier does not know count every taint kind (fail closed).
   Provider-executed calls of the web search, grounding and URL context
   family run without a decision and taint the send; any other
@@ -2459,7 +2462,9 @@ Where this differs from sections 7.2 and 7.6:
   `connector_chat_settings.alwaysAllowTools`, "always" sets the existing
   `connector_tool_settings` row to `always` with the approved hash. Since
   section 7.9 a plain connector write offers both, and the send and the
-  replay read them back. Native writes never offer more than once.
+  replay read them back. Native writes offer more than once only for a tool
+  with a setting in Chat tool permissions: "Always allow" on a memory,
+  document or artifact card stores that setting.
 - **Messages.** The history is sanitized as for any send. The paused
   message is rebuilt twice: for the model, each answered call takes its
   exact input from KV and, when approved, its signature (the stored input is
@@ -2716,7 +2721,7 @@ assistant bubble under the message (like Claude desktop):
   at once. Its `title` says what it does in one sentence
   (`getAlwaysAllowHint`): "Runs without asking in every chat until the
   tool changes. Remove it in the chat panel." (Besidka tools: "Runs
-  without asking in every chat. Change it in Tool permissions.").
+  without asking in every chat. Change it in Besidka tool permissions.").
 - **Scroll (2026-11-20).** When the reply pauses, the chat scroll spacer
   places it like any finished turn and then brings the bubble into view
   above the composer (`revealApprovalBubble`, see
@@ -3018,7 +3023,7 @@ changes sections 7.1 to 7.9:
     Taint from the same connector never makes them ask.
   - A read set to Needs approval asks before each use with reason `default`
     and every answer. The reason line says "Asks before each use. Change it
-    in the connector's tool settings." (Besidka: "... in Tool permissions in
+    in the connector's tool settings." (Besidka: "... in Besidka tool permissions in
     Labs.").
   - A message with web search requested starts with `web` taint, so
     connector reads in it ask (with every answer). The old grant stopped

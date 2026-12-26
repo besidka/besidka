@@ -81,6 +81,22 @@ describe('rewriteArtifactToolParts', () => {
     }])
   })
 
+  it('keeps a denied call without its content', () => {
+    const parts = rewriteArtifactToolParts([
+      toolPart('output-denied', {
+        approval: { id: 'approval-1', approved: false, reason: 'Declined.' },
+      }),
+    ] as Parts)
+
+    expect(parts).toEqual([{
+      type: 'tool-update_artifact',
+      toolCallId: 'call-1',
+      state: 'output-denied',
+      input: { kind: 'html', title: 'Quiz' },
+      approval: { id: 'approval-1', approved: false, reason: 'Declined.' },
+    }])
+  })
+
   it('drops unfinished calls and malformed outputs', () => {
     expect(rewriteArtifactToolParts([
       toolPart('input-streaming'),

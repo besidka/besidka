@@ -780,7 +780,7 @@ describe('chats connectors page', () => {
       expect(mocks.sidePanelOpen).toHaveBeenCalledWith(
         expect.objectContaining({
           viewKey: 'besidka-tool-permissions',
-          title: 'Tool permissions',
+          title: 'Besidka tool permissions',
         }),
       )
     })

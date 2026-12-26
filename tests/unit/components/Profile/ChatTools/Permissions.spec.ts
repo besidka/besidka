@@ -20,6 +20,10 @@ const memoryData = ref<{
 const runCodeData = ref<{ mode: Mode } | null>(null)
 const webSearchData = ref<{ mode: Mode } | null>(null)
 const webSearchError = ref<Error | null>(null)
+const documentsData = ref<{
+  tools: Array<{ name: string, title: string, mode: Mode, isDefault: boolean }>
+} | null>(null)
+const documentsError = ref<Error | null>(null)
 const activeFeatures = ref<Set<string>>(new Set())
 
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -36,14 +40,24 @@ mockNuxtImport('useFeature', () => {
   })
 })
 mockNuxtImport('useLazyFetch', () => {
-  return (url: string) => ({
-    data: url.includes('run-code')
-      ? runCodeData
-      : url.includes('web-search') ? webSearchData : memoryData,
-    status: ref('success'),
-    error: url.includes('web-search') ? webSearchError : ref(null),
-    refresh: mocks.refresh,
-  })
+  return (url: string) => {
+    const source = [
+      { key: 'run-code', data: runCodeData, error: ref(null) },
+      { key: 'web-search', data: webSearchData, error: webSearchError },
+      {
+        key: 'document-permissions',
+        data: documentsData,
+        error: documentsError,
+      },
+    ].find(entry => url.includes(entry.key))
+
+    return {
+      data: source?.data ?? memoryData,
+      status: ref('success'),
+      error: source?.error ?? ref(null),
+      refresh: mocks.refresh,
+    }
+  }
 })
 
 type Wrapper = Awaited<ReturnType<typeof mountSuspended>>
@@ -67,6 +81,33 @@ function seed(
   webSearchData.value = { mode: webSearch }
 }
 
+function seedDocuments(
+  modes: Partial<Record<'read' | 'documents' | 'artifacts', Mode>> = {},
+) {
+  documentsData.value = {
+    tools: [
+      {
+        name: 'native__read_documents',
+        title: 'Read documents',
+        mode: modes.read ?? 'allow',
+        isDefault: !modes.read,
+      },
+      {
+        name: 'native__write_documents',
+        title: 'Create and edit documents',
+        mode: modes.documents ?? 'allow',
+        isDefault: !modes.documents,
+      },
+      {
+        name: 'native__write_artifacts',
+        title: 'Create and edit artifacts',
+        mode: modes.artifacts ?? 'allow',
+        isDefault: !modes.artifacts,
+      },
+    ],
+  }
+}
+
 function toolRow(wrapper: Wrapper, name: string) {
   return wrapper.get(
     `[data-testid="tool-permissions-row"][data-tool-name="${name}"]`,
@@ -84,7 +125,9 @@ describe('Profile/ChatTools/Permissions', () => {
     mocks.refresh.mockReset()
     activeFeatures.value = new Set(['tool-approvals', 'code-execution'])
     webSearchError.value = null
+    documentsError.value = null
     seed()
+    seedDocuments()
   })
 
   it('shows a web search load error inside its own group only', async () => {
@@ -228,6 +271,116 @@ describe('Profile/ChatTools/Permissions', () => {
       .exists()).toBe(true)
   })
 
+  describe('Documents and artifacts', () => {
+    const groupSelector = '[data-testid="tool-permissions-group-documents"]'
+    const warningSelector
+      = '[data-testid="tool-permissions-group-warning-documents"]'
+
+    function rowNames(wrapper: Wrapper): (string | undefined)[] {
+      return wrapper.get(groupSelector)
+        .findAll('[data-testid="tool-permissions-row"]')
+        .map(row => row.attributes('data-tool-name'))
+    }
+
+    beforeEach(() => {
+      activeFeatures.value = new Set([
+        'tool-approvals',
+        'documents',
+        'artifacts',
+      ])
+    })
+
+    it('shows reading, documents and artifacts with the default explained',
+      async () => {
+        const wrapper = await mountSuspended(Permissions)
+
+        expect(wrapper.get(groupSelector).text())
+          .toContain('Documents and artifacts')
+        expect(rowNames(wrapper)).toEqual([
+          'native__read_documents',
+          'native__write_documents',
+          'native__write_artifacts',
+        ])
+        expect(toolRow(wrapper, 'native__write_documents').text())
+          .toContain('After connector or skill content it still asks')
+        expect(wrapper.find(warningSelector).exists()).toBe(false)
+      })
+
+    it('shows only the rows of the features that are on', async () => {
+      activeFeatures.value = new Set(['tool-approvals', 'artifacts'])
+
+      const artifactsOnly = await mountSuspended(Permissions)
+
+      expect(rowNames(artifactsOnly)).toEqual(['native__write_artifacts'])
+
+      activeFeatures.value = new Set(['tool-approvals', 'documents'])
+
+      const documentsOnly = await mountSuspended(Permissions)
+
+      expect(rowNames(documentsOnly)).toEqual([
+        'native__read_documents',
+        'native__write_documents',
+      ])
+
+      activeFeatures.value = new Set(['tool-approvals'])
+
+      const none = await mountSuspended(Permissions)
+
+      expect(none.find(groupSelector).exists()).toBe(false)
+    })
+
+    it('saves a mode through its own route', async () => {
+      mocks.fetch.mockResolvedValue({ tools: documentsData.value?.tools })
+
+      const wrapper = await mountSuspended(Permissions)
+
+      await toolRow(wrapper, 'native__write_artifacts')
+        .get('[data-testid="tool-permission-option-blocked"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/document-permissions',
+        {
+          method: 'PUT',
+          body: { tool: 'native__write_artifacts', mode: 'blocked' },
+        },
+      )
+    })
+
+    it('warns only for a write the user set to Always allow', async () => {
+      seedDocuments({ read: 'allow' })
+
+      const readOnly = await mountSuspended(Permissions)
+
+      expect(readOnly.find(warningSelector).exists()).toBe(false)
+
+      seedDocuments({ documents: 'allow' })
+
+      const write = await mountSuspended(Permissions)
+
+      expect(write.get(warningSelector).text()).toContain('without asking')
+    })
+
+    it('shows a load error inside its own group and retries it', async () => {
+      documentsData.value = null
+      documentsError.value = new Error('Document permissions failed')
+
+      const wrapper = await mountSuspended(Permissions)
+
+      expect(toolRow(wrapper, 'memory_write').exists()).toBe(true)
+      expect(wrapper.get(
+        '[data-testid="tool-permissions-group-error-documents"]',
+      ).text()).toContain('Document permissions failed')
+
+      await wrapper
+        .get('[data-testid="tool-permissions-group-retry-documents"]')
+        .trigger('click')
+
+      expect(mocks.refresh).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('links to the Besidka tools and the connectors', async () => {
     activeFeatures.value = new Set([
       'tool-approvals',
@@ -246,7 +399,7 @@ describe('Profile/ChatTools/Permissions', () => {
 
     expect(mocks.push).toHaveBeenCalledWith(expect.objectContaining({
       viewKey: 'besidka-tool-permissions',
-      title: 'Besidka tools',
+      title: 'Besidka tool permissions',
     }))
     expect(mocks.navigateTo).toHaveBeenCalledWith('/chats/connectors')
   })

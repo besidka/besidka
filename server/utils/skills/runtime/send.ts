@@ -12,7 +12,7 @@ import type {
   DataSkillActivationPart,
   SkillInvocationPartData,
 } from '#shared/utils/skills/runtime'
-import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { toBuiltinRuntimeRow } from '~~/server/utils/skills/runtime/builtin'
 import { buildSkillCatalog } from '~~/server/utils/skills/runtime/catalog'

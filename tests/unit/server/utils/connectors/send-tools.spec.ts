@@ -50,6 +50,8 @@ import {
   pngHeaderBytes,
 } from '../../../../setup/helpers/connector-images'
 import type { ConnectorCallLimiter } from '~~/server/utils/connectors/call-limits'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
+import { createRecordingGuard } from '../../../../setup/helpers/untrusted-content'
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
@@ -184,7 +186,7 @@ describe('getConnectorTools', () => {
     servers: MockMcpServer[]
     existingToolCount?: number
     reserve?: { tools: number, bytes: number }
-    guard?: { untrustedResultSeen: boolean }
+    guard?: UntrustedContentGuard
     isCallCleared?: (toolCallId: string | undefined) => boolean
     legacy?: boolean
     limitCalls?: ConnectorCallLimiter
@@ -330,7 +332,7 @@ describe('getConnectorTools', () => {
   describe('listing and calling', () => {
     it('namespaces the tools, runs a read-only call and frames the result '
       + 'as untrusted', async () => {
-      const guard = { untrustedResultSeen: false }
+      const guard = createRecordingGuard()
       const alpha = server('mcp.alpha.example.com', {
         respond: () => ({ text: 'Issue BES-1: first' }),
       })

@@ -247,7 +247,6 @@ import {
 } from '~~/server/utils/ai/image-generation-errors'
 import {
   findForceableSearchToolName,
-  isConnectorToolName,
   resolveToolLoop,
   TOOL_LOOP_CONTINUATION_TIMEOUT_MS,
   toolRequiresFollowUpTurn,
@@ -285,10 +284,24 @@ import { createJevRerankModelResolver } from '~~/server/utils/jev/rerank'
 import type { JevRerankModelResolver } from '~~/server/utils/jev/rerank'
 import {
   createChatSearchBudget,
-  presetMemoryWriteLock,
 } from '~~/server/utils/memory/tools/chat-search-budget'
 import { CHAT_SEARCH_MAX_CALLS_PER_TURN } from '~~/server/utils/memory/tools/constants'
 import { isMemoryPermissionToolName } from '#shared/utils/memory-tool-permissions'
+import { buildDocumentApprovalEntries } from '~~/server/utils/documents/approval-entries'
+import {
+  listBlockedDocumentPermissions,
+  loadDocumentPermissions,
+} from '~~/server/utils/documents/tool-permissions'
+import { buildBlockedDocumentToolsLine } from '#shared/utils/document-tool-permissions'
+import {
+  createUntrustedContentGuard,
+  isConnectorToolName,
+  presetUntrustedContent,
+} from '~~/server/utils/tool-approval/untrusted-results'
+import type {
+  PresetUntrustedContent,
+  UntrustedContentGuard,
+} from '~~/server/utils/tool-approval/untrusted-results'
 import { loadMemoryToolPermissionModes } from '~~/server/utils/memory/tools/permissions'
 import {
   buildPastChatChipPart,
@@ -383,7 +396,6 @@ import { getCapabilityTools } from '~~/server/capabilities/index'
 import { getAllowedArtifactKinds } from '~~/server/capabilities/artifacts'
 import { buildDocumentsContextLine } from '~~/server/capabilities/documents'
 import {
-  isDocumentToolName,
   rewriteDocumentToolParts,
 } from '~~/server/utils/documents/message-parts'
 import {
@@ -403,6 +415,7 @@ import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
   DOCUMENT_FEATURE_KEYS,
   DOCUMENT_FORMATS,
+  DOCUMENT_READ_TOOL_NAME,
   DOCUMENT_TOOL_NAME,
 } from '#shared/utils/documents'
 import { buildArtifactInstructions } from '~~/server/utils/ai/artifact-tools'
@@ -490,7 +503,6 @@ import {
 } from '~~/server/utils/ai/tool-index'
 import { matchToolIndexEntries } from '~~/server/utils/ai/tool-index-prefetch'
 import type { ToolIndex } from '~~/server/utils/ai/tool-index'
-import type { UntrustedContentGuard } from '~~/server/utils/ai/tool-loop'
 import type { BesidkaChatToolsRun } from '~~/server/utils/besidka-tools/chat-adapter'
 import type { ClearedCallCheck } from '~~/server/utils/tool-approval/send'
 import {
@@ -2512,13 +2524,14 @@ export default defineEventHandler(async (event) => {
       resume?.assistant.parts ?? [],
       'always',
     ),
-    isMemoryWriteLocked: () => {
-      return chatSearchBudget?.untrustedResultSeen === true
-    },
     webSearchPrivateReadMode: () => webSearchPrivateReadMode,
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
+
+  const untrustedContentGuard = createUntrustedContentGuard(
+    toolApprovalSend.state,
+  )
 
   const ensureGoogleDataFlag = createGoogleDataFlagger({
     db,
@@ -2527,7 +2540,7 @@ export default defineEventHandler(async (event) => {
     logger: aiLogger,
   })
   const chatSearchBudget = chatSearchToolsRegistered || memoryToolsRegistered
-    ? createChatSearchBudget()
+    ? createChatSearchBudget(toolApprovalSend.state)
     : undefined
   const resolveRerankModel = holdsGoogleData
     ? disabledRerankModelResolver
@@ -2625,7 +2638,7 @@ export default defineEventHandler(async (event) => {
       ...(toolApprovalsActive
         ? {
           isApprovedByUser: toolApprovalSend.isApprovedByUser,
-          consumeUserSettingCall: toolApprovalSend.consumeUserSettingCall,
+          consumeClearedMemoryCall: toolApprovalSend.consumeClearedMemoryCall,
           asksForApproval: true,
         }
         : {}),
@@ -2659,8 +2672,22 @@ export default defineEventHandler(async (event) => {
   const documentsActive = sendFeatures.isFeatureActive('documents')
   const attachedArtifactIds = collectArtifactAttachments(allMessages)
     .map(attachment => attachment.artifactId)
+  const documentPermissions = toolApprovalsActive
+    && toolCallingAllowed
+    && (artifactsActive || documentsActive)
+    ? await loadDocumentPermissions(userId, db)
+    : null
+  const blockedPermissions = documentPermissions
+    ? listBlockedDocumentPermissions(documentPermissions)
+      .filter((name) => {
+        return name === 'native__write_artifacts'
+          ? artifactsActive
+          : documentsActive
+      })
+    : []
   const viewsImages = documentsActive
     && toolCallingAllowed
+    && !blockedPermissions.includes('native__read_documents')
     && canForwardConnectorImages({
       gatewayId,
       providerId: provider?.id,
@@ -2692,6 +2719,7 @@ export default defineEventHandler(async (event) => {
       isGoogleDerived: isGoogleDerivedSend,
       forwardsImages: viewsImages,
       requestImages,
+      blockedPermissions,
       ...(keptViewedImages
         ? { reservedViewedImages: keptViewedImages.usage }
         : {}),
@@ -2699,12 +2727,19 @@ export default defineEventHandler(async (event) => {
     : {}
   const artifactToolsRegistered = Object.keys(artifactTools)
     .some(isArtifactToolName)
-  const documentToolsRegistered = Object.keys(artifactTools)
-    .some(isDocumentToolName)
-  const documentsContextLine = documentToolsRegistered
-    ? await buildDocumentsContextLine(db, { userId, chatId: chat.id })
-    : ''
   const canCreateDocuments = DOCUMENT_TOOL_NAME in artifactTools
+  const canReadDocuments = DOCUMENT_READ_TOOL_NAME in artifactTools
+  const documentToolsRegistered = canCreateDocuments || canReadDocuments
+  const documentsContextLine = [
+    documentToolsRegistered
+      ? await buildDocumentsContextLine(db, {
+        userId,
+        chatId: chat.id,
+        blockedPermissions,
+      })
+      : '',
+    buildBlockedDocumentToolsLine(blockedPermissions),
+  ].filter(Boolean).join('\n\n')
   const allowedArtifactKinds = getAllowedArtifactKinds(
     sendFeatures.isFeatureActive,
   )
@@ -2757,7 +2792,7 @@ export default defineEventHandler(async (event) => {
     preloadedCatalogSkills: skillSelectionPlan?.catalogSkills,
     builtinSkills,
     isCodeExecutionActive: codeExecutionGate.active,
-    guard: chatSearchBudget,
+    guard: untrustedContentGuard,
     logger: aiLogger,
   })
 
@@ -2897,29 +2932,20 @@ export default defineEventHandler(async (event) => {
   const knowledgeContext = knowledge?.context ?? null
   const knowledgeToolsRegistered = knowledgeContext?.registerTools === true
 
-  if (chatSearchBudget) {
-    presetMemoryWriteLock(chatSearchBudget, {
-      requestedTools,
-      holdsUntrustedKnowledge: (!!knowledgeContext
-        && holdsUntrustedKnowledge(knowledgeContext))
-      || artifactContextBlock !== null
-      || skillsSend.holdsSkillText,
-      holdsPastChatExcerpts: pastChatPreRetrieval !== null,
-    })
-
-    if (resume && resume.loaded.state.taint.size > 0) {
-      chatSearchBudget.untrustedResultSeen = true
-    }
+  const presetContent: PresetUntrustedContent = {
+    requestedTools,
+    holdsUntrustedKnowledge: !!knowledgeContext
+      && holdsUntrustedKnowledge(knowledgeContext),
+    holdsArtifactContext: artifactContextBlock !== null,
+    holdsSkillText: skillsSend.holdsSkillText,
+    holdsPastChatExcerpts: pastChatPreRetrieval !== null,
   }
+
+  presetUntrustedContent(toolApprovalSend.state, presetContent)
 
   if (toolApprovalsActive && (!isResume || resume?.round)) {
     presetApprovalTaint(toolApprovalSend.state, {
-      requestedTools,
-      holdsUntrustedKnowledge: !!knowledgeContext
-        && holdsUntrustedKnowledge(knowledgeContext),
-      holdsArtifactContext: artifactContextBlock !== null,
-      holdsSkillText: skillsSend.holdsSkillText,
-      holdsPastChatExcerpts: pastChatPreRetrieval !== null,
+      ...presetContent,
       isBranchedFromShare: Boolean(chat.branchedFromShareSlug),
       holdsUserAttachments: newMessage.parts.some((part) => {
         return part.type === 'file'
@@ -3147,7 +3173,7 @@ export default defineEventHandler(async (event) => {
         reserve: toolIndexReserve,
         consumeClearedCall: toolApprovalSend.consumeClearedCall,
         isApprovedByUser: toolApprovalSend.isApprovedByUser,
-        guard: chatSearchBudget,
+        guard: untrustedContentGuard,
         holdsGoogleData: isGoogleDerivedSend,
         onGoogleDerivedRead: () => {
           recordGoogleToolContent(toolApprovalSend.state)
@@ -3287,7 +3313,7 @@ export default defineEventHandler(async (event) => {
             ? { reservedImages: keptConnectorImages.usage }
             : {}),
           ...(connectorImageSaver ? { imageSaver: connectorImageSaver } : {}),
-          guard: chatSearchBudget,
+          guard: untrustedContentGuard,
           logger: aiLogger,
           requestId: getRequestId(event),
         })
@@ -3345,9 +3371,7 @@ export default defineEventHandler(async (event) => {
         onConnectorOpened: (connectorId) => {
           connectorsRun?.recordOpened(connectorId)
 
-          if (chatSearchBudget) {
-            chatSearchBudget.untrustedResultSeen = true
-          }
+          untrustedContentGuard.markUntrusted('connector')
 
           if (toolApprovalsActive) {
             toolApprovalSend.recordConnectorOpened(connectorId)
@@ -3444,6 +3468,15 @@ export default defineEventHandler(async (event) => {
             .filter(([toolName]) => {
               return Object.hasOwn(parsedTools.tools ?? {}, toolName)
             }),
+          ...(documentPermissions
+            ? buildDocumentApprovalEntries({
+              db,
+              userId,
+              chatId: chat.id,
+              permissions: documentPermissions,
+              offeredToolNames: Object.keys(artifactTools),
+            })
+            : []),
           ...(isRunCodeRequestRegistered
             ? [[
               RUN_CODE_REQUEST_TOOL_NAME,
@@ -3535,7 +3568,7 @@ export default defineEventHandler(async (event) => {
         googlePermissionModes: googleSend.permissionModes,
       })
 
-      const resumedDocumentReads = documentToolsRegistered
+      const resumedDocumentReads = canReadDocuments
         ? await loadResumedDocumentReads({
           db,
           userId,
@@ -3674,7 +3707,7 @@ export default defineEventHandler(async (event) => {
       ? TOOL_INDEX_LOAD_STEPS
       + (connectorsRun?.catalog.length ? TOOL_INDEX_CATALOG_STEPS : 0)
       : 0,
-    guard: chatSearchBudget,
+    guard: untrustedContentGuard,
   })
   const forwardedToolLoopOptions = toolLoop
     && codeExecutionSession?.provider === 'anthropic'

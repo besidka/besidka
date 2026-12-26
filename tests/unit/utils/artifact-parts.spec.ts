@@ -114,6 +114,16 @@ describe('getArtifactPartModel', () => {
     })
   })
 
+  it('shows no failed card for a call the user denied', () => {
+    expect(getArtifactPartModel({
+      type: 'tool-create_artifact',
+      toolCallId: 'call_3',
+      state: 'output-denied',
+      input: { kind: 'html', title: 'Quiz' },
+      approval: { id: 'approval-1', approved: false },
+    })).toBeNull()
+  })
+
   it('reads the message and why of a serialized chat error', () => {
     const model = getArtifactPartModel({
       type: 'tool-update_artifact',

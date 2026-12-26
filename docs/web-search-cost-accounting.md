@@ -1103,7 +1103,7 @@ lease with its heartbeat keeps the run alive for the whole time.
 **What did not change.** Every call still passes `consumeExternalSearchCall`
 before the provider request, so a refused or failed call is a `tool-error`
 part, never a billed or counted search. The memory write lock
-(`presetMemoryWriteLock`) and the egress guard that refuses a web search after
+(`presetUntrustedContent`) and the egress guard that refuses a web search after
 a private read are untouched; `untrustedResultSeen` is set by the preset for
 any requested web search, so more steps do not change when it is true.
 

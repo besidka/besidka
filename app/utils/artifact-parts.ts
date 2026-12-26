@@ -45,7 +45,7 @@ export const ARTIFACT_KIND_ICONS: Record<ArtifactKind, string> = {
 }
 
 const STREAMING_STATES = new Set<string>(['input-streaming', 'input-available'])
-const FAILED_STATES = new Set<string>(['output-error', 'output-denied'])
+const FAILED_STATE = 'output-error'
 const DEFAULT_ERROR_TEXT = 'The artifact could not be saved.'
 const MAX_ERROR_PAYLOAD_LENGTH = 4000
 
@@ -197,7 +197,7 @@ function getToolPartModel(
     }
   }
 
-  if (FAILED_STATES.has(state)) {
+  if (state === FAILED_STATE) {
     const failure = readArtifactFailureText(record.errorText)
 
     return {

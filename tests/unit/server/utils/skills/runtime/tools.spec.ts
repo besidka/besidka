@@ -11,6 +11,8 @@ import {
   seedSkillWithFiles,
 } from '../../../../../setup/helpers/skills-db'
 import type { FakeSkillBucket } from '../../../../../setup/helpers/skills-db'
+import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
+import { createRecordingGuard } from '../../../../../setup/helpers/untrusted-content'
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
@@ -70,7 +72,7 @@ describe('getSkillTools', () => {
 
   async function makeTools(options: {
     activeSkillIds?: string[]
-    guard?: { untrustedResultSeen: boolean }
+    guard?: UntrustedContentGuard
   } = {}) {
     const skills = await listCatalogSkills(testDb.db, userId)
     const run = getSkillTools({
@@ -192,7 +194,7 @@ describe('getSkillTools', () => {
   })
 
   it('marks the memory write guard before it reads anything', async () => {
-    const guard = { untrustedResultSeen: false }
+    const guard = createRecordingGuard()
     const { activate } = await makeTools({ guard })
 
     bucket.objects.clear()

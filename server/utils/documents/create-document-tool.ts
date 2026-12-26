@@ -73,6 +73,8 @@ export interface CreateDocumentToolInput {
   provider?: string | null
   assistantMessageId: string
   isGoogleDerived?: () => boolean
+  /** False when the user blocked `read_document`; it is not offered then. */
+  canRead?: boolean
   canViewImages?: boolean
   canViewRendered?: boolean
   viewBudget?: RenderedViewBudget
@@ -208,7 +210,11 @@ export function buildRenderedCheckStep(documentId: string): string {
  */
 export function buildDocumentToolDescription(
   enabledFormats: readonly DocumentFormat[],
-  options: { canViewImages?: boolean, canViewRendered?: boolean } = {},
+  options: {
+    canRead?: boolean
+    canViewImages?: boolean
+    canViewRendered?: boolean
+  } = {},
 ): string {
   const formats = DOCUMENT_FORMATS.filter((format) => {
     return enabledFormats.includes(format)
@@ -258,9 +264,15 @@ export function buildDocumentToolDescription(
     'Editing: a new version is how you edit a document. When the user',
     'asks to change, fix, add to, remove from or put something into a',
     'document made in this chat, even without saying "version", never make',
-    'a separate document and never say you cannot edit it: call',
-    'read_document with its id, then call this tool with the whole changed',
-    'spec and `revisionOf` set to that id. It saves the next version of the',
+    options.canRead === false
+      ? 'a separate document: call this tool with the whole changed spec and '
+      + '`revisionOf` set to its id, but only when its full content is in '
+      + 'this chat; otherwise ask the user for the content. It saves the '
+      + 'next version of the'
+      : 'a separate document and never say you cannot edit it: call '
+        + 'read_document with its id, then call this tool with the whole '
+        + 'changed spec and `revisionOf` set to that id. It saves the next '
+        + 'version of the',
     'same document. Leave `revisionOf`',
     'out only when the user asks for a new, separate document.',
     hasBlockFormat ? BLOCKS_DESCRIPTION : '',
@@ -647,6 +659,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
   return {
     [DOCUMENT_TOOL_NAME]: withFollowUpTurn(tool({
       description: buildDocumentToolDescription(enabledFormats, {
+        canRead: input.canRead,
         canViewImages: input.canViewImages,
         canViewRendered: input.canViewRendered,
       }),

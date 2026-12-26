@@ -23,6 +23,7 @@ import {
   recordToolRead,
 } from '~~/server/utils/tool-approval/state'
 import type { ApprovalState } from '~~/server/utils/tool-approval/state'
+import { untrustedTaintOfToolResult } from '~~/server/utils/tool-approval/untrusted-results'
 
 /**
  * Records a finished native lookup of the user's own data (a stored
@@ -45,14 +46,14 @@ function recordNativePrivateRead(
     return
   }
 
-  const nativeClass = classifyNativeTool(toolName)
-
-  if (!nativeClass.readsPrivateData) {
+  if (!classifyNativeTool(toolName).readsPrivateData) {
     return
   }
 
-  if (nativeClass.taint) {
-    recordTaint(state, nativeClass.taint)
+  const taint = untrustedTaintOfToolResult(toolName)
+
+  if (taint) {
+    recordTaint(state, taint)
   }
 
   recordToolRead(state, TOOL_APPROVAL_BESIDKA_READ_SOURCE)
