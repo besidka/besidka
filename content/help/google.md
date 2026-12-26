@@ -2,7 +2,7 @@
 title: Google Drive, Gmail and Calendar
 order: 6
 description: Attach Drive files, or let the model read Gmail and Calendar and write drafts, through connections you control.
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-25'
 ---
 Besidka's own Google connection lets you pick Drive files to attach. Your own Google client is a Google Cloud project you set up. It also lets the model search Gmail and Drive, list Calendar events, write Gmail drafts and add events you approve.
 
@@ -18,6 +18,8 @@ Besidka's own Google connection lets you pick Drive files to attach. Your own Go
 **Good to know**
 
 - Nothing is read until you connect. Besidka never sends email or invites anyone.
+- The model can change a Google Doc or Google Sheet you picked. You must own the file, and it must not be shared with anyone.
+- Changes to a Doc arrive as suggestions that you accept or reject in Google Docs. Replacing the whole Doc is a separate step with its own warning. Cells of a Sheet change at once. The earlier version stays in the file's version history.
 - Each Google tool asks first. **Always allow** exists only for tools on your own client.
 - Your own client needs a verified email.
 - To disconnect or delete, see [Manage and delete your Google data](#google-data).

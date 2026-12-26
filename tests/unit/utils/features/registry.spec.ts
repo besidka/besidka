@@ -33,12 +33,14 @@ const RELEASED_FEATURE_KEYS = [
   'connectors.registry',
   'tool-approvals',
   'google.drive',
+  'google.docs-edit',
   'google.byo',
   'google.calendar',
   'google.gmail',
   'skills',
   'skills.import-url',
   'skills.commands',
+  'skills.scripts',
   'besidka-tools',
   'auto-web-search.feedback',
   'voice-input',
@@ -150,18 +152,17 @@ describe('feature registry', () => {
       'code-execution.files',
       'research.custom',
       'research.custom.max',
+      'skills.scripts',
     ] as const) {
       expect(FEATURE_REGISTRY[key].optIn, key).toBe('required')
     }
   })
 
-  it('keeps sharing, saved progress, the artifact bridge and skill '
-    + 'scripts internal', () => {
+  it('keeps sharing, saved progress and the artifact bridge internal', () => {
     for (const key of [
       'artifacts.share',
       'artifacts.storage',
       'artifacts.llm-bridge',
-      'skills.scripts',
     ] as const) {
       expect(FEATURE_REGISTRY[key].stage, key).toBe('internal')
       expect(FEATURE_REGISTRY[key].default, key).toBe(false)

@@ -1,3 +1,4 @@
+import { findMarkdownDocumentRefusal } from '#shared/utils/google-drive-write'
 import { GOOGLE_TOOL_NAME_PREFIX } from '#shared/utils/google-tool-approvals'
 
 export const GOOGLE_DOCS_EDIT_TOOL_NAME = `${GOOGLE_TOOL_NAME_PREFIX}docs_edit`
@@ -270,6 +271,12 @@ export function validateDocsReplaceContent(
 
   if (hasUnsafeDocsCharacter(normalized)) {
     return refuse(GOOGLE_DOCS_REFUSAL_TEXT.unsafeText)
+  }
+
+  const markdownRefusal = findMarkdownDocumentRefusal(normalized)
+
+  if (markdownRefusal) {
+    return refuse(markdownRefusal)
   }
 
   return { ok: true, value: normalized }

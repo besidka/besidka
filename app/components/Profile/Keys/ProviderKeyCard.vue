@@ -79,7 +79,7 @@
             class="shrink-0"
             aria-hidden="true"
           />
-          <span>
+          <span class="min-w-0 wrap-anywhere">
             {{ meta.label }} did not accept this key. It may be mistyped,
             revoked or from another account. Copy it again from
             <NuxtLink
@@ -90,6 +90,25 @@
               {{ meta.dashboardLabel || meta.dashboardUrl }}
             </NuxtLink>
             and save it here.
+          </span>
+        </div>
+        <div
+          v-if="leftSkillCopies.length > 0"
+          role="alert"
+          class="alert alert-warning alert-soft items-start"
+          data-testid="api-key-left-skill-copies"
+        >
+          <Icon
+            name="lucide:file-terminal"
+            size="20"
+            class="shrink-0"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 wrap-anywhere">
+            Besidka could not delete the copies of these skills in your
+            earlier Anthropic workspace:
+            {{ joinSkillNames(leftSkillCopies) }}. Delete them in the
+            Anthropic Console, under Skills.
           </span>
         </div>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
@@ -188,11 +207,16 @@ const {
 } = useUserKeys()
 const { ensureTransferConsent } = useLegalConsent()
 
+interface SavedKeyResult {
+  leftSkillCopies?: string[]
+}
+
 type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
 
 const apiKey = shallowRef<string>('')
 const pending = shallowRef<boolean>(false)
 const keyCheckStatus = shallowRef<KeyCheckStatus>('idle')
+const leftSkillCopies = shallowRef<string[]>([])
 
 const isCardExpanded = shallowRef<boolean>(props.open)
 const cardOpenTrigger = shallowRef<KeyGuideOpenTrigger>('auto')
@@ -241,12 +265,17 @@ async function updateKey() {
   pending.value = true
 
   try {
-    await $fetch(keyRoute.value, {
+    const result = await $fetch<SavedKeyResult | undefined>(keyRoute.value, {
       method: 'post',
       body: {
         apiKey: apiKey.value,
       },
     })
+
+    if (result?.leftSkillCopies?.length) {
+      leftSkillCopies.value = result.leftSkillCopies
+    }
+
     await refreshUserKeys()
     apiKey.value = ''
     await nextTick()
@@ -322,6 +351,14 @@ async function deleteKey() {
 
 const LIVE_UPLOAD_NAMES_SHOWN = 5
 
+function joinSkillNames(names: string[]): string {
+  const shown = names.slice(0, LIVE_UPLOAD_NAMES_SHOWN).join(', ')
+
+  return names.length > LIVE_UPLOAD_NAMES_SHOWN
+    ? `${shown} and ${names.length - LIVE_UPLOAD_NAMES_SHOWN} more`
+    : shown
+}
+
 async function describeLiveUploads(): Promise<string> {
   if (props.providerId !== 'anthropic') {
     return ''
@@ -336,16 +373,10 @@ async function describeLiveUploads(): Promise<string> {
       return ''
     }
 
-    const names = skills
-      .slice(0, LIVE_UPLOAD_NAMES_SHOWN)
-      .map(skill => skill.name)
-      .join(', ')
-    const more = skills.length > LIVE_UPLOAD_NAMES_SHOWN
-      ? ` and ${skills.length - LIVE_UPLOAD_NAMES_SHOWN} more`
-      : ''
+    const names = joinSkillNames(skills.map(skill => skill.name))
 
     return ` Skills you allowed scripts for are still uploaded to your `
-      + `Anthropic workspace (${names}${more}). Without the key Besidka `
+      + `Anthropic workspace (${names}). Without the key Besidka `
       + 'cannot delete those copies: turn scripts off for them first, or '
       + 'delete them in the Anthropic Console.'
   } catch {

@@ -89,7 +89,8 @@ const REPLACE_DESCRIPTION = 'Replace the WHOLE content of ONE Google Doc the '
   + 'before calling. The user is asked before every call and sees the new '
   + `content in full. At most ${GOOGLE_DOCS_REPLACE_MAX_UNITS} characters. `
   + 'Put a blank line between blocks (headings, paragraphs, lists, '
-  + 'tables). '
+  + 'tables). Images and HTML are refused, and links may only use http, '
+  + 'https or mailto. '
   + GOOGLE_DOCS_EDIT_TRUST_NOTE
 
 const fileIdSchema = z
@@ -136,7 +137,13 @@ const replaceInputSchema = z.object({
     .min(1)
     .max(GOOGLE_DOCS_REPLACE_MAX_UNITS)
     .describe('The whole new content of the document, in Markdown'),
-}).strict()
+}).strict().superRefine((value, context) => {
+  const result = validateDocsReplaceContent(value.content)
+
+  if (!result.ok) {
+    context.addIssue({ code: 'custom', message: result.message })
+  }
+})
 
 export interface GoogleDocsToolsInput {
   db: DbClient

@@ -401,7 +401,13 @@ function readLinkTargets(content: string): string[] {
   ]
 }
 
-function validateMarkdownContent(content: string): string | null {
+/**
+ * Why a Markdown text may not go to a Google Doc, or null when it may. The
+ * one rule for every tool that writes Markdown to Google Docs: no image, no
+ * HTML and only http, https and mailto links, because Google can load an
+ * address in the text while it converts it.
+ */
+export function findMarkdownDocumentRefusal(content: string): string | null {
   if (content.includes('![')) {
     return GOOGLE_DRIVE_FILE_REFUSAL_TEXT.markdownImage
   }
@@ -644,7 +650,7 @@ function readCreateFileContent(
   }
 
   if (kind === 'document') {
-    return validateMarkdownContent(content)
+    return findMarkdownDocumentRefusal(content)
   }
 
   if (kind === 'spreadsheet') {

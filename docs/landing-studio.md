@@ -494,7 +494,7 @@ is published in Studio, the rebuild + redeploy refreshes it.
 
 #### Assets
 
-The video is a real 77-second silent promo, not a placeholder. Renditions
+The video is a real 99-second silent promo, not a placeholder. Renditions
 (bucket key = local filename in `.files/`):
 
 | Key | Rendition |
@@ -549,13 +549,19 @@ day. Version the URLs in `content/index.md` instead of renaming objects: bump
 the change that replaces the files (the poster is a static file served with
 `max-age=0, must-revalidate`, so its query only keeps the pair in step). The
 route reads the name from the router param, so the query never reaches the
-allow-list or the R2 key. Then upload with `--force`. The captions file did
-not change, so `demo.en.vtt` keeps its URL.
+allow-list or the R2 key. Bump the captions URL too when `demo.en.vtt` changes.
+Then upload with `--force`.
 
 On 2026-10-26 the three renditions were replaced (`?v=2`): frame 0 is now the
 composed hook title, the same image as the new poster, and from frame 1 on the
 video is unchanged (same 1620 frames, captions and markers). The splice and
 its checks are described under "First frame" in `docs/key-guides.md`.
+
+Since 2026-12-25 (`?v=10`, BES-744) the promo also shows deep research on any
+model and a voice chat, and every scene was captured again from the current UI.
+The research scene replays a real run with Claude Haiku 5.5 and Exa: 60 sources
+for $0.13. The voice chat uses the real interface with a mocked provider and a
+demo conversation. Chats, files and connectors in the video are demo data.
 
 #### Serving: one R2 read per request
 
@@ -657,7 +663,7 @@ measurements.
   $0: tens of thousands of Worker requests and R2 Class B reads against 10M
   free each, and R2 egress is free.
 - **Why not static CMAF HLS on R2 now.**
-  - The clips run 34-77 s, so adaptive bitrate has nothing to adapt to: the
+  - The clips run 34-99 s, so adaptive bitrate has nothing to adapt to: the
     player would pick a rendition once and finish before it could switch.
   - A play costs roughly 10-12 requests (master playlist, media playlist,
     init segment, then the segments) against a few Range reads for one MP4.
@@ -695,10 +701,11 @@ measurements.
   turned into a Blob-URL WebVTT chapters track, which the Video.js time slider
   renders as segments separated by gaps (cue-point pins are not implemented
   upstream, https://github.com/videojs/v10/issues/1442). A click near a
-  chapter start snaps to it. The promo has thirteen chapters: Any model, Desktop
-  and phone, Search and cost, Images and files, Projects, Code and diagrams,
-  Reasoning, Artifacts, Documents and code, Connectors and approvals, Google,
-  Skills and commands, Get started.
+  chapter start snaps to it. The promo has sixteen chapters: Any model,
+  Desktop and phone, Reasoning, Search and cost, Deep research, Voice input,
+  Voice chats, Images, Documents, Artifacts, Code and diagrams, Projects and
+  files, Google, Connectors and approvals, Skills and commands, Get started.
+  They follow the order of the feature list on the home page.
 - **Hover thumbnails** are generated on the client: mediabunny streams the MP4
   via `UrlSource` (Range) and decodes frames with `CanvasSink` into a sprite,
   exposed as a Blob-URL WebVTT storyboard track (cues carry `#xywh` into the
