@@ -502,7 +502,7 @@ async function runAction(
   isBusy.value = true
 
   try {
-    await action()
+    await withAdminStepUp(action)
 
     return true
   } catch (exception) {

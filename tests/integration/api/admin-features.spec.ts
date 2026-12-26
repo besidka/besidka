@@ -6,6 +6,7 @@ const ADMIN_ROUTES_DIRECTORY = 'server/api/v1/admin'
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   assertNotCrossSiteRequest: vi.fn(),
+  assertAdminStepUp: vi.fn(),
   useDb: vi.fn(() => ({})),
   useKV: vi.fn(() => ({ delete: vi.fn() })),
   logger: { set: vi.fn() },
@@ -53,6 +54,10 @@ vi.mock('evlog', () => ({
 
 vi.mock('~~/server/utils/features/guards', () => ({
   requireAdmin: mocks.requireAdmin,
+}))
+
+vi.mock('~~/server/utils/admin/step-up', () => ({
+  assertAdminStepUp: mocks.assertAdminStepUp,
 }))
 
 vi.mock('~~/server/utils/logging/request-logger', () => ({
@@ -142,6 +147,8 @@ describe('admin API routes', () => {
     vi.stubGlobal('useKV', mocks.useKV)
     vi.stubGlobal('assertNotCrossSiteRequest', mocks.assertNotCrossSiteRequest)
     mocks.requireAdmin.mockResolvedValue(adminContext)
+    mocks.assertAdminStepUp.mockReset()
+    mocks.useDb.mockClear()
     mocks.routerParams = { flag: 'artifacts', id: '3' }
     mocks.body = {}
     mocks.query = {}
@@ -213,7 +220,9 @@ describe('admin API routes', () => {
       )
 
       if (!file.includes('.get.')) {
-        expect(source).toContain('createFeatureAdminWriteContext(')
+        expect(source).toMatch(
+          /await createFeatureAdminWriteContext\(\s*event,\s*adminContext,?\s*\)/,
+        )
       }
     },
   )
@@ -239,6 +248,28 @@ describe('admin API routes', () => {
       )
 
       await expect(callRoute(file)).rejects.toMatchObject({ status: 401 })
+    },
+  )
+
+  it.each(listAdminRouteFiles().filter((file) => {
+    return !file.includes('.get.')
+  }))(
+    '%s changes nothing without a fresh authenticator code',
+    async (file) => {
+      mocks.testHookEnabled = true
+      mocks.assertAdminStepUp.mockRejectedValue(
+        Object.assign(new Error('Confirm it\'s you'), {
+          status: 403,
+          code: 'admin_step_up_required',
+        }),
+      )
+
+      await expect(callRoute(file)).rejects.toMatchObject({
+        status: 403,
+        code: 'admin_step_up_required',
+      })
+      expect(mocks.assertAdminStepUp).toHaveBeenCalledWith(adminContext)
+      expect(mocks.useDb).not.toHaveBeenCalled()
     },
   )
 

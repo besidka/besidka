@@ -1,6 +1,7 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
 import { createError } from 'evlog'
 import { z } from 'zod'
+import { EXA_SEARCH_LEVELS } from '#shared/utils/exa-search-level'
 import {
   TOOL_ACCESS_LEVELS,
   TOOL_APPROVAL_CHAT_INDEX_MAX_APPROVALS,
@@ -52,11 +53,16 @@ const ONCE_ONLY: Array<typeof TOOL_APPROVAL_REMEMBER_OPTIONS[number]> = [
   'once',
 ]
 
+/**
+ * `exaSearchLevel` is missing in records of an older deploy, and a level this
+ * version does not know reads as missing, so the record still loads.
+ */
 const pendingSnapshotSchema = z.object({
   model: z.string().min(1).max(TOOL_NAME_MAX_LENGTH),
   gateway: z.string().max(SUBJECT_ID_MAX_LENGTH).nullable(),
   reasoning: z.enum(['off', 'low', 'medium', 'high']),
   connectorIds: z.array(subjectIdSchema).max(TOOL_LIST_MAX),
+  exaSearchLevel: z.enum(EXA_SEARCH_LEVELS).optional().catch(undefined),
 })
 
 /**

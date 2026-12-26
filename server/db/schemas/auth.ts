@@ -29,6 +29,8 @@ export const sessions = snakeCase.table(
     token: text().notNull().unique(),
     ipAddress: text(),
     userAgent: text(),
+    steppedUpAt: integer({ mode: 'timestamp' }),
+    stepUpAttempts: integer({ mode: 'number' }),
   },
   table => [index('sessions_userId_idx').on(table.userId)],
 )
