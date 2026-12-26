@@ -10,6 +10,7 @@ import {
 } from '#shared/utils/organizations'
 import { hasRecentStepUp } from '~~/server/utils/admin/step-up'
 import {
+  isAnyOrganizationMember,
   isOrganizationManager,
   loadOrganizationAccess,
 } from '~~/server/utils/organizations/access'
@@ -28,6 +29,12 @@ type OrganizationRequestAccess = 'use' | 'read' | 'change'
 
 interface OrganizationRequestRule {
   access: OrganizationRequestAccess
+  /**
+   * Answers a member who lost the feature too. An only owner has to hand the
+   * organization over or delete it before the account can go, so these stay
+   * open when the site admin takes the feature away.
+   */
+  isWayOut?: true
   input: z.ZodType
 }
 
@@ -70,7 +77,11 @@ export const ORGANIZATION_REQUEST_RULES: Record<
       }, 'Nothing to change'),
     }),
   },
-  '/organization/delete': { access: 'change', input: organizationIdSchema },
+  '/organization/delete': {
+    access: 'change',
+    isWayOut: true,
+    input: organizationIdSchema,
+  },
   '/organization/invite-member': {
     access: 'change',
     input: z.strictObject({
@@ -93,6 +104,7 @@ export const ORGANIZATION_REQUEST_RULES: Record<
   },
   '/organization/update-member-role': {
     access: 'change',
+    isWayOut: true,
     input: z.strictObject({
       organizationId: idSchema,
       memberId: idSchema,
@@ -101,6 +113,7 @@ export const ORGANIZATION_REQUEST_RULES: Record<
   },
   '/organization/list-members': {
     access: 'read',
+    isWayOut: true,
     input: z.strictObject({
       organizationId: idSchema,
       limit: pageNumberSchema.optional(),
@@ -111,7 +124,7 @@ export const ORGANIZATION_REQUEST_RULES: Record<
     access: 'read',
     input: organizationIdSchema,
   },
-  '/organization/list': { access: 'use', input: emptySchema },
+  '/organization/list': { access: 'use', isWayOut: true, input: emptySchema },
   '/organization/get-organization': {
     access: 'use',
     input: organizationIdSchema.partial(),
@@ -124,7 +137,11 @@ export const ORGANIZATION_REQUEST_RULES: Record<
     access: 'use',
     input: z.strictObject({ organizationId: idSchema.nullable() }),
   },
-  '/organization/leave': { access: 'use', input: organizationIdSchema },
+  '/organization/leave': {
+    access: 'use',
+    isWayOut: true,
+    input: organizationIdSchema,
+  },
   '/organization/list-user-invitations': { access: 'use', input: emptySchema },
   '/organization/get-invitation': {
     access: 'use',
@@ -187,10 +204,10 @@ function readInput(
 
 /**
  * Runs before every endpoint of the organization plugin. It hides the feature
- * from everyone who does not have it, takes only the input that Besidka uses,
- * and holds owners and admins to two-factor authentication. The plugin then
- * checks the role of the person in that organization. Returns the checked
- * input.
+ * from everyone who does not have it, except the ways out for members, takes
+ * only the input that Besidka uses, and holds owners and admins to two-factor
+ * authentication. The plugin then checks the role of the person in that
+ * organization. Returns the checked input.
  */
 export async function guardOrganizationRequest(
   db: ReturnType<typeof useDb>,
@@ -212,7 +229,10 @@ export async function guardOrganizationRequest(
   const { userId, token } = request.session
   const access = await loadOrganizationAccess(db, kv, userId)
 
-  if (!access.canUse) {
+  if (
+    !access.canUse
+    && !(rule.isWayOut && await isAnyOrganizationMember(db, userId))
+  ) {
     throwNotFound()
   }
 

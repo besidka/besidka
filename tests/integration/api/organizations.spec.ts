@@ -456,7 +456,171 @@ describe('organizations through Better Auth', () => {
     })
   })
 
+  describe('the last owner', () => {
+    // Two owners who act at the same moment both count two owners before
+    // either write. SQLite in this harness never overlaps two requests, so
+    // the count is made stale by hand.
+    async function countTwoOwners() {
+      const { useServerAuth } = await import('~~/server/utils/auth')
+      const { adapter } = await useServerAuth().$context
+      const findMany = adapter.findMany.bind(adapter)
+
+      vi.spyOn(adapter, 'findMany').mockImplementation(async (query) => {
+        const rows = await findMany(query)
+
+        return (query.model === 'member' ? [...rows, ...rows] : rows) as never
+      })
+    }
+
+    it.each(['leave', 'remove-member', 'update-member-role'])(
+      'stays when %s counted an owner who is gone', async (path) => {
+        const owner = await createPerson('owner', { canCreate: true })
+        const member = await createPerson('member')
+        const organizationId = await createOrganization(owner)
+        const ownerId = await memberIdOf(organizationId, owner)
+
+        await addMember(organizationId, member, 'member')
+        await countTwoOwners()
+
+        const answer = await call(owner, path, {
+          'leave': { organizationId },
+          'remove-member': { organizationId, memberIdOrEmail: ownerId },
+          'update-member-role': {
+            organizationId, memberId: ownerId, role: 'member',
+          },
+        }[path])
+
+        expect(answer).toMatchObject({
+          status: 400,
+          payload: {
+            code: 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER',
+          },
+        })
+        expect(await roleOf(owner)).toBe('owner')
+      })
+
+    it('is kept by the database, whatever the code does', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const second = await createPerson('second')
+      const organizationId = await createOrganization(owner)
+      const { organizationMembers, organizations } = schema
+
+      await addMember(organizationId, second, 'owner')
+      await expect(db().delete(organizationMembers)).rejects.toThrow()
+      await expect(db().update(organizationMembers).set({ role: 'member' }))
+        .rejects.toThrow()
+      expect(await db().select().from(organizationMembers))
+        .toMatchObject([{ role: 'owner' }, { role: 'owner' }])
+
+      await db().delete(organizationMembers)
+        .where(eq(organizationMembers.userId, owner.id))
+      expect(await roleOf(second)).toBe('owner')
+
+      await db().delete(organizations)
+      await db().delete(organizationMembers)
+      expect(await db().select().from(organizationMembers)).toEqual([])
+    })
+  })
+
+  describe('a member who lost the feature', () => {
+    it('can still hand over, leave and delete', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const member = await createPerson('member')
+      const first = await createOrganization(owner, 'first')
+      const second = await createOrganization(owner, 'second')
+      const memberId = await addMember(first, member, 'member')
+
+      await addMember(second, member, 'member')
+      await db().delete(schema.featureGrants)
+
+      expect((await call(owner, 'list')).payload).toHaveLength(2)
+      expect(await call(owner, `list-members?organizationId=${first}`))
+        .toMatchObject({ status: 200, payload: { total: 2 } })
+      expect((await call(owner, 'update-member-role', {
+        organizationId: first, memberId, role: 'owner',
+      })).status).toBe(200)
+      expect((await call(owner, 'leave', { organizationId: first })).status)
+        .toBe(200)
+      expect((await call(member, 'delete', { organizationId: second })).status)
+        .toBe(403)
+      expect((await call(owner, 'delete', { organizationId: second })).status)
+        .toBe(200)
+      expect(await db().select().from(schema.organizationMembers))
+        .toMatchObject([{ userId: member.id, role: 'owner' }])
+    })
+
+    it('gets nothing else, and a stranger gets nothing', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const stranger = await createPerson('stranger')
+      const organizationId = await createOrganization(owner)
+      const { ORGANIZATION_REQUEST_RULES } = await import(
+        '~~/server/utils/organizations/guard'
+      )
+
+      await db().delete(schema.featureGrants)
+
+      for (const [path, rule] of Object.entries(ORGANIZATION_REQUEST_RULES)) {
+        const name = path.replace('/organization/', '')
+
+        expect((await call(stranger, name)).status, name).toBe(404)
+
+        if (!rule.isWayOut) {
+          expect((await call(owner, name)).status, name).toBe(404)
+        }
+      }
+
+      expect((await call(stranger, 'leave', { organizationId })).status)
+        .toBe(404)
+    })
+  })
+
   describe('invitations', () => {
+    it('of an owner are canceled by an owner, and only while open', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const admin = await createPerson('admin')
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+
+      await addMember(organizationId, admin, 'admin')
+
+      const forOwner = await invite(
+        owner, organizationId, 'second@example.test', 'owner',
+      )
+      const accepted = await invite(owner, organizationId, guest.email)
+
+      await call(guest, 'accept-invitation', {
+        invitationId: accepted.payload.id,
+      })
+
+      expect((await call(admin, 'cancel-invitation', {
+        invitationId: forOwner.payload.id,
+      })).status).toBe(403)
+      expect((await call(owner, 'cancel-invitation', {
+        invitationId: accepted.payload.id,
+      })).status).toBe(400)
+      expect(await db().select().from(schema.organizationInvitations))
+        .toMatchObject([{ status: 'pending' }, { status: 'accepted' }])
+      expect((await call(owner, 'cancel-invitation', {
+        invitationId: forOwner.payload.id,
+      })).status).toBe(200)
+    })
+
+    it('do not bring a removed person back', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+      const { payload } = await invite(owner, organizationId, guest.email)
+      const memberId = await addMember(organizationId, guest, 'member')
+
+      expect((await call(owner, 'remove-member', {
+        organizationId, memberIdOrEmail: memberId,
+      })).status).toBe(200)
+      expect((await call(guest, 'accept-invitation', {
+        invitationId: payload.id,
+      })).status).toBe(400)
+      expect(await roleOf(guest)).toBeUndefined()
+    })
+
     it('belong to one verified address', async () => {
       const owner = await createPerson('owner', { canCreate: true })
       const guest = await createPerson('guest', { isEmailVerified: false })
@@ -666,6 +830,22 @@ describe('organizations through Better Auth', () => {
 
       await db().update(schema.organizationMembers).set({ role: 'owner' })
       expect((await requestDeletion(owner)).status).toBe(200)
+    })
+
+    it('stops when the other owner left after the check', async () => {
+      const { purgeUserOrganizations } = await import(
+        '~~/server/utils/organizations/cleanup'
+      )
+      const owner = await createPerson('owner', { canCreate: true })
+      const member = await createPerson('member')
+      const organizationId = await createOrganization(owner)
+
+      await addMember(organizationId, member, 'member')
+
+      await expect(purgeUserOrganizations(db(), owner.id)).rejects
+        .toMatchObject({ body: { code: ORGANIZATION_SOLE_OWNER } })
+      expect(await roleOf(owner)).toBe('owner')
+      expect(await db().select().from(schema.organizations)).toHaveLength(1)
     })
 
     it('takes the memberships, own organizations and invitations', async () => {

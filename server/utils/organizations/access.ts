@@ -1,6 +1,7 @@
 import type { FeatureEvaluationContext } from '~~/server/utils/features/provider'
 import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import type { FeatureKey } from '#shared/utils/features/registry'
+import type { OrganizationRole } from '#shared/utils/organizations'
 import { and, count, eq, inArray } from 'drizzle-orm'
 import {
   DEFAULT_ORGANIZATION_SEATS,
@@ -82,11 +83,11 @@ export async function countFreeOrganizationSeats(
   return Math.max(0, getOrganizationSeats(organization) - (row?.members ?? 0))
 }
 
-export async function isOrganizationManager(
+export async function getOrganizationRole(
   db: DbClient,
   userId: number,
   organizationId: number,
-): Promise<boolean> {
+): Promise<OrganizationRole | null> {
   const [member] = await db
     .select({ role: schema.organizationMembers.role })
     .from(schema.organizationMembers)
@@ -96,7 +97,30 @@ export async function isOrganizationManager(
     ))
     .limit(1)
 
-  return member ? isOrganizationManagerRole(member.role) : false
+  return member?.role ?? null
+}
+
+export async function isOrganizationManager(
+  db: DbClient,
+  userId: number,
+  organizationId: number,
+): Promise<boolean> {
+  const role = await getOrganizationRole(db, userId, organizationId)
+
+  return role !== null && isOrganizationManagerRole(role)
+}
+
+export async function isAnyOrganizationMember(
+  db: DbClient,
+  userId: number,
+): Promise<boolean> {
+  const [member] = await db
+    .select({ id: schema.organizationMembers.id })
+    .from(schema.organizationMembers)
+    .where(eq(schema.organizationMembers.userId, userId))
+    .limit(1)
+
+  return member !== undefined
 }
 
 export interface InvitationJoinState {
@@ -142,4 +166,19 @@ export async function readInvitationJoinState(
       : isOrganizationManagerRole(inviterRole ?? ''),
     isAlreadyMember: members.some(member => member.userId === userId),
   }
+}
+
+export async function cancelOpenInvitations(
+  db: DbClient,
+  organizationId: number,
+  email: string,
+): Promise<void> {
+  await db
+    .update(schema.organizationInvitations)
+    .set({ status: 'canceled' })
+    .where(and(
+      eq(schema.organizationInvitations.organizationId, organizationId),
+      eq(schema.organizationInvitations.email, email.toLowerCase()),
+      eq(schema.organizationInvitations.status, 'pending'),
+    ))
 }

@@ -159,6 +159,27 @@ export async function purgeUserData(
   const logger = resolveServerLogger(input.logger)
   const db = useDb()
 
+  // First, because it is the only step that can refuse the deletion.
+  let organizationPurge: Awaited<ReturnType<typeof purgeUserOrganizations>>
+
+  try {
+    organizationPurge = await purgeUserOrganizations(db, userId)
+  } catch (exception) {
+    logger.set({
+      accountPurge: {
+        phase: 'organizations-delete',
+        userId,
+      },
+      attributes: {
+        accountPurge: {
+          error: exceptionMessage(exception),
+        },
+      },
+    })
+
+    throw exception
+  }
+
   await cancelCustomResearchRuns(db, { userId }, logger)
 
   const memoryEntries = await db
@@ -413,26 +434,6 @@ export async function purgeUserData(
     logger.set({
       accountPurge: {
         phase: 'google-connections-delete',
-        userId,
-      },
-      attributes: {
-        accountPurge: {
-          error: exceptionMessage(exception),
-        },
-      },
-    })
-
-    throw exception
-  }
-
-  let organizationPurge: Awaited<ReturnType<typeof purgeUserOrganizations>>
-
-  try {
-    organizationPurge = await purgeUserOrganizations(db, userId)
-  } catch (exception) {
-    logger.set({
-      accountPurge: {
-        phase: 'organizations-delete',
         userId,
       },
       attributes: {

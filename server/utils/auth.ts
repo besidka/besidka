@@ -87,7 +87,7 @@ import {
   isOrganizationPath,
 } from '~~/server/utils/organizations/guard'
 import { isOnlyOwnerOfSharedOrganization } from '~~/server/utils/organizations/cleanup'
-import { ORGANIZATION_SOLE_OWNER } from '#shared/utils/organizations'
+import { createSoleOwnerError } from '~~/server/utils/organizations/last-owner'
 
 type ServerAuth = ReturnType<typeof createAuth>
 
@@ -340,12 +340,7 @@ async function assertNoSharedOrganizationLosesItsOwner(
     return
   }
 
-  throw new APIError('CONFLICT', {
-    message: 'You are the only owner of an organization that has other '
-      + 'members. Make someone else an owner or delete the organization '
-      + 'first.',
-    code: ORGANIZATION_SOLE_OWNER,
-  })
+  throw createSoleOwnerError()
 }
 
 function isPreferencesConsentGranted(
