@@ -5,6 +5,7 @@ import {
   altText,
   assertBranch,
   assertChecks,
+  assertDeletable,
   assertMergeable,
   assertOwnerRules,
   assertTitle,
@@ -226,6 +227,38 @@ describe('assertMergeable', () => {
   })
 })
 
+describe('assertDeletable', () => {
+  const branch = 'fix/BES-1-dropped'
+  const state = { headSha, currentSha: headSha, pulls: [] }
+
+  it('accepts a leftover project branch at the given commit', () => {
+    expect(() => assertDeletable(branch, state)).not.toThrow()
+  })
+
+  it.each([
+    'main', 'content/studio', 'data/linear-docs-map',
+    'chore/models-metadata-drift', 'fix/BES-1-x/../../main', '',
+  ])('refuses the branch "%s"', (name) => {
+    expect(() => assertDeletable(name, state)).toThrow('can be deleted')
+  })
+
+  it('refuses a branch that moved, a short commit and an open pull', () => {
+    expect(() => assertDeletable(branch, {
+      ...state,
+      currentSha: 'b'.repeat(40),
+    })).toThrow(`not ${headSha}`)
+    expect(() => assertDeletable(branch, {
+      ...state,
+      headSha: 'aaaaaaa',
+      currentSha: 'aaaaaaa',
+    })).toThrow('full head commit')
+    expect(() => assertDeletable(branch, {
+      ...state,
+      pulls: [{ number: 7 }],
+    })).toThrow('#7')
+  })
+})
+
 describe('assertChecks', () => {
   it('accepts green and skipped checks', () => {
     expect(() => assertChecks(createChecks())).not.toThrow()
@@ -326,6 +359,10 @@ describe('client', () => {
   it('refuses incomplete commands', () => {
     expect(() => buildInputs('open', {}, [], 'fix/BES-1-x')).toThrow('--title')
     expect(() => buildInputs('edit', {}, ['x'], '')).toThrow('number')
+    expect(() => buildInputs('delete-branch', { sha: headSha }, [], 'fix/x'))
+      .toThrow('needs a branch')
+    expect(() => buildInputs('delete-branch', {}, ['fix/BES-1-x'], ''))
+      .toThrow('needs a branch')
     expect(() => buildInputs('merge', { sha: 'abc' }, ['7'], ''))
       .toThrow('--sha')
   })
@@ -333,6 +370,21 @@ describe('client', () => {
   it('keeps the file order and makes safe keys', () => {
     expect(mediaKey('7', 'b1', 0, '/tmp/02-Model picker#1.PNG'))
       .toBe('pr-media/7/b1/01-model-picker-1.png')
+  })
+})
+
+describe('delete-branch', () => {
+  it('sends the named branch, never the current one', () => {
+    expect(buildInputs(
+      'delete-branch',
+      { sha: headSha },
+      ['fix/BES-1-dropped'],
+      'fix/BES-2-current',
+    )).toEqual({
+      'operation': 'delete-branch',
+      'branch': 'fix/BES-1-dropped',
+      'head-sha': headSha,
+    })
   })
 })
 

@@ -1,9 +1,9 @@
 name: PR Ops
 run-name: "PR Ops · ${{ inputs.operation }} ${{ inputs.number && format('#{0}', inputs.number) || inputs.branch }}"
 
-# Opens, edits and merges pull requests and attaches screenshots to them, so
-# that no agent needs the owner's computer for it (BES-645). Start it with
-# `node scripts/pr.mjs`, see the workflows README.
+# Opens, edits and merges pull requests, attaches screenshots to them and deletes
+# leftover branches, so that no agent needs the owner's computer for it
+# (BES-645). Start it with `node scripts/pr.mjs`, see the workflows README.
 on:
   workflow_dispatch:
     inputs:
@@ -11,12 +11,12 @@ on:
         description: What to do
         type: choice
         required: true
-        options: [open, edit, attach, merge]
+        options: [open, edit, attach, merge, delete-branch]
       number:
         description: Pull request number (edit, attach, merge)
         type: string
       branch:
-        description: Head branch (open)
+        description: Head branch (open), or the branch to delete (delete-branch)
         type: string
       base:
         description: Base branch (open)
@@ -29,7 +29,7 @@ on:
         description: Body (open, edit)
         type: string
       head-sha:
-        description: The reviewed head commit, 40 characters (merge)
+        description: The reviewed head commit (merge) or the last commit of the branch (delete-branch), 40 characters
         type: string
       owner-approved:
         description: The owner approved this database change, legal text or legal notice (merge)

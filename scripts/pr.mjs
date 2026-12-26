@@ -13,6 +13,7 @@
  *   node scripts/pr.mjs attach <number> <file>...
  *   node scripts/pr.mjs merge <number> --sha <reviewed head commit>
  *                            [--owner-approved]
+ *   node scripts/pr.mjs delete-branch <branch> --sha <its last commit>
  *
  * `attach` appends the files to the body in the order given, with alt text
  * made from the file name (`02-model-picker-dark.png` reads "model picker
@@ -23,6 +24,9 @@
  * `--owner-approved` is for a migration, the text of a legal page, a legal
  * notice or the consent version, and only after the owner approved that change
  * in chat.
+ *
+ * `delete-branch` is for the branch of dropped work. A merge deletes its own
+ * branch. Keep the printed commit: it restores the branch.
  *
  * The command waits for the workflow and exits with code 1 and the reason when
  * the operation is refused.
@@ -40,6 +44,7 @@ import { parseArgs } from 'node:util'
 
 const REPOSITORY = 'besidka/besidka'
 const WORKFLOW = 'pr-ops.yml'
+const OPERATIONS = ['open', 'edit', 'attach', 'merge', 'delete-branch']
 const MEDIA_BUCKET = 'besidka-preview'
 const API_VERSION = '2022-11-28'
 const POLL_INTERVAL_MS = 5_000
@@ -56,12 +61,13 @@ export function buildInputs(operation, values, positionals, currentBranch) {
   const body = values['body-file']
     ? readFileSync(values['body-file'], 'utf8')
     : undefined
+  const isBranchOperation = ['open', 'delete-branch'].includes(operation)
   const inputs = {
     operation,
-    'number': operation === 'open' ? undefined : positionals[0],
+    'number': isBranchOperation ? undefined : positionals[0],
     'branch': operation === 'open'
       ? values.branch ?? currentBranch
-      : undefined,
+      : operation === 'delete-branch' ? positionals[0] : undefined,
     'base': operation === 'open' ? values.base ?? 'main' : undefined,
     'title': values.title,
     body,
@@ -73,12 +79,19 @@ export function buildInputs(operation, values, positionals, currentBranch) {
     throw new Error('open needs --title and --body-file')
   }
 
-  if (operation !== 'open' && !/^[1-9]\d*$/.test(inputs.number ?? '')) {
+  if (!isBranchOperation && !/^[1-9]\d*$/.test(inputs.number ?? '')) {
     throw new Error(`${operation} needs a pull request number`)
   }
 
   if (operation === 'merge' && !/^[0-9a-f]{40}$/.test(values.sha ?? '')) {
     throw new Error('merge needs --sha with the full reviewed head commit')
+  }
+
+  if (
+    operation === 'delete-branch'
+    && (!inputs.branch || !/^[0-9a-f]{40}$/.test(values.sha ?? ''))
+  ) {
+    throw new Error('delete-branch needs a branch and --sha with its commit')
   }
 
   return Object.fromEntries(
@@ -199,8 +212,8 @@ async function main() {
     },
   })
 
-  if (!['open', 'edit', 'attach', 'merge'].includes(operation)) {
-    throw new Error('Usage: node scripts/pr.mjs open|edit|attach|merge')
+  if (!OPERATIONS.includes(operation)) {
+    throw new Error(`Usage: node scripts/pr.mjs ${OPERATIONS.join('|')}`)
   }
 
   const currentBranch = execFileSync(
