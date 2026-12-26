@@ -3357,6 +3357,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/composables/chat.tool-approvals.spec.ts',
     'tests/unit/pages/profile/labs.spec.ts',
     'tests/integration/api/chats-background-step.spec.ts',
+    'tests/integration/api/chats-detail.spec.ts',
     'tests/integration/api/chats-stop.spec.ts',
     'tests/integration/api/chats-tool-approval-continuation.spec.ts',
     'tests/integration/api/profile-settings.spec.ts',
