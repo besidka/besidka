@@ -54,9 +54,16 @@ export interface ArtifactVersionRequest {
   shareSlug?: string
 }
 
+export interface ArtifactLoadFailure {
+  ok: false
+  status: number
+  message: string
+  code?: string
+}
+
 export type ArtifactLoadResult<Value>
   = | { ok: true, value: Value }
-    | { ok: false, status: number, message: string, code?: string }
+    | ArtifactLoadFailure
 
 export const ARTIFACT_VIEW_KEY_PREFIX = 'artifact:'
 export const ARTIFACT_AUTO_OPEN_STORAGE_PREFIX = 'artifacts:auto-opened:'

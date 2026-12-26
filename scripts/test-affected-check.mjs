@@ -314,6 +314,9 @@ export function getAffectedTests(changedFiles) {
   ]
   const artifactsUiTests = [
     'tests/unit/components/Chat/Artifact/Card.spec.ts',
+    'tests/unit/components/Chat/Artifact/SvgPreview.spec.ts',
+    'tests/unit/utils/artifact-svg-cost.spec.ts',
+    'tests/unit/utils/artifact-svg-image.spec.ts',
     'tests/unit/components/Chat/Artifact/Detail.client.spec.ts',
     'tests/unit/components/Chat/Artifact/CodeView.client.spec.ts',
     'tests/unit/composables/chunked-code-highlight.spec.ts',
@@ -6355,7 +6358,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|KnowledgeNotice|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
+        /^app\/(assets\/css\/main\.css|components\/landing\/(Carousel|FeatureGrid|StatGrid)\.vue|components\/content\/Home(Bubble|Comparison|Stars|Video)\.vue|components\/Chat\/(Artifact\/(Card|SvgPreview)|ArtifactAttachments|AutoWebSearchChip|ConnectorsNotice|DeepResearch(Clarify|Meta|Pending|Start)|Document|DriveFiles|ErrorCard|Files|GeneratedImage(Carousel)?|GoogleFile|GoogleToolsWithheld|KnowledgeNotice|Message|OfficeOutputFiles|OmittedContextFiles|Reasoning|ReplyStopped|ResearchExport|SkillInvocation|ToolApprovalBubble|ToolRounds|UrlSources|CodeExecution\/(SavingFiles|SkippedFiles)|Reasoning\/ApprovalStep)\.vue|utils\/message-part-spacing\.ts)$/,
       tests: ['tests/e2e/chat/bubble-spacing.spec.ts'],
     },
     {
@@ -6505,7 +6508,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Chat\/Artifact\/(Card|Detail\.client|Frame\.client|BridgeConfirm\.client|CodeView\.client)\.vue|app\/components\/Chat\/ContextPanel(Item|Section)?\.vue|app\/components\/prose\/(PreStream|MermaidViewer\.client)\.vue|app\/composables\/(artifact(s|-host-actions|-storage|-bridge|-delete|-fix)|chat-input-prefill|chunked-code-highlight|code-stream)\.ts|app\/utils\/artifact-(export|parts|bridge)\.ts|shared\/utils\/artifacts\.ts|playwright\.config\.ts)$|^packages\/artifacts-protocol\//,
+        /^(app\/components\/Chat\/Artifact\/(Card|SvgPreview|Detail\.client|Frame\.client|BridgeConfirm\.client|CodeView\.client)\.vue|app\/components\/Chat\/ContextPanel(Item|Section)?\.vue|app\/components\/prose\/(PreStream|MermaidViewer\.client)\.vue|app\/composables\/(artifact(s|-host-actions|-storage|-bridge|-delete|-fix)|chat-input-prefill|chunked-code-highlight|code-stream)\.ts|app\/utils\/artifact-(export|parts|bridge|svg-image)\.ts|shared\/utils\/artifacts\.ts|playwright\.config\.ts)$|^packages\/artifacts-protocol\//,
       tests: artifactsUiTests,
     },
     {
