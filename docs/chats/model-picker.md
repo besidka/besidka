@@ -143,12 +143,18 @@ does not fit either.
 
 ### Low windows (popover)
 
-The popover is at most `60dvh` high. Its list and its vertical rail shrink and
-scroll, so neither runs under the gateway row in a low window (BES-745). The
-14rem minimum for a short list is a zero-width strut on the row that holds
-them (`POPOVER_BODY_CLASS` in `Panel.vue`). Do not put a `min-height` on the
-list itself: it cannot shrink then. Both rails scroll, so their hints are
-`v-tooltip`, because a scroll container cuts the daisyUI CSS tooltip.
+The popover is at most `60dvh` high. In the chat a window lower than 40rem gets
+more: `ModelsTrigger.vue` sets `--models-popover-height`, up to 24rem or the
+room above the trigger, so a phone held sideways still shows at least one model
+under the voice tabs. The panel and the skeleton read the variable; the memory
+settings dialog does not set it and keeps `60dvh`.
+
+The list and its vertical rail shrink and scroll, so neither runs under the
+gateway row in a low window (BES-745). The 14rem minimum for a short list is a
+zero-width strut on the row that holds them (`POPOVER_BODY_CLASS` in
+`Panel.vue`). Do not put a `min-height` on the list itself: it cannot shrink
+then. Both rails scroll, so their hints are `v-tooltip`, because a scroll
+container cuts the daisyUI CSS tooltip.
 
 ### Voice filter
 

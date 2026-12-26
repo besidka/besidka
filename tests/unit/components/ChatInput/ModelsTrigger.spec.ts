@@ -231,6 +231,21 @@ describe('ChatInput/ModelsTrigger', () => {
         .toBe(false)
     })
 
+  it('gives the popover more height in a low window', async () => {
+    const wrapper = await mountPicker()
+
+    await wrapper.get('[data-testid="current-model-trigger"]').trigger('click')
+
+    const heightClass = wrapper.get('[data-testid="models-picker-panel"]')
+      .classes()
+      .find(name => name.startsWith('[--models-popover-height:'))
+
+    expect(heightClass).toContain('max(60dvh,')
+    expect(heightClass).toContain('min(24rem,')
+
+    wrapper.unmount()
+  })
+
   it('opens from the open-model-picker hook and stays open on a repeat',
     async () => {
       const wrapper = await mountPicker()

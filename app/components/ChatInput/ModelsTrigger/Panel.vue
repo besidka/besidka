@@ -548,7 +548,7 @@ import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
 import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
 
-const POPOVER_ROOT_CLASS = 'bubble-without-background max-h-[60dvh] bg-base-100 border border-base-content/10 shadow-xl'
+const POPOVER_ROOT_CLASS = 'bubble-without-background max-h-[var(--models-popover-height,60dvh)] bg-base-100 border border-base-content/10 shadow-xl'
 
 /**
  * The strut keeps a short list 14rem high. It is not a `min-height` on the
