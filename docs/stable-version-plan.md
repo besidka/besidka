@@ -115,8 +115,8 @@ longer changes its key rules.
 
 Low priority, but before 1.0. The full plan is in `docs/color-themes.md`.
 
-- **For people:** ready-made themes first, then own colors from the Tailwind
-  palette only. Besidka picks the shades, so text stays readable.
+- **For people:** twelve ready-made themes first, then own colors from the
+  Tailwind palette only. Besidka picks the shades, so text stays readable.
 - **For organizations:** a default theme, a switch for members' own colors, and
   only light or only dark with the switcher hidden everywhere.
 - **Checked on a production build:** opacity classes, skeletons and gradients
