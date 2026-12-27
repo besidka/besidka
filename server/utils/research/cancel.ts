@@ -6,7 +6,10 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
-import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
+import {
+  cancelCustomResearchRuns,
+  releaseCustomResearch,
+} from '~~/server/utils/research/custom/end'
 import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import {
@@ -127,4 +130,40 @@ export async function cancelResearchJob(
   })
 
   return { job: updated, cancelled: true }
+}
+
+/**
+ * Cancels every run of an account, or of some of its chats, before their rows
+ * go. A run of a provider would go on there at full price, and nobody could
+ * count it any more. When one of those cannot be canceled, the deletion goes
+ * on.
+ */
+export async function cancelResearchRuns(
+  db: DbClient,
+  input: { userId: number, chatIds?: string[] },
+  logger: LoggerLike,
+): Promise<void> {
+  await cancelCustomResearchRuns(db, input, logger)
+
+  const jobs = await db.select()
+    .from(researchJobs)
+    .where(and(
+      eq(researchJobs.userId, input.userId),
+      inArray(researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
+    ))
+
+  for (const job of jobs) {
+    if (input.chatIds && !input.chatIds.includes(job.chatId)) {
+      continue
+    }
+
+    try {
+      await cancelResearchJob(db, job, logger)
+    } catch (exception) {
+      logger.set({
+        research: { phase: 'cancel', jobId: job.id },
+        attributes: { research: exceptionSummary(exception) },
+      })
+    }
+  }
 }

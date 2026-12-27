@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { JEV_INJECTION_SCREENING } from '#shared/utils/jev-policy'
 import { VOICE_CHAT_MAX_CALL_SECONDS } from '#shared/utils/voice-chat'
 import * as schema from '~~/server/db/schema'
+import { deleteChat } from '~~/server/utils/chats/lifecycle'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
@@ -14,11 +15,15 @@ import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
   rescreenUnscreenedKnowledgeItems,
 } from '~~/server/utils/knowledge/unscreened'
-import { cancelResearchJob } from '~~/server/utils/research/cancel'
+import {
+  cancelResearchJob,
+  cancelResearchRuns,
+} from '~~/server/utils/research/cancel'
 import { finalizeResearchJob } from '~~/server/utils/research/finalize'
 import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
+import { deleteLeftDataBatch } from '~~/server/utils/spaces/left-data'
 import { chainedCallKeyScope } from '~~/server/utils/voice-chat/calls'
 import {
   createMemoryExtractionTestDb,
@@ -34,6 +39,13 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 vi.mock('~~/server/utils/knowledge/text-store', () => ({
   getKnowledgeItemText: async () => INJECTION,
+}))
+
+vi.mock('~~/server/utils/search/index-writer', async importOriginal => ({
+  ...await importOriginal<
+    typeof import('~~/server/utils/search/index-writer')
+  >(),
+  removeChatsFromSearchIndex: vi.fn(async () => undefined),
 }))
 
 vi.mock('~~/server/utils/research/run-log', () => ({
@@ -373,6 +385,96 @@ describe('work that starts, ends or goes on at the limit', () => {
       await cancelResearchJob(db(), job, logger)
 
       expect(await rows()).toEqual([])
+    })
+
+    describe('when its chat goes', () => {
+      function jobsLeft() {
+        return db().select().from(schema.researchJobs)
+      }
+
+      async function expectStoppedAndCounted(
+        fetchMock: ReturnType<typeof answerWith>,
+      ) {
+        expect(fetchMock).toHaveBeenCalledOnce()
+        expect(String(fetchMock.mock.lastCall![0]))
+          .toContain('/resp_1/cancel')
+        expectCounted(
+          { inputTokens: 900_000, outputTokens: 20_000 },
+          await rows(),
+        )
+      }
+
+      it('stops and counts it when the person deletes the chat', async () => {
+        const job = await createJob()
+        const chat = await db().query.chats.findFirst({
+          where: { id: job.chatId },
+        })
+        const fetchMock = answerWith({
+          id: 'resp_1', status: 'cancelled', usage: USED,
+        })
+
+        await deleteChat(db(), userId, chat!, logger)
+
+        expect(await jobsLeft()).toEqual([])
+        await expectStoppedAndCounted(fetchMock)
+      })
+
+      it('stops and counts it when an admin deletes left data', async () => {
+        const job = await createJob()
+
+        await db().update(schema.chats).set({ organizationId })
+        await db().delete(schema.organizationMembers)
+
+        const fetchMock = answerWith({
+          id: 'resp_1', status: 'cancelled', usage: USED,
+        })
+
+        await deleteLeftDataBatch(db(), { userId, organizationId }, logger)
+
+        expect(job.status).toBe('running')
+        expect(await jobsLeft()).toEqual([])
+        await expectStoppedAndCounted(fetchMock)
+      })
+
+      it('leaves the runs of other chats alone', async () => {
+        const job = await createJob()
+        const other = await createJob({ providerJobId: 'resp_2' })
+        const fetchMock = answerWith({
+          id: 'resp_1', status: 'cancelled', usage: USED,
+        })
+
+        await cancelResearchRuns(
+          db(), { userId, chatIds: [job.chatId] }, logger,
+        )
+        await expectStoppedAndCounted(fetchMock)
+        expect((await jobsLeft()).map(({ id, status }) => ({ id, status })))
+          .toEqual([
+            { id: job.id, status: 'cancelled' },
+            { id: other.id, status: 'running' },
+          ])
+
+        await cancelResearchRuns(db(), { userId }, logger)
+        expect((await jobsLeft()).map(({ status }) => status))
+          .toEqual(['cancelled', 'cancelled'])
+      })
+
+      it('does not stop the deletion when a run fails to end', async () => {
+        const job = await createJob()
+
+        await createJob({ providerJobId: 'resp_2' })
+        answerWith({ id: 'resp_2', status: 'cancelled', usage: USED })
+        vi.stubGlobal('useDecryptText', vi.fn()
+          .mockRejectedValueOnce(new Error('broken key'))
+          .mockResolvedValue('plain'))
+
+        await cancelResearchRuns(db(), { userId }, logger)
+
+        expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
+          research: { phase: 'cancel', jobId: job.id },
+        }))
+        expect((await jobsLeft()).map(({ status }) => status))
+          .toEqual(['running', 'cancelled'])
+      })
     })
   })
 })

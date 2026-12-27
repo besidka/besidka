@@ -31,7 +31,7 @@ import {
 } from '~~/server/utils/tool-approval/cleanup'
 import { refreshProjectActivityAt } from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
-import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
+import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import {
   removeChatsFromSearchIndex,
   removeMessageRowsFromSearchIndex,
@@ -258,7 +258,7 @@ export async function deleteChat(
     connectorImageFiles,
   )
 
-  await cancelCustomResearchRuns(db, { userId, chatIds: [chat.id] }, logger)
+  await cancelResearchRuns(db, { userId, chatIds: [chat.id] }, logger)
 
   await detachChatsFromMemory({
     db,
@@ -339,7 +339,7 @@ export async function deleteChat(
   })
 
   await deleteAutoWebSearchFeedbackForChats(db, userId, [chat.id])
-  await deleteVoiceCallsForChats(db, userId, [chat.id])
+  await deleteVoiceCallsForChats(db, userId, [chat.id], logger)
 }
 
 /**

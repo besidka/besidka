@@ -22,6 +22,8 @@ const GOOGLE_INTERACTIONS_URL
   = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 const GOOGLE_JOB_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const MAX_GOOGLE_SOURCES = 200
+/** Deleting a chat waits for the cancel, so it must not hang. */
+const CANCEL_TIMEOUT_MS = 10_000
 const MAX_GOOGLE_SOURCE_RECURSION_DEPTH = 8
 const MAX_GOOGLE_SOURCE_VISITED_NODES = 2000
 const MAX_GOOGLE_TRACE_ENTRIES = 100
@@ -331,6 +333,7 @@ async function cancel(
       headers: {
         'x-goog-api-key': apiKey,
       },
+      signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
     },
   )
 

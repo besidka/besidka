@@ -25,7 +25,7 @@ import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserOrganizations } from '~~/server/utils/organizations/cleanup'
 import { endOrganizationAccess } from '~~/server/utils/organizations/end-work'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
-import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
+import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
 
 const r2BatchDeleteLimit = 1000
@@ -184,7 +184,7 @@ export async function purgeUserData(
     throw exception
   }
 
-  await cancelCustomResearchRuns(db, { userId }, logger)
+  await cancelResearchRuns(db, { userId }, logger)
 
   const memoryEntries = await db
     .delete(schema.memoryEntries)

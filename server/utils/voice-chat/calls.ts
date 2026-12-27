@@ -395,19 +395,31 @@ export async function hangUpVoiceCall(
   }
 }
 
-/** Deletes the calls of deleted chats. Called by the chat deletion hooks. */
+/**
+ * Deletes the calls of deleted chats. Called by the chat deletion hooks. One
+ * that is still open is hung up, because nobody can count it any more.
+ */
 export async function deleteVoiceCallsForChats(
   db: DbClient,
   userId: number,
   chatIds: readonly string[],
+  logger: LoggerLike,
 ): Promise<void> {
   for (let start = 0; start < chatIds.length; start += CHAT_ID_BATCH) {
     const batch = chatIds.slice(start, start + CHAT_ID_BATCH)
 
-    await db.delete(schema.voiceCalls).where(and(
-      eq(schema.voiceCalls.userId, userId),
-      inArray(schema.voiceCalls.chatId, batch),
-    ))
+    const calls = await db.delete(schema.voiceCalls)
+      .where(and(
+        eq(schema.voiceCalls.userId, userId),
+        inArray(schema.voiceCalls.chatId, batch),
+      ))
+      .returning()
+
+    for (const call of calls) {
+      if (!call.endedAt) {
+        await hangUpVoiceCall(call, logger)
+      }
+    }
   }
 }
 

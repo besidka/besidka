@@ -21,6 +21,8 @@ import type {
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
 const OPENAI_JOB_ID_PATTERN = /^resp_[A-Za-z0-9_-]{1,128}$/
 const DEFAULT_MAX_TOOL_CALLS = 30
+/** Deleting a chat waits for the cancel, so it must not hang. */
+const CANCEL_TIMEOUT_MS = 10_000
 
 function validateOpenAiJobId(providerJobId: string): void {
   if (!OPENAI_JOB_ID_PATTERN.test(providerJobId)) {
@@ -275,6 +277,7 @@ async function cancel(
       headers: {
         authorization: `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
     },
   )
 

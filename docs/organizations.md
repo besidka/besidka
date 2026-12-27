@@ -589,6 +589,9 @@ and neither is anything in the personal space.
   catalog. Without a price the request counts in `unpriced_requests`, and the
   page says that the cost leaves it out. It never shows it as free. A cost that
   is partly a guess counts in `estimated_requests`.
+- Deleting a chat or an account first cancels its running research and hangs up
+  its open voice calls (`cancelResearchRuns`, `deleteVoiceCallsForChats`). Else
+  they go on at the provider and nobody can count them.
 - A failed count is logged (`key-usage-not-recorded`) and never breaks the
   answer.
 - The payer is `payer_type` with `payer_id`. The keys of the site (BES-802,
