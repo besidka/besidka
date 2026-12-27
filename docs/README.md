@@ -759,6 +759,12 @@ Add an entry here in the same change that adds a document.
   organization plugin (a new endpoint stays closed), invitations that end with
   the rights of the person who sent them, invitation emails and their limits,
   the pages of the organization area, the logo, and account deletion
+- `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, not
+  built): connectors that organization admins allow, block and set up once, own
+  accounts or one shared service account, requests with a waiting list, Google,
+  Slack, GitHub, Atlassian and self-hosted servers in an organization; shared
+  projects with roles, files, two kinds of memory, and sharing chats, documents
+  and artifacts with colleagues
 - `docs/feature-flags.md` - Per-user feature access design (P0-2 to P0-10):
   the five tables (`user_roles`, `feature_flag_rules`, `feature_grants`,
   `feature_opt_ins`, `feature_audit_log`; no FK to `users`, explicit purge,

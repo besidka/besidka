@@ -536,6 +536,9 @@ organization, so the name is gone once the organization is.
 ## Open
 
 - Usage and the monthly limit: BES-765.
+- Connectors that admins manage, requests for them, shared projects and sharing
+  inside an organization: planned in
+  `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
 - Skill scripts on a key of an organization ("Keys" above).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
