@@ -11,8 +11,10 @@
         v-model="viewMode"
       />
     </div>
-    <div
-      class="tabs tabs-box max-xs:tabs-xs xs:tabs-sm w-full shrink-0 mb-3 flex-nowrap overflow-x-auto no-scrollbar"
+    <UiScrollTabs
+      size="fluid"
+      class="mb-3"
+      :active="activeExtraTab?.id ?? source"
       role="tablist"
       aria-label="Filter files by source"
       data-testid="files-source-tabs"
@@ -22,13 +24,13 @@
         :key="tab.id"
         type="radio"
         name="file_source_tabs"
-        class="tab grow shrink-0 whitespace-nowrap min-h-11 sm:min-h-8"
+        class="tab min-h-11 sm:min-h-8"
         :aria-label="tab.label"
         :checked="isSourceTabActive(tab)"
         :data-testid="tab.testId"
         @change="selectSourceTab(tab)"
       >
-    </div>
+    </UiScrollTabs>
     <ChatInputFilesModalSelectKindFilter
       v-if="isKindFilterVisible"
       v-model="kind"
