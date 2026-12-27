@@ -8,9 +8,12 @@ import type {
   VoiceChatEndReason,
 } from '#shared/utils/voice-chat'
 import {
+  VOICE_CHAT_MAX_CALL_SECONDS,
   clampVoiceCallSeconds,
   computeVoiceCallCost,
   findVoiceChatModel,
+  getVoiceChatKeyProviderId,
+  getVoiceChatRoute,
   mergeVoiceCallTokens,
 } from '#shared/utils/voice-chat'
 import { CHAINED_VOICE_CHAT_ID } from '#shared/utils/voice-chat-chained'
@@ -18,7 +21,16 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { readApiKeyToEndWork } from '~~/server/utils/keys/resolver'
+import type {
+  KeyScope,
+  UsableKeyProviderId,
+} from '~~/server/utils/keys/resolver'
+import {
+  readApiKeyToEndWork,
+  spaceKeyScope,
+  withoutKeyLimit,
+} from '~~/server/utils/keys/resolver'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
 import {
   VoiceChatProviderError,
@@ -34,6 +46,9 @@ export type VoiceCallRow = typeof schema.voiceCalls.$inferSelect
 const CHAT_ID_BATCH = 90
 
 const CLOCK_SLACK_SECONDS = 5
+
+/** For the answer to the last words of a call that ran to its end. */
+const LAST_TURN_SECONDS = 120
 
 /**
  * Inserts the row of a new call, or returns undefined when the user already
@@ -68,6 +83,28 @@ export async function claimVoiceCall(
     .get()
 }
 
+/** The costs of one call are one request in the usage of an organization. */
+async function recordVoiceCallCost(
+  db: DbClient,
+  call: VoiceCallRow,
+  model: VoiceChatModel | null | undefined,
+  { cost, requests }: { cost: number, requests: number },
+): Promise<void> {
+  if (!model || (cost <= 0 && requests === 0)) {
+    return
+  }
+
+  await recordKeyUsage({
+    scope: spaceKeyScope(call.userId, call.organizationId, 'voice-chat'),
+    provider: getVoiceChatKeyProviderId(
+      getVoiceChatRoute(model),
+    ) as UsableKeyProviderId,
+    model: model.id,
+    cost,
+    requests,
+  }, db)
+}
+
 /**
  * Saves the provider session of a claimed call, with the minimum that the
  * provider bills from the first second, so a call that never reports its
@@ -80,16 +117,17 @@ export async function attachVoiceCallSession(
   providerSessionId: string | null,
 ): Promise<boolean> {
   const model = findVoiceChatModel(call.model)
+  const cost = model
+    ? computeVoiceCallCost(model.price, {
+      activeSeconds: call.activeSeconds,
+      standbySeconds: call.standbySeconds,
+    })
+    : 0
   const row = await db.update(schema.voiceCalls)
     .set({
       providerSessionId,
       startedAt: new Date(),
-      ...(model
-        ? { cost: computeVoiceCallCost(model.price, {
-          activeSeconds: call.activeSeconds,
-          standbySeconds: call.standbySeconds,
-        }) }
-        : {}),
+      ...(model ? { cost } : {}),
     })
     .where(and(
       eq(schema.voiceCalls.id, call.id),
@@ -98,7 +136,13 @@ export async function attachVoiceCallSession(
     .returning({ id: schema.voiceCalls.id })
     .get()
 
-  return Boolean(row)
+  if (!row) {
+    return false
+  }
+
+  await recordVoiceCallCost(db, call, model, { cost, requests: 1 })
+
+  return true
 }
 
 /** Deletes the claim of a call that never reached the provider. */
@@ -185,10 +229,28 @@ export async function findRunningChainedCall(
 }
 
 /**
+ * The keys for one request of such a call. A call that has started goes on
+ * when the member reaches their monthly limit, but only as long as a call can
+ * last: one that the browser never closed stays open here.
+ */
+export function chainedCallKeyScope(
+  call: Pick<VoiceCallRow, 'userId' | 'organizationId' | 'startedAt'>,
+): KeyScope {
+  const scope = spaceKeyScope(call.userId, call.organizationId, 'voice-chat')
+  const seconds = (Date.now() - call.startedAt.getTime()) / 1_000
+
+  return seconds <= VOICE_CHAT_MAX_CALL_SECONDS + LAST_TURN_SECONDS
+    ? withoutKeyLimit(scope)
+    : scope
+}
+
+/**
  * Stores the seconds and tokens the browser reports, and the end of the call
  * with `endReason`. The cost comes from the catalog price, never from the
  * browser. A later report never lowers a count or changes how a call ended.
  * A call without a voice model keeps the cost that its requests have added.
+ * The cost from before is read in the same batch, so two reports at once
+ * never count the same seconds twice in the usage of an organization.
  */
 export async function saveVoiceCallUsage(
   db: DbClient,
@@ -211,11 +273,13 @@ export async function saveVoiceCallUsage(
     : call.cost
   const isEnding = endReason !== null && !call.endedAt
 
-  await db.update(schema.voiceCalls)
+  const update = db.update(schema.voiceCalls)
     .set({
       ...seconds,
       ...(tokens ? { usage: tokens } : {}),
-      ...(model ? { cost } : {}),
+      ...(model
+        ? { cost: sql`max(${schema.voiceCalls.cost}, ${cost})` }
+        : {}),
       ...(isEnding ? { endedAt: now, endReason } : {}),
     })
     .where(and(
@@ -225,6 +289,20 @@ export async function saveVoiceCallUsage(
         ? []
         : [isNull(schema.voiceCalls.endedAt)]),
     ))
+    .returning({ id: schema.voiceCalls.id })
+  const [previous, updated] = await db.batch([
+    db.select({ cost: schema.voiceCalls.cost })
+      .from(schema.voiceCalls)
+      .where(eq(schema.voiceCalls.id, call.id)),
+    update,
+  ])
+
+  if (updated.length > 0) {
+    await recordVoiceCallCost(db, call, model, {
+      cost: cost - (previous[0]?.cost ?? 0),
+      requests: 0,
+    })
+  }
 
   return {
     ...seconds,
@@ -317,19 +395,31 @@ export async function hangUpVoiceCall(
   }
 }
 
-/** Deletes the calls of deleted chats. Called by the chat deletion hooks. */
+/**
+ * Deletes the calls of deleted chats. Called by the chat deletion hooks. One
+ * that is still open is hung up, because nobody can count it any more.
+ */
 export async function deleteVoiceCallsForChats(
   db: DbClient,
   userId: number,
   chatIds: readonly string[],
+  logger: LoggerLike,
 ): Promise<void> {
   for (let start = 0; start < chatIds.length; start += CHAT_ID_BATCH) {
     const batch = chatIds.slice(start, start + CHAT_ID_BATCH)
 
-    await db.delete(schema.voiceCalls).where(and(
-      eq(schema.voiceCalls.userId, userId),
-      inArray(schema.voiceCalls.chatId, batch),
-    ))
+    const calls = await db.delete(schema.voiceCalls)
+      .where(and(
+        eq(schema.voiceCalls.userId, userId),
+        inArray(schema.voiceCalls.chatId, batch),
+      ))
+      .returning()
+
+    for (const call of calls) {
+      if (!call.endedAt) {
+        await hangUpVoiceCall(call, logger)
+      }
+    }
   }
 }
 

@@ -705,6 +705,7 @@ import {
   RUN_CODE_REQUEST_TOOL_NAME,
   isRunCodeRequestToolName,
 } from '#shared/utils/run-code-request'
+import { meterSearchTools } from '~~/server/utils/keys/search-meter'
 import { createCodeExecutionStream } from '~~/server/utils/code-execution/stream'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
 import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
@@ -904,7 +905,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const { organizationId } = chat
-  const keyScope = spaceKeyScope(userId, organizationId)
+  const keyScope = spaceKeyScope(userId, organizationId, 'chat')
 
   await assertSpaceHasKeys(keyScope)
 
@@ -2182,6 +2183,7 @@ export default defineEventHandler(async (event) => {
               : undefined
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              keyScope,
               organizationId: chat.organizationId,
               provider: 'openai',
               model: openAiImageModelId,
@@ -2276,6 +2278,7 @@ export default defineEventHandler(async (event) => {
 
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              keyScope,
               organizationId: chat.organizationId,
               provider: 'google',
               model: googleImageModelId,
@@ -2333,6 +2336,7 @@ export default defineEventHandler(async (event) => {
 
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              keyScope,
               organizationId: chat.organizationId,
               provider: 'xai',
               model: xaiImageModelId,
@@ -2519,11 +2523,14 @@ export default defineEventHandler(async (event) => {
     : null
 
   if (externalSearchProvider === 'brave' && braveKey) {
-    const { tools: braveTools } = await getBraveWebSearchTools(
-      await braveKey.decrypt(),
-      externalSearchBudget,
-      aiLogger,
-      externalSearchScreener,
+    const { tools: braveTools } = meterSearchTools(
+      await getBraveWebSearchTools(
+        await braveKey.decrypt(),
+        externalSearchBudget,
+        aiLogger,
+        externalSearchScreener,
+      ),
+      { scope: keyScope, key: braveKey },
     )
 
     parsedTools = {
@@ -2533,12 +2540,15 @@ export default defineEventHandler(async (event) => {
   }
 
   if (externalSearchProvider === 'exa' && exaKey) {
-    const { tools: exaTools } = await getExaWebSearchTools(
-      await exaKey.decrypt(),
-      exaSearchLevel,
-      externalSearchBudget,
-      aiLogger,
-      externalSearchScreener,
+    const { tools: exaTools } = meterSearchTools(
+      await getExaWebSearchTools(
+        await exaKey.decrypt(),
+        exaSearchLevel,
+        externalSearchBudget,
+        aiLogger,
+        externalSearchScreener,
+      ),
+      { scope: keyScope, key: exaKey, exaSearchLevel },
     )
 
     parsedTools = {
@@ -5042,6 +5052,7 @@ export default defineEventHandler(async (event) => {
             provider: codeExecutionSession.provider,
             modelId,
             userId,
+            keyScope,
             organizationId: chat.organizationId,
             apiKey: codeExecutionSession.apiKey,
             filesEnabled: codeExecutionSession.outputFilesActive,

@@ -5,7 +5,9 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
-import type { KeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
+import type { KeyScope, ResolvedKey } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -78,6 +80,16 @@ function parseCloudflareCredentials(
 export async function getCloudflareGatewayCredentials(
   scope: KeyScope,
 ): Promise<CloudflareGatewayCredentials | undefined> {
+  return (await resolveCloudflareGatewayKey(scope))?.credentials
+}
+
+/** The credentials together with whose they are. */
+async function resolveCloudflareGatewayKey(
+  scope: KeyScope,
+): Promise<{
+  key: ResolvedKey
+  credentials: CloudflareGatewayCredentials
+} | undefined> {
   const key = await resolveKey({
     scope,
     provider: keyProviderIdForGateway('cloudflare'),
@@ -95,7 +107,9 @@ export async function getCloudflareGatewayCredentials(
     return undefined
   }
 
-  return parseCloudflareCredentials(decrypted)
+  const credentials = parseCloudflareCredentials(decrypted)
+
+  return credentials ? { key, credentials } : undefined
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -247,9 +261,9 @@ export async function useCloudflareGateway(
   logger?: { set: (fields: Record<string, unknown>) => void },
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
-  const credentials = await getCloudflareGatewayCredentials(scope)
+  const resolved = await resolveCloudflareGatewayKey(scope)
 
-  if (!credentials) {
+  if (!resolved) {
     throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {
       message: 'Cloudflare AI Gateway credentials not found',
       status: 401,
@@ -259,6 +273,7 @@ export async function useCloudflareGateway(
     })
   }
 
+  const { credentials, key } = resolved
   const catalogModel = await findGatewayCatalogModel(
     () => getCachedCloudflareGatewayCatalog(credentials, { logger }),
     model,
@@ -285,13 +300,20 @@ export async function useCloudflareGateway(
     },
   })
 
-  function getInstance() {
-    return client.chatModel(model)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(client.chatModel(model), {
+      scope,
+      key,
+      modelId: model,
+      gatewayId: 'cloudflare',
+      pricing: catalogModel?.pricing,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
       maxOutputTokens,
       CLOUDFLARE_TITLE_REASONING,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createError } from 'evlog'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 import { organizationKeyScope } from '~~/server/utils/keys/resolver'
+import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
   buildSearchProviderNetworkError,
   buildSearchProviderStatusError,
@@ -21,6 +22,24 @@ import {
   normalizeModelToolCallError,
   normalizeToolExecutionError,
 } from '../../../../server/utils/chats/errors'
+
+describe('the monthly limit in an organization', () => {
+  it('keeps its own words, also next to a provider and a key', () => {
+    const error = normalizeChatError({
+      error: createLimitReachedError(20),
+      providerId: 'openai',
+      keyOwner: 'organization',
+    })
+
+    expect(error).toMatchObject({
+      code: 'organization-limit-reached',
+      message: 'You reached your monthly limit in this organization',
+      status: 429,
+    })
+    expect(error.why).toContain('$20 a month')
+    expect(error.fix).toContain('Ask an owner or admin')
+  })
+})
 
 describe('normalizeChatError status classification', () => {
   it('classifies a 402 as provider-quota-exceeded', () => {

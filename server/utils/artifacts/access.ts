@@ -67,7 +67,7 @@ export async function resolveArtifactViewerAccess(
     viewerUserId: input.viewerUserId,
     googleDerived: !!artifact.googleDerivedAt,
     spaceId: artifact.organizationId,
-    keyScope: spaceKeyScope(input.viewerUserId, artifact.organizationId),
+    keyScope: spaceKeyScope(input.viewerUserId, artifact.organizationId, 'artifacts'),
   }
 }
 

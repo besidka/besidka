@@ -25,7 +25,8 @@ const mocks = vi.hoisted(() => ({
   findRunningCall: vi.fn(),
 }))
 
-vi.mock('~~/server/utils/voice-chat/calls', () => ({
+vi.mock('~~/server/utils/voice-chat/calls', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/voice-chat/calls')>(),
   addVoiceCallCost: mocks.addVoiceCallCost,
   findRunningChainedCall: mocks.findRunningCall,
 }))
@@ -219,7 +220,9 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.findRunningCall.mockResolvedValue({ organizationId: null })
+    mocks.findRunningCall.mockResolvedValue({
+      userId: 1, organizationId: null, startedAt: new Date(),
+    })
     mocks.order.length = 0
     mocks.featureOn = true
     mocks.rateLimit = { allowed: true, retryAfter: null }

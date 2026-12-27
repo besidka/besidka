@@ -23,7 +23,7 @@ import {
 import {
   cleanupToolApprovalsForDeletedChats,
 } from '~~/server/utils/tool-approval/cleanup'
-import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
+import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import { removeChatsFromSearchIndex } from '~~/server/utils/search/index-writer'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -87,7 +87,7 @@ export default defineEventHandler(async (event) => {
     connectorImageFiles,
   )
 
-  await cancelCustomResearchRuns(
+  await cancelResearchRuns(
     db,
     { userId, chatIds: chats.map(chat => chat.id) },
     logger,
@@ -189,6 +189,7 @@ export default defineEventHandler(async (event) => {
     db,
     userId,
     chats.map(chat => chat.id),
+    logger,
   )
 
   return { success: true }

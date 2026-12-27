@@ -71,6 +71,7 @@
 <script setup lang="ts">
 import type { OrganizationDetail } from '#shared/types/organizations.d'
 import { buildOrganizationKeysPath } from '#shared/utils/organization-keys'
+import { buildOrganizationUsagePath } from '#shared/utils/organization-usage'
 import { isOrganizationManagerRole } from '#shared/utils/organizations'
 
 definePageMeta({
@@ -159,6 +160,13 @@ const tabs = computed(() => {
       to: `${basePath.value}/features`,
       label: 'Features',
       icon: 'lucide:sliders-horizontal',
+      isShown: organization.value?.canUse,
+    },
+    {
+      id: 'usage',
+      to: buildOrganizationUsagePath(slug.value),
+      label: 'Usage',
+      icon: 'lucide:chart-column',
       isShown: organization.value?.canUse,
     },
     {

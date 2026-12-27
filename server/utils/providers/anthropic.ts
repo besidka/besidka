@@ -10,7 +10,9 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -105,13 +107,18 @@ export async function useAnthropic(
 
   const controllerModelId = getControllerModelId(modelData)
 
-  function getInstance() {
-    return anthropic(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(anthropic(controllerModelId), {
+      scope,
+      key: key!,
+      modelId: controllerModelId,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }

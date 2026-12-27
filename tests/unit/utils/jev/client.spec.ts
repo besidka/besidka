@@ -4,7 +4,7 @@ import {
   RetryError,
 } from 'ai'
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   JEV_AUTO_WEB_SEARCH,
   JEV_MODEL_ID,
@@ -16,11 +16,15 @@ import {
   jevDecide,
   readJevApiKey,
 } from '~~/server/utils/jev/client'
-import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import {
+  personalKeyScope,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
   decrypt: vi.fn(),
+  recordKeyUsage: vi.fn(),
   useRealDecide: false,
 }))
 
@@ -40,6 +44,10 @@ vi.mock('ai', async (importOriginal) => {
     },
   }
 })
+
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage: mocks.recordKeyUsage,
+}))
 
 function apiError(statusCode: number | undefined) {
   return new APICallError({
@@ -69,6 +77,7 @@ beforeEach(() => {
   mocks.useRealDecide = false
   mocks.decide.mockReset()
   mocks.decrypt.mockReset()
+  mocks.recordKeyUsage.mockReset()
 })
 
 describe('classifyJevFailure', () => {
@@ -342,5 +351,60 @@ describe('SDK path (no raw fetch)', () => {
       questions: WEB_SEARCH_QUESTIONS,
       timeoutMs: 800,
     })).toMatchObject({ ok: false, status: 'unauthorized' })
+  })
+})
+
+describe('the usage of an organization', () => {
+  const scope = spaceKeyScope(7, 3, 'chat')
+
+  function check(status: number, body: object, usedScope = scope) {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      return new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      })
+    }))
+    mocks.useRealDecide = true
+
+    return jevDecide({
+      model: createJevDecisionModel('ts-test-key', usedScope)!,
+      state: 'state',
+      questions: WEB_SEARCH_QUESTIONS,
+      timeoutMs: 800,
+    })
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const answer = {
+    model: 'jev-1.14.0',
+    answers: { w1_live: { type: 'noul', noul: 0.81 } },
+    usage: { input_tokens: 500, output_tokens: 0 },
+  }
+
+  it('does not count a check that failed', async () => {
+    expect(await check(401, { message: 'bad key' }))
+      .toMatchObject({ ok: false })
+    expect(mocks.recordKeyUsage).not.toHaveBeenCalled()
+  })
+
+  it('does not count a check in the personal space', async () => {
+    expect(await check(200, answer, personalKeyScope(7)))
+      .toMatchObject({ ok: true })
+    expect(mocks.recordKeyUsage).not.toHaveBeenCalled()
+  })
+
+  it('counts a check with its tokens and price', async () => {
+    expect(await check(200, answer)).toMatchObject({ ok: true })
+    expect(mocks.recordKeyUsage).toHaveBeenCalledExactlyOnceWith({
+      scope,
+      provider: 'typesafe',
+      feature: 'checks',
+      model: JEV_MODEL_ID,
+      inputTokens: 500,
+      cost: 500 * 0.042 / 1_000_000,
+    })
   })
 })

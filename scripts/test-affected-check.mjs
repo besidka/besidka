@@ -1505,6 +1505,27 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/organizations/[slug]/features.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
   ]
+  const organizationUsageTests = [
+    'tests/integration/api/organization-usage.spec.ts',
+    'tests/integration/api/organization-usage-work.spec.ts',
+    'tests/unit/server/utils/keys/model-meter.spec.ts',
+    'tests/unit/server/utils/keys/search-meter.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/utils/organization-usage.spec.ts',
+    'tests/unit/utils/jev/client.spec.ts',
+    'tests/unit/utils/code-execution/stream.spec.ts',
+    'tests/unit/utils/ai/image-generation-xai.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/server/api/voice-chat-calls.spec.ts',
+    'tests/unit/server/api/voice-chat-chained.spec.ts',
+  ]
+  const organizationUsagePageTests = [
+    'tests/unit/pages/organizations/[slug]/usage.spec.ts',
+    'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/components/Organization/OwnUsageCard.spec.ts',
+    'tests/unit/utils/organization-usage.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
   const organizationDomainTests = [
     'tests/integration/api/organization-domains.spec.ts',
     'tests/unit/db/organization-domains-migration.spec.ts',
@@ -5984,7 +6005,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationDomainTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(sso-[a-z]+|new-person|join|join-request|plugin|cleanup|domains|access)|auth|auth-logging|auth-rate-limit|encryption|features\/evaluate|net\/safe-(fetch|url))|api\/v1\/(organizations\/\[slug\]\/sso\/.+|company-sign-in\/.+|features\/index\.get)|plugins\/organization-data-sweep|db\/schemas\/(organization-sso|organization-domains|auth))\.ts|shared\/(utils\/organization-sso\.ts|types\/organization-sso\.d\.ts)|tests\/setup\/helpers\/(auth-harness|company-idp)\.ts|\.drizzle\/migrations\/[^/]+_nosy_kang\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(sso-[a-z]+|new-person|join|join-request|plugin|cleanup|domains|access)|auth|auth-logging|auth-rate-limit|encryption|features\/evaluate|net\/safe-(fetch|url))|api\/v1\/(organizations\/\[slug\]\/sso\/.+|company-sign-in\/.+|features\/index\.get)|plugins\/organization-data-sweep|db\/schemas\/(organization-sso|organization-domains|auth))\.ts|shared\/(utils\/organization-sso\.ts|types\/organization-sso\.d\.ts)|tests\/setup\/helpers\/(auth-harness|company-idp)\.ts|\.drizzle\/migrations\/[^/]+_last_imperial_guard\/.*)$/,
       tests: companySignInTests,
     },
     {
@@ -6014,6 +6035,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/(composables\/organization-policy\.ts|types\/organization-models\.d\.ts|utils\/organization-models\.ts|pages\/organizations\/\[slug\](\/features)?\.vue|components\/Organization\/(FeaturesCard|ModelsCard|ModelGroup|GatewayModelGroup|PolicyHistoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
       tests: organizationPolicyPageTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_parallel_scrambler\/.*)$/,
+      tests: organizationUsageTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(organization-usage|organizations)\.ts|utils\/organization-usage\.ts|pages\/organizations\/\[slug\](\/(usage|index))?\.vue|components\/Organization\/(UsageCard|UsageMembersCard|MemberLimitForm|LimitCard|LimitHistoryCard|OwnUsageCard)\.vue)|shared\/(utils\/(key-usage|organization-usage|organization-features)\.ts|types\/organization-usage\.d\.ts))$/,
+      tests: organizationUsagePageTests,
     },
     {
       pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,

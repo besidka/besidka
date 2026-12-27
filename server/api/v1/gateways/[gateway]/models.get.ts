@@ -9,7 +9,7 @@ import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudf
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { spaceKeyScope, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -42,7 +42,9 @@ export default defineEventHandler(async (event) => {
       userId,
       await resolveRequestSpace(event, userId),
     )
-    const credentials = await getCloudflareGatewayCredentials(scope)
+    const credentials = await getCloudflareGatewayCredentials(
+      withoutKeyLimit(scope),
+    )
 
     if (!credentials) {
       throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {

@@ -6,7 +6,10 @@
     <p>
       <strong>Owners and admins see</strong>
       your name, your email address, your role, the date you joined, and how
-      many chats, projects and files the organization has in all.
+      many chats, projects and files the organization has in all. For requests
+      on the organization's keys they also see how much you used per month:
+      the cost, the number of requests and tokens, the models and the
+      features.
     </p>
     <p>
       <strong>They do not see</strong>
@@ -17,6 +20,8 @@
       <strong>If you leave,</strong>
       your chats, projects and files in the organization stay in it. You can no
       longer open them. An owner sees how many there are and can delete them.
+      Owners and admins still see your name, your email address and what you
+      used on the organization's keys per month, for up to 13 months.
       Your personal space stays yours.
     </p>
   </div>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveModelPricePerMillion } from '~~/server/utils/ai/model-price'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -34,6 +35,8 @@ const catalog = [{
   id: 'vendor/no-price',
 }]
 
+const scope = personalKeyScope(1)
+
 describe('resolveModelPricePerMillion', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -44,7 +47,7 @@ describe('resolveModelPricePerMillion', () => {
       model: { price: { tokens: 1_000_000, input: '$0.30', output: '$1.20' } },
     })
 
-    await expect(resolveModelPricePerMillion(1, {
+    await expect(resolveModelPricePerMillion(scope, {
       gatewayId: null,
       modelId: 'model',
     })).resolves.toEqual({ input: 0.3, output: 1.2 })
@@ -53,7 +56,7 @@ describe('resolveModelPricePerMillion', () => {
   it('has no price for an unknown direct model', async () => {
     mocks.getModel.mockReturnValue({ model: null })
 
-    await expect(resolveModelPricePerMillion(1, {
+    await expect(resolveModelPricePerMillion(scope, {
       gatewayId: null,
       modelId: 'model',
     })).resolves.toBeNull()
@@ -64,7 +67,7 @@ describe('resolveModelPricePerMillion', () => {
     async (gatewayId) => {
       mocks.getCachedGatewayCatalog.mockResolvedValue(catalog)
 
-      const price = await resolveModelPricePerMillion(1, {
+      const price = await resolveModelPricePerMillion(scope, {
         gatewayId,
         modelId: 'vendor/model',
       })
@@ -78,7 +81,7 @@ describe('resolveModelPricePerMillion', () => {
   it('has no price when the catalog names none', async () => {
     mocks.getCachedGatewayCatalog.mockResolvedValue(catalog)
 
-    await expect(resolveModelPricePerMillion(1, {
+    await expect(resolveModelPricePerMillion(scope, {
       gatewayId: 'openrouter',
       modelId: 'vendor/no-price',
     })).resolves.toBeNull()
@@ -87,7 +90,7 @@ describe('resolveModelPricePerMillion', () => {
   it('has no Cloudflare price without the credentials', async () => {
     mocks.getCloudflareGatewayCredentials.mockResolvedValue(null)
 
-    await expect(resolveModelPricePerMillion(1, {
+    await expect(resolveModelPricePerMillion(scope, {
       gatewayId: 'cloudflare',
       modelId: 'vendor/model',
     })).resolves.toBeNull()

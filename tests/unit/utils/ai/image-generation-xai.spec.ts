@@ -1,6 +1,7 @@
 import type { ImageModel } from 'ai'
 import type { ImageGenerationToolOutput } from '#shared/types/image-generation.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { spaceKeyScope } from '../../../../server/utils/keys/resolver'
 import {
   createImageGenerationTool,
   getProviderGenerationOptions,
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   persistFile: vi.fn(),
   acquireImageGenerationLease: vi.fn(),
   releaseImageGenerationLease: vi.fn(),
+  recordKeyUsage: vi.fn(),
 }))
 
 vi.mock('ai', async (importOriginal) => {
@@ -36,6 +38,10 @@ vi.mock('~~/server/utils/files/persist-file', () => ({
 vi.mock('~~/server/utils/ai/image-generation-lock', () => ({
   acquireImageGenerationLease: mocks.acquireImageGenerationLease,
   releaseImageGenerationLease: mocks.releaseImageGenerationLease,
+}))
+
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage: mocks.recordKeyUsage,
 }))
 
 function createPngBytes(): Uint8Array {
@@ -171,4 +177,42 @@ describe('xAI image generation tool execution', () => {
       mediaType: 'image/png',
     }))
   })
+
+  it('counts an image that was paid for, also when it is not saved',
+    async () => {
+      const keyScope = spaceKeyScope(1, 3, 'chat')
+      const imageTool = createImageGenerationTool({
+        userId: 1,
+        organizationId: 3,
+        keyScope,
+        provider: 'xai',
+        model: 'grok-imagine-image-2.0',
+        imageModel: {} as ImageModel,
+        logger: { set: vi.fn() },
+      })
+
+      mocks.persistFile.mockRejectedValue(new Error('No space'))
+
+      const execution = imageTool.execute?.(
+        { prompt: 'A forest', aspectRatio: '1:1', fileName: 'Forest' },
+        { toolCallId: 'tool-1', messages: [], abortSignal: undefined },
+      ) as AsyncIterable<ImageGenerationToolOutput>
+
+      try {
+        for await (const output of execution) {
+          expect(output.status).not.toBe('ready')
+        }
+      } catch (exception) {
+        expect(exception).toBeInstanceOf(Error)
+      }
+
+      expect(mocks.recordKeyUsage).toHaveBeenCalledExactlyOnceWith({
+        scope: keyScope,
+        provider: 'xai',
+        feature: 'images',
+        model: 'grok-imagine-image-2.0',
+        cost: expect.any(Number),
+      })
+    },
+  )
 })

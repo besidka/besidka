@@ -72,7 +72,7 @@ export default defineEventHandler(async (event) => {
 
   assertFeatureGroupAllowed(policy, 'research')
 
-  const scope = spaceKeyScope(userId, spaceId)
+  const scope = spaceKeyScope(userId, spaceId, 'research')
 
   if (body.data.custom) {
     return await clarifyCustomResearch({

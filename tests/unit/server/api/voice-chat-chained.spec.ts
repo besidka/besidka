@@ -174,6 +174,9 @@ beforeEach(() => {
   })
   setSettings({ voiceChat: { model: CHAINED_VOICE_CHAT_ID } })
   testDb = createChatContextTestDb()
+  Object.assign(testDb.db, {
+    batch: (statements: PromiseLike<unknown>[]) => Promise.all(statements),
+  })
   testDb.sqlite.exec(`
     CREATE TABLE keys (
       id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL,

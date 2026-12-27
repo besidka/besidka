@@ -88,6 +88,8 @@ export interface CreateResearchSearchClientInput {
   nativeSearchUsd: number | null
   pageReadUsd: number | undefined
   screenResults: ExternalSearchScreener | null
+  /** Called after every request that the provider bills. */
+  onSpent?: (costUsd: number | null) => Promise<void>
   logger?: LoggerLike
 }
 
@@ -235,6 +237,8 @@ export function createResearchSearchClient(
         return await runSearch(input, request)
       })
 
+      await input.onSpent?.(output.costUsd)
+
       return await screen(output, request.signal)
     },
     readPage: provider !== 'exa'
@@ -249,6 +253,10 @@ export function createResearchSearchClient(
           })
         })
         const pageTitle = page.title || title
+        const costUsd = page.costDollars ?? input.pageReadUsd ?? null
+
+        await input.onSpent?.(costUsd)
+
         const screened = await screen({
           results: [{ title: pageTitle, url, snippet: page.text }],
         }, signal)
@@ -256,7 +264,7 @@ export function createResearchSearchClient(
         return {
           title: pageTitle,
           text: screened.results[0]?.snippet ?? null,
-          costUsd: page.costDollars ?? input.pageReadUsd ?? null,
+          costUsd,
         }
       },
   }

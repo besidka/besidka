@@ -97,6 +97,12 @@ job, not of the page. Its errors about a key come from
 `server/utils/keys/owner-copy.ts`, because "add a key in your profile" is wrong
 in an organization. See `docs/providers/keys.md`.
 
+A feature that spends on a key names itself in `spaceKeyScope(..., feature)`
+and is counted, or an organization cannot see what it paid for and the monthly
+limit of a member does not hold. A model from a provider factory or a gateway
+counts itself. Everything else calls `recordKeyUsage()`. See "Usage and limits"
+in `docs/organizations.md`.
+
 ## Spaces
 
 `chats`, `projects`, `files`, `artifacts` and `documents` belong to a person

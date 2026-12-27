@@ -12,6 +12,7 @@ import {
   getCachedGatewayCatalog,
 } from '~~/server/utils/gateways/catalog'
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
+import { withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import {
   keyProviderIdForGateway,
   readOpenRouterCost,
@@ -53,7 +54,7 @@ async function loadCatalog(
   }
 
   const credentials = await getCloudflareGatewayCredentials(
-    keyScope,
+    withoutKeyLimit(keyScope),
   )
 
   return credentials

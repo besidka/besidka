@@ -160,6 +160,20 @@ describe('Keys table boundary', () => {
       .toEqual([RESOLVER_FILE, ORGANIZATION_END_WORK_CALLER].sort())
   })
 
+  it('counts a request under the model that answers it', () => {
+    const directory = 'server/utils/providers'
+    const calls = readdirSync(join(ROOT, directory)).flatMap((name) => {
+      const source = readFileSync(join(ROOT, directory, name), 'utf8')
+
+      return [...source.matchAll(
+        /meterLanguageModel\(\s*[\w.]+\((\w+)\)[^}]*?\bmodelId(?:: (\w+))?,/g,
+      )].map(([, built, counted = 'modelId']) => ({ name, built, counted }))
+    })
+
+    expect(calls.length).toBeGreaterThanOrEqual(8)
+    expect(calls.filter(({ built, counted }) => built !== counted)).toEqual([])
+  })
+
   it('gives the Google OAuth client only to its own file', () => {
     const callers = sources
       .filter(({ source }) => source.includes('resolveGoogleOAuthClient('))

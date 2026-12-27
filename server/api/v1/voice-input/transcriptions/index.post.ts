@@ -28,6 +28,7 @@ import {
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   addVoiceCallCost,
+  chainedCallKeyScope,
   findRunningChainedCall,
 } from '~~/server/utils/voice-chat/calls'
 import {
@@ -47,10 +48,18 @@ import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-s
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
-import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
-import { listKeyProviders, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type {
+  KeyScope,
+  UsableKeyProviderId,
+} from '~~/server/utils/keys/resolver'
+import {
+  listKeyProviders,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import {
   createKeyError,
@@ -317,20 +326,26 @@ export default defineEventHandler(async (
   voiceLog.languageSource = meta.data.language ? 'hint' : 'auto'
 
   let organizationId: SpaceId
+  let scope: KeyScope
 
   if (meta.data.voiceCallId) {
     voiceLog.outcome = 'call-ended'
-    organizationId = (
-      await findRunningChainedCall(db, userId, meta.data.voiceCallId)
-    ).organizationId
+
+    const call = await findRunningChainedCall(
+      db,
+      userId,
+      meta.data.voiceCallId,
+    )
+
+    organizationId = call.organizationId
+    scope = chainedCallKeyScope(call)
     voiceLog.outcome = 'started'
   } else {
     organizationId = await resolveRequestSpace(event, userId)
+    scope = spaceKeyScope(userId, organizationId, 'dictation')
   }
 
   await requireFeature(event, 'voice-input', organizationId)
-
-  const scope = spaceKeyScope(userId, organizationId)
 
   const settings = await readVoiceInputSettings(db, userId)
   const keyProviders = await listKeyProviders({ db, scope })
@@ -441,6 +456,12 @@ export default defineEventHandler(async (
       throw exception
     }
 
+    if (isLimitReachedError(exception)) {
+      voiceLog.outcome = 'limit-reached'
+
+      throw exception
+    }
+
     throw createProviderError(
       failure,
       entry.providerName,
@@ -464,6 +485,15 @@ export default defineEventHandler(async (
     characters,
     cost,
   })
+
+  await recordKeyUsage({
+    scope,
+    provider: getVoiceInputRouteKeyProviderId(
+      entry.route,
+    ) as UsableKeyProviderId,
+    model: entry.model.id,
+    cost: result.providerCost ?? cost,
+  }, db)
 
   const cloudflareContext = (event.context as WaitUntilContext | undefined)
     ?.cloudflare?.context

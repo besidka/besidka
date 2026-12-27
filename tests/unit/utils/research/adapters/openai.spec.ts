@@ -388,4 +388,21 @@ describe('openai research adapter', () => {
       expect.objectContaining({ method: 'POST' }),
     )
   })
+
+  it('says what a canceled job has used', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+      status: 'cancelled',
+      usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12 },
+    }), { status: 200 }))
+
+    const { openAiResearchAdapter } = await importAdapter()
+
+    await expect(openAiResearchAdapter.cancel('resp_abc123', 'test-key')).resolves
+      .toEqual({ inputTokens: 10, outputTokens: 2, totalTokens: 12 })
+
+    fetchMock.mockResolvedValue(new Response('', { status: 200 }))
+
+    await expect(openAiResearchAdapter.cancel('resp_abc123', 'test-key')).resolves
+      .toBeUndefined()
+  })
 })

@@ -183,6 +183,18 @@ export const ORGANIZATION_POLICY_ACTIONS = [
 export type OrganizationPolicyAction
   = typeof ORGANIZATION_POLICY_ACTIONS[number]
 
+/** Changes of the monthly limits. They share the record with the policy. */
+export const ORGANIZATION_LIMIT_ACTIONS = [
+  'limit-set',
+  'limit-removed',
+  'member-limit-set',
+  'member-limit-none',
+  'member-limit-default',
+] as const
+
+export type OrganizationLimitAction
+  = typeof ORGANIZATION_LIMIT_ACTIONS[number]
+
 const groupKeyByFlag = new Map<string, OrganizationFeatureGroupKey>(
   ORGANIZATION_FEATURE_GROUP_KEYS.flatMap((groupKey) => {
     return ORGANIZATION_FEATURE_GROUPS[groupKey].flags.map((flag) => {

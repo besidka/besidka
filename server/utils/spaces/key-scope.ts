@@ -59,6 +59,7 @@ export async function resolveProjectKeyScope(
   return spaceKeyScope(
     userId,
     await resolveProjectSpace(db, userId, projectId),
+    'memory',
   )
 }
 
@@ -89,5 +90,5 @@ export async function resolveMemoryEntryKeyScope(
     ))
     .limit(1)
 
-  return spaceKeyScope(userId, row?.organizationId ?? null)
+  return spaceKeyScope(userId, row?.organizationId ?? null, 'memory')
 }

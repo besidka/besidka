@@ -1,11 +1,15 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import type { ResearchUsage } from '#shared/types/research.d'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
-import { releaseCustomResearch } from '~~/server/utils/research/custom/end'
+import {
+  cancelCustomResearchRuns,
+  releaseCustomResearch,
+} from '~~/server/utils/research/custom/end'
 import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
 import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import {
@@ -15,6 +19,10 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { readApiKeyToEndWork } from '~~/server/utils/keys/resolver'
 import { logResearchRun } from '~~/server/utils/research/run-log'
+import {
+  isMockResearchJob,
+  recordResearchUsage,
+} from '~~/server/utils/research/usage'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -26,15 +34,18 @@ export interface CancelResearchJobResult {
   cancelled: boolean
 }
 
-/** Tells the provider to stop. A refusal never blocks the cancel here. */
+/**
+ * Tells the provider to stop and returns what the run has used, when the
+ * provider says it. A refusal never blocks the cancel here.
+ */
 async function cancelHostedResearch(
   job: ResearchJobRow,
   logger: LoggerLike,
-): Promise<void> {
+): Promise<ResearchUsage | undefined> {
   const providerId = getHostedResearchProviderId(job)
 
   if (!providerId || !job.providerJobId) {
-    return
+    return undefined
   }
 
   const apiKey = await readApiKeyToEndWork({
@@ -45,17 +56,15 @@ async function cancelHostedResearch(
   })
 
   if (!apiKey) {
-    return
+    return undefined
   }
 
-  const useMockAdapter = useRuntimeConfig().researchMockEnabled
-    && job.providerJobId.startsWith('mock_')
-  const adapter = useMockAdapter
+  const adapter = isMockResearchJob(job.providerJobId)
     ? mockResearchAdapter
     : getResearchAdapter(providerId)
 
   try {
-    await adapter.cancel(job.providerJobId, apiKey)
+    return await adapter.cancel(job.providerJobId, apiKey)
   } catch (exception) {
     const exceptionDetails = describeResearchAdapterException(exception)
 
@@ -68,6 +77,8 @@ async function cancelHostedResearch(
       },
       attributes: { research: exceptionSummary(exception) },
     })
+
+    return undefined
   }
 }
 
@@ -85,7 +96,7 @@ export async function cancelResearchJob(
     return { job, cancelled: false }
   }
 
-  await cancelHostedResearch(job, logger)
+  const usage = await cancelHostedResearch(job, logger)
 
   const spent = isCustomResearchJob(job)
     ? { progress: (await readCustomResearchLiveView(db, job)).progress }
@@ -111,10 +122,48 @@ export async function cancelResearchJob(
     await releaseCustomResearch(updated, logger)
   }
 
+  await recordResearchUsage(db, updated, usage)
+
   await logResearchRun(updated, {
     outcome: 'canceled',
     progress: updated.progress,
   })
 
   return { job: updated, cancelled: true }
+}
+
+/**
+ * Cancels every run of an account, or of some of its chats, before their rows
+ * go. A run of a provider would go on there at full price, and nobody could
+ * count it any more. When one of those cannot be canceled, the deletion goes
+ * on.
+ */
+export async function cancelResearchRuns(
+  db: DbClient,
+  input: { userId: number, chatIds?: string[] },
+  logger: LoggerLike,
+): Promise<void> {
+  await cancelCustomResearchRuns(db, input, logger)
+
+  const jobs = await db.select()
+    .from(researchJobs)
+    .where(and(
+      eq(researchJobs.userId, input.userId),
+      inArray(researchJobs.status, ACTIVE_RESEARCH_JOB_STATUSES),
+    ))
+
+  for (const job of jobs) {
+    if (input.chatIds && !input.chatIds.includes(job.chatId)) {
+      continue
+    }
+
+    try {
+      await cancelResearchJob(db, job, logger)
+    } catch (exception) {
+      logger.set({
+        research: { phase: 'cancel', jobId: job.id },
+        attributes: { research: exceptionSummary(exception) },
+      })
+    }
+  }
 }

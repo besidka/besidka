@@ -10,8 +10,11 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { meterSearchTools } from '~~/server/utils/keys/search-meter'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const LEVELS_MODEL_TITLE_REASONING = 'low'
@@ -49,14 +52,19 @@ export async function useMoonshotAi(
   const controllerModelId = getControllerModelId(modelData)
   const isLevelsCapability = modelData.reasoning?.mode === 'levels'
 
-  function getInstance() {
-    return moonshotai(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(moonshotai(controllerModelId), {
+      scope,
+      key: key!,
+      modelId: controllerModelId,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     if (isLevelsCapability) {
       return await useChatTitle(
-        getInstance(),
+        getInstance('titles'),
         message,
         undefined,
         LEVELS_MODEL_TITLE_REASONING,
@@ -64,7 +72,7 @@ export async function useMoonshotAi(
     }
 
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }
@@ -74,7 +82,10 @@ export async function useMoonshotAi(
       return {}
     }
 
-    return await getMoonshotWebSearchTools(apiKey, logger)
+    return meterSearchTools(
+      await getMoonshotWebSearchTools(apiKey, logger),
+      { scope, key: key! },
+    )
   }
 
   const reasoningLevel = resolveReasoningLevelForModel(

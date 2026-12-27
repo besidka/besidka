@@ -1,5 +1,8 @@
 export const JEV_MODEL_ID = 'jev-1.14.0'
 
+/** TypeSafe AI bills the input only. */
+export const JEV_INPUT_USD_PER_MILLION_TOKENS = 0.042
+
 export const JEV_ROLE_IDS = [
   'memoryChecks',
   'autoWebSearch',

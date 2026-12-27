@@ -1,6 +1,7 @@
 import type {
   ResearchJobStatus,
   ResearchTraceEntry,
+  ResearchUsage,
 } from '#shared/types/research.d'
 import {
   ResearchAdapterError,
@@ -20,6 +21,8 @@ import type {
 const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
 const OPENAI_JOB_ID_PATTERN = /^resp_[A-Za-z0-9_-]{1,128}$/
 const DEFAULT_MAX_TOOL_CALLS = 30
+/** Deleting a chat waits for the cancel, so it must not hang. */
+const CANCEL_TIMEOUT_MS = 10_000
 
 function validateOpenAiJobId(providerJobId: string): void {
   if (!OPENAI_JOB_ID_PATTERN.test(providerJobId)) {
@@ -117,12 +120,27 @@ async function status(
   return {
     status: mapOpenAiStatus(String(body.status)),
     raw: body,
+    usage: readOpenAiUsage(body),
     currentStep: trace.at(-1),
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readOpenAiUsage(body: unknown): ResearchUsage | undefined {
+  const usage = isRecord(body) ? body.usage : undefined
+
+  if (!isRecord(usage)) {
+    return undefined
+  }
+
+  return {
+    inputTokens: toNumber(usage.input_tokens),
+    outputTokens: toNumber(usage.output_tokens),
+    totalTokens: toNumber(usage.total_tokens),
+  }
 }
 
 function extractOpenAiSources(
@@ -236,29 +254,20 @@ async function result(
   const toolCalls = output.filter((item) => {
     return isRecord(item) && item.type === 'web_search_call'
   }).length
-  const usageRecord = isRecord(body.usage) ? body.usage : undefined
   const trace = clampResearchTrace(extractOpenAiTrace(output))
 
   return {
     reportText,
     sources,
-    usage: {
-      inputTokens: usageRecord
-        ? toNumber(usageRecord.input_tokens)
-        : undefined,
-      outputTokens: usageRecord
-        ? toNumber(usageRecord.output_tokens)
-        : undefined,
-      totalTokens: usageRecord
-        ? toNumber(usageRecord.total_tokens)
-        : undefined,
-      toolCalls,
-    },
+    usage: { ...readOpenAiUsage(body), toolCalls },
     trace,
   }
 }
 
-async function cancel(providerJobId: string, apiKey: string): Promise<void> {
+async function cancel(
+  providerJobId: string,
+  apiKey: string,
+): Promise<ResearchUsage | undefined> {
   validateOpenAiJobId(providerJobId)
 
   const response = await fetch(
@@ -268,15 +277,22 @@ async function cancel(providerJobId: string, apiKey: string): Promise<void> {
       headers: {
         authorization: `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
     },
   )
 
-  if (!response.ok && response.status !== 404) {
+  if (response.ok) {
+    return readOpenAiUsage(await response.json().catch(() => undefined))
+  }
+
+  if (response.status !== 404) {
     throw new ResearchAdapterError(
       response.status,
       await readResearchAdapterErrorBody(response),
     )
   }
+
+  return undefined
 }
 
 export const openAiResearchAdapter: ResearchAdapter = {

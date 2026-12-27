@@ -12,7 +12,9 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -70,15 +72,22 @@ export async function useVercelGateway(
     'image_generation',
   )
 
-  function getInstance() {
-    return client(model)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(client(model), {
+      scope,
+      key: key!,
+      modelId: model,
+      gatewayId: 'vercel',
+      pricing: catalogModel?.pricing,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     return catalogModel?.maxOutputTokens === undefined
-      ? await useChatTitle(getInstance(), message)
+      ? await useChatTitle(getInstance('titles'), message)
       : await useChatTitle(
-        getInstance(),
+        getInstance('titles'),
         message,
         catalogModel.maxOutputTokens,
       )

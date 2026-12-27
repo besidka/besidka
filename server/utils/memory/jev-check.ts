@@ -403,9 +403,11 @@ function countVerdict(verdict: MemoryJevVerdict, tally: MemoryJevTally) {
  */
 export function createMemoryJevChecker(input: {
   apiKey: string
+  /** The scope of the key, so that its use is counted. */
+  scope?: KeyScope
   logger?: ComplianceLogger
 }): MemoryJevChecker | null {
-  const createdModel = createJevDecisionModel(input.apiKey)
+  const createdModel = createJevDecisionModel(input.apiKey, input.scope)
 
   if (!createdModel) {
     return null
@@ -501,7 +503,11 @@ export async function resolveMemoryJevChecker(input: {
     return null
   }
 
-  return createMemoryJevChecker({ apiKey, logger: input.logger })
+  return createMemoryJevChecker({
+    apiKey,
+    scope: input.scope,
+    logger: input.logger,
+  })
 }
 
 /**

@@ -1,5 +1,8 @@
 import type { RequestEvent } from 'nuxt/server'
-import type { OrganizationPolicyAction } from '#shared/utils/organization-features'
+import type {
+  OrganizationLimitAction,
+  OrganizationPolicyAction,
+} from '#shared/utils/organization-features'
 import type { OrganizationPolicyChange } from '~~/server/utils/organizations/policy-store'
 import type { OrganizationRequestContext } from '~~/server/utils/organizations/request'
 import { enforceKeysRateLimit } from '~~/server/utils/keys-rate-limit'
@@ -49,7 +52,7 @@ export async function openOrganizationPolicyChange(
 export function logOrganizationPolicyChange(
   event: RequestEvent,
   change: OrganizationPolicyChange,
-  action: OrganizationPolicyAction,
+  action: OrganizationPolicyAction | OrganizationLimitAction,
   details: Record<string, string | number> = {},
 ): void {
   useRequestLogger(event).set({

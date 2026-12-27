@@ -17,7 +17,8 @@ There are two spaces:
   request. The user must be a member at that moment. The organization's key
   counts first, then the member's own key if the organization allows it.
   Without a key for any model, `assertSpaceHasKeys` stops a send with 409
-  `organization-has-no-keys`.
+  `organization-has-no-keys`. The third argument says what the requests are for,
+  such as `'research'`. The usage of the organization shows it.
 - `organizationKeyScope(userId, organizationId)` is only for the Keys page of
   an organization: its own keys, whatever members may use.
 
@@ -26,6 +27,12 @@ the key of somebody else when the keys change. It saves the owner of each key
 when it starts and reads them with `pinKeyScope(scope, ownerByProvider)`
 (BES-793). A provider that is not in the list then has no key.
 `researchKeyScope(job)` does this for research.
+
+A member can have a monthly limit in an organization (BES-765). `resolveKey()`
+throws 429 `organization-limit-reached` once it is reached. `withoutKeyLimit(scope)`
+is only for what costs nothing or has already started. Every request on a key of
+an organization must also be counted, see "Usage and limits" in
+[`organizations.md`](../organizations.md).
 
 The resolver throws for a space that it does not know, so a request never falls
 back to the keys of another space. See "Spaces" in

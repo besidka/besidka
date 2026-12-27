@@ -32,7 +32,9 @@ import {
   acquireImageGenerationLease,
   releaseImageGenerationLease,
 } from './image-generation-lock'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 
 export const MAX_GENERATED_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_GENERATED_IMAGE_DIMENSION = 8192
@@ -85,6 +87,8 @@ export interface PreviousImageSource {
 
 export interface CreateImageGenerationToolInput {
   userId: number
+  /** The scope of the key that pays for the image. */
+  keyScope?: KeyScope
   organizationId: SpaceId
   provider: ImageGenerationProvider
   model: string
@@ -352,6 +356,17 @@ export function createImageGenerationTool(
           aspectRatio,
         ),
       })
+
+      if (input.keyScope) {
+        await recordKeyUsage({
+          scope: input.keyScope,
+          provider: input.provider,
+          feature: 'images',
+          model: input.model,
+          cost: getImageGenerationCost(input.model, aspectRatio) ?? null,
+        })
+      }
+
       const image = result.image
       const validatedImage = validateGeneratedImage(
         image.uint8Array,

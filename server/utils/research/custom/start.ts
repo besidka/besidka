@@ -135,7 +135,7 @@ export async function prepareCustomResearch(
   const brief = buildResearchBrief(topic, answers)
   const setup = await resolveCustomResearchSetup({
     db,
-    scope: spaceKeyScope(userId, input.organizationId),
+    scope: spaceKeyScope(userId, input.organizationId, 'research'),
     modelId: input.model,
     options,
     brief,
