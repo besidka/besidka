@@ -496,6 +496,65 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 }
 
+/*
+ * A row that scrolls sideways, such as tabs that do not fit a phone. An edge
+ * fades while more items follow behind it, like the bottom of `scroll-list`.
+ * The fade is a mask too, so the background and the rounded frame go on a
+ * wrapper with `overflow-hidden`. Keep the `1s`: the scroll timeline ignores its
+ * length, but without it the minifier writes a duration of `0s` for a list of
+ * two animations, and the start edge then fades all the time.
+ */
+@property --scroll-row-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-row-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-row-start {
+  from {
+    --scroll-row-start: 0px;
+  }
+
+  to {
+    --scroll-row-start: 3rem;
+  }
+}
+
+@keyframes scroll-row-end {
+  from {
+    --scroll-row-end: 3rem;
+  }
+
+  to {
+    --scroll-row-end: 0px;
+  }
+}
+
+@utility scroll-row {
+  @apply flex-nowrap overflow-x-auto no-scrollbar;
+
+  @supports (animation-timeline: scroll()) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--scroll-row-start),
+      #000 calc(100% - var(--scroll-row-end)),
+      transparent
+    );
+    animation:
+      scroll-row-start 1s linear both,
+      scroll-row-end 1s linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 3rem, calc(100% - 3rem) 100%;
+  }
+}
+
 /**
  * Model picker rows on touch screens (BES-613). The picker renders every
  * model row with its badges and icons, and restyling all of them made the

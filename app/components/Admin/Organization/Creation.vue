@@ -48,7 +48,7 @@
           <label
             v-for="mode in ORGANIZATION_CREATION_MODES"
             :key="mode"
-            class="tab grow basis-0 flex-nowrap gap-1 px-1 pointer-coarse:min-h-12"
+            class="tab grow basis-0 max-sm:basis-auto flex-nowrap gap-1 px-1 whitespace-nowrap pointer-coarse:min-h-12"
           >
             <input
               v-model="pickedMode"

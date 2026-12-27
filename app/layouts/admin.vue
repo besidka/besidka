@@ -40,24 +40,29 @@
           </p>
         </div>
         <nav
-          ref="nav"
           aria-label="Admin sections"
-          class="tabs tabs-box tabs-sm mb-12 w-full flex-nowrap overflow-x-auto no-scrollbar"
+          class="tabs tabs-box tabs-sm mb-12 w-full overflow-hidden p-0"
         >
-          <NuxtLink
-            v-for="tab in tabs"
-            :key="tab.to"
-            v-tooltip="isTabActive(tab.to) ? '' : tab.label"
-            :to="tab.to"
-            class="tab grow shrink-0 flex-nowrap gap-1 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
-            :class="{ 'tab-active': isTabActive(tab.to) }"
-            :data-testid="`admin-tab-${tab.id}`"
+          <div
+            ref="row"
+            class="tabs tabs-box tabs-sm scroll-row w-full bg-transparent shadow-none"
+            data-testid="admin-tabs-row"
           >
-            <Icon :name="tab.icon" size="16" />
-            <span :class="{ 'sr-only': !isTabActive(tab.to) }">
-              {{ tab.label }}
-            </span>
-          </NuxtLink>
+            <NuxtLink
+              v-for="tab in tabs"
+              :key="tab.to"
+              v-tooltip="isTabActive(tab.to) ? '' : tab.label"
+              :to="tab.to"
+              class="tab grow shrink-0 flex-nowrap gap-1 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
+              :class="{ 'tab-active': isTabActive(tab.to) }"
+              :data-testid="`admin-tab-${tab.id}`"
+            >
+              <Icon :name="tab.icon" size="16" />
+              <span :class="{ 'sr-only': !isTabActive(tab.to) }">
+                {{ tab.label }}
+              </span>
+            </NuxtLink>
+          </div>
         </nav>
         <NuxtPage />
       </div>
@@ -66,7 +71,7 @@
 </template>
 <script setup lang="ts">
 const currentRoute = useRoute()
-const nav = useTemplateRef<HTMLElement>('nav')
+const tabsRow = useTemplateRef<HTMLElement>('row')
 
 /**
  * Nine labels do not fit the row, so only the open tab shows its own. On a
@@ -135,7 +140,7 @@ function isTabActive(to: string): boolean {
 
 /** Moves only the row, `scrollIntoView` could move the page too. */
 function showActiveTab() {
-  const row = nav.value
+  const row = tabsRow.value
   const tab = row?.querySelector<HTMLElement>('.tab-active')
 
   if (!row || !tab) {
