@@ -228,7 +228,7 @@ const leftSkillCopiesText = computed<string>(() => {
 
     return `Besidka could not delete ${counted} that members run in the `
       + 'earlier Anthropic workspace. Delete them in the Anthropic Console, '
-      + 'under Skills. Their titles end with "(Besidka)".'
+      + 'under Skills. Their titles start with "Besidka".'
   }
 
   return copies.length > 0

@@ -58,7 +58,11 @@ const OWN_KEY = 'sk-ant-own'
 const NEW_KEY = 'sk-ant-new'
 const SKILL_MD = '---\nname: data-report\ndescription: Reports\n---\n# Body\n'
 
-/** The skills that each key can see at Anthropic. */
+const COPY_TITLE = expect.stringMatching(
+  /^Besidka [0-9a-f]{8}: data-report$/,
+)
+
+/** The skills that each key can see at Anthropic, each with its own title. */
 class FakeAnthropic {
   readonly workspaces = new Map<string, Map<string, string>>()
   readonly refusedKeys = new Set<string>()
@@ -77,6 +81,10 @@ class FakeAnthropic {
   }
 
   upload = async (input: { apiKey: string, displayTitle: string }) => {
+    if (this.titlesOf(input.apiKey).includes(input.displayTitle)) {
+      throw new Error('The title is taken.')
+    }
+
     this.uploads += 1
 
     const providerSkillId = `skill_${this.uploads}`
@@ -235,8 +243,8 @@ describe('skill copies in the workspace of an organization', () => {
       expect(second.ids).toEqual(['skill_1'])
       expect(personal.ids).toEqual(['skill_2'])
       expect(anthropic.titlesOf(ORGANIZATION_KEY))
-        .toEqual(['data-report (Besidka)'])
-      expect(anthropic.titlesOf(OWN_KEY)).toEqual(['data-report'])
+        .toEqual([COPY_TITLE])
+      expect(anthropic.titlesOf(OWN_KEY)).toEqual([COPY_TITLE])
       expect(await readCopies()).toMatchObject([{
         userId: member.userId,
         organizationId,

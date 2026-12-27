@@ -859,7 +859,7 @@ and cost, no audio and no text. After the account and chat replay, run:
   as a row. Anthropic then answers 404, and the row goes with the next send or
   the next hourly run. A copy uploaded in the window has no row, so nothing
   deletes it: tell the owners of organizations with an Anthropic key to delete
-  the skills whose title ends with "(Besidka)" in the Anthropic Console. Besidka
+  the skills whose title starts with "Besidka" in the Anthropic Console. Besidka
   uploads the ones in use again.
 - `organizations.allows_member_keys` returns to its old value. When it was
   turned off in the window, set it to 0 again: otherwise members pay with their

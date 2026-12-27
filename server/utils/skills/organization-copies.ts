@@ -48,8 +48,6 @@ export interface OrganizationCopySweep extends OrganizationCopyRemoval {
   expired: number
 }
 
-/** Ends the title of a copy, so that a manager of the key can find it. */
-const COPY_TITLE_SUFFIX = ' (Besidka)'
 const PARALLEL_REQUESTS = 4
 const REMOVAL_BUDGET_MS = 20_000
 const SWEEP_MAX_COPIES = 50
@@ -82,7 +80,6 @@ export function createOrganizationCopyStore(
   organizationId: number,
 ): ProviderCopyStore {
   return {
-    toDisplayTitle: skillName => `${skillName}${COPY_TITLE_SUFFIX}`,
     async readCopy(skillId) {
       const [copy] = await db
         .select({

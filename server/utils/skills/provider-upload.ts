@@ -454,7 +454,6 @@ export interface StoredProviderCopy {
  * `skill_organization_copies` (BES-794).
  */
 export interface ProviderCopyStore {
-  toDisplayTitle: (skillName: string) => string
   readCopy: (skillId: string) => Promise<ProviderCopyState | null>
   /** False when the copy may not be kept, so the caller deletes it again. */
   saveCopy: (
@@ -464,6 +463,17 @@ export interface ProviderCopyStore {
   ) => Promise<boolean>
   /** The copy is gone at Anthropic. */
   forgetCopy: (skillId: string, providerSkillId: string) => Promise<void>
+}
+
+/**
+ * Anthropic refuses a title that its workspace already has, whoever uploaded
+ * it, although its docs do not say so (seen live on 2026-12-27). So each
+ * upload gets a random part. The first word helps to find the copies in the
+ * Anthropic Console.
+ */
+function createCopyTitle(skillName: string): string {
+  return `Besidka ${crypto.randomUUID().slice(0, 8)}: ${skillName}`
+    .slice(0, SKILL_PROVIDER_DISPLAY_TITLE_MAX)
 }
 
 export function createPersonalCopyStore(
@@ -477,7 +487,6 @@ export function createPersonalCopyStore(
   }
 
   return {
-    toDisplayTitle: skillName => skillName,
     async readCopy(skillId) {
       const [copy] = await db.select({
         providerSkillId: skills.providerSkillId,
@@ -961,8 +970,7 @@ export async function ensureProviderSkill(input: {
     uploaded = await uploader({
       apiKey: input.apiKey,
       files,
-      displayTitle: store.toDisplayTitle(skill.name)
-        .slice(0, SKILL_PROVIDER_DISPLAY_TITLE_MAX),
+      displayTitle: createCopyTitle(skill.name),
     })
   } catch (exception) {
     input.logger.set({

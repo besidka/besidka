@@ -1935,7 +1935,10 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    name only shrinks, so the 64 character limit holds), in the frontmatter
    `name` line (only that line is rewritten) and in the uploaded root folder.
    The original name goes into the display title (`displayTitle`, which the SDK
-   sends as `display_title`). A change note (a blockquote at the end of
+   sends as `display_title`): "Besidka 1a2b3c4d: claude-api". The random part is
+   needed because Anthropic refuses a title that its workspace already has, for
+   example from another person with the same template or from a copy that was
+   not deleted. The docs do not say so; seen live on 2026-12-27. A change note (a blockquote at the end of
    `SKILL.md`) says what changed. The dialog states the new name; the route
    needs `renameConfirmed` for a skill with license class `none` or `custom`
    (409 `scripts-rename-confirmation-required` with `providerName`), and
@@ -2062,9 +2065,10 @@ the upload, the check and the delete.
 
 - **Whose skills.** A send looks up the copies of the member's own skills by
   the skill, the member and the organization. Two members with a skill of the
-  same name have two copies. The title at Anthropic ends with "(Besidka)", so
-  that a manager of the workspace can find the copies. Besidka shows no name of
-  a member's skill to anybody else: a change of the key answers with a number.
+  same name have two copies. The title at Anthropic starts with "Besidka",
+  so that a manager of the workspace can find the copies. Besidka shows no name
+  of a member's skill to anybody else: a change of the key answers with a
+  number.
 - **Consent.** The dialog of "Allow scripts" has one more point for a person who
   is in an organization, and the question in the chat says that the files go to
   the workspace of the organization. The definition hash holds the organization,
