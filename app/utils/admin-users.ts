@@ -53,6 +53,7 @@ const SIGN_IN_METHOD_LABELS: Record<string, string> = {
   passkey: 'Passkey',
   google: 'Google',
   github: 'GitHub',
+  company: 'Company account',
 }
 
 export function getSignInMethodLabel(method: string | null): string {
@@ -60,7 +61,11 @@ export function getSignInMethodLabel(method: string | null): string {
     return 'Unknown'
   }
 
-  return SIGN_IN_METHOD_LABELS[method] ?? method
+  const key = readCompanyOrganizationId(method) === null
+    ? method
+    : COMPANY_SIGN_IN_METHOD
+
+  return SIGN_IN_METHOD_LABELS[key] ?? method
 }
 
 const MILESTONE_LABELS: Record<string, string> = {

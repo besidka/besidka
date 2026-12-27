@@ -97,6 +97,7 @@
 		"@better-auth/mcp": "1.7.31",
 		"@better-auth/oauth-provider": "1.7.31",
 		"@better-auth/passkey": "1.7.31",
+		"@better-auth/sso": "1.7.31",
 		"@iconify-json/lucide": "^1.2.169",
 		"@joplin/turndown-plugin-gfm": "^1.0.73",
 		"@modelcontextprotocol/server": "2.6.0",

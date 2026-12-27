@@ -35,6 +35,8 @@ export type OrganizationJoinAction
     | 'join-request-approve'
     | 'join-request-decline'
     | 'join-by-domain'
+    | 'company-sign-in-save'
+    | 'company-sign-in-delete'
 
 export function logOrganizationJoin(
   event: RequestEvent,

@@ -54,6 +54,8 @@ export const authRateLimitRules: Record<string, AuthRateLimitRule> = {
   '/sign-up/email': { window: 900, max: 5 },
   '/sign-in/social': { window: 300, max: 20 },
   '/callback/*': { window: 300, max: 30 },
+  '/sign-in/sso': { window: 300, max: 20 },
+  '/sso/callback/*': { window: 300, max: 30 },
   '/request-password-reset': { window: 900, max: 3 },
   '/reset-password': { window: 900, max: 5 },
   '/reset-password/*': { window: 900, max: 10 },

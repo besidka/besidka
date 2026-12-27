@@ -48,6 +48,7 @@ one is refused.
 | `organization_invitations` | Address, role, status, end date and who sent it |
 | `organization_domains` | Email domains, the token of the DNS record, who may join at once, and when the record was last seen (`server/db/schemas/organization-domains.ts`) |
 | `organization_join_requests` | One row per person and organization: an open or canceled request, a refusal or a removal |
+| `sso_providers` | The identity provider of the company, with its settings and secret encrypted (`server/db/schemas/organization-sso.ts`). `domain` and `domain_verified` are a copy for the plugin, written before every use. The links of people are rows in `accounts` with the provider `org-<id>` |
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
 | `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
@@ -141,13 +142,15 @@ Why there is a guard and not only the plugin:
 | `/profile/organizations` | Invitations to me, the organization that my work email opens, my organizations, "Create organization" |
 | `/profile/organizations/new` | People with `organizations.create` |
 | `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, their own usage, and Leave |
-| `/organizations/<slug>/invitations` | Requests to join, invitations and work email domains. Owners and admins with the feature |
+| `/organizations/<slug>/invitations` | Requests to join, invitations, work email domains and company sign-in. Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
 | `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 | `/organizations/join` | A person whose work email opens an organization, before they join or ask |
+| `/signin/company` | A guest with a company account. It exists once an organization has a provider or organizations are open to everybody. `/signin` and `/signup` show the button when organizations are open to everybody, or after a company sign-in in this browser |
+| `/profile/security` | The row "Company account", for a person whose address is on a domain of such an organization |
 
 - The area has its own layout (`app/layouts/organization.vue`) and never shows
   anything of the site admin pages. Everybody uses the same sign-in.
@@ -300,6 +303,90 @@ a fresh code, like in the guard. The site admin does not see the domains.
 **Emails** (`server/utils/organizations/join-emails.ts`): a request goes to at
 most 5 owners and admins, at most one email an hour for an organization. The
 person gets an email when they are approved, and none when they are declined.
+
+## Company sign-in
+
+An owner connects the identity provider of the company, and people sign in to
+Besidka with the account that the company gave them (BES-767). It speaks OpenID
+Connect: Google Workspace, Microsoft Entra, Okta, or any other provider with a
+discovery document. SAML and SCIM are BES-768.
+
+**What of the plugin is open.** `@better-auth/sso` can do much more than
+Besidka needs, and any signed-in person could register a provider through it.
+`server/utils/organizations/sso-plugin.ts` takes two of its endpoints and
+nothing else: `POST /api/auth/sign-in/sso` and
+`GET /api/auth/sso/callback/org-<id>`. A new endpoint of a later version stays
+closed, and a test holds the list. The options `resolveUser` and
+`guardProviderMutation` need interactive transactions, which D1 does not have.
+`trustEmailVerified` is deprecated because it lets a provider take over
+accounts. Never use these three. The file declares the two routes and the fields
+itself and loads the package when somebody uses a route, because its SAML and
+XML libraries would run at every start of the Worker (`docs/worker-startup.md`,
+section 7). A test compares the routes with the package.
+
+**The provider.** One organization has at most one, in `sso_providers`. Its id
+is `org-<organization id>`, so the redirect address is known before anything is
+saved. `PUT /api/v1/organizations/<slug>/sso` reads the discovery document once
+(`sso-discovery.ts`) and saves every address of it, with the secret, encrypted
+in one column. The secret is never sent back and must be entered with every
+change: with a saved one, somebody could send it to another address. Only an
+owner with a fresh two-factor code changes it, an admin sees it.
+
+- The issuer must call itself by the address that the owner entered.
+- Providers where anybody can open an account are refused (GitLab.com, Apple,
+  Slack and others). Microsoft needs the address of one tenant, not `common`.
+- For Google and Microsoft only the signed ID token counts, not the userinfo
+  answer.
+
+**Who gets in.** Better Auth proves that the provider said something.
+`findCompanySignInProblem` (`sso-gate.ts`, called from
+`user.validateUserInfo`) decides what the provider may say. It runs before
+anybody is created, linked or signed in, and reads everything again:
+
+- The address must be on a domain that this organization has verified and that
+  is active now, exactly, not on a subdomain. This is what keeps one
+  organization's provider away from the people of another.
+- `email_verified: false` is refused. A provider that does not send it is
+  accepted, because the company itself gives out the addresses (Entra). Google
+  serves every company from one issuer, so its token must also name an active
+  domain of this organization (`hd`) and say that the address is verified.
+- The organization must not be suspended.
+
+| The person | What happens |
+|---|---|
+| Has no account | Gets one and is a member at once, if a seat is free and the `organizations` flag is open to everybody |
+| Has an open invitation | Lands on the invitation and accepts it there |
+| Has an account with this address | Is refused, and told to sign in as usual and connect the company account in Profile, Security |
+| Is signed in and connects | The link is saved if the address is the same and confirmed, and the person joins |
+| Was connected before | Is signed in while they are a member or have an open invitation |
+| Was removed or declined | Comes back only by an invitation |
+
+An account is never linked by itself, also when the address is the same. If it
+were, whoever runs the identity provider of a company could open the personal
+space of everybody with an address there, without asking them.
+
+**The end.** Removing a member, leaving, deleting the provider, another issuer
+and deleting the organization delete the links. Members stay members when only
+the provider goes. A person whose only way in was the company account sets a
+password with "Forgot password".
+
+**What Besidka keeps.** The id of the person at the provider. No access, refresh
+or ID token is saved, and `offline_access` is never asked for.
+
+**Limits, all of them told on the pages:**
+
+- Whoever manages the company accounts can sign in as a person who uses this,
+  and so reach their personal space.
+- It is one more way to sign in, not the only one: nobody is forced to use it.
+- Like Google and GitHub, it does not ask for Besidka's own two-factor code.
+  What needs a fresh code still does.
+- Turning off an account at the provider does not end the Besidka session.
+  Remove the person here too.
+- Entering an address on `/signin/company` tells whether its domain uses
+  company sign-in.
+- Entra sends an address only with the optional claim `email`. Where a provider
+  gives each client other ids for people (Entra), a new client ID means that
+  everybody connects again.
 
 ## Spaces
 
@@ -728,9 +815,11 @@ organization, so the name is gone once the organization is.
   not in `shared/utils/account-emails.ts` yet, the 30 days that invitations
   stay, the email domains and the requests to join with their 30 days, the rows
   that remember a refusal or a removal, the two emails about requests, the DNS
-  question to Cloudflare, the logo, what the site admin sees of an organization,
-  its suspension, and the usage that owners and admins see for each member for 13
-  months, also after the member has left.
+  question to Cloudflare, company sign-in (the id of the person at the provider,
+  what the company can do with it, that a new person gets an account and joins),
+  the logo, what the site admin sees of an organization, its suspension, and the
+  usage that owners and admins see for each member for 13 months, also after the
+  member has left.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.
@@ -751,6 +840,15 @@ pages, the logo and the sweep. The pages have unit tests in
 `tests/integration/api/organization-domains.spec.ts` tries to join through an
 address that is not verified, a domain that is not proven, one that lapsed, one
 of another organization, and after a refusal or a removal. DNS is mocked there.
+
+`tests/integration/api/organization-sso.spec.ts` signs new and existing people in
+through a test identity provider (`tests/setup/helpers/company-idp.ts`) that
+checks the client, the redirect address and PKCE and signs real ID tokens. It
+tries to get in with the provider of another organization, another domain, a
+wrong issuer or audience, and with changes while the person is at the provider.
+`organization-sso-settings.spec.ts` next to it covers the routes. Because of
+`user.validateUserInfo`, Better Auth creates people only inside a request: a
+test inserts them with `insertAuthUser`.
 
 `tests/integration/api/spaces.spec.ts` puts three people and two organizations
 on a real SQLite database and tries to reach a row or a key of another space
