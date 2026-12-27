@@ -134,6 +134,7 @@ describe('scroll-row utility', () => {
       expect(stylesheet).toMatch(new RegExp(
         `@property --scroll-row-${edge} \\{[^}]*initial-value:\\s*0px;`,
       ))
+      expect(utility).toContain(`scroll-row-${edge} 1s linear both`)
     }
   })
 })
