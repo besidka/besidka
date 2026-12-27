@@ -2,6 +2,12 @@
   <div class="mb-8 text-center">
     <h1 class="text-4xl font-bold">Storage</h1>
     <h2 class="mt-2">One allowance for everything you keep in Besidka</h2>
+    <div
+      v-if="hasSpaces"
+      class="mt-3 flex justify-center"
+    >
+      <SpaceBadge />
+    </div>
   </div>
   <UiBubble data-testid="storage-page">
     <div class="grid gap-6 p-3 sm:p-4">
@@ -157,6 +163,14 @@
             />
           </li>
         </ul>
+        <p
+          v-if="hasSpaces"
+          class="text-xs text-base-content/60"
+          data-testid="storage-spaces-note"
+        >
+          The totals and "Delete all" cover every space you work in. "Manage"
+          opens only the space named at the top of this page.
+        </p>
         <p class="text-xs text-base-content/60">
           Data that people store inside an artifact you shared is not counted
           against your allowance.
@@ -200,6 +214,7 @@ const artifactsFeature = useFeature('artifacts')
 const skillsFeature = useFeature('skills')
 const { open: openProfilePhotoModal } = useProfilePhotoModal()
 const { requestOpen } = useFilesModalHandoff()
+const { hasSpaces } = useSpace()
 
 const isSkeletonVisible = shallowRef<boolean>(false)
 const isDeletingConnectorImages = shallowRef<boolean>(false)

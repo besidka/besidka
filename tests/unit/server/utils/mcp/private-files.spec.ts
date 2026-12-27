@@ -688,6 +688,7 @@ describe('mcp file tools', () => {
         userId: OWNER,
         fileIds: [fileId(1), fileId(5), fileId(2), fileId(6)],
         logger: mocks.logger,
+        spaceId: null,
       })
       expect(result).toEqual({
         deleted: [fileId(1)],

@@ -12,7 +12,8 @@ import {
 import type { KnowledgeTextTarget } from '~~/server/utils/knowledge/linked-files'
 import { deleteKnowledgeItemTexts } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { isInGivenSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type KnowledgeLogSubject = Record<string, string | number>
 
@@ -29,6 +30,7 @@ interface RemovableFile {
   userId: number
   fileId: string
   storageKey: string
+  spaceId?: SpaceId
 }
 
 async function bumpKnowledgeBeforeDelete(
@@ -196,7 +198,7 @@ async function removeOwnedFile(
     .where(and(
       eq(schema.files.id, file.fileId),
       eq(schema.files.userId, file.userId),
-      isInReachableSpace(schema.files),
+      isInGivenSpace(schema.files, file.spaceId),
     ))
 
   await cleanupDocumentsForDeletedFiles(db, {
@@ -213,13 +215,14 @@ async function removeOwnedFile(
 async function findOwnedStorageKey(
   userId: number,
   fileId: string,
+  spaceId?: SpaceId,
 ): Promise<string | null> {
   const file = await useDb().query.files.findFirst({
     where: {
       id: fileId,
       userId,
       source: { ne: 'avatar' },
-      RAW: isInReachableSpace,
+      RAW: files => isInGivenSpace(files, spaceId),
     },
     columns: {
       storageKey: true,
@@ -269,14 +272,16 @@ export async function deleteOwnedFile(input: {
  * links any of the files are bumped once before and once after, and the
  * storage stats cache is invalidated when at least one file was deleted.
  * A file whose removal throws is listed in `errored` and the loop goes on,
- * so the result always lists what was already deleted.
+ * so the result always lists what was already deleted. With `spaceId` a file
+ * of another space is `notFound`; without it every space of the person counts.
  */
 export async function deleteOwnedFiles(input: {
   userId: number
   fileIds: string[]
   logger: LoggerLike
+  spaceId?: SpaceId
 }): Promise<DeleteOwnedFilesResult> {
-  const { userId, fileIds, logger } = input
+  const { userId, fileIds, logger, spaceId } = input
   const subject = { fileCount: fileIds.length }
   const result: DeleteOwnedFilesResult = {
     deleted: [],
@@ -293,7 +298,7 @@ export async function deleteOwnedFiles(input: {
 
   for (const fileId of fileIds) {
     try {
-      const storageKey = await findOwnedStorageKey(userId, fileId)
+      const storageKey = await findOwnedStorageKey(userId, fileId, spaceId)
 
       if (storageKey === null) {
         result.notFound.push(fileId)
@@ -302,7 +307,7 @@ export async function deleteOwnedFiles(input: {
       }
 
       const outcome = await removeOwnedFile(
-        { userId, fileId, storageKey },
+        { userId, fileId, storageKey, spaceId },
         logger,
       )
 

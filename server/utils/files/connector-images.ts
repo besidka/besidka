@@ -10,7 +10,11 @@ import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import {
+  isInGivenSpace,
+  isInReachableSpace,
+} from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -291,12 +295,14 @@ export async function deleteConnectorImageFiles(
 /**
  * Deletes the user's connector images batch by batch, at most
  * `CONNECTOR_IMAGE_DELETE_MAX_BATCHES` batches of 90 per call. `hasMore`
- * tells the caller to call again; a batch that fails stops the run.
+ * tells the caller to call again; a batch that fails stops the run. Without
+ * `spaceId` it deletes them in every space of the person.
  */
 export async function deleteAllConnectorImages(
   db: DbClient,
   userId: number,
   logger: LoggerLike,
+  spaceId?: SpaceId,
 ): Promise<DeleteConnectorImagesResult> {
   let deleted = 0
   let failed = 0
@@ -314,7 +320,7 @@ export async function deleteAllConnectorImages(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
-        isInReachableSpace(schema.files),
+        isInGivenSpace(schema.files, spaceId),
         eq(schema.files.source, 'connector'),
       ))
       .limit(CONNECTOR_IMAGE_DELETE_BATCH_SIZE)
@@ -338,7 +344,7 @@ export async function deleteAllConnectorImages(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, userId),
-      isInReachableSpace(schema.files),
+      isInGivenSpace(schema.files, spaceId),
       eq(schema.files.source, 'connector'),
     ))
     .limit(1)

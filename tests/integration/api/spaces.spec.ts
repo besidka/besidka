@@ -782,6 +782,111 @@ describe('spaces', () => {
     })
   })
 
+  describe('Besidka tools of the same person', () => {
+    const logger = { set: vi.fn() } as never
+
+    async function seedConnectorImage(organizationId: number | null) {
+      const storageKey = `image-${organizationId ?? 'personal'}.png`
+
+      objects.set(storageKey, new Uint8Array([1]))
+      await db().insert(schema.files).values({
+        userId: bob.id,
+        organizationId,
+        storageKey,
+        name: storageKey,
+        size: 1,
+        type: 'image/png',
+        source: 'connector',
+      })
+    }
+
+    it.each([
+      ['personal', 'organization', () => null, () => acme],
+      ['organization', 'personal', () => acme, () => null],
+      ['organization', 'other organization', () => acme, () => other],
+    ])('delete_files of the %s space keeps a file of the %s one', async (
+      _toolSpace,
+      _fileSpace,
+      toolSpace,
+      fileSpace,
+    ) => {
+      const { deleteMcpFiles } = await import(
+        '~~/server/utils/mcp/private/files'
+      )
+      const kept = await seedSpace(bob, fileSpace(), 'kept')
+      const own = await seedSpace(bob, toolSpace(), 'own')
+
+      const result = await deleteMcpFiles(
+        bob.id,
+        toolSpace(),
+        { fileIds: [kept.fileId, own.fileId] },
+        logger,
+      )
+      const files = await db().select().from(schema.files)
+
+      expect(result).toEqual({
+        deleted: [own.fileId],
+        skipped: [{ id: kept.fileId, reason: 'not_found' }],
+      })
+      expect(files.map(row => row.id)).toEqual([kept.fileId])
+      expect([...objects.keys()]).toEqual([kept.storageKey])
+    })
+
+    it('delete_connector_images deletes in its space, Storage in all',
+      async () => {
+        const { deleteConnectorImagesBesidkaTool } = await import(
+          '~~/server/utils/besidka-tools/tools/delete-connector-images'
+        )
+        const { deleteAllConnectorImages } = await import(
+          '~~/server/utils/files/connector-images'
+        )
+
+        await seedConnectorImage(null)
+        await seedConnectorImage(acme)
+        await deleteConnectorImagesBesidkaTool.handler({ confirm: true }, {
+          db: db(), userId: bob.id, spaceId: null, logger, log: vi.fn(),
+        } as never)
+
+        const left = await db().select().from(schema.files)
+
+        expect(left.map(row => row.organizationId)).toEqual([acme])
+
+        await deleteAllConnectorImages(db(), bob.id, logger)
+
+        expect(await db().select().from(schema.files)).toEqual([])
+      })
+
+    it('set_project_skills refuses a project of another space',
+      async () => {
+        const { setMcpProjectSkills } = await import(
+          '~~/server/utils/mcp/private/project-skills'
+        )
+        const inside = await seedSpace(bob, acme, 'acme')
+        const context = {
+          db: db(),
+          kv: useKV(),
+          bucket: { get: async () => null },
+          userId: bob.id,
+          logger,
+        }
+        const input = { projectId: inside.projectId, skills: [] }
+
+        vi.stubGlobal('useEvent', () => {
+          return { context: { log: { set: vi.fn() } } }
+        })
+
+        for (const spaceId of [null, other]) {
+          await expect(
+            setMcpProjectSkills({ ...context, spaceId } as never, input),
+          ).rejects.toMatchObject({ status: 404 })
+        }
+
+        await expect(
+          setMcpProjectSkills({ ...context, spaceId: acme } as never, input),
+        ).resolves.toMatchObject({ projectId: inside.projectId })
+      })
+  })
+
   it('deletes every artifact of a deleted account in all spaces', async () => {
     const { purgeUserArtifacts } = await import(
       '~~/server/utils/artifacts/store',

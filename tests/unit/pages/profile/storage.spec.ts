@@ -81,6 +81,25 @@ async function mountPage(options: MountOptions = {}) {
 }
 
 describe('profile storage page', () => {
+  it('names the space of Manage only for members of an organization',
+    async () => {
+      const page = await mountPage()
+
+      expect(page.find('[data-testid="space-badge"]').exists()).toBe(false)
+      expect(page.find('[data-testid="storage-spaces-note"]').exists())
+        .toBe(false)
+
+      useState<unknown>('features').value = {
+        spaces: [{ id: '1', name: 'Acme', slug: 'acme', role: 'member' }],
+      }
+      await nextTick()
+
+      expect(page.get('[data-testid="space-badge"]').text()).toBe('Personal')
+      expect(page.get('[data-testid="storage-spaces-note"]').text())
+        .toContain('"Manage" opens only the space named at the top')
+      useState<unknown>('features').value = null
+    })
+
   beforeEach(() => {
     vi.stubGlobal('definePageMeta', vi.fn())
     vi.stubGlobal('useSeoMeta', vi.fn())

@@ -246,14 +246,17 @@ personal space.
 accounts, skills, usage limits and the storage plan. Files in an organization
 count toward the storage of the person who added them while they are a member.
 
-The usage page of a person counts the personal space only.
+The usage page of a person counts the personal space only. The Storage page
+counts every space, and its "Manage" opens the current one.
 
 **Memory.** Account memory is about the person, so an organization chat neither
 reads nor writes it. The memory of a project works in both spaces. An
 organization chat outside a project therefore has no memory.
 
 **MCP clients** such as Claude or ChatGPT see the personal space only
-(`server/utils/mcp/`). They have no way to say which space they mean.
+(`server/utils/mcp/`). They have no way to say which space they mean. The tools
+of a chat work in the space of the chat. A tool must pass its `spaceId` on: a
+helper called without it works in every space of the person.
 
 **What owners and admins see.** The number of chats, projects and files and the
 size of the files (`GET /api/v1/organizations/<slug>/space`), never a title, a

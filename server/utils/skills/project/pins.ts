@@ -14,7 +14,8 @@ import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
 import { loadSkillContent } from '~~/server/utils/skills/runtime/load'
 import type { SkillReadBucket } from '~~/server/utils/skills/versions/read'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { isInGivenSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -78,9 +79,14 @@ async function requireOwnedProject(
   db: DbClient,
   userId: number,
   projectId: string,
+  spaceId: SpaceId | undefined,
 ): Promise<string> {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
+    where: {
+      id: projectId,
+      userId,
+      RAW: projects => isInGivenSpace(projects, spaceId),
+    },
     columns: { id: true },
   })
 
@@ -145,7 +151,8 @@ async function estimatePinTokens(input: {
  * The pins of one owned project in position order, each with the state the
  * skill is in right now (Off and broken skills stay listed, they just never
  * load) and, for an always-loaded skill that can run, its token estimate for
- * the conservative `default` family. A project the user does not own is 404.
+ * the conservative `default` family. A project the user does not own is 404,
+ * and so is one of another space when the caller names a `spaceId`.
  */
 export async function listProjectSkills(
   db: DbClient,
@@ -153,8 +160,14 @@ export async function listProjectSkills(
   userId: number,
   projectId: string,
   logger: LoggerLike,
+  spaceId?: SpaceId,
 ): Promise<ProjectSkillsView> {
-  const internalProjectId = await requireOwnedProject(db, userId, projectId)
+  const internalProjectId = await requireOwnedProject(
+    db,
+    userId,
+    projectId,
+    spaceId,
+  )
   const rows = await db.select(PIN_COLUMNS)
     .from(schema.projectSkills)
     .innerJoin(
@@ -234,9 +247,14 @@ export async function setProjectSkills(
   projectId: string,
   entries: readonly ProjectSkillEntry[],
   logger: LoggerLike,
-  options: { beforeWrite?: () => Promise<void> } = {},
+  options: { beforeWrite?: () => Promise<void>, spaceId?: SpaceId } = {},
 ): Promise<ProjectSkillsView> {
-  const internalProjectId = await requireOwnedProject(db, userId, projectId)
+  const internalProjectId = await requireOwnedProject(
+    db,
+    userId,
+    projectId,
+    options.spaceId,
+  )
   const skillIds = entries.map(entry => entry.skillId)
 
   if (new Set(skillIds).size !== skillIds.length) {

@@ -400,6 +400,7 @@ export async function deleteMcpFiles(
     userId,
     fileIds: wellFormedIds,
     logger,
+    spaceId,
   })
 
   return {

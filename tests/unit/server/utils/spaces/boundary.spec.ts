@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
@@ -17,8 +18,12 @@ const QUERY_PATTERN = new RegExp([
 ].join('|'), 'gi')
 
 const SPACE_PATTERN = /Space|organization|isLeftBy/
+/** Reading the column is not a check: `organizationId: true` in a select. */
+const SELECTED_SPACE_PATTERN
+  = /\borganizationId:\s*(?:true|(?:\w+\.)+organizationId)\b/g
 
 const LOADED = 'works on a row that the caller found with its space'
+const CHECKED = 'reads the space and checks the membership right after'
 const FILTER = 'takes a filter from another place that has the space'
 const SHARE = 'reads the chat of a public link that is still active'
 const CLEANUP = 'cleans up for its owner or by age, in every space'
@@ -43,6 +48,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/api/v1/shared/[slug]/avatar.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/context.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/index.get.ts', [1, SHARE]],
+    ['server/routes/files/[key].get.ts', [1, CHECKED]],
     ['server/utils/account/purge-user-data.ts', [1, ACCOUNT]],
     ['server/utils/admin/user-storage-plan.ts', [2, ACCOUNT]],
     ['server/utils/admin/users-queries.ts', [7, ADMIN]],
@@ -96,7 +102,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/search/index-writer.ts', [1, CLEANUP]],
     ['server/utils/search/sweeper.ts', [1, CLEANUP]],
     ['server/utils/spaces/key-scope.ts', [1, LOADED]],
-    ['server/utils/spaces/left-data.ts', [2, FILTER]],
+    ['server/utils/spaces/left-data.ts', [5, FILTER]],
     ['server/utils/spaces/memory.ts', [1, FILTER]],
     ['server/utils/tool-approval/cleanup.ts', [1, CLEANUP]],
     ['server/utils/tool-approval/google.ts', [3, LOADED]],
@@ -129,8 +135,48 @@ function countStatementsWithoutSpace(source: string): number {
     const rest = code.slice(match.index, match.index + STATEMENT_MAX_CHARACTERS)
     const end = rest.search(/\n\n(?=\s{0,6}\S)/)
 
-    return !SPACE_PATTERN.test(end === -1 ? rest : rest.slice(0, end))
+    const statement = (end === -1 ? rest : rest.slice(0, end))
+      .replace(SELECTED_SPACE_PATTERN, '')
+
+    return !SPACE_PATTERN.test(statement)
   }).length
+}
+
+/** Functions that take `spaceId` and never use it, so nothing checks it. */
+function listUnusedSpaceParameters(path: string, source: string): string[] {
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
+  const unused: string[] = []
+
+  function countUses(node: ts.Node): number {
+    const own = ts.isIdentifier(node) && node.text === 'spaceId' ? 1 : 0
+    let nested = 0
+
+    ts.forEachChild(node, (child) => {
+      nested += countUses(child)
+    })
+
+    return own + nested
+  }
+
+  function visit(node: ts.Node) {
+    if (ts.isFunctionLike(node) && 'body' in node && node.body) {
+      const takesSpace = node.parameters.some((parameter) => {
+        return countUses(parameter.name) > 0
+      })
+
+      if (takesSpace && countUses(node.body as ts.Node) === 0) {
+        const { line } = file.getLineAndCharacterOfPosition(node.getStart())
+
+        unused.push(`${path}:${line + 1}`)
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(file)
+
+  return unused
 }
 
 const found = Object.fromEntries(
@@ -159,6 +205,10 @@ describe('space boundary of the tables', () => {
       'await db.query.chats.findFirst({\n'
       + '  where: { slug, userId, RAW: isInReachableSpace },\n})\n',
     )).toBe(0)
+    expect(countStatementsWithoutSpace(
+      'await db.query.chats.findFirst({\n  where: { slug, userId },\n'
+      + '  columns: { organizationId: true },\n})\n',
+    )).toBe(1)
   })
 
   it('names the space in every statement that is not listed', () => {
@@ -167,5 +217,22 @@ describe('space boundary of the tables', () => {
     )
 
     expect(found).toEqual(listed)
+  })
+
+  it('uses every space that a function takes', () => {
+    expect(listUnusedSpaceParameters(
+      'example.ts',
+      'function find(id: string, spaceId: SpaceId) {\n  return id\n}\n',
+    )).toEqual(['example.ts:1'])
+
+    const unused = listSources(join(ROOT, 'server')).flatMap((path) => {
+      const source = readFileSync(path, 'utf8')
+
+      return source.includes('spaceId')
+        ? listUnusedSpaceParameters(relative(ROOT, path), source)
+        : []
+    })
+
+    expect(unused).toEqual([])
   })
 })

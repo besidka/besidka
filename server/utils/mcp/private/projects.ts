@@ -260,7 +260,6 @@ async function readMcpProjectMemorySettings(
 async function countMcpProjectMemoryEntries(
   db: DbClient,
   userId: number,
-  spaceId: SpaceId,
   projectPublicId: string,
 ): Promise<number> {
   const counted = await db.select({ total: sql<number>`count(*)`.mapWith(Number) })
@@ -441,7 +440,6 @@ export async function getMcpProject(
   const memoryEntryCount = await countMcpProjectMemoryEntries(
     db,
     userId,
-    spaceId,
     projectPublicId,
   )
 
@@ -890,7 +888,6 @@ async function readMcpProjectState(
   const memoryEntryCount = await countMcpProjectMemoryEntries(
     db,
     userId,
-    spaceId,
     projectPublicId,
   )
 
@@ -1092,7 +1089,6 @@ export async function deleteMcpProject(
 async function resolveMcpKnowledgeItemRow(
   db: DbClient,
   userId: number,
-  spaceId: SpaceId,
   projectId: number,
   itemPublicId: string,
 ) {
@@ -1167,7 +1163,6 @@ export async function updateMcpKnowledgeItem(
   const item = await resolveMcpKnowledgeItemRow(
     db,
     userId,
-    spaceId,
     projectId,
     input.itemId,
   )
@@ -1228,7 +1223,6 @@ export async function updateMcpKnowledgeItem(
   const freshItem = await resolveMcpKnowledgeItemRow(
     db,
     userId,
-    spaceId,
     projectId,
     input.itemId,
   )

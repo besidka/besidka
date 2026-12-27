@@ -45,6 +45,7 @@ export const deleteConnectorImagesBesidkaTool = defineBesidkaTool({
       context.db,
       context.userId,
       context.logger,
+      context.spaceId,
     )
 
     context.log({

@@ -101,6 +101,7 @@ describe('delete_connector_images tool', () => {
       { marker: 'db' },
       42,
       expect.anything(),
+      null,
     )
     expect(payload).toEqual({ deleted: 3, failed: 0, hasMore: false })
     expect(mocks.logger.set).toHaveBeenCalledWith({
