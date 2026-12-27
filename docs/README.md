@@ -719,9 +719,10 @@ Add an entry here in the same change that adds a document.
   (Linear P-BES-5, owner order of 2026-12-26): organizations with shared keys,
   roles, spaces, email domain and single sign-on; self-hosting through Nuxt
   host layers (Cloudflare, Docker on a VPS or Coolify, Vercel, AWS), why SQLite
-  and Turso instead of Postgres, features left out of the build, the installer;
-  docs on Docus and the blog; and the results of the proof of concept that ran
-  without Cloudflare
+  and Turso instead of Postgres, features left out of the build, the installer,
+  a clean install without the files of other hosts, updates, one version for
+  everything; docs on Docus and the blog; and the results of two proofs of
+  concept (without Cloudflare, and from an npm package in an empty folder)
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates

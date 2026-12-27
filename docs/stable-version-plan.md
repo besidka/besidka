@@ -127,7 +127,86 @@ concept, so BES-783 starts with one small feature and a measurement.
 organization mode, writes the configuration and starts or deploys the app. Each
 question also has a flag, so an agent can run it.
 
-## 3. Proof of concept, 2026-12-26
+### 2.5 A clean install
+
+Nobody clones the repository to run Besidka. There are three ways to have it,
+and the installer picks the first or the second from the answer about the host.
+
+| Way | For | What is in the folder |
+|---|---|---|
+| Docker image | VPS, Coolify, AWS | `compose.yaml` and `.env`. No Node, no build, all features inside |
+| Package | Cloudflare, Vercel, or a build with fewer features | `package.json`, the lockfile, pnpm settings, `nuxt.config.ts` with one `extends` line, `besidka.config.ts`, the environment file, and the files of the chosen host only |
+| Clone | People who change the code | The whole repository |
+
+In the package way Besidka is one npm package, `besidka`, that holds the app and
+all hosts (BES-811). `wrangler`, `wrangler.jsonc` and the Worker types appear
+only when the host is Cloudflare. The second proof of concept (3.2) ran this way.
+
+**What is Cloudflare's in the root of the repository today:**
+
+| Item | Can it move to `hosts/cloudflare/` |
+|---|---|
+| `wrangler.jsonc`, `worker-configuration.d.ts`, `env.d.ts` | Yes. Types, local migrations and a Worker build passed with the file there |
+| `wrangler`, `@cloudflare/workers-types` and the scripts that call wrangler | Yes, into a `package.json` of that folder |
+| `server/entry/cloudflare-module.ts`, `server/routes/cdn-cgi`, the Cloudflare parts of `nuxt.config.ts` | Yes, with BES-771 |
+| `workers/` | Yes, after shared code leaves it. The app imports the document renderer from there, and every host needs the files of the artifact runtime |
+| `.dev.vars` | Can stay. Wrangler reads another path through `--env-file` |
+| `.github/workflows`, version overrides and `allowBuilds` in `pnpm-workspace.yaml`, the lockfile | No. GitHub and pnpm read them only there |
+| Type names such as `KVNamespace` and `R2Bucket` in about 95 files | Later. Neutral names can replace them step by step |
+
+So a clone keeps a few mentions of Cloudflare, and an installed folder has none.
+
+Traps for the move (BES-771):
+
+- `scripts/ci/pr-ops.mjs` and `preview-deploy.yml` compare a changed path with
+  `wrangler.jsonc` in the root. After a move these guards pass everything, with
+  no error. Change them in the same pull request.
+- Wrangler puts the local database beside its configuration, and `pnpm run dev`
+  looks in the root. Set the path for both, or migrations and the app use
+  different databases.
+- Nitro looks for `wrangler.jsonc` in the root to decide if it turns Node
+  compatibility on. Without the file the build passes and pages open, but the
+  Worker does not see its variables and sign-up answers 500. The Cloudflare
+  layer must set `nitro.cloudflare.nodeCompat: true`.
+- A preview deploys with the configuration from `main`, so the pull request that
+  moves the file runs with the old path.
+
+### 2.6 Updates
+
+`npx besidka update` for the package, a new image for Docker. Both do the same:
+
+1. Show what the release changes and whether it touches this install.
+2. Take a backup: a copy of the SQLite file, a D1 bookmark or a Turso dump.
+3. Raise the version and build (package), or pull the image (Docker).
+4. Run the new migrations and record them in the same table on every host.
+5. Check that the app answers. If it does not, go back to the previous version.
+
+Rules that make this safe:
+
+- Migrations stay additive, so the previous version runs on the new schema.
+  Going back needs no restore of the database.
+- Besidka does not start on a database that is newer than itself.
+- An update may skip versions. The release holds everything before it.
+- The Docker container takes the backup and migrates when it starts.
+
+### 2.7 One version for everything
+
+Besidka has one version number. Host layers, feature layers and the installer
+carry the same number, even when a release changes only one of them. Separate
+versions would give combinations that nobody has tested.
+
+Each release says whom it affects: everyone, one host or one feature. CI works
+this out from the changed paths (`hosts/<name>/`, `layers/<feature>/`), and
+anything outside them affects everyone. The release carries the answer as data
+too, with marks for migrations, breaking changes and security fixes. So
+`update` can say "This release changes only AWS, you can skip it". A security
+fix that affects the install never gets that advice.
+
+besidka.com still deploys every merge. A release is a tagged point (BES-789).
+
+## 3. Proof of concept
+
+### 3.1 Without Cloudflare, 2026-12-26
 
 Goal: show that every Cloudflare service can be replaced without a rewrite.
 It ran only in a cloud session. Nothing was deployed and no code was merged.
@@ -165,6 +244,33 @@ configured.
 **Not checked:** a deployment to Vercel or AWS, a real Turso database, email,
 custom deep research, statistics, two copies of the server at once.
 
+### 3.2 As a package in an empty folder, 2026-12-27
+
+Goal: show that Besidka runs from an npm package, not from a clone. The app was
+packed locally and installed in an empty folder with the Node host. Nothing was
+published or deployed.
+
+| Check | Result |
+|---|---|
+| Install with pnpm | Passed, 11 s with a warm cache. The package is 11.9 MB |
+| Build in that folder | Passed, under 2 minutes |
+| Files in the root | Configuration, lockfile and build output. No wrangler, no Worker types, no Workers runtime in `node_modules` |
+| Sign-up, sign-in, key, files, streamed chat, history, search, delete | All 13 steps passed, against a mock model provider |
+| 16 pages opened in a browser, from a copy of the build without `node_modules` | No server or page error |
+| Install with npm | Builds, but `/signin` answers 500. 11 server files import `zod` from a path that is not in the output |
+| 5 newer migrations on a database made from an older baseline | Passed on libSQL. Same tables and columns as a new install, the data stayed |
+| Cloudflare build with `wrangler.jsonc` in `hosts/cloudflare/` | Passed with `nodeCompat` set (2.5). Pages, API and sign-up work in the local Workers runtime |
+
+The package way works, so there is no need to download a whole release and
+delete the other hosts. It is not ready as it is: BES-811 lists what the package
+needs. The main points are aliases that lead into the package, exact Vue
+versions in the folder's pnpm settings while Vue 3.6 is a release candidate, and
+the patch of `vue-router`, which does not travel with an npm package. The
+installer uses pnpm.
+
+**Not checked:** Docker, Vercel, AWS and Cloudflare from the installed package,
+a build without a feature, the memory a build needs on a small server.
+
 ## 4. Docs and blog
 
 - **`/docs`:** a separate app in `apps/docs/` and a separate Worker on
@@ -188,6 +294,8 @@ custom deep research, statistics, two copies of the server at once.
 | Account takeover through single sign-on | Verified domains only, never `trustEmailVerified`, own pull request |
 | Besidka processes data on behalf of an organization | Legal texts before organizations open to others (BES-769) |
 | Each host adds work to every change | Same test set for each adapter, browser tests on the Docker build (BES-782) |
+| The package builds in the repository and breaks in an empty folder | CI packs it, installs it in an empty folder, builds and opens pages (BES-811) |
+| An update breaks somebody's install | Backup first, additive migrations, a check after the update, a way back (BES-773, BES-784) |
 | Nitro 3 and Nuxt 5 arrive during this work | Host layers stay thin. Do not wait for them |
 
 ## 6. Sources
