@@ -6,7 +6,9 @@ import { useAuth } from '../../../app/composables/auth'
 import { useFeatures } from '../../../app/composables/features'
 
 const { fetchMock } = vi.hoisted(() => ({
-  fetchMock: vi.fn(),
+  fetchMock: vi.fn(async (): Promise<unknown> => {
+    return { spaces: [], activeSpaceId: null }
+  }),
 }))
 
 mockNuxtImport('$fetch', () => fetchMock)

@@ -211,7 +211,7 @@ eager route: find it with the graph dump below and load it with `import()`
 where it is used. Raise the budget only for code that must run at startup.
 The script also fails when a static import points to no file in the build,
 because then its import patterns no longer read the Rollup output and the
-total would be too low. The seven sweep modules are also in the heavy list of
+total would be too low. The sweep modules are also in the heavy list of
 `startup-imports.spec.ts`, so a static sweep import in a cron plugin fails the
 unit tests and the pre-push hook before any build.
 

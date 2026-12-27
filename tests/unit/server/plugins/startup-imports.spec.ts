@@ -18,6 +18,7 @@ const HEAVY_MODULES = [
   'server/utils/feedback/cleanup.ts',
   'server/utils/skills/import/update-sweep.ts',
   'server/utils/analytics/key-provider-stats.ts',
+  'server/utils/spaces/left-data.ts',
 ]
 const HEAVY_PACKAGE_SPECIFIERS = ['@besidka/doc-renderer/workbook-map']
 const RESOLVE_SUFFIXES = ['', '.ts', '/index.ts']

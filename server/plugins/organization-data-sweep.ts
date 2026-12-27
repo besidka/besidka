@@ -2,10 +2,6 @@ import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { createRequestLogger } from 'evlog'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
-import {
-  deleteLeftDataBatch,
-  findDeletedOrganizationsData,
-} from '~~/server/utils/spaces/left-data'
 
 const SWEEP_CRON = '0 * * * *'
 const SWEEP_MAX_OWNERS = 25
@@ -52,6 +48,9 @@ export async function runOrganizationDataSweep(
   let batches = 0
 
   try {
+    const { deleteLeftDataBatch, findDeletedOrganizationsData } = await import(
+      '~~/server/utils/spaces/left-data'
+    )
     const db = input.db ?? useDb()
 
     for (const owner of await findDeletedOrganizationsData(
