@@ -132,6 +132,10 @@ export function createMemoryTestDb(): MemoryTestDb {
 
     CREATE UNIQUE INDEX uq_user_settings_user ON user_settings (user_id);
 
+    CREATE TABLE organizations (
+      id integer PRIMARY KEY,
+      suspended_at integer
+    );
     CREATE TABLE organization_members (
       id integer PRIMARY KEY,
       organization_id integer NOT NULL,

@@ -513,8 +513,9 @@ describe('Search/Modal.client', () => {
     const ids = wrapper.findAll('[role="option"]')
       .map(option => option.attributes('id'))
 
-    expect(ids.slice(-5)).toEqual([
+    expect(ids.slice(-6)).toEqual([
       'search-option-admin',
+      'search-option-admin-organizations',
       'search-option-admin-reports',
       'search-option-quick-settings',
       'search-option-theme',

@@ -177,10 +177,8 @@ export function isFeatureGroupOff(
   policy: OrganizationPolicy | null,
   groupKey: OrganizationFeatureGroupKey,
 ): boolean {
-  return policy !== null && (
-    policy.featureRules[groupKey] === 'off'
-    || policy.blockedFeatures.has(groupKey)
-  )
+  return policy?.featureRules[groupKey] === 'off'
+    || policy?.blockedFeatures.has(groupKey) === true
 }
 
 export function isFeatureOffByOrganization(

@@ -56,6 +56,10 @@ describe('feature schedules', () => {
       }
     }
 
+    sqlite.exec(
+      'ALTER TABLE feature_audit_log ADD target_organization_id integer',
+    )
+
     const base = drizzle({ client: sqlite })
 
     db = Object.assign(base, {
