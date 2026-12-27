@@ -864,6 +864,12 @@ and cost, no audio and no text. After the account and chat replay, run:
   their old values. Replay the changes from Axiom
   (`attributes.organization.action` `feature-off`, `feature-allowed`,
   `feature-on`, `models-chosen` and `models-all`), or ask the owners to check their Features page.
+- `organizations.seats`, `site_feature_rules` and `suspended_at` return to their
+  old values, so an organization that was suspended in the window works again.
+  Replay the changes from Axiom (`attributes.featureAccess.action`
+  `organization-seats.set`, `organization-feature.set`, `organization.suspend`
+  and `organization.restore`, with `targetOrganizationId`) on
+  `/admin/organizations`. Do the suspensions first.
 - `organization_policy_events` loses the changes of the window, like the
   history of the keys. `DELETE FROM organization_policy_events WHERE
   organization_id NOT IN (SELECT id FROM organizations)`; the hourly sweep does

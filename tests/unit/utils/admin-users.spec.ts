@@ -3,26 +3,15 @@ import { STORAGE_PLAN_PRESETS } from '#shared/utils/storage-plan'
 import {
   bytesToMebibytes,
   describeAdminUserChange,
-  formatAdminChangeTime,
   fromStoragePlanForm,
   getMilestoneLabel,
   getSignInMethodLabel,
   mebibytesToBytes,
-  parseAdminUsersPage,
   splitEmailForWrap,
   toStoragePlanForm,
 } from '~/utils/admin-users'
 
 describe('admin users utils', () => {
-  it('reads the page number from the query and falls back to 1', () => {
-    expect(parseAdminUsersPage('3')).toBe(3)
-    expect(parseAdminUsersPage(['4', '5'])).toBe(4)
-    expect(parseAdminUsersPage(undefined)).toBe(1)
-    expect(parseAdminUsersPage('0')).toBe(1)
-    expect(parseAdminUsersPage('-2')).toBe(1)
-    expect(parseAdminUsersPage('abc')).toBe(1)
-  })
-
   it('converts between bytes and MiB', () => {
     expect(bytesToMebibytes(20 * 1024 * 1024)).toBe(20)
     expect(bytesToMebibytes(1536 * 1024)).toBe(1.5)
@@ -136,10 +125,5 @@ describe('admin users utils', () => {
       title: 'feedback.close',
       details: '{"status":"open"}',
     })
-  })
-
-  it('formats change times in UTC with minutes', () => {
-    expect(formatAdminChangeTime(Date.UTC(2026, 11, 14, 23, 23, 15) / 1000))
-      .toBe('2026-12-14 23:23 UTC')
   })
 })

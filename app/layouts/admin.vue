@@ -36,23 +36,24 @@
             Admin
           </h1>
           <p class="mt-2">
-            Feature access, content reports, legal notices and new users
+            Feature access, organizations, content reports and new users
           </p>
         </div>
         <nav
           aria-label="Admin sections"
-          class="tabs tabs-box tabs-sm mb-12 w-full"
+          class="tabs tabs-box tabs-sm mb-12 w-full flex-nowrap"
         >
           <NuxtLink
             v-for="tab in tabs"
             :key="tab.to"
+            v-tooltip="isTabActive(tab.to) ? '' : tab.label"
             :to="tab.to"
-            class="tab grow gap-1"
+            class="tab grow flex-nowrap gap-1 max-sm:px-1"
             :class="{ 'tab-active': isTabActive(tab.to) }"
             :data-testid="`admin-tab-${tab.id}`"
           >
             <Icon :name="tab.icon" size="16" />
-            <span :class="{ 'max-lg:sr-only': !isTabActive(tab.to) }">
+            <span :class="{ 'sr-only': !isTabActive(tab.to) }">
               {{ tab.label }}
             </span>
           </NuxtLink>
@@ -65,6 +66,7 @@
 <script setup lang="ts">
 const currentRoute = useRoute()
 
+/** Nine labels do not fit the row, so only the open tab shows its own. */
 const tabs = [
   {
     id: 'features',
@@ -77,6 +79,12 @@ const tabs = [
     to: '/admin/users',
     label: 'Users',
     icon: 'lucide:users',
+  },
+  {
+    id: 'organizations',
+    to: '/admin/organizations',
+    label: 'Organizations',
+    icon: 'lucide:building-2',
   },
   {
     id: 'reports',

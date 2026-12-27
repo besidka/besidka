@@ -222,6 +222,8 @@ export async function setUserStoragePlan(
           action: sql<string>`${auditValues.action}`.as('action'),
           flag: sql<string | null>`${auditValues.flag}`.as('flag'),
           targetUserId: sql<number>`${userId}`.as('target_user_id'),
+          targetOrganizationId: sql<number | null>`null`
+            .as('target_organization_id'),
           before: sql<string | null>`${
             before === null ? null : JSON.stringify(before)
           }`.as('before'),

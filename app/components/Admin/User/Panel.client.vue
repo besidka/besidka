@@ -107,8 +107,12 @@
         class="h-px bg-base-content/10"
         aria-hidden="true"
       />
-      <AdminUserHistory
-        :user-id="detail.account.id"
+      <AdminChangeHistory
+        :history-key="getAdminUserHistoryKey(detail.account.id)"
+        :target="{ targetUserId: detail.account.id }"
+        :describe="describeAdminUserChange"
+        empty-text="No admin change for this account yet."
+        data-testid="admin-user-history"
       />
     </template>
   </div>

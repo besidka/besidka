@@ -116,6 +116,7 @@ export const featureAuditLog = snakeCase.table(
     action: text().notNull(),
     flag: text(),
     targetUserId: integer({ mode: 'number' }),
+    targetOrganizationId: integer({ mode: 'number' }),
     before: text({ mode: 'json' }).$type<Record<string, unknown>>(),
     after: text({ mode: 'json' }).$type<Record<string, unknown>>(),
     ...defaultSchemaCreatedAtOnly,
@@ -124,6 +125,7 @@ export const featureAuditLog = snakeCase.table(
     index('idx_feature_audit_created').on(table.createdAt),
     index('idx_feature_audit_flag').on(table.flag, table.createdAt),
     index('idx_feature_audit_target').on(table.targetUserId),
+    index('idx_feature_audit_organization').on(table.targetOrganizationId),
     index('idx_feature_audit_actor').on(table.actorUserId),
   ],
 )

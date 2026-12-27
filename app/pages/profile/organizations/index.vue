@@ -104,6 +104,7 @@
                     {{ organization.name }}
                   </span>
                   <OrganizationRoleBadge :role="organization.role" />
+                  <OrganizationSuspendedBadge v-if="organization.isSuspended" />
                 </span>
                 <Icon
                   name="lucide:chevron-right"

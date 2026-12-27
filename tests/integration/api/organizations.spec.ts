@@ -4,6 +4,7 @@ import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import {
   DEFAULT_ORGANIZATION_SEATS,
   ORGANIZATION_SOLE_OWNER,
+  ORGANIZATION_SUSPENDED_CODE,
   ORGANIZATION_TWO_FACTOR_REQUIRED,
 } from '#shared/utils/organizations'
 import type { OrganizationRole } from '#shared/utils/organizations'
@@ -572,6 +573,66 @@ describe('organizations through Better Auth', () => {
       expect((await call(stranger, 'leave', { organizationId })).status)
         .toBe(404)
     })
+  })
+
+  describe('a suspended organization', () => {
+    it('keeps the ways out and refuses the rest', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const member = await createPerson('member')
+      const guest = await createPerson('guest')
+      const stranger = await createPerson('stranger')
+      const organizationId = await createOrganization(owner)
+      const memberId = await addMember(organizationId, member, 'member')
+      const { payload: invitation } = await invite(
+        owner, organizationId, guest.email,
+      )
+
+      await db().update(schema.organizations)
+        .set({ suspendedAt: new Date() })
+
+      for (const [person, path, body] of [
+        [owner, 'update', { organizationId, data: { name: 'New' } }],
+        [owner, 'invite-member', {
+          organizationId, email: 'new@example.test', role: 'member',
+        }],
+        [owner, 'remove-member', {
+          organizationId, memberIdOrEmail: memberId,
+        }],
+        [owner, `list-invitations?organizationId=${organizationId}`],
+        [member, 'set-active', { organizationId }],
+        [member, `get-organization?organizationId=${organizationId}`],
+        [guest, 'accept-invitation', { invitationId: invitation.id }],
+      ] as const) {
+        expect(await call(person, path, body), path).toMatchObject({
+          status: 403, payload: { code: ORGANIZATION_SUSPENDED_CODE },
+        })
+      }
+
+      expect((await call(stranger, 'set-active', { organizationId }))
+        .payload.code).not.toBe(ORGANIZATION_SUSPENDED_CODE)
+      expect(await roleOf(guest)).toBeUndefined()
+      expect((await call(owner, 'update-member-role', {
+        organizationId, memberId, role: 'owner',
+      })).status).toBe(200)
+      expect((await call(owner, 'leave', { organizationId })).status).toBe(200)
+      expect((await call(member, 'delete', { organizationId })).status)
+        .toBe(200)
+    })
+  })
+
+  it('reads who may create one from the database, not a cache', async () => {
+    const owner = await createPerson('owner', { canCreate: true })
+    const { loadOrganizationAccess } = await import(
+      '~~/server/utils/organizations/access'
+    )
+
+    harness.kv.values.set('features:config:v1', '[]')
+    await db().insert(schema.featureFlagRules).values({
+      flag: 'organizations.create', enabled: false, salt: 'salt',
+    })
+
+    expect(await loadOrganizationAccess(db() as never, owner.id))
+      .toMatchObject({ canUse: true, canCreate: false })
   })
 
   describe('invitations', () => {

@@ -464,7 +464,7 @@ function createAuth() {
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
     }),
-    createOrganizationPlugin(db, kv, (request) => {
+    createOrganizationPlugin(db, (request) => {
       return request
         ? resolvePublicOrigin(
           new URL(request.url),
@@ -783,7 +783,7 @@ function createAuth() {
 
         if (isOrganizationPath(ctx.path)) {
           const session = await getSessionFromCtx(ctx)
-          const input = await guardOrganizationRequest(db, kv, {
+          const input = await guardOrganizationRequest(db, {
             path: ctx.path,
             body: ctx.body,
             query: ctx.query,

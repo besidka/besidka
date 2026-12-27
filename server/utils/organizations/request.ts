@@ -14,6 +14,9 @@ import { createFeatureUnavailableError } from '~~/server/utils/features/guards'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { loadOrganizationAccess } from '~~/server/utils/organizations/access'
 import {
+  createOrganizationSuspendedError,
+} from '~~/server/utils/organizations/policy'
+import {
   findOrganizationMembership,
 } from '~~/server/utils/organizations/queries'
 
@@ -43,7 +46,7 @@ export async function requireOrganizationRequester(
   return {
     userId,
     sessionToken: session.session.token,
-    access: await loadOrganizationAccess(useDb(), useKV(), userId),
+    access: await loadOrganizationAccess(useDb(), userId),
   }
 }
 
@@ -54,7 +57,8 @@ export interface OrganizationRequestContext extends OrganizationRequester {
 /**
  * The organization of the `slug` parameter, for a member of it. Everybody
  * else gets the same 404 as for a slug that does not exist. A member who lost
- * the feature passes only where `isWayOut` is set.
+ * the feature, or whose organization is suspended, passes only where
+ * `isWayOut` is set.
  */
 export async function requireOrganizationMember(
   event: RequestEvent,
@@ -68,6 +72,10 @@ export async function requireOrganizationMember(
 
   if (!organization) {
     throw createFeatureUnavailableError()
+  }
+
+  if (organization.suspendedAt && !options.isWayOut) {
+    throw createOrganizationSuspendedError(organization.name)
   }
 
   return { ...requester, organization }

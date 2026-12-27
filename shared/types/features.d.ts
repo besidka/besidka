@@ -18,7 +18,10 @@ export interface ClientFeatureState {
 export interface ClientSpace extends OrganizationSummary {
   /** The features whose state in this space is not the personal one. */
   activeFeatures: Partial<Record<FeatureKey, boolean>>
+  /** Turned off by the organization or blocked by the site admin. */
   offFeatures: OrganizationFeatureGroupKey[]
+  /** The part of `offFeatures` that the site admin blocked. */
+  blockedFeatures: OrganizationFeatureGroupKey[]
   /** Model keys from `toAllowedModelKey`. Null means every model. */
   allowedModels: string[] | null
 }

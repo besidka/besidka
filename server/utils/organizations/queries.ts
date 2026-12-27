@@ -7,7 +7,7 @@ import type {
   ReceivedOrganizationInvitation,
 } from '#shared/types/organizations.d'
 import type { OrganizationRole } from '#shared/utils/organizations'
-import { and, asc, count, desc, eq, gt, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import {
   ORGANIZATION_MEMBERS_PAGE_SIZE,
   buildOrganizationLogoPath,
@@ -38,6 +38,8 @@ export interface OrganizationMembership {
   featureRules: unknown
   allowedModels: unknown
   allowsMemberKeys: boolean | null
+  siteFeatureRules: unknown
+  suspendedAt: Date | null
 }
 
 function buildLogoUrl(slug: string, logo: string | null): string | null {
@@ -53,6 +55,7 @@ export function toOrganizationSummary(
     slug: membership.slug,
     logoUrl: buildLogoUrl(membership.slug, membership.logo),
     role: membership.role,
+    isSuspended: membership.suspendedAt !== null,
   }
 }
 
@@ -68,6 +71,8 @@ function selectMemberships(db: DbClient) {
       featureRules: organizations.featureRules,
       allowedModels: organizations.allowedModels,
       allowsMemberKeys: organizations.allowsMemberKeys,
+      siteFeatureRules: organizations.siteFeatureRules,
+      suspendedAt: organizations.suspendedAt,
     })
     .from(organizationMembers)
     .innerJoin(
@@ -101,8 +106,9 @@ export async function findOrganizationMembership(
 }
 
 /**
- * The invitations that this address can accept now: open, not expired, and
- * from somebody who may still invite people with that role.
+ * The invitations that this address can accept now: open, not expired, from
+ * somebody who may still invite people with that role, to an organization
+ * that is not suspended.
  */
 export async function listReceivedInvitations(
   db: DbClient,
@@ -138,6 +144,7 @@ export async function listReceivedInvitations(
       eq(organizationInvitations.email, email),
       eq(organizationInvitations.status, 'pending'),
       gt(organizationInvitations.expiresAt, new Date()),
+      isNull(organizations.suspendedAt),
       invitationId === undefined
         ? undefined
         : eq(organizationInvitations.id, invitationId),

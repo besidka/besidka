@@ -13,6 +13,7 @@ const space: ClientSpace = {
   role: 'member',
   activeFeatures: { connectors: false },
   offFeatures: ['connectors', 'google', 'skills'],
+  blockedFeatures: [],
   allowedModels: ['claude-haiku-5-5'],
 }
 
@@ -38,6 +39,24 @@ describe('useSpacePolicy', () => {
     expect(policy.isModelAllowed({ modelId: 'claude-opus-5-6' })).toBe(false)
     expect(policy.offNotice.value)
       .toBe('Acme turned off connectors, Google, and skills.')
+  })
+
+  it('keeps its own choices apart from what the site blocked', () => {
+    function readNotice(blockedFeatures: ClientSpace['blockedFeatures']) {
+      useFeatures().features.value = {
+        spaces: [{ ...space, blockedFeatures }],
+      } as unknown as ClientFeaturesPayload
+
+      return useSpacePolicy().offNotice.value
+    }
+
+    expect(readNotice(['google', 'skills'])).toBe(
+      'Acme turned off connectors. Acme cannot use Google and skills.',
+    )
+    expect(useSpacePolicy().isFeatureGroupBlocked('google')).toBe(true)
+    expect(useSpacePolicy().isFeatureGroupBlocked('connectors')).toBe(false)
+    expect(readNotice(['connectors', 'google', 'skills']))
+      .toBe('Acme cannot use connectors, Google, and skills.')
   })
 
   it.each([

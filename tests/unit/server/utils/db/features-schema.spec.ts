@@ -55,6 +55,7 @@ describe('feature access schema', () => {
       { name: 'idx_feature_audit_created', unique: false },
       { name: 'idx_feature_audit_flag', unique: false },
       { name: 'idx_feature_audit_target', unique: false },
+      { name: 'idx_feature_audit_organization', unique: false },
       { name: 'idx_feature_audit_actor', unique: false },
     ])
   })

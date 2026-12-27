@@ -36,6 +36,7 @@ const organization: OrganizationDetail = {
   role: 'owner',
   canUse: true,
   isTwoFactorMissing: false,
+  isSuspended: false,
   seats: null,
 }
 
@@ -81,6 +82,22 @@ describe('organization page', () => {
     ])
     expect(wrapper.find('[data-testid="organization-ways-out"]').exists())
       .toBe(false)
+  })
+
+  it('keeps only the ways out while it is suspended', async () => {
+    const suspended = { canUse: false, isSuspended: true }
+    const owner = await mountPage(suspended)
+    const ownerText = owner.get('[data-testid="organization-ways-out"]').text()
+
+    expect(readTabs(owner)).toEqual(['Members', 'Settings'])
+    expect(ownerText).toContain('This organization is suspended')
+    expect(ownerText).toContain('delete it if you own it')
+    expect(ownerText).not.toContain('your account')
+
+    const member = await mountPage({ ...suspended, role: 'member' })
+
+    expect(member.get('[data-testid="organization-ways-out"]').text())
+      .toContain('You can still leave it.')
   })
 
   it('shows a member no sections, also by address', async () => {

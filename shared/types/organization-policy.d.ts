@@ -11,6 +11,8 @@ export interface OrganizationPolicyPayload {
   allowedModels: string[] | null
   /** False while members may use their own keys. */
   isPaidByOrganization: boolean
+  /** What the site admin does not let this organization use. */
+  blockedFeatures: OrganizationFeatureGroupKey[]
 }
 
 export interface OrganizationPolicyEventItem {

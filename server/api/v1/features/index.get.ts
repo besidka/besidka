@@ -71,6 +71,7 @@ export default defineEventHandler(async (event) => {
       offFeatures: ORGANIZATION_FEATURE_GROUP_KEYS.filter((groupKey) => {
         return isFeatureGroupOff(policy, groupKey)
       }),
+      blockedFeatures: [...policy.blockedFeatures],
       allowedModels: policy.allowedModels ? [...policy.allowedModels] : null,
     }
   }
@@ -80,7 +81,9 @@ export default defineEventHandler(async (event) => {
     ? []
     : await listOrganizationMemberships(useDb(), context.userId)
   const spaces = canUseOrganizations
-    ? memberships.map(membership => toClientSpace(membership))
+    ? memberships
+      .filter(membership => membership.suspendedAt === null)
+      .map(membership => toClientSpace(membership))
     : []
   const session = spaces.length > 0 ? await useUserSession() : null
   const { activeOrganizationId } = (session?.session ?? {}) as {

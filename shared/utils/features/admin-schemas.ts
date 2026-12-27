@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { FeatureRole } from '#shared/utils/features/registry'
 import { FEATURE_ROLES } from '#shared/utils/features/registry'
+import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
+import { MAX_ORGANIZATION_SEATS } from '#shared/utils/organizations'
 
 export const FEATURE_BASIS_POINTS_TOTAL = 10_000
 export const FEATURE_GRANT_REASON_MAX_LENGTH = 200
@@ -11,6 +13,21 @@ export const ADMIN_PAGE_SIZE = 50
 export const ADMIN_USERS_PAGE_SIZE = 25
 export const ADMIN_USERS_MAX_PAGE = 4000
 export const ADMIN_USERS_SEARCH_MAX_LENGTH = 100
+export const ADMIN_ORGANIZATIONS_PAGE_SIZE = 25
+/** Owners shown for one organization. The number of all is next to them. */
+export const ADMIN_ORGANIZATION_OWNERS_LIMIT = 3
+export const ADMIN_ORGANIZATION_DETAIL_OWNERS_LIMIT = 20
+export const ADMIN_ORGANIZATION_CREATORS_LIMIT = 200
+
+/** Who may create an organization. */
+export const ORGANIZATION_CREATION_MODES = [
+  'nobody',
+  'chosen',
+  'everyone',
+] as const
+
+export type OrganizationCreationMode
+  = typeof ORGANIZATION_CREATION_MODES[number]
 
 /**
  * Roles the admin UI and API may grant or revoke. Admin comes only from
@@ -81,4 +98,22 @@ export const adminUsersListQuerySchema = z.object({
 
 export const adminUserUsageQuerySchema = z.object({
   period: z.enum(['30d', 'all']).default('30d'),
+})
+
+/** Null goes back to the default number. */
+export const adminOrganizationSeatsSchema = z.strictObject({
+  seats: z.number().int().min(1).max(MAX_ORGANIZATION_SEATS).nullable(),
+})
+
+export const adminOrganizationFeatureSchema = z.strictObject({
+  feature: z.enum(ORGANIZATION_FEATURE_GROUP_KEYS),
+  isAllowed: z.boolean(),
+})
+
+export const organizationCreationModeSchema = z.strictObject({
+  mode: z.enum(ORGANIZATION_CREATION_MODES),
+})
+
+export const organizationCreatorSchema = z.strictObject({
+  userId: z.number().int().positive(),
 })

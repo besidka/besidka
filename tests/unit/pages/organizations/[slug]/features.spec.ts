@@ -47,6 +47,7 @@ const organization: OrganizationDetail = {
   role: 'owner',
   canUse: true,
   isTwoFactorMissing: false,
+  isSuspended: false,
   seats: null,
 }
 
@@ -59,6 +60,7 @@ function buildPolicy(
     })) as OrganizationPolicyPayload['features'],
     allowedModels: null,
     isPaidByOrganization: true,
+    blockedFeatures: [],
     ...overrides,
   }
 }
@@ -174,6 +176,25 @@ describe('features of an organization', () => {
     expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/features`, {
       method: 'PUT', body: { feature: 'voice', state: 'on' },
     })
+  })
+
+  it('locks what the site admin turned off', async () => {
+    policy.value = buildPolicy({
+      features: { ...buildPolicy().features, voice: 'on' },
+      blockedFeatures: ['voice'],
+    })
+
+    const wrapper = await mountPage()
+    const toggle = byTestId(wrapper, 'organization-feature-toggle-voice')
+
+    expect((toggle.element as HTMLInputElement).checked).toBe(false)
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect(byTestId(wrapper, 'organization-feature-everyone-voice').exists())
+      .toBe(false)
+    expect(byTestId(wrapper, 'organization-feature-blocked-voice').text())
+      .toBe('The site admin turned this off for the organization.')
+    expect(byTestId(wrapper, 'organization-feature-blocked-google').exists())
+      .toBe(false)
   })
 
   it('locks it while members can use their own keys', async () => {

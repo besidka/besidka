@@ -6,6 +6,8 @@ export interface OrganizationSummary {
   slug: string
   logoUrl: string | null
   role: OrganizationRole
+  /** The site admin closed it: only the ways out work. */
+  isSuspended: boolean
 }
 
 export interface ReceivedOrganizationInvitation {
@@ -34,7 +36,10 @@ export interface OrganizationSeatsUsage {
 }
 
 export interface OrganizationDetail extends OrganizationSummary {
-  /** False for a member who lost the feature: only the ways out work. */
+  /**
+   * False for a member who lost the feature, and while the organization is
+   * suspended: only the ways out work.
+   */
   canUse: boolean
   isTwoFactorMissing: boolean
   /** Null for a member who does not manage the organization. */

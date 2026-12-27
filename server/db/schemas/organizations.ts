@@ -23,6 +23,8 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762). So
  * are `featureRules` and `allowedModels` (BES-763): null means no rule and
  * every model. Read them through `server/utils/organizations/policy.ts`.
+ * `siteFeatureRules` and `suspendedAt` belong to the site admin (BES-764):
+ * null means that nothing is blocked and that the organization is active.
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -36,6 +38,9 @@ export const organizations = snakeCase.table(
     allowsMemberKeys: integer({ mode: 'boolean' }),
     featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
     allowedModels: text({ mode: 'json' }).$type<string[]>(),
+    siteFeatureRules: text({ mode: 'json' })
+      .$type<OrganizationFeatureRules>(),
+    suspendedAt: integer({ mode: 'timestamp' }),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

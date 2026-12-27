@@ -5,7 +5,10 @@ import type {
 import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
-import { ORGANIZATION_INVITATION_TTL_SECONDS } from '#shared/utils/organizations'
+import {
+  ORGANIZATION_INVITATION_TTL_SECONDS,
+  ORGANIZATION_SUSPENDED_CODE,
+} from '#shared/utils/organizations'
 import * as schema from '~~/server/db/schema'
 import {
   cancelOpenInvitations,
@@ -38,14 +41,13 @@ interface OrganizationWithSeats {
  */
 export function createOrganizationPlugin(
   db: ReturnType<typeof useDb>,
-  kv: ReturnType<typeof useKV>,
   resolveOrigin: (request?: Request) => string,
   endWork: (owner: OrganizationWorkOwner) => Promise<void>,
 ) {
   const plugin = organization({
     creatorRole: 'owner',
     async allowUserToCreateOrganization(user) {
-      return (await loadOrganizationAccess(db, kv, Number(user.id))).canCreate
+      return (await loadOrganizationAccess(db, Number(user.id))).canCreate
     },
     membershipLimit(_user, target) {
       return getOrganizationSeats(target as OrganizationWithSeats)
@@ -81,6 +83,13 @@ export function createOrganizationPlugin(
           invitation,
           Number(user.id),
         )
+
+        if (state.isSuspended) {
+          throw new APIError('FORBIDDEN', {
+            message: 'The site admin suspended this organization',
+            code: ORGANIZATION_SUSPENDED_CODE,
+          })
+        }
 
         if (!state.isInviterAllowed) {
           throw new APIError('FORBIDDEN', {

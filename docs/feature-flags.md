@@ -70,7 +70,7 @@ migration (`.drizzle/migrations/*_feature_access_tables`) contains only
 | `feature_grants` | `id`, `user_id`, `flag`, `effect` (`allow` or `deny`), `variant` (forced variant), `expires_at`, `reason` (free text; the P0-6 writer caps it at 200 characters), `granted_by`, `created_at` | unique `(user_id, flag)`, index `flag` |
 | `feature_opt_ins` | `id`, `user_id`, `flag`, `opted_in_at`, `opted_out_at` | unique `(user_id, flag)` |
 | `feature_rule_schedules` | `id`, `flag`, `change` (JSON rule patch), `run_at`, `status` (`pending`, `blocked`, `applying`, `applied`, `failed`, `cancelled`), `requires_notice_id`, `created_by` (nullable admin id, nulled on account deletion), `claimed_at`, `applied_at`, `error`, `created_at` | `(status, run_at)`; `(flag, run_at)` |
-| `feature_audit_log` | `id`, `actor_user_id` (null for env and for a scheduled apply), `actor_kind` (`ui`, `mcp`, `env`, `schedule`), `client_id` (MCP OAuth client), `action`, `flag`, `target_user_id`, `before` (JSON), `after` (JSON), `created_at` | `created_at`; `(flag, created_at)`; `target_user_id`; `actor_user_id` (account-deletion scrub) |
+| `feature_audit_log` | `id`, `actor_user_id` (null for env and for a scheduled apply), `actor_kind` (`ui`, `mcp`, `env`, `schedule`), `client_id` (MCP OAuth client), `action`, `flag`, `target_user_id`, `target_organization_id` (BES-764), `before` (JSON), `after` (JSON), `created_at` | `created_at`; `(flag, created_at)`; `target_user_id`; `target_organization_id`; `actor_user_id` (account-deletion scrub) |
 
 No row in `feature_flag_rules` means "use the registry defaults". Rules are
 created on the first admin write. There are no seed rows.
@@ -434,7 +434,8 @@ As built:
   | `GET users/[id]/usage?period=` | Message counts, top 5 models and rounded spend for `30d` or `all` |
   | `PUT users/[id]/storage-plan` | The whole storage plan with `expectedUpdatedAt` (409 when stale), audit action `storage-plan.set` |
   | `GET roles`, `POST roles`, `POST roles/[id]/revoke` | Role rows plus the env admins; grant and revoke `tester` only |
-  | `GET audit?cursor=&flag=&targetUserId=` | Audit rows newest first, 50 per page, with actor and target emails |
+  | `organizations/**` | The organizations of the site and who can create one (BES-764, `docs/organizations.md`, "Site admin"), audit actions `organization-seats.set`, `organization-feature.set`, `organization.suspend` and `organization.restore` |
+  | `GET audit?cursor=&flag=&targetUserId=&targetOrganizationId=` | Audit rows newest first, 50 per page, with actor and target emails and the name of the organization |
 
 - **Writers** in `server/utils/features/admin.ts`: `setFeatureRule`,
   `setFeatureGrant`, `revokeFeatureGrant`, `setUserRole`, `revokeUserRole`.

@@ -543,6 +543,29 @@ describe('organization keys', () => {
       expect(await readKey(bob, null)).toBe(OWN_SECRET)
     })
 
+    it('stops for everybody while the organization is suspended', async () => {
+      await request(alice, 'setting', { body: { isMemberKeyAllowed: true } })
+      await db().update(schema.organizations)
+        .set({ suspendedAt: new Date() })
+        .where(eq(schema.organizations.id, acme))
+
+      for (const person of [alice, bob]) {
+        expect(await readKey(person, acme)).toBeNull()
+        expect(await readKey(person, acme, 'anthropic')).toBeNull()
+      }
+
+      expect((await request(alice, 'setting', {
+        body: { isMemberKeyAllowed: false },
+      })).status).toBe(403)
+
+      await db().update(schema.organizations)
+        .set({ suspendedAt: null })
+        .where(eq(schema.organizations.id, acme))
+
+      expect(await readKey(bob, acme)).toBe(SECRET)
+      expect(await readKey(bob, acme, 'anthropic')).toBe(OWN_SECRET)
+    })
+
     it('lets members use their own keys only when switched on', async () => {
       const { payload } = await request(alice, 'setting', {
         body: { isMemberKeyAllowed: true },

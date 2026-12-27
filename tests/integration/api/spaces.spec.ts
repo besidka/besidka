@@ -145,6 +145,12 @@ describe('spaces', () => {
     ))
   }
 
+  async function setSuspended(organizationId: number, isSuspended: boolean) {
+    await db().update(schema.organizations)
+      .set({ suspendedAt: isSuspended ? new Date() : null })
+      .where(eq(schema.organizations.id, organizationId))
+  }
+
   async function seedSpace(
     person: Person,
     organizationId: number | null,
@@ -409,11 +415,16 @@ describe('spaces', () => {
     }
   })
 
-  it('closes every row to a member who left, and changes none', async () => {
+  it.each([
+    ['a member who left', () => leave(bob, acme)],
+    ['everybody while the organization is suspended', () => {
+      return setSuspended(acme, true)
+    }],
+  ])('closes every row to %s, and changes none', async (_name, close) => {
     const data = await seedSpace(bob, acme, 'acme')
     const personal = await seedSpace(bob, null, 'personal')
 
-    await leave(bob, acme)
+    await close()
 
     const chat = { params: { slug: data.chat.slug } }
     const project = { params: { id: data.projectId } }
@@ -574,6 +585,49 @@ describe('spaces', () => {
     })
   })
 
+  it('brings a suspended organization back as it was', async () => {
+    const data = await seedSpace(bob, acme, 'acme')
+    const chat = { params: { slug: data.chat.slug } }
+
+    activeSpaceId = String(acme)
+    await setSuspended(acme, true)
+
+    expect((await request(bob, 'history', { space: acme })).payload)
+      .toMatchObject({ code: SPACE_UNAVAILABLE_CODE })
+    expect((await request(bob, 'features')).payload).toMatchObject({
+      spaces: [{ name: 'other' }], activeSpaceId: null, hasOrganizations: true,
+    })
+
+    await setSuspended(acme, false)
+
+    expect((await request(bob, 'chat', chat)).status).toBe(200)
+    expect((await request(bob, 'file', {
+      params: { key: data.storageKey },
+    })).status).toBe(200)
+    expect((await request(bob, 'features')).payload).toMatchObject({
+      spaces: [{ name: 'acme' }, { name: 'other' }],
+      activeSpaceId: String(acme),
+    })
+  })
+
+  it('stops the public link of a chat while it is suspended', async () => {
+    const { resolveActiveShareBySlug } = await import(
+      '~~/server/utils/chats/share'
+    )
+    const data = await seedSpace(bob, acme, 'acme')
+    const event = { context: { log: { set: vi.fn() } } } as never
+
+    await db().insert(schema.chatShares).values({
+      chatId: data.chat.id, slug: 'shared-slug',
+    })
+
+    expect(await resolveActiveShareBySlug('shared-slug', event)).not.toBeNull()
+
+    await setSuspended(acme, true)
+
+    expect(await resolveActiveShareBySlug('shared-slug', event)).toBeNull()
+  })
+
   it('attaches only files of the same space', async () => {
     const { validateMessageFilePolicy } = await import(
       '~~/server/utils/files/file-governance',
@@ -633,6 +687,11 @@ describe('spaces', () => {
     expect(await search(acme)).toContain('Chat acme')
     expect(await search(acme)).not.toMatch(/personal|alice/)
     expect(await search(other)).not.toMatch(/personal|acme|alice/)
+
+    await setSuspended(acme, true)
+
+    expect(await search(acme)).not.toMatch(/personal|acme|alice/)
+    expect(await search(null)).toContain('Chat personal')
   })
 
   it('shows the personal space only to external MCP clients', async () => {

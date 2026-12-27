@@ -390,6 +390,12 @@ function buildAdminGroup(): SearchModalGroup<SearchModalEntry> {
         run: () => goTo('/admin'),
       },
       {
+        id: 'search-option-admin-organizations',
+        iconName: 'lucide:building-2',
+        label: 'Organizations of the site',
+        run: () => goTo('/admin/organizations'),
+      },
+      {
         id: 'search-option-admin-reports',
         iconName: 'lucide:flag-triangle-right',
         label: 'Content reports',

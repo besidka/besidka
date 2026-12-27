@@ -14,6 +14,9 @@ export const ORGANIZATIONS_CREATE_FLAG = 'organizations.create'
 
 /** Seats of an organization whose number the site admin has not set. */
 export const DEFAULT_ORGANIZATION_SEATS = 10
+export const MAX_ORGANIZATION_SEATS = 1000
+
+export const ORGANIZATION_SUSPENDED_CODE = 'organization-suspended'
 
 export const ORGANIZATION_INVITATION_TTL_SECONDS = 7 * 24 * 60 * 60
 

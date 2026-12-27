@@ -52,18 +52,25 @@
               <span class="text-sm text-base-content/70">
                 {{ row.description }}
               </span>
+              <span
+                v-if="row.isBlocked"
+                class="text-sm font-medium"
+                :data-testid="`organization-feature-blocked-${row.key}`"
+              >
+                The site admin turned this off for the organization.
+              </span>
             </span>
             <input
               type="checkbox"
               class="toggle mt-1 shrink-0"
               :data-testid="`organization-feature-toggle-${row.key}`"
-              :checked="row.state !== 'off'"
-              :disabled="isLocked"
+              :checked="row.state !== 'off' && !row.isBlocked"
+              :disabled="isLocked || row.isBlocked"
               @change="onToggle(row.key, $event)"
             >
           </label>
           <label
-            v-if="row.labsTitle && row.state !== 'off'"
+            v-if="row.labsTitle && row.state !== 'off' && !row.isBlocked"
             class="flex cursor-pointer items-start justify-between gap-4 pl-4 pointer-coarse:min-h-12"
             :class="{ 'cursor-default': !row.canTurnOn }"
           >
@@ -108,6 +115,7 @@ interface FeatureRow {
   description: string
   state: OrganizationFeatureState
   labsTitle: string | null
+  isBlocked: boolean
   /** A saved "on" can always be turned off again. */
   canTurnOn: boolean
 }
@@ -134,6 +142,7 @@ const rows = computed<FeatureRow[]>(() => {
       description,
       state,
       labsTitle: labs?.title ?? null,
+      isBlocked: policy.value?.blockedFeatures.includes(key) ?? false,
       canTurnOn: state === 'on'
         || Boolean(policy.value?.isPaidByOrganization),
     }

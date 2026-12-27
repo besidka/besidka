@@ -78,6 +78,9 @@
           <template v-if="entry.targetUserId">
             · for {{ entry.targetEmail ?? `account #${entry.targetUserId}` }}
           </template>
+          <template v-if="entry.targetOrganizationId">
+            · for {{ describeOrganization(entry) }}
+          </template>
         </p>
         <div class="grid gap-2 text-xs sm:grid-cols-2">
           <div
@@ -126,6 +129,8 @@ interface AdminAuditRow {
   flag: string | null
   targetUserId: number | null
   targetEmail: string | null
+  targetOrganizationId: number | null
+  targetOrganizationName: string | null
   before: unknown
   after: unknown
   createdAt: number | null
@@ -181,6 +186,14 @@ function describeActor(entry: AdminAuditRow): string {
     ?? (entry.actorUserId ? `account #${entry.actorUserId}` : 'a deleted account')
 
   return entry.actorKind === 'mcp' ? `${who} (MCP)` : who
+}
+
+function describeOrganization(entry: AdminAuditRow): string {
+  const number = `organization #${entry.targetOrganizationId}`
+
+  return entry.targetOrganizationName
+    ? `${entry.targetOrganizationName} (${number})`
+    : number
 }
 
 async function reload() {

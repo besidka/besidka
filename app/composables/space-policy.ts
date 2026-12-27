@@ -42,32 +42,51 @@ export function useSpacePolicy() {
     return space.value?.offFeatures.includes(groupKey) ?? false
   }
 
+  /** Turned off by the site admin, so the organization cannot change it. */
+  function isFeatureGroupBlocked(
+    groupKey: OrganizationFeatureGroupKey,
+  ): boolean {
+    return space.value?.blockedFeatures.includes(groupKey) ?? false
+  }
+
   function isModelAllowed(model: AllowedModelInput): boolean {
     return isAllowedModel(allowedModels.value, model)
   }
 
-  /** "Acme turned off connectors, Google and skills", or null. */
+  /** "Acme turned off connectors and skills. Acme cannot use voice." */
   const offNotice = computed<string | null>(() => {
     if (!space.value?.offFeatures.length) {
       return null
     }
 
-    const nouns = space.value.offFeatures.map((groupKey) => {
-      return ORGANIZATION_FEATURE_GROUPS[groupKey].noun
+    const { name, offFeatures, blockedFeatures } = space.value
+    const ownChoices = offFeatures.filter((groupKey) => {
+      return !blockedFeatures.includes(groupKey)
     })
+    const sentences = [
+      { verb: 'turned off', groups: ownChoices },
+      { verb: 'cannot use', groups: blockedFeatures },
+    ].filter(({ groups }) => groups.length)
 
-    return `${space.value.name} turned off ${formatNouns(nouns)}.`
+    return sentences.map(({ verb, groups }) => {
+      return `${name} ${verb} ${formatNouns(groups)}.`
+    }).join(' ')
   })
 
   return {
     space,
     allowedModels,
     isFeatureGroupOff,
+    isFeatureGroupBlocked,
     isModelAllowed,
     offNotice,
   }
 }
 
-function formatNouns(nouns: string[]): string {
+function formatNouns(groups: readonly OrganizationFeatureGroupKey[]): string {
+  const nouns = groups.map((groupKey) => {
+    return ORGANIZATION_FEATURE_GROUPS[groupKey].noun
+  })
+
   return new Intl.ListFormat('en-US', { type: 'conjunction' }).format(nouns)
 }
