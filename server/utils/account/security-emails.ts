@@ -1,3 +1,4 @@
+import { readCompanyOrganizationId } from '#shared/utils/organization-sso'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -13,6 +14,10 @@ const providerLabels: Record<string, string> = {
 }
 
 function providerLabel(providerId: string): string {
+  if (readCompanyOrganizationId(providerId) !== null) {
+    return 'Company account'
+  }
+
   return providerLabels[providerId] ?? providerId
 }
 

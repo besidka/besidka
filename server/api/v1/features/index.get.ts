@@ -21,6 +21,7 @@ import {
   evaluateFeature,
   isFeatureActive,
 } from '~~/server/utils/features/evaluate'
+import { isOpenToNewPeople } from '~~/server/utils/organizations/new-person'
 import {
   listOrganizationMemberships,
   toOrganizationSummary,
@@ -94,6 +95,7 @@ export default defineEventHandler(async (event) => {
     features,
     isAdmin: context.isAdmin,
     hasOrganizations: canUseOrganizations || memberships.length > 0,
+    isCompanySignInOpen: await isOpenToNewPeople(context.rules, context.config),
     spaces,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
   }

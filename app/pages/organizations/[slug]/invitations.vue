@@ -13,7 +13,11 @@
     :is-loading="status === 'pending'"
     @changed="onChanged"
   />
-  <OrganizationDomainsCard :organization="organization" />
+  <OrganizationDomainsCard
+    :organization="organization"
+    @changed="refreshCompanySignIn"
+  />
+  <OrganizationCompanySignInCard :organization="organization" />
 </template>
 <script setup lang="ts">
 import type {
@@ -34,6 +38,11 @@ const { data, status, refresh } = await useLazyFetch<
 >(() => `/api/v1/organizations/${props.organization.slug}/invitations`, {
   key: computed(() => `organization-invitations:${props.organization.slug}`),
 })
+
+/** The company sign-in works for the verified domains only. */
+async function refreshCompanySignIn() {
+  await refreshNuxtData(`organization-sso:${props.organization.slug}`)
+}
 
 async function onChanged() {
   emit('changed')

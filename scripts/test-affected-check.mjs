@@ -1533,6 +1533,21 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Organization/DomainCards.spec.ts',
     'tests/unit/pages/organizations/join.spec.ts',
   ]
+  const companySignInTests = [
+    'tests/integration/api/organization-sso.spec.ts',
+    'tests/integration/api/organization-sso-settings.spec.ts',
+    'tests/unit/db/organization-sso-migration.spec.ts',
+    'tests/unit/utils/organization-sso.spec.ts',
+  ]
+  const companySignInPageTests = [
+    'tests/unit/composables/company-sign-in.spec.ts',
+    'tests/unit/pages/(auth)/signin-company.spec.ts',
+    'tests/unit/pages/(auth)/signin.spec.ts',
+    'tests/unit/pages/(auth)/signup.spec.ts',
+    'tests/unit/components/Auth/OAuthNotice.spec.ts',
+    'tests/unit/components/Organization/CompanySignInCard.spec.ts',
+    'tests/unit/components/Profile/Security/LinkedAccounts.spec.ts',
+  ]
   const organizationAreaTests = [
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
@@ -5988,6 +6003,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/(utils\/(organizations\/(public-mail-domains|domain-proof|domains|join|join-request|join-emails|plugin|cleanup|queries|request|guard)|account\/purge-user-data)|api\/v1\/organizations\/(index\.get|join\/.+|\[slug\]\/(domains|join-requests|logo)\/.+)|plugins\/organization-(domain|data|invitation)-sweep|db\/schemas\/organization-domains)\.ts|app\/(components\/Organization\/(DomainsCard|DomainRow|JoinRequestsCard)\.vue|pages\/organizations\/join\.vue|(utils|composables)\/organizations\.ts)|shared\/(utils\/organization-domains\.ts|types\/organization-domains\.d\.ts)|\.drizzle\/migrations\/[^/]+_thankful_sphinx\/.*)$/,
       tests: organizationDomainTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(organizations\/(sso-[a-z]+|new-person|join|join-request|plugin|cleanup|domains|access)|auth|auth-logging|auth-rate-limit|encryption|features\/evaluate|net\/safe-(fetch|url))|api\/v1\/(organizations\/\[slug\]\/sso\/.+|company-sign-in\/.+|features\/index\.get)|plugins\/organization-data-sweep|db\/schemas\/(organization-sso|organization-domains|auth))\.ts|shared\/(utils\/organization-sso\.ts|types\/organization-sso\.d\.ts)|tests\/setup\/helpers\/(auth-harness|company-idp)\.ts|\.drizzle\/migrations\/[^/]+_last_imperial_guard\/.*)$/,
+      tests: companySignInTests,
+    },
+    {
+      pattern: /^(app\/(pages\/\(auth\)\/(signin-company|signin|signup)\.vue|composables\/(company-sign-in|linked-accounts|features)\.ts|components\/(Auth\/(CompanyButton|OAuthNotice|LastUsed\/.+)|Organization\/(CompanySignInCard|DomainsCard|Visibility)|Profile\/Security\/LinkedAccounts)\.vue|pages\/organizations\/\[slug\]\/invitations\.vue)|shared\/(utils\/organization-sso\.ts|types\/(organization-sso|features)\.d\.ts))$/,
+      tests: companySignInPageTests,
     },
     {
       pattern: /^(server\/(utils\/(keys\/.+|organizations\/.+|spaces\/keys|gateways\/key-owner|chats\/errors|voice-chat\/(calls|provider-errors)|voice-input\/transcribe|read-aloud\/(errors|speech)|research\/.+|knowledge\/reading|google\/data-guard|account\/purge-user-data|auth)|api\/v1\/(organizations\/\[slug\]\/keys\/.+|spaces\/keys\.get|chats\/(new\/index\.put|\[slug\]\/index\.post))|plugins\/organization-data-sweep|db\/schemas\/(organization-keys|organizations))\.ts|shared\/(utils\/organization-keys\.ts|types\/organization-keys\.d\.ts)|\.drizzle\/migrations\/[^/]+_puzzling_quasar\/.*)$/,

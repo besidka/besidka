@@ -53,7 +53,8 @@ their own keys.
   the keys.
 - **Joining comes in steps:** invitation by email, then a work email domain
   proven by a DNS record, then OIDC single sign-on. SAML and SCIM wait until an
-  organization asks (BES-768).
+  organization asks (BES-768). OpenID Connect is built (BES-767,
+  `docs/organizations.md`, "Company sign-in").
 
 ### 1.3 Building blocks
 

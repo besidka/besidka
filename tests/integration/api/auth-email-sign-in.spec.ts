@@ -6,6 +6,7 @@ import { AUTH_SMOKE_HEADER } from '~~/server/utils/auth-smoke-bypass'
 import {
   TURNSTILE_SITEVERIFY_URL,
   createAuthHarness,
+  insertAuthUser,
   mergeCookies,
 } from '../../setup/helpers/auth-harness'
 import type { AuthHarness } from '../../setup/helpers/auth-harness'
@@ -64,7 +65,7 @@ describe('email and password sign-in through the real Better Auth handler',
     ): Promise<void> {
       const { useServerAuth } = await import('~~/server/utils/auth')
       const context = await useServerAuth().$context
-      const user = await context.internalAdapter.createUser({
+      const user = await insertAuthUser(harness.testDb.db, {
         name: 'Email User',
         email,
         emailVerified,

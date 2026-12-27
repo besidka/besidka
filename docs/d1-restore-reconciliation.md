@@ -72,6 +72,7 @@ command below is for the operator, preview first.
 | Members removed, roles lowered, invitations canceled or accepted, organizations deleted in the window (`organization_members`, `organization_invitations`, `organizations`) | Return as they were at B: a removed member is a member again, a former admin is an admin again | High (access) | No |
 | Keys of organizations deleted or replaced in the window, and the switch for members' own keys turned off (`organization_keys`, `organizations.allows_member_keys`) | A deleted key works for every member again, and members can pay with their own keys again | High (access and cost) | No |
 | Work email domains deleted or lapsed, people declined or removed, "Join at once" turned off in the window (`organization_domains`, `organization_join_requests`) | A deleted domain opens the organization again, and a person who was refused or removed can ask or join again | High (access) | No |
+| Company sign-in deleted or changed, or a person disconnected from it in the window (`sso_providers`, `accounts` with `org-<id>`) | The old identity provider signs people in again | High (access) | No |
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
@@ -850,6 +851,13 @@ and cost, no audio and no text. After the account and chat replay, run:
   (`attributes.organization.action` `domain-delete`), and
   `DELETE FROM organization_domains WHERE organization_id NOT IN (SELECT id FROM
   organizations)`.
+- `sso_providers` and the rows of `accounts` with `provider_id` `org-<id>`: a
+  deleted or replaced identity provider signs people in again, and so does the
+  link of a person who was removed or disconnected it. The safe answer is to
+  delete both, `DELETE FROM sso_providers` and `DELETE FROM accounts WHERE
+  provider_id LIKE 'org-%'`: owners enter the provider again (Axiom:
+  `attributes.organization.action` `company-sign-in-save` and
+  `company-sign-in-delete`), people connect again.
 - `organization_join_requests` loses the refusals (`join-request-decline`) and
   the removals (`/organization/remove-member`) of the window, and canceled
   requests are open again. Close the open ones, people can ask again: `UPDATE

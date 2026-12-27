@@ -12,6 +12,15 @@ describe('Auth/OAuthNotice', () => {
     )
   })
 
+  it('names another way to sign in', async () => {
+    const wrapper = await mountSuspended(OAuthNotice, {
+      props: { method: 'your company account' },
+    })
+
+    expect(wrapper.text().replace(/\s+/g, ' '))
+      .toContain('By continuing with your company account, you confirm')
+  })
+
   it('links to the Terms of Use and the Privacy Policy', async () => {
     const wrapper = await mountSuspended(OAuthNotice)
     const destinations = wrapper.findAll('a').map((link) => {

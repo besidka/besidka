@@ -28,6 +28,7 @@ mockNuxtImport('useAuth', () => {
     signUp: { email: mocks.signUpEmail },
     signIn: { social: mocks.signInSocial },
     client: { sendVerificationEmail: mocks.sendVerificationEmail },
+    lastLoginMethod: { value: null },
   })
 })
 
