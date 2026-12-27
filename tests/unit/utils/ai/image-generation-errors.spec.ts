@@ -120,4 +120,24 @@ describe('getPersistedImageGenerationFailureText', () => {
       + ' Delete files in the file manager, then try again.',
     )
   })
+
+  it.each([
+    'provider-auth',
+    'provider-quota-exceeded',
+    'provider-model-restricted',
+  ])('saves words that a member can follow for %s', (code) => {
+    const organizationText = getPersistedImageGenerationFailureText(
+      JSON.stringify({ code, keyOwner: 'organization', requestId: 'ray-1' }),
+    )
+    const personalText = getPersistedImageGenerationFailureText(
+      JSON.stringify({ code }),
+    )
+
+    expect(organizationText).toContain('Ask an owner or admin')
+    expect(organizationText).toMatch(/\(ref: ray-1\)$/)
+    expect(organizationText).not.toMatch(/settings|saved/)
+    expect(isPersistedImageGenerationFailureText(organizationText)).toBe(true)
+    expect(personalText).not.toContain('owner or admin')
+    expect(isPersistedImageGenerationFailureText(personalText)).toBe(true)
+  })
 })

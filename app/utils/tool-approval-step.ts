@@ -470,7 +470,7 @@ export function getApprovalReasonText(
   }
 
   if (toolName === RUN_CODE_REQUEST_TOOL_NAME) {
-    return 'Runs code in your provider\'s sandbox on your API key'
+    return 'Runs code in the provider\'s sandbox, on the key of this model'
   }
 
   if (isWebSearchTool(toolName)) {

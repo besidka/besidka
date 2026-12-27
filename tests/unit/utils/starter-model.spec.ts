@@ -35,4 +35,18 @@ describe('pickStarterModelId', () => {
       .toBeNull()
     expect(pickStarterModelId(DEFAULT_MODEL_ID, [])).toBeNull()
   })
+
+  it('starts on a key of the organization before a key of the person', () => {
+    const saved = ['deepseek', 'anthropic', 'exa']
+
+    expect(pickStarterModelId(DEFAULT_MODEL_ID, saved, ['anthropic', 'exa']))
+      .toBe('claude-haiku-5-5')
+    expect(pickStarterModelId(DEFAULT_MODEL_ID, saved, ['exa']))
+      .toBe('deepseek-flash')
+    expect(pickStarterModelId(
+      DEFAULT_MODEL_ID,
+      ['google', 'anthropic'],
+      ['anthropic'],
+    )).toBe('claude-haiku-5-5')
+  })
 })

@@ -255,10 +255,15 @@ export function useKeyList(
   })
 
   /** Fails closed: a key that is not known yet is not the organization's. */
+  /** Null in the personal space, without a key and until the rows load. */
+  function getSpaceKeyOwner(keyProviderId: string): SpaceKeyOwner | null {
+    return knownRows.value?.find((row) => {
+      return row.provider === keyProviderId
+    })?.owner ?? null
+  }
+
   function isPaidByOrganization(keyProviderId: string): boolean {
-    return knownRows.value?.some((row) => {
-      return row.provider === keyProviderId && row.owner === 'organization'
-    }) ?? false
+    return getSpaceKeyOwner(keyProviderId) === 'organization'
   }
 
   /** The organization lets its members use their own keys there. */
@@ -288,6 +293,7 @@ export function useKeyList(
     hasKey,
     hasKeyForProvider,
     keyStatusForProvider,
+    getSpaceKeyOwner,
     isPaidByOrganization,
     isMemberKeyAllowed,
     hasAnyKey,

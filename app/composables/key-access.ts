@@ -21,7 +21,11 @@ export interface KeysTarget {
 export function useKeyAccess() {
   const spaceId = useSpaceId()
   const { features } = useFeatures()
-  const { isPaidByOrganization, isMemberKeyAllowed } = useUserKeys()
+  const {
+    getSpaceKeyOwner,
+    isPaidByOrganization,
+    isMemberKeyAllowed,
+  } = useUserKeys()
 
   const organization = computed<OrganizationSummary | null>(() => {
     if (!spaceId.value) {
@@ -43,6 +47,26 @@ export function useKeyAccess() {
       && isPaidByOrganization(
         providerMeta[providerId]?.keyProviderId ?? providerId,
       )
+  }
+
+  /** The person's own key in an organization, where the other keys are not. */
+  function isOwnKeyInOrganization(providerId?: string | null): boolean {
+    return !!organization.value
+      && !!providerId
+      && getSpaceKeyOwner(
+        providerMeta[providerId]?.keyProviderId ?? providerId,
+      ) === 'you'
+  }
+
+  /** Null in the personal space, where nobody else can pay. */
+  function getPayer(providerId?: string | null): string | null {
+    if (isOrganizationKey(providerId)) {
+      return organization.value?.name ?? null
+    }
+
+    return isOwnKeyInOrganization(providerId)
+      ? 'You, on your own key'
+      : null
   }
 
   /** A member never changes a key of the organization, only their own. */
@@ -105,6 +129,8 @@ export function useKeyAccess() {
     organization,
     askedPeople,
     isOrganizationKey,
+    isOwnKeyInOrganization,
+    getPayer,
     getKeyAdder,
     getKeysPath,
     describeMissingKey,

@@ -40,7 +40,7 @@
         {{ doc.summary }}
       </p>
       <ContentRenderer
-        :value="doc"
+        :value="shownDoc ?? doc"
         tag="div"
         class="prose prose-sm max-w-none"
       />
@@ -110,6 +110,7 @@ import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import type { KeyGuideOpenTrigger } from '#shared/types/analytics.d'
 import { providerMeta } from '#shared/utils/provider-meta'
 import type { UserKeyStatus } from '~/composables/user-keys'
+import { toOrganizationGuideBody } from '~/utils/key-guide-place'
 import { formatUtcDate } from '~/utils/utc-date'
 import {
   KEY_GUIDE_SURFACE_INJECTION_KEY,
@@ -131,6 +132,7 @@ const props = withDefaults(defineProps<{
 provide<KeyGuideSurface>(KEY_GUIDE_SURFACE_INJECTION_KEY, 'card')
 
 const { trackGuideOpen } = useKeyGuideAnalytics()
+const place = useKeyPlace()
 
 const isOpen = shallowRef<boolean>(false)
 
@@ -143,6 +145,19 @@ const isGuideVisible = computed<boolean>(() => {
 
 const providerLabel = computed<string>(() => {
   return providerMeta[props.provider]?.label ?? props.provider
+})
+
+const shownDoc = computed<KeyGuidesCollectionItem | null>(() => {
+  const { doc } = props
+
+  if (!doc || !place.isOrganization) {
+    return doc
+  }
+
+  return {
+    ...doc,
+    body: toOrganizationGuideBody(doc.body, 'your organization'),
+  }
 })
 
 const videoLabel = computed<string>(() => {

@@ -102,6 +102,7 @@
                 <ChatInputModelsTriggerGatewayModelDetail
                   :model="model"
                   :gateway-label="gatewayLabel"
+                  :payer="getPayer(gatewayId)"
                   @close="emit('closeDetail')"
                 />
               </li>
@@ -185,6 +186,8 @@ const emit = defineEmits<{
   pendingChange: [isPending: boolean]
   providerGroupsChange: [groups: GatewayProviderGroup[]]
 }>()
+
+const { getPayer } = useKeyAccess()
 
 const { models, pending, error, refresh } = useGatewayCatalog(
   toRef(props, 'gatewayId'),

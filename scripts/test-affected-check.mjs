@@ -1757,6 +1757,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/external-url.spec.ts',
     'tests/unit/utils/iso-datetime.spec.ts',
     'tests/unit/utils/key-guide-subjects.spec.ts',
+    'tests/unit/utils/key-guide-place.spec.ts',
     'tests/unit/utils/video.spec.ts',
     'tests/unit/components/landing/VideoPlayer.client.spec.ts',
     'tests/unit/pages/guides/[slug].spec.ts',
@@ -6203,6 +6204,7 @@ export function getAffectedTests(changedFiles) {
       pattern: /^shared\/utils\/chat-failure-text\.ts$/,
       tests: [
         'tests/unit/utils/chat-failure-text.spec.ts',
+        'tests/unit/utils/generated-images.spec.ts',
         'tests/unit/utils/chat-failure-notice.spec.ts',
         'tests/unit/utils/ai/image-generation-errors.spec.ts',
         'tests/unit/utils/search/text.spec.ts',

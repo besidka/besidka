@@ -228,10 +228,20 @@ describe('getCodeExecutionNote', () => {
 
   it('falls back to a generic note for another provider', () => {
     expect(getCodeExecutionNote('xai', {})).toContain(
-      'See your provider\'s pricing.',
+      'See the provider\'s pricing.',
     )
     expect(getCodeExecutionNote(null, {}).endsWith(DISCLAIMER)).toBe(true)
   })
+
+  it.each(['anthropic', 'openai', 'google', 'xai'])(
+    'names the key of the organization on %s',
+    (provider) => {
+      const note = getCodeExecutionNote(provider, {}, true)
+
+      expect(note).toMatch(/on the organization's (?:API|Gemini) key\./)
+      expect(note).not.toMatch(/on your (?:API|Gemini) key/)
+    },
+  )
 
   it('never uses payment or donation wording', () => {
     for (const provider of ['anthropic', 'openai', 'google']) {

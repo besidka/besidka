@@ -179,6 +179,8 @@ const props = defineProps<{
   model: Model
   providerName: string
   isKeyMissing?: boolean
+  /** Only in an organization: who pays for the model. */
+  payer?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -363,6 +365,10 @@ const rows = computed<SpecRow[]>(() => {
   }
 
   specs.push({ label: 'Price', value: priceValue.value })
+
+  if (props.payer) {
+    specs.push({ label: 'Paid by', value: props.payer })
+  }
 
   if (model.reasoning?.mode === 'levels' && model.reasoning.levels.length) {
     specs.push({

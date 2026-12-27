@@ -260,6 +260,13 @@ describe('generated image utils', () => {
     expect(failureText).not.toContain('sk-never-render-this')
   })
 
+  it('names the key of the organization when that key was used', () => {
+    expect(getImageGenerationFailureText(JSON.stringify({
+      code: 'provider-auth',
+      keyOwner: 'organization',
+    }))).toContain('Ask an owner or admin of the organization')
+  })
+
   it('appends a support reference when the error carries a request id', () => {
     const errorText = JSON.stringify({
       code: 'provider-auth',

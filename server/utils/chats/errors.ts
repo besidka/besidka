@@ -148,9 +148,38 @@ export function normalizeChatError(
 
   const error = describeChatError(input)
 
-  return input.keyOwner === 'organization'
-    ? toOrganizationChatError(error)
-    : error
+  if (input.keyOwner !== 'organization') {
+    return error
+  }
+
+  return input.code === 'clarification-failed'
+    ? toOrganizationClarificationError(input, error)
+    : toOrganizationChatError(error)
+}
+
+/** A refused key does not get better on "Retry", so the reason is named. */
+function toOrganizationClarificationError(
+  input: NormalizeChatErrorInput,
+  error: ChatErrorPayload,
+): ChatErrorPayload {
+  const cause = describeChatError({
+    ...input,
+    code: undefined,
+    message: undefined,
+  })
+
+  if (!KEY_ERROR_CODES.has(cause.code)) {
+    return toOrganizationChatError(error)
+  }
+
+  const keyError = toOrganizationChatError(cause)
+
+  return {
+    ...error,
+    why: keyError.message,
+    fix: keyError.fix,
+    keyOwner: 'organization',
+  }
 }
 
 function describeChatError(input: NormalizeChatErrorInput): ChatErrorPayload {
@@ -464,12 +493,14 @@ export function normalizeModelToolCallError(input: {
  * `undefined` for any other error, and for one that already carries a
  * structured chat error payload, so the caller keeps its normal handling.
  * A tool such as web search may use a key of the organization, whatever key
- * the model has, so the space decides the words.
+ * the model has, so the space decides the words. Only an image comes from the
+ * key of the model, and only its errors have the code of a key error.
  */
 export function normalizeToolExecutionError(input: {
   error: unknown
   event?: RequestEvent
   isInOrganization?: boolean
+  modelKeyOwner?: KeyOwnerType
 }): ChatErrorPayload | undefined {
   const { error } = input
 
@@ -490,7 +521,10 @@ export function normalizeToolExecutionError(input: {
     requestId: input.event ? getRequestId(input.event) : undefined,
   }
 
-  return input.isInOrganization
+  const isOwnKeyRefused = input.modelKeyOwner === 'user'
+    && KEY_ERROR_CODES.has(chatError.code)
+
+  return input.isInOrganization && !isOwnKeyRefused
     ? toOrganizationChatError(chatError)
     : chatError
 }

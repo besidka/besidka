@@ -4,6 +4,7 @@ import type {
 } from '#shared/types/image-generation.d'
 import {
   IMAGE_GENERATION_FAILURE_TEXT,
+  getOrganizationImageFailureText,
   isPersistedImageFailureText,
 } from '#shared/utils/chat-failure-text'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
@@ -232,7 +233,10 @@ export function getPersistedImageGenerationFailureText(
   const reference = getFailureReference(parsedError)
 
   if (parsedError.code) {
-    const persistedText = persistedErrorsByCode.get(parsedError.code)
+    const persistedText = getOrganizationImageFailureText(
+      parsedError.code,
+      parsedError.keyOwner,
+    ) ?? persistedErrorsByCode.get(parsedError.code)
 
     if (persistedText) {
       return withFailureReference(persistedText, reference)
@@ -280,6 +284,7 @@ function parseStreamError(
   message?: string
   requestId?: string
   providerRequestId?: string
+  keyOwner?: string
 } | undefined {
   if (typeof errorText !== 'string' || !errorText.trim().startsWith('{')) {
     return undefined
@@ -304,6 +309,9 @@ function parseStreamError(
         : undefined,
       providerRequestId: typeof record.providerRequestId === 'string'
         ? record.providerRequestId
+        : undefined,
+      keyOwner: typeof record.keyOwner === 'string'
+        ? record.keyOwner
         : undefined,
     }
   } catch {

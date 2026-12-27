@@ -8,6 +8,7 @@ const spaceId = ref<string | null>(null)
 const role = ref<OrganizationRole>('member')
 const isMemberKeyAllowed = ref<boolean>(false)
 const paidByOrganization = ref<string[]>([])
+const paidByPerson = ref<string[]>([])
 
 mockNuxtImport('useSpaceId', () => () => spaceId)
 mockNuxtImport('useFeatures', () => () => ({
@@ -17,6 +18,13 @@ mockNuxtImport('useFeatures', () => () => ({
 }))
 mockNuxtImport('useUserKeys', () => () => ({
   isMemberKeyAllowed,
+  getSpaceKeyOwner: (id: string) => {
+    if (paidByOrganization.value.includes(id)) {
+      return 'organization'
+    }
+
+    return paidByPerson.value.includes(id) ? 'you' : null
+  },
   isPaidByOrganization: (id: string) => paidByOrganization.value.includes(id),
 }))
 
@@ -26,6 +34,7 @@ describe('useKeyAccess', () => {
     role.value = 'member'
     isMemberKeyAllowed.value = false
     paidByOrganization.value = []
+    paidByPerson.value = []
   })
 
   it('sends a person to their own keys in the personal space', () => {
@@ -88,5 +97,26 @@ describe('useKeyAccess', () => {
     expect(access.getKeyAdder('anthropic')).toBe('own')
     expect(access.getKeysPath({ provider: 'anthropic' }))
       .toBe('/profile/keys?provider=anthropic')
+  })
+
+  it('names who pays in an organization, and nobody in the personal space', () => {
+    paidByOrganization.value = ['openai', 'vercel-gateway']
+    paidByPerson.value = ['deepseek']
+
+    const access = useKeyAccess()
+
+    expect(access.getPayer('openai')).toBeNull()
+    expect(access.getPayer('deepseek')).toBeNull()
+    expect(access.isOwnKeyInOrganization('deepseek')).toBe(false)
+
+    spaceId.value = '3'
+
+    expect(access.getPayer('openai')).toBe('Acme')
+    expect(access.getPayer('vercel')).toBe('Acme')
+    expect(access.getPayer('deepseek')).toBe('You, on your own key')
+    expect(access.isOwnKeyInOrganization('deepseek')).toBe(true)
+    expect(access.isOwnKeyInOrganization('openai')).toBe(false)
+    expect(access.getPayer('xai')).toBeNull()
+    expect(access.getPayer(null)).toBeNull()
   })
 })

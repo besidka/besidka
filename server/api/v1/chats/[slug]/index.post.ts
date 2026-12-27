@@ -3538,6 +3538,7 @@ export default defineEventHandler(async (event) => {
                 mode: runCodeRequestMode ?? 'ask',
                 providerId: provider?.id,
                 publicConfig: useRuntimeConfig().public,
+                isOrganizationKey: keyOwner === 'organization',
                 resolveFileNames: canRunCodeShareEarlierFiles
                   ? async (fileIds) => {
                     const resolved = await resolveFittingRunCodeFiles(fileIds)
@@ -4757,6 +4758,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               isInOrganization: chat.organizationId !== null,
+              modelKeyOwner: keyOwner,
             })
 
             if (toolExecutionError) {

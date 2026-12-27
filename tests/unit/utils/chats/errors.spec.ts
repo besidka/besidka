@@ -94,6 +94,61 @@ describe('normalizeChatError in an organization', () => {
   })
 })
 
+describe('research questions in an organization', () => {
+  const refused = Object.assign(
+    new Error('Incorrect API key provided'),
+    { statusCode: 401 },
+  )
+  const input = {
+    providerId: 'openai',
+    code: 'clarification-failed',
+    message: 'Could not prepare research questions.',
+  } as const
+
+  it('names a refused key of the organization', () => {
+    expect(normalizeChatError({
+      ...input,
+      error: refused,
+      keyOwner: 'organization',
+    })).toMatchObject({
+      code: 'clarification-failed',
+      message: 'Could not prepare research questions.',
+      why: 'OpenAI did not accept the organization\'s API key.',
+      fix: expect.stringContaining('Ask an owner or admin'),
+    })
+  })
+
+  it('keeps the words for another failure and for a key of the person', () => {
+    expect(normalizeChatError({
+      ...input,
+      error: Object.assign(new Error('Overloaded'), { statusCode: 503 }),
+      keyOwner: 'organization',
+    }).why).not.toContain('did not accept')
+    expect(normalizeChatError({ ...input, error: refused, keyOwner: 'user' })
+      .fix).not.toContain('owner or admin')
+  })
+})
+
+describe('an image error in an organization', () => {
+  const error = createError({
+    code: 'provider-auth',
+    message: 'The image provider rejected the saved API key.',
+    status: 401,
+    fix: 'Update the provider key in settings, then try again.',
+  })
+
+  it.each([
+    ['organization', 'organization'],
+    ['user', undefined],
+  ] as const)('names the owner of the key, here %s', (owner, expected) => {
+    expect(normalizeToolExecutionError({
+      error,
+      isInOrganization: true,
+      modelKeyOwner: owner,
+    })?.keyOwner).toBe(expected)
+  })
+})
+
 describe('normalizeChatError why/message deduplication', () => {
   it('drops why when it is identical to the raw upstream message', () => {
     const chatError = normalizeChatError({

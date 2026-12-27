@@ -389,6 +389,7 @@
                     :is-key-missing="
                       isModelKeyMissing(entry.providerId)
                     "
+                    :is-own-key="isOwnKeyInOrganization(entry.providerId)"
                     :is-selected="
                       selectedProviderModelId === entry.model.id
                     "
@@ -426,6 +427,7 @@
                       :is-key-missing="
                         isModelKeyMissing(entry.providerId)
                       "
+                      :payer="getPayer(entry.providerId)"
                       @close="closeDetail"
                     />
                   </li>
@@ -739,7 +741,13 @@ const { model: usedReadAloudModel } = useReadAloud()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey, savedKeyProviderIds } = useUserKeys()
-const { organization, getKeysPath, describeMissingKey } = useKeyAccess()
+const {
+  organization,
+  getKeysPath,
+  getPayer,
+  describeMissingKey,
+  isOwnKeyInOrganization,
+} = useKeyAccess()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 

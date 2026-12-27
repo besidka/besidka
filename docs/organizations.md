@@ -306,6 +306,9 @@ the call or the research belongs to, never of the space that is on the screen.
   copy of the skill in the workspace of the key, and Besidka tracks these
   copies per person. The model gets the instructions of the skill without the
   scripts.
+- A research run does not remember whose key it started on. When members may use
+  their own keys, and the organization deletes or adds a key of that provider
+  during the run, the next step follows the table above with the new keys.
 
 **What a member sees.** `GET /api/v1/spaces/keys` says for each provider if
 there is a key and who pays (`organization` or `you`). It never returns a key
@@ -313,6 +316,9 @@ or a part of one. The picker, the tools menu, the voice settings and the notices
 read it through `useUserKeys()`, and `useKeyAccess()` picks the words and the
 link: an owner or admin gets the Keys page, a member the advice to ask them.
 `usePersonalKeys()` is for the pages of the person's own keys.
+The details of a model name who pays (`getPayer()`), a model on the person's own
+key has the badge "Your key" in the list, and a person who never picked a model
+starts on one that the organization pays for (`pickStarterModelId`).
 
 **Changes.** Owners and admins, under `/api/v1/organizations/<slug>/keys`, with
 the same paths as `/api/v1/profiles/keys`. Each change needs a fresh
@@ -324,7 +330,10 @@ of Cloudflare are not secret, so owners and admins see them.
 
 **An error of the provider** about a key of the organization tells a member to
 ask an owner or admin, and hides the parts of a key that some providers repeat
-in their messages (`server/utils/keys/owner-copy.ts`).
+in their messages (`server/utils/keys/owner-copy.ts`). An image error is also
+saved as text in the chat, so it has its own words for a key of the organization
+(`ORGANIZATION_IMAGE_FAILURE_TEXT`). Never change a saved text without keeping
+the old one in the set, or old chats show it as an answer of the model.
 
 **When access ends.** When a member is removed or leaves, when the organization
 is deleted, and when an account is deleted, `endOrganizationWork`
