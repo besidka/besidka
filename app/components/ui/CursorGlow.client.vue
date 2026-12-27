@@ -29,9 +29,9 @@ const styles = computed<{
 .cursor-glow {
  background: radial-gradient(
   circle,
-    var(--color-pink-200) 0%,
-    var(--color-pink-400) 30%,
-    var(--color-pink-500) 40%,
+    var(--color-glow-inner) 0%,
+    var(--color-glow-middle) 30%,
+    var(--color-glow-outer) 40%,
     transparent 80%
   )
 }

@@ -8,7 +8,7 @@ project "First stable version" (P-BES-5).
 |---|---|---|
 | 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832 |
 | 2 | Site keys and default models | BES-797 to BES-809 |
-| 2a | Color themes, low priority | BES-835 to BES-841 |
+| 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 |
 | 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
 | 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
 | 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 |
@@ -113,7 +113,9 @@ longer changes its key rules.
 
 ## 1b. Color themes
 
-Low priority, but before 1.0. The full plan is in `docs/color-themes.md`.
+Low priority, but before 1.0. The themes for people started on 2026-12-27, in
+parallel with stage 1, because they depend on nothing. The full plan is in
+`docs/color-themes.md`.
 
 - **For people:** twelve ready-made themes first, then own colors from the
   Tailwind palette only. Besidka picks the shades, so text stays readable.
