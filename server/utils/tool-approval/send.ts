@@ -994,6 +994,7 @@ export function createSendToolApproval(input: {
   priorChatGrantRuns?: ReadonlyMap<string, number>
   priorAlwaysGrantRuns?: ReadonlyMap<string, number>
   webSearchPrivateReadMode?: () => ToolPermissionMode
+  asksForEveryWrite?: boolean
 }): SendToolApproval {
   const { state } = input
   const chatGrantRuns = new Map(input.priorChatGrantRuns ?? [])
@@ -1309,6 +1310,7 @@ export function createSendToolApproval(input: {
       isAlwaysGrantDefault: entry.userGrants?.isAlwaysDefault === true,
       isPermissionDefault: entry.isPermissionDefault === true,
       googleEgressGrant: entry.userGrants?.googleEgress ?? null,
+      asksForEveryWrite: input.asksForEveryWrite === true,
     })
     const grantScope = decision.rule === 6
       && entry.userGrants?.isAlwaysDefault

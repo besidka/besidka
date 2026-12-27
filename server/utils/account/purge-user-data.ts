@@ -25,6 +25,9 @@ import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserOrganizations } from '~~/server/utils/organizations/cleanup'
 import { endOrganizationAccess } from '~~/server/utils/organizations/end-work'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
+import {
+  handOverProjectsOfDeletedUser,
+} from '~~/server/utils/projects/ownerless'
 import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
 
@@ -123,6 +126,9 @@ export interface PurgeUserDataResult {
  *     received (no FK to `users`); the key history of the others stays
  *     without the user's id, and voice calls and research that run on an
  *     organization's keys are ended,
+ *   - shared projects of an organization: they get a new owner before the
+ *     cascade reaches them, and the shares of the user are deleted
+ *     (`project_members` and `project_states`, no FK to `users`),
  *   - custom research: active runs are canceled, and the page extracts that
  *     they keep under `research/<jobId>/` in R2 are deleted; the job rows go
  *     with their chats,
@@ -168,6 +174,7 @@ export async function purgeUserData(
   try {
     await endOrganizationAccess(db, { userId }, logger)
     organizationPurge = await purgeUserOrganizations(db, userId)
+    await handOverProjectsOfDeletedUser(db, userId)
   } catch (exception) {
     logger.set({
       accountPurge: {

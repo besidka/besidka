@@ -30,6 +30,17 @@ vi.mock('~~/server/utils/mcp/private/features', () => {
   return { listMyFeatures: mocks.listMyFeatures }
 })
 
+vi.mock('~~/server/utils/projects/access', async (importOriginal) => {
+  return {
+    ...await importOriginal<Record<string, unknown>>(),
+    toOpenProjectId: async (
+      _db: unknown,
+      _userId: number,
+      projectId: string | null,
+    ) => projectId,
+  }
+})
+
 const { createChatContextTestDb } = await import(
   '../../../../../setup/helpers/chat-context-db'
 )

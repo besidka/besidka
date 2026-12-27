@@ -94,7 +94,20 @@ export function createMemoryExtractionTestDb(): MemoryExtractionTestDb {
 
   const db = drizzle({ client: sqlite, relations }) as unknown as TestDb
 
+  const runNow = db.run.bind(db)
+
   Object.assign(db, {
+    /** D1 runs a raw statement in its place of the batch, not when built. */
+    run: (statement: Parameters<typeof runNow>[0]) => ({
+      then: (
+        resolve: (value: unknown) => unknown,
+        reject: (exception: unknown) => unknown,
+      ) => {
+        return Promise.resolve()
+          .then(() => runNow(statement))
+          .then(resolve, reject)
+      },
+    }),
     batch: async (statements: PromiseLike<unknown>[]) => {
       const results: unknown[] = []
 

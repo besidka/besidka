@@ -12,7 +12,7 @@ interface ProjectNameCursor {
   id: string
 }
 
-type ProjectCursor = ProjectActivityCursor | ProjectNameCursor
+export type ProjectCursor = ProjectActivityCursor | ProjectNameCursor
 
 interface SerializedProjectActivityCursor {
   sortBy: 'activity'

@@ -1,13 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import Database from 'better-sqlite3'
-import { getTableName } from 'drizzle-orm'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
+import type {
+  MemoryExtractionTestDb,
+} from '../../setup/helpers/memory-extraction-db'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  createProject,
-  createHistoryChat,
-} from '../../setup/helpers/history-fixtures'
+  createMemoryExtractionTestDb,
+  seedChat,
+  seedProject,
+  seedUser,
+} from '../../setup/helpers/memory-extraction-db'
 import { createHistoryCursor } from '../../../server/utils/chats/history/cursor'
-import { encodePublicId } from '~~/server/utils/custom-db-types'
+import * as schema from '~~/server/db/schema'
+import { decodePublicId, encodePublicId } from '~~/server/utils/custom-db-types'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -134,45 +138,28 @@ async function getProjectChatsHandler() {
   return module.default
 }
 
-const sqlDialect = drizzle(new Database(':memory:')).dialect
-
-function getCompiledWhereParams(chain: {
-  where: { mock: { calls: unknown[][] } }
-}) {
-  const [condition] = chain.where.mock.calls[0] as [never]
-
-  return sqlDialect.sqlToQuery(condition).params
-}
-
-function createSelectChain() {
-  const chain = {
-    from: vi.fn(() => chain),
-    where: vi.fn(() => chain),
-    orderBy: vi.fn(() => chain),
-    limit: vi.fn(() => chain),
-    leftJoin: vi.fn(() => chain),
-  }
-
-  return chain
-}
-
-function withDateFields<T extends {
-  activityAt: string
-  createdAt: string
-  pinnedAt: string | null
-}>(chat: T) {
-  return {
-    ...chat,
-    activityAt: new Date(chat.activityAt),
-    createdAt: new Date(chat.createdAt),
-    pinnedAt: chat.pinnedAt ? new Date(chat.pinnedAt) : null,
-  }
-}
-
 describe('projects API', () => {
-  beforeEach(() => {
+  let testDb: MemoryExtractionTestDb
+  let userId: number
+
+  function request(
+    params: Record<string, string> | undefined,
+    body?: unknown,
+    query: Record<string, string> = {},
+  ): any {
+    return { params, body, query }
+  }
+
+  function projectRow(id: string) {
+    return testDb.db.query.projects.findFirst({ where: { id } })
+  }
+
+  beforeEach(async () => {
     vi.resetModules()
     vi.clearAllMocks()
+    testDb = createMemoryExtractionTestDb()
+    userId = await seedUser(testDb.db)
+    vi.stubGlobal('useDb', () => testDb.db)
 
     vi.stubGlobal('assertNotCrossSiteRequest', vi.fn())
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
@@ -206,7 +193,7 @@ describe('projects API', () => {
     })
     vi.stubGlobal('getQuery', (event: { query: unknown }) => event.query)
     vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
-      user: { id: '1' },
+      user: { id: String(userId) },
     }))
     mocks.unlinkKnowledgeProjectFiles.mockResolvedValue(undefined)
     mocks.purgeProjectKnowledgeForProject.mockResolvedValue({
@@ -217,67 +204,80 @@ describe('projects API', () => {
     mocks.getEffectiveRetentionDays.mockResolvedValue(30)
   })
 
+  afterEach(() => {
+    testDb.close()
+  })
+
   it('lists projects with search, sort, and archive filters', async () => {
     const handler = await getProjectsHandler()
-    const pinnedProject = createProject({
-      id: 'project-pinned',
-      pinnedAt: '2026-03-11T08:00:00.000Z',
+    const archivedAt = new Date()
+    const { db } = testDb
+    const pinned = await seedProject(db, userId, {
+      name: 'Alarm', archivedAt, pinnedAt: new Date(),
     })
-    const activeProject = createProject({ id: 'project-active', name: 'Alpha' })
-    const db = {
-      select: vi.fn(() => createSelectChain()),
-      batch: vi.fn(async () => {
-        return [[pinnedProject], [activeProject]]
-      }),
+    const second = await seedProject(db, userId, { name: 'Alpha', archivedAt })
+    const first = await seedProject(db, userId, { name: 'Alaska', archivedAt })
+
+    await seedProject(db, userId, { name: 'Almond' })
+    await seedProject(db, userId, { name: 'Other', archivedAt })
+    await seedProject(db, await seedUser(db), { name: 'Alibi', archivedAt })
+
+    const query = { search: 'Al', sortBy: 'name', archived: 'true' }
+    const response = await handler(request(undefined, undefined, query))
+
+    expect(response.pinned.map((row: any) => row.id)).toEqual([pinned])
+    expect(response.projects.map((row: any) => row.id)).toEqual([
+      first, second,
+    ])
+    expect(response.nextCursor).toBeNull()
+  })
+
+  it.each(['name', 'activity'])('pages through projects by %s', async (
+    sortBy,
+  ) => {
+    const handler = await getProjectsHandler()
+    const activityAt = new Date('2026-03-11T08:00:00.000Z')
+    const names = ['A', 'B', 'C', 'D', 'E']
+    const seen: string[] = []
+    let cursor: string | null = null
+
+    for (const [index, name] of names.entries()) {
+      await seedProject(testDb.db, userId, {
+        name,
+        activityAt: new Date(
+          activityAt.getTime() - Math.floor(index / 2) * 60_000,
+        ),
+      })
     }
 
-    vi.stubGlobal('useDb', () => db)
+    do {
+      const response: any = await handler(request(undefined, undefined, {
+        sortBy, limit: '2', ...(cursor ? { cursor } : {}),
+      }))
 
-    const response = await handler({
-      query: {
-        search: 'Al',
-        sortBy: 'name',
-        archived: 'true',
-      },
-    } as any)
+      seen.push(...response.projects.map((row: any) => row.name))
+      cursor = response.nextCursor
+    } while (cursor)
 
-    expect(response).toEqual({
-      pinned: [pinnedProject],
-      projects: [activeProject],
-      nextCursor: null,
-    })
+    expect([...seen].sort()).toEqual(names)
   })
 
   it.each([
-    ['ножі', ['%ножі%', '%НОЖІ%', '%Ножі%']],
-    ['польщі', ['%польщі%', '%ПОЛЬЩІ%', '%Польщі%']],
-    ['н', ['%н%', '%Н%']],
+    ['ножі', 'Ножі'],
+    ['ПОЛЬЩІ', 'Справи в польщі'],
+    ['н', 'Ножі'],
   ])('matches Cyrillic project search %s in any letter case', async (
     search,
-    expectedParams,
+    name,
   ) => {
     const handler = await getProjectsHandler()
-    const project = createProject({ id: 'project-cyrillic', name: 'Ножі' })
-    const projectsChain = createSelectChain()
-    const pinnedChain = createSelectChain()
-    const db = {
-      select: vi.fn()
-        .mockReturnValueOnce(projectsChain)
-        .mockReturnValueOnce(pinnedChain),
-      batch: vi.fn(async () => [[], [project]]),
-    }
 
-    vi.stubGlobal('useDb', () => db)
+    await seedProject(testDb.db, userId, { name })
+    await seedProject(testDb.db, userId, { name: 'Alpha' })
 
-    const response = await handler({ query: { search } } as any)
+    const response = await handler(request(undefined, undefined, { search }))
 
-    expect(response.projects).toEqual([project])
-    expect(getCompiledWhereParams(projectsChain)).toEqual(
-      expect.arrayContaining(expectedParams),
-    )
-    expect(getCompiledWhereParams(pinnedChain)).toEqual(
-      expect.arrayContaining(expectedParams),
-    )
+    expect(response.projects.map((row: any) => row.name)).toEqual([name])
   })
 
   it('creates, renames, pins, and archives projects', async () => {
@@ -285,54 +285,18 @@ describe('projects API', () => {
     const renameHandler = await getRenameProjectHandler()
     const pinHandler = await getPinProjectHandler()
     const archiveHandler = await getArchiveProjectHandler()
-    const project = createProject({ id: 'project-1', name: 'Inbox' })
-    const updateWhere = vi.fn(async () => undefined)
-    const updateSet = vi.fn(() => ({
-      where: updateWhere,
-    }))
-    const db = {
-      insert: vi.fn(() => ({
-        values: vi.fn(() => ({
-          returning: vi.fn(() => ({
-            get: vi.fn(() => project),
-          })),
-        })),
-      })),
-      query: {
-        projects: {
-          findFirst: vi.fn(async () => ({
-            id: 'project-1',
-            pinnedAt: null,
-            archivedAt: null,
-          })),
-        },
-      },
-      update: vi.fn(() => ({
-        set: updateSet,
-      })),
-    }
+    const { id } = await createHandler(request(undefined, { name: 'Inbox' }))
 
-    vi.stubGlobal('useDb', () => db)
-
-    const createResponse = await createHandler({
-      body: { name: 'Inbox' },
-    } as any)
-    const renameResponse = await renameHandler({
-      params: { id: 'project-1' },
-      body: { name: 'Inbox renamed' },
-    } as any)
-    const pinResponse = await pinHandler({
-      params: { id: 'project-1' },
-    } as any)
-    const archiveResponse = await archiveHandler({
-      params: { id: 'project-1' },
-    } as any)
-
-    expect(createResponse).toEqual(project)
-    expect(renameResponse).toEqual({ name: 'Inbox renamed' })
-    expect(pinResponse.pinnedAt).toBeInstanceOf(Date)
-    expect(archiveResponse.archivedAt).toBeInstanceOf(Date)
-    expect(updateSet).toHaveBeenCalled()
+    expect(await renameHandler(request({ id }, { name: 'Inbox renamed' })))
+      .toEqual({ name: 'Inbox renamed' })
+    expect((await pinHandler(request({ id }))).pinnedAt).toBeInstanceOf(Date)
+    expect((await archiveHandler(request({ id }))).archivedAt)
+      .toBeInstanceOf(Date)
+    expect(await projectRow(id)).toMatchObject({
+      name: 'Inbox renamed',
+      pinnedAt: expect.any(Date),
+      archivedAt: expect.any(Date),
+    })
   })
 
   it.each([
@@ -353,38 +317,24 @@ describe('projects API', () => {
   }) => {
     const handler = await getHandler()
     const storedAt = new Date('2026-03-10T10:00:00.000Z')
-    let stored: Date | null = storedAt
-    const updateSet = vi.fn((values: Record<string, Date | null>) => {
-      stored = values[column] ?? null
-
-      return { where: vi.fn(async () => undefined) }
-    })
-
-    vi.stubGlobal('useDb', () => ({
-      query: {
-        projects: {
-          findFirst: vi.fn(async () => ({ id: 'project-1', [column]: stored })),
-        },
-      },
-      update: vi.fn(() => ({ set: updateSet })),
-    }))
-
+    const id = await seedProject(testDb.db, userId, { [column]: storedAt })
+    const stored = async () => (await projectRow(id))![column]
     const send = (body?: Record<string, unknown>) => {
-      return handler({ params: { id: 'project-1' }, body } as any)
+      return handler(request({ id }, body))
     }
 
     expect(await send({ [field]: true })).toEqual({ [column]: storedAt })
-    expect(updateSet).not.toHaveBeenCalled()
+    expect(await stored()).toEqual(storedAt)
 
     expect(await send({ [field]: false })).toEqual({ [column]: null })
     expect(await send({ [field]: false })).toEqual({ [column]: null })
-    expect(updateSet).toHaveBeenCalledTimes(1)
+    expect(await stored()).toBeNull()
 
     await send()
-    expect(stored).toBeInstanceOf(Date)
+    expect(await stored()).toBeInstanceOf(Date)
 
     await send({})
-    expect(stored).toBeNull()
+    expect(await stored()).toBeNull()
 
     await expect(send({ [field]: 'yes' }))
       .rejects.toMatchObject({ status: 400 })
@@ -426,81 +376,47 @@ describe('projects API', () => {
     const createHandler = await getCreateProjectHandler()
     const renameHandler = await getRenameProjectHandler()
     const name = 'Бесідка 🚀'
-    const project = createProject({ id: 'project-1', name })
-    const db = {
-      insert: vi.fn(() => ({
-        values: vi.fn(() => ({
-          returning: vi.fn(() => ({
-            get: vi.fn(() => project),
-          })),
-        })),
-      })),
-      query: {
-        projects: {
-          findFirst: vi.fn(async () => ({ id: 'project-1' })),
-        },
-      },
-      update: vi.fn(() => ({
-        set: vi.fn(() => ({
-          where: vi.fn(async () => undefined),
-        })),
-      })),
-    }
+    const project = await createHandler(request(undefined, { name }))
 
-    vi.stubGlobal('useDb', () => db)
-
-    await expect(createHandler({ body: { name } } as any))
-      .resolves.toEqual(project)
-    await expect(renameHandler({
-      params: { id: 'project-1' },
-      body: { name },
-    } as any)).resolves.toEqual({ name })
+    expect(project.name).toBe(name)
+    await expect(renameHandler(request({ id: project.id }, { name })))
+      .resolves.toEqual({ name })
   })
 
   it('returns a project with instructions and updates them', async () => {
     const getHandler = await getProjectHandler()
     const updateInstructionsHandler
       = await getUpdateProjectInstructionsHandler()
-    const project = createProject({
-      id: 'project-1',
+    const id = await seedProject(testDb.db, userId, {
       instructions: 'Stay focused on roadmap tasks',
     })
-    const updateWhere = vi.fn(async () => undefined)
-    const updateSet = vi.fn(() => ({
-      where: updateWhere,
-    }))
-    const db = {
-      query: {
-        projects: {
-          findFirst: vi.fn()
-            .mockResolvedValueOnce(project)
-            .mockResolvedValueOnce({ id: 'project-1' }),
-        },
-      },
-      update: vi.fn(() => ({
-        set: updateSet,
-      })),
-    }
 
-    vi.stubGlobal('useDb', () => db)
-
-    const getResponse = await getHandler({
-      params: { id: 'project-1' },
-    } as any)
-    const updateResponse = await updateInstructionsHandler({
-      params: { id: 'project-1' },
-      body: { instructions: 'Keep answers concise' },
-    } as any)
-
-    expect(getResponse).toEqual(project)
-    expect(updateResponse).toEqual({
-      instructions: 'Keep answers concise',
+    expect(await getHandler(request({ id }))).toMatchObject({
+      id,
+      role: 'owner',
+      audience: null,
+      instructions: 'Stay focused on roadmap tasks',
+      instructionsVersion: 0,
     })
-    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+    expect(await updateInstructionsHandler(
+      request({ id }, { instructions: 'Keep answers concise' }),
+    )).toEqual({
       instructions: 'Keep answers concise',
-      updatedAt: expect.any(Date),
-    }))
-    expect(updateWhere).toHaveBeenCalled()
+      instructionsVersion: 1,
+      instructionsUpdatedAt: expect.any(Date),
+    })
+    expect(await projectRow(id)).toMatchObject({
+      instructions: 'Keep answers concise',
+      instructionsUpdatedBy: userId,
+    })
+  })
+
+  it('hides a project of somebody else', async () => {
+    const getHandler = await getProjectHandler()
+    const id = await seedProject(testDb.db, await seedUser(testDb.db))
+
+    await expect(getHandler(request({ id })))
+      .rejects.toMatchObject({ status: 404 })
   })
 
   it.each([
@@ -512,53 +428,30 @@ describe('projects API', () => {
     expectedStatus,
   ) => {
     const getHandler = await getProjectHandler()
-    const project = createProject({
-      id: 'project-1',
+    const id = await seedProject(testDb.db, userId, {
       memoryStatus: 'refreshing',
     })
     const kv = { get: vi.fn(async () => leaseValue) }
-    const db = {
-      query: {
-        projects: {
-          findFirst: vi.fn().mockResolvedValue(project),
-        },
-      },
-    }
 
-    vi.stubGlobal('useDb', () => db)
     vi.stubGlobal('useKV', () => kv)
 
-    const response = await getHandler({
-      params: { id: 'project-1' },
-    } as any)
+    const response = await getHandler(request({ id }))
 
-    expect(kv.get).toHaveBeenCalledWith(
-      'project-memory-refreshing:project-1',
-    )
-    expect(response).toEqual({ ...project, memoryStatus: expectedStatus })
+    expect(kv.get).toHaveBeenCalledWith(`project-memory-refreshing:${id}`)
+    expect(response.memoryStatus).toBe(expectedStatus)
   })
 
   it('does not read the lease for a project that is not refreshing', async () => {
     const getHandler = await getProjectHandler()
-    const project = createProject({ id: 'project-1', memoryStatus: 'ready' })
+    const id = await seedProject(testDb.db, userId, { memoryStatus: 'ready' })
     const kv = { get: vi.fn(async () => null) }
-    const db = {
-      query: {
-        projects: {
-          findFirst: vi.fn().mockResolvedValue(project),
-        },
-      },
-    }
 
-    vi.stubGlobal('useDb', () => db)
     vi.stubGlobal('useKV', () => kv)
 
-    const response = await getHandler({
-      params: { id: 'project-1' },
-    } as any)
+    const response = await getHandler(request({ id }))
 
     expect(kv.get).not.toHaveBeenCalled()
-    expect(response).toEqual(project)
+    expect(response.memoryStatus).toBe('ready')
   })
 
   it('refreshes project memory through the refresh endpoint', async () => {
@@ -587,7 +480,7 @@ describe('projects API', () => {
 
     expect(refreshProjectMemoryFromChats).toHaveBeenCalledWith({
       projectId: 'project-1',
-      userId: 1,
+      userId,
       logger: expect.objectContaining({ set: expect.any(Function) }),
     })
     expect(response).toMatchObject({
@@ -598,120 +491,73 @@ describe('projects API', () => {
   })
 
   describe('delete project', () => {
-    const PROJECT_PUBLIC_ID = encodePublicId(7)
+    let id: string
+    let internalId: number
 
-    function createDeleteDb(callOrder: string[] = []) {
-      const chatsWhere = vi.fn(() => {
-        callOrder.push('detach-chats')
+    async function remove(projectId = id) {
+      const handler = await getDeleteProjectHandler()
 
-        return {
-          returning: vi.fn(async () => [
-            { id: 'chat-1' },
-            { id: 'chat-2' },
-          ]),
-        }
-      })
-      const projectsWhere = vi.fn(async () => {
-        callOrder.push('delete-project')
-      })
-      const chatsSet = vi.fn(() => ({
-        where: chatsWhere,
-      }))
-      const db = {
-        query: {
-          projects: {
-            findFirst: vi.fn(async () => ({ id: PROJECT_PUBLIC_ID })),
-          },
-        },
-        update: vi.fn(() => ({
-          set: chatsSet,
-        })),
-        delete: vi.fn((table: unknown) => {
-          if (getTableName(table as never) === 'project_skills') {
-            return {
-              where: vi.fn(() => ({
-                returning: vi.fn(async () => {
-                  callOrder.push('delete-project-skills')
-
-                  return []
-                }),
-              })),
-            }
-          }
-
-          return { where: projectsWhere }
-        }),
-      }
-
-      return { db, chatsSet, chatsWhere, projectsWhere }
+      return await handler(request({ id: projectId }))
     }
 
+    beforeEach(async () => {
+      id = await seedProject(testDb.db, userId)
+      internalId = decodePublicId(id)
+    })
+
     it('deletes projects without deleting chats', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db, chatsSet, chatsWhere, projectsWhere } = createDeleteDb()
+      const chat = await seedChat(testDb.db, userId, { projectId: id })
 
-      vi.stubGlobal('useDb', () => db)
+      expect(await remove()).toEqual({ success: true })
+      expect(await projectRow(id)).toBeUndefined()
 
-      const response = await handler({
-        params: { id: PROJECT_PUBLIC_ID },
-      } as any)
+      const [row] = await testDb.db.select().from(schema.chats)
+        .where(eq(schema.chats.id, chat.id))
 
-      expect(response).toEqual({ success: true })
-      expect(chatsSet).toHaveBeenCalledWith(expect.objectContaining({
-        activityAt: expect.any(Date),
-      }))
-      expect(chatsWhere).toHaveBeenCalled()
-      expect(projectsWhere).toHaveBeenCalled()
+      expect(row!.projectId).toBeNull()
+      expect(row!.activityAt.getTime()).toBeGreaterThan(Date.now() - 60_000)
     })
 
     it('unlinks originals before the delete and purges R2 after it', async () => {
-      const handler = await getDeleteProjectHandler()
-      const callOrder: string[] = []
-      const { db } = createDeleteDb(callOrder)
+      const isThere = async () => Boolean(await projectRow(id))
+      const steps: [string, boolean][] = []
 
       mocks.unlinkKnowledgeProjectFiles.mockImplementation(async () => {
-        callOrder.push('unlink')
+        steps.push(['unlink', await isThere()])
       })
       mocks.purgeProjectKnowledgeForProject.mockImplementation(async () => {
-        callOrder.push('purge')
+        steps.push(['purge', await isThere()])
 
         return { objectsDeleted: 0, batches: 0 }
       })
       mocks.invalidateStorageCache.mockImplementation(async () => {
-        callOrder.push('invalidate-storage')
+        steps.push(['invalidate-storage', await isThere()])
       })
-      vi.stubGlobal('useDb', () => db)
 
-      await handler({ params: { id: PROJECT_PUBLIC_ID } } as any)
+      await remove()
 
-      expect(callOrder).toEqual([
-        'detach-chats',
-        'unlink',
-        'delete-project',
-        'delete-project-skills',
-        'purge',
-        'invalidate-storage',
+      expect(steps).toEqual([
+        ['unlink', true],
+        ['purge', false],
+        ['invalidate-storage', false],
       ])
       expect(mocks.unlinkKnowledgeProjectFiles).toHaveBeenCalledWith({
-        userId: 1,
-        projectId: 7,
+        userId,
+        projectId: internalId,
         retentionDays: 30,
       })
-      expect(mocks.purgeProjectKnowledgeForProject).toHaveBeenCalledWith(1, 7)
+      expect(mocks.purgeProjectKnowledgeForProject)
+        .toHaveBeenCalledWith(userId, internalId)
       expect(mocks.invalidateStorageCache).toHaveBeenCalledWith(
-        1,
+        userId,
         expect.anything(),
       )
     })
 
     it('passes a null retention through for a vip tier', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db } = createDeleteDb()
-
       mocks.getEffectiveRetentionDays.mockResolvedValue(null)
-      vi.stubGlobal('useDb', () => db)
 
-      await handler({ params: { id: PROJECT_PUBLIC_ID } } as any)
+      await remove()
 
       expect(mocks.unlinkKnowledgeProjectFiles).toHaveBeenCalledWith(
         expect.objectContaining({ retentionDays: null }),
@@ -719,20 +565,12 @@ describe('projects API', () => {
     })
 
     it('still succeeds when the R2 purge fails and leaves it to the sweeper', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db, projectsWhere } = createDeleteDb()
-
       mocks.purgeProjectKnowledgeForProject.mockRejectedValue(
         new Error('R2 unavailable'),
       )
-      vi.stubGlobal('useDb', () => db)
 
-      const response = await handler({
-        params: { id: PROJECT_PUBLIC_ID },
-      } as any)
-
-      expect(response).toEqual({ success: true })
-      expect(projectsWhere).toHaveBeenCalled()
+      expect(await remove()).toEqual({ success: true })
+      expect(await projectRow(id)).toBeUndefined()
       expect(mocks.invalidateStorageCache).toHaveBeenCalled()
       expect(mocks.loggerSet).toHaveBeenCalledWith(expect.objectContaining({
         attributes: {
@@ -742,129 +580,69 @@ describe('projects API', () => {
     })
 
     it('keeps the project when restoring the file expiry fails', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db, projectsWhere } = createDeleteDb()
-
       mocks.unlinkKnowledgeProjectFiles.mockRejectedValue(
         new Error('D1 unavailable'),
       )
-      vi.stubGlobal('useDb', () => db)
 
-      await expect(handler({
-        params: { id: PROJECT_PUBLIC_ID },
-      } as any)).rejects.toThrow('D1 unavailable')
+      await expect(remove()).rejects.toThrow('D1 unavailable')
 
-      expect(projectsWhere).not.toHaveBeenCalled()
+      expect(await projectRow(id)).toBeDefined()
       expect(mocks.purgeProjectKnowledgeForProject).not.toHaveBeenCalled()
     })
 
-    it('answers 404 for a missing project before touching anything', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db } = createDeleteDb()
+    it.each([
+      ['a missing project', () => encodePublicId(internalId + 100)],
+      ['an id that does not decode', () => 'not-a-public-id!'],
+    ])('answers 404 for %s before touching anything', async (_label, idOf) => {
+      await expect(remove(idOf())).rejects.toMatchObject({ status: 404 })
 
-      db.query.projects.findFirst.mockResolvedValue(undefined as never)
-      vi.stubGlobal('useDb', () => db)
-
-      await expect(handler({
-        params: { id: PROJECT_PUBLIC_ID },
-      } as any)).rejects.toMatchObject({ status: 404 })
-
-      expect(db.update).not.toHaveBeenCalled()
+      expect(await projectRow(id)).toBeDefined()
       expect(mocks.unlinkKnowledgeProjectFiles).not.toHaveBeenCalled()
       expect(mocks.purgeProjectKnowledgeForProject).not.toHaveBeenCalled()
-    })
-
-    it('answers 404 when the id does not decode to an internal id', async () => {
-      const handler = await getDeleteProjectHandler()
-      const { db } = createDeleteDb()
-
-      db.query.projects.findFirst.mockResolvedValue({
-        id: 'not-a-public-id!',
-      } as never)
-      vi.stubGlobal('useDb', () => db)
-
-      await expect(handler({
-        params: { id: 'not-a-public-id!' },
-      } as any)).rejects.toMatchObject({ status: 404 })
-
-      expect(db.delete).not.toHaveBeenCalled()
     })
   })
 
   it('returns project chats with pinned rows and a next cursor', async () => {
     const handler = await getProjectChatsHandler()
-    const project = createProject({ id: 'project-1', name: 'Inbox' })
-    const pinnedChat = withDateFields(createHistoryChat({
-      id: 'chat-pinned',
-      projectId: 'project-1',
-      pinnedAt: '2026-03-11T08:00:00.000Z',
-    }))
-    const firstChat = withDateFields(createHistoryChat({
-      id: 'chat-1',
-      projectId: 'project-1',
-      activityAt: '2026-03-11T10:00:00.000Z',
-    }))
-    const secondChat = withDateFields(createHistoryChat({
-      id: 'chat-2',
-      projectId: 'project-1',
-      activityAt: '2026-03-10T10:00:00.000Z',
-    }))
-    const db = {
-      query: {
-        projects: {
-          findFirst: vi.fn(async () => project),
-        },
-      },
-      select: vi.fn(() => createSelectChain()),
-      batch: vi.fn(async () => {
-        return [[pinnedChat], [firstChat, secondChat]]
-      }),
-    }
+    const id = await seedProject(testDb.db, userId, { name: 'Inbox' })
+    const values = { projectId: id }
+    const pinned = await seedChat(testDb.db, userId, {
+      ...values, pinnedAt: new Date('2026-03-11T08:00:00.000Z'),
+    })
+    const first = await seedChat(testDb.db, userId, {
+      ...values, activityAt: new Date('2026-03-11T10:00:00.000Z'),
+    })
+    const secondActivityAt = new Date('2026-03-10T10:00:00.000Z')
+    const second = await seedChat(testDb.db, userId, {
+      ...values, activityAt: secondActivityAt,
+    })
 
-    vi.stubGlobal('useDb', () => db)
+    await seedChat(testDb.db, userId)
 
-    const response = await handler({
-      params: { id: 'project-1' },
-      query: { limit: '2' },
-    } as any)
+    const response = await handler(request({ id }, undefined, { limit: '2' }))
 
-    expect(response.project).toEqual(project)
-    expect(response.pinned).toEqual([pinnedChat])
-    expect(response.chats).toEqual([firstChat, secondChat])
-    expect(response.nextCursor).toBe(createHistoryCursor(secondChat))
+    expect(response.project).toMatchObject({ id, name: 'Inbox' })
+    expect(response.pinned.map((chat: any) => chat.id)).toEqual([pinned.id])
+    expect(response.chats.map((chat: any) => chat.id))
+      .toEqual([first.id, second.id])
+    expect(response.chats[0]).toMatchObject({
+      projectId: id, projectName: 'Inbox',
+    })
+    expect(response.nextCursor).toBe(createHistoryCursor({
+      id: second.id, activityAt: secondActivityAt,
+    }))
   })
 
   it('falls back to the default limit when the project chat limit is invalid', async () => {
     const handler = await getProjectChatsHandler()
-    const project = createProject({ id: 'project-1', name: 'Inbox' })
-    const pinnedSelectChain = createSelectChain()
-    const chatsSelectChain = createSelectChain()
-    const chat = withDateFields(createHistoryChat({
-      id: 'chat-1',
-      projectId: 'project-1',
-    }))
-    const db = {
-      query: {
-        projects: {
-          findFirst: vi.fn(async () => project),
-        },
-      },
-      select: vi.fn()
-        .mockReturnValueOnce(pinnedSelectChain)
-        .mockReturnValueOnce(chatsSelectChain),
-      batch: vi.fn(async () => {
-        return [[], [chat]]
-      }),
+    const id = await seedProject(testDb.db, userId)
+
+    for (let index = 0; index < 31; index += 1) {
+      await seedChat(testDb.db, userId, { projectId: id })
     }
 
-    vi.stubGlobal('useDb', () => db)
+    const response = await handler(request({ id }, undefined, { limit: 'foo' }))
 
-    const response = await handler({
-      params: { id: 'project-1' },
-      query: { limit: 'foo' },
-    } as any)
-
-    expect(response.chats).toEqual([chat])
-    expect(chatsSelectChain.limit).toHaveBeenCalledWith(30)
+    expect(response.chats).toHaveLength(30)
   })
 })

@@ -343,7 +343,11 @@ import {
   omitPromptCacheControl,
   withOmittedCacheWrites,
 } from '~~/server/utils/ai/prompt-cache-control'
+import { isOpenProject } from '~~/server/utils/projects/access'
 import { buildProjectSystemPrompt } from '~~/server/utils/projects/instructions'
+import {
+  holdsWorkOfColleagues,
+} from '~~/server/utils/projects/colleague-work'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import {
@@ -845,7 +849,7 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
 
   const db = useDb()
-  const [legalConsent, chat] = await Promise.all([
+  const [legalConsent, storedChat] = await Promise.all([
     requireLegalConsent(userId, db),
     db.query.chats.findFirst({
       where: {
@@ -863,10 +867,14 @@ export default defineEventHandler(async (event) => {
       extras: chatMarkedOriginExtras(),
       with: {
         project: {
+          where: { RAW: table => isOpenProject(table, userId) },
           columns: {
             id: true,
+            userId: true,
             name: true,
             instructions: true,
+            instructionsUpdatedBy: true,
+            audience: true,
             memory: true,
             memoryStatus: true,
             memoryMigratedAt: true,
@@ -897,13 +905,19 @@ export default defineEventHandler(async (event) => {
     }),
   ])
 
-  if (!chat) {
+  if (!storedChat) {
     throw createError({
       message: 'Chat not found.',
       status: 404,
     })
   }
 
+  const chat = {
+    ...storedChat,
+    projectId: storedChat.project ? storedChat.projectId : null,
+  }
+  const ownProject = chat.project?.userId === userId ? chat.project : null
+  const ownProjectId = ownProject ? chat.projectId : null
   const { organizationId } = chat
   const keyScope = spaceKeyScope(userId, organizationId, 'chat')
 
@@ -1312,7 +1326,7 @@ export default defineEventHandler(async (event) => {
       db,
       userId,
       scope: keyScope,
-      projectId: chat.projectId,
+      projectId: ownProjectId,
       isResume,
       messageText: readUserMessageText(newMessage.parts),
       newMessageParts: newMessage.parts,
@@ -1615,12 +1629,9 @@ export default defineEventHandler(async (event) => {
     ? {
       name: chat.project.name,
       instructions: chat.project.instructions,
-      memory: await resolveLegacyProjectMemory(
-        chat.project,
-        userId,
-        db,
-        logger,
-      ),
+      memory: ownProject
+        ? await resolveLegacyProjectMemory(ownProject, userId, db, logger)
+        : null,
       memoryStatus: chat.project.memoryStatus,
     }
     : null)
@@ -2574,12 +2585,17 @@ export default defineEventHandler(async (event) => {
       ? loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   ])
+  const memoryChat = {
+    ...chat,
+    project: ownProject,
+    projectId: ownProjectId,
+  }
   const memorySettings = resolveChatMemorySettings(
     storedMemorySettings,
-    chat,
+    memoryChat,
     await useOrganizationPolicy(event, chat.organizationId),
   )
-  const useAccountMemory = resolveChatAccountMemory(chat)
+  const useAccountMemory = resolveChatAccountMemory(memoryChat)
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
     && !requestedTools.includes('image_generation')
@@ -2600,6 +2616,7 @@ export default defineEventHandler(async (event) => {
       'always',
     ),
     webSearchPrivateReadMode: () => webSearchPrivateReadMode,
+    asksForEveryWrite: holdsWorkOfColleagues(chat.project, userId),
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
@@ -2634,8 +2651,8 @@ export default defineEventHandler(async (event) => {
       userId,
       organizationId: chat.organizationId,
       currentChatId: chat.id,
-      ...(chat.projectId && chat.project?.useAccountMemory === false
-        ? { projectId: chat.projectId }
+      ...(ownProjectId && ownProject?.useAccountMemory === false
+        ? { projectId: ownProjectId }
         : {}),
       budget: chatSearchBudget,
       resolveRerankModel,
@@ -2661,8 +2678,8 @@ export default defineEventHandler(async (event) => {
         organizationId: chat.organizationId,
         keyScope,
         currentChatId: chat.id,
-        ...(chat.projectId && chat.project?.useAccountMemory === false
-          ? { projectId: chat.projectId }
+        ...(ownProjectId && ownProject?.useAccountMemory === false
+          ? { projectId: ownProjectId }
           : {}),
         message: userMessageText,
         earlierMessages: messagesForAI.filter((message) => {
@@ -2678,11 +2695,7 @@ export default defineEventHandler(async (event) => {
         logger: aiLogger,
       })
       : Promise.resolve(null)
-  const projectMemoryDisabled = chat.projectId === null
-    ? false
-    : chat.project
-      ? chat.project.memoryStatus === 'disabled'
-      : null
+  const projectMemoryDisabled = ownProject?.memoryStatus === 'disabled'
 
   const storedMemoryModes = chatSearchBudget
     && memoryToolsRegistered
@@ -2704,8 +2717,8 @@ export default defineEventHandler(async (event) => {
       userId,
       organizationId: chat.organizationId,
       chatId: chat.id,
-      projectId: chat.projectId,
-      projectDisabled: projectMemoryDisabled !== false,
+      projectId: ownProjectId,
+      projectDisabled: projectMemoryDisabled,
       useAccountMemory,
       sourceMessageId: newMessage.id,
       userMessageText,
@@ -2733,7 +2746,7 @@ export default defineEventHandler(async (event) => {
   const memoryInstructions = await buildMemoryInstructions({
     db,
     userId,
-    projectId: chat.projectId,
+    projectId: ownProjectId,
     projectMemoryDisabled,
     useAccountMemory,
     settings: memorySettings,
@@ -2857,7 +2870,7 @@ export default defineEventHandler(async (event) => {
     db,
     getBucket: () => useFileStorage(),
     userId,
-    projectId: chat.projectId,
+    projectId: ownProjectId,
     isSkillsActive: sendFeatures.isFeatureActive('skills'),
     isToolCallingAllowed: toolCallingAllowed,
     family: resolveKnowledgeTokenFamily({
@@ -2964,7 +2977,7 @@ export default defineEventHandler(async (event) => {
   ].filter(Boolean).length
   const knowledgeData = await loadSendKnowledgeData(
     userId,
-    chat.projectId,
+    ownProjectId,
     aiLogger,
   )
   const {
@@ -2977,7 +2990,7 @@ export default defineEventHandler(async (event) => {
     artifactContextBlock,
     toolGroupCount,
     knowledgeReserveTokens: resolveKnowledgeReserveTokens(
-      chat.projectId,
+      ownProjectId,
       knowledgeData,
       knowledgeSendModel,
     ),
@@ -3679,8 +3692,8 @@ export default defineEventHandler(async (event) => {
       const resumedMemoryResults = await loadResumedMemoryResults({
         db,
         userId,
-        projectId: chat.projectId,
-        projectDisabled: projectMemoryDisabled !== false,
+        projectId: ownProjectId,
+        projectDisabled: projectMemoryDisabled,
         useAccountMemory,
         isMemoryOn: memoryToolsRegistered,
         parts: resume.assistant.parts,

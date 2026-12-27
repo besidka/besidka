@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
     removeChatsFromSearchIndex: vi.fn(),
     removeMessageRowsFromSearchIndex: vi.fn(),
     refreshProjectActivityAt: vi.fn(),
+    touchProjectActivity: vi.fn(),
     markProjectsMemoryStale: vi.fn(),
     logger: { set: vi.fn() },
   }
@@ -118,7 +119,10 @@ vi.mock('~~/server/utils/search/index-writer', () => {
 })
 
 vi.mock('~~/server/utils/projects/activity', () => {
-  return { refreshProjectActivityAt: mocks.refreshProjectActivityAt }
+  return {
+    refreshProjectActivityAt: mocks.refreshProjectActivityAt,
+    touchProjectActivity: mocks.touchProjectActivity,
+  }
 })
 
 vi.mock('~~/server/utils/projects/memory', () => {
@@ -191,7 +195,10 @@ function createDb(options: FakeDbOptions = {}) {
         findFirst: vi.fn(async () => options.message),
       },
       projects: {
-        findFirst: vi.fn(async () => options.targetProject),
+        findFirst: vi.fn(async () => ({
+          userId: USER_ID,
+          ...options.targetProject,
+        })),
       },
     },
   }
@@ -326,14 +333,14 @@ describe('chat lifecycle', () => {
           { id: 'c2', projectId: null },
         ], { id: 'p-target' })
 
-        expect(updates).toHaveLength(2)
+        expect(updates).toHaveLength(1)
         expect(updates[0]!.values).toMatchObject({
           projectId: 'p-target',
           activityAt: expect.any(Date),
         })
-        expect(updates[1]!.values).toEqual({
-          activityAt: updates[0]!.values.activityAt,
-        })
+        expect(mocks.touchProjectActivity).toHaveBeenCalledWith(
+          db, USER_ID, 'p-target', updates[0]!.values.activityAt,
+        )
         expect(mocks.refreshProjectActivityAt)
           .toHaveBeenCalledWith(['p-source', null], USER_ID, db)
         expect(mocks.markProjectsMemoryStale).toHaveBeenCalledWith(

@@ -35,6 +35,7 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { joinsOpenProject } from '~~/server/utils/projects/access'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
@@ -104,7 +105,7 @@ export default defineEventHandler(async (event) => {
     activityAt: schema.chats.activityAt,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
-    projectId: schema.chats.projectId,
+    projectId: schema.projects.id,
     projectName: schema.projects.name,
     shared: buildChatSharedColumn(),
     ...(isArtifactsActive
@@ -137,7 +138,7 @@ export default defineEventHandler(async (event) => {
       .from(schema.chats)
       .leftJoin(
         schema.projects,
-        eq(schema.projects.id, schema.chats.projectId),
+        joinsOpenProject(userId),
       )
       .where(and(
         eq(schema.chats.userId, userId),
@@ -157,7 +158,7 @@ export default defineEventHandler(async (event) => {
         .from(schema.chats)
         .leftJoin(
           schema.projects,
-          eq(schema.projects.id, schema.chats.projectId),
+          joinsOpenProject(userId),
         )
         .where(and(
           eq(schema.chats.userId, userId),
@@ -270,7 +271,7 @@ export default defineEventHandler(async (event) => {
         .from(schema.chats)
         .leftJoin(
           schema.projects,
-          eq(schema.projects.id, schema.chats.projectId),
+          joinsOpenProject(userId),
         )
         .where(and(
           eq(schema.chats.userId, userId),
@@ -329,7 +330,7 @@ export default defineEventHandler(async (event) => {
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.userId, userId),
@@ -343,7 +344,7 @@ export default defineEventHandler(async (event) => {
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.userId, userId),

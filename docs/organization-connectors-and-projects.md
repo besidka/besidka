@@ -1,6 +1,8 @@
 # Organization connectors and shared projects: plan
 
-Status: a plan, nothing here is built. The owner asked for it on 2026-12-27:
+Status: a plan. Built so far: shared projects with people, roles and
+instructions (BES-818), see "Shared projects" in `docs/organizations.md`. The
+owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
 everybody and answer requests, and projects inside an organization share their
 instructions, files, memory and context, while chats, documents and artifacts

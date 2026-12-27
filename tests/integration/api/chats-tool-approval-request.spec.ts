@@ -20,6 +20,11 @@ import {
 } from '../../setup/helpers/mock-mcp-server'
 import type { MockMcpServer } from '../../setup/helpers/mock-mcp-server'
 
+vi.mock('~~/server/utils/projects/activity', () => ({
+  refreshProjectActivityAt: vi.fn(),
+  touchProjectActivity: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
@@ -46,6 +51,7 @@ const mocks = vi.hoisted(() => ({
   holdsSkillText: false,
   skillsInstructionBlock: null as string | null,
   chatGoogleDataAt: null as Date | null,
+  chatProject: null as { id: string } & Record<string, unknown> | null,
   chatUpdates: [] as Array<Record<string, unknown>>,
   batches: [] as unknown[][],
   failBatch: false,
@@ -491,8 +497,8 @@ function createDb() {
           findFirst: vi.fn(async () => ({
             id: CHAT_PUBLIC_ID,
             organizationId: null,
-            projectId: null,
-            project: null,
+            projectId: mocks.chatProject?.id ?? null,
+            project: mocks.chatProject,
             branchedFromShareSlug: null,
             googleDataAt: mocks.chatGoogleDataAt,
             messages: mocks.chatMessages,
@@ -738,6 +744,7 @@ describe('tool approval requests in the chat send', () => {
     mocks.artifactExecute = null
     mocks.connectorUrls = {}
     mocks.chatGoogleDataAt = null
+    mocks.chatProject = null
     mocks.chatUpdates = []
     mocks.batches = []
     mocks.failBatch = false
@@ -1095,6 +1102,46 @@ describe('tool approval requests in the chat send', () => {
     expect(linear.callCount('tools/call')).toBe(1)
     expect(notion.callCount('tools/call')).toBe(1)
     expect(findPart(parts, TOOL_APPROVAL_DATA_PART_TYPE)).toBeUndefined()
+  })
+
+  it('asks before an Always allow write in a shared project and keeps the '
+    + 'memory of its owner out of the chat', async () => {
+    await setAlwaysAllow({
+      servers: [linear],
+      connectorIds: ['conn-linear'],
+      toolNames: ['list_issues', 'create_issue'],
+    })
+    mocks.chatProject = {
+      id: 'project-1',
+      userId: 2,
+      name: 'Launch',
+      instructions: 'Always answer about the launch.',
+      audience: 'people',
+      instructionsUpdatedBy: null,
+      memory: 'SECRET OF THE OWNER',
+      memoryStatus: 'ready',
+      memoryMigratedAt: null,
+      useAccountMemory: false,
+    }
+
+    const { assistantInsert, doStream } = await runSend({
+      servers: [linear],
+      connectorIds: ['conn-linear'],
+      steps: [
+        toolCallChunks('call-1', 'mcp__linear__list_issues', {}),
+        toolCallChunks('call-2', 'mcp__linear__create_issue', {}),
+        textChunks('Never reached.'),
+      ],
+    })
+    const prompt = JSON.stringify(doStream.mock.calls[0])
+
+    expect(linear.callCount('tools/call')).toBe(1)
+    expect(findPart(assistantInsert?.parts ?? [], TOOL_APPROVAL_DATA_PART_TYPE))
+      .toMatchObject({
+        data: { reason: 'always-ask', rememberOptions: ['once', 'chat'] },
+      })
+    expect(prompt).toContain('Always answer about the launch.')
+    expect(prompt).not.toContain('SECRET OF THE OWNER')
   })
 
   it('runs an Auto connector read that follows another connector\'s '

@@ -146,7 +146,7 @@ export interface ToolApprovalGrant {
 
 export type ToolApprovalRule
   = | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
-    | 16 | 17 | 18
+    | 16 | 17 | 18 | 19
 
 export type ToolApprovalOutcome
   = | { type: 'not-applicable' }
@@ -159,6 +159,7 @@ export type ToolApprovalOutcome
  * grant lets a call run like Always allow, but never lifts the always-ask
  * tier: only the user's own choice does. `isPermissionDefault` says the same
  * of `permissionMode`, for a document or artifact tool (rule 18).
+ * `asksForEveryWrite` marks a chat in a shared project (rule 19).
  */
 export interface ResolveToolApprovalInput {
   descriptor: ToolApprovalDescriptor
@@ -169,6 +170,7 @@ export interface ResolveToolApprovalInput {
   isAlwaysGrantDefault?: boolean
   isPermissionDefault?: boolean
   googleEgressGrant?: ToolApprovalGrant | null
+  asksForEveryWrite?: boolean
 }
 
 export interface ToolApprovalDecision {
@@ -241,6 +243,11 @@ const DOCUMENT_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'always']
 const GOOGLE_READ_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'chat']
 
 const GOOGLE_WRITE_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
+
+const SHARED_PROJECT_WRITE_REMEMBER_OPTIONS: ToolApprovalRemember[] = [
+  'once',
+  'chat',
+]
 
 function allowed(rule: ToolApprovalRule): ToolApprovalDecision {
   return {
@@ -501,9 +508,13 @@ function resolveGoogleApproval(
   descriptor: ToolApprovalDescriptor,
   chatGrant: ToolApprovalGrant | null | undefined,
   permissionMode: ToolPermissionMode,
+  asksForEveryWrite: boolean,
 ): ToolApprovalDecision {
+  const mustAsk = asksForEveryWrite && !isGoogleRead(descriptor)
+
   if (
     permissionMode === 'allow'
+    && !mustAsk
     && isGoogleToolAlwaysAllowable(
       descriptor.toolName,
       descriptor.googleClient,
@@ -749,6 +760,15 @@ function resolveNativeApproval(
  *    `google` taint, asks `untrusted-output` with `once` only, before rules
  *    6 and 7: its Allow mode, Always allow and chat grants do not apply.
  *
+ * Chats in a shared project (BES-818):
+ *
+ * 19. A colleague can write the instructions and add the files of a shared
+ *    project, so they could steer a tool the person always allowed. With
+ *    `asksForEveryWrite` the Always allow of a write does not count, for
+ *    connector, Besidka and Google tools: the write asks with `once` and
+ *    `chat`, and a chat grant (rule 7) still runs it. Reads keep the rules
+ *    above.
+ *
  * A missing hash on either side never matches a grant.
  */
 export function resolveToolApproval(
@@ -772,6 +792,7 @@ export function resolveToolApproval(
       descriptor,
       input.chatGrant,
       input.permissionMode,
+      input.asksForEveryWrite === true,
     )
   }
 
@@ -807,12 +828,23 @@ export function resolveToolApproval(
     !isDefaultGrantOnAlwaysAsk && grantMatches(input.alwaysGrant, descriptor)
   )
 
-  if (isAlwaysAllowed) {
+  const mustAsk = input.asksForEveryWrite === true
+    && (descriptor.access !== 'read' || isAlwaysAsk)
+
+  if (isAlwaysAllowed && !mustAsk) {
     return allowed(6)
   }
 
   if (grantMatches(input.chatGrant, descriptor)) {
     return allowed(7)
+  }
+
+  if (mustAsk) {
+    return ask(
+      19,
+      hasForeignTaint(descriptor, state) ? 'untrusted-output' : 'always-ask',
+      SHARED_PROJECT_WRITE_REMEMBER_OPTIONS,
+    )
   }
 
   const isBesidkaRead = descriptor.family === 'besidka'

@@ -1,5 +1,5 @@
+import type { SQL } from 'drizzle-orm'
 import { and, eq, sql } from 'drizzle-orm'
-import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -10,21 +10,25 @@ import {
   unlinkKnowledgeProjectFiles,
 } from '~~/server/utils/knowledge/linked-files'
 import { purgeProjectKnowledgeForProject } from '~~/server/utils/knowledge/purge'
+import {
+  createProjectNotFoundError,
+  isOpenProject,
+  requireOpenProject,
+} from '~~/server/utils/projects/access'
+import { deleteSharesOfProject } from '~~/server/utils/projects/share-cleanup'
+import {
+  findProjectState,
+  saveProjectState,
+} from '~~/server/utils/projects/state'
 import { deleteProjectSkillsForProject } from '~~/server/utils/skills/project/pins'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
-function createProjectNotFoundError() {
-  return createError({
-    message: 'Project not found',
-    status: 404,
-  })
-}
-
 /**
- * Renames an owned project. The name is expected to be trimmed and checked
- * by the caller. Another user's project reads as not found.
+ * Renames a project that the person can edit. The name is expected to be
+ * trimmed and checked by the caller. A project that the person cannot open
+ * reads as not found.
  */
 export async function renameProject(
   db: DbClient,
@@ -32,30 +36,24 @@ export async function renameProject(
   projectId: string,
   name: string,
 ) {
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { id: true },
-  })
-
-  if (!project) {
-    throw createProjectNotFoundError()
-  }
+  const project = await requireOpenProject(db, userId, projectId, 'edit')
 
   await db.update(schema.projects)
     .set({ name, updatedAt: new Date() })
     .where(and(
       eq(schema.projects.id, project.id),
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
+      isOpenProject(schema.projects, userId, 'edit'),
     ))
 
   return { name }
 }
 
 /**
- * Pins or unpins an owned project. With `pinned` the state is set, so
- * repeating the call changes nothing; without it the current state is flipped
- * (a web tab opened before the client sent the state).
+ * Pins or unpins a project for this person. The pin of a project that is
+ * shared with them is in `project_states`, so nobody else sees it. With
+ * `pinned` the state is set, so repeating the call changes nothing; without it
+ * the current state is flipped (a web tab opened before the client sent the
+ * state).
  */
 export async function setProjectPinned(
   db: DbClient,
@@ -63,22 +61,24 @@ export async function setProjectPinned(
   projectId: string,
   pinned?: boolean,
 ) {
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { id: true, pinnedAt: true },
-  })
+  const project = await requireOpenProject(db, userId, projectId)
+  const isOwner = project.role === 'owner'
+  const currentPinnedAt = isOwner
+    ? project.pinnedAt
+    : (await findProjectState(db, userId, project.id))?.pinnedAt ?? null
+  const shouldPin = pinned ?? !currentPinnedAt
 
-  if (!project) {
-    throw createProjectNotFoundError()
-  }
-
-  const shouldPin = pinned ?? !project.pinnedAt
-
-  if (pinned !== undefined && shouldPin === Boolean(project.pinnedAt)) {
-    return { pinnedAt: project.pinnedAt }
+  if (pinned !== undefined && shouldPin === Boolean(currentPinnedAt)) {
+    return { pinnedAt: currentPinnedAt }
   }
 
   const pinnedAt = shouldPin ? new Date() : null
+
+  if (!isOwner) {
+    await saveProjectState(db, userId, project, { pinnedAt })
+
+    return { pinnedAt }
+  }
 
   await db.update(schema.projects)
     .set({ pinnedAt, updatedAt: new Date() })
@@ -101,14 +101,7 @@ export async function setProjectArchived(
   projectId: string,
   archived?: boolean,
 ) {
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { id: true, archivedAt: true },
-  })
-
-  if (!project) {
-    throw createProjectNotFoundError()
-  }
+  const project = await requireOpenProject(db, userId, projectId, 'owner')
 
   const shouldArchive = archived ?? !project.archivedAt
 
@@ -134,7 +127,8 @@ export async function setProjectArchived(
  * library files get their retention expiry back, the row goes (cascading
  * knowledge items and project memory), the knowledge objects in R2 are
  * purged on a best-effort basis and the storage cache is invalidated.
- * Returns how many chats were detached.
+ * The chats of the people it was shared with are detached too. Returns how
+ * many chats of the owner were detached.
  */
 export async function deleteProject(
   db: DbClient,
@@ -142,18 +136,7 @@ export async function deleteProject(
   projectId: string,
   logger: LoggerLike,
 ) {
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { id: true },
-  })
-  const internalProjectId = project
-    ? decodeKnowledgeProjectId(project.id)
-    : null
-
-  if (!project || internalProjectId === null) {
-    throw createProjectNotFoundError()
-  }
-
+  const project = await requireOpenProject(db, userId, projectId, 'owner')
   const detachedChats = await db.update(schema.chats)
     .set({
       projectId: sql`NULL`,
@@ -165,31 +148,86 @@ export async function deleteProject(
       isInReachableSpace(schema.chats),
     ))
     .returning({ id: schema.chats.id })
-  const retentionDays = await getEffectiveRetentionDays(userId)
 
-  await unlinkKnowledgeProjectFiles({
-    userId,
-    projectId: internalProjectId,
-    retentionDays,
-  })
+  await deleteProjectRow(
+    db,
+    project.id,
+    isOpenProject(schema.projects, userId, 'owner'),
+    logger,
+    [userId],
+  )
 
-  await db.delete(schema.projects)
-    .where(and(
-      eq(schema.projects.id, project.id),
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
-    ))
+  return { chatsDetached: detachedChats.length }
+}
+
+/**
+ * Everything of a project but the chats of its owner, which go back to where
+ * they were: the foreign key empties `chats.project_id`. Files and memory
+ * belong to a person, and a project that was handed over holds those of
+ * every owner it had. `isAllowed` is checked again by the statement that
+ * deletes the row.
+ */
+export async function deleteProjectRow(
+  db: DbClient,
+  projectId: string,
+  isAllowed: SQL | undefined,
+  logger: LoggerLike,
+  knownOwnerIds: number[] = [],
+): Promise<void> {
+  const internalProjectId = decodeKnowledgeProjectId(projectId)
+
+  if (internalProjectId === null) {
+    throw createProjectNotFoundError()
+  }
+
+  const items = schema.projectKnowledgeItems
+  const owners = await db
+    .selectDistinct({ userId: items.userId })
+    .from(items)
+    .where(eq(items.projectId, internalProjectId))
+  const ownerIds = [...new Set([
+    ...knownOwnerIds,
+    ...owners.map(owner => owner.userId),
+  ])]
+
+  for (const userId of ownerIds) {
+    await unlinkKnowledgeProjectFiles({
+      userId,
+      projectId: internalProjectId,
+      retentionDays: await getEffectiveRetentionDays(userId),
+    })
+  }
+
+  const [deleted] = await db.delete(schema.projects)
+    .where(and(eq(schema.projects.id, projectId), isAllowed))
+    .returning({ id: schema.projects.id })
+
+  if (!deleted) {
+    throw createProjectNotFoundError()
+  }
+
+  await db.batch([...deleteSharesOfProject(db, projectId)])
 
   const projectSkillsDeleted = await deleteProjectSkillsForProject(
     db,
-    userId,
-    project.id,
+    projectId,
   )
 
   logger.set({
     attributes: { skills: { projectPinsDeleted: projectSkillsDeleted } },
   })
 
+  for (const userId of ownerIds) {
+    await purgeDeletedProjectFiles(userId, internalProjectId, logger)
+    await invalidateStorageCache(userId, logger)
+  }
+}
+
+async function purgeDeletedProjectFiles(
+  userId: number,
+  internalProjectId: number,
+  logger: LoggerLike,
+): Promise<void> {
   try {
     const purgeResult = await purgeProjectKnowledgeForProject(
       userId,
@@ -214,8 +252,4 @@ export async function deleteProject(
       },
     })
   }
-
-  await invalidateStorageCache(userId, logger)
-
-  return { chatsDetached: detachedChats.length }
 }

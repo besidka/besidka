@@ -4,6 +4,7 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { resolveProjectMemoryDisplayStatus } from '~~/server/utils/projects/memory'
+import { loadVisibleProject } from '~~/server/utils/projects/view'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
@@ -32,45 +33,22 @@ export default defineEventHandler(async (event) => {
 
   logger.set({ userId, projectId: params.data.id })
 
-  const project = await db.query.projects.findFirst({
-    where: { id: params.data.id, userId, RAW: isInReachableSpace },
-    columns: {
-      id: true,
-      organizationId: true,
-      name: true,
-      instructions: true,
-      memory: true,
-      memoryStatus: true,
-      memoryUpdatedAt: true,
-      memoryDirtyAt: true,
-      memoryProvider: true,
-      memoryModel: true,
-      memoryError: true,
-      memoryMigratedAt: true,
-      pinnedAt: true,
-      archivedAt: true,
-      activityAt: true,
-      createdAt: true,
-    },
-  })
+  const project = await loadVisibleProject(db, userId, params.data.id)
 
-  if (!project) {
-    throw createError({
-      message: 'Project not found',
-      status: 404,
-    })
+  if (project.role !== 'owner') {
+    return project
   }
 
-  const { memoryMigratedAt, ...projectFields } = project
+  const legacyMemory = await db.query.projects.findFirst({
+    where: { id: project.id, userId, RAW: isInReachableSpace },
+    columns: { id: true, memory: true, memoryMigratedAt: true },
+  })
 
   return {
-    ...projectFields,
-    memory: await resolveLegacyProjectMemory(
-      { id: project.id, memory: project.memory, memoryMigratedAt },
-      userId,
-      db,
-      logger,
-    ),
+    ...project,
+    memory: legacyMemory
+      ? await resolveLegacyProjectMemory(legacyMemory, userId, db, logger)
+      : null,
     memoryStatus: await resolveProjectMemoryDisplayStatus(
       project.memoryStatus,
       project.id,

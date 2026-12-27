@@ -393,7 +393,8 @@ or ID token is saved, and `offline_access` is never asked for.
 Every person has a personal space, and one more in each organization where they
 are a member. Chats, projects, files, artifacts and documents belong to one
 space. In an organization they still belong to one person: a colleague never
-sees them.
+sees them. The one exception is a project that its owner shares, see "Shared
+projects" below.
 
 `organization_id` on `chats`, `projects`, `files`, `artifacts`, `documents`,
 `voice_calls` and `research_jobs` holds the space. Null means personal, so the
@@ -549,6 +550,84 @@ in the batch that deletes it, and `organization-data-sweep` deletes the rest.
 A key outlives the account of the person who saved it. Their name in the history
 becomes "a deleted account".
 
+## Shared projects
+
+A project of an organization is private, shared with chosen people, or shared
+with everyone in the organization (BES-818). A personal project cannot be
+shared. The plan, with files, memory and sharing of chats, is in
+`docs/organization-connectors-and-projects.md`.
+
+| Role | Can |
+|---|---|
+| Can use | Read the instructions, chat in the project, see who owns it |
+| Can edit | Also change the name and the instructions, see, add and remove the people and change their roles |
+| Owner | Also choose who it is for, stop sharing, archive, hand over, delete |
+
+`projects.user_id` is the owner. `projects.audience` is null (private),
+`people` or `organization`, and `everyone_role` is what everyone can do.
+`project_members` holds the chosen people. With both, the higher role counts.
+`project_states` holds the pin and the last activity of a person who does not
+own the project. Both tables have no foreign keys.
+
+**One check decides.** `isOpenProject(table, userId, role?)` in
+`server/utils/projects/access.ts` is the only place that knows who can open a
+project: its owner, or a member of the organization with a role while sharing is
+on. Never compare `projects.user_id` yourself, except for what belongs to the
+owner alone (the list below). An unknown project, a private one and one of
+another organization give the same 404.
+
+**What a shared project shares:** the name and the instructions. These stay
+with the owner, and another person neither sees nor uses them:
+
+- the files and notes (until BES-823);
+- the memory, because it is built from the owner's chats (until BES-824). A chat
+  of another person in the project has no memory at all;
+- the skills of the project.
+
+**Chats stay private.** A chat in a shared project belongs to the person who
+wrote it, and each list filters on them. Nobody sees how many chats others have
+there.
+
+**The instructions** have a version. A save names the version that the person
+read, and the check and the write are one statement. A newer one answers 409
+`project-instructions-changed`, and the page shows both texts. A client that
+sends no version can change only a private project. `instructions_updated_by` is
+null when the owner wrote them and 0 when the person deleted their account.
+
+**A connector write asks each time.** A colleague can write the instructions, so
+in a shared project an "Always allow" does not count for a tool that changes
+something: a connector, a Besidka tool or Google. The person can allow the tool
+in this chat. It is rule 19 of `server/utils/tool-approval/policy.ts`. It also
+holds after sharing stopped, while the last words are of somebody else
+(`holdsWorkOfColleagues`).
+
+**When access ends**
+
+| What happens | Result |
+|---|---|
+| A person is removed, leaves the project, or it becomes narrower | Their chats stay with them, outside the project |
+| Sharing stops | The same for everybody, and the list of people is cleared |
+| The switch "Shared projects" on the Features page is off, or the site admin blocks it | Only the owner opens the project. Nothing is deleted, and it all comes back |
+| A person leaves the organization | Their places in projects are deleted. If they join again, somebody adds them again |
+| The project is deleted | Everybody keeps their chats, outside it |
+
+**When the owner leaves the organization,** a shared project stays open for the
+others. An owner of the organization finds it on the Members page and names the
+next owner among the people who can open it already, or deletes it. They see its
+name only when it is shared with them. A private project of a former member is
+in "Left by former members", as before.
+
+**When the owner deletes their account,** the project goes to the person with
+"Can edit" who was added first. In a project for everyone it goes to an owner of
+the organization, or else to the member with the oldest account. When nobody is
+left, it is deleted with the account.
+
+**Handing over** resets what belongs to the old owner on the row: the memory
+settings and the mode of the files. The old owner stays with "Can edit".
+
+Everybody with "Can edit" sees the names and addresses of the chosen people.
+Nobody gets an email when they are added.
+
 ## Features and models
 
 Owners and admins decide what members can use in the space of the organization,
@@ -561,11 +640,11 @@ member turned it on. An organization can only narrow what the levels above
 allow. `isFeatureActive` (`server/utils/features/evaluate.ts`) takes the policy
 as its last argument. The policy changes only `active`, never `value`.
 
-**Groups.** `shared/utils/organization-features.ts` puts the flags into 11
+**Groups.** `shared/utils/organization-features.ts` puts the flags into 12
 groups, each with one switch. A flag under a flag of a group follows it. A test
 fails for a new flag that is neither in a group nor in
 `FEATURES_WITHOUT_ORGANIZATION_SWITCH`, so decide where it belongs. Project
-memory has no flag and is a group of its own.
+memory and shared projects have no flag and are groups of their own.
 
 | State | Members |
 |---|---|
@@ -796,8 +875,8 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Connectors that admins manage, requests for them, shared projects and sharing
-  inside an organization: planned in
+- Connectors that admins manage, requests for them, and sharing files, memory,
+  chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
 - A voice call does not remember whose key it started on: BES-816.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
@@ -812,7 +891,10 @@ organization, so the name is gone once the organization is.
   what the company can do with it, that a new person gets an account and joins),
   the logo, what the site admin sees of an organization, its suspension, and the
   usage that owners and admins see for each member for 13 months, also after the
-  member has left.
+  member has left, and shared projects: who reads the instructions, that people
+  with "Can edit" see names and addresses, that the project goes to somebody
+  else when its owner leaves or deletes the account, and that instructions stay
+  after the person who wrote them has left.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.
@@ -847,6 +929,12 @@ test inserts them with `insertAuthUser`.
 on a real SQLite database and tries to reach a row or a key of another space
 through the real route handlers. Add a case there for a new route that reads or
 writes any of these tables.
+
+`tests/integration/api/shared-projects.spec.ts` puts four people and two
+organizations around one project and calls the real routes: who learns that it
+exists, what each role reads and changes, that no chat becomes visible, two
+people who save the instructions together, and every way to lose access. Add a
+case there for a new route that reads a project.
 
 `tests/integration/api/organization-keys.spec.ts` does the same for the keys:
 who can change them, that no answer holds a key, whose key a member gets, and

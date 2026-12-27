@@ -154,7 +154,9 @@ describe('new chat API', () => {
         })),
       })),
     }))
-    const projectUpdateWhere = vi.fn(async () => undefined)
+    const projectUpdateWhere = vi.fn(() => ({
+      returning: vi.fn(async () => [{ id: 'project-1' }]),
+    }))
     const projectUpdateSet = vi.fn(() => ({
       where: projectUpdateWhere,
     }))

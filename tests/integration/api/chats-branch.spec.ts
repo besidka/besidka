@@ -24,6 +24,14 @@ vi.mock('~~/server/utils/projects/activity', () => ({
   refreshProjectActivityAt: mocks.refreshProjectActivityAt,
 }))
 
+vi.mock('~~/server/utils/projects/access', () => ({
+  toOpenProjectId: async (
+    _db: unknown,
+    _userId: number,
+    projectId: string | null,
+  ) => projectId,
+}))
+
 async function getHandler() {
   const module = await import(
     '../../../server/api/v1/chats/branch/index.post'

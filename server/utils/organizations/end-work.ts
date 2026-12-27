@@ -3,6 +3,7 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
+import { deleteSharesOf } from '~~/server/utils/projects/share-cleanup'
 import { cancelResearchJob } from '~~/server/utils/research/cancel'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import {
@@ -83,13 +84,14 @@ export async function endOrganizationWork(
 /**
  * For a person or an organization that is gone for good, unlike a suspended
  * one: also deletes the copies of skills that the key of the organization
- * made at Anthropic (BES-794).
+ * made at Anthropic (BES-794), and the shares of projects (BES-818).
  */
 export async function endOrganizationAccess(
   db: DbClient,
   owner: OrganizationWorkOwner,
   logger: LoggerLike,
 ): Promise<void> {
+  await deleteSharesOf(db, owner)
   await endOrganizationWork(db, owner, logger)
   await removeOrganizationCopies({ db, owner, logger })
 }

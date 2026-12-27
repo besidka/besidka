@@ -3,9 +3,21 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { knowledgeModes } from '#shared/utils/project-knowledge-policy'
+import {
+  PROJECT_AUDIENCES,
+  PROJECT_SHARE_ROLES,
+} from '#shared/utils/project-sharing'
 import { users } from './auth'
-import { defaultSchemaWithPublicId } from '../../utils/schema'
+import { publicId } from '../../utils/custom-db-types'
+import { defaultSchema, defaultSchemaWithPublicId } from '../../utils/schema'
 
+/**
+ * `audience` is who else can open a project of an organization (BES-818):
+ * null for nobody, `people` for the rows of `project_members`, `organization`
+ * for every member with `everyoneRole`. Only `server/utils/projects/access.ts`
+ * reads it, together with the membership and the switch of the organization.
+ * `instructionsVersion` counts the changes of the instructions, null is zero.
+ */
 export const projects = snakeCase.table(
   'projects',
   {
@@ -16,6 +28,11 @@ export const projects = snakeCase.table(
     organizationId: integer({ mode: 'number' }),
     name: text().notNull(),
     instructions: text(),
+    instructionsVersion: integer({ mode: 'number' }),
+    instructionsUpdatedAt: integer({ mode: 'timestamp' }),
+    instructionsUpdatedBy: integer({ mode: 'number' }),
+    audience: text({ enum: PROJECT_AUDIENCES }),
+    everyoneRole: text({ enum: PROJECT_SHARE_ROLES }),
     memory: text(),
     memoryStatus: text({
       enum: [
@@ -54,8 +71,59 @@ export const projects = snakeCase.table(
     index('idx_projects_organization')
       .on(table.organizationId, table.userId)
       .where(sql`organization_id IS NOT NULL`),
+    index('idx_projects_audience')
+      .on(table.organizationId, table.audience)
+      .where(sql`audience IS NOT NULL`),
     index('idx_projects_auto_update_on')
       .on(table.userId)
       .where(sql`memory_auto_update = 'on'`),
+  ],
+)
+
+/**
+ * The people of a shared project, without its owner (BES-818). No foreign key
+ * and no cascade: a change of the sharing, a deleted project, a member who
+ * leaves, `purgeUserData` and the sweep of deleted organizations delete the
+ * rows. A row alone opens nothing, see `server/utils/projects/access.ts`.
+ */
+export const projectMembers = snakeCase.table(
+  'project_members',
+  {
+    ...defaultSchema,
+    projectId: publicId().notNull(),
+    organizationId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+    role: text({ enum: PROJECT_SHARE_ROLES }).notNull(),
+    addedBy: integer({ mode: 'number' }),
+  },
+  table => [
+    uniqueIndex('uq_project_members_project_user')
+      .on(table.projectId, table.userId),
+    index('idx_project_members_user').on(table.userId, table.organizationId),
+    index('idx_project_members_organization').on(table.organizationId),
+  ],
+)
+
+/**
+ * What a person who does not own a shared project sees of their own use of it:
+ * their pin and their last activity. So a pin never shows for a colleague and
+ * the order of a list never tells when somebody else wrote. The owner keeps
+ * both on the project. No foreign key, deleted like `project_members`.
+ */
+export const projectStates = snakeCase.table(
+  'project_states',
+  {
+    ...defaultSchema,
+    projectId: publicId().notNull(),
+    organizationId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+    pinnedAt: integer({ mode: 'timestamp' }),
+    activityAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_project_states_project_user')
+      .on(table.projectId, table.userId),
+    index('idx_project_states_user').on(table.userId, table.organizationId),
+    index('idx_project_states_organization').on(table.organizationId),
   ],
 )

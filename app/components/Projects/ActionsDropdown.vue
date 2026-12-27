@@ -39,7 +39,7 @@
               {{ project.pinnedAt ? 'Unpin' : 'Pin' }}
             </button>
           </li>
-          <li>
+          <li v-if="canEdit">
             <button
               type="button"
               @click="onRename"
@@ -48,7 +48,7 @@
               Rename
             </button>
           </li>
-          <li>
+          <li v-if="isOwner">
             <button
               type="button"
               @click="onArchive"
@@ -62,7 +62,7 @@
               {{ project.archivedAt ? 'Restore' : 'Archive' }}
             </button>
           </li>
-          <li>
+          <li v-if="isOwner">
             <button
               type="button"
               class="text-error"
@@ -80,8 +80,9 @@
 
 <script setup lang="ts">
 import type { Project } from '#shared/types/projects.d'
+import { hasProjectRole } from '#shared/utils/project-sharing'
 
-defineProps<{
+const props = defineProps<{
   project: Project
 }>()
 
@@ -92,6 +93,9 @@ const emit = defineEmits<{
   delete: []
 }>()
 
+const role = computed(() => props.project.role ?? 'owner')
+const canEdit = computed<boolean>(() => hasProjectRole(role.value, 'edit'))
+const isOwner = computed<boolean>(() => role.value === 'owner')
 const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
 

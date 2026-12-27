@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { moveChatsToProject } from '~~/server/utils/chats/lifecycle'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isOpenProject } from '~~/server/utils/projects/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import { SPACE_MISMATCH_CODE } from '#shared/utils/spaces'
 
@@ -60,8 +61,7 @@ export default defineEventHandler(async (event) => {
     const project = await db.query.projects.findFirst({
       where: {
         id: body.data.projectId!,
-        userId,
-        RAW: isInReachableSpace,
+        RAW: table => isOpenProject(table, userId),
       },
       columns: { id: true, organizationId: true },
     })
@@ -70,7 +70,7 @@ export default defineEventHandler(async (event) => {
       throw createError({
         message: 'Project not found',
         status: 403,
-        why: 'Project does not exist or does not belong to user',
+        why: 'Project does not exist or you cannot open it',
       })
     }
 
