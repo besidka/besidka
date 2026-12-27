@@ -1505,12 +1505,21 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/organizations/[slug]/features.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
   ]
+  const organizationDomainTests = [
+    'tests/integration/api/organization-domains.spec.ts',
+    'tests/unit/db/organization-domains-migration.spec.ts',
+    'tests/unit/utils/organization-domains.spec.ts',
+    'tests/unit/components/Organization/DomainCards.spec.ts',
+    'tests/unit/pages/organizations/join.spec.ts',
+  ]
   const organizationAreaTests = [
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
     'tests/unit/components/Organization/Cards.spec.ts',
+    'tests/unit/components/Organization/DomainCards.spec.ts',
     'tests/unit/components/Organization/SpaceCard.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/pages/organizations/join.spec.ts',
     'tests/unit/pages/organizations/invitations/[id].spec.ts',
     'tests/unit/layouts/profile.spec.ts',
   ]
@@ -5954,6 +5963,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|server\/api\/v1\/organizations\/.+\.ts|server\/plugins\/organization-invitation-sweep\.ts|shared\/types\/organizations\.d\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_(faulty_black_bird|organization_last_owner|organization_invitation_emails)\/.*)$/,
       tests: organizationTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(organizations\/(public-mail-domains|domain-proof|domains|join|join-request|join-emails|plugin|cleanup|queries|request|guard)|account\/purge-user-data)|api\/v1\/organizations\/(index\.get|join\/.+|\[slug\]\/(domains|join-requests|logo)\/.+)|plugins\/organization-(domain|data|invitation)-sweep|db\/schemas\/organization-domains)\.ts|app\/(components\/Organization\/(DomainsCard|DomainRow|JoinRequestsCard)\.vue|pages\/organizations\/join\.vue|(utils|composables)\/organizations\.ts)|shared\/(utils\/organization-domains\.ts|types\/organization-domains\.d\.ts)|\.drizzle\/migrations\/[^/]+_thankful_sphinx\/.*)$/,
+      tests: organizationDomainTests,
     },
     {
       pattern: /^(server\/(utils\/(keys\/.+|organizations\/.+|spaces\/keys|gateways\/key-owner|chats\/errors|voice-chat\/(calls|provider-errors)|voice-input\/transcribe|read-aloud\/(errors|speech)|research\/.+|knowledge\/reading|google\/data-guard|account\/purge-user-data|auth)|api\/v1\/(organizations\/\[slug\]\/keys\/.+|spaces\/keys\.get|chats\/(new\/index\.put|\[slug\]\/index\.post))|plugins\/organization-data-sweep|db\/schemas\/(organization-keys|organizations))\.ts|shared\/(utils\/organization-keys\.ts|types\/organization-keys\.d\.ts)|\.drizzle\/migrations\/[^/]+_puzzling_quasar\/.*)$/,

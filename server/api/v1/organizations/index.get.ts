@@ -1,6 +1,7 @@
 import type { OrganizationsPayload } from '#shared/types/organizations.d'
 import { defineEventHandler } from 'nuxt/server'
 import { createFeatureUnavailableError } from '~~/server/utils/features/guards'
+import { findJoinableOrganization } from '~~/server/utils/organizations/join'
 import {
   listOrganizationMemberships,
   listReceivedInvitations,
@@ -10,7 +11,11 @@ import {
   requireOrganizationRequester,
 } from '~~/server/utils/organizations/request'
 
-/** The organizations of the signed-in user and the invitations to them. */
+/**
+ * The organizations of the signed-in user, the invitations to them, and the
+ * organization that their work email opens. An invitation goes first, because
+ * it can carry a higher role.
+ */
 export default defineEventHandler(
   async (event): Promise<OrganizationsPayload> => {
     const { userId, access } = await requireOrganizationRequester(event)
@@ -21,11 +26,19 @@ export default defineEventHandler(
       throw createFeatureUnavailableError()
     }
 
+    const email = access.canUse ? access.verifiedEmail : null
+    const invitations = email ? await listReceivedInvitations(db, email) : []
+    const joinable = email
+      ? await findJoinableOrganization(db, { userId, email })
+      : null
+    const isInvited = invitations.some((invitation) => {
+      return invitation.organizationId === joinable?.organizationId
+    })
+
     return {
       organizations: memberships.map(toOrganizationSummary),
-      invitations: access.canUse && access.verifiedEmail
-        ? await listReceivedInvitations(db, access.verifiedEmail)
-        : [],
+      invitations,
+      joinable: isInvited ? null : joinable,
       canUse: access.canUse,
       canCreate: access.canCreate,
       isTwoFactorMissing: access.isTwoFactorMissing,

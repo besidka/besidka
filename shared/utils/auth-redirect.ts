@@ -26,6 +26,7 @@ const NEW_CHAT_PATHNAME = '/chats/new'
 export const SECURITY_PAGE_PATHNAME = '/profile/security'
 const ORGANIZATION_PAGE_PATTERNS = [
   /^\/profile\/organizations$/,
+  /^\/organizations\/join$/,
   /^\/organizations\/invitations\/[1-9]\d{0,14}$/,
   /^\/organizations\/[a-z0-9-]{2,40}(?:\/(?:invitations|settings))?$/,
 ]

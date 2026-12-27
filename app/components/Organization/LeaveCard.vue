@@ -33,7 +33,8 @@ const description = computed<string>(() => {
     ? 'You lose access to it and to your chats, projects and files in it. '
     + 'The only owner cannot leave: make somebody else an owner first.'
     : 'You lose access to it and to your chats, projects and files in it. '
-      + 'To come back, you need a new invitation.'
+      + 'To come back, you need a new invitation, unless your work email '
+      + 'opens the organization.'
 })
 
 async function leave() {

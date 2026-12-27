@@ -18,6 +18,7 @@ describe('resolveSafeNextPath', () => {
     ['/profile/organizations', '/profile/organizations'],
     ['/organizations/invitations/12', '/organizations/invitations/12'],
     ['/organizations/invitations/12?x=1', '/organizations/invitations/12'],
+    ['/organizations/join', '/organizations/join'],
     ['/organizations/acme', '/organizations/acme'],
     ['/organizations/acme/invitations', '/organizations/acme/invitations'],
     ['/organizations/acme/settings', '/organizations/acme/settings'],

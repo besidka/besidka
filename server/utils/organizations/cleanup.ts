@@ -2,6 +2,8 @@ import {
   anonymizeOrganizationPolicyEvents,
   deletePolicyEventsOfOrganization,
 } from '~~/server/utils/organizations/policy-store'
+import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
+import { deleteJoinRequestsOfUser } from '~~/server/utils/organizations/join'
 import type { SQL } from 'drizzle-orm'
 import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
@@ -89,8 +91,9 @@ export async function isOnlyOwnerOfSharedOrganization(
  * memberships, the organizations that have no other member, and every
  * invitation that the person sent or received. The counts of invitation
  * emails stay for their day without the person, so a new account does not
- * reset the limit of an address. The key history of an organization stays too,
- * without the person's id.
+ * reset the limit of an address. The requests to join go too, and with them
+ * the note that an organization declined or removed the person. The key history
+ * of an organization stays, without the person's id.
  *
  * Somebody may have joined, or the other owner may have left, since
  * `isOnlyOwnerOfSharedOrganization` looked. Then the database refuses the
@@ -150,6 +153,7 @@ export async function purgeUserOrganizations(
     await db.batch([
       ...deleteKeysOfOrganization(db, id),
       deletePolicyEventsOfOrganization(db, id),
+      ...deleteJoinDataOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)
   }
@@ -175,6 +179,7 @@ export async function purgeUserOrganizations(
     .where(eq(organizationInvitationEmails.senderId, userId))
   await anonymizeOrganizationKeyEvents(db, userId)
   await anonymizeOrganizationPolicyEvents(db, userId)
+  await deleteJoinRequestsOfUser(db, userId)
 
   return {
     organizationsDeleted: deletedOrganizations.length,

@@ -1,4 +1,5 @@
 import { parseError } from 'evlog'
+import type { OrganizationDomainItem } from '#shared/types/organization-domains.d'
 import type { SentOrganizationInvitation } from '#shared/types/organizations.d'
 
 /**
@@ -15,6 +16,15 @@ export function postOrganization<Result = unknown>(
       body,
     })
   })
+}
+
+/** The same for a change through Besidka's own organization routes. */
+export function changeOrganization<Result = unknown>(
+  path: `/api/v1/organizations/${string}`,
+  method: 'POST' | 'PUT' | 'DELETE',
+  body?: Record<string, unknown>,
+): Promise<Result> {
+  return withAdminStepUp(() => $fetch<Result>(path, { method, body }))
 }
 
 /** One change at a time, with its error shown to the user. */
@@ -69,6 +79,26 @@ export function announceInvitation(
   useWarningMessage(
     'The invitation is saved, but the email was not sent',
     'Copy its link below and send it yourself, or try again later.',
+  )
+}
+
+/** A record that is not there yet is an answer, not an error. */
+export function announceDomainCheck(
+  domain: OrganizationDomainItem | null,
+): void {
+  if (!domain) {
+    return
+  }
+
+  if (domain.state === 'verified') {
+    useSuccessMessage(`${domain.domain} is verified`)
+
+    return
+  }
+
+  useWarningMessage(
+    `We did not find the record of ${domain.domain}`,
+    'Check its name and value. A new record can take up to an hour to appear.',
   )
 }
 
