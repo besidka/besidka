@@ -45,6 +45,8 @@ import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import { readResearchRuntime } from '~~/server/utils/research/runtime'
 import { resolveRequestOrigin } from '~~/server/utils/request-public-origin'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -55,6 +57,8 @@ export interface CustomResearchRequest {
   event: RequestEvent
   logger: LoggerLike
   userId: number
+  /** The space of the chat. */
+  organizationId: SpaceId
   model: string
   options: CustomResearchStartOptions
   messageParts: UIMessage['parts']
@@ -130,7 +134,7 @@ export async function prepareCustomResearch(
   const brief = buildResearchBrief(topic, answers)
   const setup = await resolveCustomResearchSetup({
     db,
-    userId,
+    scope: spaceKeyScope(userId, input.organizationId),
     modelId: input.model,
     options,
     brief,
@@ -223,6 +227,7 @@ export async function startCustomResearch(
 
   const { id: jobId } = await claimResearchJob(db, {
     chatId: input.chatId,
+    organizationId: input.organizationId,
     userId,
     userMessageId: input.userMessageId,
     provider: setup.keyProviderId,

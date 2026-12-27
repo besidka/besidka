@@ -13,6 +13,7 @@
     :class="{ 'pt-[var(--sat)]': !isLegalNoticeVisible }"
   >
     <ChatContainer class="!gap-0">
+      <SpaceKeysNotice class="mb-3" />
       <UiSidePanelDemoCard v-if="isSidePanelDemoVisible" />
       <ChatProjectInstructions
         v-if="projectInstructionsText || projectMemoryText"
@@ -509,6 +510,8 @@ if (!chat.value) {
     statusMessage: 'Chat not found',
   })
 }
+
+await useSpace().followSpace(chat.value.organizationId)
 
 useSeoMeta({
   title: chat.value.title || 'Untitled Chat',

@@ -105,6 +105,7 @@ describe('list_memory tool', () => {
     expect(mocks.listMcpMemory).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       { scope: 'all' },
     )
     expect(payload.entries).toHaveLength(2)

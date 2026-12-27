@@ -36,6 +36,7 @@ import {
   readKnowledgeItemText,
 } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MEBIBYTE = 1024 * 1024
 const MAX_DECOMPRESSED_PACK_BYTES
@@ -819,6 +820,7 @@ async function buildLeasedPack(
     .where(and(
       sql`${schema.projects.id} = ${projectId}`,
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
       sql`(${schema.projects.knowledgePackVersion} is null
         or ${schema.projects.knowledgePackVersion} < ${targetVersion})`,
     ))

@@ -9,6 +9,8 @@ import {
 } from '~~/server/utils/documents/convert-image'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -73,6 +75,8 @@ function isDecodableFileId(fileId: string): boolean {
 }
 
 export interface DocumentImageOptions {
+  /** The space of the chat or document that uses the images. */
+  spaceId: SpaceId
   allowGoogleContent?: boolean
   /**
    * Leaves out images a connector returned (`source: 'connector'`) and
@@ -86,7 +90,7 @@ export interface DocumentImageOptions {
 /**
  * Looks up the image files a spec points at. Only files of `userId` with a
  * PNG, JPEG or WebP media type count (WebP is converted before a render);
- * everything else, including a file of another user, is reported as
+ * everything else, including a file of another user or space, is reported as
  * missing so the caller cannot tell the cases apart.
  * A Google copy or a file with the derived mark counts only when
  * `allowGoogleContent` is true (a send that already holds Google data, or a
@@ -97,7 +101,7 @@ export async function resolveOwnedImageFiles(
   db: DbClient,
   userId: number,
   fileIds: readonly string[],
-  options: DocumentImageOptions = {},
+  options: DocumentImageOptions,
 ): Promise<ResolvedImageFiles> {
   const uniqueIds = [...new Set(fileIds)]
   const decodableIds = uniqueIds.filter(isDecodableFileId)
@@ -117,6 +121,7 @@ export async function resolveOwnedImageFiles(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInSpace(schema.files, options.spaceId),
         inArray(schema.files.id, decodableIds),
       ))
 
@@ -257,7 +262,7 @@ export async function loadDocumentImageAssets(
   db: DbClient,
   userId: number,
   fileIds: readonly string[],
-  options: DocumentImageOptions = {},
+  options: DocumentImageOptions,
 ): Promise<LoadImageAssetsResult> {
   if (fileIds.length === 0) {
     return { ok: true, assets: [] }

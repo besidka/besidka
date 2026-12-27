@@ -22,6 +22,8 @@ import {
   findRunningChainedCall,
 } from '~~/server/utils/voice-chat/calls'
 import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 const SPEECHES_PER_MINUTE = 60
 
@@ -34,7 +36,7 @@ async function holdsGoogleData(
 ): Promise<boolean> {
   const chat = chatId
     ? await db.query.chats.findFirst({
-      where: { id: chatId, userId },
+      where: { id: chatId, userId, RAW: isInReachableSpace },
       columns: { googleDataAt: true },
       extras: chatMarkedOriginExtras(),
     })
@@ -81,9 +83,10 @@ export default defineEventHandler(async (event) => {
 
   voiceLog.outcome = 'started'
 
+  const scope = spaceKeyScope(userId, call.organizationId)
   const access = await openSpeechAccess({
     db,
-    userId,
+    scope,
     modelId: body.data.model,
     legalConsent,
     speechLog: voiceLog,
@@ -92,7 +95,7 @@ export default defineEventHandler(async (event) => {
   await assertGoogleDataRecipient({
     holdsGoogleData: await holdsGoogleData(db, userId, call.chatId),
     db,
-    userId,
+    scope,
     recipient: getReadAloudRecipient(access.model),
     gatewaySafeguardsSent: false,
     site: 'voice-chat',

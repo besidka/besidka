@@ -15,7 +15,12 @@ vi.mock('~~/server/utils/google/sheets-edit', () => ({
 }))
 
 vi.mock('~~/server/utils/google/edit-target', () => ({
-  readPickedEditTarget: async (_db: unknown, _userId: number, id: string) => {
+  readPickedEditTarget: async (
+    _db: unknown,
+    _userId: number,
+    _spaceId: number | null,
+    id: string,
+  ) => {
     return id === 'f_1'
       ? { fileId: 'f_1', driveFileId: 'drive-1', name: 'Hours' }
       : null
@@ -41,6 +46,7 @@ async function build() {
     db: {} as never,
     kv: {} as never,
     userId: 7,
+    organizationId: null,
     guard: guard as never,
     clients: {
       clientOf: () => mocks.client,

@@ -10,6 +10,7 @@ import { renderDocument } from '~~/server/utils/documents/renderer'
 import type { DocumentRow } from '~~/server/utils/documents/store'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 type FileStorage = Pick<ReturnType<typeof useFileStorage>, 'get'>
@@ -115,6 +116,7 @@ async function readStoredFile(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       eq(schema.files.id, fileId),
     ))
     .limit(1)
@@ -158,7 +160,10 @@ async function renderForView(
     input.db,
     input.userId,
     collectImageIds(parsed.spec),
-    { allowGoogleContent: !!input.row.googleDerivedAt },
+    {
+      spaceId: input.row.organizationId,
+      allowGoogleContent: !!input.row.googleDerivedAt,
+    },
   )
 
   if (!images.ok) {

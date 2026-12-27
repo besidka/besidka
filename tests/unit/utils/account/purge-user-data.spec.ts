@@ -802,9 +802,11 @@ describe('purgeUserData', () => {
     })
 
     expect(kv.delete.mock.calls.map(([key]) => key)).toEqual([
-      'usage-stats-v3:42:7d',
-      'usage-stats-v3:42:30d',
-      'usage-stats-v3:42:all',
+      ...[
+        ':7d', ':7d:all-spaces',
+        ':30d', ':30d:all-spaces',
+        ':all', ':all:all-spaces',
+      ].map(period => `usage-stats-v3:42${period}`),
       await hashAuthStorageKey('auth', 'token-a'),
       'auth:token-a',
       await hashAuthStorageKey('auth', 'token-b'),

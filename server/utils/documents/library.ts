@@ -20,12 +20,15 @@ import {
   documentVersionsSizeSql,
   isNewestDocumentVersionSql,
 } from '~~/server/utils/documents/version-groups'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
 export interface ListLibraryDocumentsInput {
   db: DbClient
   userId: number
+  spaceId: SpaceId
   offset: number
   limit: number
   query?: string
@@ -60,6 +63,7 @@ function fileJoin() {
   return and(
     eq(schema.files.id, schema.documents.fileId),
     eq(schema.files.userId, schema.documents.userId),
+    isInReachableSpace(schema.files),
   )
 }
 
@@ -67,6 +71,7 @@ function originChatJoin() {
   return and(
     eq(schema.chats.id, schema.documents.originChatId),
     eq(schema.chats.userId, schema.documents.userId),
+    isInReachableSpace(schema.chats),
   )
 }
 
@@ -90,6 +95,7 @@ export async function listLibraryDocuments(
   const search = input.query?.trim() ?? ''
   const ownedReady = and(
     eq(schema.documents.userId, input.userId),
+    isInSpace(schema.documents, input.spaceId),
     eq(schema.documents.status, 'ready'),
     isNewestDocumentVersionSql(),
   )

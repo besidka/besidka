@@ -14,6 +14,8 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { listMyFeatures } from '~~/server/utils/mcp/private/features'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
 import { toReportLabel } from '~~/server/utils/usage/report-text'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 type DebugKv = Pick<KVNamespace, 'get' | 'put' | 'delete' | 'list'>
@@ -326,6 +328,7 @@ async function loadChat(
   db: DbClient,
   kv: DebugKv,
   userId: number,
+  spaceId: SpaceId,
   slug: string,
   options: Pick<DebugInfoOptions, 'siteUrl' | 'maxMessages'>,
 ) {
@@ -342,6 +345,7 @@ async function loadChat(
     .where(and(
       eq(schema.chats.slug, slug),
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
     ))
     .get()
 
@@ -424,11 +428,12 @@ export async function getDebugInfo(
   db: DbClient,
   kv: DebugKv,
   userId: number,
+  spaceId: SpaceId,
   options: DebugInfoOptions,
   logger: LoggerLike,
 ): Promise<DebugInfo> {
   const loaded = options.slug
-    ? await loadChat(db, kv, userId, options.slug, options)
+    ? await loadChat(db, kv, userId, spaceId, options.slug, options)
     : null
   const connectors = options.includeConnectors
     ? await loadConnectors(db, userId, loaded?.chatPublicId ?? null)

@@ -17,6 +17,8 @@ import type { JevLogger } from '~~/server/utils/jev/logging'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
 import { hasUserLegalConsent } from '~~/server/utils/legal/consent'
 import { redactNeverStore } from '~~/server/utils/memory/compliance'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -28,6 +30,7 @@ export interface SharePiiMessage {
 export interface SharePiiCheckInput {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   title: string | null
   messages: SharePiiMessage[]
   showFiles: boolean
@@ -362,7 +365,7 @@ export async function checkSharedChatForPii(
 
   const model = await resolveJevRoleModel({
     db: input.db,
-    userId: input.userId,
+    scope: spaceKeyScope(input.userId, input.organizationId),
     role: 'sharePiiCheck',
     logger: input.logger,
   })

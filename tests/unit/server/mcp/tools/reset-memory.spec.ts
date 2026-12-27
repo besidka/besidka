@@ -109,6 +109,7 @@ describe('reset_memory tool', () => {
     expect(mocks.resetMcpMemory).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       { scope: 'all', onlyGenerated: true, confirm: true },
     )
     expect(payload).toEqual({ deleted: 4 })

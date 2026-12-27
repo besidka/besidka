@@ -4,6 +4,7 @@ import {
   decodeArtifactId,
   encodeArtifactId,
 } from '~~/server/utils/artifacts/store'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -32,6 +33,7 @@ export async function listChatArtifactIds(input: {
     .from(schema.artifacts)
     .where(and(
       eq(schema.artifacts.userId, input.userId),
+      isInReachableSpace(schema.artifacts),
       attachedInternalIds.length > 0
         ? or(
           eq(schema.artifacts.originChatId, input.chatId),

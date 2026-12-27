@@ -11,6 +11,7 @@ import {
   orderByRelevance,
   rerankWithJev,
 } from '~~/server/utils/jev/rerank'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -405,7 +406,10 @@ describe('createJevRerankModelResolver', () => {
 
   it('reads nothing until the first call and then resolves once', async () => {
     const { db, keyFindFirst } = createDb({ key: { apiKey: 'ts-key' } })
-    const resolve = createJevRerankModelResolver({ db, userId: 1 })
+    const resolve = createJevRerankModelResolver({
+      db,
+      scope: personalKeyScope(1),
+    })
 
     expect(keyFindFirst).not.toHaveBeenCalled()
 
@@ -419,7 +423,10 @@ describe('createJevRerankModelResolver', () => {
   it('resolves to null without a key', async () => {
     const { db } = createDb({})
 
-    expect(await createJevRerankModelResolver({ db, userId: 1 })())
+    expect(await createJevRerankModelResolver({
+      db,
+      scope: personalKeyScope(1),
+    })())
       .toBeNull()
   })
 
@@ -429,7 +436,10 @@ describe('createJevRerankModelResolver', () => {
       typesafeRoles: { rerank: false },
     })
 
-    expect(await createJevRerankModelResolver({ db, userId: 1 })())
+    expect(await createJevRerankModelResolver({
+      db,
+      scope: personalKeyScope(1),
+    })())
       .toBeNull()
   })
 
@@ -439,7 +449,10 @@ describe('createJevRerankModelResolver', () => {
       typesafeRoles: { memoryChecks: false },
     })
 
-    expect(await createJevRerankModelResolver({ db, userId: 1 })())
+    expect(await createJevRerankModelResolver({
+      db,
+      scope: personalKeyScope(1),
+    })())
       .not.toBeNull()
   })
 })

@@ -42,6 +42,7 @@ export const createProjectBesidkaTool = defineBesidkaTool({
     const project = await createMcpProject(
       context.db,
       context.userId,
+      context.spaceId,
       input.name,
     )
 

@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { AnyColumn, SQL } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MAX_FILE_IDS_PER_QUERY = 90
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
@@ -96,6 +97,7 @@ export async function findKnowledgeLinkedFileIds(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInReachableSpace(schema.files),
         inArray(schema.files.id, chunk),
         isFileLinkedToKnowledgeSql(schema.files.id),
       ))
@@ -135,6 +137,7 @@ export async function findKnowledgeProjectIdsForFiles(
       .where(and(
         eq(schema.projectKnowledgeItems.userId, userId),
         eq(schema.files.userId, userId),
+        isInReachableSpace(schema.files),
         inArray(schema.files.id, chunk),
       ))
 
@@ -172,6 +175,7 @@ export async function findKnowledgeTextTargetsForFile(
     .where(and(
       eq(items.userId, userId),
       eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
       eq(schema.files.id, fileId),
     ))
 
@@ -216,6 +220,7 @@ export async function unlinkKnowledgeProjectFiles(input: {
     .set({ expiresAt: getKnowledgeRetentionExpiresAt(input.retentionDays) })
     .where(and(
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       sql`${schema.files.id} in (
         select ${items.fileId} from ${items}
         where ${items.projectId} = ${input.projectId}

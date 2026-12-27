@@ -7,6 +7,7 @@ import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { assertConnectorWriteRequest } from '~~/server/utils/connectors/route'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const RATE_LIMIT_KEY_PREFIX = 'besidka-tools-rate-limit'
 const RATE_LIMIT_WINDOW_SECONDS = 60
@@ -119,7 +120,7 @@ export async function requireBesidkaChatAccess(
   }
 
   const chat = await useDb().query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

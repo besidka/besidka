@@ -4,6 +4,7 @@ import { isDataDocumentPart } from '#shared/utils/documents'
 import * as schema from '~~/server/db/schema'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -76,6 +77,7 @@ export async function linkDocumentsToMessage(
         .set({ originMessageId: input.messageRowId })
         .where(and(
           eq(schema.documents.userId, input.userId),
+          isInReachableSpace(schema.documents),
           isNull(schema.documents.originMessageId),
           inArray(schema.documents.id, chunk),
         ))
@@ -102,6 +104,7 @@ export async function linkDocumentsToMessage(
         .set({ originMessageId: input.messageRowId })
         .where(and(
           eq(schema.files.userId, input.userId),
+          isInReachableSpace(schema.files),
           isNull(schema.files.originMessageId),
           inArray(schema.files.id, fileIds),
         ))

@@ -24,6 +24,7 @@ export const voiceCalls = snakeCase.table(
   {
     ...defaultSchemaWithPublicId,
     userId: integer({ mode: 'number' }).notNull(),
+    organizationId: integer({ mode: 'number' }),
     chatId: publicId(),
     provider: text({ enum: VOICE_CALL_PROVIDER_IDS }).notNull(),
     gateway: text({ enum: gatewayIds }),
@@ -43,6 +44,9 @@ export const voiceCalls = snakeCase.table(
       .on(table.userId)
       .where(sql`ended_at IS NULL`),
     index('idx_voice_calls_user_started').on(table.userId, table.startedAt),
+    index('idx_voice_calls_organization')
+      .on(table.organizationId, table.userId)
+      .where(sql`organization_id IS NOT NULL`),
     index('idx_voice_calls_chat').on(table.chatId),
   ],
 )

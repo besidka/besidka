@@ -94,6 +94,16 @@ A feature that needs a provider, search or gateway key asks
 `server/utils/keys/resolver.ts` and never queries the `keys` table. See
 `docs/providers/keys.md`.
 
+## Spaces
+
+`chats`, `projects`, `files`, `artifacts` and `documents` belong to a person
+and a space (personal or an organization). A query that finds a row by an id
+needs `isInReachableSpace` next to the check of the user, and a list needs
+`isInSpace`, both from `server/utils/spaces/filters.ts`. The user check alone
+lets a former member read an organization's chat.
+`tests/unit/server/utils/spaces/boundary.spec.ts` fails without them. See
+"Spaces" in `docs/organizations.md`.
+
 ## Configuration
 
 Runtime config lives in `nuxt.config.ts`. Secrets go in `.dev.vars`, which git

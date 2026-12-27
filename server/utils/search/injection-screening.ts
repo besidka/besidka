@@ -7,6 +7,7 @@ import type {
   ExternalSearchResult,
   ExternalSearchToolOutput,
 } from '~~/server/utils/search/types.d'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -78,7 +79,7 @@ export function createExternalSearchScreener(input: {
  */
 export async function resolveExternalSearchScreener(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   logger?: JevLogger
 }): Promise<ExternalSearchScreener | null> {
   const model = await resolveJevRoleModel({

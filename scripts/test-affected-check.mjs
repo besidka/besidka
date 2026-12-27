@@ -1447,9 +1447,26 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
     'tests/unit/components/Organization/Cards.spec.ts',
+    'tests/unit/components/Organization/SpaceCard.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
     'tests/unit/pages/organizations/invitations/[id].spec.ts',
     'tests/unit/layouts/profile.spec.ts',
+  ]
+  const spaceTests = [
+    'tests/integration/api/spaces.spec.ts',
+    'tests/unit/server/utils/spaces/boundary.spec.ts',
+    'tests/unit/db/spaces-migration.spec.ts',
+    'tests/unit/server/utils/keys/resolver.spec.ts',
+    'tests/unit/utils/knowledge/quota.spec.ts',
+  ]
+  const spaceClientTests = [
+    'tests/unit/composables/space.spec.ts',
+    'tests/unit/composables/organizations.spec.ts',
+    'tests/unit/components/Space/Space.spec.ts',
+    'tests/unit/components/Organization/SpaceCard.spec.ts',
+    'tests/unit/plugins/11.space.spec.ts',
+    'tests/unit/utils/space-request.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
   const imageUploadTests = [
     'tests/unit/components/ui/ImageUpload/Modal.client.spec.ts',
@@ -5849,6 +5866,26 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|server\/api\/v1\/organizations\/.+\.ts|server\/plugins\/organization-invitation-sweep\.ts|shared\/types\/organizations\.d\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_(faulty_black_bird|organization_last_owner|organization_invitation_emails)\/.*)$/,
       tests: organizationTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,
+      tests: spaceTests,
+    },
+    {
+      pattern: /^server\/(api|routes|utils|plugins|capabilities)\/.+\.ts$/,
+      tests: ['tests/unit/server/utils/spaces/boundary.spec.ts'],
+    },
+    {
+      pattern: /^server\/(api\/v1\/(chats|projects|files|artifacts|documents|features)|routes\/files|utils\/(chats|projects|files|artifacts|documents|search|knowledge|memory\/tools|mcp\/private))\/.+\.ts$/,
+      tests: ['tests/integration/api/spaces.spec.ts'],
+    },
+    {
+      pattern: /^(app\/(components\/(Space\/.+|Sidebar\/Space|Organization\/SpaceCard)\.vue|composables\/(space|organizations)\.ts|plugins\/11\.space\.ts|utils\/space-request\.ts)|shared\/utils\/spaces\.ts)$/,
+      tests: spaceClientTests,
+    },
+    {
+      pattern: /^app\/components\/Space\/(Badge|KeysNotice)\.vue$/,
+      tests: SPACER_SUITES,
     },
     {
       pattern: /^(app\/(components\/Organization|pages\/organizations|pages\/profile\/organizations)\/.+\.vue|app\/(composables|utils|middleware)\/organizations\.ts|app\/layouts\/organization\.vue|shared\/(utils\/organizations\.ts|types\/organizations\.d\.ts))$/,

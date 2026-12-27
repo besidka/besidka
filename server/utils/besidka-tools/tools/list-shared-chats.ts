@@ -44,6 +44,7 @@ export const listSharedChatsBesidkaTool = defineBesidkaTool({
     const result = await listMcpSharedChats(
       context.db,
       context.userId,
+      context.spaceId,
       {
         ...input,
         siteUrl: resolveBesidkaToolSiteUrl(context),

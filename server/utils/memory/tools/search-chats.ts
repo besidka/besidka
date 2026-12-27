@@ -21,6 +21,7 @@ import {
   buildSearchMatchExpression,
   buildSearchOwnerTag,
 } from '~~/server/utils/search/query'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface SearchChatsHit {
   chatId: string
@@ -64,6 +65,8 @@ function resolveLimit(limit: number | undefined): number {
 async function queryCandidateRows(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  /** Only chats of the space of the current chat are searched. */
+  organizationId: SpaceId
   match: string
   currentChatRowId: number | null
   projectRowId: number | null
@@ -89,6 +92,15 @@ async function queryCandidateRows(input: {
     ? sql``
     : sql`and c.project_id = ${input.projectRowId}`
 
+  const restrictToSpace = input.organizationId === null
+    ? sql`c.organization_id is null`
+    : sql`c.organization_id = ${input.organizationId}
+      and exists (
+        select 1 from organization_members om
+        where om.organization_id = c.organization_id
+          and om.user_id = c.user_id
+      )`
+
   return await input.db.all<SearchChatsCandidateRow>(sql`
     select
       c.slug as chatSlug,
@@ -104,6 +116,7 @@ async function queryCandidateRows(input: {
     where message_search match ${input.match}
       and ms.owner = ${ownerTag}
       and c.user_id = ${input.userId}
+      and ${restrictToSpace}
       and c.memory_excluded is not 1
       and c.google_data_at is null
       ${excludeCurrentChat}
@@ -190,6 +203,8 @@ async function pickBestHitPerChat(input: {
 export async function searchChats(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  /** Only chats of the space of the current chat are searched. */
+  organizationId: SpaceId
   query: string
   limit?: number
   currentChatId: string
@@ -240,6 +255,7 @@ export async function searchChats(input: {
       const rows = await queryCandidateRows({
         db: input.db,
         userId: input.userId,
+        organizationId: input.organizationId,
         match,
         currentChatRowId,
         projectRowId,

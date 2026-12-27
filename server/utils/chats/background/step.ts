@@ -14,6 +14,7 @@ import {
 } from '~~/server/utils/chats/background/runs'
 import { createGenerationRunId } from '~~/server/utils/chats/generation-lease'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -55,7 +56,7 @@ export async function executeBackgroundStep(
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { id: run.chatId, userId: run.userId },
+    where: { id: run.chatId, userId: run.userId, RAW: isInReachableSpace },
     columns: { slug: true },
   })
 

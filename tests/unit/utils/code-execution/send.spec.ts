@@ -3,6 +3,7 @@ import type { ModelMessage } from 'ai'
 import { MockLanguageModelV4, convertArrayToReadableStream } from 'ai/test'
 import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   activeFlags: new Set<string>(),
@@ -586,7 +587,7 @@ describe('startCodeExecutionSession', () => {
         : new Response(null, { status: 200 })
     })
     const session = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: fileParts,
@@ -625,7 +626,7 @@ describe('startCodeExecutionSession', () => {
     )
 
     const withImage = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: imageParts,
@@ -633,7 +634,7 @@ describe('startCodeExecutionSession', () => {
       fetcher: fetcher as unknown as typeof fetch,
     })
     const gemini = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'google',
       filesActive: true,
       newMessageParts: imageParts,
@@ -641,7 +642,7 @@ describe('startCodeExecutionSession', () => {
       fetcher: fetcher as unknown as typeof fetch,
     })
     const filesOff = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'google',
       filesActive: false,
       outputFilesActive: true,
@@ -654,7 +655,7 @@ describe('startCodeExecutionSession', () => {
 
     const callsBeforeContinuation = fetcher.mock.calls.length
     const continuation = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: false,
       outputFilesActive: true,
@@ -672,7 +673,7 @@ describe('startCodeExecutionSession', () => {
     )
 
     const withCsv = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: fileParts,
@@ -681,7 +682,7 @@ describe('startCodeExecutionSession', () => {
     })
 
     const withEarlierImage = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: fileParts,
@@ -712,7 +713,7 @@ describe('startCodeExecutionSession', () => {
       ['anthropic', false],
     ] as const) {
       const session = await startCodeExecutionSession({
-        userId: 3,
+        scope: personalKeyScope(3),
         provider,
         filesActive,
         newMessageParts: fileParts,
@@ -734,7 +735,7 @@ describe('startCodeExecutionSession', () => {
     const { startCodeExecutionSession } = await loadSend()
 
     await expect(startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'openai',
       filesActive: true,
       newMessageParts: fileParts,
@@ -764,7 +765,7 @@ describe('startCodeExecutionSession', () => {
     })
 
     await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: keys.map((key) => {
@@ -789,7 +790,7 @@ describe('startCodeExecutionSession', () => {
     const { startCodeExecutionSession } = await loadSend()
     const fetcher = vi.fn()
     const session = await startCodeExecutionSession({
-      userId: 3,
+      scope: personalKeyScope(3),
       provider: 'anthropic',
       filesActive: true,
       newMessageParts: fileParts,

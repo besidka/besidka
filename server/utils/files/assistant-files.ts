@@ -49,6 +49,8 @@ import {
   REQUEST_FILES_MAX_BYTES,
 } from '~~/server/utils/files/file-governance'
 import { persistFile } from '~~/server/utils/files/persist-file'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface NormalizeAssistantMessagePartsInput {
   parts: UIMessage['parts']
@@ -815,6 +817,7 @@ export async function normalizeAssistantMessagePartsForPersistence(
 export interface PersistGatewayImageOutputInput {
   parts: UIMessage['parts']
   userId: number
+  organizationId: SpaceId
   chatId: string
   gatewayId: string
   modelId: string
@@ -1057,6 +1060,7 @@ export async function persistGatewayGeneratedImageParts(
       })
       const persistedFile = await persistFile({
         userId: input.userId,
+        organizationId: input.organizationId,
         fileName: buildGatewayGeneratedImageFileName(
           validatedImage.mediaType,
         ),
@@ -1412,6 +1416,7 @@ async function getOwnedGeneratedImageFile(
     where: {
       id: output.file.id,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

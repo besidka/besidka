@@ -21,6 +21,7 @@ import {
   getEffectiveUserFilePolicy,
   getUserStorageUsageBytes,
 } from '~~/server/utils/files/file-governance'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type StoragePutResponse = Awaited<
   ReturnType<ReturnType<typeof useFileStorage>['put']>
@@ -28,6 +29,8 @@ type StoragePutResponse = Awaited<
 
 export interface PersistFileInput {
   userId: number
+  /** The space of the chat, the project or the request. Null is personal. */
+  organizationId: SpaceId
   fileName: string
   mediaType: string
   fileData: Uint8Array
@@ -210,6 +213,7 @@ export async function persistFile(
       .insert(schema.files)
       .values({
         userId: input.userId,
+        organizationId: input.organizationId,
         storageKey: response.key,
         name: input.fileName,
         type: normalizedMediaType,

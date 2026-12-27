@@ -8,10 +8,19 @@ one module and a scope from the caller, not a second query in every feature.
 ## The scope
 
 `KeyScope` says for whom the key is: the user and the space of the request.
-Today the only space is `personal`, the keys on the user's own profile. Callers
-build it with `personalKeyScope(userId)`. Search for that name to find every
-place that must learn about a new space. The resolver throws for a space that
-it does not know, so a request never falls back to the keys of another space.
+There are two spaces:
+
+- `personal`: the keys on the user's own profile. `personalKeyScope(userId)` is
+  only for things that belong to the person, such as a check of a skill.
+- `organization`: `spaceKeyScope(userId, chat.organizationId)`. Take the number
+  from the chat, the project or `resolveRequestSpace`, never from the body of a
+  request. An organization has no keys before BES-762, so the resolver finds
+  none, and `assertSpaceHasKeys` stops a send with 409
+  `organization-has-no-keys`.
+
+The resolver throws for a space that it does not know, so a request never falls
+back to the keys of another space. See "Spaces" in
+[`organizations.md`](../organizations.md).
 
 ## The functions
 

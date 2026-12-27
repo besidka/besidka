@@ -131,6 +131,7 @@ describe('update_project_knowledge_item tool', () => {
       expect(mocks.domain).toHaveBeenCalledWith(
         expect.anything(),
         42,
+        null,
         { projectId: 'proj1', itemId: 'item1', title: 'New' },
         mocks.logger,
       )

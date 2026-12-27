@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -117,6 +118,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               {
@@ -179,6 +181,7 @@ describe('chat title API', () => {
             findFirst: vi.fn(async () => ({
               id: 'chat-1',
               title: null,
+              organizationId: null,
               projectId: null,
               messages: [{ parts }],
               ...chat,
@@ -289,6 +292,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: null,
             messages: [{
               parts: [
@@ -352,6 +356,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'Research the best espresso machines' }] },
@@ -369,7 +374,7 @@ describe('chat title API', () => {
       params: { slug: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
     } as any)
 
-    expect(useOpenAiMock).toHaveBeenCalledWith('1', 'gpt-5.4-nano', [], 'off')
+    expect(useOpenAiMock).toHaveBeenCalledWith(personalKeyScope(1), 'gpt-5.4-nano', [], 'off')
   })
 
   it('substitutes the research assist model for the google provider too', async () => {
@@ -408,6 +413,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'Research the best espresso machines' }] },
@@ -426,7 +432,7 @@ describe('chat title API', () => {
     } as any)
 
     expect(useGoogleMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'gemini-flash-lite',
       [],
       'off',
@@ -458,6 +464,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'mock: best espresso machines' }] },
@@ -500,6 +507,7 @@ describe('chat title API', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'Create a roadmap for Q2' }] },
@@ -538,6 +546,7 @@ describe('chat title API', () => {
             findFirst: vi.fn(async () => ({
               id: 'chat-1',
               title: null,
+              organizationId: null,
               projectId: 'project-1',
               messages: [
                 {
@@ -611,6 +620,7 @@ describe('chat title API first message guards', () => {
             findFirst: vi.fn(async () => ({
               id: 'chat-1',
               title: null,
+              organizationId: null,
               projectId: null,
               messages: [{ parts }],
             })),
@@ -736,6 +746,7 @@ describe('chat title API gateway routing', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'Create a roadmap for Q2' }] },
@@ -772,7 +783,7 @@ describe('chat title API gateway routing', () => {
     expect(response).toBe('Generated title')
     expect(useGatewayMock).toHaveBeenCalledWith(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'off',
@@ -848,7 +859,7 @@ describe('chat title API gateway routing', () => {
     expect(response).toBe('Generated title')
     expect(useGatewayMock).toHaveBeenCalledWith(
       'cloudflare',
-      '1',
+      personalKeyScope(1),
       '@cf/meta/llama-3.3-70b-instruct',
       [],
       'off',
@@ -913,6 +924,7 @@ describe('chat title API openrouter plugin isolation', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             title: null,
+            organizationId: null,
             projectId: 'project-1',
             messages: [
               { parts: [{ type: 'text', text: 'Create a roadmap for Q2' }] },

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model } from '#shared/types/providers.d'
 import { providers } from '../../../../providers'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const mocks = vi.hoisted(() => ({
   useGateway: vi.fn(),
@@ -239,6 +241,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -267,6 +270,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
@@ -289,6 +293,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })
@@ -315,6 +320,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -354,6 +360,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
         logger,
@@ -379,6 +386,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
@@ -409,6 +417,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })
@@ -436,6 +445,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
@@ -457,6 +467,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
         logger,
@@ -499,6 +510,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -541,6 +553,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -579,6 +592,7 @@ describe('resolveMemoryModel', () => {
         const { resolveMemoryModel } = await loadResolver()
         const resolved = await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'profile',
           sourceChatId: 'chat1',
           db: createGatewayChatDb(keyProviderId) as never,
@@ -623,7 +637,8 @@ describe('resolveMemoryModel', () => {
           source: 'chat',
           gatewayId: 'cloudflare',
         })
-        expect(mocks.getCloudflareGatewayCredentials).toHaveBeenCalledWith('1')
+        expect(mocks.getCloudflareGatewayCredentials)
+          .toHaveBeenCalledWith(personalKeyScope(1))
         expect(mocks.getCachedCloudflareGatewayCatalog).toHaveBeenCalledWith(
           CLOUDFLARE_CREDENTIALS,
           expect.anything(),
@@ -728,6 +743,7 @@ describe('resolveMemoryModel', () => {
         const { resolveMemoryModel } = await loadResolver()
         const resolved = await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'profile',
           sourceChatId: 'chat1',
           db: db as never,
@@ -757,6 +773,7 @@ describe('resolveMemoryModel', () => {
 
         expect(await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'profile',
           sourceChatId: 'chat1',
           db: db as never,
@@ -785,13 +802,18 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
       })
 
       expect(db.query.chats.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'chat1', userId: 1 } }),
+        expect.objectContaining({ where: {
+          id: 'chat1',
+          userId: 1,
+          RAW: isInReachableSpace,
+        } }),
       )
       expect(db.query.messages.findMany).not.toHaveBeenCalled()
       expect(resolved?.source).toBe('fallback')
@@ -827,6 +849,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         projectId: 'project1',
         db: db as never,
@@ -839,7 +862,11 @@ describe('resolveMemoryModel', () => {
       })
       expect(db.query.chats.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { userId: 1, projectId: 'project1' },
+          where: {
+            userId: 1,
+            projectId: 'project1',
+            RAW: isInReachableSpace,
+          },
           orderBy: { activityAt: 'desc' },
           limit: 5,
         }),
@@ -868,6 +895,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         projectId: 'project1',
         db: db as never,
@@ -899,6 +927,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -927,6 +956,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -963,6 +993,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -996,6 +1027,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -1013,6 +1045,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })
@@ -1044,6 +1077,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })
@@ -1064,6 +1098,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
         logger,
@@ -1088,6 +1123,7 @@ describe('resolveMemoryModel', () => {
 
       await expect(resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })).rejects.toThrow('keys d1')
@@ -1101,6 +1137,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
         logger,
@@ -1123,6 +1160,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
@@ -1139,6 +1177,7 @@ describe('resolveMemoryModel', () => {
 
       await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'missing',
         db: db as never,
@@ -1167,6 +1206,7 @@ describe('resolveMemoryModel', () => {
 
       await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         sourceChatId: 'chat1',
         db: db as never,
@@ -1203,6 +1243,7 @@ describe('resolveMemoryModel', () => {
 
       await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
@@ -1224,13 +1265,14 @@ describe('resolveMemoryModel', () => {
       const { resolveMemoryModel } = await loadResolver()
       const resolved = await resolveMemoryModel({
         userId: 7,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
       })
       const instance = await resolved!.instantiate()
 
       expect(useOpenAI).toHaveBeenCalledWith(
-        '7',
+        personalKeyScope(7),
         openAiMemoryModel.id,
         [],
         'low',
@@ -1269,9 +1311,9 @@ describe('resolveMemoryModel', () => {
         gatewayId: null,
         modelId: 'some-model',
         modelName: 'Some Model',
-      }, 9)
+      }, personalKeyScope(9))
 
-      expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'off')
+      expect(factory).toHaveBeenCalledWith(personalKeyScope(9), 'some-model', [], 'off')
       expect(instance).toEqual({
         model: { id: `${providerId}-model` },
         reasoning: undefined,
@@ -1315,7 +1357,7 @@ describe('resolveMemoryModel', () => {
         gatewayId: null,
         modelId,
         modelName: modelId,
-      }, 9)
+      }, personalKeyScope(9))
 
       expect(instance.providerOptions).toEqual(expected)
     })
@@ -1347,6 +1389,7 @@ describe('resolveMemoryModel', () => {
       const { resolveMemoryModel } = await loadResolver()
       const resolved = await resolveMemoryModel({
         userId: 3,
+        organizationId: null,
         scope: 'profile',
         db: db as never,
         logger,
@@ -1355,7 +1398,7 @@ describe('resolveMemoryModel', () => {
 
       expect(mocks.useGateway).toHaveBeenCalledWith(
         gatewayId,
-        '3',
+        personalKeyScope(3),
         GATEWAY_MODEL_ID,
         [],
         'off',
@@ -1392,21 +1435,21 @@ describe('resolveMemoryModel', () => {
 
       await instantiateMemoryModel(
         { ...selection, providerId: 'anthropic', gatewayId: null },
-        9,
+        personalKeyScope(9),
         undefined,
         { reasoning: 'high' },
       )
       await instantiateMemoryModel(
         { ...selection, providerId: null, gatewayId: 'openrouter' },
-        9,
+        personalKeyScope(9),
         undefined,
         { reasoning: 'high' },
       )
 
-      expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'high')
+      expect(factory).toHaveBeenCalledWith(personalKeyScope(9), 'some-model', [], 'high')
       expect(mocks.useGateway).toHaveBeenCalledWith(
         'openrouter',
-        '9',
+        personalKeyScope(9),
         'some-model',
         [],
         'high',
@@ -1447,6 +1490,7 @@ describe('resolveMemoryModel', () => {
 
         const resolved = await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'project',
           db: db as never,
         })
@@ -1463,6 +1507,7 @@ describe('resolveMemoryModel', () => {
 
         expect(await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'profile',
           db: db as never,
         })).toBeNull()
@@ -1474,6 +1519,7 @@ describe('resolveMemoryModel', () => {
 
       const resolved = await resolveMemoryModel({
         userId: 1,
+        organizationId: null,
         scope: 'project',
         db: db as never,
       })
@@ -1499,6 +1545,7 @@ describe('resolveMemoryModel', () => {
 
         const resolved = await resolveMemoryModel({
           userId: 1,
+          organizationId: null,
           scope: 'profile',
           db: db as never,
         })

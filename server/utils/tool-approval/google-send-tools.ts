@@ -19,6 +19,7 @@ import {
   noGoogleSendTools,
 } from '~~/server/utils/tool-approval/google-send-candidates'
 import type { GoogleSendTools } from '~~/server/utils/tool-approval/google-send-candidates'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export type { GoogleSendTools }
 
@@ -94,6 +95,7 @@ export async function planGoogleSendTools(input: {
   googleDocsEditActive?: boolean
   servicesOff?: readonly GoogleService[]
   userId: number
+  organizationId: SpaceId
   chatPublicId: string
   gatewayId: string | undefined
   holdsGoogleData: boolean
@@ -111,6 +113,7 @@ export async function planGoogleSendTools(input: {
   const candidates = mayHaveCandidates
     ? await buildGoogleSendToolCandidates({
       userId: input.userId,
+      organizationId: input.organizationId,
       chatPublicId: input.chatPublicId,
       priorCalls: input.priorGoogleCalls ?? 0,
       driveActive: input.googleDriveActive,

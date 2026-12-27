@@ -108,6 +108,7 @@ describe('delete_files tool', () => {
 
     expect(mocks.deleteMcpFiles).toHaveBeenCalledWith(
       42,
+      null,
       { fileIds: ['file1', 'file2'] },
       mocks.logger,
     )

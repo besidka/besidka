@@ -31,7 +31,12 @@ export const deleteMemoryBesidkaTool = defineBesidkaTool({
       + 'compliance gate.',
   },
   handler: async (input: DeleteMemoryInput, context) => {
-    const result = await deleteMcpMemory(context.db, context.userId, input)
+    const result = await deleteMcpMemory(
+      context.db,
+      context.userId,
+      context.spaceId,
+      input,
+    )
 
     context.log({ memory_entry_id: result.id })
 

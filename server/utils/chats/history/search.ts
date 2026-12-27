@@ -3,6 +3,7 @@ import { SNIPPET_END, SNIPPET_START } from '#shared/utils/search'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { buildSearchMatchExpression, buildSearchOwnerTag } from '~~/server/utils/search/query'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export const SEARCH_CANDIDATE_MESSAGE_LIMIT = 200
 export const MAX_SEARCH_RESULTS = 200
@@ -29,6 +30,7 @@ interface ContentSearchCandidateRow {
 export async function findChatsMatchingMessageContent(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  organizationId: SpaceId
   search: string
   limit?: number
   logger?: { set: (fields: Record<string, unknown>) => void }
@@ -55,6 +57,7 @@ export async function findChatsMatchingMessageContent(input: {
       where message_search match ${match}
         and ms.owner = ${ownerTag}
         and c.user_id = ${input.userId}
+        and c.organization_id is ${input.organizationId}
       order by score asc, ms.rowid desc
       limit ${limit}
     `)

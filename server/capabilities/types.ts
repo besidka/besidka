@@ -9,6 +9,7 @@ import type {
   ViewedImagesUsage,
 } from '~~/server/utils/documents/view-images-tool'
 import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 /**
  * Everything a capability's chat tools may use, captured by the caller
@@ -21,6 +22,7 @@ import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
  */
 export interface CapabilityToolContext {
   userId: number
+  organizationId: SpaceId
   chatId: string
   db: ReturnType<typeof useDb>
   kv: KVNamespace

@@ -44,11 +44,17 @@ import {
 } from '~~/server/utils/memory/entry-slug'
 import { assertMemoryJevAllowed } from '~~/server/utils/memory/jev-check'
 import type { MemoryJevChecker } from '~~/server/utils/memory/jev-check'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import {
+  isMemoryEntryInPersonalSpace,
+  isMemoryEntryInReachableSpace,
+} from '~~/server/utils/spaces/memory'
 
 type DbClient = ReturnType<typeof useDb>
 
 export type MemoryEntryRow = typeof schema.memoryEntries.$inferSelect
 
+/** `account` and `all` are about the personal space only (BES-761). */
 export type MemoryScopeFilter
   = | { kind: 'account' }
     | { kind: 'project', projectId: string }
@@ -348,6 +354,7 @@ async function resolveOwnedProjectId(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
     .limit(1)
 
@@ -381,6 +388,7 @@ async function selectOwnedRow(
     .where(and(
       eq(schema.memoryEntries.id, id),
       eq(schema.memoryEntries.userId, userId),
+      isMemoryEntryInReachableSpace(),
     ))
     .limit(1)
 
@@ -412,6 +420,7 @@ export async function findMemoryEntryBySlug(options: {
       eq(schema.memoryEntries.category, options.category),
       eq(schema.memoryEntries.slug, options.slug),
       projectCondition(options.projectId),
+      isMemoryEntryInReachableSpace(),
     ))
     .limit(1)
 
@@ -438,7 +447,7 @@ async function buildScopeCondition(
   scope: MemoryScopeFilter,
 ) {
   if (scope.kind === 'all') {
-    return undefined
+    return isMemoryEntryInPersonalSpace()
   }
 
   if (scope.kind === 'account') {
@@ -836,6 +845,7 @@ export async function updateMemoryEntry(
       .where(and(
         eq(schema.memoryEntries.id, options.id),
         eq(schema.memoryEntries.userId, userId),
+        isMemoryEntryInReachableSpace(),
       ))
       .returning()
 
@@ -889,6 +899,7 @@ export async function deleteMemoryEntry(options: {
     .where(and(
       eq(schema.memoryEntries.id, options.id),
       eq(schema.memoryEntries.userId, options.userId),
+      isMemoryEntryInReachableSpace(),
     ))
     .returning()
 
@@ -918,11 +929,11 @@ export async function resetMemoryEntries(options: {
 }
 
 /**
- * Deletes every entry of the user that only automatic extraction wrote
- * (chat passes, "Update memory now" and backfill all store `extraction`),
- * in every scope. An entry the user or the assistant edited carries the
- * `user` or `tool` origin, and an imported entry keeps `import` even after
- * extraction appended to it, so none of those is touched.
+ * Deletes every entry of the user that only automatic extraction wrote (chat
+ * passes, "Update memory now" and backfill all store `extraction`), in every
+ * scope of the personal space. An entry the user or the assistant edited
+ * carries the `user` or `tool` origin, and an imported entry keeps `import`
+ * even after extraction appended to it, so none of those is touched.
  */
 export async function deleteExtractedMemoryEntries(options: {
   db: DbClient
@@ -933,6 +944,7 @@ export async function deleteExtractedMemoryEntries(options: {
     .where(and(
       eq(schema.memoryEntries.userId, options.userId),
       eq(schema.memoryEntries.origin, 'extraction'),
+      isMemoryEntryInPersonalSpace(),
     ))
     .returning({ id: schema.memoryEntries.id })
 
@@ -961,6 +973,7 @@ export async function buildMemoryExport(options: {
     .from(schema.projects)
     .where(and(
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, null),
       or(
         sql`trim(coalesce(${schema.projects.memory}, '')) <> ''`,
         sql`exists (select 1 from memory_entries where memory_entries.project_id = ${schema.projects.id} and memory_entries.user_id = ${userId})`,

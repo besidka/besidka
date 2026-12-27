@@ -21,6 +21,7 @@ import type { OwnedImageFile } from '~~/server/utils/documents/images'
 import type { RequestImageCounter } from '~~/server/utils/ai/request-images'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 type ToolResultOutput = ToolResultPart['output']
@@ -68,6 +69,7 @@ export interface KeptViewedImages {
 
 export interface ViewImagesToolInput {
   userId: number
+  organizationId: SpaceId
   db: DbClient
   logger: LoggerLike
   isGoogleDerived?: () => boolean
@@ -226,6 +228,7 @@ export function createViewImagesTool(input: ViewImagesToolInput): ToolSet {
           input.userId,
           requestedIds,
           {
+            spaceId: input.organizationId,
             allowGoogleContent: input.isGoogleDerived?.() === true,
             ownFilesOnly: true,
           },
@@ -361,6 +364,7 @@ function isFinishedViewImagesPart(part: unknown): part is {
 export async function loadKeptViewedImages(input: {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   parts: readonly unknown[]
   isGoogleDerived?: () => boolean
   storage?: ImageStorage
@@ -389,7 +393,10 @@ export async function loadKeptViewedImages(input: {
       input.db,
       input.userId,
       references.map(reference => reference.fileId),
-      { allowGoogleContent: input.isGoogleDerived?.() === true },
+      {
+        spaceId: input.organizationId,
+        allowGoogleContent: input.isGoogleDerived?.() === true,
+      },
     )
     const filesById = new Map(resolved.files.map((file) => {
       return [file.id, file]

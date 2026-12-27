@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { buildActiveShareFilter } from '~~/server/utils/chats/share-management'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -22,9 +23,10 @@ export interface ShareSitemapEntry {
 
 /**
  * Public chat shares whose owner turned search indexing on. The conditions
- * mirror `resolveActiveShareBySlug`: a share that is revoked, expired or
- * holds Google data never appears. Chats with little assistant text are left
- * out, because thin pages lower how a search engine rates the whole site.
+ * mirror `resolveActiveShareBySlug`: a share that is revoked, expired or holds
+ * Google data, or whose owner left the organization, never appears. Chats with
+ * little assistant text are left out, because thin pages lower how a search
+ * engine rates the whole site.
  */
 export async function listShareSitemapEntries(
   db: DbClient,
@@ -56,6 +58,7 @@ export async function listShareSitemapEntries(
       buildActiveShareFilter(now),
       gte(schema.chatShares.updatedAt, SHARE_INDEXING_OPT_IN_SINCE),
       isNull(schema.chats.googleDataAt),
+      isInReachableSpace(schema.chats),
       sql`${replyCharacters} >= ${SHARE_SITEMAP_MIN_REPLY_CHARACTERS}`,
     ))
     .orderBy(desc(schema.chatShares.updatedAt))

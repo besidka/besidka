@@ -18,6 +18,7 @@ import {
   findGatewayCatalogModel,
   getCachedGatewayCatalog,
 } from '~~/server/utils/gateways/catalog'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 /** Every current chat model can write this much in one answer. */
 const FALLBACK_OUTPUT_LIMIT = 8000
@@ -64,7 +65,7 @@ async function resolveOutputLimit(
  */
 export async function resolveNativeResearchModel(
   selection: CustomResearchSelection,
-  userId: number,
+  scope: KeyScope,
   reasoningLevel: ReasoningLevel = 'off',
 ): Promise<ResearchModel | null> {
   if (selection.providerId !== 'qwen') {
@@ -72,7 +73,7 @@ export async function resolveNativeResearchModel(
   }
 
   const [{ instance, providerOptions }, outputLimit] = await Promise.all([
-    useQwenResponses(userId, selection.modelId, reasoningLevel),
+    useQwenResponses(scope, selection.modelId, reasoningLevel),
     resolveOutputLimit(selection),
   ])
 
@@ -93,7 +94,7 @@ export async function resolveNativeResearchModel(
  */
 export async function resolveResearchModel(
   selection: CustomResearchSelection,
-  userId: number,
+  scope: KeyScope,
   logger?: MemoryModelLogger,
   { reasoning }: { reasoning?: ReasoningLevel } = {},
 ): Promise<ResearchModel> {
@@ -105,7 +106,7 @@ export async function resolveResearchModel(
         source: 'chat',
         modelName: selection.modelId,
       },
-      userId,
+      scope,
       logger,
       { reasoning },
     ),

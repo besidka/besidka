@@ -59,7 +59,12 @@ export const listProjectsBesidkaTool = defineBesidkaTool({
     + 'activity first unless sorted by name. Use get_project for '
     + 'instructions and the knowledge item list.',
   handler: async (input: ListProjectsInput, context) => {
-    const result = await listMcpProjects(context.db, context.userId, input)
+    const result = await listMcpProjects(
+      context.db,
+      context.userId,
+      context.spaceId,
+      input,
+    )
 
     context.log({ result_count: result.projects.length })
 

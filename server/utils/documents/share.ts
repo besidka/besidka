@@ -12,6 +12,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import { SHARE_FILE_TOKEN_TTL_SECONDS } from '~~/server/utils/chats/share'
 import { createFileAccessToken } from '~~/server/utils/files/file-share-access'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MAX_BATCH_QUERY_PARAMS = 90
 
@@ -79,6 +80,7 @@ async function loadGrantedDocumentFiles(
       .innerJoin(schema.files, and(
         eq(schema.files.id, schema.documents.fileId),
         eq(schema.files.userId, schema.documents.userId),
+        isInReachableSpace(schema.files),
       ))
       .innerJoin(schema.chatShareFiles, and(
         eq(schema.chatShareFiles.fileId, schema.files.id),

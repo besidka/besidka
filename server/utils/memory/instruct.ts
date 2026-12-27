@@ -48,6 +48,7 @@ import { resolveMemoryModel } from '~~/server/utils/memory/resolve-model'
 import { memoryJevRejection } from '~~/server/utils/memory/jev-check'
 import type { MemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
+import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -588,6 +589,7 @@ export async function previewMemoryInstruction(
   })
   const selection = input.selection ?? await resolveMemoryModel({
     userId,
+    organizationId: await resolveProjectSpace(db, userId, projectId),
     scope,
     projectId,
     db,

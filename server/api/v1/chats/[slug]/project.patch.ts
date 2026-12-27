@@ -6,6 +6,8 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { SPACE_MISMATCH_CODE } from '#shared/utils/spaces'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -52,8 +54,9 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
-    columns: { id: true, projectId: true },
+    columns: { id: true, organizationId: true, projectId: true },
   })
 
   if (!chat) {
@@ -72,8 +75,9 @@ export default defineEventHandler(async (event) => {
       where: {
         id: body.data.projectId!,
         userId,
+        RAW: isInReachableSpace,
       },
-      columns: { id: true },
+      columns: { id: true, organizationId: true },
     })
 
     if (!project) {
@@ -81,6 +85,16 @@ export default defineEventHandler(async (event) => {
         message: 'Project not found',
         status: 403,
         why: 'Project does not exist or does not belong to user',
+      })
+    }
+
+    if (project.organizationId !== chat.organizationId) {
+      throw createError({
+        message: 'This project is in another space',
+        status: 409,
+        code: SPACE_MISMATCH_CODE,
+        why: 'A chat stays in its personal or organization space.',
+        fix: 'Choose a project from the same space.',
       })
     }
 

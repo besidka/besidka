@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { setChatPinnedAt } from '~~/server/utils/chats/lifecycle'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * Sets the pin the client asked for. A client that sends no `pinned` (a tab
@@ -37,6 +38,7 @@ export default defineEventHandler(async (event) => {
     where: {
       id: body.data.chatId,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

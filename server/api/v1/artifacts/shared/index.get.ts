@@ -5,6 +5,7 @@ import { defineEventHandler, getQuery } from 'nuxt/server'
 import { listSharedArtifacts } from '~~/server/utils/artifacts/queries'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -41,6 +42,7 @@ export default defineEventHandler(async (
   const result = await listSharedArtifacts({
     db: useDb(),
     userId,
+    spaceId: await resolveRequestSpace(event, userId),
     ...query.data,
   })
 

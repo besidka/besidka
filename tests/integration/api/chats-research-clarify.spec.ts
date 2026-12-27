@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -124,7 +125,7 @@ describe('research clarify API', () => {
       ],
     })
     expect(mocks.buildResearchAssistModelInstance).toHaveBeenCalledWith(
-      1,
+      personalKeyScope(1),
       'openai',
       'gpt-5.4-nano',
     )

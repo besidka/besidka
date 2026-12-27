@@ -396,6 +396,7 @@ export function useChatFiles(
         url: '/api/v1/files/upload',
         file: uploadFile.file,
         headers: {
+          ...getSpaceHeaders(),
           'Content-Type': uploadFile.file.type,
           'X-Filename': encodeURIComponent(uploadFile.file.name),
           'X-Filesize': uploadFile.file.size.toString(),

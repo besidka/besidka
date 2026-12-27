@@ -31,6 +31,8 @@ import {
   assertProviderTransferConsent,
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -70,11 +72,13 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,
       title: true,
       projectId: true,
+      organizationId: true,
       googleDataAt: true,
     },
     with: {
@@ -103,6 +107,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const gatewayId = body.data.gateway
+  const keyScope = spaceKeyScope(userId, chat.organizationId)
 
   const initialMessage = chat.messages[0]
 
@@ -165,7 +170,7 @@ export default defineEventHandler(async (event) => {
       && (gatewayId || !await mayRunWithGoogleData({
         holdsGoogleData,
         db,
-        userId,
+        scope: keyScope,
         recipient: {
           providerId: titleProviderId,
           modelId: body.data.model,
@@ -189,7 +194,7 @@ export default defineEventHandler(async (event) => {
 
       const { generateChatTitle } = await useGateway(
         gatewayId,
-        session.user.id,
+        keyScope,
         body.data.model,
         [],
         'off',
@@ -206,7 +211,7 @@ export default defineEventHandler(async (event) => {
       switch (provider.id) {
         case 'openai': {
           const { generateChatTitle } = await useOpenAI(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -217,7 +222,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'google': {
           const { generateChatTitle } = await useGoogle(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -228,7 +233,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'anthropic': {
           const { generateChatTitle } = await useAnthropic(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -239,7 +244,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'xai': {
           const { generateChatTitle } = await useXai(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -250,7 +255,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'deepseek': {
           const { generateChatTitle } = await useDeepSeek(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -261,7 +266,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'moonshotai': {
           const { generateChatTitle } = await useMoonshotAi(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',
@@ -272,7 +277,7 @@ export default defineEventHandler(async (event) => {
         }
         case 'qwen': {
           const { generateChatTitle } = await useQwen(
-            session.user.id,
+            keyScope,
             titleModelId,
             [],
             'off',

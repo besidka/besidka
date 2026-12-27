@@ -115,7 +115,7 @@ describe('delete_chat_message tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.deleteMcpChatMessage)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input, mocks.logger)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input, mocks.logger)
     expect(parseToolResult(result)).toEqual({
       slug: SLUG,
       messageId: 'msg1',

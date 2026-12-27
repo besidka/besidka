@@ -94,6 +94,10 @@ function matchesWhere(
       })
     }
 
+    if (key === 'chat') {
+      return Object.keys(condition as object).join() === 'RAW'
+    }
+
     return matchesCondition(row[key], condition)
   })
 }

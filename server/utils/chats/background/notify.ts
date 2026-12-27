@@ -1,5 +1,6 @@
 import type { BackgroundRunRow } from '~~/server/utils/chats/background/runs'
 import type { ResearchRuntime } from '~~/server/utils/research/runtime'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type NotifiedRun = Pick<
   BackgroundRunRow,
@@ -62,7 +63,7 @@ export async function notifyBackgroundRunEnd(input: {
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { id: run.chatId },
+    where: { id: run.chatId, RAW: isInReachableSpace },
     columns: { slug: true },
   })
 

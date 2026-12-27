@@ -104,6 +104,7 @@ describe('searchChats', () => {
     return searchChats({
       db: testDb.db,
       userId: input.userId ?? 1,
+      organizationId: null,
       query: input.query,
       limit: input.limit,
       excludeForeignShareBranches: input.excludeForeignShareBranches,
@@ -412,6 +413,7 @@ describe('searchChats', () => {
     const { results } = await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'needle',
       currentChatId: encodePublicId(9999),
       projectId: 'not-a-valid-id',
@@ -498,6 +500,7 @@ describe('searchChats', () => {
     const { results } = await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'needle',
       currentChatId: encodePublicId(9999),
       logger,
@@ -525,6 +528,7 @@ describe('searchChats', () => {
     await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'alpha bravo',
       currentChatId: encodePublicId(9999),
       logger,
@@ -549,6 +553,7 @@ describe('searchChats', () => {
     await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'alpha bravo',
       currentChatId: encodePublicId(9999),
       logger,
@@ -567,6 +572,7 @@ describe('searchChats', () => {
     await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'alpha bravo',
       currentChatId: encodePublicId(9999),
       logger,
@@ -588,6 +594,7 @@ describe('searchChats', () => {
     await searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'borscht',
       currentChatId: encodePublicId(9999),
       logger,

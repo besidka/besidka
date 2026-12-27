@@ -840,6 +840,13 @@ and cost, no audio and no text. After the account and chat replay, run:
 - After the account replay: `DELETE FROM organization_members WHERE user_id NOT
   IN (SELECT id FROM users)`, and `DELETE FROM organization_invitations WHERE
   organization_id NOT IN (SELECT id FROM organizations)`.
+- Data of a former member that an owner deleted in the window comes back in D1
+  without its files in R2 (`organization_id` on `chats`, `projects`, `files`,
+  `artifacts` and `documents`). Nobody can open it. Replay
+  `/api/v1/organizations/<slug>/space/former-members/<userId>` from Axiom: the
+  owner deletes it again on the page of the organization. The hourly
+  `organization-data-sweep` deletes the data of deleted organizations again
+  once their rows in `organizations` are deleted.
 - `organization_invitation_emails` counts the invitation emails of the last day.
   Leave it as it is: the hourly sweep deletes old rows.
 - Triggers keep the last owner of an organization that exists. If they refuse the

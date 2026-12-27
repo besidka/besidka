@@ -171,12 +171,12 @@ describe('mcp project knowledge helpers', () => {
   it('treats a foreign or malformed project as not found', async () => {
     mocks.projectRow = undefined
 
-    await expect(resolveMcpOwnedProject(createDb(), 1, 'proj1')).rejects
+    await expect(resolveMcpOwnedProject(createDb(), 1, null, 'proj1')).rejects
       .toMatchObject({ status: 404 })
 
     mocks.decodeKnowledgeEntityId.mockReturnValue(null)
 
-    await expect(resolveMcpOwnedProject(createDb(), 1, '???')).rejects
+    await expect(resolveMcpOwnedProject(createDb(), 1, null, '???')).rejects
       .toMatchObject({ status: 404 })
   })
 
@@ -188,7 +188,7 @@ describe('mcp project knowledge helpers', () => {
       packVersion: 2,
     })
 
-    const result = await addMcpProjectText(createDb(), 1, {
+    const result = await addMcpProjectText(createDb(), 1, null, {
       projectId: 'proj1',
       name: 'notes.md',
       text: 'Hello world',
@@ -196,7 +196,12 @@ describe('mcp project knowledge helpers', () => {
 
     expect(mocks.enforceKnowledgeWriteRateLimit).toHaveBeenCalledWith(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledWith(
-      { userId: 1, projectId: 5, logger: mocks.logger },
+      {
+        userId: 1,
+        organizationId: null,
+        projectId: 5,
+        logger: mocks.logger,
+      },
       {
         items: [{
           title: 'notes.md',
@@ -220,7 +225,7 @@ describe('mcp project knowledge helpers', () => {
       packVersion: 2,
     })
 
-    await expect(addMcpProjectText(createDb(), 1, {
+    await expect(addMcpProjectText(createDb(), 1, null, {
       projectId: 'proj1',
       name: 'notes.md',
       text: 'Hello world',
@@ -228,7 +233,7 @@ describe('mcp project knowledge helpers', () => {
   })
 
   it('refuses text with NUL characters before any write', async () => {
-    await expect(addMcpProjectText(createDb(), 1, {
+    await expect(addMcpProjectText(createDb(), 1, null, {
       projectId: 'proj1',
       name: 'notes.md',
       text: 'bad\u0000text',
@@ -247,7 +252,7 @@ describe('mcp project knowledge helpers', () => {
       packVersion: 2,
     })
 
-    const result = await addMcpProjectTexts(createDb(), 1, {
+    const result = await addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [
         { name: 'timesheet-2026-09.csv', text: 'a,b\n1,2' },
@@ -258,7 +263,12 @@ describe('mcp project knowledge helpers', () => {
     expect(mocks.enforceKnowledgeWriteRateLimit).toHaveBeenCalledTimes(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledTimes(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledWith(
-      { userId: 1, projectId: 5, logger: mocks.logger },
+      {
+        userId: 1,
+        organizationId: null,
+        projectId: 5,
+        logger: mocks.logger,
+      },
       {
         items: [
           expect.objectContaining({
@@ -283,7 +293,7 @@ describe('mcp project knowledge helpers', () => {
       packVersion: 2,
     })
 
-    const result = await addMcpProjectTexts(createDb(), 1, {
+    const result = await addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [
         { name: 'a.md', text: 'same' },
@@ -306,7 +316,7 @@ describe('mcp project knowledge helpers', () => {
         packVersion: 2,
       })
 
-      await expect(addMcpProjectTexts(createDb(), 1, {
+      await expect(addMcpProjectTexts(createDb(), 1, null, {
         projectId: 'proj1',
         items: [{ name: 'a.md', text: 'same' }],
       }, mocks.logger)).rejects.toMatchObject({ status: 409 })
@@ -320,11 +330,11 @@ describe('mcp project knowledge helpers', () => {
       },
     )
 
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items,
     }, mocks.logger)).rejects.toMatchObject({ status: 400 })
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [],
     }, mocks.logger)).rejects.toMatchObject({ status: 400 })
@@ -335,7 +345,7 @@ describe('mcp project knowledge helpers', () => {
   it('caps the total characters of a batch before any write', async () => {
     const half = Math.floor(MCP_KNOWLEDGE_BATCH_TEXT_MAX_CHARS / 2)
 
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [
         { name: 'a.md', text: 'x'.repeat(half) },
@@ -356,7 +366,7 @@ describe('mcp project knowledge helpers', () => {
       packVersion: 2,
     })
 
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [
         { name: 'a.md', text: 'x'.repeat(half) },
@@ -366,7 +376,7 @@ describe('mcp project knowledge helpers', () => {
   })
 
   it('refuses an empty item in a batch before any write', async () => {
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [
         { name: 'a.md', text: 'fine' },
@@ -382,7 +392,7 @@ describe('mcp project knowledge helpers', () => {
   it('treats a foreign project as not found for a batch', async () => {
     mocks.projectRow = undefined
 
-    await expect(addMcpProjectTexts(createDb(), 1, {
+    await expect(addMcpProjectTexts(createDb(), 1, null, {
       projectId: 'proj1',
       items: [{ name: 'a.md', text: 'text' }],
     }, mocks.logger)).rejects.toMatchObject({ status: 404 })
@@ -412,6 +422,7 @@ describe('mcp project knowledge helpers', () => {
       await expect(addMcpProjectTextInput(
         createDb(),
         1,
+        null,
         input,
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -429,12 +440,12 @@ describe('mcp project knowledge helpers', () => {
         packVersion: 2,
       })
 
-      const single = await addMcpProjectTextInput(createDb(), 1, {
+      const single = await addMcpProjectTextInput(createDb(), 1, null, {
         projectId: 'proj1',
         name: 'notes.md',
         text: 'Hello world',
       }, mocks.logger)
-      const batch = await addMcpProjectTextInput(createDb(), 1, {
+      const batch = await addMcpProjectTextInput(createDb(), 1, null, {
         projectId: 'proj1',
         items: [{ name: 'notes.md', text: 'Hello world' }],
       }, mocks.logger)
@@ -452,14 +463,19 @@ describe('mcp project knowledge helpers', () => {
       extractor: 'note',
     }))
 
-    const result = await addMcpProjectNote(createDb(), 1, {
+    const result = await addMcpProjectNote(createDb(), 1, null, {
       projectId: 'proj1',
       title: 'Decisions',
       body: 'We ship on Friday.',
     }, mocks.logger)
 
     expect(mocks.createKnowledgeNote).toHaveBeenCalledWith(
-      { userId: 1, projectId: 5, logger: mocks.logger },
+      {
+        userId: 1,
+        organizationId: null,
+        projectId: 5,
+        logger: mocks.logger,
+      },
       { title: 'Decisions', body: 'We ship on Friday.' },
     )
     expect(result.kind).toBe('note')
@@ -497,7 +513,7 @@ describe('readMcpKnowledgeItem', () => {
   it('withholds the text of a flagged item by default', async () => {
     mocks.itemRow = { id: 'item1', title: 'Evil', extractStatus: 'flagged' }
 
-    const result = await readMcpKnowledgeItem(createReadDb(), 1, {
+    const result = await readMcpKnowledgeItem(createReadDb(), 1, null, {
       projectId: 'proj1',
       itemId: 'item1',
     })
@@ -517,7 +533,7 @@ describe('readMcpKnowledgeItem', () => {
   it('withholds the text when includeFlagged is false', async () => {
     mocks.itemRow = { id: 'item1', title: 'Evil', extractStatus: 'flagged' }
 
-    const result = await readMcpKnowledgeItem(createReadDb(), 1, {
+    const result = await readMcpKnowledgeItem(createReadDb(), 1, null, {
       projectId: 'proj1',
       itemId: 'item1',
       includeFlagged: false,
@@ -530,7 +546,7 @@ describe('readMcpKnowledgeItem', () => {
     async () => {
       mocks.itemRow = { id: 'item1', title: 'Evil', extractStatus: 'flagged' }
 
-      const result = await readMcpKnowledgeItem(createReadDb(), 1, {
+      const result = await readMcpKnowledgeItem(createReadDb(), 1, null, {
         projectId: 'proj1',
         itemId: 'item1',
         includeFlagged: true,
@@ -546,7 +562,7 @@ describe('readMcpKnowledgeItem', () => {
   it('returns the text of an unflagged item without the flag', async () => {
     mocks.itemRow = { id: 'item1', title: 'Notes', extractStatus: 'ready' }
 
-    const result = await readMcpKnowledgeItem(createReadDb(), 1, {
+    const result = await readMcpKnowledgeItem(createReadDb(), 1, null, {
       projectId: 'proj1',
       itemId: 'item1',
     })
@@ -591,7 +607,7 @@ describe('listMcpProjects cursor', () => {
     for (const cursor of malformed) {
       const { db, query } = createListDb()
 
-      await expect(listMcpProjects(db, 1, { cursor }))
+      await expect(listMcpProjects(db, 1, null, { cursor }))
         .rejects.toMatchObject({ status: 400 })
       expect(query).not.toHaveBeenCalled()
     }
@@ -607,7 +623,7 @@ describe('listMcpProjects cursor', () => {
       id: 'zzz',
     })
 
-    await expect(listMcpProjects(db, 1, { cursor }))
+    await expect(listMcpProjects(db, 1, null, { cursor }))
       .rejects.toMatchObject({ status: 400 })
     expect(query).not.toHaveBeenCalled()
   })
@@ -620,13 +636,13 @@ describe('listMcpProjects cursor', () => {
     })
     const withCursor = createListDb()
 
-    await expect(listMcpProjects(withCursor.db, 1, { cursor }))
+    await expect(listMcpProjects(withCursor.db, 1, null, { cursor }))
       .resolves.toMatchObject({ projects: [], nextCursor: null })
     expect(withCursor.query).toHaveBeenCalledTimes(1)
 
     const withoutCursor = createListDb()
 
-    await expect(listMcpProjects(withoutCursor.db, 1, {}))
+    await expect(listMcpProjects(withoutCursor.db, 1, null, {}))
       .resolves.toMatchObject({ projects: [] })
   })
 })
@@ -645,10 +661,11 @@ describe('createMcpProject', () => {
   it('inserts the project for the caller and returns the public id', async () => {
     const { db, values } = createInsertDb(insertedRow)
 
-    const result = await createMcpProject(db, 42, '  Vaimo Creative Hours ')
+    const result = await createMcpProject(db, 42, null, '  Vaimo Creative Hours ')
 
     expect(values).toHaveBeenCalledWith({
       userId: 42,
+      organizationId: null,
       name: 'Vaimo Creative Hours',
     })
     expect(result).toEqual({
@@ -665,7 +682,7 @@ describe('createMcpProject', () => {
   it('selects no numeric row id and no memory columns', async () => {
     const { db, returning } = createInsertDb(insertedRow)
 
-    await createMcpProject(db, 42, 'Name')
+    await createMcpProject(db, 42, null, 'Name')
 
     const columns = Object.keys(returning.mock.calls[0]![0] as object)
 
@@ -684,7 +701,7 @@ describe('createMcpProject', () => {
     const { db, values } = createInsertDb(insertedRow)
 
     for (const name of ['', '   ', 'x'.repeat(MCP_PROJECT_NAME_MAX_CHARS + 1)]) {
-      await expect(createMcpProject(db, 42, name))
+      await expect(createMcpProject(db, 42, null, name))
         .rejects.toMatchObject({ status: 400 })
     }
 
@@ -693,6 +710,7 @@ describe('createMcpProject', () => {
     await expect(createMcpProject(
       db,
       42,
+      null,
       'x'.repeat(MCP_PROJECT_NAME_MAX_CHARS),
     )).resolves.toMatchObject({ id: 'projPub1' })
   })
@@ -705,7 +723,7 @@ describe('createMcpProject', () => {
   ])('refuses a name containing %s', async (_label, name) => {
     const { db, values } = createInsertDb(insertedRow)
 
-    await expect(createMcpProject(db, 42, name))
+    await expect(createMcpProject(db, 42, null, name))
       .rejects.toMatchObject({ status: 400 })
     expect(values).not.toHaveBeenCalled()
   })
@@ -713,7 +731,7 @@ describe('createMcpProject', () => {
   it('names the invisible formatting characters in the message', async () => {
     const { db } = createInsertDb(insertedRow)
 
-    await expect(createMcpProject(db, 42, 'Pro\u200Bject'))
+    await expect(createMcpProject(db, 42, null, 'Pro\u200Bject'))
       .rejects.toMatchObject({
         message: expect.stringContaining('invisible formatting characters'),
       })
@@ -722,8 +740,12 @@ describe('createMcpProject', () => {
   it('accepts a Cyrillic name with an emoji', async () => {
     const { db, values } = createInsertDb(insertedRow)
 
-    await createMcpProject(db, 42, 'Бесідка 🚀')
+    await createMcpProject(db, 42, null, 'Бесідка 🚀')
 
-    expect(values).toHaveBeenCalledWith({ userId: 42, name: 'Бесідка 🚀' })
+    expect(values).toHaveBeenCalledWith({
+      userId: 42,
+      organizationId: null,
+      name: 'Бесідка 🚀',
+    })
   })
 })

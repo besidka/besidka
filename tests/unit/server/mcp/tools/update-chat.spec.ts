@@ -130,6 +130,7 @@ describe('update_chat tool', () => {
       expect(mocks.updateMcpChat).toHaveBeenCalledWith(
         { marker: 'db' },
         42,
+        null,
         input,
         mocks.logger,
       )

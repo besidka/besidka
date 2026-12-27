@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * A chat the user has not excluded from memory: `memory_excluded` null or
@@ -37,5 +38,19 @@ export function chatHasUnextractedActivity() {
       ${chats.projectMemorySummaryUpdatedAt} is null
       or ${chats.projectMemorySummaryUpdatedAt} < ${chats.activityAt}
     ))
+  )`
+}
+
+/**
+ * A chat whose space has memory: every personal chat, and an organization
+ * chat inside a project, while its owner is a member. Account memory never
+ * reads an organization chat.
+ */
+export function chatIsInMemorySpace() {
+  const chats = schema.chats
+
+  return sql`(
+    ${chats.organizationId} is null
+    or (${chats.projectId} is not null and ${isInReachableSpace(chats)})
   )`
 }

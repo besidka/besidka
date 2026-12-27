@@ -66,6 +66,7 @@ export default defineEventHandler(async (event) => {
   const fileIds = collectImageIds(parsed.spec)
   const { files } = fileIds.length > 0
     ? await resolveOwnedImageFiles(db, userId, fileIds, {
+      spaceId: row.organizationId,
       allowGoogleContent: row.googleDerivedAt !== null,
     })
     : { files: [] }

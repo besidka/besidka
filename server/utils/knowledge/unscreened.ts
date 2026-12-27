@@ -8,9 +8,11 @@ import {
 import type { Experimental_DecisionModel } from 'ai'
 import type { JevLogger } from '~~/server/utils/jev/logging'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { getKnowledgeItemText } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
 import { hasUserLegalConsent } from '~~/server/utils/legal/consent'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -280,14 +282,44 @@ async function rescreenQueuedItem(input: {
   return isFailed ? 'failed' : 'progressed'
 }
 
-function groupByUser(items: QueuedItem[]): Map<number, QueuedItem[]> {
-  const groups = new Map<number, QueuedItem[]>()
+interface QueuedGroup {
+  userId: number
+  organizationId: SpaceId
+  items: QueuedItem[]
+}
 
-  for (const item of items) {
-    groups.set(item.userId, [...(groups.get(item.userId) ?? []), item])
+/** One group per person and space, because a space has its own keys. */
+async function groupByKeyOwner(
+  db: DbClient,
+  items: QueuedItem[],
+): Promise<QueuedGroup[]> {
+  const groups = new Map<string, QueuedGroup>()
+  const spaces = new Map<number, SpaceId>()
+  const projectIds = [...new Set(items.map(item => item.projectId))]
+
+  if (projectIds.length > 0) {
+    const rows = await db.all<{ id: number, organizationId: SpaceId }>(sql`
+      select id, organization_id as "organizationId"
+      from projects
+      where id in ${projectIds}
+    `)
+
+    for (const row of rows) {
+      spaces.set(row.id, row.organizationId)
+    }
   }
 
-  return groups
+  for (const item of items) {
+    const organizationId = spaces.get(item.projectId) ?? null
+    const key = `${item.userId}:${organizationId ?? ''}`
+    const group = groups.get(key)
+      ?? { userId: item.userId, organizationId, items: [] }
+
+    group.items.push(item)
+    groups.set(key, group)
+  }
+
+  return [...groups.values()]
 }
 
 /**
@@ -356,7 +388,9 @@ export async function rescreenUnscreenedKnowledgeItems(input: {
     result.dropped++
   }
 
-  for (const [userId, items] of groupByUser(queued)) {
+  const groups = await groupByKeyOwner(db, queued)
+
+  for (const { userId, organizationId, items } of groups) {
     if (remainingMs() <= 0) {
       result.deferred += items.length
       continue
@@ -369,7 +403,7 @@ export async function rescreenUnscreenedKnowledgeItems(input: {
 
     const model = await resolveJevRoleModel({
       db,
-      userId,
+      scope: spaceKeyScope(userId, organizationId),
       role: 'injectionScreening',
       logger: input.logger as JevLogger | undefined,
     })

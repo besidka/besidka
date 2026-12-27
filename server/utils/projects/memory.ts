@@ -9,6 +9,7 @@ import {
   noopProjectMemoryLogger,
 } from '~~/server/utils/projects/memory-lease'
 import type { ProjectMemoryLogger } from '~~/server/utils/projects/memory-lease'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const TRUNCATION_ELLIPSIS = '\u2026'
 
@@ -49,6 +50,7 @@ export async function markProjectsMemoryStale(
       .where(and(
         eq(schema.projects.id, projectId),
         eq(schema.projects.userId, userId),
+        isInReachableSpace(schema.projects),
         ne(schema.projects.memoryStatus, 'disabled'),
       ))
   }

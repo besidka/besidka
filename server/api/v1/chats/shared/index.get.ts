@@ -8,6 +8,8 @@ import {
 import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -30,6 +32,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const userId = parseInt(session.user.id)
+  const organizationId = await resolveRequestSpace(event, userId)
   const parsedCursor = parseHistoryCursor(cursor)
   const now = new Date()
 
@@ -71,6 +74,7 @@ export default defineEventHandler(async (event) => {
     )
     .where(and(
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, organizationId),
       buildActiveShareFilter(now),
       cursorFilter,
     ))

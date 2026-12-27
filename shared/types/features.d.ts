@@ -1,3 +1,4 @@
+import type { OrganizationSummary } from '#shared/types/organizations.d'
 import type {
   FeatureKey,
   FeatureKeyKind,
@@ -17,6 +18,10 @@ export interface ClientFeaturesPayload {
   isAdmin: boolean
   /** The flag, or a membership that is left after the flag was taken away. */
   hasOrganizations: boolean
+  /** The organizations whose space the person can work in. */
+  spaces: OrganizationSummary[]
+  /** The space saved in the session, or null for the personal one. */
+  activeSpaceId: string | null
 }
 
 export interface LabsFeature {

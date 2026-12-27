@@ -10,6 +10,7 @@ import {
 } from '~~/server/utils/jev/client'
 import { recordJevRoleLog } from '~~/server/utils/jev/logging'
 import type { JevLogger } from '~~/server/utils/jev/logging'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -56,7 +57,7 @@ export async function readJevRoleSettings(input: {
  */
 export async function resolveJevRoleApiKey(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   role: JevRoleId
   logger?: JevLogger
 }): Promise<string | null> {
@@ -67,7 +68,10 @@ export async function resolveJevRoleApiKey(input: {
       return null
     }
 
-    const typesafeRoles = await readJevRoleSettings(input)
+    const typesafeRoles = await readJevRoleSettings({
+      db: input.db,
+      userId: input.scope.userId,
+    })
     const isEnabled = isJevRoleEnabled(
       { typesafeRoles, hasTypesafeKey: true },
       input.role,
@@ -88,7 +92,7 @@ export async function resolveJevRoleApiKey(input: {
  */
 export async function resolveJevRoleModel(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   role: JevRoleId
   logger?: JevLogger
 }): Promise<Experimental_DecisionModel | null> {

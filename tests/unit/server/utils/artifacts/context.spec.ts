@@ -83,6 +83,7 @@ describe('buildArtifactContextBlock', () => {
       db: testDb.db,
       storage,
       userId,
+      organizationId: null,
       chatId,
       artifactIds,
       attachedArtifactIds,

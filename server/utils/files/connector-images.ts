@@ -10,6 +10,7 @@ import * as schema from '~~/server/db/schema'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -53,6 +54,7 @@ async function findConnectorFilesByIds(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.source, 'connector'),
         inArray(schema.files.id, chunk),
       ))
@@ -101,6 +103,7 @@ export async function findChatsConnectorImageFiles(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.source, 'connector'),
         inArray(
           schema.files.originProvider,
@@ -144,6 +147,7 @@ export async function findChatConnectorImageFilesByIds(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.source, 'connector'),
         eq(
           schema.files.originProvider,
@@ -246,6 +250,7 @@ export async function deleteConnectorImageFiles(
         .delete(schema.files)
         .where(and(
           eq(schema.files.userId, userId),
+          isInReachableSpace(schema.files),
           eq(schema.files.source, 'connector'),
           inArray(schema.files.id, chunk.map(file => file.id)),
         ))
@@ -309,6 +314,7 @@ export async function deleteAllConnectorImages(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.source, 'connector'),
       ))
       .limit(CONNECTOR_IMAGE_DELETE_BATCH_SIZE)
@@ -332,6 +338,7 @@ export async function deleteAllConnectorImages(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
       eq(schema.files.source, 'connector'),
     ))
     .limit(1)

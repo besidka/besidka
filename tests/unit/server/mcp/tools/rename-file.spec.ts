@@ -104,6 +104,7 @@ describe('rename_file tool', () => {
     expect(mocks.renameMcpFile).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       { fileId: 'file1', name: 'new.md', googleContent: 'hidden' },
     )
     expect(payload).toEqual({ id: 'file1', name: 'new.md' })

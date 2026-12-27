@@ -8,6 +8,7 @@ import type {
 } from '../../../../setup/helpers/memory-extraction-db'
 import { createMemoryBlobStore } from '../../../../setup/helpers/artifacts-store'
 import type { MemoryBlobStore } from '../../../../setup/helpers/artifacts-store'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { publicIdMockFactory } = await import(
@@ -83,6 +84,7 @@ describe('resolveArtifactViewerAccess', () => {
       artifactInternalId: decodeArtifactId(artifactId),
       ownerUserId: ownerId,
       viewerUserId: ownerId,
+      keyScope: personalKeyScope(ownerId),
       googleDerived: false,
     })
   })
@@ -180,6 +182,7 @@ describe('resolveArtifactViewerAccess', () => {
           artifactInternalId: decodeArtifactId(artifactId),
           ownerUserId: ownerId,
           viewerUserId: ownerId,
+          keyScope: personalKeyScope(ownerId),
           googleDerived: false,
         })
       })

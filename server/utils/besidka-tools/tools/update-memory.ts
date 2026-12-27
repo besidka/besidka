@@ -54,6 +54,7 @@ export const updateMemoryBesidkaTool = defineBesidkaTool({
     const entry = await updateMcpMemory(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

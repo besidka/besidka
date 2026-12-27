@@ -31,6 +31,7 @@ import {
 import { markAiGeneratedImage } from '~~/server/utils/ai/image-provenance'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { persistFile } from '~~/server/utils/files/persist-file'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 function markGeneratedUrl(url: string, isEdited: boolean): string {
   const generatedUrl = markUrlAsGeneratedFile(url)
@@ -51,6 +52,7 @@ export interface PersistContainerFilesInput {
   provider: CodeExecutionProvider
   modelId: string
   userId: number
+  organizationId: SpaceId
   apiKey: string
   /**
    * Files the reply may still save; zero or less once earlier steps used
@@ -307,6 +309,7 @@ export async function persistContainerFiles(
       try {
         const persisted = await persistFile({
           userId: input.userId,
+          organizationId: input.organizationId,
           fileName: filename,
           mediaType: type.mediaType,
           fileData,

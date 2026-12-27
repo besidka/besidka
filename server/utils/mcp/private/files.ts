@@ -25,6 +25,8 @@ import { isFileLinkedToKnowledgeSql } from '~~/server/utils/knowledge/linked-fil
 import { clampMcpLimit } from '~~/server/utils/mcp/private/chats'
 import { sliceMcpKnowledgeText } from '~~/server/utils/mcp/private/projects'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -112,6 +114,7 @@ function normalizeMcpFileName(name: string): string {
 async function resolveOwnedMcpFile(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
   googleContent: GoogleContentAccess,
 ) {
@@ -132,6 +135,7 @@ async function resolveOwnedMcpFile(
     .where(and(
       eq(schema.files.id, fileId),
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
     ))
     .get()
 
@@ -151,6 +155,7 @@ async function resolveOwnedMcpFile(
 export async function listMcpFiles(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     source?: McpFileListSource
     search?: string
@@ -168,6 +173,7 @@ export async function listMcpFiles(
   const search = input.search?.trim() ?? ''
   const whereConditions = and(
     eq(schema.files.userId, userId),
+    isInSpace(schema.files, spaceId),
     input.googleContent === 'allowed' ? undefined : fileHoldsNoGoogleContent(),
     getFilesSourceCondition(input.source ?? 'all'),
     search ? containsLikeEscaped(schema.files.name, search) : undefined,
@@ -218,6 +224,7 @@ export async function listMcpFiles(
 export async function readMcpFile(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     fileId: string
     offset?: number
@@ -229,6 +236,7 @@ export async function readMcpFile(
   const file = await resolveOwnedMcpFile(
     db,
     userId,
+    spaceId,
     input.fileId,
     input.googleContent ?? 'hidden',
   )
@@ -287,6 +295,7 @@ export async function readMcpFile(
  */
 export async function createMcpFile(
   userId: number,
+  spaceId: SpaceId,
   input: { name: string, text: string },
   logger: LoggerLike,
   googleDerived = false,
@@ -315,6 +324,7 @@ export async function createMcpFile(
 
   const storedFile = await persistFile({
     userId,
+    organizationId: spaceId,
     fileName: name,
     mediaType: CREATED_FILE_MEDIA_TYPE,
     fileData,
@@ -332,6 +342,7 @@ export async function createMcpFile(
 export async function renameMcpFile(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     fileId: string
     name: string
@@ -343,6 +354,7 @@ export async function renameMcpFile(
   await resolveOwnedMcpFile(
     db,
     userId,
+    spaceId,
     input.fileId,
     input.googleContent ?? 'hidden',
   )
@@ -352,6 +364,7 @@ export async function renameMcpFile(
     .where(and(
       eq(schema.files.id, input.fileId),
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
     ))
     .returning({ id: schema.files.id, name: schema.files.name })
     .get()
@@ -365,6 +378,7 @@ export async function renameMcpFile(
 
 export async function deleteMcpFiles(
   userId: number,
+  spaceId: SpaceId,
   input: { fileIds: string[] },
   logger: LoggerLike,
 ) {

@@ -76,7 +76,7 @@ export default defineEventHandler(async (
 
   assertLegalConsent(legalConsent)
   const availableKeys = await readAvailableKeys(
-    viewerUserId,
+    access.keyScope,
     db,
     legalConsent,
   )
@@ -84,7 +84,7 @@ export default defineEventHandler(async (
   const gatewaysAllowed = !access.googleDerived
   const gateways = gatewaysAllowed
     ? await listArtifactBridgeGatewayModels(
-      { viewerUserId, availableKeys, legalConsent },
+      { keyScope: access.keyScope, availableKeys, legalConsent },
       logger,
     )
     : { models: [], unavailableGateways: [] }

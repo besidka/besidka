@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('nuxt/server', () => ({
   defineEventHandler: (handler: unknown) => handler,
   getRouterParams: (event: { params: unknown }) => event.params,
+  getRequestHeader: () => undefined,
   readValidatedBody: async (
     event: { body: unknown },
     parse: (body: unknown) => unknown,
@@ -244,7 +245,8 @@ beforeEach(() => {
       id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL
     );
     CREATE TABLE documents (
-      id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer
+      id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer,
+      organization_id integer
     );
     INSERT INTO keys (user_id, provider) VALUES (7, 'openai'), (8, 'openai');
   `)
@@ -869,7 +871,7 @@ describe('a question of a call in the send route', () => {
     return await resolveSendVoiceCall({
       db: testDb.db,
       userId: Number(mocks.userId),
-      chatId,
+      chat: { id: chatId, organizationId: null },
       voiceCallId,
       logger: { set: mocks.loggerSet },
     })

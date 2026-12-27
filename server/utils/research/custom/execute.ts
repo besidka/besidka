@@ -52,7 +52,7 @@ import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -83,7 +83,7 @@ export function openResearchEvidence(jobId: string): ResearchEvidenceStore {
 async function openNativeSearch(
   job: CustomResearchJob,
 ): Promise<ResearchNativeSearch> {
-  const { budget, selection, userId } = job
+  const { budget, selection } = job
 
   return createNativeResearchSearch({
     providerId: budget.mock ? 'anthropic' : selection.providerId,
@@ -91,7 +91,7 @@ async function openNativeSearch(
       ? null
       : await resolveNativeResearchModel(
         selection,
-        userId,
+        spaceKeyScope(job.userId, job.organizationId),
         budget.reasoning,
       ),
     price: budget.mock
@@ -123,7 +123,8 @@ async function openSearchClient(
   job: CustomResearchJob,
 ): Promise<ResearchSearchClient | ResearchNativeSearch> {
   const { db, logger } = input
-  const { budget, userId } = job
+  const { budget } = job
+  const scope = spaceKeyScope(job.userId, job.organizationId)
   const provider = getClientProvider(job)
 
   if (!provider) {
@@ -135,8 +136,8 @@ async function openSearchClient(
   }
 
   const [key, screenResults] = await Promise.all([
-    resolveKey({ db, scope: personalKeyScope(userId), provider }),
-    resolveExternalSearchScreener({ db, userId, logger }),
+    resolveKey({ db, scope, provider }),
+    resolveExternalSearchScreener({ db, scope, logger }),
   ])
 
   if (!key) {
@@ -215,9 +216,12 @@ export async function executeCustomResearchStep(
     getModel: async () => {
       return job.budget.mock
         ? createMockResearchModel()
-        : await resolveResearchModel(job.selection, job.userId, logger, {
-          reasoning: job.budget.reasoning,
-        })
+        : await resolveResearchModel(
+          job.selection,
+          spaceKeyScope(job.userId, job.organizationId),
+          logger,
+          { reasoning: job.budget.reasoning },
+        )
     },
     getSearchClient: () => openSearchClient(input, job),
     isAllowed: () => isRunAllowed(input),

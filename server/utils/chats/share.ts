@@ -11,6 +11,7 @@ import {
   extractStorageKeyFromFileUrl,
   getOwnedFilesByStorageKeys,
 } from '~~/server/utils/files/file-governance'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export const SHARE_FILE_TOKEN_TTL_SECONDS = 3600
 
@@ -74,6 +75,10 @@ export function durationToExpiresAt(
   return new Date(now.getTime() + hours * 60 * 60 * 1000)
 }
 
+/**
+ * The live share behind a public link. The link of an organization chat
+ * stops working when its owner is no longer a member.
+ */
 export async function resolveActiveShareBySlug(
   slug: string,
   event: Pick<RequestEvent, 'context'> = useEvent(),
@@ -88,6 +93,7 @@ export async function resolveActiveShareBySlug(
         { expiresAt: { isNull: true } },
         { expiresAt: { gt: now } },
       ],
+      chat: { RAW: isInReachableSpace },
     },
     columns: ACTIVE_SHARE_COLUMNS,
     with: {

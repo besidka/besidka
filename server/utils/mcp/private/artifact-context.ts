@@ -11,6 +11,7 @@ export function buildMcpArtifactContext(
     storage: useArtifactBlobStore(),
     kv: useKV(),
     userId: context.userId,
+    spaceId: context.spaceId,
     clientId: context.clientId,
     logger: context.logger,
     siteUrl: resolveBesidkaToolSiteUrl(context),

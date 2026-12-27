@@ -8,6 +8,7 @@ import {
   loadKnowledgeHandler,
 } from '../../setup/helpers/knowledge-api'
 import type { KnowledgeApiHarness } from '../../setup/helpers/knowledge-api'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -198,7 +199,11 @@ describe('project knowledge: read with a model', () => {
         ])
         expect(response.costUsd).toBeGreaterThan(0)
         expect(mocks.instantiateDirectModel)
-          .toHaveBeenCalledWith('anthropic', VISION_MODEL, OWNER)
+          .toHaveBeenCalledWith(
+            'anthropic',
+            VISION_MODEL,
+            personalKeyScope(OWNER),
+          )
         expect(mocks.instantiateMemoryModel).not.toHaveBeenCalled()
 
         const request = mocks.generateText.mock.calls[0]![0]
@@ -279,7 +284,7 @@ describe('project knowledge: read with a model', () => {
           gatewayId: 'openrouter',
           modelId: 'vendor/vision',
         }),
-        OWNER,
+        personalKeyScope(OWNER),
         expect.anything(),
       )
       expect(mocks.instantiateDirectModel).not.toHaveBeenCalled()

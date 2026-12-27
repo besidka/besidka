@@ -135,7 +135,8 @@ beforeEach(() => {
       id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL
     );
     CREATE TABLE documents (
-      id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer
+      id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer,
+      organization_id integer
     );
     INSERT INTO keys (user_id, provider) VALUES (7, 'xai');
   `)

@@ -58,6 +58,7 @@ export const addProjectNoteBesidkaTool = defineBesidkaTool({
     const item = await addMcpProjectNote(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

@@ -25,7 +25,8 @@ import { resolveSendFeatures } from '~~/server/utils/features/send-features'
 import { sanitizeContainerFileName } from '~~/server/utils/code-execution/file-types'
 import { createProviderResourceTracker } from '~~/server/utils/code-execution/provider-cleanup'
 import { uploadInputFiles } from '~~/server/utils/code-execution/input-files'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 export const GEMINI_2_5_MODEL_PREFIX = 'gemini-2.5'
 
@@ -445,7 +446,7 @@ async function readInputFiles(
  * Gemini takes attachments inline.
  */
 export async function startCodeExecutionSession(input: {
-  userId: number
+  scope: KeyScope
   provider: CodeExecutionProvider
   filesActive: boolean
   outputFilesActive?: boolean
@@ -455,7 +456,7 @@ export async function startCodeExecutionSession(input: {
   fetcher?: typeof fetch
 }): Promise<CodeExecutionSession> {
   const key = await resolveKey({
-    scope: personalKeyScope(input.userId),
+    scope: input.scope,
     provider: input.provider,
   })
 
@@ -492,7 +493,7 @@ export async function startCodeExecutionSession(input: {
     if (session.outputFilesActive) {
       session.userImageNames = await readUserImageNamesWithoutUpload(
         input.newMessageParts,
-        input.userId,
+        input.scope.userId,
         input.earlierFiles ?? [],
         input.logger,
       )
@@ -504,7 +505,7 @@ export async function startCodeExecutionSession(input: {
   try {
     const current = await selectCurrentMessageFiles(
       input.newMessageParts,
-      input.userId,
+      input.scope.userId,
     )
     const files = await readInputFiles(
       selectCodeExecutionInputs(current, input.earlierFiles ?? []),

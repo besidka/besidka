@@ -389,6 +389,7 @@ describe('resolvePastChatPreRetrieval', () => {
       run: resolvePastChatPreRetrieval({
         db: testDb.db,
         userId: OWNER,
+        organizationId: null,
         currentChatId: encodePublicId(CURRENT_CHAT),
         message: overrides.message ?? 'about the staging port last time',
         projectId: overrides.projectId,

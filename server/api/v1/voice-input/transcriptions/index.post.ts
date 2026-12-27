@@ -47,7 +47,9 @@ import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-s
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
-import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import { listKeyProviders, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const VOICE_INPUT_RATE_LIMIT = { window: 60, max: 40 }
 
@@ -306,17 +308,22 @@ export default defineEventHandler(async (
   voiceLog.audioBytes = audio.byteLength
   voiceLog.languageSource = meta.data.language ? 'hint' : 'auto'
 
+  let organizationId: SpaceId
+
   if (meta.data.voiceCallId) {
     voiceLog.outcome = 'call-ended'
-    await findRunningChainedCall(db, userId, meta.data.voiceCallId)
+    organizationId = (
+      await findRunningChainedCall(db, userId, meta.data.voiceCallId)
+    ).organizationId
     voiceLog.outcome = 'started'
+  } else {
+    organizationId = await resolveRequestSpace(event, userId)
   }
 
+  const scope = spaceKeyScope(userId, organizationId)
+
   const settings = await readVoiceInputSettings(db, userId)
-  const keyProviders = await listKeyProviders({
-    db,
-    scope: personalKeyScope(userId),
-  })
+  const keyProviders = await listKeyProviders({ db, scope })
   const entry = resolveVoiceInputModel(
     providers,
     settings.model,
@@ -403,7 +410,7 @@ export default defineEventHandler(async (
 
   try {
     result = await runVoiceInputTranscription({
-      userId,
+      scope,
       entry,
       audio,
       language: meta.data.language,

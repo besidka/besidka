@@ -4,6 +4,7 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { resolveProjectMemoryDisplayStatus } from '~~/server/utils/projects/memory'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -32,9 +33,10 @@ export default defineEventHandler(async (event) => {
   logger.set({ userId, projectId: params.data.id })
 
   const project = await db.query.projects.findFirst({
-    where: { id: params.data.id, userId },
+    where: { id: params.data.id, userId, RAW: isInReachableSpace },
     columns: {
       id: true,
+      organizationId: true,
       name: true,
       instructions: true,
       memory: true,

@@ -14,6 +14,7 @@ import type {
   ChatContextMessage,
   ChatContextVisibility,
 } from '~~/server/utils/chats/context/sections'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -143,6 +144,7 @@ export async function loadChatContextArtifacts(input: {
       .where(and(
         inArray(schema.artifacts.id, ids),
         eq(schema.artifacts.userId, input.chatOwnerUserId),
+        isInReachableSpace(schema.artifacts),
         gt(schema.artifacts.currentVersion, 0),
         isNull(schema.artifacts.takedownAt),
       ))

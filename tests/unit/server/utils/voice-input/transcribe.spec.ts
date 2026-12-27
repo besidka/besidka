@@ -7,6 +7,7 @@ import {
   buildVoiceInputProviderOptions,
   runVoiceInputTranscription,
 } from '~~/server/utils/voice-input/transcribe'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   doGenerate: vi.fn(),
@@ -258,7 +259,7 @@ describe('runVoiceInputTranscription', () => {
     mocks.findFirst.mockResolvedValue(undefined)
 
     const failure = await failureOf(runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     }))
@@ -271,7 +272,7 @@ describe('runVoiceInputTranscription', () => {
 
   it('looks the key up for this user and provider only', async () => {
     await runVoiceInputTranscription({
-      userId: 7,
+      scope: personalKeyScope(7),
       entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
@@ -290,7 +291,7 @@ describe('runVoiceInputTranscription', () => {
 
   it('passes exactly the allowed options to doGenerate', async () => {
     await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
       language: 'de-AT',
@@ -321,7 +322,7 @@ describe('runVoiceInputTranscription', () => {
 
   it('trims the text and returns the language and duration', async () => {
     const result = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
@@ -344,7 +345,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const result = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
@@ -360,7 +361,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const result = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
@@ -375,7 +376,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const durationResult = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
@@ -392,7 +393,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const tokenResult = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })
@@ -406,7 +407,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const totalsResult = await runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('google', 'gemini-transcribe-1'),
       audio,
     })
@@ -419,7 +420,7 @@ describe('runVoiceInputTranscription', () => {
     mocks.doGenerate.mockRejectedValue(new Error('boom'))
 
     await expect(runVoiceInputTranscription({
-      userId: 1,
+      scope: personalKeyScope(1),
       entry: entryFor('openai', 'gpt-transcribe'),
       audio,
     })).rejects.toThrow('boom')
@@ -427,7 +428,7 @@ describe('runVoiceInputTranscription', () => {
 
   it('runs xAI on the xAI key with the AI SDK', async () => {
     await runVoiceInputTranscription({
-      userId: 3,
+      scope: personalKeyScope(3),
       entry: entryFor('xai', 'grok-voice-transcribe-2.0'),
       audio,
       language: 'en',
@@ -446,7 +447,7 @@ describe('runVoiceInputTranscription', () => {
 
   it('runs a Vercel model on the Vercel AI Gateway key only', async () => {
     await runVoiceInputTranscription({
-      userId: 3,
+      scope: personalKeyScope(3),
       entry: entryFor('vercel', 'elevenlabs/scribe-v2'),
       audio,
       language: 'en',
@@ -475,7 +476,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const result = await runVoiceInputTranscription({
-      userId: 4,
+      scope: personalKeyScope(4),
       entry: entryFor('openrouter', 'openai/whisper-large-v3'),
       audio,
       language: 'fr',
@@ -506,7 +507,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const result = await runVoiceInputTranscription({
-      userId: 4,
+      scope: personalKeyScope(4),
       entry: entryFor('deepseek', 'deepseek-asr'),
       audio,
       language: 'pl',
@@ -536,7 +537,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     const result = await runVoiceInputTranscription({
-      userId: 4,
+      scope: personalKeyScope(4),
       entry: entryFor('qwen', 'qwen3-asr-flash'),
       audio,
       language: 'es',
@@ -572,7 +573,7 @@ describe('runVoiceInputTranscription', () => {
     })
 
     await runVoiceInputTranscription({
-      userId: 4,
+      scope: personalKeyScope(4),
       entry: entryFor('qwen', 'qwen-audio-3.1-asr-flash'),
       audio,
       language,
@@ -600,13 +601,14 @@ describe('runVoiceInputTranscription', () => {
     })
 
     await runVoiceInputTranscription({
-      userId: 5,
+      scope: personalKeyScope(5),
       entry: entryFor('cloudflare', '@cf/openai/whisper'),
       audio,
       language: 'en',
     })
 
-    expect(mocks.cloudflareCredentials).toHaveBeenCalledWith('5')
+    expect(mocks.cloudflareCredentials)
+      .toHaveBeenCalledWith(personalKeyScope(5))
     expect(mocks.cloudflare).toHaveBeenCalledWith(expect.objectContaining({
       credentials,
       modelId: '@cf/openai/whisper',
@@ -619,7 +621,7 @@ describe('runVoiceInputTranscription', () => {
     mocks.cloudflareCredentials.mockResolvedValue(undefined)
 
     const failure = await failureOf(runVoiceInputTranscription({
-      userId: 5,
+      scope: personalKeyScope(5),
       entry: entryFor('cloudflare', '@cf/openai/whisper-large-v3-turbo'),
       audio,
     }))

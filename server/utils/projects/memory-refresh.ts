@@ -24,6 +24,8 @@ import {
   applyProjectMemoryEnabled,
   projectMemorySettledStatus,
 } from '~~/server/utils/projects/memory-toggle'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -114,6 +116,7 @@ async function writeRefreshState(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
       ne(schema.projects.memoryStatus, 'disabled'),
     ))
 }
@@ -156,6 +159,7 @@ async function selectChatsWithUnreadUserText(
         { memoryExcluded: { isNull: true } },
         { memoryExcluded: false },
       ],
+      RAW: isInReachableSpace,
     },
     columns: { id: true, projectMemorySummaryUpdatedAt: true },
     orderBy: { activityAt: 'desc' },
@@ -201,9 +205,10 @@ export async function refreshProjectMemoryFromChats(
   const logger = input.logger ?? noopProjectMemoryLogger
   const { projectId, userId } = input
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: {
       id: true,
+      organizationId: true,
       memory: true,
       memoryStatus: true,
       memoryDirtyAt: true,
@@ -260,6 +265,7 @@ export async function refreshProjectMemoryFromChats(
 async function runLeasedRefresh(
   project: {
     id: string
+    organizationId: SpaceId
     memory: string | null
     memoryDirtyAt: Date | null
     memoryMigratedAt: Date | null
@@ -273,6 +279,7 @@ async function runLeasedRefresh(
   try {
     const selection = await resolveMemoryModel({
       userId,
+      organizationId: project.organizationId,
       scope: 'project',
       projectId: project.id,
       db,
@@ -467,7 +474,7 @@ async function writeFinalRefreshState(
   },
 ) {
   const currentState = await db.query.projects.findFirst({
-    where: { id: project.id, userId },
+    where: { id: project.id, userId, RAW: isInReachableSpace },
     columns: { memoryStatus: true, memoryDirtyAt: true },
   })
 

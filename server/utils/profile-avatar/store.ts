@@ -289,6 +289,7 @@ export async function saveProfileAvatar(input: {
     + getProfileAvatarExtension(input.mediaType)
   const storedFile = await persistFile({
     userId: input.userId,
+    organizationId: null,
     fileName: input.fileName,
     mediaType: input.mediaType,
     fileData: input.fileData,

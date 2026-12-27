@@ -53,6 +53,7 @@ export const updateProjectInstructionsBesidkaTool = defineBesidkaTool({
     const result = await updateMcpProjectInstructions(
       context.db,
       context.userId,
+      context.spaceId,
       input,
     )
 

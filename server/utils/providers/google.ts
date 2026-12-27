@@ -9,18 +9,19 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const GEMINI_2_5_MODEL_PREFIX = 'gemini-2.5'
 
 export async function useGoogle(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: 'google',
   })
 

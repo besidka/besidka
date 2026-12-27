@@ -119,10 +119,20 @@ export function createOrganizationPlugin(
       },
       // The organization goes first. The database keeps the last owner of an
       // organization that exists, so the plugin could not empty it otherwise.
+      // The memberships go in the same step: one that stayed behind would
+      // keep the chats of the deleted organization open (BES-761).
       async beforeDeleteOrganization({ organization: target }) {
-        await db.delete(schema.organizations)
-          .where(eq(schema.organizations.id, Number(target.id)))
-        await deleteOrganizationLogos(Number(target.id))
+        const organizationId = Number(target.id)
+
+        await db.batch([
+          db.delete(schema.organizations)
+            .where(eq(schema.organizations.id, organizationId)),
+          db.delete(schema.organizationMembers).where(eq(
+            schema.organizationMembers.organizationId,
+            organizationId,
+          )),
+        ])
+        await deleteOrganizationLogos(organizationId)
       },
     },
     schema: {

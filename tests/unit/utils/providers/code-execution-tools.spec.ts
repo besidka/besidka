@@ -1,5 +1,6 @@
 import type { Model } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   model: undefined as Model | undefined,
@@ -53,7 +54,7 @@ describe('provider code execution tools', () => {
 
       const useAnthropic = await load()
       const result = await useAnthropic(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         ['code_execution'],
         'off',
@@ -71,12 +72,12 @@ describe('provider code execution tools', () => {
 
       const useAnthropic = await load()
       const both = await useAnthropic(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         ['web_search', 'code_execution'],
         'off',
       )
-      const none = await useAnthropic('1', 'claude-haiku-5-5', [], 'off')
+      const none = await useAnthropic(personalKeyScope(1), 'claude-haiku-5-5', [], 'off')
 
       expect(Object.keys(both.tools.tools ?? {}).sort()).toEqual([
         'code_execution',
@@ -96,7 +97,7 @@ describe('provider code execution tools', () => {
 
       const useOpenAI = await load()
       const result = await useOpenAI(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -113,7 +114,7 @@ describe('provider code execution tools', () => {
 
       const useOpenAI = await load()
       const result = await useOpenAI(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -131,7 +132,7 @@ describe('provider code execution tools', () => {
 
       const useOpenAI = await load()
       const result = await useOpenAI(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -148,9 +149,9 @@ describe('provider code execution tools', () => {
       mocks.model = createModel('gpt-6-luna')
 
       const useOpenAI = await load()
-      const search = await useOpenAI('1', 'gpt-6-luna', ['web_search'], 'off')
+      const search = await useOpenAI(personalKeyScope(1), 'gpt-6-luna', ['web_search'], 'off')
       const both = await useOpenAI(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['web_search', 'code_execution'],
         'off',
@@ -178,7 +179,7 @@ describe('provider code execution tools', () => {
 
       const useGoogle = await load()
       const result = await useGoogle(
-        '1',
+        personalKeyScope(1),
         'gemini-3.8-flash',
         ['code_execution'],
         'off',
@@ -195,7 +196,7 @@ describe('provider code execution tools', () => {
 
       const useGoogle = await load()
       const result = await useGoogle(
-        '1',
+        personalKeyScope(1),
         'gemini-2.5-flash-lite',
         ['code_execution'],
         'off',
@@ -208,7 +209,7 @@ describe('provider code execution tools', () => {
       mocks.model = createModel('gemini-3.8-flash')
 
       const useGoogle = await load()
-      const result = await useGoogle('1', 'gemini-3.8-flash', [], 'off')
+      const result = await useGoogle(personalKeyScope(1), 'gemini-3.8-flash', [], 'off')
 
       expect(result.tools).toEqual({})
     })

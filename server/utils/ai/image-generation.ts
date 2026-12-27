@@ -32,6 +32,7 @@ import {
   acquireImageGenerationLease,
   releaseImageGenerationLease,
 } from './image-generation-lock'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export const MAX_GENERATED_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_GENERATED_IMAGE_DIMENSION = 8192
@@ -84,6 +85,7 @@ export interface PreviousImageSource {
 
 export interface CreateImageGenerationToolInput {
   userId: number
+  organizationId: SpaceId
   provider: ImageGenerationProvider
   model: string
   imageModel: ImageModel
@@ -367,6 +369,7 @@ export function createImageGenerationTool(
 
       const persistedFile = await persistFile({
         userId: input.userId,
+        organizationId: input.organizationId,
         fileName: buildGeneratedImageFileName(
           fileName || prompt,
           validatedImage.mediaType,

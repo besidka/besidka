@@ -20,6 +20,7 @@ import {
 import type { GoogleDownloadResult } from '~~/server/utils/google/download'
 import { readDriveItemMeta } from '~~/server/utils/google/drive-write-api'
 import type { GoogleFetchImplementation } from '~~/server/utils/google/http'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -141,6 +142,7 @@ export async function findCreatedGoogleFile(
     .where(and(
       eq(schema.chats.slug, chatSlug),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
     .get()
 

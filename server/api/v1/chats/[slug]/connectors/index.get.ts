@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { listSelectableChatConnectorIds } from '~~/server/utils/connectors/chat-selection'
 import { requireConnectorAccess } from '~~/server/utils/connectors/route'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * The connector ids this chat has switched on, and the ids it has switched
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
   })
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

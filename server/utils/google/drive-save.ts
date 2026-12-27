@@ -37,6 +37,8 @@ import {
   getGoogleAccessToken,
 } from '~~/server/utils/google/tokens'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
+import { isInGivenSpace, isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -52,6 +54,8 @@ export interface SaveFileToDriveInput {
   db: DbClient
   kv: KVNamespace
   userId: number
+  /** A save from a chat takes only files of the space of that chat. */
+  spaceId?: SpaceId
   target: DriveSaveTarget
   name?: string
   convert?: boolean
@@ -142,6 +146,7 @@ async function readNextToOriginal(
     .where(and(
       eq(schema.files.id, nextToFileId),
       eq(schema.files.userId, input.userId),
+      isInGivenSpace(schema.files, input.spaceId),
       eq(schema.files.externalSource, 'google'),
     ))
     .limit(1)
@@ -261,6 +266,7 @@ async function readOwnedFile(
   db: DbClient,
   userId: number,
   target: OwnedFileTarget,
+  spaceId?: SpaceId,
 ): Promise<OwnedFileRow | null> {
   if ('fileId' in target && !isDecodableBesidkaId(target.fileId)) {
     return null
@@ -282,6 +288,7 @@ async function readOwnedFile(
         ? eq(schema.files.id, target.fileId)
         : eq(schema.files.storageKey, target.storageKey),
       eq(schema.files.userId, userId),
+      isInGivenSpace(schema.files, spaceId),
     ))
     .limit(1)
 
@@ -297,6 +304,7 @@ export async function readOwnedDocumentLink(
   db: DbClient,
   userId: number,
   documentId: string,
+  spaceId?: SpaceId,
 ): Promise<OwnedDocumentLink | null> {
   if (!isDecodableBesidkaId(documentId)) {
     return null
@@ -311,6 +319,7 @@ export async function readOwnedDocumentLink(
     .where(and(
       eq(schema.documents.id, documentId),
       eq(schema.documents.userId, userId),
+      isInGivenSpace(schema.documents, spaceId),
     ))
     .limit(1)
 
@@ -326,6 +335,7 @@ async function resolveFileTarget(
   db: DbClient,
   userId: number,
   target: DriveSaveTarget,
+  spaceId: SpaceId | undefined,
 ): Promise<
   | { ok: true, target: OwnedFileTarget }
   | { ok: false, code: DriveSaveFailureCode }
@@ -334,7 +344,12 @@ async function resolveFileTarget(
     return { ok: true, target }
   }
 
-  const document = await readOwnedDocumentLink(db, userId, target.documentId)
+  const document = await readOwnedDocumentLink(
+    db,
+    userId,
+    target.documentId,
+    spaceId,
+  )
 
   if (!document) {
     return { ok: false, code: 'not_found' }
@@ -472,6 +487,7 @@ async function claimSave(
     .where(and(
       eq(schema.files.id, file.id),
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       isClaimable,
     ))
     .returning({ id: schema.files.id })
@@ -513,6 +529,7 @@ async function releaseClaim(
       .where(and(
         eq(schema.files.id, file.id),
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.driveCopyId, claim),
       ))
   } catch (exception) {
@@ -540,6 +557,7 @@ async function recordDriveCopy(
     .where(and(
       eq(schema.files.id, file.id),
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       eq(schema.files.driveCopyId, claim),
     ))
     .returning({ id: schema.files.id })
@@ -606,13 +624,19 @@ export async function saveFileToGoogleDrive(
     input.db,
     input.userId,
     input.target,
+    input.spaceId,
   )
 
   if (!resolved.ok) {
     return failed(resolved.code)
   }
 
-  const file = await readOwnedFile(input.db, input.userId, resolved.target)
+  const file = await readOwnedFile(
+    input.db,
+    input.userId,
+    resolved.target,
+    input.spaceId,
+  )
 
   if (!file) {
     return failed('not_found')

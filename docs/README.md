@@ -742,7 +742,9 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
-- `docs/organizations.md` - Organizations (BES-759, 760): the two flags, the tables
+- `docs/organizations.md` - Organizations (BES-759 to 761): spaces (which space
+  a request works in, the filters every query needs, what a former member
+  leaves), the two flags, the tables
   without foreign keys, what each role may do, two-factor authentication and
   the fresh code for owners and admins, the guard in front of the Better Auth
   organization plugin (a new endpoint stays closed), invitations that end with

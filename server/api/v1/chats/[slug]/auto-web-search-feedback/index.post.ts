@@ -9,6 +9,7 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireFeature } from '~~/server/utils/features/guards'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
   messageId: z.string().min(1).max(64),
@@ -72,6 +73,7 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

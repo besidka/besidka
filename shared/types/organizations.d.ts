@@ -86,3 +86,32 @@ export interface SentOrganizationInvitation {
   expiresAt: string
   isEmailSent: boolean
 }
+
+/** Totals only. Nobody but the author sees what is in a chat or a file. */
+export interface OrganizationSpaceTotals {
+  chats: number
+  projects: number
+  files: number
+  filesBytes: number
+}
+
+/** Somebody who left the organization, and whose chats are still in it. */
+export interface OrganizationFormerMember {
+  userId: string
+  name: string
+  email: string
+  chats: number
+  projects: number
+  files: number
+}
+
+export interface OrganizationSpacePayload {
+  totals: OrganizationSpaceTotals
+  /** Empty for an admin: only an owner can delete what is left. */
+  formerMembers: OrganizationFormerMember[]
+}
+
+export interface OrganizationFormerMemberDeletion {
+  /** More is left than one request deletes: send the request again. */
+  hasMore: boolean
+}

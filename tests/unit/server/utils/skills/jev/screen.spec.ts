@@ -5,6 +5,7 @@ import {
   JEV_SKILL_QUESTION_IDS,
   JEV_SKILL_SCREENING,
 } from '#shared/utils/jev-policy'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 import { analyzeSkillFiles } from '#shared/utils/skills/analyze'
 import type { SkillArchiveFile } from '#shared/utils/skills/archive'
 import { SKILL_GOOGLE_CHAT_UPDATE_NOTE } from '#shared/utils/skills/google-chat-update'
@@ -175,7 +176,7 @@ describe('skill screen services', () => {
       expect(mocks.decide).not.toHaveBeenCalled()
       expect(bucket.get).not.toHaveBeenCalled()
       expect(mocks.resolveModel).toHaveBeenCalledWith(expect.objectContaining({
-        userId,
+        scope: personalKeyScope(userId),
         role: 'injectionScreening',
       }))
       expect(kv.values.has(skillJevStageKey(manifest.stageId))).toBe(false)

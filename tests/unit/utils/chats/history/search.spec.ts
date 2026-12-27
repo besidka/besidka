@@ -70,6 +70,7 @@ describe('findChatsMatchingMessageContent', () => {
     const hits = await findChatsMatchingMessageContent({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       search: 'борщ',
     })
 
@@ -109,11 +110,13 @@ describe('findChatsMatchingMessageContent', () => {
       const userOneHits = await findChatsMatchingMessageContent({
         db: testDb.db,
         userId: 1,
+        organizationId: null,
         search: 'спільна',
       })
       const userTwoHits = await findChatsMatchingMessageContent({
         db: testDb.db,
         userId: 2,
+        organizationId: null,
         search: 'спільна',
       })
 
@@ -151,6 +154,7 @@ describe('findChatsMatchingMessageContent', () => {
     const hits = await findChatsMatchingMessageContent({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       search: 'книзі',
     })
 
@@ -189,6 +193,7 @@ describe('findChatsMatchingMessageContent', () => {
     const hits = await findChatsMatchingMessageContent({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       search: 'книзі',
     })
 
@@ -204,6 +209,7 @@ describe('findChatsMatchingMessageContent', () => {
     const hits = await findChatsMatchingMessageContent({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       search: '😀😀😀',
     })
 
@@ -220,6 +226,7 @@ describe('findChatsMatchingMessageContent', () => {
     const hits = await findChatsMatchingMessageContent({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       search: 'книзі',
       logger,
     })
@@ -248,6 +255,7 @@ describe('findChatsMatchingMessageContent', () => {
       await findChatsMatchingMessageContent({
         db: testDb.db,
         userId: 1,
+        organizationId: null,
         search: 'книзі',
         logger,
       })

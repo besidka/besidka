@@ -10,6 +10,7 @@ import type {
   ResearchStepUsage,
 } from '#shared/types/research-custom.d'
 import type { ResearchSource } from '~~/server/utils/research/types.d'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface ResearchPlanPart {
   title: string
@@ -58,6 +59,8 @@ export interface CustomResearchSelection {
 /** The part of the job row that the steps read. */
 export interface CustomResearchJob {
   id: string
+  /** The space of the chat: the job uses the keys of this space. */
+  organizationId: SpaceId
   userId: number
   selection: CustomResearchSelection
   searchProvider: ResearchSearchProvider

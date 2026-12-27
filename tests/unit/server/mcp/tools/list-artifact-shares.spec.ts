@@ -68,6 +68,7 @@ const EXPECTED_CONTEXT = {
   clientId: 'client-abc',
   logger: mocks.logger,
   siteUrl: 'https://besidka.com',
+  spaceId: null,
 }
 
 async function loadTool(context: Record<string, unknown>) {

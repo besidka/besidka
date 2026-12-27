@@ -25,11 +25,13 @@ import {
   getUserMessageText,
   normalizeResearchAnswers,
 } from '~~/server/utils/research/job-claim'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchAdapter } from '~~/server/utils/research/types.d'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface StartResearchJobInput {
   db: ReturnType<typeof useDb>
@@ -40,6 +42,7 @@ export interface StartResearchJobInput {
     id: string
     slug: string
     projectId: string | null
+    organizationId: SpaceId
   }
   userMessage: {
     id: string
@@ -56,7 +59,7 @@ export interface StartResearchJobResult {
 }
 
 export interface ResolveResearchStartContextInput {
-  userId: number
+  scope: KeyScope
   model: string
 }
 
@@ -97,7 +100,7 @@ export async function resolveResearchStartContext(
   }
 
   const apiKey = await readApiKey({
-    scope: personalKeyScope(input.userId),
+    scope: input.scope,
     provider: supportedProviderId,
   })
 
@@ -122,12 +125,15 @@ export async function resolveResearchStartContext(
 export async function startResearchJobForChat(
   input: StartResearchJobInput,
 ): Promise<StartResearchJobResult> {
+  const { organizationId } = input.chat
+  const scope = spaceKeyScope(input.userId, organizationId)
+
   input.logger.set({ feature: 'deep-research' })
 
   const {
     model, research, supportedProviderId, apiKey,
   } = await resolveResearchStartContext({
-    userId: input.userId,
+    scope,
     model: input.model,
   })
 
@@ -152,6 +158,7 @@ export async function startResearchJobForChat(
 
   const job = await claimResearchJob(input.db, {
     chatId: input.chat.id,
+    organizationId,
     userId: input.userId,
     userMessageId: input.userMessage.id,
     provider: supportedProviderId,
@@ -174,7 +181,7 @@ export async function startResearchJobForChat(
       ? topic
       : await rewriteResearchBrief({
         instance: await buildResearchAssistModelInstance(
-          input.userId,
+          scope,
           supportedProviderId,
           research.assistModel,
         ),

@@ -10,6 +10,7 @@ import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -42,9 +43,10 @@ export default defineEventHandler(async (event) => {
   logger.set({ userId, projectId: params.data.id })
 
   const project = await db.query.projects.findFirst({
-    where: { id: params.data.id, userId },
+    where: { id: params.data.id, userId, RAW: isInReachableSpace },
     columns: {
       id: true,
+      organizationId: true,
       name: true,
       instructions: true,
       memory: true,

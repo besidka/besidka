@@ -6,6 +6,7 @@ import {
   listKeyProviders,
   personalKeyScope,
   readApiKey,
+  spaceKeyScope,
   resolveGoogleOAuthClient,
   resolveKey,
 } from '~~/server/utils/keys/resolver'
@@ -166,7 +167,7 @@ describe('resolveKey', () => {
     const { db, findFirst } = createDb([keyRow('openai')])
     const otherSpace = {
       userId: 7,
-      space: { type: 'organization' },
+      space: { type: 'team' },
     } as unknown as KeyScope
 
     await expect(resolveKey({ db, scope: otherSpace, provider: 'openai' }))
@@ -177,6 +178,21 @@ describe('resolveKey', () => {
       .rejects.toThrow('This space has no keys.')
     expect(findFirst).not.toHaveBeenCalled()
   })
+
+  it('has no key for an organization and never tries the personal one',
+    async () => {
+      const { db, findFirst } = createDb([keyRow('openai')])
+      const organization = spaceKeyScope(7, 3)
+
+      expect(await resolveKey({
+        db, scope: organization, provider: 'openai',
+      })).toBeNull()
+      expect(await listKeyProviders({ db, scope: organization }))
+        .toEqual(new Set())
+      expect(await isGeminiKeyPaidTier({ db, scope: organization })).toBe(false)
+      expect(findFirst).not.toHaveBeenCalled()
+      expect(spaceKeyScope(7, null)).toEqual(scope)
+    })
 
   it('uses the database of the request when none is given', async () => {
     const { db } = createDb([keyRow('exa')])

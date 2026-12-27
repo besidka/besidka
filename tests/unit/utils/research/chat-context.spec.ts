@@ -4,6 +4,7 @@ import {
   loadResearchChatContext,
   loadSendableResearchChatContext,
 } from '~~/server/utils/research/chat-context'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const mocks = vi.hoisted(() => ({
   holdsGoogleContent: false,
@@ -118,7 +119,11 @@ describe('loading the chat', () => {
       .rejects.toMatchObject({ status: 404 })
 
     for (const [query] of findFirst.mock.calls) {
-      expect(query.where).toEqual({ slug: 'chat-1', userId: 7 })
+      expect(query.where).toEqual({
+        slug: 'chat-1',
+        userId: 7,
+        RAW: isInReachableSpace,
+      })
     }
   })
 

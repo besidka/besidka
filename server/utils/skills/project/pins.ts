@@ -14,6 +14,7 @@ import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
 import { loadSkillContent } from '~~/server/utils/skills/runtime/load'
 import type { SkillReadBucket } from '~~/server/utils/skills/versions/read'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -79,7 +80,7 @@ async function requireOwnedProject(
   projectId: string,
 ): Promise<string> {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

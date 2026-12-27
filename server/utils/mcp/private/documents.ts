@@ -59,6 +59,7 @@ import { formatFileSize } from '#shared/utils/files'
 import { MCP_FILE_TEXT_MAX_CHARS } from '~~/server/utils/mcp/private/files'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
 import type { RenderSuccess } from '~~/workers/doc-renderer/src/contract'
+import { isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -405,6 +406,7 @@ async function discardFailedDocument(
       .where(and(
         eq(schema.documents.id, claimed.id),
         eq(schema.documents.userId, context.userId),
+        isInSpace(schema.documents, null),
       ))
   } catch (exception) {
     setDocumentLog(context.logger, {
@@ -426,6 +428,7 @@ async function abandonUnclaimedDocument(
       .where(and(
         eq(schema.documents.id, row.id),
         eq(schema.documents.userId, context.userId),
+        isInSpace(schema.documents, null),
       ))
   } catch (exception) {
     setDocumentLog(context.logger, {
@@ -477,6 +480,7 @@ async function assertOwnedImages(
     context.db,
     context.userId,
     imageIds,
+    { spaceId: null },
   )
 
   if (resolved.missingIds.length === 0) {
@@ -526,6 +530,7 @@ async function finishStoredFile(
         .where(and(
           eq(schema.files.id, file.id),
           eq(schema.files.userId, context.userId),
+          isInSpace(schema.files, null),
         ))
 
       name = requestedName
@@ -546,6 +551,7 @@ async function finishStoredFile(
       .where(and(
         eq(schema.files.id, file.id),
         eq(schema.files.userId, context.userId),
+        isInSpace(schema.files, null),
       ))
       .get()
 
@@ -577,6 +583,7 @@ async function renderAndStore(
     context.db,
     context.userId,
     collectImageIds(spec),
+    { spaceId: claimed.organizationId },
   )
 
   if (!images.ok) {
@@ -659,6 +666,7 @@ export async function createMcpDocument(
 
   const row = await createDocument(context.db, {
     userId: context.userId,
+    organizationId: null,
     format: spec.format,
     title: spec.title,
     createdVia: 'mcp',

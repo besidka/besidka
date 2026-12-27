@@ -14,6 +14,7 @@ export const files = snakeCase.table(
     userId: integer({ mode: 'number' })
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: integer({ mode: 'number' }),
     storageKey: text().notNull().unique(),
     name: text().notNull(),
     size: integer({ mode: 'number' }).notNull(),
@@ -45,6 +46,9 @@ export const files = snakeCase.table(
     uniqueIndex('uq_file_storageKey').on(table.storageKey),
     index('idx_files_expires_at').on(table.expiresAt),
     index('idx_files_user_id').on(table.userId),
+    index('idx_files_organization')
+      .on(table.organizationId, table.userId)
+      .where(sql`organization_id IS NOT NULL`),
     index('idx_files_user_external')
       .on(table.userId, table.externalSource, table.externalId)
       .where(sql`external_source IS NOT NULL`),

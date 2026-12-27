@@ -21,6 +21,7 @@ import {
 } from '~~/server/utils/jev/client'
 import type { JevProbabilities, JevStatus } from '~~/server/utils/jev/client'
 import { resolveJevRoleApiKey } from '~~/server/utils/jev/roles'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -488,7 +489,7 @@ export function createMemoryJevChecker(input: {
  */
 export async function resolveMemoryJevChecker(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   logger?: ComplianceLogger
 }): Promise<MemoryJevChecker | null> {
   const apiKey = await resolveJevRoleApiKey({

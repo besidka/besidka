@@ -7,6 +7,7 @@ import {
   readVercelGatewayCost,
   readVercelGenerationId,
 } from '../../../server/utils/gateways/index'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -238,6 +239,7 @@ function createDb(input: {
   }))
   const chatsFindFirst = vi.fn(async () => ({
     id: 'chat-1',
+    organizationId: null,
     projectId: null,
     project: null,
     branchedFromShareSlug: null,
@@ -698,7 +700,7 @@ describe('chat send data guard', () => {
         expect(result.doStream).toHaveBeenCalled()
         expect(result.useGatewayMock).toHaveBeenCalledWith(
           'openrouter',
-          '1',
+          personalKeyScope(1),
           'anthropic/claude-opus-5',
           [],
           'off',

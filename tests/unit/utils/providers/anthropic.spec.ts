@@ -1,5 +1,6 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -84,7 +85,7 @@ describe('useAnthropic web search tool choice', () => {
 
       const useAnthropic = await importUseAnthropic()
       const result = await useAnthropic(
-        '1',
+        personalKeyScope(1),
         'claude-sonnet-5-5',
         ['web_search'],
         level,
@@ -99,7 +100,7 @@ describe('useAnthropic web search tool choice', () => {
     stubModel(createModel())
 
     const useAnthropic = await importUseAnthropic()
-    const result = await useAnthropic('1', 'claude-sonnet-5-5', [], 'off')
+    const result = await useAnthropic(personalKeyScope(1), 'claude-sonnet-5-5', [], 'off')
 
     expect(result.tools).toEqual({})
   })
@@ -119,7 +120,7 @@ describe('useAnthropic provider options', () => {
 
       const useAnthropic = await importUseAnthropic()
       const result = await useAnthropic(
-        '1',
+        personalKeyScope(1),
         'claude-sonnet-5-5',
         [],
         level,
@@ -136,7 +137,7 @@ describe('useAnthropic provider options', () => {
 
     const useAnthropic = await importUseAnthropic()
     const result = await useAnthropic(
-      '1',
+      personalKeyScope(1),
       'claude-sonnet-5-5',
       ['web_search'],
       'high',
@@ -150,7 +151,7 @@ describe('useAnthropic provider options', () => {
     stubModel(createModel())
 
     const useAnthropic = await importUseAnthropic()
-    const result = await useAnthropic('1', 'claude-sonnet-5-5', [], 'off')
+    const result = await useAnthropic(personalKeyScope(1), 'claude-sonnet-5-5', [], 'off')
 
     expect(result.providerOptions.cacheControl).not.toHaveProperty('ttl')
   })

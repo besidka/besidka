@@ -1,5 +1,12 @@
 <template>
   <ChatContainer>
+    <div
+      v-if="hasSpaces"
+      class="flex justify-center"
+    >
+      <SpaceBadge />
+    </div>
+    <SpaceKeysNotice />
     <ChatProjectInstructions
       v-if="projectInstructionsText || projectMemoryText"
       :project-id="projectContext?.id || null"
@@ -122,6 +129,7 @@ const { handleConsentError } = useLegalConsent()
 const prefStorage = usePreferenceStorage()
 const nuxtApp = useNuxtApp()
 const { userModel } = useUserModel()
+const { hasSpaces, followSpace } = useSpace()
 const { resolveWebSearchMode } = useAutoWebSearch()
 const message = customRef<string>((track, trigger) => ({
   get() {
@@ -396,6 +404,8 @@ async function syncProjectContext(
     if (!canApply()) {
       return
     }
+
+    await followSpace(project.organizationId)
 
     projectContext.value = {
       id: project.id,

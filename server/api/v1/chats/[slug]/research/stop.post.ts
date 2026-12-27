@@ -7,6 +7,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { isCustomResearchJob } from '~~/server/utils/research/custom/job'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * Asks a custom run for its report now, from what it has found so far. A
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
   const job = chat

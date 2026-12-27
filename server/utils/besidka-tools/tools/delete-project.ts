@@ -50,6 +50,7 @@ export const deleteProjectBesidkaTool = defineBesidkaTool({
     const result = await deleteMcpProject(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

@@ -117,11 +117,19 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
     CREATE INDEX idx_project_knowledge_items_file
       ON project_knowledge_items (file_id);
 
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
+
     CREATE TABLE projects (
       id integer PRIMARY KEY,
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       name text NOT NULL,
       instructions text,
       memory text,
@@ -146,6 +154,7 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       storage_key text NOT NULL,
       name text NOT NULL,
       size integer NOT NULL,
@@ -192,6 +201,7 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       origin_chat_id integer,
       origin_message_id integer,
       origin_message_public_id text,
@@ -223,6 +233,7 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       origin_chat_id integer,
       origin_message_id text,
       kind text NOT NULL,

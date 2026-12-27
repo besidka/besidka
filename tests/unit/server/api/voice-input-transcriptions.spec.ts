@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createGateway } from '@ai-sdk/gateway'
 import { APICallError } from '@ai-sdk/provider'
 import { createError } from 'evlog'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   order: [] as string[],
@@ -218,6 +219,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.findRunningCall.mockResolvedValue({ organizationId: null })
     mocks.order.length = 0
     mocks.featureOn = true
     mocks.rateLimit = { allowed: true, retryAfter: null }
@@ -487,7 +489,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     const request = mocks.transcription.mock.calls[0]![0]
 
     expect(request).toMatchObject({
-      userId: 5,
+      scope: personalKeyScope(5),
       language: 'en-US',
       context: CONTEXT_TEXT,
     })

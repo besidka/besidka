@@ -98,6 +98,7 @@ describe('searchChats re-ranking with TypeSafe AI Jev', () => {
     return searchChats({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       query: 'borscht',
       limit: input.limit,
       currentChatId: encodePublicId(9999),

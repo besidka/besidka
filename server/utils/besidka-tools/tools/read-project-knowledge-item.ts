@@ -65,6 +65,7 @@ export const readProjectKnowledgeItemBesidkaTool = defineBesidkaTool({
     const item = await readMcpKnowledgeItem(
       context.db,
       context.userId,
+      context.spaceId,
       input,
     )
 

@@ -13,6 +13,7 @@ import {
   reportRow,
   reportRule,
 } from '~~/server/utils/usage/report-text'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -164,6 +165,7 @@ const GROUPED_STATEMENT = `SELECT
 FROM messages m
 JOIN chats c ON c.id = m.chat_id
 WHERE c.user_id = ?
+  AND (? = 1 OR c.organization_id IS ?)
   AND c.activity_at >= ?
   AND m.role IN ('user', 'assistant')
   AND m.created_at >= c.created_at
@@ -177,10 +179,13 @@ GROUP BY day, role, model`
  */
 const COUNTS_STATEMENT = `SELECT
   (SELECT COUNT(*) FROM chats
-    WHERE user_id = ? AND activity_at >= ?) AS chats,
-  (SELECT COUNT(*) FROM projects WHERE user_id = ?) AS projects,
+    WHERE user_id = ? AND activity_at >= ?
+      AND (? = 1 OR organization_id IS ?)) AS chats,
+  (SELECT COUNT(*) FROM projects
+    WHERE user_id = ? AND (? = 1 OR organization_id IS ?)) AS projects,
   (SELECT COUNT(*) FROM artifacts
-    WHERE user_id = ? AND takedown_at IS NULL) AS artifacts,
+    WHERE user_id = ? AND takedown_at IS NULL
+      AND (? = 1 OR organization_id IS ?)) AS artifacts,
   (SELECT COUNT(*) FROM skills WHERE user_id = ?) AS skills,
   (SELECT COUNT(*) FROM connectors WHERE user_id = ?) AS connectors`
 
@@ -190,7 +195,8 @@ const VOICE_CHATS_STATEMENT = `SELECT
   COALESCE(SUM(active_seconds + standby_seconds), 0) AS seconds,
   COALESCE(SUM(cost), 0) AS cost
 FROM voice_calls
-WHERE user_id = ? AND started_at >= ?`
+WHERE user_id = ? AND started_at >= ?
+  AND (? = 1 OR organization_id IS ?)`
 
 /** Replies of the period that a paid voice read aloud. */
 const READ_ALOUD_STATEMENT = `SELECT
@@ -200,6 +206,7 @@ FROM chats c
 JOIN messages m ON m.chat_id = c.id
 JOIN json_each(m.read_aloud) entry
 WHERE c.user_id = ? AND c.activity_at >= ? AND m.created_at >= ?
+  AND (? = 1 OR c.organization_id IS ?)
   AND m.read_aloud IS NOT NULL`
 
 interface StatementResult<Row> {
@@ -454,8 +461,20 @@ export function summarizeUsageStats(input: {
   }
 }
 
-function cacheKey(userId: number, period: UsageStatsPeriod): string {
-  return `${KV_KEY_PREFIX}:${userId}:${period}`
+/**
+ * The space of the chats that the stats count, or `all` for the admin view of
+ * a user, which only shows totals.
+ */
+export type UsageStatsSpace = SpaceId | 'all'
+
+function cacheKey(
+  userId: number,
+  period: UsageStatsPeriod,
+  spaceId: null | 'all' = null,
+): string {
+  const suffix = spaceId === 'all' ? ':all-spaces' : ''
+
+  return `${KV_KEY_PREFIX}:${userId}:${period}${suffix}`
 }
 
 /**
@@ -471,9 +490,13 @@ export async function invalidateUsageStatsCache(
   userId: number,
   logger: LoggerLike,
 ): Promise<void> {
-  for (const period of USAGE_STATS_PERIODS) {
+  const keys = USAGE_STATS_PERIODS.flatMap((period) => {
+    return [cacheKey(userId, period), cacheKey(userId, period, 'all')]
+  })
+
+  for (const key of keys) {
     try {
-      await kv.delete(cacheKey(userId, period))
+      await kv.delete(key)
     } catch (exception) {
       logger.set({
         attributes: {
@@ -532,7 +555,8 @@ async function assertRunAllowed(kv: KVNamespace, userId: number) {
 
 /**
  * The user's usage stats for a period, from the KV cache when a fresh copy
- * exists (15 minutes, one hour for `all`), otherwise from two statements
+ * exists (15 minutes, one hour for `all`; the stats of an organization space
+ * are not cached), otherwise from two statements
  * (one grouped read of the messages, one row of counts) under a per-user
  * limit of 20 runs in 10 minutes. `skipRunLimit` is for the admin user
  * page, so an admin view never spends the user's own budget. Duration,
@@ -542,14 +566,15 @@ export async function getUsageStats(input: {
   db: DbClient
   kv: KVNamespace
   userId: number
+  spaceId: UsageStatsSpace
   period: UsageStatsPeriod
   logger: LoggerLike
   now?: Date
   skipRunLimit?: boolean
 }): Promise<{ stats: UsageStats, isCached: boolean }> {
-  const { db, kv, userId, period, logger } = input
-  const key = cacheKey(userId, period)
-  const cached = await readCached(kv, key, logger)
+  const { db, kv, userId, spaceId, period, logger } = input
+  const key = typeof spaceId === 'number' ? null : cacheKey(userId, period, spaceId)
+  const cached = key ? await readCached(kv, key, logger) : null
 
   if (cached) {
     logger.set({ attributes: { usageStats: { period, cached: true } } })
@@ -562,6 +587,7 @@ export async function getUsageStats(input: {
   }
 
   const startedAt = Date.now()
+  const space = spaceId === 'all' ? [1, null] : [0, spaceId]
   const now = input.now ?? new Date()
   const since = getUsageStatsSince(period, now)
   const sinceSeconds = since ? Math.floor(since.getTime() / 1000) : 0
@@ -571,22 +597,28 @@ export async function getUsageStats(input: {
   const grouped = await runStatement<UsageStatsGroupRow>(
     db,
     GROUPED_STATEMENT,
-    [userId, activeSinceSeconds, sinceSeconds],
+    [userId, ...space, activeSinceSeconds, sinceSeconds],
   )
   const counts = await runStatement<UsageStatsCountsRow>(
     db,
     COUNTS_STATEMENT,
-    [userId, sinceSeconds, userId, userId, userId, userId],
+    [
+      userId, sinceSeconds, ...space,
+      userId, ...space,
+      userId, ...space,
+      userId,
+      userId,
+    ],
   )
   const voiceChats = await runStatement<UsageStatsVoiceChats>(
     db,
     VOICE_CHATS_STATEMENT,
-    [userId, sinceSeconds],
+    [userId, sinceSeconds, ...space],
   )
   const readAloud = await runStatement<UsageStatsReadAloud>(
     db,
     READ_ALOUD_STATEMENT,
-    [userId, activeSinceSeconds, sinceSeconds],
+    [userId, activeSinceSeconds, sinceSeconds, ...space],
   )
   const stats = summarizeUsageStats({
     period,
@@ -618,6 +650,10 @@ export async function getUsageStats(input: {
       },
     },
   })
+
+  if (!key) {
+    return { stats, isCached: false }
+  }
 
   try {
     await kv.put(key, JSON.stringify(stats), {

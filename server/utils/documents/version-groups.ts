@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -174,6 +175,7 @@ export async function expandDocumentVersionFileIds(
       .from(schema.documents)
       .where(and(
         eq(schema.documents.userId, userId),
+        isInReachableSpace(schema.documents),
         inArray(schema.documents.fileId, chunk),
       ))
 
@@ -187,6 +189,7 @@ export async function expandDocumentVersionFileIds(
       .from(schema.documents)
       .where(and(
         eq(schema.documents.userId, userId),
+        isInReachableSpace(schema.documents),
         isNotNull(schema.documents.fileId),
         or(
           inArray(schema.documents.id, chunk),

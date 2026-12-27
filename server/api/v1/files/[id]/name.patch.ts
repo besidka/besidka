@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { and, eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { defineEventHandler, readBody } from 'nuxt/server'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const paramsSchema = z.object({
   id: z.string().min(1),
@@ -51,6 +52,7 @@ export default defineEventHandler(async (event) => {
     .where(and(
       eq(schema.files.id, id),
       eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
     ))
     .returning({
       id: schema.files.id,

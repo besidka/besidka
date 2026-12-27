@@ -17,6 +17,8 @@ import {
   decodeArtifactId,
   getArtifactLastVersion,
 } from '~~/server/utils/artifacts/store'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -69,6 +71,8 @@ export async function resolveArtifactAttachmentParts<
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  /** The space of the chat: an artifact of another one is not attached. */
+  organizationId: SpaceId
   parts: readonly TPart[]
   logger: LoggerLike
   onUnavailable?: 'throw' | 'drop'
@@ -112,6 +116,7 @@ export async function resolveArtifactAttachmentParts<
       .from(schema.artifacts)
       .where(and(
         eq(schema.artifacts.userId, input.userId),
+        isInSpace(schema.artifacts, input.organizationId),
         inArray(schema.artifacts.id, internalIds),
       ))
   const rowsById = new Map(rows.map((row) => {

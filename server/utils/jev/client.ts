@@ -6,7 +6,8 @@ import type {
 } from 'ai'
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
 import { JEV_MODEL_ID } from '#shared/utils/jev-policy'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { readApiKey } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -134,11 +135,11 @@ export function createJevDecisionModel(
  */
 export async function readJevApiKey(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
 }): Promise<string | null> {
   return await readApiKey({
     db: input.db,
-    scope: personalKeyScope(input.userId),
+    scope: input.scope,
     provider: JEV_KEY_PROVIDER,
   })
 }

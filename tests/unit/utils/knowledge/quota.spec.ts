@@ -14,11 +14,23 @@ type SqliteDatabase = InstanceType<typeof Database>
 
 function createDb(sqlite: SqliteDatabase) {
   sqlite.exec(`
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
+    CREATE TABLE projects (
+      id integer PRIMARY KEY,
+      user_id integer NOT NULL,
+      organization_id integer
+    );
     CREATE TABLE files (
       id integer PRIMARY KEY,
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       storage_key text NOT NULL,
       name text NOT NULL,
       size integer NOT NULL,
@@ -32,6 +44,7 @@ function createDb(sqlite: SqliteDatabase) {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       current_version integer NOT NULL,
       total_bytes integer NOT NULL
     );
@@ -129,15 +142,24 @@ describe('knowledge quota', () => {
       .run(nextId, userId, currentVersion, totalBytes)
   }
 
-  function insertKnowledgeItem(userId: number, textBytes: number): void {
+  function insertKnowledgeItem(
+    userId: number,
+    textBytes: number,
+    organizationId: number | null = null,
+  ): void {
     nextId++
+    sqlite
+      .prepare(`
+        INSERT INTO projects (id, user_id, organization_id) VALUES (?, ?, ?)
+      `)
+      .run(nextId, userId, organizationId)
     sqlite
       .prepare(`
         INSERT INTO project_knowledge_items
           (id, created_at, updated_at, user_id, project_id, text_bytes)
-        VALUES (?, 0, 0, ?, 1, ?)
+        VALUES (?, 0, 0, ?, ?, ?)
       `)
-      .run(nextId, userId, textBytes)
+      .run(nextId, userId, nextId, textBytes)
   }
 
   beforeEach(() => {
@@ -170,6 +192,22 @@ describe('knowledge quota', () => {
       insertKnowledgeItem(2, 9_999)
 
       expect(await getUserKnowledgeTextBytes(1)).toBe(100)
+    })
+
+    it('counts items of an organization only for its member', async () => {
+      insertKnowledgeItem(1, 100)
+      insertKnowledgeItem(1, 40, 5)
+
+      expect(await getUserKnowledgeTextBytes(1)).toBe(100)
+      expect(await getUserStorageUsageBytes(1)).toBe(100)
+
+      sqlite.exec(`
+        INSERT INTO organization_members (organization_id, user_id)
+        VALUES (5, 1)
+      `)
+
+      expect(await getUserKnowledgeTextBytes(1)).toBe(140)
+      expect(await getUserStorageUsageBytes(1)).toBe(140)
     })
 
     it('ignores uploaded files', async () => {

@@ -59,6 +59,7 @@ export const setProfilePhotoBesidkaTool = defineBesidkaTool({
     const result = await setProfilePhotoFromTool({
       db: context.db,
       userId: context.userId,
+      spaceId: context.spaceId,
       fileId: input.fileId,
       imageBase64: input.imageBase64,
       logger: context.logger,

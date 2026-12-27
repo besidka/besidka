@@ -296,6 +296,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: mocks.chatProjectId,
             project: null,
             messages: mocks.historyMessages,

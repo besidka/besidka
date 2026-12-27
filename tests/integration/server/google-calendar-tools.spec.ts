@@ -261,6 +261,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
 
     return await buildGoogleSendToolCandidates({
       userId: input.owner ?? userId,
+      organizationId: null,
       chatPublicId: 'chat-1',
       priorCalls: input.priorCalls ?? 0,
       driveActive: false,
@@ -521,6 +522,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
         googleDriveActive: false,
         googleByoActive: true,
         userId: otherUserId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,

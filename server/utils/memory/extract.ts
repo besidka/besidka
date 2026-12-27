@@ -56,6 +56,12 @@ import {
   getMemoryProviderId,
   truncateProjectMemoryText,
 } from '~~/server/utils/projects/memory'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import {
+  personalKeyScope,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -190,7 +196,7 @@ async function memoryExtractionReadProjectOverride(
   }
 
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { memoryAutoUpdate: true, memoryAutoUpdateEnabledAt: true },
   })
 
@@ -238,6 +244,7 @@ function memoryExtractionOwnChat(chatId: string, userId: number) {
   return and(
     eq(schema.chats.id, chatId),
     eq(schema.chats.userId, userId),
+    isInReachableSpace(schema.chats),
   )
 }
 
@@ -309,6 +316,7 @@ async function memoryExtractionBumpProjectMetadata(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
       notInArray(schema.projects.memoryStatus, ['disabled', 'refreshing']),
     ))
 }
@@ -409,9 +417,10 @@ async function extractLeasedChatMemory(
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { id: input.chat.id, userId },
+    where: { id: input.chat.id, userId, RAW: isInReachableSpace },
     columns: {
       id: true,
+      organizationId: true,
       projectId: true,
       createdAt: true,
       branchedFromShareSlug: true,
@@ -435,6 +444,12 @@ async function extractLeasedChatMemory(
 
   const isProjectChat = !!chat.projectId
 
+  if (chat.organizationId !== null && !isProjectChat) {
+    return memoryExtractionEmptyResult('skipped', 'organization-chat')
+  }
+
+  const keyScope = spaceKeyScope(userId, chat.organizationId)
+
   if (isBackfill && isProjectChat) {
     return memoryExtractionEmptyResult('skipped', 'project-chat')
   }
@@ -448,7 +463,7 @@ async function extractLeasedChatMemory(
 
   const project = chat.projectId
     ? await db.query.projects.findFirst({
-      where: { id: chat.projectId, userId },
+      where: { id: chat.projectId, userId, RAW: isInReachableSpace },
       columns: {
         id: true,
         memory: true,
@@ -570,7 +585,7 @@ async function extractLeasedChatMemory(
       ? null
       : await memoryExtractionPrefilter({
         db,
-        userId,
+        keyScope,
         transcript: extractionWindow.transcript,
         logger: input.logger,
       })
@@ -608,6 +623,7 @@ async function extractLeasedChatMemory(
     const selection = await resolveExtractionModel({
       db,
       userId,
+      organizationId: chat.organizationId,
       scope,
       projectId,
       chatId: chat.id,
@@ -650,7 +666,7 @@ async function extractLeasedChatMemory(
     }
 
     const currentChat = await db.query.chats.findFirst({
-      where: { id: chat.id, userId },
+      where: { id: chat.id, userId, RAW: isInReachableSpace },
       columns: { projectId: true, memoryExcluded: true, googleDataAt: true },
     })
 
@@ -677,7 +693,11 @@ async function extractLeasedChatMemory(
       groundingTexts: extractionWindow.userTexts,
       createGroundingTexts: legacyBlob ? [legacyBlob] : [],
       logger: input.logger,
-      jev: await resolveMemoryJevChecker({ db, userId, logger: input.logger }),
+      jev: await resolveMemoryJevChecker({
+        db,
+        scope: keyScope,
+        logger: input.logger,
+      }),
     })
 
     result.proposed = applied.proposed
@@ -831,6 +851,7 @@ async function memoryExtractionGenerate(input: {
 async function resolveExtractionModel(input: {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   scope: MemoryScope
   projectId: string | null
   chatId: string | null
@@ -855,6 +876,7 @@ async function resolveExtractionModel(input: {
   const resolutionLog: { value: ModelResolutionLog | null } = { value: null }
   const selection = cached ?? await resolveMemoryModel({
     userId: input.userId,
+    organizationId: input.organizationId,
     scope: input.scope,
     sourceChatId: input.chatId,
     projectId: input.projectId,
@@ -961,8 +983,12 @@ export async function extractProjectLegacyBlob(
     }
 
     const project = await db.query.projects.findFirst({
-      where: { id: projectId, userId },
-      columns: { memory: true, memoryMigratedAt: true },
+      where: { id: projectId, userId, RAW: isInReachableSpace },
+      columns: {
+        organizationId: true,
+        memory: true,
+        memoryMigratedAt: true,
+      },
     })
     const blobSource = project?.memory?.trim()
 
@@ -1037,7 +1063,11 @@ export async function extractProjectLegacyBlob(
       groundingTexts: [],
       createGroundingTexts: [legacyBlob],
       logger: input.logger,
-      jev: await resolveMemoryJevChecker({ db, userId, logger: input.logger }),
+      jev: await resolveMemoryJevChecker({
+        db,
+        scope: spaceKeyScope(userId, project.organizationId),
+        logger: input.logger,
+      }),
     })
 
     result.proposed = applied.proposed + invalidOpsCount
@@ -1101,6 +1131,7 @@ async function memoryExtractionMigrateLegacyBlob(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   return isMigrated
@@ -1280,7 +1311,7 @@ async function extractLeasedMemoryFromText(
 
   const jev = await resolveMemoryJevChecker({
     db,
-    userId,
+    scope: personalKeyScope(userId),
     logger: input.logger,
   })
 
@@ -1308,6 +1339,7 @@ async function extractLeasedMemoryFromText(
       selection ??= await resolveExtractionModel({
         db,
         userId,
+        organizationId: null,
         scope: 'profile',
         projectId: null,
         chatId: null,

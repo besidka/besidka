@@ -32,6 +32,8 @@ import {
 } from '~~/server/utils/artifacts/store'
 import { decodePublicId, encodePublicId } from '~~/server/utils/custom-db-types'
 import { useDecryptText, useEncryptText } from '~~/server/utils/encryption'
+import { isInGivenSpace, isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -723,15 +725,23 @@ export async function listArtifactShares(input: {
   })
 }
 
-function ownedArtifactIdsSubquery(db: DbClient, userId: number) {
+function ownedArtifactIdsSubquery(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId | undefined,
+) {
   return db.select({ id: schema.artifacts.id })
     .from(schema.artifacts)
-    .where(eq(schema.artifacts.userId, userId))
+    .where(and(
+      eq(schema.artifacts.userId, userId),
+      isInGivenSpace(schema.artifacts, spaceId),
+    ))
 }
 
 async function revokeByShareIds(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId | undefined,
   shareIds: string[],
   now: Date,
 ): Promise<RevokeArtifactSharesResult> {
@@ -758,7 +768,7 @@ async function revokeByShareIds(
         inArray(schema.artifactShares.id, ids),
         inArray(
           schema.artifactShares.artifactId,
-          ownedArtifactIdsSubquery(db, userId),
+          ownedArtifactIdsSubquery(db, userId, spaceId),
         ),
       ))
     const ownedIds = new Set(owned.map((row) => {
@@ -792,6 +802,7 @@ async function revokeByShareIds(
 async function revokeByArtifactIds(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId | undefined,
   artifactIds: string[],
   now: Date,
 ): Promise<RevokeArtifactSharesResult> {
@@ -816,6 +827,7 @@ async function revokeByArtifactIds(
       .from(schema.artifacts)
       .where(and(
         eq(schema.artifacts.userId, userId),
+        isInGivenSpace(schema.artifacts, spaceId),
         inArray(schema.artifacts.id, ids),
       ))
     const ownedIds = new Set(owned.map((row) => {
@@ -858,6 +870,7 @@ async function revokeByArtifactIds(
 export async function revokeArtifactShares(input: {
   db: DbClient
   userId: number
+  spaceId?: SpaceId
   shareIds?: string[]
   artifactIds?: string[]
   now?: Date
@@ -866,12 +879,14 @@ export async function revokeArtifactShares(input: {
   const byShare = await revokeByShareIds(
     input.db,
     input.userId,
+    input.spaceId,
     [...new Set(input.shareIds ?? [])],
     now,
   )
   const byArtifact = await revokeByArtifactIds(
     input.db,
     input.userId,
+    input.spaceId,
     [...new Set(input.artifactIds ?? [])],
     now,
   )
@@ -899,6 +914,7 @@ export async function findArtifactShareByToken(input: {
     .innerJoin(schema.artifacts, and(
       eq(schema.artifacts.id, schema.artifactShares.artifactId),
       eq(schema.artifacts.userId, schema.artifactShares.userId),
+      isInReachableSpace(schema.artifacts),
       gt(schema.artifacts.currentVersion, 0),
     ))
     .where(eq(

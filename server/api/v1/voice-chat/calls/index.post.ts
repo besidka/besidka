@@ -23,7 +23,12 @@ import { requireFeature } from '~~/server/utils/features/guards'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { listKeyProviders, personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import {
+  listKeyProviders,
+  readApiKey,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
@@ -46,6 +51,9 @@ import { buildVoiceChatSeed } from '~~/server/utils/voice-chat/seed'
 import { createVoiceSession } from '~~/server/utils/voice-chat/sessions'
 import { readVoiceChatSettings } from '~~/server/utils/voice-chat/settings'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const STARTS_PER_MINUTE = 10
 
@@ -57,8 +65,8 @@ async function readChatForCall(
   chatSlug: string,
 ) {
   const chat = await db.query.chats.findFirst({
-    where: { slug: chatSlug, userId },
-    columns: { id: true, googleDataAt: true },
+    where: { slug: chatSlug, userId, RAW: isInReachableSpace },
+    columns: { id: true, organizationId: true, googleDataAt: true },
     extras: chatMarkedOriginExtras(),
     with: {
       messages: {
@@ -77,6 +85,8 @@ async function readChatForCall(
 
   return chat
 }
+
+type ChatForCall = Awaited<ReturnType<typeof readChatForCall>>
 
 function createModelChangedError() {
   return createError({
@@ -126,23 +136,22 @@ async function startChainedCall(input: {
   voiceLog: Record<string, unknown>
   legalConsent: Awaited<ReturnType<typeof requireLegalConsent>>
   isNoticeAccepted: boolean
-  chatSlug: string | null | undefined
+  chat: ChatForCall | null
+  organizationId: SpaceId
+  scope: KeyScope
 }): Promise<VoiceCallStartResponse> {
-  const { db, userId, logger, voiceLog } = input
+  const { chat, db, organizationId, scope, userId, logger, voiceLog } = input
 
   voiceLog.provider = 'chained'
   voiceLog.model = CHAINED_VOICE_CHAT_ID
 
   const voice = await openChainedVoice(input)
-  const chat = input.chatSlug
-    ? await readChatForCall(db, userId, input.chatSlug)
-    : null
 
   if (voice.recipient) {
     await assertGoogleDataRecipient({
       holdsGoogleData: chat ? chatHoldsGoogleData(chat) : false,
       db,
-      userId,
+      scope,
       recipient: voice.recipient,
       gatewaySafeguardsSent: false,
       site: 'voice-chat',
@@ -155,6 +164,7 @@ async function startChainedCall(input: {
 
   const call = await claimVoiceCall(db, {
     userId,
+    organizationId,
     chatId: chat?.id ?? null,
     model: { id: CHAINED_VOICE_CHAT_ID, provider: 'chained' },
     voice: voice.id,
@@ -187,15 +197,15 @@ async function startChainedCall(input: {
 }
 
 /**
- * Starts a two-way voice call (BES-702). Checks run in this order: same
- * site, session, flag, rate limit, body, legal consent, the voice model and
- * its key, the accepted provider notice, the chat and its owner, the Google
- * data guard. Then the row is claimed (one open call per user), and only
- * after that the provider creates the session that costs money. The user's
- * key never leaves the server; the audio goes straight between the browser
- * and the provider or gateway. The wide event holds counts and codes, never the
- * session description, the seed or the voice setting. A call without a live
- * voice model takes the way of `startChainedCall`.
+ * Starts a two-way voice call (BES-702). Checks run in this order: same site,
+ * session, flag, rate limit, body, legal consent, the chat and its owner or
+ * the space of a new chat, the voice model and its key, the accepted provider
+ * notice, the Google data guard. Then the row is claimed (one open call per
+ * user), and only after that the provider creates the session that costs
+ * money. The user's key never leaves the server; the audio goes straight
+ * between the browser and the provider or gateway. The wide event holds counts
+ * and codes, never the session description, the seed or the voice setting. A
+ * call without a live voice model takes the way of `startChainedCall`.
  */
 export default defineEventHandler(async (
   event,
@@ -217,7 +227,13 @@ export default defineEventHandler(async (
 
   const legalConsent = await requireLegalConsent(userId)
   const settings = await readVoiceChatSettings(db, userId)
-  const scope = personalKeyScope(userId)
+  const chat = body.data.chatSlug
+    ? await readChatForCall(db, userId, body.data.chatSlug)
+    : null
+  const organizationId = chat
+    ? chat.organizationId
+    : await resolveRequestSpace(event, userId)
+  const scope = spaceKeyScope(userId, organizationId)
   const keyProviders = await listKeyProviders({ db, scope })
 
   function hasKey(keyProviderId: string): boolean {
@@ -243,7 +259,9 @@ export default defineEventHandler(async (
       voiceLog,
       legalConsent,
       isNoticeAccepted: settings.noticeAckProviders.includes('chained'),
-      chatSlug: body.data.chatSlug,
+      chat,
+      organizationId,
+      scope,
     })
   }
 
@@ -295,14 +313,10 @@ export default defineEventHandler(async (
     })
   }
 
-  const chat = body.data.chatSlug
-    ? await readChatForCall(db, userId, body.data.chatSlug)
-    : null
-
   await assertGoogleDataRecipient({
     holdsGoogleData: chat ? chatHoldsGoogleData(chat) : false,
     db,
-    userId,
+    scope,
     recipient: {
       providerId: model.provider,
       gatewayId: model.gateway,
@@ -323,6 +337,7 @@ export default defineEventHandler(async (
 
   const call = await claimVoiceCall(db, {
     userId,
+    organizationId,
     chatId: chat?.id ?? null,
     model,
     voice: voice.id,

@@ -14,6 +14,7 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 import { createGoogleDataShareOptInError } from '~~/server/utils/google/data-guard'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const paramsRules = z.object({
   slug: z.ulid(),
@@ -71,6 +72,7 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

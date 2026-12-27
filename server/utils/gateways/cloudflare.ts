@@ -6,7 +6,8 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const CLOUDFLARE_DEFAULT_GATEWAY_ID = 'default'
 const CLOUDFLARE_COLLECT_LOG_PAYLOAD_HEADER = 'cf-aig-collect-log-payload'
@@ -75,10 +76,10 @@ function parseCloudflareCredentials(
  * token before they can call Cloudflare's API on the user's behalf.
  */
 export async function getCloudflareGatewayCredentials(
-  userId: string,
+  scope: KeyScope,
 ): Promise<CloudflareGatewayCredentials | undefined> {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: keyProviderIdForGateway('cloudflare'),
   })
 
@@ -241,12 +242,12 @@ export function withContextSizedMaxTokens(
  * intentionally left unset for every Cloudflare send rather than faked.
  */
 export async function useCloudflareGateway(
-  userId: string,
+  scope: KeyScope,
   model: string,
   logger?: { set: (fields: Record<string, unknown>) => void },
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
-  const credentials = await getCloudflareGatewayCredentials(userId)
+  const credentials = await getCloudflareGatewayCredentials(scope)
 
   if (!credentials) {
     throw createError({

@@ -38,6 +38,7 @@
     <LazySearchModal />
     <LazyQuickSettingsModal />
     <LazyFeedbackModal v-if="isFeedbackModalOpen" />
+    <LazySpaceModal v-if="isSpaceModalOpen" />
     <LazyNotificationPrompt />
     <UiSidePanel />
     <Sidebar v-if="hasSidebar" />
@@ -79,6 +80,7 @@ const route = useRoute()
 const hasSidebar = useHasSidebar()
 const { isConsentModalOpen, transferRequest } = useLegalConsent()
 const { isOpen: isFeedbackModalOpen } = useFeedbackModal()
+const { isOpen: isSpaceModalOpen } = useSpaceModal()
 const isAdminStepUpOpen = useAdminStepUpOpen()
 
 useKeyboardInsetRoot()

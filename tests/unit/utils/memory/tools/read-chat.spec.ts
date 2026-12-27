@@ -67,6 +67,7 @@ describe('readChat', () => {
     return readChat({
       db: testDb.db,
       userId: input.userId ?? 1,
+      organizationId: null,
       chatId: input.chatId ?? 'slug-1',
       aroundMessageId: input.aroundMessageId,
       currentChatId: encodePublicId(input.currentChatId ?? 9999),
@@ -627,6 +628,7 @@ describe('readChat logging', () => {
     await readChat({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       chatId: 'slug-1',
       currentChatId: encodePublicId(9999),
       logger,

@@ -9,6 +9,8 @@ import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudf
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -34,8 +36,9 @@ export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
 
   if (params.data.gateway === 'cloudflare') {
+    const userId = parseInt(session.user.id)
     const credentials = await getCloudflareGatewayCredentials(
-      session.user.id,
+      spaceKeyScope(userId, await resolveRequestSpace(event, userId)),
     )
 
     if (!credentials) {

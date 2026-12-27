@@ -40,6 +40,10 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export const MEMORY_MODEL_PROVIDER_ORDER = DIRECT_MODEL_PROVIDER_ORDER
 
@@ -58,6 +62,8 @@ export interface MemoryModelLogger {
 
 export interface ResolveMemoryModelInput {
   userId: number
+  /** The space of the chat or the project that the work is about. */
+  organizationId: SpaceId
   scope: MemoryScope
   sourceChatId?: string | null
   projectId?: string | null
@@ -199,7 +205,7 @@ async function loadChatGatewayCatalog(
   }
 
   const credentials = await getCloudflareGatewayCredentials(
-    String(context.input.userId),
+    spaceKeyScope(context.input.userId, context.input.organizationId),
   )
 
   if (!credentials) {
@@ -324,7 +330,11 @@ async function findSourceChatIds(
 
   if (input.sourceChatId) {
     const chat = await db.query.chats.findFirst({
-      where: { id: input.sourceChatId, userId: input.userId },
+      where: {
+        id: input.sourceChatId,
+        userId: input.userId,
+        RAW: isInReachableSpace,
+      },
       columns: {
         id: true,
       },
@@ -338,7 +348,11 @@ async function findSourceChatIds(
   }
 
   const recentChats = await db.query.chats.findMany({
-    where: { userId: input.userId, projectId: input.projectId },
+    where: {
+      userId: input.userId,
+      projectId: input.projectId,
+      RAW: isInReachableSpace,
+    },
     columns: {
       id: true,
     },
@@ -433,9 +447,10 @@ export async function resolveMemoryModel(
   const skipped: string[] = []
   const errors: MemoryModelResolutionError[] = []
   const db = input.db ?? useDb()
+  const keyScope = spaceKeyScope(input.userId, input.organizationId)
   const legalConsent = await readLegalConsent(input.userId, db)
   const availableKeys = await readAvailableKeys(
-    input.userId,
+    keyScope,
     db,
     legalConsent,
   )
@@ -491,7 +506,7 @@ export async function resolveMemoryModel(
   return {
     ...selection,
     instantiate: () => {
-      return instantiateMemoryModel(selection, input.userId, input.logger)
+      return instantiateMemoryModel(selection, keyScope, input.logger)
     },
   }
 }
@@ -499,12 +514,11 @@ export async function resolveMemoryModel(
 /** Memory never asks for a level, so its work keeps the lowest reasoning. */
 export async function instantiateMemoryModel(
   selection: ResolvedMemoryModelSelection,
-  userId: number,
+  keyScope: KeyScope,
   logger?: MemoryModelLogger,
   { reasoning }: { reasoning?: ReasoningLevel } = {},
 ): Promise<MemoryModelInstance> {
   const { gatewayId, providerId, modelId } = selection
-  const userIdValue = userId.toString()
 
   const transferProviderId = resolveTransferConsentProviderId({
     providerId,
@@ -514,7 +528,7 @@ export async function instantiateMemoryModel(
 
   if (transferProviderId) {
     assertProviderTransferConsent(
-      await readLegalConsent(userId),
+      await readLegalConsent(keyScope.userId),
       transferProviderId,
     )
   }
@@ -522,7 +536,7 @@ export async function instantiateMemoryModel(
   if (gatewayId) {
     const result = await useGateway(
       gatewayId,
-      userIdValue,
+      keyScope,
       modelId,
       [],
       reasoning ?? 'off',
@@ -542,7 +556,7 @@ export async function instantiateMemoryModel(
   const instance = await instantiateDirectModel(
     providerId,
     modelId,
-    userId,
+    keyScope,
     reasoning,
   )
 

@@ -43,6 +43,7 @@ import { readGoogleChatSettings } from '~~/server/utils/tool-approval/google'
 import type { GoogleChatSettings } from '~~/server/utils/tool-approval/google'
 import { buildBlockedGoogleEntry } from '~~/server/utils/tool-approval/send'
 import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 /**
  * The Google tools of one send and their approval entries, built with
@@ -348,6 +349,7 @@ async function buildByoCandidates(input: {
  */
 export async function buildGoogleSendToolCandidates(input: {
   userId: number
+  organizationId: SpaceId
   chatPublicId: string
   priorCalls?: number
   driveActive?: boolean
@@ -419,6 +421,7 @@ export async function buildGoogleSendToolCandidates(input: {
         kv: useKV(),
         event: useEvent(),
         userId: input.userId,
+        organizationId: input.organizationId,
         priorCalls: input.priorCalls ?? 0,
         chatGrantHashes: await readChatGrantHashes(),
         guard,

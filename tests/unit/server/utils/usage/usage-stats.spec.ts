@@ -508,6 +508,7 @@ describe('invalidateUsageStatsCache', () => {
 
     for (const period of ['7d', '30d', 'all']) {
       kv.store.set(`usage-stats-v3:7:${period}`, '{}')
+      kv.store.set(`usage-stats-v3:7:${period}:all-spaces`, '{}')
       kv.store.set(`usage-stats-v3:8:${period}`, '{}')
     }
 
@@ -528,7 +529,7 @@ describe('invalidateUsageStatsCache', () => {
 
     await invalidateUsageStatsCache(kv as never, 7, logger)
 
-    expect(kv.delete).toHaveBeenCalledTimes(3)
+    expect(kv.delete).toHaveBeenCalledTimes(6)
     expect(logger.set).toHaveBeenCalledWith({
       attributes: { usageStats: { cacheDeleteError: 'kv unavailable' } },
     })

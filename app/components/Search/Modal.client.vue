@@ -22,6 +22,13 @@
             placeholder="Search chats and actions..."
             @keydown="onSearchKeydown"
           />
+          <p
+            v-if="hasSpaces"
+            class="mt-2 px-3 text-xs text-base-content/70 wrap-anywhere"
+            data-testid="search-space"
+          >
+            Chats of {{ organization?.name ?? 'your personal space' }}
+          </p>
         </div>
 
         <div
@@ -162,6 +169,7 @@ const skillsFeature = useFeature('skills')
 const besidkaToolsFeature = useFeature('besidka-tools')
 const connectorsFeature = useFeature('connectors')
 const { isModalOpen, openSearchModal, closeSearchModal } = useSearchModal()
+const { hasSpaces, organization } = useSpace()
 const { currentPreference, toggle } = useThemeToggle()
 const { sidebarPinned, setSidebarPinned } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()

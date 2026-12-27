@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import {
   getOwnedFilesByStorageKeys,
   getOwnedGeneratedImageFilesByStorageKeys,
@@ -63,11 +64,12 @@ describe('validateMessageFilePolicy', () => {
     mocks.filesFindMany.mockResolvedValue([
       {
         storageKey: 'available.png',
+        organizationId: null,
         size: 3_000,
       },
     ])
 
-    await expect(validateMessageFilePolicy(1, [
+    await expect(validateMessageFilePolicy(1, null, [
       {
         type: 'file',
         url: '/files/available.png',
@@ -83,11 +85,12 @@ describe('validateMessageFilePolicy', () => {
     mocks.filesFindMany.mockResolvedValue([
       {
         storageKey: 'available.png',
+        organizationId: null,
         size: 12_000,
       },
     ])
 
-    await expect(validateMessageFilePolicy(1, [
+    await expect(validateMessageFilePolicy(1, null, [
       {
         type: 'file',
         url: '/files/available.png',
@@ -145,6 +148,7 @@ describe('getOwnedGeneratedImageFilesByStorageKeys', () => {
         userId: 1,
         source: 'assistant',
         storageKey: { in: ['generated.png'] },
+        RAW: isInReachableSpace,
       },
       columns: {
         id: true,

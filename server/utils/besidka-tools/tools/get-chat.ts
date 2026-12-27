@@ -45,7 +45,7 @@ export const getChatBesidkaTool = defineBesidkaTool({
     excluded: 'The chat has its own read_chat tool.',
   },
   handler: async (input: GetChatInput, context) => {
-    const chat = await getMcpChat(context.db, context.userId, {
+    const chat = await getMcpChat(context.db, context.userId, context.spaceId, {
       ...input,
       siteUrl: resolveBesidkaToolSiteUrl(context),
       includeShareUrl: context.scopes.includes('chats:write'),

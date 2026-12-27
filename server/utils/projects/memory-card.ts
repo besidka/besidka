@@ -11,6 +11,7 @@ import {
 import { resolveProjectMemoryDisplayStatus } from '~~/server/utils/projects/memory'
 import type { ProjectMemoryLogger } from '~~/server/utils/projects/memory-lease'
 import { noopProjectMemoryLogger } from '~~/server/utils/projects/memory-lease'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -33,7 +34,7 @@ export async function buildProjectMemoryCard(
   await assertOwnedProject(db, userId, projectId)
 
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: {
       id: true,
       memory: true,

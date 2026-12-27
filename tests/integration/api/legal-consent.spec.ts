@@ -129,7 +129,7 @@ describe('legal consent gate', () => {
     return await handler({
       body,
       params,
-      headers: {},
+      headers: new Headers(),
       res: { headers: new Headers() },
     })
   }

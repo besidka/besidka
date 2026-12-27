@@ -13,7 +13,10 @@ import {
   evaluateFeature,
   isFeatureActive,
 } from '~~/server/utils/features/evaluate'
-import { isAnyOrganizationMember } from '~~/server/utils/organizations/access'
+import {
+  listOrganizationMemberships,
+  toOrganizationSummary,
+} from '~~/server/utils/organizations/queries'
 
 const clientFeatureKeys = FEATURE_KEYS.filter((key) => {
   return FEATURE_REGISTRY[key].exposeToClient
@@ -35,12 +38,24 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const canUseOrganizations = features.organizations?.active === true
+  const memberships = context.userId === null
+    ? []
+    : await listOrganizationMemberships(useDb(), context.userId)
+  const spaces = canUseOrganizations
+    ? memberships.map(toOrganizationSummary)
+    : []
+  const session = spaces.length > 0 ? await useUserSession() : null
+  const { activeOrganizationId } = (session?.session ?? {}) as {
+    activeOrganizationId?: string | number | null
+  }
+  const savedSpaceId = String(activeOrganizationId ?? '')
   const payload: ClientFeaturesPayload = {
     features,
     isAdmin: context.isAdmin,
-    hasOrganizations: features.organizations?.active === true
-      || (context.userId !== null
-        && await isAnyOrganizationMember(useDb(), context.userId)),
+    hasOrganizations: canUseOrganizations || memberships.length > 0,
+    spaces,
+    activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
   }
 
   return payload

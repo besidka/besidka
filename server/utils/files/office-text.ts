@@ -27,6 +27,7 @@ import {
 } from '~~/server/utils/documents/renderer'
 import type { ExtractResult } from '~~/workers/doc-renderer/src/contract'
 import { OFFICE_UPLOAD_ZIP_LIMITS } from '~~/server/utils/files/office-upload-check'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const RENDERER_UNAVAILABLE_CODE = 'renderer_unavailable'
 const UPGRADE_FAILED_PREFIX = 'office-text-upgrade-failed:'
@@ -306,6 +307,7 @@ async function saveOfficeTextState(
     .where(and(
       eq(schema.files.id, input.fileId),
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
     ))
 }
 
@@ -638,6 +640,7 @@ async function backfillOmittedCounts(
       .where(and(
         eq(schema.files.id, file.id),
         eq(schema.files.userId, file.userId),
+        isInReachableSpace(schema.files),
       ))
 
     logOfficeText(logger, {

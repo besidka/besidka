@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { JEV_SEND_PATH_TIMEOUT_MS } from '#shared/utils/jev-policy'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   jevDecide: vi.fn(),
@@ -78,6 +79,7 @@ function baseInput(overrides: Record<string, unknown> = {}) {
     event: { context: {} } as never,
     db: {} as never,
     userId: 7,
+    scope: personalKeyScope(7),
     projectId: null,
     isResume: false,
     messageText: 'Turn this meeting transcript into minutes with action items',
@@ -117,7 +119,10 @@ describe('prepareSkillSelection', () => {
     expect(plan!.extraJev!.state.skill_0).toContain('meeting-notes: Turns')
     expect(plan!.model).toBe(MODEL)
     expect(mocks.resolveJevRoleModel).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 7, role: 'skillSelection' }),
+      expect.objectContaining({
+        scope: personalKeyScope(7),
+        role: 'skillSelection',
+      }),
     )
     expect(mocks.jevDecide).not.toHaveBeenCalled()
   })

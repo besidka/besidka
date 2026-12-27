@@ -37,6 +37,7 @@ import {
 import type {
   UserSettingsFieldUpdates,
 } from '~~/server/utils/settings/apply-user-settings'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -219,7 +220,7 @@ async function assertMemoryEnableDoesNotResumeExtraction(
 
   if (!current.memoryExtractionEnabled) {
     const projectWithAutoUpdateOn = await db.query.projects.findFirst({
-      where: { userId, memoryAutoUpdate: 'on' },
+      where: { userId, memoryAutoUpdate: 'on', RAW: isInReachableSpace },
       columns: { id: true },
     })
 

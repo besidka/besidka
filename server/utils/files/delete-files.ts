@@ -12,6 +12,7 @@ import {
 import type { KnowledgeTextTarget } from '~~/server/utils/knowledge/linked-files'
 import { deleteKnowledgeItemTexts } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type KnowledgeLogSubject = Record<string, string | number>
 
@@ -195,6 +196,7 @@ async function removeOwnedFile(
     .where(and(
       eq(schema.files.id, file.fileId),
       eq(schema.files.userId, file.userId),
+      isInReachableSpace(schema.files),
     ))
 
   await cleanupDocumentsForDeletedFiles(db, {
@@ -217,6 +219,7 @@ async function findOwnedStorageKey(
       id: fileId,
       userId,
       source: { ne: 'avatar' },
+      RAW: isInReachableSpace,
     },
     columns: {
       storageKey: true,

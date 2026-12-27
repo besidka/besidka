@@ -60,6 +60,8 @@ import type {
   SendToolEntry,
 } from '~~/server/utils/tool-approval/send'
 import { untrustedTaintOfToolResult } from '~~/server/utils/tool-approval/untrusted-results'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -602,6 +604,7 @@ function namedList(titles: readonly string[], ids: readonly string[]) {
 type BesidkaCallDescriber = (
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: unknown,
 ) => Promise<string | null>
 
@@ -653,7 +656,7 @@ function describeSkillUpdateEffect(
  * decode, are left out of the titles but counted.
  */
 const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
-  delete_chats: async (db, userId, input) => {
+  delete_chats: async (db, userId, spaceId, input) => {
     const slugs = readStrings(input, 'slugs')
 
     if (!slugs.length) {
@@ -664,6 +667,7 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       .from(schema.chats)
       .where(and(
         eq(schema.chats.userId, userId),
+        isInSpace(schema.chats, spaceId),
         inArray(schema.chats.slug, slugs),
       ))
     const titles = rows.map(row => row.title?.trim() || 'Untitled chat')
@@ -672,7 +676,7 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       ? `Delete ${pluralize(slugs.length, 'chat')}: ${namedList(titles, slugs)}`
       : `Delete ${pluralize(slugs.length, 'chat')}: ${listTokens(slugs)}`
   },
-  delete_files: async (db, userId, input) => {
+  delete_files: async (db, userId, spaceId, input) => {
     const fileIds = readStrings(input, 'fileIds')
 
     if (!fileIds.length) {
@@ -683,6 +687,7 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInSpace(schema.files, spaceId),
         inArray(schema.files.id, fileIds),
       ))
 
@@ -691,7 +696,7 @@ const CALL_DESCRIBERS: Readonly<Record<string, BesidkaCallDescriber>> = {
       + namedList(rows.map(row => row.name), fileIds)
       : null
   },
-  update_skill: async (db, userId, input) => {
+  update_skill: async (db, userId, _spaceId, input) => {
     const reference = isRecord(input) ? input.id : undefined
 
     if (typeof reference !== 'string') {
@@ -900,6 +905,7 @@ function buildApprovalEntry(input: {
 export async function buildBesidkaChatTools(input: {
   db: DbClient
   userId: number
+  spaceId: SpaceId
   currentChatSlug: string
   siteUrl?: string
   modes: ReadonlyMap<string, ToolPermissionMode>
@@ -970,7 +976,12 @@ export async function buildBesidkaChatTools(input: {
       ...(Object.hasOwn(CALL_DESCRIBERS, candidate.tool.name)
         ? {
           describe: (callInput: unknown) => {
-            return CALL_DESCRIBERS[candidate.tool.name]!(db, userId, callInput)
+            return CALL_DESCRIBERS[candidate.tool.name]!(
+              db,
+              userId,
+              input.spaceId,
+              callInput,
+            )
           },
         }
         : {}),
@@ -990,6 +1001,7 @@ export async function buildBesidkaChatTools(input: {
     const sendHoldsGoogleData = holdsGoogleData()
     const context: BesidkaToolContext = {
       userId,
+      spaceId: input.spaceId,
       clientId: BESIDKA_CHAT_CLIENT_ID,
       scopes: [],
       currentChatSlug: input.currentChatSlug,

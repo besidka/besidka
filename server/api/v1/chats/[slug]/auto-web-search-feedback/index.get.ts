@@ -7,6 +7,7 @@ import type {
 import * as schema from '~~/server/db/schema'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { requireFeature } from '~~/server/utils/features/guards'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * GET /chats/:slug/auto-web-search-feedback
@@ -41,6 +42,7 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

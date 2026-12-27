@@ -6,6 +6,7 @@ import type { ToolAccess } from '#shared/utils/tool-approval-policy'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { GoogleContentAccess } from '~~/server/utils/google/data-guard'
 import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export type BesidkaToolLogValue = string | number | boolean
 
@@ -53,6 +54,11 @@ export interface BesidkaToolQuestion {
 
 export interface BesidkaToolContext {
   userId: number
+  /**
+   * The space that the call works in: the one of the chat, and always the
+   * personal space (null) over MCP.
+   */
+  spaceId: SpaceId
   clientId: string
   scopes: readonly string[]
   currentChatSlug?: string

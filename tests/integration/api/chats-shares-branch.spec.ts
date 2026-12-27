@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SPACE_HEADER } from '#shared/utils/spaces'
 import { assertNotCrossSiteRequest } from '~~/server/utils/cross-site-guard'
 
 vi.mock('~~/server/utils/legal/consent', () => {
@@ -121,7 +122,12 @@ describe('shared chat branch API', () => {
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('assertNotCrossSiteRequest', assertNotCrossSiteRequest)
-    vi.stubGlobal('getRequestHeader', vi.fn(() => 'same-origin'))
+    vi.stubGlobal('getRequestHeader', vi.fn((
+      _event: unknown,
+      name: string,
+    ) => {
+      return name === SPACE_HEADER ? undefined : 'same-origin'
+    }))
     vi.stubGlobal('getRouterParams', (
       event: { params: unknown },
     ) => {

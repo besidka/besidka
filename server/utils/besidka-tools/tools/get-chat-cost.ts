@@ -51,7 +51,12 @@ export const getChatCostBesidkaTool = defineBesidkaTool({
       })
     }
 
-    const cost = await getChatCost(context.db, context.userId, slug)
+    const cost = await getChatCost(
+      context.db,
+      context.userId,
+      slug,
+      context.spaceId,
+    )
 
     context.log({
       chat_slug: slug,

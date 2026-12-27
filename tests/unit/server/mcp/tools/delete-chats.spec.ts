@@ -114,7 +114,7 @@ describe('delete_chats tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.deleteMcpChats)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input, mocks.logger)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input, mocks.logger)
     expect(parseToolResult(result)).toEqual({
       deleted: [SLUG],
       skipped: [{ slug: SLUG_TWO, reason: 'generating' }],

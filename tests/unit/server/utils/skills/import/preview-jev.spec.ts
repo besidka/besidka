@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SkillArchiveFile } from '#shared/utils/skills/archive'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 import { createJevDecisionModel } from '~~/server/utils/jev/client'
 import {
   createMemoryExtractionTestDb,
@@ -95,7 +96,7 @@ describe('createSkillImportPreview and the TypeSafe AI check', () => {
 
     expect(result.jev).toBe('available')
     expect(mocks.resolveModel).toHaveBeenCalledWith(expect.objectContaining({
-      userId,
+      scope: personalKeyScope(userId),
       role: 'injectionScreening',
     }))
   })

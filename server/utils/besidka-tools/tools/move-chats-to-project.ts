@@ -54,6 +54,7 @@ export const moveChatsToProjectBesidkaTool = defineBesidkaTool({
     const result = await moveMcpChatsToProject(
       context.db,
       context.userId,
+      context.spaceId,
       input,
     )
 

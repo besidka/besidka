@@ -12,6 +12,7 @@ import { requireGoogleAccess } from '~~/server/utils/google/route'
 import { requireGoogleAccessToken } from '~~/server/utils/google/tokens'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const bodySchema = z.object({
   items: z.array(z.object({
@@ -43,6 +44,8 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
+  const organizationId = await resolveRequestSpace(event, userId)
+
   const db = useDb()
   const kv = useKV()
 
@@ -59,6 +62,7 @@ export default defineEventHandler(async (event) => {
     db,
     kv,
     userId,
+    organizationId,
     items: body.items,
     logger,
     retryFreshPick: true,

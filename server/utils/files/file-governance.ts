@@ -8,6 +8,8 @@ import { userStorageUsedBytesSql } from '~~/server/utils/storage/usage'
 import {
   isFileNotLinkedToKnowledgeSql,
 } from '~~/server/utils/knowledge/linked-files'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export function extractStorageKeyFromFileUrl(url: string): string | null {
   return extractLocalFileStorageKey(url)
@@ -453,6 +455,7 @@ export async function releaseImageTransformSlots(
 
 export async function validateMessageFilePolicy(
   userId: number,
+  organizationId: SpaceId,
   parts: UIMessage['parts'],
 ): Promise<void> {
   if (!parts || parts.length === 0) {
@@ -492,12 +495,23 @@ export async function validateMessageFilePolicy(
     where: {
       userId,
       storageKey: { in: uniqueStorageKeys },
+      RAW: isInReachableSpace,
     },
     columns: {
       storageKey: true,
       size: true,
+      organizationId: true,
     },
   })
+
+  if (files.some(file => file.organizationId !== organizationId)) {
+    throw createError({
+      message: 'A file of another space cannot be attached here',
+      status: 400,
+      why: 'Files stay in the space where they were added.',
+      fix: 'Switch to that space, or upload the file here.',
+    })
+  }
 
   const sizeMap = new Map<string, number>()
 
@@ -544,6 +558,7 @@ export async function getOwnedFilesByStorageKeys(
             offset + STORAGE_KEY_LOOKUP_CHUNK_SIZE,
           ),
         },
+        RAW: isInReachableSpace,
       },
       columns: {
         id: true,
@@ -585,6 +600,7 @@ export async function getOwnedGeneratedImageFilesByStorageKeys(
       userId,
       source: 'assistant',
       storageKey: { in: uniqueStorageKeys },
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

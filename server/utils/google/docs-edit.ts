@@ -259,6 +259,7 @@ export async function editGoogleDoc(
   const target = await readPickedEditTarget(
     input.db,
     input.userId,
+    input.organizationId,
     input.fileId,
   )
 
@@ -500,6 +501,7 @@ export async function replaceGoogleDocContent(
   const target = await readPickedEditTarget(
     input.db,
     input.userId,
+    input.organizationId,
     input.fileId,
   )
 

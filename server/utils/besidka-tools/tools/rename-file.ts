@@ -43,7 +43,8 @@ export const renameFileBesidkaTool = defineBesidkaTool({
       + quoteText(input.name)
   },
   handler: async (input: RenameFileInput, context) => {
-    const file = await renameMcpFile(context.db, context.userId, {
+    const { db, spaceId, userId } = context
+    const file = await renameMcpFile(db, userId, spaceId, {
       ...input,
       googleContent: context.googleContent ?? 'hidden',
     })

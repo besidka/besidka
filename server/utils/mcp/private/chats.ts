@@ -47,6 +47,8 @@ import {
 } from '~~/server/utils/mcp/private/chat-share-summary'
 import { resolveMcpChatProject } from '~~/server/utils/mcp/private/chat-project'
 import { toIsoTimestamp, truncateMcpText } from '~~/server/utils/mcp/private/text'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -273,12 +275,18 @@ export function mergeChatSearchResults(
 async function buildChatFilterConditions(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   filters: Pick<McpChatListInput, 'projectId' | 'pinnedOnly'>,
 ): Promise<SQL[]> {
   const conditions: SQL[] = []
 
   if (filters.projectId !== undefined) {
-    const project = await resolveMcpChatProject(db, userId, filters.projectId)
+    const project = await resolveMcpChatProject(
+      db,
+      userId,
+      spaceId,
+      filters.projectId,
+    )
 
     conditions.push(eq(schema.chats.projectId, project.id))
   }
@@ -293,6 +301,7 @@ async function buildChatFilterConditions(
 async function loadChatsById(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   chatIds: string[],
   filterConditions: SQL[],
 ): Promise<Map<string, ChatListRow>> {
@@ -312,6 +321,7 @@ async function loadChatsById(
       )
       .where(and(
         eq(schema.chats.userId, userId),
+        isInSpace(schema.chats, spaceId),
         inArray(schema.chats.id, chunk),
         ...filterConditions,
       ))
@@ -328,6 +338,7 @@ async function loadChatsById(
 async function searchMcpChats(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: Required<Pick<McpChatListInput, 'search' | 'searchIn'>> & {
     cursor?: string
     limit: number
@@ -346,6 +357,7 @@ async function searchMcpChats(
       )
       .where(and(
         eq(schema.chats.userId, userId),
+        isInSpace(schema.chats, spaceId),
         containsLikeEscaped(schema.chats.title, input.search),
         ...filterConditions,
       ))
@@ -356,6 +368,7 @@ async function searchMcpChats(
     : await findChatsMatchingMessageContent({
       db,
       userId,
+      organizationId: spaceId,
       search: input.search,
       limit: SEARCH_CANDIDATE_MESSAGE_LIMIT,
       logger,
@@ -366,6 +379,7 @@ async function searchMcpChats(
   const contentChats = await loadChatsById(
     db,
     userId,
+    spaceId,
     contentHits
       .map((hit) => {
         return hit.chatId
@@ -396,6 +410,7 @@ async function searchMcpChats(
 export async function listMcpChats(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: McpChatListInput,
   logger: LoggerLike,
 ) {
@@ -407,16 +422,21 @@ export async function listMcpChats(
   const search = input.search?.trim() ?? ''
 
   if (search.length >= MIN_SEARCH_LENGTH) {
-    return await searchMcpChats(db, userId, {
+    return await searchMcpChats(db, userId, spaceId, {
       search,
       searchIn: input.searchIn ?? 'all',
       cursor: input.cursor,
       limit,
-    }, await buildChatFilterConditions(db, userId, input), logger)
+    }, await buildChatFilterConditions(db, userId, spaceId, input), logger)
   }
 
   const cursor = parseMcpHistoryCursor(input.cursor)
-  const filterConditions = await buildChatFilterConditions(db, userId, input)
+  const filterConditions = await buildChatFilterConditions(
+    db,
+    userId,
+    spaceId,
+    input,
+  )
   const rows = await db.select(buildChatListColumns())
     .from(schema.chats)
     .leftJoin(
@@ -425,6 +445,7 @@ export async function listMcpChats(
     )
     .where(and(
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
       ...filterConditions,
       cursor
         ? or(
@@ -572,6 +593,7 @@ export function collectChatModels(rows: McpChatMessageRow[]): string[] {
 async function resolveMcpContextFiles(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   summary: McpChatContextSummary,
 ) {
   const storageKeys = summary.files.map((file) => {
@@ -585,6 +607,7 @@ async function resolveMcpContextFiles(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isInSpace(schema.files, spaceId),
         inArray(schema.files.storageKey, storageKeys),
         fileHoldsNoGoogleContent(),
       ))
@@ -606,6 +629,7 @@ async function resolveMcpContextFiles(
 export async function getMcpChat(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     slug: string
     maxMessages?: number
@@ -633,6 +657,7 @@ export async function getMcpChat(
     .where(and(
       eq(schema.chats.slug, input.slug),
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
     ))
     .get()
 
@@ -690,6 +715,7 @@ export async function getMcpChat(
   const context = await resolveMcpContextFiles(
     db,
     userId,
+    spaceId,
     summarizeChatContextForMcp(await loadChatContextItems(db, chat.id)),
   )
 

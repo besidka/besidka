@@ -20,6 +20,7 @@ import {
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import { hasModelTransferConsent } from '~~/server/utils/legal/consent'
 import { isTextGatewayModel } from '~~/server/utils/memory/catalog-usability'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const TOKENS_PER_MILLION = 1_000_000
 
@@ -28,7 +29,7 @@ interface BridgeLogger {
 }
 
 interface GatewayBridgeScope {
-  viewerUserId: number
+  keyScope: KeyScope
   availableKeys: ReadonlySet<string>
   legalConsent: LegalConsentRecord
 }
@@ -44,7 +45,7 @@ export function getBridgeGatewayName(gatewayId: GatewayId): string {
 
 async function loadCatalog(
   gatewayId: GatewayId,
-  viewerUserId: number,
+  keyScope: KeyScope,
   logger: BridgeLogger,
 ): Promise<GatewayModel[]> {
   if (gatewayId !== 'cloudflare') {
@@ -52,7 +53,7 @@ async function loadCatalog(
   }
 
   const credentials = await getCloudflareGatewayCredentials(
-    String(viewerUserId),
+    keyScope,
   )
 
   return credentials
@@ -89,7 +90,7 @@ export async function listArtifactBridgeGatewayModels(
     let catalog: GatewayModel[]
 
     try {
-      catalog = await loadCatalog(gatewayId, scope.viewerUserId, logger)
+      catalog = await loadCatalog(gatewayId, scope.keyScope, logger)
     } catch {
       unavailableGateways.push(gatewayName)
 
@@ -137,7 +138,7 @@ export async function findArtifactBridgeGatewayModel(
     return null
   }
 
-  const catalog = await loadCatalog(gatewayId, scope.viewerUserId, logger)
+  const catalog = await loadCatalog(gatewayId, scope.keyScope, logger)
 
   return catalog.find((model) => {
     return model.id === modelId && isTextGatewayModel(model)

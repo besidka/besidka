@@ -40,6 +40,10 @@ import {
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const rules = z.object({
   parts: userMessagePartsSchema,
@@ -87,7 +91,12 @@ export default defineEventHandler(async (event) => {
 
   const userId = parseInt(session.user.id)
 
-  await requireLegalConsent(userId)
+  const [organizationId] = await Promise.all([
+    resolveRequestSpace(event, userId),
+    requireLegalConsent(userId),
+  ])
+
+  assertSpaceHasKeys(organizationId)
 
   logger.set({
     userId,
@@ -100,12 +109,13 @@ export default defineEventHandler(async (event) => {
 
   await validateMessageFilePolicy(
     userId,
+    organizationId,
     body.data.parts,
   )
 
   if (body.data.research && !body.data.research.custom && body.data.model) {
     await resolveResearchStartContext({
-      userId,
+      scope: spaceKeyScope(userId, organizationId),
       model: body.data.model,
     })
   }
@@ -125,6 +135,7 @@ export default defineEventHandler(async (event) => {
     event,
     db,
     userId,
+    organizationId,
     parts: body.data.research
       ? body.data.parts.filter(part => !isDataArtifactAttachmentPart(part))
       : body.data.parts,
@@ -176,6 +187,7 @@ export default defineEventHandler(async (event) => {
       event,
       logger,
       userId,
+      organizationId,
       model: body.data.model,
       options: customOptions,
       messageParts: parts as (TextUIPart | FileUIPart)[],
@@ -198,6 +210,7 @@ export default defineEventHandler(async (event) => {
       where: {
         id: body.data.projectId!,
         userId,
+        RAW: table => isInSpace(table, organizationId),
       },
       columns: { id: true },
     })
@@ -211,6 +224,7 @@ export default defineEventHandler(async (event) => {
     .insert(schema.chats)
     .values({
       userId,
+      organizationId,
       activityAt,
       ...(projectId ? { projectId } : {}),
       ...(body.data.memoryExcluded ? { memoryExcluded: true } : {}),
@@ -269,6 +283,7 @@ export default defineEventHandler(async (event) => {
             id: chat.id,
             slug: chat.slug,
             projectId: projectId ?? null,
+            organizationId,
           },
           userMessage: {
             id: userMessagePublicId,

@@ -43,6 +43,7 @@ import {
 } from '~~/server/utils/storage/errors'
 import { assertStorageAvailable } from '~~/server/utils/storage/guard'
 import type { RenderSuccess } from '~~/workers/doc-renderer/src/contract'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -65,6 +66,7 @@ export const DOCUMENT_TOOL_DESCRIPTION_MAX_CHARACTERS = 5500
 
 export interface CreateDocumentToolInput {
   userId: number
+  organizationId: SpaceId
   chatId: string
   db: DbClient
   logger: LoggerLike
@@ -715,7 +717,10 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
             input.db,
             input.userId,
             imageIds,
-            { allowGoogleContent: input.isGoogleDerived?.() === true },
+            {
+              spaceId: input.organizationId,
+              allowGoogleContent: input.isGoogleDerived?.() === true,
+            },
           )
 
           if (resolved.missingIds.length > 0) {
@@ -752,6 +757,7 @@ export function createDocumentTool(input: CreateDocumentToolInput): ToolSet {
 
             return createDocument(input.db, {
               userId: input.userId,
+              organizationId: input.organizationId,
               format: validSpec.format,
               title: validSpec.title,
               createdVia: 'chat',

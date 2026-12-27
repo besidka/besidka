@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from 'vitest'
+import { personalKeyScope } from '../../../server/utils/keys/resolver'
 import { GENERATION_GUARD_LEASE_TTL_SECONDS } from '../../../server/utils/ai/generation-guard'
 import {
   GENERATION_LEASE_STALE_MS,
@@ -281,6 +282,7 @@ function createDb() {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             projectId: null,
+            organizationId: null,
             project: null,
             messages: [],
           })),
@@ -632,7 +634,7 @@ describe('chat stream message ids', () => {
     await response.ready
 
     expect(useOpenAIMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'gpt-image-2',
       ['image_generation'],
       'off',
@@ -881,6 +883,7 @@ describe('chat stream message ids', () => {
       db.query.chats.findFirst = vi.fn(async () => ({
         id: 'chat-1',
         projectId: null,
+        organizationId: null,
         project: null,
         messages: [persistedUserMessage],
       }))
@@ -1429,6 +1432,7 @@ describe('chat stream message ids', () => {
     db.query.chats.findFirst.mockResolvedValue({
       id: 'chat-1',
       projectId: null,
+      organizationId: null,
       project: null,
       messages: [createPersistedUserMessage('Hello')],
     })
@@ -1501,6 +1505,7 @@ describe('chat stream message ids', () => {
       db.query.chats.findFirst.mockResolvedValue({
         id: 'chat-1',
         projectId: null,
+        organizationId: null,
         project: null,
         messages: options.messages ?? [createPersistedUserMessage('Hello')],
       })

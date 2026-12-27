@@ -42,6 +42,7 @@ export const revokeChatSharesBesidkaTool = defineBesidkaTool({
     const result = await revokeMcpChatShares(
       context.db,
       context.userId,
+      context.spaceId,
       input,
     )
 

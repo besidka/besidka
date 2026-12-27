@@ -749,6 +749,7 @@ export function useKnowledgeUpload(
       url: '/api/v1/files/upload',
       file,
       headers: {
+        ...getSpaceHeaders(),
         'Content-Type': extracted.mediaType || file.type,
         'X-Filename': encodeURIComponent(name),
         'X-Filesize': file.size.toString(),

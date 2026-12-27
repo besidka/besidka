@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model } from '#shared/types/providers.d'
 import { providers } from '~~/providers'
 import { createGrantedLegalConsentRecord } from '../../../../setup/fixtures/legal-consent'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   unusableModelIds: new Set<string>(),
@@ -92,7 +93,11 @@ describe('readAvailableKeys', () => {
   it('asks only for the provider column of the user keys', async () => {
     const { db, findMany } = createDb(['openai'])
 
-    await readAvailableKeys(7, db as never, createGrantedLegalConsentRecord())
+    await readAvailableKeys(
+      personalKeyScope(7),
+      db as never,
+      createGrantedLegalConsentRecord(),
+    )
 
     expect(findMany).toHaveBeenCalledWith({
       where: { userId: 7 },
@@ -104,7 +109,7 @@ describe('readAvailableKeys', () => {
     const { db } = createDb(['openai', 'openai', 'anthropic'])
 
     const keys = await readAvailableKeys(
-      1,
+      personalKeyScope(1),
       db as never,
       createGrantedLegalConsentRecord(),
     )
@@ -115,7 +120,11 @@ describe('readAvailableKeys', () => {
   it('drops providers whose transfer consent is missing', async () => {
     const { db } = createDb(['openai', 'deepseek', 'moonshotai', 'qwen'])
 
-    const keys = await readAvailableKeys(1, db as never, noConsent())
+    const keys = await readAvailableKeys(
+      personalKeyScope(1),
+      db as never,
+      noConsent(),
+    )
 
     expect([...keys]).toEqual(['openai'])
   })
@@ -124,7 +133,7 @@ describe('readAvailableKeys', () => {
     const { db } = createDb(['openai', 'deepseek', 'moonshotai', 'qwen'])
 
     const keys = await readAvailableKeys(
-      1,
+      personalKeyScope(1),
       db as never,
       createGrantedLegalConsentRecord(),
     )
@@ -141,7 +150,7 @@ describe('readAvailableKeys', () => {
     const { db } = createDb(['deepseek'])
 
     const keys = await readAvailableKeys(
-      1,
+      personalKeyScope(1),
       db as never,
       createGrantedLegalConsentRecord({
         providerTransferConsents: {
@@ -156,7 +165,11 @@ describe('readAvailableKeys', () => {
   it('keeps gateway key ids under their own names', async () => {
     const { db } = createDb(['vercel-gateway', 'openai'])
 
-    const keys = await readAvailableKeys(1, db as never, noConsent())
+    const keys = await readAvailableKeys(
+      personalKeyScope(1),
+      db as never,
+      noConsent(),
+    )
 
     expect(keys.has('vercel-gateway')).toBe(true)
     expect(keys.has('openai')).toBe(true)
@@ -165,7 +178,11 @@ describe('readAvailableKeys', () => {
   it('returns an empty set for a user without keys', async () => {
     const { db } = createDb([])
 
-    const keys = await readAvailableKeys(1, db as never, noConsent())
+    const keys = await readAvailableKeys(
+      personalKeyScope(1),
+      db as never,
+      noConsent(),
+    )
 
     expect(keys.size).toBe(0)
   })
@@ -287,9 +304,9 @@ describe('instantiateDirectModel', () => {
     async () => {
       const factory = stubFactory('useOpenAI', 'low')
 
-      const instance = await instantiateDirectModel('openai', 'gpt-x', 7)
+      const instance = await instantiateDirectModel('openai', 'gpt-x', personalKeyScope(7))
 
-      expect(factory).toHaveBeenCalledWith('7', 'gpt-x', [], 'low')
+      expect(factory).toHaveBeenCalledWith(personalKeyScope(7), 'gpt-x', [], 'low')
       expect(instance).toEqual({
         model: { id: 'useOpenAI-model' },
         reasoning: 'low',
@@ -310,9 +327,9 @@ describe('instantiateDirectModel', () => {
   ) => {
     const factory = stubFactory(factoryName)
 
-    const instance = await instantiateDirectModel(providerId, 'some-model', 9)
+    const instance = await instantiateDirectModel(providerId, 'some-model', personalKeyScope(9))
 
-    expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'off')
+    expect(factory).toHaveBeenCalledWith(personalKeyScope(9), 'some-model', [], 'off')
     expect(instance).toEqual({
       model: { id: `${factoryName}-model` },
       reasoning: undefined,
@@ -334,26 +351,26 @@ describe('instantiateDirectModel', () => {
     const instance = await instantiateDirectModel(
       providerId,
       'some-model',
-      9,
+      personalKeyScope(9),
       'high',
     )
 
-    expect(factory).toHaveBeenCalledWith('9', 'some-model', [], 'high')
+    expect(factory).toHaveBeenCalledWith(personalKeyScope(9), 'some-model', [], 'high')
     expect(instance.reasoning).toBe('high')
   })
 
-  it('stringifies the user id for the provider factory', async () => {
+  it('gives the provider factory the keys of the space', async () => {
     const factory = stubFactory('useAnthropic')
 
-    await instantiateDirectModel('anthropic', 'model', 1234)
+    await instantiateDirectModel('anthropic', 'model', personalKeyScope(1234))
 
-    expect(factory.mock.calls[0]![0]).toBe('1234')
+    expect(factory.mock.calls[0]![0]).toEqual(personalKeyScope(1234))
   })
 
   it.each(['vercel-gateway', 'openrouter', 'unknown', null])(
     'throws 400 for %j',
     async (providerId) => {
-      await expect(instantiateDirectModel(providerId, 'model', 1))
+      await expect(instantiateDirectModel(providerId, 'model', personalKeyScope(1)))
         .rejects.toMatchObject({ status: 400 })
     },
   )
@@ -363,7 +380,7 @@ describe('instantiateDirectModel', () => {
       throw new Error('No key saved')
     }))
 
-    await expect(instantiateDirectModel('openai', 'model', 1))
+    await expect(instantiateDirectModel('openai', 'model', personalKeyScope(1)))
       .rejects.toThrow('No key saved')
   })
 })

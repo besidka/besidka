@@ -13,8 +13,8 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createXai } from '@ai-sdk/xai'
 import { createError } from 'evlog'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
-import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import type { KeyScope, UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import { readApiKey } from '~~/server/utils/keys/resolver'
 import {
   transcribeWithCloudflare,
   transcribeWithOpenRouter,
@@ -31,7 +31,7 @@ import {
 export const VOICE_INPUT_PROVIDER_TIMEOUT_MS = 25_000
 
 export interface VoiceInputTranscriptionRequest {
-  userId: number
+  scope: KeyScope
   entry: TranscriptionModelEntry
   audio: Uint8Array
   language?: string | null
@@ -49,11 +49,11 @@ export interface VoiceInputTranscriptionResult {
 }
 
 async function readProviderKey(
-  userId: number,
+  scope: KeyScope,
   route: VoiceInputRouteId,
 ): Promise<string | null> {
   return await readApiKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: getVoiceInputRouteKeyProviderId(route) as UsableKeyProviderId,
   })
 }
@@ -273,7 +273,7 @@ export async function runVoiceInputTranscription(
 
   if (entry.route === 'cloudflare') {
     const credentials = await getCloudflareGatewayCredentials(
-      String(request.userId),
+      request.scope,
     )
 
     if (!credentials) {
@@ -296,7 +296,7 @@ export async function runVoiceInputTranscription(
     }
   }
 
-  const apiKey = await readProviderKey(request.userId, entry.route)
+  const apiKey = await readProviderKey(request.scope, entry.route)
 
   if (!apiKey) {
     throw createNoKeyError(entry.route)

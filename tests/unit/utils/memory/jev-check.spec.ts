@@ -11,6 +11,7 @@ import {
   resolveMemoryJevChecker,
 } from '~~/server/utils/memory/jev-check'
 import type { MemoryJevCandidate } from '~~/server/utils/memory/jev-check'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -490,7 +491,10 @@ describe('resolveMemoryJevChecker', () => {
   it('returns null without a saved TypeSafe AI key', async () => {
     const { db, findFirst } = dbWithKey(undefined)
 
-    expect(await resolveMemoryJevChecker({ db, userId: 7 })).toBeNull()
+    expect(await resolveMemoryJevChecker({
+      db,
+      scope: personalKeyScope(7),
+    })).toBeNull()
     expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: 7, provider: 'typesafe' },
     }))
@@ -498,7 +502,10 @@ describe('resolveMemoryJevChecker', () => {
 
   it('decrypts the saved key and builds a checker', async () => {
     const { db } = dbWithKey({ apiKey: 'encrypted:ts-user-key' })
-    const checker = await resolveMemoryJevChecker({ db, userId: 7 })
+    const checker = await resolveMemoryJevChecker({
+      db,
+      scope: personalKeyScope(7),
+    })
 
     expect(mocks.decrypt).toHaveBeenCalledWith('encrypted:ts-user-key')
     expect(checker).not.toBeNull()
@@ -509,7 +516,11 @@ describe('resolveMemoryJevChecker', () => {
       const { db } = dbWithKey(new Error('D1 down'))
       const { fields, logger } = createLogger()
 
-      expect(await resolveMemoryJevChecker({ db, userId: 7, logger }))
+      expect(await resolveMemoryJevChecker({
+        db,
+        scope: personalKeyScope(7),
+        logger,
+      }))
         .toBeNull()
       expect(fields[0]?.attributes.memoryJev.status).toBe('key-error')
     })
@@ -518,7 +529,10 @@ describe('resolveMemoryJevChecker', () => {
     async () => {
       const { db, settingsFindFirst } = dbWithKey(undefined)
 
-      expect(await resolveMemoryJevChecker({ db, userId: 7 })).toBeNull()
+      expect(await resolveMemoryJevChecker({
+        db,
+        scope: personalKeyScope(7),
+      })).toBeNull()
       expect(settingsFindFirst).not.toHaveBeenCalled()
     })
 
@@ -528,7 +542,10 @@ describe('resolveMemoryJevChecker', () => {
       { memoryChecks: false },
     )
 
-    expect(await resolveMemoryJevChecker({ db, userId: 7 })).toBeNull()
+    expect(await resolveMemoryJevChecker({
+      db,
+      scope: personalKeyScope(7),
+    })).toBeNull()
     expect(settingsFindFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: 7 },
     }))
@@ -541,7 +558,10 @@ describe('resolveMemoryJevChecker', () => {
         { autoWebSearch: false, rerank: false },
       )
 
-      expect(await resolveMemoryJevChecker({ db, userId: 7 })).not.toBeNull()
+      expect(await resolveMemoryJevChecker({
+        db,
+        scope: personalKeyScope(7),
+      })).not.toBeNull()
     })
 
   it('returns null when decryption fails', async () => {
@@ -549,7 +569,10 @@ describe('resolveMemoryJevChecker', () => {
 
     mocks.decrypt.mockRejectedValue(new Error('bad cipher'))
 
-    expect(await resolveMemoryJevChecker({ db, userId: 7 })).toBeNull()
+    expect(await resolveMemoryJevChecker({
+      db,
+      scope: personalKeyScope(7),
+    })).toBeNull()
   })
 })
 

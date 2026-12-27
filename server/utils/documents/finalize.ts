@@ -225,6 +225,7 @@ export async function finalizeRenderedDocument(
   try {
     persisted = await persistFile({
       userId,
+      organizationId: row.organizationId,
       fileName: getDocumentFileName(row.title || '', row.format),
       mediaType: DOCUMENT_MEDIA_TYPES[row.format],
       fileData: bytes,

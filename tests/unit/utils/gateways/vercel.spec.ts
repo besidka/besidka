@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('evlog', () => ({
   createError: (input: {
@@ -52,7 +53,7 @@ describe('useVercelGateway', () => {
 
     const { useVercelGateway } = await importVercelGatewayModule()
 
-    await expect(useVercelGateway('1', 'openai/gpt-4o', [], 'off'))
+    await expect(useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off'))
       .rejects.toMatchObject({
         message: 'Vercel AI Gateway API key not found',
         status: 401,
@@ -63,7 +64,7 @@ describe('useVercelGateway', () => {
     stubKeyLookup()
 
     const { useVercelGateway } = await importVercelGatewayModule()
-    const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+    const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
     expect(result.tools).toEqual({})
     expect(result.providerOptions).toEqual({ gateway: { caching: 'auto' } })
@@ -88,7 +89,7 @@ describe('useVercelGateway', () => {
     ])
 
     const { useVercelGateway } = await importVercelGatewayModule()
-    const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+    const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
     expect(result.maxOutputTokens).toBe(4096)
   })
@@ -99,7 +100,7 @@ describe('useVercelGateway', () => {
     stubVercelCatalog([])
 
     const { useVercelGateway } = await importVercelGatewayModule()
-    const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+    const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
     expect(result.maxOutputTokens).toBeUndefined()
     expect(result.contextLength).toBeUndefined()
@@ -120,7 +121,7 @@ describe('useVercelGateway', () => {
     ])
 
     const { useVercelGateway } = await importVercelGatewayModule()
-    const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+    const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
     expect(result.contextLength).toBe(128000)
     expect(result.catalogMaxOutputTokens).toBe(16384)
@@ -147,9 +148,9 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
 
-      expect((await useVercelGateway('1', 'openai/gpt-4o', [], 'off'))
+      expect((await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off'))
         .toolCall).toBe(true)
-      expect((await useVercelGateway('1', 'openai/no-tools', [], 'off'))
+      expect((await useVercelGateway(personalKeyScope(1), 'openai/no-tools', [], 'off'))
         .toolCall).toBe(false)
     })
 
@@ -159,7 +160,7 @@ describe('useVercelGateway', () => {
       stubVercelCatalog([])
 
       const { useVercelGateway } = await importVercelGatewayModule()
-      const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+      const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
       expect(result.toolCall).toBeUndefined()
     })
@@ -181,7 +182,7 @@ describe('useVercelGateway', () => {
       vi.stubGlobal('useChatTitle', useChatTitleMock)
 
       const { useVercelGateway } = await importVercelGatewayModule()
-      const result = await useVercelGateway('1', 'openai/gpt-4o', [], 'off')
+      const result = await useVercelGateway(personalKeyScope(1), 'openai/gpt-4o', [], 'off')
 
       await result.generateChatTitle('Plan a trip to Kyoto')
 
@@ -199,7 +200,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-4o',
         ['web_search'],
         'off',
@@ -218,7 +219,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-4o',
         ['image_generation'],
         'off',
@@ -236,7 +237,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'google/gemini-3.1-flash-image-preview',
         ['image_generation'],
         'off',
@@ -258,7 +259,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'medium',
@@ -273,7 +274,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'off',
@@ -290,7 +291,7 @@ describe('useVercelGateway', () => {
 
       const { useVercelGateway } = await importVercelGatewayModule()
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'google/gemini-3.1-flash-image-preview',
         ['image_generation'],
         'high',
@@ -315,7 +316,7 @@ describe('useVercelGateway prompt caching', () => {
     stubKeyLookup()
 
     const { useVercelGateway } = await importVercelGatewayModule()
-    const result = await useVercelGateway('1', modelId, [], 'off')
+    const result = await useVercelGateway(personalKeyScope(1), modelId, [], 'off')
 
     expect(result.providerOptions).toEqual({ gateway: { caching: 'auto' } })
   })
@@ -325,7 +326,7 @@ describe('useVercelGateway prompt caching', () => {
 
     const { useVercelGateway } = await importVercelGatewayModule()
     const result = await useVercelGateway(
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       ['web_search'],
       'off',
@@ -339,7 +340,7 @@ describe('useVercelGateway prompt caching', () => {
 
     const { useVercelGateway } = await importVercelGatewayModule()
     const result = await useVercelGateway(
-      '1',
+      personalKeyScope(1),
       'google/gemini-3.1-flash-image-preview',
       ['image_generation'],
       'off',

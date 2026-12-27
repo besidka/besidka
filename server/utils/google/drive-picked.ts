@@ -20,6 +20,8 @@ import type { OfficeTextState } from '~~/server/utils/files/office-text'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { importDriveFiles } from '~~/server/utils/google/drive-import'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -144,12 +146,14 @@ function toPickedFile(row: PickedRow): PickedDriveFile | null {
 export async function listPickedDriveFiles(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
 ): Promise<PickedDriveFile[]> {
   const rows = await db
     .select(pickedFileColumns)
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
       eq(schema.files.externalSource, 'google'),
       isNotNull(schema.files.externalId),
     ))
@@ -179,6 +183,7 @@ export async function listPickedDriveFiles(
 async function readOwnedPickedRow(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
 ): Promise<PickedRow | null> {
   if (!GOOGLE_DRIVE_FILE_ID_SHAPE.test(fileId)) {
@@ -191,6 +196,7 @@ async function readOwnedPickedRow(
     .where(and(
       eq(schema.files.id, fileId),
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
       eq(schema.files.externalSource, 'google'),
     ))
     .limit(1)
@@ -316,13 +322,19 @@ export async function readPickedDriveFile(input: {
   db: DbClient
   kv: KVNamespace
   userId: number
+  organizationId: SpaceId
   fileId: string
   offset: number
   sendState: PickedDriveSendState
   logger: LoggerLike
   token?: GoogleTokenSpec
 }): Promise<PickedDriveRead> {
-  const row = await readOwnedPickedRow(input.db, input.userId, input.fileId)
+  const row = await readOwnedPickedRow(
+    input.db,
+    input.userId,
+    input.organizationId,
+    input.fileId,
+  )
   const picked = row ? toPickedFile(row) : null
 
   if (!row || !picked) {
@@ -341,14 +353,19 @@ export async function readPickedDriveFile(input: {
       .get(picked.driveFileId)
 
     if (refreshedId) {
-      current = await readOwnedPickedRow(input.db, input.userId, refreshedId)
-        ?? row
+      current = await readOwnedPickedRow(
+        input.db,
+        input.userId,
+        input.organizationId,
+        refreshedId,
+      ) ?? row
     } else {
       const [result] = await importDriveFiles({
         event: input.event,
         db: input.db,
         kv: input.kv,
         userId: input.userId,
+        organizationId: input.organizationId,
         items: [{ id: picked.driveFileId }],
         maxBytes: GOOGLE_DRIVE_READ_SOURCE_MAX_BYTES,
         logger: input.logger,
@@ -371,6 +388,7 @@ export async function readPickedDriveFile(input: {
         current = await readOwnedPickedRow(
           input.db,
           input.userId,
+          input.organizationId,
           result.file.id,
         ) ?? row
       }

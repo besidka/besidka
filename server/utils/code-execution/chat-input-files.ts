@@ -5,6 +5,7 @@ import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { extractStorageKeyFromFileUrl } from '~~/server/utils/files/file-governance'
 import { isGoogleContentFile } from '~~/server/utils/google/data-guard'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -244,6 +245,7 @@ export async function resolveChatInputFiles(input: {
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       inArray(schema.files.id, decodableIds),
     ))
   const byId = new Map<string, ChatInputFile>()
@@ -340,7 +342,11 @@ export async function resolveRecentChatInputFiles(input: {
       : inArray(schema.files.originMessageId, messageRowIds)
   const rows = await input.db.select(CHAT_INPUT_FILE_COLUMNS)
     .from(schema.files)
-    .where(and(eq(schema.files.userId, input.userId), matchesChat))
+    .where(and(
+      eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
+      matchesChat,
+    ))
   const files = filterChatInputFileRows(rows, input.messages, input.now)
   const rankOf = (file: ChatInputFile, row: ChatInputFileRow | undefined) => {
     const partRank = rankByStorageKey.get(file.storageKey)

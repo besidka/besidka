@@ -14,6 +14,7 @@ import {
   OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH,
 } from '#shared/utils/office-output-files'
 import type { OfficeOutputFileTextResponse } from '#shared/utils/office-output-files'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const querySchema = z.object({
   storageKey: z.string().min(1).max(OFFICE_OUTPUT_STORAGE_KEY_MAX_LENGTH),
@@ -59,6 +60,7 @@ export default defineEventHandler(async (
       userId,
       source: 'assistant',
       storageKey: query.data.storageKey,
+      RAW: isInReachableSpace,
     },
     columns: {
       storageKey: true,

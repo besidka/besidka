@@ -84,6 +84,8 @@ import {
 } from '~~/server/utils/google/tokens'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
 import { isStorageFullError } from '~~/server/utils/storage/errors'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -107,6 +109,8 @@ export interface DriveImportInput {
   db: DbClient
   kv: KVNamespace
   userId: number
+  /** The space that the copies belong to. */
+  organizationId: SpaceId
   items: readonly DriveImportRequestItem[]
   logger: LoggerLike
   maxBytes?: number
@@ -339,6 +343,7 @@ async function findReusableCopy(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, context.input.userId),
+      isInSpace(schema.files, context.input.organizationId),
       eq(schema.files.externalSource, 'google'),
       eq(schema.files.externalId, metadata.id),
       eq(schema.files.externalModifiedAt, metadata.modifiedTime),
@@ -696,6 +701,7 @@ async function copyOfficeExport(
 
   const stored = await persistFile({
     userId: input.userId,
+    organizationId: input.organizationId,
     fileName,
     mediaType: choice.mimeType,
     fileData: exported.bytes,
@@ -832,6 +838,7 @@ async function copyFromMetadata(
 
   const stored = await persistFile({
     userId: input.userId,
+    organizationId: input.organizationId,
     fileName: copy.fileName,
     mediaType: copy.mediaType,
     fileData: copy.bytes,
@@ -976,6 +983,7 @@ async function copySpreadsheetAsMap(
     : metadata.modifiedTime
   const stored = await persistFile({
     userId: input.userId,
+    organizationId: input.organizationId,
     fileName: buildDriveCopyName(metadata.name, GOOGLE_WORKBOOK_MAP_CHOICE),
     mediaType: GOOGLE_WORKBOOK_MAP_MEDIA_TYPE,
     fileData: bytes,
@@ -1185,6 +1193,7 @@ interface RefreshTarget {
   driveId: string
   copiedModifiedAt: Date | null
   copiedType: string
+  organizationId: SpaceId
 }
 
 function refreshFailed(
@@ -1233,10 +1242,12 @@ async function findRefreshTargets(
       type: schema.files.type,
       externalId: schema.files.externalId,
       externalModifiedAt: schema.files.externalModifiedAt,
+      organizationId: schema.files.organizationId,
     })
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, input.userId),
+      isInReachableSpace(schema.files),
       inArray(schema.files.externalSource, GOOGLE_EXTERNAL_SOURCES),
       inArray(schema.files.id, candidateIds),
     ))
@@ -1251,6 +1262,7 @@ async function findRefreshTargets(
       driveId: row.externalId,
       copiedModifiedAt: row.externalModifiedAt,
       copiedType: row.type,
+      organizationId: row.organizationId,
     })
   }
 
@@ -1373,7 +1385,7 @@ export async function refreshDriveCopies(
     }
 
     results.push(await refreshOne({
-      input: { ...input, items: [] },
+      input: { ...input, organizationId: target.organizationId, items: [] },
       item: { id: target.driveId },
       request: { accessToken: token.accessToken },
       sheetsLog,

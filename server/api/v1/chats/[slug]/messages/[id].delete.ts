@@ -3,6 +3,7 @@ import { deleteChatMessage } from '~~/server/utils/chats/lifecycle'
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -38,6 +39,7 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

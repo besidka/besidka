@@ -118,6 +118,7 @@ describe('create_file tool', () => {
 
     expect(mocks.createMcpFile).toHaveBeenCalledWith(
       42,
+      null,
       { name: 'report.md', text: 'hello world' },
       mocks.logger,
       false,

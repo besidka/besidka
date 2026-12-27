@@ -39,6 +39,7 @@ import { clampMcpLimit } from '~~/server/utils/mcp/private/chats'
 import { readable } from '~~/server/utils/mcp/readable-error'
 import { createGoogleContentWithheldError } from '~~/server/utils/google/data-guard'
 import type { GoogleContentAccess } from '~~/server/utils/google/data-guard'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -66,6 +67,7 @@ export interface McpArtifactContext {
   storage: BlobStore
   kv: ArtifactKv
   userId: number
+  spaceId: SpaceId
   clientId: string
   logger: LoggerLike
   siteUrl: string
@@ -176,6 +178,7 @@ export async function listMcpArtifacts(
   const { items, total } = await listArtifacts({
     db: context.db,
     userId: context.userId,
+    spaceId: context.spaceId,
     offset,
     limit,
     query: input.query,
@@ -245,6 +248,8 @@ export async function listMcpArtifactShares(
 ) {
   await assertMcpArtifactsAvailable(context, { active: true, flags: [] })
 
+  await requireOwnedArtifact(context, input.id)
+
   const shares = await listArtifactShares({
     db: context.db,
     userId: context.userId,
@@ -295,6 +300,7 @@ export async function createMcpArtifact(
       db: context.db,
       storage: context.storage,
       userId: context.userId,
+      organizationId: context.spaceId,
       kind: input.kind,
       title: input.title,
       content: input.content,
@@ -324,10 +330,6 @@ async function assertArtifactReadable(
   context: McpArtifactContext,
   artifactId: string,
 ): Promise<void> {
-  if ((context.googleContent ?? 'hidden') === 'allowed') {
-    return
-  }
-
   const artifact = await requireOwnedArtifact(context, artifactId)
 
   assertOwnedArtifactReadable(context, artifact)
@@ -379,7 +381,7 @@ async function requireOwnedArtifact(
     internalId,
   )
 
-  if (!artifact) {
+  if (!artifact || artifact.organizationId !== context.spaceId) {
     throw createArtifactNotFoundError()
   }
 
@@ -467,6 +469,7 @@ export async function revokeMcpArtifactShares(
   return await revokeArtifactShares({
     db: context.db,
     userId: context.userId,
+    spaceId: context.spaceId,
     shareIds: input.shareIds,
     artifactIds: input.artifactIds,
   })
@@ -556,6 +559,8 @@ async function deleteMcpArtifactVersion(
     )
   }
 
+  await requireOwnedArtifact(context, artifactId)
+
   const result = await deleteArtifactVersion({
     db: context.db,
     storage: context.storage,
@@ -606,6 +611,7 @@ export async function deleteMcpArtifacts(
     db: context.db,
     storage: context.storage,
     userId: context.userId,
+    spaceId: context.spaceId,
     artifactIds: ids,
     logger: context.logger,
   })

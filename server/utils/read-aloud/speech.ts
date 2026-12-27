@@ -34,7 +34,8 @@ import {
   readProviderReason,
   unwrapGatewayError,
 } from '~~/server/utils/voice-input/provider-errors'
-import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { listKeyProviders } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -68,13 +69,10 @@ export function getReadAloudRecipient(
 
 async function readSpeechModel(
   db: DbClient,
-  userId: number,
+  scope: KeyScope,
 ): Promise<{ settings: ReadAloudSettings, model: ReadAloudModel | null }> {
-  const settings = await readReadAloudSettings(db, userId)
-  const keyProviders = await listKeyProviders({
-    db,
-    scope: personalKeyScope(userId),
-  })
+  const settings = await readReadAloudSettings(db, scope.userId)
+  const keyProviders = await listKeyProviders({ db, scope })
 
   return {
     settings,
@@ -87,9 +85,9 @@ async function readSpeechModel(
 /** Who gets the texts of the user now. Null when the device reads them. */
 export async function readReadAloudRecipient(
   db: DbClient,
-  userId: number,
+  scope: KeyScope,
 ): Promise<GoogleDataRecipient | null> {
-  const { model } = await readSpeechModel(db, userId)
+  const { model } = await readSpeechModel(db, scope)
 
   return model ? getReadAloudRecipient(model) : null
 }
@@ -100,9 +98,9 @@ export async function readReadAloudRecipient(
  */
 export async function isDeviceVoiceUsed(
   db: DbClient,
-  userId: number,
+  scope: KeyScope,
 ): Promise<boolean> {
-  const { settings, model } = await readSpeechModel(db, userId)
+  const { settings, model } = await readSpeechModel(db, scope)
 
   return !model && !findReadAloudModel(settings.model ?? '')
 }
@@ -114,14 +112,14 @@ export async function isDeviceVoiceUsed(
  */
 export async function openSpeechAccess(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   /** The model that the page expects, when it names one. */
   modelId?: string
   legalConsent: LegalConsent
   speechLog: Record<string, unknown>
 }): Promise<SpeechAccess> {
-  const { db, userId, speechLog } = input
-  const { settings, model } = await readSpeechModel(db, userId)
+  const { db, scope, speechLog } = input
+  const { settings, model } = await readSpeechModel(db, scope)
   const isOtherModel = model && input.modelId && model.id !== input.modelId
 
   if (isOtherModel) {
@@ -136,7 +134,7 @@ export async function openSpeechAccess(input: {
     })
   }
 
-  const credentials = model ? await readSpeechCredentials(userId, model) : null
+  const credentials = model ? await readSpeechCredentials(scope, model) : null
 
   if (!model || !credentials) {
     speechLog.outcome = 'no-key'

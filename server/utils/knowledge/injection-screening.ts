@@ -3,6 +3,7 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { screenTextsForInjection } from '~~/server/utils/jev/injection-screening'
 import type { InjectionVerdict } from '~~/server/utils/jev/injection-screening'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 export type KnowledgeScreeningVerdict = InjectionVerdict | 'off'
 
@@ -17,7 +18,7 @@ export type KnowledgeScreeningVerdict = InjectionVerdict | 'off'
  * nothing to screen.
  */
 export async function screenKnowledgeTexts(input: {
-  userId: number
+  scope: KeyScope
   texts: string[]
   logger?: LoggerLike
 }): Promise<KnowledgeScreeningVerdict[]> {
@@ -29,7 +30,7 @@ export async function screenKnowledgeTexts(input: {
 
   const model = await resolveJevRoleModel({
     db: useDb(),
-    userId: input.userId,
+    scope: input.scope,
     role: 'injectionScreening',
     logger: input.logger,
   })

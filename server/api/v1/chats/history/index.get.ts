@@ -35,6 +35,8 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -64,6 +66,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const userId = parseInt(session.user.id)
+  const organizationId = await resolveRequestSpace(event, userId)
   const parsedCursor = parseHistoryCursor(cursor)
 
   logger.set({
@@ -137,6 +140,7 @@ export default defineEventHandler(async (event) => {
       )
       .where(and(
         eq(schema.chats.userId, userId),
+        isInSpace(schema.chats, organizationId),
         isNull(schema.chats.pinnedAt),
         searchFilter,
       ))
@@ -156,6 +160,7 @@ export default defineEventHandler(async (event) => {
         )
         .where(and(
           eq(schema.chats.userId, userId),
+          isInSpace(schema.chats, organizationId),
           isNotNull(schema.chats.pinnedAt),
           searchFilter,
         ))
@@ -178,6 +183,7 @@ export default defineEventHandler(async (event) => {
         .from(schema.chats)
         .where(and(
           eq(schema.chats.userId, userId),
+          isInSpace(schema.chats, organizationId),
           isNotNull(schema.chats.pinnedAt),
           searchFilter,
         ))
@@ -196,6 +202,7 @@ export default defineEventHandler(async (event) => {
         contentHits = await findChatsMatchingMessageContent({
           db,
           userId,
+          organizationId,
           search,
           limit: SEARCH_CANDIDATE_MESSAGE_LIMIT,
           logger,
@@ -266,6 +273,7 @@ export default defineEventHandler(async (event) => {
         )
         .where(and(
           eq(schema.chats.userId, userId),
+          isInSpace(schema.chats, organizationId),
           inArray(schema.chats.id, chunkChatIds),
         ))
         .limit(chunkChatIds.length)
@@ -324,6 +332,7 @@ export default defineEventHandler(async (event) => {
     )
     .where(and(
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, organizationId),
       isNotNull(schema.chats.pinnedAt),
     ))
     .orderBy(desc(schema.chats.pinnedAt))
@@ -337,6 +346,7 @@ export default defineEventHandler(async (event) => {
     )
     .where(and(
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, organizationId),
       isNull(schema.chats.pinnedAt),
       cursorFilter,
     ))

@@ -50,6 +50,7 @@ import {
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const BRIDGE_ANALYTICS_EVENT = 'artifact_bridge_call'
 
@@ -76,7 +77,7 @@ interface BridgeTarget {
 }
 
 interface BridgeTargetInput {
-  viewerUserId: number
+  keyScope: KeyScope
   availableKeys: ReadonlySet<string>
   legalConsent: LegalConsentRecord
   modelId: string
@@ -165,14 +166,14 @@ async function resolveGatewayTarget(
 
 async function instantiateTarget(
   target: BridgeTarget,
-  viewerUserId: number,
+  keyScope: KeyScope,
   logger: ReturnType<typeof useRequestLogger>,
 ): Promise<DirectModelInstance> {
   if (!target.gatewayId) {
     return await instantiateDirectModel(
       target.providerId,
       target.modelId,
-      viewerUserId,
+      keyScope,
     )
   }
 
@@ -185,7 +186,7 @@ async function instantiateTarget(
       modelId: target.modelId,
       modelName: target.modelId,
     },
-    viewerUserId,
+    keyScope,
     logger,
   )
 }
@@ -267,18 +268,19 @@ export default defineEventHandler(async (
     artifactId: params.data.id,
   })
 
+  const { keyScope } = access
   const legalConsent = await readLegalConsent(viewerUserId, db)
 
   assertLegalConsent(legalConsent)
   assertArtifactConsent(legalConsent, 'ai')
 
   const availableKeys = await readAvailableKeys(
-    viewerUserId,
+    keyScope,
     db,
     legalConsent,
   )
   const targetInput: BridgeTargetInput = {
-    viewerUserId,
+    keyScope,
     availableKeys,
     legalConsent,
     modelId: body.data.modelId,
@@ -294,7 +296,7 @@ export default defineEventHandler(async (
   await assertGoogleDataRecipient({
     holdsGoogleData: access.googleDerived,
     db,
-    userId: viewerUserId,
+    scope: keyScope,
     recipient: {
       providerId: target.gatewayId ? null : target.providerId,
       gatewayId: target.gatewayId,
@@ -319,7 +321,7 @@ export default defineEventHandler(async (
   let result: Awaited<ReturnType<typeof generateText>>
 
   try {
-    const instance = await instantiateTarget(target, viewerUserId, logger)
+    const instance = await instantiateTarget(target, keyScope, logger)
 
     result = await generateText({
       model: instance.model,

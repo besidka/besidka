@@ -11,6 +11,8 @@ import type {
   DocumentFileRef,
   DocumentStatusResponse,
 } from '#shared/utils/documents'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -28,6 +30,7 @@ export interface InsertDocumentValues extends Omit<
   'id' | 'createdAt' | 'updatedAt' | 'status' | 'specR2Key' | 'renderAttempts'
 > {
   status?: NewDocumentRow['status']
+  organizationId: SpaceId
 }
 
 export interface CreateDocumentInput extends InsertDocumentValues {
@@ -237,6 +240,7 @@ export async function attachDocumentSpec(
     .where(and(
       eq(schema.documents.id, input.documentId),
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
     ))
     .returning()
 
@@ -301,6 +305,7 @@ export async function getOwnedDocument(
     .where(and(
       eq(schema.documents.id, documentId),
       eq(schema.documents.userId, userId),
+      isInReachableSpace(schema.documents),
     ))
     .limit(1)
 
@@ -334,6 +339,7 @@ export async function claimDocumentRender(
     .where(and(
       eq(schema.documents.id, input.documentId),
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       or(
         inArray(schema.documents.status, ['spec_ready', 'failed']),
         and(
@@ -560,6 +566,7 @@ export async function listChatDocuments(
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       eq(schema.documents.originChatId, input.chatId),
     ))
   const seenIds = new Set(rows.map(row => row.id))
@@ -578,6 +585,7 @@ export async function listChatDocuments(
       .from(schema.documents)
       .where(and(
         eq(schema.documents.userId, input.userId),
+        isInReachableSpace(schema.documents),
         inArray(schema.documents.id, chunk),
       ))
 

@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -52,6 +53,7 @@ export async function revokeChatShares(
           .from(schema.chats)
           .where(and(
             eq(schema.chats.userId, userId),
+            isInReachableSpace(schema.chats),
             inArray(schema.chats.id, chunk),
           )),
       ))
@@ -64,6 +66,7 @@ export async function revokeChatShares(
       .set({ shared: false })
       .where(and(
         eq(schema.chats.userId, userId),
+        isInReachableSpace(schema.chats),
         inArray(schema.chats.id, chunk),
       ))
 

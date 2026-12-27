@@ -5,9 +5,9 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759, BES-760):** the tables, the roles, the endpoints, the pages
-and the invitation emails. There is no organization key and no organization
-space yet.
+**Today (BES-759 to BES-761):** the tables, the roles, the endpoints, the
+pages, the invitation emails and the spaces. There is no organization key yet,
+so a chat in an organization cannot get an answer before BES-762.
 
 ## Who sees it
 
@@ -197,6 +197,82 @@ date (`ORGANIZATION_INVITATION_RETENTION_DAYS`). The rows hold addresses of
 people who never joined. It also deletes the email counts that are older than a
 day.
 
+## Spaces
+
+Every person has a personal space, and one more in each organization where they
+are a member. Chats, projects, files, artifacts and documents belong to one
+space. In an organization they still belong to one person: a colleague never
+sees them.
+
+`organization_id` on `chats`, `projects`, `files`, `artifacts`, `documents`,
+`voice_calls` and `research_jobs` holds the space. Null means personal, so the
+rows from before BES-761 did not change. There is no foreign key.
+
+**Which space a request works in**
+
+| The request | The space |
+|---|---|
+| Works on a chat, a project or a file that exists | The space of that row |
+| Lists things, or makes a new chat, project or file | The header `x-besidka-space`. No header means personal |
+| Has a cookie of a session | Never decides it. `sessions.active_organization_id` only picks the space of the next page load |
+
+The client adds the header to every request (`app/plugins/11.space.ts`), so two
+tabs can work in two spaces. `resolveRequestSpace`
+(`server/utils/spaces/request.ts`) checks the membership and the feature every
+time, and answers 404 `space-unavailable`. The page then goes back to the
+personal space.
+
+**The rules**
+
+- Every query that finds a row by an id has `isInReachableSpace` next to the
+  check of the user: the row is personal, or the person is still a member.
+  Every list, and every id that must belong to the chat, has `isInSpace`. Both
+  are in `server/utils/spaces/filters.ts`.
+  `tests/unit/server/utils/spaces/boundary.spec.ts` fails when a new statement
+  has neither.
+- A chat never changes its space. It moves only to a project of its own space
+  (409 `space-mismatch`), and takes files and artifacts only from there.
+- A branch of an own chat stays in the space of the chat. A branch of a public
+  link goes to the current space of the person who makes it.
+- Personal keys never work in an organization, and keys of an organization will
+  never work outside it (`docs/providers/keys.md`).
+- The feature flag decides who can choose the space of an organization. Reading
+  a row needs only the membership, so a member who lost the flag can still open
+  a chat by its address.
+- Public links of an organization chat or artifact stop working when their
+  owner is no longer a member, and work again when they join again.
+
+**What belongs to the person and not to a space:** settings, connectors, Google
+accounts, skills, usage limits and the storage plan. Files in an organization
+count toward the storage of the person who added them while they are a member.
+
+The usage page of a person counts the personal space only.
+
+**Memory.** Account memory is about the person, so an organization chat neither
+reads nor writes it. The memory of a project works in both spaces. An
+organization chat outside a project therefore has no memory.
+
+**MCP clients** such as Claude or ChatGPT see the personal space only
+(`server/utils/mcp/`). They have no way to say which space they mean.
+
+**What owners and admins see.** The number of chats, projects and files and the
+size of the files (`GET /api/v1/organizations/<slug>/space`), never a title, a
+name of a file or a text. An artifact counts as a file.
+
+**When somebody leaves**
+
+- Their chats, projects, files and artifacts in the organization close at once,
+  because each query asks for the membership. The rows stay, and come back if
+  they join again.
+- An owner sees who left something and how much, and can delete it for good
+  (`DELETE /api/v1/organizations/<slug>/space/former-members/<userId>`). They
+  can never open it. One request deletes one part and answers `hasMore`.
+- A deleted organization closes everything in it at once.
+  `server/plugins/organization-data-sweep.ts` then deletes the rows and the
+  files on the hourly cron.
+- An artifact under a legal hold stays until the hold ends.
+- Deleting an account deletes the person's data in every space.
+
 ## Deleting an account
 
 - The only owner of an organization that has other members cannot delete their
@@ -213,8 +289,8 @@ day.
 
 ## Open
 
-- Spaces, organization keys, switches, the site admin page and usage: BES-761
-  to BES-765.
+- Organization keys, switches, the site admin page and usage: BES-762 to
+  BES-765.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
   `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, and
@@ -228,6 +304,11 @@ day.
 `tests/integration/api/organizations-area.spec.ts` covers the routes of the
 pages, the logo and the sweep. The pages have unit tests in
 `tests/unit/pages/organizations/` and `tests/unit/components/Organization/`.
+
+`tests/integration/api/spaces.spec.ts` puts three people and two organizations
+on a real SQLite database and tries to reach a row or a key of another space
+through the real route handlers. Add a case there for a new route that reads or
+writes any of these tables.
 
 `tests/integration/api/organizations.spec.ts` runs the real Better Auth
 instance on a real SQLite database with the committed migrations: the whole

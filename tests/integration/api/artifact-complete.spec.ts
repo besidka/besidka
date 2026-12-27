@@ -22,6 +22,7 @@ import type {
 } from '../../setup/helpers/memory-extraction-db'
 import { createMemoryBlobStore } from '../../setup/helpers/artifacts-store'
 import { createGrantedLegalConsentRecord } from '../../setup/fixtures/legal-consent'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   featureActive: true,
@@ -644,7 +645,7 @@ describe('artifact bridge completion API', () => {
 
         expect(result.modelId).toBe(DEEPSEEK_MODEL_ID)
         expect(factories.useDeepSeek).toHaveBeenCalledWith(
-          String(consentedId),
+          personalKeyScope(consentedId),
           DEEPSEEK_MODEL_ID,
           [],
           'off',
@@ -708,7 +709,7 @@ describe('artifact bridge completion API', () => {
 
       expect(mocks.useGateway).toHaveBeenCalledWith(
         'openrouter',
-        String(ownerId),
+        personalKeyScope(ownerId),
         GATEWAY_MODEL_ID,
         [],
         'off',
@@ -1048,7 +1049,7 @@ describe('artifact bridge completion API', () => {
         await call()
 
         expect(factories.useOpenAI).toHaveBeenCalledWith(
-          String(ownerId),
+          personalKeyScope(ownerId),
           OPENAI_MODEL_ID,
           [],
           'low',
@@ -1085,7 +1086,7 @@ describe('artifact bridge completion API', () => {
 
       expect(result.modelId).toBe(ANTHROPIC_MODEL_ID)
       expect(factories.useAnthropic).toHaveBeenCalledWith(
-        String(ownerId),
+        personalKeyScope(ownerId),
         ANTHROPIC_MODEL_ID,
         [],
         'off',

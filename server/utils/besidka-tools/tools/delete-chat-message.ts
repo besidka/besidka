@@ -41,6 +41,7 @@ export const deleteChatMessageBesidkaTool = defineBesidkaTool({
     const result = await deleteMcpChatMessage(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

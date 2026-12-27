@@ -7,6 +7,7 @@ import { checkSharedChatForPii } from '~~/server/utils/chats/share-pii-check'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const paramsRules = z.object({
   slug: z.ulid(),
@@ -62,8 +63,10 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
+      organizationId: true,
       title: true,
       googleDataAt: true,
     },
@@ -88,6 +91,7 @@ export default defineEventHandler(async (event) => {
   return await checkSharedChatForPii({
     db,
     userId,
+    organizationId: chat.organizationId,
     title: chat.title,
     messages: chat.messages,
     showFiles: body.data.showFiles,

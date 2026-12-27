@@ -118,6 +118,7 @@ describe('list_shared_chats tool', () => {
     expect(mocks.listMcpSharedChats).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       {
         limit: 5,
         siteUrl: 'https://besidka.com',
@@ -143,6 +144,7 @@ describe('list_shared_chats tool', () => {
     expect(mocks.listMcpSharedChats).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       { siteUrl: 'https://besidka.com', includeShareUrl: true },
     )
   })

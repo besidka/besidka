@@ -80,6 +80,7 @@ definePageMeta({
 })
 
 const route = useRoute()
+const { refreshFeatures } = useFeatures()
 const slug = computed<string>(() => String(route.params.slug))
 const basePath = computed<string>(() => `/organizations/${slug.value}`)
 
@@ -162,11 +163,12 @@ watch(isTabOpen, async (isOpen) => {
 
 async function onChanged(newSlug?: string) {
   if (newSlug && newSlug !== slug.value) {
+    await refreshFeatures()
     await navigateTo(`/organizations/${newSlug}/settings`, { replace: true })
 
     return
   }
 
-  await refresh()
+  await Promise.all([refresh(), refreshFeatures()])
 }
 </script>

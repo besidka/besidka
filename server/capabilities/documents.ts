@@ -162,6 +162,7 @@ export const documentsCapability = defineCapability({
       ...(canWrite
         ? createDocumentTool({
           userId: context.userId,
+          organizationId: context.organizationId,
           chatId: context.chatId,
           db: context.db,
           logger: context.logger,
@@ -190,6 +191,7 @@ export const documentsCapability = defineCapability({
       ...(canViewImages
         ? createViewImagesTool({
           userId: context.userId,
+          organizationId: context.organizationId,
           db: context.db,
           logger: context.logger,
           isGoogleDerived: context.isGoogleDerived,

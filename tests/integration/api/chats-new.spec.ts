@@ -190,6 +190,7 @@ describe('new chat API', () => {
     expect(response).toEqual({ slug: 'chat-1' })
     expect(mocks.validateMessageFilePolicy).toHaveBeenCalledWith(
       1,
+      null,
       [{ type: 'text', text: 'Hello' }],
     )
     expect(chatsInsertValues).toHaveBeenCalledWith(expect.objectContaining({
@@ -307,7 +308,12 @@ describe('new chat API', () => {
       expect.objectContaining({
         db,
         userId: 1,
-        chat: { id: 'chat-1', slug: 'chat-1', projectId: null },
+        chat: {
+          id: 'chat-1',
+          slug: 'chat-1',
+          projectId: null,
+          organizationId: null,
+        },
         userMessage: expect.objectContaining({
           id: expect.any(String),
           parts: [{ type: 'text', text: 'Research this' }],

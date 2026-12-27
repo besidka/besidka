@@ -80,6 +80,7 @@ describe('resolveArtifactAttachmentParts', () => {
       event: event as never,
       db: testDb.db,
       userId,
+      organizationId: null,
       parts,
       logger,
       onUnavailable,

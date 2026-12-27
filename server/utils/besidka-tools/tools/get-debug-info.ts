@@ -82,6 +82,7 @@ export const getDebugInfoBesidkaTool = defineBesidkaTool({
         context.db,
         useKV(),
         context.userId,
+        context.spaceId,
         {
           slug,
           maxMessages: input.maxMessages ?? DEBUG_INFO_DEFAULT_MESSAGES,

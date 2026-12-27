@@ -8,6 +8,7 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -56,7 +57,7 @@ export default defineEventHandler(async (event) => {
   })
 
   const project = await db.query.projects.findFirst({
-    where: { id: params.data.id, userId },
+    where: { id: params.data.id, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 
@@ -72,6 +73,7 @@ export default defineEventHandler(async (event) => {
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   return { instructions }

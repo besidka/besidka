@@ -24,6 +24,8 @@ import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -36,8 +38,8 @@ async function readMessage(
   messageId: string,
 ) {
   const chat = await db.query.chats.findFirst({
-    where: { slug: chatSlug, userId },
-    columns: { googleDataAt: true },
+    where: { slug: chatSlug, userId, RAW: isInReachableSpace },
+    columns: { organizationId: true, googleDataAt: true },
     extras: chatMarkedOriginExtras(),
     with: {
       messages: {
@@ -64,12 +66,12 @@ async function readMessage(
 
 /**
  * Reads one piece of a saved reply aloud with the user's own key (BES-704).
- * Checks run in this order: same site, session, flag, rate limit, body,
- * legal consent, the model and its key, the accepted notice, the transfer
- * consent for DeepSeek and Qwen, the chat and its owner, the Google data
+ * Checks run in this order: same site, session, flag, rate limit, body, legal
+ * consent, the chat and its owner, the model and the key of that space, the
+ * accepted notice, the transfer consent for DeepSeek and Qwen, the Google data
  * guard. The text comes from the database, never from the request. The text
- * and the sound stay in memory for this request; the wide event holds
- * counts, the model and the cost.
+ * and the sound stay in memory for this request; the wide event holds counts,
+ * the model and the cost.
  */
 export default defineEventHandler(async (event) => {
   assertNotCrossSiteRequest(event)
@@ -117,9 +119,16 @@ export default defineEventHandler(async (event) => {
 
   const legalConsent = await requireLegalConsent(userId)
   const db = useDb()
-  const access = await openSpeechAccess({
+  const { chat, message } = await readMessage(
     db,
     userId,
+    body.data.chatSlug,
+    body.data.messageId,
+  )
+  const scope = spaceKeyScope(userId, chat.organizationId)
+  const access = await openSpeechAccess({
+    db,
+    scope,
     modelId: body.data.model,
     legalConsent,
     speechLog,
@@ -127,17 +136,10 @@ export default defineEventHandler(async (event) => {
 
   speechLog.piece = body.data.piece
 
-  const { chat, message } = await readMessage(
-    db,
-    userId,
-    body.data.chatSlug,
-    body.data.messageId,
-  )
-
   await assertGoogleDataRecipient({
     holdsGoogleData: chatHoldsGoogleData(chat),
     db,
-    userId,
+    scope,
     recipient: getReadAloudRecipient(access.model),
     gatewaySafeguardsSent: false,
     site: 'read-aloud',

@@ -11,6 +11,8 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { indexMessagesForSearch } from '~~/server/utils/search/index-writer'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
+import type { SpaceRow } from '~~/server/utils/spaces/filters'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -45,16 +47,18 @@ export function assertCallTakesTurns(call: VoiceCallRow): void {
 export async function linkCallToChat(
   db: DbClient,
   call: VoiceCallRow,
-  chatId: string,
+  chat: SpaceRow,
 ): Promise<void> {
-  if (call.chatId === chatId) {
+  if (call.chatId === chat.id) {
     return
   }
 
-  const linked = call.chatId
+  const isFixed = call.chatId !== null
+    || call.organizationId !== chat.organizationId
+  const linked = isFixed
     ? undefined
     : await db.update(schema.voiceCalls)
-      .set({ chatId })
+      .set({ chatId: chat.id })
       .where(and(
         eq(schema.voiceCalls.id, call.id),
         isNull(schema.voiceCalls.chatId),
@@ -245,8 +249,8 @@ export async function saveVoiceCallTurns(input: {
   assertCallTakesTurns(call)
 
   const chat = await db.query.chats.findFirst({
-    where: { slug: input.chatSlug, userId },
-    columns: { id: true, projectId: true },
+    where: { slug: input.chatSlug, userId, RAW: isInReachableSpace },
+    columns: { id: true, projectId: true, organizationId: true },
   })
 
   if (!chat) {
@@ -256,7 +260,7 @@ export async function saveVoiceCallTurns(input: {
     })
   }
 
-  await linkCallToChat(db, call, chat.id)
+  await linkCallToChat(db, call, chat)
 
   const newTurns = await findNewTurns(db, chat.id, input.turns)
 

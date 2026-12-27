@@ -32,7 +32,9 @@ vi.mock('~~/server/utils/mcp/private/debug-info', async (importOriginal) => {
 
 const OWNER_ID = 7
 const SLUG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
-const DB = { marker: 'db' }
+const DB = {
+  query: { chats: { findFirst: async () => ({ organizationId: 3 }) } },
+}
 const kvStore = new Map<string, string>()
 const KV = {
   marker: 'kv',
@@ -137,6 +139,7 @@ describe('GET /api/v1/chats/[slug]/support-info', () => {
       DB,
       KV,
       OWNER_ID,
+      3,
       expect.objectContaining({
         slug: SLUG,
         maxMessages: 10,
@@ -160,7 +163,7 @@ describe('GET /api/v1/chats/[slug]/support-info', () => {
 
     await handler(createEvent(SLUG, origin))
 
-    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+    expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
       siteUrl: origin,
     })
   })
@@ -173,7 +176,7 @@ describe('GET /api/v1/chats/[slug]/support-info', () => {
 
     await handler(createEvent(SLUG))
 
-    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+    expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
       includeConnectors: false,
       includeFeatures: true,
     })

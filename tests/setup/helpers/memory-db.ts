@@ -132,11 +132,19 @@ export function createMemoryTestDb(): MemoryTestDb {
 
     CREATE UNIQUE INDEX uq_user_settings_user ON user_settings (user_id);
 
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
+
     CREATE TABLE projects (
       id integer PRIMARY KEY,
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       name text NOT NULL,
       instructions text,
       memory text,
@@ -161,6 +169,7 @@ export function createMemoryTestDb(): MemoryTestDb {
       updated_at integer NOT NULL,
       slug text NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       title text DEFAULT '',
       google_data_at integer
     );

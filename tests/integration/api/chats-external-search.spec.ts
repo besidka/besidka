@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -261,6 +262,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: null,
             project: null,
             messages: [],
@@ -903,7 +905,10 @@ describe('prompt-injection screening of Brave and Exa results', () => {
       const output = readToolOutput(assistantInsert, 'web_search_brave')
 
       expect(mocks.resolveJevRoleModel).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 1, role: 'injectionScreening' }),
+        expect.objectContaining({
+          scope: personalKeyScope(1),
+          role: 'injectionScreening',
+        }),
       )
       expect(mocks.decide).not.toHaveBeenCalled()
       expect(output.results.map(result => result.url)).toEqual([

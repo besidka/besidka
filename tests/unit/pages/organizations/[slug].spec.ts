@@ -3,11 +3,13 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import OrganizationPage from '../../../../app/pages/organizations/[slug].vue'
+import { flushPromises } from '@vue/test-utils'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   refresh: vi.fn(),
   navigateTo: vi.fn(),
+  refreshFeatures: vi.fn(),
   path: '/organizations/acme',
 }))
 
@@ -19,6 +21,11 @@ mockNuxtImport('useRoute', () => () => ({
   query: {},
   meta: {},
   matched: [],
+}))
+
+mockNuxtImport('useFeatures', () => () => ({
+  features: ref(null),
+  refreshFeatures: mocks.refreshFeatures,
 }))
 
 const organization: OrganizationDetail = {
@@ -105,7 +112,10 @@ describe('organization page', () => {
     page.vm.$emit('changed')
     expect(mocks.refresh).toHaveBeenCalledOnce()
 
+    expect(mocks.refreshFeatures).toHaveBeenCalledOnce()
+
     page.vm.$emit('changed', 'acme-2')
+    await flushPromises()
     expect(mocks.navigateTo).toHaveBeenCalledWith(
       '/organizations/acme-2/settings',
       { replace: true },

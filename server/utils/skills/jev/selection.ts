@@ -24,6 +24,7 @@ import {
 } from '~~/server/utils/skills/runtime/load'
 import type { RuntimeSkillRow } from '~~/server/utils/skills/runtime/load'
 import { collectActivatedSkillIds } from '~~/server/utils/skills/runtime/reinject'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -85,6 +86,7 @@ export async function prepareSkillSelection(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  scope: KeyScope
   projectId: string | null
   isResume: boolean
   messageText: string | null
@@ -115,7 +117,7 @@ export async function prepareSkillSelection(input: {
 
     const model = await resolveJevRoleModel({
       db: input.db,
-      userId: input.userId,
+      scope: input.scope,
       role: SKILL_SELECTION_ROLE,
       logger: input.logger,
     })

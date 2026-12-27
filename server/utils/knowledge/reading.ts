@@ -36,6 +36,7 @@ import {
   assertProviderTransferConsent,
 } from '~~/server/utils/legal/consent'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const RATE_LIMIT_KEY_PREFIX = 'knowledge-reading:rate-limit'
 const RATE_LIMIT = { window: 3600, max: KNOWLEDGE_READING.requestsPerHour }
@@ -138,14 +139,14 @@ export async function enforceKnowledgeReadingRateLimit(
  */
 export async function resolveKnowledgeReadingTarget(
   input: {
-    userId: number
+    keyScope: KeyScope
     modelId: string
     gatewayId: GatewayId | null
     legalConsent: LegalConsentRecord
   },
   logger: LoggerLike,
 ): Promise<KnowledgeReadingTarget> {
-  const { userId, modelId, gatewayId, legalConsent } = input
+  const { keyScope, modelId, gatewayId, legalConsent } = input
 
   if (!gatewayId) {
     const { model, provider } = getModel(modelId)
@@ -157,7 +158,7 @@ export async function resolveKnowledgeReadingTarget(
     assertProviderTransferConsent(legalConsent, provider.id)
 
     const availableKeys = await readAvailableKeys(
-      userId,
+      keyScope,
       useDb(),
       legalConsent,
     )
@@ -183,12 +184,16 @@ export async function resolveKnowledgeReadingTarget(
   assertModelTransferConsent(legalConsent, { gatewayId, modelId })
 
   const providerName = getBridgeGatewayName(gatewayId)
-  const availableKeys = await readAvailableKeys(userId, useDb(), legalConsent)
+  const availableKeys = await readAvailableKeys(
+    keyScope,
+    useDb(),
+    legalConsent,
+  )
   let gatewayModel: GatewayModel | null
 
   try {
     gatewayModel = await findArtifactBridgeGatewayModel(
-      { viewerUserId: userId, availableKeys },
+      { keyScope, availableKeys },
       gatewayId,
       modelId,
       logger,
@@ -221,14 +226,14 @@ export async function resolveKnowledgeReadingTarget(
 
 async function instantiateTarget(
   target: KnowledgeReadingTarget,
-  userId: number,
+  keyScope: KeyScope,
   logger: LoggerLike,
 ): Promise<DirectModelInstance> {
   if (!target.gatewayId) {
     return await instantiateDirectModel(
       target.providerId,
       target.modelId,
-      userId,
+      keyScope,
     )
   }
 
@@ -241,7 +246,7 @@ async function instantiateTarget(
       modelId: target.modelId,
       modelName: target.modelId,
     },
-    userId,
+    keyScope,
     logger,
   )
 }
@@ -321,7 +326,7 @@ function createProviderError(
  */
 export async function readKnowledgePages(
   input: {
-    userId: number
+    keyScope: KeyScope
     target: KnowledgeReadingTarget
     kind: KnowledgeReadingKind
     pages: Array<{ page: number, image: string }>
@@ -333,11 +338,11 @@ export async function readKnowledgePages(
   inputTokens: number
   outputTokens: number
 }> {
-  const { userId, target, kind } = input
+  const { keyScope, target, kind } = input
   let instance: DirectModelInstance
 
   try {
-    instance = await instantiateTarget(target, userId, logger)
+    instance = await instantiateTarget(target, keyScope, logger)
   } catch (exception) {
     throw createProviderError(target, exception)
   }

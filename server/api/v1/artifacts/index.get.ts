@@ -9,6 +9,7 @@ import {
 import { getArtifactUsageBytes } from '~~/server/utils/artifacts/store'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -44,10 +45,11 @@ export default defineEventHandler(async (event) => {
 
   const userId = parseInt(session.user.id)
   const db = useDb()
+  const spaceId = await resolveRequestSpace(event, userId)
   const [result, usedBytes, kindCounts] = await Promise.all([
-    listArtifacts({ db, userId, ...query.data }),
+    listArtifacts({ db, userId, spaceId, ...query.data }),
     getArtifactUsageBytes(db, userId),
-    countArtifactsByKind({ db, userId }),
+    countArtifactsByKind({ db, userId, spaceId }),
   ])
 
   logger.set({

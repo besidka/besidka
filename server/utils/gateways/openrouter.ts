@@ -9,12 +9,13 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const ANTHROPIC_MODEL_ID_PREFIX = 'anthropic/'
 
 export async function useOpenRouterGateway(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: ModelTool[],
   requestedReasoning: ReasoningLevel,
@@ -22,7 +23,7 @@ export async function useOpenRouterGateway(
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: keyProviderIdForGateway('openrouter'),
   })
 

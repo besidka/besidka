@@ -3,6 +3,7 @@ import * as schema from '~~/server/db/schema'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { assertProjectNameCharacters } from '~~/server/utils/projects/name'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -29,6 +30,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const userId = parseInt(session.user.id)
+  const organizationId = await resolveRequestSpace(event, userId)
 
   logger.set({ userId, nameLength: body.data.name.length })
 
@@ -36,6 +38,7 @@ export default defineEventHandler(async (event) => {
     .insert(schema.projects)
     .values({
       userId,
+      organizationId,
       name: body.data.name,
     })
     .returning({

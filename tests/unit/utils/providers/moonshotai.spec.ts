@@ -1,5 +1,6 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -89,7 +90,7 @@ describe('useMoonshotAi reasoning wiring for kimi-k2.6', () => {
     }))
 
     const useMoonshotAi = await importUseMoonshotAi()
-    const result = await useMoonshotAi('1', 'kimi-k2.6', [], 'medium')
+    const result = await useMoonshotAi(personalKeyScope(1), 'kimi-k2.6', [], 'medium')
 
     expect(result.providerOptions).toEqual({
       thinking: { type: 'enabled' },
@@ -104,7 +105,7 @@ describe('useMoonshotAi reasoning wiring for kimi-k2.6', () => {
     }))
 
     const useMoonshotAi = await importUseMoonshotAi()
-    const result = await useMoonshotAi('1', 'kimi-k2.6', [], 'off')
+    const result = await useMoonshotAi(personalKeyScope(1), 'kimi-k2.6', [], 'off')
 
     expect(result.providerOptions).toEqual({
       thinking: { type: 'disabled' },
@@ -135,7 +136,7 @@ describe('useMoonshotAi reasoning wiring for kimi-k3', () => {
     stubModel(createModel({ id: 'kimi-k3', reasoning: k3Reasoning }))
 
     const useMoonshotAi = await importUseMoonshotAi()
-    const result = await useMoonshotAi('1', 'kimi-k3', [], requested)
+    const result = await useMoonshotAi(personalKeyScope(1), 'kimi-k3', [], requested)
 
     expect(result.providerOptions).toEqual({})
     expect(result.reasoning).toBe(expected)
@@ -146,7 +147,7 @@ describe('useMoonshotAi reasoning wiring for kimi-k3', () => {
       stubModel(createModel({ id: 'kimi-k3', reasoning: k3Reasoning }))
 
       const useMoonshotAi = await importUseMoonshotAi()
-      const result = await useMoonshotAi('1', 'kimi-k3', [], 'off')
+      const result = await useMoonshotAi(personalKeyScope(1), 'kimi-k3', [], 'off')
 
       expect(result.providerOptions).toEqual({})
       expect(result.reasoning).toBe('high')
@@ -169,7 +170,7 @@ describe('useMoonshotAi reasoning wiring for kimi-k2.7-code and '
     stubModel(createModel({ id, reasoningAlwaysOn: true }))
 
     const useMoonshotAi = await importUseMoonshotAi()
-    const result = await useMoonshotAi('1', id, [], 'medium')
+    const result = await useMoonshotAi(personalKeyScope(1), id, [], 'medium')
 
     expect(result.providerOptions).toEqual({})
     expect(result.providerOptions).not.toHaveProperty('thinking')
@@ -189,7 +190,7 @@ describe('useMoonshotAi web search wiring', () => {
     stubModel(createModel({ id: 'kimi-k2.6', tools: ['web_search'] }))
 
     const useMoonshotAi = await importUseMoonshotAi()
-    const result = await useMoonshotAi('1', 'kimi-k2.6', [], 'off')
+    const result = await useMoonshotAi(personalKeyScope(1), 'kimi-k2.6', [], 'off')
 
     expect(result.tools).toEqual({})
     expect(mocks.getMoonshotWebSearchTools).not.toHaveBeenCalled()
@@ -204,7 +205,7 @@ describe('useMoonshotAi web search wiring', () => {
 
     const useMoonshotAi = await importUseMoonshotAi()
     const result = await useMoonshotAi(
-      '1',
+      personalKeyScope(1),
       'kimi-k2.6',
       ['web_search'],
       'off',
@@ -229,7 +230,7 @@ describe('useMoonshotAi web search wiring', () => {
     const logger = { set: () => {} }
     const useMoonshotAi = await importUseMoonshotAi()
 
-    await useMoonshotAi('1', 'kimi-k2.6', ['web_search'], 'off', logger)
+    await useMoonshotAi(personalKeyScope(1), 'kimi-k2.6', ['web_search'], 'off', logger)
 
     expect(mocks.getMoonshotWebSearchTools).toHaveBeenCalledWith(
       'decrypted-key',
@@ -245,7 +246,7 @@ describe('useMoonshotAi web search wiring', () => {
 
     const useMoonshotAi = await importUseMoonshotAi()
     const result = await useMoonshotAi(
-      '1',
+      personalKeyScope(1),
       'kimi-k3',
       ['web_search'],
       'off',

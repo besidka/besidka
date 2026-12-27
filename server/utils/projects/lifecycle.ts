@@ -11,6 +11,7 @@ import {
 } from '~~/server/utils/knowledge/linked-files'
 import { purgeProjectKnowledgeForProject } from '~~/server/utils/knowledge/purge'
 import { deleteProjectSkillsForProject } from '~~/server/utils/skills/project/pins'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -32,7 +33,7 @@ export async function renameProject(
   name: string,
 ) {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 
@@ -45,6 +46,7 @@ export async function renameProject(
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   return { name }
@@ -62,7 +64,7 @@ export async function setProjectPinned(
   pinned?: boolean,
 ) {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true, pinnedAt: true },
   })
 
@@ -83,6 +85,7 @@ export async function setProjectPinned(
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   return { pinnedAt }
@@ -99,7 +102,7 @@ export async function setProjectArchived(
   archived?: boolean,
 ) {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true, archivedAt: true },
   })
 
@@ -120,6 +123,7 @@ export async function setProjectArchived(
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   return { archivedAt }
@@ -139,7 +143,7 @@ export async function deleteProject(
   logger: LoggerLike,
 ) {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
   const internalProjectId = project
@@ -158,6 +162,7 @@ export async function deleteProject(
     .where(and(
       eq(schema.chats.projectId, project.id),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
     .returning({ id: schema.chats.id })
   const retentionDays = await getEffectiveRetentionDays(userId)
@@ -172,6 +177,7 @@ export async function deleteProject(
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
 
   const projectSkillsDeleted = await deleteProjectSkillsForProject(
