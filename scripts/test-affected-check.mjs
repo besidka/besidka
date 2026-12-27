@@ -6060,7 +6060,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_chubby_stick\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_chubby_gamma_corps\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
