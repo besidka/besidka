@@ -12,6 +12,7 @@ import {
   isCompleteParams,
   isConnectMessage,
   isHostContext,
+  isHostContextChangedParams,
   isJsonRpcNotification,
   isJsonRpcRequest,
   isJsonRpcResponse,
@@ -106,6 +107,24 @@ describe('artifacts protocol params guards', () => {
       locale: 'en',
       capabilities: { storage: 'memory', complete: false },
     })).toBe(false)
+
+    for (const [colors, isValid] of [
+      [{ accent: 'sky', neutral: 'gray' }, true],
+      [null, true],
+      [undefined, true],
+      [{ accent: 'red;}', neutral: 'gray' }, false],
+      [{ accent: 'sky' }, false],
+    ]) {
+      expect(isHostContextChangedParams({ colors })).toBe(isValid)
+      expect(isHostContext({
+        theme: 'dark',
+        colors,
+        displayMode: 'panel',
+        locale: 'en',
+        capabilities: { storage: 'memory', complete: false },
+      })).toBe(isValid)
+    }
+
     expect(isToolResultParams({
       structuredContent: {
         kind: 'html',

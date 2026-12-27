@@ -51,6 +51,7 @@ import type {
   StorageSetParams,
   CompleteResult,
   Theme,
+  ThemeColors,
   ToolInputPartialParams,
   ToolResultParams,
 } from './messages.ts'
@@ -103,6 +104,20 @@ function isOneOf<Value extends string>(
 
 export function isArtifactKind(value: unknown): value is ArtifactKind {
   return isOneOf(ARTIFACT_KINDS, value)
+}
+
+const COLOR_NAME_PATTERN = /^[a-z]{1,20}$/
+
+function isThemeColors(value: unknown): value is ThemeColors {
+  return isRecord(value)
+    && typeof value.accent === 'string'
+    && COLOR_NAME_PATTERN.test(value.accent)
+    && typeof value.neutral === 'string'
+    && COLOR_NAME_PATTERN.test(value.neutral)
+}
+
+function isOptionalThemeColors(value: unknown): boolean {
+  return value === undefined || value === null || isThemeColors(value)
 }
 
 export function isTheme(value: unknown): value is Theme {
@@ -222,6 +237,7 @@ export function isJsonValue(
 export function isHostContext(value: unknown): value is HostContext {
   return isRecord(value)
     && isTheme(value.theme)
+    && isOptionalThemeColors(value.colors)
     && isDisplayMode(value.displayMode)
     && typeof value.locale === 'string'
     && isRecord(value.capabilities)
@@ -275,6 +291,7 @@ export function isHostContextChangedParams(
 ): value is HostContextChangedParams {
   return isRecord(value)
     && (value.theme === undefined || isTheme(value.theme))
+    && isOptionalThemeColors(value.colors)
     && (value.displayMode === undefined || isDisplayMode(value.displayMode))
 }
 

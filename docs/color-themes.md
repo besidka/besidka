@@ -249,7 +249,23 @@ The colors of a page never change while it loads. `useColorTheme()` and
   `nuxt.config.ts`). Without that consent, public pages keep the Besidka colors
   and app pages still follow the account.
 
-### 5.3 Which theme wins
+### 5.3 Outside the page
+
+- **Bar of the browser and of the installed app.**
+  `app/plugins/13.browser-theme.client.ts` watches the attributes of `<html>`
+  and writes the current `--color-page` into `<meta name="theme-color">`. A
+  light page on a dark system gets `--color-page-dimmed`, because iOS replaces a
+  bright bar with black there. The cached home page has the Besidka color in its
+  HTML (`app/app.config.ts`) until the plugin runs.
+- **Tab icon.** The Besidka accent keeps the two files. Another accent replaces
+  the color of the body in `favicon-dark.svg` and shows the result as a data URI
+  (`app/composables/favicon.ts`). The icon of an installed app stays.
+- **Artifacts** get the two names, never color values
+  (`docs/artifacts-runtime.md`, "Theme sync").
+- **An exported diagram** reads `--color-base-100` of the page, so it follows
+  the gray.
+
+### 5.4 Which theme wins
 
 1. The member's own colors, if the organization allows them.
 2. The organization's theme, in its space.
@@ -266,7 +282,7 @@ person's own choice is kept and comes back in the personal space.
 | 1 | BES-835 | Variables instead of hardcoded pink, no visual change | Built |
 | 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | Built |
 | 3 | BES-837 | The choice in Preferences, storage, first paint | Built |
-| 4 | BES-838 | Tab icon, status bar, artifacts | |
+| 4 | BES-838 | Tab icon, status bar, artifacts | Built |
 | 5 | BES-839 | Organization theme, may members use their own colors | |
 | 6 | BES-840 | Only light or only dark, switcher hidden | |
 | 7 | BES-841 | Own colors from the Tailwind palette | |

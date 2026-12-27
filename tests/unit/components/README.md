@@ -24,11 +24,6 @@ Rather than mounting the full Vue component (which has complex DOM manipulation)
   - Moon icon for dark theme
   - Sun-moon icon for system theme
 
-- ✅ **Theme Color Meta Logic** (3 tests)
-  - Correct color for light theme (#fde4f1)
-  - Special lightForDark color (#834f68) when light theme in dark OS mode
-  - Correct color for dark theme (#4b283c)
-
 - ✅ **Favicon Logic** (2 tests)
   - Light favicon (/favicon.svg)
   - Dark favicon (/favicon-dark.svg)
@@ -168,9 +163,8 @@ light → dark → system → light
 ```
 
 ### Theme Colors
-- **Light**: `#fde4f1`
-- **Dark**: `#4b283c`
-- **Light (for dark OS)**: `#834f68`
+- **Light and dark**: `--color-page` of the theme
+- **Light (for dark OS)**: `--color-page-dimmed`
 
 ### Favicons
 - **Light**: `/favicon.svg`
@@ -187,7 +181,7 @@ light → dark → system → light
 If unit tests fail, check:
 1. Logic in the actual component matches test expectations
 2. Theme values are one of: 'light', 'dark', 'system'
-3. Color values match app.config.ts
+3. The bar color of the home page in app.config.ts equals `--color-page`
 
 ### E2E Test Failures
 If E2E tests fail, check:

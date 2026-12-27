@@ -61,7 +61,6 @@
 </template>
 
 <script setup lang="ts">
-import type { FaviconTheme } from '~/types/favicon.d'
 import type { ButtonProps } from '~/types/button.d'
 
 interface Props {
@@ -79,49 +78,7 @@ withDefaults(defineProps<Props>(), {
   mode: 'primary',
 })
 
-const { setFavicon } = useThemeFavicon()
-const colorMode = useColorMode()
-const {
-  currentPreference,
-  pending,
-  setThemeColorMeta,
-  toggle,
-} = useThemeToggle()
-
-const resolvedTheme = computed<FaviconTheme>(() => {
-  return colorMode.value as FaviconTheme
-})
-
-onBeforeMount(() => {
-  setFavicon(resolvedTheme.value)
-  setThemeColorMeta(resolvedTheme.value)
-})
-
-function prefersColorSchemeHandler(event: MediaQueryListEvent) {
-  if (currentPreference.value === 'system') {
-    setThemeColorMeta(event.matches ? 'dark' : 'light')
-  }
-}
-
-onMounted(() => {
-  const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-  darkModeQuery.addEventListener('change', prefersColorSchemeHandler)
-})
-
-onBeforeUnmount(() => {
-  const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-  darkModeQuery.removeEventListener('change', prefersColorSchemeHandler)
-})
-
-watch(resolvedTheme, (newTheme) => {
-  setFavicon(newTheme)
-
-  if (currentPreference.value === 'system') {
-    setThemeColorMeta(newTheme)
-  }
-})
+const { currentPreference, pending, toggle } = useThemeToggle()
 
 const label = computed<string>(() => {
   switch (currentPreference.value) {

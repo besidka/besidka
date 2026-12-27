@@ -704,13 +704,27 @@ generated file differs from what the script would write today, so a
 
 The same script writes `src/palette.generated.ts`: the color tokens the
 block chrome and the shell need (`base-100/200/300/content`, accent, info,
-success, warning, error, plus the colors dark diagram series use), resolved
+success, warning, error and the eight chart series), resolved
 through `tailwindcss/theme.css` so Markdown, SVG and Mermaid artifacts, which
 load neither Tailwind nor daisyUI, still draw with the chat's palette. An HTML
 artifact redeclares the values it already has. `kit-theme.spec.ts` fails when
 that file is stale, and when a kit file or the kit or shell styles contain a
 color literal (hex, `rgb()`, `oklch()`, slate or stone names) or read a
 variable the palette does not declare.
+
+A color theme of the person (`docs/color-themes.md`) arrives as two names:
+`colors: { accent, neutral }` in the host context, and again in
+`ui/notifications/host-context-changed` when the person picks another theme.
+The names are optional and `null` means the Besidka colors, so an old host and
+an old runtime keep working with a new one. The runtime takes no color values
+from the host. The same script writes `src/color-themes.generated.ts` from
+`app/assets/css/color-themes.css` with the tokens of each name, and a name that
+is not in that file changes nothing. `src/theme.ts` puts the chosen accent and
+gray into one `<style>` in the layer `base`: it wins over the daisyUI theme and
+loses to the styles of the artifact. The blocks of the kit live in a shadow
+root with their own palette, so they get the same tokens as inline styles.
+`color-themes.spec.ts` fails when the generated file is stale and checks the
+contrast rules below for every accent with every gray.
 
 Deliberate differences (BES-335, BES-337, BES-359): `ARTIFACT_THEME_OVERRIDES`
 in the same script replaces tokens in both themes, because the app's glass
@@ -727,6 +741,9 @@ dark (WCAG ratio computed from Tailwind's OKLCH values).
 | dark | `primary` / content | stone-800 / stone-100 | stone-100 / stone-800 (13.9:1) | equal to the page |
 | dark | `secondary` / content | stone-100 / stone-800 | stone-400 / stone-950 (7.6:1, 5.9:1) | was identical to the inverted primary (BES-337) |
 | dark | `neutral` / content | stone-800 / stone-100 | stone-500 / white (4.8:1, 3.2:1) | equal to the page, then 1.5:1 as stone-700 |
+
+The other grays use the same shades of their own. Olive is the exception: white
+on olive-500 is 4.3:1, so its text there is olive-950 (4.6:1).
 
 Known weak spot: dark `neutral` as a text color (`btn-soft`, `btn-dash`,
 `btn-ghost`, `badge-soft` with `neutral`) is stone-500 on the stone-800 page

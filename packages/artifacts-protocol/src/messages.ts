@@ -43,8 +43,16 @@ export interface HostCapabilities {
   complete: boolean
 }
 
+/** The names of a color theme. The runtime ignores names it does not know. */
+export interface ThemeColors {
+  accent: string
+  neutral: string
+}
+
 export interface HostContext {
   theme: Theme
+  /** Missing or null means the Besidka colors. */
+  colors?: ThemeColors | null
   displayMode: DisplayMode
   locale: string
   capabilities: HostCapabilities
@@ -86,6 +94,7 @@ export interface ToolResultParams {
 
 export interface HostContextChangedParams {
   theme?: Theme
+  colors?: ThemeColors | null
   displayMode?: DisplayMode
 }
 
