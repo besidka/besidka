@@ -225,6 +225,13 @@ an account.
 - Links use the host of the request if it is one of ours, so a preview links to
   itself. In dev the link is only printed in the server log.
 
+**A name is never a link.** Mail apps turn text such as "evil.com" into a link
+on their own, so a stranger could send a link of their choice from Besidka.
+`sanitizeEmailName` puts a space into every web address in a name ("evil. com"),
+in the subject, the HTML and the text (BES-814). A name with a dot stays
+allowed, and the pages show it as it is. Pass every name that a person chose
+through this function before it goes into an email.
+
 **Old rows.** `server/plugins/organization-invitation-sweep.ts` runs on the
 hourly cron and deletes every invitation, of any status, 30 days after its end
 date (`ORGANIZATION_INVITATION_RETENTION_DAYS`). The rows hold addresses of
@@ -820,9 +827,6 @@ organization, so the name is gone once the organization is.
   the logo, what the site admin sees of an organization, its suspension, and the
   usage that owners and admins see for each member for 13 months, also after the
   member has left.
-- The name of an organization goes into the subject and text of the email. HTML
-  is escaped, but a mail app can turn a name such as "evil.com" into a link.
-  Decide on it before anyone except the site admin gets the flag.
 
 ## Tests
 
