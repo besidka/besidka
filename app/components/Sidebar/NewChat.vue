@@ -30,7 +30,7 @@
             class="size-14 sm:[.group:not(:focus-visible)_&]:size-11 group-focus:sm:size-9 [--color-logo-eyes-bg:var(--color-white)] sm:-scale-x-100"
             :class="{
               'text-accent': !disabled,
-              'text-stone-400': disabled
+              'text-(--color-logo-disabled)': disabled
             }"
           />
         </template>
