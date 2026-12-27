@@ -7,9 +7,12 @@ project "First stable version" (P-BES-5).
 | Order | Milestone | Tickets |
 |---|---|---|
 | 1 | Organizations | BES-758 to BES-769 |
-| 2 | Flexible self-hosting | BES-770 to BES-784 |
-| 3 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
-| 4 | Release 1.0 | BES-789 |
+| 2 | Site keys and default models | BES-797 to BES-809 |
+| 3 | Flexible self-hosting | BES-770 to BES-784, BES-811 |
+| 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
+| 5 | Release 1.0 | BES-789 |
+
+The owner added stage 2 on 2026-12-27.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -68,6 +71,29 @@ and gateway utilities, custom research, voice, read aloud, code execution, skill
 upload, Brave and Exa, memory. The first ticket (BES-758) puts one resolver in
 front of all of them. The organization key is then one more case in that
 resolver.
+
+## 1a. Site keys and default models
+
+Built after organizations and before the split into layers. The full plan is in
+`docs/site-keys-and-default-models.md`.
+
+- **Default models in the admin area.** The site admin picks the starting model
+  for chat, dictation, voice chat, read aloud and background work, instead of in
+  code. It works only for people who never picked a model.
+- **No extra request.** The values travel in the features answer that the server
+  already sends with a chat page. The cache is replaced on change, not once a
+  day.
+- **Free access.** The site admin adds keys for the whole site and picks, model
+  by model, what people may use without their own key. An organization's or a
+  person's own key always comes first.
+- **Dates and a banner** that says what works without a key, from when and until
+  when.
+- **Limits** per person, per day and in total. Spending is checked in D1 before
+  each request, and the offer stops by itself.
+
+It comes before the layers for two reasons: it extends the key resolver and the
+model allowlist while they are fresh, and the layers then split code that no
+longer changes its key rules.
 
 ## 2. Self-hosting
 
@@ -293,6 +319,8 @@ a build without a feature, the memory a build needs on a small server.
 | One space reads the data or uses the key of another | One resolver, one space check, tests that try to break it, strict review |
 | Account takeover through single sign-on | Verified domains only, never `trustEmailVerified`, own pull request |
 | Besidka processes data on behalf of an organization | Legal texts before organizations open to others (BES-769) |
+| Many accounts or a mistake empty the site's keys | A required total limit, a daily limit for the site, a stop button that works at once (BES-802, BES-803) |
+| Provider or credit terms do not allow sharing | Only models whose terms were read, written consent where needed (BES-808) |
 | Each host adds work to every change | Same test set for each adapter, browser tests on the Docker build (BES-782) |
 | The package builds in the repository and breaks in an empty folder | CI packs it, installs it in an empty folder, builds and opens pages (BES-811) |
 | An update breaks somebody's install | Backup first, additive migrations, a check after the update, a way back (BES-773, BES-784) |

@@ -1,0 +1,246 @@
+# Site keys and default models: plan
+
+A stage of `docs/stable-version-plan.md`, after organizations and before the
+split into layers. The owner asked for it on 2026-12-27. Nothing here is built
+yet. The tickets are BES-797 to BES-809 in the Linear project "First stable
+version" (P-BES-5), milestone "2. Site keys and default models".
+
+Two things:
+
+1. **Default models.** The site admin picks the starting model for each task in
+   the admin area, instead of in code.
+2. **Free access.** The site admin adds provider keys for the whole site and
+   picks which models and services people may use without their own key, with
+   dates, spending limits and a banner.
+
+Bring your own key stays the main way and the rule for every other feature.
+Free access is an optional offer that can be temporary.
+
+## 1. Who pays
+
+The check runs on the server for each provider, in
+`server/utils/keys/resolver.ts`:
+
+1. the organization's key, in an organization space;
+2. the person's own key for that provider;
+3. the site's key, only for a model or service on the free list, inside its
+   dates and limits.
+
+Rules:
+
+- A broken or empty own key is **not** replaced by the site's key. Otherwise a
+  person would not know who pays and where their data goes.
+- Having a key for one provider does not close the free models of another.
+- In an organization space the site's key is off until an owner or admin of the
+  organization turns it on, because work chats would go through the site's
+  provider account.
+- No silent switch to another model or to a gateway. A free model through a
+  gateway is offered in the picker, the person selects it.
+- Consent for DeepSeek, Moonshot and Qwen (`shared/utils/legal-consent.ts`)
+  still applies.
+
+The resolver today knows the provider, not the model. The request gets the model
+or service, and a caller that passes neither never gets a site key. There are
+about 30 callers.
+
+## 2. Default models
+
+| Task | Today | After |
+|---|---|---|
+| Chat | `default: true` in `providers/*.ts`, built into `runtimeConfig.public.defaultModel` | Site setting |
+| Dictation | `resolveVoiceInputModel`: the provider's default with one key, otherwise the person picks | Site setting, shown as the selected model |
+| Voice chat | `resolveVoiceChatModel`: first direct provider with a key | Site setting |
+| Read aloud | `resolveReadAloudModel`: first direct provider with a key | Site setting |
+| Background work (memory, scans, artifact AI) | `resolveCheapestDirectModel` in a fixed provider order | Site setting |
+| Image generation | One model per provider (`getImageGenerationModelId`), follows the chat's provider | Stays in code |
+| Deep research | No own default: custom research uses the model of the chat | Nothing to set |
+
+- The setting works only for a person who never picked a model. The mark
+  `isStarter` (BES-795) tells a starting model from a choice.
+- If the person cannot use the site's model (no own key, not free), today's
+  behavior applies.
+- The value in code stays the fallback for an empty setting, a retired model or
+  a database error.
+- Dictation must not get "Automatic" back. The owner removed it in BES-629. The
+  default is one named model that the person sees.
+- Direct models only, because a gateway is always the user's explicit choice.
+
+### No extra request
+
+`GET /api/v1/features` is already filled while the server renders a chat page
+(`prefillServerFeatures` in `app/composables/features.ts`). The defaults and the
+active offers travel in that answer, so the browser sends nothing new.
+
+On the server the values come from one KV snapshot that is written again on each
+admin change, the pattern of `features:config:v1`, with the same 5 minute
+fallback.
+
+| Option | Result |
+|---|---|
+| Cache for a day | Simple, but a change or a stop reaches people up to a day late |
+| **Stale cache, replaced on change (chosen)** | A change is visible on the next page load. KV can serve the old value in other locations for [60 seconds or more](https://developers.cloudflare.com/kv/concepts/how-kv-works/) |
+
+The cache decides only what people see. Whether a request may spend money is
+read from D1 at that moment, so the stop button and the limits work at once.
+
+## 3. Free access
+
+An offer belongs to one provider key and has:
+
+- models, one by one, as allowlist entries (`toAllowedModelKey` from BES-763:
+  direct and gateway are separate). A new model is never added by itself. A
+  model without a known price cannot be added, because no limit would work;
+- services with their own limits;
+- an optional start and end date, whole days in UTC. The offer opens and closes
+  by itself, a reply that has started finishes;
+- a switch for the banner, and a stop button.
+
+| Service | At first | Why |
+|---|---|---|
+| Chat and chat titles | On | The core |
+| Web search (Exa, Brave) | On, own limit | One search can cost more than the answer |
+| Dictation, read aloud | On, own limit | Cheap, the price is known before the request |
+| Images | Off, can be turned on | One image costs as much as many answers |
+| Voice chat | Off, can be turned on | The server cannot end a call on xAI, Google and Vercel, so the full 30 minutes are reserved before it starts |
+| Custom deep research | Off, can be turned on | One run can use the daily limit of many people. Needs BES-793 |
+| Code execution, skill scripts, provider file uploads, memory import | Own key only | People's files must not land in the site's provider account |
+
+Labs features need an opt-in because they spend the person's money. When the
+site pays, the opt-in text says what the limit is instead.
+
+### What people see
+
+- **Model picker:** the "Free" badge and filter that gateway models already
+  have, with the end date and the payer in the tooltip.
+- **Keys page:** the provider's card lists what works without a key and until
+  when. After the person adds a key, the card says that this key now pays.
+- **Banner:** the look and place of `app/components/Legal/ChangeNotice.client.vue`.
+  "Claude Haiku 5.5 is free here from Jan 5 to Jan 31, 2027. No key needed.
+  Enjoy!" Without an end date: "... is free here right now." The "Try it" button
+  selects the model. Dismissal is saved per account. One banner at a time, the
+  legal notice first. Not shown to a person whose own or organization key pays
+  for that provider.
+
+## 4. Spending limits
+
+| Limit per offer | Starts at | With Claude Haiku 5.5 |
+|---|---|---|
+| A person per day | $0.05 | About 70 messages |
+| The site per day | $2 | About 2,800 messages, at most $62 a month |
+| The whole offer | Required, no default | For example the size of the credits |
+
+The estimate: $0.10 per million input tokens and $0.50 per million output tokens
+(`providers/data/models-dev-snapshot.json`), 4,000 tokens in and 600 out, so
+$0.0007 per message. A long chat costs much more, so a free model also gets a cap
+on input length and output tokens.
+
+How it counts:
+
+- Before each model step the server reserves the highest possible cost. After the
+  step it settles with the real cost from `server/utils/usage/chat-cost.ts`.
+- The check and the reservation are one D1 `batch`, which runs as
+  [one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch):
+  a guarded insert of the reservation, then counter updates that depend on it. A
+  counter in KV lets parallel requests through.
+- An hourly job releases reservations that were never settled.
+
+| What happens | The person sees | The owner gets |
+|---|---|---|
+| Personal daily limit reached | When it resets, "Add your own key" | Nothing |
+| Site daily limit reached | The same | An email at 80% and at 100% |
+| Total reached or end date passed | The offer is over, no badge or banner | An email |
+| The provider answers with a billing error | Free access is not available now | The offer stops, an email |
+
+The last safeguard is outside Besidka: a separate provider key or project with a
+spending limit at the provider, where the provider has one.
+
+## 5. Many accounts and misuse
+
+A second account cannot be fully prevented, so the site's daily limit bounds the
+loss. In addition:
+
+- a verified email is required. Sign-up already has a captcha;
+- a daily limit per network, on a keyed hash of the IP address that is deleted
+  after a day;
+- an account deleted and created again on the same day gets no new limit;
+- the admin can take free access away from one account;
+- an optional minimum account age, off at first, so that a new person can try the
+  app at once;
+- a pseudonymous user id goes to providers that accept one, so that one person's
+  misuse does not cost the key for everyone.
+
+## 6. Data model
+
+Additive migrations only.
+
+| Table or column | Holds |
+|---|---|
+| `site_settings`, `site_setting_events` | Default model per task, who changed it and when |
+| `site_keys`, `site_key_events` | Modeled on `organization_keys`: encrypted, nobody reads a key back, a change needs a fresh two-factor code |
+| `site_offers`, `site_offer_items` | Provider key, dates, limits, banner, state; models and services |
+| `site_usage`, `site_usage_reservations` | Per offer, day and person: reserved and settled cost |
+| `user_settings.dismissed_offer_ids` | Dismissed banners |
+
+`purgeUserData` removes the person from the usage rows and keeps the totals.
+`docs/d1-restore-reconciliation.md` needs a line for each table.
+
+## 7. Credit programs and provider terms
+
+Read on 2026-12-27. Read them again before opening (BES-808). This is not legal
+advice.
+
+| Program | Use for free access | Main terms |
+|---|---|---|
+| [Cloudflare for Startups](https://www.cloudflare.com/startups/) | Hosting, not models | No Workers AI since 2026-12-01, no AI Gateway. For-profit startups, not hobby projects. Not transferable |
+| [Exa for startups](https://exa.ai/startups/terms) | Possible, for search | $2,500 at once, up to $5,000 more matched 1:1. The first credits end after 6 months. One per company, not transferable |
+| Exa for open source | Unknown | Named in the site menu, no public terms found. Ask in writing |
+| [Vercel Open Source Program](https://vercel.com/open-source-program) | Closed now | Applications closed. Credits only for the open source project itself |
+| [Vercel for Startups](https://vercel.com/kb/guide/startups-on-vercel-ai-gateway) | Possible, for models | Up to $30,000, at most half on AI Gateway. Needs a partner of the program. Read through a summary only |
+
+| Provider | Paid key for own end users | Note |
+|---|---|---|
+| [Anthropic](https://www.anthropic.com/legal/commercial-terms) | Allowed | No resale |
+| [OpenAI](https://openai.com/policies/services-agreement/) | Allowed | Supported countries only, the key itself is not shared |
+| [Google Gemini API](https://ai.google.dev/gemini-api/terms) | Allowed | Paid tier only for people in the EEA, Switzerland and the UK. 18+ |
+| [DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html), [Moonshot](https://platform.moonshot.ai/docs/agreement/modeluse) | Allowed | DeepSeek asks to inform people and get their consent |
+| [Brave Search API](https://api-dashboard.search.brave.com/terms-of-service) | Allowed | Our terms must bind users to similar limits, results only stored briefly |
+| [Exa](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) | Needs written consent | No resale or sublicense without it |
+| [OpenRouter](https://openrouter.ai/terms) | Seems allowed | No resale of API access. Read through a summary only |
+| xAI, Qwen, TypeSafe AI, Workers AI | Not checked | Off the free list until read |
+
+So the first offer is one cheap model on a normal paid key with a small daily
+limit. Credits can be added when they exist.
+
+## 8. Legal texts
+
+The Terms, the Privacy Policy and the guides say in many places that each person
+uses their own key and has their own contract with the provider. For a free model
+that is not true, so the texts change before opening (BES-809):
+
+- the request goes through the site's provider account;
+- the site sees each person's spending, not the text of chats;
+- access is limited, temporary and can stop at any time;
+- nothing is asked in return: no payment, ads or trade
+  (`docs/legal/monetization-readiness.md`);
+- `docs/legal/art30-record.md` and `docs/legal/dpia.md` name the providers as
+  processors of the site for these requests.
+
+## 9. Self-hosted installs
+
+The same feature, off until the operator adds a key. The operator is responsible
+for the provider terms and for their own legal texts. An install for one company
+does not need it: in one-organization mode (BES-770) the organization's keys do
+the same job. The defaults page is useful for every install.
+
+## 10. Order of work
+
+| Step | Tickets |
+|---|---|
+| Default models: storage, snapshot, admin page | BES-797, BES-798 |
+| Site keys, resolver, offers with dates | BES-799, BES-800, BES-801 |
+| Limits and protection | BES-802, BES-803 |
+| Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
+| Provider terms, legal texts and guides | BES-808, BES-809 |
+
+Everything sits behind an admin-only flag. Opening it to users is the owner's
+decision, and needs BES-802, BES-803, BES-808 and BES-809 to be done first.
