@@ -100,6 +100,15 @@ describe('profile layout', () => {
     ])
   })
 
+  it('uses the same scrolling row as the admin tabs', async () => {
+    mocks.routePath = '/profile/security'
+
+    const wrapper = await mountLayout()
+    const nav = wrapper.get('nav[aria-label="Account sections"]')
+
+    expect(nav.find('[data-testid="scroll-tabs-row"]').exists()).toBe(true)
+  })
+
   it('has no Skills tab, with or without the skills flag', async () => {
     mocks.routePath = '/profile/security'
 

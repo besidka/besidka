@@ -26,6 +26,9 @@ asked for this many times; it is a hard rule, not a preference.
   same rule: `pointer-coarse:min-h-12 pointer-coarse:content-center`. A
   `hitslop` does not work inside daisyUI's `collapse`, which clips it
   (BES-691).
+- A row of box tabs gets its touch area from `UiScrollTabs`: each tab is at
+  least 48x48 px on a touch screen, and the row scrolls sideways when the tabs
+  do not fit (BES-813).
 - A text link in a list, such as a search result, gets
   `pointer-coarse:min-h-12 pointer-coarse:content-center` on the link itself,
   and the list drops its gap on touch. A `hitslop` is clipped by `truncate`

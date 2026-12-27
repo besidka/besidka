@@ -79,17 +79,19 @@
               <p class="badge badge-primary">{{ user?.email }}</p>
             </div>
           </div>
-          <div>
-            <nav
+          <div class="min-w-0">
+            <UiScrollTabs
+              as="nav"
               aria-label="Account sections"
-              class="tabs tabs-box tabs-sm mb-12 w-full"
+              class="mb-12"
+              :active="currentRoute.path"
             >
               <NuxtLink
                 v-for="tab in tabs"
                 :key="tab.to"
                 v-tooltip="isTabActive(tab) || !isCompact ? '' : tab.label"
                 :to="tab.to"
-                class="tab grow gap-1"
+                class="tab gap-1"
                 :class="{ 'tab-active': isTabActive(tab) }"
               >
                 <Icon :name="tab.icon" size="16" />
@@ -102,7 +104,7 @@
                   {{ tab.label }}
                 </span>
               </NuxtLink>
-            </nav>
+            </UiScrollTabs>
             <NuxtPage />
           </div>
         </div>
