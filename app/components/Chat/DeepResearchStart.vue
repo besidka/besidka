@@ -194,7 +194,7 @@
         </li>
         <li v-if="searchProvider === 'native'">
           The provider of the model searches the web and bills its searches to
-          your key. A part without sources is left out of the report.
+          {{ keyText }}. A part without sources is left out of the report.
         </li>
         <li>Do not research private individuals.</li>
       </ul>
@@ -289,6 +289,7 @@ const fieldId = useId()
 const maxFeature = useFeature('research.custom.max')
 const { research, setResearch } = useUserSetting()
 const { hasKeyForProvider } = useUserKeys()
+const { isOrganizationKey } = useKeyAccess()
 const {
   hasNativeSearch,
   isNativeSearchHosted,
@@ -334,6 +335,12 @@ const searchProvider = computed<ResearchSearchProvider>(() => {
     research.value.searchProvider,
     new Set(availableProviders.value),
   ) ?? 'exa'
+})
+
+const keyText = computed<string>(() => {
+  return isOrganizationKey(iconProviderId.value)
+    ? 'the organization\'s key'
+    : 'your key'
 })
 
 const reasoningLevel = computed<ReasoningLevel | null>(() => {

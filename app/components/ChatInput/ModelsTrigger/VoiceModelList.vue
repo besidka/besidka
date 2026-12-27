@@ -60,8 +60,7 @@
                     v-if="isMissingKey(entry)"
                     class="sr-only"
                   >
-                    Add your {{ entry.providerName }} API key to use this
-                    model.
+                    This model needs an API key for {{ entry.providerName }}.
                   </span>
                   <span
                     class="w-full xs:w-auto min-w-0 flex items-center gap-1.5"

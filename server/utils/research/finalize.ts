@@ -34,6 +34,8 @@ import {
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchFinalResult } from '~~/server/utils/research/types.d'
 import type { VapidKeys } from '~~/server/utils/push'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import { readKeyOwnerType } from '~~/server/utils/keys/owner-copy'
 
 const OVERALL_CAP_MS = 90 * 60 * 1000
 
@@ -81,8 +83,9 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
+  const scope = spaceKeyScope(job.userId, job.organizationId)
   const apiKey = await readApiKey({
-    scope: spaceKeyScope(job.userId, job.organizationId),
+    scope,
     provider: providerId,
   })
 
@@ -90,7 +93,7 @@ export async function finalizeResearchJob(
     await markJobTerminal(
       input,
       'failed',
-      buildKeyMissingError(providerId),
+      buildKeyMissingError(providerId, job.organizationId !== null),
     )
 
     return { outcome: 'failed' }
@@ -140,6 +143,7 @@ export async function finalizeResearchJob(
         mapResearchProviderError({
           error: exception,
           providerId,
+          keyOwner: await readKeyOwnerType(scope, providerId),
           code: 'provider-auth',
           message: 'The research provider rejected access to this job.',
         }),
@@ -204,7 +208,11 @@ export async function finalizeResearchJob(
     await markJobTerminal(
       input,
       'failed',
-      buildProviderFailureError(providerId, statusResult.raw),
+      buildProviderFailureError(
+        providerId,
+        statusResult.raw,
+        await readKeyOwnerType(scope, providerId),
+      ),
     )
 
     return { outcome: 'failed' }
@@ -454,11 +462,13 @@ function buildStartIncompleteError(): ChatErrorPayload {
 
 function buildKeyMissingError(
   providerId: ResearchProviderId,
+  isInOrganization: boolean,
 ): ChatErrorPayload {
   return normalizeChatError({
     error: new Error('Research API key not found'),
     code: 'provider-auth',
     providerId,
+    keyOwner: isInOrganization ? 'organization' : 'user',
     message: 'The saved API key for this provider could not be found.',
   })
 }
@@ -491,6 +501,7 @@ function buildProviderCanceledError(): ChatErrorPayload {
 function buildProviderFailureError(
   providerId: ResearchProviderId,
   raw: unknown,
+  keyOwner: KeyOwnerType,
 ): ChatErrorPayload {
   const reason = extractProviderFailureReason(providerId, raw)
 
@@ -500,6 +511,7 @@ function buildProviderFailureError(
     ),
     code: 'provider-unavailable',
     providerId,
+    keyOwner,
     why: reason,
   })
 }

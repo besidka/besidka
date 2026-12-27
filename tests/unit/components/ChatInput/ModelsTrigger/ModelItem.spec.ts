@@ -48,6 +48,7 @@ function mountModelItem(
     isDetailOpen: boolean
     isLegacy: boolean
     isKeyMissing: boolean
+    isOwnKey: boolean
     providerName: string
     isRecommended: boolean
     googleDataReason: string
@@ -541,7 +542,7 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
       expect(wrapper.get('[data-testid="model-key-required"]').text())
         .toContain('Key required')
       expect(wrapper.get('.sr-only').text())
-        .toBe('Add your OpenAI API key to use this model.')
+        .toBe('This model needs an API key for OpenAI.')
     })
 
     it('does not emit a selection when the row is clicked', async () => {
@@ -725,5 +726,15 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
       expect(wrapper.find('[data-testid="model-recommended"]').exists())
         .toBe(false)
     })
+  })
+
+  it('marks a model that the person pays for in an organization', async () => {
+    const own = await mountModelItem(createModel(), { isOwnKey: true })
+    const other = await mountModelItem(createModel())
+
+    expect(own.get('[data-testid="model-own-key"]').text()).toBe('Your key')
+    expect(own.find('button[aria-label="Choose GPT-5.4, on your own key"]')
+      .exists()).toBe(true)
+    expect(other.find('[data-testid="model-own-key"]').exists()).toBe(false)
   })
 })

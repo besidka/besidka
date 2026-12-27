@@ -53,9 +53,19 @@ export const GOOGLE_DATA_RECIPIENT_REFUSED_CODE
 
 export const GOOGLE_DATA_SHARE_OPT_IN_CODE = 'google-data-share-opt-in'
 
+const PAID_TIER_FIX = 'Confirm the paid tier on your Gemini key in Profile '
+  + '→ API Keys'
+const ORGANIZATION_PAID_TIER_REASON = 'Nobody has confirmed that the '
+  + 'organization\'s Gemini key is on a paid Google Cloud project, which '
+  + 'Google data needs.'
+const ORGANIZATION_PAID_TIER_FIX = 'Ask an owner or admin of the '
+  + 'organization to confirm the paid tier of its Gemini key'
+
 export interface GoogleDataGuardDecision extends GoogleDataDecision {
   message: string
   fix: string
+  /** Set when a confirmed paid tier of the Gemini key would be enough. */
+  paidTierFix?: string
 }
 
 /**
@@ -113,10 +123,24 @@ export async function decideGoogleDataGuard(input: {
     gatewaySafeguardsSent: input.gatewaySafeguardsSent,
   })
 
+  const isPaidTierUnknown = decision.unmetConditions
+    .includes('gemini-paid-tier-confirmed')
+
+  if (isPaidTierUnknown && input.scope.space.type === 'organization') {
+    return {
+      ...decision,
+      message: ORGANIZATION_PAID_TIER_REASON,
+      fix: `${ORGANIZATION_PAID_TIER_FIX}, or pick another model for this `
+        + 'chat.',
+      paidTierFix: ORGANIZATION_PAID_TIER_FIX,
+    }
+  }
+
   return {
     ...decision,
     message: googleDataRefusalReason(decision, input.recipient),
     fix: googleDataRefusalFix(decision, input.recipient),
+    ...(isPaidTierUnknown ? { paidTierFix: PAID_TIER_FIX } : {}),
   }
 }
 
@@ -233,11 +257,9 @@ export function createVoiceChatRecipientError(
   decision: GoogleDataGuardDecision,
   continuation = false,
 ) {
-  const canConfirmPaidTier = decision.unmetConditions
-    .includes('gemini-paid-tier-confirmed')
-  const fix = canConfirmPaidTier
-    ? 'Confirm the paid tier on your Gemini key in Profile → API Keys, or '
-    + 'pick another voice chat model in Preferences.'
+  const fix = decision.paidTierFix
+    ? `${decision.paidTierFix}, or pick another voice chat model in `
+    + 'Preferences.'
     : 'Pick another voice chat model in Preferences, or start a new chat.'
 
   return createError({
@@ -262,18 +284,14 @@ export function createVoiceChatRecipientError(
 export function createReadAloudRecipientError(
   decision: GoogleDataGuardDecision,
 ) {
-  const canConfirmPaidTier = decision.unmetConditions
-    .includes('gemini-paid-tier-confirmed')
-
   return createError({
     message: 'This voice cannot read a chat with Google data.',
     status: 403,
     code: GOOGLE_DATA_RECIPIENT_REFUSED_CODE,
     why: decision.message,
-    fix: canConfirmPaidTier
-      ? 'Confirm the paid tier on your Gemini key in Profile → API Keys, or '
-      + 'pick another read aloud model in Preferences, such as the voice of '
-      + 'your device.'
+    fix: decision.paidTierFix
+      ? `${decision.paidTierFix}, or pick another read aloud model in `
+      + 'Preferences, such as the voice of your device.'
       : 'Pick another read aloud model in Preferences, such as the voice of '
         + 'your device.',
     data: {

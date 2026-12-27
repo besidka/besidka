@@ -1,17 +1,53 @@
+import type { SpaceKeyOwner } from '#shared/types/organization-keys.d'
 import {
   providerMeta,
   resolveProviderMetaByKeyProviderId,
 } from '#shared/utils/provider-meta'
 
-interface UserKeysResponse {
+interface KeyListResponse {
   keys: Array<{
     provider: string
     hasKey: boolean
     paidTierConfirmed?: boolean
+    /** Only in the list of a space: who pays. */
+    owner?: SpaceKeyOwner | null
   }>
+  /** Only in the list of an organization. */
+  isMemberKeyAllowed?: boolean
+}
+
+interface KnownKeys extends KeyListResponse {
+  listKey: string
 }
 
 export type UserKeyStatus = 'saved' | 'missing' | 'unknown'
+
+export type KeyList = ReturnType<typeof useKeyList>
+
+const PERSONAL_KEYS_PATH = '/api/v1/profiles/keys'
+const PERSONAL_KEYS_KEY = 'user-keys'
+/** The keys of every list this file and `key-place.ts` keep. */
+const KEY_LIST_PATTERN = /^(user-keys$|space-keys:|organization-keys:)/
+
+/**
+ * The keys that work for the user in the space they are in: their own keys in
+ * the personal space, and in an organization the organization's keys, plus
+ * their own where the organization allows that. A page that manages the user's
+ * own keys, or work that always runs on them, uses `usePersonalKeys` instead.
+ */
+export function useUserKeys() {
+  const spaceId = useSpaceId()
+
+  return useKeyList(
+    () => spaceId.value ? '/api/v1/spaces/keys' : PERSONAL_KEYS_PATH,
+    () => spaceId.value ? `space-keys:${spaceId.value}` : PERSONAL_KEYS_KEY,
+  )
+}
+
+/** The user's own keys, whatever space they are in. */
+export function usePersonalKeys() {
+  return useKeyList(() => PERSONAL_KEYS_PATH, () => PERSONAL_KEYS_KEY)
+}
 
 /**
  * Key presence for every provider and gateway, fetched once into shared state.
@@ -39,22 +75,27 @@ export type UserKeyStatus = 'saved' | 'missing' | 'unknown'
  * open is the pre-existing behavior, while failing closed would disable a
  * working account's entire model list on a slow or broken response.
  *
- * Lookups read `lastKnownKeys` rather than the raw fetch `data`, so a
+ * Lookups read `knownRows` rather than the raw fetch `data`, so a
  * transient failure (rate limit, offline) on a background refresh keeps
  * reporting the previously fetched rows instead of blanking every provider
  * back to the loading/fail-open state.
  */
-export function useUserKeys() {
+export function useKeyList(
+  getPath: () => `/api/${string}`,
+  getListKey: () => string,
+) {
+  const nuxtApp = useNuxtApp()
+  const listKey = computed<string>(getListKey)
   const {
     data,
     pending: isFetching,
     error,
-    refresh,
-  } = useLazyFetch<UserKeysResponse>('/api/v1/profiles/keys', {
-    key: 'user-keys',
+    refresh: refreshList,
+  } = useLazyFetch<KeyListResponse>(getPath, {
+    key: listKey,
     server: false,
     dedupe: 'defer',
-    getCachedData(key, nuxtApp, context) {
+    getCachedData(key, app, context) {
       if (
         context.cause === 'refresh:manual'
         || context.cause === 'refresh:hook'
@@ -62,20 +103,31 @@ export function useUserKeys() {
         return
       }
 
-      return nuxtApp.static.data[key] ?? nuxtApp.payload.data[key]
+      return app.static.data[key] ?? app.payload.data[key]
     },
   })
 
-  const lastKnownKeys = shallowRef<UserKeysResponse | null>(null)
+  const lastKnownKeys = shallowRef<KnownKeys | null>(null)
 
   watch(data, (value) => {
     if (value) {
-      lastKnownKeys.value = value
+      lastKnownKeys.value = { ...value, listKey: listKey.value }
     }
   }, { immediate: true })
 
+  /** The rows of another space never count, not even for a moment. */
+  const known = computed<KeyListResponse | null>(() => {
+    return lastKnownKeys.value?.listKey === listKey.value
+      ? lastKnownKeys.value
+      : null
+  })
+
+  const knownRows = computed<KeyListResponse['keys'] | null>(() => {
+    return known.value?.keys ?? null
+  })
+
   const pending = computed<boolean>(() => {
-    return isFetching.value && !lastKnownKeys.value
+    return isFetching.value && !knownRows.value
   })
 
   /**
@@ -85,7 +137,7 @@ export function useUserKeys() {
    * that string at a call site.
    */
   function hasKey(keyProviderId: string): boolean {
-    const entry = lastKnownKeys.value?.keys.find((row) => {
+    const entry = knownRows.value?.find((row) => {
       return row.provider === keyProviderId
     })
 
@@ -121,7 +173,7 @@ export function useUserKeys() {
    * forces `'unknown'` — the known rows keep reporting instead.
    */
   function keyStatusForProvider(providerOrGatewayId: string): UserKeyStatus {
-    if (!lastKnownKeys.value && (pending.value || error.value)) {
+    if (!knownRows.value && (pending.value || error.value)) {
       return 'unknown'
     }
 
@@ -131,7 +183,7 @@ export function useUserKeys() {
       return 'unknown'
     }
 
-    const entry = lastKnownKeys.value?.keys.find((row) => {
+    const entry = knownRows.value?.find((row) => {
       return row.provider === keyProviderId
     })
 
@@ -147,7 +199,7 @@ export function useUserKeys() {
    * fail-open, unlike `hasKey`: callers that act on it must wait for rows.
    */
   const savedKeyProviderIds = computed<string[] | null>(() => {
-    const rows = lastKnownKeys.value?.keys
+    const rows = knownRows.value
 
     if (!rows) {
       return null
@@ -163,7 +215,7 @@ export function useUserKeys() {
   })
 
   const hasAnyKey = computed<boolean>(() => {
-    const rows = lastKnownKeys.value?.keys
+    const rows = knownRows.value
 
     if (!rows) {
       return true
@@ -177,18 +229,63 @@ export function useUserKeys() {
   })
 
   /**
+   * A key that can answer a message, unlike a search key alone. Fails open,
+   * as `hasAnyKey` does.
+   */
+  const hasModelKey = computed<boolean>(() => {
+    return knownRows.value?.some((row) => {
+      const kind = resolveProviderMetaByKeyProviderId(row.provider)?.kind
+
+      return row.hasKey && (kind === 'provider' || kind === 'gateway')
+    }) ?? true
+  })
+
+  /**
    * Whether the user confirmed that their Gemini key is on a paid Google
    * Cloud project. Fails closed, unlike `hasKey`: an unknown answer means
    * not confirmed, so the picker never offers Gemini in a chat that holds
    * Google data on a guess.
    */
   const isGeminiPaidTierConfirmed = computed<boolean>(() => {
-    const entry = lastKnownKeys.value?.keys.find((row) => {
+    const entry = knownRows.value?.find((row) => {
       return row.provider === 'google'
     })
 
     return entry?.paidTierConfirmed === true
   })
+
+  /** Fails closed: a key that is not known yet is not the organization's. */
+  /** Null in the personal space, without a key and until the rows load. */
+  function getSpaceKeyOwner(keyProviderId: string): SpaceKeyOwner | null {
+    return knownRows.value?.find((row) => {
+      return row.provider === keyProviderId
+    })?.owner ?? null
+  }
+
+  function isPaidByOrganization(keyProviderId: string): boolean {
+    return getSpaceKeyOwner(keyProviderId) === 'organization'
+  }
+
+  /** The organization lets its members use their own keys there. */
+  const isMemberKeyAllowed = computed<boolean>(() => {
+    return known.value?.isMemberKeyAllowed === true
+  })
+
+  /**
+   * One saved key can change several lists: the user's own key also counts in
+   * an organization that allows it, and the list of an organization's key page
+   * is not the list of its chats. The other lists are forgotten, so the next
+   * page that needs one asks the server.
+   */
+  async function refresh() {
+    const otherListKeys = Object.keys(nuxtApp.payload.data).filter((key) => {
+      return KEY_LIST_PATTERN.test(key) && key !== listKey.value
+    })
+
+    clearNuxtData(otherListKeys)
+
+    await Promise.all([refreshList(), refreshNuxtData(otherListKeys)])
+  }
 
   return {
     pending,
@@ -196,7 +293,11 @@ export function useUserKeys() {
     hasKey,
     hasKeyForProvider,
     keyStatusForProvider,
+    getSpaceKeyOwner,
+    isPaidByOrganization,
+    isMemberKeyAllowed,
     hasAnyKey,
+    hasModelKey,
     savedKeyProviderIds,
     isGeminiPaidTierConfirmed,
     refresh,

@@ -64,12 +64,13 @@ command below is for the operator, preview first.
 | Google connections revoked or disconnected in the window (`google_connections`) | Encrypted access and refresh tokens return, usable again unless Google revoked them; a `revoked` or `needs_reauth` row can return as `active` | **High (a revoked Google authorization works again)** | No |
 | Google files (`files.external_source`) deleted in the window, or whose Google access ended in it | Rows return with their metadata; the R2 objects stay gone (404, counted in quota), or the content is again readable without a live connection | High (Limited Use deletion promise) | Partly (the access-ended sweep) |
 | `chats.google_data_at` set in the window | Reverts, so a chat that carries Google data reads as clean and the provider allow-list does not apply to it | **High (Google data to a refused provider)** | No |
-| `keys.paid_tier_confirmed_at` cleared in the window | The paid-tier confirmation returns, so a Gemini key the user no longer confirms receives Google data | High | No |
+| `keys.paid_tier_confirmed_at` or `organization_keys.paid_tier_confirmed_at` cleared in the window | The paid-tier confirmation returns, so a Gemini key the user no longer confirms receives Google data | High | No |
 | Legal notice approvals withdrawn in the window (`legal_notice_approvals`) | Active again, so the sweep can email a notice the owner stopped | **High (mass email to every user)** | No |
 | Legal notice approvals given in the window | Gone; the notice stops being emailed | Low | No (the owner approves again) |
 | Consent version approved in the window (`legal_consent_version_approvals`) | Reverts to the older version once the `legal:consent-version:approved` KV cache (1 hour) and the isolate memo (1 minute) expire, so users who agreed to the newer version are asked again for the older one | Medium | No |
 | Legal notice email opt-outs added or removed in the window (`legal_notice_email_optouts`) | Added ones vanish and removed ones return, so a user who asked not to be mailed can be mailed | Medium | No |
 | Members removed, roles lowered, invitations canceled or accepted, organizations deleted in the window (`organization_members`, `organization_invitations`, `organizations`) | Return as they were at B: a removed member is a member again, a former admin is an admin again | High (access) | No |
+| Keys of organizations deleted or replaced in the window, and the switch for members' own keys turned off (`organization_keys`, `organizations.allows_member_keys`) | A deleted key works for every member again, and members can pay with their own keys again | High (access and cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -847,6 +848,19 @@ and cost, no audio and no text. After the account and chat replay, run:
   owner deletes it again on the page of the organization. The hourly
   `organization-data-sweep` deletes the data of deleted organizations again
   once their rows in `organizations` are deleted.
+- `organization_keys`: a key deleted in the window comes back and works for all
+  members again, a replaced key returns to the old value, and one added in the
+  window is gone. Replay the deletes from Axiom (`attributes.organization.action`
+  `key-deleted`), and tell the owners of the organizations with other changes to
+  check their Keys page. `DELETE FROM organization_keys WHERE organization_id
+  NOT IN (SELECT id FROM organizations)`; the hourly sweep does the same.
+- `organizations.allows_member_keys` returns to its old value. When it was
+  turned off in the window, set it to 0 again: otherwise members pay with their
+  own keys without knowing.
+- `UPDATE organizations SET allows_member_keys = 0` is the safe answer when the
+  logs are not enough.
+- `organization_key_events` loses the changes of the window. Nobody can restore
+  them except from Axiom.
 - `organization_invitation_emails` counts the invitation emails of the last day.
   Leave it as it is: the hourly sweep deletes old rows.
 - Triggers keep the last owner of an organization that exists. If they refuse the
@@ -1047,7 +1061,7 @@ wraps this yet, so it is a one-off admin task. Then, right after the session
 wipe, run on `besidka-preview` and then `besidka`:
 
 ```bash
-npx wrangler d1 execute besidka --env production --remote --command="UPDATE google_connections SET access_token = NULL, refresh_token = NULL, access_token_expires_at = NULL, status = 'needs_reauth'; UPDATE keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google';"
+npx wrangler d1 execute besidka --env production --remote --command="UPDATE google_connections SET access_token = NULL, refresh_token = NULL, access_token_expires_at = NULL, status = 'needs_reauth'; UPDATE keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google'; UPDATE organization_keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google';"
 ```
 
 See "Google" above for why every connection is reset. Users reconnect and

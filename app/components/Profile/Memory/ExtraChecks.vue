@@ -72,7 +72,7 @@ const checksSettingsPath = '/profile/keys?provider=typesafe'
 const description = 'An optional second opinion on every memory save, run '
   + 'on your own TypeSafe AI key. Memory works without it.'
 
-const { keyStatusForProvider } = useUserKeys()
+const { keyStatusForProvider } = usePersonalKeys()
 
 const status = computed<UserKeyStatus>(() => {
   return keyStatusForProvider('typesafe')

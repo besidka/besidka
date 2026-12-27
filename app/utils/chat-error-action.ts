@@ -22,6 +22,8 @@ export interface ChatErrorActionContext {
   currentModelId: string
   fallbackModelId: string
   fallbackModelName: string
+  /** The key page of the organization, for a person who can open it. */
+  getOrganizationKeysPath?: (providerId: string) => string | null
 }
 
 const MODEL_CHOICE_CODES = new Set<ChatErrorPayload['code']>([
@@ -29,6 +31,11 @@ const MODEL_CHOICE_CODES = new Set<ChatErrorPayload['code']>([
   'provider-model-restricted',
   'provider-quota-exceeded',
 ])
+
+const CHOOSE_MODEL_ACTION: ChatErrorAction = {
+  kind: 'choose-model',
+  label: 'Choose another model',
+}
 
 export function resolveChatErrorProvider(
   error: Pick<ChatErrorPayload, 'providerId'>,
@@ -45,11 +52,12 @@ export function resolveChatErrorProvider(
 /**
  * Picks the one thing a user can do about a failed send, or null when there
  * is nothing better than reading the card. A rejected key leads to the key
- * card of its provider; a Google quota error on any model other than the
- * default offers the default, which has the largest free limits, unless the
- * built-in search was on, which needs a paid key on the default too; a model
- * the account cannot use, or another quota error, opens the model picker; a
- * connector that waits for consent leads to its panel.
+ * card of its provider, or to another model when it is the key of an
+ * organization and the person cannot change it; a Google quota error on any
+ * model other than the default offers the default, which has the largest free
+ * limits, unless the built-in search was on, which needs a paid key on the
+ * default too; a model the account cannot use, or another quota error, opens
+ * the model picker; a connector that waits for consent leads to its panel.
  */
 export function resolveChatErrorAction(
   error: ChatErrorPayload,
@@ -71,11 +79,13 @@ export function resolveChatErrorAction(
       return null
     }
 
-    return {
-      kind: 'check-key',
-      label: `Check ${meta.label} key`,
-      href: `/profile/keys?provider=${meta.keyProviderId}`,
-    }
+    const href = error.keyOwner === 'organization'
+      ? context.getOrganizationKeysPath?.(meta.keyProviderId)
+      : `/profile/keys?provider=${meta.keyProviderId}`
+
+    return href
+      ? { kind: 'check-key', label: `Check ${meta.label} key`, href }
+      : CHOOSE_MODEL_ACTION
   }
 
   if (
@@ -92,10 +102,7 @@ export function resolveChatErrorAction(
   }
 
   if (MODEL_CHOICE_CODES.has(error.code)) {
-    return {
-      kind: 'choose-model',
-      label: 'Choose another model',
-    }
+    return CHOOSE_MODEL_ACTION
   }
 
   return null

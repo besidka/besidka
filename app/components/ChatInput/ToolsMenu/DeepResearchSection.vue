@@ -16,8 +16,8 @@
       @update:model-value="emit('toggle', $event)"
     />
     <NuxtLink
-      v-if="isKeyMissing"
-      to="/profile/keys?tab=search"
+      v-if="isKeyMissing && keysPath"
+      :to="keysPath"
       class="flex items-center gap-2 min-h-9 pointer-coarse:min-h-12 px-2 rounded-box text-xs text-warning hover:underline hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       data-testid="tools-research-add-key"
     >
@@ -73,6 +73,9 @@ const emit = defineEmits<{
 }>()
 
 const groupId = useId()
+const { getKeysPath } = useKeyAccess()
+
+const keysPath = computed<string | null>(() => getKeysPath({ tab: 'search' }))
 
 const hint = computed<string>(() => {
   return props.blockedReason || 'You see the price before it starts'

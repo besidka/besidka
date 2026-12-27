@@ -110,12 +110,8 @@
           class="rounded-box bg-base-200/60 px-4 py-3 text-sm opacity-70"
           data-testid="project-memory-unavailable"
         >
-          Project memory can't be built right now. Add a supported API key in
-          Profile &gt;
-          <NuxtLink
-            to="/profile/keys"
-            class="link"
-          >API Keys</NuxtLink>, then refresh.
+          Project memory can't be built right now. Add a supported API key on
+          <SpaceKeysLink />, then refresh.
         </p>
         <template v-else-if="hasLegacyMemory">
           <p
@@ -340,6 +336,7 @@ const emit = defineEmits<{
 }>()
 
 const idPrefix = useId()
+const { organization } = useKeyAccess()
 
 const { messageComponents } = useChatFormat()
 
@@ -556,9 +553,11 @@ async function selectAutoUpdate(autoUpdate: ProjectAutoUpdate) {
     const result = await useConfirm({
       text: 'Turn on automatic updates for this project?',
       subtitle: 'Besidka will update this project\'s memory in the '
-        + 'background on your own API key, about 10 minutes after the last '
-        + 'message in a chat. Only messages written from now on are read. '
-        + 'Use Refresh memory to include earlier chats.',
+        + `background on ${organization.value
+          ? 'the API keys of this space'
+          : 'your own API key'}, about 10 minutes after the last `
+          + 'message in a chat. Only messages written from now on are read. '
+          + 'Use Refresh memory to include earlier chats.',
       actions: ['Turn on'],
       labelDecline: 'Cancel',
     })

@@ -41,6 +41,7 @@ import {
   MOCK_RESEARCH_CLARIFICATIONS,
 } from '~~/server/utils/research/mock-clarifications'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { readModelKeyOwnerType } from '~~/server/utils/gateways/key-owner'
 
 const CLARIFY_TIMEOUT_MS = 45_000
 const CLARIFY_OUTPUT_TOKENS = 3000
@@ -214,6 +215,7 @@ export async function clarifyCustomResearch(input: {
           error,
           event,
           providerId: gatewayId ?? selection.providerId ?? undefined,
+          keyOwner: await readModelKeyOwnerType(scope, selection),
           code: 'clarification-failed',
           message: 'Could not prepare research questions.',
         }),

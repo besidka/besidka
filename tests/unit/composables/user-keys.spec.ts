@@ -1,11 +1,15 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { shallowRef } from 'vue'
-import { useUserKeys } from '../../../app/composables/user-keys'
+import { nextTick, ref, shallowRef, toValue } from 'vue'
+import {
+  usePersonalKeys,
+  useUserKeys,
+} from '../../../app/composables/user-keys'
 
 interface KeySummaryRow {
   provider: string
   hasKey: boolean
+  owner?: 'organization' | 'you' | null
 }
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +17,10 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }))
 
+const spaceId = ref<string | null>(null)
+
 mockNuxtImport('useLazyFetch', () => mocks.useLazyFetch)
+mockNuxtImport('useSpaceId', () => () => spaceId)
 
 function createFetchState(
   rows: KeySummaryRow[] | null,
@@ -42,6 +49,7 @@ describe('useUserKeys', () => {
   beforeEach(() => {
     mocks.useLazyFetch.mockReset()
     mocks.refresh.mockReset()
+    spaceId.value = null
   })
 
   it('shares a single keyed request across every caller', () => {
@@ -51,7 +59,7 @@ describe('useUserKeys', () => {
     useUserKeys()
 
     const requestedKeys = mocks.useLazyFetch.mock.calls.map((call) => {
-      return [call[0], call[1]?.key]
+      return [toValue(call[0]), toValue(call[1]?.key)]
     })
 
     expect(requestedKeys).toEqual([
@@ -348,5 +356,82 @@ describe('useUserKeys', () => {
     ])
 
     expect(useUserKeys().hasAnyKey.value).toBe(true)
+  })
+
+  it('asks for the keys of the space the user is in', () => {
+    spaceId.value = '3'
+    useSummary([])
+
+    useUserKeys()
+    usePersonalKeys()
+
+    const requests = mocks.useLazyFetch.mock.calls.map((call) => {
+      return [toValue(call[0]), toValue(call[1]?.key)]
+    })
+
+    expect(requests).toEqual([
+      ['/api/v1/spaces/keys', 'space-keys:3'],
+      ['/api/v1/profiles/keys', 'user-keys'],
+    ])
+  })
+
+  it('never shows the keys of another space after a change', async () => {
+    const state = useSummary([{ provider: 'openai', hasKey: false }])
+    const { hasKey, savedKeyProviderIds } = useUserKeys()
+
+    expect(hasKey('openai')).toBe(false)
+
+    spaceId.value = '3'
+
+    expect(savedKeyProviderIds.value).toBeNull()
+
+    state.data.value = { keys: [{ provider: 'openai', hasKey: true }] }
+    await nextTick()
+
+    expect(savedKeyProviderIds.value).toEqual(['openai'])
+  })
+
+  it('knows which keys the organization pays for', () => {
+    spaceId.value = '3'
+
+    const state = useSummary([
+      { provider: 'openai', hasKey: true, owner: 'organization' },
+      { provider: 'anthropic', hasKey: true, owner: 'you' },
+    ])
+    const { isPaidByOrganization, isMemberKeyAllowed } = useUserKeys()
+
+    expect(isPaidByOrganization('openai')).toBe(true)
+    expect(isPaidByOrganization('anthropic')).toBe(false)
+    expect(isPaidByOrganization('google')).toBe(false)
+    expect(isMemberKeyAllowed.value).toBe(false)
+    expect(state.data.value).not.toBeNull()
+  })
+
+  it('does not count a search key as one that can answer', () => {
+    useSummary([
+      { provider: 'openai', hasKey: false },
+      { provider: 'exa', hasKey: true },
+    ])
+
+    const { hasAnyKey, hasModelKey } = useUserKeys()
+
+    expect(hasAnyKey.value).toBe(true)
+    expect(hasModelKey.value).toBe(false)
+  })
+
+  it('forgets the lists of other spaces after a change of a key', async () => {
+    const { payload } = useNuxtApp()
+
+    payload.data['space-keys:3'] = { keys: [] }
+    payload.data['organization-keys:acme'] = { keys: [] }
+    payload.data['something-else'] = { kept: true }
+    useSummary([])
+
+    await usePersonalKeys().refresh()
+
+    expect(mocks.refresh).toHaveBeenCalledOnce()
+    expect(payload.data['space-keys:3']).toBeUndefined()
+    expect(payload.data['organization-keys:acme']).toBeUndefined()
+    expect(payload.data['something-else']).toEqual({ kept: true })
   })
 })

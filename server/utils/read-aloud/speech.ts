@@ -36,12 +36,17 @@ import {
 } from '~~/server/utils/voice-input/provider-errors'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { listKeyProviders } from '~~/server/utils/keys/resolver'
+import {
+  createMissingKeyError,
+  readKeyOwnerType,
+} from '~~/server/utils/keys/owner-copy'
 
 type DbClient = ReturnType<typeof useDb>
 
 type LegalConsent = Parameters<typeof assertProviderTransferConsent>[0]
 
 export interface SpeechAccess {
+  scope: KeyScope
   model: ReadAloudModel
   settings: ReadAloudSettings
   credentials: SpeechCredentials
@@ -139,7 +144,7 @@ export async function openSpeechAccess(input: {
   if (!model || !credentials) {
     speechLog.outcome = 'no-key'
 
-    throw createError({
+    throw createMissingKeyError(scope, { feature: 'This voice' }, {
       message: 'This voice needs a provider key',
       status: 422,
       code: 'read-aloud-no-key',
@@ -169,7 +174,7 @@ export async function openSpeechAccess(input: {
     getReadAloudTransferProviderId(model),
   )
 
-  return { model, settings, credentials }
+  return { scope, model, settings, credentials }
 }
 
 /** Makes the sound of one text. The log gets counts, never the text. */
@@ -201,7 +206,14 @@ export async function createSpeech(
       speechLog.exception = exceptionSummary(failure)
     }
 
-    throw createReadAloudProviderError(failure, model.providerName)
+    throw createReadAloudProviderError(
+      failure,
+      model.providerName,
+      await readKeyOwnerType(
+        access.scope,
+        getReadAloudKeyProviderId(model.route),
+      ),
+    )
   }
 
   const seconds = Math.round(measureSpeechSeconds(audio) * 10) / 10

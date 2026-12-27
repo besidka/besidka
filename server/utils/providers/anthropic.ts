@@ -12,6 +12,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export const ANTHROPIC_AUTOMATIC_CACHE_CONTROL = {
   type: 'ephemeral',
@@ -84,7 +85,7 @@ export async function useAnthropic(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Anthropic', {
       message: 'Anthropic API key not found. Please set it up in the settings.',
       status: 401,
     })

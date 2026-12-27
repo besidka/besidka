@@ -512,6 +512,7 @@ export function useReadAloud() {
         modelId: model.value.id,
         recipientId: getReadAloudRecipientId(model.value),
         recipients: describeReadAloudRecipients(model.value),
+        keyProviderId: getReadAloudKeyProviderId(model.value.route),
         price: describeReadAloudPrice(model.value),
         dataNote: model.value.dataNote,
       }

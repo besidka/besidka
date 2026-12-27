@@ -37,6 +37,10 @@ import {
 } from '~~/server/utils/legal/consent'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import {
+  createMissingKeyError,
+  getKeyCheckAdvice,
+} from '~~/server/utils/keys/owner-copy'
 
 const RATE_LIMIT_KEY_PREFIX = 'knowledge-reading:rate-limit'
 const RATE_LIMIT = { window: 3600, max: KNOWLEDGE_READING.requestsPerHour }
@@ -79,8 +83,8 @@ export interface KnowledgeReadingTarget {
   gatewayModel: GatewayModel | null
 }
 
-function createNoKeyError() {
-  return createError({
+function createNoKeyError(scope: KeyScope) {
+  return createMissingKeyError(scope, { feature: 'This model' }, {
     message: 'This needs your own API key',
     status: 400,
     code: KNOWLEDGE_READING_NO_KEY_CODE,
@@ -152,7 +156,7 @@ export async function resolveKnowledgeReadingTarget(
     const { model, provider } = getModel(modelId)
 
     if (!model || !provider || !isDirectModelProvider(provider.id)) {
-      throw createNoKeyError()
+      throw createNoKeyError(keyScope)
     }
 
     assertProviderTransferConsent(legalConsent, provider.id)
@@ -165,7 +169,7 @@ export async function resolveKnowledgeReadingTarget(
     const directModel = findArtifactBridgeModel(availableKeys, modelId)
 
     if (!directModel || directModel.providerId !== provider.id) {
-      throw createNoKeyError()
+      throw createNoKeyError(keyScope)
     }
 
     if (!model.modalities.input.includes('image')) {
@@ -203,12 +207,12 @@ export async function resolveKnowledgeReadingTarget(
       message: 'The model request failed',
       status: 502,
       why: `The model list of ${providerName} could not be read.`,
-      fix: 'Check the key in Profile → API keys or try another model.',
+      fix: getKeyCheckAdvice(keyScope),
     })
   }
 
   if (!gatewayModel) {
-    throw createNoKeyError()
+    throw createNoKeyError(keyScope)
   }
 
   if (gatewayModel.modalities?.input?.includes('image') === false) {
@@ -299,6 +303,7 @@ function sumCosts(costs: Array<number | null>): number | null {
 
 function createProviderError(
   target: KnowledgeReadingTarget,
+  scope: KeyScope,
   exception: unknown,
 ) {
   const { status } = normalizeChatError({
@@ -312,7 +317,7 @@ function createProviderError(
     why: status && status !== 500
       ? `${target.providerName} answered with status ${status}.`
       : `The request to ${target.providerName} failed or timed out.`,
-    fix: 'Check the key in Profile → API keys or try another model.',
+    fix: getKeyCheckAdvice(scope),
   })
 }
 
@@ -344,7 +349,7 @@ export async function readKnowledgePages(
   try {
     instance = await instantiateTarget(target, keyScope, logger)
   } catch (exception) {
-    throw createProviderError(target, exception)
+    throw createProviderError(target, keyScope, exception)
   }
 
   const maxOutputTokens = getMaxOutputTokens(target)
@@ -369,7 +374,7 @@ export async function readKnowledgePages(
   })
 
   if (failures.length === settled.length) {
-    throw createProviderError(target, failures[0])
+    throw createProviderError(target, keyScope, failures[0])
   }
 
   const costs: Array<number | null> = []

@@ -39,7 +39,7 @@
                   v-if="row.isMissingKey"
                   class="sr-only"
                 >
-                  Add your {{ row.providerName }} API key to use this model.
+                  This model needs an API key for {{ row.providerName }}.
                 </span>
                 <span class="w-full xs:w-auto min-w-0 flex items-center gap-1.5">
                   <Icon

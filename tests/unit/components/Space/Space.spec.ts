@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import SidebarSpace from '../../../../app/components/Sidebar/Space.vue'
 import SpaceBadge from '../../../../app/components/Space/Badge.vue'
-import SpaceKeysNotice from '../../../../app/components/Space/KeysNotice.vue'
 import SpaceMark from '../../../../app/components/Space/Mark.vue'
 import SpaceModal from '../../../../app/components/Space/Modal.client.vue'
 
@@ -79,23 +78,6 @@ describe('space components', () => {
 
     expect(mocks.switchSpace).not.toHaveBeenCalled()
     expect(isOpen.value).toBe(false)
-  })
-
-  it('explains the missing keys only in an organization', async () => {
-    const wrapper = await mountSuspended(SpaceKeysNotice)
-
-    expect(wrapper.find('[data-testid="space-keys-notice"]').exists())
-      .toBe(false)
-
-    spaceId.value = '3'
-    await nextTick()
-
-    expect(wrapper.text()).toContain('Acme has no API keys yet')
-
-    await wrapper.find('[data-testid="space-keys-notice-switch"]')
-      .trigger('click')
-
-    expect(mocks.switchSpace).toHaveBeenCalledWith(null)
   })
 
   it('shows an icon when the logo does not load', async () => {

@@ -67,7 +67,7 @@ mockNuxtImport('queryCollection', () => {
   }
 })
 
-mockNuxtImport('useUserKeys', () => {
+mockNuxtImport('usePersonalKeys', () => {
   return () => {
     return {
       hasAnyKey: computed(() => {

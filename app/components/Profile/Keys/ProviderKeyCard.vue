@@ -115,7 +115,7 @@
           <UiCountdownButton
             v-if="status === 'saved'"
             text="Delete"
-            :action-text="`Deleting your ${meta.label} API key`"
+            :action-text="`Deleting ${place.ownerText} ${meta.label} API key`"
             icon-name="lucide:trash"
             :disabled="pending"
             class="w-full"
@@ -137,7 +137,7 @@
       v-if="providerId === 'google' && status === 'saved'"
     />
     <ProfileKeysTypesafeChecks
-      v-if="providerId === 'typesafe' && status === 'saved'"
+      v-if="areTypesafeChecksShown"
     />
     <ProfileKeysGuide
       :provider="providerId"
@@ -185,6 +185,8 @@ const meta = computed<ProviderMeta>(() => {
   return providerMetaEntry
 })
 
+const place = useKeyPlace()
+
 const isGoogleAvailable = useGoogleToolsAvailability()
 
 const googleDataNote = computed<string | null>(() => {
@@ -194,17 +196,17 @@ const googleDataNote = computed<string | null>(() => {
 })
 
 const keyRoute = computed<string>(() => {
-  return `/api/v1/profiles/keys/${meta.value.keyProviderId}`
+  return `${place.apiPath}/${meta.value.keyProviderId}`
 })
 
 const form = ref<InstanceType<typeof UiForm> | null>()
 const apiKeyInput = ref<InstanceType<typeof UiFormInput> | null>()
 
 const { Validation } = useValidation()
-const {
-  keyStatusForProvider,
-  refresh: refreshUserKeys,
-} = useUserKeys()
+const { keyStatusForProvider, refresh: refreshKeys } = place.keys
+const spaceKeys = props.providerId === 'typesafe' && !place.isOrganization
+  ? useUserKeys()
+  : null
 const { ensureTransferConsent } = useLegalConsent()
 
 interface SavedKeyResult {
@@ -228,6 +230,17 @@ const status = computed<UserKeyStatus>(() => {
   }
 
   return keyStatusForProvider(props.providerId)
+})
+
+/**
+ * The switches are the person's own, also for the key of the organization
+ * they are in, so they never show on the page of the organization's keys.
+ */
+const areTypesafeChecksShown = computed<boolean>(() => {
+  return !!spaceKeys
+    && !isHydrating.value
+    && (status.value === 'saved'
+      || spaceKeys.keyStatusForProvider('typesafe') === 'saved')
 })
 
 onMounted(() => {
@@ -258,25 +271,30 @@ async function pasteApiKey(text: string) {
 }
 
 async function updateKey() {
-  if (!await ensureTransferConsent(props.providerId, 'key')) {
+  const isAllowed = place.isOrganization
+    || await ensureTransferConsent(props.providerId, 'key')
+
+  if (!isAllowed) {
     return
   }
 
   pending.value = true
 
   try {
-    const result = await $fetch<SavedKeyResult | undefined>(keyRoute.value, {
-      method: 'post',
-      body: {
-        apiKey: apiKey.value,
-      },
+    const result = await place.change(() => {
+      return $fetch<SavedKeyResult | undefined>(keyRoute.value, {
+        method: 'post',
+        body: {
+          apiKey: apiKey.value,
+        },
+      })
     })
 
     if (result?.leftSkillCopies?.length) {
       leftSkillCopies.value = result.leftSkillCopies
     }
 
-    await refreshUserKeys()
+    await refreshKeys()
     apiKey.value = ''
     await nextTick()
     form.value?.resetValidation()
@@ -312,10 +330,13 @@ async function updateKey() {
  */
 async function checkSavedKey(): Promise<KeyCheckStatus> {
   try {
-    const result = await $fetch('/api/v1/profiles/keys/check', {
-      method: 'post',
-      body: { provider: meta.value.keyProviderId },
-    })
+    const result = await $fetch<{ status: KeyCheckStatus }>(
+      `${place.apiPath}/check`,
+      {
+        method: 'post',
+        body: { provider: meta.value.keyProviderId },
+      },
+    )
 
     return result.status
   } catch {
@@ -328,10 +349,12 @@ async function deleteKey() {
   keyCheckStatus.value = 'idle'
 
   try {
-    await $fetch(keyRoute.value, {
-      method: 'delete',
+    await place.change(() => {
+      return $fetch(keyRoute.value, {
+        method: 'delete',
+      })
     })
-    await refreshUserKeys()
+    await refreshKeys()
     useSuccessMessage(`${meta.value.label} API key deleted successfully`)
     apiKey.value = ''
     await nextTick()
@@ -360,7 +383,7 @@ function joinSkillNames(names: string[]): string {
 }
 
 async function describeLiveUploads(): Promise<string> {
-  if (props.providerId !== 'anthropic') {
+  if (props.providerId !== 'anthropic' || place.isOrganization) {
     return ''
   }
 

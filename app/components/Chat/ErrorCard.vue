@@ -45,6 +45,7 @@ const nuxtApp = useNuxtApp()
 const { defaultModel } = useRuntimeConfig().public
 const { userModel } = useUserModel()
 const { track } = useLandingAnalytics()
+const { getKeysPath } = useKeyAccess()
 
 const action = computed<ChatErrorAction | null>(() => {
   if (!props.actionable || !props.error) {
@@ -57,6 +58,7 @@ const action = computed<ChatErrorAction | null>(() => {
     currentModelId: userModel.value,
     fallbackModelId,
     fallbackModelName: getModel(fallbackModelId).modelName,
+    getOrganizationKeysPath: provider => getKeysPath({ provider }),
   })
 })
 

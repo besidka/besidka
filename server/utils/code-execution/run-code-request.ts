@@ -324,12 +324,17 @@ export function buildRunCodeRequestApprovalEntry(input: {
   mode: ToolPermissionMode
   providerId: string | null | undefined
   publicConfig: Record<string, unknown>
+  isOrganizationKey?: boolean
   resolveFileNames?: (
     fileIds: string[],
   ) => Promise<{ names: string[], notFound: number, leftOut?: number }>
 }): SendToolEntry {
   const entry = buildNativeApprovalEntry(RUN_CODE_REQUEST_TOOL_NAME)
-  const note = getCodeExecutionNote(input.providerId, input.publicConfig)
+  const note = getCodeExecutionNote(
+    input.providerId,
+    input.publicConfig,
+    input.isOrganizationKey,
+  )
   const resolveFileNames = input.resolveFileNames
 
   return {

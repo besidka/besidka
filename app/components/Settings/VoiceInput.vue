@@ -51,11 +51,7 @@
         <template v-if="isWithoutKey">
           Add an OpenAI, Google, xAI, DeepSeek or Qwen key, or a gateway
           key, on
-          <NuxtLink
-            to="/profile/keys"
-            class="link"
-            data-testid="voice-input-settings-add-key"
-          >API Keys</NuxtLink>
+          <SpaceKeysLink data-testid="voice-input-settings-add-key" />
           to use voice input.
         </template>
         <template v-else-if="selectedEntry">
@@ -63,7 +59,10 @@
             ? `Via ${selectedEntry.providerName}`
             : selectedEntry.providerName }} ·
           {{ selectedEntry.model.price.display }}. {{ usageText }}
-          on your own {{ selectedEntry.gateway ? 'account' : 'key' }}.
+          on {{ describeKeyOwner(
+            getVoiceInputRouteKeyProviderId(selectedEntry.route),
+            selectedEntry.gateway ? 'account' : 'key',
+          ) }}.
           <span
             v-if="selectedRetireNotice"
             class="text-warning"
@@ -78,12 +77,12 @@
           data-testid="voice-input-settings-model-unavailable"
         >
           <template v-if="unavailableModel.missingKeyRoute">
-            {{ unavailableModel.name }} needs your
+            {{ unavailableModel.name }} needs
+            {{ organization ? 'the organization\'s' : 'your' }}
             {{ unavailableModel.routeLabel }} key. Add it on
-            <NuxtLink
-              :to="`/profile/keys?provider=${unavailableModel.missingKeyRoute}`"
-              class="link"
-            >API Keys</NuxtLink>, or choose another voice model.
+            <SpaceKeysLink
+              :provider="unavailableModel.missingKeyRoute"
+            />, or choose another voice model.
           </template>
           <template v-else>
             {{ unavailableModel.name }} was retired. Choose another voice
@@ -92,7 +91,9 @@
         </span>
         <template v-else>
           Choose the model that turns your speech into text.
-          {{ usageText }} on your own key or account.
+          {{ usageText }} on {{ organization
+            ? 'the key or account of its provider'
+            : 'your own key or account' }}.
         </template>
       </p>
     </div>
@@ -168,6 +169,7 @@ import {
   findTranscriptionModel,
   getReplacementUnlistedLanguages,
   getVoiceInputReplacement,
+  getVoiceInputRouteKeyProviderId,
   getVoiceInputRouteLabel,
   listTranscriptionModels,
 } from '#shared/utils/voice-input'
@@ -215,6 +217,7 @@ const descriptionClass = computed<string>(() => {
 
 const groupId = useId()
 const { isDesktop } = useDevice()
+const { organization, describeKeyOwner } = useKeyAccess()
 const { voiceInput, setVoiceInput } = useUserSetting()
 const {
   isKeysLoaded,

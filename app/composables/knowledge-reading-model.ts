@@ -48,6 +48,7 @@ export function useKnowledgeReadingModel() {
         name: name.value,
         iconProviderId: iconProviderId.value,
         recipientName: providerMeta[gatewayId]?.label ?? gatewayId,
+        keyOwnerId: gatewayId,
         seesImages: gatewayModel.value?.modalities?.input
           ?.includes('image') ?? true,
         inputPrice: toGatewayPrice(gatewayModel.value?.pricing?.input),
@@ -66,6 +67,7 @@ export function useKnowledgeReadingModel() {
       name: name.value,
       iconProviderId: iconProviderId.value,
       recipientName: provider?.name ?? 'its provider',
+      keyOwnerId: provider?.id ?? null,
       seesImages: model?.modalities.input.includes('image') ?? false,
       inputPrice: inputAmount === null
         ? null

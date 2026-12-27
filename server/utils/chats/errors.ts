@@ -20,6 +20,13 @@ import {
   unwrapRetryError,
 } from '~~/server/utils/chats/provider-error-summary'
 import { ResearchAdapterError } from '~~/server/utils/research/adapter-error'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import {
+  ASK_KEY_MANAGER_TO_CHECK,
+  isOrganizationKeyMissing,
+  removeKeyFragments,
+  toOrganizationKeyCopy,
+} from '~~/server/utils/keys/owner-copy'
 
 const chatErrorCodes: ChatErrorCode[] = [
   'provider-rate-limit',
@@ -70,11 +77,112 @@ interface NormalizeChatErrorInput {
   fix?: string
   status?: number
   usesGoogleSearch?: boolean
+  /** Who owns the key of the request. A person when it is left out. */
+  keyOwner?: KeyOwnerType
+}
+
+/** The codes that somebody with access to the key can fix. */
+const KEY_ERROR_CODES: ReadonlySet<ChatErrorCode> = new Set([
+  'provider-auth',
+  'provider-quota-exceeded',
+  'provider-model-restricted',
+  'provider-model-not-found',
+  'research-tier-required',
+  'research-verification-required',
+  'research-paid-tier-required',
+])
+
+/** Advice that sends a person to the keys of their own profile. */
+const PERSONAL_KEYS_ADVICE_PATTERN = /\bProfile\b.*\bkeys\b/i
+
+const ORGANIZATION_SEARCH_QUOTA_FIX = 'Turn web search off, search with '
+  + 'Brave or Exa, or ask an owner or admin of the organization to add '
+  + 'billing in Google AI Studio.'
+
+/**
+ * The same error for a member of an organization, who can neither see nor
+ * change its keys. A provider may repeat a part of the key in any message,
+ * so every text loses it.
+ */
+function toOrganizationChatError(error: ChatErrorPayload): ChatErrorPayload {
+  if (!KEY_ERROR_CODES.has(error.code)) {
+    return {
+      ...error,
+      message: removeKeyFragments(error.message),
+      ...(error.why ? { why: removeKeyFragments(error.why) } : {}),
+      ...(error.fix
+        ? {
+          fix: PERSONAL_KEYS_ADVICE_PATTERN.test(error.fix)
+            ? ASK_KEY_MANAGER_TO_CHECK
+            : removeKeyFragments(error.fix),
+        }
+        : {}),
+    }
+  }
+
+  return {
+    ...error,
+    ...toOrganizationKeyCopy(error),
+    ...(error.isGoogleSearchQuota
+      ? { fix: ORGANIZATION_SEARCH_QUOTA_FIX }
+      : {}),
+    keyOwner: 'organization',
+  }
 }
 
 export function normalizeChatError(
   input: NormalizeChatErrorInput,
 ): ChatErrorPayload {
+  if (isOrganizationKeyMissing(input.error)) {
+    return {
+      code: 'provider-auth',
+      message: input.error.message,
+      why: input.error.why,
+      fix: input.error.fix,
+      status: input.error.status,
+      requestId: input.event ? getRequestId(input.event) : undefined,
+      providerId: input.providerId,
+      keyOwner: 'organization',
+    }
+  }
+
+  const error = describeChatError(input)
+
+  if (input.keyOwner !== 'organization') {
+    return error
+  }
+
+  return input.code === 'clarification-failed'
+    ? toOrganizationClarificationError(input, error)
+    : toOrganizationChatError(error)
+}
+
+/** A refused key does not get better on "Retry", so the reason is named. */
+function toOrganizationClarificationError(
+  input: NormalizeChatErrorInput,
+  error: ChatErrorPayload,
+): ChatErrorPayload {
+  const cause = describeChatError({
+    ...input,
+    code: undefined,
+    message: undefined,
+  })
+
+  if (!KEY_ERROR_CODES.has(cause.code)) {
+    return toOrganizationChatError(error)
+  }
+
+  const keyError = toOrganizationChatError(cause)
+
+  return {
+    ...error,
+    why: keyError.message,
+    fix: keyError.fix,
+    keyOwner: 'organization',
+  }
+}
+
+function describeChatError(input: NormalizeChatErrorInput): ChatErrorPayload {
   const structuredError = getStructuredChatError(input.error)
 
   if (structuredError) {
@@ -94,6 +202,9 @@ export function normalizeChatError(
       providerId: input.providerId || structuredError.providerId,
       providerRequestId: structuredError.providerRequestId,
       isGoogleSearchQuota: structuredError.isGoogleSearchQuota,
+      ...(structuredError.keyOwner
+        ? { keyOwner: structuredError.keyOwner }
+        : {}),
     }
   }
 
@@ -344,6 +455,7 @@ export function normalizeModelToolCallError(input: {
   error: unknown
   event?: RequestEvent
   providerId?: SupportedProviderId | GatewayId
+  keyOwner?: KeyOwnerType
 }): ChatErrorPayload | undefined {
   const details = readModelToolCallError(input.error)
 
@@ -355,6 +467,7 @@ export function normalizeModelToolCallError(input: {
     error: input.error,
     event: input.event,
     providerId: input.providerId,
+    keyOwner: input.keyOwner,
     code: MODEL_TOOL_CALL_ERROR_CODE,
     status: MODEL_TOOL_CALL_ERROR_STATUS,
     message: 'The model sent an invalid tool call.',
@@ -379,10 +492,15 @@ export function normalizeModelToolCallError(input: {
  * otherwise, so no status is turned into a provider failure. Returns
  * `undefined` for any other error, and for one that already carries a
  * structured chat error payload, so the caller keeps its normal handling.
+ * A tool such as web search may use a key of the organization, whatever key
+ * the model has, so the space decides the words. Only an image comes from the
+ * key of the model, and only its errors have the code of a key error.
  */
 export function normalizeToolExecutionError(input: {
   error: unknown
   event?: RequestEvent
+  isInOrganization?: boolean
+  modelKeyOwner?: KeyOwnerType
 }): ChatErrorPayload | undefined {
   const { error } = input
 
@@ -394,7 +512,7 @@ export function normalizeToolExecutionError(input: {
     return undefined
   }
 
-  return {
+  const chatError: ChatErrorPayload = {
     code: isChatErrorCode(error.code) ? error.code : 'unknown',
     message: error.message,
     why: error.why,
@@ -402,6 +520,13 @@ export function normalizeToolExecutionError(input: {
     status: error.status,
     requestId: input.event ? getRequestId(input.event) : undefined,
   }
+
+  const isOwnKeyRefused = input.modelKeyOwner === 'user'
+    && KEY_ERROR_CODES.has(chatError.code)
+
+  return input.isInOrganization && !isOwnKeyRefused
+    ? toOrganizationChatError(chatError)
+    : chatError
 }
 
 /**
@@ -561,6 +686,7 @@ export function serializeChatError(
 
 interface MapResearchProviderErrorInput {
   error: unknown
+  keyOwner?: KeyOwnerType
   providerId: ResearchProviderId
   event?: RequestEvent
   code?: ChatErrorCode
@@ -580,6 +706,7 @@ export function mapResearchProviderError(
     error: input.error,
     event: input.event,
     providerId: input.providerId,
+    keyOwner: input.keyOwner,
     code: classifiedCode || input.code,
     message: classifiedCode ? undefined : input.message,
   })

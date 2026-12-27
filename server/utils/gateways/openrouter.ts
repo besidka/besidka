@@ -1,5 +1,4 @@
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
-import { createError } from 'evlog'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { toReasoningEffort } from '~~/server/utils/providers/reasoning'
@@ -11,6 +10,7 @@ import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const ANTHROPIC_MODEL_ID_PREFIX = 'anthropic/'
 
@@ -28,7 +28,7 @@ export async function useOpenRouterGateway(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'OpenRouter', {
       message: 'OpenRouter API key not found',
       status: 401,
       why: 'No OpenRouter API key is set up for this account.',

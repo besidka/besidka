@@ -2,8 +2,8 @@
 
 Every feature that needs a key of the user asks one module,
 `server/utils/keys/resolver.ts` (BES-758). Before it, about 30 places read the
-`keys` table on their own. An organization key (BES-762) then needs a change in
-one module and a scope from the caller, not a second query in every feature.
+`keys` table on their own. The keys of organizations (BES-762) are in the table
+`organization_keys`, and the same module reads them.
 
 ## The scope
 
@@ -14,9 +14,12 @@ There are two spaces:
   only for things that belong to the person, such as a check of a skill.
 - `organization`: `spaceKeyScope(userId, chat.organizationId)`. Take the number
   from the chat, the project or `resolveRequestSpace`, never from the body of a
-  request. An organization has no keys before BES-762, so the resolver finds
-  none, and `assertSpaceHasKeys` stops a send with 409
+  request. The user must be a member at that moment. The organization's key
+  counts first, then the member's own key if the organization allows it.
+  Without a key for any model, `assertSpaceHasKeys` stops a send with 409
   `organization-has-no-keys`.
+- `organizationKeyScope(userId, organizationId)` is only for the Keys page of
+  an organization: its own keys, whatever members may use.
 
 The resolver throws for a space that it does not know, so a request never falls
 back to the keys of another space. See "Spaces" in
@@ -29,6 +32,8 @@ back to the keys of another space. See "Spaces" in
 | `resolveKey()` | A key may be missing, or is needed later in the request |
 | `readApiKey()` | The plain key is needed at once |
 | `listKeyProviders()` | Only the question "is there a key" matters |
+| `listAvailableKeys()` | A list also needs the owner of each key |
+| `readApiKeyToEndWork()` | A provider must stop work of a person who lost access. Only the two callers in `boundary.spec.ts` |
 | `isGeminiKeyPaidTier()` | The Google data guard asks about the Gemini key |
 | `resolveGoogleOAuthClient()` | Only `server/utils/google/byo-client.ts` |
 
@@ -36,6 +41,14 @@ back to the keys of another space. See "Spaces" in
 plain value is not in the object, so a log or a cache that takes the whole
 object cannot leak it. Do not log the result of `decrypt()` or keep it after
 the request.
+
+## Messages about a key
+
+`server/utils/keys/owner-copy.ts` writes them. "Add a key in your profile" is
+wrong in an organization, so a feature calls `createMissingKeyError()` and
+`createKeyError()` with its scope and its text for a person's own key. An error
+of the provider about a key of an organization goes through
+`toOrganizationKeyCopy()`, which also removes parts of a key.
 
 ## Rules
 
@@ -48,12 +61,16 @@ the request.
   a setting.
 - Only the resolver decrypts a row of the table.
   `tests/unit/server/utils/keys/boundary.spec.ts` fails when a file that is not
-  on its list touches the table. The list has the resolver, the profile routes
+  on its list touches the table. Only the resolver and
+  `server/utils/keys/organization-store.ts` touch the tables of an
+  organization. The list for `keys` has the resolver, the profile routes
   in `server/api/v1/profiles/keys/` (they save, delete and list the user's own
   keys), the Google OAuth client, the admin user panel and the hourly count of
   keys. The last two read no key value.
 
 ## Add a provider
 
-Add its id to the enum in `server/db/schemas/keys.ts` and to `KEY_KINDS` in the
-resolver. The type check fails while the second one is missing.
+Add its id to the enum in `server/db/schemas/keys.ts`, to
+`ORGANIZATION_KEY_PROVIDERS` in `shared/utils/organization-keys.ts` and to
+`KEY_KINDS` in the resolver. The type check fails while the last one is
+missing.

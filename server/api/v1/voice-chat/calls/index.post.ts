@@ -54,6 +54,10 @@ import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import {
+  createMissingKeyError,
+  readKeyOwnerType,
+} from '~~/server/utils/keys/owner-copy'
 
 const STARTS_PER_MINUTE = 10
 
@@ -278,7 +282,7 @@ export default defineEventHandler(async (
   if (!model || !route || !apiKey) {
     voiceLog.outcome = 'no-key'
 
-    throw createError({
+    throw createMissingKeyError(scope, { feature: 'Voice chat' }, {
       message: 'Voice chat needs a provider key',
       status: 422,
       code: 'voice-chat-no-key',
@@ -373,7 +377,11 @@ export default defineEventHandler(async (
 
     await deleteVoiceCallClaim(db, call)
 
-    throw createVoiceChatStartError(exception, model.providerName)
+    throw createVoiceChatStartError(
+      exception,
+      model.providerName,
+      await readKeyOwnerType(scope, getVoiceChatKeyProviderId(route)),
+    )
   }
 
   voiceLog.providerLatencyMs = Date.now() - startedAt

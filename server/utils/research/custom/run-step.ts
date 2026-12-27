@@ -65,6 +65,8 @@ import {
   createResearchTracker,
   type ResearchTracker,
 } from '~~/server/utils/research/custom/tracker'
+import { readModelKeyOwnerType } from '~~/server/utils/gateways/key-owner'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -321,6 +323,10 @@ async function runClaimedStep(
     const failure = normalizeChatError({
       error: exception,
       providerId: gatewayId ?? providerId ?? undefined,
+      keyOwner: await readModelKeyOwnerType(
+        spaceKeyScope(job.userId, job.organizationId),
+        job.selection,
+      ),
     })
 
     input.logger?.set({

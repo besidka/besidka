@@ -51,6 +51,10 @@ import {
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { instantiateMemoryModel } from '~~/server/utils/memory/resolve-model'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import {
+  createMissingKeyError,
+  getKeyCheckAdvice,
+} from '~~/server/utils/keys/owner-copy'
 
 const BRIDGE_ANALYTICS_EVENT = 'artifact_bridge_call'
 
@@ -83,8 +87,8 @@ interface BridgeTargetInput {
   modelId: string
 }
 
-function createNoKeyError() {
-  return createError({
+function createNoKeyError(scope: KeyScope) {
+  return createMissingKeyError(scope, { feature: 'This model' }, {
     message: 'This needs your own API key',
     status: 400,
     code: ARTIFACT_BRIDGE_NO_KEY_CODE,
@@ -99,7 +103,7 @@ function resolveDirectTarget(input: BridgeTargetInput): BridgeTarget {
   const { provider } = getModel(input.modelId)
 
   if (!provider || !isDirectModelProvider(provider.id)) {
-    throw createNoKeyError()
+    throw createNoKeyError(input.keyScope)
   }
 
   assertProviderTransferConsent(input.legalConsent, provider.id)
@@ -110,7 +114,7 @@ function resolveDirectTarget(input: BridgeTargetInput): BridgeTarget {
   )
 
   if (!directModel || directModel.providerId !== provider.id) {
-    throw createNoKeyError()
+    throw createNoKeyError(input.keyScope)
   }
 
   return {
@@ -147,12 +151,12 @@ async function resolveGatewayTarget(
       message: 'The model request failed',
       status: 502,
       why: `The model list of ${providerName} could not be read.`,
-      fix: 'Check the key in Profile → API keys or try another model.',
+      fix: getKeyCheckAdvice(input.keyScope),
     })
   }
 
   if (!gatewayModel) {
-    throw createNoKeyError()
+    throw createNoKeyError(input.keyScope)
   }
 
   return {
@@ -353,7 +357,7 @@ export default defineEventHandler(async (
       why: chatError.status && chatError.status !== 500
         ? `${target.providerName} answered with status ${chatError.status}.`
         : `The request to ${target.providerName} failed or timed out.`,
-      fix: 'Check the key in Profile → API keys or try another model.',
+      fix: getKeyCheckAdvice(keyScope),
     })
   }
 

@@ -49,6 +49,13 @@ its siblings, and provider settings in that provider's card.
 
 **Composables**: Frontend state/logic in `app/composables/`. The `useChat()` composable manages chat state with AI SDK.
 
+## Keys
+
+`useUserKeys()` answers for the space on the screen, `usePersonalKeys()` for the
+person's own keys. A hint about a missing key gets its words and its link from
+`useKeyAccess()`: a member of an organization cannot add a key, and
+`/profile/keys` does not help there. See "Keys" in `docs/organizations.md`.
+
 ## Profile pages
 
 **Profile pages navigation**: every new top-level page under

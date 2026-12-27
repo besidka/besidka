@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('useInfoMessage', () => mocks.info)
+mockNuxtImport('useKeyAccess', () => () => ({
+  describeKeyOwner: () => 'your own key',
+}))
 
 enableAutoUnmount(afterEach)
 

@@ -131,6 +131,10 @@ export interface GoogleToolsNoteActionContext {
   hasGeminiKey: boolean
   geminiPaidTierConfirmed: boolean
   isGateway?: boolean
+  /** Null for a member who cannot open the key page of the organization. */
+  keysPath?: string | null
+  /** The key belongs to the organization, so only its key page confirms it. */
+  isOrganizationKey?: boolean
 }
 
 /**
@@ -151,29 +155,38 @@ export function getGoogleToolsUnavailableActions(
     return []
   }
 
-  const openApiKeys: GoogleToolsNoteAction = {
-    kind: 'open-api-keys',
-    label: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
-    path: GOOGLE_TOOLS_WITHHELD_KEYS_PATH,
-  }
+  const keysPath = context.keysPath === undefined
+    ? GOOGLE_TOOLS_WITHHELD_KEYS_PATH
+    : context.keysPath
+  const openApiKeys: GoogleToolsNoteAction[] = keysPath
+    ? [{
+      kind: 'open-api-keys',
+      label: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
+      path: keysPath,
+    }]
+    : []
   const chooseModel: GoogleToolsNoteAction = {
     kind: 'choose-model',
     label: GOOGLE_TOOLS_CHOOSE_MODEL_LABEL,
   }
 
   if (context.isGateway === true) {
-    return [openApiKeys, chooseModel]
+    return [...openApiKeys, chooseModel]
   }
 
   if (!googleProviderNeedsPaidTier(context.recipientProviderId)) {
     return [chooseModel]
   }
 
-  if (context.geminiPaidTierConfirmed) {
-    return [openApiKeys, chooseModel]
+  if (
+    context.geminiPaidTierConfirmed
+    || context.isOrganizationKey === true
+    || !keysPath
+  ) {
+    return [...openApiKeys, chooseModel]
   }
 
   return context.hasGeminiKey
-    ? [openApiKeys, { kind: 'confirm-paid-tier' }]
-    : [openApiKeys]
+    ? [...openApiKeys, { kind: 'confirm-paid-tier' }]
+    : openApiKeys
 }

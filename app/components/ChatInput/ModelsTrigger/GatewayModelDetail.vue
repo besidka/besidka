@@ -82,6 +82,8 @@ interface SpecRow {
 const props = defineProps<{
   model: GatewayModel
   gatewayLabel: string
+  /** Only in an organization: who pays for the model. */
+  payer?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -195,6 +197,10 @@ const rows = computed<SpecRow[]>(() => {
 
   if (price) {
     specs.push({ label: 'Price', value: price })
+  }
+
+  if (props.payer) {
+    specs.push({ label: 'Paid by', value: props.payer })
   }
 
   return specs

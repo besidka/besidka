@@ -55,13 +55,23 @@ function keyProviderIdOf(providerId: string | undefined): string | undefined {
 /**
  * The model to preselect for a user who never picked one, or null to keep
  * the default. The default stays when its provider has a saved key, or when
- * no starter provider has one (the picker's own key warnings take over).
+ * no starter provider has one (the picker's own key warnings take over). In an
+ * organization its keys come first, so nobody starts on a model that they pay
+ * for themselves while the organization pays for another.
  */
 export function pickStarterModelId(
   defaultModelId: string,
   savedKeyProviderIds: readonly string[],
+  organizationKeyProviderIds: readonly string[] = [],
 ): string | null {
-  const saved = new Set(savedKeyProviderIds)
+  const isStarterPaid = STARTER_MODELS.some((starter) => {
+    return organizationKeyProviderIds.includes(
+      keyProviderIdOf(starter.providerId) ?? '',
+    )
+  })
+  const saved = new Set(isStarterPaid
+    ? organizationKeyProviderIds
+    : savedKeyProviderIds)
   const defaultKeyProviderId = keyProviderIdOf(
     getModel(defaultModelId).provider?.id,
   )

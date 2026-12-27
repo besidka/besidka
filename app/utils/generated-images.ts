@@ -4,6 +4,9 @@ import type {
   GeneratedImageFile,
   ImageGenerationToolOutput,
 } from '#shared/types/image-generation.d'
+import {
+  getOrganizationImageFailureText,
+} from '#shared/utils/chat-failure-text'
 import { dropRepeatedDocumentParts } from '~/utils/document-parts'
 import {
   getPreferredFileExtension,
@@ -208,7 +211,8 @@ export function getImageGenerationFailureText(errorText: unknown): string {
       return genericImageGenerationFailureText
     }
 
-    const text = imageGenerationFailureTextByCode.get(code as ChatErrorCode)
+    const text = getOrganizationImageFailureText(code, record.keyOwner)
+      || imageGenerationFailureTextByCode.get(code as ChatErrorCode)
       || genericImageGenerationFailureText
 
     return reference ? `${text} (ref: ${reference})` : text

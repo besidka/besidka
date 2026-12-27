@@ -1,3 +1,6 @@
+import type {
+  OrganizationWorkOwner,
+} from '~~/server/utils/organizations/end-work'
 import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
@@ -11,6 +14,9 @@ import {
   loadOrganizationAccess,
   readInvitationJoinState,
 } from '~~/server/utils/organizations/access'
+import {
+  deleteKeysOfOrganization,
+} from '~~/server/utils/keys/organization-store'
 import {
   deliverInvitationEmail,
 } from '~~/server/utils/organizations/invitation-email'
@@ -33,6 +39,7 @@ export function createOrganizationPlugin(
   db: ReturnType<typeof useDb>,
   kv: ReturnType<typeof useKV>,
   resolveOrigin: (request?: Request) => string,
+  endWork: (owner: OrganizationWorkOwner) => Promise<void>,
 ) {
   const plugin = organization({
     creatorRole: 'owner',
@@ -115,7 +122,10 @@ export function createOrganizationPlugin(
       // A removed person must not come back through an invitation that is
       // still open, such as one left behind by a failed answer.
       async afterRemoveMember({ user, organization: target }) {
-        await cancelOpenInvitations(db, Number(target.id), user.email)
+        const organizationId = Number(target.id)
+
+        await cancelOpenInvitations(db, organizationId, user.email)
+        await endWork({ organizationId, userId: Number(user.id) })
       },
       // The organization goes first. The database keeps the last owner of an
       // organization that exists, so the plugin could not empty it otherwise.
@@ -124,6 +134,7 @@ export function createOrganizationPlugin(
       async beforeDeleteOrganization({ organization: target }) {
         const organizationId = Number(target.id)
 
+        await endWork({ organizationId })
         await db.batch([
           db.delete(schema.organizations)
             .where(eq(schema.organizations.id, organizationId)),
@@ -131,6 +142,7 @@ export function createOrganizationPlugin(
             schema.organizationMembers.organizationId,
             organizationId,
           )),
+          ...deleteKeysOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

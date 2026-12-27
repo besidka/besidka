@@ -52,6 +52,7 @@ describe('useKnowledgeReadingModel', () => {
       name: 'Picked Model',
       iconProviderId: 'icon',
       recipientName: 'Anthropic',
+      keyOwnerId: 'anthropic',
       seesImages: true,
       inputPrice: 1,
       outputPrice: 5,

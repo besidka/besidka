@@ -18,7 +18,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { readApiKeyToEndWork } from '~~/server/utils/keys/resolver'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
 import {
   VoiceChatProviderError,
@@ -280,8 +280,9 @@ export async function hangUpVoiceCall(
   }
 
   try {
-    const apiKey = await readApiKey({
-      scope: spaceKeyScope(call.userId, call.organizationId),
+    const apiKey = await readApiKeyToEndWork({
+      userId: call.userId,
+      organizationId: call.organizationId,
       provider: call.provider,
     })
 

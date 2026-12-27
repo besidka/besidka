@@ -34,7 +34,8 @@
 import { parseError } from 'evlog'
 import { GOOGLE_DATA_PAID_TIER_STATEMENT } from '#shared/utils/google-data-recipient'
 
-const { isGeminiPaidTierConfirmed, refresh } = useUserKeys()
+const place = useKeyPlace()
+const { isGeminiPaidTierConfirmed, refresh } = place.keys
 
 const pending = shallowRef<boolean>(false)
 const savedConfirmation = shallowRef<boolean | null>(null)
@@ -62,9 +63,14 @@ async function onToggle(event: Event) {
   pending.value = true
 
   try {
-    const response = await $fetch('/api/v1/profiles/keys/google/paid-tier', {
-      method: 'POST',
-      body: { confirmed },
+    const response = await place.change(() => {
+      return $fetch<{ paidTierConfirmed: boolean }>(
+        `${place.apiPath}/google/paid-tier`,
+        {
+          method: 'POST',
+          body: { confirmed },
+        },
+      )
     })
 
     savedConfirmation.value = response.paidTierConfirmed

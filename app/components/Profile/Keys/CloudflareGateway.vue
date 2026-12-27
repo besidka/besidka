@@ -102,7 +102,7 @@
           <UiCountdownButton
             v-if="hasKey"
             text="Delete"
-            :action-text="`Deleting your ${meta.label} credentials`"
+            :action-text="deletingText"
             icon-name="lucide:trash"
             :disabled="pending"
             class="w-full"
@@ -174,7 +174,10 @@ function onExpandedChange(
 }
 
 const meta = providerMeta.cloudflare!
-const keyRoute = '/api/v1/profiles/keys/cloudflare-gateway'
+const place = useKeyPlace()
+const deletingText
+  = `Deleting ${place.ownerText} ${meta.label} credentials`
+const keyRoute = `${place.apiPath}/cloudflare-gateway` as const
 
 const {
   data: fetchedCredentials,
@@ -197,7 +200,7 @@ const gatewayIdInput = ref<FormInputInstance | null>()
 const apiKeyInput = ref<FormInputInstance | null>()
 
 const { Validation } = useValidation()
-const { refresh: refreshUserKeys } = useUserKeys()
+const { refresh: refreshKeys } = place.keys
 
 const accountId = shallowRef<string>(
   fetchedCredentials.value?.accountId || '',
@@ -211,7 +214,7 @@ const hasKey = shallowRef<boolean>(fetchedCredentials.value?.hasKey ?? false)
 const pending = shallowRef<boolean>(false)
 
 /**
- * Sourced from this gateway's own endpoint rather than `useUserKeys()`: the
+ * Sourced from this gateway's own endpoint rather than the key summary: the
  * summary only reports that a `cloudflare-gateway` row exists, while this
  * route additionally treats an undecryptable blob as no credentials at all.
  */
@@ -257,16 +260,18 @@ async function updateCredentials() {
   pending.value = true
 
   try {
-    await $fetch(keyRoute, {
-      method: 'post',
-      body: {
-        accountId: accountId.value,
-        gatewayId: gatewayId.value || undefined,
-        apiKey: apiKey.value,
-      },
+    await place.change(() => {
+      return $fetch(keyRoute, {
+        method: 'post',
+        body: {
+          accountId: accountId.value,
+          gatewayId: gatewayId.value || undefined,
+          apiKey: apiKey.value,
+        },
+      })
     })
     await refresh()
-    await refreshUserKeys()
+    await refreshKeys()
     hasKey.value = true
     apiKey.value = ''
     useSuccessMessage(`${meta.label} credentials updated successfully`)
@@ -287,11 +292,13 @@ async function deleteCredentials() {
   pending.value = true
 
   try {
-    await $fetch(keyRoute, {
-      method: 'delete',
+    await place.change(() => {
+      return $fetch(keyRoute, {
+        method: 'delete',
+      })
     })
     await refresh()
-    await refreshUserKeys()
+    await refreshKeys()
     useSuccessMessage(`${meta.label} credentials deleted successfully`)
     accountId.value = ''
     gatewayId.value = ''

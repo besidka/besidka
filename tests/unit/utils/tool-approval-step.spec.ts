@@ -428,7 +428,7 @@ describe('approval copy', () => {
       tool: 'request_run_code',
     }, undefined)).toBe('Turn on Run code')
     expect(getApprovalReasonText('always-ask', '', 'request_run_code'))
-      .toBe('Runs code in your provider\'s sandbox on your API key')
+      .toBe('Runs code in the provider\'s sandbox, on the key of this model')
     expect(getAlwaysAllowHint(false, 'request_run_code'))
       .toContain('Change it in Labs')
   })

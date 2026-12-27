@@ -101,6 +101,7 @@ const emit = defineEmits<{
   'open-permissions': []
 }>()
 
+const { isOrganizationKey } = useKeyAccess()
 const noteId = useId()
 const runtimeConfigPublic = useRuntimeConfig().public
 const confirmButton = useTemplateRef<HTMLButtonElement>('confirmButton')
@@ -127,7 +128,11 @@ const hint = computed<string>(() => {
 })
 
 const noteText = computed<string>(() => {
-  return getCodeExecutionNote(props.providerId, runtimeConfigPublic)
+  return getCodeExecutionNote(
+    props.providerId,
+    runtimeConfigPublic,
+    isOrganizationKey(props.providerId),
+  )
 })
 
 watch(() => [props.providerId, props.isBlocked], () => {

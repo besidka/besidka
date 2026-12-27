@@ -82,16 +82,21 @@
         class="shrink-0 mt-px"
       />
       <span>
-        {{ providerName }} models need your own API key before they can be
-        selected.
-        <NuxtLink
-          to="/profile/keys"
-          data-testid="model-detail-key-link"
-          class="link font-semibold"
-        >
-          Add your {{ providerName }} key
-        </NuxtLink>
-        to enable them.
+        {{ providerName }} models need {{ keyOwnerName }} API key before
+        they can be selected.
+        <template v-if="keysPath">
+          <NuxtLink
+            :to="keysPath"
+            data-testid="model-detail-key-link"
+            class="link font-semibold"
+          >
+            Add {{ isOwnKeyMissing ? 'your' : 'the' }} {{ providerName }} key
+          </NuxtLink>
+          to enable them.
+        </template>
+        <template v-else>
+          Ask {{ askedPeople }} to add it.
+        </template>
       </span>
     </p>
     <p
@@ -174,11 +179,23 @@ const props = defineProps<{
   model: Model
   providerName: string
   isKeyMissing?: boolean
+  /** Only in an organization: who pays for the model. */
+  payer?: string | null
 }>()
 
 const emit = defineEmits<{
   close: []
 }>()
+
+const { askedPeople, getKeyAdder, getKeysPath } = useKeyAccess()
+
+const keysPath = computed<string | null>(() => getKeysPath())
+
+const isOwnKeyMissing = computed<boolean>(() => getKeyAdder() === 'own')
+
+const keyOwnerName = computed<string>(() => {
+  return isOwnKeyMissing.value ? 'your own' : 'the organization\'s'
+})
 
 const detailId = computed<string>(() => {
   return `model-detail-${props.model.id}`
@@ -348,6 +365,10 @@ const rows = computed<SpecRow[]>(() => {
   }
 
   specs.push({ label: 'Price', value: priceValue.value })
+
+  if (props.payer) {
+    specs.push({ label: 'Paid by', value: props.payer })
+  }
 
   if (model.reasoning?.mode === 'levels' && model.reasoning.levels.length) {
     specs.push({

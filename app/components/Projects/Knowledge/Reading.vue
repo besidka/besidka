@@ -239,6 +239,7 @@ const emit = defineEmits<{
   'discard': []
 }>()
 
+const { describeKeyOwner } = useKeyAccess()
 const discardButton = useTemplateRef<{ cancel: () => void }>('discardButton')
 const shownText = shallowRef<string | null>(null)
 const textError = shallowRef<string | null>(null)
@@ -449,7 +450,8 @@ const costText = computed<string>(() => {
   const subject = isRest
     ? `The other ${pages === 1 ? 'page goes' : 'pages go'}`
     : `The ${isImage.value ? 'image goes' : 'pages go'}`
-  const recipient = `${subject} to ${props.model.recipientName} on your own key`
+  const recipient = `${subject} to ${props.model.recipientName} on `
+    + describeKeyOwner(props.model.keyOwnerId)
 
   return cost === null
     ? `${recipient}. The price of this model is not known.`

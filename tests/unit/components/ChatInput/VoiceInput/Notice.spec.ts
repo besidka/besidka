@@ -119,7 +119,7 @@ describe('ChatInput VoiceInput Notice', () => {
     })
 
     expect(missingKey.text())
-      .toContain('GPT Transcribe needs your OpenAI key. Add it, or choose')
+      .toContain('GPT Transcribe has no key here. Add your OpenAI key or choose')
     expect(missingKey.get('[data-testid="voice-input-notice-add-missing-key"]')
       .attributes('href')).toBe('/profile/keys?provider=openai')
 

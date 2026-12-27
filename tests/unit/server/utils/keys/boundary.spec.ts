@@ -7,11 +7,19 @@ const SOURCE_DIRECTORIES = ['server', 'shared', 'workers', 'packages']
 const RESOLVER_FILE = 'server/utils/keys/resolver.ts'
 const OWN_CLIENT_FILE = 'server/utils/google/byo-client.ts'
 const PROFILE_ROUTES = 'server/api/v1/profiles/keys/'
+const ORGANIZATION_STORE_FILE = 'server/utils/keys/organization-store.ts'
 
 const SCHEMA_FILES = new Set([
   'server/db/schemas/keys.ts',
+  'server/db/schemas/organization-keys.ts',
   'server/db/relations.ts',
 ])
+
+/** The only callers that may skip the check of the membership. */
+const END_WORK_CALLERS = [
+  'server/utils/research/cancel.ts',
+  'server/utils/voice-chat/calls.ts',
+]
 
 /**
  * The files outside the resolver that may touch the `keys` table, and why.
@@ -36,6 +44,8 @@ const TABLE_PATTERNS = [
   /\bwith:\s*\{[^}]*\bkeys?:/,
   /\b(?:from|join|into|update)\s+["`]?keys\b["`]?\s*(?:\(|set\b|where\b|as\b|on\b|["'`;)]|$)/im,
 ]
+
+const ORGANIZATION_TABLE_PATTERN = /\borganization(?:Keys|_keys)\b/
 
 const DECRYPT_PATTERN = /\b(?:use)?[dD]ecryptText\b/
 
@@ -113,6 +123,30 @@ describe('Keys table boundary', () => {
       .map(({ path }) => path)
 
     expect(reading).toEqual([])
+  })
+
+  it('touches the keys of organizations only in the resolver and the store',
+    () => {
+      const files = sources
+        .filter(({ path, source }) => {
+          return !SCHEMA_FILES.has(path)
+            && ORGANIZATION_TABLE_PATTERN.test(source)
+        })
+
+      expect(files.map(({ path }) => path).sort())
+        .toEqual([ORGANIZATION_STORE_FILE, RESOLVER_FILE])
+      expect(files
+        .filter(({ source }) => DECRYPT_PATTERN.test(source))
+        .map(({ path }) => path)).toEqual([RESOLVER_FILE])
+    })
+
+  it('skips the membership only to end work that is running', () => {
+    const callers = sources
+      .filter(({ source }) => source.includes('readApiKeyToEndWork('))
+      .map(({ path }) => path)
+      .sort()
+
+    expect(callers).toEqual([RESOLVER_FILE, ...END_WORK_CALLERS].sort())
   })
 
   it('gives the Google OAuth client only to its own file', () => {

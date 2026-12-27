@@ -60,6 +60,50 @@ export const IMAGE_GENERATION_FAILURE_TEXT = {
   ].join(' '),
 } as const
 
+/**
+ * The same errors about a key of an organization. A saved text cannot know
+ * who reads it, so it names the people who can change that key.
+ */
+export const ORGANIZATION_IMAGE_FAILURE_TEXT = {
+  providerQuotaExceeded: [
+    'The image quota of the organization\'s key has been exceeded.',
+    'Ask an owner or admin of the organization to check its billing, or',
+    'choose another model.',
+  ].join(' '),
+  providerAuth: [
+    'The image provider rejected the organization\'s API key.',
+    'Ask an owner or admin of the organization to check it, or choose',
+    'another model.',
+  ].join(' '),
+  providerModelRestricted: [
+    'The organization\'s gateway account can\'t use this model.',
+    'Ask an owner or admin of the organization to check its billing, or',
+    'choose another model.',
+  ].join(' '),
+} as const
+
+const organizationImageFailureTextByCode = new Map<string, string>([
+  [
+    'provider-quota-exceeded',
+    ORGANIZATION_IMAGE_FAILURE_TEXT.providerQuotaExceeded,
+  ],
+  ['provider-auth', ORGANIZATION_IMAGE_FAILURE_TEXT.providerAuth],
+  [
+    'provider-model-restricted',
+    ORGANIZATION_IMAGE_FAILURE_TEXT.providerModelRestricted,
+  ],
+])
+
+/** Undefined when the error is not about a key of an organization. */
+export function getOrganizationImageFailureText(
+  code: string,
+  keyOwner: unknown,
+): string | undefined {
+  return keyOwner === 'organization'
+    ? organizationImageFailureTextByCode.get(code)
+    : undefined
+}
+
 const GATEWAY_GENERATED_IMAGE_FAILURE_TEXT
   = 'An image was generated but could not be saved.'
 
@@ -69,6 +113,7 @@ export function getGatewayGeneratedImageFailureText(): string {
 
 const imageFailureTextSet = new Set<string>([
   ...Object.values(IMAGE_GENERATION_FAILURE_TEXT),
+  ...Object.values(ORGANIZATION_IMAGE_FAILURE_TEXT),
   GATEWAY_GENERATED_IMAGE_FAILURE_TEXT,
 ])
 const failureReferenceSuffixPattern

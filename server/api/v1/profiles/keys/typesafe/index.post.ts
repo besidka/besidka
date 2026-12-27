@@ -7,8 +7,7 @@ import {
   setResponseStatus,
 } from 'nuxt/server'
 import { recordKeyEvent } from '~~/server/utils/analytics/key-events'
-import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { verifyMemoryJevApiKey } from '~~/server/utils/memory/jev-check'
+import { assertTypesafeKeyWorks } from '~~/server/utils/keys/input'
 
 const RATE_LIMIT_RULE = { window: 60, max: 10 }
 const RATE_LIMIT_KEY_PREFIX = 'keys-rate-limit:typesafe:post'
@@ -39,22 +38,7 @@ export default defineEventHandler(async (event) => {
     RATE_LIMIT_RULE,
   )
 
-  const verification = await verifyMemoryJevApiKey(body.data.apiKey)
-
-  useRequestLogger(event).set({
-    attributes: { keys: { verification } },
-  })
-
-  if (verification === 'unauthorized') {
-    throw createError({
-      message: 'TypeSafe AI rejected this API key',
-      status: 400,
-      why: 'TypeSafe AI refused the key (401 or 403) when Besidka checked '
-        + 'it, so it is wrong, revoked or from another account.',
-      fix: 'Copy the key again from the TypeSafe AI console '
-        + '(console.typesafe.ai/keys) and paste it here.',
-    })
-  }
+  await assertTypesafeKeyWorks(event, body.data.apiKey)
 
   const db = useDb()
 

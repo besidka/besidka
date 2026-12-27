@@ -23,6 +23,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
+import { readKeyOwnerType } from '~~/server/utils/keys/owner-copy'
 
 const MAX_HOSTED_TOPIC_LENGTH = 2000
 
@@ -138,6 +139,7 @@ export default defineEventHandler(async (event) => {
     const chatError = mapResearchProviderError({
       error: exception,
       providerId: supportedProviderId,
+      keyOwner: await readKeyOwnerType(scope, supportedProviderId),
       event,
       code: 'clarification-failed',
       message: 'Could not prepare research questions.',

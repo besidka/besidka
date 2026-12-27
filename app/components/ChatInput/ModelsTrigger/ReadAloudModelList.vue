@@ -92,6 +92,7 @@ const presentationSegments = VOICE_PRESENTATION_OPTIONS.map((option) => {
 
 const { readAloud, setReadAloud } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
+const { describeKeyOwner } = useKeyAccess()
 const { model: usedModel } = useReadAloud()
 
 const list = useTemplateRef<VoiceOptionListHandle>('list')
@@ -110,7 +111,9 @@ const rows = computed<VoiceOptionRow[]>(() => {
         getReadAloudKeyProviderId(model.route),
       ),
       priceSummary: summarizeReadAloudPrice(model),
-      price: `${describeReadAloudPrice(model)}, on your own key`,
+      price: `${describeReadAloudPrice(model)}, on ${describeKeyOwner(
+        getReadAloudKeyProviderId(model.route),
+      )}`,
       priceSource: model.priceSource,
       priceCheckedAt: model.priceCheckedAt,
       description: `${model.description} ${model.languagesNote}`,

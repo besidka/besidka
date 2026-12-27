@@ -22,6 +22,7 @@
       </span>
     </span>
     <NuxtLink
+      v-if="to"
       :to="to"
       :data-testid="`${testId}-link`"
       class="btn btn-warning btn-xs hitslop pointer-fine:before:h-full shrink-0 gap-1 rounded-full"
@@ -47,7 +48,7 @@
       {{ description }}
     </p>
     <NuxtLink
-      v-if="!hideAction"
+      v-if="!hideAction && to"
       :to="to"
       data-testid="models-picker-key-prompt-link"
       class="btn btn-warning btn-xs hitslop mt-1 gap-1 rounded-full"
@@ -71,7 +72,8 @@ withDefaults(
     description: string
     actionLabel?: string
     compact?: boolean
-    to?: string
+    /** Null when the person cannot add the key. */
+    to?: string | null
     testId?: string
     hideAction?: boolean
     layout?: PickerLayout

@@ -11,6 +11,7 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -37,12 +38,14 @@ export default defineEventHandler(async (event) => {
 
   if (params.data.gateway === 'cloudflare') {
     const userId = parseInt(session.user.id)
-    const credentials = await getCloudflareGatewayCredentials(
-      spaceKeyScope(userId, await resolveRequestSpace(event, userId)),
+    const scope = spaceKeyScope(
+      userId,
+      await resolveRequestSpace(event, userId),
     )
+    const credentials = await getCloudflareGatewayCredentials(scope)
 
     if (!credentials) {
-      throw createError({
+      throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {
         message: 'Cloudflare AI Gateway credentials not found',
         status: 401,
         why: 'No Cloudflare AI Gateway API key is set up for this account.',

@@ -20,8 +20,8 @@
             class="text-sm break-words text-base-content/70"
             data-testid="artifact-bridge-artifact-title"
           >
-            “<bdi>{{ titlePreview }}</bdi>” wants to ask an AI model using your
-            API key.
+            “<bdi>{{ titlePreview }}</bdi>” wants to ask an AI model using
+            {{ organization ? 'the organization\'s' : 'your' }} API key.
           </p>
         </div>
 
@@ -78,16 +78,27 @@
           >
             <div>
               <p class="font-medium">
-                This needs your own API key
+                {{ organization
+                  ? 'This needs an API key of the organization'
+                  : 'This needs your own API key' }}
               </p>
               <p>
-                Artifacts ask a model only with your own keys.
+                {{ organization
+                  ? 'An artifact here asks a model only with the keys of this '
+                    + 'space.'
+                  : 'Artifacts ask a model only with your own keys.' }}
                 <NuxtLink
-                  to="/profile/keys"
+                  v-if="keysPath"
+                  :to="keysPath"
                   class="link"
                 >
-                  Add a key in Profile → API keys
+                  {{ organization
+                    ? 'Add a key on the Keys page'
+                    : 'Add a key in Profile → API keys' }}
                 </NuxtLink>
+                <template v-else>
+                  Ask {{ askedPeople }} to add one.
+                </template>
               </p>
             </div>
           </div>
@@ -138,7 +149,10 @@
               </li>
               <li data-testid="artifact-bridge-cost">
                 Maximum cost: {{ costText }}, billed by
-                {{ selectedModel?.providerName ?? 'the provider' }} to your key
+                {{ selectedModel?.providerName ?? 'the provider' }} to
+                {{ isOrganizationKey(selectedKeyId)
+                  ? 'the organization\'s key'
+                  : 'your key' }}
               </li>
               <li data-testid="artifact-bridge-remaining">
                 {{ remainingText }}
@@ -302,6 +316,13 @@ interface ModelGroup {
   options: { key: string, name: string }[]
 }
 
+const {
+  organization,
+  askedPeople,
+  isOrganizationKey,
+  getKeysPath,
+} = useKeyAccess()
+
 const ALLOW_ARMING_DELAY_MS = 700
 const consentText = artifactConsentTexts.ai
 
@@ -342,6 +363,14 @@ const modelGroups = computed<ModelGroup[]>(() => {
   return [...groups.values()]
 })
 
+const selectedKeyId = computed<string | null>(() => {
+  const model = selectedModel.value
+
+  return model ? model.gatewayId ?? model.providerId : null
+})
+
+const keysPath = computed<string | null>(() => getKeysPath())
+
 const needsConsent = computed<boolean>(() => {
   return props.pending.info?.consentGranted === false
 })
@@ -354,13 +383,16 @@ const gatewayNote = computed<string>(() => {
   }
 
   if (!info.gatewaysAllowed) {
-    return 'This artifact holds Google data, so only your direct provider '
-      + 'keys can be used, not gateways.'
+    return `This artifact holds Google data, so only ${
+      organization.value ? '' : 'your '
+    }direct provider keys can be used, not gateways.`
   }
 
   return info.unavailableGateways.length
     ? `The models of ${info.unavailableGateways.join(' and ')} could not be `
-    + 'loaded. Check the key in Profile → API keys or try again later.'
+    + (organization.value
+      ? 'loaded. An owner or admin can check the key.'
+      : 'loaded. Check the key in Profile → API keys or try again later.')
     : ''
 })
 

@@ -279,7 +279,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 7, provider: 'google' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.googleFactory).toHaveBeenCalledWith({
       apiKey: 'decrypted:encrypted-key',
@@ -436,7 +436,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 3, provider: 'xai' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.xaiTranscription)
       .toHaveBeenCalledWith('grok-voice-transcribe-2.0')
@@ -455,7 +455,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 3, provider: 'vercel-gateway' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.gatewayFactory).toHaveBeenCalledWith({
       apiKey: 'decrypted:encrypted-key',
@@ -484,7 +484,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 4, provider: 'openrouter' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.openRouter).toHaveBeenCalledWith(expect.objectContaining({
       apiKey: 'decrypted:encrypted-key',
@@ -515,7 +515,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 4, provider: 'deepseek' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.deepSeek).toHaveBeenCalledWith({
       apiKey: 'decrypted:encrypted-key',
@@ -545,7 +545,7 @@ describe('runVoiceInputTranscription', () => {
 
     expect(mocks.findFirst).toHaveBeenCalledWith({
       where: { userId: 4, provider: 'qwen' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
     expect(mocks.qwen).toHaveBeenCalledWith(expect.objectContaining({
       apiKey: 'decrypted:encrypted-key',

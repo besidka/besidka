@@ -7,7 +7,7 @@ export function useStarterModel() {
   const { defaultModel } = useRuntimeConfig().public
   const prefStorage = usePreferenceStorage()
   const { userModel } = useUserModel()
-  const { savedKeyProviderIds } = useUserKeys()
+  const { savedKeyProviderIds, isPaidByOrganization } = useUserKeys()
   const isApplied = shallowRef<boolean>(false)
 
   watch(savedKeyProviderIds, (keyProviderIds) => {
@@ -24,6 +24,7 @@ export function useStarterModel() {
     const starterModelId = pickStarterModelId(
       defaultModel as string,
       keyProviderIds,
+      keyProviderIds.filter(isPaidByOrganization),
     )
 
     if (starterModelId && starterModelId !== userModel.value) {

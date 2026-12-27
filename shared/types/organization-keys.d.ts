@@ -1,0 +1,54 @@
+import type {
+  OrganizationKeyAction,
+  OrganizationKeyProviderId,
+} from '#shared/utils/organization-keys'
+
+/** Whether a key is saved. Never a key or a part of one. */
+export interface OrganizationKeyItem {
+  provider: OrganizationKeyProviderId
+  hasKey: boolean
+  /** Only for `google`. */
+  paidTierConfirmed?: boolean
+}
+
+export interface OrganizationKeysPayload {
+  keys: OrganizationKeyItem[]
+  isMemberKeyAllowed: boolean
+}
+
+export interface OrganizationKeyEventItem {
+  id: string
+  action: OrganizationKeyAction
+  /** Null for the switch of the member keys. */
+  provider: OrganizationKeyProviderId | null
+  /** Null after that person deleted their account. */
+  actorName: string | null
+  createdAt: string
+}
+
+export interface OrganizationKeyHistoryPayload {
+  events: OrganizationKeyEventItem[]
+}
+
+/**
+ * Who can add or change a key in the current space: the person for
+ * themselves (`own`), the person for the whole organization
+ * (`organization`), or only an owner or admin (`nobody`).
+ */
+export type KeyAdder = 'own' | 'organization' | 'nobody'
+
+/** Who pays for a request that uses the key. */
+export type SpaceKeyOwner = 'organization' | 'you'
+
+export interface SpaceKeyItem {
+  provider: OrganizationKeyProviderId
+  hasKey: boolean
+  owner: SpaceKeyOwner | null
+  paidTierConfirmed?: boolean
+}
+
+/** What a member may know about the keys of the space they are in. */
+export interface SpaceKeysPayload {
+  keys: SpaceKeyItem[]
+  isMemberKeyAllowed: boolean
+}

@@ -21,6 +21,7 @@ export type ReadAloudNotice
     modelId: string
     recipientId: string
     recipients: string
+    keyProviderId: string
     price: string
     dataNote?: string
   }

@@ -17,6 +17,7 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * never empty them: the plugin deletes the members and invitations of an
  * organization, and `purgeUserData` the ones of a deleted account. `seats`
  * is set by the site admin; null means the default number.
+ * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762).
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -27,6 +28,7 @@ export const organizations = snakeCase.table(
     logo: text(),
     metadata: text(),
     seats: integer({ mode: 'number' }),
+    allowsMemberKeys: integer({ mode: 'boolean' }),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

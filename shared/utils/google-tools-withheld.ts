@@ -1,3 +1,4 @@
+import type { KeyAdder } from '#shared/types/organization-keys.d'
 import type { SupportedProviderId } from '#shared/types/providers.d'
 import { GOOGLE_DATA_PROVIDER_RULES } from '#shared/utils/google-data-policy'
 import type { GoogleDataRule } from '#shared/utils/google-data-policy'
@@ -65,6 +66,14 @@ export interface GoogleToolsWithheldNote {
   linkLabel: string | null
 }
 
+const PAID_TIER_STEPS: Record<KeyAdder, string> = {
+  own: 'confirm on the API Keys page that your Gemini key is a paid one',
+  organization: 'confirm on the Keys page of the organization that its Gemini '
+    + 'key is a paid one',
+  nobody: 'ask an owner or admin of the organization to confirm that its '
+    + 'Gemini key is a paid one',
+}
+
 export const GOOGLE_TOOLS_WITHHELD_NOTES: Record<
   GoogleToolsWithheldReason,
   GoogleToolsWithheldNote
@@ -72,8 +81,7 @@ export const GOOGLE_TOOLS_WITHHELD_NOTES: Record<
   model_may_not_receive_google_data: {
     summary: 'Google tools were not offered to this model.',
     detail: 'Besidka does not send Google data to a model that may use it '
-      + 'for training. Pick another model, or confirm on the API Keys page '
-      + 'that your Gemini key is a paid one.',
+      + `for training. Pick another model, or ${PAID_TIER_STEPS.own}.`,
     linkLabel: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
   },
   voice_may_not_receive_google_data: {
@@ -81,8 +89,7 @@ export const GOOGLE_TOOLS_WITHHELD_NOTES: Record<
     detail: 'The voice reads the answer aloud, and Besidka does not send '
       + 'Google data to a voice provider that may use it for training. Ask '
       + 'in writing after the voice chat, pick another voice in '
-      + 'Preferences, or confirm on the API Keys page that your Gemini key '
-      + 'is a paid one.',
+      + `Preferences, or ${PAID_TIER_STEPS.own}.`,
     linkLabel: GOOGLE_TOOLS_OPEN_KEYS_LABEL,
   },
   provider_tool_not_removable: {
@@ -214,6 +221,18 @@ export function getGoogleToolsWithheldNote(
   }
 
   return neutralNote
+}
+
+/** The same note for a person who works on the key of an organization. */
+export function toGoogleNoteOfKeyAdder(
+  note: GoogleToolsWithheldNote,
+  adder: KeyAdder,
+): GoogleToolsWithheldNote {
+  return {
+    ...note,
+    detail: note.detail.replace(PAID_TIER_STEPS.own, PAID_TIER_STEPS[adder]),
+    linkLabel: adder === 'nobody' ? null : note.linkLabel,
+  }
 }
 
 /**

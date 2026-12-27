@@ -32,7 +32,11 @@ function createModel(overrides: Partial<Model> = {}): Model {
 
 function mountDetail(
   model: Model = createModel(),
-  props: Partial<{ providerName: string, isKeyMissing: boolean }> = {},
+  props: Partial<{
+    providerName: string
+    isKeyMissing: boolean
+    payer: string | null
+  }> = {},
 ) {
   return mountSuspended(ModelDetail, {
     props: {
@@ -586,5 +590,14 @@ describe('ChatInput/ModelsTrigger/ModelDetail', () => {
       expect(wrapper.find('[data-testid="model-detail-key-notice"]').exists())
         .toBe(false)
     })
+  })
+
+  it('says who pays only when there is a payer to name', async () => {
+    const paid = await mountDetail(createModel(), { payer: 'Acme' })
+    const personal = await mountDetail(createModel(), { payer: null })
+
+    expect(paid.get('[data-testid="model-detail-specs"]').text())
+      .toMatch(/Paid by\s*Acme/)
+    expect(personal.text()).not.toContain('Paid by')
   })
 })

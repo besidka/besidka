@@ -682,7 +682,7 @@ describe('Projects/MemoryCard', () => {
         .toBe('Unavailable')
       expect(note.text()).toBe(
         'Project memory can\'t be built right now. Add a supported API key '
-        + 'in Profile > API Keys, then refresh.',
+        + 'on your API Keys page, then refresh.',
       )
       expect(note.get('a').attributes('href')).toBe('/profile/keys')
       expect(wrapper.get('[data-testid="project-memory-meta"]').text())

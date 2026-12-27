@@ -60,36 +60,41 @@ export interface VoiceCallNoticeModel {
 }
 
 export type VoiceCallNotice
-  = | { kind: 'first-use', recipients: string, dataNote?: string }
+  = | {
+    kind: 'first-use'
+    recipients: string
+    keyProviderId: string
+    dataNote?: string
+  }
     /** No live voice model: `speech` is null when the device speaks. */
-    | {
-      kind: 'first-use-chained'
-      dictation: string
-      speech: string | null
-      dataNote: string
-    }
+  | {
+    kind: 'first-use-chained'
+    dictation: string
+    speech: string | null
+    dataNote: string
+  }
     /** Dictation works with some key, but no model is picked. */
-    | { kind: 'pick-dictation' }
-    | { kind: 'no-speech-key', route: ReadAloudRouteId, providerName: string }
-    | { kind: 'no-device-voice' }
+  | { kind: 'pick-dictation' }
+  | { kind: 'no-speech-key', route: ReadAloudRouteId, providerName: string }
+  | { kind: 'no-device-voice' }
     /** Without a model, no provider is picked and any of them will do. */
-    | {
-      kind: 'no-key'
-      model: VoiceCallNoticeModel | null
-      /** A key that only works for dictation is enough as well. */
-      isDictationKeyEnough?: boolean
-    }
+  | {
+    kind: 'no-key'
+    model: VoiceCallNoticeModel | null
+    /** A key that only works for dictation is enough as well. */
+    isDictationKeyEnough?: boolean
+  }
     /** The saved key works only with a model that the user has to pick. */
-    | { kind: 'pick-model', modelName: string, providerName: string }
-    | { kind: 'denied' }
-    | { kind: 'unavailable' }
-    | { kind: 'busy' }
-    | { kind: 'ended', reason: VoiceChatEndReason }
-    | {
-      kind: 'failed'
-      message: string
-      fix: string
-      /** Set when the key is the problem: whose key it is. */
-      keyProvider: VoiceChatRouteId | VoiceInputRouteId | ReadAloudRouteId
-        | null
-    }
+  | { kind: 'pick-model', modelName: string, providerName: string }
+  | { kind: 'denied' }
+  | { kind: 'unavailable' }
+  | { kind: 'busy' }
+  | { kind: 'ended', reason: VoiceChatEndReason }
+  | {
+    kind: 'failed'
+    message: string
+    fix: string
+    /** Set when the key is the problem: whose key it is. */
+    keyProvider: VoiceChatRouteId | VoiceInputRouteId | ReadAloudRouteId
+      | null
+  }

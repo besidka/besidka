@@ -132,7 +132,8 @@ beforeEach(() => {
   testDb = createChatContextTestDb()
   testDb.sqlite.exec(`
     CREATE TABLE keys (
-      id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL
+      id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL,
+      paid_tier_confirmed_at integer
     );
     CREATE TABLE documents (
       id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer,

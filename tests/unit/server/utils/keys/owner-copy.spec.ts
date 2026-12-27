@@ -1,0 +1,141 @@
+import type { KeyScope } from '../../../../../server/utils/keys/resolver'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  ASK_KEY_MANAGER_TO_CHECK,
+  createKeyError,
+  createMissingKeyError,
+  getKeyCheckAdvice,
+  readKeyOwnerType,
+  removeKeyFragments,
+} from '../../../../../server/utils/keys/owner-copy'
+import { assertSpaceHasKeys } from '../../../../../server/utils/spaces/keys'
+
+const mocks = vi.hoisted(() => ({ listAvailableKeys: vi.fn() }))
+
+vi.mock('~~/server/utils/keys/resolver', () => ({
+  listAvailableKeys: mocks.listAvailableKeys,
+}))
+
+const personal: KeyScope = { userId: 1, space: { type: 'personal' } }
+const organization = {
+  userId: 1,
+  space: { type: 'organization', organizationId: '3' },
+} as unknown as KeyScope
+
+const refused = {
+  message: 'Your OpenAI key was refused',
+  status: 401,
+  why: 'Incorrect API key provided: sk-proj-ab***********wxyz.',
+  fix: 'Check your key in Profile → API keys.',
+  link: '/profile/keys?provider=openai',
+}
+
+describe('errors about a key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([
+    'sk-proj-ab***********wxyz',
+    'sk-ant-api03-abcdef',
+    'AIzaSyA1234567890',
+    'xai-1234abcd',
+  ])('hides %s, a part of a key', (fragment) => {
+    const text = removeKeyFragments(`Incorrect API key: ${fragment} given`)
+
+    expect(text).toBe('Incorrect API key: [hidden] given')
+  })
+
+  it('keeps the words of a person\'s own key', () => {
+    const error = createKeyError('user', refused)
+
+    expect(error.message).toBe(refused.message)
+    expect(error.fix).toBe(refused.fix)
+    expect(error.link).toBe(refused.link)
+  })
+
+  it('never sends a member to a key of the organization', () => {
+    const error = createKeyError('organization', refused)
+
+    expect(error.message).toBe('The organization\'s OpenAI key was refused')
+    expect(error.why).toBe('Incorrect API key provided: [hidden]')
+    expect(error.fix).toBe(ASK_KEY_MANAGER_TO_CHECK)
+    expect(error.link).toBeUndefined()
+    expect(error.status).toBe(401)
+  })
+
+  it('names what is missing in the space of the request', () => {
+    const needed = 'OpenAI'
+    const own = createMissingKeyError(personal, needed, refused)
+    const shared = createMissingKeyError(organization, needed, refused)
+
+    expect(own.message).toBe(refused.message)
+    expect(shared.message).toBe('OpenAI does not work in this organization')
+    expect(shared.why).toBe('The organization has no OpenAI key.')
+    expect(shared.fix).toContain('Ask an owner or admin')
+    expect(shared.link).toBeUndefined()
+  })
+
+  it('keeps the code that a page already knows', () => {
+    const withCode = { ...refused, code: 'voice-chat-no-key' }
+
+    expect(createMissingKeyError(organization, 'OpenAI', refused).code)
+      .toBe('organization-key-missing')
+    expect(createMissingKeyError(organization, 'OpenAI', withCode).code)
+      .toBe('voice-chat-no-key')
+  })
+
+  it('gives advice that the person can follow', () => {
+    expect(getKeyCheckAdvice(personal)).toContain('Profile')
+    expect(getKeyCheckAdvice(organization)).toBe(ASK_KEY_MANAGER_TO_CHECK)
+  })
+
+  it('reads the owner only in an organization', async () => {
+    expect(await readKeyOwnerType(personal, 'openai')).toBe('user')
+    expect(mocks.listAvailableKeys).not.toHaveBeenCalled()
+
+    mocks.listAvailableKeys.mockResolvedValue([{ ownerType: 'user' }])
+
+    expect(await readKeyOwnerType(organization, 'openai')).toBe('user')
+  })
+
+  it.each([
+    ['no key', () => mocks.listAvailableKeys.mockResolvedValue([])],
+    ['a failed read', () => {
+      mocks.listAvailableKeys.mockRejectedValue(new Error('offline'))
+    }],
+  ])('counts %s as the organization\'s', async (_name, prepare) => {
+    prepare()
+
+    expect(await readKeyOwnerType(organization, 'openai')).toBe('organization')
+  })
+})
+
+describe('keys a send in an organization needs', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('does not look at the personal space', async () => {
+    await assertSpaceHasKeys(personal)
+
+    expect(mocks.listAvailableKeys).not.toHaveBeenCalled()
+  })
+
+  it.each([['model'], ['gateway']])('accepts a %s key', async (kind) => {
+    mocks.listAvailableKeys.mockResolvedValue([{ kind }])
+
+    await expect(assertSpaceHasKeys(organization)).resolves.toBeUndefined()
+  })
+
+  it.each([
+    ['no key', []],
+    ['a search key alone', [{ kind: 'search' }]],
+    ['a key for checks alone', [{ kind: 'memory-check' }]],
+  ])('refuses %s', async (_name, keys) => {
+    mocks.listAvailableKeys.mockResolvedValue(keys)
+
+    await expect(assertSpaceHasKeys(organization)).rejects
+      .toMatchObject({ status: 409, code: 'organization-has-no-keys' })
+  })
+})

@@ -82,12 +82,24 @@
           Not for Google data
         </span>
         <span
+          v-else-if="isOwnKey"
+          v-tooltip="'Runs on your own key, so you pay'"
+          data-testid="model-own-key"
+          class="badge badge-xs badge-soft badge-info shrink-0 gap-1 font-semibold max-xs:ml-5"
+        >
+          <Icon
+            name="lucide:key-round"
+            size="10"
+          />
+          Your key
+        </span>
+        <span
           v-if="model.priceTier"
           data-testid="model-price-tier"
           class="badge badge-xs badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
           :class="[
             getPriceTierClass(model.priceTier),
-            { 'max-xs:ml-5': !isKeyMissing },
+            { 'max-xs:ml-5': !isKeyMissing && !isOwnKey },
           ]"
           :data-tip="priceTip"
         >
@@ -104,7 +116,7 @@
           data-testid="model-recommended"
           class="badge badge-xs badge-soft badge-success shrink-0 font-semibold"
           :class="{
-            'max-xs:ml-5': !isKeyMissing && !model.priceTier
+            'max-xs:ml-5': !isKeyMissing && !isOwnKey && !model.priceTier
           }"
         >
           Recommended
@@ -258,6 +270,8 @@ const props = defineProps<{
   isDetailOpen: boolean
   isLegacy?: boolean
   isKeyMissing?: boolean
+  /** The person pays for this model in an organization. */
+  isOwnKey?: boolean
   providerName?: string
   isRecommended?: boolean
   googleDataReason?: string
@@ -288,7 +302,7 @@ const isDisabled = computed<boolean>(() => {
 const keyMissingLabel = computed<string>(() => {
   const owner = props.providerName || 'this provider'
 
-  return `Add your ${owner} API key to use this model.`
+  return `This model needs an API key for ${owner}.`
 })
 
 const reasoningControlState = computed<ReasoningControlState>(() => {
@@ -311,7 +325,9 @@ const hasCapabilities = computed<boolean>(() => {
 })
 
 const selectLabel = computed<string>(() => {
-  return `Choose ${props.model.name}`
+  return props.isOwnKey
+    ? `Choose ${props.model.name}, on your own key`
+    : `Choose ${props.model.name}`
 })
 
 const optionId = computed<string>(() => {

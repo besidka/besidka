@@ -1,5 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import type { MaybeRefOrGetter } from 'vue'
 import { defineComponent, h, shallowRef, toValue } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
@@ -240,9 +241,11 @@ describe('Profile/Memory/Entries', () => {
     mocks.error.mockReset()
     mocks.useLazyFetch.mockReset()
     mocks.useLazyFetch.mockImplementation((
-      url: string,
+      path: MaybeRefOrGetter<string>,
       options: { query: { archived?: boolean } },
     ) => {
+      const url = toValue(path)
+
       if (url === KEYS_URL || url === SETTINGS_URL) {
         return {
           data: shallowRef(null),

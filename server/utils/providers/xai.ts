@@ -11,6 +11,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export async function useXai(
   scope: KeyScope,
@@ -25,7 +26,7 @@ export async function useXai(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'xAI', {
       message: 'xAI API key not found. Please set it up in the settings.',
       status: 401,
     })

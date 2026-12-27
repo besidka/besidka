@@ -27,8 +27,8 @@
       <ChatInputToolsMenuInfoNote data-testid="google-tools-withheld-detail">
         {{ note.detail }}
         <NuxtLink
-          v-if="note.linkLabel"
-          :to="GOOGLE_TOOLS_WITHHELD_KEYS_PATH"
+          v-if="note.linkLabel && keysPath"
+          :to="keysPath"
           class="link block mt-1"
           data-testid="google-tools-withheld-link"
         >
@@ -42,11 +42,12 @@
 <script setup lang="ts">
 import type { UIMessage } from 'ai'
 import { getMessageMetadata } from '#shared/utils/message-metadata'
+import { GEMINI_PROVIDER_ID } from '#shared/utils/google-tools-availability'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
 import {
-  GOOGLE_TOOLS_WITHHELD_KEYS_PATH,
   getGoogleToolsWithheldNote,
   getGoogleToolsWithheldReason,
+  toGoogleNoteOfKeyAdder,
 } from '#shared/utils/google-tools-withheld'
 import type {
   GoogleToolsWithheldNote,
@@ -55,6 +56,12 @@ import type {
 const props = defineProps<{
   message: UIMessage
 }>()
+
+const { getKeyAdder, getKeysPath } = useKeyAccess()
+
+const keysPath = computed<string | null>(() => {
+  return getKeysPath({ provider: GEMINI_PROVIDER_ID })
+})
 
 const directProviderId = computed<string | null>(() => {
   const usageProvider = getMessageMetadata(props.message).usage?.provider
@@ -71,10 +78,15 @@ const directProviderId = computed<string | null>(() => {
 const note = computed<GoogleToolsWithheldNote | null>(() => {
   const reason = getGoogleToolsWithheldReason(props.message)
 
-  return reason
-    ? getGoogleToolsWithheldNote(reason, {
+  if (!reason) {
+    return null
+  }
+
+  return toGoogleNoteOfKeyAdder(
+    getGoogleToolsWithheldNote(reason, {
       providerId: directProviderId.value,
-    })
-    : null
+    }),
+    getKeyAdder(GEMINI_PROVIDER_ID),
+  )
 })
 </script>

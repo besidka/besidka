@@ -189,6 +189,7 @@ const explanationId = useId()
 const priceNoteId = useId()
 const isExplanationOpen = shallowRef<boolean>(false)
 const isPriceNoteOpen = shallowRef<boolean>(false)
+const { isOrganizationKey } = useKeyAccess()
 const runtimeConfigPublic = useRuntimeConfig().public
 
 const exaSearchLevelHints: Record<ExaSearchLevel, string> = {
@@ -214,6 +215,10 @@ const keylessOptions = computed<WebSearchOption[]>(() => {
     return !!option.addKeyHref
   })
 })
+
+function describeOwner(providerId: string): string {
+  return isOrganizationKey(providerId) ? 'the organization\'s' : 'your'
+}
 
 const builtInPrice = computed<BuiltInSearchPrice | undefined>(() => {
   return resolveBuiltInSearchPrice(
@@ -244,8 +249,10 @@ const builtInDescription = computed<string>(() => {
     return `The model's own search from ${name}, billed by ${name}.`
   }
 
-  return `The model's own search from ${name}. Your ${name} key pays `
-    + `$${price.perThousandUsd} per 1,000 ${price.unit}.`
+  return `The model's own search from ${name}. ${
+    isOrganizationKey(props.billingProviderId) ? 'The organization\'s' : 'Your'
+  } ${name} key pays `
+  + `$${price.perThousandUsd} per 1,000 ${price.unit}.`
 })
 
 const braveRate = computed<number | undefined>(() => {
@@ -265,7 +272,7 @@ function describePerThousand(rate: number | undefined): string {
 }
 
 const braveDescription = computed<string>(() => {
-  return `Brave Search on your Brave key.${describePerThousand(
+  return `Brave Search on ${describeOwner('brave')} Brave key.${describePerThousand(
     braveRate.value,
   )}`
 })
@@ -273,7 +280,7 @@ const braveDescription = computed<string>(() => {
 const exaDescription = computed<string>(() => {
   const depth = EXA_SEARCH_LEVEL_LABELS[props.exaSearchLevel]
 
-  return `Exa on your Exa key, ${depth} depth.${describePerThousand(
+  return `Exa on ${describeOwner('exa')} Exa key, ${depth} depth.${describePerThousand(
     exaRate.value,
   )}`
 })

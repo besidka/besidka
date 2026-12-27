@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createError } from 'evlog'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import { organizationKeyScope } from '~~/server/utils/keys/resolver'
 import {
   buildSearchProviderNetworkError,
   buildSearchProviderStatusError,
@@ -38,6 +40,112 @@ describe('normalizeChatError status classification', () => {
     })
 
     expect(chatError.code).toBe('provider-rate-limit')
+  })
+})
+
+describe('normalizeChatError in an organization', () => {
+  const scope = organizationKeyScope(1, 3)
+
+  it('says that the key is missing, not that the provider refused it', () => {
+    expect(normalizeChatError({
+      error: createMissingKeyError(scope, 'xAI', {
+        message: 'xAI API key not found. Please set it up in the settings.',
+        status: 401,
+      }),
+      providerId: 'xai',
+      keyOwner: 'organization',
+    })).toMatchObject({
+      code: 'provider-auth',
+      message: 'xAI does not work in this organization',
+      why: 'The organization has no xAI key.',
+      fix: expect.stringContaining('Ask an owner or admin'),
+      status: 401,
+      keyOwner: 'organization',
+    })
+  })
+
+  it('hides a part of a key and sends nobody to their own keys', () => {
+    const payload = normalizeChatError({
+      error: Object.assign(
+        new Error('Incorrect API key provided: sk-proj-ab********wxyz.'),
+        { statusCode: 401 },
+      ),
+      providerId: 'openai',
+      keyOwner: 'organization',
+    })
+
+    expect(payload).toMatchObject({
+      code: 'provider-auth',
+      message: 'OpenAI did not accept the organization\'s API key.',
+      keyOwner: 'organization',
+    })
+    expect(JSON.stringify(payload)).not.toMatch(/wxyz|sk-proj|Profile/)
+  })
+
+  it('keeps the words for a key of the person', () => {
+    const payload = normalizeChatError({
+      error: Object.assign(new Error('Unauthorized'), { statusCode: 401 }),
+      providerId: 'openai',
+      keyOwner: 'user',
+    })
+
+    expect(payload.message).toBe('OpenAI did not accept your API key.')
+    expect(payload.keyOwner).toBeUndefined()
+  })
+})
+
+describe('research questions in an organization', () => {
+  const refused = Object.assign(
+    new Error('Incorrect API key provided'),
+    { statusCode: 401 },
+  )
+  const input = {
+    providerId: 'openai',
+    code: 'clarification-failed',
+    message: 'Could not prepare research questions.',
+  } as const
+
+  it('names a refused key of the organization', () => {
+    expect(normalizeChatError({
+      ...input,
+      error: refused,
+      keyOwner: 'organization',
+    })).toMatchObject({
+      code: 'clarification-failed',
+      message: 'Could not prepare research questions.',
+      why: 'OpenAI did not accept the organization\'s API key.',
+      fix: expect.stringContaining('Ask an owner or admin'),
+    })
+  })
+
+  it('keeps the words for another failure and for a key of the person', () => {
+    expect(normalizeChatError({
+      ...input,
+      error: Object.assign(new Error('Overloaded'), { statusCode: 503 }),
+      keyOwner: 'organization',
+    }).why).not.toContain('did not accept')
+    expect(normalizeChatError({ ...input, error: refused, keyOwner: 'user' })
+      .fix).not.toContain('owner or admin')
+  })
+})
+
+describe('an image error in an organization', () => {
+  const error = createError({
+    code: 'provider-auth',
+    message: 'The image provider rejected the saved API key.',
+    status: 401,
+    fix: 'Update the provider key in settings, then try again.',
+  })
+
+  it.each([
+    ['organization', 'organization'],
+    ['user', undefined],
+  ] as const)('names the owner of the key, here %s', (owner, expected) => {
+    expect(normalizeToolExecutionError({
+      error,
+      isInOrganization: true,
+      modelKeyOwner: owner,
+    })?.keyOwner).toBe(expected)
   })
 })
 

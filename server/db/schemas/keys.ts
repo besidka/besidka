@@ -1,6 +1,7 @@
 import {
   snakeCase, text, integer, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import { ORGANIZATION_KEY_PROVIDERS } from '#shared/utils/organization-keys'
 import { users } from './auth'
 import { defaultSchemaWithPublicId } from '../../utils/schema'
 
@@ -12,22 +13,7 @@ export const keys = snakeCase.table(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     provider: text({
-      enum: [
-        'openai',
-        'anthropic',
-        'google',
-        'xai',
-        'deepseek',
-        'moonshotai',
-        'qwen',
-        'brave',
-        'exa',
-        'vercel-gateway',
-        'cloudflare-gateway',
-        'openrouter',
-        'typesafe',
-        'google-oauth-client',
-      ],
+      enum: [...ORGANIZATION_KEY_PROVIDERS, 'google-oauth-client'],
     }).notNull(),
     apiKey: text().notNull(),
     paidTierConfirmedAt: integer({ mode: 'timestamp' }),

@@ -480,6 +480,8 @@ const {
   isCodeExecutionSupported,
 } = useChatInput()
 
+const { getKeyAdder, describeMissingKey } = useKeyAccess()
+
 useStarterModel()
 
 const codeExecutionFeature = useFeature('code-execution')
@@ -540,7 +542,23 @@ const effectiveDefaultReasoningLevel = computed<ReasoningLevel>(() => {
 })
 
 const missingKeyWarning = computed<string>(() => {
-  return `Add your ${selectedModelKeyOwnerLabel.value} API key to send this message`
+  return describeMissingKey(
+    `${selectedModelKeyOwnerLabel.value} API key`,
+    'to send this message',
+  )
+})
+
+const missingKeyAdvice = computed<string>(() => {
+  switch (getKeyAdder()) {
+    case 'organization':
+      return 'Open the Keys page of the organization to add it, or pick a '
+        + 'model that has a key.'
+    case 'nobody':
+      return 'You can also pick a model that has a key.'
+    default:
+      return 'Open Profile → API Keys to add it, or pick a model you have a '
+        + 'key for.'
+  }
 })
 
 const unavailableModelWarning = computed<string>(() => {
@@ -568,7 +586,7 @@ const regenerateButtonTitle = computed<string>(() => {
 function warnAboutMissingKey() {
   useWarningMessage(
     `${missingKeyWarning.value}.`,
-    'Open Profile → API Keys to add it, or pick a model you have a key for.',
+    missingKeyAdvice.value,
   )
 }
 

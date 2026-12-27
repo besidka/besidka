@@ -11,13 +11,16 @@ import {
   isRefusedKey,
   readProviderReason,
 } from '~~/server/utils/voice-input/provider-errors'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import { createKeyError } from '~~/server/utils/keys/owner-copy'
 
-function createKeyError(
+function createRefusedKeyError(
   reason: string | null,
   providerName: string,
+  keyOwner: KeyOwnerType,
 ) {
   if (isExpiredKeyReason(reason)) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} key has expired`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'read-aloud-key-expired',
@@ -27,7 +30,7 @@ function createKeyError(
     })
   }
 
-  return createError({
+  return createKeyError(keyOwner, {
     message: `${providerName} refused your key`,
     status: PROVIDER_REFUSAL_STATUS,
     code: 'read-aloud-key-refused',
@@ -41,6 +44,7 @@ function createKeyError(
 export function createReadAloudProviderError(
   exception: unknown,
   providerName: string,
+  keyOwner: KeyOwnerType = 'user',
 ) {
   if (exception instanceof Error && exception.name === 'TimeoutError') {
     return createError({
@@ -58,7 +62,7 @@ export function createReadAloudProviderError(
   const reason = readProviderReason(exception)
 
   if (statusCode === 402 || (reason && NO_CREDIT_REASONS.has(reason))) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} account needs more credits`,
       status: PROVIDER_PAYMENT_STATUS,
       code: 'read-aloud-no-credits',
@@ -69,7 +73,7 @@ export function createReadAloudProviderError(
   }
 
   if (reason === CLOUDFLARE_MISSING_PROVIDER_KEY) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: 'Your AI Gateway needs this provider\'s key',
       status: PROVIDER_REFUSAL_STATUS,
       code: 'read-aloud-gateway-key',
@@ -81,11 +85,11 @@ export function createReadAloudProviderError(
   }
 
   if (isRefusedKey(exception)) {
-    return createKeyError(reason, providerName)
+    return createRefusedKeyError(reason, providerName, keyOwner)
   }
 
   if (statusCode === 429) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `${providerName} is limiting your requests`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'read-aloud-provider-limit',

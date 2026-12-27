@@ -723,7 +723,15 @@ import {
   assertProviderTransferConsent,
   requireLegalConsent,
 } from '~~/server/utils/legal/consent'
-import type { ResolvedKey } from '~~/server/utils/keys/resolver'
+import type {
+  ResolvedKey,
+  UsableKeyProviderId,
+} from '~~/server/utils/keys/resolver'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import {
+  createMissingKeyError,
+  readKeyOwnerType,
+} from '~~/server/utils/keys/owner-copy'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
@@ -890,9 +898,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  assertSpaceHasKeys(chat.organizationId)
-
   const keyScope = spaceKeyScope(userId, chat.organizationId)
+
+  await assertSpaceHasKeys(keyScope)
+
   const backgroundRound = readBackgroundRound(event)
   const isBackgroundActive = (await resolveSendFeatures(
     event,
@@ -1254,7 +1263,7 @@ export default defineEventHandler(async (event) => {
     })
 
     if (!braveKey) {
-      throw createError({
+      throw createMissingKeyError(keyScope, 'Brave Search', {
         message: 'A Brave Search API key is required for this tool.',
         status: 400,
         why: 'No Brave Search API key is saved for this account.',
@@ -1271,7 +1280,7 @@ export default defineEventHandler(async (event) => {
     })
 
     if (!exaKey) {
-      throw createError({
+      throw createMissingKeyError(keyScope, 'Exa', {
         message: 'An Exa API key is required for this tool.',
         status: 400,
         why: 'No Exa API key is saved for this account.',
@@ -1875,6 +1884,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const keyOwner = await readKeyOwnerType(
+    keyScope,
+    telemetryProviderId as UsableKeyProviderId,
+  )
   const isAnthropicRoute = modelProviderId?.replace(/^~/, '') === 'anthropic'
   const gatewayTelemetryAttributes = gatewayId
     ? {
@@ -2413,6 +2426,7 @@ export default defineEventHandler(async (event) => {
       error: exception,
       event,
       providerId: errorProviderId,
+      keyOwner,
     })
 
     logger.set({
@@ -2843,7 +2857,9 @@ export default defineEventHandler(async (event) => {
     isToolCallingAllowed: toolCallingAllowed,
     isDirectAnthropic: !gatewayId && provider?.id === 'anthropic',
     isCodeExecutionActive: codeExecutionGate.active,
-    apiKey: codeExecutionSession?.apiKey ?? null,
+    apiKey: keyOwner === 'user'
+      ? codeExecutionSession?.apiKey ?? null
+      : null,
     logger: aiLogger,
   })
   let skillScriptsAttachment: SkillScriptsAttachment | null
@@ -3522,6 +3538,7 @@ export default defineEventHandler(async (event) => {
                 mode: runCodeRequestMode ?? 'ask',
                 providerId: provider?.id,
                 publicConfig: useRuntimeConfig().public,
+                isOrganizationKey: keyOwner === 'organization',
                 resolveFileNames: canRunCodeShareEarlierFiles
                   ? async (fileIds) => {
                     const resolved = await resolveFittingRunCodeFiles(fileIds)
@@ -4043,6 +4060,7 @@ export default defineEventHandler(async (event) => {
         error,
         event,
         providerId: errorProviderId,
+        keyOwner,
         usesGoogleSearch,
       }))
     },
@@ -4492,6 +4510,7 @@ export default defineEventHandler(async (event) => {
             error: exception,
             event,
             providerId: errorProviderId,
+            keyOwner,
             usesGoogleSearch,
           })
 
@@ -4632,6 +4651,7 @@ export default defineEventHandler(async (event) => {
             error: new Error(reason ?? 'stream timeout'),
             event,
             providerId: errorProviderId,
+            keyOwner,
             code,
           })
 
@@ -4719,6 +4739,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               providerId: errorProviderId,
+              keyOwner,
             })
 
             if (toolCallError) {
@@ -4736,6 +4757,8 @@ export default defineEventHandler(async (event) => {
             const toolExecutionError = normalizeToolExecutionError({
               error,
               event,
+              isInOrganization: chat.organizationId !== null,
+              modelKeyOwner: keyOwner,
             })
 
             if (toolExecutionError) {
@@ -4776,6 +4799,7 @@ export default defineEventHandler(async (event) => {
               error,
               event,
               providerId: errorProviderId,
+              keyOwner,
               usesGoogleSearch,
               ...googleSafeguardGatewayErrorOverride({
                 gatewayId,
@@ -5072,6 +5096,7 @@ export default defineEventHandler(async (event) => {
           event,
           providerId: telemetryProviderId,
           supportedProviderId: errorProviderId,
+          keyOwner,
           userId,
           organizationId: chat.organizationId,
           chatId: chat.id,
@@ -5261,6 +5286,7 @@ export default defineEventHandler(async (event) => {
             error: new Error('assistant-empty-answer'),
             event,
             providerId: errorProviderId,
+            keyOwner,
             code: 'assistant-empty-answer',
           })
 
@@ -7626,6 +7652,7 @@ async function persistAssistantMessageFromStream(input: {
   event: RequestEvent
   providerId: string
   supportedProviderId: SupportedProviderId | GatewayId | undefined
+  keyOwner: KeyOwnerType
   userId: number
   organizationId: SpaceId
   chatId: string
@@ -8209,6 +8236,7 @@ async function persistAssistantMessageFromStream(input: {
       error: exception,
       event: input.event,
       providerId: input.supportedProviderId,
+      keyOwner: input.keyOwner,
       code: 'message-persist-failed',
       message: 'The response could not be saved.',
     })
