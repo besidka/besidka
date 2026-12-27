@@ -27,6 +27,7 @@ import {
   buildSendPathJevState,
   readSendPathTurns,
 } from '~~/server/utils/jev/send-path'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -110,7 +111,7 @@ function baseInput(
 ): ResolveAutoWebSearchInput {
   return {
     db: createDb().db,
-    userId: 7,
+    scope: personalKeyScope(7),
     mode: 'auto',
     chosenTools: BRAVE,
     defaultTools: BRAVE,

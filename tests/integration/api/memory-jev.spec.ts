@@ -534,6 +534,7 @@ describe('TypeSafe AI Jev on memory write paths', () => {
         db: testDb.db,
         userId,
         chatId: 'chat-public-id',
+        organizationId: null,
         projectId: null,
         useAccountMemory: null,
         sourceMessageId: 'message-public-id',

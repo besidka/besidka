@@ -7,6 +7,7 @@ import type {
 import * as schema from '~~/server/db/schema'
 import { toDocumentStatusResponse } from '~~/server/utils/documents/store'
 import type { DocumentRow } from '~~/server/utils/documents/store'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -26,6 +27,7 @@ async function findOwnedFile(
     .where(and(
       eq(schema.files.id, fileId),
       eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
     ))
     .limit(1)
 

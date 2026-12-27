@@ -54,8 +54,8 @@ function createDb(
     }
 
     const matches = Object.entries(where).every(([key, value]) => {
-      return (chatFixture as unknown as Record<string, unknown>)[key]
-        === value
+      return key === 'RAW'
+        || (chatFixture as unknown as Record<string, unknown>)[key] === value
     })
 
     return matches ? { id: chatFixture.id } : undefined

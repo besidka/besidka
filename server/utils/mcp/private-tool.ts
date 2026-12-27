@@ -72,6 +72,7 @@ export function withMcpPrivateTool<Args>(
     })
     const result = await handler(args, {
       userId: auth.userId,
+      spaceId: null,
       clientId: auth.clientId,
       scopes: auth.scopes,
       get siteUrl() {

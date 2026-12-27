@@ -9,6 +9,7 @@ import {
   readVercelGatewayCost,
   readVercelGenerationId,
 } from '../../../server/utils/gateways/index'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -236,6 +237,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: null,
             project: null,
             googleDataAt: mocks.chatGoogleDataAt,
@@ -652,7 +654,7 @@ describe('chat send pipeline: provider code execution', () => {
     const { insertValues } = await runHandler(baseBody())
 
     expect(useAnthropic).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'claude-haiku-5-5',
       ['code_execution'],
       'off',
@@ -809,7 +811,7 @@ describe('chat send pipeline: provider code execution', () => {
     const { keysFindFirst } = await runHandler(baseBody())
 
     expect(useAnthropic).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'claude-haiku-5-5',
       [],
       'off',
@@ -969,7 +971,7 @@ describe('chat send pipeline: provider code execution', () => {
 
       expect(mocks.uploadCalls).toEqual(['https://api.openai.com/v1/files'])
       expect(useOpenAI).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -1151,7 +1153,7 @@ describe('chat send pipeline: provider code execution', () => {
 
       expect(mocks.uploadCalls).toEqual(['https://api.openai.com/v1/files'])
       expect(useOpenAI).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -1238,7 +1240,7 @@ describe('chat send pipeline: provider code execution', () => {
 
       expect(mocks.uploadCalls).toEqual(['https://api.openai.com/v1/files'])
       expect(useOpenAI).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         ['code_execution'],
         'off',
@@ -1261,7 +1263,7 @@ describe('chat send pipeline: provider code execution', () => {
       await runHandler(baseBody())
 
       expect(useAnthropic).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         ['code_execution'],
         'off',
@@ -1289,7 +1291,7 @@ describe('chat send pipeline: provider code execution', () => {
 
       expect(mocks.uploadCalls).toEqual([])
       expect(useOpenAI).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-6-luna',
         [],
         'off',
@@ -1307,7 +1309,7 @@ describe('chat send pipeline: provider code execution', () => {
       await runHandler(baseBody())
 
       expect(useAnthropic).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         [],
         'off',
@@ -1337,7 +1339,7 @@ describe('chat send pipeline: provider code execution', () => {
       await runHandler(baseBody())
 
       expect(useAnthropic).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         ['code_execution'],
         'off',
@@ -1399,7 +1401,7 @@ describe('chat send pipeline: provider code execution', () => {
       const { keysFindFirst } = await runHandler(baseBody())
 
       expect(useAnthropic).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         [],
         'off',
@@ -1425,7 +1427,7 @@ describe('chat send pipeline: provider code execution', () => {
         await runHandler(baseBody())
 
         expect(useAnthropic).toHaveBeenCalledWith(
-          '1',
+          personalKeyScope(1),
           'claude-haiku-5-5',
           ['code_execution'],
           'off',
@@ -1442,7 +1444,7 @@ describe('chat send pipeline: provider code execution', () => {
       await runHandler(baseBody())
 
       expect(useAnthropic).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'claude-haiku-5-5',
         ['code_execution'],
         'off',

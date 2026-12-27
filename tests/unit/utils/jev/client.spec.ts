@@ -16,6 +16,7 @@ import {
   jevDecide,
   readJevApiKey,
 } from '~~/server/utils/jev/client'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
@@ -137,7 +138,7 @@ describe('readJevApiKey', () => {
 
     const apiKey = await readJevApiKey({
       db: { query: { keys: { findFirst } } } as any,
-      userId: 9,
+      scope: personalKeyScope(9),
     })
 
     expect(apiKey).toBe('plain-key')
@@ -155,11 +156,11 @@ describe('readJevApiKey', () => {
 
     expect(await readJevApiKey({
       db: { query: { keys: { findFirst: missing } } } as any,
-      userId: 9,
+      scope: personalKeyScope(9),
     })).toBeNull()
     await expect(readJevApiKey({
       db: { query: { keys: { findFirst: failing } } } as any,
-      userId: 9,
+      scope: personalKeyScope(9),
     })).rejects.toThrow('D1 down')
     expect(mocks.decrypt).not.toHaveBeenCalled()
   })

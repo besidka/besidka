@@ -8,6 +8,7 @@ import {
   resolveJevRoleApiKey,
   resolveJevRoleModel,
 } from '~~/server/utils/jev/roles'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   decrypt: vi.fn(),
@@ -121,7 +122,7 @@ describe('resolveJevRoleApiKey', () => {
 
     expect(await resolveJevRoleApiKey({
       db,
-      userId: 3,
+      scope: personalKeyScope(3),
       role: 'rerank',
     })).toBeNull()
     expect(settingsFindFirst).not.toHaveBeenCalled()
@@ -135,7 +136,7 @@ describe('resolveJevRoleApiKey', () => {
 
     expect(await resolveJevRoleApiKey({
       db,
-      userId: 3,
+      scope: personalKeyScope(3),
       role: 'autoWebSearch',
     })).toBe('ts-key')
     expect(settingsFindFirst).toHaveBeenCalledWith({
@@ -152,7 +153,7 @@ describe('resolveJevRoleApiKey', () => {
 
     expect(await resolveJevRoleApiKey({
       db,
-      userId: 3,
+      scope: personalKeyScope(3),
       role: 'rerank',
     })).toBeNull()
   })
@@ -162,7 +163,7 @@ describe('resolveJevRoleApiKey', () => {
 
     expect(await resolveJevRoleModel({
       db,
-      userId: 3,
+      scope: personalKeyScope(3),
       role: 'pastChatRetrieval',
     })).toMatchObject({ modelId: 'jev-1.14.0' })
   })
@@ -174,7 +175,7 @@ describe('resolveJevRoleApiKey', () => {
 
     expect(await resolveJevRoleApiKey({
       db,
-      userId: 3,
+      scope: personalKeyScope(3),
       role: 'injectionScreening',
       logger,
     })).toBeNull()

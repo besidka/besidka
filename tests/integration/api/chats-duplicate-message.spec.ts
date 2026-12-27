@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readUIMessageStream, streamText } from 'ai'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -219,6 +220,7 @@ function createDb(overrides: {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: null,
             project: null,
             messages: overrides.messages ?? [],
@@ -1102,7 +1104,7 @@ describe('chat duplicate message detection', () => {
     } as any)
 
     expect(useOpenAIMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'gpt-5-mini',
       [],
       'high',
@@ -1284,7 +1286,7 @@ describe('chat tool selection for single-message chats', () => {
       } as any)
 
       expect(useOpenAIMock).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-5-mini',
         ['web_search'],
         'off',
@@ -1345,7 +1347,7 @@ describe('chat tool selection for single-message chats', () => {
       } as any)
 
       expect(useOpenAIMock).toHaveBeenCalledWith(
-        '1',
+        personalKeyScope(1),
         'gpt-5-mini',
         ['web_search'],
         'off',

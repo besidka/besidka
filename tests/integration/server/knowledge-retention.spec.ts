@@ -335,7 +335,8 @@ describe('knowledge retention and cascade handling', () => {
       testDb.sqlite.exec(`
         CREATE TABLE chats (
           id integer PRIMARY KEY,
-          user_id integer NOT NULL
+          user_id integer NOT NULL,
+          organization_id integer
         );
         CREATE TABLE messages (
           id integer PRIMARY KEY,
@@ -643,6 +644,7 @@ describe('knowledge retention and cascade handling', () => {
           created_at integer NOT NULL,
           updated_at integer NOT NULL,
           user_id integer NOT NULL,
+          organization_id integer,
           project_id integer,
           activity_at integer NOT NULL
         );

@@ -54,6 +54,7 @@ import type {
 } from '~~/server/utils/tool-approval/google'
 import type { GoogleSendTools } from '~~/server/utils/tool-approval/google-send-candidates'
 import { buildGoogleApprovalEntry } from '~~/server/utils/tool-approval/send'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -181,6 +182,7 @@ export interface GoogleDocsToolsInput {
   db: DbClient
   kv: KVNamespace
   userId: number
+  organizationId: SpaceId
   guard: GoogleSendGuard
   clients: GoogleToolClients
   logger: LoggerLike
@@ -348,7 +350,16 @@ function countChanges(value: unknown): number {
 export async function buildGoogleDocsTools(
   input: GoogleDocsToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger, clients, guard, onWrite } = input
+  const {
+    db,
+    kv,
+    userId,
+    organizationId,
+    logger,
+    clients,
+    guard,
+    onWrite,
+  } = input
   const { serialized, consumeCall } = guard
   const hashes = {
     edit: await hashTool(
@@ -393,6 +404,7 @@ export async function buildGoogleDocsTools(
         db,
         kv,
         userId,
+        organizationId,
         fileId: callInput.fileId,
         changes: changes.value,
         logger,
@@ -465,6 +477,7 @@ export async function buildGoogleDocsTools(
         db,
         kv,
         userId,
+        organizationId,
         fileId: callInput.fileId,
         content: content.value,
         logger,
@@ -499,7 +512,9 @@ export async function buildGoogleDocsTools(
   const describeTarget = async (callInput: unknown) => {
     const fileId = asFileId(callInput)
 
-    return fileId ? await readPickedEditTarget(db, userId, fileId) : null
+    return fileId
+      ? await readPickedEditTarget(db, userId, organizationId, fileId)
+      : null
   }
 
   const buildSuggestEntry = (options: {

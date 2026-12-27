@@ -16,6 +16,8 @@ import {
   truncateText,
   wrapChatExcerpt,
 } from '~~/server/utils/memory/tools/excerpt'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface ReadChatMessage {
   messageId?: string
@@ -337,6 +339,7 @@ async function findNextMessageId(input: {
 export async function readChat(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  organizationId: SpaceId
   chatId: string
   aroundMessageId?: string
   currentChatId: string
@@ -344,7 +347,11 @@ export async function readChat(input: {
   logger?: Pick<LoggerLike, 'set'>
 }): Promise<ReadChatResult> {
   const chat = await input.db.query.chats.findFirst({
-    where: { slug: input.chatId, userId: input.userId },
+    where: {
+      slug: input.chatId,
+      userId: input.userId,
+      RAW: chats => isInSpace(chats, input.organizationId),
+    },
     columns: {
       id: true,
       slug: true,

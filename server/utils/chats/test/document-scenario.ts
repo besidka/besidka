@@ -61,6 +61,7 @@ export async function createTestDocument(
   const stats = toTestDocumentStats(spec)
   const row = await createDocument(db, {
     userId,
+    organizationId: null,
     format: spec.format,
     title: spec.title,
     createdVia: 'chat',

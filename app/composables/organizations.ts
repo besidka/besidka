@@ -87,16 +87,33 @@ export function uploadOrganizationLogo(
 
 /**
  * Where a person goes after an organization is gone for them. Without the
- * feature and without another organization, the list page is a 404.
+ * feature and without another organization, the list page is a 404. The page
+ * loads again when it worked in that organization, so none of its chats stay.
  */
-export function useOrganizationExit(): () => Promise<void> {
+export function useOrganizationExit(): (id: string) => Promise<void> {
   const { refreshFeatures } = useFeatures()
+  const { spaceId } = useSpace()
   const hasOrganizations = useHasOrganizations()
 
-  return async () => {
+  return async (id) => {
+    const isCurrentSpace = spaceId.value === id
+
+    if (isCurrentSpace) {
+      spaceId.value = null
+    }
+
     await refreshFeatures()
-    await navigateTo(hasOrganizations.value
+
+    const path = hasOrganizations.value
       ? '/profile/organizations'
-      : '/chats/new')
+      : '/chats/new'
+
+    if (isCurrentSpace) {
+      reloadNuxtApp({ path, force: true })
+
+      return
+    }
+
+    await navigateTo(path)
   }
 }

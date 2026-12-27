@@ -52,7 +52,12 @@ export const resetMemoryBesidkaTool = defineBesidkaTool({
       + 'compliance gate.',
   },
   handler: async (input: ResetMemoryInput, context) => {
-    const result = await resetMcpMemory(context.db, context.userId, input)
+    const result = await resetMcpMemory(
+      context.db,
+      context.userId,
+      context.spaceId,
+      input,
+    )
 
     context.log({
       memory_scope: input.scope,

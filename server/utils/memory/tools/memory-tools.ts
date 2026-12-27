@@ -47,6 +47,9 @@ import {
   MEMORY_USER_REQUEST_QUOTE_MIN_CHARS_FLOOR,
   MEMORY_WRITE_TOOL_NAME,
 } from '~~/server/utils/memory/tools/memory-constants'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -65,6 +68,7 @@ export interface MemoryToolEntry {
 export interface MemoryToolContext {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   chatId: string
   projectId: string | null
   projectDisabled: boolean
@@ -384,6 +388,7 @@ async function assertChatHoldsNoGoogleData(
     .where(and(
       eq(schema.chats.id, context.chatId),
       eq(schema.chats.userId, context.userId),
+      isInReachableSpace(schema.chats),
     ))
     .limit(1)
 
@@ -732,7 +737,7 @@ async function writeMemoryEntry(
     logger: context.logger,
     jev: await resolveMemoryJevChecker({
       db: context.db,
-      userId: context.userId,
+      scope: spaceKeyScope(context.userId, context.organizationId),
       logger: context.logger,
     }),
   }
@@ -870,6 +875,7 @@ const forgetInputSchema = z.object({
 export function getMemoryTools(input: {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   chatId: string
   projectId: string | null
   projectDisabled?: boolean
@@ -895,6 +901,7 @@ export function getMemoryTools(input: {
   const context: MemoryToolContext = {
     db: input.db,
     userId: input.userId,
+    organizationId: input.organizationId,
     chatId: input.chatId,
     projectId: input.projectId,
     projectDisabled: input.projectDisabled ?? false,

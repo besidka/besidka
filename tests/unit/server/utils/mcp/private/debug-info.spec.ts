@@ -259,6 +259,7 @@ describe('buildDebugContactLine', () => {
       createDb(),
       KV,
       7,
+      null,
       options({
         slug: null,
         supportEmail: '',
@@ -365,6 +366,7 @@ describe('getDebugInfo', () => {
         createDb(),
         KV,
         7,
+        null,
         options(),
         mocks.logger,
       )
@@ -390,6 +392,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options(),
       mocks.logger,
     )
@@ -428,6 +431,7 @@ describe('getDebugInfo', () => {
         createDb(),
         KV,
         7,
+        null,
         options({ includeConnectors: false, includeFeatures: false }),
         mocks.logger,
       )
@@ -444,6 +448,7 @@ describe('getDebugInfo', () => {
         createDb(),
         KV,
         7,
+        null,
         options({ slug: null }),
         mocks.logger,
       )
@@ -464,6 +469,7 @@ describe('getDebugInfo', () => {
         createDb(),
         KV,
         7,
+        null,
         options(),
         mocks.logger,
       )
@@ -484,6 +490,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options(),
       mocks.logger,
     )
@@ -497,6 +504,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options(),
       mocks.logger,
     )
@@ -513,6 +521,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options({
         includeConnectors: false,
         connectorsNote: 'Connectors: left out in the chat.',
@@ -534,6 +543,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options({ includeConnectors: false }),
       mocks.logger,
     )
@@ -548,6 +558,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options(),
       mocks.logger,
     )).rejects.toMatchObject({ status: 404, message: 'Chat not found.' })
@@ -574,6 +585,7 @@ describe('getDebugInfo', () => {
         createDb(),
         KV,
         7,
+        null,
         options(),
         mocks.logger,
       )
@@ -598,6 +610,7 @@ describe('getDebugInfo', () => {
       createDb(),
       KV,
       7,
+      null,
       options(),
       mocks.logger,
     )
@@ -661,6 +674,7 @@ describe('getDebugInfo against a real database', () => {
       testDb.db,
       KV,
       OWNER_ID,
+      null,
       realOptions(OWNER_SLUG),
       mocks.logger,
     )
@@ -676,6 +690,7 @@ describe('getDebugInfo against a real database', () => {
       testDb.db,
       KV,
       OTHER_USER_ID,
+      null,
       realOptions(OWNER_SLUG),
       mocks.logger,
     )).rejects.toMatchObject({ status: 404, message: 'Chat not found.' })
@@ -683,6 +698,7 @@ describe('getDebugInfo against a real database', () => {
       testDb.db,
       KV,
       OWNER_ID,
+      null,
       realOptions(OTHER_SLUG),
       mocks.logger,
     )).rejects.toMatchObject({ status: 404, message: 'Chat not found.' })
@@ -694,6 +710,7 @@ describe('getDebugInfo against a real database', () => {
         testDb.db,
         KV,
         OTHER_USER_ID,
+        null,
         realOptions(OWNER_SLUG),
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })

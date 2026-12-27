@@ -7,6 +7,7 @@ import { resolveMemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveProjectKeyScope } from '~~/server/utils/spaces/key-scope'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -55,7 +56,15 @@ export default defineEventHandler(async (event) => {
       db,
       userId,
       logger,
-      jev: await resolveMemoryJevChecker({ db, userId, logger }),
+      jev: await resolveMemoryJevChecker({
+        db,
+        scope: await resolveProjectKeyScope(
+          db,
+          userId,
+          body.data.projectId,
+        ),
+        logger,
+      }),
     },
     {
       input: body.data,

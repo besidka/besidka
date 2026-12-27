@@ -41,6 +41,7 @@ export const getProjectBesidkaTool = defineBesidkaTool({
     const project = await getMcpProject(
       context.db,
       context.userId,
+      context.spaceId,
       input.projectId,
     )
 

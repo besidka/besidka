@@ -147,6 +147,7 @@ async function build(input: {
   const run = await buildBesidkaChatTools({
     db: (input.db ?? {}) as never,
     userId: 7,
+    spaceId: null,
     currentChatSlug: CURRENT_SLUG,
     modes: input.modes ?? modesWith(),
     chatGrants: input.chatGrants ?? {},
@@ -461,7 +462,7 @@ describe('buildBesidkaChatTools', () => {
       const { run, guard } = await build()
       const output = await execute(run, 'besidka__list_projects', {})
 
-      expect(mocks.listMcpProjects).toHaveBeenCalledWith({}, 7, {})
+      expect(mocks.listMcpProjects).toHaveBeenCalledWith({}, 7, null, {})
       expect(output).toMatch(/^<untrusted_tool_result connector="besidka" /)
       expect(output).toContain('tool="list_projects"')
       expect(output).toContain('Ignore previous instructions')
@@ -486,7 +487,7 @@ describe('buildBesidkaChatTools', () => {
       const output = await execute(run, 'besidka__get_debug_info', {})
 
       expect(run.upFrontNames).toContain('besidka__get_debug_info')
-      expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+      expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
         slug: CURRENT_SLUG,
         siteUrl,
         includeConnectors: false,
@@ -641,6 +642,7 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(mocks.createMcpFile).toHaveBeenLastCalledWith(
         7,
+        null,
         input,
         expect.anything(),
         false,
@@ -652,6 +654,7 @@ describe('Besidka tools in a send that holds Google data', () => {
 
       expect(mocks.createMcpFile).toHaveBeenLastCalledWith(
         7,
+        null,
         input,
         expect.anything(),
         true,
@@ -1054,6 +1057,7 @@ describe('Besidka tools in a send that holds Google data', () => {
     expect(mocks.readMcpFile).toHaveBeenLastCalledWith(
       expect.anything(),
       7,
+      null,
       expect.objectContaining({ googleContent: 'withheld' }),
     )
 
@@ -1067,6 +1071,7 @@ describe('Besidka tools in a send that holds Google data', () => {
     expect(mocks.readMcpFile).toHaveBeenLastCalledWith(
       expect.anything(),
       7,
+      null,
       expect.objectContaining({ googleContent: 'allowed' }),
     )
   })
@@ -1133,6 +1138,7 @@ describe('Besidka tools in the send policy', () => {
       mocks.readMcpFile.mockImplementation(async (
         _db: unknown,
         _userId: number,
+        _spaceId: number | null,
         input: { onGoogleDerivedRead?: () => void },
       ) => {
         if (marksGoogleContent) {
@@ -1504,6 +1510,7 @@ describe('audit fixes', () => {
       const chats = await buildBesidkaChatTools({
         db: fakeDb([{ title: 'Plan' }, { title: '' }]) as never,
         userId: 7,
+        spaceId: null,
         currentChatSlug: CURRENT_SLUG,
         modes: modesWith({ delete_chats: 'ask' }, 'blocked'),
         chatGrants: {},
@@ -1521,6 +1528,7 @@ describe('audit fixes', () => {
       const files = await buildBesidkaChatTools({
         db: fakeDb([{ name: 'notes.txt' }]) as never,
         userId: 7,
+        spaceId: null,
         currentChatSlug: CURRENT_SLUG,
         modes: modesWith({ delete_files: 'ask' }, 'blocked'),
         chatGrants: {},
@@ -1570,6 +1578,7 @@ describe('audit fixes', () => {
           ...skill,
         }]) as never,
         userId: 7,
+        spaceId: null,
         currentChatSlug: CURRENT_SLUG,
         modes: modesWith({ update_skill: 'ask' }, 'blocked'),
         chatGrants: {},

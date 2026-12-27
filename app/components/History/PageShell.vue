@@ -9,6 +9,12 @@
     >
       <slot name="subtitle" />
     </div>
+    <div
+      v-if="hasSpaces && !PERSONAL_TABS.includes(activeTab)"
+      class="mt-3 flex justify-center"
+    >
+      <SpaceBadge />
+    </div>
   </div>
 
   <UiBubble class="flex flex-col gap-4">
@@ -75,10 +81,14 @@ const FIVE_TAB_COUNT = 5
 const SIX_TAB_COUNT = 6
 const SEVEN_TAB_COUNT = 7
 
+/** Skills and connectors belong to the person and work in every space. */
+const PERSONAL_TABS: HistoryTab[] = ['skills', 'connectors']
+
 defineProps<{
   activeTab: HistoryTab
 }>()
 
+const { hasSpaces } = useSpace()
 const artifactsFeature = useFeature('artifacts')
 const documentsFeature = useFeature('documents')
 const skillsFeature = useFeature('skills')

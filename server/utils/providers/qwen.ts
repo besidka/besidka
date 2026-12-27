@@ -9,15 +9,16 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
 const LEVELS_MODEL_TITLE_REASONING = 'minimal'
 
-async function readQwenApiKey(userId: number): Promise<string> {
+async function readQwenApiKey(scope: KeyScope): Promise<string> {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: 'qwen',
   })
 
@@ -42,13 +43,13 @@ async function readQwenApiKey(userId: number): Promise<string> {
  * @see https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-responses
  */
 export async function useQwenResponses(
-  userId: number,
+  scope: KeyScope,
   modelId: string,
   reasoningLevel: ReasoningLevel = 'off',
 ) {
   const qwen = createOpenAI({
     name: 'qwen',
-    apiKey: await readQwenApiKey(userId),
+    apiKey: await readQwenApiKey(scope),
     baseURL: QWEN_BASE_URL,
   })
 
@@ -96,14 +97,14 @@ export async function useQwenResponses(
  * `server/utils/providers/moonshotai-web-search.ts` already does.
  */
 export async function useQwen(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
   const qwen = createOpenAICompatible({
     name: 'qwen',
-    apiKey: await readQwenApiKey(parseInt(userId)),
+    apiKey: await readQwenApiKey(scope),
     baseURL: QWEN_BASE_URL,
   })
   const { model: modelData } = getModel(model)

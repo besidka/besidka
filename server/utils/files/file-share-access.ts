@@ -1,6 +1,7 @@
 import { createError } from 'evlog'
 import type { H3Event } from 'h3'
 import { isShareVisibleForGoogleData } from '~~/server/utils/google/data-guard'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const FILE_ACCESS_TOKEN_HEADER = {
   alg: 'HS256',
@@ -52,6 +53,7 @@ export async function hasShareTokenFileAccess(
     where: {
       chatShareId: payload.shareId,
       fileId: payload.fileId,
+      share: { chat: { RAW: isInReachableSpace } },
     },
     columns: {
       id: true,

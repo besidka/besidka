@@ -81,6 +81,7 @@ export async function findSharedChatArtifact(input: {
     .innerJoin(schema.artifacts, and(
       eq(schema.artifacts.id, internalId),
       eq(schema.artifacts.userId, schema.chats.userId),
+      sql`${schema.artifacts.organizationId} is ${schema.chats.organizationId}`,
       gt(schema.artifacts.currentVersion, 0),
     ))
     .where(and(

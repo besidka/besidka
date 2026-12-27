@@ -26,7 +26,7 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import {
   buildResearchAssistantParts,
   notifyResearchReady,
@@ -82,7 +82,7 @@ export async function finalizeResearchJob(
   }
 
   const apiKey = await readApiKey({
-    scope: personalKeyScope(job.userId),
+    scope: spaceKeyScope(job.userId, job.organizationId),
     provider: providerId,
   })
 

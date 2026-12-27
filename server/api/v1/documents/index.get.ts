@@ -9,6 +9,7 @@ import { listLibraryDocuments } from '~~/server/utils/documents/library'
 import { parseSessionUserId } from '~~/server/utils/documents/route'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -47,6 +48,7 @@ export default defineEventHandler(async (event) => {
   const result = await listLibraryDocuments({
     db: useDb(),
     userId,
+    spaceId: await resolveRequestSpace(event, userId),
     ...query.data,
   })
 

@@ -13,6 +13,7 @@ export const projects = snakeCase.table(
     userId: integer({ mode: 'number' })
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: integer({ mode: 'number' }),
     name: text().notNull(),
     instructions: text(),
     memory: text(),
@@ -50,6 +51,9 @@ export const projects = snakeCase.table(
   table => [
     uniqueIndex('uq_project_user').on(table.id, table.userId),
     index('idx_projects_activity_at').on(table.activityAt),
+    index('idx_projects_organization')
+      .on(table.organizationId, table.userId)
+      .where(sql`organization_id IS NOT NULL`),
     index('idx_projects_auto_update_on')
       .on(table.userId)
       .where(sql`memory_auto_update = 'on'`),

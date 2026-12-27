@@ -40,6 +40,7 @@ import {
   readBlobText,
 } from '~~/server/utils/skills/versions/read'
 import type { SkillReadBucket } from '~~/server/utils/skills/versions/read'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -133,7 +134,7 @@ async function runSkillScreen(input: {
 }): Promise<SkillScreenResponse> {
   const model = await resolveJevRoleModel({
     db: input.db,
-    userId: input.userId,
+    scope: personalKeyScope(input.userId),
     role: SCREENING_ROLE,
     logger: input.logger,
   })

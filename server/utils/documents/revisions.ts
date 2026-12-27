@@ -9,6 +9,7 @@ import {
   getOwnedDocument,
 } from '~~/server/utils/documents/store'
 import type { DocumentRow } from '~~/server/utils/documents/store'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -96,6 +97,7 @@ export async function getChatDocumentRevisions(
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       isRootOrVersionOf(input.rootDocumentId),
     ))
     .orderBy(
@@ -147,6 +149,7 @@ export async function listDocumentVersions(
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       isRootOrVersionOf(input.rootDocumentId),
     ))
 
@@ -173,6 +176,7 @@ export async function getNextDocumentRevision(
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       isRootOrVersionOf(input.rootDocumentId),
     ))
 

@@ -412,6 +412,7 @@ describe('Google Drive tools', () => {
       kv: kv as never,
       event: { context: {} } as never,
       userId,
+      organizationId: null,
       chatGrantHashes,
       docsEditActive,
       logger: { set: (values: unknown) => mocks.logged.push(values) },
@@ -506,6 +507,7 @@ describe('Google Drive tools', () => {
         )
         const candidates = await buildGoogleSendToolCandidates({
           userId,
+          organizationId: null,
           chatPublicId: 'chat-1',
           logger: { set: vi.fn() },
         })
@@ -562,6 +564,7 @@ describe('Google Drive tools', () => {
       )
       const candidates = await buildGoogleSendToolCandidates({
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         logger: { set: vi.fn() },
       })
@@ -577,6 +580,7 @@ describe('Google Drive tools', () => {
         )
         const base = {
           userId,
+          organizationId: null,
           chatPublicId: 'chat-1',
           gatewayId: 'vercel',
           holdsGoogleData: false,
@@ -610,6 +614,7 @@ describe('Google Drive tools', () => {
         toolApprovalsActive: true,
         googleDriveActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: 'vercel',
         holdsGoogleData: false,
@@ -630,6 +635,7 @@ describe('Google Drive tools', () => {
         toolApprovalsActive: true,
         googleDriveActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: 'vercel',
         holdsGoogleData: true,
@@ -652,6 +658,7 @@ describe('Google Drive tools', () => {
               toolApprovalsActive: true,
               googleDriveActive: true,
               userId,
+              organizationId: null,
               chatPublicId: 'chat-1',
               gatewayId,
               holdsGoogleData,
@@ -675,6 +682,7 @@ describe('Google Drive tools', () => {
         toolApprovalsActive: true,
         googleDriveActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,
@@ -690,6 +698,7 @@ describe('Google Drive tools', () => {
         toolApprovalsActive: true,
         googleDriveActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: 'vercel',
         holdsGoogleData: true,
@@ -710,6 +719,7 @@ describe('Google Drive tools', () => {
         toolApprovalsActive: true,
         googleDriveActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,
@@ -777,6 +787,7 @@ describe('Google Drive tools', () => {
           toolApprovalsActive: true,
           googleDriveActive: true,
           userId,
+          organizationId: null,
           chatPublicId: 'chat-1',
           gatewayId: undefined,
           holdsGoogleData: false,
@@ -1749,6 +1760,7 @@ describe('Google Drive tools', () => {
           kv: kv as never,
           event: { context: {} } as never,
           userId,
+          organizationId: null,
           chatGrantHashes: {},
           priorCalls: GOOGLE_DRIVE_CALLS_PER_MESSAGE - 2,
           logger: { set: vi.fn() },
@@ -1966,6 +1978,7 @@ describe('Google Drive tools', () => {
       const stored = redactGoogleToolPartsForPersistence([part] as never)
       const owner = {
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         messagePublicId: '01JABCDEFGHJKMNPQRSTVWXYZ0',
       }
@@ -3089,6 +3102,7 @@ describe('Google Drive tools', () => {
         kv: kv as never,
         event: { context: {} } as never,
         userId,
+        organizationId: null,
         chatGrantHashes: {},
         clients,
         logger: { set: (values: unknown) => mocks.logged.push(values) },

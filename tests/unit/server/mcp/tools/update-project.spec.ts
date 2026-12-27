@@ -146,6 +146,7 @@ describe('update_project tool', () => {
       expect(mocks.domain).toHaveBeenCalledWith(
         expect.anything(),
         42,
+        null,
         { projectId: 'proj1', name: 'New', pinned: true },
         mocks.logger,
       )

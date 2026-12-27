@@ -45,6 +45,7 @@ export const deleteFilesBesidkaTool = defineBesidkaTool({
   handler: async (input: DeleteFilesInput, context) => {
     const result = await deleteMcpFiles(
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

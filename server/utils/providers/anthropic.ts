@@ -10,7 +10,8 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 export const ANTHROPIC_AUTOMATIC_CACHE_CONTROL = {
   type: 'ephemeral',
@@ -72,13 +73,13 @@ export function getAnthropicThinkingBinding(
 }
 
 export async function useAnthropic(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: 'anthropic',
   })
 

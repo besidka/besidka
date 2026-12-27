@@ -3,6 +3,7 @@ import type { MemoryEntrySourceChat } from '#shared/types/memory-api.d'
 import { MEMORY_LIMITS } from '#shared/utils/memory-policy'
 import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -36,6 +37,7 @@ export async function resolveMemoryEntrySourceChats(options: {
     .from(schema.chats)
     .where(and(
       eq(schema.chats.userId, options.userId),
+      isInReachableSpace(schema.chats),
       inArray(schema.chats.id, requestedIds),
     ))
 

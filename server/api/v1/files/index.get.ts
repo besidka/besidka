@@ -24,6 +24,8 @@ import {
   isOlderDocumentVersionFileSql,
 } from '~~/server/utils/documents/version-groups'
 import { defineEventHandler, getQuery } from 'nuxt/server'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const querySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
@@ -54,6 +56,7 @@ export default defineEventHandler(async (event) => {
 
   const { offset, limit, search, source, kind, projectId } = query.data
   const userId = parseInt(session.user.id)
+  const organizationId = await resolveRequestSpace(event, userId)
   const db = useDb()
   const trimmedSearch = search?.trim() ?? ''
   const isProjectScoped = source === 'project' && !!projectId
@@ -72,6 +75,7 @@ export default defineEventHandler(async (event) => {
 
   const whereConditions = and(
     eq(schema.files.userId, userId),
+    isInSpace(schema.files, organizationId),
     getFilesSourceCondition(source),
     getFilesKindCondition(kind),
     decodedProjectId === null

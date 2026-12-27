@@ -2,15 +2,16 @@ import type { LanguageModel } from 'ai'
 import type { ResearchProviderId } from '#shared/types/research.d'
 import { useGoogle } from '~~/server/utils/providers/google'
 import { useOpenAI } from '~~/server/utils/providers/openai'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 export async function buildResearchAssistModelInstance(
-  userId: number,
+  scope: KeyScope,
   providerId: ResearchProviderId,
   assistModel: string,
 ): Promise<LanguageModel> {
   if (providerId === 'openai') {
     const { instance } = await useOpenAI(
-      userId.toString(),
+      scope,
       assistModel,
       [],
       'off',
@@ -20,7 +21,7 @@ export async function buildResearchAssistModelInstance(
   }
 
   const { instance } = await useGoogle(
-    userId.toString(),
+    scope,
     assistModel,
     [],
     'off',

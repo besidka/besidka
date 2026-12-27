@@ -15,6 +15,7 @@ import type {
   KnowledgeApiHarness,
   KnowledgeRouteName,
 } from '../../setup/helpers/knowledge-api'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   invalidateStorageCache: vi.fn(),
@@ -216,7 +217,7 @@ describe('project knowledge prompt-injection screening', () => {
 
         expect(mocks.resolveJevRoleModel).toHaveBeenCalledWith(
           expect.objectContaining({
-            userId: OWNER,
+            scope: personalKeyScope(OWNER),
             role: 'injectionScreening',
           }),
         )

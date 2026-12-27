@@ -74,6 +74,7 @@ function readVoiceCallsDdl(): string {
   ), 'utf-8')
     .split('--> statement-breakpoint')
     .filter(statement => !statement.includes('ALTER TABLE'))
+    .concat('ALTER TABLE voice_calls ADD organization_id integer;')
     .join('\n')
 }
 
@@ -93,11 +94,18 @@ export function createChatContextTestDb(): ChatContextTestDb {
   const sqlite = new Database(':memory:')
 
   sqlite.exec(`
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
     CREATE TABLE projects (
       id integer PRIMARY KEY,
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       name text NOT NULL
     );
 
@@ -107,6 +115,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
       updated_at integer NOT NULL,
       slug text NOT NULL UNIQUE,
       user_id integer NOT NULL,
+      organization_id integer,
       title text DEFAULT '',
       project_id integer,
       memory_excluded integer,
@@ -153,6 +162,7 @@ export function createChatContextTestDb(): ChatContextTestDb {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       origin_chat_id integer,
       origin_message_id text,
       kind text NOT NULL,

@@ -5,6 +5,7 @@ import type {
   ChatContextMessage,
   ChatContextResearchExports,
 } from '~~/server/utils/chats/context/sections'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * The documents and artifacts that the owner exported from the research
@@ -42,6 +43,7 @@ export async function loadChatContextResearchExports(input: {
         .from(schema.artifacts)
         .where(and(
           eq(schema.artifacts.userId, input.userId),
+          isInReachableSpace(schema.artifacts),
           eq(schema.artifacts.originChatId, input.chatId),
           eq(schema.artifacts.createdVia, 'research'),
           gt(schema.artifacts.currentVersion, 0),
@@ -58,6 +60,7 @@ export async function loadChatContextResearchExports(input: {
       .from(schema.documents)
       .where(and(
         eq(schema.documents.userId, input.userId),
+        isInReachableSpace(schema.documents),
         eq(schema.documents.originChatId, input.chatId),
         eq(schema.documents.createdVia, 'research'),
         ne(schema.documents.status, 'failed'),

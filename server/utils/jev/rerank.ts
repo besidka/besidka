@@ -7,6 +7,7 @@ import type { JevLogger } from '~~/server/utils/jev/logging'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
 import { redactNeverStore } from '~~/server/utils/memory/compliance'
 import { truncateToTokens } from '~~/server/utils/knowledge/search'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -234,7 +235,7 @@ export async function rerankWithJev<Candidate>(
  */
 export function createJevRerankModelResolver(input: {
   db: DbClient
-  userId: number
+  scope: KeyScope
   logger?: JevLogger
 }): JevRerankModelResolver {
   let modelPromise: Promise<Experimental_DecisionModel | null> | null = null
@@ -242,7 +243,7 @@ export function createJevRerankModelResolver(input: {
   return () => {
     modelPromise ??= resolveJevRoleModel({
       db: input.db,
-      userId: input.userId,
+      scope: input.scope,
       role: 'rerank',
       logger: input.logger,
     }).catch(() => null)

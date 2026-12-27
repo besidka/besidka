@@ -1,6 +1,7 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import openai from '../../../../providers/openai'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -84,7 +85,7 @@ describe('useOpenAI prompt cache routing', () => {
   it('adds promptCacheKey when a cache key is given', async () => {
     const useOpenAI = await importUseOpenAI()
     const result = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-5.4',
       [],
       'off',
@@ -99,7 +100,7 @@ describe('useOpenAI prompt cache routing', () => {
   it('keeps reasoningSummary alongside promptCacheKey', async () => {
     const useOpenAI = await importUseOpenAI()
     const result = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-5.4',
       [],
       'medium',
@@ -114,7 +115,7 @@ describe('useOpenAI prompt cache routing', () => {
 
   it('omits promptCacheKey when no cache key is given', async () => {
     const useOpenAI = await importUseOpenAI()
-    const result = await useOpenAI('1', 'gpt-5.4', [], 'off')
+    const result = await useOpenAI(personalKeyScope(1), 'gpt-5.4', [], 'off')
 
     expect(result.providerOptions).toEqual({})
     expect(result.providerOptions).not.toHaveProperty('promptCacheKey')
@@ -123,7 +124,7 @@ describe('useOpenAI prompt cache routing', () => {
   it('never sets prompt cache retention or options', async () => {
     const useOpenAI = await importUseOpenAI()
     const result = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-5.4',
       [],
       'off',
@@ -149,7 +150,7 @@ describe('useOpenAI default image model', () => {
   it('is a curated image model without a shutdown date', async () => {
     const useOpenAI = await importUseOpenAI()
     const { imageModel, imageModelId } = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-5.4',
       ['image_generation'],
       'off',
@@ -191,7 +192,7 @@ describe('useOpenAI image controller reasoning', () => {
 
     const useOpenAI = await importUseOpenAI()
     const result = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-image-2',
       ['image_generation'],
       'off',
@@ -206,7 +207,7 @@ describe('useOpenAI image controller reasoning', () => {
 
     const useOpenAI = await importUseOpenAI()
     const result = await useOpenAI(
-      '1',
+      personalKeyScope(1),
       'gpt-image-2',
       ['image_generation'],
       'off',
@@ -225,7 +226,7 @@ describe('useOpenAI image controller reasoning', () => {
 
       const useOpenAI = await importUseOpenAI()
       const result = await useOpenAI(
-        '1',
+        personalKeyScope(1),
         'gpt-image-2',
         ['image_generation'],
         'off',
@@ -243,7 +244,7 @@ describe('useOpenAI image controller reasoning', () => {
     }))
 
     const useOpenAI = await importUseOpenAI()
-    const result = await useOpenAI('1', 'gpt-6-luna', ['web_search'], 'off')
+    const result = await useOpenAI(personalKeyScope(1), 'gpt-6-luna', ['web_search'], 'off')
 
     expect(result.providerOptions).toEqual({})
     expect(result.reasoning).toBeUndefined()
@@ -255,7 +256,7 @@ describe('useOpenAI image controller reasoning', () => {
       stubModel(createModel({ id: 'gpt-6-luna', name: 'GPT-6 Luna' }))
 
       const useOpenAI = await importUseOpenAI()
-      const result = await useOpenAI('1', 'gpt-6-luna', [], 'high')
+      const result = await useOpenAI(personalKeyScope(1), 'gpt-6-luna', [], 'high')
 
       expect(result.providerOptions).toEqual({ reasoningSummary: 'detailed' })
       expect(result.reasoning).toBe('high')

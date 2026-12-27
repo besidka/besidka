@@ -18,6 +18,7 @@ import type { SweepBackfillJobsResult } from '~~/server/utils/memory/backfill'
 import {
   chatHasUnextractedActivity,
   chatHoldsNoGoogleData,
+  chatIsInMemorySpace,
   chatIsMemoryIncluded,
 } from '~~/server/utils/memory/chat-memory-filters'
 import { projectChatSweepCondition } from '~~/server/utils/memory/project-auto-update'
@@ -150,6 +151,7 @@ function dueChatsOfExtractionOptedInUsers(
       gt(schema.chats.activityAt, enabledAtOrZero),
       chatIsMemoryIncluded(),
       chatHoldsNoGoogleData(),
+      chatIsInMemorySpace(),
       chatHasUnextractedActivity(),
       or(
         and(
@@ -192,6 +194,7 @@ function dueChatsOfProjectsOptedInOnTheirOwn(
       gt(schema.chats.activityAt, schema.projects.memoryAutoUpdateEnabledAt),
       chatIsMemoryIncluded(),
       chatHoldsNoGoogleData(),
+      chatIsInMemorySpace(),
       chatHasUnextractedActivity(),
       projectChatSweepCondition(),
       projectChatIsDirty(),

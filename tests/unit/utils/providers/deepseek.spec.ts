@@ -1,5 +1,6 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -90,7 +91,7 @@ describe('useDeepSeek reasoning wiring', () => {
       }))
 
       const useDeepSeek = await importUseDeepSeek()
-      const result = await useDeepSeek('1', 'deepseek-flash', [], 'low')
+      const result = await useDeepSeek(personalKeyScope(1), 'deepseek-flash', [], 'low')
 
       expect(result.providerOptions).toEqual({
         thinking: { type: 'enabled' },
@@ -105,7 +106,7 @@ describe('useDeepSeek reasoning wiring', () => {
     }))
 
     const useDeepSeek = await importUseDeepSeek()
-    const result = await useDeepSeek('1', 'deepseek-flash', [], 'medium')
+    const result = await useDeepSeek(personalKeyScope(1), 'deepseek-flash', [], 'medium')
 
     expect(result.providerOptions).toEqual({
       thinking: { type: 'enabled' },
@@ -120,7 +121,7 @@ describe('useDeepSeek reasoning wiring', () => {
     }))
 
     const useDeepSeek = await importUseDeepSeek()
-    const result = await useDeepSeek('1', 'deepseek-v4-pro', [], 'off')
+    const result = await useDeepSeek(personalKeyScope(1), 'deepseek-v4-pro', [], 'off')
 
     expect(result.providerOptions).toEqual({
       thinking: { type: 'disabled' },
@@ -137,7 +138,7 @@ describe('useDeepSeek reasoning wiring', () => {
 
       const useDeepSeek = await importUseDeepSeek()
       const enabled = await useDeepSeek(
-        '1',
+        personalKeyScope(1),
         'deepseek-synthetic-toggle-model',
         [],
         'medium',
@@ -155,7 +156,7 @@ describe('useDeepSeek reasoning wiring', () => {
 
     const useDeepSeek = await importUseDeepSeek()
     const result = await useDeepSeek(
-      '1',
+      personalKeyScope(1),
       'deepseek-synthetic-plain-model',
       [],
       'high',
@@ -183,7 +184,7 @@ describe('useDeepSeek web search tool', () => {
     const logger = { set: vi.fn() }
     const useDeepSeek = await importUseDeepSeek()
     const result = await useDeepSeek(
-      '1',
+      personalKeyScope(1),
       'deepseek-flash',
       ['web_search'],
       'off',
@@ -202,7 +203,7 @@ describe('useDeepSeek web search tool', () => {
     stubModel(createModel({ tools: ['web_search'] }))
 
     const useDeepSeek = await importUseDeepSeek()
-    const result = await useDeepSeek('1', 'deepseek-flash', [], 'off')
+    const result = await useDeepSeek(personalKeyScope(1), 'deepseek-flash', [], 'off')
 
     expect(result.tools).toEqual({})
     expect(mocks.getDeepSeekWebSearchTools).not.toHaveBeenCalled()
@@ -214,7 +215,7 @@ describe('useDeepSeek web search tool', () => {
 
       const useDeepSeek = await importUseDeepSeek()
       const result = await useDeepSeek(
-        '1',
+        personalKeyScope(1),
         'deepseek-flash',
         ['web_search'],
         'off',
@@ -229,7 +230,7 @@ describe('useDeepSeek web search tool', () => {
       stubModel(createModel({ tools: ['web_search'] }))
 
       const useDeepSeek = await importUseDeepSeek()
-      const result = await useDeepSeek('1', 'deepseek-flash', [], 'off')
+      const result = await useDeepSeek(personalKeyScope(1), 'deepseek-flash', [], 'off')
 
       expect(result.tools).toEqual({})
       expect(typeof result.generateChatTitle).toBe('function')

@@ -2,6 +2,7 @@ import { getTableName } from 'drizzle-orm'
 import { createError as createEvlogError } from 'evlog'
 import { SQLiteDialect } from 'drizzle-orm/sqlite-core/dialect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 interface SettingsRecord {
   id: number
@@ -1330,7 +1331,7 @@ describe('profile settings API', () => {
         fix: expect.stringContaining('Cloudflare AI Gateway credentials'),
       })
       expect(mocks.getCloudflareGatewayCredentials)
-        .toHaveBeenCalledWith('1')
+        .toHaveBeenCalledWith(personalKeyScope(1))
       expect(mocks.getCachedCloudflareGatewayCatalog)
         .not.toHaveBeenCalled()
     })

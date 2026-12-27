@@ -17,6 +17,7 @@
         visible && !isKeyboardVisible && hasSafeAreaBottom,
       'sidebar-hoverable': isDesktop && !sidebarPinned && !isModalOpen
         && !isDockedOnSeam,
+      'sidebar-hoverable--spaces': loggedIn && hasSpaces,
     }"
   >
     <div class="sidebar-clip">
@@ -43,6 +44,7 @@
         <SidebarAuthCta />
         <template v-if="loggedIn">
           <LazySidebarNewChat />
+          <LazySidebarSpace v-if="hasSpaces" />
           <UiButton
             data-testid="sidebar-search-trigger"
             ghost
@@ -72,6 +74,7 @@ const { hasSafeAreaBottom } = useDeviceSafeArea()
 const { sidebarPinned } = useUserSetting()
 const { isModalOpen, openSearchModal } = useSearchModal()
 const { isChatPage } = useChatRoute()
+const { hasSpaces } = useSpace()
 const {
   isVisible: isSidePanelVisible,
   isFullWidth: isSidePanelFullWidth,

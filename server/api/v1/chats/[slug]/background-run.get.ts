@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
 import { findVisibleBackgroundRun } from '~~/server/utils/chats/background/runs'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * GET /chats/:slug/background-run
@@ -30,7 +31,11 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId: parseInt(session.user.id) },
+    where: {
+      slug: params.data.slug,
+      userId: parseInt(session.user.id),
+      RAW: isInReachableSpace,
+    },
     columns: { id: true },
   })
 

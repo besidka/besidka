@@ -35,6 +35,7 @@ import type {
   SendPathJevExtra,
   SendPathTurn,
 } from '~~/server/utils/jev/send-path'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -65,7 +66,7 @@ export interface AutoWebSearchAnswer {
 
 export interface ResolveAutoWebSearchInput {
   db: DbClient
-  userId: number
+  scope: KeyScope
   mode: WebSearchMode
   chosenTools: Tools
   defaultTools: Tools
@@ -237,7 +238,7 @@ export async function startAutoWebSearch(
 
   const apiKey = await resolveJevRoleApiKey({
     db: input.db,
-    userId: input.userId,
+    scope: input.scope,
     role: AUTO_WEB_SEARCH_ROLE,
     logger: input.logger,
   })

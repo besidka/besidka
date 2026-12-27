@@ -18,12 +18,15 @@ import { researchReportToArtifact } from './report-artifact'
 import type { ResearchReportContent } from './report-content'
 import type { ResearchDocumentFormat } from './report-document'
 import { researchReportToDocumentSpec } from './report-document'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
 export interface ResearchExportInput {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   chatId: string
   message: { publicId: string, createdAt: Date }
   report: ResearchReportContent
@@ -40,6 +43,7 @@ async function findExportedDocument(
     .from(schema.documents)
     .where(and(
       eq(schema.documents.userId, input.userId),
+      isInReachableSpace(schema.documents),
       eq(schema.documents.originChatId, input.chatId),
       eq(schema.documents.originMessagePublicId, input.message.publicId),
       eq(schema.documents.createdVia, 'research'),
@@ -100,6 +104,7 @@ export async function exportReportToDocument(
 
   const row = await createDocument(input.db, {
     userId: input.userId,
+    organizationId: input.organizationId,
     originChatId: input.chatId,
     originMessagePublicId: input.message.publicId,
     format,
@@ -136,6 +141,7 @@ export async function exportReportToArtifact(
     .from(schema.artifacts)
     .where(and(
       eq(schema.artifacts.userId, input.userId),
+      isInReachableSpace(schema.artifacts),
       eq(schema.artifacts.originChatId, input.chatId),
       eq(schema.artifacts.originMessageId, input.message.publicId),
       eq(schema.artifacts.createdVia, 'research'),
@@ -163,6 +169,7 @@ export async function exportReportToArtifact(
     db: input.db,
     storage: input.storage,
     userId: input.userId,
+    organizationId: input.organizationId,
     kind: 'markdown',
     ...artifact,
     originChatId: input.chatId,

@@ -30,9 +30,10 @@ const { isPending, run } = useOrganizationChange()
 
 const description = computed<string>(() => {
   return props.organization.role === 'owner'
-    ? 'You lose access to it. The only owner cannot leave: make somebody '
-    + 'else an owner first.'
-    : 'You lose access to it. To come back, you need a new invitation.'
+    ? 'You lose access to it and to your chats, projects and files in it. '
+    + 'The only owner cannot leave: make somebody else an owner first.'
+    : 'You lose access to it and to your chats, projects and files in it. '
+      + 'To come back, you need a new invitation.'
 })
 
 async function leave() {
@@ -47,6 +48,6 @@ async function leave() {
   }
 
   useSuccessMessage(`You left ${name}`)
-  await exit()
+  await exit(id)
 }
 </script>

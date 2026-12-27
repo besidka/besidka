@@ -33,6 +33,7 @@ import {
   readCustomResearchLiveView,
 } from '~~/server/utils/research/custom/live-view'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import { isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -242,6 +243,7 @@ async function requireOwnedJob(
       eq(researchJobs.id, jobId),
       eq(researchJobs.userId, context.userId),
       eq(chats.userId, context.userId),
+      isInSpace(chats, null),
     ))
     .get()
 
@@ -273,6 +275,7 @@ export async function listMcpResearchJobs(
     .where(and(
       eq(researchJobs.userId, context.userId),
       eq(chats.userId, context.userId),
+      isInSpace(chats, null),
       input.status ? eq(researchJobs.status, input.status) : undefined,
       input.chatSlug ? eq(chats.slug, input.chatSlug) : undefined,
       cursor ? lt(researchJobs.id, cursor) : undefined,

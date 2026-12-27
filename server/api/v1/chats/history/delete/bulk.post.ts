@@ -27,6 +27,7 @@ import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
 import { removeChatsFromSearchIndex } from '~~/server/utils/search/index-writer'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -59,6 +60,7 @@ export default defineEventHandler(async (event) => {
     where: {
       userId,
       id: { in: body.data.chatIds },
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,
@@ -115,6 +117,7 @@ export default defineEventHandler(async (event) => {
   await db.delete(schema.chats)
     .where(and(
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
       inArray(schema.chats.id, body.data.chatIds),
     ))
 

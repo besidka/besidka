@@ -723,8 +723,15 @@ import {
   assertProviderTransferConsent,
   requireLegalConsent,
 } from '~~/server/utils/legal/consent'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
 import type { ResolvedKey } from '~~/server/utils/keys/resolver'
+import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import {
+  resolveChatAccountMemory,
+  resolveChatMemorySettings,
+} from '~~/server/utils/spaces/memory'
 
 const chatSendBodySchema = z.object({
   model: z.string().nonempty(),
@@ -830,10 +837,12 @@ export default defineEventHandler(async (event) => {
       where: {
         slug: params.data.slug,
         userId,
+        RAW: isInReachableSpace,
       },
       columns: {
         id: true,
         projectId: true,
+        organizationId: true,
         branchedFromShareSlug: true,
         googleDataAt: true,
       },
@@ -881,6 +890,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  assertSpaceHasKeys(chat.organizationId)
+
+  const keyScope = spaceKeyScope(userId, chat.organizationId)
   const backgroundRound = readBackgroundRound(event)
   const isBackgroundActive = (await resolveSendFeatures(
     event,
@@ -1027,6 +1039,7 @@ export default defineEventHandler(async (event) => {
     event,
     db,
     userId,
+    organizationId: chat.organizationId,
     parts: newMessage.parts,
     logger,
     onUnavailable: isStoredUserMessage ? 'drop' : 'throw',
@@ -1218,7 +1231,7 @@ export default defineEventHandler(async (event) => {
   await assertGoogleDataRecipient({
     holdsGoogleData,
     db,
-    userId,
+    scope: keyScope,
     recipient: {
       providerId: provider?.id,
       gatewayId,
@@ -1236,7 +1249,7 @@ export default defineEventHandler(async (event) => {
   if (candidateBraveSearch) {
     braveKey = await resolveKey({
       db,
-      scope: personalKeyScope(userId),
+      scope: keyScope,
       provider: 'brave',
     })
 
@@ -1253,7 +1266,7 @@ export default defineEventHandler(async (event) => {
   if (candidateExaSearch) {
     exaKey = await resolveKey({
       db,
-      scope: personalKeyScope(userId),
+      scope: keyScope,
       provider: 'exa',
     })
 
@@ -1273,6 +1286,7 @@ export default defineEventHandler(async (event) => {
       event,
       db,
       userId,
+      scope: keyScope,
       projectId: chat.projectId,
       isResume,
       messageText: readUserMessageText(newMessage.parts),
@@ -1291,7 +1305,7 @@ export default defineEventHandler(async (event) => {
     }
     : await startAutoWebSearch({
       db,
-      userId,
+      scope: keyScope,
       mode: sendBody.webSearchMode,
       chosenTools: firstUserMessage ? defaultTools : sendBody.tools,
       defaultTools,
@@ -1593,6 +1607,7 @@ export default defineEventHandler(async (event) => {
 
   await validateMessageFilePolicy(
     userId,
+    chat.organizationId,
     newMessage.parts as UIMessage['parts'],
   )
 
@@ -1766,7 +1781,7 @@ export default defineEventHandler(async (event) => {
     : await resolveSendVoiceCall({
       db,
       userId,
-      chatId: chat.id,
+      chat,
       voiceCallId: sendBody.voiceCallId,
       logger,
     })
@@ -1788,7 +1803,7 @@ export default defineEventHandler(async (event) => {
     await assertGoogleDataRecipient({
       holdsGoogleData,
       db,
-      userId,
+      scope: keyScope,
       recipient: voiceRecipient,
       gatewaySafeguardsSent: false,
       site: 'voice-chat-send',
@@ -1994,6 +2009,7 @@ export default defineEventHandler(async (event) => {
     googleCalendarActive: sendFeatures.isFeatureActive('google.calendar'),
     googleDocsEditActive: sendFeatures.isFeatureActive('google.docs-edit'),
     userId,
+    organizationId: chat.organizationId,
     chatPublicId: chat.id,
     gatewayId,
     holdsGoogleData,
@@ -2056,7 +2072,7 @@ export default defineEventHandler(async (event) => {
       }
 
       codeExecutionSession = await startCodeExecutionSession({
-        userId,
+        scope: keyScope,
         provider: provider.id as CodeExecutionSession['provider'],
         filesActive: codeExecutionGate.filesActive,
         outputFilesActive: codeExecutionGate.outputFilesActive,
@@ -2069,7 +2085,7 @@ export default defineEventHandler(async (event) => {
     if (gatewayId) {
       const gatewayResult = await useGateway(
         gatewayId,
-        session.user.id,
+        keyScope,
         modelId,
         requestedTools,
         reasoningLevel,
@@ -2102,7 +2118,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: openAiProviderOptions,
             reasoning: openAiReasoning,
           } = await useOpenAI(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2135,6 +2151,7 @@ export default defineEventHandler(async (event) => {
               : undefined
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              organizationId: chat.organizationId,
               provider: 'openai',
               model: openAiImageModelId,
               imageModel: openAiImageModel,
@@ -2180,7 +2197,7 @@ export default defineEventHandler(async (event) => {
             reasoning: anthropicReasoning,
             thinkingBinding,
           } = await useAnthropic(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2205,7 +2222,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: googleProviderOptions,
             reasoning: googleReasoning,
           } = await useGoogle(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2228,6 +2245,7 @@ export default defineEventHandler(async (event) => {
 
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              organizationId: chat.organizationId,
               provider: 'google',
               model: googleImageModelId,
               imageModel: googleImageModel,
@@ -2260,7 +2278,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: xaiProviderOptions,
             reasoning: xaiReasoning,
           } = await useXai(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2284,6 +2302,7 @@ export default defineEventHandler(async (event) => {
 
             const imageGenerationTool = createImageGenerationTool({
               userId,
+              organizationId: chat.organizationId,
               provider: 'xai',
               model: xaiImageModelId,
               imageModel: xaiImageModel,
@@ -2314,7 +2333,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: deepseekProviderOptions,
             reasoning: deepseekReasoning,
           } = await useDeepSeek(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2337,7 +2356,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: moonshotAiProviderOptions,
             reasoning: moonshotAiReasoning,
           } = await useMoonshotAi(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2360,7 +2379,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: qwenProviderOptions,
             reasoning: qwenReasoning,
           } = await useQwen(
-            session.user.id,
+            keyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2460,7 +2479,11 @@ export default defineEventHandler(async (event) => {
 
   const externalSearchBudget = createExternalSearchBudget()
   const externalSearchScreener = externalSearchProvider
-    ? await resolveExternalSearchScreener({ db, userId, logger: aiLogger })
+    ? await resolveExternalSearchScreener({
+      db,
+      scope: keyScope,
+      logger: aiLogger,
+    })
     : null
 
   if (externalSearchProvider === 'brave' && braveKey) {
@@ -2502,13 +2525,15 @@ export default defineEventHandler(async (event) => {
     : model?.toolCall === true
   const usesOpenRouterWebPlugin = gatewayId === 'openrouter'
     && requestedTools.includes('web_search')
-  const [memorySettings, loadedWebSearchMode] = await Promise.all([
+  const [storedMemorySettings, loadedWebSearchMode] = await Promise.all([
     loadMemorySettingsFailClosed(db, userId, aiLogger),
     toolApprovalsActive
     && (sendsWebSearch(parsedTools.tools) || usesOpenRouterWebPlugin)
       ? loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   ])
+  const memorySettings = resolveChatMemorySettings(storedMemorySettings, chat)
+  const useAccountMemory = resolveChatAccountMemory(chat)
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
     && !requestedTools.includes('image_generation')
@@ -2551,7 +2576,7 @@ export default defineEventHandler(async (event) => {
     : withGoogleTaintRerankStop(
       createJevRerankModelResolver({
         db,
-        userId,
+        scope: keyScope,
         logger: aiLogger,
       }),
       sendHoldsGoogleTaint,
@@ -2561,6 +2586,7 @@ export default defineEventHandler(async (event) => {
     const { tools: chatSearchTools } = getChatSearchTools({
       db,
       userId,
+      organizationId: chat.organizationId,
       currentChatId: chat.id,
       ...(chat.projectId && chat.project?.useAccountMemory === false
         ? { projectId: chat.projectId }
@@ -2586,6 +2612,8 @@ export default defineEventHandler(async (event) => {
       ? resolvePastChatPreRetrieval({
         db,
         userId,
+        organizationId: chat.organizationId,
+        keyScope,
         currentChatId: chat.id,
         ...(chat.projectId && chat.project?.useAccountMemory === false
           ? { projectId: chat.projectId }
@@ -2628,10 +2656,11 @@ export default defineEventHandler(async (event) => {
     const { tools: memoryTools } = getMemoryTools({
       db,
       userId,
+      organizationId: chat.organizationId,
       chatId: chat.id,
       projectId: chat.projectId,
       projectDisabled: projectMemoryDisabled !== false,
-      useAccountMemory: chat.project?.useAccountMemory ?? null,
+      useAccountMemory,
       sourceMessageId: newMessage.id,
       userMessageText,
       allowsWrite: () => !isGoogleDerivedSend(),
@@ -2660,7 +2689,7 @@ export default defineEventHandler(async (event) => {
     userId,
     projectId: chat.projectId,
     projectMemoryDisabled,
-    useAccountMemory: chat.project?.useAccountMemory ?? null,
+    useAccountMemory,
     settings: memorySettings,
     hasMemoryTools: memoryToolsRegistered,
     tokenFamily: resolveKnowledgeTokenFamily({
@@ -2702,6 +2731,7 @@ export default defineEventHandler(async (event) => {
     ? await loadKeptViewedImages({
       db,
       userId,
+      organizationId: chat.organizationId,
       parts: resume.assistant.parts,
       isGoogleDerived: isGoogleDerivedSend,
       logger: aiLogger,
@@ -2711,6 +2741,7 @@ export default defineEventHandler(async (event) => {
     && toolCallingAllowed
     ? await getCapabilityTools({
       userId,
+      organizationId: chat.organizationId,
       chatId: chat.id,
       db,
       kv: useKV(),
@@ -2758,6 +2789,7 @@ export default defineEventHandler(async (event) => {
       db,
       storage: useArtifactBlobStore(),
       userId,
+      organizationId: chat.organizationId,
       chatId: chat.id,
       artifactIds: collectReferencedArtifactIds(chat.messages),
       attachedArtifactIds,
@@ -3169,6 +3201,7 @@ export default defineEventHandler(async (event) => {
       besidkaToolsRun = await prepareBesidkaChatTools({
         db,
         userId,
+        spaceId: chat.organizationId,
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
         siteUrl: resolveRequestPublicOrigin(event),
@@ -3280,6 +3313,7 @@ export default defineEventHandler(async (event) => {
           ? createConnectorImageSaver({
             db,
             userId,
+            organizationId: chat.organizationId,
             chatPublicId: chat.id,
             logger: aiLogger,
           })
@@ -3419,7 +3453,7 @@ export default defineEventHandler(async (event) => {
       mayReceiveGoogleData: async () => {
         const decision = await decideGoogleDataGuard({
           db,
-          userId,
+          scope: keyScope,
           recipient: {
             providerId: provider?.id,
             gatewayId,
@@ -3435,7 +3469,7 @@ export default defineEventHandler(async (event) => {
 
         const voiceDecision = await decideGoogleDataGuard({
           db,
-          userId,
+          scope: keyScope,
           recipient: voiceRecipient,
           gatewaySafeguardsSent: false,
           logger: aiLogger,
@@ -3588,7 +3622,7 @@ export default defineEventHandler(async (event) => {
         userId,
         projectId: chat.projectId,
         projectDisabled: projectMemoryDisabled !== false,
-        useAccountMemory: chat.project?.useAccountMemory ?? null,
+        useAccountMemory,
         isMemoryOn: memoryToolsRegistered,
         parts: resume.assistant.parts,
         logger: aiLogger,
@@ -4952,6 +4986,7 @@ export default defineEventHandler(async (event) => {
             provider: codeExecutionSession.provider,
             modelId,
             userId,
+            organizationId: chat.organizationId,
             apiKey: codeExecutionSession.apiKey,
             filesEnabled: codeExecutionSession.outputFilesActive,
             skillsAttached: skillScriptsAttachment?.attachedCount ?? 0,
@@ -5038,6 +5073,7 @@ export default defineEventHandler(async (event) => {
           providerId: telemetryProviderId,
           supportedProviderId: errorProviderId,
           userId,
+          organizationId: chat.organizationId,
           chatId: chat.id,
           projectId: chat.projectId,
           modelId,
@@ -5672,6 +5708,7 @@ function withoutDeferredTools(
 async function prepareBesidkaChatTools(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  spaceId: SpaceId
   chatPublicId: string
   chatSlug: string
   siteUrl: string
@@ -5744,6 +5781,7 @@ async function prepareBesidkaChatTools(input: {
   const run = await adapter.buildBesidkaChatTools({
     db,
     userId,
+    spaceId: input.spaceId,
     currentChatSlug: input.chatSlug,
     siteUrl: input.siteUrl,
     modes,
@@ -7589,6 +7627,7 @@ async function persistAssistantMessageFromStream(input: {
   providerId: string
   supportedProviderId: SupportedProviderId | GatewayId | undefined
   userId: number
+  organizationId: SpaceId
   chatId: string
   projectId: string | null
   modelId: string
@@ -7730,6 +7769,7 @@ async function persistAssistantMessageFromStream(input: {
       ? await persistGatewayGeneratedImageParts({
         parts: responseParts,
         userId: input.userId,
+        organizationId: input.organizationId,
         chatId: input.chatId,
         gatewayId: input.providerId,
         modelId: input.modelId,
@@ -7743,6 +7783,7 @@ async function persistAssistantMessageFromStream(input: {
       providerId: input.providerId,
       chatId: input.chatId,
       userId: input.userId,
+      organizationId: input.organizationId,
       logger: input.logger,
       requestedTools: input.tools,
       streamErrorText,
@@ -8094,6 +8135,7 @@ async function persistAssistantMessageFromStream(input: {
           })
           .where(and(
             eq(schema.files.userId, input.userId),
+            isInReachableSpace(schema.files),
             eq(schema.files.source, 'assistant'),
             eq(schema.files.originProvider, input.providerId),
             inArray(schema.files.id, generatedFileIds),

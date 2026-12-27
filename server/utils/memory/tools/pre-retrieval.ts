@@ -30,6 +30,8 @@ import {
   MAX_SEARCH_TOKENS,
   tokenizeSearchText,
 } from '~~/server/utils/search/tokens'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -274,6 +276,8 @@ export async function decidePastChatSearch(input: {
 export async function resolvePastChatPreRetrieval(input: {
   db: DbClient
   userId: number
+  organizationId: SpaceId
+  keyScope: KeyScope
   currentChatId: string
   projectId?: string
   message: string
@@ -285,7 +289,7 @@ export async function resolvePastChatPreRetrieval(input: {
 }): Promise<PastChatPreRetrieval | null> {
   const model = await resolveJevRoleModel({
     db: input.db,
-    userId: input.userId,
+    scope: input.keyScope,
     role: 'pastChatRetrieval',
     logger: input.logger,
   })
@@ -307,6 +311,7 @@ export async function resolvePastChatPreRetrieval(input: {
       : await searchChats({
         db: input.db,
         userId: input.userId,
+        organizationId: input.organizationId,
         query,
         limit: JEV_PAST_CHAT_RETRIEVAL.maxHits,
         currentChatId: input.currentChatId,

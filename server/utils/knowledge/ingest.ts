@@ -67,6 +67,9 @@ import {
   putKnowledgeItemText,
 } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 const MAX_IDS_PER_STATEMENT = 90
 const UNIQUE_VIOLATION_MARKER = 'UNIQUE constraint failed'
@@ -90,6 +93,8 @@ type NewKnowledgeItemValues = typeof schema.projectKnowledgeItems.$inferInsert
 
 export interface KnowledgeIngestContext {
   userId: number
+  /** The space of the project. Its files and keys come from it. */
+  organizationId: SpaceId
   projectId: number
   logger: LoggerLike
 }
@@ -531,6 +536,7 @@ async function loadLinkableFiles(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, context.userId),
+      isInSpace(schema.files, context.organizationId),
       inArray(schema.files.id, filePublicIds),
     ))
 
@@ -741,6 +747,7 @@ async function rollbackNewKnowledgeRows(
         .where(and(
           eq(schema.files.id, file.publicId),
           eq(schema.files.userId, context.userId),
+          isInReachableSpace(schema.files),
         ))
     } catch (exception) {
       recordKnowledgeError(logger, 'rollback-file-expiry', exception)
@@ -814,6 +821,7 @@ async function throwGuardFailure(
     .where(and(
       sql`${schema.projects.id} = ${context.projectId}`,
       eq(schema.projects.userId, context.userId),
+      isInReachableSpace(schema.projects),
     ))
     .get()
 
@@ -873,6 +881,7 @@ async function storeNewKnowledgeRows(
         .set({ expiresAt: null })
         .where(and(
           eq(schema.files.userId, userId),
+          isInReachableSpace(schema.files),
           inArray(
             schema.files.id,
             input.linkedFiles.map((file) => {
@@ -1067,7 +1076,7 @@ async function screenPreparedItems(
     return item.input.extractStatus === 'ready'
   })
   const verdicts = await screenKnowledgeTexts({
-    userId: context.userId,
+    scope: spaceKeyScope(context.userId, context.organizationId),
     texts: readyItems.map(item => item.input.text),
     logger: context.logger,
   })
@@ -1094,7 +1103,7 @@ async function screenKnowledgeText(
   text: string,
 ): Promise<{ isFlagged: boolean, isUnscreened: boolean }> {
   const [verdict] = await screenKnowledgeTexts({
-    userId: context.userId,
+    scope: spaceKeyScope(context.userId, context.organizationId),
     texts: [text],
     logger: context.logger,
   })
@@ -1982,6 +1991,7 @@ export async function updateKnowledgeMode(
     .where(and(
       sql`${schema.projects.id} = ${context.projectId}`,
       eq(schema.projects.userId, context.userId),
+      isInReachableSpace(schema.projects),
     ))
     .returning({ mode: schema.projects.knowledgeMode })
     .get()
@@ -2031,6 +2041,7 @@ async function restoreUnlinkedFileExpiry(
       .set({ expiresAt })
       .where(and(
         eq(schema.files.userId, context.userId),
+        isInReachableSpace(schema.files),
         inArray(schema.files.id, group),
         sql`not exists (
           select 1 from project_knowledge_items as knowledge_link

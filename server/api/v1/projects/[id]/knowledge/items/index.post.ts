@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { userId, projectId, projectPublicId } = access
+  const { userId, organizationId, projectId, projectPublicId } = access
 
   await requireLegalConsent(userId)
 
@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
   })
 
   const result = await ingestKnowledgeItems(
-    { userId, projectId, logger },
+    { userId, organizationId, projectId, logger },
     body.data,
   )
 

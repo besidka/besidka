@@ -86,6 +86,7 @@ describe('POST /api/v1/files/output-files', () => {
         userId: 7,
         source: 'assistant',
         storageKey: { in: ['a.xlsx', 'b.docx'] },
+        RAW: expect.any(Function),
       },
     }))
   })
@@ -198,7 +199,12 @@ describe('GET /api/v1/files/output-text', () => {
     const response = await handler({})
 
     expect(mocks.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { userId: 7, source: 'assistant', storageKey: 'a.xlsx' },
+      where: {
+        userId: 7,
+        source: 'assistant',
+        storageKey: 'a.xlsx',
+        RAW: expect.any(Function),
+      },
     }))
     expect(response).toEqual({ text: 'Sheet1\nA1: 1', isTruncated: false })
     expect(mocks.readStoredOfficeText).toHaveBeenCalledWith(

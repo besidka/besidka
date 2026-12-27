@@ -18,12 +18,14 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
 import {
   VoiceChatProviderError,
 } from '~~/server/utils/voice-chat/provider-request'
 import { hangUpVoiceSession } from '~~/server/utils/voice-chat/sessions'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -42,6 +44,7 @@ export async function claimVoiceCall(
   db: DbClient,
   input: {
     userId: number
+    organizationId: SpaceId
     chatId: string | null
     model: Pick<VoiceChatModel, 'id' | 'gateway'> & {
       provider: VoiceCallProviderId
@@ -52,6 +55,7 @@ export async function claimVoiceCall(
   return await db.insert(schema.voiceCalls)
     .values({
       userId: input.userId,
+      organizationId: input.organizationId,
       ...(input.chatId ? { chatId: input.chatId } : {}),
       provider: input.model.provider,
       ...(input.model.gateway ? { gateway: input.model.gateway } : {}),
@@ -133,7 +137,7 @@ export async function findVoiceCall(
   const call = safeDecodePublicId(callId) === null
     ? undefined
     : await db.query.voiceCalls.findFirst({
-      where: { id: callId, userId },
+      where: { id: callId, userId, RAW: isInReachableSpace },
     })
 
   if (!call) {
@@ -259,7 +263,11 @@ export async function addVoiceCallCost(
 export async function hangUpVoiceCall(
   call: Pick<
     VoiceCallRow,
-    'userId' | 'provider' | 'gateway' | 'providerSessionId'
+    | 'userId'
+    | 'organizationId'
+    | 'provider'
+    | 'gateway'
+    | 'providerSessionId'
   >,
   logger: LoggerLike,
 ): Promise<void> {
@@ -273,7 +281,7 @@ export async function hangUpVoiceCall(
 
   try {
     const apiKey = await readApiKey({
-      scope: personalKeyScope(call.userId),
+      scope: spaceKeyScope(call.userId, call.organizationId),
       provider: call.provider,
     })
 

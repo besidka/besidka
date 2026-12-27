@@ -16,6 +16,7 @@ import type {
   OfficeOutputFileMeta,
   OfficeOutputFilesResponse,
 } from '#shared/utils/office-output-files'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
   storageKeys: z.array(
@@ -63,6 +64,7 @@ export default defineEventHandler(async (
       userId,
       source: 'assistant',
       storageKey: { in: storageKeys },
+      RAW: isInReachableSpace,
     },
     columns: {
       storageKey: true,

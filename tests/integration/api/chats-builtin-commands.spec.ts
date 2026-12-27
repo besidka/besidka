@@ -101,6 +101,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: null,
             project: null,
             messages: mocks.historyMessages,
@@ -196,6 +197,7 @@ describe('POST /api/v1/chats/[slug] with a built-in command', () => {
       expect.anything(),
       1,
       CHAT_SLUG,
+      null,
     )
     expect(inserts.find(value => value.role === 'user')).toMatchObject({
       chatId: 'chat-1',

@@ -43,6 +43,7 @@ import {
 import { persistContainerFiles } from '~~/server/utils/code-execution/persist-container-files'
 import { sanitizeContainerFileName } from '~~/server/utils/code-execution/file-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export const BESIDKA_FILE_METADATA_KEY = 'besidka'
 
@@ -52,6 +53,7 @@ export interface CreateCodeExecutionStreamInput {
   provider: CodeExecutionProvider
   modelId: string
   userId: number
+  organizationId: SpaceId
   apiKey: string
   filesEnabled: boolean
   skillsAttached?: number
@@ -313,6 +315,7 @@ export function createCodeExecutionStream(
         provider: input.provider,
         modelId: input.modelId,
         userId: input.userId,
+        organizationId: input.organizationId,
         apiKey: input.apiKey,
         remainingFileSlots: CODE_EXECUTION_MAX_OUTPUT_FILES - usage.files,
         remainingBytes: Math.max(

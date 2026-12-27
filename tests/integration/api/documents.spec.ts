@@ -346,6 +346,7 @@ describe('documents API', () => {
   ): Promise<string> {
     const tools = createDocumentTool({
       userId,
+      organizationId: null,
       chatId,
       db: testDb.db,
       logger: mocks.logger,

@@ -297,6 +297,7 @@ describe('Google Drive folder tools on the owner\'s own client', () => {
 
     return await buildGoogleSendToolCandidates({
       userId: input.owner ?? userId,
+      organizationId: null,
       chatPublicId: input.chatPublicId ?? 'chat-1',
       priorCalls: 0,
       driveActive: false,

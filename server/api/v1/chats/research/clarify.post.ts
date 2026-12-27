@@ -21,6 +21,8 @@ import {
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
 
 const MAX_HOSTED_TOPIC_LENGTH = 2000
 
@@ -55,11 +57,16 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
+  const scope = spaceKeyScope(
+    userId,
+    await resolveChatOrRequestSpace(event, userId, body.data.chatSlug),
+  )
+
   if (body.data.custom) {
     return await clarifyCustomResearch({
       event,
       logger,
-      userId,
+      scope,
       modelId: body.data.model,
       gatewayId: body.data.custom.gateway ?? null,
       topic: body.data.topic,
@@ -114,7 +121,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const instance: LanguageModel = await buildResearchAssistModelInstance(
-      userId,
+      scope,
       supportedProviderId,
       research.assistModel,
     )

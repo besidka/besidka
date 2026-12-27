@@ -11,6 +11,7 @@ import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { toKnowledgeItemWire } from '~~/server/utils/knowledge/items'
 import { readKnowledgePack } from '~~/server/utils/knowledge/pack'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export interface KnowledgeSendItem extends KnowledgeItem {
   storageKey: string | null
@@ -83,6 +84,7 @@ async function queryKnowledgeSendData(input: {
       and(
         eq(schema.projectKnowledgeItems.fileId, schema.files.id),
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
       ),
     )
     .where(and(
@@ -106,6 +108,7 @@ async function queryKnowledgeSendData(input: {
     .where(and(
       eq(schema.projects.id, encodePublicId(input.projectId)),
       eq(schema.projects.userId, input.userId),
+      isInReachableSpace(schema.projects),
     ))
     .limit(1)
 

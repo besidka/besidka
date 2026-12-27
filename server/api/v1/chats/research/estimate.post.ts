@@ -23,6 +23,8 @@ import {
   requireCustomResearch,
 } from '~~/server/utils/research/custom/start'
 import { normalizeResearchAnswers } from '~~/server/utils/research/job-claim'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
 
 const bodySchema = customResearchChoiceSchema.extend({
   model: z.string().nonempty(),
@@ -70,7 +72,10 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const setup = await resolveCustomResearchSetup({
     db,
-    userId,
+    scope: spaceKeyScope(
+      userId,
+      await resolveChatOrRequestSpace(event, userId, body.data.chatSlug),
+    ),
     modelId: body.data.model,
     options: body.data,
     brief: buildResearchBrief(

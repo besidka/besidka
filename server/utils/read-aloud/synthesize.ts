@@ -19,7 +19,8 @@ import {
 } from '~~/server/utils/read-aloud/audio'
 import type { SpeechAudio } from '~~/server/utils/read-aloud/audio'
 import { speakWithOpenAi } from '~~/server/utils/read-aloud/openai-speech'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { readApiKey } from '~~/server/utils/keys/resolver'
 import {
   isRecord,
   readString,
@@ -55,17 +56,17 @@ export type SpeechCredentials
     | { type: 'cloudflare', credentials: CloudflareGatewayCredentials }
 
 export async function readSpeechCredentials(
-  userId: number,
+  scope: KeyScope,
   model: ReadAloudModel,
 ): Promise<SpeechCredentials | null> {
   if (model.route === 'cloudflare') {
-    const credentials = await getCloudflareGatewayCredentials(String(userId))
+    const credentials = await getCloudflareGatewayCredentials(scope)
 
     return credentials ? { type: 'cloudflare', credentials } : null
   }
 
   const apiKey = await readApiKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: getReadAloudKeyProviderId(model.route),
   })
 

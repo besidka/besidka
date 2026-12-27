@@ -13,7 +13,7 @@ import {
 } from '~~/server/utils/research/custom/live-view'
 import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-provider'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
-import { personalKeyScope, readApiKey } from '~~/server/utils/keys/resolver'
+import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 
 type DbClient = ReturnType<typeof useDb>
@@ -38,7 +38,7 @@ async function cancelHostedResearch(
   }
 
   const apiKey = await readApiKey({
-    scope: personalKeyScope(job.userId),
+    scope: spaceKeyScope(job.userId, job.organizationId),
     provider: providerId,
   })
 

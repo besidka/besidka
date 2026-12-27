@@ -40,6 +40,7 @@ import {
 import {
   MOCK_RESEARCH_CLARIFICATIONS,
 } from '~~/server/utils/research/mock-clarifications'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const CLARIFY_TIMEOUT_MS = 45_000
 const CLARIFY_OUTPUT_TOKENS = 3000
@@ -168,13 +169,15 @@ function toSelection(
 export async function clarifyCustomResearch(input: {
   event: RequestEvent
   logger: LoggerLike
-  userId: number
+  scope: KeyScope
   modelId: string
   gatewayId: GatewayId | null
   topic: string
   chatSlug: string | undefined
 }): Promise<ResearchClarificationResponse> {
-  const { chatSlug, event, gatewayId, logger, modelId, topic, userId } = input
+  const { chatSlug, event, gatewayId, logger, modelId, scope, topic } = input
+
+  const { userId } = scope
 
   await requireCustomResearch(event, 'standard')
 
@@ -185,7 +188,7 @@ export async function clarifyCustomResearch(input: {
   }
 
   const selection = toSelection(modelId, gatewayId)
-  const model = await resolveResearchModel(selection, userId, logger)
+  const model = await resolveResearchModel(selection, scope, logger)
   const chatContext = await loadSendableResearchChatContext({
     db: useDb(),
     userId,

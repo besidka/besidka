@@ -115,6 +115,7 @@ describe('list_files tool', () => {
     expect(mocks.listMcpFiles).toHaveBeenCalledWith(
       { marker: 'db' },
       42,
+      null,
       { source: 'upload', search: 'report', googleContent: 'hidden' },
     )
     expect(payload.files).toEqual([{ id: 'file1' }])

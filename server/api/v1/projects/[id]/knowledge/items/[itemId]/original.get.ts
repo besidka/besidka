@@ -5,6 +5,7 @@ import * as schema from '~~/server/db/schema'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 import { resolveKnowledgeItem } from '~~/server/utils/knowledge/access'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 function createNoOriginalError() {
   return createError({
@@ -45,6 +46,7 @@ export default defineEventHandler(async (event) => {
     .where(and(
       sql`${schema.files.id} = ${item.fileId}`,
       eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
     ))
     .get()
   const storageObject = file

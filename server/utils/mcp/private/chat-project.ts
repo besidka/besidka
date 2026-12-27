@@ -2,6 +2,8 @@ import { and, eq } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -25,6 +27,7 @@ function createProjectNotFoundError(projectId: string) {
 export async function resolveMcpChatProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   projectId: string,
 ): Promise<McpChatProject> {
   if (decodeKnowledgeEntityId(projectId) === null) {
@@ -39,6 +42,7 @@ export async function resolveMcpChatProject(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
     .get()
 

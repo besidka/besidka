@@ -6,6 +6,7 @@ import type {
 } from '#shared/utils/artifacts'
 import type { BlobStore } from '~~/server/utils/platform/types'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SQL } from 'drizzle-orm'
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
@@ -21,6 +22,8 @@ import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { assertStorageAvailable } from '~~/server/utils/storage/guard'
+import { isInGivenSpace, isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -48,6 +51,7 @@ interface ArtifactStoreDeps {
 
 export interface CreateArtifactInput extends ArtifactStoreDeps {
   userId: number
+  organizationId: SpaceId
   kind: ArtifactKind
   title: string
   content: string
@@ -87,6 +91,7 @@ export interface ReadArtifactVersionInput {
 
 export interface DeleteArtifactsInput extends ArtifactStoreDeps {
   userId: number
+  spaceId?: SpaceId
   artifactIds: string[]
   now?: Date
 }
@@ -210,7 +215,10 @@ export async function getArtifactUsageBytes(
       total: sql<number>`coalesce(sum(${schema.artifacts.totalBytes}), 0)`.mapWith(Number),
     })
     .from(schema.artifacts)
-    .where(eq(schema.artifacts.userId, userId))
+    .where(and(
+      eq(schema.artifacts.userId, userId),
+      isInReachableSpace(schema.artifacts),
+    ))
 
   return Number(row?.total ?? 0)
 }
@@ -316,6 +324,7 @@ export async function createArtifact(
     .insert(schema.artifacts)
     .values({
       userId: input.userId,
+      organizationId: input.organizationId,
       originChatId: input.originChatId ?? undefined,
       originMessageId: input.originMessageId ?? null,
       kind: input.kind,
@@ -433,6 +442,7 @@ export async function findOwnedArtifact(
     .where(and(
       eq(schema.artifacts.id, artifactId),
       eq(schema.artifacts.userId, userId),
+      isInReachableSpace(schema.artifacts),
       gt(schema.artifacts.currentVersion, 0),
     ))
     .limit(1)
@@ -580,6 +590,7 @@ export async function appendArtifactVersion(
         .where(and(
           eq(schema.artifacts.id, internalId),
           eq(schema.artifacts.userId, input.userId),
+          isInReachableSpace(schema.artifacts),
           eq(schema.artifacts.currentVersion, artifact.currentVersion),
         ))
         .returning({ id: schema.artifacts.id }),
@@ -874,16 +885,23 @@ export async function deleteArtifacts(
     db: input.db,
     storage: input.storage,
     userId: input.userId,
+    space: isInGivenSpace(schema.artifacts, input.spaceId),
     internalIds,
     now,
     logger: input.logger,
   })
 }
 
-async function deleteArtifactsByInternalIds(input: {
+/**
+ * `space` limits a deletion that the owner asks for. The deletion of an
+ * account or of the data that a former member left has no limit: the owner
+ * is not a member any more, and the rows must go all the same.
+ */
+export async function deleteArtifactsByInternalIds(input: {
   db: DbClient
   storage: BlobStore
   userId: number
+  space?: SQL
   internalIds: number[]
   now: Date
   logger?: LoggerLike
@@ -904,6 +922,7 @@ async function deleteArtifactsByInternalIds(input: {
         .from(schema.artifacts)
         .where(and(
           eq(schema.artifacts.userId, input.userId),
+          input.space,
           inArray(schema.artifacts.id, chunk),
         ))
       const deletable: number[] = []

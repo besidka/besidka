@@ -50,6 +50,7 @@ export const createFileBesidkaTool = defineBesidkaTool({
   handler: async (input: CreateFileInput, context) => {
     const file = await createMcpFile(
       context.userId,
+      context.spaceId,
       input,
       context.logger,
       context.isGoogleDerived?.() === true,

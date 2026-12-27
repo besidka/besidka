@@ -16,7 +16,8 @@
       <p class="opacity-80">
         It may have ended, been used or been canceled, or it was sent to
         another address. You are signed in as
-        <strong class="wrap-anywhere">{{ user?.email }}</strong>. Ask the sender
+        <strong><AdminUserEmail :email="user?.email ?? ''" /></strong>. Ask the
+        sender
         for a new one, or sign in with the address that got the email.
       </p>
       <div class="grid gap-3 sm:grid-cols-2">
@@ -52,7 +53,7 @@
         </h1>
         <p class="max-w-full text-sm wrap-anywhere opacity-80">
           <strong>{{ invitation.inviterName }}</strong>
-          ({{ invitation.inviterEmail }}) invited you as
+          (<AdminUserEmail :email="invitation.inviterEmail" />) invited you as
           <strong>{{ roleText }}</strong>.
         </p>
         <p class="text-xs opacity-70">
@@ -66,7 +67,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>
           Signed in as
-          <strong class="wrap-anywhere">{{ user?.email }}</strong>
+          <strong><AdminUserEmail :email="user?.email ?? ''" /></strong>
         </span>
         <button
           type="button"
@@ -126,6 +127,7 @@ const route = useRoute()
 const $auth = useAuth()
 const { user } = $auth
 const { refreshFeatures } = useFeatures()
+const { saveSpace } = useSpace()
 const { isPending, run } = useOrganizationChange()
 
 const invitationId = String(route.params.id)
@@ -156,6 +158,7 @@ async function accept() {
   }
 
   useSuccessMessage(`You joined ${organizationName}`)
+  await saveSpace()
   await refreshFeatures()
   await navigateTo('/profile/organizations')
 }

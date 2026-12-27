@@ -9,7 +9,8 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const DEFAULT_IMAGE_MODEL_ID = 'gpt-image-2.6-flare'
 
@@ -19,7 +20,7 @@ const IMAGE_CONTROLLERS_SUPPORTING_NO_REASONING = new Set<string>([
 ])
 
 export async function useOpenAI(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
@@ -27,7 +28,7 @@ export async function useOpenAI(
   codeInterpreterFileIds: string[] = [],
 ) {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: 'openai',
   })
 

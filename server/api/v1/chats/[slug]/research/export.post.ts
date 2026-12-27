@@ -15,6 +15,7 @@ import {
 import {
   readResearchReport,
 } from '~~/server/utils/research/export/report-content'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const paramsSchema = z.object({
   slug: z.ulid(),
@@ -66,8 +67,13 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
-    columns: { id: true, title: true, googleDataAt: true },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
+    columns: {
+      id: true,
+      organizationId: true,
+      title: true,
+      googleDataAt: true,
+    },
   })
   const message = chat
     ? await db.query.messages.findFirst({
@@ -96,6 +102,7 @@ export default defineEventHandler(async (event) => {
   const input = {
     db,
     userId,
+    organizationId: chat.organizationId,
     chatId: chat.id,
     message: { publicId: messageId, createdAt: message.createdAt },
     report,

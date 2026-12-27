@@ -34,6 +34,7 @@ describe('private file download route', () => {
           findFirst: vi.fn().mockResolvedValue({
             id: 'file-1',
             userId: 1,
+            organizationId: null,
             storageKey: 'generated-key',
             name: 'Żółty "las".webp',
             type: 'image/webp',
@@ -82,6 +83,7 @@ describe('private file download route', () => {
           findFirst: vi.fn().mockResolvedValue({
             id: 'file-1',
             userId: 1,
+            organizationId: null,
             storageKey: 'generated-key',
             name: 'holiday-photo.jpg',
             type: 'image/webp',

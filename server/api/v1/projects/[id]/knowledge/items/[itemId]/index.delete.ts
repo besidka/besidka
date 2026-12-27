@@ -9,7 +9,14 @@ export default defineEventHandler(async (event) => {
   assertNotCrossSiteRequest(event)
 
   const access = await resolveKnowledgeItem(event, { isMutation: true })
-  const { userId, projectId, projectPublicId, itemId, item } = access
+  const {
+    userId,
+    organizationId,
+    projectId,
+    projectPublicId,
+    itemId,
+    item,
+  } = access
 
   logger.set({
     userId,
@@ -18,7 +25,7 @@ export default defineEventHandler(async (event) => {
   })
 
   const result = await removeKnowledgeItems(
-    { userId, projectId, logger },
+    { userId, organizationId, projectId, logger },
     [{ itemId, fileId: item.fileId }],
   )
 

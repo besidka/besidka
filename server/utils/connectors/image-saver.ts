@@ -17,6 +17,8 @@ import {
   persistFile,
 } from '~~/server/utils/files/persist-file'
 import { isStorageFullError } from '~~/server/utils/storage/errors'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -44,6 +46,7 @@ export interface ConnectorImageSaver {
 export interface CreateConnectorImageSaverInput {
   db: DbClient
   userId: number
+  organizationId: SpaceId
   chatPublicId: string
   logger: LoggerLike
   persist?: typeof persistFile
@@ -156,6 +159,7 @@ export function createConnectorImageSaver(
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.storageKey, storageKey),
       ))
       .get()
@@ -223,6 +227,7 @@ export function createConnectorImageSaver(
     try {
       const persisted = await persist({
         userId: input.userId,
+        organizationId: input.organizationId,
         fileName: name,
         mediaType: image.mediaType,
         fileData: bytes,
@@ -390,6 +395,7 @@ export async function linkConnectorImagesToMessage(
         })
         .where(and(
           eq(schema.files.userId, input.userId),
+          isInReachableSpace(schema.files),
           eq(schema.files.source, 'connector'),
           isNull(schema.files.originMessageId),
           inArray(schema.files.id, chunk),

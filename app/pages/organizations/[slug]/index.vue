@@ -1,9 +1,14 @@
 <template>
-  <OrganizationMembersCard
-    v-if="isManaging"
-    :organization="organization"
-    @changed="emit('changed')"
-  />
+  <template v-if="isManaging">
+    <OrganizationMembersCard
+      :organization="organization"
+      @changed="onChanged"
+    />
+    <OrganizationSpaceCard
+      :key="spaceCardKey"
+      :organization="organization"
+    />
+  </template>
   <template v-else>
     <ProfileSecuritySectionCard
       heading="Your membership"
@@ -26,6 +31,14 @@ const props = defineProps<{
 const emit = defineEmits<{
   changed: []
 }>()
+
+/** A person who was just removed appears among the former members. */
+const spaceCardKey = shallowRef<number>(0)
+
+function onChanged() {
+  spaceCardKey.value++
+  emit('changed')
+}
 
 const isManaging = computed<boolean>(() => {
   return isOrganizationManagerRole(props.organization.role)

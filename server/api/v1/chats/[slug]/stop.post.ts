@@ -11,6 +11,7 @@ import { generationRunIdSchema } from '~~/server/utils/chats/request-schema'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const STOPS_PER_MINUTE = 30
 const STOP_RATE_WINDOW_SECONDS = 60
@@ -104,7 +105,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

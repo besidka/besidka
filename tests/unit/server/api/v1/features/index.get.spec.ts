@@ -15,14 +15,13 @@ await holdAllFeaturesAtDefaultOff()
 
 const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,
-  isMember: vi.fn(async () => false),
+  memberships: vi.fn(async (): Promise<unknown[]> => []),
 }))
 
-vi.mock('~~/server/utils/organizations/access', () => ({
-  isAnyOrganizationMember: mocks.isMember,
+vi.mock('~~/server/utils/organizations/queries', () => ({
+  listOrganizationMemberships: mocks.memberships,
+  toOrganizationSummary: (membership: unknown) => membership,
 }))
-
-vi.stubGlobal('useDb', () => ({}))
 
 vi.mock('nuxt/server', () => ({
   defineEventHandler: (handler: unknown) => handler,
@@ -65,6 +64,9 @@ const adminState: FeatureUserState = {
 }
 
 async function callRoute() {
+  vi.stubGlobal('useDb', () => ({}))
+  vi.stubGlobal('useUserSession', async () => null)
+
   const { default: handler } = await import(
     '~~/server/api/v1/features/index.get'
   )
@@ -129,16 +131,16 @@ describe('GET /api/v1/features', () => {
     mocks.context = createContext(personState)
     expect((await callRoute()).body.hasOrganizations).toBe(false)
 
-    mocks.isMember.mockResolvedValueOnce(true)
+    mocks.memberships.mockResolvedValueOnce([{ id: 3 }])
     expect((await callRoute()).body.hasOrganizations).toBe(true)
 
     mocks.context = createContext(adminState, true)
     expect((await callRoute()).body.hasOrganizations).toBe(true)
 
-    mocks.isMember.mockClear()
+    mocks.memberships.mockClear()
     mocks.context = createContext(null)
     expect((await callRoute()).body.hasOrganizations).toBe(false)
-    expect(mocks.isMember).not.toHaveBeenCalled()
+    expect(mocks.memberships).not.toHaveBeenCalled()
   })
 
   it('records no exposure for a rollout decision', async () => {

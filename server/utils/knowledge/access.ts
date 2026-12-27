@@ -9,11 +9,15 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import type { KnowledgeItemRow } from '~~/server/utils/knowledge/items'
 import { enforceKnowledgeWriteRateLimit } from '~~/server/utils/knowledge/rate-limit'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 const MAX_PUBLIC_ID_CHARS = 32
 
 export interface KnowledgeProjectAccess {
   userId: number
+  /** The space of the project: its files and keys come from it. */
+  organizationId: SpaceId
   projectId: number
   projectPublicId: string
 }
@@ -112,11 +116,12 @@ export async function resolveKnowledgeProject(
   }
 
   const project = await useDb()
-    .select({ id: schema.projects.id })
+    .select({ organizationId: schema.projects.organizationId })
     .from(schema.projects)
     .where(and(
       eq(schema.projects.id, projectPublicId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
     .get()
 
@@ -124,7 +129,12 @@ export async function resolveKnowledgeProject(
     throw createProjectNotFoundError()
   }
 
-  return { userId, projectId, projectPublicId }
+  return {
+    userId,
+    organizationId: project.organizationId,
+    projectId,
+    projectPublicId,
+  }
 }
 
 /**

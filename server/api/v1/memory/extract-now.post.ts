@@ -6,6 +6,7 @@ import { recordBlockedCounts } from '~~/server/utils/memory/compliance'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * POST /memory/extract-now
@@ -52,7 +53,7 @@ export default defineEventHandler(async (event) => {
   await requireLegalConsent(userId)
 
   const chat = await db.query.chats.findFirst({
-    where: { slug: body.data.chatSlug, userId },
+    where: { slug: body.data.chatSlug, userId, RAW: isInReachableSpace },
     columns: { id: true, projectId: true },
   })
 

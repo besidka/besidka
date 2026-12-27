@@ -24,7 +24,10 @@ type ProjectRow = Pick<
   | 'createdAt'
 >
 
-export type Project = Serialize<ProjectRow>
+export type Project = Serialize<ProjectRow> & {
+  /** Sent with one opened project: the space that the page has to show. */
+  organizationId?: number | null
+}
 
 export interface ProjectsResponse {
   projects: Project[]

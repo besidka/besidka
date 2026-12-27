@@ -41,6 +41,7 @@ import { requireFeature } from '~~/server/utils/features/guards'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -459,7 +460,7 @@ export async function requireChatToolApprovalAccess(
   }
 
   const chat = await useDb().query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

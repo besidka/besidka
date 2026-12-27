@@ -20,6 +20,7 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const paramsRules = z.object({
   slug: z.string().nonempty(),
@@ -67,6 +68,8 @@ export default defineEventHandler(async (event) => {
   await requireLegalConsent(userId)
 
   logger.set({ userId, shareSlug: params.data.slug })
+
+  const organizationId = await resolveRequestSpace(event, userId)
 
   const kv = useKV()
   const cooldownKey = `chat-share-branch:${userId}:${params.data.slug}`
@@ -173,6 +176,7 @@ export default defineEventHandler(async (event) => {
     .insert(schema.chats)
     .values({
       userId,
+      organizationId,
       title,
       branchedFromShareSlug: params.data.slug,
       ...(googleDataAt ? { googleDataAt } : {}),

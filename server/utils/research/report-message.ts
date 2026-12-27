@@ -6,6 +6,7 @@ import type {
 import type { ResearchSource } from '~~/server/utils/research/types.d'
 import type * as schema from '~~/server/db/schema'
 import type { VapidKeys } from '~~/server/utils/push'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -65,7 +66,7 @@ export async function notifyResearchReady(input: {
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { id: job.chatId },
+    where: { id: job.chatId, RAW: isInReachableSpace },
     columns: { slug: true },
   })
 

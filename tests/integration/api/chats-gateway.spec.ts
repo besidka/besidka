@@ -15,6 +15,7 @@ import {
   readVercelGenerationId,
   useGateway,
 } from '../../../server/utils/gateways/index'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
@@ -255,6 +256,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: null,
             project: null,
             messages: [],
@@ -526,7 +528,7 @@ describe('gateway chat completion routing', () => {
 
     expect(useGatewayMock).toHaveBeenCalledWith(
       'vercel',
-      '1',
+      personalKeyScope(1),
       'google/gemini-3.1-flash-image-preview',
       ['image_generation'],
       'off',
@@ -554,7 +556,7 @@ describe('gateway chat completion routing', () => {
 
     expect(useGatewayMock).toHaveBeenCalledWith(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'openai/gpt-5-image',
       ['image_generation'],
       'off',
@@ -628,7 +630,7 @@ describe('gateway chat completion routing', () => {
 
     expect(useGatewayMock).toHaveBeenCalledWith(
       'vercel',
-      '1',
+      personalKeyScope(1),
       'openai/gpt-4o',
       ['web_search'],
       'off',
@@ -656,7 +658,7 @@ describe('gateway chat completion routing', () => {
 
     expect(useGatewayMock).toHaveBeenCalledWith(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       ['web_search'],
       'off',
@@ -676,6 +678,7 @@ describe('gateway chat completion routing', () => {
 
     db.query.chats.findFirst = vi.fn(async () => ({
       id: 'chat-1',
+      organizationId: null,
       projectId: null,
       project: null,
       messages: [{ role: 'user', tools: ['image_generation'] }],
@@ -1117,7 +1120,7 @@ describe('gateway chat completion routing', () => {
 
     expect(useGatewayMock).toHaveBeenCalledWith(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       ['web_search_brave'],
       'off',

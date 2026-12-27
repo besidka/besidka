@@ -431,6 +431,7 @@ export async function editGoogleSheet(
   const target = await readPickedEditTarget(
     input.db,
     input.userId,
+    input.organizationId,
     input.fileId,
   )
 

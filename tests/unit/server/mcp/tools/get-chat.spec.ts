@@ -114,7 +114,7 @@ describe('get_chat tool', () => {
     const tool = await loadTool({ mcpAuth: authWithScopes(['chats:read']) })
     const result = await tool.handler({ slug: SLUG, maxMessages: 10 })
 
-    expect(mocks.getMcpChat).toHaveBeenCalledWith({ marker: 'db' }, 42, {
+    expect(mocks.getMcpChat).toHaveBeenCalledWith({ marker: 'db' }, 42, null, {
       slug: SLUG,
       maxMessages: 10,
       siteUrl: 'https://besidka.com',
@@ -144,7 +144,7 @@ describe('get_chat tool', () => {
 
     await tool.handler({ slug: SLUG })
 
-    expect(mocks.getMcpChat).toHaveBeenCalledWith({ marker: 'db' }, 42, {
+    expect(mocks.getMcpChat).toHaveBeenCalledWith({ marker: 'db' }, 42, null, {
       slug: SLUG,
       siteUrl: 'https://besidka.com',
       includeShareUrl: true,

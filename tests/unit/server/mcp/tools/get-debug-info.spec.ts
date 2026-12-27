@@ -123,6 +123,7 @@ describe('get_debug_info tool over MCP', () => {
       { marker: 'db' },
       { marker: 'kv' },
       42,
+      null,
       expect.objectContaining({
         slug: SLUG,
         maxMessages: 10,
@@ -139,7 +140,7 @@ describe('get_debug_info tool over MCP', () => {
 
     await tool.handler({ slug: SLUG })
 
-    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+    expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
       includeConnectors: false,
       includeFeatures: false,
     })
@@ -156,7 +157,7 @@ describe('get_debug_info tool over MCP', () => {
 
       await tool.handler({ slug: SLUG })
 
-      expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+      expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
         includeConnectors: true,
         includeFeatures: true,
       })
@@ -171,7 +172,7 @@ describe('get_debug_info tool over MCP', () => {
 
     await tool.handler({ slug: SLUG })
 
-    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+    expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
       includeConnectors: false,
     })
   })
@@ -206,7 +207,7 @@ describe('get_debug_info tool over MCP', () => {
 
       await tool.handler({})
 
-      expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+      expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
         slug: null,
       })
     })
@@ -261,12 +262,12 @@ describe('get_debug_info tool in a chat', () => {
     async () => {
       await runInChat({}, CURRENT_SLUG)
 
-      expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+      expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
         slug: CURRENT_SLUG,
         includeConnectors: false,
         includeFeatures: true,
       })
-      expect(mocks.getDebugInfo.mock.calls[0]?.[3].connectorsNote)
+      expect(mocks.getDebugInfo.mock.calls[0]?.[4].connectorsNote)
         .toContain('Copy debug info')
       expect(mocks.isMcpConnectorsAvailable).not.toHaveBeenCalled()
     })
@@ -285,7 +286,7 @@ describe('get_debug_info tool in a chat', () => {
   it('lets the model name another chat of the user', async () => {
     await runInChat({ slug: SLUG }, CURRENT_SLUG)
 
-    expect(mocks.getDebugInfo.mock.calls[0]?.[3]).toMatchObject({
+    expect(mocks.getDebugInfo.mock.calls[0]?.[4]).toMatchObject({
       slug: SLUG,
     })
   })

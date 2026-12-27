@@ -258,6 +258,7 @@ function createDb(documentsDb: MemoryExtractionTestDb['db']) {
       chats: {
         findFirst: vi.fn(async () => ({
           id: CHAT_ID,
+          organizationId: null,
           projectId: null,
           project: null,
           messages: mocks.historyMessages,

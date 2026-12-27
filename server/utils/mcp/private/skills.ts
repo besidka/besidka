@@ -49,6 +49,7 @@ import {
   createSkillSourceVersion,
   readSkillArchive,
 } from '~~/server/utils/skills/import/zip'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import {
   createSkillForMcpClient,
   renameSkillForMcpClient,
@@ -116,6 +117,7 @@ export interface McpSkillContext {
   kv: FeatureKv & SkillStageKv
   bucket: SkillWriteBucket & SkillStageBucket
   userId: number
+  spaceId: SpaceId
   clientId: string
   logger: LoggerLike
   siteUrl: string

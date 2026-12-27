@@ -112,7 +112,7 @@ describe('branch_chat tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.branchMcpChat)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input, mocks.logger)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input, mocks.logger)
     expect(parseToolResult(result)).toEqual({
       slug: SLUG_TWO,
       title: 'Branch: Roadmap',

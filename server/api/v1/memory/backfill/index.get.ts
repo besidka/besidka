@@ -75,6 +75,7 @@ export default defineEventHandler(async (event) => {
 
   const selection = await resolveMemoryModel({
     userId,
+    organizationId: null,
     scope: 'profile',
     db,
     logger,

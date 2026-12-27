@@ -22,6 +22,7 @@ export const chats = snakeCase.table(
     userId: integer({ mode: 'number' })
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: integer({ mode: 'number' }),
     title: text().default(''),
     shared: integer({ mode: 'boolean' }),
     branchedFromShareSlug: text(),
@@ -43,6 +44,9 @@ export const chats = snakeCase.table(
     uniqueIndex('uq_chat_slug').on(table.id, table.slug),
     index('idx_chats_activity_at').on(table.activityAt),
     index('idx_chats_user_activity').on(table.userId, table.activityAt),
+    index('idx_chats_organization')
+      .on(table.organizationId, table.userId)
+      .where(sql`organization_id IS NOT NULL`),
     index('idx_chats_memory_due')
       .on(table.userId, table.activityAt)
       .where(sql`memory_excluded IS NOT 1 AND (

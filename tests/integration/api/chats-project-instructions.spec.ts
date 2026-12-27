@@ -256,7 +256,9 @@ function createDb(chat: {
           })),
         },
         chats: {
-          findFirst: vi.fn(async () => chat),
+          findFirst: vi.fn(async () => {
+            return { organizationId: null, ...chat }
+          }),
         },
         memoryEntries: {
           findFirst: memoryEntriesFindFirst,

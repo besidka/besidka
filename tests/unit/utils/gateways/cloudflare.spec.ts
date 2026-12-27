@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('evlog', () => ({
   createError: (input: {
@@ -62,7 +63,8 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toBeUndefined()
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1)))
+      .toBeUndefined()
   })
 
   it('parses accountId, gatewayId, and apiKey from the decrypted blob', async () => {
@@ -75,7 +77,7 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toEqual({
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1))).toEqual({
       accountId: 'account-123',
       gatewayId: 'my-gateway',
       apiKey: 'cf-token',
@@ -91,7 +93,7 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toEqual({
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1))).toEqual({
       accountId: 'account-123',
       gatewayId: undefined,
       apiKey: 'cf-token',
@@ -108,7 +110,7 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toEqual({
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1))).toEqual({
       accountId: 'account-123',
       gatewayId: undefined,
       apiKey: 'cf-token',
@@ -126,7 +128,7 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    await getCloudflareGatewayCredentials('1')
+    await getCloudflareGatewayCredentials(personalKeyScope(1))
 
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -143,7 +145,8 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toBeUndefined()
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1)))
+      .toBeUndefined()
   })
 
   it('returns undefined instead of throwing when decryption fails', async () => {
@@ -154,7 +157,7 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    await expect(getCloudflareGatewayCredentials('1'))
+    await expect(getCloudflareGatewayCredentials(personalKeyScope(1)))
       .resolves.toBeUndefined()
   })
 
@@ -164,7 +167,8 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toBeUndefined()
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1)))
+      .toBeUndefined()
   })
 
   it('returns undefined when the decrypted blob is a JSON array', async () => {
@@ -173,7 +177,8 @@ describe('getCloudflareGatewayCredentials', () => {
 
     const { getCloudflareGatewayCredentials } = await importCloudflareGateway()
 
-    expect(await getCloudflareGatewayCredentials('1')).toBeUndefined()
+    expect(await getCloudflareGatewayCredentials(personalKeyScope(1)))
+      .toBeUndefined()
   })
 })
 
@@ -189,7 +194,7 @@ describe('useCloudflareGateway', () => {
 
     const { useCloudflareGateway } = await importCloudflareGateway()
 
-    await expect(useCloudflareGateway('1', 'llama-3.3-70b'))
+    await expect(useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b'))
       .rejects.toMatchObject({
         message: 'Cloudflare AI Gateway credentials not found',
         status: 401,
@@ -204,7 +209,7 @@ describe('useCloudflareGateway', () => {
     }))
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     expect(result.tools).toEqual({})
     expect(result.providerOptions).toEqual({})
@@ -231,7 +236,7 @@ describe('useCloudflareGateway', () => {
     }))
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', '@cf/openai/gpt-oss-120b')
+    const result = await useCloudflareGateway(personalKeyScope(1), '@cf/openai/gpt-oss-120b')
     const requestBodies: Array<Record<string, unknown>> = []
 
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
@@ -302,7 +307,7 @@ describe('useCloudflareGateway', () => {
         '../../../../server/utils/ai/search-answer-continuation'
       )
       const { generateText } = await import('ai')
-      const result = await useCloudflareGateway('1', '@cf/openai/gpt-oss-120b')
+      const result = await useCloudflareGateway(personalKeyScope(1), '@cf/openai/gpt-oss-120b')
       const requestBodies: Array<Record<string, unknown>> = []
 
       vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
@@ -358,7 +363,7 @@ describe('useCloudflareGateway', () => {
     }))
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     const instance = result.instance as unknown as {
       config: { headers: () => Record<string, string> }
@@ -378,7 +383,7 @@ describe('useCloudflareGateway', () => {
     }))
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     const instance = result.instance as unknown as {
       config: { headers: () => Record<string, string> }
@@ -397,7 +402,7 @@ describe('useCloudflareGateway', () => {
     }))
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     expect(result.client).toBeUndefined()
   })
@@ -414,7 +419,7 @@ describe('useCloudflareGateway', () => {
     vi.stubGlobal('useChatTitle', useChatTitleMock)
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     const title = await result.generateChatTitle('Plan a trip to Kyoto')
 
@@ -456,7 +461,7 @@ describe('useCloudflareGateway', () => {
       ])
 
       const { useCloudflareGateway } = await importCloudflareGateway()
-      const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+      const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
       expect(result.maxOutputTokens).toBe(4096)
       expect(result.contextLength).toBe(24000)
@@ -487,7 +492,7 @@ describe('useCloudflareGateway', () => {
     ])
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', '@cf/openai/gpt-oss-120b')
+    const result = await useCloudflareGateway(personalKeyScope(1), '@cf/openai/gpt-oss-120b')
 
     expect(result.maxOutputTokens).toBe(128000)
     expect(result.contextLength).toBe(128000)
@@ -518,7 +523,7 @@ describe('useCloudflareGateway', () => {
 
       const { useCloudflareGateway } = await importCloudflareGateway()
       const result = await useCloudflareGateway(
-        '1',
+        personalKeyScope(1),
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
       )
 
@@ -543,7 +548,7 @@ describe('useCloudflareGateway', () => {
     stubCloudflareCatalog([])
 
     const { useCloudflareGateway } = await importCloudflareGateway()
-    const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+    const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
     expect(result.maxOutputTokens).toBeUndefined()
     expect(result.pricing).toBeUndefined()
@@ -574,7 +579,7 @@ describe('useCloudflareGateway', () => {
       vi.stubGlobal('useChatTitle', useChatTitleMock)
 
       const { useCloudflareGateway } = await importCloudflareGateway()
-      const result = await useCloudflareGateway('1', 'llama-3.3-70b')
+      const result = await useCloudflareGateway(personalKeyScope(1), 'llama-3.3-70b')
 
       await result.generateChatTitle('Plan a trip to Kyoto')
 
@@ -753,7 +758,7 @@ describe('useCloudflareGateway request body', () => {
       const catalogFetch = vi.mocked(fetch)
       const { useCloudflareGateway } = await importCloudflareGateway()
       const result = await useCloudflareGateway(
-        '1',
+        personalKeyScope(1),
         '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
       )
 

@@ -101,6 +101,7 @@ export const updateChatBesidkaTool = defineBesidkaTool({
     const chat = await updateMcpChat(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

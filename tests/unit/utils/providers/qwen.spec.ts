@@ -6,6 +6,7 @@ import {
   createProviderFetch,
   toResponsesEvents,
 } from '../../../setup/helpers/research-providers'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -99,7 +100,7 @@ describe('useQwen key lookup', () => {
 
     const useQwen = await importUseQwen()
 
-    await useQwen('1', 'qwen3.7-plus', [], 'off')
+    await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off')
 
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -122,7 +123,7 @@ describe('useQwen key lookup', () => {
 
     const useQwen = await importUseQwen()
 
-    await expect(useQwen('1', 'qwen3.7-plus', [], 'off'))
+    await expect(useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off'))
       .rejects.toMatchObject({
         statusCode: 401,
         statusMessage: 'Qwen API key not found. Please set it up in the settings.',
@@ -139,7 +140,7 @@ describe('useQwen key lookup', () => {
 
     const useQwen = await importUseQwen()
 
-    await expect(useQwen('1', 'not-a-model', [], 'off'))
+    await expect(useQwen(personalKeyScope(1), 'not-a-model', [], 'off'))
       .rejects.toMatchObject({
         statusCode: 400,
         statusMessage: 'Unsupported model.',
@@ -159,7 +160,7 @@ describe('useQwen instance shape', () => {
     stubModel(createModel())
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', [], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off')
 
     const instance = result.instance as unknown as {
       modelId: string
@@ -178,7 +179,7 @@ describe('useQwen instance shape', () => {
     stubModel(createModel({ tools: ['web_search'] }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', ['web_search'], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', ['web_search'], 'off')
 
     expect(result.tools).toEqual({})
   })
@@ -192,7 +193,7 @@ describe('useQwen instance shape', () => {
       vi.stubGlobal('useChatTitle', useChatTitleMock)
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen3.7-plus', [], 'off')
+      const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off')
 
       const title = await result.generateChatTitle('Plan a trip to Kyoto')
 
@@ -219,7 +220,7 @@ describe('useQwen web search wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', ['web_search'], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', ['web_search'], 'off')
 
     expect(result.providerOptions).toEqual({
       enable_search: true,
@@ -238,7 +239,7 @@ describe('useQwen web search wiring', () => {
 
     const useQwen = await importUseQwen()
     const result = await useQwen(
-      '1',
+      personalKeyScope(1),
       'qwen3.7-plus',
       ['web_search'],
       'medium',
@@ -261,7 +262,7 @@ describe('useQwen web search wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', ['web_search'], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', ['web_search'], 'off')
 
     expect(result.providerOptions).toEqual({
       enable_thinking: false,
@@ -279,7 +280,7 @@ describe('useQwen web search wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', [], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off')
 
     expect(result.providerOptions).toEqual({})
   })
@@ -305,7 +306,7 @@ describe('useQwen web search wiring', () => {
 
       const useQwen = await importUseQwen()
       const result = await useQwen(
-        '1',
+        personalKeyScope(1),
         catalogModel.id,
         ['web_search'],
         'off',
@@ -336,7 +337,7 @@ describe('useQwen web search wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.8-max', [], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.8-max', [], 'off')
 
     expect(result.providerOptions).not.toHaveProperty('enable_search')
   })
@@ -357,7 +358,7 @@ describe('useQwen reasoning wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', [], 'medium')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'medium')
 
     expect(result.providerOptions).toEqual({
       enable_thinking: true,
@@ -373,7 +374,7 @@ describe('useQwen reasoning wiring', () => {
       }))
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen3.7-plus', [], 'off')
+      const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'off')
 
       expect(result.providerOptions).toEqual({
         enable_thinking: false,
@@ -386,7 +387,7 @@ describe('useQwen reasoning wiring', () => {
     stubModel(createModel({ id: 'qwen3.7-plus', reasoning: undefined }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.7-plus', [], 'medium')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.7-plus', [], 'medium')
 
     expect(result.providerOptions).toEqual({})
     expect(result.reasoning).toBeUndefined()
@@ -402,7 +403,7 @@ describe('useQwen reasoning wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwq-plus', [], 'medium')
+    const result = await useQwen(personalKeyScope(1), 'qwq-plus', [], 'medium')
 
     expect(result.providerOptions).toEqual({})
     expect(result.reasoning).toBeUndefined()
@@ -430,7 +431,7 @@ describe('useQwen effort-level reasoning wiring', () => {
     }))
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.8-omni-flash', [], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.8-omni-flash', [], 'off')
 
     expect(result.providerOptions).toEqual({ reasoningEffort: 'none' })
     expect(result.providerOptions).not.toHaveProperty('enable_thinking')
@@ -446,7 +447,7 @@ describe('useQwen effort-level reasoning wiring', () => {
       }))
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen3.8-omni-flash', [], level)
+      const result = await useQwen(personalKeyScope(1), 'qwen3.8-omni-flash', [], level)
 
       expect(result.providerOptions).toEqual({ reasoningEffort: level })
       expect(result.providerOptions).not.toHaveProperty('enable_thinking')
@@ -464,7 +465,7 @@ describe('useQwen effort-level reasoning wiring', () => {
 
       const useQwen = await importUseQwen()
       const result = await useQwen(
-        '1',
+        personalKeyScope(1),
         'qwen3.8-omni-flash',
         ['web_search'],
         'medium',
@@ -495,7 +496,7 @@ describe('useQwen effort-level reasoning wiring', () => {
 
       const useQwen = await importUseQwen()
       const result = await useQwen(
-        '1',
+        personalKeyScope(1),
         'qwen3.8-omni-flash',
         ['web_search'],
         'off',
@@ -518,7 +519,7 @@ describe('useQwen effort-level reasoning wiring', () => {
       }))
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen3.8-omni-flash', [], 'off')
+      const result = await useQwen(personalKeyScope(1), 'qwen3.8-omni-flash', [], 'off')
       const instance = result.instance as unknown as {
         getArgs: (options: Record<string, unknown>) => Promise<{
           args: Record<string, unknown>
@@ -546,7 +547,7 @@ describe('useQwen effort-level reasoning wiring', () => {
     vi.stubGlobal('useChatTitle', useChatTitleMock)
 
     const useQwen = await importUseQwen()
-    const result = await useQwen('1', 'qwen3.8-omni-flash', [], 'off')
+    const result = await useQwen(personalKeyScope(1), 'qwen3.8-omni-flash', [], 'off')
 
     await result.generateChatTitle('Plan a trip to Kyoto')
 
@@ -566,7 +567,7 @@ describe('useQwen effort-level reasoning wiring', () => {
       }))
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen3-omni-flash', [], 'off')
+      const result = await useQwen(personalKeyScope(1), 'qwen3-omni-flash', [], 'off')
 
       expect(result.providerOptions).toEqual({ enable_thinking: false })
       expect(result.providerOptions).not.toHaveProperty('reasoningEffort')
@@ -580,7 +581,7 @@ describe('useQwen effort-level reasoning wiring', () => {
       }))
 
       const useQwen = await importUseQwen()
-      const result = await useQwen('1', 'qwen-omni-turbo', [], 'high')
+      const result = await useQwen(personalKeyScope(1), 'qwen-omni-turbo', [], 'high')
 
       expect(result.providerOptions).toEqual({})
       expect(result.reasoning).toBeUndefined()
@@ -603,7 +604,7 @@ describe('useQwenResponses', () => {
       '../../../../server/utils/providers/qwen'
     )
     const { instance, providerOptions } = await useQwenResponses(
-      1,
+      personalKeyScope(1),
       'qwen4-max',
       level,
     )

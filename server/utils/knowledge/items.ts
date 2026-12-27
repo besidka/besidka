@@ -5,6 +5,7 @@ import type {
 import { and, asc, eq, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export type KnowledgeItemRow = typeof schema.projectKnowledgeItems.$inferSelect
 
@@ -107,6 +108,7 @@ export async function getKnowledgeProjectState(input: {
     .where(and(
       sql`${schema.projects.id} = ${input.projectId}`,
       eq(schema.projects.userId, input.userId),
+      isInReachableSpace(schema.projects),
     ))
     .limit(1)
   const row = rows[0]

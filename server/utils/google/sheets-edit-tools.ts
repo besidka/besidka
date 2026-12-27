@@ -249,7 +249,16 @@ function countInputChanges(callInput: unknown): string {
 export async function buildGoogleSheetsEditTools(
   input: GoogleDocsToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger, clients, guard, onWrite } = input
+  const {
+    db,
+    kv,
+    userId,
+    organizationId,
+    logger,
+    clients,
+    guard,
+    onWrite,
+  } = input
   const definitionHash = await hashTool(
     GOOGLE_SHEETS_EDIT_TOOL_NAME,
     EDIT_DESCRIPTION,
@@ -277,6 +286,7 @@ export async function buildGoogleSheetsEditTools(
         db,
         kv,
         userId,
+        organizationId,
         fileId: callInput.fileId,
         changes: changes.value,
         logger,
@@ -343,7 +353,7 @@ export async function buildGoogleSheetsEditTools(
     describe: async (callInput: unknown) => {
       const fileId = (callInput as { fileId?: unknown } | null)?.fileId
       const target = typeof fileId === 'string'
-        ? await readPickedEditTarget(db, userId, fileId)
+        ? await readPickedEditTarget(db, userId, organizationId, fileId)
         : null
 
       return target

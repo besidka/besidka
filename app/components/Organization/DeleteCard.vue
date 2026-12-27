@@ -1,8 +1,10 @@
 <template>
   <ProfileSecuritySectionCard
     heading="Delete the organization"
-    description="Every member loses access and every invitation stops working.
-      This cannot be undone. Personal accounts stay as they are."
+    description="Every member loses access at once, and every invitation stops
+      working. All chats, projects and files in the organization are deleted,
+      usually within an hour. This cannot be undone. Personal accounts and
+      personal chats stay as they are."
     danger
     data-testid="organization-delete-card"
   >
@@ -40,6 +42,6 @@ async function deleteOrganization() {
   }
 
   useSuccessMessage(`${name} is deleted`)
-  await exit()
+  await exit(id)
 }
 </script>

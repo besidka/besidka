@@ -499,6 +499,7 @@ function createDb(input: {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: input.projectId,
             project: input.projectId
               ? {

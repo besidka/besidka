@@ -59,7 +59,8 @@ export const listFilesBesidkaTool = defineBesidkaTool({
     + 'Pass nextOffset back as offset to continue. Files with Google '
     + 'content are listed only in a chat that already holds Google data.',
   handler: async (input: ListFilesInput, context) => {
-    const result = await listMcpFiles(context.db, context.userId, {
+    const { db, spaceId, userId } = context
+    const result = await listMcpFiles(db, userId, spaceId, {
       ...input,
       googleContent: context.googleContent ?? 'hidden',
     })

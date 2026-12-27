@@ -17,6 +17,8 @@ import {
   getGoogleAccessToken,
 } from '~~/server/utils/google/tokens'
 import type { GoogleTokenSpec } from '~~/server/utils/google/tokens'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -61,6 +63,7 @@ export interface GoogleEditCallInput {
   db: DbClient
   kv: KVNamespace
   userId: number
+  organizationId: SpaceId
   fileId: string
   logger: LoggerLike
   token?: GoogleTokenSpec
@@ -81,6 +84,7 @@ export function googleEditFetchOptions(
 async function readPickedByBesidkaId(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
 ): Promise<GoogleEditTarget | null> {
   const isSafeId = GOOGLE_DRIVE_FILE_ID_SHAPE.test(fileId)
@@ -99,6 +103,7 @@ async function readPickedByBesidkaId(
     .where(and(
       eq(schema.files.id, fileId),
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
       eq(schema.files.externalSource, 'google'),
     ))
     .limit(1)
@@ -113,6 +118,7 @@ async function readPickedByBesidkaId(
 async function readPickedByDriveId(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   driveFileId: string,
 ): Promise<GoogleEditTarget | null> {
   if (!isDriveFileId(driveFileId)) {
@@ -127,6 +133,7 @@ async function readPickedByDriveId(
     .from(schema.files)
     .where(and(
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
       eq(schema.files.externalSource, 'google'),
       eq(schema.files.externalId, driveFileId),
     ))
@@ -152,10 +159,11 @@ async function readPickedByDriveId(
 export async function readPickedEditTarget(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
 ): Promise<GoogleEditTarget | null> {
-  return await readPickedByBesidkaId(db, userId, fileId)
-    ?? await readPickedByDriveId(db, userId, fileId)
+  return await readPickedByBesidkaId(db, userId, spaceId, fileId)
+    ?? await readPickedByDriveId(db, userId, spaceId, fileId)
 }
 
 export async function readEditAccessToken(
@@ -437,6 +445,7 @@ async function outdateCopies(
       .set({ externalModifiedAt: null })
       .where(and(
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
         eq(schema.files.externalSource, 'google'),
         eq(schema.files.externalId, target.driveFileId),
       ))

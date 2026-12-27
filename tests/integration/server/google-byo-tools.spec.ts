@@ -381,6 +381,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
 
     return await buildGoogleSendToolCandidates({
       userId: input.owner ?? userId,
+      organizationId: null,
       chatPublicId: input.chatPublicId ?? 'chat-1',
       priorCalls: input.priorCalls ?? 0,
       driveActive: input.drive ?? false,
@@ -639,6 +640,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
         googleByoActive: false,
         googleGmailActive: false,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,
@@ -711,6 +713,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
         googleByoActive: true,
         googleGmailActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: undefined,
         holdsGoogleData: false,
@@ -732,6 +735,7 @@ describe('Gmail and Drive search tools on the owner\'s own client', () => {
           googleByoActive: true,
           googleGmailActive: true,
           userId,
+          organizationId: null,
           chatPublicId: 'chat-1',
           gatewayId: 'vercel',
           logger: { set: vi.fn() },

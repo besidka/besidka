@@ -29,6 +29,7 @@ import { hasScopes } from '#shared/utils/google-scopes'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -397,6 +398,7 @@ export async function loadChatSearchParts(input: {
       .where(and(
         eq(schema.chats.id, input.chatPublicId),
         eq(schema.chats.userId, input.userId),
+        isInReachableSpace(schema.chats),
         or(
           like(schema.messages.parts, `%${GOOGLE_GMAIL_SEARCH_TOOL_NAME}%`),
           like(schema.messages.parts, `%${GOOGLE_DRIVE_SEARCH_TOOL_NAME}%`),

@@ -3,6 +3,7 @@ import { clarifyCustomResearch } from '~~/server/utils/research/custom/clarify'
 import {
   createScriptedResearchModel,
 } from '../../../../setup/helpers/research-run'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => {
   return {
@@ -41,7 +42,7 @@ async function run(chatContext: string, ...answers: string[]) {
   const { questions } = await clarifyCustomResearch({
     event: {} as never,
     logger: { set: vi.fn() } as never,
-    userId: 1,
+    scope: personalKeyScope(1),
     modelId: 'model',
     gatewayId: 'openrouter',
     topic: 'How much do they cost?',

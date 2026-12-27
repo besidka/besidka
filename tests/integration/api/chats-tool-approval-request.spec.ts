@@ -490,6 +490,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: CHAT_PUBLIC_ID,
+            organizationId: null,
             projectId: null,
             project: null,
             branchedFromShareSlug: null,

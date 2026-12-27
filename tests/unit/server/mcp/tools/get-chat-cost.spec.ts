@@ -96,7 +96,7 @@ describe('get_chat_cost tool over MCP', () => {
     const tool = await loadTool({ mcpAuth: AUTH })
     const payload = parseToolPayload(await tool.handler({ slug: SLUG }))
 
-    expect(mocks.getChatCost).toHaveBeenCalledWith({ marker: 'db' }, 42, SLUG)
+    expect(mocks.getChatCost).toHaveBeenCalledWith({ marker: 'db' }, 42, SLUG, null)
     expect(payload.report).toContain('Chat cost (estimated)')
     expect(payload.total).toEqual(COST.total)
   })
@@ -140,7 +140,7 @@ describe('get_chat_cost tool in a chat', () => {
     })
 
     expect(mocks.getChatCost)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, CURRENT_SLUG)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, CURRENT_SLUG, undefined)
     expect(log).toHaveBeenCalledWith({
       chat_slug: CURRENT_SLUG,
       result_count: 0,

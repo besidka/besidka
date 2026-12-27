@@ -43,7 +43,12 @@ export const listMemoryBesidkaTool = defineBesidkaTool({
       + 'compliance gate.',
   },
   handler: async (input: ListMemoryInput, context) => {
-    const result = await listMcpMemory(context.db, context.userId, input)
+    const result = await listMcpMemory(
+      context.db,
+      context.userId,
+      context.spaceId,
+      input,
+    )
 
     context.log({
       memory_scope: result.scope,

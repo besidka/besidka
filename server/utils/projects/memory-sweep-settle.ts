@@ -16,6 +16,7 @@ import * as schema from '~~/server/db/schema'
 import { resolveProjectAutoUpdate } from '#shared/utils/project-memory-auto-update'
 import {
   chatHoldsNoGoogleData,
+  chatIsInMemorySpace,
   chatIsMemoryIncluded,
 } from '~~/server/utils/memory/chat-memory-filters'
 import {
@@ -26,6 +27,7 @@ import {
 import type { ExtractChatMemoryResult } from '~~/server/utils/memory/extract'
 import { projectChatSweepCondition } from '~~/server/utils/memory/project-auto-update'
 import { projectMemorySettledStatus } from '~~/server/utils/projects/memory-toggle'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -90,6 +92,7 @@ function projectChatsLeftForSweep(
       eq(schema.chats.userId, userId),
       chatIsMemoryIncluded(),
       chatHoldsNoGoogleData(),
+      chatIsInMemorySpace(),
       projectChatSweepCondition(),
       or(
         isNull(schema.chats.projectMemorySummaryUpdatedAt),
@@ -137,7 +140,7 @@ export async function settleProjectMemoryAfterSweepPass(
   const db = input.db ?? useDb()
   const { chatId, userId, passStartedAt } = input
   const chat = await db.query.chats.findFirst({
-    where: { id: chatId, userId },
+    where: { id: chatId, userId, RAW: isInReachableSpace },
     columns: { projectId: true },
   })
 
@@ -147,7 +150,7 @@ export async function settleProjectMemoryAfterSweepPass(
 
   const { projectId } = chat
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { memoryAutoUpdate: true, memoryAutoUpdateEnabledAt: true },
   })
   const settings = await db.query.userSettings.findFirst({

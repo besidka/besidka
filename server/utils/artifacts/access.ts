@@ -4,6 +4,8 @@ import {
   decodeArtifactId,
   findOwnedArtifact,
 } from '~~/server/utils/artifacts/store'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -13,6 +15,8 @@ export interface ArtifactViewerAccess {
   ownerUserId: number
   viewerUserId: number
   googleDerived: boolean
+  /** The keys of the space that the artifact belongs to. */
+  keyScope: KeyScope
 }
 
 export interface ResolveArtifactViewerAccessInput {
@@ -56,5 +60,6 @@ export async function resolveArtifactViewerAccess(
     ownerUserId: artifact.userId,
     viewerUserId: input.viewerUserId,
     googleDerived: !!artifact.googleDerivedAt,
+    keyScope: spaceKeyScope(input.viewerUserId, artifact.organizationId),
   }
 }

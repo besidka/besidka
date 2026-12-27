@@ -24,6 +24,7 @@ import {
 } from '~~/server/utils/google/data-guard'
 import { encodeArtifactId } from '~~/server/utils/artifacts/store'
 import { createKnowledgeTestDb } from '~~/tests/setup/helpers/knowledge-db'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const dialect = drizzle(new Database(':memory:')).dialect
 
@@ -46,7 +47,10 @@ describe('readGeminiPaidTierConfirmed', () => {
   it('reads the confirmation of the user\'s Gemini key', async () => {
     const { db, findFirst } = createDb(new Date(1_000))
 
-    expect(await readGeminiPaidTierConfirmed(db, 7)).toBe(true)
+    expect(await readGeminiPaidTierConfirmed(
+      db,
+      personalKeyScope(7),
+    )).toBe(true)
     expect(findFirst).toHaveBeenCalledWith({
       where: { userId: 7, provider: 'google' },
       columns: { paidTierConfirmedAt: true },
@@ -55,7 +59,10 @@ describe('readGeminiPaidTierConfirmed', () => {
 
   it('reads a missing confirmation, or a failed read, as not confirmed',
     async () => {
-      expect(await readGeminiPaidTierConfirmed(createDb().db, 7)).toBe(false)
+      expect(await readGeminiPaidTierConfirmed(
+        createDb().db,
+        personalKeyScope(7),
+      )).toBe(false)
 
       const failing = {
         query: {
@@ -68,7 +75,11 @@ describe('readGeminiPaidTierConfirmed', () => {
       } as unknown as Parameters<typeof readGeminiPaidTierConfirmed>[0]
       const logger = createLogger()
 
-      expect(await readGeminiPaidTierConfirmed(failing, 7, logger))
+      expect(await readGeminiPaidTierConfirmed(
+        failing,
+        personalKeyScope(7),
+        logger,
+      ))
         .toBe(false)
       expect(logger.set).toHaveBeenCalled()
     })
@@ -80,7 +91,7 @@ describe('decideGoogleDataGuard', () => {
 
     await decideGoogleDataGuard({
       db: anthropic.db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'anthropic', modelId: 'claude-opus-5' },
       gatewaySafeguardsSent: false,
     })
@@ -90,7 +101,7 @@ describe('decideGoogleDataGuard', () => {
     const gemini = createDb(new Date(1_000))
     const decision = await decideGoogleDataGuard({
       db: gemini.db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'google', modelId: 'gemini-3-pro' },
       gatewaySafeguardsSent: false,
     })
@@ -103,7 +114,7 @@ describe('decideGoogleDataGuard', () => {
     const { db, findFirst } = createDb(new Date(1_000))
     const decision = await decideGoogleDataGuard({
       db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { gatewayId: 'vercel', modelId: 'google/gemini-3-pro' },
       gatewaySafeguardsSent: true,
     })
@@ -121,7 +132,7 @@ describe('assertGoogleDataRecipient', () => {
       await expect(assertGoogleDataRecipient({
         holdsGoogleData: false,
         db,
-        userId: 1,
+        scope: personalKeyScope(1),
         recipient: { providerId: 'deepseek', modelId: 'deepseek-chat' },
         gatewaySafeguardsSent: false,
         site: 'chat-send',
@@ -133,7 +144,7 @@ describe('assertGoogleDataRecipient', () => {
     await expect(assertGoogleDataRecipient({
       holdsGoogleData: true,
       db: createDb().db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'openai', modelId: 'gpt-5' },
       gatewaySafeguardsSent: false,
       site: 'chat-send',
@@ -145,7 +156,7 @@ describe('assertGoogleDataRecipient', () => {
       await expect(assertGoogleDataRecipient({
         holdsGoogleData: true,
         db: createDb(new Date(1_000)).db,
-        userId: 1,
+        scope: personalKeyScope(1),
         recipient: { providerId: 'google', modelId: 'gemini-3-pro' },
         gatewaySafeguardsSent: false,
         site: 'chat-send',
@@ -156,7 +167,7 @@ describe('assertGoogleDataRecipient', () => {
     await expect(assertGoogleDataRecipient({
       holdsGoogleData: true,
       db: createDb().db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'google', modelId: 'gemini-3-pro' },
       gatewaySafeguardsSent: false,
       site: 'chat-send',
@@ -196,7 +207,7 @@ describe('assertGoogleDataRecipient', () => {
       await expect(assertGoogleDataRecipient({
         holdsGoogleData: true,
         db: createDb().db,
-        userId: 1,
+        scope: personalKeyScope(1),
         recipient: { providerId: 'deepseek', modelId: 'deepseek-chat' },
         gatewaySafeguardsSent: false,
         site: 'chat-send',
@@ -227,7 +238,7 @@ describe('assertGoogleDataRecipient', () => {
     await expect(assertGoogleDataRecipient({
       holdsGoogleData: true,
       db: createDb().db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'mistral', modelId: 'large' },
       gatewaySafeguardsSent: false,
       site: 'chat-send',
@@ -238,7 +249,7 @@ describe('assertGoogleDataRecipient', () => {
     await expect(assertGoogleDataRecipient({
       holdsGoogleData: true,
       db: createDb().db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { gatewayId: 'vercel', modelId: 'anthropic/claude-opus-5' },
       gatewaySafeguardsSent: false,
       site: 'chat-send',

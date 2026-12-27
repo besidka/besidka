@@ -11,6 +11,8 @@ import {
   readArtifactVersion,
 } from '~~/server/utils/artifacts/store'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -125,6 +127,7 @@ export async function buildArtifactContextBlock(input: {
   db: DbClient
   storage: BlobStore
   userId: number
+  organizationId: SpaceId
   chatId: string
   artifactIds: readonly string[]
   attachedArtifactIds?: readonly string[]
@@ -136,6 +139,7 @@ export async function buildArtifactContextBlock(input: {
   )]
   const isReadable = and(
     eq(schema.artifacts.userId, input.userId),
+    isInSpace(schema.artifacts, input.organizationId),
     gt(schema.artifacts.currentVersion, 0),
     isNull(schema.artifacts.takedownAt),
   )

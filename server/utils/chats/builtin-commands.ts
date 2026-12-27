@@ -42,6 +42,7 @@ import {
   parseUsageStatsPeriod,
   USAGE_STATS_DEFAULT_PERIOD,
 } from '~~/server/utils/usage/usage-stats'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -198,6 +199,7 @@ export interface BuiltinCommandRun {
 export async function runBuiltinCommand(input: {
   db: DbClient
   userId: number
+  spaceId: SpaceId
   chatSlug: string
   command: BuiltinCommandName
   argumentsText: string
@@ -232,6 +234,7 @@ export async function runBuiltinCommand(input: {
 
   const context: BesidkaToolContext = {
     userId: input.userId,
+    spaceId: input.spaceId,
     clientId: BUILTIN_COMMAND_CLIENT_ID,
     scopes: [],
     currentChatSlug: input.chatSlug,
@@ -400,6 +403,7 @@ export async function respondWithBuiltinCommand(input: {
   userId: number
   chat: PersistUserMessageInput['chat'] & {
     slug: string
+    organizationId: SpaceId
     messages: StoredMessage[]
   }
   newMessage: { id: string, parts: UIMessage['parts'] }
@@ -468,6 +472,7 @@ export async function respondWithBuiltinCommand(input: {
   const result = await runBuiltinCommand({
     db,
     userId: input.userId,
+    spaceId: chat.organizationId,
     chatSlug: chat.slug,
     command: invocation.command,
     argumentsText: readArgumentsText(newMessage.parts),

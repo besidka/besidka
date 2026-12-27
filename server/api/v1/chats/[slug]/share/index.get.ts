@@ -12,6 +12,7 @@ import {
   isShareVisibleForGoogleData,
   listChatGoogleItemNames,
 } from '~~/server/utils/google/data-guard'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const paramsRules = z.object({
   slug: z.ulid(),
@@ -44,6 +45,7 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

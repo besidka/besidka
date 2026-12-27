@@ -42,8 +42,8 @@ import {
 } from '~~/server/utils/gateways/catalog'
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
-import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
-import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import type { KeyScope, UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import { listKeyProviders } from '~~/server/utils/keys/resolver'
 import {
   assertModelTransferConsent,
   readLegalConsent,
@@ -60,7 +60,7 @@ type DbClient = ReturnType<typeof useDb>
 
 export interface CustomResearchSetupInput {
   db: DbClient
-  userId: number
+  scope: KeyScope
   modelId: string
   options: Pick<
     CustomResearchStartOptions,
@@ -95,7 +95,7 @@ function createUnsupportedModelError(modelName: string) {
 async function loadGatewayModel(
   input: CustomResearchSetupInput,
 ): Promise<GatewayModel | undefined> {
-  const { logger, modelId, options, userId } = input
+  const { logger, modelId, options, scope } = input
   const { gateway } = options
 
   return await findGatewayCatalogModel(async () => {
@@ -103,7 +103,7 @@ async function loadGatewayModel(
       return await getCachedGatewayCatalog(gateway!, { logger })
     }
 
-    const credentials = await getCloudflareGatewayCredentials(String(userId))
+    const credentials = await getCloudflareGatewayCredentials(scope)
 
     return credentials
       ? await getCachedCloudflareGatewayCatalog(credentials, { logger })
@@ -199,17 +199,21 @@ function resolveSearch(
 export async function resolveCustomResearchSetup(
   input: CustomResearchSetupInput,
 ): Promise<CustomResearchSetup> {
-  const { brief, chatContext, db, isMock, options, userId } = input
+  const { brief, chatContext, db, isMock, options, scope } = input
   const { reasoning, selection } = await resolveModel(input)
   const keyProviderId = selection.gatewayId
     ? keyProviderIdForGateway(selection.gatewayId)
     : selection.providerId!
 
-  assertModelTransferConsent(await readLegalConsent(userId, db), selection)
+  assertModelTransferConsent(await readLegalConsent(
+    scope.userId,
+    db),
+  selection,
+  )
 
   const savedProviders = await listKeyProviders({
     db,
-    scope: personalKeyScope(userId),
+    scope,
     providers: [
       keyProviderId as UsableKeyProviderId,
       ...RESEARCH_KEY_SEARCH_PROVIDERS,
@@ -250,7 +254,7 @@ export async function resolveCustomResearchSetup(
     searchProvider,
     selection.providerId,
   )
-  const pricePerMillion = await resolveModelPricePerMillion(userId, selection)
+  const pricePerMillion = await resolveModelPricePerMillion(scope, selection)
   const tokenFamily = getResearchTokenFamily(selection)
   const estimate = estimateResearchCost({
     caps,

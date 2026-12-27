@@ -11,6 +11,7 @@ import {
   isTextGatewayModel,
   isUsableMemoryCatalogModel,
 } from '~~/server/utils/memory/catalog-usability'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 interface MemoryModelChoiceLogger {
   set: (fields: Record<string, unknown>) => void
@@ -40,7 +41,9 @@ function assertDirectModel(model: string): void {
 }
 
 async function requireCloudflareCredentials(userId: number) {
-  const credentials = await getCloudflareGatewayCredentials(String(userId))
+  const credentials = await getCloudflareGatewayCredentials(
+    personalKeyScope(userId),
+  )
 
   if (credentials) {
     return credentials

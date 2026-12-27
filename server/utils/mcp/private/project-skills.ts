@@ -55,7 +55,10 @@ export async function setMcpProjectSkills(
       input.projectId,
       input.skills,
       context.logger,
-      { beforeWrite: () => enforceMcpSkillWriteLimit(context) },
+      {
+        beforeWrite: () => enforceMcpSkillWriteLimit(context),
+        spaceId: context.spaceId,
+      },
     )
   })
 
@@ -102,6 +105,7 @@ export async function readMcpProjectSkills(
     context.userId,
     projectId,
     context.logger,
+    context.spaceId,
   )
 
   return view.pins.map(pin => ({

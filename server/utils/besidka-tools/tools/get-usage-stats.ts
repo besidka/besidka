@@ -81,6 +81,7 @@ export const getUsageStatsBesidkaTool = defineBesidkaTool({
       db: context.db,
       kv: useKV(),
       userId: context.userId,
+      spaceId: context.spaceId,
       period,
       logger: context.logger,
     })

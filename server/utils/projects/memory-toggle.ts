@@ -3,6 +3,7 @@ import { createError } from 'evlog'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
 import type { ProjectAutoUpdate } from '#shared/utils/project-memory-auto-update'
 import * as schema from '~~/server/db/schema'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -55,7 +56,7 @@ export async function applyProjectMemoryEnabled(
   options: ProjectMemoryToggleOptions = {},
 ): Promise<ProjectMemoryToggleOutcome> {
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true, memoryStatus: true },
   })
 
@@ -79,6 +80,7 @@ export async function applyProjectMemoryEnabled(
       .where(and(
         eq(schema.projects.id, project.id),
         eq(schema.projects.userId, userId),
+        isInReachableSpace(schema.projects),
       ))
 
     return 'disabled'
@@ -100,6 +102,7 @@ export async function applyProjectMemoryEnabled(
       .where(and(
         eq(schema.chats.projectId, project.id),
         eq(schema.chats.userId, userId),
+        isInReachableSpace(schema.chats),
       ))
   }
 
@@ -112,12 +115,14 @@ export async function applyProjectMemoryEnabled(
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
   await db.update(schema.projects)
     .set({ memoryAutoUpdateEnabledAt: new Date() })
     .where(and(
       eq(schema.projects.id, project.id),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
       or(
         isNull(schema.projects.memoryAutoUpdate),
         eq(schema.projects.memoryAutoUpdate, 'on'),
@@ -144,6 +149,7 @@ export async function applyProjectUseAccountMemory(
     .where(and(
       eq(schema.projects.id, projectId),
       eq(schema.projects.userId, userId),
+      isInReachableSpace(schema.projects),
     ))
     .returning({ id: schema.projects.id })
 
@@ -178,9 +184,10 @@ export async function applyProjectMemoryAutoUpdate(
   const owned = and(
     eq(schema.projects.id, projectId),
     eq(schema.projects.userId, userId),
+    isInReachableSpace(schema.projects),
   )
   const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId },
+    where: { id: projectId, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

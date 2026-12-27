@@ -29,12 +29,15 @@ import {
   encodeArtifactId,
   getArtifactLastVersion,
 } from '~~/server/utils/artifacts/store'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
 export interface ListArtifactsInput {
   db: DbClient
   userId: number
+  spaceId: SpaceId
   offset: number
   limit: number
   query?: string
@@ -147,6 +150,7 @@ function originChatJoin() {
   return and(
     eq(schema.chats.id, schema.artifacts.originChatId),
     eq(schema.chats.userId, schema.artifacts.userId),
+    isInReachableSpace(schema.chats),
   )
 }
 
@@ -157,6 +161,7 @@ export async function listArtifacts(
   const search = input.query?.trim() ?? ''
   const filter = and(
     eq(schema.artifacts.userId, input.userId),
+    isInSpace(schema.artifacts, input.spaceId),
     gt(schema.artifacts.currentVersion, 0),
     input.kind ? eq(schema.artifacts.kind, input.kind) : undefined,
     search ? containsLikeEscaped(schema.artifacts.title, search) : undefined,
@@ -187,14 +192,20 @@ export async function listArtifacts(
 export interface ListSharedArtifactsInput {
   db: DbClient
   userId: number
+  spaceId: SpaceId
   offset: number
   limit: number
   now?: Date
 }
 
-function sharedArtifactFilter(userId: number, now: Date) {
+function sharedArtifactFilter(
+  userId: number,
+  spaceId: SpaceId,
+  now: Date,
+) {
   return and(
     eq(schema.artifacts.userId, userId),
+    isInSpace(schema.artifacts, spaceId),
     gt(schema.artifacts.currentVersion, 0),
     isNull(schema.artifacts.takedownAt),
     buildActiveArtifactShareFilter(now),
@@ -218,7 +229,7 @@ export async function listSharedArtifacts(
   input: ListSharedArtifactsInput,
 ): Promise<{ items: SharedArtifactSummary[], total: number }> {
   const now = input.now ?? new Date()
-  const filter = sharedArtifactFilter(input.userId, now)
+  const filter = sharedArtifactFilter(input.userId, input.spaceId, now)
   const itemsQuery = input.db
     .select({
       id: schema.artifacts.id,
@@ -277,12 +288,14 @@ export async function listSharedArtifacts(
 export async function countArtifactsByKind(input: {
   db: DbClient
   userId: number
+  spaceId: SpaceId
 }): Promise<ArtifactKindCounts> {
   const rows = await input.db
     .select({ kind: schema.artifacts.kind, total: count() })
     .from(schema.artifacts)
     .where(and(
       eq(schema.artifacts.userId, input.userId),
+      isInSpace(schema.artifacts, input.spaceId),
       gt(schema.artifacts.currentVersion, 0),
     ))
     .groupBy(schema.artifacts.kind)
@@ -320,6 +333,7 @@ export async function getArtifactDetail(input: {
     .where(and(
       eq(schema.artifacts.id, internalId),
       eq(schema.artifacts.userId, input.userId),
+      isInReachableSpace(schema.artifacts),
       gt(schema.artifacts.currentVersion, 0),
     ))
     .limit(1)

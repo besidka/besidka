@@ -10,6 +10,9 @@ import {
   assertCallTakesTurns,
   linkCallToChat,
 } from '~~/server/utils/voice-chat/turns'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceRow } from '~~/server/utils/spaces/filters'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -93,11 +96,11 @@ export function withSpokenReplyReminders(
 export async function resolveSendVoiceCall(input: {
   db: DbClient
   userId: number
-  chatId: string
+  chat: SpaceRow
   voiceCallId: string | undefined
   logger: LoggerLike
 }): Promise<VoiceCallRow | null> {
-  const { db, userId, chatId, voiceCallId, logger } = input
+  const { db, userId, chat, voiceCallId, logger } = input
 
   if (!voiceCallId) {
     return null
@@ -107,7 +110,7 @@ export async function resolveSendVoiceCall(input: {
     const call = await findVoiceCall(db, userId, voiceCallId)
 
     assertCallTakesTurns(call)
-    await linkCallToChat(db, call, chatId)
+    await linkCallToChat(db, call, chat)
     logger.set({ attributes: { voiceChatSend: { outcome: 'marked' } } })
 
     return call
@@ -140,7 +143,12 @@ export async function findOpenVoiceCall(
   }
 
   return await db.query.voiceCalls.findFirst({
-    where: { id: voiceCallId, userId, endedAt: { isNull: true } },
+    where: {
+      id: voiceCallId,
+      userId,
+      endedAt: { isNull: true },
+      RAW: isInReachableSpace,
+    },
   }) ?? null
 }
 
@@ -153,13 +161,21 @@ export async function readVoiceCallRecipient(
   db: DbClient,
   call: Pick<
     VoiceCallRow,
-    'userId' | 'provider' | 'gateway' | 'model' | 'voice'
+    | 'userId'
+    | 'organizationId'
+    | 'provider'
+    | 'gateway'
+    | 'model'
+    | 'voice'
   >,
 ): Promise<GoogleDataRecipient | null> {
   if (call.provider === 'chained') {
     return call.voice === DEVICE_VOICE_ID
       ? null
-      : await readReadAloudRecipient(db, call.userId)
+      : await readReadAloudRecipient(
+        db,
+        spaceKeyScope(call.userId, call.organizationId),
+      )
   }
 
   return {

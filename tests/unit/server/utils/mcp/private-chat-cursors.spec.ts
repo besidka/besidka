@@ -67,7 +67,7 @@ describe('listMcpChats cursor', () => {
     for (const cursor of malformed) {
       const { db, query } = createDb()
 
-      await expect(listMcpChats(db, 1, { cursor }, mocks.logger))
+      await expect(listMcpChats(db, 1, null, { cursor }, mocks.logger))
         .rejects.toMatchObject({ status: 400 })
       expect(query).not.toHaveBeenCalled()
     }
@@ -78,7 +78,13 @@ describe('listMcpChats cursor', () => {
 
     const { db, query } = createDb()
 
-    await expect(listMcpChats(db, 1, { cursor: VALID_CURSOR }, mocks.logger))
+    await expect(listMcpChats(
+      db,
+      1,
+      null,
+      { cursor: VALID_CURSOR },
+      mocks.logger,
+    ))
       .rejects.toMatchObject({ status: 400 })
     expect(mocks.decodeKnowledgeEntityId).toHaveBeenCalledWith('abc')
     expect(query).not.toHaveBeenCalled()
@@ -90,6 +96,7 @@ describe('listMcpChats cursor', () => {
     await expect(listMcpChats(
       withCursor.db,
       1,
+      null,
       { cursor: VALID_CURSOR },
       mocks.logger,
     )).resolves.toEqual({ chats: [], nextCursor: null })
@@ -97,7 +104,7 @@ describe('listMcpChats cursor', () => {
 
     const withoutCursor = createDb()
 
-    await expect(listMcpChats(withoutCursor.db, 1, {}, mocks.logger))
+    await expect(listMcpChats(withoutCursor.db, 1, null, {}, mocks.logger))
       .resolves.toEqual({ chats: [], nextCursor: null })
   })
 
@@ -108,6 +115,7 @@ describe('listMcpChats cursor', () => {
       await expect(listMcpChats(
         rejected.db,
         1,
+        null,
         { search: 'roadmap', cursor: VALID_CURSOR },
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -118,6 +126,7 @@ describe('listMcpChats cursor', () => {
       await expect(listMcpChats(
         accepted.db,
         1,
+        null,
         { search: 'roadmap', cursor: '{"offset":20}' },
         mocks.logger,
       )).resolves.toMatchObject({ chats: [], nextCursor: null })

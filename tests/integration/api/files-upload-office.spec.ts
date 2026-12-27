@@ -167,7 +167,7 @@ describe('Office uploads', () => {
       user: { id: '1' },
     }))
     vi.stubGlobal('getRequestHeader', (event: any, key: string) => {
-      return event.headers[key.toLowerCase()]
+      return event.headers?.[key.toLowerCase()]
     })
     vi.stubGlobal('useRuntimeConfig', () => ({
       public: {

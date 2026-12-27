@@ -176,6 +176,7 @@ describe('deep research started from a chat that holds Google data', () => {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
             slug: CHAT_SLUG,
+            organizationId: null,
             projectId: null,
             googleDataAt: input.googleDataAt,
             messages: [],

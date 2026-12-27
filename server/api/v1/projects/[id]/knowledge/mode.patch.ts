@@ -32,12 +32,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { userId, projectId, projectPublicId } = access
+  const { userId, organizationId, projectId, projectPublicId } = access
 
   logger.set({ userId, projectId: projectPublicId })
 
   const mode = await updateKnowledgeMode(
-    { userId, projectId, logger },
+    { userId, organizationId, projectId, logger },
     body.data.mode,
   )
 

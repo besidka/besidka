@@ -7,7 +7,8 @@ import { providers } from '~~/providers'
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import { withoutUnconsentedTransferProviders } from '~~/server/utils/legal/consent'
 import { isUsableMemoryCatalogModel } from '~~/server/utils/memory/catalog-usability'
-import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { listKeyProviders } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -45,19 +46,19 @@ export function isDirectModelProvider(
 }
 
 /**
- * The key-provider ids the user saved a key for, minus the providers whose
+ * The key-provider ids that the space has a key for, minus the providers whose
  * cross-border transfer the user has not consented to. Gateway keys stay in
  * the set under their own key-provider id; callers that need a direct
  * provider check `isDirectModelProvider` themselves.
  */
 export async function readAvailableKeys(
-  userId: number,
+  scope: KeyScope,
   db: DbClient,
   legalConsent: LegalConsentRecord,
 ): Promise<Set<string>> {
   const providerIds = await listKeyProviders({
     db,
-    scope: personalKeyScope(userId),
+    scope,
   })
 
   return withoutUnconsentedTransferProviders(providerIds, legalConsent)
@@ -113,16 +114,15 @@ function toProviderOptions(
 export async function instantiateDirectModel(
   providerId: string | null,
   modelId: string,
-  userId: number,
+  scope: KeyScope,
   requestedReasoning?: ReasoningLevel,
 ): Promise<DirectModelInstance> {
-  const userIdValue = userId.toString()
   const reasoningLevel = requestedReasoning
     ?? (providerId === 'openai' ? 'low' : 'off')
 
   if (providerId === 'google') {
     const { instance, reasoning, providerOptions } = await useGoogle(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -137,7 +137,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'openai') {
     const { instance, reasoning, providerOptions } = await useOpenAI(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -152,7 +152,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'anthropic') {
     const { instance, reasoning, providerOptions } = await useAnthropic(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -167,7 +167,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'xai') {
     const { instance, reasoning, providerOptions } = await useXai(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -182,7 +182,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'deepseek') {
     const { instance, reasoning, providerOptions } = await useDeepSeek(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -197,7 +197,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'moonshotai') {
     const { instance, reasoning, providerOptions } = await useMoonshotAi(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,
@@ -212,7 +212,7 @@ export async function instantiateDirectModel(
 
   if (providerId === 'qwen') {
     const { instance, reasoning, providerOptions } = await useQwen(
-      userIdValue,
+      scope,
       modelId,
       [],
       reasoningLevel,

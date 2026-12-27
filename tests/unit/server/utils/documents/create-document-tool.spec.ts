@@ -142,6 +142,7 @@ describe('create_document tool', () => {
       canViewRendered,
       viewBudget,
       userId,
+      organizationId: null,
       chatId,
       db: testDb.db,
       logger,

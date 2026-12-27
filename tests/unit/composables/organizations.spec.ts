@@ -11,15 +11,19 @@ import {
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   navigateTo: vi.fn(),
+  reload: vi.fn(),
   refreshFeatures: vi.fn(),
   errorMessage: vi.fn(),
   successMessage: vi.fn(),
   warningMessage: vi.fn(),
   hasOrganizations: true,
 }))
+const spaceId = ref<string | null>(null)
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
+mockNuxtImport('reloadNuxtApp', () => mocks.reload)
+mockNuxtImport('useSpace', () => () => ({ spaceId }))
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
 mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 mockNuxtImport('useWarningMessage', () => mocks.warningMessage)
@@ -35,6 +39,7 @@ describe('organization composables', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.hasOrganizations = true
+    spaceId.value = null
   })
 
   it('posts to the endpoint of the organization plugin', async () => {
@@ -84,9 +89,22 @@ describe('organization composables', () => {
     [false, '/chats/new'],
   ])('with organizations left: %s, goes to %s', async (hasSome, path) => {
     mocks.hasOrganizations = hasSome
-    await useOrganizationExit()()
+    await useOrganizationExit()('1')
 
     expect(mocks.refreshFeatures).toHaveBeenCalledOnce()
     expect(mocks.navigateTo).toHaveBeenCalledWith(path)
+    expect(mocks.reload).not.toHaveBeenCalled()
+  })
+
+  it('loads the page again after leaving the current space', async () => {
+    spaceId.value = '1'
+    await useOrganizationExit()('1')
+
+    expect(spaceId.value).toBeNull()
+    expect(mocks.navigateTo).not.toHaveBeenCalled()
+    expect(mocks.reload).toHaveBeenCalledWith({
+      path: '/profile/organizations',
+      force: true,
+    })
   })
 })

@@ -36,6 +36,7 @@ export const artifactsCapability = defineCapability({
       db: context.db,
       storage: useArtifactBlobStore(),
       userId: context.userId,
+      organizationId: context.organizationId,
       chatId: context.chatId,
       messageId: context.assistantMessageId,
       allowedKinds: getAllowedArtifactKinds(context.isFeatureActive),

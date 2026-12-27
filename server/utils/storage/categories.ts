@@ -11,11 +11,15 @@ import {
   sql,
 } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
-import { userKnowledgeTextBytesSql } from '~~/server/utils/knowledge/quota'
+import {
+  isKnowledgeItemInReachableSpace,
+  userKnowledgeTextBytesSql,
+} from '~~/server/utils/knowledge/quota'
 import {
   userSkillsBytesSql,
   userSkillsCountSql,
 } from '~~/server/utils/skills/usage'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export interface StorageCategoryDefinition {
   id: StorageCategoryId
@@ -30,7 +34,11 @@ function userFilesSql(
 ): SQL<number> {
   return sql<number>`(
     select ${select} from ${schema.files}
-    where ${and(eq(schema.files.userId, userId), condition)}
+    where ${and(
+      eq(schema.files.userId, userId),
+      isInReachableSpace(schema.files),
+      condition,
+    )}
   )`
 }
 
@@ -62,7 +70,10 @@ const artifactsCategory: StorageCategoryDefinition = {
     return sql<number>`(
       select coalesce(sum(${schema.artifacts.totalBytes}), 0)
       from ${schema.artifacts}
-      where ${eq(schema.artifacts.userId, userId)}
+      where ${and(
+        eq(schema.artifacts.userId, userId),
+        isInReachableSpace(schema.artifacts),
+      )}
     )`
   },
   countSql: (userId) => {
@@ -70,6 +81,7 @@ const artifactsCategory: StorageCategoryDefinition = {
       select count(*) from ${schema.artifacts}
       where ${and(
         eq(schema.artifacts.userId, userId),
+        isInReachableSpace(schema.artifacts),
         gt(schema.artifacts.currentVersion, 0),
       )}
     )`
@@ -82,7 +94,10 @@ const knowledgeCategory: StorageCategoryDefinition = {
   countSql: (userId) => {
     return sql<number>`(
       select count(*) from ${schema.projectKnowledgeItems}
-      where ${eq(schema.projectKnowledgeItems.userId, userId)}
+      where ${and(
+        eq(schema.projectKnowledgeItems.userId, userId),
+        isKnowledgeItemInReachableSpace(),
+      )}
     )`
   },
 }
@@ -94,7 +109,9 @@ const skillsCategory: StorageCategoryDefinition = {
 }
 
 /**
- * Every kind of data that counts against the one storage allowance. The
+ * Every kind of data that counts against the one storage allowance, also in
+ * the organizations of the person. Data left in an organization that they
+ * are no longer a member of does not count: they cannot free it. The
  * four file categories partition `files` by `source` and `type`, so their
  * sum equals the sum of `files.size`. A new feature adds one entry here and
  * one id to `StorageCategoryId`; the total, the quota guards and the

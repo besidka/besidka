@@ -16,6 +16,7 @@ import {
 } from '~~/server/utils/memory/tools/constants'
 import { readChat } from '~~/server/utils/memory/tools/read-chat'
 import { searchChats } from '~~/server/utils/memory/tools/search-chats'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 const CHAT_ID_MAX_LENGTH = 64
 
@@ -54,6 +55,7 @@ const READ_CHAT_DESCRIPTION = 'Read the messages around a match in one of '
 export function getChatSearchTools(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  organizationId: SpaceId
   currentChatId: string
   projectId?: string
   budget: ChatSearchBudget
@@ -75,6 +77,7 @@ export function getChatSearchTools(input: {
           const { results } = await searchChats({
             db: input.db,
             userId: input.userId,
+            organizationId: input.organizationId,
             query: toolInput.query,
             limit: toolInput.limit,
             currentChatId: input.currentChatId,
@@ -99,6 +102,7 @@ export function getChatSearchTools(input: {
           const chatResult = await readChat({
             db: input.db,
             userId: input.userId,
+            organizationId: input.organizationId,
             chatId: toolInput.chatId,
             aroundMessageId: toolInput.aroundMessageId,
             currentChatId: input.currentChatId,

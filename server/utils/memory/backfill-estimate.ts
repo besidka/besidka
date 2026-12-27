@@ -18,6 +18,7 @@ import {
   renderMemoryExtractionIndex,
 } from '~~/server/utils/memory/extract-input'
 import { PROJECT_MEMORY_LIMITS } from '~~/server/utils/projects/memory-limits'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -240,7 +241,10 @@ export async function estimateBackfill(
   )
   const outputTokens = totals.chats * outputTokensPerChat
   const pricePerMillion = input.selection
-    ? await resolveModelPricePerMillion(input.userId, input.selection)
+    ? await resolveModelPricePerMillion(
+      personalKeyScope(input.userId),
+      input.selection,
+    )
     : null
   const costUsd = pricePerMillion
     ? (inputTokens * pricePerMillion.input

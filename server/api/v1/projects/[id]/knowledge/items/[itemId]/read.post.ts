@@ -20,6 +20,7 @@ import {
 } from '~~/server/utils/knowledge/reading'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 /**
  * Reads up to four page pictures of a scanned PDF, or one image, with a
@@ -36,7 +37,8 @@ export default defineEventHandler(async (
   assertNotCrossSiteRequest(event)
 
   const access = await resolveKnowledgeItem(event)
-  const { userId, projectPublicId, item } = access
+  const { userId, organizationId, projectPublicId, item } = access
+  const keyScope = spaceKeyScope(userId, organizationId)
   const legalConsent = await requireLegalConsent(userId)
 
   await enforceKnowledgeReadingRateLimit(userId, event)
@@ -84,13 +86,13 @@ export default defineEventHandler(async (
   })
 
   const target = await resolveKnowledgeReadingTarget({
-    userId,
+    keyScope,
     modelId: body.data.modelId,
     gatewayId: body.data.gatewayId ?? null,
     legalConsent,
   }, logger)
   const result = await readKnowledgePages({
-    userId,
+    keyScope,
     target,
     kind,
     pages: body.data.pages,

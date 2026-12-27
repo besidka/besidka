@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   navigateTo: vi.fn(),
   signOut: vi.fn(),
   refreshFeatures: vi.fn(),
+  saveSpace: vi.fn(),
 }))
 
 mockNuxtImport('useFetch', () => mocks.fetch)
@@ -29,6 +30,8 @@ mockNuxtImport('useFeatures', () => () => ({
   features: ref({ hasOrganizations: true }),
   refreshFeatures: mocks.refreshFeatures,
 }))
+
+mockNuxtImport('useSpace', () => () => ({ saveSpace: mocks.saveSpace }))
 
 const invitation: ReceivedOrganizationInvitation = {
   id: '7',
@@ -87,6 +90,8 @@ describe('organization invitation page', () => {
 
     expect(mocks.post).toHaveBeenCalledWith(action, { invitationId: '7' })
     expect(mocks.navigateTo).toHaveBeenCalledWith(path)
+    expect(mocks.saveSpace)
+      .toHaveBeenCalledTimes(button === 'accept' ? 1 : 0)
   })
 
   it('offers a retry when the server did not answer', async () => {

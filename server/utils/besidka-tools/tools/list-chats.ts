@@ -68,6 +68,7 @@ export const listChatsBesidkaTool = defineBesidkaTool({
     const result = await listMcpChats(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

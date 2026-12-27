@@ -36,6 +36,8 @@ import {
   reportRow,
   reportRule,
 } from '~~/server/utils/usage/report-text'
+import { isInGivenSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -318,9 +320,14 @@ export async function getChatCost(
   db: DbClient,
   userId: number,
   slug: string,
+  spaceId?: SpaceId,
 ): Promise<ChatCost> {
   const chat = await db.query.chats.findFirst({
-    where: { slug, userId },
+    where: {
+      slug,
+      userId,
+      RAW: chats => isInGivenSpace(chats, spaceId),
+    },
     columns: { id: true, slug: true },
   })
 

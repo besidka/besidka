@@ -104,6 +104,7 @@ describe('MCP artifact logic', () => {
       storage,
       kv: kv as never,
       userId,
+      spaceId: null,
       clientId: CLIENT_ID,
       logger,
       siteUrl: SITE_URL,

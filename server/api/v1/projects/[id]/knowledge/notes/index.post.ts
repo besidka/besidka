@@ -33,14 +33,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { userId, projectId, projectPublicId } = access
+  const { userId, organizationId, projectId, projectPublicId } = access
 
   await requireLegalConsent(userId)
 
   logger.set({ userId, projectId: projectPublicId })
 
   const note = await createKnowledgeNote(
-    { userId, projectId, logger },
+    { userId, organizationId, projectId, logger },
     body.data,
   )
 

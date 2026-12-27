@@ -1254,6 +1254,10 @@ html body[data-studio-active][data-expand-sidebar]::before {
  * pill — the submenus open wider than it, and every icon added pushes that
  * corner ~3.5rem further out. The widest today needs 20.2rem, so 28rem
  * carries about two icons of headroom. Adding more means re-measuring.
+ *
+ * The space button makes six icons, so no icon is in the middle.
+ * .sidebar-hoverable--spaces moves the peek up by half a step, to the third
+ * icon as without it, and makes the hover zone one icon taller.
  * ─────────────────────────────────────────────────────────────────── */
 .sidebar-clip {
   display: contents;
@@ -1271,16 +1275,24 @@ html body[data-studio-active][data-expand-sidebar]::before {
     transform: translateY(-50%);
   }
 
+  .sidebar-hoverable--spaces::before {
+    height: 21.5rem;
+  }
+
   .sidebar-hoverable .sidebar-clip {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 4.25rem;
-    clip-path: circle(2rem at center);
+    clip-path: circle(2rem at 50% var(--sidebar-peek-y, 50%));
     transform: translateX(2.25rem);
     transition:
       transform 0.5s ease-in-out,
       clip-path 0.5s ease-in-out;
+  }
+
+  .sidebar-hoverable--spaces .sidebar-clip {
+    --sidebar-peek-y: calc(50% - 1.75rem);
   }
 
   .sidebar-hoverable .sidebar-clip > * {
@@ -1289,7 +1301,7 @@ html body[data-studio-active][data-expand-sidebar]::before {
 
   .sidebar-hoverable:hover .sidebar-clip,
   .sidebar-hoverable:focus-within .sidebar-clip {
-    clip-path: circle(28rem at center);
+    clip-path: circle(28rem at 50% var(--sidebar-peek-y, 50%));
     transform: translateX(0);
   }
 }

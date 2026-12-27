@@ -35,9 +35,16 @@ export function createSearchIndexTestDb(): SearchIndexTestDb {
   const sqlite = new Database(':memory:')
 
   sqlite.exec(`
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
     CREATE TABLE chats (
       id integer PRIMARY KEY,
       user_id integer NOT NULL,
+      organization_id integer,
       slug text,
       title text,
       project_id integer,

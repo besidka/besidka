@@ -26,6 +26,7 @@ import {
   indexMessagesForSearch,
   type SearchIndexLogger,
 } from '~~/server/utils/search/index-writer'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MESSAGE_BATCH_SIZE = 50
 
@@ -181,9 +182,11 @@ export async function branchChat(
     where: {
       slug: chatSlug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,
+      organizationId: true,
       title: true,
       projectId: true,
       memoryExcluded: true,
@@ -246,6 +249,7 @@ export async function branchChat(
     .insert(schema.chats)
     .values({
       userId,
+      organizationId: chat.organizationId,
       title,
       ...(chat.projectId ? { projectId: chat.projectId } : {}),
       ...(chat.memoryExcluded ? { memoryExcluded: true } : {}),

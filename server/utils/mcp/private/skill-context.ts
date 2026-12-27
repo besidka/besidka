@@ -10,6 +10,7 @@ export function buildMcpSkillContext(
     kv: useKV(),
     bucket: useFileStorage(),
     userId: context.userId,
+    spaceId: context.spaceId,
     clientId: context.clientId,
     logger: context.logger,
     siteUrl: resolveBesidkaToolSiteUrl(context),

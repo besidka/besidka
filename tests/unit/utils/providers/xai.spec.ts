@@ -1,5 +1,6 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   createXai: vi.fn(),
@@ -104,7 +105,7 @@ describe('useXai reasoning wiring for grok-4.5', () => {
       }))
 
       const useXai = await importUseXai()
-      const result = await useXai('1', 'grok-4.5', [], level)
+      const result = await useXai(personalKeyScope(1), 'grok-4.5', [], level)
 
       expect(result.providerOptions).toEqual({
         reasoningSummary: 'detailed',
@@ -120,7 +121,7 @@ describe('useXai reasoning wiring for grok-4.5', () => {
     }))
 
     const useXai = await importUseXai()
-    const result = await useXai('1', 'grok-4.5', [], 'off')
+    const result = await useXai(personalKeyScope(1), 'grok-4.5', [], 'off')
 
     expect(result.providerOptions).toEqual({})
     expect(result.reasoning).toBeUndefined()
@@ -142,7 +143,7 @@ describe.each(['grok-4.20-0309-reasoning', 'grok-4.20-0309-non-reasoning'])(
         stubModel(createModel({ id: modelId }))
 
         const useXai = await importUseXai()
-        const result = await useXai('1', modelId, [], level)
+        const result = await useXai(personalKeyScope(1), modelId, [], level)
 
         expect(result.providerOptions).toEqual({})
         expect(result.reasoning).toBeUndefined()
@@ -169,7 +170,7 @@ describe('useXai reasoning wiring for the reasoningAlwaysOn flag', () => {
 
       const useXai = await importUseXai()
       const result = await useXai(
-        '1',
+        personalKeyScope(1),
         'grok-4.20-0309-reasoning',
         [],
         level,
@@ -198,7 +199,7 @@ describe('useXai web search tool choice', () => {
     }))
 
     const useXai = await importUseXai()
-    const result = await useXai('1', 'grok-4.5', ['web_search'], 'off')
+    const result = await useXai(personalKeyScope(1), 'grok-4.5', ['web_search'], 'off')
 
     expect(result.tools.toolChoice).toBeUndefined()
     expect(result.tools.exclusiveNativeWebSearch).toBe(true)
@@ -211,7 +212,7 @@ describe('useXai web search tool choice', () => {
     }))
 
     const useXai = await importUseXai()
-    const result = await useXai('1', 'grok-4.5', ['web_search'], 'medium')
+    const result = await useXai(personalKeyScope(1), 'grok-4.5', ['web_search'], 'medium')
 
     expect(result.tools.toolChoice).toBeUndefined()
     expect(result.tools.exclusiveNativeWebSearch).toBeUndefined()
@@ -231,7 +232,7 @@ describe('useXai image generation', () => {
 
     const useXai = await importUseXai()
     const result = await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-4.20-0309-non-reasoning',
       ['web_search'],
       'off',
@@ -251,7 +252,7 @@ describe('useXai image generation', () => {
 
     const useXai = await importUseXai()
     const result = await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-imagine-image-2.0',
       ['image_generation'],
       'off',
@@ -272,7 +273,7 @@ describe('useXai image generation', () => {
 
     const useXai = await importUseXai()
     const result = await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-imagine-image-2.0',
       ['image_generation', 'web_search'],
       'off',
@@ -304,7 +305,7 @@ describe('useXai controller model resolution for image-only models', () => {
 
     const useXai = await importUseXai()
     const result = await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-imagine-image-2.0',
       ['image_generation'],
       'off',
@@ -328,7 +329,7 @@ describe('useXai conversation cache routing', () => {
     const useXai = await importUseXai()
 
     await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-4.5',
       [],
       'off',
@@ -345,7 +346,7 @@ describe('useXai conversation cache routing', () => {
   it('sends no custom headers when no cache key is given', async () => {
     const useXai = await importUseXai()
 
-    await useXai('1', 'grok-4.5', [], 'off')
+    await useXai(personalKeyScope(1), 'grok-4.5', [], 'off')
 
     expect(mocks.createXai).toHaveBeenCalledTimes(1)
     expect(mocks.createXai.mock.calls[0]?.[0]).not.toHaveProperty('headers')
@@ -354,7 +355,7 @@ describe('useXai conversation cache routing', () => {
   it('leaves providerOptions untouched by the cache key', async () => {
     const useXai = await importUseXai()
     const result = await useXai(
-      '1',
+      personalKeyScope(1),
       'grok-4.5',
       [],
       'off',

@@ -30,6 +30,7 @@ import {
 import { defineEventHandler, getRequestHeader } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 /**
  * @example
@@ -72,6 +73,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const userId = parseInt(session.user.id)
+
+  const organizationId = await resolveRequestSpace(event, userId)
 
   await requireLegalConsent(userId)
 
@@ -171,6 +174,7 @@ export default defineEventHandler(async (event) => {
 
   const storedFile = await persistFile({
     userId,
+    organizationId,
     fileName: prepared.fileName,
     mediaType: prepared.mediaType,
     fileData: prepared.fileData,

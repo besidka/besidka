@@ -8,6 +8,7 @@ import {
   getCachedGatewayCatalog,
 } from '~~/server/utils/gateways/catalog'
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const TOKENS_PER_MILLION = 1_000_000
 
@@ -39,7 +40,7 @@ function resolveDirectPrice(modelId: string): ModelPricePerMillion | null {
 }
 
 async function resolveGatewayPrice(
-  userId: number,
+  scope: KeyScope,
   gatewayId: GatewayId,
   modelId: string,
 ): Promise<ModelPricePerMillion | null> {
@@ -48,7 +49,7 @@ async function resolveGatewayPrice(
       return await getCachedGatewayCatalog(gatewayId)
     }
 
-    const credentials = await getCloudflareGatewayCredentials(String(userId))
+    const credentials = await getCloudflareGatewayCredentials(scope)
 
     if (!credentials) {
       return []
@@ -75,12 +76,12 @@ async function resolveGatewayPrice(
  * unknown, never that the model is free.
  */
 export async function resolveModelPricePerMillion(
-  userId: number,
+  scope: KeyScope,
   selection: PricedModelSelection,
 ): Promise<ModelPricePerMillion | null> {
   if (selection.gatewayId) {
     return await resolveGatewayPrice(
-      userId,
+      scope,
       selection.gatewayId,
       selection.modelId,
     )

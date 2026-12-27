@@ -9,6 +9,7 @@ import {
   requireGoogleAccess,
 } from '~~/server/utils/google/route'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export type GoogleChatServiceStates = Record<GoogleService, boolean>
 
@@ -60,7 +61,11 @@ export async function requireGoogleChatToolsAccess(
       }
 
       const chat = await useDb().query.chats.findFirst({
-        where: { slug: params.data.slug, userId: sessionUserId },
+        where: {
+          slug: params.data.slug,
+          userId: sessionUserId,
+          RAW: isInReachableSpace,
+        },
         columns: { id: true },
       })
 

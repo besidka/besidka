@@ -50,6 +50,7 @@ export const branchChatBesidkaTool = defineBesidkaTool({
     const result = await branchMcpChat(
       context.db,
       context.userId,
+      context.spaceId,
       input,
       context.logger,
     )

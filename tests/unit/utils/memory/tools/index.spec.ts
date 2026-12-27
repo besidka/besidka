@@ -34,6 +34,7 @@ describe('getChatSearchTools', () => {
     const { tools } = getChatSearchTools({
       db: testDb.db,
       userId: 1,
+      organizationId: null,
       currentChatId: encodePublicId(9999),
       budget: createChatSearchBudget(createApprovalState()),
       ...overrides,

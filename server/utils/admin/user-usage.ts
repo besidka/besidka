@@ -27,6 +27,7 @@ export async function getAdminUserUsage(input: {
     db: input.db,
     kv: input.kv,
     userId: input.userId,
+    spaceId: 'all',
     period: input.period,
     logger: input.logger,
     skipRunLimit: true,

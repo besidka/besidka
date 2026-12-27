@@ -2,6 +2,7 @@ import { createError } from 'evlog'
 import { revokeChatShares } from '~~/server/utils/chats/share-management'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodyRules = z.object({
   chatIds: z.array(z.string().nonempty()).min(1).max(90),
@@ -38,6 +39,7 @@ export default defineEventHandler(async (event) => {
     where: {
       userId,
       id: { in: body.data.chatIds },
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,

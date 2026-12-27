@@ -31,6 +31,7 @@ export const researchJobs = snakeCase.table(
       .notNull()
       .references(() => chats.id, { onDelete: 'cascade' }),
     userId: integer({ mode: 'number' }).notNull(),
+    organizationId: integer({ mode: 'number' }),
     userMessageId: text().notNull(),
     provider: text().$type<ResearchJobProviderId>().notNull(),
     level: text().$type<ResearchJobLevel>().notNull(),

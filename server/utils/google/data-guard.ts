@@ -42,7 +42,9 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { unwrapRetryError } from '~~/server/utils/chats/provider-error-summary'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { JevRerankModelResolver } from '~~/server/utils/jev/rerank'
-import { isGeminiKeyPaidTier, personalKeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { isGeminiKeyPaidTier } from '~~/server/utils/keys/resolver'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -63,13 +65,13 @@ export interface GoogleDataGuardDecision extends GoogleDataDecision {
  */
 export async function readGeminiPaidTierConfirmed(
   db: DbClient,
-  userId: number,
+  scope: KeyScope,
   logger?: LoggerLike,
 ): Promise<boolean> {
   try {
     return await isGeminiKeyPaidTier({
       db,
-      scope: personalKeyScope(userId),
+      scope,
     })
   } catch (exception) {
     logger?.set({
@@ -97,13 +99,14 @@ function needsPaidTierFact(recipient: GoogleDataRecipient): boolean {
  */
 export async function decideGoogleDataGuard(input: {
   db: DbClient
-  userId: number
+  /** The keys of the space that the content belongs to. */
+  scope: KeyScope
   recipient: GoogleDataRecipient
   gatewaySafeguardsSent: boolean
   logger?: LoggerLike
 }): Promise<GoogleDataGuardDecision> {
   const geminiPaidTierConfirmed = needsPaidTierFact(input.recipient)
-    ? await readGeminiPaidTierConfirmed(input.db, input.userId, input.logger)
+    ? await readGeminiPaidTierConfirmed(input.db, input.scope, input.logger)
     : false
   const decision = decideGoogleDataRecipient(input.recipient, {
     geminiPaidTierConfirmed,
@@ -306,7 +309,8 @@ export function createGoogleDataShareOptInError() {
 export async function assertGoogleDataRecipient(input: {
   holdsGoogleData: boolean
   db: DbClient
-  userId: number
+  /** The keys of the space that the content belongs to. */
+  scope: KeyScope
   recipient: GoogleDataRecipient
   gatewaySafeguardsSent: boolean
   site: string
@@ -346,7 +350,8 @@ export async function assertGoogleDataRecipient(input: {
 export async function mayRunWithGoogleData(input: {
   holdsGoogleData: boolean
   db: DbClient
-  userId: number
+  /** The keys of the space that the content belongs to. */
+  scope: KeyScope
   recipient: GoogleDataRecipient
   gatewaySafeguardsSent: boolean
   site: string
@@ -549,6 +554,7 @@ export async function findSendGoogleContent(input: {
       .from(schema.artifacts)
       .where(and(
         eq(schema.artifacts.userId, input.userId),
+        isInReachableSpace(schema.artifacts),
         inArray(schema.artifacts.id, chunk),
         isNotNull(schema.artifacts.googleDerivedAt),
       ))
@@ -791,6 +797,7 @@ export async function listChatGoogleItemNames(input: {
       .from(schema.files)
       .where(and(
         eq(schema.files.userId, input.userId),
+        isInReachableSpace(schema.files),
         inArray(schema.files.storageKey, chunk),
         or(
           inArray(schema.files.externalSource, [...GOOGLE_EXTERNAL_SOURCES]),

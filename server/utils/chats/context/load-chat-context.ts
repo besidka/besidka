@@ -36,6 +36,7 @@ import {
   loadChatContextResearchExports,
 } from '~~/server/utils/chats/context/research-exports'
 import type { ChatContextMessage } from '~~/server/utils/chats/context/sections'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type ContextDb = ReturnType<typeof useDb>
 
@@ -245,6 +246,7 @@ export async function loadOwnedChatContext(
     .where(and(
       eq(schema.chats.slug, slug),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
     .get()
 

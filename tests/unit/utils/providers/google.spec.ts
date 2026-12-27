@@ -7,6 +7,7 @@ import {
   MockLanguageModelV4,
   convertArrayToReadableStream,
 } from 'ai/test'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -146,7 +147,7 @@ describe('useGoogle web search tools', () => {
     + 'without a forced tool choice', async () => {
     const useGoogle = await importUseGoogle()
     const result = await useGoogle(
-      '1',
+      personalKeyScope(1),
       'gemini-2.5-flash-lite',
       ['web_search'],
       'high',
@@ -161,7 +162,7 @@ describe('useGoogle web search tools', () => {
 
   it('registers no tools when web search was not requested', async () => {
     const useGoogle = await importUseGoogle()
-    const result = await useGoogle('1', 'gemini-2.5-flash-lite', [], 'off')
+    const result = await useGoogle(personalKeyScope(1), 'gemini-2.5-flash-lite', [], 'off')
 
     expect(result.tools).toEqual({})
   })
@@ -170,7 +171,7 @@ describe('useGoogle web search tools', () => {
     + 'forced web_search_preview choice would raise', async () => {
     const useGoogle = await importUseGoogle()
     const { tools } = await useGoogle(
-      '1',
+      personalKeyScope(1),
       'gemini-2.5-flash-lite',
       ['web_search'],
       'high',

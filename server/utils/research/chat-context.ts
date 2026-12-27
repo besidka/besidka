@@ -6,6 +6,7 @@ import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -102,7 +103,7 @@ export async function loadResearchChatContext(
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { slug: chatSlug, userId },
+    where: { slug: chatSlug, userId, RAW: isInReachableSpace },
     columns: { id: true },
     with: {
       messages: {
@@ -134,7 +135,7 @@ export async function loadSendableResearchChatContext(
   }
 
   const chat = await db.query.chats.findFirst({
-    where: { slug: chatSlug, userId },
+    where: { slug: chatSlug, userId, RAW: isInReachableSpace },
     columns: { id: true, googleDataAt: true },
     extras: chatMarkedOriginExtras(),
     with: {

@@ -70,6 +70,8 @@ import {
   applyProjectUseAccountMemory,
 } from '~~/server/utils/projects/memory-toggle'
 import { assertProjectNameCharacters } from '~~/server/utils/projects/name'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -163,6 +165,7 @@ function createInvalidInputError(message: string) {
 export async function resolveMcpOwnedProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   projectPublicId: string,
 ): Promise<McpOwnedProject> {
   const projectId = decodeKnowledgeEntityId(projectPublicId)
@@ -176,6 +179,7 @@ export async function resolveMcpOwnedProject(
     .where(and(
       eq(schema.projects.id, projectPublicId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
     .get()
 
@@ -272,6 +276,7 @@ async function countMcpProjectMemoryEntries(
 export async function createMcpProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   name: string,
 ) {
   const trimmedName = name.trim()
@@ -289,7 +294,7 @@ export async function createMcpProject(
   assertProjectNameCharacters(trimmedName)
 
   const project = await db.insert(schema.projects)
-    .values({ userId, name: trimmedName })
+    .values({ userId, organizationId: spaceId, name: trimmedName })
     .returning({
       id: schema.projects.id,
       name: schema.projects.name,
@@ -333,6 +338,7 @@ function buildMcpProjectsCursorFilter(
 export async function listMcpProjects(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     cursor?: string
     limit?: number
@@ -371,6 +377,7 @@ export async function listMcpProjects(
     .from(schema.projects)
     .where(and(
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
       input.archived
         ? isNotNull(schema.projects.archivedAt)
         : isNull(schema.projects.archivedAt),
@@ -393,11 +400,13 @@ export async function listMcpProjects(
 export async function getMcpProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   projectPublicId: string,
 ) {
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     projectPublicId,
   )
   const project = await db.select({
@@ -419,6 +428,7 @@ export async function getMcpProject(
     .where(and(
       eq(schema.projects.id, projectPublicId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
     .get()
 
@@ -480,6 +490,7 @@ export function sliceMcpKnowledgeText(
 export async function readMcpKnowledgeItem(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     projectId: string
     itemId: string
@@ -491,6 +502,7 @@ export async function readMcpKnowledgeItem(
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
   const itemId = decodeKnowledgeEntityId(input.itemId)
@@ -546,9 +558,10 @@ export async function readMcpKnowledgeItem(
 export async function updateMcpProjectInstructions(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { projectId: string, instructions: string | null },
 ) {
-  await resolveMcpOwnedProject(db, userId, input.projectId)
+  await resolveMcpOwnedProject(db, userId, spaceId, input.projectId)
 
   const instructions = input.instructions?.trim() || null
 
@@ -567,6 +580,7 @@ export async function updateMcpProjectInstructions(
     .where(and(
       eq(schema.projects.id, input.projectId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
 
   return { projectId: input.projectId, instructions }
@@ -575,6 +589,7 @@ export async function updateMcpProjectInstructions(
 export async function addMcpProjectNote(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     projectId: string
     title: string
@@ -586,6 +601,7 @@ export async function addMcpProjectNote(
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
   const parsed = knowledgeNoteCreateSchema.safeParse({
@@ -603,7 +619,7 @@ export async function addMcpProjectNote(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const note = await createKnowledgeNote(
-    { userId, projectId, logger },
+    { userId, organizationId: spaceId, projectId, logger },
     parsed.data,
   )
 
@@ -630,12 +646,14 @@ async function buildMcpTextItem(item: McpTextItemInput) {
 export async function addMcpProjectText(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { projectId: string, name: string, text: string },
   logger: LoggerLike,
 ) {
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
 
@@ -657,7 +675,7 @@ export async function addMcpProjectText(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await ingestKnowledgeItems(
-    { userId, projectId, logger },
+    { userId, organizationId: spaceId, projectId, logger },
     parsed.data,
   )
   const [item] = result.items
@@ -675,6 +693,7 @@ export async function addMcpProjectText(
 export async function addMcpProjectTexts(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { projectId: string, items: McpTextItemInput[] },
   logger: LoggerLike,
 ) {
@@ -712,6 +731,7 @@ export async function addMcpProjectTexts(
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
   const items = await Promise.all(input.items.map(buildMcpTextItem))
@@ -729,7 +749,7 @@ export async function addMcpProjectTexts(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await ingestKnowledgeItems(
-    { userId, projectId, logger },
+    { userId, organizationId: spaceId, projectId, logger },
     parsed.data,
   )
 
@@ -755,6 +775,7 @@ export async function addMcpProjectTexts(
 export async function addMcpProjectTextInput(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     projectId: string
     name?: string
@@ -776,6 +797,7 @@ export async function addMcpProjectTextInput(
     return addMcpProjectTexts(
       db,
       userId,
+      spaceId,
       { projectId: input.projectId, items: input.items },
       logger,
     )
@@ -788,6 +810,7 @@ export async function addMcpProjectTextInput(
   return addMcpProjectText(
     db,
     userId,
+    spaceId,
     { projectId: input.projectId, name: input.name, text: input.text },
     logger,
   )
@@ -835,6 +858,7 @@ function normalizeMcpProjectName(name: string): string {
 async function readMcpProjectState(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   projectPublicId: string,
 ) {
   const project = await db.select({
@@ -853,6 +877,7 @@ async function readMcpProjectState(
     .where(and(
       eq(schema.projects.id, projectPublicId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
     .get()
 
@@ -897,12 +922,14 @@ async function readMcpProjectState(
 export async function updateMcpProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: McpProjectUpdateInput,
   logger: LoggerLike,
 ) {
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
 
@@ -933,6 +960,7 @@ export async function updateMcpProject(
       .where(and(
         eq(schema.projects.id, input.projectId),
         eq(schema.projects.userId, userId),
+        isInSpace(schema.projects, spaceId),
       ))
       .get()
 
@@ -983,7 +1011,7 @@ export async function updateMcpProject(
 
   if (input.knowledgeMode !== undefined) {
     await updateKnowledgeMode(
-      { userId, projectId, logger },
+      { userId, organizationId: spaceId, projectId, logger },
       input.knowledgeMode,
     )
   }
@@ -1016,22 +1044,24 @@ export async function updateMcpProject(
     )
   }
 
-  return await readMcpProjectState(db, userId, input.projectId)
+  return await readMcpProjectState(db, userId, spaceId, input.projectId)
 }
 
 export async function deleteMcpProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { projectId: string, confirmName: string },
   logger: LoggerLike,
 ) {
-  await resolveMcpOwnedProject(db, userId, input.projectId)
+  await resolveMcpOwnedProject(db, userId, spaceId, input.projectId)
 
   const project = await db.select({ name: schema.projects.name })
     .from(schema.projects)
     .where(and(
       eq(schema.projects.id, input.projectId),
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, spaceId),
     ))
     .get()
 
@@ -1120,12 +1150,14 @@ export interface McpKnowledgeItemUpdateInput {
 export async function updateMcpKnowledgeItem(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: McpKnowledgeItemUpdateInput,
   logger: LoggerLike,
 ) {
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
   const item = await resolveMcpKnowledgeItemRow(
@@ -1178,7 +1210,7 @@ export async function updateMcpKnowledgeItem(
 
   await enforceKnowledgeWriteRateLimit(userId)
 
-  const context = { userId, projectId, logger }
+  const context = { userId, organizationId: spaceId, projectId, logger }
 
   if (hasMetadataFields && metadataUpdate.success) {
     await updateKnowledgeItemMetadata(context, item, metadataUpdate.data)
@@ -1201,6 +1233,7 @@ export async function updateMcpKnowledgeItem(
 export async function deleteMcpKnowledgeItems(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { projectId: string, itemIds: string[] },
   logger: LoggerLike,
 ) {
@@ -1216,13 +1249,14 @@ export async function deleteMcpKnowledgeItems(
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
+    spaceId,
     input.projectId,
   )
 
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await commitKnowledgeRequest(
-    { userId, projectId, logger },
+    { userId, organizationId: spaceId, projectId, logger },
     { remove: input.itemIds, folderId: null },
   )
 

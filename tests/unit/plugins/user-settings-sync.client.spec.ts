@@ -7,7 +7,9 @@ import { useUserSetting } from '../../../app/composables/user-setting'
 import { useLegalConsent } from '../../../app/composables/legal-consent'
 
 const { fetchMock } = vi.hoisted(() => ({
-  fetchMock: vi.fn(),
+  fetchMock: vi.fn(async (): Promise<unknown> => {
+    return { spaces: [], activeSpaceId: null }
+  }),
 }))
 
 mockNuxtImport('$fetch', () => fetchMock)

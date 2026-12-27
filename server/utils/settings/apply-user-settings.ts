@@ -15,6 +15,7 @@ import type { BatchItem } from 'drizzle-orm/batch'
 import * as schema from '~~/server/db/schema'
 import { jevRoleSettingsUpdateValue } from '~~/server/utils/jev/roles'
 import { claimExtractionEnableCooldown } from '~~/server/utils/memory/extraction-enable-cooldown'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -152,6 +153,7 @@ export async function applyUserSettingsUpdate(input: {
         .set({ memoryExtractedAt: stampedAt })
         .where(and(
           eq(schema.chats.userId, userId),
+          isInReachableSpace(schema.chats),
           or(
             isNull(schema.chats.memoryExtractedAt),
             lt(schema.chats.memoryExtractedAt, schema.chats.activityAt),
@@ -166,6 +168,7 @@ export async function applyUserSettingsUpdate(input: {
         .set({ memoryAutoUpdateEnabledAt: stampedAt })
         .where(and(
           eq(schema.projects.userId, userId),
+          isInReachableSpace(schema.projects),
           eq(schema.projects.memoryAutoUpdate, 'on'),
         )),
     )

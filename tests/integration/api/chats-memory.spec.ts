@@ -425,6 +425,7 @@ function createDb(scenario: DbScenario = {}) {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
+            organizationId: null,
             projectId: project ? 'project-1' : null,
             project,
             messages: [],

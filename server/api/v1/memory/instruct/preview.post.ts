@@ -11,6 +11,7 @@ import { resolveMemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveProjectKeyScope } from '~~/server/utils/spaces/key-scope'
 
 function countOperations(operations: MemoryInstructPreviewOperation[]) {
   const counts = { create: 0, update: 0, delete: 0, rejected: 0 }
@@ -107,7 +108,11 @@ export default defineEventHandler(async (event) => {
     projectId,
     text: body.data.text,
     logger,
-    jev: await resolveMemoryJevChecker({ db, userId, logger }),
+    jev: await resolveMemoryJevChecker({
+      db,
+      scope: await resolveProjectKeyScope(db, userId, projectId),
+      logger,
+    }),
   })
 
   if (result.status === 'no-text') {

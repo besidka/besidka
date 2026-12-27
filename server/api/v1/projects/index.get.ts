@@ -18,6 +18,8 @@ import {
 } from '~~/server/utils/projects/cursor'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 10
 const MAX_LIMIT = 100
@@ -47,6 +49,7 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
   const userId = parseInt(session.user.id)
+  const organizationId = await resolveRequestSpace(event, userId)
   const parsedCursor = parseProjectsCursor(cursor, sortBy)
 
   logger.set({
@@ -96,6 +99,7 @@ export default defineEventHandler(async (event) => {
     .from(schema.projects)
     .where(and(
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, organizationId),
       isNull(schema.projects.pinnedAt),
       archiveFilter,
       searchFilter,
@@ -122,6 +126,7 @@ export default defineEventHandler(async (event) => {
     .from(schema.projects)
     .where(and(
       eq(schema.projects.userId, userId),
+      isInSpace(schema.projects, organizationId),
       isNotNull(schema.projects.pinnedAt),
       archiveFilter,
       searchFilter,

@@ -104,7 +104,7 @@ describe('listMcpChats filters and fields', () => {
         listRow({ id: 'pub-2', slug: 'slug-2' }),
       ])
 
-      const result = await listMcpChats(createDb(), 1, {}, mocks.logger)
+      const result = await listMcpChats(createDb(), 1, null, {}, mocks.logger)
 
       expect(result.chats).toEqual([
         {
@@ -135,7 +135,7 @@ describe('listMcpChats filters and fields', () => {
   it('filters to one owned project', async () => {
     queue({ id: 'pub-5', name: 'Vaimo' }, [])
 
-    await listMcpChats(createDb(), 1, { projectId: 'pub-5' }, mocks.logger)
+    await listMcpChats(createDb(), 1, null, { projectId: 'pub-5' }, mocks.logger)
 
     const { sql, params } = renderCondition(mocks.conditions[1])
 
@@ -151,6 +151,7 @@ describe('listMcpChats filters and fields', () => {
       await expect(listMcpChats(
         createDb(),
         1,
+        null,
         { projectId: 'pub-5' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -161,6 +162,7 @@ describe('listMcpChats filters and fields', () => {
       await expect(listMcpChats(
         createDb(),
         1,
+        null,
         { projectId: 'garbage' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -170,7 +172,7 @@ describe('listMcpChats filters and fields', () => {
   it('filters to pinned chats', async () => {
     queue([])
 
-    await listMcpChats(createDb(), 1, { pinnedOnly: true }, mocks.logger)
+    await listMcpChats(createDb(), 1, null, { pinnedOnly: true }, mocks.logger)
 
     expect(renderCondition(mocks.conditions[0]).sql)
       .toContain('"chats"."pinned_at" is not null')
@@ -178,7 +180,7 @@ describe('listMcpChats filters and fields', () => {
     mocks.conditions.length = 0
     queue([])
 
-    await listMcpChats(createDb(), 1, { pinnedOnly: false }, mocks.logger)
+    await listMcpChats(createDb(), 1, null, { pinnedOnly: false }, mocks.logger)
 
     expect(renderCondition(mocks.conditions[0]).sql)
       .not.toContain('pinned_at')
@@ -187,7 +189,7 @@ describe('listMcpChats filters and fields', () => {
   it('applies the filters to title search too', async () => {
     queue({ id: 'pub-5', name: 'Vaimo' }, [], [])
 
-    await listMcpChats(createDb(), 1, {
+    await listMcpChats(createDb(), 1, null, {
       search: 'roadmap',
       searchIn: 'title',
       projectId: 'pub-5',
@@ -238,7 +240,7 @@ describe('getMcpChat extra fields', () => {
         [],
       )
 
-      const chat = await getMcpChat(createDb(), 1, {
+      const chat = await getMcpChat(createDb(), 1, null, {
         slug: 'slug-1',
         siteUrl: 'https://besidka.com/',
         includeShareUrl: true,
@@ -274,7 +276,7 @@ describe('getMcpChat extra fields', () => {
       [],
     )
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -323,7 +325,7 @@ describe('getMcpChat extra fields', () => {
         [],
       )
 
-      const chat = await getMcpChat(createDb(), 1, {
+      const chat = await getMcpChat(createDb(), 1, null, {
         slug: 'slug-1',
         siteUrl: 'https://besidka.com',
       })
@@ -348,7 +350,7 @@ describe('getMcpChat extra fields', () => {
       [],
     )
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -416,7 +418,7 @@ describe('getMcpChat extra fields', () => {
       [{ id: 'pub-77', storageKey: 'key-1' }],
     )
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -480,7 +482,7 @@ describe('getMcpChat extra fields', () => {
       [{ id: 'pub-5', storageKey: 'key-kept' }],
     )
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -492,7 +494,7 @@ describe('getMcpChat extra fields', () => {
   it('does not look files up when the chat has none attached', async () => {
     queue(chatRow(), undefined, [], [])
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -515,7 +517,7 @@ describe('getMcpChat extra fields', () => {
 
     queue(chatRow(), undefined, [], rows)
 
-    const chat = await getMcpChat(createDb(), 1, {
+    const chat = await getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })
@@ -526,7 +528,7 @@ describe('getMcpChat extra fields', () => {
   it('answers 404 for a chat that is not the user\'s', async () => {
     queue(undefined)
 
-    await expect(getMcpChat(createDb(), 1, {
+    await expect(getMcpChat(createDb(), 1, null, {
       slug: 'slug-1',
       siteUrl: 'https://besidka.com',
     })).rejects.toMatchObject({ status: 404 })

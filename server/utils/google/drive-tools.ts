@@ -62,6 +62,8 @@ import type {
 import type { GoogleSendTools } from '~~/server/utils/tool-approval/google-send-candidates'
 import { buildGoogleApprovalEntry } from '~~/server/utils/tool-approval/send'
 import type { SendToolEntry } from '~~/server/utils/tool-approval/send'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -182,6 +184,8 @@ export interface GoogleDriveToolsInput {
   kv: KVNamespace
   event: Pick<RequestEvent, 'context'>
   userId: number
+  /** The space of the chat: the tools see only its files. */
+  organizationId: SpaceId
   chatGrantHashes: Readonly<Record<string, string>>
   priorCalls?: number
   guard?: GoogleSendGuard
@@ -373,6 +377,7 @@ interface OwnedFileInfo {
 async function readOwnedFileInfo(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
   onlyDriveCopies: boolean,
 ): Promise<OwnedFileInfo | null> {
@@ -394,6 +399,7 @@ async function readOwnedFileInfo(
     .where(and(
       eq(schema.files.id, fileId),
       eq(schema.files.userId, userId),
+      isInSpace(schema.files, spaceId),
       ...(onlyDriveCopies ? [eq(schema.files.externalSource, 'google')] : []),
     ))
     .limit(1)
@@ -458,12 +464,18 @@ function readSaveTarget(value: unknown): DriveSaveTarget | null {
 async function readSaveFileId(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   callInput: unknown,
 ): Promise<string | null> {
   const target = readSaveTarget(callInput)
 
   if (target && 'documentId' in target) {
-    const document = await readOwnedDocumentLink(db, userId, target.documentId)
+    const document = await readOwnedDocumentLink(
+      db,
+      userId,
+      target.documentId,
+      spaceId,
+    )
 
     return document?.fileId ?? null
   }
@@ -479,6 +491,7 @@ async function readSaveFileId(
 async function readSaveTaint(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   callInput: unknown,
 ): Promise<boolean> {
   const target = readSaveTarget(callInput)
@@ -490,7 +503,12 @@ async function readSaveTaint(
   let fileId: string | null = null
 
   if ('documentId' in target) {
-    const document = await readOwnedDocumentLink(db, userId, target.documentId)
+    const document = await readOwnedDocumentLink(
+      db,
+      userId,
+      target.documentId,
+      spaceId,
+    )
 
     if (document?.isGoogleDerived) {
       return true
@@ -502,7 +520,7 @@ async function readSaveTaint(
   }
 
   const info = fileId
-    ? await readOwnedFileInfo(db, userId, fileId, false)
+    ? await readOwnedFileInfo(db, userId, spaceId, fileId, false)
     : null
 
   return info === null ? false : info.isGoogleDerived
@@ -566,7 +584,7 @@ function describeEntry(
 export async function buildGoogleDriveTools(
   input: GoogleDriveToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, event, userId, logger } = input
+  const { db, kv, event, userId, organizationId, logger } = input
   const clients = input.clients ?? catalogGoogleToolClients()
   const readToken = clients.tokenOf(GOOGLE_DRIVE_READ_TOOL_NAME)
   const saveToken = clients.tokenOf(GOOGLE_DRIVE_SAVE_TOOL_NAME)
@@ -602,7 +620,7 @@ export async function buildGoogleDriveTools(
     execute: () => serialized(async () => {
       consumeCall()
 
-      const files = await listPickedDriveFiles(db, userId)
+      const files = await listPickedDriveFiles(db, userId, organizationId)
 
       logger.set({
         attributes: { googleDriveTools: { listed: files.length } },
@@ -624,13 +642,19 @@ export async function buildGoogleDriveTools(
 
       const offset = callInput.offset ?? 0
       const target = offset === 0
-        ? await readPickedEditTarget(db, userId, callInput.fileId)
+        ? await readPickedEditTarget(
+          db,
+          userId,
+          organizationId,
+          callInput.fileId,
+        )
         : null
       const read = await readPickedDriveFile({
         event,
         db,
         kv,
         userId,
+        organizationId,
         fileId: target?.fileId ?? callInput.fileId,
         offset,
         sendState,
@@ -729,6 +753,7 @@ export async function buildGoogleDriveTools(
         db,
         kv,
         userId,
+        spaceId: organizationId,
         target,
         ...(callInput.name ? { name: callInput.name } : {}),
         ...(callInput.convert ? { convert: true } : {}),
@@ -789,10 +814,16 @@ export async function buildGoogleDriveTools(
     async (callInput) => {
       const fileId = asFileId(callInput)
       const target = fileId
-        ? await readPickedEditTarget(db, userId, fileId)
+        ? await readPickedEditTarget(db, userId, organizationId, fileId)
         : null
       const info = target
-        ? await readOwnedFileInfo(db, userId, target.fileId, true)
+        ? await readOwnedFileInfo(
+          db,
+          userId,
+          organizationId,
+          target.fileId,
+          true,
+        )
         : null
 
       return info
@@ -807,13 +838,20 @@ export async function buildGoogleDriveTools(
       definitionHash: hashes.save,
       summary: 'Save a file to your Google Drive',
       googleClient: clients.clientOf(GOOGLE_DRIVE_SAVE_TOOL_NAME),
-      taintsRun: callInput => readSaveTaint(db, userId, callInput),
+      taintsRun: (callInput) => {
+        return readSaveTaint(db, userId, organizationId, callInput)
+      },
       ...approvalInput,
     }),
     async (callInput) => {
-      const fileId = await readSaveFileId(db, userId, callInput)
+      const fileId = await readSaveFileId(
+        db,
+        userId,
+        organizationId,
+        callInput,
+      )
       const info = fileId
-        ? await readOwnedFileInfo(db, userId, fileId, false)
+        ? await readOwnedFileInfo(db, userId, organizationId, fileId, false)
         : null
 
       if (!info) {
@@ -848,6 +886,7 @@ export async function buildGoogleDriveTools(
     db,
     kv,
     userId,
+    organizationId,
     guard,
     clients,
     logger,

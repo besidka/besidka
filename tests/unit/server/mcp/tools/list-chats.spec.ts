@@ -118,7 +118,7 @@ describe('list_chats tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.listMcpChats)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input, mocks.logger)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input, mocks.logger)
     expect(parseToolResult(result).chats[0]).toMatchObject({
       slug: SLUG,
       pinned: true,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('evlog', () => ({
   createError: (input: {
@@ -69,7 +70,7 @@ describe('useOpenRouterGateway', () => {
     const useOpenRouterGateway = await importUseOpenRouterGateway()
 
     await expect(
-      useOpenRouterGateway('1', 'anthropic/claude-opus-5', [], 'off'),
+      useOpenRouterGateway(personalKeyScope(1), 'anthropic/claude-opus-5', [], 'off'),
     ).rejects.toMatchObject({
       message: 'OpenRouter API key not found',
       status: 401,
@@ -81,7 +82,7 @@ describe('useOpenRouterGateway', () => {
 
     const useOpenRouterGateway = await importUseOpenRouterGateway()
     const result = await useOpenRouterGateway(
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'off',
@@ -107,7 +108,7 @@ describe('useOpenRouterGateway', () => {
 
     const useOpenRouterGateway = await importUseOpenRouterGateway()
     const result = await useOpenRouterGateway(
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'off',
@@ -125,7 +126,7 @@ describe('useOpenRouterGateway', () => {
 
     const useOpenRouterGateway = await importUseOpenRouterGateway()
     const result = await useOpenRouterGateway(
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'off',
@@ -147,7 +148,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5.4',
         ['web_search'],
         'off',
@@ -171,7 +172,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5.4',
         ['web_search'],
         'off',
@@ -193,7 +194,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5.4',
         [],
         'high',
@@ -211,7 +212,7 @@ describe('useOpenRouterGateway', () => {
 
         const useOpenRouterGateway = await importUseOpenRouterGateway()
         const result = await useOpenRouterGateway(
-          '1',
+          personalKeyScope(1),
           'openai/gpt-5.4',
           [],
           'off',
@@ -233,7 +234,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5.4',
         [],
         'high',
@@ -256,7 +257,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5-image',
         ['image_generation'],
         'off',
@@ -277,7 +278,7 @@ describe('useOpenRouterGateway', () => {
 
         const useOpenRouterGateway = await importUseOpenRouterGateway()
         const result = await useOpenRouterGateway(
-          '1',
+          personalKeyScope(1),
           'openai/gpt-5-image',
           [],
           'off',
@@ -298,7 +299,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5-image',
         ['image_generation'],
         'off',
@@ -319,7 +320,7 @@ describe('useOpenRouterGateway', () => {
 
         const useOpenRouterGateway = await importUseOpenRouterGateway()
         const result = await useOpenRouterGateway(
-          '1',
+          personalKeyScope(1),
           'openai/gpt-5-image',
           ['image_generation', 'web_search'],
           'medium',
@@ -341,7 +342,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5-image',
         ['image_generation'],
         'high',
@@ -373,7 +374,7 @@ describe('useOpenRouterGateway', () => {
         findGatewayCatalogModel,
       } = await importWithCatalog({ id: 'x', toolCall: true })
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         ['web_search_brave'],
         'off',
@@ -392,7 +393,7 @@ describe('useOpenRouterGateway', () => {
           toolCall: false,
         })
         const result = await useOpenRouterGateway(
-          '1',
+          personalKeyScope(1),
           'anthropic/claude-opus-5',
           ['web_search_exa'],
           'off',
@@ -412,7 +413,7 @@ describe('useOpenRouterGateway', () => {
         maxOutputTokens: 128_000,
       })
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'off',
@@ -429,7 +430,7 @@ describe('useOpenRouterGateway', () => {
 
       const { useOpenRouterGateway } = await importWithCatalog(undefined)
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         ['web_search_brave'],
         'off',
@@ -449,7 +450,7 @@ describe('useOpenRouterGateway', () => {
         findGatewayCatalogModel,
       } = await importWithCatalog({ id: 'x', toolCall: true })
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'off',
@@ -468,7 +469,7 @@ describe('useOpenRouterGateway', () => {
         toolCall: false,
       })
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'off',
@@ -485,7 +486,7 @@ describe('useOpenRouterGateway', () => {
         findGatewayCatalogModel,
       } = await importWithCatalog({ id: 'x', toolCall: true })
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         ['web_search'],
         'off',
@@ -505,7 +506,7 @@ describe('useOpenRouterGateway', () => {
       } = await importWithCatalog({ id: 'x', toolCall: true })
 
       await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-opus-5',
         [],
         'off',
@@ -527,7 +528,7 @@ describe('useOpenRouterGateway', () => {
 
         const useOpenRouterGateway = await importUseOpenRouterGateway()
         const result = await useOpenRouterGateway(
-          '1',
+          personalKeyScope(1),
           'anthropic/claude-sonnet-5-5',
           ['web_search'],
           'medium',
@@ -547,7 +548,7 @@ describe('useOpenRouterGateway', () => {
       stubKeyLookup()
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
-      const result = await useOpenRouterGateway('1', modelId, [], 'off')
+      const result = await useOpenRouterGateway(personalKeyScope(1), modelId, [], 'off')
 
       expect(result.providerOptions).toEqual({})
     })
@@ -558,7 +559,7 @@ describe('useOpenRouterGateway', () => {
 
       const useOpenRouterGateway = await importUseOpenRouterGateway()
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'anthropic/claude-sonnet-5-5',
         ['image_generation'],
         'off',

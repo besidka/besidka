@@ -9,6 +9,7 @@ import {
 import type { SaveProfileAvatarResult } from '~~/server/utils/profile-avatar/store'
 import { enforceProfileAvatarRateLimit } from '~~/server/utils/profile-avatar/rate-limit'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 /**
  * The longest base64 text `set_profile_photo` accepts: an authenticated MCP
@@ -39,9 +40,11 @@ function decodeBase64(text: string): Uint8Array {
 async function readOwnedImage(
   db: ReturnType<typeof useDb>,
   userId: number,
+  spaceId: SpaceId,
   fileId: string,
 ): Promise<{ bytes: Uint8Array, name: string }> {
   const { files } = await resolveOwnedImageFiles(db, userId, [fileId], {
+    spaceId,
     ownFilesOnly: true,
   })
   const [file] = files
@@ -84,6 +87,7 @@ async function readOwnedImage(
 export async function setProfilePhotoFromTool(input: {
   db: ReturnType<typeof useDb>
   userId: number
+  spaceId: SpaceId
   fileId?: string
   imageBase64?: string
   logger: LoggerLike
@@ -102,7 +106,12 @@ export async function setProfilePhotoFromTool(input: {
   await enforceProfileAvatarRateLimit(input.userId)
 
   const source = input.fileId
-    ? await readOwnedImage(input.db, input.userId, input.fileId)
+    ? await readOwnedImage(
+      input.db,
+      input.userId,
+      input.spaceId,
+      input.fileId,
+    )
     : { bytes: decodeBase64(input.imageBase64!), name: 'profile-photo' }
 
   return await storeProfileAvatarBytes({

@@ -34,6 +34,8 @@ import type {
 } from '~~/server/utils/mcp/private/chat-project'
 import { buildMcpShareUrl } from '~~/server/utils/mcp/private/chat-share-summary'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
+import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -92,6 +94,7 @@ function uniqueSlugs(slugs: string[]): string[] {
 async function requireOwnedChat(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   slug: string,
 ): Promise<OwnedChatRow> {
   const chat = await db.select(ownedChatColumns)
@@ -99,6 +102,7 @@ async function requireOwnedChat(
     .where(and(
       eq(schema.chats.slug, slug),
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
     ))
     .get()
 
@@ -112,6 +116,7 @@ async function requireOwnedChat(
 async function findOwnedChatsBySlugs(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   slugs: string[],
 ): Promise<Map<string, OwnedChatRow>> {
   const chats = new Map<string, OwnedChatRow>()
@@ -126,6 +131,7 @@ async function findOwnedChatsBySlugs(
       .from(schema.chats)
       .where(and(
         eq(schema.chats.userId, userId),
+        isInSpace(schema.chats, spaceId),
         inArray(schema.chats.slug, chunk),
       ))
       .limit(chunk.length)
@@ -155,6 +161,7 @@ async function assertChatNotGenerating(chatId: string): Promise<void> {
 async function readChatState(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   chatId: string,
 ): Promise<McpChatState> {
   const chat = await db.select({
@@ -173,6 +180,7 @@ async function readChatState(
     .where(and(
       eq(schema.chats.id, chatId),
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
     ))
     .get()
 
@@ -202,6 +210,7 @@ async function readChatState(
 export async function updateMcpChat(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: McpChatUpdateInput,
   logger: LoggerLike,
 ): Promise<McpChatState> {
@@ -218,9 +227,9 @@ export async function updateMcpChat(
     })
   }
 
-  const chat = await requireOwnedChat(db, userId, input.slug)
+  const chat = await requireOwnedChat(db, userId, spaceId, input.slug)
   const targetProject: McpChatProject | null = input.projectId
-    ? await resolveMcpChatProject(db, userId, input.projectId)
+    ? await resolveMcpChatProject(db, userId, spaceId, input.projectId)
     : null
   const nextTitle = input.title !== undefined
     && input.title !== (chat.title ?? '')
@@ -265,7 +274,7 @@ export async function updateMcpChat(
     await moveChatsToProject(db, userId, [current], targetProject)
   }
 
-  return await readChatState(db, userId, chat.id)
+  return await readChatState(db, userId, spaceId, chat.id)
 }
 
 /**
@@ -275,13 +284,14 @@ export async function updateMcpChat(
 export async function moveMcpChatsToProject(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { slugs: string[], projectId: string | null },
 ) {
   const slugs = uniqueSlugs(input.slugs)
   const project = input.projectId === null
     ? null
-    : await resolveMcpChatProject(db, userId, input.projectId)
-  const ownedChats = await findOwnedChatsBySlugs(db, userId, slugs)
+    : await resolveMcpChatProject(db, userId, spaceId, input.projectId)
+  const ownedChats = await findOwnedChatsBySlugs(db, userId, spaceId, slugs)
   const chatsToMove = [...ownedChats.values()].filter((chat) => {
     return chat.projectId !== (project?.id ?? null)
   })
@@ -309,11 +319,12 @@ export async function moveMcpChatsToProject(
 export async function deleteMcpChats(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { slugs: string[] },
   logger: LoggerLike,
 ) {
   const slugs = uniqueSlugs(input.slugs)
-  const ownedChats = await findOwnedChatsBySlugs(db, userId, slugs)
+  const ownedChats = await findOwnedChatsBySlugs(db, userId, spaceId, slugs)
   const deleted: string[] = []
   const skipped: Array<{ slug: string, reason: McpChatDeleteSkipReason }> = []
 
@@ -355,10 +366,11 @@ export async function deleteMcpChats(
 export async function deleteMcpChatMessage(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { slug: string, messageId: string },
   logger: LoggerLike,
 ) {
-  const chat = await requireOwnedChat(db, userId, input.slug)
+  const chat = await requireOwnedChat(db, userId, spaceId, input.slug)
 
   await assertChatNotGenerating(chat.id)
   await deleteChatMessage(db, userId, chat.id, input.messageId, logger)
@@ -372,6 +384,7 @@ export async function deleteMcpChatMessage(
 export async function listMcpSharedChats(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: {
     cursor?: string
     limit?: number
@@ -403,6 +416,7 @@ export async function listMcpSharedChats(
     )
     .where(and(
       eq(schema.chats.userId, userId),
+      isInSpace(schema.chats, spaceId),
       buildActiveShareFilter(),
       cursor
         ? or(
@@ -446,10 +460,11 @@ export async function listMcpSharedChats(
 export async function revokeMcpChatShares(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { slugs: string[] },
 ) {
   const slugs = uniqueSlugs(input.slugs)
-  const ownedChats = await findOwnedChatsBySlugs(db, userId, slugs)
+  const ownedChats = await findOwnedChatsBySlugs(db, userId, spaceId, slugs)
   const { revokedChatIds } = await revokeChatShares(
     db,
     userId,
@@ -478,10 +493,11 @@ export async function revokeMcpChatShares(
 export async function branchMcpChat(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   input: { slug: string, messageId?: string },
   logger: LoggerLike,
 ) {
-  const chat = await requireOwnedChat(db, userId, input.slug)
+  const chat = await requireOwnedChat(db, userId, spaceId, input.slug)
 
   await assertChatNotGenerating(chat.id)
 

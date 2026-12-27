@@ -138,6 +138,7 @@ describe('MCP chat actions', () => {
       await expect(updateMcpChat(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A },
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -149,6 +150,7 @@ describe('MCP chat actions', () => {
       await expect(updateMcpChat(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A, title: 'New' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -162,6 +164,7 @@ describe('MCP chat actions', () => {
         await expect(updateMcpChat(
           createDb(),
           USER_ID,
+          null,
           { slug: SLUG_A, title: 'New', projectId: 'foreign' },
           mocks.logger,
         )).rejects.toMatchObject({ status: 404 })
@@ -174,6 +177,7 @@ describe('MCP chat actions', () => {
         await expect(updateMcpChat(
           createDb(),
           USER_ID,
+          null,
           { slug: SLUG_A, projectId: '!!' },
           mocks.logger,
         )).rejects.toMatchObject({ status: 404 })
@@ -196,7 +200,7 @@ describe('MCP chat actions', () => {
           }),
         )
 
-        const state = await updateMcpChat(createDb(), USER_ID, {
+        const state = await updateMcpChat(createDb(), USER_ID, null, {
           slug: SLUG_A,
           title: 'New',
           pinned: true,
@@ -251,7 +255,7 @@ describe('MCP chat actions', () => {
         chatState({ pinnedAt: new Date(), memoryExcluded: true }),
       )
 
-      await updateMcpChat(createDb(), USER_ID, {
+      await updateMcpChat(createDb(), USER_ID, null, {
         slug: SLUG_A,
         title: 'Roadmap',
         pinned: true,
@@ -274,7 +278,7 @@ describe('MCP chat actions', () => {
 
       queue(chat, chatState())
 
-      await updateMcpChat(createDb(), USER_ID, {
+      await updateMcpChat(createDb(), USER_ID, null, {
         slug: SLUG_A,
         pinned: false,
         projectId: null,
@@ -301,7 +305,7 @@ describe('MCP chat actions', () => {
           Object.assign(new Error('limit'), { status: 429 }),
         )
 
-        await expect(updateMcpChat(createDb(), USER_ID, {
+        await expect(updateMcpChat(createDb(), USER_ID, null, {
           slug: SLUG_A,
           title: 'New',
           memoryExcluded: true,
@@ -319,7 +323,7 @@ describe('MCP chat actions', () => {
 
         queue({ id: 'p1', name: 'Vaimo' }, [inProject, elsewhere])
 
-        const result = await moveMcpChatsToProject(createDb(), USER_ID, {
+        const result = await moveMcpChatsToProject(createDb(), USER_ID, null, {
           slugs: [SLUG_A, SLUG_B, SLUG_C, SLUG_B],
           projectId: 'p1',
         })
@@ -343,7 +347,7 @@ describe('MCP chat actions', () => {
 
       queue([inProject, loose])
 
-      const result = await moveMcpChatsToProject(createDb(), USER_ID, {
+      const result = await moveMcpChatsToProject(createDb(), USER_ID, null, {
         slugs: [SLUG_A, SLUG_B],
         projectId: null,
       })
@@ -360,7 +364,7 @@ describe('MCP chat actions', () => {
     it('writes nothing when every chat is already there', async () => {
       queue([ownedChat(SLUG_A)])
 
-      const result = await moveMcpChatsToProject(createDb(), USER_ID, {
+      const result = await moveMcpChatsToProject(createDb(), USER_ID, null, {
         slugs: [SLUG_A],
         projectId: null,
       })
@@ -373,7 +377,7 @@ describe('MCP chat actions', () => {
       async () => {
         queue(undefined)
 
-        await expect(moveMcpChatsToProject(createDb(), USER_ID, {
+        await expect(moveMcpChatsToProject(createDb(), USER_ID, null, {
           slugs: [SLUG_A],
           projectId: 'foreign',
         })).rejects.toMatchObject({ status: 404 })
@@ -392,6 +396,7 @@ describe('MCP chat actions', () => {
       const result = await deleteMcpChats(
         createDb(),
         USER_ID,
+        null,
         { slugs: [SLUG_A, SLUG_C, SLUG_B] },
         mocks.logger,
       )
@@ -422,6 +427,7 @@ describe('MCP chat actions', () => {
       const result = await deleteMcpChats(
         createDb(),
         USER_ID,
+        null,
         { slugs: [SLUG_A, SLUG_B] },
         mocks.logger,
       )
@@ -456,6 +462,7 @@ describe('MCP chat actions', () => {
       await deleteMcpChats(
         createDb(),
         USER_ID,
+        null,
         { slugs: [SLUG_A, SLUG_B] },
         mocks.logger,
       )
@@ -476,6 +483,7 @@ describe('MCP chat actions', () => {
       const result = await deleteMcpChatMessage(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A, messageId: 'msg-1' },
         mocks.logger,
       )
@@ -500,6 +508,7 @@ describe('MCP chat actions', () => {
       await expect(deleteMcpChatMessage(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A, messageId: 'msg-1' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -513,6 +522,7 @@ describe('MCP chat actions', () => {
       await expect(deleteMcpChatMessage(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A, messageId: 'msg-1' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 409 })
@@ -528,6 +538,7 @@ describe('MCP chat actions', () => {
       await expect(deleteMcpChatMessage(
         createDb(),
         USER_ID,
+        null,
         { slug: SLUG_A, messageId: 'msg-1' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -564,7 +575,7 @@ describe('MCP chat actions', () => {
           },
         ])
 
-        const result = await listMcpSharedChats(createDb(), USER_ID, {
+        const result = await listMcpSharedChats(createDb(), USER_ID, null, {
           limit: 2,
           siteUrl: 'https://besidka.com/',
           includeShareUrl: true,
@@ -611,7 +622,7 @@ describe('MCP chat actions', () => {
         },
       ])
 
-      const result = await listMcpSharedChats(createDb(), USER_ID, {
+      const result = await listMcpSharedChats(createDb(), USER_ID, null, {
         siteUrl: 'https://besidka.com',
       })
 
@@ -629,11 +640,11 @@ describe('MCP chat actions', () => {
       async () => {
         queue([])
 
-        await expect(listMcpSharedChats(createDb(), USER_ID, {
+        await expect(listMcpSharedChats(createDb(), USER_ID, null, {
           siteUrl: 'https://besidka.com',
         })).resolves.toEqual({ chats: [], nextCursor: null })
 
-        await expect(listMcpSharedChats(createDb(), USER_ID, {
+        await expect(listMcpSharedChats(createDb(), USER_ID, null, {
           cursor: 'not json',
           siteUrl: 'https://besidka.com',
         })).rejects.toMatchObject({ status: 400 })
@@ -652,7 +663,7 @@ describe('MCP chat actions', () => {
           revokedChatIds: [first.id],
         })
 
-        const result = await revokeMcpChatShares(createDb(), USER_ID, {
+        const result = await revokeMcpChatShares(createDb(), USER_ID, null, {
           slugs: [SLUG_A, SLUG_B, SLUG_C],
         })
 
@@ -674,7 +685,7 @@ describe('MCP chat actions', () => {
         revokedChatIds: [],
       })
 
-      const result = await revokeMcpChatShares(createDb(), USER_ID, {
+      const result = await revokeMcpChatShares(createDb(), USER_ID, null, {
         slugs: [SLUG_A],
       })
 
@@ -697,6 +708,7 @@ describe('MCP chat actions', () => {
         const result = await branchMcpChat(
           createDb(),
           USER_ID,
+          null,
           { slug: SLUG_A, messageId: 'msg-3' },
           mocks.logger,
         )
@@ -718,6 +730,7 @@ describe('MCP chat actions', () => {
         await expect(branchMcpChat(
           createDb(),
           USER_ID,
+          null,
           { slug: SLUG_A },
           mocks.logger,
         )).rejects.toMatchObject({ status: 404 })
@@ -728,6 +741,7 @@ describe('MCP chat actions', () => {
         await expect(branchMcpChat(
           createDb(),
           USER_ID,
+          null,
           { slug: SLUG_A },
           mocks.logger,
         )).rejects.toMatchObject({ status: 409 })

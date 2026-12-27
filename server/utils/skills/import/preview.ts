@@ -17,6 +17,7 @@ import type {
   SkillStageBucket,
   SkillStageKv,
 } from '~~/server/utils/skills/import/stage'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024
 const ARCHIVE_FILE_NAME_PATTERN = /\.(?:zip|skill)$/i
@@ -165,7 +166,7 @@ export async function createSkillImportPreview(input: {
   const warnings = [...input.archiveWarnings, ...analysis.warnings]
   const jevModel = await resolveJevRoleModel({
     db: input.db,
-    userId: input.userId,
+    scope: personalKeyScope(input.userId),
     role: 'injectionScreening',
     logger: input.logger,
   })

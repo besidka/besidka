@@ -158,6 +158,7 @@ describe('create_project tool', () => {
 
       expect(mocks.insertValues).toHaveBeenCalledWith({
         userId: 42,
+        organizationId: null,
         name: 'Vaimo Creative Hours',
       })
       expect(payload).toMatchObject({

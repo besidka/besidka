@@ -58,11 +58,18 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
   const sqlite = new Database(':memory:')
 
   sqlite.exec(`
+    CREATE TABLE organization_members (
+      id integer PRIMARY KEY,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL DEFAULT 'member'
+    );
     CREATE TABLE projects (
       id integer PRIMARY KEY,
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       name text NOT NULL,
       knowledge_mode text,
       knowledge_version integer,
@@ -74,6 +81,7 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       created_at integer NOT NULL,
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
+      organization_id integer,
       storage_key text NOT NULL,
       name text NOT NULL,
       size integer NOT NULL,

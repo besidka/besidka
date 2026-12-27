@@ -23,10 +23,10 @@ export type UsableKeyProviderId
 /** What a key opens. A `gateway` key never stands in for a `model` key. */
 export type KeyKind = 'model' | 'gateway' | 'search' | 'checks'
 
-/** Where the request runs. An organization will be the second type. */
-export interface KeySpace {
-  type: 'personal'
-}
+/** Where the request runs: the space of the chat or of the request. */
+export type KeySpace
+  = | { type: 'personal' }
+    | { type: 'organization', organizationId: number }
 
 export interface KeyScope {
   userId: number
@@ -81,17 +81,41 @@ export function personalKeyScope(userId: number | string): KeyScope {
   }
 }
 
-/** Fails for a space it does not know, so no key of another space is used. */
-function resolveKeyOwner(scope: KeyScope): KeyOwner {
-  if (scope.space.type !== 'personal') {
-    throw createError({
-      message: 'This space has no keys.',
-      status: 500,
-      why: 'The key resolver does not know this type of space.',
-    })
+/**
+ * The keys of the space that a row belongs to: `organizationId` of the chat,
+ * the project, the call or the job that the request works on (BES-761).
+ */
+export function spaceKeyScope(
+  userId: number | string,
+  organizationId: number | null,
+): KeyScope {
+  const scope = personalKeyScope(userId)
+
+  return organizationId === null
+    ? scope
+    : { ...scope, space: { type: 'organization', organizationId } }
+}
+
+/**
+ * Who owns the keys of this space, or `null` when the space has none. An
+ * organization has no keys of its own until BES-762, and the personal keys
+ * of its members never work there. A space that the code does not know fails,
+ * so no key of another space is used.
+ */
+function resolveKeyOwner(scope: KeyScope): KeyOwner | null {
+  if (scope.space.type === 'personal') {
+    return { type: 'user', id: scope.userId }
   }
 
-  return { type: 'user', id: scope.userId }
+  if (scope.space.type === 'organization') {
+    return null
+  }
+
+  throw createError({
+    message: 'This space has no keys.',
+    status: 500,
+    why: 'The key resolver does not know this type of space.',
+  })
 }
 
 /**
@@ -110,6 +134,11 @@ export async function resolveKey(
   }
 
   const owner = resolveKeyOwner(scope)
+
+  if (!owner) {
+    return null
+  }
+
   const row = await db.query.keys.findFirst({
     where: { userId: owner.id, provider },
     columns: { apiKey: true },
@@ -149,6 +178,11 @@ export async function listKeyProviders(input: {
 }): Promise<Set<string>> {
   const { db = useDb(), providers, scope } = input
   const owner = resolveKeyOwner(scope)
+
+  if (!owner) {
+    return new Set()
+  }
+
   const rows = await db.query.keys.findMany({
     where: {
       userId: owner.id,
@@ -171,6 +205,11 @@ export async function isGeminiKeyPaidTier(input: {
 }): Promise<boolean> {
   const { db = useDb(), scope } = input
   const owner = resolveKeyOwner(scope)
+
+  if (!owner) {
+    return false
+  }
+
   const row = await db.query.keys.findFirst({
     where: { userId: owner.id, provider: 'google' },
     columns: { paidTierConfirmedAt: true },

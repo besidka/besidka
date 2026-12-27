@@ -114,7 +114,7 @@ describe('revoke_chat_shares tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.revokeMcpChatShares)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input)
     expect(parseToolResult(result)).toEqual({
       revoked: [SLUG],
       notShared: [SLUG_TWO],

@@ -6,6 +6,7 @@ import { recordJevRoleLog } from '~~/server/utils/jev/logging'
 import type { JevLogger } from '~~/server/utils/jev/logging'
 import { resolveJevRoleModel } from '~~/server/utils/jev/roles'
 import { memoryExtractionChunkRanges } from '~~/server/utils/memory/extract-input'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -58,14 +59,14 @@ function scoreBucket(score: number): string {
  */
 export async function memoryExtractionPrefilter(input: {
   db: DbClient
-  userId: number
+  keyScope: KeyScope
   transcript: string
   logger?: JevLogger
 }): Promise<MemoryExtractionPrefilterVerdict> {
   const policy = JEV_EXTRACTION_PREFILTER
   const model = await resolveJevRoleModel({
     db: input.db,
-    userId: input.userId,
+    scope: input.keyScope,
     role: ROLE,
     logger: input.logger,
   })

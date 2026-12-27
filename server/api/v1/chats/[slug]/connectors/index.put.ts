@@ -13,6 +13,7 @@ import { requireConnectorAccess } from '~~/server/utils/connectors/route'
 import { listConnectors } from '~~/server/utils/connectors/store'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
   connectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_USER),
@@ -44,7 +45,7 @@ export default defineEventHandler(async (event) => {
   const body = await readConnectorBody(event, bodySchema)
   const db = useDb()
   const chat = await db.query.chats.findFirst({
-    where: { slug: params.data.slug, userId },
+    where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
     columns: { id: true },
   })
 

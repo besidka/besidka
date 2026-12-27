@@ -39,6 +39,8 @@ import {
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
 import { getModel } from '#shared/utils/model'
+import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -100,11 +102,13 @@ export default defineEventHandler(async (event) => {
     where: {
       slug: params.data.slug,
       userId,
+      RAW: isInReachableSpace,
     },
     columns: {
       id: true,
       slug: true,
       projectId: true,
+      organizationId: true,
       googleDataAt: true,
     },
     extras: chatMarkedOriginExtras(),
@@ -180,7 +184,7 @@ export default defineEventHandler(async (event) => {
     await assertGoogleDataRecipient({
       holdsGoogleData,
       db,
-      userId,
+      scope: spaceKeyScope(userId, chat.organizationId),
       recipient: {
         providerId: getModel(body.data.model).provider?.id,
         modelId: body.data.model,
@@ -193,6 +197,7 @@ export default defineEventHandler(async (event) => {
 
   await validateMessageFilePolicy(
     userId,
+    chat.organizationId,
     body.data.userMessage.parts as UIMessage['parts'],
   )
 
@@ -207,6 +212,7 @@ export default defineEventHandler(async (event) => {
     event,
     logger,
     userId,
+    organizationId: chat.organizationId,
     model: body.data.model,
     options: body.data.custom,
     messageParts,
@@ -254,6 +260,7 @@ export default defineEventHandler(async (event) => {
       id: chat.id,
       slug: chat.slug,
       projectId: chat.projectId,
+      organizationId: chat.organizationId,
     },
     userMessage: {
       id: body.data.userMessage.id,

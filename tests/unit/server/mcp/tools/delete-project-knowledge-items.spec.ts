@@ -131,6 +131,7 @@ describe('delete_project_knowledge_items tool', () => {
       expect(mocks.domain).toHaveBeenCalledWith(
         expect.anything(),
         42,
+        null,
         { projectId: 'proj1', itemIds: ['item1', 'item2', 'ghost'] },
         mocks.logger,
       )

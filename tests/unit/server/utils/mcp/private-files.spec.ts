@@ -127,7 +127,7 @@ describe('mcp file tools', () => {
       markGoogleCopy(2)
 
       const { listMcpFiles } = await load()
-      const result = await listMcpFiles(testDb.db, OWNER, {})
+      const result = await listMcpFiles(testDb.db, OWNER, null, {})
 
       expect(result.files.map(file => file.name)).toEqual([
         'generated.png',
@@ -142,7 +142,7 @@ describe('mcp file tools', () => {
 
       const { readMcpFile } = await load()
 
-      await expect(readMcpFile(testDb.db, OWNER, { fileId: fileId(1) }))
+      await expect(readMcpFile(testDb.db, OWNER, null, { fileId: fileId(1) }))
         .rejects.toMatchObject({ status: 404 })
       expect(mocks.getObject).not.toHaveBeenCalled()
     })
@@ -159,7 +159,7 @@ describe('mcp file tools', () => {
       markDerived(3)
 
       const { listMcpFiles } = await load()
-      const result = await listMcpFiles(testDb.db, OWNER, {})
+      const result = await listMcpFiles(testDb.db, OWNER, null, {})
 
       expect(result.files.map(file => file.name)).toEqual([
         'scan.pdf',
@@ -175,9 +175,9 @@ describe('mcp file tools', () => {
 
       const { readMcpFile } = await load()
 
-      await expect(readMcpFile(testDb.db, OWNER, { fileId: fileId(1) }))
+      await expect(readMcpFile(testDb.db, OWNER, null, { fileId: fileId(1) }))
         .rejects.toMatchObject({ status: 404 })
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         googleContent: 'withheld',
       })).rejects.toMatchObject({
@@ -194,11 +194,11 @@ describe('mcp file tools', () => {
       const { renameMcpFile } = await load()
       const nameBefore = storedName(1)
 
-      await expect(renameMcpFile(testDb.db, OWNER, {
+      await expect(renameMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         name: 'probe.md',
       })).rejects.toMatchObject({ status: 404 })
-      await expect(renameMcpFile(testDb.db, OWNER, {
+      await expect(renameMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         name: 'probe.md',
         googleContent: 'withheld',
@@ -216,7 +216,7 @@ describe('mcp file tools', () => {
 
       const { renameMcpFile } = await load()
 
-      await expect(renameMcpFile(testDb.db, OWNER, {
+      await expect(renameMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         name: 'probe.md',
       })).rejects.toMatchObject({ status: 404 })
@@ -228,12 +228,12 @@ describe('mcp file tools', () => {
         storeObject('derived text')
 
         const { listMcpFiles, readMcpFile } = await load()
-        const listed = await listMcpFiles(testDb.db, OWNER, {
+        const listed = await listMcpFiles(testDb.db, OWNER, null, {
           googleContent: 'allowed',
         })
 
         expect(listed.total).toBe(3)
-        await expect(readMcpFile(testDb.db, OWNER, {
+        await expect(readMcpFile(testDb.db, OWNER, null, {
           fileId: fileId(1),
           googleContent: 'allowed',
         })).resolves.toMatchObject({ text: 'derived text' })
@@ -251,7 +251,7 @@ describe('mcp file tools', () => {
         const { readMcpFile } = await load()
         const onGoogleDerivedRead = vi.fn()
 
-        await readMcpFile(testDb.db, OWNER, {
+        await readMcpFile(testDb.db, OWNER, null, {
           fileId: fileId(1),
           googleContent: 'allowed',
           onGoogleDerivedRead,
@@ -269,7 +269,7 @@ describe('mcp file tools', () => {
       const { readMcpFile } = await load()
       const onGoogleDerivedRead = vi.fn()
 
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         googleContent: 'allowed',
         onGoogleDerivedRead,
@@ -283,7 +283,7 @@ describe('mcp file tools', () => {
       const { readMcpFile } = await load()
       const onGoogleDerivedRead = vi.fn()
 
-      await readMcpFile(testDb.db, OWNER, {
+      await readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         googleContent: 'allowed',
         onGoogleDerivedRead,
@@ -296,7 +296,7 @@ describe('mcp file tools', () => {
   describe('listMcpFiles', () => {
     it('lists the files the web list shows, newest first', async () => {
       const { listMcpFiles } = await load()
-      const result = await listMcpFiles(testDb.db, OWNER, {})
+      const result = await listMcpFiles(testDb.db, OWNER, null, {})
 
       expect(result.files.map(file => file.name)).toEqual([
         'generated.png',
@@ -318,13 +318,13 @@ describe('mcp file tools', () => {
 
     it('filters by source and marks project files as linked', async () => {
       const { listMcpFiles } = await load()
-      const uploads = await listMcpFiles(testDb.db, OWNER, {
+      const uploads = await listMcpFiles(testDb.db, OWNER, null, {
         source: 'upload',
       })
-      const assistant = await listMcpFiles(testDb.db, OWNER, {
+      const assistant = await listMcpFiles(testDb.db, OWNER, null, {
         source: 'assistant',
       })
-      const project = await listMcpFiles(testDb.db, OWNER, {
+      const project = await listMcpFiles(testDb.db, OWNER, null, {
         source: 'project',
       })
 
@@ -343,7 +343,7 @@ describe('mcp file tools', () => {
       const { listMcpFiles } = await load()
 
       for (const source of ['all', 'upload', 'assistant', 'project'] as const) {
-        const result = await listMcpFiles(testDb.db, OWNER, { source })
+        const result = await listMcpFiles(testDb.db, OWNER, null, { source })
 
         expect(result.files.map(file => file.name))
           .not.toContain('stranger.txt')
@@ -356,8 +356,8 @@ describe('mcp file tools', () => {
         testDb.insertFile({ id: 7, userId: OWNER, name: '100x-done.txt' })
 
         const { listMcpFiles } = await load()
-        const percent = await listMcpFiles(testDb.db, OWNER, { search: '%' })
-        const plain = await listMcpFiles(testDb.db, OWNER, { search: 'NOTES' })
+        const percent = await listMcpFiles(testDb.db, OWNER, null, { search: '%' })
+        const plain = await listMcpFiles(testDb.db, OWNER, null, { search: 'NOTES' })
 
         expect(percent.files.map(file => file.name))
           .toEqual(['100%_done.txt'])
@@ -366,12 +366,12 @@ describe('mcp file tools', () => {
 
     it('pages with offset and limit and clamps the limit', async () => {
       const { listMcpFiles } = await load()
-      const firstPage = await listMcpFiles(testDb.db, OWNER, { limit: 2 })
-      const secondPage = await listMcpFiles(testDb.db, OWNER, {
+      const firstPage = await listMcpFiles(testDb.db, OWNER, null, { limit: 2 })
+      const secondPage = await listMcpFiles(testDb.db, OWNER, null, {
         limit: 2,
         offset: firstPage.nextOffset ?? 0,
       })
-      const clamped = await listMcpFiles(testDb.db, OWNER, { limit: 500 })
+      const clamped = await listMcpFiles(testDb.db, OWNER, null, { limit: 500 })
 
       expect(firstPage.files).toHaveLength(2)
       expect(firstPage.nextOffset).toBe(2)
@@ -383,7 +383,7 @@ describe('mcp file tools', () => {
 
     it('reports the storage usage and policy of the user', async () => {
       const { listMcpFiles } = await load()
-      const result = await listMcpFiles(testDb.db, OWNER, {})
+      const result = await listMcpFiles(testDb.db, OWNER, null, {})
 
       expect(result.storage).toEqual({
         usedBytes: 2048 + 4096 + 512 + 100,
@@ -399,11 +399,11 @@ describe('mcp file tools', () => {
       storeObject('abcdefghij')
 
       const { readMcpFile } = await load()
-      const firstPage = await readMcpFile(testDb.db, OWNER, {
+      const firstPage = await readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         maxChars: 4,
       })
-      const lastPage = await readMcpFile(testDb.db, OWNER, {
+      const lastPage = await readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         offset: 8,
         maxChars: 4,
@@ -429,13 +429,13 @@ describe('mcp file tools', () => {
     it('refuses a file that is not text', async () => {
       const { readMcpFile } = await load()
 
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(2),
       })).rejects.toMatchObject({
         status: 400,
         message: 'Only text files can be read here; this is application/pdf.',
       })
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(3),
       })).rejects.toMatchObject({ status: 400 })
       expect(mocks.getObject).not.toHaveBeenCalled()
@@ -451,7 +451,7 @@ describe('mcp file tools', () => {
       })
 
       const { readMcpFile } = await load()
-      const result = await readMcpFile(testDb.db, OWNER, {
+      const result = await readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(8),
       })
 
@@ -462,13 +462,13 @@ describe('mcp file tools', () => {
       async () => {
         const { readMcpFile } = await load()
 
-        await expect(readMcpFile(testDb.db, OWNER, {
+        await expect(readMcpFile(testDb.db, OWNER, null, {
           fileId: fileId(5),
         })).rejects.toMatchObject({ status: 404 })
-        await expect(readMcpFile(testDb.db, OWNER, {
+        await expect(readMcpFile(testDb.db, OWNER, null, {
           fileId: 'not-a-file-id',
         })).rejects.toMatchObject({ status: 404 })
-        await expect(readMcpFile(testDb.db, OWNER, {
+        await expect(readMcpFile(testDb.db, OWNER, null, {
           fileId: fileId(99),
         })).rejects.toMatchObject({ status: 404 })
         expect(mocks.getObject).not.toHaveBeenCalled()
@@ -479,7 +479,7 @@ describe('mcp file tools', () => {
 
       const { readMcpFile } = await load()
 
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
       })).rejects.toMatchObject({ status: 404 })
     })
@@ -494,7 +494,7 @@ describe('mcp file tools', () => {
 
       const { readMcpFile } = await load()
 
-      await expect(readMcpFile(testDb.db, OWNER, {
+      await expect(readMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(9),
       })).rejects.toMatchObject({ status: 400 })
       expect(mocks.getObject).not.toHaveBeenCalled()
@@ -525,6 +525,7 @@ describe('mcp file tools', () => {
         const { createMcpFile } = await load()
         const result = await createMcpFile(
           OWNER,
+          null,
           { name: '  report.md ', text: 'héllo' },
           mocks.logger,
         )
@@ -562,6 +563,7 @@ describe('mcp file tools', () => {
 
         await expect(createMcpFile(
           OWNER,
+          null,
           { name: 'big.txt', text: 'x'.repeat(500) },
           mocks.logger,
         )).rejects.toMatchObject({
@@ -583,6 +585,7 @@ describe('mcp file tools', () => {
 
       await expect(createMcpFile(
         OWNER,
+        null,
         { name: 'a.txt', text: 'hello' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 413, code: 'storage_full' })
@@ -594,6 +597,7 @@ describe('mcp file tools', () => {
       for (const name of ['re‮port.md', 'zero​width.md', 'a\u0000b']) {
         await expect(createMcpFile(
           OWNER,
+          null,
           { name, text: 'hello' },
           mocks.logger,
         )).rejects.toMatchObject({ status: 400 })
@@ -612,7 +616,7 @@ describe('mcp file tools', () => {
       ]
 
       for (const input of invalidInputs) {
-        await expect(createMcpFile(OWNER, input, mocks.logger))
+        await expect(createMcpFile(OWNER, null, input, mocks.logger))
           .rejects.toMatchObject({ status: 400 })
       }
 
@@ -623,7 +627,7 @@ describe('mcp file tools', () => {
   describe('renameMcpFile', () => {
     it('renames an owned file', async () => {
       const { renameMcpFile } = await load()
-      const result = await renameMcpFile(testDb.db, OWNER, {
+      const result = await renameMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(1),
         name: '  renamed.md ',
       })
@@ -635,11 +639,11 @@ describe('mcp file tools', () => {
     it('answers 404 for another user file and changes nothing', async () => {
       const { renameMcpFile } = await load()
 
-      await expect(renameMcpFile(testDb.db, OWNER, {
+      await expect(renameMcpFile(testDb.db, OWNER, null, {
         fileId: fileId(5),
         name: 'taken.txt',
       })).rejects.toMatchObject({ status: 404 })
-      await expect(renameMcpFile(testDb.db, OWNER, {
+      await expect(renameMcpFile(testDb.db, OWNER, null, {
         fileId: 'bogus',
         name: 'taken.txt',
       })).rejects.toMatchObject({ status: 404 })
@@ -650,7 +654,7 @@ describe('mcp file tools', () => {
       const { renameMcpFile } = await load()
 
       for (const name of ['', 'x'.repeat(256), 'a‏b', 'a\nb']) {
-        await expect(renameMcpFile(testDb.db, OWNER, {
+        await expect(renameMcpFile(testDb.db, OWNER, null, {
           fileId: fileId(1),
           name,
         })).rejects.toMatchObject({ status: 400 })
@@ -670,7 +674,7 @@ describe('mcp file tools', () => {
       })
 
       const { deleteMcpFiles } = await load()
-      const result = await deleteMcpFiles(OWNER, {
+      const result = await deleteMcpFiles(OWNER, null, {
         fileIds: [
           fileId(1),
           fileId(5),
@@ -684,6 +688,7 @@ describe('mcp file tools', () => {
         userId: OWNER,
         fileIds: [fileId(1), fileId(5), fileId(2), fileId(6)],
         logger: mocks.logger,
+        spaceId: null,
       })
       expect(result).toEqual({
         deleted: [fileId(1)],
@@ -706,7 +711,7 @@ describe('mcp file tools', () => {
         })
 
         const { deleteMcpFiles } = await load()
-        const result = await deleteMcpFiles(OWNER, {
+        const result = await deleteMcpFiles(OWNER, null, {
           fileIds: [fileId(1), fileId(1)],
         }, mocks.logger)
 
@@ -722,9 +727,14 @@ describe('mcp file tools', () => {
         return fileId(index + 1)
       })
 
-      await expect(deleteMcpFiles(OWNER, { fileIds: [] }, mocks.logger))
+      await expect(deleteMcpFiles(OWNER, null, { fileIds: [] }, mocks.logger))
         .rejects.toMatchObject({ status: 400 })
-      await expect(deleteMcpFiles(OWNER, { fileIds: tooMany }, mocks.logger))
+      await expect(deleteMcpFiles(
+        OWNER,
+        null,
+        { fileIds: tooMany },
+        mocks.logger,
+      ))
         .rejects.toMatchObject({ status: 400 })
       expect(mocks.deleteOwnedFiles).not.toHaveBeenCalled()
     })

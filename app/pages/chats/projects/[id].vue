@@ -178,6 +178,16 @@ if (import.meta.server && !hasCachedData.value) {
   prime(response)
 }
 
+const { followSpace } = useSpace()
+
+if (import.meta.server) {
+  await followSpace(project.value?.organizationId)
+} else {
+  watch(() => project.value?.organizationId, (organizationId) => {
+    followSpace(organizationId)
+  }, { immediate: true })
+}
+
 useSeoMeta({
   title: () => project.value?.name || 'Project',
 })

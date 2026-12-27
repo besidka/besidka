@@ -13,6 +13,7 @@ import type {
 } from '../../setup/helpers/memory-extraction-db'
 import { createMemoryBlobStore } from '../../setup/helpers/artifacts-store'
 import { createGrantedLegalConsentRecord } from '../../setup/fixtures/legal-consent'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   featureActive: true,
@@ -504,7 +505,7 @@ describe('artifact bridge models API', () => {
         const { result } = await read()
 
         expect(mocks.cloudflareCredentials)
-          .toHaveBeenCalledWith(String(ownerId))
+          .toHaveBeenCalledWith(personalKeyScope(ownerId))
         expect(mocks.cloudflareCatalog.mock.calls[0]![0]).toBe(credentials)
         expect(gatewayModels(result)[0]!.gatewayId).toBe('cloudflare')
       })

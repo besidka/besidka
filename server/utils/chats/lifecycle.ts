@@ -37,6 +37,7 @@ import {
   removeMessageRowsFromSearchIndex,
   safeDecodePublicId,
 } from '~~/server/utils/search/index-writer'
+import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -84,6 +85,7 @@ export async function renameChat(
     .where(and(
       eq(schema.chats.id, chat.id),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
 
   if (chat.projectId) {
@@ -107,6 +109,7 @@ export async function setChatPinnedAt(
     .where(and(
       eq(schema.chats.id, chat.id),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
 
   if (chat.projectId) {
@@ -117,7 +120,8 @@ export async function setChatPinnedAt(
 /**
  * Moves owned chats into a project, or out of any project when `project` is
  * null. The caller has already resolved the chats for this user, dropped the
- * ones already in the target and verified the project belongs to the user.
+ * ones already in the target and verified the project belongs to the user
+ * and to the space of the chats. A chat of another space is never moved.
  * Every source project gets its activity time recomputed and, with the
  * target, its memory marked stale. When the target project has automatic
  * updates set to `on` itself, the moved chats are stamped as already
@@ -137,8 +141,8 @@ export async function moveChatsToProject(
   })
   const targetProject = project
     ? await db.query.projects.findFirst({
-      where: { id: project.id, userId },
-      columns: { memoryAutoUpdate: true },
+      where: { id: project.id, userId, RAW: isInReachableSpace },
+      columns: { memoryAutoUpdate: true, organizationId: true },
     })
     : undefined
   const forwardStamp = targetProject?.memoryAutoUpdate === 'on'
@@ -154,6 +158,9 @@ export async function moveChatsToProject(
       })
       .where(and(
         eq(schema.chats.userId, userId),
+        targetProject
+          ? isInSpace(schema.chats, targetProject.organizationId)
+          : isInReachableSpace(schema.chats),
         inArray(schema.chats.id, chunk),
       ))
   }
@@ -201,6 +208,7 @@ export async function setChatMemoryExclusion(
     .where(and(
       eq(schema.chats.slug, chatSlug),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
     .returning({
       id: schema.chats.id,
@@ -277,6 +285,7 @@ export async function deleteChat(
     .where(and(
       eq(schema.chats.id, chat.id),
       eq(schema.chats.userId, userId),
+      isInReachableSpace(schema.chats),
     ))
 
   await refreshProjectActivityAt([chat.projectId], userId, db)

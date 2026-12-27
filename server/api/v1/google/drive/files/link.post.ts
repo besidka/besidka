@@ -13,6 +13,7 @@ import { requireGoogleAccess } from '~~/server/utils/google/route'
 import { requireGoogleAccessToken } from '~~/server/utils/google/tokens'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const bodySchema = z.object({
   link: z.string().min(1).max(GOOGLE_DRIVE_LINK_MAX_LENGTH),
@@ -53,6 +54,8 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
+  const organizationId = await resolveRequestSpace(event, userId)
+
   const db = useDb()
   const kv = useKV()
 
@@ -72,6 +75,7 @@ export default defineEventHandler(async (event) => {
     db,
     kv,
     userId,
+    organizationId,
     items: [item],
     logger,
     sheetsWallTimeMs: GOOGLE_SHEETS_LINK_WALL_TIME_MS,

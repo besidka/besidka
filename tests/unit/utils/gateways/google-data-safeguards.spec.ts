@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 vi.mock('evlog', () => ({
   createError: (input: { message: string }) => {
@@ -52,7 +53,7 @@ describe('gateway safeguards for chats that hold Google data', () => {
         '../../../../server/utils/gateways/vercel'
       )
       const result = await useVercelGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-4o',
         [],
         'off',
@@ -105,7 +106,7 @@ describe('gateway safeguards for chats that hold Google data', () => {
         '../../../../server/utils/gateways/openrouter'
       )
       const result = await useOpenRouterGateway(
-        '1',
+        personalKeyScope(1),
         'openai/gpt-5.4',
         [],
         'off',
@@ -150,7 +151,7 @@ describe('gateway safeguards for chats that hold Google data', () => {
         '../../../../server/utils/gateways/cloudflare'
       )
       const result = await useCloudflareGateway(
-        '1',
+        personalKeyScope(1),
         '@cf/meta/llama-3.3-70b',
         undefined,
         { googleDataSafeguards },

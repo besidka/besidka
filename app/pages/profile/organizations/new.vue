@@ -77,6 +77,7 @@ const { data } = await useLazyFetch('/api/v1/organizations', {
 })
 
 const { isPending, run } = useOrganizationChange()
+const { refreshFeatures } = useFeatures()
 
 const name = shallowRef<string>('')
 const slug = shallowRef<string>('')
@@ -123,6 +124,7 @@ async function create() {
     () => postOrganization('create', {
       name: name.value.trim(),
       slug: newSlug,
+      keepCurrentActiveOrganization: true,
     }),
     'The organization was not created',
   )
@@ -132,6 +134,7 @@ async function create() {
   }
 
   await saveLogo(newSlug)
+  await refreshFeatures()
   await navigateTo(`/organizations/${newSlug}`)
 }
 

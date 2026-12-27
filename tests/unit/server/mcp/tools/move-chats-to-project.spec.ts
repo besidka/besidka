@@ -121,7 +121,7 @@ describe('move_chats_to_project tool', () => {
     const result = await tool.handler(input)
 
     expect(mocks.moveMcpChatsToProject)
-      .toHaveBeenCalledWith({ marker: 'db' }, 42, input)
+      .toHaveBeenCalledWith({ marker: 'db' }, 42, null, input)
     expect(parseToolResult(result)).toEqual({
       moved: 1,
       alreadyThere: 1,

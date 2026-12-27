@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MemoryEntry } from '#shared/types/memory.d'
+import { encodePublicId } from '~~/server/utils/custom-db-types'
 
 const mocks = vi.hoisted(() => {
   return {
@@ -12,8 +13,18 @@ const mocks = vi.hoisted(() => {
     clearBackfillWindow: vi.fn(),
     resolveMemoryJevChecker: vi.fn(),
     enforceMemoryRateLimit: vi.fn(),
+    resolveMcpOwnedProject: vi.fn(),
+    entryRows: [] as { organizationId: number | null }[],
     logger: { set: vi.fn() },
-    db: { marker: 'db' } as unknown as ReturnType<typeof useDb>,
+    db: {
+      select: () => ({
+        from: () => ({
+          leftJoin: () => ({
+            where: () => ({ limit: async () => mocks.entryRows }),
+          }),
+        }),
+      }),
+    } as unknown as ReturnType<typeof useDb>,
   }
 })
 
@@ -40,6 +51,12 @@ vi.mock('~~/server/utils/memory/rate-limit', () => {
   return { enforceMemoryRateLimit: mocks.enforceMemoryRateLimit }
 })
 
+vi.mock('~~/server/utils/mcp/private/projects', () => {
+  return { resolveMcpOwnedProject: mocks.resolveMcpOwnedProject }
+})
+
+const ENTRY_ID = encodePublicId(1)
+
 const {
   MCP_MEMORY_COMPLIANCE_ORIGIN,
   addMcpMemory,
@@ -51,7 +68,7 @@ const {
 
 function memoryEntry(overrides: Partial<MemoryEntry> = {}): MemoryEntry {
   return {
-    id: 'mem1',
+    id: ENTRY_ID,
     projectId: null,
     category: 'preferences',
     slug: 'tea',
@@ -82,17 +99,19 @@ describe('mcp memory tools', () => {
       mocks.clearBackfillWindow,
       mocks.resolveMemoryJevChecker,
       mocks.enforceMemoryRateLimit,
+      mocks.resolveMcpOwnedProject,
     ]) {
       mock.mockReset()
     }
 
     mocks.resolveMemoryJevChecker.mockResolvedValue(null)
+    mocks.entryRows = [{ organizationId: null }]
   })
 
   it('creates through the compliance-gated createMemoryEntry', async () => {
     mocks.createMemoryEntry.mockResolvedValue(memoryEntry())
 
-    const result = await addMcpMemory(mocks.db, 3, {
+    const result = await addMcpMemory(mocks.db, 3, null, {
       category: 'preferences',
       title: 'Tea',
       description: 'Prefers green tea',
@@ -115,7 +134,7 @@ describe('mcp memory tools', () => {
       },
     )
     expect(result).not.toHaveProperty('sensitivity')
-    expect(result).toMatchObject({ id: 'mem1', origin: 'user' })
+    expect(result).toMatchObject({ id: ENTRY_ID, origin: 'user' })
   })
 
   it('passes the compliance refusal through unchanged', async () => {
@@ -124,7 +143,7 @@ describe('mcp memory tools', () => {
       { status: 422 },
     ))
 
-    await expect(addMcpMemory(mocks.db, 3, {
+    await expect(addMcpMemory(mocks.db, 3, null, {
       category: 'profile',
       title: 'Health',
       description: 'Health detail',
@@ -138,8 +157,8 @@ describe('mcp memory tools', () => {
       previous: memoryEntry(),
     })
 
-    await updateMcpMemory(mocks.db, 3, {
-      id: 'mem1',
+    await updateMcpMemory(mocks.db, 3, null, {
+      id: ENTRY_ID,
       title: 'Green tea',
       body: undefined,
     }, mocks.logger)
@@ -147,7 +166,7 @@ describe('mcp memory tools', () => {
     expect(mocks.updateMemoryEntry).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 3 }),
       {
-        id: 'mem1',
+        id: ENTRY_ID,
         patch: { title: 'Green tea' },
         origin: 'user',
         complianceOrigin: MCP_MEMORY_COMPLIANCE_ORIGIN,
@@ -155,8 +174,41 @@ describe('mcp memory tools', () => {
     )
   })
 
+  it('never touches an entry of another space', async () => {
+    mocks.entryRows = [{ organizationId: 5 }]
+
+    await expect(updateMcpMemory(mocks.db, 3, null, {
+      id: ENTRY_ID,
+      title: 'Green tea',
+    }, mocks.logger)).rejects.toMatchObject({ status: 404 })
+    await expect(deleteMcpMemory(mocks.db, 3, null, { id: ENTRY_ID }))
+      .rejects.toMatchObject({ status: 404 })
+    expect(mocks.updateMemoryEntry).not.toHaveBeenCalled()
+    expect(mocks.deleteMemoryEntry).not.toHaveBeenCalled()
+  })
+
+  it('keeps account memory out of an organization', async () => {
+    for (const input of [{}, { scope: 'account' as const }]) {
+      await expect(listMcpMemory(mocks.db, 3, 5, input))
+        .rejects.toMatchObject({ status: 400 })
+    }
+
+    await expect(resetMcpMemory(mocks.db, 3, 5, {
+      scope: 'all',
+      confirm: true,
+    })).rejects.toMatchObject({ status: 400 })
+    expect(mocks.listMemoryEntries).not.toHaveBeenCalled()
+    expect(mocks.resetMemoryEntries).not.toHaveBeenCalled()
+  })
+
   it('refuses an empty update without writing', async () => {
-    await expect(updateMcpMemory(mocks.db, 3, { id: 'mem1' }, mocks.logger))
+    await expect(updateMcpMemory(
+      mocks.db,
+      3,
+      null,
+      { id: ENTRY_ID },
+      mocks.logger,
+    ))
       .rejects.toMatchObject({ status: 400 })
     expect(mocks.enforceMemoryRateLimit).not.toHaveBeenCalled()
     expect(mocks.updateMemoryEntry).not.toHaveBeenCalled()
@@ -165,16 +217,16 @@ describe('mcp memory tools', () => {
   it('answers 404 when deleting an unknown entry', async () => {
     mocks.deleteMemoryEntry.mockResolvedValue(null)
 
-    await expect(deleteMcpMemory(mocks.db, 3, { id: 'nope' })).rejects
+    await expect(deleteMcpMemory(mocks.db, 3, null, { id: 'nope' })).rejects
       .toMatchObject({ status: 404 })
   })
 
   it('lists the account or one project', async () => {
     mocks.listMemoryEntries.mockResolvedValue([memoryEntry()])
 
-    await expect(listMcpMemory(mocks.db, 3, {})).resolves.toMatchObject({
+    await expect(listMcpMemory(mocks.db, 3, null, {})).resolves.toMatchObject({
       scope: 'account',
-      entries: [{ id: 'mem1' }],
+      entries: [{ id: ENTRY_ID }],
     })
     expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
       db: mocks.db,
@@ -182,7 +234,7 @@ describe('mcp memory tools', () => {
       scope: { kind: 'account' },
     })
 
-    await listMcpMemory(mocks.db, 3, { projectId: 'proj1' })
+    await listMcpMemory(mocks.db, 3, null, { projectId: 'proj1' })
 
     expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
       db: mocks.db,
@@ -195,7 +247,7 @@ describe('mcp memory tools', () => {
     async () => {
       mocks.listMemoryEntries.mockResolvedValue([])
 
-      await listMcpMemory(mocks.db, 3, { scope: 'all' })
+      await listMcpMemory(mocks.db, 3, null, { scope: 'all' })
 
       expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
         db: mocks.db,
@@ -203,7 +255,7 @@ describe('mcp memory tools', () => {
         scope: { kind: 'all' },
       })
 
-      await listMcpMemory(mocks.db, 3, { scope: 'account' })
+      await listMcpMemory(mocks.db, 3, null, { scope: 'account' })
 
       expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
         db: mocks.db,
@@ -211,7 +263,7 @@ describe('mcp memory tools', () => {
         scope: { kind: 'account' },
       })
 
-      await expect(listMcpMemory(mocks.db, 3, {
+      await expect(listMcpMemory(mocks.db, 3, null, {
         scope: 'project',
         projectId: 'proj1',
       })).resolves.toMatchObject({ scope: 'project', projectId: 'proj1' })
@@ -221,9 +273,9 @@ describe('mcp memory tools', () => {
     + 'another scope', async () => {
     mocks.listMemoryEntries.mockReset()
 
-    await expect(listMcpMemory(mocks.db, 3, { scope: 'project' }))
+    await expect(listMcpMemory(mocks.db, 3, null, { scope: 'project' }))
       .rejects.toMatchObject({ status: 400 })
-    await expect(listMcpMemory(mocks.db, 3, {
+    await expect(listMcpMemory(mocks.db, 3, null, {
       scope: 'all',
       projectId: 'proj1',
     })).rejects.toMatchObject({ status: 400 })
@@ -235,7 +287,7 @@ describe('mcp memory tools', () => {
       async () => {
         mocks.resetMemoryEntries.mockResolvedValue(5)
 
-        await expect(resetMcpMemory(mocks.db, 3, {
+        await expect(resetMcpMemory(mocks.db, 3, null, {
           scope: 'account',
           confirm: true,
         })).resolves.toEqual({ deleted: 5 })
@@ -253,7 +305,7 @@ describe('mcp memory tools', () => {
     it('resets everything for the all scope', async () => {
       mocks.resetMemoryEntries.mockResolvedValue(9)
 
-      await expect(resetMcpMemory(mocks.db, 3, {
+      await expect(resetMcpMemory(mocks.db, 3, null, {
         scope: 'all',
         confirm: true,
       })).resolves.toEqual({ deleted: 9 })
@@ -269,7 +321,7 @@ describe('mcp memory tools', () => {
       async () => {
         mocks.resetMemoryEntries.mockResolvedValue(2)
 
-        await expect(resetMcpMemory(mocks.db, 3, {
+        await expect(resetMcpMemory(mocks.db, 3, null, {
           scope: 'project',
           projectId: 'proj1',
           confirm: true,
@@ -285,7 +337,7 @@ describe('mcp memory tools', () => {
     it('deletes only generated entries with onlyGenerated', async () => {
       mocks.deleteExtractedMemoryEntries.mockResolvedValue(7)
 
-      await expect(resetMcpMemory(mocks.db, 3, {
+      await expect(resetMcpMemory(mocks.db, 3, null, {
         scope: 'all',
         onlyGenerated: true,
         confirm: true,
@@ -297,7 +349,7 @@ describe('mcp memory tools', () => {
     })
 
     it('refuses without confirm true and deletes nothing', async () => {
-      await expect(resetMcpMemory(mocks.db, 3, {
+      await expect(resetMcpMemory(mocks.db, 3, null, {
         scope: 'all',
         confirm: false,
       })).rejects.toMatchObject({ status: 400 })
@@ -320,7 +372,7 @@ describe('mcp memory tools', () => {
       ]
 
       for (const input of invalidInputs) {
-        await expect(resetMcpMemory(mocks.db, 3, {
+        await expect(resetMcpMemory(mocks.db, 3, null, {
           ...input,
           confirm: true,
         })).rejects.toMatchObject({ status: 400 })
@@ -336,7 +388,7 @@ describe('mcp memory tools', () => {
         Object.assign(new Error('Project not found'), { status: 404 }),
       )
 
-      await expect(resetMcpMemory(mocks.db, 3, {
+      await expect(resetMcpMemory(mocks.db, 3, null, {
         scope: 'project',
         projectId: 'foreign',
         confirm: true,
@@ -348,7 +400,7 @@ describe('mcp memory tools', () => {
         Object.assign(new Error('Too many'), { status: 429 }),
       )
 
-      await expect(resetMcpMemory(mocks.db, 3, {
+      await expect(resetMcpMemory(mocks.db, 3, null, {
         scope: 'all',
         confirm: true,
       })).rejects.toMatchObject({ status: 429 })

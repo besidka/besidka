@@ -287,7 +287,11 @@ function selectionFromJob(
   return {
     ...selection,
     instantiate: () => {
-      return instantiateMemoryModel(selection, job.userId, logger)
+      return instantiateMemoryModel(
+        selection,
+        personalKeyScope(job.userId),
+        logger,
+      )
     },
   }
 }
@@ -414,6 +418,7 @@ export async function startBackfill(
 
   const selection = await resolveMemoryModel({
     userId,
+    organizationId: null,
     scope: 'profile',
     db,
     logger,

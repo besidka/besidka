@@ -8,6 +8,7 @@ import {
   ARTIFACT_SHARE_CREATED_VIA,
   ARTIFACT_VERSION_CREATED_BY,
 } from '#shared/utils/artifacts'
+import { sql } from 'drizzle-orm'
 import {
   snakeCase, text, integer, uniqueIndex, index, primaryKey,
 } from 'drizzle-orm/sqlite-core'
@@ -24,6 +25,7 @@ export const artifacts = snakeCase.table(
     ...defaultSchemaIdOnly,
     ...defaultSchemaTimestamps,
     userId: integer({ mode: 'number' }).notNull(),
+    organizationId: integer({ mode: 'number' }),
     originChatId: publicId(),
     originMessageId: text(),
     kind: text({ enum: ARTIFACT_KINDS }).notNull(),
@@ -40,6 +42,9 @@ export const artifacts = snakeCase.table(
   table => [
     index('idx_artifacts_user_updated').on(table.userId, table.updatedAt),
     index('idx_artifacts_origin_chat').on(table.originChatId),
+    index('idx_artifacts_organization')
+      .on(table.organizationId, table.userId)
+      .where(sql`organization_id IS NOT NULL`),
   ],
 )
 

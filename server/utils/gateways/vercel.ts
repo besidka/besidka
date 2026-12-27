@@ -13,7 +13,8 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 const GENERATION_INFO_RETRY_DELAY_MS = 2000
 const GENERATION_INFO_MAX_ATTEMPTS = 8
@@ -36,7 +37,7 @@ export function buildVercelProviderOptions(input: {
 }
 
 export async function useVercelGateway(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: ModelTool[],
   requestedReasoning: ReasoningLevel,
@@ -44,7 +45,7 @@ export async function useVercelGateway(
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: keyProviderIdForGateway('vercel'),
   })
 

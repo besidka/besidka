@@ -23,6 +23,7 @@ import {
 } from '~~/server/utils/artifacts/message-parts'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { STORAGE_FULL_CODE } from '~~/server/utils/storage/errors'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -63,6 +64,7 @@ export interface CreateArtifactToolsInput {
   db: DbClient
   storage: BlobStore
   userId: number
+  organizationId: SpaceId
   chatId: string
   messageId: string
   allowedKinds: readonly ArtifactKind[]
@@ -533,6 +535,7 @@ export function createArtifactTools(input: CreateArtifactToolsInput): ToolSet {
             db: input.db,
             storage: input.storage,
             userId: input.userId,
+            organizationId: input.organizationId,
             kind,
             title,
             content,

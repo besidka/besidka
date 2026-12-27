@@ -76,7 +76,12 @@ describe('knowledge ingestion', () => {
     userId: number = OWNER,
     projectId: number = PROJECT,
   ) {
-    return { userId, projectId, logger: { set: mocks.loggerSet } }
+    return {
+      userId,
+      projectId,
+      organizationId: null,
+      logger: { set: mocks.loggerSet },
+    }
   }
 
   function fileItem(overrides: Partial<BatchItem> = {}): BatchItem {

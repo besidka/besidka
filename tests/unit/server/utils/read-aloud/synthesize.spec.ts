@@ -5,6 +5,7 @@ import {
   readSpeechCredentials,
   synthesizeSpeech,
 } from '~~/server/utils/read-aloud/synthesize'
+import { personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   getKey: vi.fn(),
@@ -62,6 +63,8 @@ function readRequest(index = 0) {
   }
 }
 
+const SCOPE = personalKeyScope(7)
+
 beforeEach(() => {
   vi.clearAllMocks()
   fetchMock.mockReset()
@@ -76,10 +79,10 @@ describe('readSpeechCredentials', () => {
   it('reads the key of the route that the user picked', async () => {
     mocks.getKey.mockResolvedValue('user-key')
 
-    expect(await readSpeechCredentials(7, findModel('vercel')))
+    expect(await readSpeechCredentials(SCOPE, findModel('vercel')))
       .toEqual({ type: 'key', apiKey: 'user-key' })
     expect(mocks.getKey).toHaveBeenCalledWith({
-      scope: { userId: 7, space: { type: 'personal' } },
+      scope: SCOPE,
       provider: 'vercel-gateway',
     })
   })
@@ -88,8 +91,8 @@ describe('readSpeechCredentials', () => {
     mocks.getKey.mockResolvedValue(null)
     mocks.getCloudflare.mockResolvedValue(null)
 
-    expect(await readSpeechCredentials(7, findModel('google'))).toBeNull()
-    expect(await readSpeechCredentials(7, findModel('cloudflare'))).toBeNull()
+    expect(await readSpeechCredentials(SCOPE, findModel('google'))).toBeNull()
+    expect(await readSpeechCredentials(SCOPE, findModel('cloudflare'))).toBeNull()
   })
 })
 

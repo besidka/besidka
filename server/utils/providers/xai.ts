@@ -9,17 +9,18 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import { personalKeyScope, resolveKey } from '~~/server/utils/keys/resolver'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 
 export async function useXai(
-  userId: string,
+  scope: KeyScope,
   model: string,
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
   cacheKey?: string,
 ) {
   const key = await resolveKey({
-    scope: personalKeyScope(userId),
+    scope,
     provider: 'xai',
   })
 

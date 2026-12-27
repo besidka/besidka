@@ -117,6 +117,7 @@ describe('resolveOwnedImageFiles', () => {
       createDb(rows),
       USER_ID,
       rows.map(row => row.id),
+      { spaceId: null },
     )
 
     expect(resolved.files.map(file => file.type))
@@ -145,6 +146,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result).toMatchObject({
@@ -172,6 +174,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result).toEqual({
@@ -199,7 +202,9 @@ describe('loadDocumentImageAssets', () => {
       transforms: 1,
     })
 
-    await loadDocumentImageAssets(createDb([row]), USER_ID, [row.id])
+    await loadDocumentImageAssets(createDb([row]), USER_ID, [row.id], {
+      spaceId: null,
+    })
 
     expect(mocks.convert).toHaveBeenCalledWith(
       expect.any(Uint8Array),
@@ -223,6 +228,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result.ok).toBe(true)
@@ -239,6 +245,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result).toEqual({
@@ -260,6 +267,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result).toEqual({
@@ -291,6 +299,7 @@ describe('loadDocumentImageAssets', () => {
       createDb(rows),
       USER_ID,
       rows.map(row => row.id),
+      { spaceId: null },
     )
 
     expect(result).toEqual({
@@ -311,6 +320,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([row]),
       USER_ID,
       [row.id],
+      { spaceId: null },
     )
 
     expect(result).toEqual({ ok: false, code: 'asset_invalid' })
@@ -322,6 +332,7 @@ describe('loadDocumentImageAssets', () => {
       createDb([]),
       USER_ID,
       [encodePublicId(9)],
+      { spaceId: null },
     )
 
     expect(result).toEqual({ ok: false, code: 'asset_invalid' })

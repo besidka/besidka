@@ -198,6 +198,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', name: 'New' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -210,6 +211,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: '!!', pinned: true },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -222,6 +224,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -234,6 +237,7 @@ describe('MCP project management domain functions', () => {
         await expect(updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', name, pinned: true },
           mocks.logger,
         )).rejects.toMatchObject({ status: 400 })
@@ -262,6 +266,7 @@ describe('MCP project management domain functions', () => {
         const result = await updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           {
             projectId: 'proj1',
             name: '  New  ',
@@ -281,7 +286,12 @@ describe('MCP project management domain functions', () => {
         expect(mocks.setProjectArchived)
           .toHaveBeenCalledWith(expect.anything(), 1, 'proj1', false)
         expect(mocks.updateKnowledgeMode).toHaveBeenCalledWith(
-          { userId: 1, projectId: 7, logger: mocks.logger },
+          {
+            userId: 1,
+            organizationId: null,
+            projectId: 7,
+            logger: mocks.logger,
+          },
           'search',
         )
         expect(mocks.applyProjectUseAccountMemory)
@@ -319,6 +329,7 @@ describe('MCP project management domain functions', () => {
       await updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', archived: true },
         mocks.logger,
       )
@@ -343,6 +354,7 @@ describe('MCP project management domain functions', () => {
         await updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', knowledgeMode: 'full' },
           mocks.logger,
         )
@@ -362,6 +374,7 @@ describe('MCP project management domain functions', () => {
       const result = await updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', memoryEnabled: true },
         mocks.logger,
       )
@@ -385,6 +398,7 @@ describe('MCP project management domain functions', () => {
         await expect(updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', memoryEnabled: true, pinned: true },
           mocks.logger,
         )).rejects.toMatchObject({ status: 400 })
@@ -422,6 +436,7 @@ describe('MCP project management domain functions', () => {
         await updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', ...scenario.input },
           mocks.logger,
         )
@@ -449,6 +464,7 @@ describe('MCP project management domain functions', () => {
           await updateMcpProject(
             createQueuedDb(),
             1,
+            null,
             { projectId: 'proj1', memoryAutoUpdate },
             mocks.logger,
           )
@@ -472,6 +488,7 @@ describe('MCP project management domain functions', () => {
         await expect(updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', memoryAutoUpdate: 'inherit' },
           mocks.logger,
         )).rejects.toMatchObject({ status: 400 })
@@ -491,6 +508,7 @@ describe('MCP project management domain functions', () => {
       await updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', memoryAutoUpdate: 'inherit' },
         mocks.logger,
       )
@@ -500,6 +518,7 @@ describe('MCP project management domain functions', () => {
       await updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', memoryAutoUpdate: 'off' },
         mocks.logger,
       )
@@ -514,6 +533,7 @@ describe('MCP project management domain functions', () => {
         await expect(updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           {
             projectId: 'proj1',
             memoryAutoUpdate: 'on' as unknown as 'off',
@@ -543,6 +563,7 @@ describe('MCP project management domain functions', () => {
         const result = await updateMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', pinned: false },
           mocks.logger,
         )
@@ -564,6 +585,7 @@ describe('MCP project management domain functions', () => {
       const result = await updateMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', memoryEnabled: false },
         mocks.logger,
       )
@@ -587,6 +609,7 @@ describe('MCP project management domain functions', () => {
       await expect(deleteMcpProject(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', confirmName: 'Vaimo' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -600,6 +623,7 @@ describe('MCP project management domain functions', () => {
         await expect(deleteMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', confirmName },
           mocks.logger,
         )).rejects.toMatchObject({
@@ -619,6 +643,7 @@ describe('MCP project management domain functions', () => {
         const result = await deleteMcpProject(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', confirmName: 'Vaimo' },
           mocks.logger,
         )
@@ -644,6 +669,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', itemId: 'item1', pinned: true },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -658,6 +684,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', itemId: '!!', pinned: true },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -668,6 +695,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', itemId: 'item9', pinned: true },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -684,6 +712,7 @@ describe('MCP project management domain functions', () => {
         await expect(updateMcpKnowledgeItem(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', itemId: 'item1', ...fields },
           mocks.logger,
         )).rejects.toMatchObject({
@@ -702,6 +731,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', itemId: 'item1' },
         mocks.logger,
       )).rejects.toMatchObject({ status: 400 })
@@ -713,6 +743,7 @@ describe('MCP project management domain functions', () => {
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         {
           projectId: 'proj1',
           itemId: 'item1',
@@ -739,6 +770,7 @@ describe('MCP project management domain functions', () => {
         const result = await updateMcpKnowledgeItem(
           createQueuedDb(),
           1,
+          null,
           {
             projectId: 'proj1',
             itemId: 'item1',
@@ -752,7 +784,12 @@ describe('MCP project management domain functions', () => {
         expect(mocks.enforceKnowledgeWriteRateLimit)
           .toHaveBeenCalledWith(1)
         expect(mocks.updateKnowledgeNote).toHaveBeenCalledWith(
-          { userId: 1, projectId: 7, logger: mocks.logger },
+          {
+            userId: 1,
+            organizationId: null,
+            projectId: 7,
+            logger: mocks.logger,
+          },
           row,
           { title: 'New', body: 'New text', description: null },
         )
@@ -779,6 +816,7 @@ describe('MCP project management domain functions', () => {
       const result = await updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         {
           projectId: 'proj1',
           itemId: 'item1',
@@ -816,6 +854,7 @@ describe('MCP project management domain functions', () => {
       const result = await updateMcpKnowledgeItem(
         createQueuedDb(),
         1,
+        null,
         {
           projectId: 'proj1',
           itemId: 'item1',
@@ -846,6 +885,7 @@ describe('MCP project management domain functions', () => {
         await updateMcpKnowledgeItem(
           createQueuedDb(),
           1,
+          null,
           {
             projectId: 'proj1',
             itemId: 'item1',
@@ -871,6 +911,7 @@ describe('MCP project management domain functions', () => {
       await expect(deleteMcpKnowledgeItems(
         createQueuedDb(),
         1,
+        null,
         { projectId: 'proj1', itemIds: ['item1'] },
         mocks.logger,
       )).rejects.toMatchObject({ status: 404 })
@@ -889,6 +930,7 @@ describe('MCP project management domain functions', () => {
         await expect(deleteMcpKnowledgeItems(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', itemIds },
           mocks.logger,
         )).rejects.toMatchObject({ status: 400 })
@@ -910,6 +952,7 @@ describe('MCP project management domain functions', () => {
         const result = await deleteMcpKnowledgeItems(
           createQueuedDb(),
           1,
+          null,
           { projectId: 'proj1', itemIds: ['item1', 'item2', 'ghost'] },
           mocks.logger,
         )
@@ -917,7 +960,12 @@ describe('MCP project management domain functions', () => {
         expect(mocks.enforceKnowledgeWriteRateLimit)
           .toHaveBeenCalledWith(1)
         expect(mocks.commitKnowledgeRequest).toHaveBeenCalledWith(
-          { userId: 1, projectId: 7, logger: mocks.logger },
+          {
+            userId: 1,
+            organizationId: null,
+            projectId: 7,
+            logger: mocks.logger,
+          },
           { remove: ['item1', 'item2', 'ghost'], folderId: null },
         )
         expect(result).toEqual({ deleted: 2, skipped: ['ghost'] })
@@ -948,7 +996,7 @@ describe('MCP project management domain functions', () => {
         knowledgeItem({ id: 'item2', textBytes: 32 }),
       ])
 
-      const project = await getMcpProject(createQueuedDb(), 1, 'proj1')
+      const project = await getMcpProject(createQueuedDb(), 1, null, 'proj1')
 
       expect(project).toMatchObject({
         id: 'proj1',
@@ -999,11 +1047,12 @@ describe('MCP project management domain functions', () => {
         id: 'abc',
       })
 
-      await expect(listMcpProjects(createListDb([]), 1, { cursor }))
+      await expect(listMcpProjects(createListDb([]), 1, null, { cursor }))
         .rejects.toMatchObject({ status: 400 })
       await expect(listMcpProjects(
         createListDb([]),
         1,
+        null,
         { cursor, sortBy: 'name', pinnedOnly: true },
       )).resolves.toMatchObject({ projects: [], nextCursor: null })
     })
@@ -1021,6 +1070,7 @@ describe('MCP project management domain functions', () => {
       const result = await listMcpProjects(
         createListDb(rows),
         1,
+        null,
         { limit: 1, sortBy: 'name' },
       )
 

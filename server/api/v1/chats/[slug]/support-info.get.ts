@@ -10,6 +10,7 @@ import {
   resolveDebugRuntime,
 } from '~~/server/utils/mcp/private/debug-info'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
+import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -39,12 +40,19 @@ export default defineEventHandler(async (event) => {
     recordExposure: false,
   })
 
+  const spaceId = await resolveChatOrRequestSpace(
+    event,
+    userId,
+    params.data.slug,
+  )
+
   event.res.headers.set('cache-control', 'private, no-store')
 
   const info = await getDebugInfo(
     useDb(),
     useKV(),
     userId,
+    spaceId,
     {
       slug: params.data.slug,
       maxMessages: DEBUG_INFO_DEFAULT_MESSAGES,

@@ -9,6 +9,7 @@ import { providerMeta } from '#shared/utils/provider-meta'
 import { useVercelGateway } from './vercel'
 import { useOpenRouterGateway } from './openrouter'
 import { useCloudflareGateway } from './cloudflare'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 export type ChatGatewayId = GatewayId
 
@@ -117,7 +118,7 @@ export interface GatewayChatResult {
  */
 export async function useGateway(
   gatewayId: ChatGatewayId,
-  userId: string,
+  scope: KeyScope,
   modelId: string,
   requestedTools: ModelTool[],
   requestedReasoning: ReasoningLevel,
@@ -127,7 +128,7 @@ export async function useGateway(
   switch (gatewayId) {
     case 'vercel':
       return await useVercelGateway(
-        userId,
+        scope,
         modelId,
         requestedTools,
         requestedReasoning,
@@ -136,7 +137,7 @@ export async function useGateway(
       )
     case 'openrouter':
       return await useOpenRouterGateway(
-        userId,
+        scope,
         modelId,
         requestedTools,
         requestedReasoning,
@@ -144,7 +145,7 @@ export async function useGateway(
         options,
       )
     case 'cloudflare':
-      return await useCloudflareGateway(userId, modelId, logger, options)
+      return await useCloudflareGateway(scope, modelId, logger, options)
   }
 }
 
