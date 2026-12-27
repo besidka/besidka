@@ -6,7 +6,39 @@ type From = 'noreply' | 'personalized' | 'support'
 
 export const EMAIL_NOOP_MESSAGE_ID = 'email-noop'
 
+export const EMAIL_UNDELIVERABLE_MESSAGE_ID = 'email-undeliverable-recipient'
+
 export const EMAIL_NOT_CONFIGURED_CODE = 'E_EMAIL_NOT_CONFIGURED'
+
+/**
+ * Domains that never accept mail: the names reserved for examples and tests
+ * (RFC 2606, RFC 6761) and the Amazon SES mailbox simulator, which Cloudflare
+ * cannot reach. Every email to them bounces, and previews send from the same
+ * domain as production, so test accounts would ruin its sending reputation.
+ */
+const UNDELIVERABLE_DOMAINS = [
+  'example.com',
+  'example.net',
+  'example.org',
+  'example',
+  'test',
+  'invalid',
+  'localhost',
+  'simulator.amazonses.com',
+]
+
+export function isUndeliverableRecipient(address: string): boolean {
+  const domain = address
+    .slice(address.lastIndexOf('@') + 1)
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '')
+
+  return UNDELIVERABLE_DOMAINS.some((undeliverableDomain) => {
+    return domain === undeliverableDomain
+      || domain.endsWith(`.${undeliverableDomain}`)
+  })
+}
 
 interface EmailRuntimeConfig {
   emailNoopEnabled: boolean | string
@@ -129,6 +161,10 @@ export const useEmail = (
 
     if (String(emailNoopEnabled) === 'true') {
       return { messageId: EMAIL_NOOP_MESSAGE_ID }
+    }
+
+    if (isUndeliverableRecipient(to)) {
+      return { messageId: EMAIL_UNDELIVERABLE_MESSAGE_ID }
     }
 
     if (!emailBinding) {

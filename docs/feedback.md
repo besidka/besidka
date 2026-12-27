@@ -108,9 +108,9 @@ fails the same way from any sender. The reply route returns the code as
 `emailErrorCode`, and the admin page says in plain words why the email was
 not sent (`describeFeedbackEmailError` in `shared/utils/feedback.ts`). The
 code is not stored: after a reload the reply shows only "Email not sent".
-On previews the test account's `@example.com` address is on Cloudflare's
-suppression list, so a reply to it always ends with
-`E_RECIPIENT_SUPPRESSED`.
+On previews the test account has an `@example.com` address. An email to it is
+never sent, but the reply shows as sent (`docs/email.md`, "Sending reputation
+and test addresses").
 `support@besidka.com` is an allowed sender in every `wrangler.jsonc` block
 (`docs/email.md`).
 

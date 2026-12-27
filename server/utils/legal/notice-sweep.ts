@@ -21,6 +21,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import {
   EMAIL_NOOP_MESSAGE_ID,
+  EMAIL_UNDELIVERABLE_MESSAGE_ID,
   EMAIL_NOT_CONFIGURED_CODE,
   getEmailErrorCode,
 } from '~~/server/utils/email'
@@ -74,6 +75,8 @@ export const LEGAL_NOTICE_FAILURE_STREAK_LIMIT = 3
 const UNKNOWN_ERROR_CODE = 'E_UNKNOWN'
 
 const NOOP_ERROR_CODE = 'E_EMAIL_NOOP'
+
+const UNDELIVERABLE_ERROR_CODE = 'E_RECIPIENT_UNDELIVERABLE'
 
 const FOREIGN_KEY_ERROR_MESSAGE = 'FOREIGN KEY CONSTRAINT FAILED'
 
@@ -172,7 +175,9 @@ export function isLegalNoticeSweepEnabled(value: unknown): boolean {
 }
 
 function isSkippableErrorCode(code: string): boolean {
-  return code === 'E_RECIPIENT_SUPPRESSED' || code.startsWith('E_VALIDATION')
+  return code === 'E_RECIPIENT_SUPPRESSED'
+    || code === UNDELIVERABLE_ERROR_CODE
+    || code.startsWith('E_VALIDATION')
 }
 
 function isForeignKeyViolation(exception: unknown): boolean {
@@ -651,6 +656,11 @@ export async function sweepLegalNotices(
           result.failedCount += 1
 
           return finish('email-noop')
+        }
+
+        if (sent && sent.messageId === EMAIL_UNDELIVERABLE_MESSAGE_ID) {
+          errorCode = UNDELIVERABLE_ERROR_CODE
+          sent = null
         }
 
         if (sent) {

@@ -43,7 +43,7 @@ describe('useEmail', () => {
     }))
 
     await expect(email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     })).resolves.toEqual({ messageId: 'email-noop' })
@@ -58,7 +58,7 @@ describe('useEmail', () => {
     }), undefined)
 
     await expect(email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     })).rejects.toMatchObject({
@@ -77,7 +77,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await expect(email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
       from: 'noreply',
@@ -99,14 +99,14 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await expect(email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     })).resolves.toEqual({ messageId: 'm1' })
     expect(fakeBinding.send).toHaveBeenCalledTimes(1)
     expect(fakeBinding.send).toHaveBeenCalledWith({
       from: { name: 'Besidka', email: 'noreply@example.com' },
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
       text: 'Hello',
@@ -123,7 +123,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
       text: 'Custom plain text',
@@ -144,7 +144,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Reset here: <a href="https://besidka.com/r?a=1&amp;b=2">Reset</a></p>',
     })
@@ -167,7 +167,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hi</p>',
       from: 'personalized',
@@ -190,7 +190,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     await expect(email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     })).rejects.toThrow('E_DELIVERY_FAILED')
@@ -212,7 +212,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     const exception = await email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     }).catch((caught: unknown) => caught)
@@ -234,7 +234,7 @@ describe('useEmail', () => {
         EMAIL_NOT_CONFIGURED_CODE,
       } = await import('../../../server/utils/email')
       const message = {
-        to: 'test@example.com',
+        to: 'person@besidka.com',
         subject: 'Subject',
         html: '<p>Hello</p>',
       }
@@ -250,6 +250,58 @@ describe('useEmail', () => {
       expect(getEmailErrorCode(withoutBinding)).toBe(EMAIL_NOT_CONFIGURED_CODE)
       expect(getEmailErrorCode(withoutSender)).toBe(EMAIL_NOT_CONFIGURED_CODE)
     })
+
+  it.each([
+    'person@example.com',
+    'person@example.net',
+    'person@example.org',
+    'person@EXAMPLE.COM',
+    'person@mail.example.com',
+    'person@example.com.',
+    'person@company.test',
+    'person@company.example',
+    'person@company.invalid',
+    'person@localhost',
+    'success+one@simulator.amazonses.com',
+  ])('never hands %s to Cloudflare', async (to) => {
+    const { useEmail, EMAIL_UNDELIVERABLE_MESSAGE_ID } = await import(
+      '../../../server/utils/email'
+    )
+    const fakeBinding = { send: vi.fn() }
+    const email = useEmail(createRuntimeConfig({
+      emailSenderNoreply: 'noreply@besidka.com',
+    }), fakeBinding)
+
+    await expect(email.send({
+      to,
+      subject: 'Subject',
+      html: '<p>Hello</p>',
+    })).resolves.toEqual({ messageId: EMAIL_UNDELIVERABLE_MESSAGE_ID })
+    expect(fakeBinding.send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'person@gmail.com',
+    'person@myexample.com',
+    'person@example.com.ua',
+    'person@latest',
+    'example.com@gmail.com',
+    'person@amazonses.com',
+  ])('still sends to %s', async (to) => {
+    const { useEmail } = await import('../../../server/utils/email')
+    const fakeBinding = {
+      send: vi.fn().mockResolvedValue({ messageId: 'm5' }),
+    }
+    const email = useEmail(createRuntimeConfig({
+      emailSenderNoreply: 'noreply@besidka.com',
+    }), fakeBinding)
+
+    await expect(email.send({
+      to,
+      subject: 'Subject',
+      html: '<p>Hello</p>',
+    })).resolves.toEqual({ messageId: 'm5' })
+  })
 
   it('exports the noop message id the legal notice sweep refuses', async () => {
     const { EMAIL_NOOP_MESSAGE_ID } = await import(
@@ -271,7 +323,7 @@ describe('useEmail', () => {
     }), fakeBinding)
 
     const exception = await email.send({
-      to: 'test@example.com',
+      to: 'person@besidka.com',
       subject: 'Subject',
       html: '<p>Hello</p>',
     }).catch((caught: unknown) => caught)

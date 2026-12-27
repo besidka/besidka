@@ -43,3 +43,13 @@ CI runs the full suite on every pull request. The mapping in
 Why: on 2026-11-20 the approval bubble shipped with its own specs registered,
 but its files did not trigger the scroll spacer suites, and a scroll regression
 reached production.
+
+## Accounts on a preview
+
+Sign up only with an `@example.com` address. Never invent an address at a real
+domain: previews send real email from the production domain, and a bounce counts
+against it.
+
+Why: on 2026-12-27 Cloudflare put Email Sending at risk of a pause because of
+bounces from review accounts (`docs/email.md`, "Sending reputation and test
+addresses").
