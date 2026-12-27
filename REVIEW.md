@@ -55,6 +55,9 @@ check or a test already covers.
   `node scripts/preview-sign-in.mjs sign-out` after the check. The
   owner's computer is needed only for real Google or connector data and
   production secrets.
+- Give a throwaway account an `@example.com` address: the app never sends mail
+  there. An invented address at a real domain bounces and harms the sending
+  reputation of production (`docs/email.md`).
 - Check iOS with `node scripts/ios-check.mjs`. Its log and screenshots are
   public, so use a throwaway account only. A real iPhone stays with the owner.
 

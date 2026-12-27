@@ -850,6 +850,26 @@ describe('sweepLegalNotices', () => {
       })
     })
 
+    it('skips a reserved test address and carries on', async () => {
+      const testUserId = await seedRecipient()
+      const userId = await seedRecipient()
+
+      sendNotice.mockResolvedValueOnce({
+        messageId: 'email-undeliverable-recipient',
+      })
+
+      const result = await sweep()
+
+      expect(result.stopReason).toBe('completed')
+      expect(result.skippedCount).toBe(1)
+      expect(result.sentCount).toBe(1)
+      expect(await readDelivery(testUserId)).toMatchObject({
+        status: 'skipped',
+        lastErrorCode: 'E_RECIPIENT_UNDELIVERABLE',
+      })
+      expect(await readDelivery(userId)).toMatchObject({ status: 'sent' })
+    })
+
     it('stops with an error when the delivery cannot be recorded', async () => {
       await seedRecipient()
       await seedRecipient()

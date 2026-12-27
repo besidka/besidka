@@ -201,6 +201,54 @@ explicit `text`). It remains in place as a safety net for any future direct
 link-aware (it rewrites `<a href="URL">label</a>` to `label (URL)` so
 plaintext MUAs keep the link) and decodes common HTML entities.
 
+## Sending reputation and test addresses
+
+Previews and production send from the same domain, `besidka.com`, so Cloudflare
+counts every bounce of a preview against production. Real mail is only a few
+messages a week, so a handful of bounces is already over the limit.
+
+**Incident, 2026-12-27.** Cloudflare moved the account to **At Risk** and gave
+it 7 days before a possible pause. In the 7 days before that, 111 messages
+bounced and 2 were delivered. All 111 went to throwaway `@example.com` accounts
+that reviews had created on previews: the domain has a Null MX record and
+rejects all mail. No real user's email bounced.
+
+**The guard.** `useEmail().send()` checks the recipient with
+`isUndeliverableRecipient()` before it touches the binding. An address at
+`example.com`, `example.net`, `example.org`, `*.example`, `*.test`,
+`*.invalid`, `*.localhost` or `simulator.amazonses.com` (Cloudflare has no route
+to the Amazon SES simulator) is never sent. The call resolves with the message
+id `email-undeliverable-recipient` (`EMAIL_UNDELIVERABLE_MESSAGE_ID`), so
+sign-up and the other flows work for a test account as before.
+
+**Rules for tests on a preview.**
+
+- Use an `@example.com` address for a throwaway account.
+- Never invent an address at a real domain (`someone@gmail.com`,
+  `test@acme.io`): the guard cannot know it does not exist, and it bounces.
+- To check that an email really arrives, send it to a mailbox that exists and
+  that you may use.
+
+**Limits.** Cloudflare looks at the last 7 days for each sending domain, and the
+account gets the worst status of its domains. The numbers come from a draft of
+Cloudflare's documentation (cloudflare-docs pull request 34401), read on
+2026-12-27:
+
+| Metric | Warning | At Risk |
+| --- | --- | --- |
+| Bounces caused by the recipient / all sent | 2% | 5% |
+| Rejected as spam / all sent | 1% | 3% |
+| Complaints / delivered | 0.1% | 0.2% |
+
+While sending is paused, the binding throws `E_ACCOUNT_SUSPENDED` and nothing is
+queued. Only Cloudflare Support can restore it.
+
+**How to check.** Query `emailSendingAdaptiveGroups` (dimensions `date`,
+`status`, `errorCause`, `errorAttribution`) and
+`emailComplaintsAdaptiveGroups` of the zone in the Cloudflare GraphQL API. They
+go back 31 days. `emailSendingAdaptive` lists single messages with recipient
+addresses, so do not copy its rows anywhere.
+
 ## Legal change notices
 
 A material change to the Privacy Policy, Terms of Use or Cookie Policy is an
@@ -260,7 +308,7 @@ an `E_` constant. `useEmail()` copies it to the `createError` it throws
 | Code | Handling |
 | --- | --- |
 | `E_RATE_LIMIT_EXCEEDED`, `E_DAILY_LIMIT_EXCEEDED` | The row goes back to `failed` with the claim's attempt refunded (a quota stop must not use up a user's three attempts), and the whole tick stops. The next tick tries other users, and the failed row waits out its 30-minute backoff |
-| `E_RECIPIENT_SUPPRESSED`, `E_VALIDATION*` | `skipped` with the code. Never retried |
+| `E_RECIPIENT_SUPPRESSED`, `E_VALIDATION*`, `E_RECIPIENT_UNDELIVERABLE` (a reserved test domain, see [Sending reputation](#sending-reputation-and-test-addresses)) | `skipped` with the code. Never retried |
 | `E_EMAIL_NOT_CONFIGURED` (missing `EMAIL` binding or sender address, thrown by `useEmail()`), `E_SENDER_NOT_VERIFIED`, `E_SENDER_NOT_ALLOWED`, `E_SENDER_DOMAIN_NOT_AVAILABLE`, `E_RECIPIENT_NOT_ALLOWED` | Systemic, not about this recipient. `failed` with the code, the attempt refunded, and the tick stops with `consecutive-failures` |
 | Anything else, or no code (`E_UNKNOWN`) | `failed` with the code. Retried after 30 minutes, up to 3 attempts. The third failure in a row (a success or a `skipped` row resets the count) stops the tick with `consecutive-failures` and refunds the attempts of those three rows, because a failing run says something about the service and not about three users |
 
