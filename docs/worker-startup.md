@@ -222,6 +222,11 @@ Graph dump: a temporary Nuxt module that adds a Rollup plugin in
 entry gives the path that makes each module eager, and removing one root and
 walking again gives what that root alone costs.
 
+**A Better Auth plugin that is rarely used.** `@better-auth/sso` (BES-767)
+brings SAML, XML and domain list libraries and took the total from under the
+budget to 4,694 KiB. `server/utils/organizations/sso-plugin.ts` declares only
+its two routes and their fields, and loads the package when somebody uses one.
+
 What still runs at startup (3.5 MiB): Better Auth with Kysely and its plugins
 (the session middleware), the Vue SSR runtime, zod, drizzle and the schema,
 evlog, `@nuxtjs/i18n`'s server plugin (about 300 KiB before minification), the

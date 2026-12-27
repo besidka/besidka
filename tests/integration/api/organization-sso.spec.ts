@@ -925,6 +925,31 @@ describe('sign-in through the identity provider of a company', () => {
       }
     })
 
+    it('declares its routes like the package', async () => {
+      const { sso } = await import('@better-auth/sso')
+      const { createCompanySignInPlugin } = await import(
+        '~~/server/utils/organizations/sso-plugin'
+      )
+      const real = sso().endpoints
+      const { signInSSO, callbackSSO } = createCompanySignInPlugin(db())
+        .endpoints!
+
+      for (const [own, original] of [
+        [signInSSO, real.signInSSO],
+        [callbackSSO, real.callbackSSO],
+      ] as const) {
+        const { method, metadata, ...rest } = original.options
+
+        expect(own?.path).toBe(original.path)
+        expect(own?.options.method).toBe(method)
+        expect(metadata).not.toHaveProperty('allowedMediaTypes')
+        expect(metadata).not.toHaveProperty('SERVER_ONLY')
+        expect(rest).not.toHaveProperty('disableBody')
+        expect(rest).not.toHaveProperty('cloneRequest')
+        expect(rest).not.toHaveProperty('requireRequest')
+      }
+    })
+
     it('saves the secret encrypted', async () => {
       await setUpCompany()
 

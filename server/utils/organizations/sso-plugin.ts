@@ -1,5 +1,4 @@
 import type { BetterAuthPlugin } from 'better-auth'
-import { sso } from '@better-auth/sso'
 import { APIError, getOAuthState, isAPIError } from 'better-auth/api'
 import {
   COMPANY_SIGN_IN_PATH,
@@ -12,6 +11,7 @@ import { getOrganizationRole } from '~~/server/utils/organizations/access'
 import { joinBySignIn } from '~~/server/utils/organizations/join'
 
 type DbClient = ReturnType<typeof useDb>
+type Endpoint = NonNullable<BetterAuthPlugin['endpoints']>[string]
 type EndpointHandler = (...args: never[]) => Promise<unknown>
 
 const REDIRECT_STATUS = 302
@@ -41,10 +41,8 @@ async function readErrorPath(): Promise<string> {
  * error page of Better Auth, which knows nothing about company sign-in, and
  * throws others, such as a provider that does not answer.
  */
-export function withCompanyErrorPage<Endpoint extends EndpointHandler>(
-  endpoint: Endpoint,
-): Endpoint {
-  async function answer(...args: Parameters<Endpoint>): Promise<unknown> {
+function withCompanyErrorPage(endpoint: EndpointHandler): EndpointHandler {
+  return async function answer(...args: never[]): Promise<unknown> {
     try {
       return await endpoint(...args)
     } catch (exception) {
@@ -79,8 +77,6 @@ export function withCompanyErrorPage<Endpoint extends EndpointHandler>(
       }))
     }
   }
-
-  return Object.assign(answer, endpoint) as unknown as Endpoint
 }
 
 /**
@@ -121,19 +117,9 @@ async function addSignedInPerson(
   })
 }
 
-/**
- * The SSO plugin of Better Auth, cut down to what Besidka uses (BES-767): the
- * start and the answer of an OpenID Connect sign-in. Its other endpoints let
- * any signed-in person register a provider, and SAML is BES-768. Besidka's
- * own routes save the provider.
- *
- * Never turn on `trustEmailVerified` (deprecated, it let a provider take over
- * accounts) and never use `resolveUser` or `guardProviderMutation`: they need
- * interactive transactions, which D1 does not have. `findCompanySignInProblem`
- * runs instead of them.
- */
-export function createCompanySignInPlugin(db: DbClient): BetterAuthPlugin {
-  const plugin = sso({
+async function loadEndpoints(db: DbClient) {
+  const { sso } = await import('@better-auth/sso')
+  const { endpoints } = sso({
     domainVerification: { enabled: true },
     organizationProvisioning: { disabled: true },
     provisionUserOnEveryLogin: true,
@@ -144,30 +130,70 @@ export function createCompanySignInPlugin(db: DbClient): BetterAuthPlugin {
       })
     },
   })
-  const { signInSSO, callbackSSO } = plugin.endpoints
-  const { fields } = plugin.schema.ssoProvider
 
   return {
-    id: plugin.id,
-    version: plugin.version,
+    signInSSO: endpoints.signInSSO,
+    callbackSSO: withCompanyErrorPage(endpoints.callbackSSO),
+  }
+}
+
+/**
+ * The SSO plugin of Better Auth, cut down to what Besidka uses (BES-767): the
+ * start and the answer of an OpenID Connect sign-in. Its other endpoints let
+ * any signed-in person register a provider, and SAML is BES-768. Besidka's
+ * own routes save the provider.
+ *
+ * The package brings SAML and XML libraries that would run at every start of
+ * the Worker. So only the two routes are declared here, and the package loads
+ * when a person uses one of them (`docs/worker-startup.md`, section 7).
+ *
+ * Never turn on `trustEmailVerified` (deprecated, it let a provider take over
+ * accounts) and never use `resolveUser` or `guardProviderMutation`: they need
+ * interactive transactions, which D1 does not have. `findCompanySignInProblem`
+ * runs instead of them.
+ */
+export function createCompanySignInPlugin(db: DbClient): BetterAuthPlugin {
+  let endpoints: Awaited<ReturnType<typeof loadEndpoints>> | null = null
+
+  function lazyEndpoint(
+    name: 'signInSSO' | 'callbackSSO',
+    path: string,
+    options: Endpoint['options'],
+  ): Endpoint {
+    async function answer(...args: never[]): Promise<unknown> {
+      endpoints ??= await loadEndpoints(db)
+
+      return await (endpoints[name] as EndpointHandler)(...args)
+    }
+
+    return Object.assign(answer, { path, options }) as unknown as Endpoint
+  }
+
+  return {
+    id: 'sso',
     endpoints: {
-      signInSSO,
-      callbackSSO: withCompanyErrorPage(callbackSSO),
+      signInSSO: lazyEndpoint('signInSSO', '/sign-in/sso', {
+        method: 'POST',
+      }),
+      callbackSSO: lazyEndpoint('callbackSSO', '/sso/callback/:providerId', {
+        method: 'GET',
+      }),
     },
     schema: {
       ssoProvider: {
         modelName: 'ssoProvider',
         fields: {
-          providerId: fields.providerId!,
+          providerId: { type: 'string', required: true, unique: true },
           // Better Auth refuses to start when it does not know a required
           // column.
           organizationId: { type: 'number', required: true },
           clientId: { type: 'string', required: true },
-          issuer: fields.issuer!,
-          domain: fields.domain!,
+          issuer: { type: 'string', required: true },
+          domain: { type: 'string', required: true },
           domainVerified: { type: 'boolean', required: true },
           oidcConfig: {
-            ...fields.oidcConfig!,
+            type: 'string',
+            required: true,
             transform: {
               async output(value) {
                 return typeof value === 'string'

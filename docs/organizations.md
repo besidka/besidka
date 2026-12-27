@@ -319,7 +319,10 @@ nothing else: `POST /api/auth/sign-in/sso` and
 closed, and a test holds the list. The options `resolveUser` and
 `guardProviderMutation` need interactive transactions, which D1 does not have.
 `trustEmailVerified` is deprecated because it lets a provider take over
-accounts. Never use these three.
+accounts. Never use these three. The file declares the two routes and the fields
+itself and loads the package when somebody uses a route, because its SAML and
+XML libraries would run at every start of the Worker (`docs/worker-startup.md`,
+section 7). A test compares the routes with the package.
 
 **The provider.** One organization has at most one, in `sso_providers`. Its id
 is `org-<organization id>`, so the redirect address is known before anything is
