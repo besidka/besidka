@@ -188,14 +188,6 @@ describe('google-brand-icons', () => {
     expect(config).toContain('includeCustomCollections: true')
   })
 
-  it('lists the logos marks in the client icon bundle', () => {
-    const config = readFileSync(resolve('nuxt.config.ts'), 'utf8')
-
-    for (const icon of LOGOS_ICONS) {
-      expect(config).toContain(`'${icon}'`)
-    }
-  })
-
   it('leaves the retired third-party redraws out of the config', () => {
     const config = readFileSync(resolve('nuxt.config.ts'), 'utf8')
 

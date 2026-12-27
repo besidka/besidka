@@ -6964,6 +6964,15 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/server/routes/waf-blocked-paths.spec.ts'],
     },
     {
+      pattern: /^config\/icon-runtime-preload\.ts$/,
+      tests: ['tests/unit/config/icon-runtime-preload.spec.ts'],
+    },
+    {
+      pattern:
+        /^(nuxt\.config\.ts|(app|shared)\/.*\.(vue|ts)|content\/.*\.(md|yml))$/,
+      tests: ['tests/unit/config/client-icons.spec.ts'],
+    },
+    {
       pattern: /^config\/static-page-cache\.ts$/,
       tests: [
         'tests/unit/config/static-page-cache.spec.ts',

@@ -67,20 +67,20 @@ from ~9% of sampled time to ~0.4% once the collections list shrank from 220 to
 
 Add a prefix to `iconCollections` in `nuxt.config.ts` the moment a new Iconify
 collection is used directly (`name="<prefix>:...">`, or a vendor icon-name map
-like `ProviderIcon.vue`'s `providerIconNames`). Skipping this doesn't break
-anything — `serverBundle.remote` still serves collections it can reach from
-the Worker, and an icon outside the pinned collections no longer renders at all in the browser
-(`fallbackToApi` is `false`, see below), and it silently reintroduces the
-per-icon latency above for whatever uses that collection.
+like `ProviderIcon.vue`'s `providerIconNames`), and install its
+`@iconify-json/<prefix>` package as a dev dependency. The icons themselves need
+no list: the build finds them (see "Every interface icon is in the client
+bundle").
 
 `thesvg` is deliberately **not** in the list. It backs exactly one icon
 (`ProviderIcon.vue`'s Zhipu vendor mark, `thesvg:zhipu`). Adding it to
 `serverBundle.collections` would bundle its entire ~3.7k-icon set into the
 Worker just to serve that one icon. Instead `@iconify-json/thesvg` is a
-dev-only dependency and `icon.clientBundle.icons` lists `thesvg:zhipu`, so that
-single icon (about 0.3 KB) ships in the client bundle and needs no request at
-all. Any other icon from a non-pinned collection must be added the same way
-(or its collection added to `iconCollections`).
+dev-only dependency, so the scan puts that single icon (about 0.3 KB) in the
+client bundle and it needs no request at all. The scanner of `@nuxt/icon` does
+not know the prefix `thesvg`, so `icon.clientBundle.scan.additionalCollections`
+names it. Without that entry the icon never appears: the route has no `thesvg`
+collection and answers 404.
 
 `logos` is not in the list either. It backs exactly one icon, the
 multicolor Google "G" `logos:google-icon`
@@ -88,8 +88,8 @@ multicolor Google "G" `logos:google-icon`
 offers as a `currentColor` glyph. The Gmail and Calendar marks came from here
 too until BES-734 moved them to `google-brand`. `@iconify-json/logos`
 (gilbarbara/logos, CC0-1.0, pinned to an exact version) is a dev-only
-dependency and `icon.clientBundle.icons` lists the icon, so it ships in the
-client bundle and the server renders it too: the page HTML carries the
+dependency, so the icon ships in the client bundle and the server renders it
+too: the page HTML carries the
 `.i-logos\:google-icon` rule with the icon as a `background-image` data URI.
 A multicolor body has no `currentColor`, so `@nuxt/icon` picks background
 mode, never mask mode, which keeps the colors. A brand mark must not get a
@@ -121,6 +121,7 @@ icon: {
   ],
   clientBundle: {
     includeCustomCollections: true,
+    scan: { globInclude: [...] },
     icons: [...],
   },
 }
@@ -228,66 +229,71 @@ the record.
 `GOOGLE_SLIDES_ICON` has no component yet because no Slides create kind
 exists.
 
-## The landing footer logos are in the client bundle too
+## Every interface icon is in the client bundle (BES-833)
 
-The landing page (footer and `content/index.md`) uses five
-`streamline-logos:` icons: `github-logo-2-solid`, `instagram-logo-2-solid`,
-`linkedin-logo-block`, `twitter-logo-1-solid` and `youtube-clip-logo-solid`.
-`@iconify-json/streamline-logos` is a dev-only dependency and
-`icon.clientBundle.icons` lists all five (about 2 KB), so the landing page never
-calls `/api/_nuxt_icon/streamline-logos.json`.
-`tests/unit/config/client-icons.spec.ts` fails when a social icon of the footer
-is missing from the list.
+`icon.clientBundle.scan` reads every `.vue` and `.ts` file of `app/`, the
+`.ts` files of `shared/` and the content files. Each icon name it finds in an
+installed collection goes into the client bundle. A new icon needs no entry
+anywhere. The build fails when the bundle is larger than `sizeLimitKb` (160 KB
+uncompressed).
 
-Why: `serverBundle.remote: 'jsdelivr'` makes the Worker fetch the whole
-collection from jsDelivr on the first request (`createRemoteCollection` in
-`@nuxt/icon`, no timeout, cached only after a success), and the route is a
-Nitro cached handler that shares one in-flight promise per key
-(`pending[key]` in nitropack's `cache.mjs`). When that first fetch stalls (or
-its request is aborted by a quick reload), every later request for the same
-icon set awaits the same promise and never completes. In CI that left
-`/api/_nuxt_icon/streamline-logos.json` pending through three attempts of
-`theme.spec.ts › should persist theme preference on page reload`, whose
-`waitForLoadState('networkidle')` then timed out (run 43886840471, 2026-11-16,
-unrelated to the connectors branch; simple-icons and bxl share the same
-exposure but are not on the landing page).
+Why: until then only a hand-written list of about 40 icons was bundled. Every
+other icon that the browser rendered itself (the message input, the sidebar
+state, menus, notices, any page opened by a link inside the app) came from
+`/api/_nuxt_icon/<set>.json` after the page was ready, and its place stayed
+empty until the answer. Two things made that slow:
 
-Any icon used on a page that must load without extra requests follows the same
-route as `thesvg:zhipu`: install the `@iconify-json/<prefix>` package as a dev
-dependency and list the icon in `icon.clientBundle.icons`.
+- The route answers with `s-maxage` only, so a browser asks again on every
+  load. No visit was ever "warm".
+- `serverBundle.remote: 'jsdelivr'` makes a new Worker instance fetch the whole
+  collection from jsDelivr first (1.6 MB compressed for `simple-icons`), and a
+  deploy replaces every instance. The fetch has no timeout, and the requests
+  for one key share one promise (`pending[key]` in nitropack's `cache.mjs`), so
+  one stalled fetch holds all of them. In CI that once left
+  `/api/_nuxt_icon/streamline-logos.json` pending through three attempts of
+  `theme.spec.ts` (run 43886840471, 2026-11-16).
 
-The same holds for the provider logos next to the key guide links of the footer
-(BES-735). `@iconify-json/simple-icons` and `@iconify-json/bxl` are dev-only
-dependencies, and `icon.clientBundle.icons` lists the logo of every provider
-with a guide in `content/key-guides/`. Exa and TypeSafe AI are in neither
-collection, so `ProviderIcon.vue` renders them from `app/assets/icons`. A new
-key guide needs its provider's logo in one of the two places:
-`tests/unit/config/client-icons.spec.ts` fails without it. The other logos of
-`ProviderIcon.vue` still come from the icon route.
+The bundle is not part of the entry file. It sits in the chunk of the icon
+runtime (`css-runtime.js` of `@nuxt/icon`), which the browser imports when the
+first icon renders. `preloadIconRuntime` (`config/icon-runtime-preload.ts`)
+adds that chunk to the imports of the entry in the client manifest, so every
+page carries a `modulepreload` link for it. The build stops with an error when
+an update of `@nuxt/icon` moves the file.
 
-## Icons of client-only Google components are in the client bundle (BES-449)
+Measured 2026-12-27 on a production build in `wrangler dev`, headless Chromium,
+signed in, empty cache, 100 ms latency, CPU slowed 2x, 8 pages (new chat,
+history, skills, connectors, three profile pages, home):
 
-The cards on the Google tab of API Keys (`Profile/Google/Connection.vue`,
-`OwnClient.vue`) and the workbook map chip render on the client after a lazy
-fetch, so their icons are not in the server-rendered HTML and a browser has
-to get each one from the same-origin `/api/_nuxt_icon/lucide.json` route.
-That route is the one described above (a Worker fetch of the whole collection
-from jsDelivr on the first request, one shared in-flight promise). The
-reading of the code, which was not reproduced on the preview: when that route
-does not answer, an `<Icon>` renders an empty box. On the preview the
-Disconnect button's `lucide:unplug` had a zero-width box, so only the 8 px
-`gap-2` of `ui/Button.vue` was left and pushed the label off center, while the
-Delete buttons of the API key cards, rendered on the server, showed theirs.
-The `lucide` prefix was already pinned and the icon exists in the installed
-collection, so the cause is most likely where the icon was resolved, not the
-prefix list. `icon.clientBundle.icons` now lists every
-`lucide:` icon those components use (`circle-alert`, `copy`, `info`,
-`key-round`, `trash`, `triangle-alert`, `unplug`) and `lucide:table-2`, the
-icon of a Google Sheet's workbook map chip; `@iconify-json/lucide` is
-already a dev dependency. `tests/unit/config/client-icons.spec.ts` reads every
-`icon-name` and `name` literal in `Profile/Google/*.vue` and fails when one is
-missing from the list, so a new icon there cannot reintroduce this. That the
-label is centered on the deployed preview is NOT VERIFIED by a unit test.
+| | List of 42 icons | All icons | All icons and preload |
+|---|---|---|---|
+| Icon requests, 8 pages | 29 | 0 | 0 |
+| Icons seen empty, 8 pages | 15 | 8 | 4 |
+| Longest empty place | 2.3 s | 0.8 s | 0.3 s |
+| Icon chunk, Brotli | 17.1 KB | 29.3 KB | 29.3 KB |
+
+What is left is an icon that only the browser renders (the theme switch, for
+example): it waits for the end of hydration, not for the network.
+
+Limits of the scan:
+
+- It knows only the sets in `collectionNames` of `@nuxt/icon/utils`. Add any
+  other set to `scan.additionalCollections`, as for `thesvg`.
+- It reads names as text. A name built from a variable is invisible to it.
+  The only such place is `app/utils/mermaid-menu-actions.ts`, and its icons are
+  in `icon.clientBundle.icons`. Write full names everywhere else.
+- It takes a name from a comment too. Do not write the full name of an unused
+  icon in a comment.
+- It drops a name that the installed collection does not have, without an
+  error.
+
+`tests/unit/config/client-icons.spec.ts` runs the scanner and the resolver of
+`@nuxt/icon` with the options from `nuxt.config.ts`. It fails for every icon
+name in a source file that does not reach the bundle (a set the scanner does
+not know, a name the installed collection does not have, a file outside the
+scanned folders) and for a new computed name.
+
+The route and the pinned collections stay as a fallback for a name that the
+scan missed.
 
 ## `fallbackToApi` is `false`
 
@@ -307,9 +313,8 @@ label is centered on the deployed preview is NOT VERIFIED by a unit test.
 It was `'client-only'` before; that value is what sent browsers to
 `api.iconify.design` whenever the same-origin route had no answer. All icons in
 source use the four pinned prefixes except `thesvg:zhipu`,
-`logos:google-icon` and the `google-brand` collection, which are in the
-client bundle (see above). The
-`logos:grok-icon` mention in `ProviderIcon.vue` is a comment, not a used icon.
+`logos:google-icon` and the `google-brand` collection, and all of them are in
+the client bundle (see above).
 
 ## Revert criteria
 

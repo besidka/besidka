@@ -24,9 +24,9 @@ import { cloudflareVendorIconOverrides } from '#shared/utils/gateway-model-id'
 import { providerMeta } from '#shared/utils/provider-meta'
 
 /**
- * Iconify names per provider. The providers with a key guide are in the
- * landing footer, so `icon.clientBundle.icons` in `nuxt.config.ts` lists their
- * icons. The others resolve at runtime through `icon.serverBundle.remote`.
+ * Iconify names per provider. Write each name in full: the build reads them
+ * here and puts every icon in the client bundle (`icon.clientBundle.scan` in
+ * `nuxt.config.ts`).
  *
  * `simple-icons` is the default collection because every icon body in it
  * ships with an explicit `fill="currentColor"`. `@nuxt/icon`'s `css` mode
@@ -36,8 +36,8 @@ import { providerMeta } from '#shared/utils/provider-meta'
  * mode, embedding the icon as a static image with whatever fill it shipped
  * with (usually none, which SVG defaults to solid black). `xai` is the
  * deliberate exception: `simple-icons` ships no Grok/xAI entry, and
- * `logos:grok-icon` has no `currentColor` in its body, so it rendered as a
- * black blob in every theme. `bxl:grok` is the same mark with
+ * the `grok-icon` of the `logos` set has no `currentColor` in its body, so it
+ * rendered as a black blob in every theme. `bxl:grok` is the same mark with
  * `fill="currentColor"` baked in, so it mask-renders correctly.
  */
 const providerIconNames: Record<string, string> = {
