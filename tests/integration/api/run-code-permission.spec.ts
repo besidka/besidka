@@ -45,6 +45,12 @@ vi.mock('~~/server/utils/features/guards', () => ({
   },
 }))
 
+vi.mock('~~/server/utils/features/context', () => ({
+  evaluateFeatureForEvent: async (_event: unknown, flag: string) => {
+    return { active: mocks.flags.has(flag) }
+  },
+}))
+
 vi.mock('~~/server/utils/logging/request-logger', () => ({
   useRequestLogger: () => ({ set: vi.fn() }),
 }))

@@ -566,6 +566,7 @@ import {
   READ_ALOUD_ROUTE_IDS,
 } from '#shared/utils/read-aloud'
 import { READ_ALOUD_MODELS } from '#shared/utils/read-aloud-models'
+import { isDeepResearchModel } from '#shared/utils/research'
 import {
   getVoiceChatRoute,
   VOICE_CHAT_FEATURE_KEY,
@@ -765,7 +766,12 @@ const {
   describeMissingKey,
   isOwnKeyInOrganization,
 } = useKeyAccess()
-const { space, allowedModels, isModelAllowed } = useSpacePolicy()
+const {
+  space,
+  allowedModels,
+  isModelAllowed,
+  isFeatureGroupOff,
+} = useSpacePolicy()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
@@ -807,9 +813,14 @@ const filterSectionId = useId()
 const legacyListId = useId()
 const legacyLabelId = useId()
 
-/** Without the models that the organization of the open space left out. */
+/**
+ * Without the models that the organization of the open space left out, and
+ * without the research models when it turned deep research off.
+ */
 const chatProviders = computed<Providers>(() => {
-  if (!allowedModels.value) {
+  const isResearchOff = isFeatureGroupOff('research')
+
+  if (!allowedModels.value && !isResearchOff) {
     return providers
   }
 
@@ -817,8 +828,9 @@ const chatProviders = computed<Providers>(() => {
     .map((provider) => {
       return {
         ...provider,
-        models: provider.models.filter(({ id }) => {
-          return isModelAllowed({ modelId: id })
+        models: provider.models.filter((model) => {
+          return isModelAllowed({ modelId: model.id })
+            && !(isResearchOff && isDeepResearchModel(model))
         }),
       }
     })

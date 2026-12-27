@@ -222,6 +222,50 @@ describe('features of an organization', () => {
     })
   })
 
+  it('keeps a choice that is not saved yet', async () => {
+    policy.value = buildPolicy({ allowedModels: ['claude-haiku-5-5'] })
+    mocks.refreshPolicy.mockImplementation(async () => {
+      policy.value = buildPolicy({ allowedModels: ['claude-haiku-5-5'] })
+    })
+
+    const wrapper = await mountPage()
+    const countText = () => {
+      return byTestId(wrapper, 'organization-models-count').text()
+    }
+
+    await byTestId(wrapper, 'organization-models-group-toggle-anthropic')
+      .trigger('click')
+    await option(wrapper, 'claude-opus-5-6')!.setValue(true)
+    await byTestId(wrapper, 'organization-feature-toggle-google')
+      .setValue(false)
+    await flushPromises()
+
+    expect(mocks.refreshPolicy).toHaveBeenCalledOnce()
+    expect(countText()).toBe('2 models chosen')
+
+    mocks.fetch.mockRejectedValue(new Error('No'))
+    await byTestId(wrapper, 'organization-models-save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.error).toHaveBeenCalledOnce()
+    expect(mocks.refreshPolicy).toHaveBeenCalledTimes(2)
+    expect(countText()).toBe('2 models chosen')
+  })
+
+  it('takes a list that another admin saved meanwhile', async () => {
+    policy.value = buildPolicy({ allowedModels: ['claude-haiku-5-5'] })
+
+    const wrapper = await mountPage()
+
+    policy.value = buildPolicy({
+      allowedModels: ['claude-haiku-5-5', 'claude-opus-5-6'],
+    })
+    await flushPromises()
+
+    expect(byTestId(wrapper, 'organization-models-count').text())
+      .toBe('2 models chosen')
+  })
+
   it('finds a model by its name and hides the other providers', async () => {
     policy.value = buildPolicy({ allowedModels: ['claude-haiku-5-5'] })
 

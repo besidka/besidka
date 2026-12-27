@@ -404,8 +404,10 @@ gateway, because these are two routes with two prices.
 **The server refuses.** Each route calls `requireFeature(event, flag, spaceId)`
 or `requireFeatureGroup`, and `assertModelAllowed` before it calls a provider.
 `spaceId` has no default, so nobody forgets it. Pass the space of the row (the
-chat, the document), and null for what belongs to the person, such as the list
-of connectors on the profile. The answers:
+chat, the document, the file), and null for what belongs to the person, such as
+the list of connectors on the profile. The space that the request names is not
+enough for a route that finds rows in every space of the person: the two can
+differ. The answers:
 
 | Case | Answer |
 |---|---|
@@ -426,6 +428,9 @@ of connectors on the profile. The answers:
   Its content does not.
 - A public link of an artifact that a member shared before keeps working. The
   member can stop sharing it.
+- A voice call that is already open goes on after an admin turns Voice off. The
+  next call is refused. In a call with a separate read aloud model, the next
+  reply is not spoken.
 
 **What a member sees.** `GET /api/v1/features` has `offFeatures`,
 `activeFeatures` (only what differs from the personal space) and

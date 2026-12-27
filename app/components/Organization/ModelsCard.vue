@@ -168,8 +168,14 @@ const gateways = computed<{ id: GatewayId, hasKey: boolean }[]>(() => {
     .filter(({ id, hasKey }) => hasKey || chosenGatewayIds.has(id))
 })
 
-/** A new list starts with every model, so nobody loses a model by accident. */
-watch(() => policy.value?.allowedModels, (allowedModels) => {
+/**
+ * A new list starts with every model, so nobody loses a model by accident.
+ * It watches the content: every change on this page loads the policy again,
+ * and the same list must not drop a choice that is not saved yet.
+ */
+watch(() => JSON.stringify(policy.value?.allowedModels), () => {
+  const allowedModels = policy.value?.allowedModels
+
   if (allowedModels === undefined) {
     return
   }

@@ -175,7 +175,8 @@ export async function applyProjectUseAccountMemory(
  * `inherit` keeps the stamp, `inherit` from `on` keeps it, and `off` clears
  * it. Each stamping write is one guarded statement, so concurrent saves
  * cannot restamp. Ownership is part of the WHERE clause, so another user's
- * project reads as not found. Never reads chats and never calls a model.
+ * project reads as not found. Only `off` is accepted while the project's
+ * organization has memory off. Never reads chats and never calls a model.
  */
 export async function applyProjectMemoryAutoUpdate(
   projectId: string,
@@ -199,6 +200,10 @@ export async function applyProjectMemoryAutoUpdate(
       message: 'Project not found',
       status: 404,
     })
+  }
+
+  if (autoUpdate !== 'off') {
+    await assertProjectMemoryAllowed(db, userId, projectId)
   }
 
   if (autoUpdate === 'on') {

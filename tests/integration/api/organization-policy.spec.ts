@@ -66,6 +66,25 @@ const routes = {
   googleFiles: () => {
     return import('~~/server/api/v1/google/drive/files/refresh.post')
   },
+  googleSave: () => {
+    return import('~~/server/api/v1/google/drive/saved-files/index.post')
+  },
+  runCodePermission: () => {
+    return import(
+      '~~/server/api/v1/code-execution/run-code-permission/index.get'
+    )
+  },
+  blockRunCode: () => {
+    return import(
+      '~~/server/api/v1/code-execution/run-code-permission/index.put'
+    )
+  },
+  projectSkills: () => {
+    return import('~~/server/api/v1/projects/[id]/skills/index.put')
+  },
+  projectMemory: () => {
+    return import('~~/server/api/v1/projects/[id]/memory/index.patch')
+  },
   memoryRefresh: () => {
     return import('~~/server/api/v1/projects/[id]/memory/refresh.post')
   },
@@ -95,6 +114,17 @@ vi.mock('cloudflare:workers', () => ({ env: { DOC_RENDERER: {} } }))
 vi.mock('~~/server/utils/request-public-origin', () => ({
   resolveRequestPublicOrigin: () => 'https://besidka.com',
 }))
+
+/** A person with a working connection, so only the policy can refuse. */
+vi.mock('~~/server/utils/google/tokens', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/google/tokens')
+    >(),
+    requireGoogleAccessToken: vi.fn(async () => ({ accessToken: 'token' })),
+    getGoogleAccessToken: vi.fn(async () => ({ status: 'reauthorize' })),
+  }
+})
 
 describe('organization policy', () => {
   let testDb: MemoryExtractionTestDb
@@ -169,6 +199,11 @@ describe('organization policy', () => {
     const body = options.body === undefined
       ? undefined
       : JSON.stringify(options.body)
+
+    if (body) {
+      headers.set('content-length', String(body.length))
+    }
+
     const method = body ? 'POST' : 'GET'
 
     return {
@@ -251,6 +286,7 @@ describe('organization policy', () => {
       },
     }))
     vi.stubGlobal('useAnalytics', () => undefined)
+    vi.stubGlobal('useFileStorage', () => ({}))
     vi.stubGlobal('assertNotCrossSiteRequest', () => undefined)
     vi.stubGlobal('useUserSession', async () => {
       return viewer
@@ -518,6 +554,102 @@ describe('organization policy', () => {
         expect(result.payload, route).toMatchObject({
           code: ORGANIZATION_FEATURE_OFF_CODE,
         })
+      }
+    })
+
+    it('refuses Google for a file of the organization, whatever space the '
+      + 'request names', async () => {
+      const file = { userId: bob.id, size: 1, type: 'application/pdf' }
+      const [own, copy, personalCopy] = await db().insert(schema.files)
+        .values([
+          {
+            ...file,
+            name: 'own.pdf',
+            storageKey: 'own.pdf',
+            organizationId: acme,
+          },
+          {
+            ...file,
+            name: 'copy.pdf',
+            storageKey: 'copy.pdf',
+            organizationId: acme,
+            externalSource: 'google' as const,
+            externalId: '1PdfPdfPdfPdfPdfPdfPdfPdfPdfPdf04',
+          },
+          {
+            ...file,
+            name: 'personal.pdf',
+            storageKey: 'personal.pdf',
+            externalSource: 'google' as const,
+            externalId: '1PdfPdfPdfPdfPdfPdfPdfPdfPdfPdf05',
+          },
+        ])
+        .returning()
+
+      await setFeature(alice, 'google', 'off')
+
+      for (const space of [undefined, other]) {
+        const attempts = [
+          await request(bob, 'googleSave', {
+            space, body: { storageKey: own!.storageKey },
+          }),
+          await request(bob, 'googleFiles', {
+            space, body: { ids: [personalCopy!.id, copy!.id] },
+          }),
+        ]
+
+        for (const { status, payload } of attempts) {
+          expect(status).toBe(403)
+          expect(payload).toMatchObject({
+            code: ORGANIZATION_FEATURE_OFF_CODE,
+          })
+        }
+      }
+
+      expect((await request(bob, 'googleFiles', {
+        body: { ids: [personalCopy!.id] },
+      })).payload.results).toMatchObject([{ code: 'reauthorize' }])
+    })
+
+    it('lets a member block code that is on for everyone', async () => {
+      expect((await request(adam, 'runCodePermission', { space: acme })).status)
+        .toBe(404)
+
+      await setFeature(alice, 'code-execution', 'on')
+
+      expect((await request(adam, 'runCodePermission', { space: acme })))
+        .toEqual({ status: 200, payload: { mode: 'ask' } })
+      expect((await request(adam, 'blockRunCode', {
+        space: acme, body: { mode: 'blocked' },
+      }))).toEqual({ status: 200, payload: { mode: 'blocked' } })
+      expect((await request(adam, 'runCodePermission')).status).toBe(404)
+
+      await setFeature(alice, 'code-execution', 'off')
+
+      expect((await request(bob, 'runCodePermission', { space: acme })).status)
+        .toBe(200)
+    })
+
+    it('refuses new skills and memory updates of a project', async () => {
+      const id = await seedProject(db(), bob.id, {
+        organizationId: acme, name: 'Inside',
+      })
+      const params = { id }
+
+      await setFeature(alice, 'skills', 'off')
+      await setFeature(alice, 'memory', 'off')
+
+      const attempts: [keyof typeof routes, unknown, number][] = [
+        ['projectSkills', { skills: [{ skillId: 'a', level: 'prefer' }] }, 403],
+        ['projectSkills', { skills: [] }, 200],
+        ['projectMemory', { autoUpdate: 'on' }, 403],
+        ['projectMemory', { autoUpdate: 'inherit' }, 403],
+        ['projectMemory', { autoUpdate: 'off' }, 200],
+      ]
+
+      for (const [route, body, status] of attempts) {
+        expect((await request(bob, route, { params, body })).status, route)
+          .toBe(status)
       }
     })
 

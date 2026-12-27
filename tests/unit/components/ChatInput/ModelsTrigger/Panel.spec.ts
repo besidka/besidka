@@ -52,10 +52,14 @@ mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 
 const keyedProviderIds = shallowRef<string[]>([])
 const allowedModels = shallowRef<ReadonlySet<string> | null>(null)
+const isResearchOff = shallowRef<boolean>(false)
 
 mockNuxtImport('useSpacePolicy', () => () => ({
   space: computed(() => allowedModels.value && { name: 'Acme' }),
   allowedModels,
+  isFeatureGroupOff: (groupKey: string) => {
+    return groupKey === 'research' && isResearchOff.value
+  },
   isModelAllowed: (model: AllowedModelInput) => {
     return isAllowedModel(allowedModels.value, model)
   },
@@ -206,6 +210,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     mocks.googleDataReasonFor.mockReturnValue('')
     keyedProviderIds.value = ['google', 'vercel']
     allowedModels.value = null
+    isResearchOff.value = false
     isVoiceChatOn.value = false
     voiceChat.value = resolveVoiceChatSettings(null)
     isReadAloudOn.value = false
@@ -344,6 +349,38 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     expect(wrapper.text()).not.toContain('OpenAI model')
     expect(wrapper.get('[data-testid="models-picker-allowed-note"]').text())
       .toBe('Acme chose the models that you can use here.')
+
+    wrapper.unmount()
+  })
+
+  it('hides the research models while deep research is off', async () => {
+    const providers = mocks.getProviders()
+
+    mocks.getProviders.mockReturnValue({
+      ...providers,
+      providers: [{
+        ...providers.providers[0],
+        models: [googleModel, {
+          ...googleModel,
+          id: 'research-model',
+          name: 'Research model',
+          research: { levels: ['standard'] },
+        }],
+      }],
+    })
+
+    const wrapper = await mountPanel()
+    const isListed = (name: string) => {
+      return wrapper.find(`button[aria-label="Choose ${name}"]`).exists()
+    }
+
+    expect(isListed('Research model')).toBe(true)
+
+    isResearchOff.value = true
+    await nextTick()
+
+    expect(isListed('Research model')).toBe(false)
+    expect(isListed('Google model')).toBe(true)
 
     wrapper.unmount()
   })
