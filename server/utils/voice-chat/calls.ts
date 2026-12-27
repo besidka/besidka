@@ -8,6 +8,7 @@ import type {
   VoiceChatEndReason,
 } from '#shared/utils/voice-chat'
 import {
+  VOICE_CHAT_MAX_CALL_SECONDS,
   clampVoiceCallSeconds,
   computeVoiceCallCost,
   findVoiceChatModel,
@@ -20,10 +21,14 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import type {
+  KeyScope,
+  UsableKeyProviderId,
+} from '~~/server/utils/keys/resolver'
 import {
   readApiKeyToEndWork,
   spaceKeyScope,
+  withoutKeyLimit,
 } from '~~/server/utils/keys/resolver'
 import { recordKeyUsage } from '~~/server/utils/keys/usage'
 import { safeDecodePublicId } from '~~/server/utils/search/index-writer'
@@ -41,6 +46,9 @@ export type VoiceCallRow = typeof schema.voiceCalls.$inferSelect
 const CHAT_ID_BATCH = 90
 
 const CLOCK_SLACK_SECONDS = 5
+
+/** For the answer to the last words of a call that ran to its end. */
+const LAST_TURN_SECONDS = 120
 
 /**
  * Inserts the row of a new call, or returns undefined when the user already
@@ -218,6 +226,22 @@ export async function findRunningChainedCall(
   }
 
   return call
+}
+
+/**
+ * The keys for one request of such a call. A call that has started goes on
+ * when the member reaches their monthly limit, but only as long as a call can
+ * last: one that the browser never closed stays open here.
+ */
+export function chainedCallKeyScope(
+  call: Pick<VoiceCallRow, 'userId' | 'organizationId' | 'startedAt'>,
+): KeyScope {
+  const scope = spaceKeyScope(call.userId, call.organizationId, 'voice-chat')
+  const seconds = (Date.now() - call.startedAt.getTime()) / 1_000
+
+  return seconds <= VOICE_CHAT_MAX_CALL_SECONDS + LAST_TURN_SECONDS
+    ? withoutKeyLimit(scope)
+    : scope
 }
 
 /**

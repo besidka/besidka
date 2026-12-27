@@ -10,6 +10,7 @@ import type {
   ResearchAnswer,
   ResearchJobView,
   ResearchProviderId,
+  ResearchUsage,
 } from '#shared/types/research.d'
 import { getModel } from '#shared/utils/model'
 import { getModelResearch } from '#shared/utils/research'
@@ -40,6 +41,8 @@ import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchAdapter } from '~~/server/utils/research/types.d'
+import type { ResearchUsageJob } from '~~/server/utils/research/usage'
+import { recordResearchUsage } from '~~/server/utils/research/usage'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import {
   createMissingKeyError,
@@ -222,6 +225,15 @@ export async function startResearchJobForChat(
       brief,
     })
     const startedAt = new Date()
+    const startedJob = {
+      userId: input.userId,
+      organizationId,
+      keyOwners,
+      engine: null,
+      provider: supportedProviderId,
+      modelId: model.id,
+      providerJobId: started.providerJobId,
+    }
 
     let claimed: { id: string } | undefined
 
@@ -239,23 +251,25 @@ export async function startResearchJobForChat(
         .returning({ id: schema.researchJobs.id })
         .get()
     } catch (updateException) {
-      await cancelStartedProviderJobBestEffort(
+      await cancelStartedProviderJob({
+        db: input.db,
         adapter,
-        started.providerJobId,
+        job: startedJob,
         apiKey,
-        input.logger,
-      )
+        logger: input.logger,
+      })
 
       throw updateException
     }
 
     if (!claimed) {
-      await cancelStartedProviderJobBestEffort(
+      await cancelStartedProviderJob({
+        db: input.db,
         adapter,
-        started.providerJobId,
+        job: startedJob,
         apiKey,
-        input.logger,
-      )
+        logger: input.logger,
+      })
 
       const currentJob = await input.db.query.researchJobs.findFirst({
         where: { id: job.id },
@@ -361,25 +375,35 @@ export async function startResearchJobForChat(
   }
 }
 
-async function cancelStartedProviderJobBestEffort(
-  adapter: ResearchAdapter,
-  providerJobId: string,
-  apiKey: string,
-  logger: StartResearchJobInput['logger'],
-): Promise<void> {
+/**
+ * Stops a run that the job in the database does not know of. A refusal is
+ * only logged, and the run counts, because the provider has started it.
+ */
+async function cancelStartedProviderJob(input: {
+  db: StartResearchJobInput['db']
+  adapter: ResearchAdapter
+  job: ResearchUsageJob & { providerJobId: string }
+  apiKey: string
+  logger: StartResearchJobInput['logger']
+}): Promise<void> {
+  const { adapter, apiKey, db, job, logger } = input
+  let usage: ResearchUsage | undefined
+
   try {
-    await adapter.cancel(providerJobId, apiKey)
+    usage = await adapter.cancel(job.providerJobId, apiKey)
   } catch (exception) {
     logger.set({
       research: {
         phase: 'start-cancel',
-        providerJobId,
+        providerJobId: job.providerJobId,
       },
       attributes: {
         research: exceptionSummary(exception),
       },
     })
   }
+
+  await recordResearchUsage(db, job, usage)
 }
 
 function toSupportedResearchProviderId(

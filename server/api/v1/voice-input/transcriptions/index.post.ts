@@ -28,6 +28,7 @@ import {
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   addVoiceCallCost,
+  chainedCallKeyScope,
   findRunningChainedCall,
 } from '~~/server/utils/voice-chat/calls'
 import {
@@ -47,11 +48,13 @@ import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-s
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
-import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import type {
+  KeyScope,
+  UsableKeyProviderId,
+} from '~~/server/utils/keys/resolver'
 import {
   listKeyProviders,
   spaceKeyScope,
-  withoutKeyLimit,
 } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
@@ -323,22 +326,26 @@ export default defineEventHandler(async (
   voiceLog.languageSource = meta.data.language ? 'hint' : 'auto'
 
   let organizationId: SpaceId
+  let scope: KeyScope
 
   if (meta.data.voiceCallId) {
     voiceLog.outcome = 'call-ended'
-    organizationId = (
-      await findRunningChainedCall(db, userId, meta.data.voiceCallId)
-    ).organizationId
+
+    const call = await findRunningChainedCall(
+      db,
+      userId,
+      meta.data.voiceCallId,
+    )
+
+    organizationId = call.organizationId
+    scope = chainedCallKeyScope(call)
     voiceLog.outcome = 'started'
   } else {
     organizationId = await resolveRequestSpace(event, userId)
+    scope = spaceKeyScope(userId, organizationId, 'dictation')
   }
 
   await requireFeature(event, 'voice-input', organizationId)
-
-  const scope = meta.data.voiceCallId
-    ? withoutKeyLimit(spaceKeyScope(userId, organizationId, 'voice-chat'))
-    : spaceKeyScope(userId, organizationId, 'dictation')
 
   const settings = await readVoiceInputSettings(db, userId)
   const keyProviders = await listKeyProviders({ db, scope })

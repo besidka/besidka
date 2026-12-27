@@ -1507,6 +1507,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const organizationUsageTests = [
     'tests/integration/api/organization-usage.spec.ts',
+    'tests/integration/api/organization-usage-work.spec.ts',
     'tests/unit/server/utils/keys/model-meter.spec.ts',
     'tests/unit/server/utils/keys/search-meter.spec.ts',
     'tests/unit/server/utils/keys/boundary.spec.ts',
@@ -6000,7 +6001,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationPolicyPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost)|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_marvelous_frank_castle\/.*)$/,
+      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_next_omega_red\/.*)$/,
       tests: organizationUsageTests,
     },
     {

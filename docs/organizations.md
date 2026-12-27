@@ -504,7 +504,8 @@ and neither is anything in the personal space.
   counts itself (`model-meter.ts`), also when a call has several steps or
   stops halfway. What has no model of the AI SDK calls `recordKeyUsage()`
   itself: search on Brave and Exa, images, speech, dictation, voice calls, runs
-  of code, checks and the built-in deep research. **A new feature that spends
+  of code, checks and the built-in deep research, also a run that failed or was
+  canceled (`server/utils/research/usage.ts`). **A new feature that spends
   on a key needs one of the two and a feature label in its `spaceKeyScope()`.**
 - The cost is what a gateway reports, or the tokens with the price of the
   catalog. Without a price the request counts in `unpriced_requests`, and the
@@ -524,14 +525,24 @@ everybody. A member can have their own one, which can also be "no limit".
   reads when it starts again and whom to ask. `assertSpaceHasKeys` refuses a new
   chat before it exists.
 - It is a soft limit without a reservation. A request that already runs ends
-  normally, so the cost can go a little over, and several requests at the same
-  moment can go over by all of them.
+  normally, and requests sent at the same moment do not see the cost of each
+  other. The cost can go over by all of them, so somebody who sends many at once
+  can end at several times a small limit.
 - A research run or a voice call that has started goes on (`withoutKeyLimit`).
-  The same goes for what costs nothing: the lists of models and the check of a
-  saved key.
+  A call without a voice model gets that only as long as a call can last
+  (`chainedCallKeyScope`), because a browser that never closes it leaves it open.
+  What costs nothing also goes on: the lists of models and the check of a saved
+  key.
+- **The TypeSafe AI checks go on at the limit too, and count.** A check without
+  a key is one that the person switched off, so a limit there would let a file,
+  a note or a search result through that nobody checked for injected
+  instructions.
+- The seconds and tokens of a call with a live voice model come from the browser
+  (`docs/chats/voice-chat.md`), so a changed client can report less than it used.
 - A member's own key, where the organization allows it, has no limit. It does
   not stand in for a key of the organization that is at its limit.
-- A request without a known price does not count towards the limit.
+- A request without a known price does not count towards the limit. That is also
+  a canceled research run whose provider does not say what it used.
 
 **Changes.** `GET /api/v1/organizations/<slug>/usage` (`?month=`, `?member=`),
 `GET .../usage/mine`, `PUT .../usage/limit`, `PUT .../usage/members/<userId>` and

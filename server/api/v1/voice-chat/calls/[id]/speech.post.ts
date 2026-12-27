@@ -20,11 +20,11 @@ import {
 } from '~~/server/utils/tool-approval/google'
 import {
   addVoiceCallCost,
+  chainedCallKeyScope,
   findRunningChainedCall,
 } from '~~/server/utils/voice-chat/calls'
 import { openVoiceChatRequest } from '~~/server/utils/voice-chat/route'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
-import { spaceKeyScope, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 
 const SPEECHES_PER_MINUTE = 60
 
@@ -85,9 +85,7 @@ export default defineEventHandler(async (event) => {
   await requireFeature(event, VOICE_CHAT_FEATURE_KEY, call.organizationId)
   await requireFeature(event, READ_ALOUD_FEATURE_KEY, call.organizationId)
 
-  const scope = withoutKeyLimit(
-    spaceKeyScope(userId, call.organizationId, 'voice-chat'),
-  )
+  const scope = chainedCallKeyScope(call)
   const access = await openSpeechAccess({
     db,
     scope,

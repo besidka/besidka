@@ -21,6 +21,8 @@ export interface ResearchStartResult {
 export interface ResearchStatusResult {
   status: ResearchJobStatus
   raw?: unknown
+  /** What the run has used so far, when the provider says it. */
+  usage?: ResearchUsage
   currentStep?: ResearchTraceEntry
 }
 
@@ -41,5 +43,9 @@ export interface ResearchAdapter {
   start(input: ResearchStartInput): Promise<ResearchStartResult>
   status(providerJobId: string, apiKey: string): Promise<ResearchStatusResult>
   result(providerJobId: string, apiKey: string): Promise<ResearchFinalResult>
-  cancel(providerJobId: string, apiKey: string): Promise<void>
+  /** Resolves to what the run has used, when the provider says it. */
+  cancel(
+    providerJobId: string,
+    apiKey: string,
+  ): Promise<ResearchUsage | undefined>
 }

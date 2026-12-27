@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm'
+import type { ResearchUsage } from '#shared/types/research.d'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
@@ -15,6 +16,10 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import { readApiKeyToEndWork } from '~~/server/utils/keys/resolver'
 import { logResearchRun } from '~~/server/utils/research/run-log'
+import {
+  isMockResearchJob,
+  recordResearchUsage,
+} from '~~/server/utils/research/usage'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -26,15 +31,18 @@ export interface CancelResearchJobResult {
   cancelled: boolean
 }
 
-/** Tells the provider to stop. A refusal never blocks the cancel here. */
+/**
+ * Tells the provider to stop and returns what the run has used, when the
+ * provider says it. A refusal never blocks the cancel here.
+ */
 async function cancelHostedResearch(
   job: ResearchJobRow,
   logger: LoggerLike,
-): Promise<void> {
+): Promise<ResearchUsage | undefined> {
   const providerId = getHostedResearchProviderId(job)
 
   if (!providerId || !job.providerJobId) {
-    return
+    return undefined
   }
 
   const apiKey = await readApiKeyToEndWork({
@@ -45,17 +53,15 @@ async function cancelHostedResearch(
   })
 
   if (!apiKey) {
-    return
+    return undefined
   }
 
-  const useMockAdapter = useRuntimeConfig().researchMockEnabled
-    && job.providerJobId.startsWith('mock_')
-  const adapter = useMockAdapter
+  const adapter = isMockResearchJob(job.providerJobId)
     ? mockResearchAdapter
     : getResearchAdapter(providerId)
 
   try {
-    await adapter.cancel(job.providerJobId, apiKey)
+    return await adapter.cancel(job.providerJobId, apiKey)
   } catch (exception) {
     const exceptionDetails = describeResearchAdapterException(exception)
 
@@ -68,6 +74,8 @@ async function cancelHostedResearch(
       },
       attributes: { research: exceptionSummary(exception) },
     })
+
+    return undefined
   }
 }
 
@@ -85,7 +93,7 @@ export async function cancelResearchJob(
     return { job, cancelled: false }
   }
 
-  await cancelHostedResearch(job, logger)
+  const usage = await cancelHostedResearch(job, logger)
 
   const spent = isCustomResearchJob(job)
     ? { progress: (await readCustomResearchLiveView(db, job)).progress }
@@ -110,6 +118,8 @@ export async function cancelResearchJob(
   if (isCustomResearchJob(updated)) {
     await releaseCustomResearch(updated, logger)
   }
+
+  await recordResearchUsage(db, updated, usage)
 
   await logResearchRun(updated, {
     outcome: 'canceled',

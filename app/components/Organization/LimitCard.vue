@@ -7,9 +7,9 @@
       <h2 class="text-lg font-bold">Monthly limit for each member</h2>
       <p class="text-sm text-base-content/70">
         At the limit, new requests of this person in the organization stop
-        until the first day of the next month. A request that already runs
-        ends normally, so the cost can go a little over. Owners and admins
-        have the limit too.
+        until the first day of the next month. Requests that already run end
+        normally, so the cost can go over, most of all when a person sends
+        many at once. Owners and admins have the limit too.
       </p>
     </div>
     <div

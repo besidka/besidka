@@ -10,7 +10,7 @@ import {
   JEV_MODEL_ID,
 } from '#shared/utils/jev-policy'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
-import { readApiKey } from '~~/server/utils/keys/resolver'
+import { readApiKey, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import { recordKeyUsage } from '~~/server/utils/keys/usage'
 
 type DbClient = ReturnType<typeof useDb>
@@ -178,6 +178,10 @@ export function createJevDecisionModel(
  * Reads and decrypts the user's saved TypeSafe AI key: one D1 read and one
  * decrypt. Returns `null` without a key; a failing read or decryption throws
  * so the caller can log it as `key-error`.
+ *
+ * The checks go on at the monthly limit of a member and still count. Their
+ * callers read a missing key as "switched off", so the limit would let text
+ * through that nobody has checked for injected instructions.
  */
 export async function readJevApiKey(input: {
   db: DbClient
@@ -185,7 +189,7 @@ export async function readJevApiKey(input: {
 }): Promise<string | null> {
   return await readApiKey({
     db: input.db,
-    scope: input.scope,
+    scope: withoutKeyLimit(input.scope),
     provider: JEV_KEY_PROVIDER,
   })
 }

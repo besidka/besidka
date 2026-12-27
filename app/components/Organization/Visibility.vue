@@ -20,6 +20,8 @@
       <strong>If you leave,</strong>
       your chats, projects and files in the organization stay in it. You can no
       longer open them. An owner sees how many there are and can delete them.
+      Owners and admins still see your name, your email address and what you
+      used on the organization's keys per month, for up to 13 months.
       Your personal space stays yours.
     </p>
   </div>

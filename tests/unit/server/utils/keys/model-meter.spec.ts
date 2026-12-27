@@ -156,6 +156,27 @@ describe('meterLanguageModel', () => {
     )
   })
 
+  it.each([
+    ['the catalog', { input: '0.000001', output: '0.000002' }, 3],
+    ['the catalog of a free model', { input: '0', output: '0' }, 0],
+    ['nobody', undefined, null],
+  ])('does not take a reported 0 as free, asks %s', async (
+    _source,
+    pricing,
+    cost,
+  ) => {
+    await readAll(await stream([{
+      ...finish,
+      providerMetadata: { gateway: { cost: '0' } },
+    } as LanguageModelV4StreamPart], {
+      gatewayId: 'vercel', modelId: 'unknown/model', pricing,
+    }))
+
+    expect(recordKeyUsage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ cost, isEstimated: true }),
+    )
+  })
+
   it('prices a gateway without a reported cost from its catalog', async () => {
     await readAll(await stream([finish], {
       gatewayId: 'cloudflare',

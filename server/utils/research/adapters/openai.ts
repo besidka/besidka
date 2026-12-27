@@ -1,6 +1,7 @@
 import type {
   ResearchJobStatus,
   ResearchTraceEntry,
+  ResearchUsage,
 } from '#shared/types/research.d'
 import {
   ResearchAdapterError,
@@ -117,12 +118,27 @@ async function status(
   return {
     status: mapOpenAiStatus(String(body.status)),
     raw: body,
+    usage: readOpenAiUsage(body),
     currentStep: trace.at(-1),
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readOpenAiUsage(body: unknown): ResearchUsage | undefined {
+  const usage = isRecord(body) ? body.usage : undefined
+
+  if (!isRecord(usage)) {
+    return undefined
+  }
+
+  return {
+    inputTokens: toNumber(usage.input_tokens),
+    outputTokens: toNumber(usage.output_tokens),
+    totalTokens: toNumber(usage.total_tokens),
+  }
 }
 
 function extractOpenAiSources(
@@ -236,29 +252,20 @@ async function result(
   const toolCalls = output.filter((item) => {
     return isRecord(item) && item.type === 'web_search_call'
   }).length
-  const usageRecord = isRecord(body.usage) ? body.usage : undefined
   const trace = clampResearchTrace(extractOpenAiTrace(output))
 
   return {
     reportText,
     sources,
-    usage: {
-      inputTokens: usageRecord
-        ? toNumber(usageRecord.input_tokens)
-        : undefined,
-      outputTokens: usageRecord
-        ? toNumber(usageRecord.output_tokens)
-        : undefined,
-      totalTokens: usageRecord
-        ? toNumber(usageRecord.total_tokens)
-        : undefined,
-      toolCalls,
-    },
+    usage: { ...readOpenAiUsage(body), toolCalls },
     trace,
   }
 }
 
-async function cancel(providerJobId: string, apiKey: string): Promise<void> {
+async function cancel(
+  providerJobId: string,
+  apiKey: string,
+): Promise<ResearchUsage | undefined> {
   validateOpenAiJobId(providerJobId)
 
   const response = await fetch(
@@ -271,12 +278,18 @@ async function cancel(providerJobId: string, apiKey: string): Promise<void> {
     },
   )
 
-  if (!response.ok && response.status !== 404) {
+  if (response.ok) {
+    return readOpenAiUsage(await response.json().catch(() => undefined))
+  }
+
+  if (response.status !== 404) {
     throw new ResearchAdapterError(
       response.status,
       await readResearchAdapterErrorBody(response),
     )
   }
+
+  return undefined
 }
 
 export const openAiResearchAdapter: ResearchAdapter = {

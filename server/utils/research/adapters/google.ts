@@ -1,6 +1,7 @@
 import type {
   ResearchJobStatus,
   ResearchTraceEntry,
+  ResearchUsage,
 } from '#shared/types/research.d'
 import {
   ResearchAdapterError,
@@ -115,12 +116,27 @@ async function status(
   return {
     status: mapGoogleStatus(String(body.status)),
     raw: body,
+    usage: readGoogleUsage(body),
     currentStep: trace.at(-1),
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readGoogleUsage(body: unknown): ResearchUsage | undefined {
+  const usage = isRecord(body) ? body.usage : undefined
+
+  if (!isRecord(usage)) {
+    return undefined
+  }
+
+  return {
+    inputTokens: toNumber(usage.input_tokens ?? usage.inputTokens),
+    outputTokens: toNumber(usage.output_tokens ?? usage.outputTokens),
+    totalTokens: toNumber(usage.total_tokens ?? usage.totalTokens),
+  }
 }
 
 function extractGoogleReportText(steps: unknown[]): string {
@@ -292,30 +308,20 @@ async function result(
   const steps = Array.isArray(body.steps) ? body.steps : []
   const reportText = extractGoogleReportText(steps)
   const sources = extractGoogleSources(steps)
-  const usageRecord = isRecord(body.usage) ? body.usage : undefined
   const trace = clampResearchTrace(extractGoogleTrace(steps))
 
   return {
     reportText,
     sources,
-    usage: usageRecord
-      ? {
-        inputTokens: toNumber(
-          usageRecord.input_tokens ?? usageRecord.inputTokens,
-        ),
-        outputTokens: toNumber(
-          usageRecord.output_tokens ?? usageRecord.outputTokens,
-        ),
-        totalTokens: toNumber(
-          usageRecord.total_tokens ?? usageRecord.totalTokens,
-        ),
-      }
-      : undefined,
+    usage: readGoogleUsage(body),
     trace,
   }
 }
 
-async function cancel(providerJobId: string, apiKey: string): Promise<void> {
+async function cancel(
+  providerJobId: string,
+  apiKey: string,
+): Promise<ResearchUsage | undefined> {
   validateGoogleJobId(providerJobId)
 
   const response = await fetch(
@@ -328,12 +334,18 @@ async function cancel(providerJobId: string, apiKey: string): Promise<void> {
     },
   )
 
-  if (!response.ok && response.status !== 404) {
+  if (response.ok) {
+    return readGoogleUsage(await response.json().catch(() => undefined))
+  }
+
+  if (response.status !== 404) {
     throw new ResearchAdapterError(
       response.status,
       await readResearchAdapterErrorBody(response),
     )
   }
+
+  return undefined
 }
 
 export const googleResearchAdapter: ResearchAdapter = {

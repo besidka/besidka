@@ -193,6 +193,10 @@ function hasCacheWritesOff({ providerOptions }: LanguageModelV4CallOptions) {
   return cacheControl?.mode === 'OFF'
 }
 
+/**
+ * A gateway can report a cost of 0 for a request that is not free, so then
+ * the price of the catalog decides, which is also 0 for a free model.
+ */
 function priceGatewayRequest(
   input: MeterLanguageModelInput,
   request: FinishedRequest,
@@ -202,8 +206,9 @@ function priceGatewayRequest(
   const outputTokens = usage.outputTokens ?? 0
   const reportedCost = readOpenRouterCost(request.providerMetadata)
     ?? readVercelGatewayCost(request.providerMetadata)
+  const hasTokens = inputTokens + outputTokens > 0
 
-  if (reportedCost !== undefined) {
+  if (reportedCost !== undefined && (reportedCost > 0 || !hasTokens)) {
     return {
       cost: reportedCost,
       isEstimated: false,
