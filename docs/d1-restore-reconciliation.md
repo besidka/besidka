@@ -853,8 +853,9 @@ and cost, no audio and no text. After the account and chat replay, run:
   members again, a replaced key returns to the old value, and one added in the
   window is gone. Replay the deletes from Axiom (`attributes.organization.action`
   `key-deleted`), and tell the owners of the organizations with other changes to
-  check their Keys page. `DELETE FROM organization_keys WHERE organization_id
-  NOT IN (SELECT id FROM organizations)`; the hourly sweep does the same.
+  check their Keys page. The hourly sweep deletes the keys of organizations that
+  are gone. It keeps an Anthropic key until the copies of skills made with it are
+  gone too, so do not delete those by hand.
 - `skill_organization_copies`: a copy that was deleted in the window comes back
   as a row. Anthropic then answers 404, and the row goes with the next send or
   the next hourly run. A copy uploaded in the window has no row, so nothing

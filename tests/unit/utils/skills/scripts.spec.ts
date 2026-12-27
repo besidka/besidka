@@ -225,7 +225,7 @@ describe('buildSkillScriptsApprovalSummary', () => {
     expect(buildSkillScriptsApprovalSummary(['data-report'], true)).toBe(
       'Run scripts from data-report in Anthropic\'s container on the key of '
       + 'your organization? The skill files are copied to its Anthropic '
-      + 'workspace.',
+      + 'workspace, and the people who manage it can open them.',
     )
   })
 

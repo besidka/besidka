@@ -24,6 +24,10 @@ vi.mock('~~/server/utils/skills/jev/store', () => ({
   purgeUserSkillJevMarks: vi.fn(async () => undefined),
 }))
 
+vi.mock('~~/server/utils/organizations/logo-objects', () => ({
+  deleteOrganizationLogos: vi.fn(async () => undefined),
+}))
+
 vi.mock('~~/server/utils/custom-db-types', async () => {
   const { skillPublicIdMockFactory } = await import(
     '../../setup/helpers/skills-public-id-mock'
@@ -31,6 +35,8 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 
   return await skillPublicIdMockFactory()
 })
+
+vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
 
 const {
   releaseOrganizationCopiesOfKey,
@@ -48,6 +54,15 @@ const { disableSkillScripts, enableSkillScripts } = await import(
 )
 const { endOrganizationAccess } = await import(
   '~~/server/utils/organizations/end-work'
+)
+const { purgeUserOrganizations } = await import(
+  '~~/server/utils/organizations/cleanup'
+)
+const { deleteKeysOfOrganization } = await import(
+  '~~/server/utils/keys/organization-store'
+)
+const { runOrganizationDataSweep } = await import(
+  '~~/server/plugins/organization-data-sweep'
 )
 const { suspendOrganization } = await import(
   '~~/server/utils/admin/organizations'
@@ -525,6 +540,101 @@ describe('skill copies in the workspace of an organization', () => {
       expect(await sweepOrganizationCopies({ db: testDb.db, logger }))
         .toEqual({ deleted: 0, left: 0, expired: 0 })
       expect(await readCopies()).toEqual([])
+    })
+
+    describe('after its organization is deleted', () => {
+      async function deleteAsOwner() {
+        await endOrganizationAccess(testDb.db, { organizationId }, logger)
+        await testDb.db.batch([
+          testDb.db.delete(schema.organizations)
+            .where(eq(schema.organizations.id, organizationId)),
+          testDb.db.delete(schema.organizationMembers).where(eq(
+            schema.organizationMembers.organizationId,
+            organizationId,
+          )),
+          ...deleteKeysOfOrganization(testDb.db, organizationId),
+        ])
+      }
+
+      async function deleteAccountOfOnlyMember({ userId }: Member) {
+        await endOrganizationAccess(testDb.db, { userId }, logger)
+        await purgeUserOrganizations(testDb.db, userId)
+        await purgeUserSkills(testDb.db, userId, logger, bucket)
+      }
+
+      async function seedOwner() {
+        const owner = await seedMember()
+
+        await testDb.db.update(schema.organizationMembers)
+          .set({ role: 'owner' })
+        await testDb.db.insert(schema.organizationKeys).values({
+          organizationId, provider: 'openai', apiKey: 'encrypted:sk-openai',
+        })
+        await send(owner)
+
+        return owner
+      }
+
+      async function readKeyProviders() {
+        const keys = await testDb.db.select().from(schema.organizationKeys)
+
+        return keys.map(key => key.provider)
+      }
+
+      async function sweep() {
+        await runOrganizationDataSweep({
+          controller: { cron: '0 * * * *', scheduledTime: Date.now() },
+          db: testDb.db,
+          createLogger: (() => ({
+            ...logger, emit: vi.fn(), getContext: () => ({}),
+          })) as any,
+          shipWideEvent: vi.fn(async () => undefined) as any,
+        })
+      }
+
+      it.each([
+        ['by its owner', deleteAsOwner],
+        ['with the account of its only member', deleteAccountOfOnlyMember],
+      ])('%s, it goes with the next run, and then the key', async (
+        _name,
+        deleteOrganization,
+      ) => {
+        const owner = await seedOwner()
+
+        anthropic.refusedKeys.add(ORGANIZATION_KEY)
+        await deleteOrganization(owner)
+        expect(await testDb.db.select().from(schema.organizations)).toEqual([])
+        expect(await readKeyProviders()).toEqual(['anthropic'])
+
+        await sweep()
+        expect(await readCopies()).toHaveLength(1)
+        expect(await readKeyProviders()).toEqual(['anthropic'])
+
+        anthropic.refusedKeys.clear()
+        await sweep()
+        expect(anthropic.titlesOf(ORGANIZATION_KEY)).toEqual([])
+        expect(await readCopies()).toEqual([])
+        expect(await readKeyProviders()).toEqual([])
+      })
+
+      it('the key goes after a week, also when the copy does not', async () => {
+        await seedOwner()
+        anthropic.refusedKeys.add(ORGANIZATION_KEY)
+        await deleteAsOwner()
+        await testDb.db.update(schema.skillOrganizationCopies).set({
+          releasedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        })
+
+        await sweep()
+        expect(await readCopies()).toEqual([])
+        expect(await readKeyProviders()).toEqual([])
+      })
+
+      it('no key stays when Anthropic deleted every copy', async () => {
+        await seedOwner()
+        await deleteAsOwner()
+        expect(await readKeyProviders()).toEqual([])
+      })
     })
 
     it('finds a copy whose member or skill is gone', async () => {

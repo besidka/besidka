@@ -65,7 +65,7 @@ export async function runOrganizationDataSweep(
     )
     const db = input.db ?? useDb()
 
-    // Before the keys go: a copy can only be deleted with the key.
+    // Before the keys: the last copy of a deleted organization frees its key.
     try {
       skillCopies = await sweepOrganizationCopies({ db, logger })
     } catch (exception) {

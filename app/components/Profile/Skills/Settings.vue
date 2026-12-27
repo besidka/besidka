@@ -125,7 +125,7 @@
         Uploaded to your Anthropic workspace<template
           v-if="skill.scriptsProviderName"
         > as {{ skill.scriptsProviderName }}</template>. Turning this off
-        deletes that copy.
+        deletes every copy.
       </p>
       <p
         v-else-if="skill.allowScripts"

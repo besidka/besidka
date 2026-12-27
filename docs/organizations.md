@@ -322,7 +322,9 @@ the call or the research belongs to, never of the space that is on the screen.
   member. Whoever manages the workspace at Anthropic can open the files, and
   the member reads that before the first copy. The copies go when the skill is
   deleted or its scripts are switched off, when the member leaves, when the
-  organization is deleted, and when its key is deleted or replaced. Details:
+  organization is deleted, and when its key is deleted or replaced. The
+  Anthropic key of a deleted organization stays, encrypted and out of use, only
+  while Anthropic has not deleted a copy yet, a week at most. Details:
   section 7 of [`skills.md`](./skills.md).
 - **A research run stays on the keys it started on** (BES-793).
   `research_jobs.key_owners` holds the owner for each provider: the model, the

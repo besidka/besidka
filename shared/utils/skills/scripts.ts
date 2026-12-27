@@ -254,7 +254,7 @@ export function buildSkillScriptsApprovalSummary(
   if (isOrganizationKey) {
     return `Run scripts from ${listed} in Anthropic's container on the key of `
       + 'your organization? The skill files are copied to its Anthropic '
-      + 'workspace.'
+      + 'workspace, and the people who manage it can open them.'
   }
 
   return `Run scripts from ${listed} in Anthropic's container on your key?`

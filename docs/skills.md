@@ -2085,6 +2085,10 @@ the upload, the check and the delete.
   hour for a week, also without the person after their account is gone
   (`user_id` becomes null). The sweep also finds copies whose member or skill is
   gone. A suspended organization keeps its copies.
+- **The key of a deleted organization.** Only the Anthropic key can delete the
+  copies, so `deleteKeysOfOrganization` and `deleteOrphanedOrganizationKeys`
+  leave it while the organization has a row here. The sweep that deletes the
+  last copy, or gives it up after the week, deletes the key in the same run.
 - **Change of the key.** The new key is saved first. Then every copy that it
   does not see is deleted with the old key. The page tells the owner or admin how
   many are left at Anthropic, because the old key was already dead.
