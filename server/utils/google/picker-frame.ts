@@ -44,6 +44,7 @@ export async function isGooglePickerFrameAllowed(
       GOOGLE_DRIVE_FLAG,
       resolution,
       featureContext.userState,
+      null,
     )
   } catch {
     return false

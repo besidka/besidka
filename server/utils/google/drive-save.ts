@@ -56,6 +56,12 @@ export interface SaveFileToDriveInput {
   userId: number
   /** A save from a chat takes only files of the space of that chat. */
   spaceId?: SpaceId
+  /**
+   * Throws when the space of the file does not allow Google. A save without
+   * a `spaceId` finds a file of any space, so the space of the request says
+   * nothing about it.
+   */
+  assertSpaceAllowed?: (spaceId: SpaceId) => Promise<unknown>
   target: DriveSaveTarget
   name?: string
   convert?: boolean
@@ -74,6 +80,7 @@ interface OwnedFileRow {
   storageKey: string
   externalSource: string | null
   driveCopyId: string | null
+  organizationId: SpaceId
 }
 
 function failed(code: DriveSaveFailureCode): DriveSaveResult {
@@ -281,6 +288,7 @@ async function readOwnedFile(
       storageKey: schema.files.storageKey,
       externalSource: schema.files.externalSource,
       driveCopyId: schema.files.driveCopyId,
+      organizationId: schema.files.organizationId,
     })
     .from(schema.files)
     .where(and(
@@ -641,6 +649,8 @@ export async function saveFileToGoogleDrive(
   if (!file) {
     return failed('not_found')
   }
+
+  await input.assertSpaceAllowed?.(file.organizationId)
 
   if (file.externalSource) {
     return failed('drive_copy')

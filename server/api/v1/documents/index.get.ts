@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'documents')
+  await requireFeature(event, 'documents', null)
 
   const query = querySchema.safeParse(getQuery(event))
 
@@ -45,10 +45,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const userId = parseSessionUserId(session)
+  const spaceId = await resolveRequestSpace(event, userId)
+
+  await requireFeature(event, 'documents', spaceId)
+
   const result = await listLibraryDocuments({
     db: useDb(),
     userId,
-    spaceId: await resolveRequestSpace(event, userId),
+    spaceId,
     ...query.data,
   })
 

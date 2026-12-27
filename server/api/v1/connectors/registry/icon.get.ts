@@ -32,7 +32,7 @@ const querySchema = z.object({
  */
 export default defineEventHandler(async (event) => {
   await requireConnectorAccess(event, { write: false, icon: true })
-  await requireFeature(event, 'connectors.registry')
+  await requireFeature(event, 'connectors.registry', null)
 
   const query = querySchema.safeParse(getQuery(event))
 

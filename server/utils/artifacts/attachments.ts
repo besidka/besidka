@@ -7,6 +7,7 @@ import {
   toArtifactAttachmentPart,
 } from '#shared/utils/artifacts'
 import type { DataArtifactAttachmentPart } from '#shared/utils/artifacts'
+import { ORGANIZATION_FEATURE_OFF_CODE } from '#shared/utils/organization-features'
 import * as schema from '~~/server/db/schema'
 import {
   FEATURE_UNAVAILABLE_WHY,
@@ -45,8 +46,10 @@ function createAttachmentTakenDownError() {
 }
 
 function isFeatureUnavailableError(exception: unknown): boolean {
-  return (exception as { why?: string } | null)?.why
-    === FEATURE_UNAVAILABLE_WHY
+  const error = exception as { why?: string, code?: string } | null
+
+  return error?.why === FEATURE_UNAVAILABLE_WHY
+    || error?.code === ORGANIZATION_FEATURE_OFF_CODE
 }
 
 /**
@@ -90,7 +93,7 @@ export async function resolveArtifactAttachmentParts<
   const isDropping = input.onUnavailable === 'drop'
 
   try {
-    await requireFeature(input.event, 'artifacts')
+    await requireFeature(input.event, 'artifacts', input.organizationId)
   } catch (exception) {
     if (!isDropping || !isFeatureUnavailableError(exception)) {
       throw exception

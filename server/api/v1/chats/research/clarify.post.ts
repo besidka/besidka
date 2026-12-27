@@ -1,3 +1,8 @@
+import {
+  assertFeatureGroupAllowed,
+  assertModelAllowed,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import type { LanguageModel } from 'ai'
 import { MAX_USER_MESSAGE_TEXT_LENGTH } from '#shared/utils/chat-message-limits'
 import { gatewayIds } from '#shared/utils/gateways'
@@ -58,10 +63,16 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
-  const scope = spaceKeyScope(
+  const spaceId = await resolveChatOrRequestSpace(
+    event,
     userId,
-    await resolveChatOrRequestSpace(event, userId, body.data.chatSlug),
+    body.data.chatSlug,
   )
+  const policy = await useOrganizationPolicy(event, spaceId)
+
+  assertFeatureGroupAllowed(policy, 'research')
+
+  const scope = spaceKeyScope(userId, spaceId)
 
   if (body.data.custom) {
     return await clarifyCustomResearch({
@@ -76,6 +87,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const { provider, model } = useChatProvider(body.data.model)
+
+  assertModelAllowed(policy, { modelId: model.id })
+
   const research = getModelResearch(model)
   const supportedProviderId = provider.id === 'openai' || provider.id === 'google'
     ? provider.id

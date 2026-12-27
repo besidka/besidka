@@ -19,7 +19,7 @@ const bodySchema = z.object({
 }, 'The value is missing')
 
 export default defineEventHandler(async (event) => {
-  await requireFeature(event, 'artifacts.storage')
+  await requireFeature(event, 'artifacts.storage', null)
 
   const { scope, key, logger } = await resolveArtifactStorageRequest(
     event,

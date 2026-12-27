@@ -1,3 +1,8 @@
+import {
+  isModelAllowed,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { MessageUsage } from '#shared/types/message-usage.d'
 import type {
@@ -106,6 +111,7 @@ interface MemoryModelResolutionContext {
   db: DbClient
   availableKeys: Set<string>
   legalConsent: LegalConsentRecord
+  policy: OrganizationPolicy | null
   skipped: string[]
   errors: MemoryModelResolutionError[]
 }
@@ -160,6 +166,12 @@ function resolveDirectCandidate(
     return null
   }
 
+  if (!isModelAllowed(context.policy, { modelId: model.id })) {
+    context.skipped.push(`${step}:not-allowed`)
+
+    return null
+  }
+
   return {
     providerId: provider.id,
     gatewayId: null,
@@ -182,6 +194,12 @@ function resolveGatewayCandidate(
 
   if (!hasModelTransferConsent(context.legalConsent, { gatewayId, modelId })) {
     context.skipped.push(`${step}:no-transfer-consent`)
+
+    return null
+  }
+
+  if (!isModelAllowed(context.policy, { gatewayId, modelId })) {
+    context.skipped.push(`${step}:not-allowed`)
 
     return null
   }
@@ -403,7 +421,10 @@ async function resolveFromChat(
 function resolveFromFallback(
   context: MemoryModelResolutionContext,
 ): MemoryModelCandidate | null {
-  const cheapest = resolveCheapestDirectModel(context.availableKeys)
+  const cheapest = resolveCheapestDirectModel(
+    context.availableKeys,
+    context.policy,
+  )
 
   if (!cheapest) {
     context.skipped.push('fallback:no-key')
@@ -459,6 +480,7 @@ export async function resolveMemoryModel(
     db,
     availableKeys,
     legalConsent,
+    policy: await loadOrganizationPolicy(db, input.organizationId),
     skipped,
     errors,
   }

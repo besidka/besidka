@@ -389,6 +389,7 @@ describe('profile features routes', () => {
       expect(mocks.evaluateFeatureForEvent).toHaveBeenCalledWith(
         expect.anything(),
         'artifacts.llm-bridge',
+        null,
         { recordExposure: false },
       )
       expect((mocks.db as ReturnType<typeof createFakeDb>).batch)

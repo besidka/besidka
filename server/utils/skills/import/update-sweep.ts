@@ -201,6 +201,7 @@ export async function sweepSkillUpdates(
   }
   const featureCheck = createBackgroundFeatureCheck({
     flag: SKILL_UPDATE_SWEEP_FLAG,
+    spaceId: null,
     db: input.db,
     kv: input.kv,
     config: input.featureConfig,

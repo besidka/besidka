@@ -184,9 +184,10 @@ useSeoMeta({
 })
 
 const documentsFeature = useFeature('documents')
+const { isFeatureGroupOff } = useSpacePolicy()
 const preview = useDocumentPreview()
 
-if (!documentsFeature.value.active) {
+if (!documentsFeature.value.active && !isFeatureGroupOff('documents')) {
   await navigateTo('/chats/history', { replace: true })
 }
 

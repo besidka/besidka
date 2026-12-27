@@ -82,7 +82,7 @@ export default defineEventHandler(async (event) => {
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, READ_ALOUD_FEATURE_KEY)
+  await requireFeature(event, READ_ALOUD_FEATURE_KEY, null)
 
   const logger = useRequestLogger(event)
   const userId = parseInt(session.user.id)
@@ -125,6 +125,9 @@ export default defineEventHandler(async (event) => {
     body.data.chatSlug,
     body.data.messageId,
   )
+
+  await requireFeature(event, READ_ALOUD_FEATURE_KEY, chat.organizationId)
+
   const scope = spaceKeyScope(userId, chat.organizationId)
   const access = await openSpeechAccess({
     db,

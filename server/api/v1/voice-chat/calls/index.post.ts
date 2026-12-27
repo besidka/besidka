@@ -9,6 +9,7 @@ import {
   VOICE_CHAT_MAX_STANDBY_SECONDS,
   VOICE_CHAT_PROVIDER_NAMES,
   voiceCallStartSchema,
+  VOICE_CHAT_FEATURE_KEY,
 } from '#shared/utils/voice-chat'
 import {
   CHAINED_VOICE_CHAT_ID,
@@ -237,6 +238,9 @@ export default defineEventHandler(async (
   const organizationId = chat
     ? chat.organizationId
     : await resolveRequestSpace(event, userId)
+
+  await requireFeature(event, VOICE_CHAT_FEATURE_KEY, organizationId)
+
   const scope = spaceKeyScope(userId, organizationId)
   const keyProviders = await listKeyProviders({ db, scope })
 
@@ -247,8 +251,8 @@ export default defineEventHandler(async (
   const isChained = isChainedVoiceChatNext(settings.model, hasKey)
 
   if (body.data.transport.type === 'chained') {
-    await requireFeature(event, VOICE_INPUT_FEATURE_KEY)
-    await requireFeature(event, READ_ALOUD_FEATURE_KEY)
+    await requireFeature(event, VOICE_INPUT_FEATURE_KEY, organizationId)
+    await requireFeature(event, READ_ALOUD_FEATURE_KEY, organizationId)
 
     if (!isChained || !isChainedVoiceChatId(body.data.model)) {
       voiceLog.outcome = 'model-changed'

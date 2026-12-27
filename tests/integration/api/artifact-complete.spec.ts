@@ -375,6 +375,8 @@ describe('artifact bridge completion API', () => {
       expect(mocks.requireFeature).toHaveBeenCalledWith(
         expect.anything(),
         'artifacts.llm-bridge',
+        null,
+        { active: false },
       )
       expect(mocks.generateText).not.toHaveBeenCalled()
     })
@@ -387,6 +389,8 @@ describe('artifact bridge completion API', () => {
         expect(mocks.requireFeature).toHaveBeenCalledWith(
           expect.anything(),
           'artifacts.llm-bridge',
+          null,
+          { active: false },
         )
         expect(mocks.generateText).not.toHaveBeenCalled()
       })

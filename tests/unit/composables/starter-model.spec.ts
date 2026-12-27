@@ -1,0 +1,67 @@
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { nextTick, ref } from 'vue'
+import { useStandInModel, useUserModel } from '../../../app/composables/model'
+import { useStarterModel } from '../../../app/composables/starter-model'
+import { isStarterSelection } from '../../../app/utils/starter-model'
+
+const savedKeyProviderIds = ref<string[] | null>(null)
+const allowedModels = ref<Set<string> | null>(null)
+
+mockNuxtImport('useUserKeys', () => () => ({
+  savedKeyProviderIds,
+  isPaidByOrganization: () => false,
+}))
+mockNuxtImport('useSpacePolicy', () => () => ({
+  allowedModels,
+  isModelAllowed: (model: { modelId: string }) => {
+    return !allowedModels.value || allowedModels.value.has(model.modelId)
+  },
+}))
+
+/** A page load in a space with these keys. */
+async function openSpace(
+  keys: string[],
+  allowed: string[] | null = null,
+): Promise<string> {
+  savedKeyProviderIds.value = null
+  allowedModels.value = allowed && new Set(allowed)
+  useStarterModel()
+  savedKeyProviderIds.value = keys
+  await nextTick()
+
+  return useUserModel().userModel.value
+}
+
+describe('useStarterModel', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useStandInModel().value = null
+  })
+
+  it('picks again for the space that is open (BES-795)', async () => {
+    expect(await openSpace(['anthropic'])).toBe('claude-haiku-5-5')
+    expect(isStarterSelection(localStorage.getItem('model')!)).toBe(true)
+    expect(await openSpace(['deepseek'])).toBe('deepseek-flash')
+    expect(await openSpace(['google'])).toBe('gemini-3.5-flash-lite')
+    expect(localStorage.getItem('model')).toBeNull()
+  })
+
+  it('keeps the model that the person picked', async () => {
+    await openSpace(['anthropic'])
+    useUserModel().userModel.value = 'claude-haiku-5-5'
+
+    expect(localStorage.getItem('model')).toBe('claude-haiku-5-5')
+    expect(await openSpace(['deepseek'])).toBe('claude-haiku-5-5')
+    expect(localStorage.getItem('model')).toBe('claude-haiku-5-5')
+  })
+
+  it('stands in for a choice that is not allowed here', async () => {
+    localStorage.setItem('model', 'claude-opus-5-6')
+
+    expect(await openSpace(['anthropic'], ['claude-sonnet-5-6']))
+      .toBe('claude-sonnet-5-6')
+    expect(localStorage.getItem('model')).toBe('claude-opus-5-6')
+    expect(await openSpace(['anthropic'])).toBe('claude-opus-5-6')
+  })
+})

@@ -16,9 +16,19 @@ function getFallbackModelId(modelId: string): string | null {
 }
 
 /**
+ * The model that `useStarterModel()` found for a space whose organization
+ * does not allow the saved one. A key of `shared/utils/allowed-models.ts`.
+ */
+export function useStandInModel() {
+  return useState<string | null>('stand-in-model', () => null)
+}
+
+/**
  * The model the next send uses: the open chat's own model when it has one
  * (`useOpenChatModel()`), the user's global preference otherwise. A pick
- * writes both.
+ * writes both. A model that the organization of the open space does not allow
+ * gives way to one that it does, because the server would refuse it. The
+ * preference stays for the other spaces.
  */
 export function useUserModel() {
   const { defaultModel } = useRuntimeConfig().public
@@ -28,28 +38,43 @@ export function useUserModel() {
     pick: pickForOpenChat,
   } = useOpenChatModelState()
 
+  const standInModel = useStandInModel()
+  const { allowedModels, isModelAllowed } = useSpacePolicy()
+
+  function readSavedSelection(): ModelSelection {
+    const parsed = openChatSelection.value ?? parseModelSelection(
+      prefStorage.getItem('model'),
+      defaultModel as string,
+    )
+
+    if (parsed.source === 'provider') {
+      const { model } = getModel(parsed.modelId)
+
+      if (!model || isModelLegacy(model)) {
+        return {
+          source: 'provider',
+          modelId: getFallbackModelId(parsed.modelId)
+            ?? defaultModel as string,
+        }
+      }
+    }
+
+    return parsed
+  }
+
   const selection = customRef<ModelSelection>((track, trigger) => ({
     get() {
       track()
 
-      const parsed = openChatSelection.value ?? parseModelSelection(
-        prefStorage.getItem('model'),
-        defaultModel as string,
-      )
+      const saved = readSavedSelection()
 
-      if (parsed.source === 'provider') {
-        const { model } = getModel(parsed.modelId)
-
-        if (!model || isModelLegacy(model)) {
-          return {
-            source: 'provider',
-            modelId: getFallbackModelId(parsed.modelId)
-              ?? defaultModel as string,
-          }
-        }
+      if (isModelAllowed(saved)) {
+        return saved
       }
 
-      return parsed
+      const allowedKey = standInModel.value ?? [...allowedModels.value ?? []][0]
+
+      return allowedKey ? parseModelSelection(allowedKey, allowedKey) : saved
     },
     set(value) {
       prefStorage.setItem('model', serializeModelSelection(value))

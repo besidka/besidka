@@ -1,6 +1,6 @@
 <template>
   <HistoryPageShell
-    v-if="skillsFeature.active"
+    v-if="skillsFeature.active || isOffInSpace"
     active-tab="skills"
   >
     <template #title>
@@ -154,9 +154,12 @@ useSeoMeta({
 })
 
 const skillsFeature = useFeature('skills')
+const { isFeatureGroupOff } = useSpacePolicy()
 const importFromUrl = useFeature('skills.import-url')
 
-if (!skillsFeature.value.active) {
+const isOffInSpace = computed<boolean>(() => isFeatureGroupOff('skills'))
+
+if (!skillsFeature.value.active && !isOffInSpace.value) {
   await navigateTo('/chats/history', { replace: true })
 }
 

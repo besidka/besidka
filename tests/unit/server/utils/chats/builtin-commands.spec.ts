@@ -60,6 +60,7 @@ vi.mock('~~/server/utils/besidka-tools/registry', () => {
 vi.mock('~~/server/db/schema', () => {
   return {
     chats: { id: 'chats.id', title: 'chats.title' },
+    organizations: {},
   }
 })
 
@@ -125,6 +126,7 @@ describe('resolveBuiltinCommandPart', () => {
 
     expect(await resolveBuiltinCommandPart({
       event: { context: {} },
+      organizationId: null,
       parts,
       logger: createLogger(),
     })).toEqual(parts)
@@ -136,11 +138,12 @@ describe('resolveBuiltinCommandPart', () => {
 
     expect(await resolveBuiltinCommandPart({
       event: { context: {} },
+      organizationId: null,
       parts,
       logger: createLogger(),
     })).toEqual(parts)
     expect(mocks.evaluateFeatureForEvent)
-      .toHaveBeenCalledWith({ context: {} }, 'skills.commands')
+      .toHaveBeenCalledWith({ context: {} }, 'skills.commands', null)
   })
 
   it('refuses the command with the flag off', async () => {
@@ -148,6 +151,7 @@ describe('resolveBuiltinCommandPart', () => {
 
     await expect(resolveBuiltinCommandPart({
       event: { context: {} },
+      organizationId: null,
       parts: [COMMAND_PART],
       logger: createLogger(),
     })).rejects.toMatchObject({
@@ -170,6 +174,7 @@ describe('resolveBuiltinCommandPart', () => {
   ])('refuses a command next to %s', async (_label, extraPart) => {
     await expect(resolveBuiltinCommandPart({
       event: { context: {} },
+      organizationId: null,
       parts: [COMMAND_PART, extraPart],
       logger: createLogger(),
     })).rejects.toMatchObject({ status: 400 })
@@ -180,6 +185,7 @@ describe('resolveBuiltinCommandPart', () => {
 
     expect(await resolveBuiltinCommandPart({
       event: { context: {} },
+      organizationId: null,
       parts: [{ type: 'text', text: 'note' }, COMMAND_PART],
       logger: createLogger(),
       onUnavailable: 'drop',

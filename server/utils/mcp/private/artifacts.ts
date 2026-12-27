@@ -120,7 +120,7 @@ export async function assertMcpArtifactsAvailable(
   for (const flag of flags) {
     const resolution = await evaluateFeature(flag, evaluation)
     const isAllowed = check.active
-      ? isFeatureActive(flag, resolution, userState)
+      ? isFeatureActive(flag, resolution, userState, null)
       : resolution.value
 
     if (!isAllowed) {

@@ -6,6 +6,10 @@ import {
 } from '~~/server/utils/artifacts/store'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { FeatureKey } from '#shared/utils/features/registry'
+import type { RequestEvent } from 'nuxt/server'
+import { requireFeature } from '~~/server/utils/features/guards'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -15,7 +19,9 @@ export interface ArtifactViewerAccess {
   ownerUserId: number
   viewerUserId: number
   googleDerived: boolean
-  /** The keys of the space that the artifact belongs to. */
+  /** The space that the artifact belongs to. */
+  spaceId: SpaceId
+  /** The keys of that space. */
   keyScope: KeyScope
 }
 
@@ -60,6 +66,32 @@ export async function resolveArtifactViewerAccess(
     ownerUserId: artifact.userId,
     viewerUserId: input.viewerUserId,
     googleDerived: !!artifact.googleDerivedAt,
+    spaceId: artifact.organizationId,
     keyScope: spaceKeyScope(input.viewerUserId, artifact.organizationId),
   }
+}
+
+/**
+ * Asks for the feature in the space that the artifact belongs to, whatever
+ * space the page shows. An unknown or a foreign id is a 404.
+ */
+export async function requireArtifactFeature(
+  event: Pick<RequestEvent, 'context'>,
+  input: {
+    db: DbClient
+    userId: number
+    artifactId: string
+    flag: FeatureKey
+  },
+): Promise<void> {
+  const internalId = decodeArtifactId(input.artifactId)
+  const artifact = internalId === null
+    ? null
+    : await findOwnedArtifact(input.db, input.userId, internalId)
+
+  if (!artifact) {
+    throw createArtifactNotFoundError()
+  }
+
+  await requireFeature(event, input.flag, artifact.organizationId)
 }

@@ -1,3 +1,5 @@
+import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
+import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 import type { RequestEvent } from 'nuxt/server'
 import { z } from 'zod'
 import { createError } from 'evlog'
@@ -180,7 +182,7 @@ export async function clarifyCustomResearch(input: {
 
   const { userId } = scope
 
-  await requireCustomResearch(event, 'standard')
+  await requireCustomResearch(event, 'standard', getScopeSpaceId(scope))
 
   logger.set({ userId, operation: 'research-clarify' })
 
@@ -189,6 +191,12 @@ export async function clarifyCustomResearch(input: {
   }
 
   const selection = toSelection(modelId, gatewayId)
+
+  assertModelAllowed(
+    await loadKeyScopePolicy(useDb(), scope),
+    selection,
+  )
+
   const model = await resolveResearchModel(selection, scope, logger)
   const chatContext = await loadSendableResearchChatContext({
     db: useDb(),

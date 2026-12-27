@@ -1,6 +1,8 @@
 import type { FeatureEvaluationConfig } from '~~/server/utils/features/provider'
 import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { loadOrganizationPolicy } from '~~/server/utils/organizations/policy'
 import {
   evaluateFeature,
   getFeatureEvaluationConfig,
@@ -12,6 +14,8 @@ import {
 
 export interface BackgroundFeatureCheckInput {
   flag: string
+  /** The space of the chat or the job, null for the personal one. */
+  spaceId: SpaceId
   db: ReturnType<typeof useDb>
   kv: FeatureKv
   config?: FeatureEvaluationConfig
@@ -48,16 +52,22 @@ export function createBackgroundFeatureCheck(
 
     rulesPromise ??= loadFeatureRules(input.kv, input.db, input.logger)
 
-    const [rules, userState] = await Promise.all([
+    const [rules, userState, policy] = await Promise.all([
       rulesPromise,
       loadUserFeatureState(input.db, userId),
+      loadOrganizationPolicy(input.db, input.spaceId),
     ])
     const resolution = await evaluateFeature(input.flag, {
       rules,
       userState,
       config,
     })
-    const verdict = isFeatureActive(input.flag, resolution, userState)
+    const verdict = isFeatureActive(
+      input.flag,
+      resolution,
+      userState,
+      policy,
+    )
 
     verdicts.set(userId, verdict)
 

@@ -24,6 +24,11 @@ import {
 import { computeFeatureRolloutGate } from '#shared/utils/features/rollout-gate'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
+import {
+  isFeatureOffByOrganization,
+  isFeatureOnForEveryone,
+} from '~~/server/utils/organizations/policy'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 
 export const FEATURE_RULES_CACHE_KEY = 'features:config:v1'
@@ -408,21 +413,35 @@ export async function evaluateFeature(
   })
 }
 
+/**
+ * The last two steps after `evaluateFeature`: allowed by the organization
+ * and turned on by the member. `policy` is null for the personal space. An
+ * organization never makes a feature available that the site admin did not
+ * allow, because `featureResolution` comes first.
+ */
 export function isFeatureActive(
   flag: string,
   featureResolution: Pick<FeatureResolution, 'value'>,
   userState: FeatureUserState | null,
+  policy: OrganizationPolicy | null,
 ): boolean {
   const definition = getFeatureDefinition(flag)
 
-  if (!definition || !featureResolution.value) {
+  if (
+    !definition
+    || !featureResolution.value
+    || isFeatureOffByOrganization(policy, flag)
+  ) {
     return false
   }
 
   let current: FeatureDefinition | undefined = definition
 
   while (current) {
-    if (!isFeatureToggledOn(current, userState?.optIns[current.key])) {
+    if (
+      !isFeatureOnForEveryone(policy, current.key)
+      && !isFeatureToggledOn(current, userState?.optIns[current.key])
+    ) {
       return false
     }
 

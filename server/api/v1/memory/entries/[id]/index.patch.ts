@@ -1,3 +1,7 @@
+import {
+  assertFeatureGroupAllowed,
+  loadKeyScopePolicy,
+} from '~~/server/utils/organizations/policy'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import type { MemoryEntryResponse } from '#shared/types/memory-api.d'
@@ -65,6 +69,14 @@ export default defineEventHandler(async (event) => {
   })
 
   const db = useDb()
+  const keyScope = await resolveMemoryEntryKeyScope(
+    db,
+    userId,
+    params.data.id,
+  )
+
+  assertFeatureGroupAllowed(await loadKeyScopePolicy(db, keyScope), 'memory')
+
   const { entry } = await updateMemoryEntry(
     {
       db,
@@ -72,11 +84,7 @@ export default defineEventHandler(async (event) => {
       logger,
       jev: await resolveMemoryJevChecker({
         db,
-        scope: await resolveMemoryEntryKeyScope(
-          db,
-          userId,
-          params.data.id,
-        ),
+        scope: keyScope,
         logger,
       }),
     },

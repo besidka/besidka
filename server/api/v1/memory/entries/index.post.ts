@@ -1,3 +1,4 @@
+import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody, setResponseStatus } from 'nuxt/server'
 import type { MemoryEntryResponse } from '#shared/types/memory-api.d'
@@ -51,6 +52,9 @@ export default defineEventHandler(async (event) => {
   })
 
   const db = useDb()
+
+  await assertProjectMemoryAllowed(db, userId, body.data.projectId)
+
   const entry = await createMemoryEntry(
     {
       db,

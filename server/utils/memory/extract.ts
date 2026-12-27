@@ -1,3 +1,7 @@
+import {
+  isFeatureGroupOff,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import type {
   ComplianceBlockedCounts,
   MemoryScope,
@@ -449,6 +453,19 @@ async function extractLeasedChatMemory(
   }
 
   const keyScope = spaceKeyScope(userId, chat.organizationId)
+  const policy = await loadOrganizationPolicy(db, chat.organizationId)
+
+  if (isFeatureGroupOff(policy, 'memory')) {
+    await memoryExtractionAdvance(
+      db,
+      chat,
+      userId,
+      passStartedAt,
+      advanceMode,
+    )
+
+    return memoryExtractionEmptyResult('skipped', 'organization-off')
+  }
 
   if (isBackfill && isProjectChat) {
     return memoryExtractionEmptyResult('skipped', 'project-chat')

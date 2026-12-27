@@ -1,6 +1,9 @@
 import {
   index, integer, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import type {
+  OrganizationFeatureRules,
+} from '#shared/utils/organization-features'
 import { ORGANIZATION_ROLES } from '#shared/utils/organizations'
 import { defaultSchema } from '../../utils/schema'
 
@@ -17,7 +20,9 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * never empty them: the plugin deletes the members and invitations of an
  * organization, and `purgeUserData` the ones of a deleted account. `seats`
  * is set by the site admin; null means the default number.
- * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762).
+ * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762). So
+ * are `featureRules` and `allowedModels` (BES-763): null means no rule and
+ * every model. Read them through `server/utils/organizations/policy.ts`.
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -29,6 +34,8 @@ export const organizations = snakeCase.table(
     metadata: text(),
     seats: integer({ mode: 'number' }),
     allowsMemberKeys: integer({ mode: 'boolean' }),
+    featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
+    allowedModels: text({ mode: 'json' }).$type<string[]>(),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

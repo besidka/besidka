@@ -26,7 +26,7 @@ export default defineEventHandler(async (
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'artifacts.share')
+  await requireFeature(event, 'artifacts.share', null)
 
   const query = querySchema.safeParse(getQuery(event))
 

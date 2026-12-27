@@ -1,0 +1,240 @@
+import type { FeatureKey } from '#shared/utils/features/registry'
+import { getFeatureDefinition } from '#shared/utils/features/registry'
+
+/**
+ * What an organization can turn on or off for its members (BES-763). A group
+ * is one or more features of the registry with everything under them, plus
+ * what has no flag, such as project memory. See "Features and models" in
+ * `docs/organizations.md`.
+ */
+export const ORGANIZATION_FEATURE_GROUP_KEYS = [
+  'artifacts',
+  'documents',
+  'connectors',
+  'google',
+  'skills',
+  'research',
+  'voice',
+  'memory',
+  'code-execution',
+  'background-tasks',
+  'besidka-tools',
+] as const
+
+export type OrganizationFeatureGroupKey
+  = typeof ORGANIZATION_FEATURE_GROUP_KEYS[number]
+
+export interface OrganizationFeatureGroup {
+  title: string
+  description: string
+  /** Fits into "Acme turned off ...". */
+  noun: string
+  /** The features of the group. The ones under them follow. */
+  flags: readonly FeatureKey[]
+  /**
+   * What a member turns on in Labs because it spends money. The organization
+   * can turn it on for everyone, because its keys pay. A feature that asks
+   * for the consent of the person, such as Google, never belongs here.
+   */
+  labs?: {
+    title: string
+    flags: readonly FeatureKey[]
+  }
+}
+
+export const ORGANIZATION_FEATURE_GROUPS: Readonly<
+  Record<OrganizationFeatureGroupKey, OrganizationFeatureGroup>
+> = {
+  'artifacts': {
+    title: 'Artifacts',
+    description: 'Interactive documents and small apps next to the chat.',
+    noun: 'artifacts',
+    flags: ['artifacts'],
+    labs: {
+      title: 'Artifacts that call a model',
+      flags: ['artifacts.llm-bridge'],
+    },
+  },
+  'documents': {
+    title: 'Documents',
+    description: 'PDF, Word, Excel and PowerPoint files made in a chat.',
+    noun: 'documents',
+    flags: ['documents'],
+  },
+  'connectors': {
+    title: 'Connectors',
+    description: 'Remote MCP servers and apps that members connect.',
+    noun: 'connectors',
+    flags: ['connectors'],
+  },
+  'google': {
+    title: 'Google',
+    description: 'Drive, Docs, Sheets, Gmail and Calendar in a chat.',
+    noun: 'Google',
+    flags: ['google.drive'],
+  },
+  'skills': {
+    title: 'Skills',
+    description: 'Reusable instructions that members add to chats and '
+      + 'projects.',
+    noun: 'skills',
+    flags: ['skills'],
+  },
+  'research': {
+    title: 'Deep research',
+    description: 'Long research runs that search the web and write a report.',
+    noun: 'deep research',
+    flags: ['research.custom', 'research.export', 'research.mcp'],
+    labs: {
+      title: 'Deep research on any model',
+      flags: ['research.custom', 'research.custom.max'],
+    },
+  },
+  'voice': {
+    title: 'Voice',
+    description: 'Dictation, voice chats and read aloud.',
+    noun: 'voice',
+    flags: ['voice-input', 'voice-chat', 'read-aloud'],
+    labs: {
+      title: 'Voice chat',
+      flags: ['voice-chat'],
+    },
+  },
+  'memory': {
+    title: 'Project memory',
+    description: 'What Besidka remembers from the chats of a project.',
+    noun: 'project memory',
+    flags: [],
+  },
+  'code-execution': {
+    title: 'Code execution',
+    description: 'Code that a model runs in the sandbox of its provider.',
+    noun: 'code execution',
+    flags: ['code-execution'],
+    labs: {
+      title: 'Code execution',
+      flags: ['code-execution', 'code-execution.files'],
+    },
+  },
+  'background-tasks': {
+    title: 'Background tasks',
+    description: 'Long tasks that go on after a member closes the chat.',
+    noun: 'background tasks',
+    flags: ['tool-approvals.background'],
+    labs: {
+      title: 'Background tasks',
+      flags: ['tool-approvals.background'],
+    },
+  },
+  'besidka-tools': {
+    title: 'Besidka tools',
+    description: 'Tools that let a model use the Besidka data of a member.',
+    noun: 'Besidka tools',
+    flags: ['besidka-tools'],
+  },
+}
+
+/**
+ * Features that an organization has no switch for. The test of this file
+ * fails for a new feature that is neither here nor in a group.
+ */
+export const FEATURES_WITHOUT_ORGANIZATION_SWITCH: readonly FeatureKey[] = [
+  'files.office',
+  'tool-approvals',
+  'auto-web-search.feedback',
+  'feedback',
+  'organizations',
+  'organizations.create',
+  'ui.side-panel-demo',
+]
+
+/**
+ * `off` for nobody, `on` also turns on the part that a member else turns on
+ * in Labs. Without a rule the group works as in the personal space.
+ */
+export const ORGANIZATION_FEATURE_RULES = ['off', 'on'] as const
+
+export type OrganizationFeatureRule
+  = typeof ORGANIZATION_FEATURE_RULES[number]
+
+export type OrganizationFeatureRules
+  = Partial<Record<OrganizationFeatureGroupKey, OrganizationFeatureRule>>
+
+/** The choice on the page. `allowed` is the state without a rule. */
+export const ORGANIZATION_FEATURE_STATES = ['off', 'allowed', 'on'] as const
+
+export type OrganizationFeatureState
+  = typeof ORGANIZATION_FEATURE_STATES[number]
+
+export const ORGANIZATION_FEATURE_OFF_CODE = 'organization-feature-off'
+export const ORGANIZATION_MODEL_OFF_CODE = 'organization-model-off'
+
+export const ORGANIZATION_ALLOWED_MODELS_LIMIT = 200
+export const ORGANIZATION_POLICY_EVENTS_LIMIT = 50
+
+export const ORGANIZATION_POLICY_ACTIONS = [
+  'feature-off',
+  'feature-allowed',
+  'feature-on',
+  'models-chosen',
+  'models-all',
+] as const
+
+export type OrganizationPolicyAction
+  = typeof ORGANIZATION_POLICY_ACTIONS[number]
+
+const groupKeyByFlag = new Map<string, OrganizationFeatureGroupKey>(
+  ORGANIZATION_FEATURE_GROUP_KEYS.flatMap((groupKey) => {
+    return ORGANIZATION_FEATURE_GROUPS[groupKey].flags.map((flag) => {
+      return [flag, groupKey] as const
+    })
+  }),
+)
+
+export function isOrganizationFeatureGroupKey(
+  value: string,
+): value is OrganizationFeatureGroupKey {
+  return Object.hasOwn(ORGANIZATION_FEATURE_GROUPS, value)
+}
+
+/** The group of a feature, or of the closest feature above it. */
+export function getOrganizationFeatureGroupKey(
+  flag: string,
+): OrganizationFeatureGroupKey | null {
+  let key: string | undefined = flag
+
+  while (key) {
+    const groupKey = groupKeyByFlag.get(key)
+
+    if (groupKey) {
+      return groupKey
+    }
+
+    key = getFeatureDefinition(key)?.parent
+  }
+
+  return null
+}
+
+export function isLabsFeatureOfGroup(
+  groupKey: OrganizationFeatureGroupKey,
+  flag: string,
+): boolean {
+  const { labs } = ORGANIZATION_FEATURE_GROUPS[groupKey]
+
+  return labs?.flags.some(labsFlag => labsFlag === flag) ?? false
+}
+
+/** Drops what an older or newer version of the app may have written. */
+export function readOrganizationFeatureRules(
+  value: unknown,
+): OrganizationFeatureRules {
+  if (value === null || typeof value !== 'object') {
+    return {}
+  }
+
+  return Object.fromEntries(Object.entries(value).filter(([key, rule]) => {
+    return isOrganizationFeatureGroupKey(key)
+      && ORGANIZATION_FEATURE_RULES.some(known => known === rule)
+  }))
+}

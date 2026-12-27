@@ -199,7 +199,7 @@ export default defineEventHandler(async (
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'voice-input')
+  await requireFeature(event, 'voice-input', null)
 
   const logger = useRequestLogger(event)
   const userId = parseInt(session.user.id)
@@ -327,6 +327,8 @@ export default defineEventHandler(async (
   } else {
     organizationId = await resolveRequestSpace(event, userId)
   }
+
+  await requireFeature(event, 'voice-input', organizationId)
 
   const scope = spaceKeyScope(userId, organizationId)
 

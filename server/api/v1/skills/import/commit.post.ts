@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'skills')
+  await requireFeature(event, 'skills', null)
 
   assertRequestBodyLength(event, BODY_MAX_BYTES)
 

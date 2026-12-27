@@ -163,6 +163,7 @@ describe('new chat API with attached artifacts', () => {
     expect(mocks.requireFeature).toHaveBeenCalledWith(
       expect.anything(),
       'artifacts',
+      null,
     )
     expect(messagesInsertValues.mock.calls[0]![0]).toMatchObject({
       role: 'user',

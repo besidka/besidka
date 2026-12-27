@@ -149,6 +149,7 @@ export default defineEventHandler(async (event) => {
     event,
     db,
     userId,
+    organizationId,
     parts: body.data.research
       ? driveParts.filter(part => !isDataSkillInvocationPart(part))
       : driveParts,
@@ -156,6 +157,7 @@ export default defineEventHandler(async (event) => {
   })
   const parts = await resolveBuiltinCommandPart({
     event,
+    organizationId,
     parts: body.data.research
       ? skillParts.filter(part => !isDataBuiltinCommandPart(part))
       : skillParts,

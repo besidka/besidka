@@ -296,7 +296,7 @@ async function isMcpSkillFeatureActive(
     config: getFeatureEvaluationConfig(),
   })
 
-  return isFeatureActive(flag, resolution, userState)
+  return isFeatureActive(flag, resolution, userState, null)
 }
 
 function createInvalidInputError(message: string) {

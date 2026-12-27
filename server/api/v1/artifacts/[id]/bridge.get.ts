@@ -1,3 +1,7 @@
+import {
+  isModelAllowed,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import type { ArtifactBridgeInfo } from '#shared/utils/artifacts'
 import {
   ARTIFACT_BRIDGE_DAILY_LIMIT,
@@ -37,7 +41,7 @@ const paramsSchema = z.object({
 export default defineEventHandler(async (
   event,
 ): Promise<ArtifactBridgeInfo> => {
-  await requireFeature(event, 'artifacts.llm-bridge')
+  await requireFeature(event, 'artifacts.llm-bridge', null, { active: false })
 
   const logger = useRequestLogger(event)
   const session = await useUserSession()
@@ -72,6 +76,8 @@ export default defineEventHandler(async (
     artifactId: params.data.id,
   })
 
+  await requireFeature(event, 'artifacts.llm-bridge', access.spaceId)
+
   const legalConsent = await readLegalConsent(viewerUserId, db)
 
   assertLegalConsent(legalConsent)
@@ -80,7 +86,9 @@ export default defineEventHandler(async (
     db,
     legalConsent,
   )
+  const policy = await useOrganizationPolicy(event, access.spaceId)
   const directModels = listArtifactBridgeModels(availableKeys)
+    .filter(({ id }) => isModelAllowed(policy, { modelId: id }))
   const gatewaysAllowed = !access.googleDerived
   const gateways = gatewaysAllowed
     ? await listArtifactBridgeGatewayModels(
@@ -88,6 +96,9 @@ export default defineEventHandler(async (
       logger,
     )
     : { models: [], unavailableGateways: [] }
+  const gatewayModels = gateways.models.filter(({ gatewayId, id }) => {
+    return isModelAllowed(policy, { gatewayId, modelId: id })
+  })
   const remaining = await readArtifactBridgeRemaining({
     viewerUserId,
     artifactInternalId: access.artifactInternalId,
@@ -96,8 +107,8 @@ export default defineEventHandler(async (
   event.res.headers.set('Cache-Control', 'private, no-store')
 
   return {
-    models: [...directModels, ...gateways.models],
-    defaultModelId: resolveCheapestDirectModel(availableKeys)?.modelId
+    models: [...directModels, ...gatewayModels],
+    defaultModelId: resolveCheapestDirectModel(availableKeys, policy)?.modelId
       ?? directModels[0]?.id
       ?? null,
     consentGranted: hasArtifactConsent(legalConsent, 'ai'),

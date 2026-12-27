@@ -6,7 +6,15 @@
           Project memory
         </h2>
         <p
-          v-if="automaticUpdates"
+          v-if="isOffByOrganization"
+          class="mt-1 text-sm opacity-70"
+          data-testid="project-memory-organization-off"
+        >
+          {{ space?.name }} turned off project memory. Chats here do not use
+          it. You can still open and delete what is saved.
+        </p>
+        <p
+          v-else-if="automaticUpdates"
           class="mt-1 text-sm opacity-70"
           data-testid="project-memory-hint"
         >
@@ -70,11 +78,11 @@
         class="rounded-box bg-base-200/60 px-4 py-3 text-sm opacity-70"
         data-testid="project-memory-disabled"
       >
-        Project memory is off. Turn it on to keep it up to date from this
-        project's chats.
+        {{ disabledText }}
       </p>
       <template v-else-if="card">
         <ProfileMemoryInstructBox
+          v-if="!isOffByOrganization"
           :project-id="projectId"
           :model-id="card.memoryModel"
           @changed="emit('changed')"
@@ -155,7 +163,7 @@
     </div>
 
     <div
-      v-if="card"
+      v-if="card && !isOffByOrganization"
       class="mt-4 grid gap-2 border-t border-base-200/80 pt-4"
       data-testid="project-memory-auto-update"
     >
@@ -242,7 +250,7 @@
     <div class="mt-3 flex flex-wrap items-center justify-end gap-3">
       <div class="max-sm:grid max-sm:w-full sm:flex sm:flex-row-reverse sm:items-center gap-2">
         <button
-          v-if="!isDisabled"
+          v-if="!isDisabled && !isOffByOrganization"
           type="button"
           data-testid="refresh-project-memory"
           class="btn btn-primary btn-sm max-sm:btn-block max-sm:order-1"
@@ -258,7 +266,7 @@
           </span>
         </button>
         <button
-          v-if="card && !isDisabled"
+          v-if="card && !isDisabled && !isOffByOrganization"
           type="button"
           data-testid="project-memory-add"
           class="btn btn-ghost btn-ghost-legacy btn-sm max-sm:btn-block max-sm:order-2"
@@ -267,6 +275,7 @@
           Add memory
         </button>
         <button
+          v-if="!isDisabled || !isOffByOrganization"
           type="button"
           data-testid="toggle-project-memory"
           class="btn btn-sm max-sm:btn-block max-sm:order-3"
@@ -337,6 +346,7 @@ const emit = defineEmits<{
 
 const idPrefix = useId()
 const { organization } = useKeyAccess()
+const { space, isFeatureGroupOff } = useSpacePolicy()
 
 const { messageComponents } = useChatFormat()
 
@@ -349,6 +359,10 @@ const autoUpdateOptions: { value: ProjectAutoUpdate, label: string }[] = [
   { value: 'on', label: 'On' },
   { value: 'off', label: 'Off' },
 ]
+
+const isOffByOrganization = computed<boolean>(() => {
+  return isFeatureGroupOff('memory')
+})
 
 const automaticUpdates = computed<boolean>(() => {
   return props.card?.effectiveAutoUpdate ?? false
@@ -478,7 +492,20 @@ const statusExplanation = computed<string | null>(() => {
   return 'Not updated automatically. Use Refresh memory to update it.'
 })
 
+const disabledText = computed<string>(() => {
+  if (isOffByOrganization.value) {
+    return 'Project memory is off.'
+  }
+
+  return 'Project memory is off. Turn it on to keep it up to date from this '
+    + 'project\'s chats.'
+})
+
 const emptyStateGuidance = computed<string>(() => {
+  if (isOffByOrganization.value) {
+    return ''
+  }
+
   if (automaticUpdates.value) {
     return 'It will build up from chats in this project.'
   }

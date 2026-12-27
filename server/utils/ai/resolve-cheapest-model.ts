@@ -1,6 +1,9 @@
+import { getModelCostMap } from '~~/server/utils/ai/cost-map'
+import { isModelAllowed } from '~~/server/utils/organizations/policy'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
-import type { SupportedProviderId } from '#shared/types/providers.d'
+import type { Model, SupportedProviderId } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { createError } from 'evlog'
 import { providers } from '~~/providers'
@@ -64,13 +67,50 @@ export async function readAvailableKeys(
   return withoutUnconsentedTransferProviders(providerIds, legalConsent)
 }
 
+function toDirectModelCandidate(
+  providerId: SupportedProviderId,
+  model: Model,
+): DirectModelCandidate {
+  return { providerId, modelId: model.id, modelName: model.name }
+}
+
+function findCheapestAllowedModel(
+  availableKeys: ReadonlySet<string>,
+  policy: OrganizationPolicy,
+): DirectModelCandidate | null {
+  const costMap = getModelCostMap()
+  const candidates = DIRECT_MODEL_PROVIDER_ORDER
+    .filter(providerId => availableKeys.has(providerId))
+    .flatMap((providerId) => {
+      const provider = providers.find(({ id }) => id === providerId)
+
+      return (provider?.models ?? [])
+        .filter((model) => {
+          return isUsableMemoryCatalogModel(model)
+            && isModelAllowed(policy, { modelId: model.id })
+        })
+        .map((model) => {
+          return {
+            candidate: toDirectModelCandidate(providerId, model),
+            price: costMap[model.id]?.output ?? Infinity,
+          }
+        })
+    })
+    .toSorted((first, second) => first.price - second.price)
+
+  return candidates[0]?.candidate ?? null
+}
+
 /**
  * The cheap default for background-style work on the user's own key: the
  * first provider in `DIRECT_MODEL_PROVIDER_ORDER` with a usable key and a
- * catalog model flagged `forProjectMemory`. `null` when no direct key fits.
+ * catalog model flagged `forProjectMemory`. When the organization allows none
+ * of those, it is the cheapest model that it does allow. `null` when no
+ * direct key fits.
  */
 export function resolveCheapestDirectModel(
   availableKeys: ReadonlySet<string>,
+  policy: OrganizationPolicy | null,
 ): DirectModelCandidate | null {
   for (const providerId of DIRECT_MODEL_PROVIDER_ORDER) {
     if (!availableKeys.has(providerId)) {
@@ -81,21 +121,19 @@ export function resolveCheapestDirectModel(
       return candidate.id === providerId
     })
     const cheapModel = provider?.models.find((model) => {
-      return model.forProjectMemory && isUsableMemoryCatalogModel(model)
+      return model.forProjectMemory
+        && isUsableMemoryCatalogModel(model)
+        && isModelAllowed(policy, { modelId: model.id })
     })
 
-    if (!cheapModel) {
-      continue
-    }
-
-    return {
-      providerId,
-      modelId: cheapModel.id,
-      modelName: cheapModel.name,
+    if (cheapModel) {
+      return toDirectModelCandidate(providerId, cheapModel)
     }
   }
 
-  return null
+  return policy?.allowedModels
+    ? findCheapestAllowedModel(availableKeys, policy)
+    : null
 }
 
 function toProviderOptions(

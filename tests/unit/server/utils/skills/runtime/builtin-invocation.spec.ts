@@ -76,6 +76,7 @@ describe('built-in skill invocation', () => {
       event,
       db: testDb.db,
       userId,
+      organizationId: null,
       parts,
       logger,
       onUnavailable,

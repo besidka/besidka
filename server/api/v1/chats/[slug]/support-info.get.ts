@@ -36,14 +36,16 @@ export default defineEventHandler(async (event) => {
   await enforceBuiltinCommandRateLimit(userId, event)
 
   const logger = useRequestLogger(event)
-  const connectorsFeature = await evaluateFeatureForEvent(event, 'connectors', {
-    recordExposure: false,
-  })
-
   const spaceId = await resolveChatOrRequestSpace(
     event,
     userId,
     params.data.slug,
+  )
+  const connectorsFeature = await evaluateFeatureForEvent(
+    event,
+    'connectors',
+    spaceId,
+    { recordExposure: false },
   )
 
   event.res.headers.set('cache-control', 'private, no-store')

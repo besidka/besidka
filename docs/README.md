@@ -719,6 +719,10 @@ Add an entry here in the same change that adds a document.
   (Linear P-BES-5, owner order of 2026-12-26): organizations with shared keys,
   roles, spaces, email domain and single sign-on; self-hosting through Nuxt
   host layers (Cloudflare, Docker on a VPS or Coolify, Vercel, AWS), why SQLite
+  and Turso instead of Postgres, features left out of the build, the installer,
+  a clean install without the files of other hosts, updates, one version for
+  everything; docs on Docus and the blog; and the results of two proofs of
+  concept (without Cloudflare, and from an npm package in an empty folder)
   and Turso instead of Postgres, features left out of the build, the installer;
   docs on Docus and the blog; and the results of the proof of concept that ran
   without Cloudflare
@@ -747,9 +751,10 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
-- `docs/organizations.md` - Organizations (BES-759 to 761): spaces (which space
+- `docs/organizations.md` - Organizations (BES-759 to 763): spaces (which space
   a request works in, the filters every query needs, what a former member
-  leaves), the two flags, the tables
+  leaves), the switches for features and the list of models, the starting
+  model of a space, the two flags, the tables
   without foreign keys, what each role may do, two-factor authentication and
   the fresh code for owners and admins, the guard in front of the Better Auth
   organization plugin (a new endpoint stays closed), invitations that end with

@@ -121,6 +121,17 @@ mockNuxtImport('useChatToolPermissionsPanel', () => {
   return () => ({ open: mocks.openChatToolPermissions })
 })
 
+const offFeatureGroups = shallowRef<string[]>([])
+
+mockNuxtImport('useSpacePolicy', () => () => ({
+  space: shallowRef(null),
+  allowedModels: shallowRef(null),
+  isModelAllowed: () => true,
+  isFeatureGroupOff: (groupKey: string) => {
+    return offFeatureGroups.value.includes(groupKey)
+  },
+  offNotice: shallowRef(null),
+}))
 mockNuxtImport('useFeature', () => {
   return (key: string) => {
     return computed(() => {
@@ -3919,6 +3930,23 @@ describe('ChatInput.client', () => {
         wrapper.get('[data-testid="new-chat-memory-toggle"]').element,
       )
     })
+
+    it('hides the memory switch when the organization turned memory off',
+      async () => {
+        offFeatureGroups.value = ['memory']
+
+        const wrapper = await mountChatInput({ memoryExcluded: false })
+
+        offFeatureGroups.value = []
+        await openToolsPanel(wrapper)
+        expect(hasTestId(wrapper, 'new-chat-memory-toggle')).toBe(true)
+
+        offFeatureGroups.value = ['memory']
+        await flushPromises()
+        expect(hasTestId(wrapper, 'new-chat-memory-toggle')).toBe(false)
+
+        offFeatureGroups.value = []
+      })
 
     it('uses a bottom sheet below md', async () => {
       isPopoverLayout.value = false

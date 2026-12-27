@@ -263,13 +263,13 @@ describe('POST /chats/[slug]/research/export', () => {
   })
 
   it.each([
-    ['docx', ['research.export', 'documents', 'documents.docx']],
-    ['pdf', ['research.export', 'documents', 'documents.pdf']],
-    ['artifact', ['research.export', 'artifacts']],
+    ['docx', ['documents', 'documents.docx']],
+    ['pdf', ['documents', 'documents.pdf']],
+    ['artifact', ['artifacts']],
   ] as const)('checks the features of %s', async (target, flags) => {
     await exportReport(target)
 
     expect(mocks.requireFeature.mock.calls.map(call => call[1]))
-      .toEqual(flags)
+      .toEqual(['research.export', 'research.export', ...flags])
   })
 })

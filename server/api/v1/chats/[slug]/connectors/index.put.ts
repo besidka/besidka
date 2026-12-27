@@ -1,3 +1,4 @@
+import { requireFeature } from '~~/server/utils/features/guards'
 import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
@@ -46,7 +47,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const chat = await db.query.chats.findFirst({
     where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
-    columns: { id: true },
+    columns: { id: true, organizationId: true },
   })
 
   if (!chat) {
@@ -55,6 +56,8 @@ export default defineEventHandler(async (event) => {
       status: 404,
     })
   }
+
+  await requireFeature(event, 'connectors', chat.organizationId)
 
   const connectors = await listConnectors(db, userId)
   const selection = resolveConnectorSelection(connectors, body.connectorIds)

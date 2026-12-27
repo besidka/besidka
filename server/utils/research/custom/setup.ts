@@ -1,3 +1,4 @@
+import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
@@ -121,7 +122,12 @@ interface ResolvedModel {
 async function resolveModel(
   input: CustomResearchSetupInput,
 ): Promise<ResolvedModel> {
-  const { modelId, options } = input
+  const { db, modelId, options, scope } = input
+
+  assertModelAllowed(
+    await loadKeyScopePolicy(db, scope),
+    { gatewayId: options.gateway, modelId },
+  )
 
   if (options.gateway) {
     const catalogModel = await loadGatewayModel(input)

@@ -254,7 +254,6 @@ export function useKeyList(
     return entry?.paidTierConfirmed === true
   })
 
-  /** Fails closed: a key that is not known yet is not the organization's. */
   /** Null in the personal space, without a key and until the rows load. */
   function getSpaceKeyOwner(keyProviderId: string): SpaceKeyOwner | null {
     return knownRows.value?.find((row) => {
@@ -262,6 +261,7 @@ export function useKeyList(
     })?.owner ?? null
   }
 
+  /** Fails closed: a key that is not known yet is not the organization's. */
   function isPaidByOrganization(keyProviderId: string): boolean {
     return getSpaceKeyOwner(keyProviderId) === 'organization'
   }

@@ -1,3 +1,4 @@
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type {
   LanguageModel,
   UIMessage,
@@ -737,6 +738,10 @@ import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import {
+  assertModelAllowed,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+import {
   resolveChatAccountMemory,
   resolveChatMemorySettings,
 } from '~~/server/utils/spaces/memory'
@@ -898,7 +903,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const keyScope = spaceKeyScope(userId, chat.organizationId)
+  const { organizationId } = chat
+  const keyScope = spaceKeyScope(userId, organizationId)
 
   await assertSpaceHasKeys(keyScope)
 
@@ -906,6 +912,7 @@ export default defineEventHandler(async (event) => {
   const isBackgroundActive = (await resolveSendFeatures(
     event,
     [BACKGROUND_TASKS_FEATURE_KEY],
+    chat.organizationId,
     logger,
   )).isFeatureActive(BACKGROUND_TASKS_FEATURE_KEY)
 
@@ -1022,6 +1029,7 @@ export default defineEventHandler(async (event) => {
   if (sentBuiltinCommand) {
     newMessage.parts = await resolveBuiltinCommandPart({
       event,
+      organizationId: chat.organizationId,
       parts: newMessage.parts,
       logger,
       onUnavailable: isStoredUserMessage ? 'drop' : 'throw',
@@ -1062,6 +1070,7 @@ export default defineEventHandler(async (event) => {
     event,
     db,
     userId,
+    organizationId: chat.organizationId,
     logger,
   })
 
@@ -1069,6 +1078,7 @@ export default defineEventHandler(async (event) => {
     event,
     db,
     userId,
+    organizationId: chat.organizationId,
     parts: newMessage.parts,
     builtinSkills,
     logger,
@@ -1171,6 +1181,11 @@ export default defineEventHandler(async (event) => {
   let provider: Provider | undefined
   let model: Model | undefined
   let requiredTools: ModelTool[] = []
+
+  assertModelAllowed(
+    await useOrganizationPolicy(event, chat.organizationId),
+    { gatewayId, modelId: userModel },
+  )
 
   if (gatewayId) {
     assertModelTransferConsent(legalConsent, { gatewayId, modelId: userModel })
@@ -1390,6 +1405,7 @@ export default defineEventHandler(async (event) => {
     const gateFeatures = await resolveSendFeatures(
       event,
       ['tool-approvals'],
+      organizationId,
       logger,
     )
 
@@ -1403,6 +1419,7 @@ export default defineEventHandler(async (event) => {
   async function resolveSendCodeExecutionGate(tools: Tools) {
     const resolvedCodeExecutionGate = await resolveCodeExecutionGate({
       event,
+      organizationId,
       requestedTools: gatewayId
         ? tools
         : [...new Set([...tools, ...requiredTools])],
@@ -1992,6 +2009,7 @@ export default defineEventHandler(async (event) => {
       'google.docs-edit',
       ...DOCUMENT_FORMATS.map(format => DOCUMENT_FEATURE_KEYS[format]),
     ],
+    chat.organizationId,
     aiLogger,
   )
   const toolApprovalsActive = sendFeatures.isFeatureActive('tool-approvals')
@@ -2546,7 +2564,11 @@ export default defineEventHandler(async (event) => {
       ? loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   ])
-  const memorySettings = resolveChatMemorySettings(storedMemorySettings, chat)
+  const memorySettings = resolveChatMemorySettings(
+    storedMemorySettings,
+    chat,
+    await useOrganizationPolicy(event, chat.organizationId),
+  )
   const useAccountMemory = resolveChatAccountMemory(chat)
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
@@ -3218,6 +3240,10 @@ export default defineEventHandler(async (event) => {
         db,
         userId,
         spaceId: chat.organizationId,
+        organizationPolicy: await useOrganizationPolicy(
+          event,
+          chat.organizationId,
+        ),
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
         siteUrl: resolveRequestPublicOrigin(event),
@@ -3601,7 +3627,12 @@ export default defineEventHandler(async (event) => {
         .map(answer => answer.record.toolName)
       const besidkaPermissionModes = besidkaToolNames.length
         ? await (await import('~~/server/utils/besidka-tools/permissions'))
-          .resolveBesidkaPermissionModes(userId, besidkaToolNames, db)
+          .resolveBesidkaPermissionModes(
+            userId,
+            besidkaToolNames,
+            db,
+            await useOrganizationPolicy(event, chat.organizationId),
+          )
         : undefined
 
       const hasMemoryAnswers = resume.loaded.answers.some((answer) => {
@@ -5735,6 +5766,7 @@ async function prepareBesidkaChatTools(input: {
   db: ReturnType<typeof useDb>
   userId: number
   spaceId: SpaceId
+  organizationPolicy: OrganizationPolicy | null
   chatPublicId: string
   chatSlug: string
   siteUrl: string
@@ -5764,6 +5796,7 @@ async function prepareBesidkaChatTools(input: {
       userId,
       listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
       db,
+      input.organizationPolicy,
     ),
   ])
   let isEnabled = settings.enabled
@@ -6005,7 +6038,12 @@ async function prepareToolRoundContinuation(input: {
   logger: LoggerLike
 }): Promise<PreparedToolApprovalContinuation> {
   const { event, db, userId, chat, request, logger } = input
-  const features = await resolveSendFeatures(event, ['tool-approvals'], logger)
+  const features = await resolveSendFeatures(
+    event,
+    ['tool-approvals'],
+    null,
+    logger,
+  )
 
   if (!features.isFeatureActive('tool-approvals')) {
     throw createError({
@@ -6204,7 +6242,12 @@ async function prepareToolApprovalContinuation(input: {
   logger: LoggerLike
 }): Promise<PreparedToolApprovalContinuation> {
   const { event, db, userId, chat, request, logger } = input
-  const features = await resolveSendFeatures(event, ['tool-approvals'], logger)
+  const features = await resolveSendFeatures(
+    event,
+    ['tool-approvals'],
+    null,
+    logger,
+  )
 
   if (!features.isFeatureActive('tool-approvals')) {
     throw createError({

@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
   await assertConnectorCapacity(db, userId)
 
   const isOAuthEnabled = target.allowOAuth
-    && (await evaluateFeatureForEvent(event, 'connectors.oauth')).active
+    && (await evaluateFeatureForEvent(event, 'connectors.oauth', null)).active
 
   let discovery: Awaited<ReturnType<typeof discoverConnectorAuth>>
 

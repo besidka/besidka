@@ -1,4 +1,5 @@
 import { READ_ALOUD_FEATURE_KEY } from '#shared/utils/read-aloud'
+import { VOICE_CHAT_FEATURE_KEY } from '#shared/utils/voice-chat'
 import { chainedSpeechSchema } from '#shared/utils/voice-chat-chained'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
@@ -59,8 +60,6 @@ export default defineEventHandler(async (event) => {
     SPEECHES_PER_MINUTE,
   )
 
-  await requireFeature(event, READ_ALOUD_FEATURE_KEY)
-
   const body = await readValidatedBody(event, chainedSpeechSchema.safeParse)
 
   if (body.error) {
@@ -82,6 +81,9 @@ export default defineEventHandler(async (event) => {
   )
 
   voiceLog.outcome = 'started'
+
+  await requireFeature(event, VOICE_CHAT_FEATURE_KEY, call.organizationId)
+  await requireFeature(event, READ_ALOUD_FEATURE_KEY, call.organizationId)
 
   const scope = spaceKeyScope(userId, call.organizationId)
   const access = await openSpeechAccess({

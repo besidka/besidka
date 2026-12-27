@@ -16,6 +16,7 @@ export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {
     write: true,
     rateLimit: 'picker',
+    isSpaceWork: true,
   })
   const config = useRuntimeConfig().public
 

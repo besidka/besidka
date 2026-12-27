@@ -11,9 +11,14 @@ import MemoryCard from '../../../../app/components/Projects/MemoryCard.vue'
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
+  isFeatureGroupOff: vi.fn((groupKey: string) => groupKey === 'none'),
 }))
 
 mockNuxtImport('useConfirm', () => mocks.confirm)
+mockNuxtImport('useSpacePolicy', () => () => ({
+  space: { value: { name: 'Acme' } },
+  isFeatureGroupOff: mocks.isFeatureGroupOff,
+}))
 
 vi.mock('#app', async (importOriginal) => {
   return await importOriginal<Record<string, unknown>>()
@@ -23,6 +28,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   mocks.confirm.mockReset()
+  mocks.isFeatureGroupOff.mockReturnValue(false)
 })
 
 const DetailModalStub = defineComponent({
@@ -140,6 +146,36 @@ async function mountCard(
 }
 
 describe('Projects/MemoryCard', () => {
+  it('keeps the entries and offers no work when the organization turned it off',
+    async () => {
+      mocks.isFeatureGroupOff.mockImplementation((groupKey) => {
+        return groupKey === 'memory'
+      })
+
+      const wrapper = await mountCard(createCard())
+
+      expect(wrapper.get('[data-testid="project-memory-organization-off"]')
+        .text()).toContain('turned off project memory')
+      expect(wrapper.find('[data-testid="project-memory-entries"]').exists())
+        .toBe(true)
+
+      for (const testId of [
+        'refresh-project-memory',
+        'project-memory-add',
+        'project-memory-auto-update',
+      ]) {
+        expect(wrapper.find(`[data-testid="${testId}"]`).exists()).toBe(false)
+      }
+
+      const disabled = await mountCard(createCard({
+        memoryStatus: 'disabled',
+      }))
+
+      expect(disabled.find('[data-testid="toggle-project-memory"]').exists())
+        .toBe(false)
+      expect(disabled.text()).not.toContain('Turn it on')
+    })
+
   it('renders the title, the automatic hint and no badge when ready',
     async () => {
       const wrapper = await mountCard(createCard({

@@ -260,6 +260,11 @@ that decides wins:
 | 9 | Rollout: skipped when `NUXT_FEATURES_ROLLOUT_ENABLED` is false (C2) or the user objected (C3). Otherwise on when `sha256(flag:salt:userId)` (first 4 bytes as uint32) `% 10000 < rollout_bps` | `ROLLOUT` |
 | 10 | Registry default | `DEFAULT` |
 
+This gives `value`. `isFeatureActive(flag, resolution, userState, policy)` then
+says if the feature is `active`: the organization of the space allows it, and
+the member turned it on where it needs that. The policy is null for the
+personal space. See "Features and models" in `docs/organizations.md`.
+
 The variant comes from a separate hash, `sha256(flag:salt:variant:userId)`,
 against the cumulative `weightBps` of the rule's `variants` (keys not in the
 registry entry's `variants` are ignored; a bucket past the total weight gets
@@ -339,17 +344,22 @@ how to object (C2).
 
 `server/utils/features/guards.ts`:
 
-- `requireFeature(event, flag, { active? })` throws evlog `createError` with
+- `requireFeature(event, flag, spaceId, { active? })` throws evlog `createError` with
   status 404, message `Not found` and `why: 'feature_unavailable'`, and
   otherwise returns the resolution plus `active`. It records the exposure.
   It also needs the user's Labs toggle on (an opt-in for `optIn: 'required'`,
   no opt-out for the rest) **by default**; pass `{ active: false }` only where
   access without the toggle is the point. (The Labs opt-in route calls `evaluateFeatureForEvent` with
   `recordExposure: false` instead, so a settings write records no exposure.) An opt-in counts only when every
-  ancestor that needs one is opted in too.
+  ancestor that needs one is opted in too. `spaceId` is the space of the row
+  that the request works on, or null for what belongs to the person. When the
+  organization of that space turned the feature off, the answer is a 403 with
+  the code `organization-feature-off` that names the organization.
+- `requireFeatureGroup(event, groupKey, spaceId)` checks only the switch of the
+  organization, for what has no flag, such as project memory.
 - `requireAdmin(event)` answers 404 to non-admins and 401 to signed-out
   callers, and returns the request's feature context.
-- `evaluateFeatureForEvent(event, flag, { recordExposure? })` is the
+- `evaluateFeatureForEvent(event, flag, spaceId, { recordExposure? })` is the
   non-throwing form for UI branches.
 
 ## 6. Admins
@@ -686,9 +696,11 @@ support.
 1. Add the registry entry: dotted key, title and description, stage
    `internal`, `allowRoles: ['admin']`, `spend`, `optIn` (`required` when
    `spend !== 'none'`), `requires`, `exposeToClient`, and `parent` for a
-   sub-flag. `variants` only when `spend === 'none'`.
+   sub-flag. `variants` only when `spend === 'none'`. Put the flag in a group
+   of `shared/utils/organization-features.ts`, or in its list of features
+   without a switch: a test fails for a flag that is in neither.
 2. Guard every server entry point: routes and chat tools with
-   `requireFeature` (with `{ active: true }` when the feature spends keys),
+   `requireFeature` and the space of the row,
    and crons and jobs with `evaluateFeature` (no request context).
 3. MCP tools of the feature: check the flag inside the handler. Never use the
    toolkit's per-tool `enabled` guard.

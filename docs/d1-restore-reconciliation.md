@@ -71,6 +71,7 @@ command below is for the operator, preview first.
 | Legal notice email opt-outs added or removed in the window (`legal_notice_email_optouts`) | Added ones vanish and removed ones return, so a user who asked not to be mailed can be mailed | Medium | No |
 | Members removed, roles lowered, invitations canceled or accepted, organizations deleted in the window (`organization_members`, `organization_invitations`, `organizations`) | Return as they were at B: a removed member is a member again, a former admin is an admin again | High (access) | No |
 | Keys of organizations deleted or replaced in the window, and the switch for members' own keys turned off (`organization_keys`, `organizations.allows_member_keys`) | A deleted key works for every member again, and members can pay with their own keys again | High (access and cost) | No |
+| Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -859,6 +860,14 @@ and cost, no audio and no text. After the account and chat replay, run:
   own keys without knowing.
 - `UPDATE organizations SET allows_member_keys = 0` is the safe answer when the
   logs are not enough.
+- `organizations.feature_rules` and `organizations.allowed_models` return to
+  their old values. Replay the changes from Axiom
+  (`attributes.organization.action` `feature-off`, `feature-allowed`,
+  `feature-on`, `models-chosen` and `models-all`), or ask the owners to check their Features page.
+- `organization_policy_events` loses the changes of the window, like the
+  history of the keys. `DELETE FROM organization_policy_events WHERE
+  organization_id NOT IN (SELECT id FROM organizations)`; the hourly sweep does
+  the same.
 - `organization_key_events` loses the changes of the window. Nobody can restore
   them except from Axiom.
 - `organization_invitation_emails` counts the invitation emails of the last day.

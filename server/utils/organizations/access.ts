@@ -50,7 +50,7 @@ export async function loadOrganizationAccess(
   async function isActive(flag: FeatureKey): Promise<boolean> {
     const resolution = await evaluateFeature(flag, context)
 
-    return isFeatureActive(flag, resolution, userState)
+    return isFeatureActive(flag, resolution, userState, null)
   }
 
   const canUse = await isActive(ORGANIZATIONS_FLAG)
