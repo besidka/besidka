@@ -137,6 +137,7 @@ import type {
 } from '~~/server/utils/connectors/image-saver'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { ConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import { buildConnectorApprovalEntry } from '~~/server/utils/tool-approval/send'
 import { googleEgressGrantKey } from '#shared/utils/google-tool-approvals'
 import type {
@@ -188,6 +189,15 @@ export const CONNECTOR_APPROVAL_INSTRUCTIONS = [
 export const CONNECTOR_TOOL_CHANGED_TEXT = 'This tool changed on the '
   + 'connected service since it was reviewed, so it did not run. Tell the '
   + 'user to review the connector\'s tools on the Connectors page.'
+
+export const CONNECTOR_ORGANIZATION_REFUSAL_TEXT = 'The organization of this '
+  + 'chat does not allow this tool now, so it did not run. Do not try it '
+  + 'again. Tell the user to ask an owner or admin of the organization.'
+
+export const CONNECTOR_ORGANIZATION_ASK_TEXT = 'The organization of this chat '
+  + 'now wants the user to approve every use of this tool, so it did not run. '
+  + 'Do not try it again in this answer. Tell the user to send the message '
+  + 'again: Besidka then asks them.'
 
 export interface ConnectorSendSummary {
   connectors: number
@@ -243,6 +253,10 @@ export interface GetConnectorToolsInput {
   requestImages?: RequestImageCounter
   imageSaver?: ConnectorImageSaver
   guard?: UntrustedContentGuard
+  /** The rules of the organization of the chat. */
+  organizationGate?: ConnectorGate
+  /** Whether the user saw and approved exactly this call. */
+  isApprovedByUser?: (call: ClearedCallCheck) => boolean
   logger: LoggerLike
   requestId?: string
   dependencies?: ConnectorClientDependencies & {
@@ -258,6 +272,7 @@ interface Candidate {
   definitionHash: string
   alwaysGrant: { hash: string | null, isDefault: boolean }
   isReadOnly: boolean
+  asksEveryTime: boolean
   isAlwaysOn: boolean
   handle: ConnectorClientHandle
   secrets: Set<string>
@@ -755,6 +770,10 @@ async function syncDriftStatus(
  * has a 60 s timeout, is limited to 12 per send and to 60 a minute per user
  * and 30 per connector, and its text is redacted of this connector's secrets,
  * cut to 64 KiB, framed as untrusted, and marked on the guard.
+ * In a chat of an organization, `organizationGate` leaves out the tools that
+ * its owners and admins turned off or did not review, marks the ones that
+ * always ask, and is asked again before every call (BES-817). The caller
+ * leaves out the connectors that the organization does not allow.
  * Every call writes one audit row with ids, size, outcome and duration only;
  * a call the user approved settles the `pending` row its pause wrote
  * (`approvedAuditRow`) instead. `callsUsedThisTurn` carries the connector
@@ -1328,23 +1347,42 @@ export async function getConnectorTools(
         )
       }
 
+      let unreviewedCount = 0
+
       for (const definition of definitions) {
         if (!enabledNames.has(definition.name)) {
+          continue
+        }
+
+        const definitionHash = hashes.get(definition.name)!
+        const organizationRule = input.organizationGate?.judgeTool(
+          connector.id,
+          { name: definition.name, definitionHash },
+        ) ?? 'allow'
+
+        if (organizationRule === 'unreviewed') {
+          unreviewedCount += 1
+
+          continue
+        }
+
+        if (organizationRule === 'off') {
           continue
         }
 
         candidates.push({
           connector,
           definition,
-          definitionHash: hashes.get(definition.name)!,
+          definitionHash,
           alwaysGrant: input.consumeClearedCall
             ? alwaysGrantOf({
               settings: isBaselined ? settings : [],
               definition,
-              definitionHash: hashes.get(definition.name)!,
+              definitionHash,
             })
             : { hash: null, isDefault: false },
           isReadOnly: isDefinitionAutoRunnable(definition),
+          asksEveryTime: organizationRule === 'ask',
           isAlwaysOn: !isCatalog
             && resolveConnectorToolMode(connector.toolMode) === 'always-on',
           handle,
@@ -1352,6 +1390,21 @@ export async function getConnectorTools(
           ...(isCatalog ? { catalogKey: connector.slug } : {}),
           ...(plan.prepared.verify ? { verify: plan.prepared.verify } : {}),
         })
+      }
+
+      if (input.organizationGate && unreviewedCount > 0) {
+        summary.hiddenTools += unreviewedCount
+        await input.organizationGate.reportUnreviewed(connector.id)
+
+        if (!isCatalog) {
+          notices.push(`${unreviewedCount} tool${
+            unreviewedCount === 1 ? '' : 's'
+          } of ${connector.title} ${
+            unreviewedCount === 1 ? 'is' : 'are'
+          } off until an owner or admin of ${
+            input.organizationGate.organizationName
+          } reviews ${unreviewedCount === 1 ? 'it' : 'them'}.`)
+        }
       }
     }
 
@@ -1531,7 +1584,7 @@ export async function getConnectorTools(
           : CONNECTOR_UNAPPROVED_CALL_TEXT
       }
 
-      if (!candidate.isReadOnly) {
+      if (!candidate.isReadOnly || candidate.asksEveryTime) {
         return CONNECTOR_APPROVAL_DENIAL_TEXT
       }
 
@@ -1545,6 +1598,32 @@ export async function getConnectorTools(
       sourceConnectorId = candidate.connector.id
 
       return null
+    }
+
+    /**
+     * Asks the organization again right before the server is contacted, so
+     * a rule that changed while the message runs counts for this call. A
+     * tool that always asks runs only a call that the user approved, never
+     * one that a grant cleared.
+     */
+    async function findOrganizationRefusal(
+      candidate: Candidate,
+      call: ClearedCallCheck,
+    ): Promise<string | null> {
+      const verdict = await input.organizationGate?.checkCall({
+        connectorId: candidate.connector.id,
+        toolName: candidate.definition.name,
+        definitionHash: candidate.definitionHash,
+        isApproved: input.isApprovedByUser?.(call) ?? false,
+      })
+
+      if (!verdict || verdict === 'allow') {
+        return null
+      }
+
+      return verdict === 'ask'
+        ? CONNECTOR_ORGANIZATION_ASK_TEXT
+        : CONNECTOR_ORGANIZATION_REFUSAL_TEXT
     }
 
     function logCallRecord(call: {
@@ -1737,6 +1816,18 @@ export async function getConnectorTools(
 
       if (paceRefusal) {
         return await deny(paceRefusal)
+      }
+
+      throwIfCanceled(options?.abortSignal)
+
+      const organizationRefusal = await findOrganizationRefusal(candidate, {
+        toolCallId,
+        toolName: exposedName,
+        input: args,
+      })
+
+      if (organizationRefusal) {
+        return await deny(organizationRefusal)
       }
 
       throwIfCanceled(options?.abortSignal)
@@ -1938,6 +2029,7 @@ export async function getConnectorTools(
         definitionHash: candidate.definitionHash,
         annotations: candidate.definition.annotations,
         isAlwaysDefault: candidate.alwaysGrant.isDefault,
+        asksEveryTime: candidate.asksEveryTime,
         grantHashes: {
           always: candidate.alwaysGrant.hash,
           chat: chatGrantHashOf(

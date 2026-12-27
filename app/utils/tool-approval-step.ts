@@ -469,6 +469,10 @@ export function getApprovalReasonText(
     return 'Because it would use a different connector'
   }
 
+  if (reason === 'organization') {
+    return 'Your organization asks for your approval every time'
+  }
+
   if (toolName === RUN_CODE_REQUEST_TOOL_NAME) {
     return 'Runs code in the provider\'s sandbox, on the key of this model'
   }

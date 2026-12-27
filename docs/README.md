@@ -767,9 +767,10 @@ Add an entry here in the same change that adds a document.
   organization plugin (a new endpoint stays closed), invitations that end with
   the rights of the person who sent them, invitation emails and their limits,
   joining by work email (DNS record, approval or at once, who cannot come back),
-  the pages of the organization area, the logo, and account deletion
-- `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, not
-  built): connectors that organization admins allow, block and set up once, own
+  the pages of the organization area, the logo, account deletion, and the rules
+  for connectors (list, blocked hosts, chosen people, tools)
+- `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, only
+  BES-817 is built): connectors that organization admins allow, block and set up once, own
   accounts or one shared service account, requests with a waiting list, Google,
   Slack, GitHub, Atlassian and self-hosted servers in an organization; shared
   projects with roles, files, two kinds of memory, and sharing chats, documents

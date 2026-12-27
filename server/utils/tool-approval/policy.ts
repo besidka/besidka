@@ -59,6 +59,8 @@ export interface ToolApprovalDescriptor {
   writesMemory?: boolean
   onlyConnectorOrSkillTaint?: boolean
   consentGate?: boolean
+  /** The organization of the chat wants a prompt for every call (rule 19). */
+  asksEveryTime?: boolean
   googleClient?: GoogleClientMode
 }
 
@@ -146,7 +148,7 @@ export interface ToolApprovalGrant {
 
 export type ToolApprovalRule
   = | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
-    | 16 | 17 | 18
+    | 16 | 17 | 18 | 19
 
 export type ToolApprovalOutcome
   = | { type: 'not-applicable' }
@@ -220,6 +222,7 @@ const REMEMBER_OPTIONS_BY_REASON: Record<
   'consent': ['once', 'chat'],
   'default': ALL_REMEMBER_OPTIONS,
   'google-egress': ['once', 'chat'],
+  'organization': ['once'],
 }
 
 const NATIVE_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
@@ -241,6 +244,8 @@ const DOCUMENT_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'always']
 const GOOGLE_READ_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once', 'chat']
 
 const GOOGLE_WRITE_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
+
+const ORGANIZATION_ASK_REMEMBER_OPTIONS: ToolApprovalRemember[] = ['once']
 
 function allowed(rule: ToolApprovalRule): ToolApprovalDecision {
   return {
@@ -749,6 +754,10 @@ function resolveNativeApproval(
  *    `google` taint, asks `untrusted-output` with `once` only, before rules
  *    6 and 7: its Allow mode, Always allow and chat grants do not apply.
  *
+ * 19. A connector tool that the organization of the chat set to Always ask
+ *    (`asksEveryTime`, BES-817) asks `organization` with `once` only, after
+ *    rule 13 and before rules 6 and 7: no grant of the member lifts it.
+ *
  * A missing hash on either side never matches a grant.
  */
 export function resolveToolApproval(
@@ -796,6 +805,10 @@ export function resolveToolApproval(
 
   if (needsGoogleBesidkaWriteApproval(descriptor, state)) {
     return ask(14, 'untrusted-output', GOOGLE_WRITE_REMEMBER_OPTIONS)
+  }
+
+  if (descriptor.asksEveryTime === true) {
+    return ask(19, 'organization', ORGANIZATION_ASK_REMEMBER_OPTIONS)
   }
 
   const isAlwaysAsk = isAlwaysAskTier(descriptor)

@@ -1505,6 +1505,25 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/organizations/[slug]/features.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
   ]
+  const organizationConnectorTests = [
+    'tests/integration/api/organization-connectors.spec.ts',
+    'tests/integration/api/chats-connector-send.spec.ts',
+    'tests/unit/db/organization-connectors-migration.spec.ts',
+    'tests/unit/server/utils/connectors/send-tools.spec.ts',
+    'tests/unit/server/utils/tool-approval/policy.spec.ts',
+    'tests/unit/utils/organization-connectors.spec.ts',
+  ]
+  const organizationConnectorPageTests = [
+    'tests/unit/pages/organizations/[slug]/connectors.spec.ts',
+    'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/pages/chats/connectors/index.spec.ts',
+    'tests/unit/composables/composer-connectors.spec.ts',
+    'tests/unit/components/ChatInput/ConnectorPicker.client.spec.ts',
+    'tests/unit/components/Profile/Connectors/OrganizationNote.spec.ts',
+    'tests/unit/components/Profile/Connectors/Row.spec.ts',
+    'tests/unit/utils/organization-connectors.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
   const organizationUsageTests = [
     'tests/integration/api/organization-usage.spec.ts',
     'tests/integration/api/organization-usage-work.spec.ts',
@@ -6016,6 +6035,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_parallel_scrambler\/.*)$/,
       tests: organizationUsageTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_chubby_stick\/.*)$/,
+      tests: organizationConnectorTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors)\.ts|utils\/(organization-connectors|tool-permissions)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row)|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/organization-connectors\.ts|types\/organization-connectors\.d\.ts))$/,
+      tests: organizationConnectorPageTests,
     },
     {
       pattern: /^(app\/(composables\/(organization-usage|organizations)\.ts|utils\/organization-usage\.ts|pages\/organizations\/\[slug\](\/(usage|index))?\.vue|components\/Organization\/(UsageCard|UsageMembersCard|MemberLimitForm|LimitCard|LimitHistoryCard|OwnUsageCard)\.vue)|shared\/(utils\/(key-usage|organization-usage|organization-features)\.ts|types\/organization-usage\.d\.ts))$/,

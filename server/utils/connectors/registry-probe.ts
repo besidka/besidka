@@ -24,6 +24,7 @@ import {
 import type { BearerChallenge } from '~~/server/utils/connectors/oauth-metadata'
 import { hashRegistryName } from '~~/server/utils/connectors/registry-sync'
 import { listRemoteDefinitions } from '~~/server/utils/connectors/send-tools'
+import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 
 const PROBE_KEY_PREFIX = 'connectors:registry:probe:'
@@ -191,10 +192,10 @@ function staticProbe(entry: DirectoryEntry): ConnectorDirectoryProbe | null {
  * client and `safeFetch` rules as a connected connector, and closes the
  * connection again.
  */
-async function listToolsAnonymously(
+export async function listToolsAnonymously(
   url: string,
   logger?: LoggerLike,
-): Promise<unknown[]> {
+): Promise<ConnectorToolDefinition[]> {
   const handle = createConnectorClientHandle({
     connectorId: 'registry-probe',
     slug: 'probe',

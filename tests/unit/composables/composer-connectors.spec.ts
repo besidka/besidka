@@ -968,3 +968,50 @@ describe('connectors that are off in the Connectors page', () => {
     expect(composable.isSaving.value).toBe(false)
   })
 })
+
+describe('connectors that the organization does not allow', () => {
+  beforeEach(() => {
+    connectorsActive.value = true
+    resetSelection()
+    data.value = {
+      connectors: [
+        createConnector({ id: 'c1' }),
+        createConnector({ id: 'c2', title: 'Linear', enabled: false }),
+        createConnector({ id: 'c3', title: 'GitHub' }),
+      ],
+      organization: {
+        organizationName: 'Acme',
+        rule: 'listed',
+        listed: [],
+        refusals: { c1: 'not-listed', c2: 'blocked' },
+      },
+    }
+  })
+
+  it('are listed apart with the reason', async () => {
+    const { composable } = await mountComposable()
+
+    expect(composable.items.value.map(({ id }) => id)).toEqual(['c3'])
+    expect(composable.disabledItems.value).toEqual([])
+    expect(composable.refusedItems.value).toMatchObject([
+      { id: 'c2', reason: 'Blocked by Acme' },
+      { id: 'c1', reason: 'Not on the list of Acme' },
+    ])
+  })
+
+  it('keep their place in the choice but do not count', async () => {
+    useChatConnectorSelection().selection.value = {
+      chatKey: NEW_CHAT_CONNECTORS_KEY,
+      ids: ['c1', 'c3'],
+      offIds: [],
+      isKnown: true,
+    }
+
+    const { composable } = await mountComposable()
+
+    expect(composable.selectedIds.value).toEqual(['c3'])
+    expect(composable.availableIds.value).toEqual(['c3'])
+    expect(useChatConnectorSelection().selection.value.ids)
+      .toEqual(['c1', 'c3'])
+  })
+})

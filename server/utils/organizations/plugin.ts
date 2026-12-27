@@ -1,5 +1,8 @@
 import { deleteUsageOfOrganization } from '~~/server/utils/keys/usage'
 import { deletePolicyEventsOfOrganization } from '~~/server/utils/organizations/policy-store'
+import {
+  deleteConnectorsOfOrganization,
+} from '~~/server/utils/organizations/connector-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import {
   closeWayBack,
@@ -170,6 +173,7 @@ export function createOrganizationPlugin(
           deletePolicyEventsOfOrganization(db, organizationId),
           deleteUsageOfOrganization(db, organizationId),
           ...deleteJoinDataOfOrganization(db, organizationId),
+          ...deleteConnectorsOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

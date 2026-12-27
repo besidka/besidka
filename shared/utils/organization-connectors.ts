@@ -1,0 +1,123 @@
+import { isDomainName } from '#shared/utils/organization-domains'
+
+/**
+ * Which connectors the members of an organization can use in its space
+ * (BES-817): `listed` allows only the connectors on its list, `open`
+ * everything except blocked hosts. Without a choice it is `listed`. See
+ * "Connectors" in `docs/organizations.md`.
+ */
+export const ORGANIZATION_CONNECTOR_RULES = ['listed', 'open'] as const
+
+export type OrganizationConnectorRule
+  = typeof ORGANIZATION_CONNECTOR_RULES[number]
+
+export const DEFAULT_ORGANIZATION_CONNECTOR_RULE: OrganizationConnectorRule
+  = 'listed'
+
+export const ORGANIZATION_CONNECTOR_ACCESS = ['everyone', 'chosen'] as const
+
+export type OrganizationConnectorAccess
+  = typeof ORGANIZATION_CONNECTOR_ACCESS[number]
+
+/**
+ * `allow` sets no limit, so the settings of the member decide. `ask` asks
+ * before every use, whatever the member allowed before.
+ */
+export const ORGANIZATION_TOOL_RULES = ['allow', 'ask', 'off'] as const
+
+export type OrganizationToolRule = typeof ORGANIZATION_TOOL_RULES[number]
+
+export const MAX_ORGANIZATION_CONNECTORS = 50
+export const MAX_ORGANIZATION_BLOCKED_HOSTS = 100
+export const MAX_ORGANIZATION_CONNECTOR_PEOPLE = 200
+/** Tools that are gone from the server keep their rule and count too. */
+export const MAX_ORGANIZATION_CONNECTOR_TOOLS = 1000
+export const ORGANIZATION_CONNECTOR_EVENTS_LIMIT = 50
+
+export const ORGANIZATION_CONNECTOR_ACTIONS = [
+  'rule-listed',
+  'rule-open',
+  'connector-added',
+  'connector-on',
+  'connector-off',
+  'connector-deleted',
+  'access-everyone',
+  'access-chosen',
+  'person-added',
+  'person-removed',
+  'tools-allow',
+  'tools-ask',
+  'tools-off',
+  'tools-reviewed',
+  'host-blocked',
+  'host-unblocked',
+] as const
+
+export type OrganizationConnectorAction
+  = typeof ORGANIZATION_CONNECTOR_ACTIONS[number]
+
+/**
+ * Why a connector does not work in the space of the organization:
+ *
+ * - `closed`: the organization is suspended or gone, turned connectors off,
+ *   or the person is not a member.
+ * - `blocked`: its host is blocked.
+ * - `not-listed`: only listed connectors are allowed.
+ * - `other-address`: another address on the host of a listed connector.
+ * - `off`: the organization turned it off.
+ * - `person`: only chosen people can use it.
+ */
+export const ORGANIZATION_CONNECTOR_REFUSALS = [
+  'closed',
+  'blocked',
+  'not-listed',
+  'other-address',
+  'off',
+  'person',
+] as const
+
+export type OrganizationConnectorRefusal
+  = typeof ORGANIZATION_CONNECTOR_REFUSALS[number]
+
+const REFUSAL_TEXTS: Readonly<
+  Record<OrganizationConnectorRefusal, (name: string) => string>
+> = {
+  'closed': name => `Connectors are off in ${name}`,
+  'blocked': name => `Blocked by ${name}`,
+  'not-listed': name => `Not on the list of ${name}`,
+  'other-address': name => `${name} allows another address of this server`,
+  'off': name => `Turned off by ${name}`,
+  'person': name => `${name} chose who can use it`,
+}
+
+export function getConnectorRefusalText(
+  refusal: OrganizationConnectorRefusal,
+  organizationName: string,
+): string {
+  return REFUSAL_TEXTS[refusal](organizationName)
+}
+
+/** The host of an address or of a bare host, or null. The port is dropped. */
+export function normalizeBlockedHostInput(input: string): string | null {
+  const value = input.trim()
+
+  if (!value || /\s/.test(value)) {
+    return null
+  }
+
+  try {
+    const { hostname, protocol } = new URL(
+      value.includes('://') ? value : `https://${value}`,
+    )
+    const host = hostname.toLowerCase().replace(/\.$/, '')
+
+    return protocol === 'https:' && isDomainName(host) ? host : null
+  } catch {
+    return null
+  }
+}
+
+/** A blocked host also blocks everything under it. */
+export function isHostUnder(host: string, parent: string): boolean {
+  return host === parent || host.endsWith(`.${parent}`)
+}

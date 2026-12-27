@@ -1210,6 +1210,56 @@ describe('resolveToolApproval rules', () => {
     })
   })
 
+  describe('rule 19, the organization always asks', () => {
+    const readTool = connectorTool({ access: 'read', asksEveryTime: true })
+
+    it('asks for a plain read with once only', () => {
+      const decision = decide(readTool)
+
+      expect(decision.rule).toBe(19)
+      expect(decision.status).toMatchObject({ type: 'user-approval' })
+      expect(decision.rememberOptions).toEqual(['once'])
+      expect(decide(
+        { ...readTool, asksEveryTime: false },
+        { alwaysGrant: grant() },
+      ).rule).toBe(6)
+    })
+
+    it('is never lifted by a grant of the member', () => {
+      for (const descriptor of [
+        readTool,
+        connectorTool({ asksEveryTime: true }),
+        connectorTool({ asksEveryTime: true, destructiveHint: true }),
+      ]) {
+        const decision = decide(descriptor, {
+          alwaysGrant: grant(),
+          chatGrant: grant(),
+          permissionMode: 'allow',
+        })
+
+        expect(decision.status).toMatchObject({ type: 'user-approval' })
+        expect(decision.rememberOptions).toEqual(['once'])
+      }
+    })
+
+    it('still asks after content from another source', () => {
+      for (const kind of NON_GOOGLE_TAINT_KINDS) {
+        const decision = decide(connectorTool({ asksEveryTime: true }), {
+          state: stateWith([kind], ['connector:other']),
+          alwaysGrant: grant(),
+          chatGrant: grant(),
+        })
+
+        expect(decision.status, kind).toMatchObject({ type: 'user-approval' })
+        expect(decision.rememberOptions, kind).toEqual(['once'])
+      }
+    })
+
+    it('keeps a tool that the member blocked away', () => {
+      expect(decide(readTool, { permissionMode: 'blocked' }).rule).toBe(0)
+    })
+  })
+
   describe('rule 9, the default', () => {
     it.each([
       ['a connector read', connectorTool({ access: 'read' })],

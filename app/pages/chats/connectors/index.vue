@@ -45,6 +45,10 @@
     <LazyProfileConnectorsDirectory v-if="view === 'discover'" />
 
     <template v-else>
+    <ProfileConnectorsOrganizationNote
+      v-if="organization && !isOffInSpace"
+      :notice="organization"
+    />
     <div class="flex flex-wrap items-center justify-between gap-3 px-1">
       <p
         class="text-sm text-base-content/70"
@@ -160,6 +164,7 @@
           :connector="connector"
           :is-busy="busyIds.has(connector.id)"
           :is-selected="selectedId === connector.id"
+          :refusal-text="getRefusalText(connector.id)"
           @open="openDetail"
           @connect="item => connect.open(item.id)"
           @remove="removeConnector"
@@ -272,6 +277,7 @@
 <script setup lang="ts">
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
 import { CONNECTORS_PER_USER } from '#shared/utils/connectors-policy'
+import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 import { GOOGLE_BYO_RESULT_QUERY_KEY } from '#shared/utils/google-byo'
 import {
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
@@ -370,7 +376,13 @@ const sidePanel = useSidePanel()
 const connect = useConnectorConnect()
 const { setFeatureOptIn } = useFeatureOptIn()
 const detailPanel = useConnectorDetailPanel()
-const { connectors, hasLoaded, error, refresh } = useConnectorsPage()
+const {
+  connectors,
+  organization,
+  hasLoaded,
+  error,
+  refresh,
+} = useConnectorsPage()
 const {
   data: googleConnectionStatus,
   entries: googleEntries,
@@ -426,6 +438,14 @@ const isBesidkaActive = computed<boolean>(() => {
 const isBesidkaSelected = computed<boolean>(() => {
   return sidePanel.viewKey.value === BESIDKA_TOOL_PERMISSIONS_PANEL_KEY
 })
+
+function getRefusalText(connectorId: string): string {
+  const refusal = organization.value?.refusals[connectorId]
+
+  return refusal
+    ? getConnectorRefusalText(refusal, organization.value!.organizationName)
+    : ''
+}
 
 function openAdd(tab: AddTabId) {
   addTab.value = tab

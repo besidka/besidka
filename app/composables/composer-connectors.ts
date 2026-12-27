@@ -2,6 +2,8 @@ import { parseError } from 'evlog'
 import type { MaybeRefOrGetter } from 'vue'
 import { CONNECTORS_PER_SEND } from '#shared/utils/connectors-policy'
 import type { ConnectorToolMode } from '#shared/utils/connectors-policy'
+import type { OrganizationConnectorNotice } from '#shared/types/organization-connectors.d'
+import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 
 export const CONNECTORS_LIBRARY_KEY = 'connectors-library'
 export const NEW_CHAT_CONNECTORS_KEY = 'new'
@@ -22,6 +24,16 @@ export type ConnectorEnableBlock = 'review' | 'connect'
 
 export interface ComposerDisabledConnectorItem extends ComposerConnectorItem {
   block: ConnectorEnableBlock | null
+}
+
+/** A connector that the organization of the open space does not allow. */
+export interface ComposerRefusedConnectorItem {
+  id: string
+  slug: string
+  title: string
+  presetId: string | null
+  isIconAvailable: boolean
+  reason: string
 }
 
 export interface ChatConnectorSelectionState {
@@ -159,6 +171,11 @@ export function useConnectorLibrary() {
     return connectorsFeature.value.active && !!data.value
   })
 
+  /** Null in the personal space, which has no such rules. */
+  const organization = computed<OrganizationConnectorNotice | null>(() => {
+    return data.value?.organization ?? null
+  })
+
   watch(() => connectorsFeature.value.active, async (isActive) => {
     if (isActive && !data.value) {
       await execute({ dedupe: 'defer' })
@@ -167,6 +184,7 @@ export function useConnectorLibrary() {
 
   return {
     connectors,
+    organization,
     isLoaded,
     isActive: computed<boolean>(() => connectorsFeature.value.active),
     refresh: execute,
@@ -185,9 +203,15 @@ export function useComposerConnectors(
     return toValue(chatSlug) ?? NEW_CHAT_CONNECTORS_KEY
   })
 
+  function isRefused({ id }: { id: string }): boolean {
+    return Boolean(library.organization.value?.refusals[id])
+  }
+
   const items = computed<ComposerConnectorItem[]>(() => {
     return library.connectors.value
-      .filter(isSelectableConnector)
+      .filter((connector) => {
+        return isSelectableConnector(connector) && !isRefused(connector)
+      })
       .map((connector) => {
         return {
           id: connector.id,
@@ -207,7 +231,9 @@ export function useComposerConnectors(
   const disabledItems = computed<ComposerDisabledConnectorItem[]>(() => {
     return library.connectors.value
       .filter((connector) => {
-        return !connector.enabled && isConnectedConnector(connector)
+        return !connector.enabled
+          && isConnectedConnector(connector)
+          && !isRefused(connector)
       })
       .map((connector) => {
         return {
@@ -223,6 +249,43 @@ export function useComposerConnectors(
         }
       })
       .sort((left, right) => left.title.localeCompare(right.title))
+  })
+
+  const refusedItems = computed<ComposerRefusedConnectorItem[]>(() => {
+    const organization = library.organization.value
+
+    if (!organization) {
+      return []
+    }
+
+    return library.connectors.value
+      .filter((connector) => {
+        return isConnectedConnector(connector) && isRefused(connector)
+      })
+      .map((connector) => {
+        return {
+          id: connector.id,
+          slug: connector.slug,
+          title: connector.title,
+          presetId: connector.presetId,
+          isIconAvailable: hasConnectorIcon(connector),
+          reason: getConnectorRefusalText(
+            organization.refusals[connector.id]!,
+            organization.organizationName,
+          ),
+        }
+      })
+      .sort((left, right) => left.title.localeCompare(right.title))
+  })
+
+  /**
+   * A refused connector keeps its place in the choice of the chat, so it
+   * works again as soon as the organization allows it.
+   */
+  const selectableIds = computed<string[]>(() => {
+    return library.connectors.value
+      .filter(isSelectableConnector)
+      .map(connector => connector.id)
   })
 
   const isVisible = computed<boolean>(() => library.isActive.value)
@@ -294,7 +357,7 @@ export function useComposerConnectors(
   }, { immediate: true })
 
   watch(
-    [library.isLoaded, () => items.value.length, chatKey, () => {
+    [library.isLoaded, () => selectableIds.value.length, chatKey, () => {
       return selection.value.isKnown
     }],
     async ([isLoaded, itemCount, key, isKnown]) => {
@@ -319,13 +382,13 @@ export function useComposerConnectors(
           return
         }
 
-        const selectableIds = new Set(items.value.map(item => item.id))
+        const knownIds = new Set(selectableIds.value)
 
         selection.value = {
           chatKey: key,
-          ids: response.connectorIds.filter(id => selectableIds.has(id)),
+          ids: response.connectorIds.filter(id => knownIds.has(id)),
           offIds: (response.offConnectorIds ?? [])
-            .filter(id => selectableIds.has(id)),
+            .filter(id => knownIds.has(id)),
           isKnown: true,
         }
       } catch {
@@ -340,16 +403,16 @@ export function useComposerConnectors(
   watch(
     [
       library.isLoaded,
-      items,
+      selectableIds,
       () => selection.value.ids,
       () => selection.value.offIds,
     ],
-    ([isLoaded, currentItems, currentIds, currentOffIds]) => {
+    ([isLoaded, currentSelectableIds, currentIds, currentOffIds]) => {
       if (!isLoaded || selection.value.chatKey !== chatKey.value) {
         return
       }
 
-      const knownIds = new Set(currentItems.map(item => item.id))
+      const knownIds = new Set(currentSelectableIds)
       const keptIds = currentIds.filter(id => knownIds.has(id))
       const keptOffIds = currentOffIds.filter(id => knownIds.has(id))
 
@@ -524,6 +587,7 @@ export function useComposerConnectors(
   return {
     items,
     disabledItems,
+    refusedItems,
     isVisible,
     isLoaded: library.isLoaded,
     isSelectionKnown,

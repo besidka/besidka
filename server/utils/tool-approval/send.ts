@@ -804,6 +804,7 @@ export function buildConnectorApprovalEntry(input: {
   annotations: DestructiveHintAnnotations
   grantHashes?: ConnectorGrantHashes
   isAlwaysDefault?: boolean
+  asksEveryTime?: boolean
 }): SendToolEntry {
   const { annotations } = input
   const hasAlwaysAskName = hasAlwaysAskToolName(
@@ -832,6 +833,7 @@ export function buildConnectorApprovalEntry(input: {
       definitionHash: input.definitionHash,
       destructiveHint: connectorDestructiveHint(annotations)
         || hasAlwaysAskName,
+      ...(input.asksEveryTime ? { asksEveryTime: true } : {}),
     },
     summary: clampSummary(
       `${input.connectorTitle} wants to run ${input.exposedName}`,

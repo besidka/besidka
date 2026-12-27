@@ -50,6 +50,7 @@ import {
   pngHeaderBytes,
 } from '../../../../setup/helpers/connector-images'
 import type { ConnectorCallLimiter } from '~~/server/utils/connectors/call-limits'
+import type { ConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import type { UntrustedContentGuard } from '~~/server/utils/tool-approval/untrusted-results'
 import { createRecordingGuard } from '../../../../setup/helpers/untrusted-content'
 
@@ -65,6 +66,8 @@ const { createConnectorArgsHasher } = await import(
   '~~/server/utils/connectors/audit'
 )
 const {
+  CONNECTOR_ORGANIZATION_ASK_TEXT,
+  CONNECTOR_ORGANIZATION_REFUSAL_TEXT,
   CONNECTOR_TOOL_CHANGED_TEXT,
   getConnectorTools,
   settleOnAbort,
@@ -197,6 +200,8 @@ describe('getConnectorTools', () => {
     wrapFetch?: (base: typeof fetch) => typeof fetch
     forwardImages?: boolean
     reservedImages?: { count: number, bytes: number }
+    organizationGate?: ConnectorGate
+    isApprovedByUser?: () => boolean
   }) {
     const baseFetch = createMockMcpFetch(options.servers) as typeof fetch
 
@@ -250,6 +255,8 @@ describe('getConnectorTools', () => {
           },
         }),
       guard: options.guard,
+      organizationGate: options.organizationGate,
+      isApprovedByUser: options.isApprovedByUser,
       ...(options.forwardImages ? { forwardImages: true } : {}),
       ...(options.reservedImages
         ? { reservedImages: options.reservedImages }
@@ -327,6 +334,120 @@ describe('getConnectorTools', () => {
 
     testDb.close()
     vi.unstubAllGlobals()
+  })
+
+  describe('in a chat of an organization', () => {
+    const seeds: ConnectorSeed[] = [{
+      slug: 'alpha',
+      url: 'https://mcp.alpha.example.com/mcp',
+      auth: 'header',
+    }]
+
+    function createGate(overrides: Partial<ConnectorGate> = {}) {
+      return {
+        organizationName: 'Acme',
+        refusals: new Map(),
+        judgeTool: vi.fn(() => 'allow' as const),
+        checkCall: vi.fn(async () => 'allow' as const),
+        reportUnreviewed: vi.fn(async () => undefined),
+        notice: vi.fn(),
+        ...overrides,
+      } satisfies ConnectorGate
+    }
+
+    function readCalls(alpha: MockMcpServer) {
+      return alpha.requests.filter((request) => {
+        return request.rpcMethod === 'tools/call'
+      })
+    }
+
+    it('leaves out the tools that are off or wait for a review', async () => {
+      const alpha = server('mcp.alpha.example.com')
+      const connectorId = await addConnector(seeds[0]!)
+      const gate = createGate({
+        judgeTool: (_id, { name }) => {
+          return name === 'list_issues' ? 'off' : 'unreviewed'
+        },
+      })
+      const { tools, notices } = await run({
+        connectorSeeds: seeds, servers: [alpha], organizationGate: gate,
+      })
+
+      expect(Object.keys(tools)).toEqual([])
+      expect(gate.reportUnreviewed).toHaveBeenCalledExactlyOnceWith(
+        connectorId,
+      )
+      expect(notices.join(' ')).toContain(
+        '1 tool of alpha is off until an owner or admin of Acme reviews it.',
+      )
+    })
+
+    it('asks the rules again before every call and never reaches the server '
+      + 'after a change', async () => {
+      const alpha = server('mcp.alpha.example.com')
+
+      await addConnector(seeds[0]!)
+
+      const checkCall = vi.fn<ConnectorGate['checkCall']>()
+        .mockResolvedValueOnce('allow')
+        .mockResolvedValueOnce('refuse')
+        .mockResolvedValueOnce('ask')
+      const { tools } = await run({
+        connectorSeeds: seeds,
+        servers: [alpha],
+        organizationGate: createGate({ checkCall }),
+      })
+
+      await execute(tools, 'mcp__alpha__list_issues')
+      expect(readCalls(alpha)).toHaveLength(1)
+      expect(await execute(tools, 'mcp__alpha__list_issues'))
+        .toContain(CONNECTOR_ORGANIZATION_REFUSAL_TEXT)
+      expect(await execute(tools, 'mcp__alpha__list_issues'))
+        .toContain(CONNECTOR_ORGANIZATION_ASK_TEXT)
+      expect(readCalls(alpha)).toHaveLength(1)
+      expect((await auditRows()).map(({ outcome }) => outcome))
+        .toEqual(['ok', 'denied', 'denied'])
+    })
+
+    it('says whether the user approved the call, not whether a grant did',
+      async () => {
+        const alpha = server('mcp.alpha.example.com')
+
+        await addConnector(seeds[0]!)
+
+        const gate = createGate({ judgeTool: () => 'ask' })
+        const { tools } = await run({
+          connectorSeeds: seeds,
+          servers: [alpha],
+          organizationGate: gate,
+          isCallCleared: () => true,
+          isApprovedByUser: () => false,
+        })
+
+        await execute(tools, 'mcp__alpha__create_issue')
+
+        expect(gate.checkCall).toHaveBeenCalledWith(expect.objectContaining({
+          toolName: 'create_issue', isApproved: false,
+        }))
+      })
+
+    it('never runs a read that always asks without a cleared call', async (
+    ) => {
+      const alpha = server('mcp.alpha.example.com')
+
+      await addConnector(seeds[0]!)
+
+      const { tools } = await run({
+        connectorSeeds: seeds,
+        servers: [alpha],
+        organizationGate: createGate({ judgeTool: () => 'ask' }),
+        legacy: true,
+      })
+
+      await execute(tools, 'mcp__alpha__list_issues')
+
+      expect(readCalls(alpha)).toHaveLength(0)
+    })
   })
 
   describe('listing and calling', () => {

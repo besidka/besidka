@@ -54,8 +54,11 @@ export function logOrganizationJoin(
 }
 
 /** The number in the path, or null for anything but its one spelling. */
-export function readIdParam(event: RequestEvent): number | null {
-  const { id = '' } = getDecodedRouterParams(event)
+export function readIdParam(
+  event: RequestEvent,
+  name: string = 'id',
+): number | null {
+  const id = getDecodedRouterParams(event)[name] ?? ''
 
   return ID_PATTERN.test(id) ? Number(id) : null
 }

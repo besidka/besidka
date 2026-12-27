@@ -1,0 +1,365 @@
+import type {
+  OrganizationConnectorItem,
+  OrganizationConnectorsPayload,
+  OrganizationConnectorToolItem,
+} from '#shared/types/organization-connectors.d'
+import type { OrganizationDetail } from '#shared/types/organizations.d'
+import type { VueWrapper } from '@vue/test-utils'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, toValue } from 'vue'
+import ConnectorsPage from '../../../../../app/pages/organizations/[slug]/connectors.vue'
+
+const mocks = vi.hoisted(() => ({
+  lazyFetch: vi.fn(),
+  fetch: vi.fn(),
+  refresh: vi.fn(),
+  refreshPeople: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+}))
+
+const API_PATH = '/api/v1/organizations/acme/connectors'
+
+const payload = ref<OrganizationConnectorsPayload | null>(null)
+const people = ref<unknown[]>([])
+const events = ref<unknown[]>([])
+let tools: OrganizationConnectorToolItem[] = []
+let toolsFailure: unknown = null
+
+mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('useLazyFetch', () => mocks.lazyFetch)
+mockNuxtImport('refreshNuxtData', () => vi.fn())
+mockNuxtImport('useSuccessMessage', () => mocks.success)
+mockNuxtImport('useErrorMessage', () => mocks.error)
+mockNuxtImport('withAdminStepUp', () => (change: () => unknown) => change())
+
+const organization: OrganizationDetail = {
+  id: '3',
+  name: 'Acme',
+  slug: 'acme',
+  logoUrl: null,
+  role: 'owner',
+  canUse: true,
+  isTwoFactorMissing: false,
+  isSuspended: false,
+  seats: null,
+}
+
+function buildConnector(
+  overrides: Partial<OrganizationConnectorItem> = {},
+): OrganizationConnectorItem {
+  return {
+    id: '5',
+    title: 'Notes',
+    host: 'mcp.notes.example',
+    presetId: null,
+    isEnabled: true,
+    isBlocked: false,
+    access: 'everyone',
+    people: 0,
+    tools: { allow: 2, ask: 1, off: 0 },
+    hasNewTools: false,
+    ...overrides,
+  }
+}
+
+function buildTool(
+  overrides: Partial<OrganizationConnectorToolItem> = {},
+): OrganizationConnectorToolItem {
+  return {
+    name: 'list_pages',
+    title: null,
+    description: 'List pages.',
+    isReadOnly: true,
+    isDestructive: false,
+    change: 'none',
+    rule: 'allow',
+    suggestedRule: 'allow',
+    definitionHash: 'hash-1',
+    ...overrides,
+  }
+}
+
+async function mountPage(overrides: Partial<OrganizationDetail> = {}) {
+  return await mountSuspended(ConnectorsPage, {
+    props: { organization: { ...organization, ...overrides } },
+  })
+}
+
+function byTestId(wrapper: VueWrapper, id: string) {
+  return wrapper.find(`[data-testid="${id}"]`)
+}
+
+enableAutoUnmount(afterEach)
+
+describe('connectors of an organization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    payload.value = {
+      rule: 'listed', connectors: [buildConnector()], blockedHosts: [],
+    }
+    people.value = []
+    events.value = []
+    tools = [buildTool()]
+    toolsFailure = null
+    mocks.refresh.mockResolvedValue(undefined)
+    mocks.fetch.mockImplementation(async (path: string) => {
+      if (!path.endsWith('/tools/list')) {
+        return { success: true }
+      }
+
+      if (toolsFailure) {
+        throw toolsFailure
+      }
+
+      return { tools }
+    })
+    mocks.lazyFetch.mockImplementation((path: unknown) => {
+      const url = String(toValue(path as string))
+      const state = {
+        status: ref('success'),
+        error: ref(null),
+        refresh: vi.fn(),
+      }
+
+      if (url === API_PATH) {
+        return { ...state, data: payload, refresh: mocks.refresh }
+      }
+
+      if (url === `${API_PATH}/history`) {
+        return { ...state, data: ref({ events: events.value }) }
+      }
+
+      if (url.endsWith('/people')) {
+        return {
+          ...state,
+          data: ref({ people: people.value }),
+          refresh: mocks.refreshPeople,
+        }
+      }
+
+      return { ...state, data: ref(null) }
+    })
+  })
+
+  it('changes the rule and shows the saved state after a refusal', async () => {
+    const wrapper = await mountPage()
+    const toggle = byTestId(wrapper, 'organization-connector-rule-toggle')
+
+    mocks.fetch.mockRejectedValueOnce(new Error('No'))
+    await toggle.setValue(false)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/rule`, {
+      method: 'PUT', body: { rule: 'open' },
+    })
+    expect(mocks.error).toHaveBeenCalledOnce()
+    expect((toggle.element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('says who can use a connector and what its tools do', async () => {
+    payload.value!.connectors = [
+      buildConnector(),
+      buildConnector({
+        id: '6',
+        access: 'chosen',
+        people: 1,
+        isBlocked: true,
+        tools: { allow: 0, ask: 0, off: 0 },
+      }),
+    ]
+
+    const wrapper = await mountPage()
+
+    expect(byTestId(wrapper, 'organization-connector-summary-5').text())
+      .toBe('Everyone. Tools: 2 allowed, 1 always ask, 0 off.')
+    expect(byTestId(wrapper, 'organization-connector-summary-6').text())
+      .toBe('1 chosen person. All tools are off until you review them.')
+    expect(byTestId(wrapper, 'organization-connector-blocked-6').exists())
+      .toBe(true)
+    expect(byTestId(wrapper, 'organization-connector-review-5').exists())
+      .toBe(false)
+    expect(byTestId(wrapper, 'organization-connector-review-6').exists())
+      .toBe(true)
+  })
+
+  it('turns a connector off', async () => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-toggle-5').setValue(false)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5`, {
+      method: 'PUT', body: { isEnabled: false },
+    })
+  })
+
+  it('saves the suggestion for new tools with the definition shown', async (
+  ) => {
+    tools = [
+      buildTool(),
+      buildTool({
+        name: 'create_page',
+        isReadOnly: false,
+        change: 'new',
+        rule: 'off',
+        suggestedRule: 'ask',
+        definitionHash: 'hash-2',
+      }),
+    ]
+
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-tools-5').trigger('click')
+    await flushPromises()
+
+    expect(byTestId(wrapper, 'organization-connector-tools-status').text())
+      .toBe('1 tool is not saved yet.')
+
+    await byTestId(wrapper, 'organization-connector-tools-save')
+      .trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenLastCalledWith(`${API_PATH}/5/tools`, {
+      method: 'PUT',
+      body: { tools: [
+        { name: 'create_page', definitionHash: 'hash-2', rule: 'ask' },
+      ] },
+    })
+    expect(byTestId(wrapper, 'organization-connector-tools-status').text())
+      .toBe('Everything is saved.')
+  })
+
+  it('sends only the changed tools and uses the words of the rules', async (
+  ) => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-tools-5').trigger('click')
+    await flushPromises()
+
+    const row = wrapper.find('[data-tool-name="list_pages"]')
+    const off = row.find('[data-mode="blocked"]')
+
+    expect(off.attributes('aria-label')).toBe('Off')
+    expect(byTestId(wrapper, 'organization-connector-tools-save')
+      .attributes('disabled') !== undefined
+      || byTestId(wrapper, 'organization-connector-tools-save')
+        .element.tagName === 'SPAN').toBe(true)
+
+    await off.trigger('click')
+    await byTestId(wrapper, 'organization-connector-tools-save')
+      .trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenLastCalledWith(`${API_PATH}/5/tools`, {
+      method: 'PUT',
+      body: { tools: [
+        { name: 'list_pages', definitionHash: 'hash-1', rule: 'off' },
+      ] },
+    })
+  })
+
+  it('explains how to see the tools of a server with a sign-in', async () => {
+    toolsFailure = {
+      data: {
+        message: 'Connect Notes to see its tools',
+        data: {
+          why: 'The server lists its tools only after a sign-in.',
+          fix: 'Add this address to your own connectors.',
+        },
+      },
+    }
+
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-tools-5').trigger('click')
+    await flushPromises()
+
+    const text = byTestId(wrapper, 'organization-connector-tools-error').text()
+
+    expect(text).toContain('Connect Notes to see its tools')
+    expect(text).toContain('Add this address to your own connectors.')
+  })
+
+  it('warns that nobody is chosen and adds a person by email', async () => {
+    payload.value!.connectors = [buildConnector({ access: 'chosen' })]
+
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-people-5').trigger('click')
+    await flushPromises()
+
+    expect(byTestId(wrapper, 'organization-connector-people-empty').text())
+      .toContain('nobody can use it')
+
+    await byTestId(wrapper, 'organization-connector-person-email')
+      .setValue(' bob@example.com ')
+    await byTestId(wrapper, 'organization-connector-person-form')
+      .trigger('submit')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5/people`, {
+      method: 'POST', body: { email: 'bob@example.com' },
+    })
+    expect(mocks.refreshPeople).toHaveBeenCalled()
+  })
+
+  it('changes who can use it', async () => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-connector-people-5').trigger('click')
+    await flushPromises()
+    await byTestId(wrapper, 'organization-connector-access')
+      .setValue('chosen')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5`, {
+      method: 'PUT', body: { access: 'chosen' },
+    })
+  })
+
+  it('unblocks an address', async () => {
+    payload.value!.blockedHosts = [{ id: '9', host: 'blocked.example' }]
+
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-blocked-host-unblock-9')
+      .trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      `${API_PATH}/blocked-hosts/9`,
+      { method: 'DELETE', body: undefined },
+    )
+  })
+
+  it('shows the history', async () => {
+    events.value = [{
+      id: '1',
+      action: 'tools-reviewed',
+      subject: 'Notes',
+      toolName: null,
+      amount: 3,
+      memberName: null,
+      actorName: null,
+      createdAt: '2026-12-27T10:00:00.000Z',
+    }]
+
+    const wrapper = await mountPage()
+    const text = byTestId(wrapper, 'organization-connector-event-1').text()
+
+    expect(text).toContain('Notes: 3 tools reviewed')
+    expect(text).toContain('a deleted account')
+  })
+
+  it('locks everything while the organization cannot be used', async () => {
+    const wrapper = await mountPage({ canUse: false })
+
+    expect(byTestId(wrapper, 'organization-connector-rule-toggle')
+      .attributes('disabled')).toBeDefined()
+    expect(byTestId(wrapper, 'organization-connector-toggle-5')
+      .attributes('disabled')).toBeDefined()
+  })
+})

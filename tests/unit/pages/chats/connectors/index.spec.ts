@@ -84,6 +84,10 @@ mockNuxtImport('useConnectorsPage', () => {
     connectors: computed(() => {
       return (data.value as { connectors: unknown[] } | null)?.connectors ?? []
     }),
+    organization: computed(() => {
+      return (data.value as { organization?: unknown } | null)?.organization
+        ?? null
+    }),
     hasLoaded: computed(() => !!data.value),
     status: ref('success'),
     error: fetchError,
