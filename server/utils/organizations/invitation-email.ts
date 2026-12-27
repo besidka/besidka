@@ -1,5 +1,5 @@
 import type { OrganizationRole } from '#shared/utils/organizations'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import {
   ORGANIZATION_INVITATION_EMAILS_PER_ADDRESS_A_DAY,
   ORGANIZATION_INVITATION_EMAILS_PER_SENDER_A_DAY,
@@ -7,11 +7,12 @@ import {
 } from '#shared/utils/organizations'
 import * as schema from '~~/server/db/schema'
 import { sanitizeEmailName } from '~~/server/utils/account/security-emails'
-import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
+import { hashAuthStorageKey } from '~~/server/utils/auth-secondary-storage'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 
 const DAY_IN_SECONDS = 24 * 60 * 60
+const RECIPIENT_HASH_PREFIX = 'organization-invitation-email'
 
 const ROLE_DESCRIPTIONS: Record<OrganizationRole, string> = {
   owner: 'an owner',
@@ -70,40 +71,37 @@ export function buildInvitationEmailProps(
 }
 
 /**
- * Counts one email for the address and one for the sender. Besidka sends
- * these to people who never asked for them, so a sender who invites, cancels
- * and invites again must not be able to flood a mailbox.
+ * Counts one email for the address and the sender, or refuses it. Besidka
+ * sends these to people who never asked for them, so a sender must not be
+ * able to flood a mailbox. The check and the count are one statement: D1 runs
+ * writes one after another, so requests that arrive together cannot all read
+ * the same number.
  */
-async function isWithinEmailLimits(
-  kv: ReturnType<typeof useKV>,
+async function claimInvitationEmail(
+  db: ReturnType<typeof useDb>,
   email: string,
-  senderId: string,
+  senderId: number,
 ): Promise<boolean> {
-  const limits = [
-    {
-      prefix: 'organization-invitation-email:sender',
-      key: senderId,
-      max: ORGANIZATION_INVITATION_EMAILS_PER_SENDER_A_DAY,
-    },
-    {
-      prefix: 'organization-invitation-email:address',
-      key: email,
-      max: ORGANIZATION_INVITATION_EMAILS_PER_ADDRESS_A_DAY,
-    },
-  ]
+  const { organizationInvitationEmails: emails } = schema
+  const recipientHash = await hashAuthStorageKey(RECIPIENT_HASH_PREFIX, email)
+  const now = Math.floor(Date.now() / 1000)
+  const dayAgo = now - DAY_IN_SECONDS
+  const rows = await db.all(sql`
+    insert into ${emails}
+      (created_at, updated_at, recipient_hash, sender_id)
+    select ${now}, ${now}, ${recipientHash}, ${senderId}
+    where (
+      select count(*) from ${emails}
+      where recipient_hash = ${recipientHash} and created_at > ${dayAgo}
+    ) < ${ORGANIZATION_INVITATION_EMAILS_PER_ADDRESS_A_DAY}
+    and (
+      select count(*) from ${emails}
+      where sender_id = ${senderId} and created_at > ${dayAgo}
+    ) < ${ORGANIZATION_INVITATION_EMAILS_PER_SENDER_A_DAY}
+    returning id
+  `)
 
-  for (const { prefix, key, max } of limits) {
-    const { allowed } = await createAuthRateLimitStorage(kv, prefix, {
-      denyOnKvError: true,
-      hashKeys: true,
-    }).consume(key, { window: DAY_IN_SECONDS, max })
-
-    if (!allowed) {
-      return false
-    }
-  }
-
-  return true
+  return rows.length > 0
 }
 
 /**
@@ -115,7 +113,6 @@ async function isWithinEmailLimits(
  */
 export async function deliverInvitationEmail(
   db: ReturnType<typeof useDb>,
-  kv: ReturnType<typeof useKV>,
   delivery: InvitationDelivery,
 ): Promise<InvitationDeliveryResult> {
   const { invitation, inviter } = delivery
@@ -141,7 +138,7 @@ export async function deliverInvitationEmail(
   }
 
   try {
-    if (!await isWithinEmailLimits(kv, email, inviterId)) {
+    if (!await claimInvitationEmail(db, email, Number(inviterId))) {
       resolveServerLogger().set({
         attributes: { organizationInvitationEmail: { isLimited: true } },
       })

@@ -1440,6 +1440,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/organizations.spec.ts',
     'tests/integration/api/organizations-area.spec.ts',
     'tests/unit/db/organizations-migration.spec.ts',
+    'tests/unit/server/utils/organizations/logo-size.spec.ts',
     'tests/unit/utils/organizations.spec.ts',
   ]
   const organizationAreaTests = [
@@ -5846,7 +5847,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminStepUpTests,
     },
     {
-      pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|server\/api\/v1\/organizations\/.+\.ts|server\/plugins\/organization-invitation-sweep\.ts|shared\/types\/organizations\.d\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_(faulty_black_bird|organization_last_owner)\/.*)$/,
+      pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|server\/api\/v1\/organizations\/.+\.ts|server\/plugins\/organization-invitation-sweep\.ts|shared\/types\/organizations\.d\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_(faulty_black_bird|organization_last_owner|organization_invitation_emails)\/.*)$/,
       tests: organizationTests,
     },
     {

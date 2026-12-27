@@ -1,7 +1,12 @@
 <template>
   <UiBubble class="grow sm:w-lg max-w-full">
+    <OrganizationLoadError
+      v-if="!invitation && error && error.status !== 404"
+      message="The invitation did not load."
+      @retry="refresh()"
+    />
     <div
-      v-if="!invitation"
+      v-else-if="!invitation"
       class="grid gap-4 p-3 text-center"
       data-testid="organization-invitation-unavailable"
     >
@@ -11,7 +16,7 @@
       <p class="opacity-80">
         It may have ended, been used or been canceled, or it was sent to
         another address. You are signed in as
-        <strong class="break-words">{{ user?.email }}</strong>. Ask the sender
+        <strong class="wrap-anywhere">{{ user?.email }}</strong>. Ask the sender
         for a new one, or sign in with the address that got the email.
       </p>
       <div class="grid gap-3 sm:grid-cols-2">
@@ -19,6 +24,7 @@
           mode="default"
           outline
           block
+          normal-case
           text="Use a different account"
           :disabled="isPending"
           data-testid="organization-invitation-switch"
@@ -29,6 +35,7 @@
           mode="default"
           outline
           block
+          normal-case
           text="Back to Besidka"
         />
       </div>
@@ -40,10 +47,10 @@
     >
       <div class="grid justify-items-center gap-3 text-center">
         <OrganizationLogo :logo-url="invitation.logoUrl" />
-        <h1 class="max-w-full text-2xl font-bold break-words text-balance">
+        <h1 class="max-w-full text-2xl font-bold wrap-anywhere text-balance">
           Join {{ invitation.organizationName }}
         </h1>
-        <p class="max-w-full text-sm break-words opacity-80">
+        <p class="max-w-full text-sm wrap-anywhere opacity-80">
           <strong>{{ invitation.inviterName }}</strong>
           ({{ invitation.inviterEmail }}) invited you as
           <strong>{{ roleText }}</strong>.
@@ -59,11 +66,11 @@
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>
           Signed in as
-          <strong class="break-words">{{ user?.email }}</strong>
+          <strong class="wrap-anywhere">{{ user?.email }}</strong>
         </span>
         <button
           type="button"
-          class="underline hover:no-underline"
+          class="hitslop underline hover:no-underline"
           :disabled="isPending"
           @click="switchAccount"
         >
@@ -123,7 +130,7 @@ const { isPending, run } = useOrganizationChange()
 
 const invitationId = String(route.params.id)
 
-const { data: invitation } = await useFetch(
+const { data: invitation, error, refresh } = await useFetch(
   `/api/v1/organizations/invitations/${invitationId}`,
   { key: `organization-invitation:${invitationId}` },
 )

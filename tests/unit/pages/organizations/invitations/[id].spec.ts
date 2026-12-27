@@ -9,6 +9,7 @@ import InvitationPage from '../../../../../app/pages/organizations/invitations/[
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
+  refresh: vi.fn(),
   post: vi.fn(),
   navigateTo: vi.fn(),
   signOut: vi.fn(),
@@ -39,8 +40,15 @@ const invitation: ReceivedOrganizationInvitation = {
   expiresAt: '2026-12-26T00:00:00.000Z',
 }
 
-async function mountPage(data: ReceivedOrganizationInvitation | null) {
-  mocks.fetch.mockReturnValue({ data: ref(data), error: ref(null) })
+async function mountPage(
+  data: ReceivedOrganizationInvitation | null,
+  status = 404,
+) {
+  mocks.fetch.mockReturnValue({
+    data: ref(data),
+    error: ref(data ? null : { status }),
+    refresh: mocks.refresh,
+  })
 
   return await mountSuspended(InvitationPage, {
     route: '/organizations/invitations/7',
@@ -79,6 +87,15 @@ describe('organization invitation page', () => {
 
     expect(mocks.post).toHaveBeenCalledWith(action, { invitationId: '7' })
     expect(mocks.navigateTo).toHaveBeenCalledWith(path)
+  })
+
+  it('offers a retry when the server did not answer', async () => {
+    const wrapper = await mountPage(null, 500)
+
+    expect(wrapper.text()).not.toContain('This invitation is not available')
+    await wrapper.find('[data-testid="organization-load-error"] button')
+      .trigger('click')
+    expect(mocks.refresh).toHaveBeenCalledOnce()
   })
 
   it('comes back to the invitation after another sign-in', async () => {

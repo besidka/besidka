@@ -49,10 +49,10 @@
                 size="sm"
               />
               <div class="grid min-w-0">
-                <span class="font-medium break-words">
+                <span class="font-medium wrap-anywhere">
                   {{ invitation.organizationName }}
                 </span>
-                <span class="text-xs opacity-70">
+                <span class="text-xs wrap-anywhere opacity-70">
                   From {{ invitation.inviterName }}, ends
                   <UiLocalDate :value="invitation.expiresAt" />
                 </span>
@@ -100,7 +100,7 @@
                     :logo-url="organization.logoUrl"
                     size="sm"
                   />
-                  <span class="min-w-0 font-medium break-words">
+                  <span class="min-w-0 font-medium wrap-anywhere">
                     {{ organization.name }}
                   </span>
                   <OrganizationRoleBadge :role="organization.role" />

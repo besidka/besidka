@@ -840,6 +840,8 @@ and cost, no audio and no text. After the account and chat replay, run:
 - After the account replay: `DELETE FROM organization_members WHERE user_id NOT
   IN (SELECT id FROM users)`, and `DELETE FROM organization_invitations WHERE
   organization_id NOT IN (SELECT id FROM organizations)`.
+- `organization_invitation_emails` counts the invitation emails of the last day.
+  Leave it as it is: the hourly sweep deletes old rows.
 - Triggers keep the last owner of an organization that exists. If they refuse the
   first statement (`organization_last_owner`), a deleted account was the only
   owner: make another member an owner, or delete the row in `organizations`

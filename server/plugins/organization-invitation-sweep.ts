@@ -66,6 +66,18 @@ async function deleteOldInvitations(
   return deleted
 }
 
+/** The email limits look back one day, so older rows count for nothing. */
+async function deleteOldEmailCounts(
+  db: ReturnType<typeof useDb>,
+  cutoff: Date,
+): Promise<void> {
+  const { organizationInvitationEmails } = schema
+
+  await db
+    .delete(organizationInvitationEmails)
+    .where(lt(organizationInvitationEmails.createdAt, cutoff))
+}
+
 /**
  * Deletes invitations of any status once they ended long ago. They hold the
  * addresses of people who never joined, and nothing reads them any more.
@@ -86,7 +98,13 @@ export async function runOrganizationInvitationSweep(
   let status = 200
 
   try {
-    const deleted = await deleteOldInvitations(input.db ?? useDb(), cutoff)
+    const db = input.db ?? useDb()
+    const deleted = await deleteOldInvitations(db, cutoff)
+
+    await deleteOldEmailCounts(
+      db,
+      new Date(scheduledTime - MILLISECONDS_PER_DAY),
+    )
 
     logger.set({ attributes: { organizationInvitationSweep: { deleted } } })
   } catch (exception) {

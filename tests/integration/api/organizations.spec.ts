@@ -873,6 +873,51 @@ describe('organizations through Better Auth', () => {
         .toHaveLength(1)
     })
 
+    it('counts emails to one address again after a day', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+      const emails = schema.organizationInvitationEmails
+      const isSent = async () => {
+        return (await call(owner, 'invite-member', {
+          organizationId,
+          email: 'new@example.test',
+          role: 'member',
+          resend: true,
+        })).payload.isEmailSent
+      }
+
+      expect(await isSent()).toBe(true)
+
+      const [row] = await db().select().from(emails)
+
+      expect(row!.recipientHash).not.toContain('new@example.test')
+      await db().insert(emails).values(Array.from({ length: 4 }, () => {
+        return { recipientHash: row!.recipientHash, senderId: 999 }
+      }))
+      expect(await isSent()).toBe(false)
+
+      await db().update(emails).set({
+        createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      })
+      expect(await isSent()).toBe(true)
+    })
+
+    it('stops a sender after fifty emails in a day', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+
+      for (let index = 0; index < 50; index++) {
+        await db().insert(schema.organizationInvitationEmails).values({
+          recipientHash: `other-${index}`,
+          senderId: owner.id,
+        })
+      }
+
+      expect((await invite(owner, organizationId, 'new@example.test')).payload)
+        .toMatchObject({ isEmailSent: false })
+      expect(sentEmails()).toEqual([])
+    })
+
     it('makes whoever sends it again answer for it', async () => {
       const owner = await createPerson('owner', { canCreate: true })
       const admin = await createPerson('admin')
@@ -1011,6 +1056,10 @@ describe('organizations through Better Auth', () => {
         .toMatchObject([{ slug: 'shared' }, { slug: 'invited' }])
       expect(await db().select().from(schema.organizationInvitations))
         .toMatchObject([{ email: 'stays@example.test' }])
+      expect(await db().select().from(schema.organizationInvitationEmails))
+        .toMatchObject([
+          { senderId: 0 }, { senderId: owner.id }, { senderId: owner.id },
+        ])
       expect(await purgeUserOrganizations(db(), 999)).toEqual({
         organizationsDeleted: 0,
         organizationMembershipsDeleted: 0,

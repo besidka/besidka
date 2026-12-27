@@ -15,8 +15,27 @@ describe('resolveSafeNextPath', () => {
     ],
     ['/chats/new', '/chats/new'],
     ['/profile/security', '/profile/security'],
+    ['/profile/organizations', '/profile/organizations'],
+    ['/organizations/invitations/12', '/organizations/invitations/12'],
+    ['/organizations/invitations/12?x=1', '/organizations/invitations/12'],
+    ['/organizations/acme', '/organizations/acme'],
+    ['/organizations/acme/invitations', '/organizations/acme/invitations'],
+    ['/organizations/acme/settings', '/organizations/acme/settings'],
   ])('accepts %s', (input, expected) => {
     expect(resolveSafeNextPath(input)).toBe(expected)
+  })
+
+  it.each([
+    '/organizations/invitations/0',
+    '/organizations/invitations/12/accept',
+    '/organizations/invitations/12abc',
+    '/organizations/Acme',
+    '/organizations/acme/other',
+    '/organizations/acme/../../admin',
+    '/organizations//evil.example',
+    '/organizations/%2e%2e/admin',
+  ])('refuses %s', (input) => {
+    expect(resolveSafeNextPath(input)).toBeNull()
   })
 
   it('strips query keys other than provider and tab', () => {

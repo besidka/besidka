@@ -47,7 +47,7 @@
               {{ STATE_LABELS[invitation.state] }}
             </span>
           </span>
-          <span class="text-xs opacity-70">
+          <span class="text-xs wrap-anywhere opacity-70">
             {{ invitation.state === 'expired' ? 'Ended' : 'Ends' }}
             <UiLocalDate :value="invitation.expiresAt" /><template
               v-if="invitation.inviterName"

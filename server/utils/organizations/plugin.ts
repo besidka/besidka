@@ -55,7 +55,7 @@ export function createOrganizationPlugin(
       { invitation, organization: target, inviter },
       request,
     ) {
-      Object.assign(invitation, await deliverInvitationEmail(db, kv, {
+      Object.assign(invitation, await deliverInvitationEmail(db, {
         invitation,
         organizationName: target.name,
         inviter: inviter.user,

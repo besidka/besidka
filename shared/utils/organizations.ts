@@ -29,6 +29,9 @@ export const ORGANIZATION_MEMBERS_PAGE_SIZE = 50
 export const ORGANIZATION_LOGO_MAX_BYTES = 2 * 1024 * 1024
 export const ORGANIZATION_LOGO_CHANGES_AN_HOUR = 20
 
+/** The page sends at most 512 px. More only makes every viewer decode it. */
+export const ORGANIZATION_LOGO_MAX_SIDE = 2048
+
 export const ORGANIZATION_NAME_MAX_LENGTH = 80
 export const ORGANIZATION_SLUG_MAX_LENGTH = 40
 

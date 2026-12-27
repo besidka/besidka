@@ -12,7 +12,7 @@
     </h2>
     <p
       v-if="description"
-      class="mt-2 text-sm text-base-content/70"
+      class="mt-2 text-sm wrap-anywhere text-base-content/70"
     >
       {{ description }}
     </p>

@@ -15,8 +15,18 @@ import type {
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 const PNG = new Uint8Array([
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0,
+  0x90, 0x77, 0x53, 0xDE,
   0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ])
+
+function withPngWidth(png: Uint8Array, width: number) {
+  const copy = new Uint8Array(png)
+
+  new DataView(copy.buffer).setUint32(16, width)
+
+  return copy
+}
 
 interface Person {
   id: number
@@ -449,6 +459,7 @@ describe('organization area routes', () => {
       [text, 'image/svg+xml', 415],
       [PNG, 'image/jpeg', 415],
       [new Uint8Array(2 * 1024 * 1024 + 1), 'image/png', 413],
+      [withPngWidth(PNG, 2049), 'image/png', 413],
     ] as const) {
       expect((await request(owner, 'putLogo', params, { body, type })).status)
         .toBe(status)
@@ -494,6 +505,11 @@ describe('organization area routes', () => {
     })
     await createInvitation(id, owner, 'd@example.test')
 
+    await db().insert(schema.organizationInvitationEmails).values([
+      { recipientHash: 'old', senderId: owner.id, createdAt: daysAgo(1.1) },
+      { recipientHash: 'new', senderId: owner.id, createdAt: daysAgo(0.9) },
+    ])
+
     const logger = { set: vi.fn(), emit: vi.fn(() => null) }
 
     await runOrganizationInvitationSweep({
@@ -505,6 +521,8 @@ describe('organization area routes', () => {
 
     expect(await db().select().from(schema.organizationInvitations))
       .toMatchObject([{ email: 'c@example.test' }, { email: 'd@example.test' }])
+    expect(await db().select().from(schema.organizationInvitationEmails))
+      .toMatchObject([{ recipientHash: 'new' }])
     expect(logger.set).toHaveBeenCalledWith({
       attributes: { organizationInvitationSweep: { deleted: 2 } },
     })

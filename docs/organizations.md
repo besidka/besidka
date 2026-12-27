@@ -128,6 +128,9 @@ Why there is a guard and not only the plugin:
   delete, and no invitations, name, logo or Remove.
 - An owner or admin without two-factor authentication sees a link to Security
   and Leave.
+- A signed-out person who opens a page of the area, or the link of an
+  invitation, comes back to it after the sign-in or the sign-up
+  (`resolveSafeNextPath`).
 - `/organizations/**` cannot be framed, is `noindex`, and is not in the sitemap
   or open to crawlers.
 
@@ -149,8 +152,8 @@ path with these words (`docs/agent-readiness.md`).
   count toward their storage, and stays when they leave.
 - The dialog is the one of the profile photo (`UiImageUploadModal`). The browser
   cuts a square of at most 512 px. The server takes PNG, JPEG or WebP up to
-  2 MB, checks the bytes and strips metadata like for a profile photo
-  (`docs/profile-photo.md`), and allows 20 changes an hour.
+  2 MB and 2048 px a side, checks the bytes and strips metadata like for a
+  profile photo (`docs/profile-photo.md`), and allows 20 changes an hour.
 - Members see it, and people with an invitation that works.
 - A new logo replaces the old one only if nobody changed it in between (409).
   Deleting the organization deletes its folder.
@@ -176,8 +179,11 @@ sender, the role and the end date. It says nothing about whether the address has
 an account.
 
 - Limits: 5 emails a day to one address and 50 a day from one sender, because
-  these people never asked for an email. If KV does not answer, no email goes
-  out.
+  these people never asked for an email. `organization_invitation_emails` holds
+  one row for each email, and one statement checks both limits and adds the row,
+  so requests that arrive together cannot pass a limit. A counter in KV could
+  not do this (BES-760 review: 31 emails instead of 5). The row has a hash of
+  the address and goes after a day.
 - A failed or limited email does not lose the invitation. The answer has
   `isEmailSent: false`, and the page tells the sender to use "Copy link".
 - Whoever sends an invitation again becomes its sender, so an invitation from a
@@ -188,7 +194,8 @@ an account.
 **Old rows.** `server/plugins/organization-invitation-sweep.ts` runs on the
 hourly cron and deletes every invitation, of any status, 30 days after its end
 date (`ORGANIZATION_INVITATION_RETENTION_DAYS`). The rows hold addresses of
-people who never joined.
+people who never joined. It also deletes the email counts that are older than a
+day.
 
 ## Deleting an account
 
@@ -197,7 +204,9 @@ people who never joined.
   delete the organization first, which works without the flag too.
 - `purgeUserOrganizations` (`server/utils/organizations/cleanup.ts`) removes
   the memberships, the organizations that have no other member, and every
-  invitation that the person sent or received. It runs first in
+  invitation that the person sent or received. The counts of emails stay for
+  their day with `sender_id` 0, so a new account does not reset the limit of an
+  address. It runs first in
   `purgeUserData`: if the other owner left after the check, the triggers refuse
   the membership, and the deletion stops with the same 409 before anything else
   is gone.
@@ -210,6 +219,9 @@ people who never joined.
   must cover the invitation email to people without an account, which is not in
   `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, and
   the logo.
+- The name of an organization goes into the subject and text of the email. HTML
+  is escaped, but a mail app can turn a name such as "evil.com" into a link.
+  Decide on it before anyone except the site admin gets the flag.
 
 ## Tests
 

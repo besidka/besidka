@@ -27,7 +27,7 @@
     >
       <select
         v-model="memberId"
-        class="select select-sm w-full pointer-coarse:min-h-12 sm:w-64"
+        class="select select-sm w-full overflow-clip pointer-coarse:min-h-12 sm:w-96 [overflow-clip-margin:content-box]"
         aria-label="New owner"
         :disabled="isPending"
         data-testid="organization-hand-over-member"

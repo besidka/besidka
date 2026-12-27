@@ -37,7 +37,7 @@
           :data-testid="`organization-member-${member.id}`"
         >
           <div class="grid min-w-0">
-            <span class="font-medium break-words">
+            <span class="font-medium wrap-anywhere">
               {{ member.name }}
               <span
                 v-if="member.isYou"

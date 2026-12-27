@@ -3,7 +3,7 @@
     <div class="mb-8 grid justify-items-center gap-3 text-center">
       <OrganizationLogo :logo-url="organization.logoUrl" />
       <h1
-        class="max-w-full text-4xl font-bold break-words text-balance"
+        class="max-w-full text-4xl font-bold wrap-anywhere text-balance"
         data-testid="organization-heading"
       >
         {{ organization.name }}

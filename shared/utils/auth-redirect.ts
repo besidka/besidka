@@ -24,6 +24,11 @@ export const KEYS_PAGE_TAB_IDS = [
 const KEYS_PAGE_PATHNAME = '/profile/keys'
 const NEW_CHAT_PATHNAME = '/chats/new'
 export const SECURITY_PAGE_PATHNAME = '/profile/security'
+const ORGANIZATION_PAGE_PATTERNS = [
+  /^\/profile\/organizations$/,
+  /^\/organizations\/invitations\/[1-9]\d{0,14}$/,
+  /^\/organizations\/[a-z0-9-]{2,40}(?:\/(?:invitations|settings))?$/,
+]
 const URL_PARSE_BASE = 'http://localhost'
 const NEXT_MAX_LENGTH = 200
 const LAST_CONTROL_CODE_POINT = 0x1f
@@ -136,6 +141,12 @@ export function resolveSafeNextPath(value: unknown): string | null {
 
   if (parsedUrl.pathname === SECURITY_PAGE_PATHNAME) {
     return SECURITY_PAGE_PATHNAME
+  }
+
+  const { pathname } = parsedUrl
+
+  if (ORGANIZATION_PAGE_PATTERNS.some(pattern => pattern.test(pathname))) {
+    return pathname
   }
 
   if (parsedUrl.pathname === GOOGLE_CONNECTORS_PATH) {

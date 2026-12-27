@@ -5,6 +5,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import {
   ORGANIZATION_LOGO_CHANGES_AN_HOUR,
   ORGANIZATION_LOGO_MAX_BYTES,
+  ORGANIZATION_LOGO_MAX_SIDE,
 } from '#shared/utils/organizations'
 import { getProfileAvatarExtension } from '#shared/utils/profile-avatar'
 import * as schema from '~~/server/db/schema'
@@ -13,6 +14,7 @@ import {
   deleteLogoObjects,
   getOrganizationLogoKey,
 } from '~~/server/utils/organizations/logo-objects'
+import { readLogoSize } from '~~/server/utils/organizations/logo-size'
 import { sniffProfileAvatarMediaType } from '~~/server/utils/profile-avatar/store'
 import {
   stripProfileAvatarMetadata,
@@ -110,6 +112,18 @@ export async function saveOrganizationLogo(
       status: 415,
       why: 'Logos can be PNG, JPEG or WebP',
       fix: 'Choose another image',
+    })
+  }
+
+  const size = readLogoSize(fileData, mediaType)
+
+  if (!size || Math.max(size.width, size.height) > ORGANIZATION_LOGO_MAX_SIDE) {
+    throw createError({
+      message: 'The logo has too many pixels',
+      status: 413,
+      why: `Logos can be up to ${ORGANIZATION_LOGO_MAX_SIDE} pixels wide and `
+        + 'high',
+      fix: 'Choose a smaller image',
     })
   }
 
