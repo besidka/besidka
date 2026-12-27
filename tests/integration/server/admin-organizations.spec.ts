@@ -463,8 +463,8 @@ describe('admin organizations', () => {
     it('starts with site admins and chosen people', async () => {
       const person = await insertUser('person')
 
-      expect(await readOrganizationCreation(db(), config))
-        .toEqual({ mode: 'chosen', canOpenToEveryone: true, people: [] })
+      expect(await readOrganizationCreation(db()))
+        .toEqual({ mode: 'chosen', people: [] })
       expect(await canCreate(1)).toBe(true)
       expect(await canCreate(person)).toBe(false)
 
@@ -472,7 +472,7 @@ describe('admin organizations', () => {
 
       expect(await canCreate(person)).toBe(true)
 
-      const { people } = await readOrganizationCreation(db(), config)
+      const { people } = await readOrganizationCreation(db())
 
       expect(people).toMatchObject([{
         userId: person, email: 'person@example.test',
@@ -523,7 +523,7 @@ describe('admin organizations', () => {
       })
       await setOrganizationCreationMode(buildContext(), 'everyone')
 
-      expect((await readOrganizationCreation(db(), config)).mode)
+      expect((await readOrganizationCreation(db())).mode)
         .toBe('everyone')
       expect(await canCreate(member)).toBe(true)
       expect(await loadOrganizationAccess(db(), outsider))

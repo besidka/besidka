@@ -31,7 +31,6 @@ async function mountCard(overrides: Partial<AdminOrganizationCreation> = {}) {
   mocks.lazyFetch.mockReturnValue({
     data: ref({
       mode: 'chosen',
-      canOpenToEveryone: true,
       people: [person],
       ...overrides,
     }),
@@ -83,14 +82,6 @@ describe('AdminOrganizationCreation', () => {
     expect(radio(wrapper, 'chosen').element.checked).toBe(true)
     expect(radio(wrapper, 'everyone').element.checked).toBe(false)
     expect(mocks.error).toHaveBeenCalledOnce()
-  })
-
-  it('locks everyone while the site cannot open features', async () => {
-    const wrapper = await mountCard({ canOpenToEveryone: false })
-
-    expect(radio(wrapper, 'everyone').attributes('disabled')).toBeDefined()
-    expect(radio(wrapper, 'nobody').attributes('disabled')).toBeUndefined()
-    expect(readHint(wrapper)).toContain('Everyone is locked')
   })
 
   it('names a rule of the Features page', async () => {

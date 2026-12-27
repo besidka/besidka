@@ -54,7 +54,5 @@ export interface AdminOrganizationCreator {
 export interface AdminOrganizationCreation {
   /** `custom` is a rule made on the Features page. */
   mode: OrganizationCreationMode | 'custom'
-  /** False while the site cannot open a feature to everyone. */
-  canOpenToEveryone: boolean
   people: AdminOrganizationCreator[]
 }

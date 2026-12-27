@@ -496,7 +496,8 @@ same state:
   grant. Adding a person gives them the `organizations` flag too, if they do not
   have it. Removing a person takes only the right to create.
 - *Everyone* means everyone who has the `organizations` flag. It never opens
-  organizations to the public, and it needs the rollout gate of the site.
+  organizations to the public. While the site cannot roll out features, the
+  server refuses it with a 409.
 - A rule made on the Features tab that is none of the three shows as a custom
   rule, and a pick on this page replaces it.
 

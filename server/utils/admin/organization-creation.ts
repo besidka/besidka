@@ -72,7 +72,6 @@ export function toOrganizationCreationMode(
 
 export async function readOrganizationCreation(
   db: DbClient,
-  config: Pick<FeatureEvaluationConfig, 'featuresRolloutEnabled'>,
   now: Date = new Date(),
 ): Promise<AdminOrganizationCreation> {
   const { featureGrants, users } = schema
@@ -98,7 +97,6 @@ export async function readOrganizationCreation(
 
   return {
     mode: toOrganizationCreationMode(rules[ORGANIZATIONS_CREATE_FLAG]),
-    canOpenToEveryone: config.featuresRolloutEnabled,
     people,
   }
 }

@@ -56,7 +56,7 @@
               :name="`${headingId}-mode`"
               :aria-label="MODES[mode].label"
               :value="mode"
-              :disabled="isPending || isClosed(mode)"
+              :disabled="isPending"
               :data-testid="`admin-organization-creation-${mode}`"
               @change="setMode(mode)"
             >
@@ -168,18 +168,11 @@ watch(data, (value) => {
 
 const hint = computed<string>(() => {
   const mode = data.value?.mode ?? 'chosen'
-  const text = mode === 'custom'
+
+  return mode === 'custom'
     ? 'A rule from the Features page is in use. Your pick here replaces it.'
     : MODES[mode].hint
-
-  return data.value?.canOpenToEveryone
-    ? text
-    : `${text} Everyone is locked while the site cannot open features.`
 })
-
-function isClosed(mode: OrganizationCreationMode): boolean {
-  return mode === 'everyone' && !data.value?.canOpenToEveryone
-}
 
 async function setMode(mode: OrganizationCreationMode) {
   const isSaved = await run(() => {

@@ -32,5 +32,5 @@ export default defineEventHandler(async (event) => {
     body.data.userId,
   )
 
-  return await readOrganizationCreation(db, adminContext.config)
+  return await readOrganizationCreation(db)
 })

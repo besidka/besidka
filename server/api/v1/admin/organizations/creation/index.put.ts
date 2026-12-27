@@ -24,5 +24,5 @@ export default defineEventHandler(async (event) => {
 
   await setOrganizationCreationMode(context, body.data.mode)
 
-  return await readOrganizationCreation(useDb(), adminContext.config)
+  return await readOrganizationCreation(useDb())
 })

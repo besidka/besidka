@@ -49,7 +49,7 @@ function mockList(organizations: unknown[], overrides = {}) {
           organizations,
           ...overrides,
         }
-        : { mode: 'chosen', canOpenToEveryone: true, people: [] }),
+        : { mode: 'chosen', people: [] }),
       status: ref('success'),
       error: ref(null),
       refresh: vi.fn(),
