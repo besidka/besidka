@@ -8,12 +8,13 @@ project "First stable version" (P-BES-5).
 |---|---|---|
 | 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832 |
 | 2 | Site keys and default models | BES-797 to BES-809 |
+| 2a | Color themes, low priority | BES-835 to BES-841 |
 | 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
 | 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
 | 5 | Release 1.0 | BES-789 |
 
-The owner added stage 2, and connectors and shared projects in stage 1, on
-2026-12-27.
+The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
+on 2026-12-27.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -109,6 +110,20 @@ Built after organizations and before the split into layers. The full plan is in
 It comes before the layers for two reasons: it extends the key resolver and the
 model allowlist while they are fresh, and the layers then split code that no
 longer changes its key rules.
+
+## 1b. Color themes
+
+Low priority, but before 1.0. The full plan is in `docs/color-themes.md`.
+
+- **For people:** ready-made themes first, then own colors from the Tailwind
+  palette only. Besidka picks the shades, so text stays readable.
+- **For organizations:** a default theme, a switch for members' own colors, and
+  only light or only dark with the switcher hidden everywhere.
+- **Checked on a production build:** opacity classes, skeletons and gradients
+  follow a color that changes at runtime.
+
+It comes before the layers, so they split finished code. It blocks nothing and
+can move.
 
 ## 2. Self-hosting
 
