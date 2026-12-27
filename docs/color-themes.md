@@ -42,6 +42,7 @@ Most of the app already reads variables such as `--color-accent` and
 | Glow behind the cursor, `CursorGlow.client.vue` | Three pink values | Small, BES-835 |
 | Skeletons | Already variables, with fixed gray values | Small, BES-835 |
 | Chart series, `diagram-theme.css` | `pink-300` in dark mode, the other series are tied to status colors | Small, BES-835 and BES-836 |
+| Loading bar at the top of the page, `app.vue` | The green and blue of Nuxt | Small, BES-836 |
 | Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838. The installed iPhone app needs a reload |
 | Tab icon, `favicon.svg`, `favicon-dark.svg` | Fixed colors in the file | Small, BES-838 |
 | Artifacts, `packages/artifacts-protocol` | Another address, gets only "light" or "dark" | Medium, BES-838 |

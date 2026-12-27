@@ -2,9 +2,9 @@
 /**
  * Finds colors in `app/` that would not follow a color theme: a Tailwind
  * palette shade (`bg-pink-100`, `var(--color-stone-600)`), a hex value or a
- * color function with numbers. Such values belong only in the theme blocks of
- * main.css and in the generated color-themes.css. Black, white and transparent
- * count as neutral. See docs/color-themes.md.
+ * color function with numbers, or a named CSS color. Such values belong only in
+ * the theme blocks of main.css and in the generated color-themes.css. Black,
+ * white and transparent count as neutral. See docs/color-themes.md.
  *
  * `node scripts/fixed-colors.mjs` lists every color that is not allowed.
  */
@@ -14,18 +14,31 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const THEME_BLOCK = /@plugin "daisyui\/theme" \{[^}]*\}/g
-const COMMENTS = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<=^|\s)\/\/.*$/gm
+const COMMENTS = new RegExp([
+  '(?<![\\w"\'*])\\/\\*[\\s\\S]*?\\*\\/',
+  '<!--[\\s\\S]*?-->',
+  '(?<=^\\s*|[;,{}()\\[\\]]\\s*)\\/\\/.*$',
+].join('|'), 'gm')
 const FAMILIES = [
   'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal',
   'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink',
   'rose', 'slate', 'gray', 'zinc', 'neutral', 'stone', 'mauve', 'olive',
   'mist', 'taupe',
 ]
+/** Without red, green and blue, which code uses for the parts of a color. */
+const NAMED_COLORS = [
+  'orange', 'yellow', 'purple', 'pink', 'gray', 'grey', 'brown', 'gold',
+  'crimson', 'magenta', 'fuchsia', 'violet', 'indigo', 'cyan',
+  'teal', 'lime', 'navy', 'maroon', 'olive', 'silver', 'salmon', 'coral',
+  'tomato', 'orchid', 'plum', 'hotpink', 'deeppink', 'skyblue', 'turquoise',
+]
 const FIXED_COLOR = new RegExp([
   `(?<![A-Za-z0-9])(?:${FAMILIES.join('|')})-(?:50|[1-9]00|950)(?!\\d)`,
   '(?<![\\w&/])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\\w-])',
   '\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\\(\\s*[\\d.][^)]*\\)',
-].join('|'), 'gi')
+  '\\bcolor\\(\\s*[a-z][\\w-]*\\s+[\\d.][^)]*\\)',
+  `(?<=[:,(]\\s*)(?:${NAMED_COLORS.join('|')})(?=\\s*(?:[;,)}]|[\\d.]+%|$))`,
+].join('|'), 'gim')
 const NEUTRAL_COLOR = new RegExp([
   '^#(?:0{3,4}|0{6}|0{8}|f{3,4}|f{6}|f{8})$',
   '^rgba?\\(\\s*(0|255)[\\s,]+\\1[\\s,]+\\1\\s*(?:[,/][^)]*)?\\)$',
