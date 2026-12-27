@@ -150,7 +150,7 @@ export async function listMyFeatures(
       title: definition.title,
       stage: definition.stage,
       enabled: resolution.value,
-      active: isFeatureActive(key, resolution, userState),
+      active: isFeatureActive(key, resolution, userState, null),
       optedIn: isFeatureToggledOn(definition, userState?.optIns[key]),
       variant: resolution.value ? resolution.variant : null,
     })

@@ -81,9 +81,14 @@ export default defineEventHandler(async (event) => {
       user: { id: String(run.userId) },
     } as unknown as typeof event.context.authSession
 
+    const chat = await db.query.chats.findFirst({
+      where: { id: run.chatId, userId: run.userId },
+      columns: { organizationId: true },
+    })
     const feature = await evaluateFeatureForEvent(
       event,
       BACKGROUND_TASKS_FEATURE_KEY,
+      chat?.organizationId ?? null,
       { recordExposure: false },
     )
 

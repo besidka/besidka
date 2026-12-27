@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const definition = getFeatureDefinition(flag)
-  const resolution = await evaluateFeatureForEvent(event, flag, {
+  const resolution = await evaluateFeatureForEvent(event, flag, null, {
     recordExposure: false,
   })
 
@@ -93,6 +93,6 @@ export default defineEventHandler(async (event) => {
   return {
     flag,
     optedIn: isFeatureToggledOn(definition, userState?.optIns[flag]),
-    active: isFeatureActive(flag, resolution, userState),
+    active: isFeatureActive(flag, resolution, userState, null),
   }
 })

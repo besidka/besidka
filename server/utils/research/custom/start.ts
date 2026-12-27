@@ -77,11 +77,12 @@ export interface PreparedCustomResearch {
 export async function requireCustomResearch(
   event: RequestEvent,
   preset: ResearchPreset,
+  spaceId: SpaceId,
 ): Promise<void> {
-  await requireFeature(event, CUSTOM_RESEARCH_FLAG)
+  await requireFeature(event, CUSTOM_RESEARCH_FLAG, spaceId)
 
   if (preset === 'max') {
-    await requireFeature(event, `${CUSTOM_RESEARCH_FLAG}.max`)
+    await requireFeature(event, `${CUSTOM_RESEARCH_FLAG}.max`, spaceId)
   }
 }
 
@@ -103,7 +104,7 @@ export async function prepareCustomResearch(
 ): Promise<PreparedCustomResearch> {
   const { db, event, logger, options, userId } = input
 
-  await requireCustomResearch(event, options.preset)
+  await requireCustomResearch(event, options.preset, input.organizationId)
 
   const topic = getUserMessageText(input.messageParts)
 

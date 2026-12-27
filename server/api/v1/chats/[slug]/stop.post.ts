@@ -106,7 +106,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const chat = await db.query.chats.findFirst({
     where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
-    columns: { id: true },
+    columns: { id: true, organizationId: true },
   })
 
   if (!chat) {
@@ -119,6 +119,7 @@ export default defineEventHandler(async (event) => {
   const features = await resolveSendFeatures(
     event,
     [BACKGROUND_TASKS_FEATURE_KEY],
+    chat.organizationId,
     logger,
     { recordExposure: false },
   )

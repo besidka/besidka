@@ -13,7 +13,9 @@ const RATE_LIMIT_WINDOW_SECONDS = 60
 
 /**
  * The checks every voice chat route starts with: same site, session, flag
- * and rate limit, in this order.
+ * and rate limit, in this order. The start of a call and each request that
+ * spends money also ask for the feature in the space of the call. The end of
+ * a call and what it cost must always reach the server.
  */
 export async function openVoiceChatRequest(
   event: RequestEvent,
@@ -28,7 +30,7 @@ export async function openVoiceChatRequest(
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, VOICE_CHAT_FEATURE_KEY)
+  await requireFeature(event, VOICE_CHAT_FEATURE_KEY, null, { active: false })
 
   const logger = useRequestLogger(event)
   const userId = parseInt(session.user.id)

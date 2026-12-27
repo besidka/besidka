@@ -38,6 +38,7 @@ export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {
     write: true,
     rateLimit: 'link',
+    isSpaceWork: true,
   })
   const logger = useRequestLogger(event)
   const body = await readConnectorBody(event, bodySchema)

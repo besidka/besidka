@@ -1,3 +1,4 @@
+import { isModelAllowed, loadOrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VapidKeys } from '~~/server/utils/push'
 import type {
@@ -168,23 +169,27 @@ async function openSearchClient(
 
 /**
  * Asked before every round: a run spends nothing more after the feature is
- * turned off or the consent is withdrawn.
+ * turned off or the consent is withdrawn, or after the organization of the
+ * chat turned off deep research or the model.
  */
 async function isRunAllowed(
   input: ExecuteCustomResearchStepInput,
+  job: CustomResearchJob,
 ): Promise<boolean> {
   const { db, logger, row } = input
-  const [isActive, hasConsent] = await Promise.all([
+  const [isActive, hasConsent, policy] = await Promise.all([
     createBackgroundFeatureCheck({
       flag: CUSTOM_RESEARCH_FLAG,
+      spaceId: job.organizationId,
       db,
       kv: useKV(),
       logger,
     }).isActiveForUser(row.userId),
     hasUserLegalConsent(row.userId, db),
+    loadOrganizationPolicy(db, job.organizationId),
   ])
 
-  return isActive && hasConsent
+  return isActive && hasConsent && isModelAllowed(policy, job.selection)
 }
 
 /**
@@ -225,7 +230,7 @@ export async function executeCustomResearchStep(
         )
     },
     getSearchClient: () => openSearchClient(input, job),
-    isAllowed: () => isRunAllowed(input),
+    isAllowed: () => isRunAllowed(input, job),
     finish: async (outcome, progress) => {
       await finishCustomResearch({
         db,

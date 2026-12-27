@@ -1,3 +1,8 @@
+import {
+  assertFeatureGroupAllowed,
+  assertModelAllowed,
+  loadKeyScopePolicy,
+} from '~~/server/utils/organizations/policy'
 import type { UIMessage } from 'ai'
 import type { RequestEvent } from 'nuxt/server'
 import type { Model } from '#shared/types/providers.d'
@@ -90,6 +95,11 @@ export async function resolveResearchStartContext(
   }
 
   assertModelNotDeprecated(model)
+
+  const policy = await loadKeyScopePolicy(useDb(), input.scope)
+
+  assertFeatureGroupAllowed(policy, 'research')
+  assertModelAllowed(policy, { modelId: model.id })
 
   const research = getModelResearch(model)
   const supportedProviderId = toSupportedResearchProviderId(provider.id)

@@ -1,6 +1,7 @@
 export * from './schemas/auth'
 export * from './schemas/organizations'
 export * from './schemas/organization-keys'
+export * from './schemas/organization-policy'
 export * from './schemas/user-settings'
 export * from './schemas/projects'
 export * from './schemas/chats'

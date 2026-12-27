@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'feedback')
+  await requireFeature(event, 'feedback', null)
 
   const userId = parseInt(session.user.id)
   const db = useDb()

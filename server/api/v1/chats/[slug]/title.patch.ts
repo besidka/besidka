@@ -1,3 +1,7 @@
+import {
+  assertModelAllowed,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import { createError } from 'evlog'
 import { gatewayIds } from '#shared/utils/gateways'
 import { getModelResearch } from '#shared/utils/research'
@@ -109,6 +113,11 @@ export default defineEventHandler(async (event) => {
   const gatewayId = body.data.gateway
   const keyScope = spaceKeyScope(userId, chat.organizationId)
 
+  assertModelAllowed(
+    await useOrganizationPolicy(event, chat.organizationId),
+    { gatewayId, modelId: body.data.model },
+  )
+
   const initialMessage = chat.messages[0]
 
   if (!initialMessage) {
@@ -149,6 +158,7 @@ export default defineEventHandler(async (event) => {
         event,
         db,
         userId,
+        organizationId: chat.organizationId,
         parts: initialMessage.parts,
         logger: useRequestLogger(event),
       })

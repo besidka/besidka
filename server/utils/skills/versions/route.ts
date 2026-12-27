@@ -114,7 +114,7 @@ export async function requireSkillsSession(event: RequestEvent) {
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'skills')
+  await requireFeature(event, 'skills', null)
 
   const userId = parseInt(session.user.id)
 

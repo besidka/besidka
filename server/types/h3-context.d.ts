@@ -7,6 +7,7 @@ export type AuthSession = NonNullable<
     ReturnType<ReturnType<typeof useServerAuth>['api']['getSession']>
   >
 >
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 
 declare module 'h3' {
   interface H3EventContext {
@@ -14,5 +15,6 @@ declare module 'h3' {
     mcpAuth?: McpAuthContext
     mcpConfig?: McpResolvedConfig
     features?: Promise<FeatureRequestContext>
+    organizationPolicies?: Map<number, Promise<OrganizationPolicy | null>>
   }
 }

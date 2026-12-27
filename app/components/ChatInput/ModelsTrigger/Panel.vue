@@ -340,7 +340,7 @@
           :detail-model-id="detailModelId"
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
-          :filter-model="filterGatewayModel"
+          :filter-model="isGatewayModelShown"
           :recommended-direct-models="recommendedDirectModels"
           :recommended-only="isRecommendedOnly"
           :google-data-reason-for="gatewayGoogleDataReasonFor"
@@ -521,6 +521,21 @@
         </template>
       </div>
     </div>
+    <p
+      v-if="allowedModels && !isVoiceMode"
+      data-testid="models-picker-allowed-note"
+      class="shrink-0 flex items-center gap-2 border-t border-base-content/10 px-2.5 py-2 text-xs text-base-content/70"
+    >
+      <Icon
+        name="lucide:building-2"
+        size="14"
+        class="shrink-0"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 wrap-anywhere">
+        {{ space?.name }} chose the models that you can use here.
+      </span>
+    </p>
     <ChatInputModelsTriggerGatewayRail
       :layout="layout"
       :gateways="gatewayRailItems"
@@ -562,7 +577,8 @@ import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import type { SegmentedOption } from '~/types/chat-input-tools'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
-import type { Model, ModelTool } from '#shared/types/providers.d'
+import type { Model, ModelTool, Providers } from '#shared/types/providers.d'
+import { readAllowedModelKey } from '#shared/utils/allowed-models'
 import type {
   GatewayCapabilityFilter,
   GatewayCapabilityFilterOption,
@@ -748,6 +764,7 @@ const {
   describeMissingKey,
   isOwnKeyInOrganization,
 } = useKeyAccess()
+const { space, allowedModels, isModelAllowed } = useSpacePolicy()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
@@ -789,13 +806,52 @@ const filterSectionId = useId()
 const legacyListId = useId()
 const legacyLabelId = useId()
 
+/** Without the models that the organization of the open space left out. */
+const chatProviders = computed<Providers>(() => {
+  if (!allowedModels.value) {
+    return providers
+  }
+
+  return providers
+    .map((provider) => {
+      return {
+        ...provider,
+        models: provider.models.filter(({ id }) => {
+          return isModelAllowed({ modelId: id })
+        }),
+      }
+    })
+    .filter(({ models }) => models.length > 0)
+})
+
+const allowedGatewayIds = computed<Set<string>>(() => {
+  return new Set([...allowedModels.value ?? []].flatMap((key) => {
+    return readAllowedModelKey(key).gatewayId ?? []
+  }))
+})
+
+/** Every gateway keeps its voice models, which are not in the list. */
+function isGatewayShown(gatewayId: GatewayId): boolean {
+  return !allowedModels.value
+    || isVoiceFilter.value
+    || allowedGatewayIds.value.has(gatewayId)
+}
+
+function isGatewayModelShown(model: GatewayModel): boolean {
+  const { filterGatewayModel } = props
+  const gatewayId = activeGateway.value?.id
+
+  return isModelAllowed({ gatewayId, modelId: model.id })
+    && (!filterGatewayModel || filterGatewayModel(model))
+}
+
 /**
  * `hasKeyForProvider` maps the `GatewayId` through `providerMeta` to the
  * `keys.provider` enum value it is stored under — `vercel` lives in the table
  * as `vercel-gateway`, so the bare id must never reach a key lookup.
  */
 const gatewayRailItems = computed(() => {
-  return enabledGateways.map((gatewayId) => {
+  return enabledGateways.filter(isGatewayShown).map((gatewayId) => {
     return {
       id: gatewayId,
       label: providerMeta[gatewayId]?.label ?? gatewayId,
@@ -1014,7 +1070,7 @@ const voiceProviderCounts = computed<Record<string, number>>(() => {
 
 const railProviders = computed(() => {
   if (!isVoiceMode.value) {
-    return providers
+    return chatProviders.value
   }
 
   return providers.filter((provider) => {
@@ -1268,7 +1324,7 @@ const selectedGatewayModelId = computed<string | null>(() => {
  * never reaches the sections, the legacy list or the keyboard highlight.
  */
 const allModels = computed<PickerModel[]>(() => {
-  const entries = providers.flatMap((provider) => {
+  const entries = chatProviders.value.flatMap((provider) => {
     return provider.models.map((model) => {
       return {
         model,
@@ -1561,6 +1617,10 @@ const emptyMessage = computed<string>(() => {
 
   if (hasActiveFilters.value) {
     return 'No models match the selected filters.'
+  }
+
+  if (allowedModels.value && !allModels.value.length) {
+    return 'The models that you can use here are under a gateway below.'
   }
 
   return `No models match “${searchQuery.value.trim()}”.`

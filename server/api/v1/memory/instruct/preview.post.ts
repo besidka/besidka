@@ -1,3 +1,4 @@
+import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import type { MemoryInstructPreviewOperation } from '#shared/types/memory-instruct.d'
@@ -84,6 +85,7 @@ export default defineEventHandler(async (event) => {
 
   if (projectId !== null) {
     await assertOwnedProject(db, userId, projectId)
+    await assertProjectMemoryAllowed(db, userId, projectId)
   }
 
   const settings = await db.query.userSettings.findFirst({

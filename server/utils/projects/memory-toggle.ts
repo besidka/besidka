@@ -1,3 +1,4 @@
+import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { and, eq, isNull, ne, or } from 'drizzle-orm'
 import { createError } from 'evlog'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
@@ -89,6 +90,8 @@ export async function applyProjectMemoryEnabled(
   if (project.memoryStatus !== 'disabled') {
     return 'unchanged'
   }
+
+  await assertProjectMemoryAllowed(db, userId, projectId)
 
   const settledStatus = await projectMemorySettledStatus(
     db,

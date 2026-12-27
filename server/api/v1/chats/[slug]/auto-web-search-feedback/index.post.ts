@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
 
   assertNotCrossSiteRequest(event)
 
-  await requireFeature(event, 'auto-web-search.feedback')
+  await requireFeature(event, 'auto-web-search.feedback', null)
 
   const params = z.object({
     slug: z.ulid(),

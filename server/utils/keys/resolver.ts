@@ -103,6 +103,11 @@ export function spaceKeyScope(
     : { ...scope, space: { type: 'organization', organizationId } }
 }
 
+/** The space that `spaceKeyScope` was made for. */
+export function getScopeSpaceId({ space }: KeyScope): number | null {
+  return space.type === 'organization' ? space.organizationId : null
+}
+
 /** The keys that an organization saved, whatever its members may use. */
 export function organizationKeyScope(
   userId: number,

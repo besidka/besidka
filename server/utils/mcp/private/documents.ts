@@ -190,7 +190,7 @@ export async function assertMcpDocumentsAvailable(
   for (const flag of flags) {
     const resolution = await evaluateFeature(flag, evaluation)
 
-    if (!isFeatureActive(flag, resolution, userState)) {
+    if (!isFeatureActive(flag, resolution, userState, null)) {
       throw createUnavailableError()
     }
   }

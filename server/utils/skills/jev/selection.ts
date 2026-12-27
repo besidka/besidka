@@ -1,3 +1,4 @@
+import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 import type { Experimental_DecisionModel } from 'ai'
 import type { RequestEvent } from 'nuxt/server'
 import { findSkillInvocation } from '#shared/utils/skills/runtime'
@@ -108,6 +109,7 @@ export async function prepareSkillSelection(input: {
     const features = await resolveSendFeatures(
       input.event,
       ['skills'],
+      getScopeSpaceId(input.scope),
       input.logger,
     )
 

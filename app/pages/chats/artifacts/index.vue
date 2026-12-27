@@ -239,10 +239,11 @@ const DELETE_SUBTITLE
 const route = useRoute()
 const router = useRouter()
 const artifactsFeature = useFeature('artifacts')
+const { isFeatureGroupOff } = useSpacePolicy()
 const shareFeature = useFeature('artifacts.share')
 const panel = useArtifactPanel()
 
-if (!artifactsFeature.value.active) {
+if (!artifactsFeature.value.active && !isFeatureGroupOff('artifacts')) {
   await navigateTo('/chats/history', { replace: true })
 }
 

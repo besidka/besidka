@@ -35,7 +35,8 @@ export function toGoogleChatServiceStates(
  * The gate of the per-chat Google switch routes, in this order: the
  * same-origin guard (the write guard for a `PUT`), a session, the chat,
  * which must belong to the user (a 404 otherwise, also for a malformed
- * slug), the `google.drive` flag active for this user (a 404 otherwise).
+ * slug), the `google.drive` flag active for this user in the space of the
+ * chat (a 404 otherwise, a 403 when the organization turned Google off).
  * The write limit of 60 changes a minute is counted by the `PUT` route
  * itself, per user and service, once the body names the service
  * (`enforceGoogleRateLimit`), so two quick switches of different services
@@ -66,7 +67,7 @@ export async function requireGoogleChatToolsAccess(
           userId: sessionUserId,
           RAW: isInReachableSpace,
         },
-        columns: { id: true },
+        columns: { id: true, organizationId: true },
       })
 
       if (!chat) {
@@ -75,7 +76,7 @@ export async function requireGoogleChatToolsAccess(
 
       chatPublicId = chat.id
 
-      await requireFeature(event, GOOGLE_FEATURE_FLAG)
+      await requireFeature(event, GOOGLE_FEATURE_FLAG, chat.organizationId)
     },
   })
 

@@ -78,7 +78,7 @@ export async function requireMemoryToolPermissionsAccess(
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'tool-approvals')
+  await requireFeature(event, 'tool-approvals', null)
 
   const userId = parseInt(session.user.id)
 

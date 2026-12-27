@@ -1,3 +1,5 @@
+import { getOrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import { requireFeatureGroup } from '~~/server/utils/features/guards'
 import type { InferUIMessageChunk, UIMessage } from 'ai'
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai'
 import type { RequestEvent } from 'nuxt/server'
@@ -74,11 +76,12 @@ export function createBuiltinCommandUnavailableError(
 async function areFeaturesActive(
   event: Pick<RequestEvent, 'context'>,
   keys: readonly FeatureKey[],
+  spaceId: SpaceId,
   logger: LoggerLike,
 ): Promise<boolean> {
   try {
     for (const key of keys) {
-      if (!(await evaluateFeatureForEvent(event, key)).active) {
+      if (!(await evaluateFeatureForEvent(event, key, spaceId)).active) {
         return false
       }
     }
@@ -95,6 +98,21 @@ async function areFeaturesActive(
   return true
 }
 
+/** Says that the organization turned the feature off, when it did. */
+async function requireAllowedFeatureGroups(
+  event: Pick<RequestEvent, 'context'>,
+  keys: readonly FeatureKey[],
+  spaceId: SpaceId,
+): Promise<void> {
+  for (const key of keys) {
+    const groupKey = getOrganizationFeatureGroupKey(key)
+
+    if (groupKey) {
+      await requireFeatureGroup(event, groupKey, spaceId)
+    }
+  }
+}
+
 /**
  * Validates the built-in command a user message runs
  * (`data-command-invocation`, docs/skills.md section 5.6) and rewrites the
@@ -109,6 +127,8 @@ export async function resolveBuiltinCommandPart<
   TPart extends { type: string },
 >(input: {
   event: Pick<RequestEvent, 'context'>
+  /** The space of the chat. */
+  organizationId: SpaceId
   parts: readonly TPart[]
   logger: LoggerLike
   onUnavailable?: 'throw' | 'drop'
@@ -137,6 +157,7 @@ export async function resolveBuiltinCommandPart<
     && await areFeaturesActive(
       input.event,
       command.requiredFeatures,
+      input.organizationId,
       input.logger,
     )
 
@@ -144,6 +165,12 @@ export async function resolveBuiltinCommandPart<
     if (input.onUnavailable === 'drop') {
       return input.parts.filter(part => !isDataBuiltinCommandPart(part))
     }
+
+    await requireAllowedFeatureGroups(
+      input.event,
+      command.requiredFeatures,
+      input.organizationId,
+    )
 
     throw createBuiltinCommandUnavailableError(first.data.command)
   }

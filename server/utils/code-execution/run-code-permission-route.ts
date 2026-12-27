@@ -72,8 +72,8 @@ export async function requireRunCodePermissionAccess(
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'code-execution')
-  await requireFeature(event, 'tool-approvals')
+  await requireFeature(event, 'code-execution', null)
+  await requireFeature(event, 'tool-approvals', null)
 
   const userId = parseInt(session.user.id)
 

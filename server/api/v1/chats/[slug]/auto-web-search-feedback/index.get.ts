@@ -16,7 +16,7 @@ import { isInReachableSpace } from '~~/server/utils/spaces/filters'
  * assistant message id (BES-548).
  */
 export default defineEventHandler(async (event) => {
-  await requireFeature(event, 'auto-web-search.feedback')
+  await requireFeature(event, 'auto-web-search.feedback', null)
 
   const params = z.object({
     slug: z.ulid(),

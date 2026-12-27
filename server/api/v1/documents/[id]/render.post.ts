@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'documents')
+  await requireFeature(event, 'documents', null)
 
   const documentId = parseDocumentIdParam(event)
   const userId = parseSessionUserId(session)
@@ -52,6 +52,8 @@ export default defineEventHandler(async (event) => {
   if (!row) {
     throw createDocumentNotFoundError()
   }
+
+  await requireFeature(event, 'documents', row.organizationId)
 
   logger.set({
     userId,

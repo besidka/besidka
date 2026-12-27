@@ -53,6 +53,7 @@ export async function isOfficeAttachmentsEnabled(
     const resolution = await evaluateFeatureForEvent(
       event,
       OFFICE_ATTACHMENTS_FLAG,
+      null,
     )
 
     return resolution.active

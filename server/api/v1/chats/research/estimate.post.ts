@@ -55,7 +55,14 @@ export default defineEventHandler(async (event) => {
   const userId = parseInt(session.user.id)
 
   await requireLegalConsent(userId)
-  await requireCustomResearch(event, body.data.preset)
+
+  const spaceId = await resolveChatOrRequestSpace(
+    event,
+    userId,
+    body.data.chatSlug,
+  )
+
+  await requireCustomResearch(event, body.data.preset, spaceId)
 
   logger.set({
     userId,
@@ -72,10 +79,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const setup = await resolveCustomResearchSetup({
     db,
-    scope: spaceKeyScope(
-      userId,
-      await resolveChatOrRequestSpace(event, userId, body.data.chatSlug),
-    ),
+    scope: spaceKeyScope(userId, spaceId),
     modelId: body.data.model,
     options: body.data,
     brief: buildResearchBrief(

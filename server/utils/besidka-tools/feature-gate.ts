@@ -58,7 +58,7 @@ export async function loadUnavailableBesidkaTools(
 
         activeByFeature.set(
           feature,
-          isFeatureActive(feature, resolution, userState),
+          isFeatureActive(feature, resolution, userState, null),
         )
       }
     }

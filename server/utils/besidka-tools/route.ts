@@ -81,7 +81,7 @@ export async function requireBesidkaToolsAccess(
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'besidka-tools')
+  await requireFeature(event, 'besidka-tools', null)
 
   const userId = parseInt(session.user.id)
 
@@ -104,7 +104,8 @@ function chatNotFoundError() {
 /**
  * The gate of the per-chat Besidka routes: `requireBesidkaToolsAccess`
  * first, then the chat, which must belong to the user (404 otherwise, also
- * for a malformed slug).
+ * for a malformed slug) and whose organization must allow Besidka tools (403
+ * otherwise).
  */
 export async function requireBesidkaChatAccess(
   event: RequestEvent,
@@ -121,12 +122,14 @@ export async function requireBesidkaChatAccess(
 
   const chat = await useDb().query.chats.findFirst({
     where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
-    columns: { id: true },
+    columns: { id: true, organizationId: true },
   })
 
   if (!chat) {
     throw chatNotFoundError()
   }
+
+  await requireFeature(event, 'besidka-tools', chat.organizationId)
 
   return { userId, chatPublicId: chat.id }
 }

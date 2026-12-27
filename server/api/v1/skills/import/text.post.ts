@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'skills')
+  await requireFeature(event, 'skills', null)
 
   const userId = parseInt(session.user.id)
 

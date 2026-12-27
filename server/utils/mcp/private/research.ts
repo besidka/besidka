@@ -141,7 +141,7 @@ export async function assertMcpResearchAvailable(
     config: getFeatureEvaluationConfig(),
   })
 
-  if (!isFeatureActive('research.mcp', resolution, userState)) {
+  if (!isFeatureActive('research.mcp', resolution, userState, null)) {
     throw createError({
       message: MCP_RESEARCH_UNAVAILABLE_MESSAGE,
       status: 404,

@@ -1,3 +1,5 @@
+import { listBesidkaToolsOffByOrganization } from '~~/server/utils/besidka-tools/organization-gate'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import { eq } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
@@ -180,13 +182,20 @@ export function pickBesidkaPermissionMode(
 /**
  * The effective mode of each named tool, keyed by the name as given (the
  * chat name `besidka__<name>` stays as is), from one read of the user's rows.
+ * A tool of a feature that the organization of the chat turned off reads as
+ * Blocked, whatever the member chose.
  */
 export async function resolveBesidkaPermissionModes(
   userId: number,
   toolNames: readonly string[],
-  db: DbClient = useDb(),
+  db: DbClient,
+  policy: OrganizationPolicy | null,
 ): Promise<Map<string, ToolPermissionMode>> {
-  const stored = await loadBesidkaToolPermissionModes(userId, db)
+  const stored = new Map(await loadBesidkaToolPermissionModes(userId, db))
+
+  for (const toolName of listBesidkaToolsOffByOrganization(policy)) {
+    stored.set(toolName, 'blocked')
+  }
 
   return new Map(toolNames.map((toolName) => {
     return [toolName, pickBesidkaPermissionMode(toolName, stored)]

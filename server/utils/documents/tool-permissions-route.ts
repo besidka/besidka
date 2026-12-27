@@ -72,7 +72,7 @@ export async function requireDocumentPermissionsAccess(
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'tool-approvals')
+  await requireFeature(event, 'tool-approvals', null)
 
   const userId = parseInt(session.user.id)
 

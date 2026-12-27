@@ -1,3 +1,4 @@
+import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
 import { generateText } from 'ai'
 import { createError } from 'evlog'
 import type { RequestEvent } from 'nuxt/server'
@@ -136,8 +137,8 @@ export async function enforceKnowledgeReadingRateLimit(
 }
 
 /**
- * Finds the model the user picked and checks, in this order, the transfer
- * consent, the key and that the model takes images. A direct provider is
+ * Finds the model the user picked and checks, in this order, that the
+ * organization allows it, the transfer consent, the key and that the model takes images. A direct provider is
  * never replaced by a gateway: the client names the gateway only when the
  * user picked a gateway model.
  */
@@ -151,6 +152,11 @@ export async function resolveKnowledgeReadingTarget(
   logger: LoggerLike,
 ): Promise<KnowledgeReadingTarget> {
   const { keyScope, modelId, gatewayId, legalConsent } = input
+
+  assertModelAllowed(
+    await loadKeyScopePolicy(useDb(), keyScope),
+    { gatewayId, modelId },
+  )
 
   if (!gatewayId) {
     const { model, provider } = getModel(modelId)

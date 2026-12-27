@@ -1,3 +1,4 @@
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 import { createError } from 'evlog'
 import type { RequestEvent } from 'nuxt/server'
 import { GOOGLE_FILE_DOWNLOADS_PER_HOUR } from '#shared/utils/google-file-download'
@@ -196,6 +197,9 @@ function assertNotCrossSiteRead(event: RequestEvent): void {
  * gate reads D1 counts a caller first). Disconnect and the status read pass
  * `feature: false`: a user who is connected must always be able to see and
  * end the connection, even after the flag is turned off or they opt out.
+ * `isSpaceWork` is for a route that brings Drive files into the open space or
+ * saves its files to Drive: an organization that turned Google off refuses
+ * it, while the connection itself stays a matter of the person.
  * Returns the user id.
  */
 export async function requireGoogleAccess(
@@ -204,6 +208,7 @@ export async function requireGoogleAccess(
     write: boolean
     rateLimit: GoogleRateLimitBucket
     feature?: boolean
+    isSpaceWork?: boolean
     navigation?: boolean
     rateLimitFirst?: boolean
     authorize?: (userId: number) => Promise<void>
@@ -221,11 +226,15 @@ export async function requireGoogleAccess(
     throw useUnauthorizedError()
   }
 
-  if (options.feature !== false) {
-    await requireFeature(event, GOOGLE_FEATURE_FLAG)
-  }
-
   const userId = parseInt(session.user.id)
+
+  if (options.feature !== false) {
+    await requireFeature(
+      event,
+      GOOGLE_FEATURE_FLAG,
+      options.isSpaceWork ? await resolveRequestSpace(event, userId) : null,
+    )
+  }
 
   const bucket = options.rateLimit
 
@@ -250,7 +259,11 @@ export async function isGoogleFeatureActive(
   event: RequestEvent,
 ): Promise<boolean> {
   try {
-    return (await evaluateFeatureForEvent(event, GOOGLE_FEATURE_FLAG)).active
+    return (await evaluateFeatureForEvent(
+      event,
+      GOOGLE_FEATURE_FLAG,
+      null,
+    )).active
   } catch {
     return false
   }
@@ -264,7 +277,11 @@ export async function isGoogleDocsEditFeatureActive(
   event: RequestEvent,
 ): Promise<boolean> {
   try {
-    return (await evaluateFeatureForEvent(event, 'google.docs-edit')).active
+    return (await evaluateFeatureForEvent(
+      event,
+      'google.docs-edit',
+      null,
+    )).active
   } catch {
     return false
   }
@@ -274,7 +291,7 @@ export async function isConnectorsFeatureActive(
   event: RequestEvent,
 ): Promise<boolean> {
   try {
-    return (await evaluateFeatureForEvent(event, 'connectors')).active
+    return (await evaluateFeatureForEvent(event, 'connectors', null)).active
   } catch {
     return false
   }

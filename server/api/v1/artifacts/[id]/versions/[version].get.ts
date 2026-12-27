@@ -1,3 +1,4 @@
+import { requireArtifactFeature } from '~~/server/utils/artifacts/access'
 import { createError } from 'evlog'
 import { z } from 'zod'
 import { ARTIFACT_MAX_VERSIONS } from '#shared/utils/artifacts'
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'artifacts')
+  await requireFeature(event, 'artifacts', null)
 
   const params = paramsSchema.safeParse(getDecodedRouterParams(event))
 
@@ -48,8 +49,17 @@ export default defineEventHandler(async (event) => {
     },
   })
 
+  const db = useDb()
+
+  await requireArtifactFeature(event, {
+    db,
+    userId,
+    artifactId: params.data.id,
+    flag: 'artifacts',
+  })
+
   const content = await readArtifactVersion({
-    db: useDb(),
+    db,
     storage: useArtifactBlobStore(),
     userId,
     artifactId: params.data.id,

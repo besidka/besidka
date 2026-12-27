@@ -82,6 +82,7 @@ export default defineEventHandler(async (event) => {
     const artifactsFeature = await evaluateFeatureForEvent(
       event,
       'artifacts',
+      organizationId,
       { recordExposure: false },
     )
 

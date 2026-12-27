@@ -1,3 +1,4 @@
+import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
 import type {
   FeatureKey,
@@ -13,13 +14,22 @@ export interface ClientFeatureState {
   variant: string | null
 }
 
+/** What an organization allows, applied to what the person has. */
+export interface ClientSpace extends OrganizationSummary {
+  /** The features whose state in this space is not the personal one. */
+  activeFeatures: Partial<Record<FeatureKey, boolean>>
+  offFeatures: OrganizationFeatureGroupKey[]
+  /** Model keys from `toAllowedModelKey`. Null means every model. */
+  allowedModels: string[] | null
+}
+
 export interface ClientFeaturesPayload {
   features: Partial<Record<FeatureKey, ClientFeatureState>>
   isAdmin: boolean
   /** The flag, or a membership that is left after the flag was taken away. */
   hasOrganizations: boolean
   /** The organizations whose space the person can work in. */
-  spaces: OrganizationSummary[]
+  spaces: ClientSpace[]
   /** The space saved in the session, or null for the personal one. */
   activeSpaceId: string | null
 }

@@ -1,3 +1,4 @@
+import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { memoryInstructApplyBodySchema } from '#shared/utils/memory-instruct'
@@ -66,6 +67,9 @@ export default defineEventHandler(async (event) => {
   await enforceMemoryRateLimit('instruct-apply', userId, event)
 
   const db = useDb()
+
+  await assertProjectMemoryAllowed(db, userId, projectId)
+
   const response = await applyMemoryInstruction({
     db,
     userId,
