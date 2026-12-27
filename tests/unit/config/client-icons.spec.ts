@@ -5,7 +5,7 @@ import {
   DIAGRAM_DOWNLOAD_MENU_ITEMS,
 } from '@besidka/artifacts-protocol/diagram-menus'
 import { describe, expect, it, vi } from 'vitest'
-import { GOOGLE_SLIDES_ICON } from '../../../shared/utils/google-brand-icons'
+import { GOOGLE_G_ICON, GOOGLE_SLIDES_ICON } from '../../../shared/utils/google-brand-icons'
 import { GOOGLE_FILE_KIND_ICONS } from '../../../shared/utils/google-created-file'
 import { isGuideOnlySubjectId } from '../../../shared/utils/key-guide-subjects'
 
@@ -133,8 +133,10 @@ describe('icons in the client bundle', () => {
       }
     })
 
-  it('include every logo of a created Google file card, none by a literal',
+  it('include the Google mark and every logo of a created Google file card',
     () => {
+      expect(isInClientBundle(GOOGLE_G_ICON)).toBe(true)
+
       for (const icon of Object.values(GOOGLE_FILE_KIND_ICONS)) {
         expect(isInClientBundle(icon), icon).toBe(true)
       }
