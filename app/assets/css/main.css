@@ -63,6 +63,27 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   --color-skeleton-overlay: var(--color-gray-200);
 
   --color-logo-eyes-bg: var(--color-white);
+  --color-logo-disabled: var(--color-stone-400);
+
+  --color-page: #fde4f1;
+  --color-page-dimmed: #834f68;
+  --color-page-from: #fce0ee;
+  --color-page-via: #fde9f3;
+  --color-page-to: #fdcee6;
+  --color-glow-inner: var(--color-pink-200);
+  --color-glow-middle: var(--color-pink-400);
+  --color-glow-outer: var(--color-pink-500);
+  --color-table-head: var(--color-pink-100);
+  --color-table-stripe: color-mix(in oklab, var(--color-pink-100) 30%, transparent);
+
+  --color-chart-1: var(--color-accent);
+  --color-chart-2: var(--color-info);
+  --color-chart-3: var(--color-success);
+  --color-chart-4: var(--color-warning);
+  --color-chart-5: var(--color-error);
+  --color-chart-6: var(--color-base-content);
+  --color-chart-7: color-mix(in oklab, var(--color-accent) 50%, var(--color-info));
+  --color-chart-8: color-mix(in oklab, var(--color-success) 50%, var(--color-warning));
 }
 
 
@@ -109,6 +130,27 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   --color-skeleton-overlay: var(--color-white);
 
   --color-logo-eyes-bg: var(--color-stone-700);
+  --color-logo-disabled: var(--color-stone-400);
+
+  --color-page: #4b283c;
+  --color-page-from: #31282f;
+  --color-page-via: #512a40;
+  --color-page-to: #3c2834;
+  --color-glow-inner: var(--color-pink-200);
+  --color-glow-middle: var(--color-pink-400);
+  --color-glow-outer: var(--color-pink-500);
+  --color-table-head: var(--color-pink-950);
+  --color-table-stripe: color-mix(in oklab, var(--color-pink-100) 5%, transparent);
+  --color-tooltip-raised: var(--color-stone-600);
+
+  --color-chart-1: var(--color-accent);
+  --color-chart-2: var(--color-sky-400);
+  --color-chart-3: var(--color-emerald-300);
+  --color-chart-4: var(--color-amber-300);
+  --color-chart-5: var(--color-red-400);
+  --color-chart-6: var(--color-stone-100);
+  --color-chart-7: var(--color-violet-400);
+  --color-chart-8: var(--color-lime-400);
 }
 
 @theme {
@@ -258,7 +300,7 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
     .tooltip-error,
     .tooltip-soft
   ) {
-    --tt-bg: var(--color-stone-600);
+    --tt-bg: var(--color-tooltip-raised);
   }
 
   /**
@@ -636,18 +678,18 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 }
 
-/* Get values from app.config.ts */
+/* `themeColor` in app.config.ts repeats the three page colors as hex */
 @utility main-background {
   @variant light {
-    @apply bg-[#fde4f1];
+    @apply bg-(--color-page);
 
     @media (prefers-color-scheme: dark) {
-      @apply bg-[#834f68];
+      @apply bg-(--color-page-dimmed);
     }
   }
 
   @variant dark {
-    @apply bg-[#4b283c];
+    @apply bg-(--color-page);
   }
 }
 
@@ -657,14 +699,14 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   &::before {
     @apply content-[''] fixed inset-0 pointer-events-none bg-gradient-to-tr 
       /* from-pink-500/10 via-pink-500/5 to-pink-500/20 */
-      from-[#fce0ee] via-[#fde9f3] to-[#fdcee6]
+      from-(--color-page-from) via-(--color-page-via) to-(--color-page-to)
     ;
   }
 
   @variant dark {
     &::before {
       /* @apply from-pink-500/5 via-pink-500/20 to-pink-500/10; */
-      @apply from-[#31282f] via-[#512a40] to-[#3c2834];
+      @apply from-(--color-page-from) via-(--color-page-via) to-(--color-page-to);
 
     }
   }
@@ -1513,11 +1555,11 @@ html body[data-studio-active][data-expand-sidebar]::before {
 }
 
 /*
- * `pink-100`/`pink-950` are the chat values, and the header only reads as a
+ * `--color-table-head` is the chat value, and the header only reads as a
  * band because a chat table sits on the `bubble` surface. A prose table sat
- * directly on the page's pink gradient, where the same tint measures 1.02
+ * directly on the page's gradient, where the same tint measures 1.02
  * contrast against it — invisible. The wrapper below supplies the missing
- * surface instead of tinting the header harder, so one pair of tokens keeps
+ * surface instead of tinting the header harder, so one token keeps
  * working in both places rather than drifting apart again.
  *
  * The background is set on `tr` (which `.table-pin-rows` makes sticky) and on
@@ -1527,7 +1569,7 @@ html body[data-studio-active][data-expand-sidebar]::before {
 .chat-markdown thead tr th,
 .prose thead tr,
 .prose thead tr th {
-  @apply !bg-pink-100 dark:!bg-pink-950;
+  @apply !bg-(--color-table-head);
 }
 
 .prose .table-scroller {
@@ -1537,7 +1579,7 @@ html body[data-studio-active][data-expand-sidebar]::before {
 
 .chat-markdown tbody tr,
 .prose tbody tr {
-  @apply even:bg-pink-100/30 dark:even:bg-pink-100/5;
+  @apply even:bg-(--color-table-stripe);
 }
 
 /*

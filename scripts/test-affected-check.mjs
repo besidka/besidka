@@ -7420,6 +7420,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/small-button-hitslop.spec.ts'],
     },
     {
+      pattern: /^(app\/.+\.(vue|ts|css)|scripts\/fixed-colors\.mjs)$/,
+      tests: ['tests/unit/scripts/fixed-colors.spec.ts'],
+    },
+    {
       pattern: /^app\/.+\.(vue|ts)$/,
       tests: ['tests/unit/scripts/async-data-keys.spec.ts'],
     },
