@@ -72,6 +72,7 @@ import {
   getAllowedHosts,
   getRelyingPartyId,
   isSecureBaseUrl,
+  resolvePublicOrigin,
 } from './auth-hosts'
 import {
   appendBetterAuthLog,
@@ -433,7 +434,15 @@ function createAuth() {
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
     }),
-    createOrganizationPlugin(db, kv),
+    createOrganizationPlugin(db, kv, (request) => {
+      return request
+        ? resolvePublicOrigin(
+          new URL(request.url),
+          config.public.baseUrl,
+          config.authAdditionalAllowedHosts,
+        )
+        : siteUrl
+    }),
   ]
 
   if (captchaOptions) {

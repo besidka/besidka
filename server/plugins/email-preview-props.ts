@@ -3,6 +3,9 @@ import {
   buildFeedbackReceiptEmail,
   buildFeedbackReplyEmail,
 } from '~~/server/utils/feedback/emails'
+import {
+  buildInvitationEmailProps,
+} from '~~/server/utils/organizations/invitation-email'
 import type { FeedbackEmailContent } from '~~/server/utils/feedback/emails'
 
 const actionEmailVariants = [
@@ -56,6 +59,14 @@ const actionEmailVariants = [
     footnote: 'If this was not you, disconnect the app from Connected apps '
       + 'and change your password.',
   },
+  buildInvitationEmailProps({
+    organizationName: 'Acme',
+    inviterName: 'Alex Example',
+    inviterEmail: 'alex@example.com',
+    role: 'member',
+    expiresAt: new Date('2026-12-31T12:00:00Z'),
+    url: 'https://besidka.com/organizations/invitations/1',
+  }),
 ]
 
 const noticeEmailVariants = [

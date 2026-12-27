@@ -5,7 +5,7 @@
     class="fieldset-label"
     :class="{
       'mb-2 text-base-content font-bold': position === 'before',
-      'mt-2 text-base-content/80': position === 'after',
+      'mt-2 wrap-anywhere text-base-content/80': position === 'after',
     }"
   >
     {{ item }}

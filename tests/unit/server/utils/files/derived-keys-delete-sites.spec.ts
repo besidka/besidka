@@ -27,6 +27,7 @@ const OTHER_OBJECT_DELETE_SITES = [
   'server/utils/knowledge/sweep.ts',
   'server/utils/knowledge/text-store.ts',
   'server/utils/knowledge/pack.ts',
+  'server/utils/organizations/logo-objects.ts',
   'server/utils/platform/cloudflare/blob-store.ts',
   'server/utils/research/custom/evidence.ts',
   'server/utils/research/custom/settle.ts',

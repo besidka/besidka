@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
 import { describe, expect, it } from 'vitest'
 import {
+  organizationInvitationEmails,
   organizationInvitations,
   organizationMembers,
   organizations,
@@ -18,7 +19,25 @@ const TRIGGERS_PATH = join(
   '.drizzle/migrations/20261226213108_organization_last_owner/migration.sql',
 )
 
+const EMAILS_PATH = join(
+  process.cwd(),
+  '.drizzle/migrations/20261226235935_organization_invitation_emails',
+  'migration.sql',
+)
+
 describe('organizations migration', () => {
+  it('only adds a table for the counts of invitation emails', () => {
+    const statements = readFileSync(EMAILS_PATH, 'utf-8')
+      .split('--> statement-breakpoint')
+      .map(statement => statement.trim().split(' ').slice(0, 2).join(' '))
+
+    expect(statements).toEqual([
+      'CREATE TABLE', 'CREATE INDEX', 'CREATE INDEX',
+    ])
+    expect(getTableConfig(organizationInvitationEmails).foreignKeys)
+      .toEqual([])
+  })
+
   it('creates three tables and adds one nullable column to sessions', () => {
     const statements = readFileSync(MIGRATION_PATH, 'utf-8')
       .split('--> statement-breakpoint')

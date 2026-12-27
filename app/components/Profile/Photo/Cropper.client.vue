@@ -45,6 +45,7 @@
           @keydown="onBoxKeydown"
         >
           <div
+            v-if="shape === 'circle'"
             class="pointer-events-none absolute inset-0 rounded-full border-2
               border-white/90"
             aria-hidden="true"
@@ -147,10 +148,14 @@ import type {
   AvatarCropView,
 } from '~/utils/avatar-crop'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   imageUrl: string
   imageSize: AvatarCropSize
-}>()
+  /** How the picture is shown later. A circle gets a guide ring. */
+  shape?: 'circle' | 'square'
+}>(), {
+  shape: 'circle',
+})
 
 const crop = defineModel<AvatarCropSquare>('crop', { required: true })
 

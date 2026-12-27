@@ -6,8 +6,13 @@ import {
   createSoleOwnerError,
   isLastOwnerViolation,
 } from '~~/server/utils/organizations/last-owner'
+import {
+  deleteOrganizationLogos,
+} from '~~/server/utils/organizations/logo-objects'
 
 type DbClient = ReturnType<typeof useDb>
+
+const DELETED_SENDER_ID = 0
 
 export interface UserOrganizationPurge {
   organizationsDeleted: number
@@ -74,7 +79,9 @@ export async function isOnlyOwnerOfSharedOrganization(
 /**
  * Removes a person from every organization before the account goes: the
  * memberships, the organizations that have no other member, and every
- * invitation that the person sent or received.
+ * invitation that the person sent or received. The counts of invitation
+ * emails stay for their day without the person, so a new account does not
+ * reset the limit of an address.
  *
  * Somebody may have joined, or the other owner may have left, since
  * `isOnlyOwnerOfSharedOrganization` looked. Then the database refuses the
@@ -91,7 +98,12 @@ export async function purgeUserOrganizations(
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1)
-  const { organizationInvitations, organizationMembers, organizations } = schema
+  const {
+    organizationInvitationEmails,
+    organizationInvitations,
+    organizationMembers,
+    organizations,
+  } = schema
   const others = alias(organizationMembers, 'others')
 
   async function deleteMemberships(filter?: SQL): Promise<number> {
@@ -124,6 +136,11 @@ export async function purgeUserOrganizations(
       ),
     ))
     .returning({ id: organizations.id })
+
+  for (const { id } of deletedOrganizations) {
+    await deleteOrganizationLogos(id)
+  }
+
   const ownMemberships = await deleteMemberships()
   const invitations = await db
     .delete(organizationInvitations)
@@ -138,6 +155,11 @@ export async function purgeUserOrganizations(
       ),
     ))
     .returning({ id: organizationInvitations.id })
+
+  await db
+    .update(organizationInvitationEmails)
+    .set({ senderId: DELETED_SENDER_ID })
+    .where(eq(organizationInvitationEmails.senderId, userId))
 
   return {
     organizationsDeleted: deletedOrganizations.length,

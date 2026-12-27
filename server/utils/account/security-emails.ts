@@ -257,19 +257,27 @@ const oauthScopePhrases: Record<string, string> = {
   'offline_access': 'stay connected until you disconnect it',
 }
 
-const OAUTH_APP_NAME_MAX_LENGTH = 120
+const EMAIL_NAME_MAX_LENGTH = 120
 const OAUTH_APP_NAME_FALLBACK = 'An app'
-const OAUTH_APP_NAME_UNSAFE_CHARACTERS
+const EMAIL_NAME_UNSAFE_CHARACTERS
   = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 
-export function sanitizeOAuthAppName(name: string | null | undefined): string {
+/** A name that somebody chose, safe for one line of an email. */
+export function sanitizeEmailName(
+  name: string | null | undefined,
+  fallback: string,
+): string {
   const cleaned = (name ?? '')
-    .replace(OAUTH_APP_NAME_UNSAFE_CHARACTERS, ' ')
+    .replace(EMAIL_NAME_UNSAFE_CHARACTERS, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, OAUTH_APP_NAME_MAX_LENGTH)
+    .slice(0, EMAIL_NAME_MAX_LENGTH)
 
-  return cleaned || OAUTH_APP_NAME_FALLBACK
+  return cleaned || fallback
+}
+
+export function sanitizeOAuthAppName(name: string | null | undefined): string {
+  return sanitizeEmailName(name, OAUTH_APP_NAME_FALLBACK)
 }
 
 function describeOAuthScopes(scopes: string[]): string {

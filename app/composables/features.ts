@@ -130,3 +130,12 @@ export function useIsAdmin(): ComputedRef<boolean> {
     return features.value?.isAdmin === true
   })
 }
+
+/** With the feature, or as a member who lost it and still needs a way out. */
+export function useHasOrganizations(): ComputedRef<boolean> {
+  const { features } = useFeatures()
+
+  return computed<boolean>(() => {
+    return features.value?.hasOrganizations === true
+  })
+}

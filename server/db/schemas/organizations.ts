@@ -64,3 +64,23 @@ export const organizationInvitations = snakeCase.table(
     index('idx_organization_invitations_inviter').on(table.inviterId),
   ],
 )
+
+/**
+ * One row for each invitation email, so the daily limits hold for requests
+ * that arrive together (BES-760). It keeps a hash of the address, and the
+ * hourly sweep deletes the row after a day.
+ */
+export const organizationInvitationEmails = snakeCase.table(
+  'organization_invitation_emails',
+  {
+    ...defaultSchema,
+    recipientHash: text().notNull(),
+    senderId: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    index('idx_organization_invitation_emails_recipient')
+      .on(table.recipientHash, table.createdAt),
+    index('idx_organization_invitation_emails_sender')
+      .on(table.senderId, table.createdAt),
+  ],
+)

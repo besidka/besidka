@@ -15,6 +15,8 @@ export interface ClientFeatureState {
 export interface ClientFeaturesPayload {
   features: Partial<Record<FeatureKey, ClientFeatureState>>
   isAdmin: boolean
+  /** The flag, or a membership that is left after the flag was taken away. */
+  hasOrganizations: boolean
 }
 
 export interface LabsFeature {

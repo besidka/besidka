@@ -17,12 +17,37 @@ export const DEFAULT_ORGANIZATION_SEATS = 10
 
 export const ORGANIZATION_INVITATION_TTL_SECONDS = 7 * 24 * 60 * 60
 
+/** Rows of old invitations hold addresses of people who never joined. */
+export const ORGANIZATION_INVITATION_RETENTION_DAYS = 30
+
+/** Most invitation emails to one address, whoever sends them. */
+export const ORGANIZATION_INVITATION_EMAILS_PER_ADDRESS_A_DAY = 5
+export const ORGANIZATION_INVITATION_EMAILS_PER_SENDER_A_DAY = 50
+
+export const ORGANIZATION_MEMBERS_PAGE_SIZE = 50
+
+export const ORGANIZATION_LOGO_MAX_BYTES = 2 * 1024 * 1024
+export const ORGANIZATION_LOGO_CHANGES_AN_HOUR = 20
+
+/** The page sends at most 512 px. More only makes every viewer decode it. */
+export const ORGANIZATION_LOGO_MAX_SIDE = 2048
+
 export const ORGANIZATION_NAME_MAX_LENGTH = 80
 export const ORGANIZATION_SLUG_MAX_LENGTH = 40
 
 export const ORGANIZATION_TWO_FACTOR_REQUIRED
   = 'organization_two_factor_required'
 export const ORGANIZATION_SOLE_OWNER = 'organization_sole_owner'
+
+/** Page names under `/organizations/` that an organization cannot take. */
+const RESERVED_ORGANIZATION_SLUGS = ['new', 'invitations']
+
+/**
+ * The slug is part of page and API paths, and the production firewall answers
+ * 403 for a path that contains one of these words, see
+ * `docs/agent-readiness.md`, owner runbook step 1.
+ */
+const FIREWALL_BLOCKED_WORDS = ['debug', 'login', 'uploads', 'php', 'aws']
 
 export const organizationNameSchema = z
   .string()
@@ -32,12 +57,42 @@ export const organizationNameSchema = z
 
 export const organizationSlugSchema = z
   .string()
-  .min(2)
-  .max(ORGANIZATION_SLUG_MAX_LENGTH)
+  .min(2, 'Use at least 2 characters')
+  .max(
+    ORGANIZATION_SLUG_MAX_LENGTH,
+    `Use at most ${ORGANIZATION_SLUG_MAX_LENGTH} characters`,
+  )
   .regex(
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     'Use lowercase letters, digits and single hyphens',
   )
+  .refine((slug) => {
+    return !RESERVED_ORGANIZATION_SLUGS.includes(slug)
+  }, 'This address is reserved, choose another one')
+  .refine((slug) => {
+    return !FIREWALL_BLOCKED_WORDS.some(word => slug.includes(word))
+  }, `The address cannot contain ${FIREWALL_BLOCKED_WORDS.join(', ')}`)
+
+/** A slug to start from. It can be empty, for example for a Cyrillic name. */
+export function suggestOrganizationSlug(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, ORGANIZATION_SLUG_MAX_LENGTH)
+    .replace(/^-+|-+$/g, '')
+}
+
+export function buildOrganizationLogoPath(slug: string, name: string): string {
+  return `/api/v1/organizations/${slug}/logo/${name}`
+}
+
+export function buildOrganizationInvitationPath(
+  invitationId: string | number,
+): string {
+  return `/organizations/invitations/${invitationId}`
+}
 
 export function isOrganizationManagerRole(
   role: string,

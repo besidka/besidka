@@ -16,7 +16,7 @@ GitHub avatar URL that OAuth sign-in stored.
 | Routes | `server/api/v1/profiles/avatar/` (`index.put`, `index.delete`, `[name].get`) |
 | Tools | `server/utils/besidka-tools/tools/{set,delete}-profile-photo.ts`, shims in `server/mcp/tools/` |
 | Pencil button and menu | `app/components/Profile/Photo/EditButton.vue` |
-| Dialog (pick, crop, progress) | `app/components/Profile/Photo/Modal.client.vue` |
+| Dialog (pick, crop, progress) | `app/components/ui/ImageUpload/Modal.client.vue`, shared with the organization logo, wrapped by `app/components/Profile/Photo/Modal.client.vue` |
 | Cropper | `app/components/Profile/Photo/Cropper.client.vue`, math in `app/utils/avatar-crop.ts` |
 | Browser re-encode | `app/utils/profile-photo-image.ts` |
 | Shared state | `app/composables/profile-photo-modal.ts` |

@@ -134,6 +134,18 @@ describe('global auth middleware', () => {
         })
       })
 
+    it('remembers the invitation from an email', async () => {
+      await authMiddleware(
+        buildRoute('/organizations/invitations/12', {}, 'user'),
+        {} as any,
+      )
+
+      expect(mocks.navigateTo).toHaveBeenCalledWith({
+        path: '/signin',
+        query: { next: '/organizations/invitations/12' },
+      })
+    })
+
     it('remembers the bare keys page', async () => {
       await authMiddleware(
         buildRoute('/profile/keys', {}, 'user'),

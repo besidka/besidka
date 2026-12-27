@@ -15,7 +15,14 @@ await holdAllFeaturesAtDefaultOff()
 
 const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,
+  isMember: vi.fn(async () => false),
 }))
+
+vi.mock('~~/server/utils/organizations/access', () => ({
+  isAnyOrganizationMember: mocks.isMember,
+}))
+
+vi.stubGlobal('useDb', () => ({}))
 
 vi.mock('nuxt/server', () => ({
   defineEventHandler: (handler: unknown) => handler,
@@ -114,6 +121,24 @@ describe('GET /api/v1/features', () => {
       active: false,
       variant: null,
     })
+  })
+
+  it('shows organizations to members without the feature only', async () => {
+    const personState = { ...adminState, email: 'user@example.com' }
+
+    mocks.context = createContext(personState)
+    expect((await callRoute()).body.hasOrganizations).toBe(false)
+
+    mocks.isMember.mockResolvedValueOnce(true)
+    expect((await callRoute()).body.hasOrganizations).toBe(true)
+
+    mocks.context = createContext(adminState, true)
+    expect((await callRoute()).body.hasOrganizations).toBe(true)
+
+    mocks.isMember.mockClear()
+    mocks.context = createContext(null)
+    expect((await callRoute()).body.hasOrganizations).toBe(false)
+    expect(mocks.isMember).not.toHaveBeenCalled()
   })
 
   it('records no exposure for a rollout decision', async () => {
