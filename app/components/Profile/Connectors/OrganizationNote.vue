@@ -15,15 +15,15 @@
         {{ ruleText }}
       </p>
       <ul
-        v-if="notice.listed.length"
-        class="flex flex-wrap gap-2"
+        v-if="notice.rule === 'listed' && notice.listed.length"
+        class="grid list-inside list-disc gap-1"
         :aria-label="`Connectors from ${notice.organizationName}`"
         data-testid="connectors-organization-listed"
       >
         <li
           v-for="connector in notice.listed"
           :key="`${connector.title} ${connector.host}`"
-          class="badge badge-soft h-auto max-w-full wrap-anywhere"
+          class="wrap-anywhere"
         >
           {{ connector.title }} ({{ connector.host }})
         </li>

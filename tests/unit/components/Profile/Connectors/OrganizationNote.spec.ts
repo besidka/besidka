@@ -38,7 +38,9 @@ describe('note about the connectors of an organization', () => {
   })
 
   it('says that the rest works in an open organization', async () => {
-    expect(await mountText({ rule: 'open' }))
-      .toContain('you can use your connectors, except the ones')
+    const text = await mountText({ rule: 'open', listed: LISTED })
+
+    expect(text).toContain('you can use your connectors, except the ones')
+    expect(text).not.toContain('mcp.notes.example')
   })
 })
