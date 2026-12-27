@@ -1,6 +1,10 @@
 import { deleteUsageOfOrganization } from '~~/server/utils/keys/usage'
 import { deletePolicyEventsOfOrganization } from '~~/server/utils/organizations/policy-store'
 import {
+  deleteCompanyLinksOfMember,
+  deleteCompanySignInOfOrganization,
+} from '~~/server/utils/organizations/sso-store'
+import {
   deleteConnectorsOfOrganization,
 } from '~~/server/utils/organizations/connector-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
@@ -142,9 +146,15 @@ export function createOrganizationPlugin(
         }
       },
       // A removed person must not come back through the domain of their
-      // address (BES-766).
+      // address (BES-766). The company must not sign in as a person who is no
+      // longer in it (BES-767).
       async beforeRemoveMember({ user, organization: target }) {
         await closeWayBack(db, Number(target.id), Number(user.id))
+        await deleteCompanyLinksOfMember(
+          db,
+          Number(target.id),
+          Number(user.id),
+        )
       },
       // Nor through an invitation that is
       // still open, such as one left behind by a failed answer.
@@ -173,6 +183,7 @@ export function createOrganizationPlugin(
           deletePolicyEventsOfOrganization(db, organizationId),
           deleteUsageOfOrganization(db, organizationId),
           ...deleteJoinDataOfOrganization(db, organizationId),
+          ...deleteCompanySignInOfOrganization(db, organizationId),
           ...deleteConnectorsOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)

@@ -100,6 +100,10 @@ const props = defineProps<{
   organization: OrganizationDetail
 }>()
 
+const emit = defineEmits<{
+  changed: []
+}>()
+
 const { isPending, run } = useOrganizationChange()
 
 const form = useTemplateRef<{ resetValidation: () => void }>('form')
@@ -146,6 +150,7 @@ async function check(domain: OrganizationDomainItem) {
   }, 'The domain was not checked')
 
   await refresh()
+  emit('changed')
 
   if (isChecked) {
     announceDomainCheck(checked)
@@ -177,6 +182,7 @@ async function deleteDomain(domain: OrganizationDomainItem) {
   )
 
   await refresh()
+  emit('changed')
 
   if (isDeleted) {
     useSuccessMessage(

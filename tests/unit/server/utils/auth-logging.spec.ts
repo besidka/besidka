@@ -40,6 +40,17 @@ describe('describeAuthCallbackOutcome', () => {
     })
   })
 
+  it('reports the callback of a company with the organization', () => {
+    expect(describeAuthCallbackOutcome(
+      'https://besidka.com/api/auth/sso/callback/org-12?code=abc&state=xyz',
+      redirectTo('/signin/company?error=company_no_seats'),
+    )).toMatchObject({
+      provider: 'org-12',
+      outcome: 'error',
+      errorCode: 'company_no_seats',
+    })
+  })
+
   it('counts an OAuth proxy callback under its provider', () => {
     expect(describeAuthCallbackOutcome(
       'https://besidka.com/api/auth/callback/google/oauth-proxy?callbackURL=%2F',

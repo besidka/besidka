@@ -10,6 +10,13 @@ const mocks = vi.hoisted(() => ({
   unlinkAccount: vi.fn(),
   signOut: vi.fn(),
   confirm: vi.fn(async () => ({ label: 'Disconnect', index: 0 })),
+  startCompanySignIn: vi.fn(),
+  company: null as null | { providerId: string, organizationName: string },
+}))
+
+mockNuxtImport('startCompanySignIn', () => mocks.startCompanySignIn)
+mockNuxtImport('useLazyFetch', () => async () => ({
+  data: { value: { isAvailable: true, company: mocks.company } },
 }))
 
 mockNuxtImport('useConfirm', () => mocks.confirm)
@@ -73,6 +80,8 @@ describe('Profile/Security/LinkedAccounts', () => {
     mocks.signOut.mockReset()
     mocks.confirm.mockReset()
     mocks.confirm.mockResolvedValue({ label: 'Disconnect', index: 0 })
+    mocks.startCompanySignIn.mockReset()
+    mocks.company = null
     useLinkedAccounts().resetLinkedAccounts()
   })
 
@@ -239,4 +248,91 @@ describe('Profile/Security/LinkedAccounts', () => {
       })
       expect(useErrorMessage).toHaveBeenCalledWith('Too many requests')
     })
+
+  describe('the account of a company', () => {
+    beforeEach(() => {
+      mocks.listAccounts.mockResolvedValue({
+        data: [createAccount({ id: '1', providerId: 'credential' })],
+        error: null,
+      })
+    })
+
+    it('is not there for people without a company', async () => {
+      const wrapper = await mountSuspended(LinkedAccounts)
+
+      await flushPromises()
+
+      expect(wrapper.text()).not.toContain('Company account')
+    })
+
+    it('is connected after the person has read what it allows', async () => {
+      mocks.company = { providerId: 'org-1', organizationName: 'Acme' }
+      mocks.confirm.mockResolvedValue({ label: 'Connect', index: 0 })
+
+      const wrapper = await mountSuspended(LinkedAccounts)
+
+      await flushPromises()
+      expect(wrapper.text()).toContain('Acme offers it. Not connected')
+      await wrapper.findAll('[aria-label="Connect"]').at(-1)!
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+        subtitle: expect.stringContaining('sign in as you'),
+      }))
+      expect(mocks.startCompanySignIn).toHaveBeenCalledWith({})
+      expect(mocks.linkSocial).not.toHaveBeenCalled()
+    })
+
+    it('is disconnected like any other, also without an offer', async () => {
+      mocks.listAccounts.mockResolvedValue({
+        data: [
+          createAccount({ id: '1', providerId: 'credential' }),
+          createAccount({ id: '7', providerId: 'org-1' }),
+        ],
+        error: null,
+      })
+      mocks.unlinkAccount.mockResolvedValue({ data: {}, error: null })
+
+      const wrapper = await mountSuspended(LinkedAccounts)
+
+      await flushPromises()
+      expect(wrapper.text()).toContain('Company account')
+      await wrapper.findAll('[aria-label="Disconnect"]').at(-1)!
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.unlinkAccount).toHaveBeenCalledWith({ accountId: '7' })
+    })
+
+    it('says why it was not connected, where the person sees it', async () => {
+      const scrollIntoView = vi.spyOn(
+        HTMLElement.prototype,
+        'scrollIntoView',
+      ).mockImplementation(() => undefined)
+
+      let answer = (_: unknown) => {}
+
+      mocks.listAccounts.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve
+      }))
+      // Another card of the page asks for the same list first.
+      useLinkedAccounts().fetchLinkedAccounts()
+
+      const wrapper = await mountSuspended(LinkedAccounts, {
+        route: {
+          path: '/profile/security',
+          query: { error: 'company_address_differs' },
+        },
+      })
+
+      await flushPromises()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      answer({ data: [], error: null })
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('The addresses do not match')
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    })
+  })
 })

@@ -2,6 +2,7 @@ import {
   anonymizeOrganizationPolicyEvents,
   deletePolicyEventsOfOrganization,
 } from '~~/server/utils/organizations/policy-store'
+import { deleteCompanySignInOfOrganization } from '~~/server/utils/organizations/sso-store'
 import {
   deleteConnectorsOfOrganization,
   forgetPersonInConnectors,
@@ -164,6 +165,7 @@ export async function purgeUserOrganizations(
       deletePolicyEventsOfOrganization(db, id),
       deleteUsageOfOrganization(db, id),
       ...deleteJoinDataOfOrganization(db, id),
+      ...deleteCompanySignInOfOrganization(db, id),
       ...deleteConnectorsOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)

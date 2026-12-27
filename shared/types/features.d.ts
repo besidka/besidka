@@ -31,6 +31,8 @@ export interface ClientFeaturesPayload {
   isAdmin: boolean
   /** The flag, or a membership that is left after the flag was taken away. */
   hasOrganizations: boolean
+  /** Whether the sign-in page offers the account of a company. */
+  isCompanySignInOpen: boolean
   /** The organizations whose space the person can work in. */
   spaces: ClientSpace[]
   /** The space saved in the session, or null for the personal one. */

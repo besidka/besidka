@@ -9,6 +9,7 @@ import { generateTotp, readTotpSecret } from '../../e2e/helpers/totp'
 import {
   PRODUCTION_ORIGIN,
   createAuthHarness,
+  insertAuthUser,
   mergeCookies,
   pkceChallengeOf,
 } from '../../setup/helpers/auth-harness'
@@ -46,7 +47,7 @@ describe('authenticator codes inside a session through Better Auth', () => {
   async function createAdmin(): Promise<void> {
     const { useServerAuth } = await import('~~/server/utils/auth')
     const context = await useServerAuth().$context
-    const user = await context.internalAdapter.createUser({
+    const user = await insertAuthUser(harness.testDb.db, {
       name: 'Admin',
       email: EMAIL,
       emailVerified: true,

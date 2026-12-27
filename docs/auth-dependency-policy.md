@@ -20,7 +20,7 @@ package. The post-mortem is
 
 | Group | Packages | Why |
 |---|---|---|
-| Better Auth family | `better-auth`, `@better-auth/*` (`mcp`, `oauth-provider`, `passkey`) | Sessions, OAuth, passkeys and 2FA. The packages are version-locked, so they move together |
+| Better Auth family | `better-auth`, `@better-auth/*` (`mcp`, `oauth-provider`, `passkey`, `sso`) | Sessions, OAuth, passkeys and 2FA. The packages are version-locked, so they move together |
 | Request layer | `nuxt` with `@nuxt/kit`, `nitropack` or `nitro`, `h3` | They build the request, and its URL, that Better Auth sees |
 | Worker build and runtime | `wrangler` | It builds and runs the Worker |
 
@@ -45,6 +45,11 @@ request handling.
      email and password. The owner does it, or an agent does it with the
      preview test account. Never use the owner's password.
 4. Do not merge on a green CI alone. The incident passed CI.
+
+5. When `@better-auth/sso` moves, also run
+   `tests/integration/api/organization-sso.spec.ts` and read the release notes
+   for the two endpoints that Besidka uses
+   (`docs/organizations.md`, "Company sign-in").
 
 ## Dependabot
 

@@ -733,9 +733,10 @@ Add an entry here in the same change that adds a document.
   limits, protection from many accounts, why the defaults need no extra request,
   the terms of credit programs and providers
 - `docs/color-themes.md` - Plan (BES-835 to BES-841, not built): color themes for
-  people and organizations, every place with a hardcoded color, the test of
-  runtime colors on a production build, contrast, first paint without a flash,
-  only light or only dark in an organization
+  people and organizations, the twelve ready-made themes and the colors left
+  out, every place with a hardcoded color, the test of runtime colors on a
+  production build, contrast, chart colors, first paint without a flash, only
+  light or only dark in an organization
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates
@@ -756,7 +757,7 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
-- `docs/organizations.md` - Organizations (BES-759 to 766): spaces (which space
+- `docs/organizations.md` - Organizations (BES-759 to 767): spaces (which space
   a request works in, the filters every query needs, what a former member
   leaves), the switches for features and the list of models, the site
   admin page (seats, blocked features, suspension, who can create one), what the
@@ -767,8 +768,10 @@ Add an entry here in the same change that adds a document.
   organization plugin (a new endpoint stays closed), invitations that end with
   the rights of the person who sent them, invitation emails and their limits,
   joining by work email (DNS record, approval or at once, who cannot come back),
-  the pages of the organization area, the logo, account deletion, and the rules
-  for connectors (list, blocked hosts, chosen people, tools)
+  the pages of the organization area, the logo, company sign-in through an
+  identity provider with OpenID Connect (who gets in, why accounts are not
+  linked by themselves), account deletion, and the rules for connectors (list,
+  blocked hosts, chosen people, tools)
 - `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, only
   BES-817 is built): connectors that organization admins allow, block and set up once, own
   accounts or one shared service account, requests with a waiting list, Google,
