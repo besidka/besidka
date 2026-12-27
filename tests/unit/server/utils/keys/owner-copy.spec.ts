@@ -76,6 +76,15 @@ describe('errors about a key', () => {
     expect(shared.link).toBeUndefined()
   })
 
+  it('keeps the code that a page already knows', () => {
+    const withCode = { ...refused, code: 'voice-chat-no-key' }
+
+    expect(createMissingKeyError(organization, 'OpenAI', refused).code)
+      .toBe('organization-key-missing')
+    expect(createMissingKeyError(organization, 'OpenAI', withCode).code)
+      .toBe('voice-chat-no-key')
+  })
+
   it('gives advice that the person can follow', () => {
     expect(getKeyCheckAdvice(personal)).toContain('Profile')
     expect(getKeyCheckAdvice(organization)).toBe(ASK_KEY_MANAGER_TO_CHECK)

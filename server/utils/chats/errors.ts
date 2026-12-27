@@ -23,6 +23,7 @@ import { ResearchAdapterError } from '~~/server/utils/research/adapter-error'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import {
   ASK_KEY_MANAGER_TO_CHECK,
+  isOrganizationKeyMissing,
   removeKeyFragments,
   toOrganizationKeyCopy,
 } from '~~/server/utils/keys/owner-copy'
@@ -132,6 +133,19 @@ function toOrganizationChatError(error: ChatErrorPayload): ChatErrorPayload {
 export function normalizeChatError(
   input: NormalizeChatErrorInput,
 ): ChatErrorPayload {
+  if (isOrganizationKeyMissing(input.error)) {
+    return {
+      code: 'provider-auth',
+      message: input.error.message,
+      why: input.error.why,
+      fix: input.error.fix,
+      status: input.error.status,
+      requestId: input.event ? getRequestId(input.event) : undefined,
+      providerId: input.providerId,
+      keyOwner: 'organization',
+    }
+  }
+
   const error = describeChatError(input)
 
   return input.keyOwner === 'organization'

@@ -4,6 +4,7 @@ import type {
   UsableKeyProviderId,
 } from '~~/server/utils/keys/resolver'
 import { createError } from 'evlog'
+import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
 import { listAvailableKeys } from '~~/server/utils/keys/resolver'
 
 /**
@@ -78,6 +79,7 @@ export function createMissingKeyError(
   }
 
   return createError({
+    code: ORGANIZATION_KEY_MISSING_CODE,
     ...error,
     message: `${typeof needed === 'string' ? needed : needed.feature} does `
       + 'not work in this organization',
@@ -87,6 +89,15 @@ export function createMissingKeyError(
     fix: ASK_KEY_MANAGER_TO_ADD,
     link: undefined,
   })
+}
+
+/** Such an error never came from a provider, so its words must stay. */
+export function isOrganizationKeyMissing(
+  error: unknown,
+): error is KeyErrorCopy & { status: number } {
+  return error instanceof Error
+    && 'code' in error
+    && error.code === ORGANIZATION_KEY_MISSING_CODE
 }
 
 /**

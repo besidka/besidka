@@ -33,6 +33,8 @@ export type OrganizationKeyAction = typeof ORGANIZATION_KEY_ACTIONS[number]
 export const ORGANIZATION_KEY_EVENTS_LIMIT = 50
 
 export const ORGANIZATION_HAS_NO_KEYS_CODE = 'organization-has-no-keys'
+/** The organization has keys, but none for what the request needs. */
+export const ORGANIZATION_KEY_MISSING_CODE = 'organization-key-missing'
 
 export function isOrganizationKeyProvider(
   provider: string,

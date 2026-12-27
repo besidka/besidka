@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createError } from 'evlog'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import { organizationKeyScope } from '~~/server/utils/keys/resolver'
 import {
   buildSearchProviderNetworkError,
   buildSearchProviderStatusError,
@@ -38,6 +40,57 @@ describe('normalizeChatError status classification', () => {
     })
 
     expect(chatError.code).toBe('provider-rate-limit')
+  })
+})
+
+describe('normalizeChatError in an organization', () => {
+  const scope = organizationKeyScope(1, 3)
+
+  it('says that the key is missing, not that the provider refused it', () => {
+    expect(normalizeChatError({
+      error: createMissingKeyError(scope, 'xAI', {
+        message: 'xAI API key not found. Please set it up in the settings.',
+        status: 401,
+      }),
+      providerId: 'xai',
+      keyOwner: 'organization',
+    })).toMatchObject({
+      code: 'provider-auth',
+      message: 'xAI does not work in this organization',
+      why: 'The organization has no xAI key.',
+      fix: expect.stringContaining('Ask an owner or admin'),
+      status: 401,
+      keyOwner: 'organization',
+    })
+  })
+
+  it('hides a part of a key and sends nobody to their own keys', () => {
+    const payload = normalizeChatError({
+      error: Object.assign(
+        new Error('Incorrect API key provided: sk-proj-ab********wxyz.'),
+        { statusCode: 401 },
+      ),
+      providerId: 'openai',
+      keyOwner: 'organization',
+    })
+
+    expect(payload).toMatchObject({
+      code: 'provider-auth',
+      message: 'OpenAI did not accept the organization\'s API key.',
+      keyOwner: 'organization',
+    })
+    expect(JSON.stringify(payload)).not.toMatch(/wxyz|sk-proj|Profile/)
+  })
+
+  it('keeps the words for a key of the person', () => {
+    const payload = normalizeChatError({
+      error: Object.assign(new Error('Unauthorized'), { statusCode: 401 }),
+      providerId: 'openai',
+      keyOwner: 'user',
+    })
+
+    expect(payload.message).toBe('OpenAI did not accept your API key.')
+    expect(payload.keyOwner).toBeUndefined()
   })
 })
 
