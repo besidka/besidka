@@ -518,10 +518,11 @@ the call or the research belongs to, never of the space that is on the screen.
   `voice_calls.key_owner_type` holds the owner of the key that opened the
   session. The hang-up uses a key of the same owner, because a provider does not
   know the session of another account, and the cost counts for that owner. When
-  that key is gone, the server cannot hang up and the browser ends the call. The
-  column is null on a call from before, which tries the organization's key first,
-  and on a call without a live voice model: each of its requests picks its key
-  from the table above.
+  that key is gone, or an admin replaced it with a key of another provider
+  account, the server cannot hang up and the browser ends the call. The column is
+  null on a call from before, which tries the organization's key first, and on a
+  call without a live voice model: each of its requests picks its key from the
+  table above.
 
 **What a member sees.** `GET /api/v1/spaces/keys` says for each provider if
 there is a key and who pays (`organization` or `you`). It never returns a key
@@ -826,7 +827,9 @@ organization, so the name is gone once the organization is.
   what the company can do with it, that a new person gets an account and joins),
   the logo, what the site admin sees of an organization, its suspension, and the
   usage that owners and admins see for each member for 13 months, also after the
-  member has left.
+  member has left. The privacy policy lists the fields of a voice chat record:
+  add whose key it used, the person's or the organization's
+  (`voice_calls.key_owner_type`).
 
 ## Tests
 
