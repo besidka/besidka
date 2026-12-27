@@ -5,8 +5,9 @@ import type {
   KeyScope,
   UsableKeyProviderId,
 } from '~~/server/utils/keys/resolver'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import type { ResearchJobRow } from '~~/server/utils/research/custom/job'
-import { createError } from 'evlog'
+import { createError, EvlogError } from 'evlog'
 import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
 import { providerMeta } from '#shared/utils/provider-meta'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
@@ -87,7 +88,23 @@ export function createResearchKeyGoneError(
   job: ResearchKeyJob,
   provider: UsableKeyProviderId,
 ) {
-  return createError({ status: 401, ...describeGoneKey(job, provider) })
+  return createError({
+    status: 401,
+    ...describeGoneKey(job, provider),
+    internal: { goneKeyOwner: job.keyOwners?.[provider] },
+  })
+}
+
+/**
+ * The owner of the key that such an error is about, `null` for any other
+ * error. The search can use a key of another owner than the model.
+ */
+export function readGoneKeyOwner(error: unknown): KeyOwnerType | null {
+  const owner = EvlogError.isEvlogError(error)
+    ? error.internal?.goneKeyOwner
+    : null
+
+  return owner === 'organization' || owner === 'user' ? owner : null
 }
 
 export function toResearchKeyGonePayload(

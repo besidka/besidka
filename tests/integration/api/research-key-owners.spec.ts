@@ -44,6 +44,17 @@ vi.mock('~~/server/utils/research/adapters', () => ({
   getResearchAdapter: () => mocks.adapter,
 }))
 
+vi.mock('~~/server/utils/research/custom/model', async (importOriginal) => {
+  const { createMockResearchModel } = await import(
+    '~~/server/utils/research/custom/mock'
+  )
+
+  return {
+    ...await importOriginal<object>(),
+    resolveResearchModel: async () => createMockResearchModel(),
+  }
+})
+
 vi.mock('~~/server/utils/research/run-log', () => ({
   logResearchRun: vi.fn(async () => undefined),
 }))
@@ -319,7 +330,10 @@ describe('whose key a research run uses', () => {
   })
 
   describe('a custom run', () => {
-    async function seedCustomJob(keyOwners: ResearchKeyOwners) {
+    async function seedCustomJob(
+      keyOwners: ResearchKeyOwners,
+      values: Partial<typeof schema.researchJobs.$inferInsert> = {},
+    ) {
       const { budget } = createResearchJob()
 
       return await seedJob({
@@ -331,6 +345,7 @@ describe('whose key a research run uses', () => {
         budget: { ...budget, mock: undefined },
         costCapUsd: 1,
         keyOwners,
+        ...values,
       })
     }
 
@@ -344,7 +359,7 @@ describe('whose key a research run uses', () => {
       })
     }
 
-    async function seedNotes(jobId: string) {
+    async function seedNotes(jobId: string, isSearchDone = false) {
       const evidence = openResearchEvidence(jobId)
 
       await evidence.writeBrief('heat pumps')
@@ -363,6 +378,9 @@ describe('whose key a research run uses', () => {
       await testDb.db.insert(schema.researchSteps).values([
         { jobId, name: 'plan', status: 'done' },
         { jobId, name: 'segment-1', status: 'done' },
+        ...(isSearchDone
+          ? [{ jobId, name: 'segment-2', status: 'failed' as const }]
+          : []),
       ])
     }
 
@@ -437,6 +455,75 @@ describe('whose key a research run uses', () => {
           message: 'The organization\'s Anthropic key is gone.',
           keyOwner: 'organization',
         })
+    })
+
+    it('names the owner of the search key, not of the model key', async () => {
+      await saveOrganizationKey('anthropic')
+
+      const job = await seedCustomJob({
+        anthropic: 'organization', exa: 'user',
+      })
+
+      await openResearchEvidence(job.id).writeBrief('heat pumps')
+
+      expect(await run(job.id, 'plan')).toEqual({ state: 'failed' })
+
+      const failure = await openResearchEvidence(job.id).readFailure('plan')
+
+      expect(failure?.message)
+        .toBe('Your own Exa key can no longer be used here.')
+      expect(failure?.fix).toContain('Start the research again')
+      expect(failure?.keyOwner).toBeUndefined()
+    })
+
+    it.each([
+      ['personal', { anthropic: 'user', exa: 'user' }],
+      ['organization', { anthropic: 'organization', exa: 'organization' }],
+    ] as const)(
+      'writes the report when only the search key is gone: %s',
+      async (space, keyOwners) => {
+        await (space === 'personal'
+          ? saveOwnKey('anthropic')
+          : saveOrganizationKey('anthropic'))
+
+        const job = await seedCustomJob(keyOwners, space === 'personal'
+          ? { organizationId: null }
+          : {})
+
+        await seedNotes(job.id, true)
+
+        expect(await run(job.id, 'advance')).toMatchObject({
+          state: 'run', steps: [{ name: 'report' }],
+        })
+        expect(await run(job.id, 'report')).toEqual({ state: 'done' })
+        expect(await run(job.id, 'advance')).toEqual({ state: 'finished' })
+
+        const [message] = await testDb.db.query.messages.findMany({
+          where: { chatId, role: 'assistant' },
+        })
+
+        expect((await readJob(job.id)).status).toBe('completed')
+        expect(JSON.stringify(message!.parts)).toContain('Mock research report')
+        expect(JSON.stringify(message!.parts)).not.toMatch(
+          /stopNotice|"isNotesOnly":true/,
+        )
+      },
+    )
+
+    it('needs the model key for the report', async () => {
+      await saveOwnKey('anthropic')
+      await saveOrganizationKey('exa')
+
+      const job = await seedCustomJob({
+        anthropic: 'organization', exa: 'organization',
+      })
+
+      await seedNotes(job.id, true)
+
+      expect(await run(job.id, 'report')).toEqual({ state: 'failed' })
+      expect((await openResearchEvidence(job.id).readFailure('report'))?.message)
+        .toBe('The organization\'s Anthropic key is gone.')
+      expect(await run(job.id, 'advance')).toEqual({ state: 'finished' })
     })
 
     it('delivers the notes and says which key is gone', async () => {

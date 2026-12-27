@@ -321,8 +321,9 @@ the call or the research belongs to, never of the space that is on the screen.
   `research_jobs.key_owners` holds the owner for each provider: the model, the
   search and the TypeSafe AI checks. Every step, poll and cancel uses a key of
   the same owner, so a run never moves from the organization's key to the
-  member's own one, or back. When a key of the model or the search is gone, the
-  run stops, delivers the notes it has and says whose key is missing. Without
+  member's own one, or back. When the key of the model is gone, or the key of the
+  search while there is still something to search, the run stops, delivers the
+  notes it has and says whose key is missing. Without
   the TypeSafe AI key it goes on without the checks, like a chat. The column is
   null on a run from before, which follows the table above at each step.
 

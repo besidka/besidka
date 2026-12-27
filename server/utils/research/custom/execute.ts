@@ -52,6 +52,9 @@ import {
 } from '~~/server/utils/research/custom/model'
 import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
+  isResearchReportStep,
+} from '~~/server/utils/research/custom/step-names'
+import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
@@ -137,16 +140,20 @@ function getModelKeyProvider(job: CustomResearchJob): UsableKeyProviderId {
     : providerId) as UsableKeyProviderId
 }
 
-/** The first key of the run that is gone, `null` while all are there. */
+/**
+ * The first key that the work ahead needs and that is gone, `null` while all
+ * are there. The report is written from the notes, so it needs no search key.
+ */
 async function findGoneKey(
   db: DbClient,
   job: CustomResearchJob,
+  isWriting: boolean,
 ): Promise<UsableKeyProviderId | null> {
   if (job.budget.mock) {
     return null
   }
 
-  const searchProvider = getClientProvider(job)
+  const searchProvider = isWriting ? null : getClientProvider(job)
 
   return await findGoneResearchKey(db, job, [
     getModelKeyProvider(job),
@@ -163,7 +170,11 @@ async function openModel(
     return createMockResearchModel()
   }
 
-  const goneProvider = await findGoneKey(input.db, job)
+  const goneProvider = await findGoneKey(
+    input.db,
+    job,
+    isResearchReportStep(input.step),
+  )
 
   if (goneProvider) {
     throw createResearchKeyGoneError(job, goneProvider)
@@ -283,8 +294,8 @@ export async function executeCustomResearchStep(
     getModel: () => openModel(input, job),
     getSearchClient: () => openSearchClient(input, job),
     isAllowed: () => isRunAllowed(input, job),
-    findKeyError: async () => {
-      const goneProvider = await findGoneKey(db, job)
+    findKeyError: async (phase) => {
+      const goneProvider = await findGoneKey(db, job, phase === 'writing')
 
       return goneProvider ? toResearchKeyGonePayload(job, goneProvider) : null
     },

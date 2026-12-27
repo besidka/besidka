@@ -18,9 +18,13 @@ export function getResearchSegmentIndex(step: string): number | null {
   return Number.isInteger(number) && number > 0 ? number - 1 : null
 }
 
+/** Every other step searches, or prepares a search. */
+export function isResearchReportStep(step: string): boolean {
+  return step === RESEARCH_REPORT_STEP || step === RESEARCH_REPORT_RETRY_STEP
+}
+
 export function isResearchStepName(step: string): boolean {
   return step === RESEARCH_PLAN_STEP
-    || step === RESEARCH_REPORT_STEP
-    || step === RESEARCH_REPORT_RETRY_STEP
+    || isResearchReportStep(step)
     || getResearchSegmentIndex(step) !== null
 }

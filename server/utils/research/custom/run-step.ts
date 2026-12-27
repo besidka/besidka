@@ -1,4 +1,5 @@
 import type {
+  ResearchPhase,
   ResearchProgress,
   ResearchStepUsage,
 } from '#shared/types/research-custom.d'
@@ -66,7 +67,10 @@ import {
   type ResearchTracker,
 } from '~~/server/utils/research/custom/tracker'
 import { readModelKeyOwnerType } from '~~/server/utils/gateways/key-owner'
-import { researchKeyScope } from '~~/server/utils/research/key-owners'
+import {
+  readGoneKeyOwner,
+  researchKeyScope,
+} from '~~/server/utils/research/key-owners'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -84,8 +88,8 @@ export interface RunResearchStepInput {
   getSearchClient: () => Promise<ResearchSearchClient | ResearchNativeSearch>
   /** Whether the run may start one more round. */
   isAllowed?: () => Promise<boolean>
-  /** The error of a key that the run started on and that is gone. */
-  findKeyError?: () => Promise<ChatErrorPayload | null>
+  /** The error of a key that the phase needs and that is gone. */
+  findKeyError?: (phase: ResearchPhase) => Promise<ChatErrorPayload | null>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -325,7 +329,7 @@ async function runClaimedStep(
     const failure = normalizeChatError({
       error: exception,
       providerId: gatewayId ?? providerId ?? undefined,
-      keyOwner: await readModelKeyOwnerType(
+      keyOwner: readGoneKeyOwner(exception) ?? await readModelKeyOwnerType(
         researchKeyScope(job),
         job.selection,
       ),

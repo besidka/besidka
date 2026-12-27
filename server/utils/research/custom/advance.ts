@@ -308,7 +308,7 @@ export async function advanceResearch(input: {
   writingReserveUsd: number
   now: number
   isAllowed?: () => Promise<boolean>
-  findKeyError?: () => Promise<ChatErrorPayload | null>
+  findKeyError?: (phase: ResearchPhase) => Promise<ChatErrorPayload | null>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -334,7 +334,7 @@ export async function advanceResearch(input: {
     && input.isAllowed !== undefined
     && !await input.isAllowed()
   const keyError = nextRound.kind === 'run' && !isBlocked
-    ? await input.findKeyError?.() ?? null
+    ? await input.findKeyError?.(nextRound.phase) ?? null
     : null
   const decision = isBlocked || keyError
     ? decideWithoutSpending(steps)
