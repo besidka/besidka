@@ -18,6 +18,7 @@ import {
 } from './config/mcp-server.ts'
 import { assertSecureSiteUrl, resolveSiteUrl } from './config/site-url.ts'
 import { buildStaticPageCacheRouteRules } from './config/static-page-cache.ts'
+import { preloadIconRuntime } from './config/icon-runtime-preload.ts'
 import {
   ACCOUNT_EMAIL_REGISTRY_PATH,
   createGitDependencies,
@@ -892,53 +893,24 @@ export default defineNuxtConfig({
     },
     clientBundle: {
       includeCustomCollections: true,
+      // Every icon named in these files ships with the app (BES-833), so no
+      // icon waits for a request. See docs/nuxt-icon-collections.md.
+      scan: {
+        globInclude: [
+          'app/**/*.{vue,ts}',
+          'shared/**/*.ts',
+          'content/**/*.{md,yml}',
+        ],
+      },
+      sizeLimitKb: 160,
+      // Built from a variable in app/utils/mermaid-menu-actions.ts, where the
+      // scan cannot see the names.
       icons: [
-        // Model picker (BES-613): row, rail and filter icons, so its first
-        // open does not wait on /api/_nuxt_icon after the list renders.
-        'lucide:brain',
-        'lucide:chevron-right',
-        'lucide:eye',
-        'lucide:globe',
-        'lucide:image-plus',
-        'lucide:list-filter',
-        'lucide:star',
-        'lucide:telescope',
-        'lucide:wrench',
-        'lucide:chevron-down',
-        'lucide:circle-alert',
-        'lucide:circle-check',
-        'lucide:circle-question-mark',
-        'lucide:cloud-upload',
-        'lucide:copy',
-        'lucide:git-branch-plus',
-        'lucide:id-card',
-        'lucide:info',
-        'lucide:key-round',
-        'lucide:plug',
-        'lucide:table-2',
-        'lucide:trash',
-        'lucide:triangle-alert',
-        'lucide:unplug',
-        'thesvg:zhipu',
-        // Provider logos of the landing footer (BES-735). Logos that only the
-        // model picker shows stay remote.
-        'bxl:grok',
-        'simple-icons:anthropic',
-        'simple-icons:brave',
-        'simple-icons:cloudflare',
-        'simple-icons:deepseek',
-        'simple-icons:googlegemini',
-        'simple-icons:moonshotai',
-        'simple-icons:openai',
-        'simple-icons:openrouter',
-        'simple-icons:qwen',
-        'simple-icons:vercel',
-        'logos:google-icon',
-        'streamline-logos:github-logo-2-solid',
-        'streamline-logos:instagram-logo-2-solid',
-        'streamline-logos:linkedin-logo-block',
-        'streamline-logos:twitter-logo-1-solid',
-        'streamline-logos:youtube-clip-logo-solid',
+        'lucide:code',
+        'lucide:file-code',
+        'lucide:file-text',
+        'lucide:image',
+        'lucide:workflow',
       ],
     },
   },
@@ -1077,6 +1049,7 @@ export default defineNuxtConfig({
         content.updatedAt = updatedAt
       }
     },
+    'build:manifest': preloadIconRuntime,
     // Wraps the Workers entry so a failed static asset is never cached
     // (BES-624, see server/utils/http/asset-error-cache-control.ts).
     'nitro:init': (nitro) => {

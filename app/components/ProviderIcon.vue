@@ -36,8 +36,8 @@ import { providerMeta } from '#shared/utils/provider-meta'
  * mode, embedding the icon as a static image with whatever fill it shipped
  * with (usually none, which SVG defaults to solid black). `xai` is the
  * deliberate exception: `simple-icons` ships no Grok/xAI entry, and
- * `logos:grok-icon` has no `currentColor` in its body, so it rendered as a
- * black blob in every theme. `bxl:grok` is the same mark with
+ * the `grok-icon` of the `logos` set has no `currentColor` in its body, so it
+ * rendered as a black blob in every theme. `bxl:grok` is the same mark with
  * `fill="currentColor"` baked in, so it mask-renders correctly.
  */
 const providerIconNames: Record<string, string> = {
