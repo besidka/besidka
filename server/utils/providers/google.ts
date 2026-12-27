@@ -57,7 +57,7 @@ export async function useGoogle(
     return meterLanguageModel(google(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

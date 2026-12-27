@@ -64,7 +64,7 @@ export async function useOpenAI(
     return meterLanguageModel(openai.responses(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

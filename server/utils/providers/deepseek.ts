@@ -53,7 +53,7 @@ export async function useDeepSeek(
     return meterLanguageModel(deepseek(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

@@ -57,7 +57,7 @@ export async function useXai(
     return meterLanguageModel(xai(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

@@ -56,7 +56,7 @@ export async function useMoonshotAi(
     return meterLanguageModel(moonshotai(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

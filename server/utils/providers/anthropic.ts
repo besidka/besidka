@@ -111,7 +111,7 @@ export async function useAnthropic(
     return meterLanguageModel(anthropic(controllerModelId), {
       scope,
       key: key!,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }

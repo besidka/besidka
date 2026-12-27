@@ -132,7 +132,7 @@ export async function useQwen(
     return meterLanguageModel(qwen.chatModel(controllerModelId), {
       scope,
       key,
-      modelId: model,
+      modelId: controllerModelId,
       feature,
     })
   }
