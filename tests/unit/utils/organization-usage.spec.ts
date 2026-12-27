@@ -89,6 +89,7 @@ describe('words of the usage', () => {
   it('names what the app knows and keeps the rest', () => {
     expect(getUsageModelName('search')).toBe('Web search')
     expect(getUsageModelName('deepseek-flash')).not.toBe('deepseek-flash')
+    expect(getUsageModelName('gpt-transcribe')).toBe('GPT Transcribe')
     expect(getUsageModelName('vendor/new')).toBe('vendor/new')
     expect(getUsageProviderName('deepseek')).toBe('DeepSeek')
     expect(getUsageProviderName('someone')).toBe('someone')

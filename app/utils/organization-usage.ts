@@ -6,9 +6,11 @@ import {
   ORGANIZATION_LIMIT_MIN,
   formatLimitAmount,
 } from '#shared/utils/organization-usage'
+import { getProviders } from '#shared/utils/providers'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
 import { findReadAloudModel } from '#shared/utils/read-aloud'
 import { findVoiceChatModel } from '#shared/utils/voice-chat'
+import { listTranscriptionModels } from '#shared/utils/voice-input'
 
 /** `default` follows the organization, null is no limit. */
 export type OwnMonthlyLimitInput = 'default' | number | null
@@ -40,7 +42,9 @@ export function getUsageModelName(modelId: string): string {
   return getModel(modelId).model?.name
     ?? findVoiceChatModel(modelId)?.name
     ?? findReadAloudModel(modelId)?.name
-    ?? modelId
+    ?? listTranscriptionModels(getProviders().providers)
+      .find(({ model }) => model.id === modelId)?.model.name
+      ?? modelId
 }
 
 export function getUsageProviderName(keyProviderId: string): string {

@@ -34,7 +34,9 @@
         class="grid gap-3 py-3"
         :data-testid="`organization-usage-member-${member.userId}`"
       >
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div
+          class="flex items-center justify-between gap-3 max-sm:flex-wrap"
+        >
           <div class="grid min-w-0">
             <span class="font-medium wrap-anywhere">
               {{ member.name ?? 'Deleted accounts' }}
@@ -59,7 +61,7 @@
           </div>
           <div
             class="flex flex-wrap items-center justify-between gap-3
-              max-sm:w-full"
+              max-sm:w-full sm:shrink-0"
           >
             <span class="flex flex-wrap gap-x-1 text-sm tabular-nums">
               <span class="font-medium">
