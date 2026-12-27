@@ -123,6 +123,21 @@ describe('scroll-list utility', () => {
   })
 })
 
+describe('scroll-row utility', () => {
+  it('fades an edge only while more items follow behind it', () => {
+    const utility = /@utility scroll-row \{([\s\S]*?)\n\}/.exec(stylesheet)?.[1]
+
+    expect(utility).toContain('@supports (animation-timeline: scroll())')
+    expect(utility).toContain('animation-timeline: scroll(self inline);')
+
+    for (const edge of ['start', 'end']) {
+      expect(stylesheet).toMatch(new RegExp(
+        `@property --scroll-row-${edge} \\{[^}]*initial-value:\\s*0px;`,
+      ))
+    }
+  })
+})
+
 describe('scroll lists use the shared utility and box-radius rows', () => {
   const read = (path: string) => {
     return readFileSync(resolve(process.cwd(), path), 'utf8')
