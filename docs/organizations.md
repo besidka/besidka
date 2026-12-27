@@ -507,6 +507,14 @@ the call or the research belongs to, never of the space that is on the screen.
   notes it has and says whose key is missing. Without
   the TypeSafe AI key it goes on without the checks, like a chat. The column is
   null on a run from before, which follows the table above at each step.
+- **A voice call ends on the key it started on** (BES-816).
+  `voice_calls.key_owner_type` holds the owner of the key that opened the
+  session. The hang-up uses a key of the same owner, because a provider does not
+  know the session of another account, and the cost counts for that owner. When
+  that key is gone, the server cannot hang up and the browser ends the call. The
+  column is null on a call from before, which tries the organization's key first,
+  and on a call without a live voice model: each of its requests picks its key
+  from the table above.
 
 **What a member sees.** `GET /api/v1/spaces/keys` says for each provider if
 there is a key and who pays (`organization` or `you`). It never returns a key
@@ -799,7 +807,6 @@ organization, so the name is gone once the organization is.
 - Connectors that admins manage, requests for them, shared projects and sharing
   inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
-- A voice call does not remember whose key it started on: BES-816.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
   (the privacy policy speaks only of the person's own account), the encrypted

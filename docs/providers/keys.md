@@ -26,7 +26,9 @@ Work that goes on after its request, such as a research run, must not move to
 the key of somebody else when the keys change. It saves the owner of each key
 when it starts and reads them with `pinKeyScope(scope, ownerByProvider)`
 (BES-793). A provider that is not in the list then has no key.
-`researchKeyScope(job)` does this for research.
+`researchKeyScope(job)` does this for research. A voice call has one key, so
+`voice_calls.key_owner_type` is enough: the hang-up passes it to
+`readApiKeyToEndWork()` as `ownerType` (BES-816).
 
 A member can have a monthly limit in an organization (BES-765). `resolveKey()`
 throws 429 `organization-limit-reached` once it is reached. `withoutKeyLimit(scope)`
