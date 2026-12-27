@@ -10,13 +10,15 @@ person choose other colors, and lets an organization set its own.
 
 ## 1. Decisions
 
-- **Ready-made themes first, own colors second.** Own colors come only from the
-  Tailwind palette: 16 accent colors and 9 grays. There is no field for a hex
-  value.
+- **Ready-made themes first, own colors second.** There are twelve ready-made
+  themes with today's look among them (section 4). The owner asked for at least
+  ten on 2026-12-27.
+- **Own colors come only from the Tailwind palette:** 15 accent colors and 9
+  grays. There is no field for a hex value.
 - **A person picks a color, not a shade.** Besidka picks the shade for each
   role, so text and buttons stay readable in light and dark.
-- **Red is not an accent.** It would look like the delete button and the error
-  color. Status colors never change with the theme.
+- **Red and rose are not accents.** They would look like the delete button and
+  the error color. Status colors never change with the theme.
 - **Today's look stays the default** and does not change by a pixel.
 - **The account holds the choice.** The browser keeps only a copy for the first
   paint of public pages.
@@ -38,7 +40,7 @@ Most of the app already reads variables such as `--color-accent` and
 | Table head and stripes, raised tooltip, `main.css` | `pink-100`, `pink-950`, `stone-600` | Small, BES-835 |
 | Glow behind the cursor, `CursorGlow.client.vue` | Three pink values | Small, BES-835 |
 | Skeletons | Already variables, with fixed gray values | Small, BES-835 |
-| First chart series in dark mode, `diagram-theme.css` | `pink-300` | Small, BES-835 and BES-836 |
+| Chart series, `diagram-theme.css` | `pink-300` in dark mode, the other series are tied to status colors | Small, BES-835 and BES-836 |
 | Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838. The installed iPhone app needs a reload |
 | Tab icon, `favicon.svg`, `favicon-dark.svg` | Fixed colors in the file | Small, BES-838 |
 | Artifacts, `packages/artifacts-protocol` | Another address, gets only "light" or "dark" | Medium, BES-838 |
@@ -55,7 +57,7 @@ Stays as it is on purpose:
 - **Neutral:** code highlighting, black overlays, the video player.
 - **Own colors:** exported PDF, Word and PowerPoint files.
 
-## 3. Test, 2026-12-27
+## 3. First test, 2026-12-27
 
 Question: do classes with a fixed look, such as `bg-base-100/10`, gradients and
 skeletons, follow a color that changes while the page is open?
@@ -75,33 +77,100 @@ then changed on `<html>` in a real browser. Nothing of it was merged.
 | Size of the CSS with every combination | 17.5 KB, 2.9 KB after gzip |
 
 **Found on the way:** with a sky, emerald or amber accent the first chart series
-is close to another series, so two slices of a pie look the same. BES-836 moves
-the other series.
+is close to another series, so two slices of a pie look the same. Section 4.3
+has the answer.
 
-**Not checked:** an iPhone, artifacts with other colors, the contrast measured
-in a browser. The calculation does not know about the blur of glass cards.
+**Not checked:** an iPhone and artifacts with other colors.
 
-## 4. How it works
+## 4. The ready-made themes
+
+| Theme | Accent | Gray | Looks like |
+|---|---|---|---|
+| Besidka | `pink` | `stone` | Today's look, the default, unchanged |
+| Orchid | `fuchsia` | `mauve` | Bright pink-purple |
+| Grape | `purple` | `zinc` | Purple |
+| Indigo | `indigo` | `slate` | Blue-violet, the darkest page in dark mode |
+| Ocean | `blue` | `slate` | Classic blue |
+| Sky | `sky` | `gray` | Light blue |
+| Lagoon | `cyan` | `mist` | Turquoise |
+| Forest | `emerald` | `zinc` | Green |
+| Meadow | `lime` | `olive` | Yellow-green |
+| Honey | `amber` | `stone` | Brown in light mode, gold in dark mode |
+| Graphite | `neutral` | `neutral` | No color at all |
+| Slate | `slate` | `slate` | Cool blue-gray |
+
+Graphite and Slate use a gray as the accent. They are for people and
+organizations that want a calm screen, and need no extra mechanism.
+
+### 4.1 Colors that are not a ready-made theme
+
+| Color | Why | In own colors |
+|---|---|---|
+| Red, rose | Too close to the red of the delete button | No |
+| Orange | The shade that is readable in light mode is close to that red. One shade darker, it is the brown of Honey | Yes, with the darker shade |
+| Yellow | In light mode the same brown as Honey | Yes |
+| Green, teal | Hard to tell from Forest | Yes |
+| Violet | Hard to tell from Grape | Yes |
+
+### 4.2 How a theme gets its values
+
+- **Accent:** shade 700 in light mode and 300 in dark mode, the shades of
+  today's pink. Orange, amber, yellow, lime and green need 800 in light mode.
+- **Page:** the hue of the accent with the lightness and strength of today's
+  pink. In dark mode the page is then darkened until text on the cards is
+  readable, by 0.03 to 0.06 of the OKLCH lightness.
+- **Why the page moves and not the accent:** the first test took shade 200 in
+  dark mode, and all blue and purple accents turned into nearly the same pale
+  color.
+
+Every theme was put on a production build and measured in a browser: the color
+of each visible text against the pixels behind it, with the glass and the blur.
+Home, sign-in, chat, new chat, API keys and Preferences at 1440 px, home, chat
+and API keys at 390 px, light and dark, 362 texts for each theme.
+
+| Check | Result |
+|---|---|
+| Texts under the WCAG AA contrast (4.5, or 3 for large text) that pass in today's pink | None in any theme |
+| Texts under it in every theme, today's pink included | 5: the switched-off push notifications block (3 texts), the "No key" badge at 390 px in light mode (4.46) and one "API Key" field label in dark mode (3.7) |
+
+The last two are small faults of today's look. BES-836 fixes them.
+
+### 4.3 Charts
+
+The first chart series is the accent. Any other series that is too close to it,
+or to a series before it, moves to another Tailwind color, most often pink. The
+limit is about what today's pink charts reach, for normal vision and for the two
+common kinds of red-green color blindness (a simulation). All twelve themes and
+the other own colors stay within that limit in both modes, for all eight series.
+
+The series need their own variables. In light mode they are tied to the status
+colors today, and status colors must not move.
+
+The overview pictures and the scripts are not in the repository. BES-836 names
+what they do.
+
+## 5. How it works
 
 A theme is two names, an accent and a gray. A script writes one static CSS file
-from the Tailwind palette, and two attributes choose the block:
+from the Tailwind palette, and two attributes choose the block. With the charts
+and all own colors it is about 24 KB, 3.6 KB after gzip:
 
 ```html
 <html data-theme="dark" data-accent="sky" data-neutral="slate">
 ```
 
 No color value comes from user input, so nothing can be injected and every
-result can be tested in advance. The page gradient keeps the lightness and
-strength of today's pink and takes only the hue.
+result can be tested in advance. The account stores the two names, not the name
+of the theme, so a ready-made theme and own colors are the same thing.
 
-### 4.1 Where the choice is stored
+### 5.1 Where the choice is stored
 
 - `user_settings` and `organizations` each get one additive JSON column.
 - The choice travels in the answer of `GET /api/v1/features`, which app pages
   already load on the server together with the person's organizations. There is
   no extra request.
 
-### 4.2 No flash of the wrong color
+### 5.2 No flash of the wrong color
 
 - **App pages** are made for each person, so the server writes the attributes.
 - **Public pages** (`config/static-page-cache.ts`) are one cached HTML for
@@ -111,7 +180,7 @@ strength of today's pink and takes only the hue.
   Cookie Policy and in `docs/cookie-consent.md`. Without that consent, public
   pages keep the Besidka colors and app pages still follow the account.
 
-### 4.3 Which theme wins
+### 5.3 Which theme wins
 
 1. The member's own colors, if the organization allows them.
 2. The organization's theme, in its space.
@@ -121,12 +190,12 @@ strength of today's pink and takes only the hue.
 For light and dark, a mode that the organization forces wins in its space. The
 person's own choice is kept and comes back in the personal space.
 
-## 5. Order
+## 6. Order
 
 | Order | Ticket | What |
 |---|---|---|
 | 1 | BES-835 | Variables instead of hardcoded pink, no visual change |
-| 2 | BES-836 | Theme generator, ready-made themes, contrast test |
+| 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test |
 | 3 | BES-837 | The choice in Preferences, storage, first paint |
 | 4 | BES-838 | Tab icon, status bar, artifacts |
 | 5 | BES-839 | Organization theme, may members use their own colors |
@@ -141,11 +210,12 @@ everyone after step 4, because half of a theme looks like a bug.
 The installer (BES-784) can later ask for the default theme of a self-hosted
 site.
 
-## 6. Risks
+## 7. Risks
 
 | Risk | Answer |
 |---|---|
-| A combination that nobody can read | The shade is picked by the script, a test checks all combinations |
+| A combination that nobody can read | The script picks the shade and the page, a test checks all combinations |
+| Two chart series that look the same | A test checks the distance between all series in every theme (BES-836) |
 | New code brings a fixed pink back | A test that fails on fixed colors outside the theme file (BES-835) |
 | Public pages flash pink first | The head script, checked with recorded frames (BES-837) |
 | A switcher stays visible where one mode is forced | One function answers if the mode can change, a test opens every place (BES-840) |
