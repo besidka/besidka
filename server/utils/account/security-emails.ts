@@ -262,16 +262,42 @@ const OAUTH_APP_NAME_FALLBACK = 'An app'
 const EMAIL_NAME_UNSAFE_CHARACTERS
   = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 
-/** A name that somebody chose, safe for one line of an email. */
+/** A dot before what can be the end of a domain: "evil.com", but not "v2.0". */
+const ADDRESS_DOT
+  = /(?<=\S)([.\u2024\u3002\uFE52\uFF0E\uFF61])(?=[\p{L}\p{M}][\p{L}\p{M}\p{N}-])/gu
+/** The dots of an IP address, also of a short one: "1.2.3.4" and "1.2.3". */
+const IP_ADDRESS_DOT = /(?<=\d\.\d{1,10})\.(?=\d)|(?<=\d)\.(?=\d{1,10}\.\d)/g
+/** The colon of "https:", "mailto:" and "tel:". */
+const SCHEME_COLON = /(?<=\p{L}):(?=\S)/gu
+/** Between the slashes of "//", which starts a link without a scheme too. */
+const DOUBLE_SLASH = /(?<=[/\\])(?=[/\\])/g
+
+/**
+ * Mail apps turn text such as "evil.com" into a link on their own, so a name
+ * could put a link of its author into an email from Besidka. A space inside
+ * the address prevents it, and the name stays readable: "evil. com" (BES-814).
+ */
+function breakWebAddresses(name: string): string {
+  return name
+    .replace(ADDRESS_DOT, '$1 ')
+    .replace(IP_ADDRESS_DOT, '. ')
+    .replace(SCHEME_COLON, ': ')
+    .replace(DOUBLE_SLASH, ' ')
+}
+
+/**
+ * A name that somebody chose, safe for one line of an email. No mail app
+ * makes a link of it.
+ */
 export function sanitizeEmailName(
   name: string | null | undefined,
   fallback: string,
 ): string {
-  const cleaned = (name ?? '')
+  const singleLine = (name ?? '')
     .replace(EMAIL_NAME_UNSAFE_CHARACTERS, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, EMAIL_NAME_MAX_LENGTH)
+  const cleaned = breakWebAddresses(singleLine).slice(0, EMAIL_NAME_MAX_LENGTH)
 
   return cleaned || fallback
 }
