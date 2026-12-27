@@ -701,6 +701,113 @@ describe('organization keys', () => {
     })
   })
 
+  describe('a voice call when the keys change', () => {
+    function stubProvider() {
+      const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+        const usedKey = new Headers(init.headers).get('authorization')
+
+        return new Response(null, { status: usedKey ? 200 : 401 })
+      })
+
+      vi.stubGlobal('fetch', fetcher)
+
+      return () => fetcher.mock.calls.map(([, init]) => {
+        return new Headers(init.headers).get('authorization')
+      })
+    }
+
+    async function saveOwnKey(person: Person) {
+      await db().insert(schema.keys).values({
+        userId: person.id,
+        provider: 'openai',
+        apiKey: `encrypted:${btoa(OWN_SECRET)}`,
+      })
+    }
+
+    async function startCall(person: Person, isOwnerKnown = true) {
+      const { resolveKey, spaceKeyScope } = await import(
+        '~~/server/utils/keys/resolver'
+      )
+      const { attachVoiceCallSession, claimVoiceCall } = await import(
+        '~~/server/utils/voice-chat/calls'
+      )
+      const key = await resolveKey({
+        scope: spaceKeyScope(person.id, acme), provider: 'openai',
+      })
+      const call = await claimVoiceCall(db(), {
+        userId: person.id,
+        organizationId: acme,
+        chatId: null,
+        model: { id: 'gpt-live-1.2', provider: 'openai' },
+        voice: 'gleam',
+        ...(isOwnerKnown ? { keyOwnerType: key!.owner.type } : {}),
+      })
+
+      await attachVoiceCallSession(db(), call!, 'live_1')
+    }
+
+    async function endCall(person: Person) {
+      const { closeOpenVoiceCalls, hangUpVoiceCall, saveVoiceCallUsage }
+        = await import('~~/server/utils/voice-chat/calls')
+      const [call] = await closeOpenVoiceCalls(db(), person.id)
+
+      await hangUpVoiceCall(call!, { set: vi.fn() } as never)
+      await saveVoiceCallUsage(
+        db(),
+        { ...call!, startedAt: new Date(Date.now() - 10 * 60 * 1000) },
+        { activeSeconds: 300, standbySeconds: 0 },
+      )
+    }
+
+    function readUsage() {
+      return db().select().from(schema.keyUsageDaily)
+    }
+
+    beforeEach(async () => {
+      await request(alice, 'setting', { body: { isMemberKeyAllowed: true } })
+    })
+
+    it('ends on the own key after the organization added one', async () => {
+      const readUsedKeys = stubProvider()
+
+      await saveOwnKey(bob)
+      await startCall(bob)
+      await save(alice, 'openai')
+      await endCall(bob)
+
+      expect(readUsedKeys()).toEqual([`Bearer ${OWN_SECRET}`])
+      expect(await readUsage()).toEqual([])
+    })
+
+    it('never tries the own key after the organization deleted its one',
+      async () => {
+        const readUsedKeys = stubProvider()
+
+        await saveOwnKey(bob)
+        await save(alice, 'openai')
+        await startCall(bob)
+        await request(alice, 'remove', { provider: 'openai' })
+        await endCall(bob)
+
+        const [usage] = await readUsage()
+
+        expect(readUsedKeys()).toEqual([])
+        expect(usage).toMatchObject({ payerId: acme, requests: 1 })
+        expect(usage!.cost).toBeGreaterThan(0.05)
+      })
+
+    it('tries the organization first when the owner is not known', async () => {
+      const readUsedKeys = stubProvider()
+
+      await saveOwnKey(bob)
+      await startCall(bob, false)
+      await save(alice, 'openai')
+      await endCall(bob)
+
+      expect(readUsedKeys()).toEqual([`Bearer ${SECRET}`])
+    })
+  })
+
   describe('copies of skills at Anthropic', () => {
     async function saveCopy(providerSkillId: string) {
       const { encodePublicId } = await import(

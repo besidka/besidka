@@ -22,6 +22,7 @@ import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type {
+  KeyOwner,
   KeyScope,
   UsableKeyProviderId,
 } from '~~/server/utils/keys/resolver'
@@ -65,6 +66,8 @@ export async function claimVoiceCall(
       provider: VoiceCallProviderId
     }
     voice: string
+    /** Whose key opens the session. A chained call has no single key. */
+    keyOwnerType?: KeyOwner['type']
   },
 ): Promise<VoiceCallRow | undefined> {
   return await db.insert(schema.voiceCalls)
@@ -76,6 +79,7 @@ export async function claimVoiceCall(
       ...(input.model.gateway ? { gateway: input.model.gateway } : {}),
       model: input.model.id,
       voice: input.voice,
+      ...(input.keyOwnerType ? { keyOwnerType: input.keyOwnerType } : {}),
       startedAt: new Date(),
     })
     .onConflictDoNothing()
@@ -83,7 +87,11 @@ export async function claimVoiceCall(
     .get()
 }
 
-/** The costs of one call are one request in the usage of an organization. */
+/**
+ * The costs of one call are one request in the usage of an organization. They
+ * count for the owner of the key that opened the call, also when the keys
+ * change while it runs (BES-816).
+ */
 async function recordVoiceCallCost(
   db: DbClient,
   call: VoiceCallRow,
@@ -102,6 +110,7 @@ async function recordVoiceCallCost(
     model: model.id,
     cost,
     requests,
+    ...(call.keyOwnerType ? { ownerType: call.keyOwnerType } : {}),
   }, db)
 }
 
@@ -336,7 +345,9 @@ export async function addVoiceCallCost(
 
 /**
  * Best effort: asks the provider to end the session of a closed call, so a
- * lost tab stops costing the user money. Never throws.
+ * lost tab stops costing the user money. It uses a key of the owner whose key
+ * opened the call, because another account does not know the session
+ * (BES-816). Never throws.
  */
 export async function hangUpVoiceCall(
   call: Pick<
@@ -346,6 +357,7 @@ export async function hangUpVoiceCall(
     | 'provider'
     | 'gateway'
     | 'providerSessionId'
+    | 'keyOwnerType'
   >,
   logger: LoggerLike,
 ): Promise<void> {
@@ -362,6 +374,7 @@ export async function hangUpVoiceCall(
       userId: call.userId,
       organizationId: call.organizationId,
       provider: call.provider,
+      ownerType: call.keyOwnerType ?? undefined,
     })
 
     if (!apiKey) {

@@ -1722,7 +1722,7 @@ the rest of an interrupted answer, unspoken) and, while the user waits, short
 notes with the kind of step and counts (since BES-722), also when the chat model
 is of another provider (risk 132). (c) **Stored.** No audio. The text as
 messages of the chat; one `voice_calls` row per call (provider, gateway, model, voice,
-session id, start, end, reason, seconds, token counts, estimated cost), deleted with the chat
+session id, start, end, reason, seconds, token counts, estimated cost, and whether the key was the person's or the organization's), deleted with the chat
 and the account, or only with the account when the call never got a chat; the settings in `user_settings.voice_chat`. (d)
 **Recipients.** OpenAI, Google, xAI, or Vercel and behind it OpenAI, as independent
 controllers under the user's own account, and the provider or gateway of the chat as for a typed message. A chat
