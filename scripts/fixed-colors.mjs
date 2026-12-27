@@ -2,9 +2,9 @@
 /**
  * Finds colors in `app/` that would not follow a color theme: a Tailwind
  * palette shade (`bg-pink-100`, `var(--color-stone-600)`), a hex value or a
- * color function with numbers. The theme blocks of main.css are the one place
- * where such values belong. Black, white and transparent count as neutral.
- * See docs/color-themes.md.
+ * color function with numbers. Such values belong only in the theme blocks of
+ * main.css and in the generated color-themes.css. Black, white and transparent
+ * count as neutral. See docs/color-themes.md.
  *
  * `node scripts/fixed-colors.mjs` lists every color that is not allowed.
  */
@@ -31,7 +31,10 @@ const NEUTRAL_COLOR = new RegExp([
   '^rgba?\\(\\s*(0|255)[\\s,]+\\1[\\s,]+\\1\\s*(?:[,/][^)]*)?\\)$',
 ].join('|'), 'i')
 
-export const IGNORED_DIRECTORIES = ['app/emails/']
+export const IGNORED_PATHS = [
+  'app/emails/',
+  'app/assets/css/color-themes.css',
+]
 
 /** Colors that keep their value in every theme, with the reason. */
 export const ALLOWED_COLORS = {
@@ -98,7 +101,7 @@ function listFiles(directory) {
         .join('/')
     })
     .filter((file) => {
-      return !IGNORED_DIRECTORIES.some(ignored => file.startsWith(ignored))
+      return !IGNORED_PATHS.some(ignored => file.startsWith(ignored))
     })
     .sort()
 }

@@ -10,6 +10,7 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
 
 @import "tailwindcss";
 @import "./diagram-theme.css";
+@import "./color-themes.css";
 
 @source "../../";
 
@@ -81,7 +82,7 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   --color-chart-3: var(--color-success);
   --color-chart-4: var(--color-warning);
   --color-chart-5: var(--color-error);
-  --color-chart-6: var(--color-base-content);
+  --color-chart-6: var(--color-stone-950);
   --color-chart-7: color-mix(in oklab, var(--color-accent) 50%, var(--color-info));
   --color-chart-8: color-mix(in oklab, var(--color-success) 50%, var(--color-warning));
 }
@@ -269,6 +270,11 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   .badge-sm {
     line-height: 1;
     text-box: trim-both cap alphabetic;
+  }
+
+  /** Amber on its own soft tint is just under the 4.5 contrast of small text. */
+  :where([data-theme="light"]) .badge-soft.badge-warning {
+    color: color-mix(in oklab, var(--color-warning) 95%, black);
   }
 
   :where(.textarea) {
@@ -1163,6 +1169,11 @@ html body[data-studio-active][data-expand-sidebar]::before {
 
   :where([data-theme="dark"]) :is(.label, .fieldset-label) {
     color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+  }
+
+  /** The rule above also dimmed labels that ask for the full text color. */
+  :is(.label, .fieldset-label).text-base-content {
+    color: var(--color-base-content);
   }
 }
 

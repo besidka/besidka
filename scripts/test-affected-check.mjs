@@ -7424,6 +7424,10 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/fixed-colors.spec.ts'],
     },
     {
+      pattern: /^(app\/assets\/css\/(main|color-themes)\.css|shared\/utils\/color-themes\.ts|scripts\/color-themes\/.+\.mjs|package\.json)$/,
+      tests: ['tests/unit/scripts/color-themes.spec.ts'],
+    },
+    {
       pattern: /^app\/.+\.(vue|ts)$/,
       tests: ['tests/unit/scripts/async-data-keys.spec.ts'],
     },

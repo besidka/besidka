@@ -76,10 +76,10 @@ the daisyUI ones. Components read them as `bg-(--color-page)` or
 
 `tests/unit/scripts/fixed-colors.spec.ts` fails when a palette shade
 (`pink-100`), a hex value or a color function with numbers appears in `app/`
-outside these blocks. Colors that carry a meaning are listed with a reason in
-`scripts/fixed-colors.mjs`. A new token also needs a line in
-`workers/artifacts-runtime/scripts/theme.mjs`, which fails on a token it does
-not know.
+outside these blocks and the generated file (section 4.4). Colors that carry a
+meaning are listed with a reason in `scripts/fixed-colors.mjs`. A new token also
+needs a line in `workers/artifacts-runtime/scripts/theme.mjs`, which fails on a
+token it does not know.
 
 ## 3. First test, 2026-12-27
 
@@ -139,7 +139,8 @@ organizations that want a calm screen, and need no extra mechanism.
 ### 4.2 How a theme gets its values
 
 - **Accent:** shade 700 in light mode and 300 in dark mode, the shades of
-  today's pink. Orange, amber, yellow, lime and green need 800 in light mode.
+  today's pink. Amber, yellow, lime and green need 800 in light mode to be
+  readable, and orange because 700 looks like the delete button.
 - **Page:** the hue of the accent with the lightness and strength of today's
   pink. In dark mode the page is then darkened until text on the cards is
   readable, by 0.03 to 0.06 of the OKLCH lightness.
@@ -157,27 +158,48 @@ and API keys at 390 px, light and dark, 362 texts for each theme.
 | Texts under the WCAG AA contrast (4.5, or 3 for large text) that pass in today's pink | None in any theme |
 | Texts under it in every theme, today's pink included | 5: the switched-off push notifications block (3 texts), the "No key" badge at 390 px in light mode (4.46) and one "API Key" field label in dark mode (3.7) |
 
-The last two are small faults of today's look. BES-836 fixes them.
+The last two are small faults of today's look, fixed in BES-836: a form label
+keeps its full text color in dark mode, and the text of a soft amber badge is a
+little darker in light mode.
 
 ### 4.3 Charts
 
 The first chart series is the accent. Any other series that is too close to it,
 or to a series before it, moves to another Tailwind color, most often pink. The
-limit is about what today's pink charts reach, for normal vision and for the two
-common kinds of red-green color blindness (a simulation). All twelve themes and
-the other own colors stay within that limit in both modes, for all eight series.
+limit is about what the pink charts reach, for normal vision and for the two
+common kinds of red-green color blindness (a simulation). All 17 accents stay
+within that limit in both modes, for all eight series. A theme moves only the
+series that it must, and the status colors never move.
 
-The series need their own variables. In light mode they are tied to the status
-colors today, and status colors must not move.
+### 4.4 The generator
 
-The overview pictures and the scripts are not in the repository. BES-836 names
-what they do.
+`pnpm run themes` writes `app/assets/css/color-themes.css`. Run it after a change
+of one of its sources and commit the result:
+
+| File | What |
+|---|---|
+| `shared/utils/color-themes.ts` | The lists of accents, grays and ready-made themes |
+| `scripts/color-themes/values.mjs` | Which shade each token gets, the page color, the contrast that is required |
+| `scripts/color-themes/series.mjs` | The chart series and how far apart they must be |
+| `scripts/color-themes/colors.mjs` | Color math |
+| `node_modules/tailwindcss/theme.css` | The palette. An upgrade of Tailwind can change it |
+
+`tests/unit/scripts/color-themes.spec.ts` fails when the file is out of date. It
+also reads the finished CSS, with its own color math, and checks the contrast of
+every accent with every gray in both modes and the distance between all chart
+series.
+
+The Besidka accent and gray have no block in the file. Their values are in
+`main.css`, so today's look needs neither the file nor the attributes. For the
+same reason a new token goes into `main.css` first, and into the generator only
+when it must follow the accent or the gray.
 
 ## 5. How it works
 
 A theme is two names, an accent and a gray. A script writes one static CSS file
-from the Tailwind palette, and two attributes choose the block. With the charts
-and all own colors it is about 24 KB, 3.6 KB after gzip:
+from the Tailwind palette (section 4.4), and two attributes choose the block. With
+the charts and all own colors it is 29 KB in the built CSS, 3.4 KB of it after
+Brotli:
 
 ```html
 <html data-theme="dark" data-accent="sky" data-neutral="slate">
@@ -219,7 +241,7 @@ person's own choice is kept and comes back in the personal space.
 | Order | Ticket | What | State |
 |---|---|---|---|
 | 1 | BES-835 | Variables instead of hardcoded pink, no visual change | Built |
-| 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | |
+| 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | Built |
 | 3 | BES-837 | The choice in Preferences, storage, first paint | |
 | 4 | BES-838 | Tab icon, status bar, artifacts | |
 | 5 | BES-839 | Organization theme, may members use their own colors | |
