@@ -2,6 +2,7 @@ import {
   anonymizeOrganizationPolicyEvents,
   deletePolicyEventsOfOrganization,
 } from '~~/server/utils/organizations/policy-store'
+import { deleteCompanySignInOfOrganization } from '~~/server/utils/organizations/sso-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import { deleteJoinRequestsOfUser } from '~~/server/utils/organizations/join'
 import type { SQL } from 'drizzle-orm'
@@ -154,6 +155,7 @@ export async function purgeUserOrganizations(
       ...deleteKeysOfOrganization(db, id),
       deletePolicyEventsOfOrganization(db, id),
       ...deleteJoinDataOfOrganization(db, id),
+      ...deleteCompanySignInOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)
   }

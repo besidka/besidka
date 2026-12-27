@@ -756,7 +756,7 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
-- `docs/organizations.md` - Organizations (BES-759 to 764, 766): spaces (which space
+- `docs/organizations.md` - Organizations (BES-759 to 764, 766, 767): spaces (which space
   a request works in, the filters every query needs, what a former member
   leaves), the switches for features and the list of models, the site
   admin page (seats, blocked features, suspension, who can create one), the
@@ -766,7 +766,9 @@ Add an entry here in the same change that adds a document.
   organization plugin (a new endpoint stays closed), invitations that end with
   the rights of the person who sent them, invitation emails and their limits,
   joining by work email (DNS record, approval or at once, who cannot come back),
-  the pages of the organization area, the logo, and account deletion
+  the pages of the organization area, the logo, company sign-in through an
+  identity provider with OpenID Connect (who gets in, why accounts are not
+  linked by themselves), and account deletion
 - `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, not
   built): connectors that organization admins allow, block and set up once, own
   accounts or one shared service account, requests with a waiting list, Google,

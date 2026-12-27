@@ -63,6 +63,9 @@ export async function runOrganizationDataSweep(
     const { deleteOrphanedOrganizationJoinData } = await import(
       '~~/server/utils/organizations/domains'
     )
+    const { deleteOrphanedCompanySignIn } = await import(
+      '~~/server/utils/organizations/sso-store'
+    )
     const { sweepOrganizationCopies } = await import(
       '~~/server/utils/skills/organization-copies'
     )
@@ -78,6 +81,7 @@ export async function runOrganizationDataSweep(
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
     await deleteOrphanedOrganizationPolicyEvents(db)
     await deleteOrphanedOrganizationJoinData(db)
+    await deleteOrphanedCompanySignIn(db)
 
     for (const owner of await findDeletedOrganizationsData(
       db,

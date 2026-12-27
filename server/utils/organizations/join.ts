@@ -9,11 +9,13 @@ import {
   count,
   eq,
   exists,
+  gt,
   inArray,
   isNull,
   lt,
   ne,
   notExists,
+  or,
   sql,
 } from 'drizzle-orm'
 import {
@@ -260,6 +262,92 @@ export async function joinOrganization(
 ): Promise<boolean> {
   return await addMember(db, joiner, organizationId, and(
     eq(organizationDomains.joinMode, 'join'),
+    notExists(findRequest(
+      db,
+      joiner,
+      organizationId,
+      inArray(organizationJoinRequests.status, [...CLOSED_STATUSES]),
+    )),
+  )!)
+}
+
+/**
+ * An invitation that this address can accept now. One whose inviter has lost
+ * the right to invite does not count, because nobody could accept it.
+ */
+export async function findOpenInvitation(
+  db: DbClient,
+  organizationId: number,
+  email: string,
+): Promise<number | null> {
+  const [invitation] = await selectOpenInvitation(db, organizationId, email)
+
+  return invitation?.id ?? null
+}
+
+function selectOpenInvitation(
+  db: DbClient,
+  organizationId: number,
+  email: string,
+) {
+  return db
+    .select({ id: organizationInvitations.id })
+    .from(organizationInvitations)
+    .innerJoin(organizationMembers, and(
+      eq(
+        organizationMembers.organizationId,
+        organizationInvitations.organizationId,
+      ),
+      eq(organizationMembers.userId, organizationInvitations.inviterId),
+      or(
+        eq(organizationMembers.role, 'owner'),
+        and(
+          eq(organizationMembers.role, 'admin'),
+          ne(organizationInvitations.role, 'owner'),
+        ),
+      ),
+    ))
+    .where(and(
+      eq(organizationInvitations.organizationId, organizationId),
+      eq(organizationInvitations.email, email),
+      eq(organizationInvitations.status, 'pending'),
+      gt(organizationInvitations.expiresAt, new Date()),
+    ))
+    .limit(1)
+}
+
+/** True for a person who was declined or removed. */
+export async function isWayBackClosed(
+  db: DbClient,
+  organizationId: number,
+  userId: number,
+): Promise<boolean> {
+  const [request] = await db
+    .select({ id: organizationJoinRequests.id })
+    .from(organizationJoinRequests)
+    .where(and(
+      eq(organizationJoinRequests.organizationId, organizationId),
+      eq(organizationJoinRequests.userId, userId),
+      inArray(organizationJoinRequests.status, [...CLOSED_STATUSES]),
+    ))
+    .limit(1)
+
+  return request !== undefined
+}
+
+/**
+ * Lets in a person whom the company signed in just now (BES-767). The mode of
+ * the domain does not matter: the company vouches for the person today, and
+ * not only for an address that was confirmed once. Somebody with an open
+ * invitation accepts it instead, because it may give another role.
+ */
+export async function joinBySignIn(
+  db: DbClient,
+  joiner: Joiner,
+  organizationId: number,
+): Promise<boolean> {
+  return await addMember(db, joiner, organizationId, and(
+    notExists(selectOpenInvitation(db, organizationId, joiner.email)),
     notExists(findRequest(
       db,
       joiner,

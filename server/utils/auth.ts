@@ -14,6 +14,7 @@ import {
 } from 'better-auth/plugins'
 import {
   APIError,
+  addOAuthServerContext,
   createAuthMiddleware,
   getSessionFromCtx,
   isAPIError,
@@ -91,6 +92,21 @@ import {
   guardOrganizationRequest,
   isOrganizationPath,
 } from '~~/server/utils/organizations/guard'
+import {
+  COMPANY_CALLBACK_PREFIX,
+  COMPANY_START_PATH,
+  findCompanySignInProblem,
+  prepareCompanySignIn,
+} from '~~/server/utils/organizations/sso-gate'
+import { createCompanySignInPlugin } from '~~/server/utils/organizations/sso-plugin'
+import {
+  deleteCompanyLinksOfMember,
+  syncCompanyProviderDomains,
+} from '~~/server/utils/organizations/sso-store'
+import {
+  COMPANY_SIGN_IN_METHOD,
+  readCompanyOrganizationId,
+} from '#shared/utils/organization-sso'
 import { isOnlyOwnerOfSharedOrganization } from '~~/server/utils/organizations/cleanup'
 import { createSoleOwnerError } from '~~/server/utils/organizations/last-owner'
 
@@ -119,6 +135,48 @@ async function endWorkOf(
     logger.set({
       attributes: { organizationWorkEnd: exceptionSummary(exception) },
     })
+  }
+}
+
+const COMPANY_USER_NAME_MAX_LENGTH = 100
+
+interface CallbackContext {
+  path?: string
+  params?: Record<string, string | undefined>
+}
+
+function isCompanyCallback(
+  context: CallbackContext | null | undefined,
+): boolean {
+  return context?.path?.startsWith(COMPANY_CALLBACK_PREFIX) === true
+}
+
+/**
+ * The gate has let this person in, so their company vouches for the address.
+ * The picture stays out: it is often an address that asks for a sign-in.
+ */
+function toCompanyUser<User extends { email: string, name: string }>(
+  user: User,
+) {
+  const name = user.name.trim().slice(0, COMPANY_USER_NAME_MAX_LENGTH)
+
+  return {
+    ...user,
+    name: name || user.email.split('@')[0]!,
+    image: null,
+    emailVerified: true,
+  }
+}
+
+/** Besidka never calls the provider of a company after the sign-in. */
+function withoutProviderTokens<Account extends object>(account: Account) {
+  return {
+    ...account,
+    accessToken: null,
+    refreshToken: null,
+    idToken: null,
+    accessTokenExpiresAt: null,
+    refreshTokenExpiresAt: null,
   }
 }
 
@@ -418,6 +476,9 @@ function createAuth() {
     oAuthProxy({ productionURL: config.public.baseUrl }),
     lastLoginMethod({
       storeInDatabase: true,
+      customResolveMethod: (ctx) => {
+        return isCompanyCallback(ctx) ? COMPANY_SIGN_IN_METHOD : null
+      },
       beforeStoreCookie: (ctx) => {
         return isPreferencesConsentGranted(
           config.public.cookieConsent as ModuleOptions | undefined,
@@ -473,6 +534,7 @@ function createAuth() {
         )
         : siteUrl
     }, owner => endWorkOf(db, owner)),
+    createCompanySignInPlugin(db),
   ]
 
   if (captchaOptions) {
@@ -613,6 +675,22 @@ function createAuth() {
       },
     },
     user: {
+      // Runs for every way to sign in, so it looks only at the company one.
+      async validateUserInfo({ user, source }, context) {
+        if (source.method !== 'sso-oidc' && source.method !== 'sso-saml') {
+          return
+        }
+
+        const problem = source.method === 'sso-oidc' && source.sso
+          ? await findCompanySignInProblem(
+            db,
+            { user, source: { action: source.action, sso: source.sso } },
+            context,
+          )
+          : 'company_sign_in_unavailable'
+
+        return problem ? { error: problem } : undefined
+      },
       changeEmail: {
         enabled: true,
         // Without this, '/change-email' only ever emails the *new*
@@ -706,6 +784,11 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
+          async before(user, context) {
+            return isCompanyCallback(context)
+              ? { data: toCompanyUser(user) }
+              : undefined
+          },
           async after(user, context) {
             try {
               await recordSignupActivation(
@@ -725,8 +808,39 @@ function createAuth() {
           },
         },
       },
-      account: {
+      session: {
         create: {
+          // A company sign-in opens the space of that company.
+          async before(session, context) {
+            const organizationId = isCompanyCallback(context)
+              ? readCompanyOrganizationId(context?.params?.providerId ?? '')
+              : null
+
+            return organizationId === null
+              ? undefined
+              : {
+                data: {
+                  ...session,
+                  activeOrganizationId: String(organizationId),
+                },
+              }
+          },
+        },
+      },
+      account: {
+        update: {
+          async before(account, context) {
+            return isCompanyCallback(context)
+              ? { data: withoutProviderTokens(account) }
+              : undefined
+          },
+        },
+        create: {
+          async before(account, context) {
+            return isCompanyCallback(context)
+              ? { data: withoutProviderTokens(account) }
+              : undefined
+          },
           // Fires for both a brand-new signup's first account row and every
           // subsequent OAuth link. Only the latter is a "new sign-in method
           // connected" event worth notifying about — the former is already
@@ -796,6 +910,33 @@ function createAuth() {
           })
 
           return ctx.body ? { context: { body: input } } : undefined
+        }
+
+        if (ctx.path === COMPANY_START_PATH) {
+          const session = await getSessionFromCtx(ctx)
+          const { body, serverContext } = await prepareCompanySignIn(db, {
+            body: ctx.body,
+            session: session
+              ? {
+                userId: Number(session.user.id),
+                email: session.user.email,
+                isEmailVerified: session.user.emailVerified,
+              }
+              : null,
+          })
+
+          await addOAuthServerContext(serverContext)
+
+          return { context: { body } }
+        }
+
+        if (isCompanyCallback(ctx)) {
+          await syncCompanyProviderDomains(
+            db,
+            String(ctx.params?.providerId ?? ''),
+          )
+
+          return
         }
 
         if (ctx.path === DELETE_USER_PATH) {
@@ -1018,6 +1159,11 @@ function createAuth() {
                   organizationId,
                   userId: Number(user.id),
                 })
+                await deleteCompanyLinksOfMember(
+                  db,
+                  organizationId,
+                  Number(user.id),
+                )
               }
             }
 

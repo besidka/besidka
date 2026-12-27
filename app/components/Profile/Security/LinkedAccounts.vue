@@ -39,14 +39,18 @@
     </div>
     <ul class="grid gap-2">
       <li
-        v-for="row in providerRows"
+        v-for="row in rows"
         :key="row.providerId"
         class="flex items-center justify-between gap-4 py-2"
       >
         <div class="flex items-center gap-3">
           <SvgoGoogle v-if="row.providerId === 'google'" class="icon" />
           <SvgoGithub v-else-if="row.providerId === 'github'" class="icon" />
-          <Icon v-else name="lucide:mail" size="24" />
+          <Icon
+            v-else
+            :name="row.isCompany ? 'lucide:building-2' : 'lucide:mail'"
+            size="24"
+          />
           <div>
             <p class="font-medium">{{ row.label }}</p>
             <p class="text-sm text-base-content/70">
@@ -55,6 +59,9 @@
                 <UiLocalDate
                   :value="accountFor(row.providerId)!.createdAt"
                 />
+              </template>
+              <template v-else-if="row.isCompany">
+                {{ company?.organizationName }} offers it. Not connected
               </template>
               <template v-else>
                 Not connected
@@ -68,21 +75,24 @@
           mode="error"
           outline
           size="sm"
+          class="hitslop"
           :disabled="isOnlyAccount || isBusy"
-          @click="disconnect(row.providerId)"
+          @click="disconnect(row)"
         />
         <UiButton
           v-else-if="row.providerId !== 'credential'"
           text="Connect"
           size="sm"
+          class="hitslop"
           :disabled="isBusy"
-          @click="connect(row.providerId)"
+          @click="connect(row)"
         />
       </li>
     </ul>
   </div>
 </template>
 <script setup lang="ts">
+import type { CompanySignInPayload } from '#shared/types/organization-sso.d'
 import type { LinkedAccount } from '~/composables/linked-accounts'
 
 interface LinkedAccountsNotice {
@@ -94,10 +104,13 @@ interface LinkedAccountsNotice {
 
 type LinkableProvider = 'google' | 'github'
 
-const providerRows: {
-  providerId: 'credential' | LinkableProvider
+interface ProviderRow {
+  providerId: string
   label: string
-}[] = [
+  isCompany?: boolean
+}
+
+const providerRows: ProviderRow[] = [
   { providerId: 'credential', label: 'Email & password' },
   { providerId: 'google', label: 'Google' },
   { providerId: 'github', label: 'GitHub' },
@@ -107,6 +120,7 @@ const providerLabels: Record<string, string> = {
   credential: 'Email & password',
   google: 'Google',
   github: 'GitHub',
+  [COMPANY_SIGN_IN_METHOD]: 'company account',
 }
 
 const $auth = useAuth()
@@ -124,6 +138,35 @@ const {
 
 const initialErrorCode = route.query.error as string | undefined
 const initialLinkedProvider = route.query.linked as string | undefined
+
+const { data: companySignIn } = await useLazyFetch('/api/v1/company-sign-in', {
+  key: 'company-sign-in',
+})
+
+const company = computed<CompanySignInPayload['company']>(() => {
+  return companySignIn.value?.company ?? null
+})
+
+/** The company of the person, and every company that is connected already. */
+const rows = computed<ProviderRow[]>(() => {
+  const companyIds = new Set<string>([
+    ...accounts.value
+      .map(account => account.providerId)
+      .filter(providerId => readCompanyOrganizationId(providerId) !== null),
+    ...(company.value ? [company.value.providerId] : []),
+  ])
+
+  return [
+    ...providerRows,
+    ...[...companyIds].map((providerId) => {
+      return {
+        providerId,
+        label: 'Company account',
+        isCompany: true,
+      }
+    }),
+  ]
+})
 
 const isProcessing = shallowRef<boolean>(false)
 const notice = shallowRef<LinkedAccountsNotice | null>(null)
@@ -162,6 +205,10 @@ function applyRedirectOutcome() {
       'Account already connected',
       'That account is already connected to a different user.',
     )
+  } else if (initialErrorCode && isCompanySignInError(initialErrorCode)) {
+    const { title, description } = describeCompanySignInError(initialErrorCode)
+
+    notice.value = { variant: 'error', title, description }
   } else if (initialErrorCode) {
     useErrorMessage(
       'Could not connect account',
@@ -185,7 +232,38 @@ onMounted(async () => {
   await fetchLinkedAccounts()
 })
 
-async function connect(provider: LinkableProvider) {
+async function connectCompany() {
+  const result = await useConfirm({
+    text: `Connect your ${company.value?.organizationName} account?`,
+    subtitle: 'You can then sign in with it. Whoever manages the accounts of '
+      + 'your company could also use it to sign in as you, and so reach your '
+      + 'personal space.',
+    actions: ['Connect'],
+    labelDecline: 'Cancel',
+  })
+
+  if (!result) {
+    return
+  }
+
+  isProcessing.value = true
+
+  try {
+    await startCompanySignIn({})
+  } finally {
+    isProcessing.value = false
+  }
+}
+
+async function connect(row: ProviderRow) {
+  if (row.isCompany) {
+    await connectCompany()
+
+    return
+  }
+
+  const provider = row.providerId as LinkableProvider
+
   isProcessing.value = true
 
   try {
@@ -203,15 +281,15 @@ async function connect(provider: LinkableProvider) {
   }
 }
 
-async function disconnect(providerId: 'credential' | LinkableProvider) {
-  const account = accountFor(providerId)
+async function disconnect(row: ProviderRow) {
+  const account = accountFor(row.providerId)
 
   if (!account) {
     return
   }
 
   const result = await useConfirm({
-    text: `Disconnect ${providerLabels[providerId]}?`,
+    text: `Disconnect ${row.label}?`,
     subtitle: 'You will no longer be able to sign in using this method.',
     actions: ['Disconnect'],
     labelDecline: 'Cancel',
@@ -247,7 +325,7 @@ async function disconnect(providerId: 'credential' | LinkableProvider) {
       return
     }
 
-    useSuccessMessage(`Disconnected ${providerLabels[providerId]}`)
+    useSuccessMessage(`Disconnected ${row.label}`)
     await fetchLinkedAccounts({ force: true })
   } finally {
     isProcessing.value = false
