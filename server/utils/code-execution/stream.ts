@@ -19,7 +19,12 @@ import type {
   RunCodeSaveBridge,
   RunCodeSaveResult,
 } from '~~/server/utils/code-execution/save-files-tool'
-import { describeCodeExecutionUsage } from '~~/server/utils/ai/code-execution-cost'
+import {
+  describeCodeExecutionUsage,
+  getCodeExecutionCost,
+} from '~~/server/utils/ai/code-execution-cost'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   capErrorText,
   compactCodeExecutionInput,
@@ -54,6 +59,8 @@ export interface CreateCodeExecutionStreamInput {
   modelId: string
   userId: number
   organizationId: SpaceId
+  /** The scope of the key that pays for the runs. */
+  keyScope?: KeyScope
   apiKey: string
   filesEnabled: boolean
   skillsAttached?: number
@@ -457,22 +464,36 @@ export function createCodeExecutionStream(
     }
 
     isFinished = true
+
+    const sendUsage = {
+      provider: input.provider,
+      calls: usage.calls,
+      containers: containerIds.size,
+      files: usage.files,
+      bytes: usage.bytes,
+      skipped: usage.skipped,
+      skills: input.skillsAttached,
+    }
+
     input.logger.set({
       attributes: {
         codeExecution: {
-          ...describeCodeExecutionUsage({
-            provider: input.provider,
-            calls: usage.calls,
-            containers: containerIds.size,
-            files: usage.files,
-            bytes: usage.bytes,
-            skipped: usage.skipped,
-            skills: input.skillsAttached,
-          }, input.rates),
+          ...describeCodeExecutionUsage(sendUsage, input.rates),
           provenanceMissing: usage.provenanceMissing,
         },
       },
     })
+
+    if (input.keyScope && usage.calls > 0) {
+      await recordKeyUsage({
+        scope: input.keyScope,
+        provider: input.provider,
+        feature: 'run-code',
+        model: input.modelId,
+        requests: usage.calls,
+        cost: getCodeExecutionCost(sendUsage, input.rates),
+      })
+    }
   }
 
   function handleToolChunk(

@@ -38,7 +38,7 @@ export default defineEventHandler(async (
 
   const access = await resolveKnowledgeItem(event)
   const { userId, organizationId, projectPublicId, item } = access
-  const keyScope = spaceKeyScope(userId, organizationId)
+  const keyScope = spaceKeyScope(userId, organizationId, 'files')
   const legalConsent = await requireLegalConsent(userId)
 
   await enforceKnowledgeReadingRateLimit(userId, event)

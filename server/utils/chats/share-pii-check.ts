@@ -365,7 +365,7 @@ export async function checkSharedChatForPii(
 
   const model = await resolveJevRoleModel({
     db: input.db,
-    scope: spaceKeyScope(input.userId, input.organizationId),
+    scope: spaceKeyScope(input.userId, input.organizationId, 'checks'),
     role: 'sharePiiCheck',
     logger: input.logger,
   })

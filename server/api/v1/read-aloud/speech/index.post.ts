@@ -128,7 +128,7 @@ export default defineEventHandler(async (event) => {
 
   await requireFeature(event, READ_ALOUD_FEATURE_KEY, chat.organizationId)
 
-  const scope = spaceKeyScope(userId, chat.organizationId)
+  const scope = spaceKeyScope(userId, chat.organizationId, 'read-aloud')
   const access = await openSpeechAccess({
     db,
     scope,

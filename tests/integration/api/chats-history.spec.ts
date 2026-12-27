@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   refreshProjectActivityAt: vi.fn(async () => undefined),
   markProjectsMemoryStale: vi.fn(async () => undefined),
   detachArtifactsFromChats: vi.fn(async (_input: unknown) => 0),
-  cancelCustomResearchRuns: vi.fn(async (..._args: unknown[]) => 0),
+  cancelResearchRuns: vi.fn(async (..._args: unknown[]) => 0),
   detachChatsFromMemory: vi.fn(async (_input: unknown) => ({
     deleted: 0,
     detached: 0,
@@ -100,8 +100,8 @@ vi.mock('~~/server/utils/chats/auto-web-search-feedback', () => ({
     mocks.deleteAutoWebSearchFeedbackForChats,
 }))
 
-vi.mock('~~/server/utils/research/custom/end', () => ({
-  cancelCustomResearchRuns: mocks.cancelCustomResearchRuns,
+vi.mock('~~/server/utils/research/cancel', () => ({
+  cancelResearchRuns: mocks.cancelResearchRuns,
 }))
 
 vi.mock('~~/server/utils/voice-chat/calls', () => ({
@@ -657,7 +657,7 @@ describe('chat history API', () => {
         { id: 'chat-3', slug: 'slug-3', projectId: null },
       ])
 
-      mocks.cancelCustomResearchRuns.mockImplementationOnce(async () => {
+      mocks.cancelResearchRuns.mockImplementationOnce(async () => {
         callOrder.push('research-cancel')
 
         return 1
@@ -689,7 +689,7 @@ describe('chat history API', () => {
         'search-index',
         'delete-chats',
       ])
-      expect(mocks.cancelCustomResearchRuns.mock.calls[0]?.slice(0, 2))
+      expect(mocks.cancelResearchRuns.mock.calls[0]?.slice(0, 2))
         .toEqual([db, { userId: 1, chatIds: ['chat-1', 'chat-3'] }])
       expect(mocks.detachArtifactsFromChats).toHaveBeenCalledWith({
         db,

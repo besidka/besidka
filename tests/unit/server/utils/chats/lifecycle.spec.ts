@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
     cleanupConnectorsForDeletedChats: vi.fn(),
     cleanupToolApprovalsForDeletedChats: vi.fn(),
     deleteAutoWebSearchFeedbackForChats: vi.fn(),
-    cancelCustomResearchRuns: vi.fn(),
+    cancelResearchRuns: vi.fn(),
     deleteVoiceCallsForChats: vi.fn(),
     detachChatsFromMemory: vi.fn(),
     detachArtifactsFromChats: vi.fn(),
@@ -73,9 +73,9 @@ vi.mock('~~/server/utils/connectors/cleanup', () => {
   }
 })
 
-vi.mock('~~/server/utils/research/custom/end', () => {
+vi.mock('~~/server/utils/research/cancel', () => {
   return {
-    cancelCustomResearchRuns: mocks.cancelCustomResearchRuns,
+    cancelResearchRuns: mocks.cancelResearchRuns,
   }
 })
 
@@ -210,7 +210,7 @@ describe('chat lifecycle', () => {
     }
 
     mocks.logger.set.mockReset()
-    mocks.cancelCustomResearchRuns.mockImplementation(async () => {
+    mocks.cancelResearchRuns.mockImplementation(async () => {
       mocks.calls.push('research-cancel')
 
       return 0
@@ -554,7 +554,7 @@ describe('chat lifecycle', () => {
           'voice-calls-cleanup',
         ])
         expect(mocks.deleteVoiceCallsForChats)
-          .toHaveBeenCalledWith(db, USER_ID, ['c1'])
+          .toHaveBeenCalledWith(db, USER_ID, ['c1'], mocks.logger)
         expect(mocks.cleanupDocumentsForDeletedChats).toHaveBeenCalledWith(
           db,
           { userId: USER_ID, chatIds: ['c1'], logger: mocks.logger },

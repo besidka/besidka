@@ -176,8 +176,8 @@ async function result(): Promise<ResearchFinalResult> {
   }
 }
 
-async function cancel(): Promise<void> {
-  return
+async function cancel(): Promise<undefined> {
+  return undefined
 }
 
 export const mockResearchAdapter: ResearchAdapter = {

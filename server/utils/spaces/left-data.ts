@@ -29,7 +29,7 @@ import {
   purgeProjectKnowledgeForProject,
 } from '~~/server/utils/knowledge/purge'
 import { detachChatsFromMemory } from '~~/server/utils/memory/chat-deletion'
-import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
+import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import { removeChatsFromSearchIndex } from '~~/server/utils/search/index-writer'
 import { cleanupSkillsForDeletedChats } from '~~/server/utils/skills/cleanup'
 import {
@@ -114,7 +114,7 @@ async function deleteLeftChats(
     return 0
   }
 
-  await cancelCustomResearchRuns(db, { userId, chatIds }, logger)
+  await cancelResearchRuns(db, { userId, chatIds }, logger)
   await detachChatsFromMemory({ db, userId, chatIds, logger })
   await detachArtifactsFromChats({ db, userId, chatIds })
   await removeChatsFromSearchIndex({
@@ -133,7 +133,7 @@ async function deleteLeftChats(
   await cleanupConnectorsForDeletedChats(db, { userId, chatIds, logger })
   await cleanupToolApprovalsForDeletedChats(db, { userId, chatIds, logger })
   await deleteAutoWebSearchFeedbackForChats(db, userId, chatIds)
-  await deleteVoiceCallsForChats(db, userId, chatIds)
+  await deleteVoiceCallsForChats(db, userId, chatIds, logger)
 
   return chatIds.length
 }

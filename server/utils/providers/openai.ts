@@ -9,7 +9,9 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -58,8 +60,13 @@ export async function useOpenAI(
     DEFAULT_IMAGE_MODEL_ID,
   )
 
-  function getInstance() {
-    return openai.responses(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(openai.responses(controllerModelId), {
+      scope,
+      key: key!,
+      modelId: controllerModelId,
+      feature,
+    })
   }
 
   function getImageModel() {
@@ -72,7 +79,7 @@ export async function useOpenAI(
 
   async function generateChatTitle(message: string) {
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }

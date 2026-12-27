@@ -9,7 +9,9 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
-import type { KeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
+import type { KeyScope, ResolvedKey } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -17,7 +19,7 @@ const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
 const LEVELS_MODEL_TITLE_REASONING = 'minimal'
 
-async function readQwenApiKey(scope: KeyScope): Promise<string> {
+async function resolveQwenKey(scope: KeyScope): Promise<ResolvedKey> {
   const key = await resolveKey({
     scope,
     provider: 'qwen',
@@ -30,7 +32,7 @@ async function readQwenApiKey(scope: KeyScope): Promise<string> {
     })
   }
 
-  return await key.decrypt()
+  return key
 }
 
 /**
@@ -48,14 +50,19 @@ export async function useQwenResponses(
   modelId: string,
   reasoningLevel: ReasoningLevel = 'off',
 ) {
+  const key = await resolveQwenKey(scope)
   const qwen = createOpenAI({
     name: 'qwen',
-    apiKey: await readQwenApiKey(scope),
+    apiKey: await key.decrypt(),
     baseURL: QWEN_BASE_URL,
   })
 
   return {
-    instance: qwen.responses(modelId),
+    instance: meterLanguageModel(qwen.responses(modelId), {
+      scope,
+      key,
+      modelId,
+    }),
     providerOptions: {
       openai: {
         store: false,
@@ -103,9 +110,10 @@ export async function useQwen(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
+  const key = await resolveQwenKey(scope)
   const qwen = createOpenAICompatible({
     name: 'qwen',
-    apiKey: await readQwenApiKey(scope),
+    apiKey: await key.decrypt(),
     baseURL: QWEN_BASE_URL,
   })
   const { model: modelData } = getModel(model)
@@ -120,14 +128,19 @@ export async function useQwen(
   const controllerModelId = getControllerModelId(modelData)
   const isLevelsCapability = modelData.reasoning?.mode === 'levels'
 
-  function getInstance() {
-    return qwen.chatModel(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(qwen.chatModel(controllerModelId), {
+      scope,
+      key,
+      modelId: controllerModelId,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     if (isLevelsCapability) {
       return await useChatTitle(
-        getInstance(),
+        getInstance('titles'),
         message,
         undefined,
         LEVELS_MODEL_TITLE_REASONING,
@@ -135,7 +148,7 @@ export async function useQwen(
     }
 
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }

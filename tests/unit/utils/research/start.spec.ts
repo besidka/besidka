@@ -52,6 +52,7 @@ function renderWhereTokens(whereArg: unknown): string {
 }
 
 const mocks = vi.hoisted(() => ({
+  recordKeyUsage: vi.fn(),
   logResearchRun: vi.fn(async () => undefined),
   getModel: vi.fn(() => ({
     model: { id: 'o4-mini-deep-research' },
@@ -111,6 +112,10 @@ vi.mock('~~/server/utils/research/adapters', () => ({
 
 vi.mock('~~/server/utils/research/adapters/mock', () => ({
   mockResearchAdapter: mocks.mockResearchAdapter,
+}))
+
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage: mocks.recordKeyUsage,
 }))
 
 vi.mock('~~/server/utils/research/run-log', () => ({
@@ -439,7 +444,7 @@ describe('startResearchJobForChat', () => {
   })
 
   it('returns the job\'s real state and cancels the provider job when it was canceled during start', async () => {
-    const cancel = vi.fn(async () => undefined)
+    const cancel = vi.fn(async () => ({ inputTokens: 1_000 }))
 
     mocks.getResearchAdapter.mockReturnValue({
       start: vi.fn(async () => ({
@@ -474,6 +479,12 @@ describe('startResearchJobForChat', () => {
     })
     expect(cancel).toHaveBeenCalledWith('resp_abc123', 'decrypted-api-key')
     expect(researchJobsFindFirst).toHaveBeenCalledTimes(1)
+    expect(mocks.recordKeyUsage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        model: 'o4-mini-deep-research', inputTokens: 1_000,
+      }),
+      db,
+    )
   })
 
   it('cancels the provider job and marks the row failed when storing the provider job id throws', async () => {

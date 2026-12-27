@@ -17,6 +17,10 @@
     >
       <OrganizationVisibility />
     </ProfileSecuritySectionCard>
+    <OrganizationOwnUsageCard
+      v-if="organization.canUse"
+      :organization="organization"
+    />
     <OrganizationLeaveCard :organization="organization" />
   </template>
 </template>

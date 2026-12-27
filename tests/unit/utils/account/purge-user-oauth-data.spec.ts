@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
 
-vi.mock('~~/server/utils/research/custom/end', () => ({
-  cancelCustomResearchRuns: vi.fn(),
+vi.mock('~~/server/utils/research/cancel', () => ({
+  cancelResearchRuns: vi.fn(),
 }))
 
 vi.mock('~~/server/utils/files/convert-files-for-ai', () => ({

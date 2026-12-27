@@ -9,7 +9,9 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -51,8 +53,13 @@ export async function useXai(
     'grok-imagine-image-2.0',
   )
 
-  function getInstance() {
-    return xai(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(xai(controllerModelId), {
+      scope,
+      key: key!,
+      modelId: controllerModelId,
+      feature,
+    })
   }
 
   function getImageModel() {
@@ -65,7 +72,7 @@ export async function useXai(
 
   async function generateChatTitle(message: string) {
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }

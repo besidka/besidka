@@ -49,6 +49,7 @@ function createJob(overrides: Partial<{
     id: 'job-1',
     chatId: 'chat-1',
     userId: 1,
+    organizationId: null,
     provider: 'openai' as const,
     level: 'quick' as const,
     modelId: 'o4-mini-deep-research',

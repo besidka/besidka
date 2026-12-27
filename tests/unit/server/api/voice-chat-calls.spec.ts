@@ -950,14 +950,18 @@ describe('voice call cleanup', () => {
       deleteVoiceCallsForUser,
     } = await import('~~/server/utils/voice-chat/calls')
 
-    await start()
     await start(SECOND_SLUG)
+    await start()
     mocks.userId = '8'
     await start(OTHER_USER_SLUG)
 
-    await deleteVoiceCallsForChats(testDb.db, 7, ['pub-1', 'pub-2'])
+    mocks.hangUp.mockClear()
+    await deleteVoiceCallsForChats(
+      testDb.db, 7, ['pub-1', 'pub-2'], { set: vi.fn() },
+    )
 
     expect(readCalls().map(row => row.chat_id)).toEqual([3, 2])
+    expect(mocks.hangUp).toHaveBeenCalledOnce()
 
     await deleteVoiceCallsForUser(testDb.db, 7)
 

@@ -15,6 +15,7 @@ import {
   listKeyProviders,
   pinKeyScope,
   spaceKeyScope,
+  withoutKeyLimit,
 } from '~~/server/utils/keys/resolver'
 
 /**
@@ -38,10 +39,15 @@ export function toResearchKeyOwners(
   }))
 }
 
-/** The keys of a job. One from before BES-793 follows the space only. */
+/**
+ * The keys of a job. One from before BES-793 follows the space only. A run
+ * that has started goes on when the member reaches their monthly limit.
+ */
 export function researchKeyScope(job: ResearchKeyJob): KeyScope {
   return pinKeyScope(
-    spaceKeyScope(job.userId, job.organizationId),
+    withoutKeyLimit(
+      spaceKeyScope(job.userId, job.organizationId, 'research'),
+    ),
     job.keyOwners,
   )
 }

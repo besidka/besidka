@@ -1,7 +1,12 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
 import * as schema from '~~/server/db/schema'
+import {
+  createLimitReachedError,
+  selectReachedLimit,
+} from '~~/server/utils/keys/usage-limit'
 
 /**
  * The only place that decides which saved key a request uses, and the only
@@ -43,6 +48,13 @@ export interface KeyScope {
    * on (BES-793). A provider that is not named here has no key at all.
    */
   ownerByProvider?: Partial<Record<string, KeyOwner['type']>>
+  /** What the requests are for, in the usage of the organization. */
+  feature?: KeyUsageFeature
+  /**
+   * For work that costs nothing or that started before: the monthly limit of
+   * the member does not stop it (BES-765).
+   */
+  isLimitSkipped?: boolean
 }
 
 /** Who pays for the use of the key: a person or an organization. */
@@ -100,12 +112,35 @@ export function personalKeyScope(userId: number | string): KeyScope {
 export function spaceKeyScope(
   userId: number | string,
   organizationId: number | null,
+  feature?: KeyUsageFeature,
 ): KeyScope {
   const scope = personalKeyScope(userId)
 
   return organizationId === null
     ? scope
-    : { ...scope, space: { type: 'organization', organizationId } }
+    : {
+      ...scope,
+      space: { type: 'organization', organizationId },
+      ...(feature ? { feature } : {}),
+    }
+}
+
+/** The same keys for another kind of work. */
+export function withKeyFeature(
+  scope: KeyScope,
+  feature: KeyUsageFeature,
+): KeyScope {
+  return scope.space.type === 'organization' ? { ...scope, feature } : scope
+}
+
+/**
+ * For reading what costs nothing, such as the list of models of a gateway,
+ * and for work that started before the member reached their monthly limit.
+ */
+export function withoutKeyLimit(scope: KeyScope): KeyScope {
+  return scope.space.type === 'organization'
+    ? { ...scope, isLimitSkipped: true }
+    : scope
 }
 
 /**
@@ -140,6 +175,7 @@ export function organizationKeyScope(
   return {
     userId,
     space: { type: 'organization', organizationId, isOwnKeyExcluded: true },
+    isLimitSkipped: true,
   }
 }
 
@@ -147,6 +183,8 @@ interface SavedKey {
   provider: UsableKeyProviderId
   owner: KeyOwner
   isPaidTierConfirmed: boolean
+  /** The monthly limit in USD that this member has reached. */
+  reachedLimit?: number
 }
 
 interface SavedKeyWithValue extends SavedKey {
@@ -213,10 +251,11 @@ type OrganizationKeySpace = Extract<KeySpace, { type: 'organization' }>
  */
 async function readOrganizationKeys(
   db: DbClient,
-  userId: number,
+  scope: KeyScope,
   space: OrganizationKeySpace,
   providers?: UsableKeyProviderId[],
 ): Promise<{ keys: SavedKeyWithValue[], isOwnKeyAllowed: boolean }> {
+  const { isLimitSkipped, userId } = scope
   const { organizationId } = space
   const { organizationKeys, organizationMembers, organizations } = schema
   const rows = await db
@@ -225,6 +264,9 @@ async function readOrganizationKeys(
       provider: organizationKeys.provider,
       apiKey: organizationKeys.apiKey,
       paidTierConfirmedAt: organizationKeys.paidTierConfirmedAt,
+      reachedLimit: isLimitSkipped
+        ? sql<null>`null`
+        : selectReachedLimit(organizationId, userId),
     })
     .from(organizationMembers)
     .innerJoin(
@@ -240,13 +282,16 @@ async function readOrganizationKeys(
       eq(organizationMembers.userId, userId),
       isNull(organizations.suspendedAt),
     ))
-  const keys = rows.flatMap(({ provider, apiKey, paidTierConfirmedAt }) => {
+  const keys = rows.flatMap((row) => {
+    const { apiKey, paidTierConfirmedAt, provider, reachedLimit } = row
+
     return provider && apiKey
       ? [{
         provider,
         apiKey,
         owner: { type: 'organization' as const, id: organizationId },
         isPaidTierConfirmed: Boolean(paidTierConfirmedAt),
+        ...(reachedLimit === null ? {} : { reachedLimit }),
       }]
       : []
   })
@@ -291,7 +336,7 @@ async function findKey(
 
   const { isOwnKeyAllowed, keys } = await readOrganizationKeys(
     db,
-    userId,
+    scope,
     space,
     [provider],
   )
@@ -327,7 +372,7 @@ async function listKeys(
 
   const { isOwnKeyAllowed, keys: savedKeys } = await readOrganizationKeys(
     db,
-    userId,
+    scope,
     space,
     providers,
   )
@@ -349,7 +394,9 @@ async function listKeys(
 /**
  * The key that this request uses for the provider, or `null` when none is
  * saved. It answers for exactly the provider that was asked for: a missing
- * model key is never replaced with a gateway key, or the other way round.
+ * model key is never replaced with a gateway key, or the other way round. It
+ * throws when the key is of the organization and the member has reached their
+ * monthly limit.
  */
 export async function resolveKey(
   input: ResolveKeyInput,
@@ -364,6 +411,10 @@ export async function resolveKey(
 
   if (!key?.apiKey) {
     return null
+  }
+
+  if (key.reachedLimit !== undefined) {
+    throw createLimitReachedError(key.reachedLimit)
   }
 
   const encrypted = key.apiKey
@@ -455,6 +506,8 @@ export interface AvailableKey {
   kind: KeyKind
   ownerType: KeyOwner['type']
   isPaidTierConfirmed: boolean
+  /** The key is there, but `resolveKey` refuses it with this limit in USD. */
+  reachedLimit?: number
 }
 
 /** The keys that the request may use, without any key value. */
@@ -466,12 +519,15 @@ export async function listAvailableKeys(input: {
   const { db = useDb(), providers, scope } = input
   const keys = await listKeys(db, scope, providers)
 
-  return keys.map(({ isPaidTierConfirmed, owner, provider }) => {
+  return keys.map((key) => {
+    const { isPaidTierConfirmed, owner, provider, reachedLimit } = key
+
     return {
       provider,
       kind: KEY_KINDS[provider],
       ownerType: owner.type,
       isPaidTierConfirmed,
+      ...(reachedLimit === undefined ? {} : { reachedLimit }),
     }
   })
 }

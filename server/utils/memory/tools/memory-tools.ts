@@ -737,7 +737,11 @@ async function writeMemoryEntry(
     logger: context.logger,
     jev: await resolveMemoryJevChecker({
       db: context.db,
-      scope: spaceKeyScope(context.userId, context.organizationId),
+      scope: spaceKeyScope(
+        context.userId,
+        context.organizationId,
+        'memory',
+      ),
       logger: context.logger,
     }),
   }

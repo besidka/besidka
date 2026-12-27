@@ -5,9 +5,13 @@ import type {
   Experimental_DecisionState,
 } from 'ai'
 import { createTypeSafeAi } from '@ai-sdk/typesafe-ai'
-import { JEV_MODEL_ID } from '#shared/utils/jev-policy'
+import {
+  JEV_INPUT_USD_PER_MILLION_TOKENS,
+  JEV_MODEL_ID,
+} from '#shared/utils/jev-policy'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
-import { readApiKey } from '~~/server/utils/keys/resolver'
+import { readApiKey, withoutKeyLimit } from '~~/server/utils/keys/resolver'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -112,12 +116,49 @@ export function classifyJevFailure(exception: unknown): JevFailureStatus {
   return 'error'
 }
 
+type JevDecisionModel = Extract<
+  Experimental_DecisionModel,
+  { specificationVersion: 'v4', doDecide: unknown }
+>
+
+/** Counts every check on the key of an organization in its usage (BES-765). */
+function meterDecisionModel(
+  model: JevDecisionModel,
+  scope: KeyScope,
+): JevDecisionModel {
+  return {
+    specificationVersion: model.specificationVersion,
+    provider: model.provider,
+    modelId: model.modelId,
+    supportedQuestionTypes: model.supportedQuestionTypes,
+    async doDecide(options) {
+      const result = await model.doDecide(options)
+      const inputTokens = result.usage?.inputTokens
+
+      await recordKeyUsage({
+        scope,
+        provider: JEV_KEY_PROVIDER,
+        feature: 'checks',
+        model: JEV_MODEL_ID,
+        inputTokens,
+        cost: inputTokens === undefined
+          ? null
+          : inputTokens * JEV_INPUT_USD_PER_MILLION_TOKENS / 1_000_000,
+      })
+
+      return result
+    },
+  }
+}
+
 /**
  * Builds the pinned Jev decision model for a decrypted key, or `null` for an
  * empty key so the SDK never falls back to the `TYPESAFE_AI_API_KEY` env var.
+ * With the scope of the key its use is counted.
  */
 export function createJevDecisionModel(
   apiKey: string,
+  scope?: KeyScope,
 ): Experimental_DecisionModel | null {
   const trimmed = apiKey.trim()
 
@@ -125,13 +166,22 @@ export function createJevDecisionModel(
     return null
   }
 
-  return createTypeSafeAi({ apiKey: trimmed }).decisionModel(JEV_MODEL_ID)
+  const model = createTypeSafeAi({ apiKey: trimmed })
+    .decisionModel(JEV_MODEL_ID)
+
+  return scope?.space.type === 'organization'
+    ? meterDecisionModel(model, scope)
+    : model
 }
 
 /**
  * Reads and decrypts the user's saved TypeSafe AI key: one D1 read and one
  * decrypt. Returns `null` without a key; a failing read or decryption throws
  * so the caller can log it as `key-error`.
+ *
+ * The checks go on at the monthly limit of a member and still count. Their
+ * callers read a missing key as "switched off", so the limit would let text
+ * through that nobody has checked for injected instructions.
  */
 export async function readJevApiKey(input: {
   db: DbClient
@@ -139,7 +189,7 @@ export async function readJevApiKey(input: {
 }): Promise<string | null> {
   return await readApiKey({
     db: input.db,
-    scope: input.scope,
+    scope: withoutKeyLimit(input.scope),
     provider: JEV_KEY_PROVIDER,
   })
 }

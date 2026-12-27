@@ -1,6 +1,4 @@
-import type { LanguageModelUsage } from 'ai'
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
-import type { MessageUsage } from '#shared/types/message-usage.d'
 import type {
   ResearchProviderId,
   ResearchTraceEntry,
@@ -9,10 +7,6 @@ import type {
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { ulid } from 'ulid'
 import * as schema from '~~/server/db/schema'
-import {
-  addResearchCostEstimateToUsage,
-  buildMessageUsage,
-} from '~~/server/utils/ai/message-usage'
 import {
   mapResearchProviderError,
   normalizeChatError,
@@ -37,6 +31,12 @@ import {
 } from '~~/server/utils/research/report-message'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchFinalResult } from '~~/server/utils/research/types.d'
+import {
+  buildResearchMessageUsage,
+  isMockResearchJob,
+  readUsageCostUsd,
+  recordResearchUsage,
+} from '~~/server/utils/research/usage'
 import type { VapidKeys } from '~~/server/utils/push'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import { readKeyOwnerType } from '~~/server/utils/keys/owner-copy'
@@ -105,10 +105,7 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
-  const runtimeConfig = useRuntimeConfig()
-  const useMockAdapter = runtimeConfig.researchMockEnabled
-    && job.providerJobId.startsWith('mock_')
-  const adapter = useMockAdapter
+  const adapter = isMockResearchJob(job.providerJobId)
     ? mockResearchAdapter
     : getResearchAdapter(providerId)
   let statusResult
@@ -171,8 +168,10 @@ export async function finalizeResearchJob(
 
   if (statusResult.status === 'running') {
     if (hasExceededOverallCap(job)) {
+      let { usage } = statusResult
+
       try {
-        await adapter.cancel(job.providerJobId, apiKey)
+        usage = await adapter.cancel(job.providerJobId, apiKey) ?? usage
       } catch (exception) {
         const exceptionDetails = describeResearchAdapterException(exception)
 
@@ -190,7 +189,7 @@ export async function finalizeResearchJob(
         })
       }
 
-      await markJobTerminal(input, 'failed', buildTimeoutError())
+      await markJobTerminal(input, 'failed', buildTimeoutError(), usage)
 
       return { outcome: 'failed' }
     }
@@ -205,6 +204,7 @@ export async function finalizeResearchJob(
       input,
       'cancelled',
       buildProviderCanceledError(),
+      statusResult.usage,
     )
 
     return { outcome: 'failed' }
@@ -219,6 +219,7 @@ export async function finalizeResearchJob(
         statusResult.raw,
         await readKeyOwnerType(scope, providerId),
       ),
+      statusResult.usage,
     )
 
     return { outcome: 'failed' }
@@ -286,14 +287,7 @@ export async function finalizeResearchJob(
       usage: result.usage,
     },
   })
-  const messageUsage = addResearchCostEstimateToUsage(
-    buildMessageUsage(
-      toLanguageModelUsage(result.usage),
-      job.modelId,
-      providerId,
-    ),
-    job.modelId,
-  )
+  const messageUsage = buildResearchMessageUsage(job, result.usage)
 
   try {
     await insertMessageWithPublicId({
@@ -350,6 +344,8 @@ export async function finalizeResearchJob(
     },
   })
 
+  await recordResearchUsage(db, job, result.usage)
+
   await logResearchRun(job, {
     outcome: 'completed',
     sourcesCited: result.sources.length,
@@ -359,22 +355,11 @@ export async function finalizeResearchJob(
   return { outcome: 'finalized' }
 }
 
-function readUsageCostUsd(usage?: MessageUsage): number | undefined {
-  const { inputCost, outputCost, totalCost } = usage ?? {}
-
-  if (totalCost !== undefined) {
-    return totalCost
-  }
-
-  return inputCost === undefined && outputCost === undefined
-    ? undefined
-    : (inputCost ?? 0) + (outputCost ?? 0)
-}
-
 async function markJobTerminal(
   input: FinalizeResearchJobInput,
   status: 'failed' | 'cancelled',
   error: ChatErrorPayload,
+  usage?: ResearchUsage,
 ): Promise<void> {
   const { db, job, waitUntil } = input
   const ended = await db.update(schema.researchJobs)
@@ -391,6 +376,7 @@ async function markJobTerminal(
     .get()
 
   if (ended) {
+    await recordResearchUsage(db, job, usage)
     await logResearchRun(job, {
       outcome: status === 'failed' ? 'failed' : 'canceled',
       errorCode: error.code,
@@ -434,28 +420,6 @@ async function revertResearchJobCompletionClaim(
       eq(schema.researchJobs.status, 'completed'),
       eq(schema.researchJobs.resultMessageId, claimedResultMessageId),
     ))
-}
-
-// ResearchUsage only carries flat token totals (no provider token-detail
-// breakdown), so this fills in the shape buildMessageUsage() expects from a
-// normal streamText() usage object. Returns all-undefined when the job never
-// captured usage — buildMessageUsage() treats that as incomplete and omits
-// usage entirely, the same as an aborted normal-chat generation.
-function toLanguageModelUsage(usage?: ResearchUsage): LanguageModelUsage {
-  return {
-    inputTokens: usage?.inputTokens,
-    inputTokenDetails: {
-      noCacheTokens: undefined,
-      cacheReadTokens: undefined,
-      cacheWriteTokens: undefined,
-    },
-    outputTokens: usage?.outputTokens,
-    outputTokenDetails: {
-      textTokens: undefined,
-      reasoningTokens: undefined,
-    },
-    totalTokens: usage?.totalTokens,
-  }
 }
 
 function buildStartIncompleteError(): ChatErrorPayload {

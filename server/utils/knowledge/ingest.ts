@@ -1076,7 +1076,11 @@ async function screenPreparedItems(
     return item.input.extractStatus === 'ready'
   })
   const verdicts = await screenKnowledgeTexts({
-    scope: spaceKeyScope(context.userId, context.organizationId),
+    scope: spaceKeyScope(
+      context.userId,
+      context.organizationId,
+      'checks',
+    ),
     texts: readyItems.map(item => item.input.text),
     logger: context.logger,
   })
@@ -1103,7 +1107,11 @@ async function screenKnowledgeText(
   text: string,
 ): Promise<{ isFlagged: boolean, isUnscreened: boolean }> {
   const [verdict] = await screenKnowledgeTexts({
-    scope: spaceKeyScope(context.userId, context.organizationId),
+    scope: spaceKeyScope(
+      context.userId,
+      context.organizationId,
+      'checks',
+    ),
     texts: [text],
     logger: context.logger,
   })

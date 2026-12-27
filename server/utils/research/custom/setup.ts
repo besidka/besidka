@@ -45,7 +45,11 @@ import {
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
 import type { KeyScope, UsableKeyProviderId } from '~~/server/utils/keys/resolver'
-import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import {
+  listAvailableKeys,
+  withoutKeyLimit,
+} from '~~/server/utils/keys/resolver'
+import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import { toResearchKeyOwners } from '~~/server/utils/research/key-owners'
 import {
   assertModelTransferConsent,
@@ -109,7 +113,9 @@ async function loadGatewayModel(
       return await getCachedGatewayCatalog(gateway!, { logger })
     }
 
-    const credentials = await getCloudflareGatewayCredentials(scope)
+    const credentials = await getCloudflareGatewayCredentials(
+      withoutKeyLimit(scope),
+    )
 
     return credentials
       ? await getCachedCloudflareGatewayCatalog(credentials, { logger })
@@ -259,6 +265,15 @@ export async function resolveCustomResearchSetup(
     input,
     new Set(availableSearchProviders),
   )
+  const reachedLimit = savedKeys.find((key) => {
+    return key.reachedLimit !== undefined
+      && (key.provider === keyProviderId || key.provider === searchProvider)
+  })?.reachedLimit
+
+  if (!isMock && reachedLimit !== undefined) {
+    throw createLimitReachedError(reachedLimit)
+  }
+
   const caps = getResearchCaps(options.preset, searchProvider, reasoning)
   const searchLevel = searchProvider === 'exa'
     ? DEFAULT_EXA_SEARCH_LEVEL

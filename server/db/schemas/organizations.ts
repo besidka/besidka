@@ -1,5 +1,5 @@
 import {
-  index, integer, snakeCase, text, uniqueIndex,
+  index, integer, real, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import type {
   OrganizationFeatureRules,
@@ -25,6 +25,8 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * every model. Read them through `server/utils/organizations/policy.ts`.
  * `siteFeatureRules` and `suspendedAt` belong to the site admin (BES-764):
  * null means that nothing is blocked and that the organization is active.
+ * `memberMonthlyLimit` is in USD, null for no limit (BES-765). A member with
+ * `hasOwnMonthlyLimit` has `monthlyLimit` instead, where null is no limit.
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -41,6 +43,7 @@ export const organizations = snakeCase.table(
     siteFeatureRules: text({ mode: 'json' })
       .$type<OrganizationFeatureRules>(),
     suspendedAt: integer({ mode: 'timestamp' }),
+    memberMonthlyLimit: real(),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )
@@ -52,6 +55,8 @@ export const organizationMembers = snakeCase.table(
     organizationId: integer({ mode: 'number' }).notNull(),
     userId: integer({ mode: 'number' }).notNull(),
     role: text({ enum: ORGANIZATION_ROLES }).notNull(),
+    hasOwnMonthlyLimit: integer({ mode: 'boolean' }),
+    monthlyLimit: real(),
   },
   table => [
     uniqueIndex('uq_organization_members_organization_user')

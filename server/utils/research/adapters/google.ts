@@ -1,6 +1,7 @@
 import type {
   ResearchJobStatus,
   ResearchTraceEntry,
+  ResearchUsage,
 } from '#shared/types/research.d'
 import {
   ResearchAdapterError,
@@ -21,6 +22,8 @@ const GOOGLE_INTERACTIONS_URL
   = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 const GOOGLE_JOB_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const MAX_GOOGLE_SOURCES = 200
+/** Deleting a chat waits for the cancel, so it must not hang. */
+const CANCEL_TIMEOUT_MS = 10_000
 const MAX_GOOGLE_SOURCE_RECURSION_DEPTH = 8
 const MAX_GOOGLE_SOURCE_VISITED_NODES = 2000
 const MAX_GOOGLE_TRACE_ENTRIES = 100
@@ -115,12 +118,27 @@ async function status(
   return {
     status: mapGoogleStatus(String(body.status)),
     raw: body,
+    usage: readGoogleUsage(body),
     currentStep: trace.at(-1),
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function readGoogleUsage(body: unknown): ResearchUsage | undefined {
+  const usage = isRecord(body) ? body.usage : undefined
+
+  if (!isRecord(usage)) {
+    return undefined
+  }
+
+  return {
+    inputTokens: toNumber(usage.input_tokens ?? usage.inputTokens),
+    outputTokens: toNumber(usage.output_tokens ?? usage.outputTokens),
+    totalTokens: toNumber(usage.total_tokens ?? usage.totalTokens),
+  }
 }
 
 function extractGoogleReportText(steps: unknown[]): string {
@@ -292,30 +310,20 @@ async function result(
   const steps = Array.isArray(body.steps) ? body.steps : []
   const reportText = extractGoogleReportText(steps)
   const sources = extractGoogleSources(steps)
-  const usageRecord = isRecord(body.usage) ? body.usage : undefined
   const trace = clampResearchTrace(extractGoogleTrace(steps))
 
   return {
     reportText,
     sources,
-    usage: usageRecord
-      ? {
-        inputTokens: toNumber(
-          usageRecord.input_tokens ?? usageRecord.inputTokens,
-        ),
-        outputTokens: toNumber(
-          usageRecord.output_tokens ?? usageRecord.outputTokens,
-        ),
-        totalTokens: toNumber(
-          usageRecord.total_tokens ?? usageRecord.totalTokens,
-        ),
-      }
-      : undefined,
+    usage: readGoogleUsage(body),
     trace,
   }
 }
 
-async function cancel(providerJobId: string, apiKey: string): Promise<void> {
+async function cancel(
+  providerJobId: string,
+  apiKey: string,
+): Promise<ResearchUsage | undefined> {
   validateGoogleJobId(providerJobId)
 
   const response = await fetch(
@@ -325,15 +333,22 @@ async function cancel(providerJobId: string, apiKey: string): Promise<void> {
       headers: {
         'x-goog-api-key': apiKey,
       },
+      signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS),
     },
   )
 
-  if (!response.ok && response.status !== 404) {
+  if (response.ok) {
+    return readGoogleUsage(await response.json().catch(() => undefined))
+  }
+
+  if (response.status !== 404) {
     throw new ResearchAdapterError(
       response.status,
       await readResearchAdapterErrorBody(response),
     )
   }
+
+  return undefined
 }
 
 export const googleResearchAdapter: ResearchAdapter = {
