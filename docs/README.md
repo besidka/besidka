@@ -717,11 +717,18 @@ Add an entry here in the same change that adds a document.
   and XLSX ZIP-bomb limits, the send path, the spike results)
 - `docs/stable-version-plan.md` - What comes before the first stable version
   (Linear P-BES-5, owner order of 2026-12-26): organizations with shared keys,
-  roles, spaces, email domain and single sign-on; self-hosting through Nuxt
+  roles, spaces, email domain and single sign-on; site keys and default models;
+  self-hosting through Nuxt
   host layers (Cloudflare, Docker on a VPS or Coolify, Vercel, AWS), why SQLite
-  and Turso instead of Postgres, features left out of the build, the installer;
-  docs on Docus and the blog; and the results of the proof of concept that ran
-  without Cloudflare
+  and Turso instead of Postgres, features left out of the build, the installer,
+  a clean install without the files of other hosts, updates, one version for
+  everything; docs on Docus and the blog; and the results of two proofs of
+  concept (without Cloudflare, and from an npm package in an empty folder)
+- `docs/site-keys-and-default-models.md` - Plan (BES-797 to BES-809, not built):
+  the site admin picks the default model per task and can open chosen models and
+  services to people without their own key; who pays, dates and banner, spending
+  limits, protection from many accounts, why the defaults need no extra request,
+  the terms of credit programs and providers
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates
