@@ -119,7 +119,7 @@ describe('resolveArtifactAttachmentParts', () => {
     const id = await seed('Real title')
     const result = await resolve([text, attachment(id)])
 
-    expect(guards.requireFeature).toHaveBeenCalledWith(event, 'artifacts')
+    expect(guards.requireFeature).toHaveBeenCalledWith(event, 'artifacts', null)
     expect(result).toEqual([
       text,
       {

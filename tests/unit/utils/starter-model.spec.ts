@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { getModel } from '#shared/utils/model'
+import { parseModelSelection } from '#shared/utils/model-selection'
 import {
   STARTER_MODELS,
+  isStarterSelection,
   pickStarterModelId,
+  serializeStarterSelection,
 } from '../../../app/utils/starter-model'
 
 const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite'
@@ -48,5 +51,40 @@ describe('pickStarterModelId', () => {
       ['google', 'anthropic'],
       ['anthropic'],
     )).toBe('claude-haiku-5-5')
+  })
+  it('starts on a model that the organization allows', () => {
+    const saved = ['google', 'anthropic']
+    const allowed = new Set(['claude-opus-5-6', 'gpt-5.4-mini'])
+
+    expect(pickStarterModelId(DEFAULT_MODEL_ID, saved, saved, allowed))
+      .toBe('claude-opus-5-6')
+    expect(pickStarterModelId(
+      DEFAULT_MODEL_ID,
+      saved,
+      saved,
+      new Set(['claude-opus-5-6', 'claude-haiku-5-5']),
+    )).toBe('claude-haiku-5-5')
+  })
+})
+
+describe('starter selection', () => {
+  it('is read as a normal choice and can be told from one', () => {
+    const selection = {
+      source: 'provider', modelId: 'claude-haiku-5-5',
+    } as const
+    const stored = serializeStarterSelection(selection)
+
+    expect(isStarterSelection(stored)).toBe(true)
+    expect(parseModelSelection(stored, DEFAULT_MODEL_ID)).toEqual(selection)
+  })
+
+  it.each([
+    'claude-haiku-5-5',
+    '{"source":"gateway","gatewayId":"openrouter","modelId":"a/b"}',
+    '{"broken',
+    'null',
+    '',
+  ])('never takes %j for a starter', (stored) => {
+    expect(isStarterSelection(stored)).toBe(false)
   })
 })

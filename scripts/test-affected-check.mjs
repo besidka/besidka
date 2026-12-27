@@ -1467,6 +1467,25 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/organizations/logo-size.spec.ts',
     'tests/unit/utils/organizations.spec.ts',
   ]
+  const organizationPolicyTests = [
+    'tests/integration/api/organization-policy.spec.ts',
+    'tests/unit/utils/organization-features.spec.ts',
+    'tests/unit/utils/allowed-models.spec.ts',
+    'tests/unit/server/utils/besidka-tools/organization-gate.spec.ts',
+    'tests/unit/server/utils/features/guards.spec.ts',
+    'tests/unit/server/utils/features/background.spec.ts',
+  ]
+  const spacePolicyClientTests = [
+    'tests/unit/composables/space-policy.spec.ts',
+    'tests/unit/composables/starter-model.spec.ts',
+    'tests/unit/components/Space/FeatureOff.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+    'tests/unit/components/Projects/MemoryCard.spec.ts',
+  ]
+  const organizationPolicyPageTests = [
+    'tests/unit/pages/organizations/[slug]/features.spec.ts',
+    'tests/unit/pages/organizations/[slug].spec.ts',
+  ]
   const organizationAreaTests = [
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
@@ -4058,7 +4077,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(composables\/(open-chat-model|model)|utils\/(last-reply-model|replacement-model)|pages\/chats\/\[slug\])\.(ts|vue)$/,
+        /^(app\/(composables\/(open-chat-model|model)|utils\/last-reply-model|pages\/chats\/\[slug\])|shared\/utils\/replacement-model)\.(ts|vue)$/,
       tests: [
         'tests/unit/composables/open-chat-model.spec.ts',
         'tests/unit/utils/last-reply-model.spec.ts',
@@ -5903,6 +5922,18 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
       tests: organizationKeysPageTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(organizations\/policy(-store|-request)?|features\/(guards|context|evaluate|background|send-features)|besidka-tools\/(organization-gate|permissions|feature-gate)|memory\/resolve-model|spaces\/memory)|api\/v1\/(organizations\/\[slug\]\/policy\/.+|features\/index\.get)|db\/schemas\/(organization-policy|organizations))\.ts|shared\/(utils\/(organization-features|allowed-models|replacement-model)\.ts|types\/organization-policy\.d\.ts)|\.drizzle\/migrations\/[^/]+_large_crusher_hogan\/.*)$/,
+      tests: organizationPolicyTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(space-policy|starter-model|model)\.ts|components\/(Space\/FeatureOff|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
+      tests: spacePolicyClientTests,
+    },
+    {
+      pattern: /^(app\/(composables\/organization-policy\.ts|types\/organization-models\.d\.ts|utils\/organization-models\.ts|pages\/organizations\/\[slug\](\/features)?\.vue|components\/Organization\/(FeaturesCard|ModelsCard|ModelGroup|GatewayModelGroup|PolicyHistoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
+      tests: organizationPolicyPageTests,
     },
     {
       pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,

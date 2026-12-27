@@ -1700,7 +1700,7 @@ describe('documents API', () => {
       await (await handlers.file())(createUploadEvent(documentId))
         .catch(() => undefined)
 
-      expect(mocks.requireFeature).toHaveBeenCalledTimes(5)
+      expect(mocks.requireFeature).toHaveBeenCalledTimes(10)
 
       for (const [, flag] of mocks.requireFeature.mock.calls) {
         expect(flag).toBe('documents')

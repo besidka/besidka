@@ -537,6 +537,7 @@
       </span>
     </p>
     <ChatInputModelsTriggerGatewayRail
+      v-if="gatewayRailItems.length || isVoiceChipVisible"
       :layout="layout"
       :gateways="gatewayRailItems"
       :active-gateway-id="activeGateway?.id ?? null"

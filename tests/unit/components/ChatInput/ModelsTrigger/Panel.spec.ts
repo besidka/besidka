@@ -1,6 +1,8 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
+import type { AllowedModelInput } from '#shared/utils/allowed-models'
+import { isAllowedModel } from '#shared/utils/allowed-models'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import {
   mergeReadAloudSettings,
@@ -49,6 +51,15 @@ mockNuxtImport('useUserKeys', () => mocks.useUserKeys)
 mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 
 const keyedProviderIds = shallowRef<string[]>([])
+const allowedModels = shallowRef<ReadonlySet<string> | null>(null)
+
+mockNuxtImport('useSpacePolicy', () => () => ({
+  space: computed(() => allowedModels.value && { name: 'Acme' }),
+  allowedModels,
+  isModelAllowed: (model: AllowedModelInput) => {
+    return isAllowedModel(allowedModels.value, model)
+  },
+}))
 
 const isVoiceChatOn = shallowRef<boolean>(false)
 const isChainedOffered = shallowRef<boolean>(false)
@@ -194,6 +205,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     mocks.googleDataReasonFor.mockReset()
     mocks.googleDataReasonFor.mockReturnValue('')
     keyedProviderIds.value = ['google', 'vercel']
+    allowedModels.value = null
     isVoiceChatOn.value = false
     voiceChat.value = resolveVoiceChatSettings(null)
     isReadAloudOn.value = false
@@ -318,6 +330,22 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       expect(wrapper.emitted('select')).toBeUndefined()
       wrapper.unmount()
     })
+  })
+
+  it('shows only the models that the organization allows', async () => {
+    allowedModels.value = new Set(['google-model'])
+
+    const wrapper = await mountPanel()
+
+    expect(wrapper.find('button[aria-label="Choose Google model"]').exists())
+      .toBe(true)
+    expect(wrapper.find('button[aria-label="Choose Image model"]').exists())
+      .toBe(false)
+    expect(wrapper.text()).not.toContain('OpenAI model')
+    expect(wrapper.get('[data-testid="models-picker-allowed-note"]').text())
+      .toBe('Acme chose the models that you can use here.')
+
+    wrapper.unmount()
   })
 
   it('emits a provider selection when a keyed row is clicked', async () => {

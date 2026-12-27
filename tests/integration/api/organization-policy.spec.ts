@@ -1,0 +1,599 @@
+import type { OrganizationRole } from '#shared/utils/organizations'
+import type { FeatureKey } from '#shared/utils/features/registry'
+import type {
+  MemoryExtractionTestDb,
+} from '../../setup/helpers/memory-extraction-db'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
+import { FEATURE_REGISTRY } from '#shared/utils/features/registry'
+import {
+  ORGANIZATION_ALLOWED_MODELS_LIMIT,
+  ORGANIZATION_FEATURE_GROUPS,
+  ORGANIZATION_FEATURE_GROUP_KEYS,
+  ORGANIZATION_FEATURE_OFF_CODE,
+  ORGANIZATION_MODEL_OFF_CODE,
+  getOrganizationFeatureGroupKey,
+} from '#shared/utils/organization-features'
+import { SPACE_HEADER } from '#shared/utils/spaces'
+import * as schema from '~~/server/db/schema'
+import {
+  evaluateFeatureForEvent,
+} from '~~/server/utils/features/context'
+import {
+  requireFeature,
+  requireFeatureGroup,
+} from '~~/server/utils/features/guards'
+import {
+  assertModelAllowed,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+import {
+  createMemoryExtractionTestDb,
+  seedChat,
+  seedProject,
+  seedUser,
+} from '../../setup/helpers/memory-extraction-db'
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000
+const GATEWAY_KEY = JSON.stringify({
+  source: 'gateway',
+  gatewayId: 'openrouter',
+  modelId: 'vendor/model',
+})
+
+const routes = {
+  policy: () => {
+    return import('~~/server/api/v1/organizations/[slug]/policy/index.get')
+  },
+  history: () => {
+    return import('~~/server/api/v1/organizations/[slug]/policy/history.get')
+  },
+  features: () => {
+    return import('~~/server/api/v1/organizations/[slug]/policy/features.put')
+  },
+  models: () => {
+    return import('~~/server/api/v1/organizations/[slug]/policy/models.put')
+  },
+  clientFeatures: () => import('~~/server/api/v1/features/index.get'),
+  documents: () => import('~~/server/api/v1/documents/index.get'),
+  chatConnectors: () => {
+    return import('~~/server/api/v1/chats/[slug]/connectors/index.get')
+  },
+  chatBesidkaTools: () => {
+    return import('~~/server/api/v1/chats/[slug]/besidka-tools/index.get')
+  },
+  googleFiles: () => {
+    return import('~~/server/api/v1/google/drive/files/refresh.post')
+  },
+  memoryRefresh: () => {
+    return import('~~/server/api/v1/projects/[id]/memory/refresh.post')
+  },
+  memoryEntry: () => import('~~/server/api/v1/memory/entries/index.post'),
+}
+
+interface Person {
+  id: number
+}
+
+interface RequestOptions {
+  params?: Record<string, string>
+  body?: unknown
+  space?: number
+}
+
+/** Without what this build does not have yet. */
+function flagsOfGroups(): FeatureKey[] {
+  return (Object.keys(FEATURE_REGISTRY) as FeatureKey[]).filter((flag) => {
+    return FEATURE_REGISTRY[flag].available
+      && getOrganizationFeatureGroupKey(flag) !== null
+  })
+}
+
+vi.mock('cloudflare:workers', () => ({ env: { DOC_RENDERER: {} } }))
+
+vi.mock('~~/server/utils/request-public-origin', () => ({
+  resolveRequestPublicOrigin: () => 'https://besidka.com',
+}))
+
+describe('organization policy', () => {
+  let testDb: MemoryExtractionTestDb
+  let previousCi: string | undefined
+  let kvValues: Map<string, string>
+  let viewer: Person | null
+  let alice: Person
+  let adam: Person
+  let bob: Person
+  let eve: Person
+  let acme: number
+  let other: number
+
+  function db() {
+    return testDb.db
+  }
+
+  async function createPerson(name: string, isSteppedUp = true) {
+    const id = await seedUser(db())
+
+    await db().update(schema.users)
+      .set({
+        name,
+        email: `${name}@example.test`,
+        twoFactorEnabled: true,
+      })
+      .where(eq(schema.users.id, id))
+    await db().insert(schema.sessions).values({
+      userId: id,
+      token: `token-${id}`,
+      expiresAt: new Date(Date.now() + DAY_IN_MS),
+      steppedUpAt: isSteppedUp ? new Date() : null,
+    })
+    await db().insert(schema.featureGrants).values(
+      ['organizations' as const, ...flagsOfGroups()].map((flag) => {
+        return { userId: id, flag, effect: 'allow' as const }
+      }),
+    )
+
+    return { id }
+  }
+
+  async function createOrganization(
+    slug: string,
+    members: [Person, OrganizationRole][],
+  ): Promise<number> {
+    const [organization] = await db().insert(schema.organizations)
+      .values({ name: slug === 'acme' ? 'Acme' : 'Other', slug })
+      .returning()
+
+    for (const [person, role] of members) {
+      await db().insert(schema.organizationMembers).values({
+        organizationId: organization!.id, userId: person.id, role,
+      })
+    }
+
+    return organization!.id
+  }
+
+  function createEvent(options: RequestOptions = {}) {
+    const url = new URL('https://besidka.com/')
+    const headers = new Headers({
+      'content-type': 'application/json',
+      'origin': url.origin,
+      'sec-fetch-site': 'same-origin',
+    })
+
+    if (options.space !== undefined) {
+      headers.set(SPACE_HEADER, String(options.space))
+    }
+
+    const body = options.body === undefined
+      ? undefined
+      : JSON.stringify(options.body)
+    const method = body ? 'POST' : 'GET'
+
+    return {
+      method,
+      context: {
+        params: { slug: 'acme', ...options.params },
+        log: { set: vi.fn() },
+      },
+      path: '/',
+      url,
+      headers,
+      req: new Request(url, { method, headers, body }),
+      res: { headers: new Headers() },
+      node: {
+        req: { headers: Object.fromEntries(headers), method },
+        res: {},
+      },
+      waitUntil: vi.fn(),
+    } as any
+  }
+
+  async function settle(work: () => Promise<unknown>) {
+    try {
+      return { status: 200, payload: await work() as any }
+    } catch (exception) {
+      const failure = exception as { status?: number }
+
+      if (!failure.status) {
+        throw exception
+      }
+
+      return { status: failure.status, payload: failure as any }
+    }
+  }
+
+  async function request(
+    person: Person | null,
+    route: keyof typeof routes,
+    options: RequestOptions = {},
+  ) {
+    viewer = person
+    kvValues.clear()
+
+    const event = createEvent(options)
+
+    vi.stubGlobal('useEvent', () => event)
+
+    const handler = (await routes[route]()).default as unknown as (
+      input: unknown,
+    ) => Promise<unknown>
+
+    return await settle(() => handler(event))
+  }
+
+  function setFeature(person: Person, feature: string, state: string) {
+    return request(person, 'features', { body: { feature, state } })
+  }
+
+  function setModels(person: Person, allowedModels: unknown) {
+    return request(person, 'models', { body: { allowedModels } })
+  }
+
+  function events() {
+    return db().select().from(schema.organizationPolicyEvents)
+  }
+
+  beforeEach(async () => {
+    previousCi = process.env.CI
+    process.env.CI = ''
+    testDb = createMemoryExtractionTestDb()
+    kvValues = new Map()
+    vi.stubGlobal('useDb', () => testDb.db)
+    vi.stubGlobal('useKV', () => ({
+      get: async (key: string) => kvValues.get(key) ?? null,
+      put: async (key: string, value: string) => {
+        kvValues.set(key, value)
+      },
+      delete: async (key: string) => {
+        kvValues.delete(key)
+      },
+    }))
+    vi.stubGlobal('useAnalytics', () => undefined)
+    vi.stubGlobal('assertNotCrossSiteRequest', () => undefined)
+    vi.stubGlobal('useUserSession', async () => {
+      return viewer
+        ? {
+          user: { id: String(viewer.id) },
+          session: { token: `token-${viewer.id}`, activeOrganizationId: null },
+        }
+        : null
+    })
+    vi.stubGlobal('useUnauthorizedError', () => {
+      throw Object.assign(new Error('Unauthorized'), { status: 401 })
+    })
+
+    alice = await createPerson('alice')
+    adam = await createPerson('adam')
+    bob = await createPerson('bob')
+    eve = await createPerson('eve')
+    acme = await createOrganization('acme', [
+      [alice, 'owner'], [adam, 'admin'], [bob, 'member'],
+    ])
+    other = await createOrganization('other', [
+      [eve, 'owner'], [bob, 'member'],
+    ])
+    await db().insert(schema.featureOptIns).values(
+      flagsOfGroups()
+        .filter(flag => FEATURE_REGISTRY[flag].optIn === 'required')
+        .map(flag => ({ userId: bob.id, flag, optedInAt: new Date() })),
+    )
+  })
+
+  afterEach(() => {
+    testDb.close()
+    process.env.CI = previousCi
+    vi.unstubAllGlobals()
+  })
+
+  describe('who can change it', () => {
+    it('starts with everything allowed', async () => {
+      const { payload } = await request(alice, 'policy')
+
+      expect(payload.allowedModels).toBeNull()
+      expect(payload.isPaidByOrganization).toBe(true)
+      expect(Object.keys(payload.features))
+        .toEqual([...ORGANIZATION_FEATURE_GROUP_KEYS])
+      expect(new Set(Object.values(payload.features)))
+        .toEqual(new Set(['allowed']))
+    })
+
+    it('lets an owner and an admin change it, and writes who', async () => {
+      await setFeature(alice, 'google', 'off')
+      await setFeature(adam, 'voice', 'on')
+      await setFeature(adam, 'google', 'allowed')
+      await setModels(alice, ['claude-haiku-5-5', GATEWAY_KEY])
+
+      expect((await request(alice, 'policy')).payload).toMatchObject({
+        features: { google: 'allowed', voice: 'on' },
+        allowedModels: ['claude-haiku-5-5', GATEWAY_KEY],
+      })
+      expect((await request(alice, 'history')).payload.events).toMatchObject([
+        { action: 'models-chosen', models: 2, actorName: 'alice' },
+        { action: 'feature-allowed', feature: 'google', actorName: 'adam' },
+        { action: 'feature-on', feature: 'voice', actorName: 'adam' },
+        { action: 'feature-off', feature: 'google', actorName: 'alice' },
+      ])
+    })
+
+    it('writes no record for a change to the same state', async () => {
+      await setFeature(alice, 'google', 'allowed')
+      await setModels(alice, null)
+      await setFeature(alice, 'google', 'off')
+      await setFeature(adam, 'google', 'off')
+
+      expect(await events()).toHaveLength(1)
+    })
+
+    it('refuses a member, a stranger and a visitor', async () => {
+      for (const [person, status] of [
+        [bob, 403], [eve, 404], [null, 401],
+      ] as const) {
+        expect((await request(person, 'policy')).status).toBe(status)
+        expect((await request(person, 'history')).status).toBe(status)
+        expect((await request(person, 'features', {
+          body: { feature: 'google', state: 'off' },
+        })).status).toBe(status)
+        expect((await request(person, 'models', {
+          body: { allowedModels: null },
+        })).status).toBe(status)
+      }
+
+      expect(await events()).toEqual([])
+    })
+
+    it('asks for a fresh authenticator code', async () => {
+      const olga = await createPerson('olga', false)
+
+      await db().insert(schema.organizationMembers).values({
+        organizationId: acme, userId: olga.id, role: 'admin',
+      })
+
+      const result = await setFeature(olga, 'google', 'off')
+
+      expect(result.status).toBe(403)
+      expect(JSON.stringify([
+        result.payload.code, result.payload.data, result.payload.why,
+      ])).toContain(ADMIN_STEP_UP_REQUIRED)
+      expect((await request(olga, 'policy')).status).toBe(200)
+      expect(await events()).toEqual([])
+    })
+
+    it.each([
+      { feature: 'nope', state: 'off' },
+      { feature: '__proto__', state: 'off' },
+      { feature: 'google', state: 'maybe' },
+      { feature: 'google', state: 'off', extra: true },
+      { feature: 'google', state: 'on' },
+      { feature: 'connectors', state: 'on' },
+    ])('refuses the feature input %j', async (body) => {
+      expect((await request(alice, 'features', { body })).status).toBe(400)
+    })
+
+    it('has "on for everyone" only while the organization pays', async () => {
+      await setFeature(alice, 'voice', 'on')
+      await db().update(schema.organizations)
+        .set({ allowsMemberKeys: true })
+        .where(eq(schema.organizations.id, acme))
+
+      expect((await setFeature(alice, 'research', 'on')).status).toBe(409)
+
+      const result = await evaluateFor(adam, 'voice-chat', acme)
+
+      expect(result.active).toBe(false)
+    })
+
+    it.each([
+      [[]],
+      [['no-such-model']],
+      [['claude-haiku-5-5', 5]],
+      ['claude-haiku-5-5'],
+      [Array.from({ length: ORGANIZATION_ALLOWED_MODELS_LIMIT + 1 }, () => {
+        return 'claude-haiku-5-5'
+      })],
+      [[JSON.stringify({
+        source: 'gateway', modelId: 'vendor/model', gatewayId: 'openrouter',
+      })]],
+      [[JSON.stringify({
+        source: 'gateway', gatewayId: 'nope', modelId: 'vendor/model',
+      })]],
+    ])('refuses the models %j', async (allowedModels) => {
+      expect((await setModels(alice, allowedModels)).status).toBe(400)
+      expect((await request(alice, 'policy')).payload.allowedModels).toBeNull()
+    })
+  })
+
+  async function evaluateFor(
+    person: Person,
+    flag: string,
+    spaceId: number | null,
+  ) {
+    viewer = person
+    kvValues.clear()
+
+    const event = createEvent()
+
+    vi.stubGlobal('useEvent', () => event)
+
+    return await evaluateFeatureForEvent(event, flag, spaceId)
+  }
+
+  describe('what the server refuses', () => {
+    it.each(flagsOfGroups())('refuses %s only in that space', async (flag) => {
+      const groupKey = getOrganizationFeatureGroupKey(flag)!
+
+      expect((await evaluateFor(bob, flag, acme)).active).toBe(true)
+
+      await setFeature(alice, groupKey, 'off')
+      viewer = bob
+
+      const refused = await settle(() => {
+        return requireFeature(createEvent(), flag, acme)
+      })
+
+      expect(refused.status).toBe(403)
+      expect(refused.payload).toMatchObject({
+        code: ORGANIZATION_FEATURE_OFF_CODE,
+        message: `Acme turned off ${
+          ORGANIZATION_FEATURE_GROUPS[groupKey].noun
+        }`,
+      })
+      expect((await evaluateFor(bob, flag, acme)).active).toBe(false)
+      expect((await evaluateFor(bob, flag, null)).active).toBe(true)
+      expect((await evaluateFor(bob, flag, other)).active).toBe(true)
+      expect((await evaluateFor(alice, flag, acme)).active).toBe(false)
+    })
+
+    it('never gives what the site admin did not allow', async () => {
+      await db().update(schema.featureGrants)
+        .set({ effect: 'deny' })
+        .where(eq(schema.featureGrants.userId, bob.id))
+      await setFeature(alice, 'voice', 'on')
+      viewer = bob
+
+      const result = await settle(() => {
+        return requireFeature(createEvent(), 'voice-chat', acme)
+      })
+
+      expect((await evaluateFor(bob, 'voice-chat', acme)).active).toBe(false)
+      expect(result.status).toBe(404)
+    })
+
+    it('turns a Labs feature on for everyone, only there', async () => {
+      for (const groupKey of ORGANIZATION_FEATURE_GROUP_KEYS) {
+        const { labs } = ORGANIZATION_FEATURE_GROUPS[groupKey]
+
+        if (!labs) {
+          continue
+        }
+
+        for (const flag of labs.flags) {
+          expect((await evaluateFor(adam, flag, acme)).active, flag)
+            .toBe(false)
+        }
+
+        expect((await setFeature(alice, groupKey, 'on')).status).toBe(200)
+
+        for (const flag of labs.flags) {
+          expect((await evaluateFor(adam, flag, acme)).active, flag).toBe(true)
+          expect((await evaluateFor(adam, flag, null)).active, flag)
+            .toBe(false)
+          expect((await evaluateFor(eve, flag, other)).active, flag)
+            .toBe(false)
+        }
+      }
+    })
+
+    it('refuses the routes of a group in the space of the row', async () => {
+      const projectId = await seedProject(db(), bob.id, {
+        organizationId: acme, name: 'Inside',
+      })
+      const chat = await seedChat(db(), bob.id, {
+        organizationId: acme, title: 'Inside',
+      })
+      const attempts: [string, keyof typeof routes, RequestOptions][] = [
+        ['documents', 'documents', { space: acme }],
+        ['connectors', 'chatConnectors', { params: { slug: chat.slug } }],
+        ['besidka-tools', 'chatBesidkaTools', { params: { slug: chat.slug } }],
+        ['google', 'googleFiles', { space: acme, body: { ids: ['a'] } }],
+        ['memory', 'memoryRefresh', { params: { id: projectId }, body: {} }],
+        ['memory', 'memoryEntry', {
+          body: {
+            projectId,
+            category: 'topics',
+            title: 'Tools',
+            description: 'Package manager',
+            body: 'Uses pnpm.',
+          },
+        }],
+      ]
+
+      for (const [groupKey, route, options] of attempts) {
+        await setFeature(alice, groupKey, 'off')
+
+        const result = await request(bob, route, options)
+
+        expect(result.status, route).toBe(403)
+        expect(result.payload, route).toMatchObject({
+          code: ORGANIZATION_FEATURE_OFF_CODE,
+        })
+      }
+    })
+
+    it('refuses the part of a group that has no flag', async () => {
+      await setFeature(alice, 'memory', 'off')
+
+      for (const [space, status] of [
+        [acme, 403], [null, 200], [other, 200],
+      ] as const) {
+        expect((await settle(() => {
+          return requireFeatureGroup(createEvent(), 'memory', space)
+        })).status).toBe(status)
+      }
+    })
+
+    it('refuses a model that is not in the list', async () => {
+      await setModels(alice, ['claude-haiku-5-5', GATEWAY_KEY])
+
+      const policy = await loadOrganizationPolicy(db(), acme)
+
+      function check(modelId: string, gatewayId?: 'openrouter' | 'vercel') {
+        return settle(async () => {
+          assertModelAllowed(policy, { modelId, gatewayId })
+        })
+      }
+
+      expect((await check('claude-haiku-5-5')).status).toBe(200)
+      expect((await check('vendor/model', 'openrouter')).status).toBe(200)
+      expect((await check('vendor/model', 'vercel')).status).toBe(403)
+      expect((await check('claude-haiku-5-5', 'openrouter')).status)
+        .toBe(403)
+
+      const refused = await check('claude-opus-5-6')
+
+      expect(refused.status).toBe(403)
+      expect(refused.payload).toMatchObject({
+        code: ORGANIZATION_MODEL_OFF_CODE,
+        message: 'Acme does not allow Claude Opus 5.6',
+      })
+      expect(await loadOrganizationPolicy(db(), null)).toBeNull()
+    })
+
+    it('allows nothing for an organization that is gone', async () => {
+      await db().delete(schema.organizations)
+        .where(eq(schema.organizations.id, acme))
+
+      const policy = await loadOrganizationPolicy(db(), acme)
+
+      expect(new Set(Object.values(policy!.featureRules)))
+        .toEqual(new Set(['off']))
+      expect(policy!.allowedModels?.size).toBe(0)
+      expect(policy!.isPaidByOrganization).toBe(false)
+    })
+  })
+
+  it('tells the app what the space allows', async () => {
+    await setFeature(alice, 'connectors', 'off')
+    await setFeature(alice, 'voice', 'on')
+    await setModels(alice, ['claude-haiku-5-5'])
+
+    const { payload } = await request(bob, 'clientFeatures')
+    const spaces = Object.fromEntries(
+      payload.spaces.map((space: any) => [space.id, space]),
+    )
+
+    expect(spaces[String(acme)]).toMatchObject({
+      offFeatures: ['connectors'],
+      allowedModels: ['claude-haiku-5-5'],
+    })
+    expect(spaces[String(acme)].activeFeatures.connectors).toBe(false)
+    expect(spaces[String(other)]).toMatchObject({
+      activeFeatures: {}, offFeatures: [], allowedModels: null,
+    })
+
+    const adamSpaces = (await request(adam, 'clientFeatures')).payload.spaces
+
+    expect(adamSpaces[0].activeFeatures['voice-chat']).toBe(true)
+  })
+})

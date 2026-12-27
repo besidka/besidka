@@ -83,8 +83,9 @@ export interface ArtifactStorageRequest {
  * valid params and ownership of the artifact. Only the owner has saved
  * progress (BES-506): a share token is never read here, and anyone else gets
  * the 404 of an unknown id. An organization that turned artifacts off stops
- * reads and saves in its space, and the owner can still delete what is saved. Every route acts only on the caller's own rows, so
- * no route can return another viewer's values, the owner's included.
+ * reads and saves in its space, and the owner can still delete what is saved.
+ * Every route acts only on the caller's own rows, so no route can return
+ * another viewer's values, the owner's included.
  */
 export async function resolveArtifactStorageRequest(
   event: RequestEvent,

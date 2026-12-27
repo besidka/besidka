@@ -2,7 +2,7 @@
   <div class="js-tools-content flex flex-col gap-0.5">
     <p
       v-if="offNotice"
-      class="flex items-center gap-2.5 px-2 py-1.5 text-xs text-base-content/70"
+      class="flex items-center gap-2.5 px-2 py-1.5 text-xs text-base-content/70 pointer-coarse:min-h-12"
       data-testid="tools-space-off-note"
     >
       <Icon

@@ -63,6 +63,7 @@ describe('chat title in a chat that holds Google data', () => {
             id: 'chat-1',
             title: null,
             projectId: null,
+            organizationId: null,
             googleDataAt,
             messages: [{
               parts: [{ type: 'text', text: 'Summarize the launch plan' }],
@@ -97,6 +98,7 @@ describe('chat title in a chat that holds Google data', () => {
     )
 
     return await handler({
+      context: {},
       params: { slug: CHAT_SLUG },
       body: {
         model: input.model,

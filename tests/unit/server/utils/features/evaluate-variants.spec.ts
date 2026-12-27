@@ -11,22 +11,25 @@ import {
 } from '~~/server/utils/features/evaluate'
 import { isExposureDecision } from '~~/server/utils/features/exposure'
 
-const variantFlag = 'experiment-flag'
+const { variantFlag, definition } = vi.hoisted(() => {
+  const flag = 'experiment-flag'
+  const entry: FeatureDefinition = {
+    key: flag,
+    title: 'Experiment',
+    description: 'Test entry with variants.',
+    stage: 'internal',
+    available: true,
+    default: false,
+    allowRoles: ['admin'],
+    spend: 'none',
+    optIn: 'none',
+    requires: { bindings: [], keyKinds: [] },
+    variants: ['wide', 'narrow'],
+    exposeToClient: true,
+  }
 
-const definition: FeatureDefinition = {
-  key: variantFlag,
-  title: 'Experiment',
-  description: 'Test entry with variants.',
-  stage: 'internal',
-  available: true,
-  default: false,
-  allowRoles: ['admin'],
-  spend: 'none',
-  optIn: 'none',
-  requires: { bindings: [], keyKinds: [] },
-  variants: ['wide', 'narrow'],
-  exposeToClient: true,
-}
+  return { variantFlag: flag, definition: entry }
+})
 
 vi.mock('#shared/utils/features/registry', async (importOriginal) => {
   const original = await importOriginal<

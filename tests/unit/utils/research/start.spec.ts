@@ -197,6 +197,7 @@ function createInput(overrides: Partial<{
       id: 'chat-1',
       slug: 'chat-slug-1',
       projectId: null,
+      organizationId: null,
     },
     userMessage: {
       id: 'user-message-1',
@@ -209,6 +210,7 @@ function createInput(overrides: Partial<{
 
 describe('startResearchJobForChat', () => {
   beforeEach(() => {
+    vi.stubGlobal('useDb', () => ({}))
     vi.clearAllMocks()
     mocks.getModel.mockReturnValue({
       model: { id: 'o4-mini-deep-research' } as any,

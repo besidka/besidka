@@ -138,9 +138,9 @@ export async function enforceKnowledgeReadingRateLimit(
 
 /**
  * Finds the model the user picked and checks, in this order, that the
- * organization allows it, the transfer consent, the key and that the model takes images. A direct provider is
- * never replaced by a gateway: the client names the gateway only when the
- * user picked a gateway model.
+ * organization allows it, the transfer consent, the key and that the model
+ * takes images. A direct provider is never replaced by a gateway: the client
+ * names the gateway only when the user picked a gateway model.
  */
 export async function resolveKnowledgeReadingTarget(
   input: {

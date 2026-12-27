@@ -180,26 +180,28 @@ describe('built-in skill access', () => {
   it('reads the two flags for the request', async () => {
     mocks.activeFlags = new Set(['google.drive'])
 
-    expect(await resolveBuiltinSkillAccess(event, logger)).toEqual({
+    expect(await resolveBuiltinSkillAccess(event, null, logger)).toEqual({
       isGoogleDriveActive: true,
       isCodeExecutionAvailable: false,
     })
   })
 
   it('records exposure by default and none when asked not to', async () => {
-    await resolveBuiltinSkillAccess(event, logger)
+    await resolveBuiltinSkillAccess(event, null, logger)
 
     for (const call of mocks.evaluateFeatureForEvent.mock.calls) {
-      expect(call[2]).toEqual({})
+      expect(call[3]).toEqual({})
     }
 
     mocks.evaluateFeatureForEvent.mockClear()
-    await resolveBuiltinSkillAccess(event, logger, { recordExposure: false })
+    await resolveBuiltinSkillAccess(event, null, logger, {
+      recordExposure: false,
+    })
 
     expect(mocks.evaluateFeatureForEvent).toHaveBeenCalledTimes(2)
 
     for (const call of mocks.evaluateFeatureForEvent.mock.calls) {
-      expect(call[2]).toEqual({ recordExposure: false })
+      expect(call[3]).toEqual({ recordExposure: false })
     }
   })
 

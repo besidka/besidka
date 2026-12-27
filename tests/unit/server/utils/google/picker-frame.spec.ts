@@ -58,6 +58,7 @@ describe('isGooglePickerFrameAllowed', () => {
       'google.drive',
       { value: true },
       userState,
+      null,
     )
   })
 

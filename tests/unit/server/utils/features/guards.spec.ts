@@ -129,7 +129,7 @@ describe('requireFeature', () => {
 
     const { requireFeature } = await importGuards()
 
-    await expect(requireFeature(createEvent(), 'artifacts'))
+    await expect(requireFeature(createEvent(), 'artifacts', null))
       .rejects.toMatchObject({
         status: 404,
         message: 'Not found',
@@ -148,7 +148,7 @@ describe('requireFeature', () => {
 
     const { requireFeature } = await importGuards()
 
-    await expect(requireFeature(createEvent(), 'artifacts'))
+    await expect(requireFeature(createEvent(), 'artifacts', null))
       .resolves.toMatchObject({ value: true, reason: 'ROLE', active: true })
   })
 
@@ -163,7 +163,7 @@ describe('requireFeature', () => {
 
     const { requireFeature } = await importGuards()
 
-    await expect(requireFeature(createEvent(), 'artifacts'))
+    await expect(requireFeature(createEvent(), 'artifacts', null))
       .rejects.toMatchObject({ status: 404 })
   })
 
@@ -178,12 +178,12 @@ describe('requireFeature', () => {
 
     const { requireFeature } = await importGuards()
 
-    await expect(requireFeature(createEvent(), 'research.custom'))
+    await expect(requireFeature(createEvent(), 'research.custom', null))
       .rejects.toMatchObject({ status: 404 })
-    await expect(requireFeature(createEvent(), 'research.custom', {
+    await expect(requireFeature(createEvent(), 'research.custom', null, {
       active: true,
     })).rejects.toMatchObject({ status: 404 })
-    await expect(requireFeature(createEvent(), 'research.custom', {
+    await expect(requireFeature(createEvent(), 'research.custom', null, {
       active: false,
     })).resolves.toMatchObject({ value: true, active: false })
   })
@@ -205,11 +205,11 @@ describe('requireFeature', () => {
 
       const { requireFeature } = await importGuards()
 
-      await expect(requireFeature(createEvent(), 'artifacts'))
+      await expect(requireFeature(createEvent(), 'artifacts', null))
         .rejects.toMatchObject({ status: 404, why: 'feature_unavailable' })
-      await expect(requireFeature(createEvent(), 'artifacts.react'))
+      await expect(requireFeature(createEvent(), 'artifacts.react', null))
         .rejects.toMatchObject({ status: 404 })
-      await expect(requireFeature(createEvent(), 'artifacts', {
+      await expect(requireFeature(createEvent(), 'artifacts', null, {
         active: false,
       })).resolves.toMatchObject({ value: true, active: false })
     })
@@ -226,8 +226,8 @@ describe('requireFeature', () => {
     const { requireFeature } = await importGuards()
     const event = createEvent()
 
-    await requireFeature(event, 'artifacts')
-    await requireFeature(event, 'artifacts.react')
+    await requireFeature(event, 'artifacts', null)
+    await requireFeature(event, 'artifacts.react', null)
 
     expect(mocks.batch).toHaveBeenCalledTimes(1)
     expect(mocks.kvGet).toHaveBeenCalledTimes(1)

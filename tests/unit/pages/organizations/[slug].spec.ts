@@ -76,6 +76,7 @@ describe('organization page', () => {
       'Members',
       'Invitations',
       'Keys',
+      'Features',
       'Settings',
     ])
     expect(wrapper.find('[data-testid="organization-ways-out"]').exists())

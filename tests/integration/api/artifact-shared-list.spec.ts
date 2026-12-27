@@ -244,7 +244,7 @@ describe('shared artifacts owner API', () => {
 
       await expect(list(createEvent())).rejects.toMatchObject({ status: 404 })
       expect(mocks.requireFeature)
-        .toHaveBeenCalledWith(expect.anything(), 'artifacts.share')
+        .toHaveBeenCalledWith(expect.anything(), 'artifacts.share', null)
 
       mocks.featureActive = true
       mocks.sessionUserId = 0

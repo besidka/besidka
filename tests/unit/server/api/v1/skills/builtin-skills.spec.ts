@@ -56,6 +56,7 @@ vi.mock('~~/server/utils/features/context', () => ({
   evaluateFeatureForEvent: async (
     _event: unknown,
     flag: string,
+    _spaceId: unknown,
     options?: unknown,
   ) => {
     mocks.evaluate(flag, options)

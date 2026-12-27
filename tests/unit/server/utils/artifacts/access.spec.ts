@@ -85,6 +85,7 @@ describe('resolveArtifactViewerAccess', () => {
       ownerUserId: ownerId,
       viewerUserId: ownerId,
       keyScope: personalKeyScope(ownerId),
+      spaceId: null,
       googleDerived: false,
     })
   })
@@ -183,6 +184,7 @@ describe('resolveArtifactViewerAccess', () => {
           ownerUserId: ownerId,
           viewerUserId: ownerId,
           keyScope: personalKeyScope(ownerId),
+          spaceId: null,
           googleDerived: false,
         })
       })

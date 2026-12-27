@@ -509,6 +509,7 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
       'consent-read',
       'consent-assert',
       'form',
+      'feature',
       'settings',
       'keys',
       'voice-transfer-consent',

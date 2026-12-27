@@ -144,6 +144,13 @@ const tabs = computed(() => {
       isShown: organization.value?.canUse,
     },
     {
+      id: 'features',
+      to: `${basePath.value}/features`,
+      label: 'Features',
+      icon: 'lucide:sliders-horizontal',
+      isShown: organization.value?.canUse,
+    },
+    {
       id: 'settings',
       to: `${basePath.value}/settings`,
       label: 'Settings',
