@@ -1,5 +1,18 @@
 <template>
   <div class="js-tools-content flex flex-col gap-0.5">
+    <p
+      v-if="offNotice"
+      class="flex items-center gap-2.5 px-2 py-1.5 text-xs text-base-content/70 pointer-coarse:min-h-12"
+      data-testid="tools-space-off-note"
+    >
+      <Icon
+        name="lucide:building-2"
+        size="16"
+        class="shrink-0"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 wrap-anywhere">{{ offNotice }}</span>
+    </p>
     <div
       v-if="state.isDeepResearchModel && state.research"
       class="flex items-center gap-2.5 px-2 py-1.5"
@@ -261,6 +274,8 @@ const emit = defineEmits<{
 }>()
 
 provideRevealGuardRoot()
+
+const { offNotice } = useSpacePolicy()
 
 const memoryNoteId = useId()
 const isMemoryNoteOpen = shallowRef<boolean>(false)

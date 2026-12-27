@@ -60,7 +60,7 @@ export default defineEventHandler(async (event) => {
       requires: { keyKinds: [...definition.requires.keyKinds] },
       parent: toParentKey(definition.parent),
       optedIn: isFeatureToggledOn(definition, context.userState?.optIns[key]),
-      active: isFeatureActive(key, resolution, context.userState),
+      active: isFeatureActive(key, resolution, context.userState, null),
     })
   }
 

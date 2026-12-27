@@ -5,7 +5,7 @@ import { getModel } from '#shared/utils/model'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
 import { isDeepResearchModel } from '#shared/utils/research'
-import { getReplacementModelId } from './replacement-model'
+import { getReplacementModelId } from '#shared/utils/replacement-model'
 
 const GATEWAY_DEEP_RESEARCH_PATTERN: RegExp = /deep-research/i
 

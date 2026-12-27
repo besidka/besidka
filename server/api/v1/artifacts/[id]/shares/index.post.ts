@@ -1,3 +1,4 @@
+import { requireArtifactFeature } from '~~/server/utils/artifacts/access'
 import type { ArtifactShareSummary } from '#shared/utils/artifacts'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
@@ -21,7 +22,7 @@ const bodySchema = z.object({
 export default defineEventHandler(async (
   event,
 ): Promise<{ share: ArtifactShareSummary, url: string }> => {
-  await requireFeature(event, 'artifacts.share')
+  await requireFeature(event, 'artifacts.share', null)
 
   assertNotCrossSiteRequest(event)
   assertSameOriginAdminRequest(event)
@@ -37,8 +38,17 @@ export default defineEventHandler(async (
     })
   }
 
+  const db = useDb()
+
+  await requireArtifactFeature(event, {
+    db,
+    userId: request.userId,
+    artifactId: request.artifactId,
+    flag: 'artifacts.share',
+  })
+
   const created = await createArtifactShare({
-    db: useDb(),
+    db,
     userId: request.userId,
     artifactId: request.artifactId,
     expiresAt: durationToExpiresAt(body.data.duration),

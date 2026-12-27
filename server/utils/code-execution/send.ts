@@ -1,3 +1,4 @@
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import type { ModelMessage } from 'ai'
 import type { RequestEvent } from 'nuxt/server'
 import type { ModelTool } from '#shared/types/providers.d'
@@ -167,11 +168,14 @@ function isProviderRoutedDirectly(
  * on a gateway model or on a provider that has no sandbox is refused: the
  * tool exists only on the direct Anthropic, OpenAI and Google routes. A
  * request that asks for it while the feature is off for the user (flag, role
- * or the Labs opt-in) is not an error: the tool is dropped before anything
- * is registered, so nothing is spent and a retry of an older message works.
+ * or the Labs opt-in, or the organization) is not an error: the tool is
+ * dropped before anything is registered, so nothing is spent and a retry of an
+ * older message works.
  */
 export async function resolveCodeExecutionGate(input: {
   event: Pick<RequestEvent, 'context'>
+  /** The space of the chat. */
+  organizationId: SpaceId
   requestedTools: ModelTool[]
   gatewayId: unknown
   providerId: unknown
@@ -207,6 +211,7 @@ export async function resolveCodeExecutionGate(input: {
   const features = await resolveSendFeatures(
     input.event,
     ['code-execution', 'code-execution.files'],
+    input.organizationId,
     input.logger,
   )
   const active = features.isFeatureActive('code-execution')

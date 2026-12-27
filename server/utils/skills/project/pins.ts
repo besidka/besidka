@@ -10,6 +10,10 @@ import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import * as schema from '~~/server/db/schema'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  assertFeatureGroupAllowed,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import { isDecodableSkillPublicId } from '~~/server/utils/skills/ids'
 import { formatSkillContent } from '~~/server/utils/skills/runtime/content'
 import { loadSkillContent } from '~~/server/utils/skills/runtime/load'
@@ -80,21 +84,21 @@ async function requireOwnedProject(
   userId: number,
   projectId: string,
   spaceId: SpaceId | undefined,
-): Promise<string> {
+): Promise<{ id: string, organizationId: SpaceId }> {
   const project = await db.query.projects.findFirst({
     where: {
       id: projectId,
       userId,
       RAW: projects => isInGivenSpace(projects, spaceId),
     },
-    columns: { id: true },
+    columns: { id: true, organizationId: true },
   })
 
   if (!project) {
     throw createProjectNotFoundError()
   }
 
-  return project.id
+  return project
 }
 
 async function estimatePinTokens(input: {
@@ -162,7 +166,7 @@ export async function listProjectSkills(
   logger: LoggerLike,
   spaceId?: SpaceId,
 ): Promise<ProjectSkillsView> {
-  const internalProjectId = await requireOwnedProject(
+  const { id: internalProjectId } = await requireOwnedProject(
     db,
     userId,
     projectId,
@@ -238,7 +242,8 @@ function createInvalidPinsError(why: string, fix: string) {
  * Off skill can be pinned and stays Off, so it does not load. The position is
  * the index in `entries`. `beforeWrite` runs after every check passed and
  * right before the write, so a caller can count only calls that write. Delete
- * and inserts go in one batch.
+ * and inserts go in one batch. While the project's organization has skills
+ * off, only an empty list is accepted.
  */
 export async function setProjectSkills(
   db: DbClient,
@@ -249,12 +254,20 @@ export async function setProjectSkills(
   logger: LoggerLike,
   options: { beforeWrite?: () => Promise<void>, spaceId?: SpaceId } = {},
 ): Promise<ProjectSkillsView> {
-  const internalProjectId = await requireOwnedProject(
+  const { id: internalProjectId, organizationId } = await requireOwnedProject(
     db,
     userId,
     projectId,
     options.spaceId,
   )
+
+  if (entries.length > 0) {
+    assertFeatureGroupAllowed(
+      await loadOrganizationPolicy(db, organizationId),
+      'skills',
+    )
+  }
+
   const skillIds = entries.map(entry => entry.skillId)
 
   if (new Set(skillIds).size !== skillIds.length) {

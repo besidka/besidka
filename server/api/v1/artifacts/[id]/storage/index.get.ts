@@ -4,7 +4,7 @@ import { resolveArtifactStorageRequest } from '~~/server/utils/artifacts/viewer-
 import { requireFeature } from '~~/server/utils/features/guards'
 
 export default defineEventHandler(async (event) => {
-  await requireFeature(event, 'artifacts.storage')
+  await requireFeature(event, 'artifacts.storage', null)
 
   const { scope, logger } = await resolveArtifactStorageRequest(event, 'list')
   const snapshot = await listArtifactStorage(scope)

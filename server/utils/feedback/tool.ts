@@ -58,7 +58,7 @@ async function isFeedbackAvailable(
     config: getFeatureEvaluationConfig(),
   })
 
-  return isFeatureActive(FEEDBACK_FLAG, resolution, userState)
+  return isFeatureActive(FEEDBACK_FLAG, resolution, userState, null)
 }
 
 async function findClientName(

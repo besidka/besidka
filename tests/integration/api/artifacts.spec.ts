@@ -377,6 +377,7 @@ describe('artifacts owner API', () => {
     expect(mocks.requireFeature).toHaveBeenCalledWith(
       expect.anything(),
       'artifacts',
+      null,
     )
   })
 
@@ -404,6 +405,7 @@ describe('artifacts owner API', () => {
     expect(mocks.requireFeature).toHaveBeenCalledWith(
       expect.anything(),
       'artifacts',
+      null,
       { active: false },
     )
     await expect((await handlers.detail())(createEvent({

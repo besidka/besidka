@@ -166,10 +166,10 @@ export async function requireConnectorAccess(
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'connectors')
+  await requireFeature(event, 'connectors', null)
 
   if (options.oauth) {
-    await requireFeature(event, 'connectors.oauth')
+    await requireFeature(event, 'connectors.oauth', null)
   }
 
   const userId = parseInt(session.user.id)
@@ -249,7 +249,7 @@ export async function requireRegistryAccess(
     rateLimit: false,
   })
 
-  await requireFeature(event, 'connectors.registry')
+  await requireFeature(event, 'connectors.registry', null)
   await enforceConnectorRateLimit(event, userId, bucket)
 
   return userId

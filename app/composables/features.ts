@@ -113,13 +113,23 @@ export function useFeatures() {
   }
 }
 
+/**
+ * `active` is for the open space: its organization can turn a feature off, or
+ * on for everyone (`space-policy.ts`).
+ */
 export function useFeature(
   key: FeatureKey,
 ): ComputedRef<Readonly<ClientFeatureState>> {
   const { features } = useFeatures()
+  const { space } = useSpacePolicy()
 
   return computed<Readonly<ClientFeatureState>>(() => {
-    return features.value?.features?.[key] ?? disabledFeature
+    const feature = features.value?.features?.[key] ?? disabledFeature
+    const activeInSpace = space.value?.activeFeatures[key]
+
+    return activeInSpace === undefined
+      ? feature
+      : { ...feature, active: activeInSpace }
   })
 }
 

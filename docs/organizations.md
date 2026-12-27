@@ -5,9 +5,10 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759 to BES-762):** the tables, the roles, the endpoints, the
-pages, the invitation emails, the spaces and the keys. A new member without a
-key can chat, dictate, listen, search and run research in the organization.
+**Today (BES-759 to BES-763):** the tables, the roles, the endpoints, the
+pages, the invitation emails, the spaces, the keys, and the switches for
+features and models. A new member without a key can chat, dictate, listen,
+search and run research in the organization.
 
 ## Who sees it
 
@@ -44,9 +45,13 @@ one is refused.
 | `organization_invitations` | Address, role, status, end date and who sent it |
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
+| `organization_policy_events` | Who turned which feature on or off, or changed the list of models (`server/db/schemas/organization-policy.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
-Null and 0 mean off.
+Null and 0 mean off. `organizations.feature_rules` and
+`organizations.allowed_models` hold the switches for features and the list of
+models as JSON ("Features and models" below). Null means no rule and every
+model.
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -74,6 +79,7 @@ who leave at the same moment both pass its count.
 |---|---|---|---|
 | Rename the organization | Yes | Yes | No |
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
+| Turn features on or off, choose the models | Yes | Yes | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
 | See the members and invitations | Yes | Yes, without owner invitations | No |
 | Make someone an owner | Yes | No | No |
@@ -122,6 +128,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, and Leave |
 | `/organizations/<slug>/invitations` | Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
+| `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 
@@ -349,6 +356,100 @@ in the batch that deletes it, and `organization-data-sweep` deletes the rest.
 A key outlives the account of the person who saved it. Their name in the history
 becomes "a deleted account".
 
+## Features and models
+
+Owners and admins decide what members can use in the space of the organization,
+on `/organizations/<slug>/features` (BES-763).
+
+**It is the feature registry, not a second system.** A feature is active when
+every level says yes, in this order: it is in the build, the host allows it,
+the site admin allows it (rules and grants), the organization allows it, the
+member turned it on. An organization can only narrow what the levels above
+allow. `isFeatureActive` (`server/utils/features/evaluate.ts`) takes the policy
+as its last argument. The policy changes only `active`, never `value`.
+
+**Groups.** `shared/utils/organization-features.ts` puts the flags into 11
+groups, each with one switch. A flag under a flag of a group follows it. A test
+fails for a new flag that is neither in a group nor in
+`FEATURES_WITHOUT_ORGANIZATION_SWITCH`, so decide where it belongs. Project
+memory has no flag and is a group of its own.
+
+| State | Members |
+|---|---|
+| Off | Nobody can use it here |
+| Allowed (default, no rule) | As in the personal space. What is in Labs, each member turns on |
+| On for everyone | The Labs part is on for all members |
+
+- "On for everyone" exists only for features that ask for an opt-in because
+  they spend money: the organization's keys pay. It counts only while members
+  cannot use their own keys. Otherwise a member could pay without having
+  agreed, so the page says that each member decides.
+- A feature that asks for the consent of the person, such as Google, can never
+  be turned on for them.
+
+**Models.** The list holds keys from `toAllowedModelKey`
+(`shared/utils/allowed-models.ts`): the id of a direct model, or a gateway with
+the id of its model. A direct model does not allow the same model through a
+gateway, because these are two routes with two prices.
+
+- No list means every model, also new ones. With a list, a new model stays off
+  until an admin adds it. A model that was replaced counts as its replacement.
+- A list has 1 to 200 models and is saved as a whole.
+- It covers every request to a chat model: chats, titles, memory, research,
+  the answers inside artifacts and the reading of scans. Where Besidka picks
+  the model, it picks the cheapest one from the list.
+- Models for dictation, read aloud and voice chat follow the Voice switch and
+  not the list.
+
+**The server refuses.** Each route calls `requireFeature(event, flag, spaceId)`
+or `requireFeatureGroup`, and `assertModelAllowed` before it calls a provider.
+`spaceId` has no default, so nobody forgets it. Pass the space of the row (the
+chat, the document, the file), and null for what belongs to the person, such as
+the list of connectors on the profile. The space that the request names is not
+enough for a route that finds rows in every space of the person: the two can
+differ. The answers:
+
+| Case | Answer |
+|---|---|
+| The organization turned the feature off | 403 `organization-feature-off`, "Acme turned off documents" |
+| The model is not in the list | 403 `organization-model-off` |
+| The person does not have the feature at all | 404, as everywhere |
+
+- A policy of an organization that does not exist closes everything
+  (`CLOSED_POLICY`).
+- The policy is read from D1 once per request and is not in KV, so a change
+  works for the next request. Deep research on any model and a background task
+  check it again before each step. A research run at the provider itself goes
+  on until it ends or somebody cancels it.
+- **A member can always take their things away.** Delete, disconnect, cancel
+  and stop sharing work also when the feature is off
+  (`server/utils/besidka-tools/organization-gate.ts` for the Besidka tools).
+- For the same reason the list of artifacts and the details of one still answer.
+  Its content does not.
+- A public link of an artifact that a member shared before keeps working. The
+  member can stop sharing it.
+- A voice call that is already open goes on after an admin turns Voice off. The
+  next call is refused. In a call with a separate read aloud model, the next
+  reply is not spoken.
+
+**What a member sees.** `GET /api/v1/features` has `offFeatures`,
+`activeFeatures` (only what differs from the personal space) and
+`allowedModels` for each space. `useSpacePolicy()` reads them. The tools menu
+and the pages say what the organization turned off, and the picker shows only
+the models of the list.
+
+**The starting model** (BES-795). `app/utils/starter-model.ts` picks a model
+for a person who never picked one and marks it `isStarter`. A marked model is
+picked again for the space that is open: the keys and the list of models are
+different there. A model that the person picked has no mark and stays. If it is
+not in the list, the space shows a stand-in and the saved choice does not
+change.
+
+**Changes.** `GET /api/v1/organizations/<slug>/policy`,
+`PUT .../policy/features`, `PUT .../policy/models` and
+`GET .../policy/history`. A change needs a fresh authenticator code and writes
+one row to `organization_policy_events` in the same batch.
+
 ## Deleting an account
 
 - The only owner of an organization that has other members cannot delete their
@@ -365,8 +466,7 @@ becomes "a deleted account".
 
 ## Open
 
-- Switches for features and models, the site admin page and usage: BES-763 to
-  BES-765. Until then every member can use every model that has a key.
+- The site admin page and usage: BES-764 and BES-765.
 - Skill scripts on a key of an organization ("Keys" above).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
@@ -390,6 +490,10 @@ writes any of these tables.
 `tests/integration/api/organization-keys.spec.ts` does the same for the keys:
 who can change them, that no answer holds a key, whose key a member gets, and
 that a removed member gets none.
+
+`tests/integration/api/organization-policy.spec.ts` turns features and models
+off and calls the real routes of every group. Add a case there for a new route
+that does the work of a feature.
 
 `tests/integration/api/organizations.spec.ts` runs the real Better Auth
 instance on a real SQLite database with the committed migrations: the whole

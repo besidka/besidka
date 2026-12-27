@@ -1,3 +1,7 @@
+import {
+  assertFeatureGroupAllowed,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
 import { and, eq, ne } from 'drizzle-orm'
 import { createError } from 'evlog'
@@ -237,6 +241,11 @@ export async function refreshProjectMemoryFromChats(
       fix: 'Turn memory on in the settings.',
     })
   }
+
+  assertFeatureGroupAllowed(
+    await loadOrganizationPolicy(db, project.organizationId),
+    'memory',
+  )
 
   if (await isRefreshCoolingDown(project.id, logger)) {
     throw createError({

@@ -107,6 +107,12 @@ lets a former member read an organization's chat.
 `tests/unit/server/utils/spaces/boundary.spec.ts` fails without them. See
 "Spaces" in `docs/organizations.md`.
 
+An organization can turn features and models off. `requireFeature(event, flag,
+spaceId)` takes the space of the row (null for what belongs to the person), and
+a route that calls a chat model also calls `assertModelAllowed` from
+`server/utils/organizations/policy.ts`. Hiding a button is not enough. See
+"Features and models" in `docs/organizations.md`.
+
 ## Configuration
 
 Runtime config lives in `nuxt.config.ts`. Secrets go in `.dev.vars`, which git

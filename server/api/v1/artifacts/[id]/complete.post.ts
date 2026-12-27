@@ -1,3 +1,7 @@
+import {
+  assertModelAllowed,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { SupportedProviderId } from '#shared/types/providers.d'
 import type { ArtifactBridgeCompletion } from '#shared/utils/artifacts'
@@ -221,7 +225,7 @@ function recordBridgeAnalytics(blobs: string[]) {
 export default defineEventHandler(async (
   event,
 ): Promise<ArtifactBridgeCompletion> => {
-  await requireFeature(event, 'artifacts.llm-bridge')
+  await requireFeature(event, 'artifacts.llm-bridge', null, { active: false })
 
   const logger = useRequestLogger(event)
   const session = await useUserSession()
@@ -272,9 +276,15 @@ export default defineEventHandler(async (
     artifactId: params.data.id,
   })
 
+  await requireFeature(event, 'artifacts.llm-bridge', access.spaceId)
+
   const { keyScope } = access
   const legalConsent = await readLegalConsent(viewerUserId, db)
 
+  assertModelAllowed(
+    await useOrganizationPolicy(event, access.spaceId),
+    body.data,
+  )
   assertLegalConsent(legalConsent)
   assertArtifactConsent(legalConsent, 'ai')
 

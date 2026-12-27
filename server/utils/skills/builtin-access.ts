@@ -1,4 +1,5 @@
 import type { RequestEvent } from 'nuxt/server'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { eq } from 'drizzle-orm'
 import { isBuiltinCommandName } from '#shared/utils/builtin-commands'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
@@ -34,12 +35,14 @@ export const NO_BUILTIN_SKILL_ACCESS: BuiltinSkillAccess = {
  */
 export async function resolveBuiltinSkillAccess(
   event: Pick<RequestEvent, 'context'>,
+  spaceId: SpaceId,
   logger: LoggerLike,
   options: { recordExposure?: boolean } = {},
 ): Promise<BuiltinSkillAccess> {
   const features = await resolveSendFeatures(
     event,
     ['google.drive', 'code-execution'],
+    spaceId,
     logger,
     options,
   )
@@ -125,11 +128,14 @@ export async function listBuiltinSkillsForSend(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  /** The space of the chat. */
+  organizationId: SpaceId
   logger: LoggerLike
 }): Promise<BuiltinSkill[]> {
   const features = await resolveSendFeatures(
     input.event,
     ['skills'],
+    input.organizationId,
     input.logger,
   )
 
@@ -140,7 +146,11 @@ export async function listBuiltinSkillsForSend(input: {
   return listAvailableBuiltinSkills({
     db: input.db,
     userId: input.userId,
-    access: await resolveBuiltinSkillAccess(input.event, input.logger),
+    access: await resolveBuiltinSkillAccess(
+      input.event,
+      input.organizationId,
+      input.logger,
+    ),
   })
 }
 
@@ -152,6 +162,8 @@ export async function findAvailableBuiltinSkill(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  /** The space of the chat. */
+  organizationId: SpaceId
   skillId: string
   logger: LoggerLike
 }): Promise<BuiltinSkill | null> {
@@ -162,7 +174,11 @@ export async function findAvailableBuiltinSkill(input: {
   const available = await listAvailableBuiltinSkills({
     db: input.db,
     userId: input.userId,
-    access: await resolveBuiltinSkillAccess(input.event, input.logger),
+    access: await resolveBuiltinSkillAccess(
+      input.event,
+      input.organizationId,
+      input.logger,
+    ),
   })
 
   return available.find(skill => skill.id === input.skillId) ?? null

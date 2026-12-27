@@ -65,7 +65,7 @@ export async function resolveConnectTarget(
     })
   }
 
-  await requireFeature(event, 'connectors.registry')
+  await requireFeature(event, 'connectors.registry', null)
 
   const entry = await findActiveRegistryEntry(db, body.registryId)
 

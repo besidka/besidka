@@ -29,6 +29,7 @@ const {
   fetchMock: vi.fn(),
   useUserKeysMock: vi.fn((): Record<string, unknown> => ({
     hasKeyForProvider: () => false,
+    isPaidByOrganization: () => false,
     savedKeyProviderIds: { value: [] },
   })),
   useChatFilesMock: vi.fn(),
@@ -1282,6 +1283,7 @@ describe('chats new page with a real ChatInput and a gateway image-only '
       hasKeyForProvider: (providerId: string) => {
         return ['brave', 'exa', 'vercel'].includes(providerId)
       },
+      isPaidByOrganization: () => false,
       savedKeyProviderIds: computed(() => ['brave', 'exa', 'vercel']),
       hasAnyKey: computed(() => true),
       refresh: vi.fn(),

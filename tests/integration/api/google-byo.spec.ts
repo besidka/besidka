@@ -514,6 +514,7 @@ describe('Google bring-your-own client routes', () => {
       )
       const flagCheck = createBackgroundFeatureCheck({
         flag: 'google.byo',
+        spaceId: null,
         db: testDb.db,
         kv: kv as never,
       })

@@ -619,6 +619,7 @@ describe('documents library API', () => {
     expect(mocks.requireFeature).toHaveBeenCalledWith(
       expect.anything(),
       'documents',
+      null,
     )
   })
 

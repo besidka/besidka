@@ -35,6 +35,9 @@ export interface OrganizationMembership {
   logo: string | null
   seats: number | null
   role: OrganizationRole
+  featureRules: unknown
+  allowedModels: unknown
+  allowsMemberKeys: boolean | null
 }
 
 function buildLogoUrl(slug: string, logo: string | null): string | null {
@@ -62,6 +65,9 @@ function selectMemberships(db: DbClient) {
       logo: organizations.logo,
       seats: organizations.seats,
       role: organizationMembers.role,
+      featureRules: organizations.featureRules,
+      allowedModels: organizations.allowedModels,
+      allowsMemberKeys: organizations.allowsMemberKeys,
     })
     .from(organizationMembers)
     .innerJoin(

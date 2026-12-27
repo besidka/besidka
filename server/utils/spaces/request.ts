@@ -43,7 +43,7 @@ export async function resolveRequestSpace(
 
   const organizationId = Number(value)
   const [feature, role] = await Promise.all([
-    evaluateFeatureForEvent(event, ORGANIZATIONS_FLAG),
+    evaluateFeatureForEvent(event, ORGANIZATIONS_FLAG, null),
     getOrganizationRole(useDb(), userId, organizationId),
   ])
 

@@ -1,3 +1,7 @@
+import {
+  anonymizeOrganizationPolicyEvents,
+  deletePolicyEventsOfOrganization,
+} from '~~/server/utils/organizations/policy-store'
 import type { SQL } from 'drizzle-orm'
 import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
@@ -143,7 +147,10 @@ export async function purgeUserOrganizations(
     .returning({ id: organizations.id })
 
   for (const { id } of deletedOrganizations) {
-    await db.batch(deleteKeysOfOrganization(db, id))
+    await db.batch([
+      ...deleteKeysOfOrganization(db, id),
+      deletePolicyEventsOfOrganization(db, id),
+    ])
     await deleteOrganizationLogos(id)
   }
 
@@ -167,6 +174,7 @@ export async function purgeUserOrganizations(
     .set({ senderId: DELETED_SENDER_ID })
     .where(eq(organizationInvitationEmails.senderId, userId))
   await anonymizeOrganizationKeyEvents(db, userId)
+  await anonymizeOrganizationPolicyEvents(db, userId)
 
   return {
     organizationsDeleted: deletedOrganizations.length,

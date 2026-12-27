@@ -16,6 +16,9 @@ import {
 } from '~~/server/utils/features/evaluate'
 import { recordFeatureExposure } from '~~/server/utils/features/exposure'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
+import { useOrganizationPolicy } from '~~/server/utils/organizations/policy'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export interface FeatureRequestContext {
   userId: number | null
@@ -28,6 +31,8 @@ export interface FeatureRequestContext {
 
 export interface FeatureEventResolution extends FeatureResolution {
   active: boolean
+  /** The organization of the space, else null. */
+  policy: OrganizationPolicy | null
 }
 
 type FeatureEvent = Pick<RequestEvent, 'context'>
@@ -84,12 +89,21 @@ export function useFeatureContext(
   return context.features
 }
 
+/**
+ * `spaceId` is the space of the chat, the project or the file that the
+ * request works on, so an organization can turn the feature off there. Pass
+ * null for what belongs to the person, such as the settings of a connector.
+ */
 export async function evaluateFeatureForEvent(
   event: FeatureEvent,
   flag: string,
+  spaceId: SpaceId,
   options: { recordExposure?: boolean } = {},
 ): Promise<FeatureEventResolution> {
-  const context = await useFeatureContext(event)
+  const [context, policy] = await Promise.all([
+    useFeatureContext(event),
+    useOrganizationPolicy(event, spaceId),
+  ])
   const resolution = await evaluateFeature(flag, context)
 
   if (options.recordExposure !== false) {
@@ -104,6 +118,7 @@ export async function evaluateFeatureForEvent(
 
   return {
     ...resolution,
-    active: isFeatureActive(flag, resolution, context.userState),
+    active: isFeatureActive(flag, resolution, context.userState, policy),
+    policy,
   }
 }

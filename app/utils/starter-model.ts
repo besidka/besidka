@@ -1,3 +1,8 @@
+import type { ModelSelection } from '#shared/types/model-selection.d'
+import {
+  isAllowedModel,
+  readAllowedModelKey,
+} from '#shared/utils/allowed-models'
 import { getModel } from '#shared/utils/model'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { providerMeta } from '#shared/utils/provider-meta'
@@ -57,14 +62,25 @@ function keyProviderIdOf(providerId: string | undefined): string | undefined {
  * the default. The default stays when its provider has a saved key, or when
  * no starter provider has one (the picker's own key warnings take over). In an
  * organization its keys come first, so nobody starts on a model that they pay
- * for themselves while the organization pays for another.
+ * for themselves while the organization pays for another. When it allows only
+ * some models, the default and the starters it left out do not count, and
+ * without any of them it is the first allowed model that has a key.
+ *
+ * The answer is a key of `shared/utils/allowed-models.ts`: a direct model is
+ * its id. It is a model of a gateway only when the admins allowed no direct
+ * one that has a key.
  */
 export function pickStarterModelId(
   defaultModelId: string,
   savedKeyProviderIds: readonly string[],
   organizationKeyProviderIds: readonly string[] = [],
+  allowedModels: ReadonlySet<string> | null = null,
 ): string | null {
-  const isStarterPaid = STARTER_MODELS.some((starter) => {
+  const starters = STARTER_MODELS.filter(({ providerId, modelId }) => {
+    return getStarterModelId(providerId) !== null
+      && isAllowedModel(allowedModels, { modelId })
+  })
+  const isStarterPaid = starters.some((starter) => {
     return organizationKeyProviderIds.includes(
       keyProviderIdOf(starter.providerId) ?? '',
     )
@@ -72,27 +88,56 @@ export function pickStarterModelId(
   const saved = new Set(isStarterPaid
     ? organizationKeyProviderIds
     : savedKeyProviderIds)
-  const defaultKeyProviderId = keyProviderIdOf(
-    getModel(defaultModelId).provider?.id,
-  )
+  const hasKey = (providerId: string | undefined) => {
+    return saved.has(keyProviderIdOf(providerId) ?? '')
+  }
 
-  if (defaultKeyProviderId && saved.has(defaultKeyProviderId)) {
+  if (
+    isAllowedModel(allowedModels, { modelId: defaultModelId })
+    && hasKey(getModel(defaultModelId).provider?.id)
+  ) {
     return null
   }
 
-  for (const starter of STARTER_MODELS) {
-    const keyProviderId = keyProviderIdOf(starter.providerId)
+  return starters.find(({ providerId }) => hasKey(providerId))?.modelId
+    ?? findAllowedModelKey(allowedModels, hasKey)
+}
 
-    if (!keyProviderId || !saved.has(keyProviderId)) {
-      continue
-    }
+/** The direct models come first, because a gateway is never a default. */
+function findAllowedModelKey(
+  allowedModels: ReadonlySet<string> | null,
+  hasKey: (providerId: string | undefined) => boolean,
+): string | null {
+  const models = [...allowedModels ?? []].map((key) => {
+    return { key, ...readAllowedModelKey(key) }
+  })
+  const direct = models.find(({ gatewayId, modelId }) => {
+    return !gatewayId && hasKey(getModel(modelId).provider?.id)
+  })
+  const fromGateway = models.find(({ gatewayId }) => {
+    return gatewayId && hasKey(gatewayId)
+  })
 
-    const starterModelId = getStarterModelId(starter.providerId)
+  return (direct ?? fromGateway)?.key ?? null
+}
 
-    if (starterModelId) {
-      return starterModelId
-    }
+/**
+ * How the `model` preference keeps a model that Besidka picked. It reads as
+ * any other selection, and the mark tells it from a choice of the person, so
+ * the next page load can pick again for the space that is open.
+ */
+export function serializeStarterSelection(selection: ModelSelection): string {
+  return JSON.stringify({ ...selection, isStarter: true })
+}
+
+export function isStarterSelection(raw: string): boolean {
+  if (!raw.startsWith('{')) {
+    return false
   }
 
-  return null
+  try {
+    return JSON.parse(raw)?.isStarter === true
+  } catch {
+    return false
+  }
 }

@@ -10,7 +10,7 @@
       <slot name="subtitle" />
     </div>
     <div
-      v-if="hasSpaces && !PERSONAL_TABS.includes(activeTab)"
+      v-if="hasSpaces && (offGroup || !PERSONAL_TABS.includes(activeTab))"
       class="mt-3 flex justify-center"
     >
       <SpaceBadge />
@@ -49,9 +49,12 @@
       </NuxtLink>
     </nav>
 
-    <slot name="toolbar" />
-    <slot name="secondary-tabs" />
-    <slot />
+    <SpaceFeatureOff v-if="offGroup" :group="offGroup" />
+    <template v-else>
+      <slot name="toolbar" />
+      <slot name="secondary-tabs" />
+      <slot />
+    </template>
   </UiBubble>
   <div
     class="max-sm:h-[calc(var(--spacing)_*_24_+_var(--sab))] shrink-0"
@@ -60,6 +63,9 @@
 </template>
 
 <script setup lang="ts">
+import type { ClientFeatureState } from '#shared/types/features.d'
+import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+
 type HistoryTab
   = | 'chats'
     | 'projects'
@@ -84,11 +90,28 @@ const SEVEN_TAB_COUNT = 7
 /** Skills and connectors belong to the person and work in every space. */
 const PERSONAL_TABS: HistoryTab[] = ['skills', 'connectors']
 
-defineProps<{
+const GROUP_BY_TAB: Partial<
+  Record<HistoryTab, OrganizationFeatureGroupKey>
+> = {
+  artifacts: 'artifacts',
+  documents: 'documents',
+  skills: 'skills',
+  connectors: 'connectors',
+}
+
+const props = defineProps<{
   activeTab: HistoryTab
 }>()
 
 const { hasSpaces } = useSpace()
+const { isFeatureGroupOff } = useSpacePolicy()
+
+/** The organization turned off the feature of the open page. */
+const offGroup = computed<OrganizationFeatureGroupKey | null>(() => {
+  const groupKey = GROUP_BY_TAB[props.activeTab]
+
+  return groupKey && isFeatureGroupOff(groupKey) ? groupKey : null
+})
 const artifactsFeature = useFeature('artifacts')
 const documentsFeature = useFeature('documents')
 const skillsFeature = useFeature('skills')
@@ -120,6 +143,15 @@ const tightPaddingClass = computed<string>(() => {
   return tabs.value.length >= SEVEN_TAB_COUNT ? 'max-sm:[--tab-p:0.5rem]' : ''
 })
 
+/** The open page keeps its tab, also when the organization turned it off. */
+function isTabShown(
+  tab: HistoryTab,
+  feature: Ref<Readonly<ClientFeatureState>>,
+): boolean {
+  return feature.value.active
+    || (props.activeTab === tab && offGroup.value !== null)
+}
+
 const tabs = computed<HistoryTabLink[]>(() => {
   const tabLinks: HistoryTabLink[] = [
     {
@@ -136,7 +168,7 @@ const tabs = computed<HistoryTabLink[]>(() => {
     },
   ]
 
-  if (artifactsFeature.value.active) {
+  if (isTabShown('artifacts', artifactsFeature)) {
     tabLinks.push({
       id: 'artifacts',
       to: '/chats/artifacts',
@@ -145,7 +177,7 @@ const tabs = computed<HistoryTabLink[]>(() => {
     })
   }
 
-  if (documentsFeature.value.active) {
+  if (isTabShown('documents', documentsFeature)) {
     tabLinks.push({
       id: 'documents',
       to: '/chats/documents',
@@ -154,7 +186,7 @@ const tabs = computed<HistoryTabLink[]>(() => {
     })
   }
 
-  if (skillsFeature.value.active) {
+  if (isTabShown('skills', skillsFeature)) {
     tabLinks.push({
       id: 'skills',
       to: '/chats/skills',
@@ -163,7 +195,7 @@ const tabs = computed<HistoryTabLink[]>(() => {
     })
   }
 
-  if (connectorsFeature.value.active) {
+  if (isTabShown('connectors', connectorsFeature)) {
     tabLinks.push({
       id: 'connectors',
       to: '/chats/connectors',

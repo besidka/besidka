@@ -51,12 +51,12 @@ export default defineEventHandler(async (event) => {
     throw useUnauthorizedError()
   }
 
-  await requireFeature(event, 'skills')
+  await requireFeature(event, 'skills', null)
 
   const isUrlImport = isJsonRequest(event)
 
   if (isUrlImport) {
-    await requireFeature(event, 'skills.import-url')
+    await requireFeature(event, 'skills.import-url', null)
   }
 
   const userId = parseInt(session.user.id)

@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     return useUnauthorizedError()
   }
 
-  await requireFeature(event, 'research.export')
+  await requireFeature(event, 'research.export', null)
 
   const params = paramsSchema.safeParse(getDecodedRouterParams(event))
   const body = await readValidatedBody(event, bodySchema.safeParse)
@@ -53,14 +53,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const { messageId, target } = body.data
-
-  if (target === 'artifact') {
-    await requireFeature(event, 'artifacts')
-  } else {
-    await requireFeature(event, 'documents')
-    await requireFeature(event, DOCUMENT_FEATURE_KEYS[target])
-  }
-
   const userId = parseInt(session.user.id)
 
   await enforceDocumentRateLimit(event, userId, 'render')
@@ -92,6 +84,17 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  const { organizationId } = chat
+
+  await requireFeature(event, 'research.export', organizationId)
+
+  if (target === 'artifact') {
+    await requireFeature(event, 'artifacts', organizationId)
+  } else {
+    await requireFeature(event, 'documents', organizationId)
+    await requireFeature(event, DOCUMENT_FEATURE_KEYS[target], organizationId)
+  }
+
   logger.set({
     userId,
     chatId: chat.id,
@@ -102,7 +105,7 @@ export default defineEventHandler(async (event) => {
   const input = {
     db,
     userId,
-    organizationId: chat.organizationId,
+    organizationId,
     chatId: chat.id,
     message: { publicId: messageId, createdAt: message.createdAt },
     report,

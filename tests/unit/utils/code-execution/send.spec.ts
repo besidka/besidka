@@ -48,6 +48,7 @@ describe('resolveCodeExecutionGate', () => {
 
     expect(await resolveCodeExecutionGate({
       event: { context: {} },
+      organizationId: null,
       requestedTools: ['web_search'],
       gatewayId: undefined,
       providerId: 'anthropic',
@@ -64,6 +65,7 @@ describe('resolveCodeExecutionGate', () => {
     const { resolveCodeExecutionGate } = await loadSend()
     const gate = await resolveCodeExecutionGate({
       event: { context: {} },
+      organizationId: null,
       requestedTools: ['code_execution'],
       gatewayId: undefined,
       providerId: 'openai',
@@ -78,6 +80,7 @@ describe('resolveCodeExecutionGate', () => {
     expect(mocks.resolveSendFeatures).toHaveBeenCalledWith(
       { context: {} },
       ['code-execution', 'code-execution.files'],
+      null,
       logger,
     )
   })
@@ -88,6 +91,7 @@ describe('resolveCodeExecutionGate', () => {
     const { resolveCodeExecutionGate } = await loadSend()
     const gate = await resolveCodeExecutionGate({
       event: { context: {} },
+      organizationId: null,
       requestedTools: ['code_execution'],
       gatewayId: undefined,
       providerId: 'google',
@@ -103,6 +107,7 @@ describe('resolveCodeExecutionGate', () => {
     const { resolveCodeExecutionGate } = await loadSend()
     const gate = await resolveCodeExecutionGate({
       event: { context: {} },
+      organizationId: null,
       requestedTools: ['web_search', 'code_execution'],
       gatewayId: undefined,
       providerId: 'anthropic',
@@ -123,6 +128,7 @@ describe('resolveCodeExecutionGate', () => {
 
       await expect(resolveCodeExecutionGate({
         event: { context: {} },
+        organizationId: null,
         requestedTools: ['code_execution'],
         gatewayId: undefined,
         providerId,
@@ -137,6 +143,7 @@ describe('resolveCodeExecutionGate', () => {
     for (const tool of ['web_search_brave', 'web_search_exa'] as const) {
       await expect(resolveCodeExecutionGate({
         event: { context: {} },
+        organizationId: null,
         requestedTools: ['code_execution', tool],
         gatewayId: undefined,
         providerId: 'google',
@@ -147,6 +154,7 @@ describe('resolveCodeExecutionGate', () => {
 
     await expect(resolveCodeExecutionGate({
       event: { context: {} },
+      organizationId: null,
       requestedTools: ['code_execution', 'web_search_brave'],
       gatewayId: undefined,
       providerId: 'google',
@@ -162,6 +170,7 @@ describe('resolveCodeExecutionGate', () => {
 
       await expect(resolveCodeExecutionGate({
         event: { context: {} },
+        organizationId: null,
         requestedTools: ['code_execution'],
         gatewayId,
         providerId: 'anthropic',

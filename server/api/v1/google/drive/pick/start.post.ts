@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
   const userId = await requireGoogleAccess(event, {
     write: true,
     rateLimit: 'pick',
+    isSpaceWork: true,
   })
   const body = await readConnectorBody(event, bodySchema)
 

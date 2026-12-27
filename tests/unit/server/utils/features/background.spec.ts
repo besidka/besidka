@@ -28,6 +28,7 @@ describe('createBackgroundFeatureCheck', () => {
   ) {
     return createBackgroundFeatureCheck({
       flag,
+      spaceId: null,
       db: testDb.db,
       kv,
       config,

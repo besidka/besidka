@@ -1,6 +1,7 @@
 import type {
   ClientFeaturesPayload,
   ClientFeatureState,
+  ClientSpace,
 } from '#shared/types/features.d'
 import type { FeatureKey } from '#shared/utils/features/registry'
 import { defineEventHandler } from 'nuxt/server'
@@ -8,6 +9,13 @@ import {
   FEATURE_KEYS,
   FEATURE_REGISTRY,
 } from '#shared/utils/features/registry'
+import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
+import type { FeatureResolution } from '~~/server/utils/features/provider'
+import type { OrganizationMembership } from '~~/server/utils/organizations/queries'
+import {
+  isFeatureGroupOff,
+  toOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import { useFeatureContext } from '~~/server/utils/features/context'
 import {
   evaluateFeature,
@@ -27,14 +35,43 @@ export default defineEventHandler(async (event) => {
 
   const context = await useFeatureContext(event)
   const features: Partial<Record<FeatureKey, ClientFeatureState>> = {}
+  const resolutions = new Map<FeatureKey, FeatureResolution>()
 
   for (const key of clientFeatureKeys) {
     const resolution = await evaluateFeature(key, context)
 
+    resolutions.set(key, resolution)
     features[key] = {
       enabled: resolution.value,
-      active: isFeatureActive(key, resolution, context.userState),
+      active: isFeatureActive(key, resolution, context.userState, null),
       variant: resolution.value ? resolution.variant : null,
+    }
+  }
+
+  function toClientSpace(membership: OrganizationMembership): ClientSpace {
+    const policy = toOrganizationPolicy(membership)
+    const activeFeatures: ClientSpace['activeFeatures'] = {}
+
+    for (const [key, resolution] of resolutions) {
+      const isActive = isFeatureActive(
+        key,
+        resolution,
+        context.userState,
+        policy,
+      )
+
+      if (isActive !== features[key]?.active) {
+        activeFeatures[key] = isActive
+      }
+    }
+
+    return {
+      ...toOrganizationSummary(membership),
+      activeFeatures,
+      offFeatures: ORGANIZATION_FEATURE_GROUP_KEYS.filter((groupKey) => {
+        return isFeatureGroupOff(policy, groupKey)
+      }),
+      allowedModels: policy.allowedModels ? [...policy.allowedModels] : null,
     }
   }
 
@@ -43,7 +80,7 @@ export default defineEventHandler(async (event) => {
     ? []
     : await listOrganizationMemberships(useDb(), context.userId)
   const spaces = canUseOrganizations
-    ? memberships.map(toOrganizationSummary)
+    ? memberships.map(membership => toClientSpace(membership))
     : []
   const session = spaces.length > 0 ? await useUserSession() : null
   const { activeOrganizationId } = (session?.session ?? {}) as {

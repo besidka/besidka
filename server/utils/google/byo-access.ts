@@ -81,7 +81,7 @@ export async function checkGoogleByoAccess(
   for (const flag of [GOOGLE_BYO_FEATURE_FLAG, ...input.requiredFlags ?? []]) {
     const resolution = await evaluateFeature(flag, { rules, userState, config })
 
-    if (!isFeatureActive(flag, resolution, userState)) {
+    if (!isFeatureActive(flag, resolution, userState, null)) {
       return 'flag-off'
     }
   }

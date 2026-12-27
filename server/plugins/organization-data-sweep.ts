@@ -54,9 +54,13 @@ export async function runOrganizationDataSweep(
     const { deleteOrphanedOrganizationKeys } = await import(
       '~~/server/utils/keys/organization-store'
     )
+    const { deleteOrphanedOrganizationPolicyEvents } = await import(
+      '~~/server/utils/organizations/policy-store'
+    )
     const db = input.db ?? useDb()
 
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
+    await deleteOrphanedOrganizationPolicyEvents(db)
 
     for (const owner of await findDeletedOrganizationsData(
       db,

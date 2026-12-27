@@ -994,6 +994,7 @@ describe('artifact viewer storage API', () => {
         expect(mocks.requireFeature).toHaveBeenCalledWith(
           expect.anything(),
           'artifacts.storage',
+          null,
         )
         await expect(readRows(ownerId)).resolves.toHaveLength(0)
       })
@@ -1006,6 +1007,7 @@ describe('artifact viewer storage API', () => {
         expect(mocks.requireFeature).toHaveBeenCalledWith(
           expect.anything(),
           'artifacts.storage',
+          null,
         )
       })
   })

@@ -156,7 +156,7 @@ export async function isMcpConnectorsAvailable(
     config: getFeatureEvaluationConfig(),
   })
 
-  return isFeatureActive(CONNECTORS_FLAG, resolution, userState)
+  return isFeatureActive(CONNECTORS_FLAG, resolution, userState, null)
 }
 
 export async function assertMcpConnectorsAvailable(

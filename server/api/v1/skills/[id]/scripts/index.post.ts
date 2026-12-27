@@ -25,7 +25,7 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const { logger, userId } = await requireSkillsSession(event)
 
-  await requireFeature(event, SKILL_SCRIPTS_FEATURE_KEY)
+  await requireFeature(event, SKILL_SCRIPTS_FEATURE_KEY, null)
   assertRequestBodyLength(event, BODY_MAX_BYTES)
 
   const body = await readSkillBody(

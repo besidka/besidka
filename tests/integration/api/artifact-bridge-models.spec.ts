@@ -214,6 +214,8 @@ describe('artifact bridge models API', () => {
       expect(mocks.requireFeature).toHaveBeenCalledWith(
         expect.anything(),
         'artifacts.llm-bridge',
+        null,
+        { active: false },
       )
     })
 

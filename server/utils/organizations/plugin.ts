@@ -1,3 +1,4 @@
+import { deletePolicyEventsOfOrganization } from '~~/server/utils/organizations/policy-store'
 import type {
   OrganizationWorkOwner,
 } from '~~/server/utils/organizations/end-work'
@@ -143,6 +144,7 @@ export function createOrganizationPlugin(
             organizationId,
           )),
           ...deleteKeysOfOrganization(db, organizationId),
+          deletePolicyEventsOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

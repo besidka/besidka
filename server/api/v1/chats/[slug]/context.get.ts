@@ -3,6 +3,7 @@ import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { loadOwnedChatContext } from '~~/server/utils/chats/context/load-chat-context'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
+import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -24,15 +25,27 @@ export default defineEventHandler(async (event) => {
   }
 
   const logger = useRequestLogger(event)
-  const artifactsFeature = await evaluateFeatureForEvent(event, 'artifacts', {
-    recordExposure: false,
-  })
-  const connectorsFeature = await evaluateFeatureForEvent(event, 'connectors', {
-    recordExposure: false,
-  })
+  const userId = parseInt(session.user.id)
+  const spaceId = await resolveChatOrRequestSpace(
+    event,
+    userId,
+    params.data.slug,
+  )
+  const artifactsFeature = await evaluateFeatureForEvent(
+    event,
+    'artifacts',
+    spaceId,
+    { recordExposure: false },
+  )
+  const connectorsFeature = await evaluateFeatureForEvent(
+    event,
+    'connectors',
+    spaceId,
+    { recordExposure: false },
+  )
   const context = await loadOwnedChatContext(
     useDb(),
-    parseInt(session.user.id),
+    userId,
     params.data.slug,
     {
       includeArtifacts: artifactsFeature.active,

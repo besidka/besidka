@@ -1,6 +1,6 @@
 <template>
   <HistoryPageShell
-    v-if="connectorsFeature.active"
+    v-if="connectorsFeature.active || isOffInSpace"
     active-tab="connectors"
   >
     <template #title>
@@ -345,6 +345,9 @@ const besidkaToolsFeature = useFeature(BESIDKA_TOOLS_FEATURE_KEY)
 
 const route = useRoute()
 
+const { isFeatureGroupOff } = useSpacePolicy()
+const isOffInSpace = computed<boolean>(() => isFeatureGroupOff('connectors'))
+
 if (!connectorsFeature.value.active) {
   const googleResultQuery = Object.fromEntries(
     GOOGLE_RESULT_QUERY_KEYS
@@ -352,12 +355,14 @@ if (!connectorsFeature.value.active) {
       .map(key => [key, route.query[key]]),
   )
 
-  await navigateTo(
-    Object.keys(googleResultQuery).length
-      ? { path: '/profile/keys', query: { tab: 'google', ...googleResultQuery } }
-      : '/chats/history',
-    { replace: true },
-  )
+  if (Object.keys(googleResultQuery).length) {
+    await navigateTo({
+      path: '/profile/keys',
+      query: { tab: 'google', ...googleResultQuery },
+    }, { replace: true })
+  } else if (!isOffInSpace.value) {
+    await navigateTo('/chats/history', { replace: true })
+  }
 }
 
 const router = useRouter()

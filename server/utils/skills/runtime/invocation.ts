@@ -1,3 +1,5 @@
+import { requireFeatureGroup } from '~~/server/utils/features/guards'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import type { RequestEvent } from 'nuxt/server'
 import { createError } from 'evlog'
 import type { KnowledgeTokenFamily } from '#shared/types/project-knowledge.d'
@@ -71,10 +73,11 @@ export function createSkillInvocationUnavailableError() {
 
 async function isSkillsFeatureActive(
   event: Pick<RequestEvent, 'context'>,
+  spaceId: SpaceId,
   logger: LoggerLike,
 ): Promise<boolean> {
   try {
-    return (await evaluateFeatureForEvent(event, 'skills')).active
+    return (await evaluateFeatureForEvent(event, 'skills', spaceId)).active
   } catch (exception) {
     logger.set({
       attributes: {
@@ -94,6 +97,7 @@ async function findInvokableSkill(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  organizationId: SpaceId
   skillId: string
   builtinSkills?: readonly BuiltinSkill[]
   logger: LoggerLike
@@ -116,7 +120,8 @@ async function findInvokableSkill(input: {
  * returned as is and costs nothing. Otherwise the sender needs the `skills`
  * flag and must own the skill, enabled and not broken; anything else is the
  * one generic 400, even with the flag off (unlike artifacts, which answer 404
- * for a gated feature, a skill must not reveal that an id exists).
+ * for a gated feature, a skill must not reveal that an id exists). Only an
+ * organization that turned skills off gets its own answer, which says so.
  *
  * `onUnavailable: 'drop'` is for a message that is already stored (a resend,
  * a Regenerate, the first message of a new chat): a part that no longer
@@ -133,6 +138,8 @@ export async function resolveSkillInvocationPart<
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  /** The space of the chat. */
+  organizationId: SpaceId
   parts: readonly TPart[]
   builtinSkills?: readonly BuiltinSkill[]
   logger: LoggerLike
@@ -166,10 +173,18 @@ export async function resolveSkillInvocationPart<
 
   const invocation = invocations[0]!
 
-  if (!await isSkillsFeatureActive(input.event, input.logger)) {
+  const isActive = await isSkillsFeatureActive(
+    input.event,
+    input.organizationId,
+    input.logger,
+  )
+
+  if (!isActive) {
     if (isDropping) {
       return withoutInvocations()
     }
+
+    await requireFeatureGroup(input.event, 'skills', input.organizationId)
 
     throw createSkillInvocationUnavailableError()
   }
@@ -178,6 +193,7 @@ export async function resolveSkillInvocationPart<
     event: input.event,
     db: input.db,
     userId: input.userId,
+    organizationId: input.organizationId,
     skillId: invocation.data.skillId,
     builtinSkills: input.builtinSkills,
     logger: input.logger,
@@ -222,6 +238,7 @@ export async function findSkillTitleSource(input: {
   event: Pick<RequestEvent, 'context'>
   db: DbClient
   userId: number
+  organizationId: SpaceId
   parts: readonly unknown[] | undefined
   logger: LoggerLike
 }): Promise<SkillTitleSource | null> {
@@ -231,7 +248,11 @@ export async function findSkillTitleSource(input: {
     return null
   }
 
-  if (!await isSkillsFeatureActive(input.event, input.logger)) {
+  if (!await isSkillsFeatureActive(
+    input.event,
+    input.organizationId,
+    input.logger,
+  )) {
     return null
   }
 
@@ -239,6 +260,7 @@ export async function findSkillTitleSource(input: {
     event: input.event,
     db: input.db,
     userId: input.userId,
+    organizationId: input.organizationId,
     skillId: invocation.skillId,
     logger: input.logger,
   })
