@@ -45,14 +45,18 @@ const organization: AdminOrganizationDetail = {
 async function mountPanel(
   overrides: Partial<AdminOrganizationDetail> = {},
   error: unknown = null,
+  reloaded: Partial<AdminOrganizationDetail> = {},
 ) {
+  const detail = ref(error ? null : { ...organization, ...overrides })
+
+  mocks.refresh.mockImplementation(async () => {
+    detail.value = { ...detail.value!, ...reloaded }
+  })
   mocks.lazyFetch.mockImplementation((url: string | (() => string)) => {
     const isAudit = url === '/api/v1/admin/audit'
 
     return {
-      data: ref(isAudit
-        ? { entries: [] }
-        : error ? null : { ...organization, ...overrides }),
+      data: isAudit ? ref({ entries: [] }) : detail,
       status: ref(error && !isAudit ? 'error' : 'success'),
       error: ref(isAudit ? null : error),
       refresh: mocks.refresh,
@@ -106,6 +110,35 @@ describe('AdminOrganizationPanel', () => {
     expect(mocks.refreshNuxtData).toHaveBeenCalledWith([
       'admin-organization-history:7', 'admin-organizations-list',
     ])
+  })
+
+  it('keeps a typed number of seats when another change reloads', async () => {
+    const wrapper = await mountPanel({}, null, { blockedFeatures: [] })
+    const input = byTestId(wrapper, 'seats-input').element as HTMLInputElement
+
+    await byTestId(wrapper, 'seats-input').setValue(25)
+    await byTestId(wrapper, 'feature-voice').setValue(true)
+    await flushPromises()
+
+    expect(mocks.refresh).toHaveBeenCalledOnce()
+    expect(input.value).toBe('25')
+    expect(byTestId(wrapper, 'seats-save').attributes('disabled'))
+      .toBeUndefined()
+  })
+
+  it('shows the saved number when the seats themselves changed', async () => {
+    const wrapper = await mountPanel(
+      { seats: 25, isDefaultSeats: false },
+      null,
+      { seats: 10, isDefaultSeats: true },
+    )
+    const input = byTestId(wrapper, 'seats-input').element as HTMLInputElement
+
+    await byTestId(wrapper, 'seats-input').setValue(40)
+    await byTestId(wrapper, 'seats-default').trigger('click')
+    await flushPromises()
+
+    expect(input.value).toBe('10')
   })
 
   it('goes back to the default number of seats', async () => {

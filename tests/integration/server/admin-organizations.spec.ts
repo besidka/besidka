@@ -197,6 +197,10 @@ describe('admin organizations', () => {
       expect(await find('someone@example')).toEqual([])
       expect(await find(String(special))).toContain(special)
       expect(await find('%')).toEqual([])
+
+      const long = await insertOrganization('x'.repeat(60))
+
+      expect(await find('X'.repeat(60))).toEqual([long])
     })
 
     it('shows numbers and no other member, chat or key', async () => {
@@ -489,6 +493,16 @@ describe('admin organizations', () => {
         ['grant.set', 'organizations.create', person],
         ['grant.revoke', 'organizations.create', person],
       ])
+    })
+
+    it('writes nothing for a person who is already chosen', async () => {
+      const person = await insertUser('person')
+
+      await addOrganizationCreator(buildContext(), db(), config, person)
+      await addOrganizationCreator(buildContext(), db(), config, person)
+
+      expect((await auditRows()).map(row => row.flag))
+        .toEqual(['organizations', 'organizations.create'])
     })
 
     it('gives no second grant to who already has organizations', async () => {

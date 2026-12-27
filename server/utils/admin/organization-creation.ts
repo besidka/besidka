@@ -119,9 +119,20 @@ export async function addOrganizationCreator(
   config: FeatureEvaluationConfig,
   userId: number,
 ): Promise<void> {
-  const [rules, userState] = await Promise.all([
+  const { featureGrants } = schema
+  const [rules, userState, permanentGrants] = await Promise.all([
     readFeatureRules(db),
     loadUserFeatureState(db, userId),
+    db
+      .select({ id: featureGrants.id })
+      .from(featureGrants)
+      .where(and(
+        eq(featureGrants.userId, userId),
+        eq(featureGrants.flag, ORGANIZATIONS_CREATE_FLAG),
+        eq(featureGrants.effect, 'allow'),
+        isNull(featureGrants.expiresAt),
+      ))
+      .limit(1),
   ])
   const feature = await evaluateFeature(
     ORGANIZATIONS_FLAG,
@@ -133,6 +144,10 @@ export async function addOrganizationCreator(
       userId,
       effect: 'allow',
     })
+  }
+
+  if (permanentGrants.length > 0) {
+    return
   }
 
   await setFeatureGrant(context, ORGANIZATIONS_CREATE_FLAG, {

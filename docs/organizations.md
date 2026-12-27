@@ -483,7 +483,8 @@ member reaches a chat, a file or a key, and public links of its chats stop. The
 voice calls and research that run at that moment end (`endOrganizationWork`).
 The ways out stay: leave, change a role, delete, see the members. An invitation
 to it cannot be accepted, and the invited person does not see it. Nobody gets an
-email about it.
+email about it. The suspension deletes nothing, but the usual cleanup goes on:
+a file whose retention ends in that time is deleted like any other.
 
 **Who can create an organization** is not a new setting. It is the rule and the
 grants of the `organizations.create` flag

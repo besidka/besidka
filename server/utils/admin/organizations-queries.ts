@@ -13,7 +13,7 @@ import {
 } from '#shared/utils/features/admin-schemas'
 import * as schema from '~~/server/db/schema'
 import { toDay } from '~~/server/utils/admin/users-queries'
-import { escapeLikePattern } from '~~/server/utils/db/like'
+import { containsText } from '~~/server/utils/db/like'
 import { getOrganizationSeats } from '~~/server/utils/organizations/access'
 import { toBlockedFeatures } from '~~/server/utils/organizations/policy'
 
@@ -72,18 +72,17 @@ function buildOrganizationFilter(query: string | undefined): SQL | undefined {
     return undefined
   }
 
-  const pattern = `%${escapeLikePattern(text)}%`
   const id = /^\d+$/.test(text) ? Number(text) : null
 
   return or(
-    sql`${organizations.name} like ${pattern} escape '\\'`,
-    sql`${organizations.slug} like ${pattern} escape '\\'`,
+    containsText(organizations.name, text),
+    containsText(organizations.slug, text),
     sql`exists (
       select 1 from ${organizationMembers}
       inner join ${users} on ${users.id} = ${organizationMembers.userId}
       where ${organizationMembers.organizationId} = ${organizations.id}
         and ${organizationMembers.role} = 'owner'
-        and ${users.email} like ${pattern} escape '\\'
+        and ${containsText(users.email, text)}
     )`,
     id !== null && Number.isSafeInteger(id)
       ? eq(organizations.id, id)

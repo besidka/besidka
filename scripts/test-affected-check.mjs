@@ -6091,6 +6091,8 @@ export function getAffectedTests(changedFiles) {
       pattern: /^server\/utils\/db\/like\.ts$/,
       tests: [
         'tests/unit/server/utils/db/like.spec.ts',
+        'tests/integration/server/admin-users.spec.ts',
+        'tests/integration/server/admin-organizations.spec.ts',
         'tests/integration/api/projects.spec.ts',
         'tests/integration/api/chats-history.spec.ts',
         'tests/integration/api/files-index-project-id.spec.ts',

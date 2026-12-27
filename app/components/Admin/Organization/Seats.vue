@@ -91,9 +91,13 @@ const emit = defineEmits<{
 const { isPending, run } = useOrganizationChange()
 const seats = shallowRef<number | string>(props.organization.seats)
 
-watch(() => props.organization, (organization) => {
-  seats.value = organization.seats
-})
+/** Another change reloads the organization, a typed number has to stay. */
+watch(
+  [() => props.organization.id, () => props.organization.seats],
+  () => {
+    seats.value = props.organization.seats
+  },
+)
 
 const isDirty = computed<boolean>(() => {
   return seats.value !== props.organization.seats
@@ -137,6 +141,7 @@ async function change(next: number | null) {
   }, 'Failed to save the seats')
 
   if (isSaved) {
+    seats.value = next ?? DEFAULT_ORGANIZATION_SEATS
     useSuccessMessage('Seats saved')
     emit('changed')
   }

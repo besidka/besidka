@@ -17,14 +17,14 @@
       >
         <template v-if="organization.isSuspended">
           Suspended on {{ organization.suspendedDay }}. Members cannot open
-          its chats, projects and files or use its keys. Nothing was deleted,
-          and everything comes back when you restore it.
+          its chats, projects and files or use its keys. The suspension
+          deleted nothing, and members get access back when you restore it.
         </template>
         <template v-else>
           Members can no longer open its chats, projects and files or use its
           keys, and its public links stop. They can still leave, and an owner
-          can delete the organization. Nothing is deleted, and you can restore
-          it at any time.
+          can delete the organization. Suspending deletes nothing, and you can
+          restore it at any time.
         </template>
       </p>
     </div>
