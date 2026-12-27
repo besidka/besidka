@@ -110,11 +110,11 @@ async function endWorkOf(
   const logger = resolveServerLogger()
 
   try {
-    const { endOrganizationWork } = await import(
+    const { endOrganizationAccess } = await import(
       '~~/server/utils/organizations/end-work'
     )
 
-    await endOrganizationWork(db, owner, logger)
+    await endOrganizationAccess(db, owner, logger)
   } catch (exception) {
     logger.set({
       attributes: { organizationWorkEnd: exceptionSummary(exception) },

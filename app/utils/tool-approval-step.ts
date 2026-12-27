@@ -482,7 +482,7 @@ export function getApprovalReasonText(
   }
 
   if (reason === 'consent') {
-    return 'Uploads the skill to your Anthropic workspace'
+    return 'Uploads the skill to the Anthropic workspace of this key'
   }
 
   if (reason === 'google-egress') {

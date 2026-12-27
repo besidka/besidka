@@ -26,5 +26,6 @@ export default defineEventHandler(async (event) => {
     deleted: true,
     providerCopy: result.providerCopy,
     providerCopyNames: result.providerCopyNames,
+    organizationCopiesLeft: result.organizationCopiesLeft,
   }
 })

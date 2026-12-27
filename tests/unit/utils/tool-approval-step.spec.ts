@@ -335,7 +335,7 @@ describe('approval copy', () => {
     expect(getApprovalReasonText('always-ask', ''))
       .toBe('Changes or deletes data')
     expect(getApprovalReasonText('consent', ''))
-      .toBe('Uploads the skill to your Anthropic workspace')
+      .toBe('Uploads the skill to the Anthropic workspace of this key')
     expect(getApprovalReasonText('default', ''))
       .toBe('Runs only after you allow it')
     expect(getApprovalReasonText('default', '', 'mcp__notion__notion-search'))

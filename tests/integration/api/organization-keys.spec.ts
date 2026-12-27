@@ -701,6 +701,86 @@ describe('organization keys', () => {
     })
   })
 
+  describe('copies of skills at Anthropic', () => {
+    async function saveCopy(providerSkillId: string) {
+      const { encodePublicId } = await import(
+        '~~/server/utils/custom-db-types'
+      )
+
+      await db().insert(schema.skillOrganizationCopies).values({
+        skillId: encodePublicId(1),
+        userId: bob.id,
+        organizationId: acme,
+        providerSkillId,
+        providerSkillVersion: '1:1759178010',
+        providerUploadedName: 'secret-plan',
+      })
+    }
+
+    function stubAnthropic(status: number) {
+      const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+        const apiKey = new Headers(init.headers).get('x-api-key')
+
+        return apiKey === SECRET
+          ? Response.json({}, { status })
+          : Response.json({ error: { type: 'not_found_error' } }, {
+            status: 404,
+          })
+      })
+
+      vi.stubGlobal('fetch', fetcher)
+
+      return fetcher
+    }
+
+    function readCopies() {
+      return db().select().from(schema.skillOrganizationCopies)
+    }
+
+    it.each(['save', 'remove'] as const)(
+      'deletes them with the old key: %s',
+      async (route) => {
+        await save(alice, 'anthropic')
+        await saveCopy('skill_1')
+
+        const fetcher = stubAnthropic(200)
+        const { payload } = route === 'save'
+          ? await save(alice, 'anthropic', 'sk-ant-another-one')
+          : await request(alice, 'remove', { provider: 'anthropic' })
+
+        expect(payload ?? null).toBeNull()
+        expect(fetcher.mock.calls.filter(([, init]) => {
+          return init.method === 'DELETE'
+        })).toHaveLength(1)
+        expect(await readCopies()).toEqual([])
+      },
+    )
+
+    it('tells how many are left, and never whose or which', async () => {
+      await save(alice, 'anthropic')
+      await saveCopy('skill_1')
+      stubAnthropic(401)
+
+      expect((await save(alice, 'anthropic', 'sk-ant-another-one')).payload)
+        .toEqual({ leftSkillCopies: 1 })
+      expect(await readKey(bob, acme, 'anthropic')).toBe('sk-ant-another-one')
+    })
+
+    it('leaves them alone for a key of another provider or a refused change',
+      async () => {
+        await save(alice, 'anthropic')
+        await saveCopy('skill_1')
+
+        const fetcher = stubAnthropic(200)
+
+        await save(alice, 'openai')
+        expect((await save(bob, 'anthropic', 'sk-ant-another-one')).status)
+          .toBeGreaterThanOrEqual(400)
+        expect(fetcher).not.toHaveBeenCalled()
+        expect(await readCopies()).toHaveLength(1)
+      })
+  })
+
   describe('cleanup', () => {
     beforeEach(async () => {
       await save(alice, 'openai')

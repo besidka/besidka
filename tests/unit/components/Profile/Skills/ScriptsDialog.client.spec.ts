@@ -1,8 +1,15 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
+import { computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SKILL_SCRIPTS_DISCLOSURE_POINTS } from '../../../../../shared/utils/skills/scripts'
 import ScriptsDialog from '../../../../../app/components/Profile/Skills/ScriptsDialog.client.vue'
+
+const mocks = vi.hoisted(() => ({ hasSpaces: false }))
+
+mockNuxtImport('useSpace', () => {
+  return () => ({ hasSpaces: computed(() => mocks.hasSpaces) })
+})
 
 enableAutoUnmount(afterEach)
 
@@ -50,6 +57,18 @@ describe('Profile/Skills/ScriptsDialog', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
+
+  it.each([[false], [true]])(
+    'tells only a member of an organization about its workspace: %s',
+    async (hasSpaces) => {
+      mocks.hasSpaces = hasSpaces
+      await mountDialog()
+
+      expect(find('skill-scripts-dialog-organization') !== null)
+        .toBe(hasSpaces)
+      mocks.hasSpaces = false
+    },
+  )
 
   it('is closed until it is opened', async () => {
     const wrapper = await mountDialog()

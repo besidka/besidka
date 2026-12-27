@@ -8,6 +8,10 @@ import {
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
+  hasOrganizationAnthropicKey,
+  removeOrganizationCopies,
+} from '~~/server/utils/skills/organization-copies'
+import {
   loadAnthropicApiKeyOrNull,
   removeProviderCopy,
 } from '~~/server/utils/skills/provider-upload'
@@ -47,7 +51,8 @@ async function summarize(
  * at Anthropic is made lazily, on the first send that the user allows, so
  * this only records the user's decision after the disclosure. It needs the
  * disclosure tick, a script in the current version, a name the provider
- * accepts and an Anthropic key. A name that has to change (`claude` and
+ * accepts and an Anthropic key, their own or one of an organization they are
+ * in. A name that has to change (`claude` and
  * `anthropic` are reserved words) is applied automatically for an open or
  * self-written skill and needs the user's confirmation for one with no or a
  * custom license.
@@ -117,7 +122,10 @@ export async function enableSkillScripts(input: {
     })
   }
 
-  if (!await loadAnthropicApiKeyOrNull(db, userId, input.logger)) {
+  if (
+    !await loadAnthropicApiKeyOrNull(db, userId, input.logger)
+    && !await hasOrganizationAnthropicKey(db, userId)
+  ) {
     throw createSkillEditError('scripts-key-missing', {
       message: 'Add your Anthropic API key first',
       why: 'Skill scripts run in your own Anthropic workspace',
@@ -148,7 +156,8 @@ export async function enableSkillScripts(input: {
 }
 
 /**
- * Turns "Allow scripts" off and deletes the copy at Anthropic. When the
+ * Turns "Allow scripts" off and deletes the copies at Anthropic: the one of
+ * the person's own key, and the ones in workspaces of organizations. When the
  * delete fails the setting is still off, and the answer says so, so the
  * manager can point the user to the Anthropic Console.
  */
@@ -161,6 +170,7 @@ export async function disableSkillScripts(input: {
   skill: Awaited<ReturnType<typeof summarize>>
   providerCopy: ProviderSkillDeleteOutcome | 'none'
   providerCopyNames: string[]
+  organizationCopiesLeft: number
 }> {
   const { db, userId } = input
   const skill = await loadOwnedSkill(db, userId, input.skillId)
@@ -181,6 +191,11 @@ export async function disableSkillScripts(input: {
       logger: input.logger,
     })
     : 'none'
+  const organizationCopies = await removeOrganizationCopies({
+    db,
+    owner: { userId, skillId: skill.id },
+    logger: input.logger,
+  })
   const refreshed = await loadOwnedSkill(db, userId, skill.id)
 
   input.logger.set({
@@ -195,5 +210,6 @@ export async function disableSkillScripts(input: {
     providerCopyNames: providerCopy === 'failed'
       ? listProviderCopyNames(skill.name, skill.providerUploadedName)
       : [],
+    organizationCopiesLeft: organizationCopies.left,
   }
 }

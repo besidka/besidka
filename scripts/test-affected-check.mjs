@@ -1439,6 +1439,7 @@ export function getAffectedTests(changedFiles) {
   const organizationKeysTests = [
     'tests/integration/api/organization-keys.spec.ts',
     'tests/integration/api/research-key-owners.spec.ts',
+    'tests/integration/api/skill-organization-copies.spec.ts',
     'tests/unit/server/utils/keys/boundary.spec.ts',
     'tests/unit/server/utils/keys/resolver.spec.ts',
     'tests/unit/server/utils/keys/owner-copy.spec.ts',
@@ -3071,6 +3072,7 @@ export function getAffectedTests(changedFiles) {
 
   const skillsScriptsTests = [
     'tests/unit/utils/skills/scripts.spec.ts',
+    'tests/integration/api/skill-organization-copies.spec.ts',
     'tests/unit/server/utils/skills/provider-upload.spec.ts',
     'tests/unit/server/utils/skills/send-container-options.spec.ts',
     'tests/unit/server/utils/skills/scripts-toggle.spec.ts',
@@ -5814,7 +5816,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/skills\/scripts\.ts|server\/utils\/skills\/(provider-upload|send-container-options|scripts-toggle|cleanup)\.ts|server\/api\/v1\/skills\/\[id\]\/scripts\/.*\.ts|server\/api\/v1\/profiles\/keys\/anthropic\/(skill-copies\/.*|index\.post)\.ts|tests\/integration\/api\/profile-keys-anthropic\.spec\.ts|server\/utils\/tool-approval\/(policy|continuation)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|shared\/utils\/features\/registry\.ts)$/,
+        /^(shared\/utils\/skills\/scripts\.ts|server\/utils\/skills\/(provider-upload|organization-copies|send-container-options|scripts-toggle|cleanup)\.ts|server\/utils\/organizations\/end-work\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/skill-organization-copies\.ts|\.drizzle\/migrations\/[^/]+_low_the_initiative\/.*|server\/api\/v1\/skills\/\[id\]\/scripts\/.*\.ts|server\/api\/v1\/profiles\/keys\/anthropic\/(skill-copies\/.*|index\.post)\.ts|tests\/integration\/api\/profile-keys-anthropic\.spec\.ts|server\/utils\/tool-approval\/(policy|continuation)\.ts|server\/utils\/besidka-tools\/chat-settings\.ts|shared\/utils\/features\/registry\.ts)$/,
       tests: skillsScriptsTests,
     },
     {

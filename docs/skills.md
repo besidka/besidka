@@ -1901,7 +1901,8 @@ designs where end users attach arbitrary skills (pre-check Q5; read again on
 2026-12-25, unchanged).
 
 Built for BES-285. Applies when all hold: direct Anthropic model on the
-user's own Anthropic key (never a gateway, never a Besidka key); the D-7
+user's own Anthropic key or the one of the organization of the chat (never a
+gateway, never a Besidka key); the D-7
 "Run code" tool is on for the message (`resolveCodeExecutionGate`); `skills.scripts`
 is on with an active Labs opt-in; tool approvals are on; the skill is enabled
 for the chat (catalog, active, pinned or invoked), has its "Allow scripts"
@@ -1969,7 +1970,8 @@ side), `server/utils/skills/scripts-toggle.ts` and the two routes
    uploaded. The response must carry a version; without one the copy is deleted
    again and the send continues without scripts (fail closed, because an
    omitted `version` would mean "latest").
-5. **Store and reuse.** `provider_skill_id`, `provider_skill_version` and
+5. **Store and reuse.** (For the key of an organization see "The key of an
+   organization" below.) `provider_skill_id`, `provider_skill_version` and
    `provider_uploaded_name` on the `skills` row (D1, not KV).
    `provider_skill_version` is one text column that holds two facts, written
    as `<besidka current_version>:<anthropic version>` (for example
@@ -2050,6 +2052,40 @@ The "+" menu's skill picker shows a `badge badge-soft` "scripts" on a skill
 that allows them when the selected model is a direct Anthropic model with Run
 code available, or the muted note "Scripts need a Claude model with code
 execution" otherwise.
+
+**The key of an organization** (BES-794). In a chat of an organization that has
+an Anthropic key, the copy goes to the workspace of that key.
+`server/utils/skills/organization-copies.ts` keeps it in
+`skill_organization_copies`, one live row for each skill and organization.
+`ensureProviderSkill` gets a `ProviderCopyStore`, so both kinds of copies share
+the upload, the check and the delete.
+
+- **Whose skills.** A send looks up the copies of the member's own skills by
+  the skill, the member and the organization. Two members with a skill of the
+  same name have two copies. The title at Anthropic ends with "(Besidka)", so
+  that a manager of the workspace can find the copies. Besidka shows no name of
+  a member's skill to anybody else: a change of the key answers with a number.
+- **Consent.** The dialog of "Allow scripts" has one more point for a person who
+  is in an organization, and the question in the chat says that the files go to
+  the workspace of the organization. The definition hash holds the organization,
+  so a grant for the person's own key does not cover the organization's one.
+- **No copy without an owner.** The row is written in one statement that asks
+  for the membership and for "Allow scripts" of the skill. After it Besidka
+  reads the key again. When one of the three changed during the upload, the
+  upload is deleted at once.
+- **Delete.** `removeOrganizationCopies` first sets `released_at` and then
+  deletes at Anthropic: when scripts are switched off, when the skill is
+  deleted, when the member leaves or is removed, when the organization is
+  deleted, and when the account is deleted. A released row is never used again.
+  When Anthropic does not delete it, `organization-data-sweep` tries again every
+  hour for a week, also without the person after their account is gone
+  (`user_id` becomes null). The sweep also finds copies whose member or skill is
+  gone. A suspended organization keeps its copies.
+- **Change of the key.** The new key is saved first. Then every copy that it
+  does not see is deleted with the old key. The page tells the owner or admin how
+  many are left at Anthropic, because the old key was already dead.
+- **Allow scripts** needs an Anthropic key of the person or of one organization
+  they are in.
 
 **Concurrency and known limits.**
 

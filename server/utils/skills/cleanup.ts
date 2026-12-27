@@ -5,6 +5,10 @@ import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
+  anonymizeOrganizationCopies,
+  removeOrganizationCopies,
+} from '~~/server/utils/skills/organization-copies'
+import {
   loadAnthropicApiKeyOrNull,
   removeAllProviderCopies,
   removeProviderCopy,
@@ -48,6 +52,8 @@ export interface DeleteUserSkillResult {
   objectCleanupFailed: boolean
   providerCopy: ProviderSkillDeleteOutcome | 'none'
   providerCopyNames: string[]
+  /** Copies in workspaces of organizations that the sweep tries again. */
+  organizationCopiesLeft: number
 }
 
 export interface SkillChatCleanupResult {
@@ -131,6 +137,9 @@ export async function purgeUserSkills(
   bucket: SkillBlobBucket = useFileStorage(),
 ): Promise<PurgeUserSkillsResult> {
   const providerCopies = await removeAllProviderCopies({ db, userId, logger })
+
+  await anonymizeOrganizationCopies(db, userId)
+
   const skillChatSettings = await db.delete(schema.skillChatSettings)
     .where(eq(schema.skillChatSettings.userId, userId))
     .returning({ id: schema.skillChatSettings.id })
@@ -280,11 +289,20 @@ export async function deleteUserSkill(
     skillObjectsDeleted: 0,
     objectCleanupFailed: false,
     ...copyRemoval,
+    organizationCopiesLeft: 0,
   }
 
   if (!result.skillDeleted) {
     return result
   }
+
+  const organizationCopies = await removeOrganizationCopies({
+    db,
+    owner: { userId, skillId },
+    logger,
+  })
+
+  result.organizationCopiesLeft = organizationCopies.left
 
   await invalidateStorageCache(userId, logger)
 

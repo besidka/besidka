@@ -2,6 +2,7 @@ import { defineEventHandler, setResponseStatus } from 'nuxt/server'
 import { readKeyValue } from '~~/server/utils/keys/input'
 import { saveOrganizationKey } from '~~/server/utils/keys/organization-store'
 import {
+  changeKeyWithSkillCopies,
   logOrganizationKeyChange,
   openOrganizationKeyChange,
   readOrganizationKeyProvider,
@@ -13,11 +14,17 @@ export default defineEventHandler(async (event) => {
   const provider = readOrganizationKeyProvider(event)
   const value = await readKeyValue(event, provider)
 
-  await saveOrganizationKey(useDb(), change, {
-    provider,
-    encryptedApiKey: await useEncryptText(value),
-  })
+  const encryptedApiKey = await useEncryptText(value)
+  const leftSkillCopies = await changeKeyWithSkillCopies(
+    event,
+    change,
+    { provider, newApiKey: value },
+    () => saveOrganizationKey(useDb(), change, { provider, encryptedApiKey }),
+  )
+
   logOrganizationKeyChange(event, change, 'saved', provider)
 
-  return setResponseStatus(event, 204)
+  return leftSkillCopies > 0
+    ? { leftSkillCopies }
+    : setResponseStatus(event, 204)
 })

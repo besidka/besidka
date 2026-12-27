@@ -21,6 +21,10 @@ const END_WORK_CALLERS = [
   'server/utils/voice-chat/calls.ts',
 ]
 
+/** Deletes the copies of skills in the workspace of an organization. */
+const ORGANIZATION_END_WORK_CALLER
+  = 'server/utils/skills/organization-copies.ts'
+
 /**
  * The files outside the resolver that may touch the `keys` table, and why.
  * None of them picks a key for a request, and none may decrypt one. A new
@@ -146,7 +150,14 @@ describe('Keys table boundary', () => {
       .map(({ path }) => path)
       .sort()
 
+    const organizationCallers = sources
+      .filter(({ source }) => source.includes('readOrganizationKeyToEndWork('))
+      .map(({ path }) => path)
+      .sort()
+
     expect(callers).toEqual([RESOLVER_FILE, ...END_WORK_CALLERS].sort())
+    expect(organizationCallers)
+      .toEqual([RESOLVER_FILE, ORGANIZATION_END_WORK_CALLER].sort())
   })
 
   it('gives the Google OAuth client only to its own file', () => {

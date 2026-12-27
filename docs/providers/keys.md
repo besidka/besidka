@@ -40,6 +40,7 @@ back to the keys of another space. See "Spaces" in
 | `listKeyProviders()` | Only the question "is there a key" matters |
 | `listAvailableKeys()` | A list also needs the owner of each key |
 | `readApiKeyToEndWork()` | A provider must stop work of a person who lost access. Only the two callers in `boundary.spec.ts` |
+| `readOrganizationKeyToEndWork()` | The same for the key of an organization, to delete the copies of skills it made at Anthropic. Only `server/utils/skills/organization-copies.ts` |
 | `isGeminiKeyPaidTier()` | The Google data guard asks about the Gemini key |
 | `resolveGoogleOAuthClient()` | Only `server/utils/google/byo-client.ts` |
 

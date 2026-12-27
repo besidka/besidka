@@ -107,15 +107,15 @@
         data-testid="skill-setting-scripts-optin"
       >
         Turn on Skill scripts in Labs to run the scripts of this skill. They
-        use your own Anthropic key.
+        use {{ scriptsKeyText }}.
       </p>
       <p
         v-else
         class="text-xs text-base-content/70"
       >
         The model can run the scripts of this skill in Anthropic's code
-        sandbox on your key. Besidka asks once per chat before the skill is
-        uploaded, and only when Run code is on for the message.
+        sandbox on {{ scriptsKeyText }}. Besidka asks once per chat before the
+        skill is uploaded, and only when Run code is on for the message.
       </p>
       <p
         v-if="skill.allowScripts && skill.scriptsUploaded"
@@ -131,8 +131,8 @@
         v-else-if="skill.allowScripts"
         class="text-xs text-base-content/70"
       >
-        Not uploaded yet. Besidka uploads it the first time you allow scripts
-        in a chat.
+        Besidka uploads it the first time you allow scripts in a chat. Turning
+        this off deletes every copy.
       </p>
     </section>
 
@@ -295,6 +295,7 @@ const { onDownloadClick } = useFileDownload()
 const commandsFeature = useFeature('skills.commands')
 const scriptsFeature = useFeature('skills.scripts')
 const scriptsDialog = useTemplateRef<{ open: () => void }>('scriptsDialog')
+const { hasSpaces } = useSpace()
 
 const commandInput = shallowRef<string>(props.skill.command ?? '')
 const hint = shallowRef<string>(props.skill.argumentHint ?? '')
@@ -311,6 +312,12 @@ const tokens = computed<number>(() => {
 
 const mode = computed<SkillMode>(() => {
   return getSkillMode(props.skill)
+})
+
+const scriptsKeyText = computed<string>(() => {
+  return hasSpaces.value
+    ? 'your own Anthropic key, or the key of an organization in its chats'
+    : 'your own Anthropic key'
 })
 
 const canToggleScripts = computed<boolean>(() => {
