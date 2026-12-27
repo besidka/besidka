@@ -144,6 +144,25 @@ describe('chat error helpers', () => {
     }))
   })
 
+  it.each([
+    ['the reason and the fix of a refusal', { fix: 'Ask an owner.' }, {
+      why: 'The organization pays up to $5.', fix: 'Ask an owner.',
+    }],
+    ['no reason without a fix', {}, { why: undefined, fix: undefined }],
+  ])('shows %s from the nested data', (_name, texts, expected) => {
+    const result = normalizeChatClientError(new Error(JSON.stringify({
+      message: 'You reached your monthly limit in this organization',
+      statusCode: 429,
+      data: { why: 'The organization pays up to $5.', ...texts },
+    })))
+
+    expect(result).toMatchObject({
+      message: 'You reached your monthly limit in this organization',
+      status: 429,
+    })
+    expect({ why: result.why, fix: result.fix }).toEqual(expected)
+  })
+
   it('normalizes load errors into a user-friendly transport failure', () => {
     const result = normalizeChatClientError(
       new Error('Load Error'),

@@ -187,6 +187,23 @@ function isChatErrorPayload(value: unknown): value is ChatErrorPayload {
     && typeof payload.message === 'string'
 }
 
+/**
+ * A route that refuses before the reply starts nests its texts in `data`.
+ * Only a refusal with a `fix` is written for a person: without one, `why` can
+ * be the name of a flag or the output of a validator.
+ */
+function readRefusalTexts(
+  payload: { why?: unknown, fix?: unknown, data?: unknown },
+): Pick<ChatErrorPayload, 'why' | 'fix'> {
+  const nested = payload.data as { why?: unknown, fix?: unknown } | null
+  const { why, fix } = typeof nested?.fix === 'string' ? nested : payload
+
+  return {
+    why: typeof why === 'string' ? why : undefined,
+    fix: typeof fix === 'string' ? fix : undefined,
+  }
+}
+
 function normalizeGenericJsonErrorPayload(
   value: unknown,
   requestId: string | undefined,
@@ -202,6 +219,7 @@ function normalizeGenericJsonErrorPayload(
     statusMessage?: unknown
     why?: unknown
     fix?: unknown
+    data?: unknown
   }
   const connectorIds = readConnectorConsentRefusal(value)
 
@@ -227,12 +245,7 @@ function normalizeGenericJsonErrorPayload(
   return {
     code: 'unknown',
     message,
-    why: typeof payload.why === 'string'
-      ? payload.why
-      : undefined,
-    fix: typeof payload.fix === 'string'
-      ? payload.fix
-      : undefined,
+    ...readRefusalTexts(payload),
     status: typeof payload.status === 'number'
       ? payload.status
       : typeof payload.statusCode === 'number'
