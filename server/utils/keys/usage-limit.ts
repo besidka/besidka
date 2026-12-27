@@ -63,16 +63,17 @@ export function selectReachedLimit(
   `
 }
 
+/** A toast shows only `why`, so it says all that a person has to know. */
 export function createLimitReachedError(limit: number) {
   return createError({
     message: 'You reached your monthly limit in this organization',
     status: 429,
     code: ORGANIZATION_LIMIT_REACHED_CODE,
     why: `The organization pays up to ${formatLimitAmount(limit)} a month for `
-      + 'your requests.',
-    fix: `The limit starts again on ${formatUsageResetDay(new Date())} (UTC). `
-      + 'Ask an owner or admin of the organization to raise it, or switch to '
-      + 'your personal space.',
+      + `your requests. It starts again on ${formatUsageResetDay(new Date())} `
+      + '(UTC), and an owner or admin can raise it.',
+    fix: 'Ask an owner or admin for a higher limit, or switch to your personal '
+      + 'space.',
   })
 }
 

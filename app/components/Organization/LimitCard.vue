@@ -54,7 +54,7 @@
         <UiButton
           type="submit"
           text="Save limit"
-          class="max-sm:btn-block"
+          normal-case
           :disabled="!canSave || isLocked"
           data-testid="organization-limit-save"
         />
@@ -63,7 +63,6 @@
           text="Remove limit"
           action-text="Removing the limit"
           outline
-          class="max-sm:btn-block"
           :disabled="isLocked"
           data-testid="organization-limit-remove"
           @confirm="remove"
