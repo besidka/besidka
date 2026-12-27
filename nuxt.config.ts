@@ -901,6 +901,8 @@ export default defineNuxtConfig({
           'shared/**/*.ts',
           'content/**/*.{md,yml}',
         ],
+        // The scanner does not know this set by itself.
+        additionalCollections: ['thesvg'],
       },
       sizeLimitKb: 160,
       // Built from a variable in app/utils/mermaid-menu-actions.ts, where the

@@ -77,7 +77,10 @@ bundle").
 `serverBundle.collections` would bundle its entire ~3.7k-icon set into the
 Worker just to serve that one icon. Instead `@iconify-json/thesvg` is a
 dev-only dependency, so the scan puts that single icon (about 0.3 KB) in the
-client bundle and it needs no request at all.
+client bundle and it needs no request at all. The scanner of `@nuxt/icon` does
+not know the prefix `thesvg`, so `icon.clientBundle.scan.additionalCollections`
+names it. Without that entry the icon never appears: the route has no `thesvg`
+collection and answers 404.
 
 `logos` is not in the list either. It backs exactly one icon, the
 multicolor Google "G" `logos:google-icon`
@@ -273,6 +276,8 @@ example): it waits for the end of hydration, not for the network.
 
 Limits of the scan:
 
+- It knows only the sets in `collectionNames` of `@nuxt/icon/utils`. Add any
+  other set to `scan.additionalCollections`, as for `thesvg`.
 - It reads names as text. A name built from a variable is invisible to it.
   The only such place is `app/utils/mermaid-menu-actions.ts`, and its icons are
   in `icon.clientBundle.icons`. Write full names everywhere else.
@@ -281,9 +286,11 @@ Limits of the scan:
 - It drops a name that the installed collection does not have, without an
   error.
 
-`tests/unit/config/client-icons.spec.ts` fails for a new computed name, for a
-name that the installed collection does not have, and for an icon in a source
-file outside the scanned folders.
+`tests/unit/config/client-icons.spec.ts` runs the scanner and the resolver of
+`@nuxt/icon` with the options from `nuxt.config.ts`. It fails for every icon
+name in a source file that does not reach the bundle (a set the scanner does
+not know, a name the installed collection does not have, a file outside the
+scanned folders) and for a new computed name.
 
 The route and the pinned collections stay as a fallback for a name that the
 scan missed.
