@@ -40,6 +40,12 @@
           </template>
         </UiButton>
       </li>
+      <li v-if="isCompanySignInOffered">
+        <AuthCompanyButton
+          text="Sign up with your company"
+          :disabled="pending || isSocialOAuthDisabled"
+        />
+      </li>
     </ul>
     <AuthOAuthNotice />
     <LazyAuthInAppAlert
@@ -389,6 +395,7 @@ const verificationCallbackUrl = computed<string>(() => {
   )
 })
 const submittedEmail = shallowRef<string>('')
+const isCompanySignInOffered = useCompanySignInOffer()
 
 const turnstile = ref<InstanceType<typeof TurnstileComponent> | null>(null)
 const { requestToken } = useCaptcha(() => turnstile.value)

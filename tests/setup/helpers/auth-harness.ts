@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import type { CryptoKey as JoseCryptoKey, JWK } from 'jose'
 import { vi } from 'vitest'
+import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
 } from './memory-extraction-db'
@@ -61,6 +62,8 @@ export interface AuthHarnessOptions {
   additionalAllowedHosts?: string
   turnstile?: boolean
   smokeSecrets?: { email: string, token: string }
+  /** Answers for hosts that the harness does not know, or null. */
+  outbound?: (request: Request) => Promise<Response | null>
 }
 
 export interface AuthRequestInit {
@@ -258,6 +261,7 @@ export async function createAuthHarness(
 
   const runtimeConfig = {
     betterAuthSecret: AUTH_SECRET,
+    encryptionKey: 'auth-harness-encryption-key',
     authAdditionalAllowedHosts: options.additionalAllowedHosts ?? '',
     googleClientId: GOOGLE_CLIENT_ID,
     googleClientSecret: GOOGLE_CLIENT_SECRET,
@@ -422,6 +426,12 @@ export async function createAuthHarness(
       }])
     }
 
+    const answer = await options.outbound?.(request)
+
+    if (answer) {
+      return answer
+    }
+
     unexpectedRequests.push(`${request.method} ${url}`)
 
     throw new TypeError(`Unexpected outbound request: ${request.method} ${url}`)
@@ -544,6 +554,19 @@ export async function createAuthHarness(
     request,
     close: testDb.close,
   }
+}
+
+/**
+ * Creates a user without a request. Better Auth itself refuses that, because
+ * `validateUserInfo` in `server/utils/auth.ts` needs the request.
+ */
+export async function insertAuthUser(
+  db: MemoryExtractionTestDb['db'],
+  user: { name: string, email: string, emailVerified: boolean },
+): Promise<{ id: string, email: string }> {
+  const [created] = await db.insert(schema.users).values(user).returning()
+
+  return { id: String(created!.id), email: created!.email }
 }
 
 /**

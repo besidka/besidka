@@ -429,7 +429,13 @@ export default defineNuxtConfig({
       },
     },
     ...Object.fromEntries(
-      ['/signin', '/signup', '/2fa', '/organizations/**'].map((route) => {
+      [
+        '/signin',
+        '/signin/company',
+        '/signup',
+        '/2fa',
+        '/organizations/**',
+      ].map((route) => {
         return [route, { headers: frameProtectionHeaders }]
       }),
     ),
@@ -784,6 +790,7 @@ export default defineNuxtConfig({
       '/admin',
       '/admin/**',
       '/signin',
+      '/signin/company',
       '/signup',
       '/new-password',
       '/reset-password',

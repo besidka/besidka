@@ -45,6 +45,12 @@
           </UiButton>
         </AuthLastUsedContainer>
       </li>
+      <li v-if="isCompanySignInOffered">
+        <AuthCompanyButton
+          text="Sign in with your company"
+          :disabled="pending || isSocialOAuthDisabled"
+        />
+      </li>
     </ul>
     <AuthOAuthNotice />
     <LazyAuthInAppAlert v-if="displayEmbeddedBrowserWarning" />
@@ -243,6 +249,8 @@ const signupLink = computed<string>(() => {
     signedOAuthQuery.value,
   )
 })
+
+const isCompanySignInOffered = useCompanySignInOffer()
 
 const turnstile = ref<InstanceType<typeof TurnstileComponent> | null>(null)
 const { requestToken } = useCaptcha(() => turnstile.value)

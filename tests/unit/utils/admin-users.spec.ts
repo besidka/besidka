@@ -42,6 +42,8 @@ describe('admin users utils', () => {
   it('labels sign-in methods and milestones', () => {
     expect(getSignInMethodLabel('credential')).toBe('Password')
     expect(getSignInMethodLabel('github')).toBe('GitHub')
+    expect(getSignInMethodLabel('company')).toBe('Company account')
+    expect(getSignInMethodLabel('org-12')).toBe('Company account')
     expect(getSignInMethodLabel(null)).toBe('Unknown')
     expect(getSignInMethodLabel('email')).toBe('Password')
     expect(getSignInMethodLabel('passkey')).toBe('Passkey')

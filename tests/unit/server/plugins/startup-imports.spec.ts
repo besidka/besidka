@@ -20,7 +20,10 @@ const HEAVY_MODULES = [
   'server/utils/analytics/key-provider-stats.ts',
   'server/utils/spaces/left-data.ts',
 ]
-const HEAVY_PACKAGE_SPECIFIERS = ['@besidka/doc-renderer/workbook-map']
+const HEAVY_PACKAGE_SPECIFIERS = [
+  '@besidka/doc-renderer/workbook-map',
+  '@better-auth/sso',
+]
 const RESOLVE_SUFFIXES = ['', '.ts', '/index.ts']
 const IMPORT_PATTERN
   = /(?:^|\n)\s*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s+['"]([^'"]+)['"]/g
@@ -182,6 +185,11 @@ describe('startup import graph of eager server entries', () => {
     expect(readStaticSpecifiers(source)).not.toContain(
       '@besidka/doc-renderer/workbook-map',
     )
+  })
+
+  it('keeps sign-in free of a static import of the SSO package', () => {
+    expect(heavyReaches(join(ROOT, 'server/utils/auth.ts'))
+      .filter(chain => chain.endsWith('@better-auth/sso'))).toEqual([])
   })
 
   it('does not import access-ended directly in the Google sweep', () => {

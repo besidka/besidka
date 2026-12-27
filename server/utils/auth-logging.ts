@@ -1,5 +1,5 @@
 const AUTH_CALLBACK_PATH_PATTERN
-  = /\/api\/auth\/callback\/([a-z0-9-]+)(?:\/oauth-proxy)?\/?$/i
+  = /\/api\/auth\/(?:sso\/)?callback\/([a-z0-9-]+)(?:\/oauth-proxy)?\/?$/i
 const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 const MAX_LOG_MESSAGE_LENGTH = 240
 const MAX_LOG_FIELD_LENGTH = 200

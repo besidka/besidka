@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schema from '~~/server/db/schema'
 import {
   createAuthHarness,
+  insertAuthUser,
   mergeCookies,
 } from '../../setup/helpers/auth-harness'
 import type { AuthHarness } from '../../setup/helpers/auth-harness'
@@ -37,7 +38,7 @@ describe('adding a passkey through Better Auth', () => {
   async function signUpAndIn(): Promise<string> {
     const { useServerAuth } = await import('~~/server/utils/auth')
     const context = await useServerAuth().$context
-    const user = await context.internalAdapter.createUser({
+    const user = await insertAuthUser(harness.testDb.db, {
       name: 'Person',
       email: EMAIL,
       emailVerified: true,
