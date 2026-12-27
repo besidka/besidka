@@ -771,8 +771,8 @@ export function useSkillActions() {
     if (!isEnabled) {
       const confirmation = await useConfirm({
         text: `Turn off scripts for "${skill.name}"?`,
-        subtitle: 'The copy of this skill in your Anthropic workspace is '
-          + 'deleted. Its scripts stay shown as text only.',
+        subtitle: 'The copies of this skill at Anthropic are deleted. Its '
+          + 'scripts stay shown as text only.',
         actions: ['Turn off'],
       })
 
@@ -815,9 +815,19 @@ export function useSkillActions() {
     })
   }
 
-  function warnAboutProviderCopy(
-    result: { providerCopy: string, providerCopyNames: string[] },
-  ) {
+  function warnAboutProviderCopy(result: {
+    providerCopy: string
+    providerCopyNames: string[]
+    organizationCopiesLeft: number
+  }) {
+    if (result.organizationCopiesLeft > 0) {
+      useWarningMessage(
+        'A copy in the workspace of an organization is still there',
+        'Anthropic did not delete it yet. Besidka tries again every hour '
+        + 'for a week.',
+      )
+    }
+
     if (result.providerCopy !== 'failed') {
       return
     }

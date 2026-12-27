@@ -228,7 +228,7 @@ const canCheckForUpdates = computed<boolean>(() => {
 const scriptsBadgeTitle = computed<string>(() => {
   return props.skill.scriptsUploaded
     ? 'Uploaded to your Anthropic workspace. Turning scripts off deletes it.'
-    : 'Uploaded to your Anthropic workspace the first time you allow it in a chat.'
+    : 'Uploaded to Anthropic the first time you allow it in a chat.'
 })
 
 const statusBadge = computed<{ label: string, class: string } | null>(() => {

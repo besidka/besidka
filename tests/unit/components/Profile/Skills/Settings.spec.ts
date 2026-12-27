@@ -157,7 +157,7 @@ describe('Profile/Skills/Settings scripts', () => {
 
     expect(pending.find(testId('skill-setting-scripts-uploaded')).exists())
       .toBe(false)
-    expect(pending.text()).toContain('Not uploaded yet')
+    expect(pending.text()).toContain('uploads it the first time you allow scripts')
   })
 })
 

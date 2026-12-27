@@ -64,7 +64,10 @@ describe('skills tables', () => {
       return is(value, SQLiteTable) && getTableName(value).startsWith('skill')
     })
 
-    expect(new Set(exportedSkillsTables)).toEqual(new Set(SKILLS_TABLES))
+    expect(new Set(exportedSkillsTables)).toEqual(new Set([
+      ...SKILLS_TABLES,
+      schema.skillOrganizationCopies,
+    ]))
   })
 
   it('keeps nullable provenance columns on skill_versions', () => {
@@ -82,7 +85,7 @@ describe('skills tables', () => {
     }
   })
 
-  it.each(SKILLS_TABLES.map((table) => {
+  it.each([...SKILLS_TABLES, schema.skillOrganizationCopies].map((table) => {
     return [getTableName(table), table] as const
   }))('%s carries user_id and no foreign key', (_name, table) => {
     expect(getTableColumns(table)).toHaveProperty('userId')

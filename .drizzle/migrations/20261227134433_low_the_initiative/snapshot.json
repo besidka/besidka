@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "86bd831d-3517-4ef7-ae26-ee132419f42b",
+  "id": "1499d13e-5b92-4835-a635-356778984d79",
   "prevIds": [
     "5c38f23f-19fc-430d-91f4-b52dd9311a03"
   ],
@@ -80,10 +80,6 @@
     },
     {
       "name": "keys",
-      "entityType": "tables"
-    },
-    {
-      "name": "key_usage_daily",
       "entityType": "tables"
     },
     {
@@ -252,6 +248,10 @@
     },
     {
       "name": "skills",
+      "entityType": "tables"
+    },
+    {
+      "name": "skill_organization_copies",
       "entityType": "tables"
     },
     {
@@ -927,26 +927,6 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_members",
-      "name": "has_own_monthly_limit",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_members",
-      "name": "monthly_limit",
-      "type": "real",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "organizations",
       "name": "id",
       "type": "integer",
@@ -1070,16 +1050,6 @@
       "table": "organizations",
       "name": "suspended_at",
       "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organizations",
-      "name": "member_monthly_limit",
-      "type": "real",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -1280,26 +1250,6 @@
       "table": "organization_policy_events",
       "name": "models",
       "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_policy_events",
-      "name": "member_user_id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_policy_events",
-      "name": "amount",
-      "type": "real",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -3011,166 +2961,6 @@
       "name": "paid_tier_confirmed_at",
       "type": "integer",
       "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "payer_type",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "payer_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "user_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "day",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "feature",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "provider",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "model",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "requests",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "input_tokens",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "output_tokens",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "cost",
-      "type": "real",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "estimated_requests",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "unpriced_requests",
-      "type": "integer",
-      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -8187,6 +7977,106 @@
       "entityType": "columns"
     },
     {
+      "table": "skill_organization_copies",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "skill_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "user_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "provider_skill_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "provider_skill_version",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "provider_uploaded_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "released_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "project_skills",
       "name": "id",
       "type": "integer",
@@ -10549,20 +10439,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "organization_policy_events",
-      "name": "idx_organization_policy_events_member",
-      "columns": [
-        {
-          "value": "member_user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "user_settings",
       "name": "uq_user_settings_user",
       "columns": [
@@ -11006,94 +10882,6 @@
         }
       ],
       "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "uq_key_usage_daily_payer_user_day",
-      "columns": [
-        {
-          "value": "payer_type",
-          "isExpression": false
-        },
-        {
-          "value": "payer_id",
-          "isExpression": false
-        },
-        {
-          "value": "user_id",
-          "isExpression": false
-        },
-        {
-          "value": "day",
-          "isExpression": false
-        },
-        {
-          "value": "feature",
-          "isExpression": false
-        },
-        {
-          "value": "provider",
-          "isExpression": false
-        },
-        {
-          "value": "model",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "idx_key_usage_daily_payer_day",
-      "columns": [
-        {
-          "value": "payer_type",
-          "isExpression": false
-        },
-        {
-          "value": "payer_id",
-          "isExpression": false
-        },
-        {
-          "value": "day",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "idx_key_usage_daily_user",
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "key_usage_daily",
-      "name": "idx_key_usage_daily_day",
-      "columns": [
-        {
-          "value": "day",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -12338,6 +12126,74 @@
       "columns": [
         {
           "value": "user_id",
+          "isExpression": false
+        },
+        {
+          "value": "updated_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "uq_skill_organization_copies_live",
+      "columns": [
+        {
+          "value": "skill_id",
+          "isExpression": false
+        },
+        {
+          "value": "organization_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "\"skill_organization_copies\".\"released_at\" is null",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "idx_skill_organization_copies_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        },
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "idx_skill_organization_copies_user",
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "idx_skill_organization_copies_released",
+      "columns": [
+        {
+          "value": "released_at",
           "isExpression": false
         },
         {
@@ -13837,15 +13693,6 @@
       "entityType": "pks"
     },
     {
-      "table": "key_usage_daily",
-      "name": "key_usage_daily_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "files",
       "name": "files_pk",
       "columns": [
@@ -14190,6 +14037,15 @@
     {
       "table": "skills",
       "name": "skills_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "skill_organization_copies",
+      "name": "skill_organization_copies_pk",
       "columns": [
         "id"
       ],

@@ -6,7 +6,7 @@ import {
 } from '~~/server/utils/skills/versions/route'
 
 /**
- * Turns "Allow scripts" off and deletes the copy of the skill at Anthropic.
+ * Turns "Allow scripts" off and deletes the copies of the skill at Anthropic.
  * It does not need the Labs opt-in: switching off never spends anything.
  */
 export default defineEventHandler(async (event) => {

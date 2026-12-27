@@ -13,6 +13,7 @@ import {
   renameSkillMarkdown,
   toProviderSkillName,
 } from '#shared/utils/skills/scripts'
+import type { ProviderCopyState } from '#shared/utils/skills/scripts'
 import * as schema from '~~/server/db/schema'
 import { ANTHROPIC_API_VERSION } from '~~/server/utils/code-execution/container-files'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
@@ -441,22 +442,83 @@ export async function readProviderSkillPresence(input: {
   }
 }
 
-async function markProviderCopyDeleted(
+export interface StoredProviderCopy {
+  providerSkillId: string
+  providerSkillVersion: string
+  providerUploadedName: string
+}
+
+/**
+ * Where the copy of a skill is recorded. Every owner of a key has copies of
+ * its own: a person on their `skills` rows, an organization in
+ * `skill_organization_copies` (BES-794).
+ */
+export interface ProviderCopyStore {
+  readCopy: (skillId: string) => Promise<ProviderCopyState | null>
+  /** False when the copy may not be kept, so the caller deletes it again. */
+  saveCopy: (
+    skillId: string,
+    copy: StoredProviderCopy,
+    apiKey: string,
+  ) => Promise<boolean>
+  /** The copy is gone at Anthropic. */
+  forgetCopy: (skillId: string, providerSkillId: string) => Promise<void>
+}
+
+/**
+ * Anthropic refuses a title that its workspace already has, whoever uploaded
+ * it, although its docs do not say so (seen live on 2026-12-27). So each
+ * upload gets a random part. The first word helps to find the copies in the
+ * Anthropic Console.
+ */
+function createCopyTitle(skillName: string): string {
+  return `Besidka ${crypto.randomUUID().slice(0, 8)}: ${skillName}`
+    .slice(0, SKILL_PROVIDER_DISPLAY_TITLE_MAX)
+}
+
+export function createPersonalCopyStore(
   db: DbClient,
   userId: number,
-  skillId: string,
-): Promise<void> {
-  await db.update(schema.skills)
-    .set({
-      providerSkillId: null,
-      providerSkillVersion: null,
-      providerUploadedName: null,
-      providerDeletedAt: new Date(),
-    })
-    .where(and(
-      eq(schema.skills.id, skillId),
-      eq(schema.skills.userId, userId),
-    ))
+): ProviderCopyStore {
+  const { skills } = schema
+
+  function isOwnSkill(skillId: string) {
+    return and(eq(skills.id, skillId), eq(skills.userId, userId))
+  }
+
+  return {
+    async readCopy(skillId) {
+      const [copy] = await db.select({
+        providerSkillId: skills.providerSkillId,
+        providerSkillVersion: skills.providerSkillVersion,
+        providerUploadedName: skills.providerUploadedName,
+        providerDeletedAt: skills.providerDeletedAt,
+      })
+        .from(skills)
+        .where(isOwnSkill(skillId))
+        .limit(1)
+
+      return copy ?? null
+    },
+    async saveCopy(skillId, copy) {
+      const stored = await db.update(skills)
+        .set({ ...copy, providerDeletedAt: null })
+        .where(and(isOwnSkill(skillId), isNull(skills.providerSkillId)))
+        .returning({ id: skills.id })
+
+      return stored.length > 0
+    },
+    async forgetCopy(skillId) {
+      await db.update(skills)
+        .set({
+          providerSkillId: null,
+          providerSkillVersion: null,
+          providerUploadedName: null,
+          providerDeletedAt: new Date(),
+        })
+        .where(isOwnSkill(skillId))
+    },
+  }
 }
 
 export interface ProviderCopyRemoval {
@@ -466,9 +528,9 @@ export interface ProviderCopyRemoval {
 }
 
 /**
- * Deletes the Anthropic copy of one skill and, only when it is gone, clears
- * the columns and stamps `provider_deleted_at`. A failed delete keeps the id,
- * so the user can retry or remove it in the Anthropic Console.
+ * Deletes the Anthropic copy of one skill and, only when it is gone, forgets
+ * it. A failed delete keeps the id, so the user can retry or remove it in the
+ * Anthropic Console.
  */
 export async function removeProviderCopy(input: {
   db: DbClient
@@ -479,9 +541,13 @@ export async function removeProviderCopy(input: {
   >
   apiKey: string | null
   logger: LoggerLike
+  store?: ProviderCopyStore
   fetcher?: typeof fetch
 }): Promise<ProviderSkillDeleteOutcome | 'none'> {
-  const { skill } = input
+  const {
+    skill,
+    store = createPersonalCopyStore(input.db, input.userId),
+  } = input
 
   if (!isProviderCopyLive({
     providerSkillId: skill.providerSkillId,
@@ -504,7 +570,7 @@ export async function removeProviderCopy(input: {
   })
 
   if (outcome !== 'failed') {
-    await markProviderCopyDeleted(input.db, input.userId, skill.id)
+    await store.forgetCopy(skill.id, skill.providerSkillId)
   }
 
   return outcome
@@ -767,23 +833,11 @@ async function buildUploadFiles(input: {
 }
 
 async function readConcurrentCopy(input: {
-  db: DbClient
-  userId: number
+  store: ProviderCopyStore
   skill: UploadableSkill
   fallbackName: string
 }): Promise<ProviderSkillReference> {
-  const [latest] = await input.db.select({
-    providerSkillId: schema.skills.providerSkillId,
-    providerSkillVersion: schema.skills.providerSkillVersion,
-    providerUploadedName: schema.skills.providerUploadedName,
-    providerDeletedAt: schema.skills.providerDeletedAt,
-  })
-    .from(schema.skills)
-    .where(and(
-      eq(schema.skills.id, input.skill.id),
-      eq(schema.skills.userId, input.userId),
-    ))
-    .limit(1)
+  const latest = await input.store.readCopy(input.skill.id)
   const pinned = parseProviderSkillVersion(latest?.providerSkillVersion)
 
   if (
@@ -818,7 +872,7 @@ async function readConcurrentCopy(input: {
  * The returned version is the one Anthropic assigned; a response without it
  * fails closed, because an omitted version would mean "latest". The id, the
  * encoded version and the uploaded name are written to D1 only after the
- * upload succeeded.
+ * upload succeeded. `skill` holds the copy that `store` has for it.
  */
 export async function ensureProviderSkill(input: {
   db: DbClient
@@ -827,10 +881,15 @@ export async function ensureProviderSkill(input: {
   skill: UploadableSkill
   apiKey: string
   logger: LoggerLike
+  store?: ProviderCopyStore
   uploader?: SkillUploader
   fetcher?: typeof fetch
 }): Promise<ProviderSkillReference> {
-  const { db, skill } = input
+  const {
+    db,
+    skill,
+    store = createPersonalCopyStore(db, input.userId),
+  } = input
   const naming = toProviderSkillName(skill.name)
 
   if (!naming.ok) {
@@ -874,8 +933,8 @@ export async function ensureProviderSkill(input: {
     }
   }
 
-  if (isCopyMissing) {
-    await markProviderCopyDeleted(db, input.userId, skill.id)
+  if (isCopyMissing && skill.providerSkillId) {
+    await store.forgetCopy(skill.id, skill.providerSkillId)
   } else if (isProviderCopyLive(copy)) {
     const outcome = await removeProviderCopy({
       db,
@@ -883,6 +942,7 @@ export async function ensureProviderSkill(input: {
       skill: { id: skill.id, ...copy },
       apiKey: input.apiKey,
       logger: input.logger,
+      store,
       fetcher: input.fetcher,
     })
 
@@ -910,7 +970,7 @@ export async function ensureProviderSkill(input: {
     uploaded = await uploader({
       apiKey: input.apiKey,
       files,
-      displayTitle: skill.name.slice(0, SKILL_PROVIDER_DISPLAY_TITLE_MAX),
+      displayTitle: createCopyTitle(skill.name),
     })
   } catch (exception) {
     input.logger.set({
@@ -950,24 +1010,14 @@ export async function ensureProviderSkill(input: {
   let isCopyStored = false
 
   try {
-    const stored = await db.update(schema.skills)
-      .set({
-        providerSkillId: uploaded.providerSkillId,
-        providerSkillVersion: encodeProviderSkillVersion({
-          besidkaVersion: skill.currentVersion,
-          providerVersion: pinnedVersion,
-        }),
-        providerUploadedName: naming.providerName,
-        providerDeletedAt: null,
-      })
-      .where(and(
-        eq(schema.skills.id, skill.id),
-        eq(schema.skills.userId, input.userId),
-        isNull(schema.skills.providerSkillId),
-      ))
-      .returning({ id: schema.skills.id })
-
-    isCopyStored = stored.length > 0
+    isCopyStored = await store.saveCopy(skill.id, {
+      providerSkillId: uploaded.providerSkillId,
+      providerSkillVersion: encodeProviderSkillVersion({
+        besidkaVersion: skill.currentVersion,
+        providerVersion: pinnedVersion,
+      }),
+      providerUploadedName: naming.providerName,
+    }, input.apiKey)
   } catch (exception) {
     input.logger.set({
       attributes: {
@@ -985,8 +1035,7 @@ export async function ensureProviderSkill(input: {
     })
 
     return await readConcurrentCopy({
-      db,
-      userId: input.userId,
+      store,
       skill,
       fallbackName: naming.providerName,
     })

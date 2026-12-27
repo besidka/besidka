@@ -1,4 +1,5 @@
 import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
+import type { OrganizationCopySweep } from '~~/server/utils/skills/organization-copies'
 import { createRequestLogger } from 'evlog'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
@@ -31,10 +32,10 @@ export default defineNitroPlugin((nitroApp) => {
 
 /**
  * Deletes the keys, chats, projects and files of organizations that do not
- * exist any more. Nobody can open them from the moment the organization is
- * deleted; a big organization takes several runs. One person whose data
- * cannot be deleted does not stop the others. Old numbers of the usage of keys
- * go here too.
+ * exist any more, and the copies of skills at Anthropic that must go. Nobody
+ * can open the data from the moment the organization is deleted; a big
+ * organization takes several runs. One person whose data cannot be deleted does
+ * not stop the others. Old numbers of the usage of keys go here too.
  */
 export async function runOrganizationDataSweep(
   input: RunOrganizationDataSweepInput,
@@ -47,6 +48,7 @@ export async function runOrganizationDataSweep(
   const deleted = { chats: 0, projects: 0, artifacts: 0, files: 0, keys: 0 }
   const errors: string[] = []
   let batches = 0
+  let skillCopies: OrganizationCopySweep | undefined
 
   try {
     const { deleteLeftDataBatch, findDeletedOrganizationsData } = await import(
@@ -61,7 +63,17 @@ export async function runOrganizationDataSweep(
     const { deleteOldKeyUsage } = await import(
       '~~/server/utils/keys/usage'
     )
+    const { sweepOrganizationCopies } = await import(
+      '~~/server/utils/skills/organization-copies'
+    )
     const db = input.db ?? useDb()
+
+    // Before the keys: the last copy of a deleted organization frees its key.
+    try {
+      skillCopies = await sweepOrganizationCopies({ db, logger })
+    } catch (exception) {
+      errors.push(exceptionMessage(exception))
+    }
 
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
     await deleteOrphanedOrganizationPolicyEvents(db)
@@ -97,6 +109,7 @@ export async function runOrganizationDataSweep(
       organizationDataSweep: {
         ...deleted,
         batches,
+        ...(skillCopies ? { skillCopies } : {}),
         ...(errors.length > 0 ? { errors } : {}),
       },
     },

@@ -8,7 +8,7 @@ import type {
 } from '#shared/utils/organization-keys'
 import type { SQL } from 'drizzle-orm'
 import {
-  and, desc, eq, exists, isNotNull, isNull, notExists, sql,
+  and, desc, eq, exists, isNotNull, isNull, ne, notExists, or, sql,
 } from 'drizzle-orm'
 import {
   ORGANIZATION_KEY_EVENTS_LIMIT,
@@ -29,7 +29,12 @@ export interface OrganizationKeyChange {
   actorUserId: number
 }
 
-const { organizationKeyEvents, organizationKeys, organizations } = schema
+const {
+  organizationKeyEvents,
+  organizationKeys,
+  organizations,
+  skillOrganizationCopies,
+} = schema
 
 /**
  * Adds the record if `condition` holds at the moment of the change, and the
@@ -271,14 +276,38 @@ export async function listOrganizationKeyEvents(
   })
 }
 
-/** For the batch that deletes an organization. */
+/**
+ * False for the Anthropic key while a copy of a member's skill is still in its
+ * workspace, because only this key can delete the copy (BES-794). The hourly
+ * sweep deletes the copies, or gives them up after a week, and then the key.
+ */
+function isNotNeededForSkillCopies(db: DbClient) {
+  return or(
+    ne(organizationKeys.provider, 'anthropic'),
+    notExists(db
+      .select({ id: skillOrganizationCopies.id })
+      .from(skillOrganizationCopies)
+      .where(eq(
+        skillOrganizationCopies.organizationId,
+        organizationKeys.organizationId,
+      ))),
+  )
+}
+
+/**
+ * For the batch that deletes an organization. Nobody can use a key that stays
+ * for the copies of skills, because every other read asks for a membership.
+ */
 export function deleteKeysOfOrganization(
   db: DbClient,
   organizationId: number,
 ) {
   return [
     db.delete(organizationKeys)
-      .where(eq(organizationKeys.organizationId, organizationId)),
+      .where(and(
+        eq(organizationKeys.organizationId, organizationId),
+        isNotNeededForSkillCopies(db),
+      )),
     db.delete(organizationKeyEvents)
       .where(eq(organizationKeyEvents.organizationId, organizationId)),
   ] as const
@@ -286,17 +315,21 @@ export function deleteKeysOfOrganization(
 
 /**
  * Deletes the keys of organizations that are gone, such as one that was
- * saved in the same second as the deletion. Returns how many there were.
+ * saved in the same second as the deletion, or one that was kept for the
+ * copies of skills. Returns how many it deleted.
  */
 export async function deleteOrphanedOrganizationKeys(
   db: DbClient,
 ): Promise<number> {
   const [keys] = await db.batch([
     db.delete(organizationKeys)
-      .where(notExists(db
-        .select({ id: organizations.id })
-        .from(organizations)
-        .where(eq(organizations.id, organizationKeys.organizationId))))
+      .where(and(
+        notExists(db
+          .select({ id: organizations.id })
+          .from(organizations)
+          .where(eq(organizations.id, organizationKeys.organizationId))),
+        isNotNeededForSkillCopies(db),
+      ))
       .returning({ id: organizationKeys.id }),
     db.delete(organizationKeyEvents)
       .where(notExists(db

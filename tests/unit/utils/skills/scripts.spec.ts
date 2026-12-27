@@ -221,6 +221,14 @@ describe('buildSkillScriptsApprovalSummary', () => {
     )
   })
 
+  it('says that the files go to the workspace of the organization', () => {
+    expect(buildSkillScriptsApprovalSummary(['data-report'], true)).toBe(
+      'Run scripts from data-report in Anthropic\'s container on the key of '
+      + 'your organization? The skill files are copied to its Anthropic '
+      + 'workspace, and the people who manage it can open them.',
+    )
+  })
+
   it('lists no more skills than a request can carry', () => {
     const names = Array.from({ length: 12 }, (_value, index) => {
       return `skill-${index}`
