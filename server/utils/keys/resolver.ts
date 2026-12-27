@@ -1,12 +1,14 @@
+import { and, eq, inArray } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
-import type * as schema from '~~/server/db/schema'
+import * as schema from '~~/server/db/schema'
 
 /**
  * The only place that decides which saved key a request uses, and the only
- * one that decrypts a row of the `keys` table (BES-758). See
- * `docs/providers/keys.md`. `tests/unit/server/utils/keys/boundary.spec.ts`
- * fails when another file reads the table without being listed there.
+ * one that decrypts a row of the `keys` and `organization_keys` tables
+ * (BES-758, BES-762). See `docs/providers/keys.md`.
+ * `tests/unit/server/utils/keys/boundary.spec.ts` fails when another file
+ * reads one of the tables without being listed there.
  */
 
 type DbClient = ReturnType<typeof useDb>
@@ -26,16 +28,21 @@ export type KeyKind = 'model' | 'gateway' | 'search' | 'checks'
 /** Where the request runs: the space of the chat or of the request. */
 export type KeySpace
   = | { type: 'personal' }
-    | { type: 'organization', organizationId: number }
+    | {
+      type: 'organization'
+      organizationId: number
+      /** For managers of the keys: never answers with their own key. */
+      isOwnKeyExcluded?: boolean
+    }
 
 export interface KeyScope {
   userId: number
   space: KeySpace
 }
 
-/** Who saved the key and pays for its use. */
+/** Who pays for the use of the key: a person or an organization. */
 export interface KeyOwner {
-  type: 'user'
+  type: 'user' | 'organization'
   id: number
 }
 
@@ -96,26 +103,204 @@ export function spaceKeyScope(
     : { ...scope, space: { type: 'organization', organizationId } }
 }
 
+/** The keys that an organization saved, whatever its members may use. */
+export function organizationKeyScope(
+  userId: number,
+  organizationId: number,
+): KeyScope {
+  return {
+    userId,
+    space: { type: 'organization', organizationId, isOwnKeyExcluded: true },
+  }
+}
+
+interface SavedKey {
+  provider: UsableKeyProviderId
+  owner: KeyOwner
+  isPaidTierConfirmed: boolean
+}
+
+interface SavedKeyWithValue extends SavedKey {
+  /** Encrypted. */
+  apiKey: string
+}
+
+function isUsableProvider(
+  provider: string,
+): provider is UsableKeyProviderId {
+  return Object.hasOwn(KEY_KINDS, provider)
+}
+
+async function findPersonalKey(
+  db: DbClient,
+  userId: number,
+  provider: UsableKeyProviderId,
+): Promise<SavedKeyWithValue | null> {
+  const row = await db.query.keys.findFirst({
+    where: { userId, provider },
+    columns: { apiKey: true, paidTierConfirmedAt: true },
+  })
+
+  return row
+    ? {
+      provider,
+      apiKey: row.apiKey,
+      owner: { type: 'user', id: userId },
+      isPaidTierConfirmed: Boolean(row.paidTierConfirmedAt),
+    }
+    : null
+}
+
+async function listPersonalKeys(
+  db: DbClient,
+  userId: number,
+  providers?: UsableKeyProviderId[],
+): Promise<SavedKey[]> {
+  const rows = await db.query.keys.findMany({
+    where: {
+      userId,
+      ...(providers ? { provider: { in: providers } } : {}),
+    },
+    columns: { provider: true, paidTierConfirmedAt: true },
+  })
+
+  return rows.flatMap(({ provider, paidTierConfirmedAt }) => {
+    return isUsableProvider(provider)
+      ? [{
+        provider,
+        owner: { type: 'user' as const, id: userId },
+        isPaidTierConfirmed: Boolean(paidTierConfirmedAt),
+      }]
+      : []
+  })
+}
+
+type OrganizationKeySpace = Extract<KeySpace, { type: 'organization' }>
+
 /**
- * Who owns the keys of this space, or `null` when the space has none. An
- * organization has no keys of its own until BES-762, and the personal keys
- * of its members never work there. A space that the code does not know fails,
- * so no key of another space is used.
+ * The keys of an organization for one of its members. The membership is part
+ * of the same query, so a person who was removed gets nothing from that
+ * moment, also in work that started before.
  */
-function resolveKeyOwner(scope: KeyScope): KeyOwner | null {
-  if (scope.space.type === 'personal') {
-    return { type: 'user', id: scope.userId }
-  }
+async function readOrganizationKeys(
+  db: DbClient,
+  userId: number,
+  space: OrganizationKeySpace,
+  providers?: UsableKeyProviderId[],
+): Promise<{ keys: SavedKeyWithValue[], isOwnKeyAllowed: boolean }> {
+  const { organizationId } = space
+  const { organizationKeys, organizationMembers, organizations } = schema
+  const rows = await db
+    .select({
+      allowsMemberKeys: organizations.allowsMemberKeys,
+      provider: organizationKeys.provider,
+      apiKey: organizationKeys.apiKey,
+      paidTierConfirmedAt: organizationKeys.paidTierConfirmedAt,
+    })
+    .from(organizationMembers)
+    .innerJoin(
+      organizations,
+      eq(organizations.id, organizationMembers.organizationId),
+    )
+    .leftJoin(organizationKeys, and(
+      eq(organizationKeys.organizationId, organizations.id),
+      providers ? inArray(organizationKeys.provider, providers) : undefined,
+    ))
+    .where(and(
+      eq(organizationMembers.organizationId, organizationId),
+      eq(organizationMembers.userId, userId),
+    ))
+  const keys = rows.flatMap(({ provider, apiKey, paidTierConfirmedAt }) => {
+    return provider && apiKey
+      ? [{
+        provider,
+        apiKey,
+        owner: { type: 'organization' as const, id: organizationId },
+        isPaidTierConfirmed: Boolean(paidTierConfirmedAt),
+      }]
+      : []
+  })
 
-  if (scope.space.type === 'organization') {
-    return null
+  return {
+    keys,
+    isOwnKeyAllowed: !space.isOwnKeyExcluded
+      && rows[0]?.allowsMemberKeys === true,
   }
+}
 
-  throw createError({
+function createUnknownSpaceError() {
+  return createError({
     message: 'This space has no keys.',
     status: 500,
     why: 'The key resolver does not know this type of space.',
   })
+}
+
+/**
+ * Whose key counts for one provider. In an organization the member's own key
+ * counts only where the organization has none and allows it. A space that the
+ * code does not know fails, so no key of another space is used.
+ */
+async function findKey(
+  db: DbClient,
+  scope: KeyScope,
+  provider: UsableKeyProviderId,
+): Promise<SavedKeyWithValue | null> {
+  const { space, userId } = scope
+
+  if (space.type === 'personal') {
+    return await findPersonalKey(db, userId, provider)
+  }
+
+  if (space.type !== 'organization') {
+    throw createUnknownSpaceError()
+  }
+
+  const { isOwnKeyAllowed, keys } = await readOrganizationKeys(
+    db,
+    userId,
+    space,
+    [provider],
+  )
+
+  if (keys[0]) {
+    return keys[0]
+  }
+
+  return isOwnKeyAllowed ? await findPersonalKey(db, userId, provider) : null
+}
+
+/** The same choice as `findKey`, for several providers at once. */
+async function listKeys(
+  db: DbClient,
+  scope: KeyScope,
+  providers?: UsableKeyProviderId[],
+): Promise<SavedKey[]> {
+  const { space, userId } = scope
+
+  if (space.type === 'personal') {
+    return await listPersonalKeys(db, userId, providers)
+  }
+
+  if (space.type !== 'organization') {
+    throw createUnknownSpaceError()
+  }
+
+  const { isOwnKeyAllowed, keys } = await readOrganizationKeys(
+    db,
+    userId,
+    space,
+    providers,
+  )
+
+  if (!isOwnKeyAllowed) {
+    return keys
+  }
+
+  const saved = new Set(keys.map(key => key.provider))
+  const own = await listPersonalKeys(db, userId, providers)
+
+  return [...keys, ...own.filter(key => !saved.has(key.provider))]
 }
 
 /**
@@ -127,33 +312,23 @@ export async function resolveKey(
   input: ResolveKeyInput,
 ): Promise<ResolvedKey | null> {
   const { db = useDb(), provider, scope } = input
-  const kind = Object.hasOwn(KEY_KINDS, provider) ? KEY_KINDS[provider] : null
 
-  if (!kind) {
+  if (!isUsableProvider(provider)) {
     return null
   }
 
-  const owner = resolveKeyOwner(scope)
+  const key = await findKey(db, scope, provider)
 
-  if (!owner) {
+  if (!key?.apiKey) {
     return null
   }
 
-  const row = await db.query.keys.findFirst({
-    where: { userId: owner.id, provider },
-    columns: { apiKey: true },
-  })
-
-  if (!row?.apiKey) {
-    return null
-  }
-
-  const encrypted = row.apiKey
+  const encrypted = key.apiKey
 
   return {
     provider,
-    kind,
-    owner,
+    kind: KEY_KINDS[provider],
+    owner: key.owner,
     decrypt: () => useDecryptText(encrypted),
   }
 }
@@ -168,30 +343,81 @@ export async function readApiKey(
 }
 
 /**
- * The providers that the request has a key for. It reads no key value.
- * `providers` narrows the read to these ones.
+ * The key that ends work which is already running at a provider, or `null`.
+ * It asks for no membership: the call or the research of a person who was
+ * just removed must stop, or the organization goes on paying for it. Only
+ * the two callers that the boundary test names may use it, and only to hang
+ * up or cancel.
+ */
+export async function readApiKeyToEndWork(input: {
+  userId: number
+  organizationId: number | null
+  provider: UsableKeyProviderId
+  db?: DbClient
+}): Promise<string | null> {
+  const { db = useDb(), organizationId, provider, userId } = input
+
+  if (!isUsableProvider(provider)) {
+    return null
+  }
+
+  if (organizationId !== null) {
+    const { organizationKeys } = schema
+    const [row] = await db
+      .select({ apiKey: organizationKeys.apiKey })
+      .from(organizationKeys)
+      .where(and(
+        eq(organizationKeys.organizationId, organizationId),
+        eq(organizationKeys.provider, provider),
+      ))
+      .limit(1)
+
+    if (row) {
+      return await useDecryptText(row.apiKey)
+    }
+  }
+
+  return await readApiKey({ db, provider, scope: personalKeyScope(userId) })
+}
+
+export interface AvailableKey {
+  provider: UsableKeyProviderId
+  kind: KeyKind
+  ownerType: KeyOwner['type']
+  isPaidTierConfirmed: boolean
+}
+
+/** The keys that the request may use, without any key value. */
+export async function listAvailableKeys(input: {
+  scope: KeyScope
+  providers?: UsableKeyProviderId[]
+  db?: DbClient
+}): Promise<AvailableKey[]> {
+  const { db = useDb(), providers, scope } = input
+  const keys = await listKeys(db, scope, providers)
+
+  return keys.map(({ isPaidTierConfirmed, owner, provider }) => {
+    return {
+      provider,
+      kind: KEY_KINDS[provider],
+      ownerType: owner.type,
+      isPaidTierConfirmed,
+    }
+  })
+}
+
+/**
+ * The providers that the request has a key for. `providers` narrows the read
+ * to these ones.
  */
 export async function listKeyProviders(input: {
   scope: KeyScope
   providers?: UsableKeyProviderId[]
   db?: DbClient
 }): Promise<Set<string>> {
-  const { db = useDb(), providers, scope } = input
-  const owner = resolveKeyOwner(scope)
+  const keys = await listAvailableKeys(input)
 
-  if (!owner) {
-    return new Set()
-  }
-
-  const rows = await db.query.keys.findMany({
-    where: {
-      userId: owner.id,
-      ...(providers ? { provider: { in: providers } } : {}),
-    },
-    columns: { provider: true },
-  })
-
-  return new Set(rows.map(row => row.provider))
+  return new Set(keys.map(key => key.provider))
 }
 
 /**
@@ -204,18 +430,9 @@ export async function isGeminiKeyPaidTier(input: {
   db?: DbClient
 }): Promise<boolean> {
   const { db = useDb(), scope } = input
-  const owner = resolveKeyOwner(scope)
+  const key = await findKey(db, scope, 'google')
 
-  if (!owner) {
-    return false
-  }
-
-  const row = await db.query.keys.findFirst({
-    where: { userId: owner.id, provider: 'google' },
-    columns: { paidTierConfirmedAt: true },
-  })
-
-  return !!row?.paidTierConfirmedAt
+  return key?.isPaidTierConfirmed ?? false
 }
 
 /**

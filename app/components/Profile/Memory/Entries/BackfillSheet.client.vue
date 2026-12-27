@@ -500,7 +500,7 @@ const {
   stopPolling,
 } = useMemoryBackfill()
 
-const { keyStatusForProvider } = useUserKeys()
+const { keyStatusForProvider } = usePersonalKeys()
 const { isLoaded: areRolesLoaded, isRoleOn } = useTypesafeRoles()
 
 const isPrefilterOn = computed<boolean>(() => {

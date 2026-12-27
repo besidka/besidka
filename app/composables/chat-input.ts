@@ -14,11 +14,13 @@ import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
 const noToolCallReason = 'This model does not support tool calling, so it '
   + 'cannot use an external search provider.'
 
-const searchProvidersKeysHref = '/profile/keys?tab=search'
+const askForSearchKeyReason = 'Ask an owner or admin of the organization to '
+  + 'add a key for this search.'
 
 export function useChatInput() {
   const { selection, userModel } = useUserModel()
   const { hasKeyForProvider } = useUserKeys()
+  const { getKeysPath } = useKeyAccess()
   const {
     isImageInputSupported,
     canAttachMediaType,
@@ -189,6 +191,28 @@ export function useChatInput() {
 
     const hasBraveKey = hasKeyForProvider('brave')
     const hasExaKey = hasKeyForProvider('exa')
+    const keysPath = getKeysPath({ tab: 'search' })
+
+    if (!keysPath) {
+      options.push(
+        {
+          value: 'web_search_brave',
+          label: 'Brave Search',
+          providerId: 'brave',
+          enabled: hasBraveKey,
+          disabledReason: hasBraveKey ? undefined : askForSearchKeyReason,
+        },
+        {
+          value: 'web_search_exa',
+          label: 'Exa',
+          providerId: 'exa',
+          enabled: hasExaKey,
+          disabledReason: hasExaKey ? undefined : askForSearchKeyReason,
+        },
+      )
+
+      return options
+    }
 
     options.push(
       {
@@ -196,14 +220,14 @@ export function useChatInput() {
         label: hasBraveKey ? 'Brave Search' : 'Add Brave Search key',
         providerId: 'brave',
         enabled: hasBraveKey,
-        addKeyHref: hasBraveKey ? undefined : searchProvidersKeysHref,
+        addKeyHref: hasBraveKey ? undefined : keysPath,
       },
       {
         value: 'web_search_exa',
         label: hasExaKey ? 'Exa' : 'Add Exa key',
         providerId: 'exa',
         enabled: hasExaKey,
-        addKeyHref: hasExaKey ? undefined : searchProvidersKeysHref,
+        addKeyHref: hasExaKey ? undefined : keysPath,
       },
     )
 

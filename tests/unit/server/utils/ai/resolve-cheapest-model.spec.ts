@@ -101,7 +101,7 @@ describe('readAvailableKeys', () => {
 
     expect(findMany).toHaveBeenCalledWith({
       where: { userId: 7 },
-      columns: { provider: true },
+      columns: { provider: true, paidTierConfirmedAt: true },
     })
   })
 

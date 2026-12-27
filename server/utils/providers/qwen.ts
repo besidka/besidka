@@ -11,6 +11,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
@@ -23,7 +24,7 @@ async function readQwenApiKey(scope: KeyScope): Promise<string> {
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Qwen', {
       message: 'Qwen API key not found. Please set it up in the settings.',
       status: 401,
     })

@@ -65,6 +65,8 @@ export interface KnowledgeReadingModel {
   name: string
   iconProviderId: string | null
   recipientName: string
+  /** The provider or gateway whose key pays. */
+  keyOwnerId: string | null
   seesImages: boolean
   inputPrice: number | null
   outputPrice: number | null

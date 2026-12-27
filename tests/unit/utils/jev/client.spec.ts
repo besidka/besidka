@@ -144,7 +144,7 @@ describe('readJevApiKey', () => {
     expect(apiKey).toBe('plain-key')
     expect(findFirst).toHaveBeenCalledWith({
       where: { userId: 9, provider: 'typesafe' },
-      columns: { apiKey: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
   })
 

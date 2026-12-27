@@ -1436,6 +1436,30 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/profiles-connected-apps-consent.spec.ts',
   ]
 
+  const organizationKeysTests = [
+    'tests/integration/api/organization-keys.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/server/utils/keys/resolver.spec.ts',
+    'tests/unit/server/utils/keys/owner-copy.spec.ts',
+    'tests/unit/utils/organizations.spec.ts',
+  ]
+  const spaceKeysClientTests = [
+    'tests/unit/composables/user-keys.spec.ts',
+    'tests/unit/composables/key-access.spec.ts',
+    'tests/unit/components/Space/Space.spec.ts',
+    'tests/unit/components/Space/KeysNotice.spec.ts',
+    'tests/unit/utils/chat-error-action.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
+    'tests/unit/composables/composer-google-tools.spec.ts',
+  ]
+  const organizationKeysPageTests = [
+    'tests/unit/pages/organizations/[slug]/keys.spec.ts',
+    'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/pages/profile/keys.spec.ts',
+    'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
+    'tests/unit/components/Profile/Keys/CloudflareGateway.spec.ts',
+    'tests/unit/components/Profile/Keys/GeminiPaidTier.spec.ts',
+  ]
   const organizationTests = [
     'tests/integration/api/organizations.spec.ts',
     'tests/integration/api/organizations-area.spec.ts',
@@ -5866,6 +5890,18 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/utils\/(organizations\/[a-z-]+|auth|auth-rate-limit|admin\/step-up|features\/evaluate|account\/purge-user-data)\.ts|server\/db\/schemas\/(organizations|auth)\.ts|server\/api\/v1\/organizations\/.+\.ts|server\/plugins\/organization-invitation-sweep\.ts|shared\/types\/organizations\.d\.ts|shared\/utils\/(organizations|features\/registry)\.ts|tests\/setup\/helpers\/auth-harness\.ts|\.drizzle\/migrations\/[^/]+_(faulty_black_bird|organization_last_owner|organization_invitation_emails)\/.*)$/,
       tests: organizationTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(keys\/.+|organizations\/.+|spaces\/keys|gateways\/key-owner|chats\/errors|voice-chat\/(calls|provider-errors)|voice-input\/transcribe|read-aloud\/(errors|speech)|research\/.+|knowledge\/reading|google\/data-guard|account\/purge-user-data|auth)|api\/v1\/(organizations\/\[slug\]\/keys\/.+|spaces\/keys\.get|chats\/(new\/index\.put|\[slug\]\/index\.post))|plugins\/organization-data-sweep|db\/schemas\/(organization-keys|organizations))\.ts|shared\/(utils\/organization-keys\.ts|types\/organization-keys\.d\.ts)|\.drizzle\/migrations\/[^/]+_puzzling_quasar\/.*)$/,
+      tests: organizationKeysTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(user-keys|key-access|space)\.ts|components\/Space\/Keys(Notice|Link)\.vue|utils\/chat-error-action\.ts)|shared\/(utils\/organization-keys\.ts|types\/organization-keys\.d\.ts))$/,
+      tests: spaceKeysClientTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
+      tests: organizationKeysPageTests,
     },
     {
       pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,

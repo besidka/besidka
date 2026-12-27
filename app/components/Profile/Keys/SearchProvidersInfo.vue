@@ -14,9 +14,11 @@
         Models without built-in web search can search through Besidka
         with a Brave or Exa key if they support tool calling — models
         with native search keep using their own. One search provider
-        runs per message, and you're billed by the provider on your
-        own key. Exa searches at Lite, Auto (default) or Deep, chosen in
-        the chat's web search menu.
+        runs per message, and {{ isOrganization
+          ? 'the provider bills it to the organization\'s key'
+          : 'you\'re billed by the provider on your own key' }}. Exa
+        searches at Lite, Auto (default) or Deep, chosen in the chat's web
+        search menu.
       </p>
       <p class="font-semibold">
         Pricing per 1,000 searches
@@ -64,6 +66,11 @@
 </template>
 
 <script setup lang="ts" vapor>
+defineProps<{
+  /** The keys of an organization, not of the person. */
+  isOrganization?: boolean
+}>()
+
 interface SearchPricingRow {
   name: string
   price: string

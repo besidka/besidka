@@ -30,8 +30,8 @@ export default defineNitroPlugin((nitroApp) => {
 })
 
 /**
- * Deletes the chats, projects and files of organizations that do not exist
- * any more. Nobody can open them from the moment the organization is
+ * Deletes the keys, chats, projects and files of organizations that do not
+ * exist any more. Nobody can open them from the moment the organization is
  * deleted; a big organization takes several runs. One person whose data
  * cannot be deleted does not stop the others.
  */
@@ -43,7 +43,7 @@ export async function runOrganizationDataSweep(
     path: '/internal/jobs/organization-data-sweep',
     requestId: `organization-data-sweep-${input.controller.scheduledTime}`,
   })
-  const deleted = { chats: 0, projects: 0, artifacts: 0, files: 0 }
+  const deleted = { chats: 0, projects: 0, artifacts: 0, files: 0, keys: 0 }
   const errors: string[] = []
   let batches = 0
 
@@ -51,7 +51,12 @@ export async function runOrganizationDataSweep(
     const { deleteLeftDataBatch, findDeletedOrganizationsData } = await import(
       '~~/server/utils/spaces/left-data'
     )
+    const { deleteOrphanedOrganizationKeys } = await import(
+      '~~/server/utils/keys/organization-store'
+    )
     const db = input.db ?? useDb()
+
+    deleted.keys = await deleteOrphanedOrganizationKeys(db)
 
     for (const owner of await findDeletedOrganizationsData(
       db,

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
-mockNuxtImport('useUserKeys', () => {
+mockNuxtImport('usePersonalKeys', () => {
   return () => ({
     isGeminiPaidTierConfirmed: computed(() => mocks.confirmed.value),
     refresh: mocks.refresh,

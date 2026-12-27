@@ -541,7 +541,7 @@ describe('ChatInput/ModelsTrigger/ModelItem', () => {
       expect(wrapper.get('[data-testid="model-key-required"]').text())
         .toContain('Key required')
       expect(wrapper.get('.sr-only').text())
-        .toBe('Add your OpenAI API key to use this model.')
+        .toBe('This model needs an API key for OpenAI.')
     })
 
     it('does not emit a selection when the row is clicked', async () => {

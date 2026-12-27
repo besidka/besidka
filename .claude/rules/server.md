@@ -91,8 +91,11 @@ Nuxt MCP resources (`resource://nuxt-com/*`) directly: one read takes more than
 ## Saved keys
 
 A feature that needs a provider, search or gateway key asks
-`server/utils/keys/resolver.ts` and never queries the `keys` table. See
-`docs/providers/keys.md`.
+`server/utils/keys/resolver.ts` and never queries the `keys` or
+`organization_keys` table. Its scope is the space of the chat, project, call or
+job, not of the page. Its errors about a key come from
+`server/utils/keys/owner-copy.ts`, because "add a key in your profile" is wrong
+in an organization. See `docs/providers/keys.md`.
 
 ## Spaces
 

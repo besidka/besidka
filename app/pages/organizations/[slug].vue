@@ -70,6 +70,7 @@
 </template>
 <script setup lang="ts">
 import type { OrganizationDetail } from '#shared/types/organizations.d'
+import { buildOrganizationKeysPath } from '#shared/utils/organization-keys'
 import { isOrganizationManagerRole } from '#shared/utils/organizations'
 
 definePageMeta({
@@ -133,6 +134,13 @@ const tabs = computed(() => {
       to: `${basePath.value}/invitations`,
       label: 'Invitations',
       icon: 'lucide:mail',
+      isShown: organization.value?.canUse,
+    },
+    {
+      id: 'keys',
+      to: buildOrganizationKeysPath(slug.value),
+      label: 'Keys',
+      icon: 'lucide:key-round',
       isShown: organization.value?.canUse,
     },
     {

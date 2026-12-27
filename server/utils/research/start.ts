@@ -32,6 +32,10 @@ import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
 import type { ResearchAdapter } from '~~/server/utils/research/types.d'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import {
+  createMissingKeyError,
+  readKeyOwnerType,
+} from '~~/server/utils/keys/owner-copy'
 
 export interface StartResearchJobInput {
   db: ReturnType<typeof useDb>
@@ -105,7 +109,7 @@ export async function resolveResearchStartContext(
   })
 
   if (!apiKey) {
-    throw createError({
+    throw createMissingKeyError(input.scope, provider.name, {
       message: `${provider.name} API key not found.`,
       status: 401,
       why: 'No saved API key for this provider.',
@@ -295,6 +299,7 @@ export async function startResearchJobForChat(
     const chatError = mapResearchProviderError({
       error: exception,
       providerId: supportedProviderId,
+      keyOwner: await readKeyOwnerType(scope, supportedProviderId),
       event: input.event,
       code: 'research-start-failed',
       message: 'Could not start the research job.',

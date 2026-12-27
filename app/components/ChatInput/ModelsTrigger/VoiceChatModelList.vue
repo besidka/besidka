@@ -113,6 +113,7 @@ const presentationSegments = VOICE_PRESENTATION_OPTIONS.map((option) => {
 
 const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
+const { organization, describeKeyOwner } = useKeyAccess()
 const { model: usedModel, isChained, chained } = useVoiceCall()
 
 const list = useTemplateRef<VoiceOptionListHandle>('list')
@@ -129,8 +130,8 @@ const chainedRow = computed<VoiceOptionRow>(() => {
     isSelected: isChained.value && chained.hasVoiceKey.value,
     isMissingKey: !chained.hasVoiceKey.value,
     priceSummary: 'By use',
-    price: 'The prices of your dictation and read aloud models, on your '
-      + 'own keys',
+    price: 'The prices of your dictation and read aloud models, on '
+      + (organization.value ? 'the keys of your current space' : 'your own keys'),
     description: 'Works without a live voice model. Your dictation model '
       + 'writes down what you say, the chat model answers, and your read '
       + 'aloud model or this device speaks. Answers start later than with a '
@@ -152,7 +153,9 @@ const rows = computed<VoiceOptionRow[]>(() => {
       isSelected: usedModel.value?.id === model.id,
       isMissingKey: isMissingKey(model),
       priceSummary: summarizeVoiceChatPrice(model.price),
-      price: `${describeVoiceChatPrice(model.price)}, on your own key`,
+      price: `${describeVoiceChatPrice(model.price)}, on ${describeKeyOwner(
+        getVoiceChatKeyProviderId(getVoiceChatRoute(model)),
+      )}`,
       priceSource: model.priceSource,
       priceCheckedAt: model.priceCheckedAt,
       description: model.description,

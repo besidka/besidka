@@ -5,6 +5,8 @@ import {
   SPENDING_CAP_REASON,
   VoiceChatProviderError,
 } from '~~/server/utils/voice-chat/provider-request'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import { createKeyError } from '~~/server/utils/keys/owner-copy'
 
 const EXPIRED_KEY_REASONS = new Set(['expired_secret_key', 'expired_api_key'])
 
@@ -41,6 +43,7 @@ export function readVoiceChatErrorCode(exception: unknown): string {
 export function createVoiceChatStartError(
   exception: unknown,
   providerName: string,
+  keyOwner: KeyOwnerType = 'user',
 ) {
   if (!(exception instanceof VoiceChatProviderError)) {
     return createError({
@@ -55,7 +58,7 @@ export function createVoiceChatStartError(
   const { status, reason } = exception
 
   if (status === 402 || (reason && NO_CREDIT_REASONS.has(reason))) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} account is out of credits`,
       status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-chat-no-credits',
@@ -64,7 +67,7 @@ export function createVoiceChatStartError(
   }
 
   if (reason === SPENDING_CAP_REASON) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} project reached its monthly spending cap`,
       status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-chat-spending-cap',
@@ -74,7 +77,7 @@ export function createVoiceChatStartError(
   }
 
   if (reason && EXPIRED_KEY_REASONS.has(reason)) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} key has expired`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-key-expired',
@@ -88,7 +91,7 @@ export function createVoiceChatStartError(
     || status === 403
     || (reason && REFUSED_KEY_REASONS.has(reason))
   ) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} key cannot start voice chats`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-key-refused',
@@ -99,7 +102,7 @@ export function createVoiceChatStartError(
   }
 
   if (status === 429) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `${providerName} is limiting your voice chats`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-chat-provider-rate-limited',

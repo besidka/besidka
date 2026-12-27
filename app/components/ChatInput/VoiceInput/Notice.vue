@@ -50,16 +50,16 @@
           Retry
         </button>
         <NuxtLink
-          v-if="notice.kind === 'no-key'"
-          to="/profile/keys?provider=openai"
+          v-if="addKeyPath"
+          :to="addKeyPath"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-input-notice-add-key"
         >
           Add a key
         </NuxtLink>
         <NuxtLink
-          v-if="notice.kind === 'choose-model' && notice.missingKeyRoute"
-          :to="`/profile/keys?provider=${notice.missingKeyRoute}`"
+          v-if="missingKeyPath"
+          :to="missingKeyPath"
           class="btn btn-xs btn-soft min-h-8 hitslop"
           data-testid="voice-input-notice-add-missing-key"
         >
@@ -86,8 +86,8 @@
           Choose a model
         </button>
         <NuxtLink
-          v-if="notice.kind === 'key-problem'"
-          :to="`/profile/keys?provider=${notice.provider}`"
+          v-if="problemKeyPath"
+          :to="problemKeyPath"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="voice-input-notice-open-keys"
         >
@@ -114,6 +114,7 @@ import type {
 } from '~/composables/voice-input'
 import { isIosInstalledApp } from '~/composables/ios-in-app-browser'
 import {
+  getVoiceInputRouteKeyProviderId,
   getVoiceInputRouteLabel,
   isVoiceInputGatewayRoute,
 } from '#shared/utils/voice-input'
@@ -131,6 +132,13 @@ const emit = defineEmits<{
   chooseModel: []
 }>()
 
+const {
+  askedPeople,
+  getKeysPath,
+  describeMissingKey,
+  describeKeyOwner,
+} = useKeyAccess()
+
 const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
   user: 'Recording stopped.',
   hidden: 'Recording stopped: the app went to the background.',
@@ -145,6 +153,26 @@ const INTERRUPTED_TEXT: Record<VoiceInputStopReason, string> = {
 const isModelChoiceOffered = computed<boolean>(() => {
   return props.notice.kind === 'choose-model'
     || props.notice.kind === 'model-replaced'
+})
+
+const addKeyPath = computed<string | null>(() => {
+  return props.notice.kind === 'no-key'
+    ? getKeysPath({ provider: 'openai' })
+    : null
+})
+
+const missingKeyPath = computed<string | null>(() => {
+  const { notice } = props
+
+  return notice.kind === 'choose-model' && notice.missingKeyRoute
+    ? getKeysPath({ provider: notice.missingKeyRoute })
+    : null
+})
+
+const problemKeyPath = computed<string | null>(() => {
+  return props.notice.kind === 'key-problem'
+    ? getKeysPath({ provider: props.notice.provider })
+    : null
 })
 
 const isStartOffered = computed<boolean>(() => {
@@ -183,8 +211,10 @@ function getChooseModelText(
       return 'Choose a voice model under your gateway first.'
     case 'unavailable':
       return missingKeyRoute
-        ? `${name} needs your ${getVoiceInputRouteLabel(missingKeyRoute)} `
-        + 'key. Add it, or choose another voice model.'
+        ? `${name} has no key here. ${describeMissingKey(
+          `${getVoiceInputRouteLabel(missingKeyRoute)} key`,
+          'or choose another voice model',
+        )}.`
         : `${name} was retired. Choose another voice model.`
     default:
       return 'Choose a voice model first.'
@@ -198,10 +228,14 @@ const text = computed<string>(() => {
     case 'first-use':
       return isVoiceInputGatewayRoute(notice.provider)
         ? `Your recording goes to ${notice.providerName} and the provider `
-        + 'behind the model, on your own account, to be turned into text. '
+        + `behind the model, on ${describeKeyOwner(
+          getVoiceInputRouteKeyProviderId(notice.provider),
+          'account',
+        )}, to be turned into text. `
         + 'Besidka does not keep it.'
-        : `Your recording goes to ${notice.providerName} with your own `
-          + 'key to be turned into text. Besidka does not keep it.'
+        : `Your recording goes to ${notice.providerName} with ${
+          describeKeyOwner(getVoiceInputRouteKeyProviderId(notice.provider))
+        } to be turned into text. Besidka does not keep it.`
     case 'model-replaced':
       return `${notice.replacedName} was retired. Dictation now uses `
         + `${notice.modelName}.${notice.unlistedLanguages.length
@@ -230,6 +264,7 @@ const text = computed<string>(() => {
       return INTERRUPTED_TEXT[notice.reason]
     case 'no-key':
       return 'Voice input needs an OpenAI, Google, xAI, DeepSeek or Qwen key.'
+        + (addKeyPath.value ? '' : ` Ask ${askedPeople.value} to add one.`)
     case 'choose-model':
       return getChooseModelText(
         notice.reason,

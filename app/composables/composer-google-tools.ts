@@ -1,5 +1,6 @@
 import { parseError } from 'evlog'
 import type { MaybeRefOrGetter } from 'vue'
+import type { KeyAdder } from '#shared/types/organization-keys.d'
 import {
   GOOGLE_KEYS_TAB_PATH,
   GOOGLE_LABS_PATH,
@@ -18,6 +19,7 @@ import type {
   GoogleToolsNoteAction,
   GoogleToolsUnavailableReason,
 } from '#shared/utils/google-tools-availability'
+import { toGoogleNoteOfKeyAdder } from '#shared/utils/google-tools-withheld'
 import type { GoogleToolsWithheldNote } from '#shared/utils/google-tools-withheld'
 import { resolveGoogleEntries } from '~/utils/google-entries'
 import type { GoogleEntry } from '~/utils/google-entries'
@@ -105,19 +107,26 @@ export function buildComposerGoogleRows(input: {
   isGatewayRecipient?: boolean
   hasGeminiKey?: boolean
   geminiPaidTierConfirmed?: boolean
+  geminiKeyAdder?: KeyAdder
+  geminiKeysPath?: string | null
+  isOrganizationKey?: boolean
 }): ComposerGoogleRow[] {
-  const reasonNote = input.reason
+  const generalNote = input.reason
     ? getGoogleToolsUnavailableNote(input.reason, {
       providerId: input.recipientProviderId ?? null,
       isGateway: input.isGatewayRecipient === true,
     })
     : null
+  const reasonNote = generalNote
+    && toGoogleNoteOfKeyAdder(generalNote, input.geminiKeyAdder ?? 'own')
   const reasonActions = input.reason && reasonNote
     ? getGoogleToolsUnavailableActions(input.reason, {
       recipientProviderId: input.recipientProviderId ?? null,
       isGateway: input.isGatewayRecipient === true,
       hasGeminiKey: input.hasGeminiKey === true,
       geminiPaidTierConfirmed: input.geminiPaidTierConfirmed === true,
+      keysPath: input.geminiKeysPath,
+      isOrganizationKey: input.isOrganizationKey === true,
     })
     : []
 
@@ -260,6 +269,7 @@ export function useComposerGoogleTools(
   const { selection: modelSelection } = useUserModel()
   const { isChatHoldingGoogleData } = useChatGoogleData()
   const { isGeminiPaidTierConfirmed, keyStatusForProvider } = useUserKeys()
+  const keyAccess = useKeyAccess()
   const driveFeature = useFeature('google.drive')
   const gmailFeature = useFeature('google.gmail')
   const calendarFeature = useFeature('google.calendar')
@@ -343,6 +353,9 @@ export function useComposerGoogleTools(
       isGatewayRecipient: modelSelection.value.source === 'gateway',
       hasGeminiKey: keyStatusForProvider(GEMINI_PROVIDER_ID) === 'saved',
       geminiPaidTierConfirmed: isGeminiPaidTierConfirmed.value,
+      geminiKeyAdder: keyAccess.getKeyAdder(GEMINI_PROVIDER_ID),
+      geminiKeysPath: keyAccess.getKeysPath({ provider: GEMINI_PROVIDER_ID }),
+      isOrganizationKey: keyAccess.isOrganizationKey(GEMINI_PROVIDER_ID),
     })
   })
 

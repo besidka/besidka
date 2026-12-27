@@ -96,7 +96,7 @@ export default defineEventHandler(async (event) => {
     requireLegalConsent(userId),
   ])
 
-  assertSpaceHasKeys(organizationId)
+  await assertSpaceHasKeys(spaceKeyScope(userId, organizationId))
 
   logger.set({
     userId,

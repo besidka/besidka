@@ -8,32 +8,19 @@ import {
   setResponseStatus,
 } from 'nuxt/server'
 import { recordKeyEvent } from '~~/server/utils/analytics/key-events'
+import {
+  cloudflareGatewayKeySchema,
+  serializeCloudflareGatewayKey,
+} from '~~/server/utils/keys/input'
 
 const RATE_LIMIT_RULE = { window: 60, max: 10 }
 const RATE_LIMIT_KEY_PREFIX = 'keys-rate-limit:cloudflare-gateway:post'
 
-const CLOUDFLARE_ID_MAX_LENGTH = 128
-const CLOUDFLARE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/
-const CLOUDFLARE_API_KEY_MAX_LENGTH = 2048
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARACTER_PATTERN = /[\x00-\x1F\x7F]/
-
-const cloudflareIdSchema = z.string()
-  .nonempty()
-  .max(CLOUDFLARE_ID_MAX_LENGTH)
-  .regex(CLOUDFLARE_ID_PATTERN)
-
-const cloudflareApiKeySchema = z.string()
-  .nonempty()
-  .max(CLOUDFLARE_API_KEY_MAX_LENGTH)
-  .refine(value => !CONTROL_CHARACTER_PATTERN.test(value))
-
 export default defineEventHandler(async (event) => {
-  const body = await readValidatedBody(event, z.object({
-    accountId: cloudflareIdSchema,
-    gatewayId: cloudflareIdSchema.optional(),
-    apiKey: cloudflareApiKeySchema,
-  }).safeParse)
+  const body = await readValidatedBody(
+    event,
+    cloudflareGatewayKeySchema.safeParse,
+  )
 
   if (body.error) {
     throw createError({
@@ -65,11 +52,9 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  const apiKey = await useEncryptText(JSON.stringify({
-    accountId: body.data.accountId,
-    gatewayId: body.data.gatewayId,
-    apiKey: body.data.apiKey,
-  }))
+  const apiKey = await useEncryptText(
+    serializeCloudflareGatewayKey(body.data),
+  )
 
   if (existingKey) {
     await db.update(schema.keys).set({

@@ -12,7 +12,6 @@ import { createGateway } from '@ai-sdk/gateway'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createXai } from '@ai-sdk/xai'
-import { createError } from 'evlog'
 import type { KeyScope, UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import { readApiKey } from '~~/server/utils/keys/resolver'
 import {
@@ -27,6 +26,7 @@ import {
 import {
   getCloudflareGatewayCredentials,
 } from '~~/server/utils/gateways/cloudflare'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export const VOICE_INPUT_PROVIDER_TIMEOUT_MS = 25_000
 
@@ -221,10 +221,10 @@ export function collapseRepeatedSentences(text: string): string {
   return result
 }
 
-function createNoKeyError(route: VoiceInputRouteId) {
+function createNoKeyError(scope: KeyScope, route: VoiceInputRouteId) {
   const label = getVoiceInputRouteLabel(route)
 
-  return createError({
+  return createMissingKeyError(scope, label, {
     message: `Voice input needs your ${label} key`,
     status: 422,
     code: 'voice-input-no-key',
@@ -277,7 +277,7 @@ export async function runVoiceInputTranscription(
     )
 
     if (!credentials) {
-      throw createNoKeyError(entry.route)
+      throw createNoKeyError(request.scope, entry.route)
     }
 
     const result = await transcribeWithCloudflare({
@@ -299,7 +299,7 @@ export async function runVoiceInputTranscription(
   const apiKey = await readProviderKey(request.scope, entry.route)
 
   if (!apiKey) {
-    throw createNoKeyError(entry.route)
+    throw createNoKeyError(request.scope, entry.route)
   }
 
   if (entry.route === 'deepseek' || entry.route === 'qwen') {

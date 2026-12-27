@@ -55,6 +55,7 @@ import {
   getMinimumResearchCostCapUsd,
   getResearchTokenFamily,
 } from '~~/server/utils/research/custom/estimate'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -178,7 +179,9 @@ function resolveSearch(
   )
 
   if (!provider) {
-    throw createError({
+    throw createMissingKeyError(input.scope, {
+      feature: 'Deep research with this model',
+    }, {
       message: 'Deep research with this model needs a search key.',
       status: 400,
       why: 'No Exa or Brave Search key is saved for this account.',
@@ -225,7 +228,7 @@ export async function resolveCustomResearchSetup(
       ? providerMeta[selection.gatewayId]?.label
       : providerMeta[selection.providerId!]?.label
 
-    throw createError({
+    throw createMissingKeyError(scope, label ?? keyProviderId, {
       message: `${label ?? keyProviderId} API key not found.`,
       status: 401,
       why: 'No saved API key for this provider.',

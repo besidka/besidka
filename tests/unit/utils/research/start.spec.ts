@@ -633,7 +633,7 @@ describe('resolveResearchStartContext', () => {
     const { resolveResearchStartContext } = await importStart()
 
     await expect(resolveResearchStartContext({
-      userId: 1,
+      scope: { userId: 1, space: { type: 'personal' } },
       model: 'not-a-real-model',
     })).rejects.toMatchObject({ status: 400 })
   })
@@ -644,7 +644,7 @@ describe('resolveResearchStartContext', () => {
     const { resolveResearchStartContext } = await importStart()
 
     await expect(resolveResearchStartContext({
-      userId: 1,
+      scope: { userId: 1, space: { type: 'personal' } },
       model: 'gpt-5.4',
     })).rejects.toMatchObject({ status: 400 })
   })
@@ -662,7 +662,7 @@ describe('resolveResearchStartContext', () => {
     const { resolveResearchStartContext } = await importStart()
 
     await expect(resolveResearchStartContext({
-      userId: 1,
+      scope: { userId: 1, space: { type: 'personal' } },
       model: 'o4-mini-deep-research',
     })).rejects.toMatchObject({
       status: 400,
@@ -677,7 +677,7 @@ describe('resolveResearchStartContext', () => {
     const { resolveResearchStartContext } = await importStart()
 
     await expect(resolveResearchStartContext({
-      userId: 1,
+      scope: { userId: 1, space: { type: 'personal' } },
       model: 'o4-mini-deep-research',
     })).rejects.toMatchObject({ status: 401 })
   })
@@ -686,7 +686,7 @@ describe('resolveResearchStartContext', () => {
     const { resolveResearchStartContext } = await importStart()
 
     const context = await resolveResearchStartContext({
-      userId: 1,
+      scope: { userId: 1, space: { type: 'personal' } },
       model: 'o4-mini-deep-research',
     })
 

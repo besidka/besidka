@@ -80,6 +80,7 @@ vi.mock('~~/server/utils/voice-input/settings', () => ({
 vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
   ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
   readApiKey: async () => mocks.apiKey,
+  readApiKeyToEndWork: async () => mocks.apiKey,
 }))
 
 vi.mock('~~/server/utils/google/data-guard', () => ({
@@ -242,7 +243,8 @@ beforeEach(() => {
   testDb = createChatContextTestDb()
   testDb.sqlite.exec(`
     CREATE TABLE keys (
-      id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL
+      id integer PRIMARY KEY, user_id integer NOT NULL, provider text NOT NULL,
+      paid_tier_confirmed_at integer
     );
     CREATE TABLE documents (
       id integer PRIMARY KEY, origin_chat_id integer, google_derived_at integer,

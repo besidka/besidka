@@ -11,11 +11,16 @@
     />
     <div class="grid gap-2 text-sm">
       <p>
-        Optional checks that run on your own TypeSafe AI key:
-        {{ checksList }}. Each check sends TypeSafe AI (US) only the text it
-        needs, and you can switch any of them off below once the key is
-        saved{{ optInNote }}. It adds no chat models. Costs a fraction of a
-        cent per check on your TypeSafe AI account.
+        Optional checks that run on
+        {{ isOrganization ? 'the organization\'s' : 'your own' }} TypeSafe AI
+        key: {{ checksList }}. Each check sends TypeSafe AI (US) only the text
+        it needs, and {{ isOrganization
+          ? 'each member can switch any of them off for themselves in '
+            + 'Profile, API Keys'
+          : 'you can switch any of them off below once the key is saved'
+        }}{{ optInNote }}. It adds no chat models. Costs a fraction of a cent
+        per check on {{ isOrganization ? 'that' : 'your' }} TypeSafe AI
+        account.
       </p>
       <p>
         <NuxtLink
@@ -31,6 +36,11 @@
 </template>
 
 <script setup lang="ts" vapor>
+defineProps<{
+  /** The keys of an organization, not of the person. */
+  isOrganization?: boolean
+}>()
+
 const guidePath = '/guides/typesafe-ai-api-key'
 const skillsFeature = useFeature('skills')
 const BASE_CHECKS = [

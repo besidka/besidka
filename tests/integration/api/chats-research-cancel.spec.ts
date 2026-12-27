@@ -18,7 +18,7 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
 
 vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
   ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
-  readApiKey: mocks.readApiKey,
+  readApiKeyToEndWork: mocks.readApiKey,
 }))
 
 vi.mock('~~/server/utils/research/run-log', () => ({

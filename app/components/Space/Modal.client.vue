@@ -141,7 +141,7 @@ const options = computed<SpaceOption[]>(() => {
         key: space.id,
         id: space.id,
         name: space.name,
-        hint: 'Your chats in this organization',
+        hint: 'Your chats, on the organization\'s keys',
         logoUrl: space.logoUrl,
         isCurrent: currentId === space.id,
       }

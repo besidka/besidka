@@ -3,6 +3,10 @@ import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import * as schema from '~~/server/db/schema'
 import {
+  anonymizeOrganizationKeyEvents,
+  deleteKeysOfOrganization,
+} from '~~/server/utils/keys/organization-store'
+import {
   createSoleOwnerError,
   isLastOwnerViolation,
 } from '~~/server/utils/organizations/last-owner'
@@ -81,7 +85,8 @@ export async function isOnlyOwnerOfSharedOrganization(
  * memberships, the organizations that have no other member, and every
  * invitation that the person sent or received. The counts of invitation
  * emails stay for their day without the person, so a new account does not
- * reset the limit of an address.
+ * reset the limit of an address. The key history of an organization stays too,
+ * without the person's id.
  *
  * Somebody may have joined, or the other owner may have left, since
  * `isOnlyOwnerOfSharedOrganization` looked. Then the database refuses the
@@ -138,6 +143,7 @@ export async function purgeUserOrganizations(
     .returning({ id: organizations.id })
 
   for (const { id } of deletedOrganizations) {
+    await db.batch(deleteKeysOfOrganization(db, id))
     await deleteOrganizationLogos(id)
   }
 
@@ -160,6 +166,7 @@ export async function purgeUserOrganizations(
     .update(organizationInvitationEmails)
     .set({ senderId: DELETED_SENDER_ID })
     .where(eq(organizationInvitationEmails.senderId, userId))
+  await anonymizeOrganizationKeyEvents(db, userId)
 
   return {
     organizationsDeleted: deletedOrganizations.length,

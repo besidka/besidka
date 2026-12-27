@@ -288,7 +288,7 @@ const isDisabled = computed<boolean>(() => {
 const keyMissingLabel = computed<string>(() => {
   const owner = props.providerName || 'this provider'
 
-  return `Add your ${owner} API key to use this model.`
+  return `This model needs an API key for ${owner}.`
 })
 
 const reasoningControlState = computed<ReasoningControlState>(() => {

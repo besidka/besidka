@@ -5,9 +5,9 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759 to BES-761):** the tables, the roles, the endpoints, the
-pages, the invitation emails and the spaces. There is no organization key yet,
-so a chat in an organization cannot get an answer before BES-762.
+**Today (BES-759 to BES-762):** the tables, the roles, the endpoints, the
+pages, the invitation emails, the spaces and the keys. A new member without a
+key can chat, dictate, listen, search and run research in the organization.
 
 ## Who sees it
 
@@ -42,6 +42,11 @@ one is refused.
 | `organizations` | Name, slug, seats, and the file name of the logo. `metadata` belongs to the plugin and stays empty |
 | `organization_members` | One row per person and organization, with one role |
 | `organization_invitations` | Address, role, status, end date and who sent it |
+| `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
+| `organization_key_events` | Who changed which key and when, without the key |
+
+`organizations.allows_member_keys` is the switch for the members' own keys.
+Null and 0 mean off.
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -68,6 +73,7 @@ who leave at the same moment both pass its count.
 | | Owner | Admin | Member |
 |---|---|---|---|
 | Rename the organization | Yes | Yes | No |
+| Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
 | See the members and invitations | Yes | Yes, without owner invitations | No |
 | Make someone an owner | Yes | No | No |
@@ -115,6 +121,7 @@ Why there is a guard and not only the plugin:
 | `/profile/organizations/new` | People with `organizations.create` |
 | `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, and Leave |
 | `/organizations/<slug>/invitations` | Owners and admins with the feature |
+| `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 
@@ -234,8 +241,9 @@ personal space.
   (409 `space-mismatch`), and takes files and artifacts only from there.
 - A branch of an own chat stays in the space of the chat. A branch of a public
   link goes to the current space of the person who makes it.
-- Personal keys never work in an organization, and keys of an organization will
-  never work outside it (`docs/providers/keys.md`).
+- Keys of an organization never work outside it. A personal key works in an
+  organization only where the organization has no key for that provider and
+  allows it ("Keys" below).
 - The feature flag decides who can choose the space of an organization. Reading
   a row needs only the membership, so a member who lost the flag can still open
   a chat by its address.
@@ -276,6 +284,62 @@ name of a file or a text. An artifact counts as a file.
 - An artifact under a legal hold stays until the hold ends.
 - Deleting an account deletes the person's data in every space.
 
+## Keys
+
+**Whose key a request uses.** The key of the space that the chat, the project,
+the call or the research belongs to, never of the space that is on the screen.
+`server/utils/keys/resolver.ts` decides ([`providers/keys.md`](./providers/keys.md)):
+
+| Space | Organization has the key | Members' own keys | Result |
+|---|---|---|---|
+| Personal | Does not matter | Does not matter | The person's own key |
+| Organization | Yes | Does not matter | The organization's key |
+| Organization | No | Off (default) | No key |
+| Organization | No | On | The member's own key, and the member pays |
+
+- The membership is part of the query that reads the key, so a removed member
+  loses it at once, also in work that already runs.
+- A gateway key never stands in for a missing direct key.
+- Things that belong to a person and not to a space use the person's own keys:
+  the import and the backfill of account memory, and the checks of a skill.
+- **Skill scripts do not run on a key of an organization.** Anthropic keeps a
+  copy of the skill in the workspace of the key, and Besidka tracks these
+  copies per person. The model gets the instructions of the skill without the
+  scripts.
+
+**What a member sees.** `GET /api/v1/spaces/keys` says for each provider if
+there is a key and who pays (`organization` or `you`). It never returns a key
+or a part of one. The picker, the tools menu, the voice settings and the notices
+read it through `useUserKeys()`, and `useKeyAccess()` picks the words and the
+link: an owner or admin gets the Keys page, a member the advice to ask them.
+`usePersonalKeys()` is for the pages of the person's own keys.
+
+**Changes.** Owners and admins, under `/api/v1/organizations/<slug>/keys`, with
+the same paths as `/api/v1/profiles/keys`. Each change needs a fresh
+authenticator code and writes one row to `organization_key_events` in the same
+batch. The page is made of the cards of `/profile/keys`;
+`provideOrganizationKeyPlace()` points them at the organization. Nobody can read
+a key back, not even the person who saved it. The Account ID and the Gateway ID
+of Cloudflare are not secret, so owners and admins see them.
+
+**An error of the provider** about a key of the organization tells a member to
+ask an owner or admin, and hides the parts of a key that some providers repeat
+in their messages (`server/utils/keys/owner-copy.ts`).
+
+**When access ends.** When a member is removed or leaves, when the organization
+is deleted, and when an account is deleted, `endOrganizationWork`
+(`server/utils/organizations/end-work.ts`) closes the voice calls and cancels
+the research of that person there. `readApiKeyToEndWork` is the one way to read
+a key without a membership, only to tell the provider to stop. A live voice call
+at OpenAI ends at once. xAI, Google and the Vercel gateway have no way to end a
+call from the server, so such a call can go on until the browser closes it or
+for at most 30 minutes, and it cannot write to the chat any more.
+
+**What deletes the rows.** The keys and their history go with the organization,
+in the batch that deletes it, and `organization-data-sweep` deletes the rest.
+A key outlives the account of the person who saved it. Their name in the history
+becomes "a deleted account".
+
 ## Deleting an account
 
 - The only owner of an organization that has other members cannot delete their
@@ -292,8 +356,9 @@ name of a file or a text. An artifact counts as a file.
 
 ## Open
 
-- Organization keys, switches, the site admin page and usage: BES-762 to
-  BES-765.
+- Switches for features and models, the site admin page and usage: BES-763 to
+  BES-765. Until then every member can use every model that has a key.
+- Skill scripts on a key of an organization ("Keys" above).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
   `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, and
@@ -312,6 +377,10 @@ pages, the logo and the sweep. The pages have unit tests in
 on a real SQLite database and tries to reach a row or a key of another space
 through the real route handlers. Add a case there for a new route that reads or
 writes any of these tables.
+
+`tests/integration/api/organization-keys.spec.ts` does the same for the keys:
+who can change them, that no answer holds a key, whose key a member gets, and
+that a removed member gets none.
 
 `tests/integration/api/organizations.spec.ts` runs the real Better Auth
 instance on a real SQLite database with the committed migrations: the whole

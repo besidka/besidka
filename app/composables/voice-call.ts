@@ -163,7 +163,9 @@ function toSavedTurn(turn: VoiceLocalTurn): VoiceCallSavedTurn {
 }
 
 function toEndReason(reason: VoiceChatEndReason): VoiceChatClientEndReason {
-  return reason === 'replaced' ? 'provider' : reason
+  return reason === 'replaced' || reason === 'access-ended'
+    ? 'provider'
+    : reason
 }
 
 /**
@@ -629,6 +631,9 @@ export function useVoiceCall() {
       notice.value = {
         kind: 'first-use',
         recipients: describeVoiceChatRecipients(model.value),
+        keyProviderId: getVoiceChatKeyProviderId(
+          getVoiceChatRoute(model.value),
+        ),
         dataNote: model.value.dataNote,
       }
 
@@ -831,6 +836,7 @@ export function useVoiceCall() {
     const firstUseNotice: VoiceCallNotice = {
       kind: 'first-use',
       recipients: describeVoiceChatRecipients(voiceModel),
+      keyProviderId: getVoiceChatKeyProviderId(route),
       dataNote: voiceModel.dataNote,
     }
     const isAcknowledged = settings.value.noticeAckProviders.includes(route)

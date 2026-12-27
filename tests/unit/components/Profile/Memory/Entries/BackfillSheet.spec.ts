@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 mockNuxtImport('$fetch', () => mocks.fetch)
-mockNuxtImport('useUserKeys', () => {
+mockNuxtImport('usePersonalKeys', () => {
   return () => ({
     keyStatusForProvider: () => mocks.typesafeKeyStatus,
   })

@@ -37,8 +37,8 @@
           Read aloud
         </button>
         <NuxtLink
-          v-if="keyRoute"
-          :to="`/profile/keys?provider=${keyRoute}`"
+          v-if="keysPath"
+          :to="keysPath"
           class="btn btn-xs btn-primary min-h-8 hitslop"
           data-testid="read-aloud-notice-keys"
         >
@@ -89,6 +89,8 @@ const emit = defineEmits<{
   'dismiss': []
 }>()
 
+const { askedPeople, getKeysPath, describeKeyOwner } = useKeyAccess()
+
 const iconName = computed<string>(() => {
   switch (props.notice.kind) {
     case 'failed':
@@ -108,6 +110,10 @@ const keyRoute = computed<ReadAloudRouteId | null>(() => {
   return props.notice.kind === 'failed' ? props.notice.keyRoute : null
 })
 
+const keysPath = computed<string | null>(() => {
+  return keyRoute.value ? getKeysPath({ provider: keyRoute.value }) : null
+})
+
 const isDeviceOffered = computed<boolean>(() => {
   return ['first-use', 'no-key'].includes(props.notice.kind)
     && isDeviceVoiceSupported()
@@ -118,12 +124,14 @@ const text = computed<string>(() => {
 
   switch (notice.kind) {
     case 'first-use':
-      return `The text of the reply goes to ${notice.recipients} with your `
-        + `own key, ${notice.price}. The voice is made by AI, and Besidka `
-        + 'does not keep the audio.'
-        + (notice.dataNote ? ` ${notice.dataNote}` : '')
+      return `The text of the reply goes to ${notice.recipients} with ${
+        describeKeyOwner(notice.keyProviderId)
+      }, ${notice.price}. The voice is made by AI, and Besidka does not keep `
+      + 'the audio.'
+      + (notice.dataNote ? ` ${notice.dataNote}` : '')
     case 'no-key':
       return `Your read aloud model needs a key from ${notice.providerName}.`
+        + (keysPath.value ? '' : ` Ask ${askedPeople.value} to add one.`)
     case 'no-device-voice':
       return 'This device has no installed voice for the language of this '
         + 'reply. Pick a read aloud model in Preferences.'

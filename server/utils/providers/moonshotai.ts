@@ -12,6 +12,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const LEVELS_MODEL_TITLE_REASONING = 'low'
 
@@ -28,7 +29,7 @@ export async function useMoonshotAi(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Moonshot AI', {
       message: 'Moonshot AI API key not found. Please set it up in the settings.',
       status: 401,
     })

@@ -9,7 +9,6 @@ import type {
 } from '#shared/utils/artifacts'
 import {
   ARTIFACT_BRIDGE_DEFAULT_OUTPUT_TOKENS,
-  ARTIFACT_BRIDGE_NO_KEY_CODE,
 } from '#shared/utils/artifacts'
 import type { GatewayId } from '#shared/types/gateways.d'
 import { parseError } from 'evlog'
@@ -127,12 +126,9 @@ export function toBridgeRpcError(exception: unknown): RpcError {
 
 function toBridgeError(exception: unknown): ArtifactBridgeError {
   const parsed = parseError(exception)
-  const reason = readReason(exception)
 
   return {
-    message: reason === ARTIFACT_BRIDGE_NO_KEY_CODE
-      ? 'This needs your own API key'
-      : parsed.message || 'The AI request failed',
+    message: parsed.message || 'The AI request failed',
     why: parsed.why,
     link: parsed.link,
   }

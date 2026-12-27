@@ -599,7 +599,7 @@ interface KeyBanner {
   title: string
   description: string
   actionLabel: string
-  to: string
+  to: string | null
 }
 
 interface GatewayListHandle {
@@ -739,6 +739,7 @@ const { model: usedReadAloudModel } = useReadAloud()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
 const { hasKeyForProvider, hasAnyKey, savedKeyProviderIds } = useUserKeys()
+const { organization, getKeysPath, describeMissingKey } = useKeyAccess()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
@@ -1151,19 +1152,32 @@ const activeGatewayPrompt = computed(() => {
 
   return {
     title: `${label} models`,
-    description: `Add your ${label} key to browse them here.`,
+    description: `${describeMissingKey(
+      `${label} key`,
+      'to browse them here',
+    )}.`,
   }
 })
 
 /**
- * The `/profile/keys?provider=` deep link opens and scrolls to that provider's
+ * The `?provider=` link of the key page opens and scrolls to that provider's
  * card, where its "How to get a key" guide lives. A gateway id is also a
- * `providerMeta` id, so the same link shape serves both modes.
+ * `providerMeta` id, so the same link shape serves both modes. A member of an
+ * organization gets no link, only the advice to ask its owner or admin.
  */
-function getKeysLink(providerId: string | null): string {
-  return providerId
-    ? `/profile/keys?provider=${providerId}`
-    : '/profile/keys'
+function buildKeyBanner(
+  banner: Omit<KeyBanner, 'to'>,
+  providerId: string | null,
+): KeyBanner {
+  const to = getKeysPath({ provider: providerId })
+
+  return {
+    ...banner,
+    description: to
+      ? banner.description
+      : 'Ask an owner or admin to add one.',
+    to,
+  }
 }
 
 const selectedRailProvider = computed(() => {
@@ -1184,25 +1198,25 @@ const keyBanner = computed<KeyBanner | null>(() => {
       return null
     }
 
-    return {
+    return buildKeyBanner({
       testId: 'models-picker-gateway-key-banner',
       title: `${gateway.label} needs a key`,
       description: 'Add one to browse its models.',
       actionLabel: 'Add key',
-      to: getKeysLink(gateway.id),
-    }
+    }, gateway.id)
   }
 
   const provider = selectedRailProvider.value
 
   if (!hasAnyKey.value) {
-    return {
+    return buildKeyBanner({
       testId: 'models-picker-key-banner',
       title: 'No API keys yet',
-      description: 'Besidka runs on your own keys. Add one to start.',
+      description: organization.value
+        ? 'Chats here run on the organization\'s keys. Add one to start.'
+        : 'Besidka runs on your own keys. Add one to start.',
       actionLabel: 'Add a key',
-      to: getKeysLink(provider?.id ?? null),
-    }
+    }, provider?.id ?? null)
   }
 
   if (!provider || hasKeyForProvider(provider.id)) {
@@ -1213,13 +1227,12 @@ const keyBanner = computed<KeyBanner | null>(() => {
     ?? providerMeta[provider.id]?.label
     ?? provider.name
 
-  return {
+  return buildKeyBanner({
     testId: 'models-picker-provider-key-banner',
     title: `No ${label} key yet`,
     description: 'Add one to use these models.',
     actionLabel: 'Add key',
-    to: getKeysLink(provider.id),
-  }
+  }, provider.id)
 })
 
 const activeGatewayFavorites = computed<string[]>(() => {

@@ -966,6 +966,85 @@ describe('organizations through Better Auth', () => {
     })
   })
 
+  describe('the keys and the running work', () => {
+    async function startCall(person: Person, organizationId: string) {
+      await db().insert(schema.voiceCalls).values({
+        userId: person.id,
+        organizationId: Number(organizationId),
+        provider: 'chained',
+        model: 'chained',
+        voice: 'none',
+        startedAt: new Date(),
+      })
+    }
+
+    async function reasons() {
+      return (await db().select().from(schema.voiceCalls))
+        .map(row => row.endReason)
+    }
+
+    it('end for a removed person and for one who leaves', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const removed = await createPerson('removed')
+      const leaver = await createPerson('leaver')
+      const organizationId = await createOrganization(owner)
+
+      for (const person of [removed, leaver]) {
+        await addMember(organizationId, person, 'member')
+        await startCall(person, organizationId)
+      }
+
+      const removedMember = await db().query.organizationMembers.findFirst({
+        where: { userId: removed.id },
+      })
+
+      await startCall(owner, organizationId)
+
+      expect((await call(owner, 'remove-member', {
+        organizationId, memberIdOrEmail: String(removedMember!.id),
+      })).status).toBe(200)
+      expect(await reasons()).toEqual(['access-ended', null, null])
+
+      expect((await call(leaver, 'leave', { organizationId })).status)
+        .toBe(200)
+      expect(await reasons()).toEqual(['access-ended', 'access-ended', null])
+    })
+
+    it('stay when the only owner cannot leave', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+
+      await startCall(owner, organizationId)
+
+      expect((await call(owner, 'leave', { organizationId })).status)
+        .toBe(400)
+      expect(await reasons()).toEqual([null])
+    })
+
+    it('go with the organization', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const organizationId = await createOrganization(owner)
+      const change = {
+        organizationId: Number(organizationId), actorUserId: owner.id,
+      }
+      const { saveOrganizationKey } = await import(
+        '~~/server/utils/keys/organization-store'
+      )
+
+      await saveOrganizationKey(db(), change, {
+        provider: 'openai', encryptedApiKey: 'encrypted',
+      })
+      await startCall(owner, organizationId)
+
+      expect((await call(owner, 'delete', { organizationId })).status)
+        .toBe(200)
+      expect(await reasons()).toEqual(['access-ended'])
+      expect(await db().select().from(schema.organizationKeys)).toEqual([])
+      expect(await db().select().from(schema.organizationKeyEvents))
+        .toEqual([])
+    })
+  })
+
   it('deletes the logos together with the organization', async () => {
     const storage = {
       list: vi.fn(async () => {

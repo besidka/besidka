@@ -23,6 +23,7 @@ import { deleteAutoWebSearchFeedbackForUser } from '~~/server/utils/chats/auto-w
 import { deleteVoiceCallsForUser } from '~~/server/utils/voice-chat/calls'
 import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserOrganizations } from '~~/server/utils/organizations/cleanup'
+import { endOrganizationWork } from '~~/server/utils/organizations/end-work'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
 import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
@@ -118,8 +119,10 @@ export interface PurgeUserDataResult {
  *     after a best-effort revocation of every stored grant at Google under
  *     a ten-second deadline,
  *   - organizations: the memberships, the organizations without another
- *     member, and the invitations that the user sent or received (no FK to
- *     `users`),
+ *     member with their API keys, and the invitations that the user sent or
+ *     received (no FK to `users`); the key history of the others stays
+ *     without the user's id, and voice calls and research that run on an
+ *     organization's keys are ended,
  *   - custom research: active runs are canceled, and the page extracts that
  *     they keep under `research/<jobId>/` in R2 are deleted; the job rows go
  *     with their chats,
@@ -163,6 +166,7 @@ export async function purgeUserData(
   let organizationPurge: Awaited<ReturnType<typeof purgeUserOrganizations>>
 
   try {
+    await endOrganizationWork(db, { userId }, logger)
     organizationPurge = await purgeUserOrganizations(db, userId)
   } catch (exception) {
     logger.set({

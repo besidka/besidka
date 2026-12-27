@@ -1,4 +1,8 @@
 import type { BetterAuthPlugin } from 'better-auth'
+import type {
+  OrganizationWorkOwner,
+} from '~~/server/utils/organizations/end-work'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { BASE_ERROR_CODES, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import {
@@ -91,6 +95,32 @@ import { isOnlyOwnerOfSharedOrganization } from '~~/server/utils/organizations/c
 import { createSoleOwnerError } from '~~/server/utils/organizations/last-owner'
 
 type ServerAuth = ReturnType<typeof createAuth>
+
+const ORGANIZATION_LEAVE_PATH = '/organization/leave'
+
+/**
+ * Loads its work with `import()`, because every request creates the auth
+ * instance and few of them end the work of a person. It never throws: the
+ * person has already lost the access by then.
+ */
+async function endWorkOf(
+  db: ReturnType<typeof useDb>,
+  owner: OrganizationWorkOwner,
+): Promise<void> {
+  const logger = resolveServerLogger()
+
+  try {
+    const { endOrganizationWork } = await import(
+      '~~/server/utils/organizations/end-work'
+    )
+
+    await endOrganizationWork(db, owner, logger)
+  } catch (exception) {
+    logger.set({
+      attributes: { organizationWorkEnd: exceptionSummary(exception) },
+    })
+  }
+}
 
 const IMAGE_REJECTING_PATHS = new Set(['/update-user', '/sign-up/email'])
 const DEFAULT_SITE_URL = 'https://besidka.com'
@@ -442,7 +472,7 @@ function createAuth() {
           config.authAdditionalAllowedHosts,
         )
         : siteUrl
-    }),
+    }, owner => endWorkOf(db, owner)),
   ]
 
   if (captchaOptions) {
@@ -978,6 +1008,17 @@ function createAuth() {
                   },
                 },
               })
+            }
+
+            if (ctx.path === ORGANIZATION_LEAVE_PATH) {
+              const organizationId = Number(ctx.body?.organizationId)
+
+              if (Number.isSafeInteger(organizationId)) {
+                await endWorkOf(db, {
+                  organizationId,
+                  userId: Number(user.id),
+                })
+              }
             }
 
             return

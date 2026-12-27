@@ -51,4 +51,9 @@ export interface ChatErrorPayload {
    * needs a paid key for that search too, so the card does not offer it.
    */
   isGoogleSearchQuota?: boolean
+  /**
+   * Set when the key of an organization failed. The person who reads the
+   * card may not be able to change it.
+   */
+  keyOwner?: 'organization'
 }

@@ -1,5 +1,4 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { createError } from 'evlog'
 import {
   findGatewayCatalogModel,
   getCachedCloudflareGatewayCatalog,
@@ -8,6 +7,7 @@ import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const CLOUDFLARE_DEFAULT_GATEWAY_ID = 'default'
 const CLOUDFLARE_COLLECT_LOG_PAYLOAD_HEADER = 'cf-aig-collect-log-payload'
@@ -250,7 +250,7 @@ export async function useCloudflareGateway(
   const credentials = await getCloudflareGatewayCredentials(scope)
 
   if (!credentials) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {
       message: 'Cloudflare AI Gateway credentials not found',
       status: 401,
       why: 'No Cloudflare AI Gateway credentials are set up for this '

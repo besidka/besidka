@@ -47,9 +47,16 @@ import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-s
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
+import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import { listKeyProviders, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import {
+  createKeyError,
+  createMissingKeyError,
+  readKeyOwnerType,
+} from '~~/server/utils/keys/owner-copy'
 
 const VOICE_INPUT_RATE_LIMIT = { window: 60, max: 40 }
 
@@ -66,6 +73,7 @@ type WaitUntilContext = {
 function createProviderError(
   exception: unknown,
   providerName: string,
+  keyOwner: KeyOwnerType,
 ) {
   if (exception instanceof Error && exception.name === 'TimeoutError') {
     return createError({
@@ -85,7 +93,7 @@ function createProviderError(
   const isExpiredKey = isExpiredKeyReason(providerReason)
 
   if (isKeyProblem && isExpiredKey) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} key has expired`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-key-expired',
@@ -99,7 +107,7 @@ function createProviderError(
     statusCode === 402
     || (providerReason && NO_CREDIT_REASONS.has(providerReason))
   ) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} account is out of credits`,
       status: PROVIDER_PAYMENT_STATUS,
       code: 'voice-input-no-credits',
@@ -111,7 +119,7 @@ function createProviderError(
   }
 
   if (providerReason === CLOUDFLARE_MISSING_PROVIDER_KEY) {
-    return createError({
+    return createKeyError(keyOwner, {
       message: 'Your AI Gateway needs this provider\'s key',
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-gateway-key',
@@ -123,7 +131,7 @@ function createProviderError(
   }
 
   if (isKeyProblem && providerReason === 'missing-scope') {
-    return createError({
+    return createKeyError(keyOwner, {
       message: `Your ${providerName} key cannot use speech-to-text`,
       status: PROVIDER_REFUSAL_STATUS,
       code: 'voice-input-key-scope',
@@ -134,7 +142,7 @@ function createProviderError(
     })
   }
 
-  return createError({
+  return createKeyError(isKeyProblem ? keyOwner : 'user', {
     message: isKeyProblem
       ? `${providerName} refused your key`
       : 'The phrase could not be transcribed',
@@ -351,7 +359,7 @@ export default defineEventHandler(async (
 
     voiceLog.outcome = 'no-key'
 
-    throw createError({
+    throw createMissingKeyError(scope, { feature: 'Voice input' }, {
       message: 'Voice input needs a voice model',
       status: 422,
       code: 'voice-input-no-key',
@@ -431,7 +439,14 @@ export default defineEventHandler(async (
       throw exception
     }
 
-    throw createProviderError(failure, entry.providerName)
+    throw createProviderError(
+      failure,
+      entry.providerName,
+      await readKeyOwnerType(
+        scope,
+        getVoiceInputRouteKeyProviderId(entry.route) as UsableKeyProviderId,
+      ),
+    )
   }
 
   const characters = result.text.length

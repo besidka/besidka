@@ -12,6 +12,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export async function useDeepSeek(
   scope: KeyScope,
@@ -26,7 +27,7 @@ export async function useDeepSeek(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'DeepSeek', {
       message: 'DeepSeek API key not found. Please set it up in the settings.',
       status: 401,
     })

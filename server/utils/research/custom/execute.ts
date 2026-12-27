@@ -53,6 +53,7 @@ import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -143,7 +144,7 @@ async function openSearchClient(
   if (!key) {
     const label = SEARCH_KEY_LABELS[provider]
 
-    throw createError({
+    throw createMissingKeyError(scope, label, {
       message: `The ${label} API key is gone.`,
       status: 401,
       why: 'The key was deleted after the research started.',

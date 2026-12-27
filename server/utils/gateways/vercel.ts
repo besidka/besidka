@@ -1,6 +1,5 @@
 import { createGateway, type GatewayProvider } from '@ai-sdk/gateway'
 import { eq } from 'drizzle-orm'
-import { createError } from 'evlog'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { FormattedTools } from '~~/server/types/tools.d'
@@ -15,6 +14,7 @@ import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const GENERATION_INFO_RETRY_DELAY_MS = 2000
 const GENERATION_INFO_MAX_ATTEMPTS = 8
@@ -50,7 +50,7 @@ export async function useVercelGateway(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Vercel AI Gateway', {
       message: 'Vercel AI Gateway API key not found',
       status: 401,
       why: 'No Vercel AI Gateway API key is set up for this account.',

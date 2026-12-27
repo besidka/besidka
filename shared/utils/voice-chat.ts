@@ -77,10 +77,14 @@ export const VOICE_CHAT_CLIENT_END_REASONS = [
   'error',
 ] as const
 
-/** `replaced`: the user started another call while this one was open. */
+/**
+ * `replaced`: the user started another call while this one was open.
+ * `access-ended`: the person left the organization of the call.
+ */
 export const VOICE_CHAT_END_REASONS = [
   ...VOICE_CHAT_CLIENT_END_REASONS,
   'replaced',
+  'access-ended',
 ] as const
 
 export type VoiceChatClientEndReason

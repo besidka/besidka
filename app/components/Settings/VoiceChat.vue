@@ -91,24 +91,28 @@
       <template v-if="isChainedShown">
         {{ chained.modelsText.value }} You pick them in the settings of voice
         input and of reading aloud. Each request costs what its model costs,
-        on your own key. Answers start later than with a live voice model.
+        on {{ organization ? 'the key of its provider' : 'your own key' }}.
+        Answers start later than with a live voice model.
       </template>
       <template v-else-if="modelToPick">
         Pick {{ modelToPick.name }} ({{ modelToPick.providerName }}) above to
-        use voice chats with your key.
+        use voice chats with
+        {{ organization ? 'the saved key' : 'your key' }}.
       </template>
       <template v-else-if="isWithoutKey">
         Add a key from {{ neededProviderNames }}{{ dictationKeyHint }} on
-        <NuxtLink
-          :to="`/profile/keys?provider=${getVoiceChatRoute(shownModel)}`"
-          class="link"
+        <SpaceKeysLink
+          :provider="getVoiceChatRoute(shownModel)"
           data-testid="voice-chat-settings-add-key"
-        >API Keys</NuxtLink>
+        />
         to use voice chats.
       </template>
       <template v-else>
         {{ shownModel.providerName }} · {{ shownModel.name }} ·
-        {{ describeVoiceChatPrice(shownModel.price) }} on your own key.
+        {{ describeVoiceChatPrice(shownModel.price) }} on
+        {{ describeKeyOwner(
+          getVoiceChatKeyProviderId(getVoiceChatRoute(shownModel)),
+        ) }}.
         {{ shownModel.voicesNote }} {{ shownModel.dataNote }} A change starts
         with your next voice chat.
       </template>
@@ -179,6 +183,7 @@ const descriptionClass = computed<string>(() => {
 const groupId = useId()
 const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
+const { organization, describeKeyOwner } = useKeyAccess()
 const { model, isChained, chained } = useVoiceCall()
 
 /** Without any key that works, the live models are what to add a key for. */

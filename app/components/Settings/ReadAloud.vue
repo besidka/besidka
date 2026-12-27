@@ -89,16 +89,16 @@
       </template>
       <template v-else-if="isWithoutKey">
         Add a key from {{ shownModel.providerName }} on
-        <NuxtLink
-          :to="`/profile/keys?provider=${shownModel.route}`"
-          class="link"
+        <SpaceKeysLink
+          :provider="shownModel.route"
           data-testid="read-aloud-settings-add-key"
-        >API Keys</NuxtLink>
+        />
         to use this model.
       </template>
       <template v-else>
         {{ shownModel.providerName }} · {{ shownModel.name }} ·
-        {{ describeReadAloudPrice(shownModel) }} on your own key.
+        {{ describeReadAloudPrice(shownModel) }} on
+        {{ describeKeyOwner(getReadAloudKeyProviderId(shownModel.route)) }}.
         {{ shownModel.languagesNote }} {{ shownModel.dataNote }}
       </template>
       <span
@@ -163,6 +163,7 @@ const descriptionClass = computed<string>(() => {
 const groupId = useId()
 const { readAloud, setReadAloud } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
+const { describeKeyOwner } = useKeyAccess()
 const { model } = useReadAloud()
 
 /** Null while the voice of the device reads. */

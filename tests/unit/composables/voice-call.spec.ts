@@ -311,6 +311,7 @@ describe('useVoiceCall', () => {
       expect(call.notice.value).toEqual({
         kind: 'first-use',
         recipients: 'OpenAI',
+        keyProviderId: 'openai',
       })
 
       keyProviders.value = []

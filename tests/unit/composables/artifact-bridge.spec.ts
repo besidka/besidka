@@ -388,11 +388,11 @@ describe('useArtifactBridge', () => {
         await rejectionOf(promise)
       })
 
-    it('words a no-key refusal while loading as a provider key problem',
+    it('shows the words of the server for a missing key while loading',
       async () => {
         routeFetch({
           bridge: () => {
-            throw fetchError(400, 'bridge_no_key')
+            throw fetchError(400, 'bridge_no_key', 'No key for OpenAI')
           },
         })
 
@@ -402,7 +402,7 @@ describe('useArtifactBridge', () => {
         await flushPromises()
 
         expect(bridge.pending.value?.infoError?.message)
-          .toBe('This needs your own API key')
+          .toBe('No key for OpenAI')
 
         bridge.cancel()
         await rejectionOf(promise)

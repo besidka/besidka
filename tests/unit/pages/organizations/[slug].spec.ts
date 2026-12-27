@@ -72,7 +72,12 @@ describe('organization page', () => {
   it('shows every section to an owner', async () => {
     const wrapper = await mountPage()
 
-    expect(readTabs(wrapper)).toEqual(['Members', 'Invitations', 'Settings'])
+    expect(readTabs(wrapper)).toEqual([
+      'Members',
+      'Invitations',
+      'Keys',
+      'Settings',
+    ])
     expect(wrapper.find('[data-testid="organization-ways-out"]').exists())
       .toBe(false)
   })

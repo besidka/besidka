@@ -11,6 +11,7 @@ import {
 } from './reasoning'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const GEMINI_2_5_MODEL_PREFIX = 'gemini-2.5'
 
@@ -26,7 +27,7 @@ export async function useGoogle(
   })
 
   if (!key) {
-    throw createError({
+    throw createMissingKeyError(scope, 'Google Gemini', {
       message: 'Google key not found. Please set it up in the settings.',
       status: 401,
     })

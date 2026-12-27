@@ -24,7 +24,7 @@ import {
 } from '~~/server/utils/google/data-guard'
 import { encodeArtifactId } from '~~/server/utils/artifacts/store'
 import { createKnowledgeTestDb } from '~~/tests/setup/helpers/knowledge-db'
-import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import { organizationKeyScope, personalKeyScope } from '~~/server/utils/keys/resolver'
 
 const dialect = drizzle(new Database(':memory:')).dialect
 
@@ -53,7 +53,7 @@ describe('readGeminiPaidTierConfirmed', () => {
     )).toBe(true)
     expect(findFirst).toHaveBeenCalledWith({
       where: { userId: 7, provider: 'google' },
-      columns: { paidTierConfirmedAt: true },
+      columns: { apiKey: true, paidTierConfirmedAt: true },
     })
   })
 
@@ -181,7 +181,7 @@ describe('assertGoogleDataRecipient', () => {
     const input = {
       holdsGoogleData: true,
       db: createDb().db,
-      userId: 1,
+      scope: personalKeyScope(1),
       recipient: { providerId: 'google', modelId: 'gemini-live-1' },
       gatewaySafeguardsSent: false,
       site: 'voice-chat',
@@ -198,6 +198,34 @@ describe('assertGoogleDataRecipient', () => {
       .rejects.toMatchObject({
         fix: 'End the voice chat and answer again on the screen.',
       })
+  })
+
+  it('sends a member to an owner or admin about the paid tier', async () => {
+    const decision = await decideGoogleDataGuard({
+      holdsGoogleData: true,
+      db: {
+        select: () => ({
+          from: () => ({
+            innerJoin: () => ({
+              leftJoin: () => ({
+                where: async () => [{
+                  provider: 'google',
+                  apiKey: 'encrypted',
+                  paidTierConfirmedAt: null,
+                  allowsMemberKeys: null,
+                }],
+              }),
+            }),
+          }),
+        }),
+      } as never,
+      scope: organizationKeyScope(1, 3),
+      recipient: { providerId: 'google', modelId: 'gemini-live-1' },
+      gatewaySafeguardsSent: false,
+    })
+
+    expect(decision.fix).toContain('Ask an owner or admin')
+    expect(decision.message).toContain('the organization\'s Gemini key')
   })
 
   it('stops a refused recipient with a 403 that names the fix',
