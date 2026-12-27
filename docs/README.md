@@ -733,9 +733,10 @@ Add an entry here in the same change that adds a document.
   limits, protection from many accounts, why the defaults need no extra request,
   the terms of credit programs and providers
 - `docs/color-themes.md` - Plan (BES-835 to BES-841, not built): color themes for
-  people and organizations, every place with a hardcoded color, the test of
-  runtime colors on a production build, contrast, first paint without a flash,
-  only light or only dark in an organization
+  people and organizations, the twelve ready-made themes and the colors left
+  out, every place with a hardcoded color, the test of runtime colors on a
+  production build, contrast, chart colors, first paint without a flash, only
+  light or only dark in an organization
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates
