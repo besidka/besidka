@@ -21,6 +21,7 @@ function mountRail(
     activeGatewayId: GatewayId | null
     isPending: boolean
     layout: 'popover' | 'sheet'
+    showVoice: boolean
   }> = {},
 ) {
   return mountSuspended(GatewayRail, {
@@ -46,6 +47,14 @@ describe('ChatInput/ModelsTrigger/GatewayRail', () => {
       .toBe('Browse Vercel AI Gateway models')
     expect(vercel.attributes('aria-pressed')).toBe('false')
     expect(openrouter.text()).toContain('OpenRouter')
+  })
+
+  it('keeps only the voice chip without a gateway', async () => {
+    const wrapper = await mountRail({ gateways: [], showVoice: true })
+
+    expect(wrapper.text()).toBe('Voice')
+    expect(wrapper.find('[data-testid="models-picker-voice-divider"]')
+      .exists()).toBe(false)
   })
 
   it('renders only the gateways it is given', async () => {

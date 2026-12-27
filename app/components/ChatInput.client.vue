@@ -522,6 +522,13 @@ const attachedArtifacts = defineModel<AttachedArtifact[]>('attachedArtifacts', {
   default: () => [],
 })
 
+const { isFeatureGroupOff } = useSpacePolicy()
+
+/** The switch of the message has nothing to decide then. */
+const isMemoryOffInSpace = computed<boolean>(() => {
+  return isFeatureGroupOff('memory')
+})
+
 function setMemoryUsage(isUsed: boolean) {
   memoryExcluded.value = !isUsed
 }
@@ -1627,7 +1634,7 @@ const toolsState = computed<ChatInputToolsState>(() => {
       context: props.projectContext ?? null,
     },
     memory: {
-      excluded: memoryExcluded.value,
+      excluded: isMemoryOffInSpace.value ? null : memoryExcluded.value,
     },
     customResearch: {
       visible: deepResearch.isOffered.value,

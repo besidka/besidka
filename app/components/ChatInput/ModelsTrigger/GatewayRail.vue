@@ -30,12 +30,14 @@
       Voice
     </button>
     <div
-      v-if="showVoice"
+      v-if="showVoice && gateways.length"
       data-testid="models-picker-voice-divider"
       class="shrink-0 w-px h-5 bg-base-content/10"
       aria-hidden="true"
     />
     <span
+      v-if="gateways.length"
+      data-testid="models-picker-gateway-rail-label"
       class="shrink-0 px-1 text-[0.65rem] font-semibold uppercase tracking-wide opacity-50"
     >
       Gateways

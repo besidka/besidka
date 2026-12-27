@@ -422,6 +422,8 @@ of connectors on the profile. The answers:
 - **A member can always take their things away.** Delete, disconnect, cancel
   and stop sharing work also when the feature is off
   (`server/utils/besidka-tools/organization-gate.ts` for the Besidka tools).
+- For the same reason the list of artifacts and the details of one still answer.
+  Its content does not.
 - A public link of an artifact that a member shared before keeps working. The
   member can stop sharing it.
 
