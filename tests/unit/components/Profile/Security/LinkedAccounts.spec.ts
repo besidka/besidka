@@ -305,7 +305,11 @@ describe('Profile/Security/LinkedAccounts', () => {
       expect(mocks.unlinkAccount).toHaveBeenCalledWith({ accountId: '7' })
     })
 
-    it('says why it was not connected', async () => {
+    it('says why it was not connected, where the person sees it', async () => {
+      const scrollIntoView = vi.spyOn(
+        HTMLElement.prototype,
+        'scrollIntoView',
+      ).mockImplementation(() => undefined)
       const wrapper = await mountSuspended(LinkedAccounts, {
         route: {
           path: '/profile/security',
@@ -316,6 +320,7 @@ describe('Profile/Security/LinkedAccounts', () => {
       await flushPromises()
 
       expect(wrapper.text()).toContain('The addresses do not match')
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     })
   })
 })

@@ -9,6 +9,7 @@
   >
     <div
       v-if="notice"
+      ref="noticeElement"
       role="alert"
       class="alert alert-soft !items-start"
       :class="noticeAlertClass"
@@ -170,6 +171,7 @@ const rows = computed<ProviderRow[]>(() => {
 
 const isProcessing = shallowRef<boolean>(false)
 const notice = shallowRef<LinkedAccountsNotice | null>(null)
+const noticeElement = useTemplateRef<HTMLElement>('noticeElement')
 
 const isBusy = computed<boolean>(() => isLoading.value || isProcessing.value)
 const isOnlyAccount = computed<boolean>(() => accounts.value.length <= 1)
@@ -230,6 +232,11 @@ function applyRedirectOutcome() {
 onMounted(async () => {
   applyRedirectOutcome()
   await fetchLinkedAccounts()
+
+  if (notice.value) {
+    await nextTick()
+    noticeElement.value?.scrollIntoView({ block: 'center' })
+  }
 })
 
 async function connectCompany() {
@@ -237,7 +244,8 @@ async function connectCompany() {
     text: `Connect your ${company.value?.organizationName} account?`,
     subtitle: 'You can then sign in with it. Whoever manages the accounts of '
       + 'your company could also use it to sign in as you, and so reach your '
-      + 'personal space.',
+      + 'personal space. This way to sign in does not ask for your Besidka '
+      + 'two-factor code.',
     actions: ['Connect'],
     labelDecline: 'Cancel',
   })

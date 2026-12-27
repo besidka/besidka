@@ -151,6 +151,9 @@ function isCompanyCallback(
   return context?.path?.startsWith(COMPANY_CALLBACK_PREFIX) === true
 }
 
+/** Control characters and those that turn the direction of the text. */
+const INVISIBLE_CHARACTERS = /[\p{Cc}\u2028-\u202E\u2066-\u2069]+/gu
+
 /**
  * The gate has let this person in, so their company vouches for the address.
  * The picture stays out: it is often an address that asks for a sign-in.
@@ -158,7 +161,10 @@ function isCompanyCallback(
 function toCompanyUser<User extends { email: string, name: string }>(
   user: User,
 ) {
-  const name = user.name.trim().slice(0, COMPANY_USER_NAME_MAX_LENGTH)
+  const name = user.name
+    .replace(INVISIBLE_CHARACTERS, ' ')
+    .trim()
+    .slice(0, COMPANY_USER_NAME_MAX_LENGTH)
 
   return {
     ...user,

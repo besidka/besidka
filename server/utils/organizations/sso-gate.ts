@@ -47,6 +47,8 @@ type DbClient = ReturnType<typeof useDb>
 export const COMPANY_START_PATH = '/sign-in/sso'
 export const COMPANY_CALLBACK_PREFIX = '/sso/callback/'
 
+/** The limit of OpenID Connect for the id of a person. */
+const SUBJECT_MAX_LENGTH = 255
 const LINK_USER_KEY = 'companyLinkUserId'
 const DEFAULT_LANDING_PATH = '/chats/new'
 const LINKED_PATH = '/profile/security?linked=company'
@@ -275,6 +277,12 @@ export async function findCompanySignInProblem(
 
   if (!domain || !provider) {
     return 'company_address_not_allowed'
+  }
+
+  const subject = source.sso.profile?.sub
+
+  if (typeof subject === 'string' && subject.length > SUBJECT_MAX_LENGTH) {
+    return 'company_sign_in_failed'
   }
 
   if (!await isAddressConfirmed(db, provider, source.sso.profile ?? {})) {

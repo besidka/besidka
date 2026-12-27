@@ -736,6 +736,20 @@ describe('sign-in through the identity provider of a company', () => {
         .toBe(true)
     })
 
+    it('refuses an endless id and cleans the name', async () => {
+      await openFeature()
+
+      const { idp } = await setUpCompany()
+
+      expect((await signIn(idp, { ...ada, sub: 'a'.repeat(256) })).location)
+        .toContain('company_sign_in_failed')
+      expect(await usersWith(ada.email)).toHaveLength(0)
+
+      await signIn(idp, { ...ada, name: 'Ada\u202E\nLace\u0000' })
+
+      expect((await usersWith(ada.email))[0]?.name).toBe('Ada Lace')
+    })
+
     it('asks Google for the company of the person', async () => {
       await openFeature()
 

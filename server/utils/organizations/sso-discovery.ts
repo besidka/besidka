@@ -35,6 +35,8 @@ const PUBLIC_ISSUER_HOSTS = [
   'login.live.com',
   'accounts.spotify.com',
 ]
+/** The older issuer of Microsoft. Its tokens are not made for this. */
+const MICROSOFT_OLD_HOST = 'sts.windows.net'
 const MICROSOFT_TENANT_PATH = /^\/[0-9a-f-]{36}\/v2\.0$/i
 const MICROSOFT_PERSONAL_TENANT = '9188040d-6c67-4c5b-b112-36a304b66dad'
 
@@ -102,12 +104,18 @@ function assertCompanyIssuer(url: URL): void {
     )
   }
 
-  if (readCompanyProviderKind(url.href) !== 'microsoft') {
+  const isOldMicrosoftHost = url.hostname === MICROSOFT_OLD_HOST
+
+  if (
+    !isOldMicrosoftHost
+    && readCompanyProviderKind(url.href) !== 'microsoft'
+  ) {
     return
   }
 
   if (
-    !MICROSOFT_TENANT_PATH.test(withoutTrailingSlash(url.pathname))
+    isOldMicrosoftHost
+    || !MICROSOFT_TENANT_PATH.test(withoutTrailingSlash(url.pathname))
     || url.pathname.toLowerCase().includes(MICROSOFT_PERSONAL_TENANT)
   ) {
     throw createIssuerError(

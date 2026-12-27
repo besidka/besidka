@@ -302,6 +302,7 @@ describe('the settings of company sign-in', () => {
     'https://login.microsoftonline.com/organizations/v2.0',
     'https://login.microsoftonline.com/'
     + '9188040d-6c67-4c5b-b112-36a304b66dad/v2.0',
+    'https://sts.windows.net/9188040d-6c67-4c5b-b112-36a304b66dad',
   ])('refuses the issuer %s without a request', async (issuer) => {
     announce(issuer)
 
