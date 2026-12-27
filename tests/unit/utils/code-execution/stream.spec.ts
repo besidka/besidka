@@ -1,4 +1,5 @@
 import type { UIMessageChunk } from 'ai'
+import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { describe, expect, it, vi } from 'vitest'
 import anthropicChart from '../../../fixtures/code-execution/anthropic-chart.json'
 import googleInlineFiles from '../../../fixtures/code-execution/google-inline-files.json'
@@ -10,7 +11,14 @@ import {
   codeNamesUserImage,
   createCodeExecutionStream,
 } from '~~/server/utils/code-execution/stream'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { createRunCodeSaveBridge } from '~~/server/utils/code-execution/save-files-tool'
+
+const mocks = vi.hoisted(() => ({ recordKeyUsage: vi.fn() }))
+
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage: mocks.recordKeyUsage,
+}))
 
 type PersistFiles = NonNullable<
   Parameters<typeof createCodeExecutionStream>[0]['persistFiles']
@@ -65,6 +73,7 @@ function createSetup(options: {
   fetcher?: ReturnType<typeof createDeleteFetcher>
   saveBridge?: ReturnType<typeof createRunCodeSaveBridge>
   userImageNames?: string[]
+  keyScope?: KeyScope
 }) {
   const fetcher = options.fetcher ?? createDeleteFetcher()
   const tracker = createProviderResourceTracker({
@@ -88,6 +97,7 @@ function createSetup(options: {
     rates,
     logger,
     persistFiles,
+    keyScope: options.keyScope,
     ...(options.saveBridge ? { saveBridge: options.saveBridge } : {}),
     ...(options.userImageNames
       ? { userImageNames: options.userImageNames }
@@ -676,5 +686,42 @@ describe('edited-with-AI marking per run (BES-577)', () => {
     expect(codeNamesUserImage({ code: 'open("my_photo.png")' }, names))
       .toBe(false)
     expect(codeNamesUserImage({ code: 'open("photo.png")' }, [])).toBe(false)
+  })
+})
+
+describe('the usage of an organization', () => {
+  const keyScope = spaceKeyScope(1, 3, 'chat')
+
+  async function run(
+    provider: 'anthropic' | 'openai',
+    chunks: unknown[],
+  ) {
+    mocks.recordKeyUsage.mockReset()
+
+    const { codeExecution } = createSetup({ provider, keyScope })
+
+    await collect(codeExecution.apply(toStream(chunks)))
+
+    return mocks.recordKeyUsage.mock.calls.map(([usage]) => usage)
+  }
+
+  it('counts the runs of a reply', async () => {
+    expect(await run('openai', openaiCsv)).toEqual([{
+      scope: keyScope,
+      provider: 'openai',
+      feature: 'run-code',
+      model: 'test-model',
+      requests: expect.any(Number),
+      cost: 0.03,
+    }])
+  })
+
+  it('does not call a run free when its price is unknown', async () => {
+    expect(await run('anthropic', anthropicChart))
+      .toMatchObject([{ feature: 'run-code', cost: null }])
+  })
+
+  it('counts nothing for a reply without code', async () => {
+    expect(await run('openai', [])).toEqual([])
   })
 })

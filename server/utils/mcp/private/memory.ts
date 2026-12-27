@@ -189,7 +189,7 @@ export async function addMcpMemory(
       logger,
       jev: await resolveMemoryJevChecker({
         db,
-        scope: spaceKeyScope(userId, spaceId),
+        scope: spaceKeyScope(userId, spaceId, 'memory'),
         logger,
       }),
     },
@@ -240,7 +240,7 @@ export async function updateMcpMemory(
       logger,
       jev: await resolveMemoryJevChecker({
         db,
-        scope: spaceKeyScope(userId, spaceId),
+        scope: spaceKeyScope(userId, spaceId, 'memory'),
         logger,
       }),
     },

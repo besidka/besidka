@@ -98,7 +98,7 @@ export async function resolveJevRoleModel(input: {
 }): Promise<Experimental_DecisionModel | null> {
   const apiKey = await resolveJevRoleApiKey(input)
 
-  return apiKey ? createJevDecisionModel(apiKey) : null
+  return apiKey ? createJevDecisionModel(apiKey, input.scope) : null
 }
 
 /**

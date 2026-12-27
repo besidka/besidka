@@ -39,6 +39,8 @@ import {
   createMockResearchSearchClient,
 } from '~~/server/utils/research/custom/mock'
 import { getResearchTokenFamily } from '~~/server/utils/research/custom/estimate'
+import { SEARCH_USAGE_MODEL } from '~~/server/utils/keys/search-meter'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   resolveNativeSearchPrice,
 } from '~~/server/utils/research/custom/native-price'
@@ -235,6 +237,15 @@ async function openSearchClient(
     nativeSearchUsd: resolveNativeSearchPrice(config, job.selection).usd,
     pageReadUsd: resolveExaPageReadUsd(config),
     screenResults,
+    onSpent: (costUsd) => {
+      return recordKeyUsage({
+        scope,
+        provider,
+        ownerType: key.owner.type,
+        model: SEARCH_USAGE_MODEL,
+        cost: costUsd,
+      }, db)
+    },
     logger,
   })
 }

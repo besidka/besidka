@@ -5,9 +5,9 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759 to BES-764):** the tables, the roles, the endpoints, the
+**Today (BES-759 to BES-765):** the tables, the roles, the endpoints, the
 pages, the invitation emails, the spaces, the keys, the switches for features
-and models, and the site admin page. A new member without a key can chat, dictate, listen,
+and models, the site admin page, and the usage with monthly limits. A new member without a key can chat, dictate, listen,
 search and run research in the organization, and a run stays on the keys it
 started on (BES-793).
 
@@ -47,7 +47,8 @@ one is refused.
 | `organization_invitations` | Address, role, status, end date and who sent it |
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
-| `organization_policy_events` | Who turned which feature on or off, or changed the list of models (`server/db/schemas/organization-policy.ts`) |
+| `organization_policy_events` | Who turned which feature on or off, or changed the list of models or a monthly limit (`server/db/schemas/organization-policy.ts`) |
+| `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
 Null and 0 mean off. `organizations.feature_rules` and
@@ -55,7 +56,9 @@ Null and 0 mean off. `organizations.feature_rules` and
 models as JSON ("Features and models" below). Null means no rule and every
 model. `organizations.site_feature_rules` and `organizations.suspended_at` are
 what the site admin set ("Site admin" below). Null means nothing is blocked and
-the organization works.
+the organization works. `organizations.member_monthly_limit` and
+`organization_members.has_own_monthly_limit` with `monthly_limit` are the monthly
+limits ("Usage and limits" below).
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -84,6 +87,8 @@ who leave at the same moment both pass its count.
 | Rename the organization | Yes | Yes | No |
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
+| See the usage of everybody | Yes | Yes | No, only their own |
+| Set the monthly limits | Yes | Yes, but not the own limit of an owner | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
 | See the members and invitations | Yes | Yes, without owner invitations | No |
 | Make someone an owner | Yes | No | No |
@@ -129,10 +134,11 @@ Why there is a guard and not only the plugin:
 |---|---|
 | `/profile/organizations` | Invitations to me, my organizations, "Create organization" |
 | `/profile/organizations/new` | People with `organizations.create` |
-| `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, and Leave |
+| `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, their own usage, and Leave |
 | `/organizations/<slug>/invitations` | Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
+| `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 
@@ -463,6 +469,70 @@ change.
 `GET .../policy/history`. A change needs a fresh authenticator code and writes
 one row to `organization_policy_events` in the same batch.
 
+## Usage and limits
+
+Owners and admins see what the keys of the organization cost, on
+`/organizations/<slug>/usage` (BES-765). A member sees only their own cost and
+limit, on the first page of the organization.
+
+**What is counted.** Requests that the organization's key paid for: chats,
+titles, web search, images, research, voice, dictation, memory, files, AI in
+artifacts, runs of code and TypeSafe AI checks (`KEY_USAGE_FEATURES` in
+`shared/utils/key-usage.ts`). A request on a member's own key is not counted,
+and neither is anything in the personal space.
+
+- `key_usage_daily` holds one row for a person, day, feature, provider and
+  model, with the number of requests, the tokens and the cost in USD. **No chat,
+  no title, no text and no time finer than a day.** Do not add any of them.
+- It is written at the moment of the request and does not come from the
+  messages, so deleting a chat does not lower a total.
+- Days and months are in UTC.
+- `server/utils/keys/usage.ts` is the only file that writes it. A model that
+  comes from a provider factory or a gateway with a key of an organization
+  counts itself (`model-meter.ts`), also when a call has several steps or
+  stops halfway. What has no model of the AI SDK calls `recordKeyUsage()`
+  itself: search on Brave and Exa, images, speech, dictation, voice calls, runs
+  of code, checks and the built-in deep research. **A new feature that spends
+  on a key needs one of the two and a feature label in its `spaceKeyScope()`.**
+- The cost is what a gateway reports, or the tokens with the price of the
+  catalog. Without a price the request counts in `unpriced_requests`, and the
+  page says that the cost leaves it out. It never shows it as free. A cost that
+  is partly a guess counts in `estimated_requests`.
+- A failed count is logged (`key-usage-not-recorded`) and never breaks the
+  answer.
+- The payer is `payer_type` with `payer_id`. The keys of the site (BES-802,
+  BES-807) use the same table with `offer`.
+
+**The monthly limit** is optional, in USD, and counts for every member, also
+owners and admins. `organizations.member_monthly_limit` is the limit of
+everybody. A member can have their own one, which can also be "no limit".
+
+- `resolveKey()` checks it for every key of the organization, so no feature can
+  forget it. At the limit it throws 429 `organization-limit-reached`. The person
+  reads when it starts again and whom to ask. `assertSpaceHasKeys` refuses a new
+  chat before it exists.
+- It is a soft limit without a reservation. A request that already runs ends
+  normally, so the cost can go a little over, and several requests at the same
+  moment can go over by all of them.
+- A research run or a voice call that has started goes on (`withoutKeyLimit`).
+  The same goes for what costs nothing: the lists of models and the check of a
+  saved key.
+- A member's own key, where the organization allows it, has no limit. It does
+  not stand in for a key of the organization that is at its limit.
+- A request without a known price does not count towards the limit.
+
+**Changes.** `GET /api/v1/organizations/<slug>/usage` (`?month=`, `?member=`),
+`GET .../usage/mine`, `PUT .../usage/limit`, `PUT .../usage/members/<userId>` and
+`GET .../usage/history`. A change needs a fresh authenticator code and writes one
+row to `organization_policy_events` in the same batch. Only an owner changes the
+own limit of an owner.
+
+**What deletes the rows.** `organization-data-sweep` deletes days older than 13
+months. The rows go with the organization, in the batch that deletes it. When an
+account is deleted, its numbers are added to user 0 ("Deleted accounts"), so the
+organization keeps its totals without the person. A member who leaves stays in
+the list with their name, because the organization paid for them.
+
 ## Site admin
 
 `/admin/organizations` (BES-764) lists the organizations and opens one in the
@@ -472,8 +542,8 @@ fresh authenticator code.
 
 **What the site admin sees:** name, address, day of creation, owners with their
 addresses, the number of members by role, the number of open invitations, seats,
-blocked features and the state. **Never** a chat, a file, a key or the list of
-members (`server/utils/admin/organizations-queries.ts`). Add nothing of these to
+blocked features and the state. **Never** a chat, a file, a key, the usage or the
+list of members (`server/utils/admin/organizations-queries.ts`). Add nothing of these to
 the answer.
 
 | Change | What it does |
@@ -535,12 +605,12 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Usage and the monthly limit: BES-765.
 - Skill scripts on a key of an organization ("Keys" above).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
   `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, the
-  logo, what the site admin sees of an organization, and its suspension.
+  logo, what the site admin sees of an organization, its suspension, and the
+  usage that owners and admins see for each member for 13 months.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.
@@ -550,6 +620,9 @@ organization, so the name is gone once the organization is.
 `tests/integration/server/admin-organizations.spec.ts` covers the changes of the
 site admin, their records and who can create an organization. The effect of a
 suspension or a blocked feature is in the specs of the area it closes.
+
+`tests/integration/api/organization-usage.spec.ts` covers the counting, who sees
+what, the limits and what deletes the rows.
 
 `tests/integration/api/organizations-area.spec.ts` covers the routes of the
 pages, the logo and the sweep. The pages have unit tests in

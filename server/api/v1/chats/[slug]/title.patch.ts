@@ -111,7 +111,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const gatewayId = body.data.gateway
-  const keyScope = spaceKeyScope(userId, chat.organizationId)
+  const keyScope = spaceKeyScope(userId, chat.organizationId, 'titles')
 
   assertModelAllowed(
     await useOrganizationPolicy(event, chat.organizationId),

@@ -1504,6 +1504,26 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/organizations/[slug]/features.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
   ]
+  const organizationUsageTests = [
+    'tests/integration/api/organization-usage.spec.ts',
+    'tests/unit/server/utils/keys/model-meter.spec.ts',
+    'tests/unit/server/utils/keys/search-meter.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/utils/organization-usage.spec.ts',
+    'tests/unit/utils/jev/client.spec.ts',
+    'tests/unit/utils/code-execution/stream.spec.ts',
+    'tests/unit/utils/ai/image-generation-xai.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/server/api/voice-chat-calls.spec.ts',
+    'tests/unit/server/api/voice-chat-chained.spec.ts',
+  ]
+  const organizationUsagePageTests = [
+    'tests/unit/pages/organizations/[slug]/usage.spec.ts',
+    'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/components/Organization/OwnUsageCard.spec.ts',
+    'tests/unit/utils/organization-usage.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
   const organizationAreaTests = [
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
@@ -5976,6 +5996,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/(composables\/organization-policy\.ts|types\/organization-models\.d\.ts|utils\/organization-models\.ts|pages\/organizations\/\[slug\](\/features)?\.vue|components\/Organization\/(FeaturesCard|ModelsCard|ModelGroup|GatewayModelGroup|PolicyHistoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
       tests: organizationPolicyPageTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost)|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_marvelous_frank_castle\/.*)$/,
+      tests: organizationUsageTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(organization-usage|organizations)\.ts|utils\/organization-usage\.ts|pages\/organizations\/\[slug\](\/(usage|index))?\.vue|components\/Organization\/(UsageCard|UsageMembersCard|MemberLimitForm|LimitCard|LimitHistoryCard|OwnUsageCard)\.vue)|shared\/(utils\/(key-usage|organization-usage|organization-features)\.ts|types\/organization-usage\.d\.ts))$/,
+      tests: organizationUsagePageTests,
     },
     {
       pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,

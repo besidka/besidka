@@ -33,7 +33,8 @@ export default defineNitroPlugin((nitroApp) => {
  * Deletes the keys, chats, projects and files of organizations that do not
  * exist any more. Nobody can open them from the moment the organization is
  * deleted; a big organization takes several runs. One person whose data
- * cannot be deleted does not stop the others.
+ * cannot be deleted does not stop the others. Old numbers of the usage of keys
+ * go here too.
  */
 export async function runOrganizationDataSweep(
   input: RunOrganizationDataSweepInput,
@@ -57,10 +58,14 @@ export async function runOrganizationDataSweep(
     const { deleteOrphanedOrganizationPolicyEvents } = await import(
       '~~/server/utils/organizations/policy-store'
     )
+    const { deleteOldKeyUsage } = await import(
+      '~~/server/utils/keys/usage'
+    )
     const db = input.db ?? useDb()
 
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
     await deleteOrphanedOrganizationPolicyEvents(db)
+    await deleteOldKeyUsage(db, new Date(input.controller.scheduledTime))
 
     for (const owner of await findDeletedOrganizationsData(
       db,

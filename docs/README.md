@@ -749,10 +749,11 @@ Add an entry here in the same change that adds a document.
   conventions (flag wiring, MCP rule pack, D1, Workers, legal, telemetry,
   monorepo `packages/*` and `workers/*`), the UX principles and the
   one-stack-per-track PR strategy
-- `docs/organizations.md` - Organizations (BES-759 to 764): spaces (which space
+- `docs/organizations.md` - Organizations (BES-759 to 765): spaces (which space
   a request works in, the filters every query needs, what a former member
   leaves), the switches for features and the list of models, the site
-  admin page (seats, blocked features, suspension, who can create one), the
+  admin page (seats, blocked features, suspension, who can create one), what the
+  keys cost per member and model with the monthly limits (`key_usage_daily`), the
   starting model of a space, the two flags, the tables
   without foreign keys, what each role may do, two-factor authentication and
   the fresh code for owners and admins, the guard in front of the Better Auth

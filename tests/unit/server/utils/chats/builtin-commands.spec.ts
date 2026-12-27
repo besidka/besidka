@@ -61,6 +61,8 @@ vi.mock('~~/server/db/schema', () => {
   return {
     chats: { id: 'chats.id', title: 'chats.title' },
     organizations: {},
+    organizationMembers: {},
+    keyUsageDaily: {},
   }
 })
 
@@ -70,6 +72,7 @@ vi.mock('drizzle-orm', () => {
     eq: (left: unknown, right: unknown) => ({ eq: [left, right] }),
     isNull: (value: unknown) => ({ isNull: value }),
     or: (...conditions: unknown[]) => ({ or: conditions }),
+    sql: (...parts: unknown[]) => ({ sql: parts }),
   }
 })
 

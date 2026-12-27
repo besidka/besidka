@@ -870,6 +870,16 @@ and cost, no audio and no text. After the account and chat replay, run:
   `organization-seats.set`, `organization-feature.set`, `organization.suspend`
   and `organization.restore`, with `targetOrganizationId`) on
   `/admin/organizations`. Do the suspensions first.
+- `organizations.member_monthly_limit` and
+  `organization_members.monthly_limit` with `has_own_monthly_limit` return to
+  their old values. Ask the owners to check their Usage page, or replay
+  `limit-set`, `limit-removed` and the `member-limit-*` actions from Axiom.
+- `key_usage_daily` loses the requests of the window, so a member can spend a
+  little more than their limit in this month. Nobody can restore them. Then
+  delete what a deleted account or organization left:
+  `DELETE FROM key_usage_daily WHERE payer_type = 'organization' AND payer_id
+  NOT IN (SELECT id FROM organizations)` (the hourly sweep does the same), and
+  purge the deleted accounts again, which moves their numbers to user 0.
 - `organization_policy_events` loses the changes of the window, like the
   history of the keys. `DELETE FROM organization_policy_events WHERE
   organization_id NOT IN (SELECT id FROM organizations)`; the hourly sweep does

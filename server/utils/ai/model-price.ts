@@ -8,6 +8,7 @@ import {
   getCachedGatewayCatalog,
 } from '~~/server/utils/gateways/catalog'
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
+import { withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const TOKENS_PER_MILLION = 1_000_000
@@ -49,7 +50,9 @@ async function resolveGatewayPrice(
       return await getCachedGatewayCatalog(gatewayId)
     }
 
-    const credentials = await getCloudflareGatewayCredentials(scope)
+    const credentials = await getCloudflareGatewayCredentials(
+      withoutKeyLimit(scope),
+    )
 
     if (!credentials) {
       return []

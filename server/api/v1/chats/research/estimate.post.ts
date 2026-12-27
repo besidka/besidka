@@ -79,7 +79,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const setup = await resolveCustomResearchSetup({
     db,
-    scope: spaceKeyScope(userId, spaceId),
+    scope: spaceKeyScope(userId, spaceId, 'research'),
     modelId: body.data.model,
     options: body.data,
     brief: buildResearchBrief(

@@ -403,7 +403,7 @@ export async function rescreenUnscreenedKnowledgeItems(input: {
 
     const model = await resolveJevRoleModel({
       db,
-      scope: spaceKeyScope(userId, organizationId),
+      scope: spaceKeyScope(userId, organizationId, 'checks'),
       role: 'injectionScreening',
       logger: input.logger as JevLogger | undefined,
     })

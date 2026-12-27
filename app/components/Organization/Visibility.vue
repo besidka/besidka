@@ -6,7 +6,10 @@
     <p>
       <strong>Owners and admins see</strong>
       your name, your email address, your role, the date you joined, and how
-      many chats, projects and files the organization has in all.
+      many chats, projects and files the organization has in all. For requests
+      on the organization's keys they also see how much you used per month:
+      the cost, the number of requests and tokens, the models and the
+      features.
     </p>
     <p>
       <strong>They do not see</strong>

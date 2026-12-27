@@ -11,6 +11,10 @@ import {
   deleteKeysOfOrganization,
 } from '~~/server/utils/keys/organization-store'
 import {
+  anonymizeKeyUsage,
+  deleteUsageOfOrganization,
+} from '~~/server/utils/keys/usage'
+import {
   createSoleOwnerError,
   isLastOwnerViolation,
 } from '~~/server/utils/organizations/last-owner'
@@ -89,8 +93,8 @@ export async function isOnlyOwnerOfSharedOrganization(
  * memberships, the organizations that have no other member, and every
  * invitation that the person sent or received. The counts of invitation
  * emails stay for their day without the person, so a new account does not
- * reset the limit of an address. The key history of an organization stays too,
- * without the person's id.
+ * reset the limit of an address. The key history of an organization and what
+ * its keys cost stay too, without the person's id.
  *
  * Somebody may have joined, or the other owner may have left, since
  * `isOnlyOwnerOfSharedOrganization` looked. Then the database refuses the
@@ -150,6 +154,7 @@ export async function purgeUserOrganizations(
     await db.batch([
       ...deleteKeysOfOrganization(db, id),
       deletePolicyEventsOfOrganization(db, id),
+      deleteUsageOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)
   }
@@ -175,6 +180,7 @@ export async function purgeUserOrganizations(
     .where(eq(organizationInvitationEmails.senderId, userId))
   await anonymizeOrganizationKeyEvents(db, userId)
   await anonymizeOrganizationPolicyEvents(db, userId)
+  await anonymizeKeyUsage(db, userId)
 
   return {
     organizationsDeleted: deletedOrganizations.length,

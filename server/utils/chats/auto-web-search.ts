@@ -279,7 +279,7 @@ export async function startAutoWebSearch(
     })
   }
 
-  const model = createJevDecisionModel(apiKey)
+  const model = createJevDecisionModel(apiKey, input.scope)
 
   if (!model) {
     return settledRun(unchanged)

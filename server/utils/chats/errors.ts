@@ -21,6 +21,8 @@ import {
 } from '~~/server/utils/chats/provider-error-summary'
 import { ResearchAdapterError } from '~~/server/utils/research/adapter-error'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import { ORGANIZATION_LIMIT_REACHED_CODE } from '#shared/utils/organization-usage'
+import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
   ASK_KEY_MANAGER_TO_CHECK,
   isOrganizationKeyMissing,
@@ -55,6 +57,7 @@ const chatErrorCodes: ChatErrorCode[] = [
   'provider-stalled',
   'generation-time-limit',
   'connector-consent-required',
+  'organization-limit-reached',
   'unknown',
 ]
 
@@ -143,6 +146,17 @@ export function normalizeChatError(
       requestId: input.event ? getRequestId(input.event) : undefined,
       providerId: input.providerId,
       keyOwner: 'organization',
+    }
+  }
+
+  if (isLimitReachedError(input.error)) {
+    return {
+      code: ORGANIZATION_LIMIT_REACHED_CODE,
+      message: input.error.message,
+      why: input.error.why,
+      fix: input.error.fix,
+      status: input.error.status,
+      requestId: input.event ? getRequestId(input.event) : undefined,
     }
   }
 

@@ -47,7 +47,7 @@ import {
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
-import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { spaceKeyScope, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 export const MEMORY_MODEL_PROVIDER_ORDER = DIRECT_MODEL_PROVIDER_ORDER
@@ -223,7 +223,9 @@ async function loadChatGatewayCatalog(
   }
 
   const credentials = await getCloudflareGatewayCredentials(
-    spaceKeyScope(context.input.userId, context.input.organizationId),
+    withoutKeyLimit(
+      spaceKeyScope(context.input.userId, context.input.organizationId),
+    ),
   )
 
   if (!credentials) {
@@ -468,7 +470,7 @@ export async function resolveMemoryModel(
   const skipped: string[] = []
   const errors: MemoryModelResolutionError[] = []
   const db = input.db ?? useDb()
-  const keyScope = spaceKeyScope(input.userId, input.organizationId)
+  const keyScope = spaceKeyScope(input.userId, input.organizationId, 'memory')
   const legalConsent = await readLegalConsent(input.userId, db)
   const availableKeys = await readAvailableKeys(
     keyScope,

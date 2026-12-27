@@ -115,7 +115,7 @@ export default defineEventHandler(async (event) => {
 
   if (body.data.research && !body.data.research.custom && body.data.model) {
     await resolveResearchStartContext({
-      scope: spaceKeyScope(userId, organizationId),
+      scope: spaceKeyScope(userId, organizationId, 'research'),
       model: body.data.model,
     })
   }

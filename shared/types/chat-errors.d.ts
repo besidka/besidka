@@ -28,6 +28,7 @@ export type ChatErrorCode
     | 'provider-stalled'
     | 'generation-time-limit'
     | 'connector-consent-required'
+    | 'organization-limit-reached'
     | 'unknown'
 
 export type ChatToolCallErrorKind

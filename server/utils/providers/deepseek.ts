@@ -10,8 +10,11 @@ import {
   resolveReasoningLevelForModel,
   toReasoningEffort,
 } from './reasoning'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
+import { meterSearchTools } from '~~/server/utils/keys/search-meter'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 export async function useDeepSeek(
@@ -46,13 +49,18 @@ export async function useDeepSeek(
 
   const controllerModelId = getControllerModelId(modelData)
 
-  function getInstance() {
-    return deepseek(controllerModelId)
+  function getInstance(feature?: KeyUsageFeature) {
+    return meterLanguageModel(deepseek(controllerModelId), {
+      scope,
+      key: key!,
+      modelId: model,
+      feature,
+    })
   }
 
   async function generateChatTitle(message: string) {
     return await useChatTitle(
-      getInstance(),
+      getInstance('titles'),
       message,
     )
   }
@@ -65,7 +73,10 @@ export async function useDeepSeek(
       return {}
     }
 
-    return getDeepSeekWebSearchTools(apiKey, undefined, logger)
+    return meterSearchTools(
+      getDeepSeekWebSearchTools(apiKey, undefined, logger),
+      { scope, key: key! },
+    )
   }
 
   const reasoningLevel = resolveReasoningLevelForModel(

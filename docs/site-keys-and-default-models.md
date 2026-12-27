@@ -178,7 +178,7 @@ Additive migrations only.
 | `site_settings`, `site_setting_events` | Default model per task, who changed it and when |
 | `site_keys`, `site_key_events` | Modeled on `organization_keys`: encrypted, nobody reads a key back, a change needs a fresh two-factor code |
 | `site_offers`, `site_offer_items` | Provider key, dates, limits, banner, state; models and services |
-| `site_usage`, `site_usage_reservations` | Per offer, day and person: reserved and settled cost |
+| `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
 `purgeUserData` removes the person from the usage rows and keeps the totals.

@@ -54,6 +54,7 @@ import { readVoiceChatSettings } from '~~/server/utils/voice-chat/settings'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 import {
   createMissingKeyError,
@@ -150,6 +151,8 @@ async function startChainedCall(input: {
   voiceLog.provider = 'chained'
   voiceLog.model = CHAINED_VOICE_CHAT_ID
 
+  await assertSpaceHasKeys(scope)
+
   const voice = await openChainedVoice(input)
 
   if (voice.recipient) {
@@ -241,7 +244,7 @@ export default defineEventHandler(async (
 
   await requireFeature(event, VOICE_CHAT_FEATURE_KEY, organizationId)
 
-  const scope = spaceKeyScope(userId, organizationId)
+  const scope = spaceKeyScope(userId, organizationId, 'voice-chat')
   const keyProviders = await listKeyProviders({ db, scope })
 
   function hasKey(keyProviderId: string): boolean {

@@ -1,3 +1,4 @@
+import type { LanguageModel } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
@@ -8,7 +9,9 @@ import {
 } from './catalog'
 import type { GatewayCallOptions, GatewayChatResult } from './index'
 import { keyProviderIdForGateway } from './index'
+import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
@@ -123,8 +126,22 @@ export async function useOpenRouterGateway(
     ? { provider: { zdr: true } }
     : {}
 
+  function meter<Model extends LanguageModel>(
+    instance: Model,
+    feature?: KeyUsageFeature,
+  ): Model {
+    return meterLanguageModel(instance, {
+      scope,
+      key: key!,
+      modelId: model,
+      gatewayId: 'openrouter',
+      pricing: catalogModel?.pricing,
+      feature,
+    })
+  }
+
   function getInstance() {
-    return openrouter.chat(model, {
+    return meter(openrouter.chat(model, {
       usage: { include: true },
       ...zeroDataRetentionSettings,
       ...(isWebSearchRequested ? { plugins: [{ id: 'web' }] } : {}),
@@ -132,7 +149,7 @@ export async function useOpenRouterGateway(
       ...(isImageGenerationRequested
         ? { extraBody: { modalities: ['image', 'text'] } }
         : {}),
-    })
+    }))
   }
 
   /**
@@ -144,10 +161,10 @@ export async function useOpenRouterGateway(
    * never needs any of them.
    */
   function getTitleInstance() {
-    return openrouter.chat(model, {
+    return meter(openrouter.chat(model, {
       usage: { include: true },
       ...zeroDataRetentionSettings,
-    })
+    }), 'titles')
   }
 
   async function generateChatTitle(message: string) {

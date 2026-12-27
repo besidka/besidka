@@ -5,12 +5,14 @@ import type {
 import type {
   OrganizationFeatureGroupKey,
   OrganizationFeatureState,
+  OrganizationLimitAction,
   OrganizationPolicyAction,
 } from '#shared/utils/organization-features'
 import type { SQL } from 'drizzle-orm'
-import { and, desc, eq, notExists, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm'
 import {
   ORGANIZATION_FEATURE_GROUP_KEYS,
+  ORGANIZATION_POLICY_ACTIONS,
   ORGANIZATION_POLICY_EVENTS_LIMIT,
 } from '#shared/utils/organization-features'
 import * as schema from '~~/server/db/schema'
@@ -40,18 +42,25 @@ const ACTION_BY_STATE: Readonly<
   on: 'feature-on',
 }
 
+interface OrganizationEvent {
+  action: OrganizationPolicyAction | OrganizationLimitAction
+  feature?: OrganizationFeatureGroupKey
+  /** How many models were chosen. */
+  models?: number | null
+  /** Whose limit it is, when it is of one member. */
+  memberUserId?: number
+  /** The limit in USD. */
+  amount?: number | null
+}
+
 /**
  * Adds the record if `condition` holds at the moment of the change, and the
  * organization still exists. It goes before the change in the batch.
  */
-function recordEvent(
+export function recordOrganizationEvent(
   db: DbClient,
   change: OrganizationPolicyChange,
-  event: {
-    action: OrganizationPolicyAction
-    feature: OrganizationFeatureGroupKey | null
-    models: number | null
-  },
+  event: OrganizationEvent,
   condition: SQL,
 ) {
   return db.insert(organizationPolicyEvents).select(db
@@ -60,10 +69,14 @@ function recordEvent(
       createdAt: sql<Date>`unixepoch()`.as('created_at'),
       organizationId: organizations.id,
       actorUserId: sql<number>`${change.actorUserId}`.as('actor_user_id'),
-      action: sql<OrganizationPolicyAction>`${event.action}`.as('action'),
-      feature: sql<OrganizationFeatureGroupKey | null>`${event.feature}`
-        .as('feature'),
-      models: sql<number | null>`${event.models}`.as('models'),
+      action: sql<OrganizationEvent['action']>`${event.action}`.as('action'),
+      feature: sql<OrganizationFeatureGroupKey | null>`
+        ${event.feature ?? null}
+      `.as('feature'),
+      models: sql<number | null>`${event.models ?? null}`.as('models'),
+      memberUserId: sql<number | null>`${event.memberUserId ?? null}`
+        .as('member_user_id'),
+      amount: sql<number | null>`${event.amount ?? null}`.as('amount'),
     })
     .from(organizations)
     .where(and(eq(organizations.id, change.organizationId), condition)))
@@ -104,10 +117,10 @@ export async function setOrganizationFeatureState(
     : sql`json_set(${savedRules}, ${path}, ${state})`
 
   await db.batch([
-    recordEvent(
+    recordOrganizationEvent(
       db,
       change,
-      { action: ACTION_BY_STATE[state], feature, models: null },
+      { action: ACTION_BY_STATE[state], feature },
       sql`${savedState} <> ${state}`,
     ),
     db
@@ -128,12 +141,11 @@ export async function setOrganizationAllowedModels(
     : null
 
   await db.batch([
-    recordEvent(
+    recordOrganizationEvent(
       db,
       change,
       {
         action: allowedModels ? 'models-chosen' : 'models-all',
-        feature: null,
         models: allowedModels?.length ?? null,
       },
       sql`${organizations.allowedModels} is not ${nextModels}`,
@@ -145,6 +157,7 @@ export async function setOrganizationAllowedModels(
   ])
 }
 
+/** Without the changes of the limits, which the Usage page lists. */
 export async function listOrganizationPolicyEvents(
   db: DbClient,
   organizationId: number,
@@ -163,13 +176,19 @@ export async function listOrganizationPolicyEvents(
       schema.users,
       eq(schema.users.id, organizationPolicyEvents.actorUserId),
     )
-    .where(eq(organizationPolicyEvents.organizationId, organizationId))
+    .where(and(
+      eq(organizationPolicyEvents.organizationId, organizationId),
+      inArray(organizationPolicyEvents.action, [
+        ...ORGANIZATION_POLICY_ACTIONS,
+      ]),
+    ))
     .orderBy(desc(organizationPolicyEvents.id))
     .limit(ORGANIZATION_POLICY_EVENTS_LIMIT)
 
   return rows.map((row) => {
     return {
       ...row,
+      action: row.action as OrganizationPolicyAction,
       id: String(row.id),
       createdAt: row.createdAt.toISOString(),
     }
@@ -201,8 +220,14 @@ export async function anonymizeOrganizationPolicyEvents(
   db: DbClient,
   userId: number,
 ): Promise<void> {
-  await db
-    .update(organizationPolicyEvents)
-    .set({ actorUserId: null })
-    .where(eq(organizationPolicyEvents.actorUserId, userId))
+  await db.batch([
+    db
+      .update(organizationPolicyEvents)
+      .set({ actorUserId: null })
+      .where(eq(organizationPolicyEvents.actorUserId, userId)),
+    db
+      .update(organizationPolicyEvents)
+      .set({ memberUserId: null })
+      .where(eq(organizationPolicyEvents.memberUserId, userId)),
+  ])
 }

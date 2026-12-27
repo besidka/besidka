@@ -48,9 +48,15 @@ import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
 import { readVoiceInputWav } from '~~/server/utils/voice-input/wav'
 import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
-import { listKeyProviders, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import {
+  listKeyProviders,
+  spaceKeyScope,
+  withoutKeyLimit,
+} from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import {
   createKeyError,
@@ -330,7 +336,9 @@ export default defineEventHandler(async (
 
   await requireFeature(event, 'voice-input', organizationId)
 
-  const scope = spaceKeyScope(userId, organizationId)
+  const scope = meta.data.voiceCallId
+    ? withoutKeyLimit(spaceKeyScope(userId, organizationId, 'voice-chat'))
+    : spaceKeyScope(userId, organizationId, 'dictation')
 
   const settings = await readVoiceInputSettings(db, userId)
   const keyProviders = await listKeyProviders({ db, scope })
@@ -441,6 +449,12 @@ export default defineEventHandler(async (
       throw exception
     }
 
+    if (isLimitReachedError(exception)) {
+      voiceLog.outcome = 'limit-reached'
+
+      throw exception
+    }
+
     throw createProviderError(
       failure,
       entry.providerName,
@@ -464,6 +478,15 @@ export default defineEventHandler(async (
     characters,
     cost,
   })
+
+  await recordKeyUsage({
+    scope,
+    provider: getVoiceInputRouteKeyProviderId(
+      entry.route,
+    ) as UsableKeyProviderId,
+    model: entry.model.id,
+    cost: result.providerCost ?? cost,
+  }, db)
 
   const cloudflareContext = (event.context as WaitUntilContext | undefined)
     ?.cloudflare?.context

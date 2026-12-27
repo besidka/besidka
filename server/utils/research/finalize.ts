@@ -27,6 +27,7 @@ import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
 import { readApiKey } from '~~/server/utils/keys/resolver'
+import { recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   researchKeyScope,
   toResearchKeyGonePayload,
@@ -350,10 +351,24 @@ export async function finalizeResearchJob(
     },
   })
 
+  const costUsd = readUsageCostUsd(messageUsage)
+
+  if (!useMockAdapter) {
+    await recordKeyUsage({
+      scope,
+      provider: providerId,
+      model: job.modelId,
+      cost: costUsd ?? null,
+      inputTokens: messageUsage?.inputTokens,
+      outputTokens: messageUsage?.outputTokens,
+      isEstimated: messageUsage?.costEstimated === true,
+    }, db)
+  }
+
   await logResearchRun(job, {
     outcome: 'completed',
     sourcesCited: result.sources.length,
-    costUsd: readUsageCostUsd(messageUsage),
+    costUsd,
   }, input.waitUntil)
 
   return { outcome: 'finalized' }

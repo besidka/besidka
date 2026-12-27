@@ -146,7 +146,7 @@ export async function startResearchJobForChat(
   input: StartResearchJobInput,
 ): Promise<StartResearchJobResult> {
   const { organizationId } = input.chat
-  const spaceScope = spaceKeyScope(input.userId, organizationId)
+  const spaceScope = spaceKeyScope(input.userId, organizationId, 'research')
 
   input.logger.set({ feature: 'deep-research' })
 

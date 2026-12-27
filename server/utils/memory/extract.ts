@@ -452,7 +452,7 @@ async function extractLeasedChatMemory(
     return memoryExtractionEmptyResult('skipped', 'organization-chat')
   }
 
-  const keyScope = spaceKeyScope(userId, chat.organizationId)
+  const keyScope = spaceKeyScope(userId, chat.organizationId, 'memory')
   const policy = await loadOrganizationPolicy(db, chat.organizationId)
 
   if (isFeatureGroupOff(policy, 'memory')) {
@@ -1082,7 +1082,7 @@ export async function extractProjectLegacyBlob(
       logger: input.logger,
       jev: await resolveMemoryJevChecker({
         db,
-        scope: spaceKeyScope(userId, project.organizationId),
+        scope: spaceKeyScope(userId, project.organizationId, 'memory'),
         logger: input.logger,
       }),
     })
