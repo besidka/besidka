@@ -232,6 +232,7 @@ describe('usage and limits of an organization', () => {
   }
 
   beforeEach(async () => {
+    vi.stubEnv('CI', '')
     testDb = createMemoryExtractionTestDb()
     kvValues = new Map()
     vi.stubGlobal('useDb', () => testDb.db)
@@ -275,6 +276,7 @@ describe('usage and limits of an organization', () => {
 
   afterEach(() => {
     testDb.close()
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
   })
 
