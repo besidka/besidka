@@ -6065,7 +6065,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceTests,
     },
     {
-      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/projects)\.ts|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_famous_black_tom\/.*)$/,
+      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/projects)\.ts|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_overjoyed_toxin\/.*)$/,
       tests: projectSharingTests,
     },
     {

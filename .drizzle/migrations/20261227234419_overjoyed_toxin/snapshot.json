@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "6e1fb4b5-30e6-4102-a60e-646bf0a2486a",
+  "id": "3b80ebb4-4da6-448c-8eba-be7ad6d40cb8",
   "prevIds": [
-    "f39d4837-93ab-46ff-9a62-9df5ccdf2a3d"
+    "6163b666-e88a-4ebc-92d1-0235936c6079"
   ],
   "ddl": [
     {
@@ -10603,6 +10603,16 @@
     {
       "table": "voice_calls",
       "name": "provider_session_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "voice_calls",
+      "name": "key_owner_type",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
