@@ -18,7 +18,10 @@ import {
 } from '#shared/utils/organization-connectors'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 import * as schema from '~~/server/db/schema'
-import { createConnector } from '~~/server/utils/connectors/store'
+import {
+  createConnector,
+  updateConnector,
+} from '~~/server/utils/connectors/store'
 import { createConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import {
   deleteConnectorsOfOrganization,
@@ -32,6 +35,7 @@ import {
 } from '../../setup/helpers/connectors-oauth'
 import {
   createMemoryExtractionTestDb,
+  seedChat,
   seedUser,
 } from '../../setup/helpers/memory-extraction-db'
 import {
@@ -114,6 +118,12 @@ const routes = {
     return import(
       '~~/server/api/v1/organizations/[slug]/connectors/[id]/tools/index.put'
     )
+  },
+  choice: () => {
+    return import('~~/server/api/v1/chats/[slug]/connectors/index.get')
+  },
+  saveChoice: () => {
+    return import('~~/server/api/v1/chats/[slug]/connectors/index.put')
   },
   memberConnectors: () => import('~~/server/api/v1/connectors/index.get'),
 }
@@ -317,6 +327,16 @@ describe('organization connectors', () => {
     return connector.id
   }
 
+  async function connectReady(person: Person, url: string) {
+    const id = await connect(person, url)
+
+    await updateConnector(db(), person.id, id, {
+      status: 'ready', enabled: true, toolMode: 'manual',
+    })
+
+    return id
+  }
+
   function gateOf(
     person: Person,
     connectorIds: string[],
@@ -406,7 +426,10 @@ describe('organization connectors', () => {
   describe('who can change it', () => {
     it('starts with an empty list and only listed connectors', async () => {
       expect(await list()).toEqual({
-        rule: 'listed', connectors: [], blockedHosts: [],
+        rule: 'listed',
+        areConnectorsOff: false,
+        connectors: [],
+        blockedHosts: [],
       })
     })
 
@@ -640,9 +663,11 @@ describe('organization connectors', () => {
         'https://mcp.notes.example.com/other',
       )
 
+      expect(await refusalOf(bob, connector)).toBe('not-listed')
+
       await add(NOTION_URL)
 
-      expect(await refusalOf(bob, connector)).toBe('not-listed')
+      expect(await refusalOf(bob, connector)).toBe('other-address')
 
       await request(alice, 'rule', { body: { rule: 'open' } })
 
@@ -726,11 +751,13 @@ describe('organization connectors', () => {
 
       await add(NOTION_URL)
       expect(await refusalOf(eve, ofEve)).toBe('closed')
+      expect(await list()).toMatchObject({ areConnectorsOff: false })
 
       await db().update(schema.organizations)
         .set({ featureRules: { connectors: 'off' } })
         .where(eq(schema.organizations.id, acme))
       expect(await refusalOf(bob, connector)).toBe('closed')
+      expect(await list()).toMatchObject({ areConnectorsOff: true })
 
       await db().update(schema.organizations)
         .set({ featureRules: null, suspendedAt: new Date() })
@@ -1025,6 +1052,45 @@ describe('organization connectors', () => {
       ])
     })
 
+    it('takes the badge away with the save that leaves nothing to review',
+      async () => {
+        const id = await add(NOTION_URL)
+        const connector = await connect(bob, NOTION_URL)
+        const badge = async () => (await list()).connectors[0]!.hasNewTools
+
+        vi.stubGlobal('fetch', createMockMcpFetch([createMockMcpServer({
+          url: NOTION_URL, tools: [READ_TOOL, WRITE_TOOL],
+        })]))
+        await (await gateOf(bob, [connector])).reportUnreviewed(connector)
+
+        const { payload } = await request(alice, 'loadTools', {
+          params: { id }, body: {},
+        })
+        const [read, write] = payload.tools
+
+        expect(await badge()).toBe(true)
+
+        await saveTool(id, 'allow', read)
+        expect(await badge()).toBe(true)
+
+        await saveTool(id, 'off', write)
+        expect(await badge()).toBe(false)
+      })
+
+    it('saves the rules and keeps the badge when the server does not answer',
+      async () => {
+        const id = await add(NOTION_URL)
+        const connector = await connect(bob, NOTION_URL)
+
+        vi.stubGlobal('fetch', async () => new Response('', { status: 500 }))
+        await (await gateOf(bob, [connector])).reportUnreviewed(connector)
+
+        expect((await saveTool(id, 'ask')).status).toBe(200)
+        expect((await list()).connectors).toMatchObject([
+          { hasNewTools: true, tools: { ask: 1 } },
+        ])
+      })
+
     it('says that a server which needs a sign-in must be connected', async (
     ) => {
       const id = await add(NOTION_URL)
@@ -1037,6 +1103,43 @@ describe('organization connectors', () => {
           payload: { code: 'ORGANIZATION_CONNECTOR_NOT_CONNECTED' },
         })
     })
+  })
+
+  describe('the choice of a chat', () => {
+    it('keeps a refused connector and does not count it for the limit',
+      async () => {
+        const urls = Array.from({ length: 6 }, (_, index) => {
+          return `https://mcp.tool${index}.example.com/mcp`
+        })
+        const refused = await connectReady(bob, NOTION_URL)
+        const allowed: string[] = []
+
+        for (const url of urls) {
+          await add(url)
+          allowed.push(await connectReady(bob, url))
+        }
+
+        const chat = await seedChat(db(), bob.id)
+
+        await db().update(schema.chats)
+          .set({ organizationId: acme })
+          .where(eq(schema.chats.id, chat.id))
+
+        const params = { slug: chat.slug }
+        const connectorIds = [refused, ...allowed.slice(0, 5)]
+        const saved = await request(bob, 'saveChoice', {
+          params, body: { connectorIds, offConnectorIds: [] },
+        })
+
+        expect(saved).toMatchObject({ status: 200 })
+        expect(saved.payload.connectorIds.toSorted())
+          .toEqual(connectorIds.toSorted())
+        expect((await request(bob, 'choice', { params })).payload)
+          .toEqual(saved.payload)
+        expect((await request(bob, 'saveChoice', {
+          params, body: { connectorIds: allowed },
+        })).status).toBe(409)
+      })
   })
 
   describe('what a member sees', () => {

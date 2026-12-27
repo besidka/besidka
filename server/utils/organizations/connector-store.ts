@@ -112,7 +112,7 @@ function recordConnectorEvent(
 export async function readOrganizationConnectors(
   db: DbClient,
   organizationId: number,
-): Promise<OrganizationConnectorsPayload> {
+): Promise<Omit<OrganizationConnectorsPayload, 'areConnectorsOff'>> {
   const [organizationRows, connectors, blocked, people, tools] = await db
     .batch([
       db

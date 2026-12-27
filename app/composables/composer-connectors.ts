@@ -314,6 +314,10 @@ export function useComposerConnectors(
     return storedIds.value.filter(id => manualItemIds.value.has(id))
   })
 
+  const refusedStoredIds = computed<string[]>(() => {
+    return storedIds.value.filter(id => isRefused({ id }))
+  })
+
   const availableIds = computed<string[]>(() => {
     return items.value
       .filter((item) => {
@@ -478,6 +482,20 @@ export function useComposerConnectors(
     }
   }
 
+  /**
+   * Replaces only what the picker can switch. Refused connectors stay, and
+   * they do not count for the limit.
+   */
+  async function setManualSelection(nextIds: readonly string[]) {
+    await setSelection(
+      [
+        ...nextIds.slice(0, CONNECTORS_PER_SEND),
+        ...refusedStoredIds.value,
+      ],
+      offIds.value,
+    )
+  }
+
   async function toggle(connectorId: string) {
     if (isSaving.value) {
       return
@@ -502,11 +520,10 @@ export function useComposerConnectors(
       return
     }
 
-    await setSelection(
+    await setManualSelection(
       isSelected
         ? selectedIds.value.filter(id => id !== connectorId)
         : [...selectedIds.value, connectorId],
-      offIds.value,
     )
   }
 
@@ -563,11 +580,10 @@ export function useComposerConnectors(
       return
     }
 
-    await setSelection(
+    await setManualSelection(
       nextIds
         .filter(id => manualItemIds.value.has(id))
         .slice(0, manualCapacity.value),
-      offIds.value,
     )
   }
 
@@ -576,7 +592,7 @@ export function useComposerConnectors(
       return
     }
 
-    await setSelection([], offIds.value)
+    await setManualSelection([])
   }
 
   const isSelectionKnown = computed<boolean>(() => {

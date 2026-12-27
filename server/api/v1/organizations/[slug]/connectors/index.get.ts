@@ -1,6 +1,10 @@
 import type { OrganizationConnectorsPayload } from '#shared/types/organization-connectors.d'
 import { defineEventHandler } from 'nuxt/server'
 import {
+  isFeatureGroupOff,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+import {
   readOrganizationConnectors,
 } from '~~/server/utils/organizations/connector-store'
 import { openOrganizationPolicy } from '~~/server/utils/organizations/policy-request'
@@ -10,6 +14,14 @@ export default defineEventHandler(
   async (event): Promise<OrganizationConnectorsPayload> => {
     const { organization } = await openOrganizationPolicy(event)
 
-    return await readOrganizationConnectors(useDb(), organization.id)
+    const [connectors, policy] = await Promise.all([
+      readOrganizationConnectors(useDb(), organization.id),
+      useOrganizationPolicy(event, organization.id),
+    ])
+
+    return {
+      ...connectors,
+      areConnectorsOff: isFeatureGroupOff(policy, 'connectors'),
+    }
   },
 )

@@ -21,6 +21,29 @@
       @retry="editor.refresh()"
     />
     <template v-else>
+      <div
+        v-if="data.areConnectorsOff"
+        role="status"
+        class="alert alert-warning alert-soft"
+        data-testid="organization-connectors-off"
+      >
+        <Icon
+          name="lucide:triangle-alert"
+          size="16"
+          class="shrink-0"
+          aria-hidden="true"
+        />
+        <span>
+          Connectors are off in this organization, so nobody can use one here.
+          The
+          <NuxtLink
+            :to="`/organizations/${organization.slug}/features`"
+            class="link"
+          >
+            Features page</NuxtLink>
+          has the switch.
+        </span>
+      </div>
       <label
         class="flex cursor-pointer items-start justify-between gap-4 pointer-coarse:min-h-12"
       >

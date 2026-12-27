@@ -220,13 +220,13 @@ export function judgeConnector(
   })
 
   if (!listed) {
-    if (rules.rule !== 'open') {
-      return { refusal: 'not-listed' }
+    if (rules.listed.some(({ host }) => host === address.host)) {
+      return { refusal: 'other-address' }
     }
 
-    return rules.listed.some(({ host }) => host === address.host)
-      ? { refusal: 'other-address' }
-      : { refusal: null, listed: null }
+    return rules.rule === 'open'
+      ? { refusal: null, listed: null }
+      : { refusal: 'not-listed' }
   }
 
   if (!listed.enabled) {
@@ -427,4 +427,28 @@ async function toAddress(
     host: readAddressHost(url),
     addressHash: await hashConnectorAddress(organizationId, url),
   }
+}
+
+/** Which of these connectors a chat cannot use, by the rules of its space. */
+export async function listRefusedConnectorIds(
+  db: DbClient,
+  input: {
+    organizationId: number | null
+    userId: number
+    connectorIds: readonly string[]
+    logger: LoggerLike
+  },
+): Promise<ReadonlySet<string>> {
+  const { organizationId } = input
+
+  if (organizationId === null) {
+    return new Set()
+  }
+
+  const { refusals } = await createConnectorGate(db, {
+    ...input,
+    organizationId,
+  })
+
+  return new Set(refusals.keys())
 }

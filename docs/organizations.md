@@ -675,8 +675,8 @@ has no such rules, so a refused connector still works there.
 **How an address is matched** (`connector-address.ts`). The normalized address
 has to be the same. The row holds a hash of it with the id of the organization,
 so the check needs no decryption of the list, and the page shows only the host,
-because an address can hold a secret. A blocked host also blocks its subdomains and wins over the list. In an
-`open` space another address on the host of a listed connector is refused, or a
+because an address can hold a secret. A blocked host also blocks its subdomains
+and wins over the list. In an `open` space another address on the host of a listed connector is refused, or a
 small change of the address would be a way around the rules of that connector.
 
 **Who can use it.** Everyone, or chosen members. That counts for owners and
@@ -695,7 +695,8 @@ back.
   rule from before. A save names the definition that the page showed, so a tool
   that changed in between stays off.
 - When a message meets such a tool, the row gets `unreviewed_seen_at` and the
-  page shows a badge.
+  page shows a badge. The badge goes when nothing waits any more: a save and an
+  open tool list both read the tools from the server again to see that.
 - The page reads the tools through the admin's own connection to that address,
   or without a sign-in if the server allows it.
 - A server that describes its tools differently to each person never matches the
@@ -714,7 +715,9 @@ Google tools are not connectors. They keep their switch on the Features page.
 **What members see.** A note on the Connectors page with the rule and the listed
 connectors that they can use, the reason next to each refused one, and a group
 "Not allowed here" in the picker. The choice of a chat keeps a refused
-connector, so it works again when the rule changes.
+connector, so it works again when the rule changes. It does not count for the
+limit of five, and "Turn all off" does not take it out. The person can turn the
+connector itself off on the Connectors page.
 
 **Changes.** The routes are under `/api/v1/organizations/<slug>/connectors`:
 the list, `rule`, `blocked-hosts`, `history`, and for one connector its switch,

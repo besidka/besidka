@@ -27,6 +27,10 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
   hashConnectorAddress,
 } from '~~/server/utils/organizations/connector-address'
+import {
+  clearUnreviewedTools,
+  listOrganizationConnectorTools,
+} from '~~/server/utils/organizations/connector-store'
 
 /**
  * The tools of a listed connector for the review of an owner or admin
@@ -76,12 +80,16 @@ async function findOwnConnector(
   return null
 }
 
-export async function loadOrganizationToolDefinitions(input: {
+interface OrganizationToolsInput {
   db: DbClient
   userId: number
   connector: OrganizationConnectorRow
   logger: LoggerLike
-}): Promise<ConnectorToolDefinitions> {
+}
+
+async function loadOrganizationToolDefinitions(
+  input: OrganizationToolsInput,
+): Promise<ConnectorToolDefinitions> {
   const { db, userId, connector, logger } = input
   const own = await findOwnConnector(db, userId, connector)
 
@@ -137,7 +145,7 @@ function suggestRule(
   return isConnectorToolDefaultAllowed(definition) ? 'allow' : 'ask'
 }
 
-export function toOrganizationToolItems(
+function toOrganizationToolItems(
   { definitions, hashes }: ConnectorToolDefinitions,
   savedTools: readonly OrganizationToolRow[],
 ): OrganizationConnectorToolItem[] {
@@ -162,4 +170,24 @@ export function toOrganizationToolItems(
       definitionHash,
     }
   })
+}
+
+/** Also takes the badge away once no tool waits for a review. */
+export async function loadOrganizationToolItems(
+  input: OrganizationToolsInput,
+): Promise<OrganizationConnectorToolItem[]> {
+  const { db, connector } = input
+  const tools = toOrganizationToolItems(
+    await loadOrganizationToolDefinitions(input),
+    await listOrganizationConnectorTools(db, connector),
+  )
+
+  if (
+    connector.unreviewedSeenAt
+    && tools.every(({ change }) => change === 'none')
+  ) {
+    await clearUnreviewedTools(db, connector)
+  }
+
+  return tools
 }

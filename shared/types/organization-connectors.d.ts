@@ -35,6 +35,8 @@ export interface OrganizationBlockedHostItem {
 /** What the page of the owners and admins shows. */
 export interface OrganizationConnectorsPayload {
   rule: OrganizationConnectorRule
+  /** Off on the Features page or by the site admin, so no rule counts. */
+  areConnectorsOff: boolean
   connectors: OrganizationConnectorItem[]
   blockedHosts: OrganizationBlockedHostItem[]
 }

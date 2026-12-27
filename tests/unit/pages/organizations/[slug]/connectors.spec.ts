@@ -98,7 +98,10 @@ describe('connectors of an organization', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     payload.value = {
-      rule: 'listed', connectors: [buildConnector()], blockedHosts: [],
+      rule: 'listed',
+      areConnectorsOff: false,
+      connectors: [buildConnector()],
+      blockedHosts: [],
     }
     people.value = []
     events.value = []
@@ -157,6 +160,20 @@ describe('connectors of an organization', () => {
     })
     expect(mocks.error).toHaveBeenCalledOnce()
     expect((toggle.element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('says that the rules do not count while connectors are off', async () => {
+    const id = 'organization-connectors-off'
+
+    expect(byTestId(await mountPage(), id).exists()).toBe(false)
+
+    payload.value!.areConnectorsOff = true
+
+    const note = byTestId(await mountPage(), id)
+
+    expect(note.text()).toContain('nobody can use one here')
+    expect(note.find('a').attributes('href'))
+      .toBe('/organizations/acme/features')
   })
 
   it('says who can use a connector and what its tools do', async () => {

@@ -8,12 +8,7 @@ import {
   openOrganizationConnector,
 } from '~~/server/utils/organizations/connector-request'
 import {
-  clearUnreviewedTools,
-  listOrganizationConnectorTools,
-} from '~~/server/utils/organizations/connector-store'
-import {
-  loadOrganizationToolDefinitions,
-  toOrganizationToolItems,
+  loadOrganizationToolItems,
 } from '~~/server/utils/organizations/connector-tools'
 
 /**
@@ -30,24 +25,13 @@ export default defineEventHandler(
     await requireFeature(event, 'connectors', null)
     await requireLegalConsent(userId, db)
 
-    const definitions = await loadOrganizationToolDefinitions({
-      db,
-      userId,
-      connector,
-      logger: useRequestLogger(event),
-    })
-    const tools = toOrganizationToolItems(
-      definitions,
-      await listOrganizationConnectorTools(db, connector),
-    )
-
-    if (
-      connector.unreviewedSeenAt
-      && tools.every(({ change }) => change === 'none')
-    ) {
-      await clearUnreviewedTools(db, connector)
+    return {
+      tools: await loadOrganizationToolItems({
+        db,
+        userId,
+        connector,
+        logger: useRequestLogger(event),
+      }),
     }
-
-    return { tools }
   },
 )

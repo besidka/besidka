@@ -9,6 +9,9 @@ import {
   MAX_ORGANIZATION_CONNECTOR_TOOLS,
   ORGANIZATION_TOOL_RULES,
 } from '#shared/utils/organization-connectors'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
+import { requireFeature } from '~~/server/utils/features/guards'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   logOrganizationConnectorChange,
   openOrganizationConnectorChange,
@@ -18,6 +21,9 @@ import {
   getToolsAction,
   saveOrganizationConnectorTools,
 } from '~~/server/utils/organizations/connector-store'
+import {
+  loadOrganizationToolItems,
+} from '~~/server/utils/organizations/connector-tools'
 
 const bodySchema = z.strictObject({
   tools: z.array(z.strictObject({
@@ -31,7 +37,9 @@ const bodySchema = z.strictObject({
 
 /**
  * Saves the rule of one or more tools. The hash says which definition the
- * page showed, so a tool that changed in the meantime stays off.
+ * page showed, so a tool that changed in the meantime stays off. When the
+ * badge "Tools to review" is on, the tools are read again to see if one still
+ * waits. The rules are saved also when that fails.
  */
 export default defineEventHandler(async (event) => {
   const { change, connector } = await openOrganizationConnectorChange(event)
@@ -55,6 +63,28 @@ export default defineEventHandler(async (event) => {
     connectorId: connector.id,
     tools: tools.length,
   })
+
+  if (connector.unreviewedSeenAt) {
+    const logger = useRequestLogger(event)
+
+    try {
+      await requireFeature(event, 'connectors', null)
+      await loadOrganizationToolItems({
+        db: useDb(),
+        userId: change.actorUserId,
+        connector,
+        logger,
+      })
+    } catch (exception) {
+      logger.set({
+        attributes: {
+          organizationConnectorTools: {
+            reviewCheck: exceptionSummary(exception),
+          },
+        },
+      })
+    }
+  }
 
   return { success: true }
 })
