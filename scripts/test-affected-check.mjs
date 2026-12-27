@@ -1526,12 +1526,21 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/organization-usage.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const organizationDomainTests = [
+    'tests/integration/api/organization-domains.spec.ts',
+    'tests/unit/db/organization-domains-migration.spec.ts',
+    'tests/unit/utils/organization-domains.spec.ts',
+    'tests/unit/components/Organization/DomainCards.spec.ts',
+    'tests/unit/pages/organizations/join.spec.ts',
+  ]
   const organizationAreaTests = [
     'tests/unit/utils/organizations.spec.ts',
     'tests/unit/composables/organizations.spec.ts',
     'tests/unit/components/Organization/Cards.spec.ts',
+    'tests/unit/components/Organization/DomainCards.spec.ts',
     'tests/unit/components/Organization/SpaceCard.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
+    'tests/unit/pages/organizations/join.spec.ts',
     'tests/unit/pages/organizations/invitations/[id].spec.ts',
     'tests/unit/layouts/profile.spec.ts',
   ]
@@ -5977,6 +5986,10 @@ export function getAffectedTests(changedFiles) {
       tests: organizationTests,
     },
     {
+      pattern: /^(server\/(utils\/(organizations\/(public-mail-domains|domain-proof|domains|join|join-request|join-emails|plugin|cleanup|queries|request|guard)|account\/purge-user-data)|api\/v1\/organizations\/(index\.get|join\/.+|\[slug\]\/(domains|join-requests|logo)\/.+)|plugins\/organization-(domain|data|invitation)-sweep|db\/schemas\/organization-domains)\.ts|app\/(components\/Organization\/(DomainsCard|DomainRow|JoinRequestsCard)\.vue|pages\/organizations\/join\.vue|(utils|composables)\/organizations\.ts)|shared\/(utils\/organization-domains\.ts|types\/organization-domains\.d\.ts)|\.drizzle\/migrations\/[^/]+_thankful_sphinx\/.*)$/,
+      tests: organizationDomainTests,
+    },
+    {
       pattern: /^(server\/(utils\/(keys\/.+|organizations\/.+|spaces\/keys|gateways\/key-owner|chats\/errors|voice-chat\/(calls|provider-errors)|voice-input\/transcribe|read-aloud\/(errors|speech)|research\/.+|knowledge\/reading|google\/data-guard|account\/purge-user-data|auth)|api\/v1\/(organizations\/\[slug\]\/keys\/.+|spaces\/keys\.get|chats\/(new\/index\.put|\[slug\]\/index\.post))|plugins\/organization-data-sweep|db\/schemas\/(organization-keys|organizations))\.ts|shared\/(utils\/organization-keys\.ts|types\/organization-keys\.d\.ts)|\.drizzle\/migrations\/[^/]+_puzzling_quasar\/.*)$/,
       tests: organizationKeysTests,
     },
@@ -6001,7 +6014,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationPolicyPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_next_omega_red\/.*)$/,
+      pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_parallel_scrambler\/.*)$/,
       tests: organizationUsageTests,
     },
     {

@@ -1,5 +1,10 @@
 import { deleteUsageOfOrganization } from '~~/server/utils/keys/usage'
 import { deletePolicyEventsOfOrganization } from '~~/server/utils/organizations/policy-store'
+import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
+import {
+  closeWayBack,
+  deleteJoinRequest,
+} from '~~/server/utils/organizations/join'
 import type {
   OrganizationWorkOwner,
 } from '~~/server/utils/organizations/end-work'
@@ -107,6 +112,9 @@ export function createOrganizationPlugin(
           })
         }
       },
+      async afterAcceptInvitation({ user, organization: target }) {
+        await deleteJoinRequest(db, Number(target.id), Number(user.id))
+      },
       // The plugin finds the invitation by its serial id alone, whatever its
       // status, and lets an admin cancel the invitation of an owner.
       async beforeCancelInvitation({ invitation, cancelledBy }) {
@@ -130,7 +138,12 @@ export function createOrganizationPlugin(
           })
         }
       },
-      // A removed person must not come back through an invitation that is
+      // A removed person must not come back through the domain of their
+      // address (BES-766).
+      async beforeRemoveMember({ user, organization: target }) {
+        await closeWayBack(db, Number(target.id), Number(user.id))
+      },
+      // Nor through an invitation that is
       // still open, such as one left behind by a failed answer.
       async afterRemoveMember({ user, organization: target }) {
         const organizationId = Number(target.id)
@@ -156,6 +169,7 @@ export function createOrganizationPlugin(
           ...deleteKeysOfOrganization(db, organizationId),
           deletePolicyEventsOfOrganization(db, organizationId),
           deleteUsageOfOrganization(db, organizationId),
+          ...deleteJoinDataOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

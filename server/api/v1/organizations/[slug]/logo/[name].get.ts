@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
       useDb(),
       {
         userId,
-        invitedEmail: access.canUse ? access.verifiedEmail : null,
+        verifiedEmail: access.canUse ? access.verifiedEmail : null,
       },
       { slug, name },
     )

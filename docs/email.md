@@ -40,6 +40,10 @@ shapes exist:
   `server/utils/organizations/invitation-email.ts`, see
   `docs/organizations.md`. Not in the registry until BES-769, because only the
   site admin can send them today.
+- **Requests to join an organization** (`ActionEmail.vue`), sent by
+  `server/utils/organizations/join-emails.ts`: one to the owners and admins, one
+  to the person who was approved. Not in the registry until BES-769, for the
+  same reason.
 - **Legal change notices** (`LegalNoticeEmail.vue`), sent by the
   `legal-notice-sweep` cron job, see
   [Legal change notices](#legal-change-notices).
