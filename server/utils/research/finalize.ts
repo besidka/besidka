@@ -26,7 +26,11 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
-import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { readApiKey } from '~~/server/utils/keys/resolver'
+import {
+  researchKeyScope,
+  toResearchKeyGonePayload,
+} from '~~/server/utils/research/key-owners'
 import {
   buildResearchAssistantParts,
   notifyResearchReady,
@@ -83,7 +87,7 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
-  const scope = spaceKeyScope(job.userId, job.organizationId)
+  const scope = researchKeyScope(job)
   const apiKey = await readApiKey({
     scope,
     provider: providerId,
@@ -93,7 +97,9 @@ export async function finalizeResearchJob(
     await markJobTerminal(
       input,
       'failed',
-      buildKeyMissingError(providerId, job.organizationId !== null),
+      job.keyOwners
+        ? toResearchKeyGonePayload(job, providerId)
+        : buildKeyMissingError(providerId, job.organizationId !== null),
     )
 
     return { outcome: 'failed' }

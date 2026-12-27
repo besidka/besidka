@@ -3,6 +3,7 @@ import type {
   ResearchAnswer,
   ResearchJobLevel,
   ResearchJobProviderId,
+  ResearchKeyOwners,
   ResearchTraceEntry,
   ResearchUsage,
 } from '#shared/types/research.d'
@@ -47,6 +48,8 @@ export const researchJobs = snakeCase.table(
     resultMessageId: text(),
     startedAt: integer({ mode: 'timestamp' }),
     completedAt: integer({ mode: 'timestamp' }),
+    // Null on a job from before BES-793.
+    keyOwners: text({ mode: 'json' }).$type<ResearchKeyOwners>(),
     // Custom research only (BES-227). All of these are null on a job that a
     // provider's own research agent runs.
     engine: text({ enum: ['provider', 'custom'] }),

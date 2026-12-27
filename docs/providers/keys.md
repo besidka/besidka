@@ -21,6 +21,12 @@ There are two spaces:
 - `organizationKeyScope(userId, organizationId)` is only for the Keys page of
   an organization: its own keys, whatever members may use.
 
+Work that goes on after its request, such as a research run, must not move to
+the key of somebody else when the keys change. It saves the owner of each key
+when it starts and reads them with `pinKeyScope(scope, ownerByProvider)`
+(BES-793). A provider that is not in the list then has no key.
+`researchKeyScope(job)` does this for research.
+
 The resolver throws for a space that it does not know, so a request never falls
 back to the keys of another space. See "Spaces" in
 [`organizations.md`](../organizations.md).

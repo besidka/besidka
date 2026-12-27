@@ -260,7 +260,12 @@ async function resolveOutcome(
   evidence: ResearchEvidenceStore,
   steps: readonly ResearchStepRow[],
   plan: ResearchPlan | null,
+  keyError: ChatErrorPayload | null,
 ): Promise<ResearchOutcome> {
+  if (decision.kind === 'fail' && keyError) {
+    return { kind: 'failed', error: keyError }
+  }
+
   if (decision.kind === 'fail') {
     const stepError = decision.failedStep
       ? await evidence.readFailure(decision.failedStep)
@@ -282,9 +287,12 @@ async function resolveOutcome(
   }
 
   const notes = await readResearchNotes(evidence, steps)
+  const stopNotice = keyError
+    ? `${keyError.message} These are the notes that the research had so far.`
+    : undefined
 
   return notes.length > 0
-    ? { kind: 'completed', report: createNotesOnlyReport(plan, notes) }
+    ? { kind: 'completed', report: createNotesOnlyReport(plan, notes, stopNotice) }
     : { kind: 'failed', error: buildFailure('step', null) }
 }
 
@@ -300,6 +308,7 @@ export async function advanceResearch(input: {
   writingReserveUsd: number
   now: number
   isAllowed?: () => Promise<boolean>
+  findKeyError?: (phase: ResearchPhase) => Promise<ChatErrorPayload | null>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -324,7 +333,12 @@ export async function advanceResearch(input: {
   const isBlocked = nextRound.kind === 'run'
     && input.isAllowed !== undefined
     && !await input.isAllowed()
-  const decision = isBlocked ? decideWithoutSpending(steps) : nextRound
+  const keyError = nextRound.kind === 'run' && !isBlocked
+    ? await input.findKeyError?.(nextRound.phase) ?? null
+    : null
+  const decision = isBlocked || keyError
+    ? decideWithoutSpending(steps)
+    : nextRound
 
   if (decision.kind === 'run') {
     await saveResearchProgress(
@@ -347,7 +361,7 @@ export async function advanceResearch(input: {
   }
 
   await input.finish(
-    await resolveOutcome(decision, evidence, steps, plan),
+    await resolveOutcome(decision, evidence, steps, plan, keyError),
     getResearchProgress(steps, 'writing', segmentsPlanned),
   )
 

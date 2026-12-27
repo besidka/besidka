@@ -25,6 +25,7 @@ export function toCustomResearchJob(
     id: row.id,
     userId: row.userId,
     organizationId: row.organizationId,
+    keyOwners: row.keyOwners,
     selection: {
       providerId: gatewayId ? null : row.provider as SupportedProviderId,
       gatewayId,

@@ -357,6 +357,13 @@ searches and the marks for all of them.
 - **Turned off in the middle.** Before each new round `advance` asks whether the
   user still has the feature and the consent. If not, the run spends nothing
   more and delivers what it has.
+- **A key that is gone.** A run stays on the keys it started on
+  (`research_jobs.key_owners`, BES-793). When a key that the next round needs
+  was deleted, or the organization stopped allowing members' own keys, `advance`
+  starts nothing more. The user gets the notes with a line that says whose key
+  is missing, or an error with the same words. The report needs the key of the
+  model only, so a run that has finished its searches still writes it without
+  the search key. See "Keys" in `docs/organizations.md`.
 - **A lost Worker.** The sweep every 5 minutes, or an open chat page, ends a
   run 3 minutes after its last limit (`settleCustomResearch`). The user gets the
   notes when there are any. After an error, such as a storage outage, it keeps

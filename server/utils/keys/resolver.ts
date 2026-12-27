@@ -38,6 +38,11 @@ export type KeySpace
 export interface KeyScope {
   userId: number
   space: KeySpace
+  /**
+   * Set for work that started earlier and must stay on the keys it started
+   * on (BES-793). A provider that is not named here has no key at all.
+   */
+  ownerByProvider?: Partial<Record<string, KeyOwner['type']>>
 }
 
 /** Who pays for the use of the key: a person or an organization. */
@@ -101,6 +106,25 @@ export function spaceKeyScope(
   return organizationId === null
     ? scope
     : { ...scope, space: { type: 'organization', organizationId } }
+}
+
+/**
+ * The keys that a longer work started on. It never moves to the key of
+ * somebody else: when its key is gone, it gets none (BES-793).
+ */
+export function pinKeyScope(
+  scope: KeyScope,
+  ownerByProvider: KeyScope['ownerByProvider'] | null,
+): KeyScope {
+  return ownerByProvider ? { ...scope, ownerByProvider } : scope
+}
+
+function isOwnerInScope(
+  { ownerByProvider }: KeyScope,
+  provider: string,
+  ownerType: KeyOwner['type'],
+): boolean {
+  return !ownerByProvider || ownerByProvider[provider] === ownerType
 }
 
 /** The space that `spaceKeyScope` was made for. */
@@ -253,9 +277,12 @@ async function findKey(
   provider: UsableKeyProviderId,
 ): Promise<SavedKeyWithValue | null> {
   const { space, userId } = scope
+  const isOwnKeyInScope = isOwnerInScope(scope, provider, 'user')
 
   if (space.type === 'personal') {
-    return await findPersonalKey(db, userId, provider)
+    return isOwnKeyInScope
+      ? await findPersonalKey(db, userId, provider)
+      : null
   }
 
   if (space.type !== 'organization') {
@@ -269,11 +296,13 @@ async function findKey(
     [provider],
   )
 
-  if (keys[0]) {
+  if (keys[0] && isOwnerInScope(scope, provider, 'organization')) {
     return keys[0]
   }
 
-  return isOwnKeyAllowed ? await findPersonalKey(db, userId, provider) : null
+  return isOwnKeyAllowed && isOwnKeyInScope
+    ? await findPersonalKey(db, userId, provider)
+    : null
 }
 
 /** The same choice as `findKey`, for several providers at once. */
@@ -284,20 +313,25 @@ async function listKeys(
 ): Promise<SavedKey[]> {
   const { space, userId } = scope
 
+  function isInScope({ owner, provider }: SavedKey): boolean {
+    return isOwnerInScope(scope, provider, owner.type)
+  }
+
   if (space.type === 'personal') {
-    return await listPersonalKeys(db, userId, providers)
+    return (await listPersonalKeys(db, userId, providers)).filter(isInScope)
   }
 
   if (space.type !== 'organization') {
     throw createUnknownSpaceError()
   }
 
-  const { isOwnKeyAllowed, keys } = await readOrganizationKeys(
+  const { isOwnKeyAllowed, keys: savedKeys } = await readOrganizationKeys(
     db,
     userId,
     space,
     providers,
   )
+  const keys = savedKeys.filter(isInScope)
 
   if (!isOwnKeyAllowed) {
     return keys
@@ -306,7 +340,10 @@ async function listKeys(
   const saved = new Set(keys.map(key => key.provider))
   const own = await listPersonalKeys(db, userId, providers)
 
-  return [...keys, ...own.filter(key => !saved.has(key.provider))]
+  return [
+    ...keys,
+    ...own.filter(key => !saved.has(key.provider) && isInScope(key)),
+  ]
 }
 
 /**
@@ -353,21 +390,23 @@ export async function readApiKey(
  * It asks for no membership: the call or the research of a person who was
  * just removed must stop, or the organization goes on paying for it. Only
  * the two callers that the boundary test names may use it, and only to hang
- * up or cancel.
+ * up or cancel. With `ownerType` only a key of this owner counts, because a
+ * provider refuses the key of another account.
  */
 export async function readApiKeyToEndWork(input: {
   userId: number
   organizationId: number | null
   provider: UsableKeyProviderId
+  ownerType?: KeyOwner['type']
   db?: DbClient
 }): Promise<string | null> {
-  const { db = useDb(), organizationId, provider, userId } = input
+  const { db = useDb(), organizationId, ownerType, provider, userId } = input
 
   if (!isUsableProvider(provider)) {
     return null
   }
 
-  if (organizationId !== null) {
+  if (organizationId !== null && ownerType !== 'user') {
     const { organizationKeys } = schema
     const [row] = await db
       .select({ apiKey: organizationKeys.apiKey })
@@ -381,6 +420,10 @@ export async function readApiKeyToEndWork(input: {
     if (row) {
       return await useDecryptText(row.apiKey)
     }
+  }
+
+  if (ownerType === 'organization') {
+    return null
   }
 
   return await readApiKey({ db, provider, scope: personalKeyScope(userId) })

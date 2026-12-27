@@ -48,13 +48,25 @@ import {
 import {
   resolveNativeResearchModel,
   resolveResearchModel,
+  type ResearchModel,
 } from '~~/server/utils/research/custom/model'
 import { runResearchStep } from '~~/server/utils/research/custom/run-step'
 import {
+  isResearchReportStep,
+} from '~~/server/utils/research/custom/step-names'
+import {
   resolveExternalSearchScreener,
 } from '~~/server/utils/search/injection-screening'
-import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
+import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
+import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import {
+  createResearchKeyGoneError,
+  findGoneResearchKey,
+  researchKeyScope,
+  toResearchKeyGonePayload,
+} from '~~/server/utils/research/key-owners'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -93,7 +105,7 @@ async function openNativeSearch(
       ? null
       : await resolveNativeResearchModel(
         selection,
-        spaceKeyScope(job.userId, job.organizationId),
+        researchKeyScope(job),
         budget.reasoning,
       ),
     price: budget.mock
@@ -120,13 +132,69 @@ function getClientProvider(
     : null
 }
 
+function getModelKeyProvider(job: CustomResearchJob): UsableKeyProviderId {
+  const { gatewayId, providerId } = job.selection
+
+  return (gatewayId
+    ? keyProviderIdForGateway(gatewayId)
+    : providerId) as UsableKeyProviderId
+}
+
+/**
+ * The first key that the work ahead needs and that is gone, `null` while all
+ * are there. The report is written from the notes, so it needs no search key.
+ */
+async function findGoneKey(
+  db: DbClient,
+  job: CustomResearchJob,
+  isWriting: boolean,
+): Promise<UsableKeyProviderId | null> {
+  if (job.budget.mock) {
+    return null
+  }
+
+  const searchProvider = isWriting ? null : getClientProvider(job)
+
+  return await findGoneResearchKey(db, job, [
+    getModelKeyProvider(job),
+    ...(searchProvider ? [searchProvider] : []),
+  ])
+}
+
+/** A step says whose key is missing before it calls the model. */
+async function openModel(
+  input: ExecuteCustomResearchStepInput,
+  job: CustomResearchJob,
+): Promise<ResearchModel> {
+  if (job.budget.mock) {
+    return createMockResearchModel()
+  }
+
+  const goneProvider = await findGoneKey(
+    input.db,
+    job,
+    isResearchReportStep(input.step),
+  )
+
+  if (goneProvider) {
+    throw createResearchKeyGoneError(job, goneProvider)
+  }
+
+  return await resolveResearchModel(
+    job.selection,
+    researchKeyScope(job),
+    input.logger,
+    { reasoning: job.budget.reasoning },
+  )
+}
+
 async function openSearchClient(
   input: ExecuteCustomResearchStepInput,
   job: CustomResearchJob,
 ): Promise<ResearchSearchClient | ResearchNativeSearch> {
   const { db, logger } = input
   const { budget } = job
-  const scope = spaceKeyScope(job.userId, job.organizationId)
+  const scope = researchKeyScope(job)
   const provider = getClientProvider(job)
 
   if (!provider) {
@@ -141,6 +209,10 @@ async function openSearchClient(
     resolveKey({ db, scope, provider }),
     resolveExternalSearchScreener({ db, scope, logger }),
   ])
+
+  if (!key && job.keyOwners) {
+    throw createResearchKeyGoneError(job, provider)
+  }
 
   if (!key) {
     const label = SEARCH_KEY_LABELS[provider]
@@ -219,18 +291,14 @@ export async function executeCustomResearchStep(
     evidence,
     signal,
     logger,
-    getModel: async () => {
-      return job.budget.mock
-        ? createMockResearchModel()
-        : await resolveResearchModel(
-          job.selection,
-          spaceKeyScope(job.userId, job.organizationId),
-          logger,
-          { reasoning: job.budget.reasoning },
-        )
-    },
+    getModel: () => openModel(input, job),
     getSearchClient: () => openSearchClient(input, job),
     isAllowed: () => isRunAllowed(input, job),
+    findKeyError: async (phase) => {
+      const goneProvider = await findGoneKey(db, job, phase === 'writing')
+
+      return goneProvider ? toResearchKeyGonePayload(job, goneProvider) : null
+    },
     finish: async (outcome, progress) => {
       await finishCustomResearch({
         db,

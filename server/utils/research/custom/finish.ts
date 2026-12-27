@@ -125,6 +125,7 @@ function buildMetadata(
       hasUnknownCost: progress.hasUnknownCost,
       isTruncated: report.isTruncated,
       isNotesOnly: report.isNotesOnly,
+      ...(report.stopNotice ? { stopNotice: report.stopNotice } : {}),
     },
   }
 }

@@ -41,6 +41,7 @@ async function cancelHostedResearch(
     userId: job.userId,
     organizationId: job.organizationId,
     provider: providerId,
+    ownerType: job.keyOwners?.[providerId],
   })
 
   if (!apiKey) {

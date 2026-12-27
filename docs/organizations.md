@@ -8,7 +8,8 @@ says what is built.
 **Today (BES-759 to BES-764):** the tables, the roles, the endpoints, the
 pages, the invitation emails, the spaces, the keys, the switches for features
 and models, and the site admin page. A new member without a key can chat, dictate, listen,
-search and run research in the organization.
+search and run research in the organization, and a run stays on the keys it
+started on (BES-793).
 
 ## Who sees it
 
@@ -316,9 +317,15 @@ the call or the research belongs to, never of the space that is on the screen.
   copy of the skill in the workspace of the key, and Besidka tracks these
   copies per person. The model gets the instructions of the skill without the
   scripts.
-- A research run does not remember whose key it started on. When members may use
-  their own keys, and the organization deletes or adds a key of that provider
-  during the run, the next step follows the table above with the new keys.
+- **A research run stays on the keys it started on** (BES-793).
+  `research_jobs.key_owners` holds the owner for each provider: the model, the
+  search and the TypeSafe AI checks. Every step, poll and cancel uses a key of
+  the same owner, so a run never moves from the organization's key to the
+  member's own one, or back. When the key of the model is gone, or the key of the
+  search while there is still something to search, the run stops, delivers the
+  notes it has and says whose key is missing. Without
+  the TypeSafe AI key it goes on without the checks, like a chat. The column is
+  null on a run from before, which follows the table above at each step.
 
 **What a member sees.** `GET /api/v1/spaces/keys` says for each provider if
 there is a key and who pays (`organization` or `you`). It never returns a key

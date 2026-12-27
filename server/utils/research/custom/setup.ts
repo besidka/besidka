@@ -1,4 +1,5 @@
 import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
+import type { ResearchKeyOwners } from '#shared/types/research.d'
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type {
@@ -44,7 +45,8 @@ import {
 import { getCloudflareGatewayCredentials } from '~~/server/utils/gateways/cloudflare'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
 import type { KeyScope, UsableKeyProviderId } from '~~/server/utils/keys/resolver'
-import { listKeyProviders } from '~~/server/utils/keys/resolver'
+import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import { toResearchKeyOwners } from '~~/server/utils/research/key-owners'
 import {
   assertModelTransferConsent,
   readLegalConsent,
@@ -79,6 +81,8 @@ export interface CustomResearchSetup {
   selection: CustomResearchSelection
   /** The key provider of the model, as the statistics name it. */
   keyProviderId: string
+  /** Whose keys the run starts on, and stays on. */
+  keyOwners: ResearchKeyOwners
   searchProvider: ResearchSearchProvider
   availableSearchProviders: ResearchSearchProvider[]
   budget: ResearchBudget
@@ -220,14 +224,16 @@ export async function resolveCustomResearchSetup(
   selection,
   )
 
-  const savedProviders = await listKeyProviders({
+  const savedKeys = await listAvailableKeys({
     db,
     scope,
     providers: [
       keyProviderId as UsableKeyProviderId,
       ...RESEARCH_KEY_SEARCH_PROVIDERS,
+      'typesafe',
     ],
   })
+  const savedProviders = new Set<string>(savedKeys.map(key => key.provider))
 
   if (!isMock && !savedProviders.has(keyProviderId)) {
     const label = selection.gatewayId
@@ -283,6 +289,7 @@ export async function resolveCustomResearchSetup(
   return {
     selection,
     keyProviderId,
+    keyOwners: toResearchKeyOwners(savedKeys),
     searchProvider,
     availableSearchProviders,
     budget: {

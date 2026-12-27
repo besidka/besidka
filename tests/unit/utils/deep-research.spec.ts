@@ -148,5 +148,8 @@ describe('deep research progress', () => {
       .toContain('cut short')
     expect(getResearchReportNotice({ ...report, isNotesOnly: true }))
       .toContain('research notes')
+    expect(getResearchReportNotice({
+      ...report, isNotesOnly: true, stopNotice: 'Your Exa key is gone.',
+    })).toBe('Your Exa key is gone.')
   })
 })

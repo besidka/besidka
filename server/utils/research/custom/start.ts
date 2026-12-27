@@ -235,6 +235,7 @@ export async function startCustomResearch(
     level: setup.budget.preset,
     modelId: setup.selection.modelId,
     gatewayId: setup.selection.gatewayId,
+    keyOwners: setup.keyOwners,
     origin,
     answers: prepared.answers,
     engine: 'custom',
