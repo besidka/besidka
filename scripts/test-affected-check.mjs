@@ -7203,6 +7203,14 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
+      pattern: /^server\/utils\/(account\/security-emails|organizations\/(invitation|join)-emails?)\.ts$/,
+      tests: [
+        'tests/integration/server/email-templates.spec.ts',
+        'tests/integration/api/organizations.spec.ts',
+        'tests/integration/api/organization-domains.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/utils\/account\/(notify-oauth-app-connected|security-emails)\.ts$/,
       tests: [
         'tests/unit/utils/account/notify-oauth-app-connected.spec.ts',

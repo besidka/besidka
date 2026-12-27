@@ -48,6 +48,12 @@ shapes exist:
   `legal-notice-sweep` cron job, see
   [Legal change notices](#legal-change-notices).
 
+A name that a person chose (a person, an organization, a connected app) goes
+into an email only through `sanitizeEmailName()` in
+`server/utils/account/security-emails.ts`. It keeps the name on one line and
+puts a space into a web address, because mail apps make a link of "evil.com"
+on their own (BES-814).
+
 When you add an email, add an entry to the registry. The Privacy Policy list
 (`::account-email-list`) and its "Last updated" date follow from it; see
 `docs/legal.md`. `tests/unit/content/account-email-list.spec.ts` fails when a
