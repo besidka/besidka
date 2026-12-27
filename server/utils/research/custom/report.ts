@@ -141,6 +141,7 @@ export async function writeResearchReport(input: {
 export function createNotesOnlyReport(
   plan: ResearchPlan | null,
   notes: readonly ResearchNotes[],
+  stopNotice?: string,
 ): ResearchReport {
   const merged = mergeResearchNotes(notes)
   const heading = plan?.title ? `# ${plan.title}\n\n` : ''
@@ -152,5 +153,6 @@ export function createNotesOnlyReport(
     ...finishResearchReport(`${heading}${body}`, merged.sources),
     isTruncated: false,
     isNotesOnly: true,
+    ...(stopNotice ? { stopNotice } : {}),
   }
 }

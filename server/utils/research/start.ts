@@ -30,8 +30,12 @@ import {
   getUserMessageText,
   normalizeResearchAnswers,
 } from '~~/server/utils/research/job-claim'
-import type { KeyScope } from '~~/server/utils/keys/resolver'
-import { readApiKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { KeyOwner, KeyScope } from '~~/server/utils/keys/resolver'
+import {
+  pinKeyScope,
+  resolveKey,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
@@ -78,6 +82,7 @@ export interface ResearchStartContext {
   research: NonNullable<ReturnType<typeof getModelResearch>>
   supportedProviderId: ResearchProviderId
   apiKey: string
+  keyOwnerType: KeyOwner['type']
 }
 
 export async function resolveResearchStartContext(
@@ -113,12 +118,12 @@ export async function resolveResearchStartContext(
     })
   }
 
-  const apiKey = await readApiKey({
+  const key = await resolveKey({
     scope: input.scope,
     provider: supportedProviderId,
   })
 
-  if (!apiKey) {
+  if (!key) {
     throw createMissingKeyError(input.scope, provider.name, {
       message: `${provider.name} API key not found.`,
       status: 401,
@@ -132,7 +137,8 @@ export async function resolveResearchStartContext(
     model,
     research,
     supportedProviderId,
-    apiKey,
+    apiKey: await key.decrypt(),
+    keyOwnerType: key.owner.type,
   }
 }
 
@@ -140,16 +146,19 @@ export async function startResearchJobForChat(
   input: StartResearchJobInput,
 ): Promise<StartResearchJobResult> {
   const { organizationId } = input.chat
-  const scope = spaceKeyScope(input.userId, organizationId)
+  const spaceScope = spaceKeyScope(input.userId, organizationId)
 
   input.logger.set({ feature: 'deep-research' })
 
   const {
-    model, research, supportedProviderId, apiKey,
+    model, research, supportedProviderId, apiKey, keyOwnerType,
   } = await resolveResearchStartContext({
-    scope,
+    scope: spaceScope,
     model: input.model,
   })
+
+  const keyOwners = { [supportedProviderId]: keyOwnerType }
+  const scope = pinKeyScope(spaceScope, keyOwners)
 
   await assertResearchJobCapacity(input.db, input.userId)
 
@@ -178,6 +187,7 @@ export async function startResearchJobForChat(
     provider: supportedProviderId,
     level: research.tier,
     modelId: model.id,
+    keyOwners,
     origin,
     answers,
   })

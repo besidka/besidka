@@ -1,0 +1,1 @@
+ALTER TABLE `research_jobs` ADD `key_owners` text;

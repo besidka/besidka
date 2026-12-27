@@ -1438,6 +1438,7 @@ export function getAffectedTests(changedFiles) {
 
   const organizationKeysTests = [
     'tests/integration/api/organization-keys.spec.ts',
+    'tests/integration/api/research-key-owners.spec.ts',
     'tests/unit/server/utils/keys/boundary.spec.ts',
     'tests/unit/server/utils/keys/resolver.spec.ts',
     'tests/unit/server/utils/keys/owner-copy.spec.ts',
@@ -3542,6 +3543,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/segment.spec.ts',
     'tests/unit/utils/research/custom/ukrainian.spec.ts',
     'tests/integration/api/research-custom.spec.ts',
+    'tests/integration/api/research-key-owners.spec.ts',
   ]
 
   const researchExportTests = [

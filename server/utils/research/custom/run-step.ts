@@ -66,7 +66,7 @@ import {
   type ResearchTracker,
 } from '~~/server/utils/research/custom/tracker'
 import { readModelKeyOwnerType } from '~~/server/utils/gateways/key-owner'
-import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { researchKeyScope } from '~~/server/utils/research/key-owners'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -84,6 +84,8 @@ export interface RunResearchStepInput {
   getSearchClient: () => Promise<ResearchSearchClient | ResearchNativeSearch>
   /** Whether the run may start one more round. */
   isAllowed?: () => Promise<boolean>
+  /** The error of a key that the run started on and that is gone. */
+  findKeyError?: () => Promise<ChatErrorPayload | null>
   finish: (
     outcome: ResearchOutcome,
     progress: ResearchProgress,
@@ -324,7 +326,7 @@ async function runClaimedStep(
       error: exception,
       providerId: gatewayId ?? providerId ?? undefined,
       keyOwner: await readModelKeyOwnerType(
-        spaceKeyScope(job.userId, job.organizationId),
+        researchKeyScope(job),
         job.selection,
       ),
     })
@@ -378,6 +380,7 @@ export async function runResearchStep(
       ),
       now,
       isAllowed: input.isAllowed,
+      findKeyError: input.findKeyError,
       finish: input.finish,
     })
   }

@@ -64,7 +64,10 @@ const mocks = vi.hoisted(() => ({
     timeEstimate: '5–15 min',
     maxToolCalls: 30,
   })),
-  readApiKey: vi.fn(async () => 'decrypted-api-key'),
+  resolveKey: vi.fn(async (): Promise<unknown> => ({
+    owner: { type: 'user', id: 1 },
+    decrypt: async () => 'decrypted-api-key',
+  })),
   buildResearchAssistModelInstance: vi.fn(async () => ({}) as any),
   rewriteResearchBrief: vi.fn(async () => 'rewritten brief'),
   getResearchAdapter: vi.fn(() => ({
@@ -91,7 +94,7 @@ vi.mock('#shared/utils/research', () => ({
 
 vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
   ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
-  readApiKey: mocks.readApiKey,
+  resolveKey: mocks.resolveKey,
 }))
 
 vi.mock('~~/server/utils/research/assist-model', () => ({
@@ -113,6 +116,11 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
 vi.mock('~~/server/utils/research/run-log', () => ({
   logResearchRun: mocks.logResearchRun,
 }))
+
+const SAVED_KEY = {
+  owner: { type: 'user', id: 1 },
+  decrypt: async () => 'decrypted-api-key',
+}
 
 async function importStart() {
   return import('../../../../server/utils/research/start')
@@ -223,7 +231,7 @@ describe('startResearchJobForChat', () => {
       timeEstimate: '5–15 min',
       maxToolCalls: 30,
     } as any)
-    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
+    mocks.resolveKey.mockResolvedValue(SAVED_KEY)
     mocks.buildResearchAssistModelInstance.mockResolvedValue({} as any)
     mocks.rewriteResearchBrief.mockResolvedValue('rewritten brief')
     mocks.getResearchAdapter.mockReturnValue({
@@ -264,6 +272,7 @@ describe('startResearchJobForChat', () => {
       modelId: 'o4-mini-deep-research',
       status: 'pending',
       origin: 'https://app.besidka.com',
+      keyOwners: { openai: 'user' },
     }))
     expect(mocks.rewriteResearchBrief).toHaveBeenCalledWith(
       expect.objectContaining({ topic: 'Research this' }),
@@ -623,7 +632,7 @@ describe('resolveResearchStartContext', () => {
       timeEstimate: '5–15 min',
       maxToolCalls: 30,
     } as any)
-    mocks.readApiKey.mockResolvedValue('decrypted-api-key')
+    mocks.resolveKey.mockResolvedValue(SAVED_KEY)
   })
 
   it('rejects with 400 when the model is not found', async () => {
@@ -670,11 +679,11 @@ describe('resolveResearchStartContext', () => {
       status: 400,
       message: 'This model is no longer available.',
     })
-    expect(mocks.readApiKey).not.toHaveBeenCalled()
+    expect(mocks.resolveKey).not.toHaveBeenCalled()
   })
 
   it('rejects with 401 when no API key is saved for the provider', async () => {
-    mocks.readApiKey.mockResolvedValue(null)
+    mocks.resolveKey.mockResolvedValue(null)
 
     const { resolveResearchStartContext } = await importStart()
 
@@ -694,6 +703,7 @@ describe('resolveResearchStartContext', () => {
 
     expect(context.supportedProviderId).toBe('openai')
     expect(context.apiKey).toBe('decrypted-api-key')
+    expect(context.keyOwnerType).toBe('user')
     expect(context.model.id).toBe('o4-mini-deep-research')
     expect(context.research.tier).toBe('quick')
     expect(context.research.assistModel).toBe('gpt-5.4-nano')

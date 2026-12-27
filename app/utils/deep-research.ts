@@ -190,6 +190,10 @@ export function formatResearchSummary(
 export function getResearchReportNotice(
   custom: NonNullable<ResearchMetadata['custom']>,
 ): string {
+  if (custom.stopNotice) {
+    return custom.stopNotice
+  }
+
   if (custom.isNotesOnly) {
     return 'The report could not be written, so these are the research notes.'
   }

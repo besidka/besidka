@@ -109,6 +109,12 @@ export async function readKeyOwnerType(
   scope: KeyScope,
   provider: UsableKeyProviderId,
 ): Promise<KeyOwnerType> {
+  const pinnedOwner = scope.ownerByProvider?.[provider]
+
+  if (pinnedOwner) {
+    return pinnedOwner
+  }
+
   if (scope.space.type === 'personal') {
     return 'user'
   }

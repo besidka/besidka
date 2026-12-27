@@ -24,6 +24,14 @@ export type ResearchProviderId = 'openai' | 'google'
  */
 export type ResearchJobProviderId = ResearchProviderId | (string & {})
 
+/**
+ * Whose key a run started on, by the provider of the key. A custom run can
+ * use one key for the model and another one for the search.
+ */
+export type ResearchKeyOwners = Partial<
+  Record<string, 'user' | 'organization'>
+>
+
 export type ResearchJobLevel = ResearchLevel | ResearchPreset
 
 export interface ModelResearchConfig {
@@ -85,6 +93,8 @@ export interface ResearchMetadata {
     hasUnknownCost: boolean
     isTruncated: boolean
     isNotesOnly: boolean
+    /** Why the run stopped before its report, for the person to read. */
+    stopNotice?: string
   }
 }
 

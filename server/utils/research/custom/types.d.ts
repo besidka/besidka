@@ -1,7 +1,10 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ChatErrorPayload } from '#shared/types/chat-errors.d'
 import type { SupportedProviderId } from '#shared/types/providers.d'
-import type { ResearchTraceEntry } from '#shared/types/research.d'
+import type {
+  ResearchKeyOwners,
+  ResearchTraceEntry,
+} from '#shared/types/research.d'
 import type {
   ResearchBudget,
   ResearchPhase,
@@ -48,6 +51,8 @@ export interface ResearchReport {
   isTruncated: boolean
   /** The model could not write a report, so these are the raw notes. */
   isNotesOnly: boolean
+  /** Why the run stopped before its report. */
+  stopNotice?: string
 }
 
 export interface CustomResearchSelection {
@@ -62,6 +67,8 @@ export interface CustomResearchJob {
   /** The space of the chat: the job uses the keys of this space. */
   organizationId: SpaceId
   userId: number
+  /** Whose keys the run started on, `null` before BES-793. */
+  keyOwners: ResearchKeyOwners | null
   selection: CustomResearchSelection
   searchProvider: ResearchSearchProvider
   budget: ResearchBudget
