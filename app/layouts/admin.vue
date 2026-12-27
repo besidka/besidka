@@ -40,15 +40,16 @@
           </p>
         </div>
         <nav
+          ref="nav"
           aria-label="Admin sections"
-          class="tabs tabs-box tabs-sm mb-12 w-full flex-nowrap"
+          class="tabs tabs-box tabs-sm mb-12 w-full flex-nowrap overflow-x-auto no-scrollbar"
         >
           <NuxtLink
             v-for="tab in tabs"
             :key="tab.to"
             v-tooltip="isTabActive(tab.to) ? '' : tab.label"
             :to="tab.to"
-            class="tab grow flex-nowrap gap-1 max-sm:px-1"
+            class="tab grow shrink-0 flex-nowrap gap-1 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
             :class="{ 'tab-active': isTabActive(tab.to) }"
             :data-testid="`admin-tab-${tab.id}`"
           >
@@ -65,8 +66,12 @@
 </template>
 <script setup lang="ts">
 const currentRoute = useRoute()
+const nav = useTemplateRef<HTMLElement>('nav')
 
-/** Nine labels do not fit the row, so only the open tab shows its own. */
+/**
+ * Nine labels do not fit the row, so only the open tab shows its own. On a
+ * phone the row scrolls, because nine touch targets of 48 px do not fit either.
+ */
 const tabs = [
   {
     id: 'features',
@@ -127,4 +132,23 @@ const tabs = [
 function isTabActive(to: string): boolean {
   return currentRoute.path === to || currentRoute.path.startsWith(`${to}/`)
 }
+
+/** Moves only the row, `scrollIntoView` could move the page too. */
+function showActiveTab() {
+  const row = nav.value
+  const tab = row?.querySelector<HTMLElement>('.tab-active')
+
+  if (!row || !tab) {
+    return
+  }
+
+  const rowRect = row.getBoundingClientRect()
+  const tabRect = tab.getBoundingClientRect()
+
+  row.scrollLeft += tabRect.left + tabRect.width / 2
+    - rowRect.left - rowRect.width / 2
+}
+
+onMounted(showActiveTab)
+watch(() => currentRoute.path, showActiveTab, { flush: 'post' })
 </script>
