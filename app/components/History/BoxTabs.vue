@@ -1,7 +1,8 @@
 <template>
-  <div
+  <UiScrollTabs
     v-if="options.length"
-    class="tabs tabs-box max-xs:tabs-xs xs:tabs-sm w-full shrink-0 flex-nowrap overflow-x-auto no-scrollbar"
+    size="fluid"
+    :active="modelValue"
     role="tablist"
     :aria-label="label"
     :data-testid="`${testIdPrefix}-filter`"
@@ -11,13 +12,13 @@
       :key="option.value"
       type="radio"
       :name="`${testIdPrefix}_tabs`"
-      class="tab grow shrink-0 whitespace-nowrap min-h-11 sm:min-h-8"
+      class="tab min-h-11 sm:min-h-8"
       :aria-label="option.label"
       :checked="modelValue === option.value"
       :data-testid="`${testIdPrefix}-${option.value}`"
       @change="select(option.value)"
     >
-  </div>
+  </UiScrollTabs>
 </template>
 
 <script setup lang="ts">

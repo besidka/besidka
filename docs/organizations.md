@@ -547,11 +547,18 @@ organization, so the name is gone once the organization is.
 ## Open
 
 - Usage and the monthly limit: BES-765.
+- Connectors that admins manage, requests for them, shared projects and sharing
+  inside an organization: planned in
+  `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
+- A voice call does not remember whose key it started on: BES-816.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
-  (the privacy policy speaks only of the person's own account), the invitation email to people without an account, which is not in
-  `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, the
-  logo, what the site admin sees of an organization, and its suspension.
+  (the privacy policy speaks only of the person's own account), the encrypted
+  Anthropic key that can stay for a week after an organization is deleted
+  ("Keys" above), the invitation email to people without an account, which is
+  not in `shared/utils/account-emails.ts` yet, the 30 days that invitations
+  stay, the logo, what the site admin sees of an organization, and its
+  suspension.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.

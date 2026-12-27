@@ -39,31 +39,27 @@
             Feature access, organizations, content reports and new users
           </p>
         </div>
-        <nav
+        <UiScrollTabs
+          as="nav"
           aria-label="Admin sections"
-          class="tabs tabs-box tabs-sm mb-12 w-full overflow-hidden p-0"
+          class="mb-12"
+          :active="currentRoute.path"
         >
-          <div
-            ref="row"
-            class="tabs tabs-box tabs-sm scroll-row w-full bg-transparent shadow-none"
-            data-testid="admin-tabs-row"
+          <NuxtLink
+            v-for="tab in tabs"
+            :key="tab.to"
+            v-tooltip="isTabActive(tab.to) ? '' : tab.label"
+            :to="tab.to"
+            class="tab gap-1"
+            :class="{ 'tab-active': isTabActive(tab.to) }"
+            :data-testid="`admin-tab-${tab.id}`"
           >
-            <NuxtLink
-              v-for="tab in tabs"
-              :key="tab.to"
-              v-tooltip="isTabActive(tab.to) ? '' : tab.label"
-              :to="tab.to"
-              class="tab grow shrink-0 flex-nowrap gap-1 pointer-coarse:min-h-12 pointer-coarse:min-w-12"
-              :class="{ 'tab-active': isTabActive(tab.to) }"
-              :data-testid="`admin-tab-${tab.id}`"
-            >
-              <Icon :name="tab.icon" size="16" />
-              <span :class="{ 'sr-only': !isTabActive(tab.to) }">
-                {{ tab.label }}
-              </span>
-            </NuxtLink>
-          </div>
-        </nav>
+            <Icon :name="tab.icon" size="16" />
+            <span :class="{ 'sr-only': !isTabActive(tab.to) }">
+              {{ tab.label }}
+            </span>
+          </NuxtLink>
+        </UiScrollTabs>
         <NuxtPage />
       </div>
     </div>
@@ -71,7 +67,6 @@
 </template>
 <script setup lang="ts">
 const currentRoute = useRoute()
-const tabsRow = useTemplateRef<HTMLElement>('row')
 
 /**
  * Nine labels do not fit the row, so only the open tab shows its own. On a
@@ -137,23 +132,4 @@ const tabs = [
 function isTabActive(to: string): boolean {
   return currentRoute.path === to || currentRoute.path.startsWith(`${to}/`)
 }
-
-/** Moves only the row, `scrollIntoView` could move the page too. */
-function showActiveTab() {
-  const row = tabsRow.value
-  const tab = row?.querySelector<HTMLElement>('.tab-active')
-
-  if (!row || !tab) {
-    return
-  }
-
-  const rowRect = row.getBoundingClientRect()
-  const tabRect = tab.getBoundingClientRect()
-
-  row.scrollLeft += tabRect.left + tabRect.width / 2
-    - rowRect.left - rowRect.width / 2
-}
-
-onMounted(showActiveTab)
-watch(() => currentRoute.path, showActiveTab, { flush: 'post' })
 </script>

@@ -43,6 +43,7 @@ describe('History/BoxTabs', () => {
       return tab.attributes('name') === 'box-tabs_tabs'
     })).toBe(true)
     expect(wrapper.html()).not.toMatch(/btn|badge/)
+    expect(group.find('[data-testid="scroll-tabs-row"]').exists()).toBe(true)
   })
 
   it('checks the applied option', async () => {

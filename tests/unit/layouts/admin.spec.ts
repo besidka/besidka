@@ -30,7 +30,7 @@ it('scrolls the row to the open tab', async () => {
   const wrapper = await mountSuspended(AdminLayout, {
     global: { stubs: { NuxtPage: true, SidebarThemeSwitcher: true } },
   })
-  const row = wrapper.get('[data-testid="admin-tabs-row"]')
+  const row = wrapper.get('[data-testid="scroll-tabs-row"]')
 
   expect(row.element.scrollLeft).toBe(400)
   vi.restoreAllMocks()

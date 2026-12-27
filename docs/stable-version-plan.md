@@ -6,13 +6,15 @@ project "First stable version" (P-BES-5).
 
 | Order | Milestone | Tickets |
 |---|---|---|
-| 1 | Organizations | BES-758 to BES-769 |
+| 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832 |
 | 2 | Site keys and default models | BES-797 to BES-809 |
-| 3 | Flexible self-hosting | BES-770 to BES-784, BES-811 |
+| 2a | Color themes, low priority | BES-835 to BES-841 |
+| 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
 | 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
 | 5 | Release 1.0 | BES-789 |
 
-The owner added stage 2 on 2026-12-27.
+The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
+on 2026-12-27.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -72,6 +74,20 @@ upload, Brave and Exa, memory. The first ticket (BES-758) puts one resolver in
 front of all of them. The organization key is then one more case in that
 resolver.
 
+### 1.5 Connectors and shared projects
+
+The full plan is in `docs/organization-connectors-and-projects.md`.
+
+- **Connectors:** admins choose what the space may use and set each connector up
+  once. Members then sign in with one click with their own account. A service
+  account for everybody is possible where the service has one, never for Google
+  or Slack.
+- **Requests:** a member asks for a connector with a reason, admins have a
+  waiting list and approve, decline or block.
+- **Shared projects:** instructions, files and a shared memory for a team. Chats,
+  documents and artifacts stay private until their author shares them.
+- Connectors come first, then projects. Both are built before stage 2.
+
 ## 1a. Site keys and default models
 
 Built after organizations and before the split into layers. The full plan is in
@@ -94,6 +110,20 @@ Built after organizations and before the split into layers. The full plan is in
 It comes before the layers for two reasons: it extends the key resolver and the
 model allowlist while they are fresh, and the layers then split code that no
 longer changes its key rules.
+
+## 1b. Color themes
+
+Low priority, but before 1.0. The full plan is in `docs/color-themes.md`.
+
+- **For people:** ready-made themes first, then own colors from the Tailwind
+  palette only. Besidka picks the shades, so text stays readable.
+- **For organizations:** a default theme, a switch for members' own colors, and
+  only light or only dark with the switcher hidden everywhere.
+- **Checked on a production build:** opacity classes, skeletons and gradients
+  follow a color that changes at runtime.
+
+It comes before the layers, so they split finished code. It blocks nothing and
+can move.
 
 ## 2. Self-hosting
 
@@ -318,6 +348,7 @@ a build without a feature, the memory a build needs on a small server.
 |---|---|
 | One space reads the data or uses the key of another | One resolver, one space check, tests that try to break it, strict review |
 | Account takeover through single sign-on | Verified domains only, never `trustEmailVerified`, own pull request |
+| A shared connector or project shows people more than they may see | Own accounts by default, two memories, one access check, strict review (BES-817, BES-818) |
 | Besidka processes data on behalf of an organization | Legal texts before organizations open to others (BES-769) |
 | Many accounts or a mistake empty the site's keys | A required total limit, a daily limit for the site, a stop button that works at once (BES-802, BES-803) |
 | Provider or credit terms do not allow sharing | Only models whose terms were read, written consent where needed (BES-808) |

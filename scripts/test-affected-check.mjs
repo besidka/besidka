@@ -5892,6 +5892,17 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/layouts/admin.spec.ts'],
     },
     {
+      pattern: /^app\/components\/ui\/ScrollTabs\.vue$/,
+      tests: [
+        'tests/unit/components/ui/ScrollTabs.spec.ts',
+        'tests/unit/layouts/admin.spec.ts',
+        'tests/unit/layouts/profile.spec.ts',
+        'tests/unit/components/History/BoxTabs.spec.ts',
+        'tests/unit/components/ChatInput/Files/Modal/Select/KindFilter.spec.ts',
+        'tests/unit/components/ChatInput/Files/Modal/Select.client.spec.ts',
+      ],
+    },
+    {
       pattern:
         /^(server\/utils\/usage\/usage-stats\.ts|server\/utils\/admin\/user-usage\.ts)$/,
       tests: [
