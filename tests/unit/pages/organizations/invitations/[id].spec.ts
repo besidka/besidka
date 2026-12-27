@@ -35,6 +35,7 @@ mockNuxtImport('useSpace', () => () => ({ saveSpace: mocks.saveSpace }))
 
 const invitation: ReceivedOrganizationInvitation = {
   id: '7',
+  organizationId: '1',
   organizationName: 'Acme',
   logoUrl: null,
   role: 'admin',

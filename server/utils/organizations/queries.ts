@@ -18,6 +18,7 @@ import {
   getOrganizationSeats,
   isInviterRoleEnough,
 } from '~~/server/utils/organizations/access'
+import { findJoinableOrganization } from '~~/server/utils/organizations/join'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -120,6 +121,7 @@ export async function listReceivedInvitations(
       id: organizationInvitations.id,
       role: organizationInvitations.role,
       expiresAt: organizationInvitations.expiresAt,
+      organizationId: organizations.id,
       organizationName: organizations.name,
       slug: organizations.slug,
       logo: organizations.logo,
@@ -156,6 +158,7 @@ export async function listReceivedInvitations(
     .map((row) => {
       return {
         id: String(row.id),
+        organizationId: String(row.organizationId),
         organizationName: row.organizationName,
         logoUrl: buildLogoUrl(row.slug, row.logo),
         role: row.role,
@@ -304,11 +307,12 @@ export async function listSentInvitations(
 
 /**
  * The organization of a logo that this person may see: a member may, and so
- * may somebody with an invitation that they can still accept.
+ * may somebody with an invitation that they can still accept, or whose work
+ * email opens the organization.
  */
 export async function findOrganizationOfLogo(
   db: DbClient,
-  viewer: { userId: number, invitedEmail: string | null },
+  viewer: { userId: number, verifiedEmail: string | null },
   logo: { slug: string, name: string },
 ): Promise<number | null> {
   const [organization] = await db
@@ -328,14 +332,21 @@ export async function findOrganizationOfLogo(
     return organization.id
   }
 
-  if (!viewer.invitedEmail) {
+  if (!viewer.verifiedEmail) {
     return null
   }
 
   const logoUrl = buildOrganizationLogoPath(logo.slug, logo.name)
-  const invitations = await listReceivedInvitations(db, viewer.invitedEmail)
+  const invitations = await listReceivedInvitations(db, viewer.verifiedEmail)
 
-  return invitations.some(invitation => invitation.logoUrl === logoUrl)
-    ? organization.id
-    : null
+  if (invitations.some(invitation => invitation.logoUrl === logoUrl)) {
+    return organization.id
+  }
+
+  const joinable = await findJoinableOrganization(db, {
+    userId: viewer.userId,
+    email: viewer.verifiedEmail,
+  })
+
+  return joinable?.logoUrl === logoUrl ? organization.id : null
 }

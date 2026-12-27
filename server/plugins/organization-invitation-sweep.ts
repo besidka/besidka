@@ -79,8 +79,8 @@ async function deleteOldEmailCounts(
 }
 
 /**
- * Deletes invitations of any status once they ended long ago. They hold the
- * addresses of people who never joined, and nothing reads them any more.
+ * Deletes invitations of any status once they ended long ago, and requests to
+ * join that nobody answered. They belong to people who never joined.
  */
 export async function runOrganizationInvitationSweep(
   input: RunOrganizationInvitationSweepInput,
@@ -98,6 +98,9 @@ export async function runOrganizationInvitationSweep(
   let status = 200
 
   try {
+    const { deleteOldJoinRequests } = await import(
+      '~~/server/utils/organizations/join'
+    )
     const db = input.db ?? useDb()
     const deleted = await deleteOldInvitations(db, cutoff)
 
@@ -105,6 +108,8 @@ export async function runOrganizationInvitationSweep(
       db,
       new Date(scheduledTime - MILLISECONDS_PER_DAY),
     )
+
+    await deleteOldJoinRequests(db, new Date(scheduledTime))
 
     logger.set({ attributes: { organizationInvitationSweep: { deleted } } })
   } catch (exception) {

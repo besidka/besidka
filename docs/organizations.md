@@ -5,7 +5,7 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759 to BES-764):** the tables, the roles, the endpoints, the
+**Today (BES-759 to BES-764, BES-766):** the tables, the roles, the endpoints, the
 pages, the invitation emails, the spaces, the keys, the switches for features
 and models, and the site admin page. A new member without a key can chat, dictate, listen,
 search, run skill scripts and run research in the organization, and a run stays on the keys it
@@ -15,7 +15,7 @@ started on (BES-793).
 
 | Flag | Decides |
 |---|---|
-| `organizations` | Who can use organizations at all, including joining one by invitation |
+| `organizations` | Who can use organizations at all, including joining one by invitation or by work email |
 | `organizations.create` | Who can create an organization. A child of `organizations` |
 
 Both are internal, so only site admins have them. The site admin lets other
@@ -45,6 +45,8 @@ one is refused.
 | `organizations` | Name, slug, seats, and the file name of the logo. `metadata` belongs to the plugin and stays empty |
 | `organization_members` | One row per person and organization, with one role |
 | `organization_invitations` | Address, role, status, end date and who sent it |
+| `organization_domains` | Email domains, the token of the DNS record, who may join at once, and when the record was last seen (`server/db/schemas/organization-domains.ts`) |
+| `organization_join_requests` | One row per person and organization: an open or canceled request, a refusal or a removal |
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
 | `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
@@ -87,6 +89,8 @@ who leave at the same moment both pass its count.
 | Turn features on or off, choose the models | Yes | Yes | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
 | See the members and invitations | Yes | Yes, without owner invitations | No |
+| Approve and decline people who ask to join | Yes | Yes | No |
+| Add, check and delete email domains, choose who joins at once | Yes | No, only sees them | No |
 | Make someone an owner | Yes | No | No |
 | Delete the organization | Yes | No | No |
 | Leave | Yes, unless they are the only owner | Yes | Yes |
@@ -128,14 +132,15 @@ Why there is a guard and not only the plugin:
 
 | Page | For |
 |---|---|
-| `/profile/organizations` | Invitations to me, my organizations, "Create organization" |
+| `/profile/organizations` | Invitations to me, the organization that my work email opens, my organizations, "Create organization" |
 | `/profile/organizations/new` | People with `organizations.create` |
 | `/organizations/<slug>` | Members, for owners and admins. A member sees what the organization can see about them, and Leave |
-| `/organizations/<slug>/invitations` | Owners and admins with the feature |
+| `/organizations/<slug>/invitations` | Requests to join, invitations and work email domains. Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
+| `/organizations/join` | A person whose work email opens an organization, before they join or ask |
 
 - The area has its own layout (`app/layouts/organization.vue`) and never shows
   anything of the site admin pages. Everybody uses the same sign-in.
@@ -159,7 +164,7 @@ guard) and change things through the endpoints of the plugin. Somebody who is
 not a member gets the same 404 as for an organization that does not exist.
 
 **The address of an organization (slug).** `organizationSlugSchema` refuses
-`new` and `invitations`, which are pages, and every slug with `debug`, `login`,
+`new`, `invitations` and `join`, which are pages, and every slug with `debug`, `login`,
 `uploads`, `php` or `aws`: the firewall in front of production answers 403 for a
 path with these words (`docs/agent-readiness.md`).
 
@@ -215,6 +220,79 @@ hourly cron and deletes every invitation, of any status, 30 days after its end
 date (`ORGANIZATION_INVITATION_RETENTION_DAYS`). The rows hold addresses of
 people who never joined. It also deletes the email counts that are older than a
 day.
+
+## Joining by work email
+
+An owner adds the domain of the company. People with a verified address on it
+find the organization on `/profile/organizations` and join without an
+invitation (BES-766).
+
+**Proof of the domain.** The owner adds a TXT record `_besidka.<domain>` with
+the value `besidka-domain-verification=<token>`. Every claim has its own token,
+so the record of one organization proves nothing for another.
+`server/utils/organizations/domain-proof.ts` asks Cloudflare DNS over HTTPS
+(`cloudflare-dns.com`), because a Worker has no DNS client. Only the name of
+the domain leaves Besidka.
+
+- The record must be on the asked name itself. An answer through a CNAME does
+  not count: with a wildcard CNAME, whoever controls its target could prove the
+  domain.
+- Only the exact domain counts. `mail.example.com` is a domain of its own.
+- Public mail services are refused
+  (`server/utils/organizations/public-mail-domains.ts`). The list cannot be
+  complete. The DNS record is the real check: nobody can add one to a mail
+  service that they do not own.
+- A claim without proof blocks nobody and opens nothing. A unique index lets
+  one organization have a domain verified. The other one learns "taken" only
+  after it proved the domain too, so nobody can ask Besidka which company uses
+  it.
+- An organization has at most 10 domains.
+
+**The record is checked again.** `server/plugins/organization-domain-sweep.ts`
+runs on the hourly cron and reads records that were last seen a day ago, at
+most 25 in one run. A domain opens the organization only for 3 days after its
+record was last seen (`isDomainActive`). The condition is part of every query,
+so a domain stops working also when the cron does not run, and when DNS does
+not answer. After that another organization can prove it. People who joined
+before stay members.
+
+**Who gets in.** Each domain has one of two modes:
+
+| Mode | What happens |
+|---|---|
+| `approval` (default) | The person asks, and an owner or admin approves or declines |
+| `join` | The person is a member at once |
+
+- Everybody comes in as a member, never as an admin.
+- Every write checks in its own statement that the address is verified, is on
+  an active domain of this organization, that the organization is not
+  suspended and that a seat is free (`server/utils/organizations/join.ts`).
+  The approval checks the same again, and that the person still has the
+  `organizations` flag, so somebody who changed their address after the request
+  does not get in.
+- **Besidka knows that an address was confirmed once, not that the person
+  still has it.** Somebody who left the company, but keeps their Besidka
+  account, can still ask or join. That is why `approval` is the default, and
+  the page says so next to "Join at once".
+- Somebody who was declined or removed comes back only by an invitation. The
+  row with `declined` or `removed` keeps that and stays until they accept one,
+  or until the account or the organization is gone. A person who deletes their
+  account and makes a new one can ask again. Leaving by yourself closes
+  nothing.
+- An invitation goes first: while a person has an open invitation of the same
+  organization, the page shows only that. Joining closes it, so it does not
+  hold a second seat.
+- Pending and canceled requests are deleted after 30 days.
+
+**Endpoints.** They are Besidka's own, not of the plugin:
+`/api/v1/organizations/join` (GET, POST, DELETE) for the person,
+`/api/v1/organizations/<slug>/domains` and `.../join-requests` for the
+organization. Changes of owners and admins need two-factor authentication and
+a fresh code, like in the guard. The site admin does not see the domains.
+
+**Emails** (`server/utils/organizations/join-emails.ts`): a request goes to at
+most 5 owners and admins, at most one email an hour for an organization. The
+person gets an email when they are approved, and none when they are declined.
 
 ## Spaces
 
@@ -536,8 +614,8 @@ organization, so the name is gone once the organization is.
   account (409, `organization_sole_owner`). They make someone else an owner or
   delete the organization first, which works without the flag too.
 - `purgeUserOrganizations` (`server/utils/organizations/cleanup.ts`) removes
-  the memberships, the organizations that have no other member, and every
-  invitation that the person sent or received. The counts of emails stay for
+  the memberships, the organizations that have no other member, the requests to
+  join, and every invitation that the person sent or received. The counts of emails stay for
   their day with `sender_id` 0, so a new account does not reset the limit of an
   address. It runs first in
   `purgeUserData`: if the other owner left after the check, the triggers refuse
@@ -557,7 +635,9 @@ organization, so the name is gone once the organization is.
   Anthropic key that can stay for a week after an organization is deleted
   ("Keys" above), the invitation email to people without an account, which is
   not in `shared/utils/account-emails.ts` yet, the 30 days that invitations
-  stay, the logo, what the site admin sees of an organization, and its
+  stay, the email domains and the requests to join with their 30 days, the rows
+  that remember a refusal or a removal, the two emails about requests, the DNS
+  question to Cloudflare, the logo, what the site admin sees of an organization, and its
   suspension.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
@@ -572,6 +652,10 @@ suspension or a blocked feature is in the specs of the area it closes.
 `tests/integration/api/organizations-area.spec.ts` covers the routes of the
 pages, the logo and the sweep. The pages have unit tests in
 `tests/unit/pages/organizations/` and `tests/unit/components/Organization/`.
+
+`tests/integration/api/organization-domains.spec.ts` tries to join through an
+address that is not verified, a domain that is not proven, one that lapsed, one
+of another organization, and after a refusal or a removal. DNS is mocked there.
 
 `tests/integration/api/spaces.spec.ts` puts three people and two organizations
 on a real SQLite database and tries to reach a row or a key of another space

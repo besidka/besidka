@@ -682,6 +682,65 @@ describe('organizations through Better Auth', () => {
       expect(await roleOf(guest)).toBeUndefined()
     })
 
+    it('open the way back that a removal closes', async () => {
+      const owner = await createPerson('owner', { canCreate: true })
+      const guest = await createPerson('guest')
+      const organizationId = await createOrganization(owner)
+      const joiner = { userId: guest.id, email: guest.email }
+      const now = new Date()
+      const { findJoinableOrganization, joinOrganization } = await import(
+        '~~/server/utils/organizations/join'
+      )
+
+      await db().insert(schema.organizationDomains).values({
+        organizationId: Number(organizationId),
+        domain: 'example.test',
+        token: 'token',
+        joinMode: 'join',
+        verifiedAt: now,
+        provenAt: now,
+        checkedAt: now,
+      })
+
+      expect(await joinOrganization(db(), joiner, Number(organizationId)))
+        .toBe(true)
+
+      const [membership] = await db().select()
+        .from(schema.organizationMembers)
+        .where(eq(schema.organizationMembers.userId, guest.id))
+
+      expect((await call(guest, 'leave', { organizationId })).status).toBe(200)
+      expect(await joinOrganization(db(), joiner, Number(organizationId)))
+        .toBe(true)
+      expect((await call(owner, 'remove-member', {
+        organizationId,
+        memberIdOrEmail: String(membership!.id + 1),
+      })).status).toBe(200)
+      expect(await findJoinableOrganization(db(), joiner)).toBeNull()
+      expect(await joinOrganization(db(), joiner, Number(organizationId)))
+        .toBe(false)
+
+      const { payload } = await invite(owner, organizationId, guest.email)
+
+      expect((await call(guest, 'accept-invitation', {
+        invitationId: payload.id,
+      })).status).toBe(200)
+      expect(await db().select().from(schema.organizationJoinRequests))
+        .toEqual([])
+      expect((await call(guest, 'leave', { organizationId })).status).toBe(200)
+      expect(await joinOrganization(db(), joiner, Number(organizationId)))
+        .toBe(true)
+
+      await db().insert(schema.organizationJoinRequests).values({
+        organizationId: Number(organizationId), userId: 999, status: 'removed',
+      })
+      expect((await call(owner, 'delete', { organizationId })).status)
+        .toBe(200)
+      expect(await db().select().from(schema.organizationDomains)).toEqual([])
+      expect(await db().select().from(schema.organizationJoinRequests))
+        .toEqual([])
+    })
+
     it('belong to one verified address', async () => {
       const owner = await createPerson('owner', { canCreate: true })
       const guest = await createPerson('guest', { isEmailVerified: false })
@@ -1186,6 +1245,13 @@ describe('organizations through Better Auth', () => {
       await invite(leaver, shared, 'by-leaver@example.test')
       await invite(owner, invited, leaver.email)
       await invite(owner, shared, 'stays@example.test')
+      await db().insert(schema.organizationJoinRequests).values(
+        [leaver.id, owner.id].map((userId) => {
+          return {
+            organizationId: 999, userId, status: 'declined' as const,
+          }
+        }),
+      )
 
       expect(await purgeUserOrganizations(db(), leaver.id)).toEqual({
         organizationsDeleted: 1,
@@ -1196,6 +1262,8 @@ describe('organizations through Better Auth', () => {
         .toMatchObject([{ slug: 'shared' }, { slug: 'invited' }])
       expect(await db().select().from(schema.organizationInvitations))
         .toMatchObject([{ email: 'stays@example.test' }])
+      expect(await db().select().from(schema.organizationJoinRequests))
+        .toMatchObject([{ userId: owner.id }])
       expect(await db().select().from(schema.organizationInvitationEmails))
         .toMatchObject([
           { senderId: 0 }, { senderId: owner.id }, { senderId: owner.id },

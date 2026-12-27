@@ -43,7 +43,7 @@ export const ORGANIZATION_TWO_FACTOR_REQUIRED
 export const ORGANIZATION_SOLE_OWNER = 'organization_sole_owner'
 
 /** Page names under `/organizations/` that an organization cannot take. */
-const RESERVED_ORGANIZATION_SLUGS = ['new', 'invitations']
+const RESERVED_ORGANIZATION_SLUGS = ['new', 'invitations', 'join']
 
 /**
  * The slug is part of page and API paths, and the production firewall answers

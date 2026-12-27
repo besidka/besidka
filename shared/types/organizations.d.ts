@@ -1,3 +1,4 @@
+import type { JoinableOrganization } from '#shared/types/organization-domains.d'
 import type { OrganizationRole } from '#shared/utils/organizations'
 
 export interface OrganizationSummary {
@@ -12,6 +13,7 @@ export interface OrganizationSummary {
 
 export interface ReceivedOrganizationInvitation {
   id: string
+  organizationId: string
   organizationName: string
   logoUrl: string | null
   role: OrganizationRole
@@ -23,6 +25,8 @@ export interface ReceivedOrganizationInvitation {
 export interface OrganizationsPayload {
   organizations: OrganizationSummary[]
   invitations: ReceivedOrganizationInvitation[]
+  /** The organization that the work email of the person opens. */
+  joinable: JoinableOrganization | null
   canUse: boolean
   canCreate: boolean
   isTwoFactorMissing: boolean

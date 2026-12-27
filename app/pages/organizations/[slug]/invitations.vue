@@ -1,4 +1,8 @@
 <template>
+  <OrganizationJoinRequestsCard
+    :organization="organization"
+    @changed="onChanged"
+  />
   <OrganizationInviteCard
     :organization="organization"
     @invited="onChanged"
@@ -9,6 +13,7 @@
     :is-loading="status === 'pending'"
     @changed="onChanged"
   />
+  <OrganizationDomainsCard :organization="organization" />
 </template>
 <script setup lang="ts">
 import type {

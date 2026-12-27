@@ -70,6 +70,42 @@
         </ul>
       </ProfileSecuritySectionCard>
       <ProfileSecuritySectionCard
+        v-if="data.joinable"
+        heading="Open to your work email"
+        data-testid="organizations-joinable"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <OrganizationLogo
+              :logo-url="data.joinable.logoUrl"
+              size="sm"
+            />
+            <div class="grid min-w-0">
+              <span class="font-medium wrap-anywhere">
+                {{ data.joinable.organizationName }}
+              </span>
+              <span
+                class="text-xs wrap-anywhere opacity-70"
+                data-testid="organizations-joinable-note"
+              >
+                {{ describeJoinable(data.joinable) }}
+              </span>
+            </div>
+          </div>
+          <UiButton
+            v-if="data.joinable.requestState !== 'declined'"
+            :to="ORGANIZATION_JOIN_PATH"
+            :text="data.joinable.requestState === 'pending'
+              ? 'See request'
+              : 'See organization'"
+            size="sm"
+            normal-case
+            class="hitslop"
+            data-testid="organizations-join"
+          />
+        </div>
+      </ProfileSecuritySectionCard>
+      <ProfileSecuritySectionCard
         heading="Your organizations"
         data-testid="organizations-list"
       >
@@ -141,6 +177,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { ORGANIZATION_JOIN_PATH } from '#shared/utils/organization-domains'
 import { buildOrganizationInvitationPath } from '#shared/utils/organizations'
 
 definePageMeta({

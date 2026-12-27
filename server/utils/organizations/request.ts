@@ -125,3 +125,20 @@ export async function requireOrganizationChange(
 
   return context
 }
+
+/** Who gets in by their address is for owners to decide, not for admins. */
+export async function requireOrganizationOwnerChange(
+  event: RequestEvent,
+): Promise<OrganizationRequestContext> {
+  const context = await requireOrganizationChange(event)
+
+  if (context.organization.role !== 'owner') {
+    throw createError({
+      message: 'Only an owner of the organization can do this',
+      status: 403,
+      code: 'NOT_AN_ORGANIZATION_OWNER',
+    })
+  }
+
+  return context
+}
