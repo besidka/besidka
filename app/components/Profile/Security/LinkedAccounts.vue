@@ -232,10 +232,11 @@ function applyRedirectOutcome() {
 onMounted(async () => {
   applyRedirectOutcome()
   await fetchLinkedAccounts()
+})
 
-  if (notice.value) {
-    await nextTick()
-    noticeElement.value?.scrollIntoView({ block: 'center' })
+watch(noticeElement, (element) => {
+  if (initialErrorCode) {
+    element?.scrollIntoView({ block: 'center' })
   }
 })
 

@@ -310,6 +310,15 @@ describe('Profile/Security/LinkedAccounts', () => {
         HTMLElement.prototype,
         'scrollIntoView',
       ).mockImplementation(() => undefined)
+
+      let answer = (_: unknown) => {}
+
+      mocks.listAccounts.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve
+      }))
+      // Another card of the page asks for the same list first.
+      useLinkedAccounts().fetchLinkedAccounts()
+
       const wrapper = await mountSuspended(LinkedAccounts, {
         route: {
           path: '/profile/security',
@@ -317,6 +326,9 @@ describe('Profile/Security/LinkedAccounts', () => {
         },
       })
 
+      await flushPromises()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      answer({ data: [], error: null })
       await flushPromises()
 
       expect(wrapper.text()).toContain('The addresses do not match')
