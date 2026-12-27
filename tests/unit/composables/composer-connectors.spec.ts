@@ -310,6 +310,24 @@ describe('useComposerConnectors', () => {
     expect(composable.selectedIds.value).toEqual(['c1', 'c2'])
   })
 
+  it('turns a connector on again that the chat had switched off', async () => {
+    data.value = { connectors: [createConnector()] }
+    mocks.fetch.mockResolvedValueOnce({
+      connectorIds: [], offConnectorIds: ['c1'],
+    }).mockResolvedValueOnce({ connectorIds: ['c1'], offConnectorIds: [] })
+
+    const { composable } = await mountComposable('chat-slug')
+
+    await flushPromises()
+    await composable.toggle('c1')
+
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      '/api/v1/chats/chat-slug/connectors',
+      { method: 'PUT', body: { connectorIds: ['c1'], offConnectorIds: [] } },
+    )
+    expect(composable.selectedIds.value).toEqual(['c1'])
+  })
+
   it('rolls a toggle back and shows the error when saving fails', async () => {
     data.value = { connectors: [createConnector()] }
     mocks.fetch

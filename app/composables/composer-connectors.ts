@@ -484,15 +484,15 @@ export function useComposerConnectors(
 
   /**
    * Replaces only what the picker can switch. Refused connectors stay, and
-   * they do not count for the limit.
+   * they do not count for the limit. A connector that this chat had switched
+   * off leaves the off list, because an off always wins on the server.
    */
   async function setManualSelection(nextIds: readonly string[]) {
+    const selected = nextIds.slice(0, CONNECTORS_PER_SEND)
+
     await setSelection(
-      [
-        ...nextIds.slice(0, CONNECTORS_PER_SEND),
-        ...refusedStoredIds.value,
-      ],
-      offIds.value,
+      [...selected, ...refusedStoredIds.value],
+      offIds.value.filter(id => !selected.includes(id)),
     )
   }
 
