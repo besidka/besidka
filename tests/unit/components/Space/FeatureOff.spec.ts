@@ -4,8 +4,12 @@ import { shallowRef } from 'vue'
 import FeatureOff from '../../../../app/components/Space/FeatureOff.vue'
 
 const space = shallowRef<{ name: string } | null>(null)
+const isBlocked = shallowRef<boolean>(false)
 
-mockNuxtImport('useSpacePolicy', () => () => ({ space }))
+mockNuxtImport('useSpacePolicy', () => () => ({
+  space,
+  isFeatureGroupBlocked: () => isBlocked.value,
+}))
 
 describe('Space/FeatureOff', () => {
   it('names the organization and what it turned off', async () => {
@@ -17,6 +21,19 @@ describe('Space/FeatureOff', () => {
 
     expect(wrapper.text()).toContain('Acme turned off artifacts')
     expect(wrapper.attributes('role')).toBe('status')
+  })
+
+  it('says when the site admin turned it off', async () => {
+    space.value = { name: 'Acme' }
+    isBlocked.value = true
+
+    const wrapper = await mountSuspended(FeatureOff, {
+      props: { group: 'voice' },
+    })
+
+    expect(wrapper.text()).toContain('Acme cannot use voice')
+    expect(wrapper.text()).toContain('The site admin turned it off')
+    expect(wrapper.text()).not.toContain('An owner or admin')
   })
 
   it('shows nothing in the personal space', async () => {

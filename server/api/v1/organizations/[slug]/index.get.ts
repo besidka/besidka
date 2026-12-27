@@ -20,7 +20,7 @@ export default defineEventHandler(
 
     return {
       ...toOrganizationSummary(organization),
-      canUse: access.canUse,
+      canUse: access.canUse && organization.suspendedAt === null,
       isTwoFactorMissing: access.isTwoFactorMissing,
       seats: canSeeSeats
         ? await readOrganizationSeatsUsage(useDb(), organization)

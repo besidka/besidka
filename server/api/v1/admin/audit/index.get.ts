@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
     cursor: z.coerce.number().int().positive().optional(),
     flag: z.string().trim().min(1).max(100).optional(),
     targetUserId: z.coerce.number().int().positive().optional(),
+    targetOrganizationId: z.coerce.number().int().positive().optional(),
   }).safeParse)
 
   if (query.error) {

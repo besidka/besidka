@@ -557,6 +557,29 @@ async function readCachedRules(
   }
 }
 
+async function selectFeatureRules(db: Pick<FeatureDatabase, 'select'>) {
+  return await db
+    .select({
+      flag: schema.featureFlagRules.flag,
+      enabled: schema.featureFlagRules.enabled,
+      rolloutBps: schema.featureFlagRules.rolloutBps,
+      allowRoles: schema.featureFlagRules.allowRoles,
+      variants: schema.featureFlagRules.variants,
+      salt: schema.featureFlagRules.salt,
+    })
+    .from(schema.featureFlagRules)
+}
+
+/**
+ * The rules straight from D1, for a check that must see a change of the
+ * admin on the next request, wherever it lands.
+ */
+export async function readFeatureRules(
+  db: Pick<FeatureDatabase, 'select'>,
+): Promise<FeatureRules> {
+  return toRulesMap(await selectFeatureRules(db))
+}
+
 /**
  * Reads every `feature_flag_rules` row through the KV cache
  * (`features:config:v1`, 300 s). A cache miss or a KV failure falls back to
@@ -573,16 +596,7 @@ export async function loadFeatureRules(
     return cached
   }
 
-  const rows = await db
-    .select({
-      flag: schema.featureFlagRules.flag,
-      enabled: schema.featureFlagRules.enabled,
-      rolloutBps: schema.featureFlagRules.rolloutBps,
-      allowRoles: schema.featureFlagRules.allowRoles,
-      variants: schema.featureFlagRules.variants,
-      salt: schema.featureFlagRules.salt,
-    })
-    .from(schema.featureFlagRules)
+  const rows = await selectFeatureRules(db)
 
   try {
     await kv.put(FEATURE_RULES_CACHE_KEY, JSON.stringify(rows), {

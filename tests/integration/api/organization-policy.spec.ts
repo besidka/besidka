@@ -15,6 +15,7 @@ import {
   ORGANIZATION_MODEL_OFF_CODE,
   getOrganizationFeatureGroupKey,
 } from '#shared/utils/organization-features'
+import { ORGANIZATION_SUSPENDED_CODE } from '#shared/utils/organizations'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 import * as schema from '~~/server/db/schema'
 import {
@@ -479,6 +480,74 @@ describe('organization policy', () => {
       expect((await evaluateFor(bob, flag, null)).active).toBe(true)
       expect((await evaluateFor(bob, flag, other)).active).toBe(true)
       expect((await evaluateFor(alice, flag, acme)).active).toBe(false)
+    })
+
+    it('refuses what the site admin blocked, whatever is saved', async () => {
+      await setFeature(alice, 'voice', 'on')
+      await setFeature(alice, 'documents', 'off')
+      await db().update(schema.organizations)
+        .set({ siteFeatureRules: { voice: 'off' } })
+        .where(eq(schema.organizations.id, acme))
+      viewer = bob
+
+      const refused = await settle(() => {
+        return requireFeature(createEvent(), 'voice-chat', acme)
+      })
+
+      expect(refused.status).toBe(403)
+      expect(refused.payload).toMatchObject({
+        code: ORGANIZATION_FEATURE_OFF_CODE,
+        message: 'Acme cannot use voice',
+      })
+      expect((await evaluateFor(bob, 'voice-chat', other)).active).toBe(true)
+      expect((await request(alice, 'policy')).payload).toMatchObject({
+        blockedFeatures: ['voice'],
+        features: { voice: 'on', documents: 'off' },
+      })
+
+      for (const state of ['on', 'allowed', 'off']) {
+        expect((await setFeature(alice, 'voice', state)).status).toBe(403)
+      }
+
+      expect((await request(bob, 'clientFeatures')).payload.spaces[0])
+        .toMatchObject({
+          offFeatures: ['documents', 'voice'], blockedFeatures: ['voice'],
+        })
+
+      await db().update(schema.organizations).set({ siteFeatureRules: null })
+
+      expect((await evaluateFor(adam, 'voice-chat', acme)).active).toBe(true)
+    })
+
+    it('allows nothing in a suspended organization', async () => {
+      await db().update(schema.organizations)
+        .set({ suspendedAt: new Date() })
+        .where(eq(schema.organizations.id, acme))
+
+      const policy = await loadOrganizationPolicy(db(), acme)
+
+      for (const work of [
+        () => requireFeature(createEvent(), 'documents', acme),
+        async () => assertModelAllowed(policy, {
+          modelId: 'claude-haiku-5-5', gatewayId: null,
+        } as never),
+        () => request(alice, 'policy').then((result) => {
+          throw result.payload
+        }),
+      ]) {
+        viewer = bob
+
+        const { payload } = await settle(work)
+
+        expect(payload).toMatchObject({
+          status: 403,
+          code: ORGANIZATION_SUSPENDED_CODE,
+          message: 'Acme is suspended',
+        })
+      }
+
+      expect((await setFeature(alice, 'voice', 'off')).status).toBe(403)
+      expect((await setModels(alice, null)).status).toBe(403)
     })
 
     it('never gives what the site admin did not allow', async () => {

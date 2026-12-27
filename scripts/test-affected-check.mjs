@@ -1475,6 +1475,23 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/features/guards.spec.ts',
     'tests/unit/server/utils/features/background.spec.ts',
   ]
+  const adminOrganizationsTests = [
+    'tests/integration/server/admin-organizations.spec.ts',
+    'tests/integration/api/admin-features.spec.ts',
+    'tests/unit/db/organization-site-admin-migration.spec.ts',
+    'tests/unit/utils/admin-organizations.spec.ts',
+    'tests/unit/pages/admin/organizations/index.spec.ts',
+    'tests/unit/components/Admin/Organization/Panel.client.spec.ts',
+    'tests/unit/components/Admin/Organization/Creation.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
+  const adminListTests = [
+    'tests/unit/utils/admin-list.spec.ts',
+    'tests/unit/pages/admin/users/index.spec.ts',
+    'tests/unit/pages/admin/organizations/index.spec.ts',
+    'tests/unit/components/Admin/User/Panel.client.spec.ts',
+    'tests/unit/components/Admin/Organization/Panel.client.spec.ts',
+  ]
   const spacePolicyClientTests = [
     'tests/unit/composables/space-policy.spec.ts',
     'tests/unit/composables/starter-model.spec.ts',
@@ -5859,6 +5876,18 @@ export function getAffectedTests(changedFiles) {
       tests: adminUsersTests,
     },
     {
+      pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|queries))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
+      tests: adminOrganizationsTests,
+    },
+    {
+      pattern: /^app\/(composables\/admin-list\.ts|utils\/admin-list\.ts|components\/Admin\/ChangeHistory\.vue)$/,
+      tests: adminListTests,
+    },
+    {
+      pattern: /^app\/layouts\/admin\.vue$/,
+      tests: ['tests/unit/layouts/admin.spec.ts'],
+    },
+    {
       pattern:
         /^(server\/utils\/usage\/usage-stats\.ts|server\/utils\/admin\/user-usage\.ts)$/,
       tests: [
@@ -6062,6 +6091,8 @@ export function getAffectedTests(changedFiles) {
       pattern: /^server\/utils\/db\/like\.ts$/,
       tests: [
         'tests/unit/server/utils/db/like.spec.ts',
+        'tests/integration/server/admin-users.spec.ts',
+        'tests/integration/server/admin-organizations.spec.ts',
         'tests/integration/api/projects.spec.ts',
         'tests/integration/api/chats-history.spec.ts',
         'tests/integration/api/files-index-project-id.spec.ts',

@@ -113,6 +113,17 @@ const isManaging = computed<boolean>(() => {
 })
 
 const waysOutText = computed<string>(() => {
+  if (organization.value?.isSuspended) {
+    const text = 'This organization is suspended. Nobody can open its chats, '
+      + 'projects and files or use its keys for now. The '
+      + 'suspension deleted nothing.'
+
+    return isManager.value
+      ? `${text} You can still change roles to hand it over, leave it, or `
+      + 'delete it if you own it.'
+      : `${text} You can still leave it.`
+  }
+
   return isManager.value
     ? 'Organizations are turned off for your account. You can still change '
     + 'roles to hand this one over, leave it, or delete it if you own it.'

@@ -97,6 +97,8 @@ async function queryCandidateRows(input: {
     : sql`c.organization_id = ${input.organizationId}
       and exists (
         select 1 from organization_members om
+        inner join organizations o
+          on o.id = om.organization_id and o.suspended_at is null
         where om.organization_id = c.organization_id
           and om.user_id = c.user_id
       )`

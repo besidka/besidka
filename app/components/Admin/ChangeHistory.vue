@@ -1,11 +1,11 @@
 <template>
   <section
     class="grid gap-3"
-    aria-labelledby="admin-user-history-heading"
-    data-testid="admin-user-history"
+    :aria-labelledby="headingId"
+    data-testid="admin-change-history"
   >
     <h3
-      id="admin-user-history-heading"
+      :id="headingId"
       class="font-medium"
     >
       Admin changes
@@ -38,18 +38,18 @@
       v-else-if="!entries.length"
       class="text-sm text-base-content/70"
     >
-      No admin change for this account yet.
+      {{ emptyText }}
     </p>
     <ul
       v-else
       class="grid divide-y divide-base-300"
-      data-testid="admin-user-history-list"
+      data-testid="admin-change-history-list"
     >
       <li
         v-for="entry in entries"
         :key="entry.id"
         class="grid gap-0.5 py-2"
-        :data-testid="`admin-user-history-${entry.id}`"
+        :data-testid="`admin-change-history-${entry.id}`"
       >
         <div class="flex flex-wrap items-baseline justify-between gap-x-3">
           <span class="text-sm font-medium">{{ entry.summary.title }}</span>
@@ -71,19 +71,25 @@
   </section>
 </template>
 <script setup lang="ts">
+import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
+
 const props = defineProps<{
-  userId: number
+  /** Lets the panel load the list again after a change. */
+  historyKey: string
+  target: { targetUserId: number } | { targetOrganizationId: number }
+  describe: (entry: AdminChangeEntry) => AdminChangeSummary
+  emptyText: string
 }>()
 
 const HISTORY_LIMIT = 10
 
+const headingId = useId()
+
 const { data, status, error, refresh } = await useLazyFetch(
   '/api/v1/admin/audit',
   {
-    key: getAdminUserHistoryKey(props.userId),
-    query: computed(() => {
-      return { targetUserId: props.userId }
-    }),
+    key: props.historyKey,
+    query: computed(() => props.target),
     server: false,
   },
 )
@@ -92,7 +98,7 @@ const entries = computed(() => {
   return (data.value?.entries ?? []).slice(0, HISTORY_LIMIT).map((entry) => {
     return {
       id: entry.id,
-      summary: describeAdminUserChange(entry),
+      summary: props.describe(entry),
       time: entry.createdAt ? formatAdminChangeTime(entry.createdAt) : '',
     }
   })

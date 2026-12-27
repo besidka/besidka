@@ -105,7 +105,7 @@ import type {
   OrganizationMembersPayload,
 } from '#shared/types/organizations.d'
 import type { OrganizationRole } from '#shared/utils/organizations'
-import { parseAdminUsersPage } from '~/utils/admin-users'
+import { parseAdminListPage } from '~/utils/admin-list'
 
 const props = defineProps<{
   organization: OrganizationDetail
@@ -116,7 +116,7 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
-const page = computed<number>(() => parseAdminUsersPage(route.query.page))
+const page = computed<number>(() => parseAdminListPage(route.query.page))
 
 const { data, status, error, refresh } = await useLazyFetch<
   OrganizationMembersPayload

@@ -5,8 +5,8 @@ import { getRequestHeader } from 'nuxt/server'
 import { ORGANIZATIONS_FLAG } from '#shared/utils/organizations'
 import { SPACE_HEADER, SPACE_UNAVAILABLE_CODE } from '#shared/utils/spaces'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
-import { getOrganizationRole } from '~~/server/utils/organizations/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { isMemberOfSpace } from '~~/server/utils/spaces/membership'
 
 const ORGANIZATION_ID_PATTERN = /^[1-9]\d{0,14}$/
 
@@ -15,7 +15,7 @@ function createSpaceUnavailableError() {
     message: 'This space is not available',
     status: 404,
     code: SPACE_UNAVAILABLE_CODE,
-    why: 'You are not a member of this organization.',
+    why: 'You are not a member of this organization, or it is suspended.',
     fix: 'Reload the page to go back to your personal space.',
   })
 }
@@ -42,12 +42,12 @@ export async function resolveRequestSpace(
   }
 
   const organizationId = Number(value)
-  const [feature, role] = await Promise.all([
+  const [feature, isMember] = await Promise.all([
     evaluateFeatureForEvent(event, ORGANIZATIONS_FLAG, null),
-    getOrganizationRole(useDb(), userId, organizationId),
+    isMemberOfSpace(useDb(), userId, organizationId),
   ])
 
-  if (!feature.active || !role) {
+  if (!feature.active || !isMember) {
     throw createSpaceUnavailableError()
   }
 

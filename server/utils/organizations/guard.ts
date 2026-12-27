@@ -1,9 +1,9 @@
-import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import { APIError } from 'better-auth/api'
 import { z } from 'zod'
 import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
 import {
   ORGANIZATION_ROLES,
+  ORGANIZATION_SUSPENDED_CODE,
   ORGANIZATION_TWO_FACTOR_REQUIRED,
   organizationNameSchema,
   organizationSlugSchema,
@@ -11,6 +11,7 @@ import {
 import { hasRecentStepUp } from '~~/server/utils/admin/step-up'
 import {
   isAnyOrganizationMember,
+  isMemberOfSuspendedOrganization,
   isOrganizationManager,
   loadOrganizationAccess,
 } from '~~/server/utils/organizations/access'
@@ -32,7 +33,8 @@ interface OrganizationRequestRule {
   /**
    * Answers a member who lost the feature too. An only owner has to hand the
    * organization over or delete it before the account can go, so these stay
-   * open when the site admin takes the feature away.
+   * open when the site admin takes the feature away or suspends the
+   * organization.
    */
   isWayOut?: true
   input: z.ZodType
@@ -211,7 +213,6 @@ function readInput(
  */
 export async function guardOrganizationRequest(
   db: ReturnType<typeof useDb>,
-  kv: FeatureKv,
   request: OrganizationRequest,
 ): Promise<Record<string, unknown>> {
   const rule = Object.hasOwn(ORGANIZATION_REQUEST_RULES, request.path)
@@ -227,7 +228,7 @@ export async function guardOrganizationRequest(
   }
 
   const { userId, token } = request.session
-  const access = await loadOrganizationAccess(db, kv, userId)
+  const access = await loadOrganizationAccess(db, userId)
 
   if (
     !access.canUse
@@ -237,6 +238,21 @@ export async function guardOrganizationRequest(
   }
 
   const input = readInput(rule, request)
+
+  if (
+    !rule.isWayOut
+    && input.organizationId
+    && await isMemberOfSuspendedOrganization(
+      db,
+      userId,
+      Number(input.organizationId),
+    )
+  ) {
+    throw new APIError('FORBIDDEN', {
+      message: 'The site admin suspended this organization',
+      code: ORGANIZATION_SUSPENDED_CODE,
+    })
+  }
 
   if (rule.access === 'use') {
     return input

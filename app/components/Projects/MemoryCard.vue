@@ -10,8 +10,10 @@
           class="mt-1 text-sm opacity-70"
           data-testid="project-memory-organization-off"
         >
-          {{ space?.name }} turned off project memory. Chats here do not use
-          it. You can still open and delete what is saved.
+          {{ space?.name }}
+          {{ isFeatureGroupBlocked('memory') ? 'cannot use' : 'turned off' }}
+          project memory. Chats here do not use it. You can still open and
+          delete what is saved.
         </p>
         <p
           v-else-if="automaticUpdates"
@@ -346,7 +348,11 @@ const emit = defineEmits<{
 
 const idPrefix = useId()
 const { organization } = useKeyAccess()
-const { space, isFeatureGroupOff } = useSpacePolicy()
+const {
+  space,
+  isFeatureGroupBlocked,
+  isFeatureGroupOff,
+} = useSpacePolicy()
 
 const { messageComponents } = useChatFormat()
 

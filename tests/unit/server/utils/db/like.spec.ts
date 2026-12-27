@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { sql } from 'drizzle-orm'
 import {
   containsLikeEscaped,
+  containsText,
   escapeLikePattern,
   getLikeCaseVariants,
 } from '../../../../../server/utils/db/like'
@@ -95,5 +96,14 @@ describe('containsLikeEscaped', () => {
   it('matches single-character searches', () => {
     expect(matches('Ножі', 'н')).toBe(true)
     expect(matches('Alpha', 'a')).toBe(true)
+  })
+})
+
+describe('containsText', () => {
+  it('uses no like pattern, which D1 limits to 50 bytes', () => {
+    const query = dialect.sqlToQuery(containsText(sql`title`, 'x'.repeat(60)))
+
+    expect(query.sql).not.toContain('like')
+    expect(query.params).toEqual(['x'.repeat(60)])
   })
 })

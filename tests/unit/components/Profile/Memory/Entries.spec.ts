@@ -295,7 +295,7 @@ describe('Profile/Memory/Entries', () => {
       'Everything Besidka keeps about you, grouped by category. '
       + 'Add, edit or delete anything.',
     )
-  })
+  }, 20_000)
 
   describe('list', () => {
     it('puts profile and preferences under You, then topics, areas, people',

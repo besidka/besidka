@@ -20,11 +20,15 @@ interface SpaceTable {
   userId: AnyColumn
 }
 
+/** A suspended organization is closed for every member (BES-764). */
 function isMemberSql(table: SpaceTable): SQL {
-  const { organizationMembers } = schema
+  const { organizationMembers, organizations } = schema
 
   return sql`exists (
     select 1 from ${organizationMembers}
+    inner join ${organizations}
+      on ${organizations.id} = ${organizationMembers.organizationId}
+      and ${organizations.suspendedAt} is null
     where ${organizationMembers.organizationId} = ${table.organizationId}
       and ${organizationMembers.userId} = ${table.userId}
   )`
@@ -32,9 +36,9 @@ function isMemberSql(table: SpaceTable): SQL {
 
 /**
  * The person may open this row by its id: it is personal, or they are still a
- * member of its organization. Every query that finds a row by an id adds it
- * next to the check of the user (BES-761). It works as `RAW` of a relational
- * query too.
+ * member of its organization, which is not suspended. Every query that finds a
+ * row by an id adds it next to the check of the user (BES-761). It works as
+ * `RAW` of a relational query too.
  */
 export function isInReachableSpace(table: SpaceTable): SQL {
   return sql`(${table.organizationId} is null or ${isMemberSql(table)})`

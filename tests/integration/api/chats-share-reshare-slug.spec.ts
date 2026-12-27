@@ -72,6 +72,10 @@ function createSqlite(): SqliteDatabase {
   const sqlite = new Database(':memory:')
 
   sqlite.exec(`
+    CREATE TABLE organizations (
+      id integer PRIMARY KEY,
+      suspended_at integer
+    );
     CREATE TABLE organization_members (
       id integer PRIMARY KEY,
       organization_id integer NOT NULL,

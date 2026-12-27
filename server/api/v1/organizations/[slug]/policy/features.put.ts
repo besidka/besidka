@@ -6,7 +6,10 @@ import {
   ORGANIZATION_FEATURE_GROUP_KEYS,
   ORGANIZATION_FEATURE_STATES,
 } from '#shared/utils/organization-features'
-import { loadOrganizationPolicy } from '~~/server/utils/organizations/policy'
+import {
+  createFeatureGroupOffError,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import {
   logOrganizationPolicyChange,
   openOrganizationPolicyChange,
@@ -36,6 +39,12 @@ export default defineEventHandler(async (event) => {
   const { feature, state } = body.data
   const db = useDb()
 
+  const policy = await loadOrganizationPolicy(db, change.organizationId)
+
+  if (policy?.blockedFeatures.has(feature)) {
+    throw createFeatureGroupOffError(policy, feature)
+  }
+
   if (state === 'on') {
     const { labs, title } = ORGANIZATION_FEATURE_GROUPS[feature]
 
@@ -46,8 +55,6 @@ export default defineEventHandler(async (event) => {
         why: 'Each member turns it on for themselves.',
       })
     }
-
-    const policy = await loadOrganizationPolicy(db, change.organizationId)
 
     if (!policy?.isPaidByOrganization) {
       throw createError({

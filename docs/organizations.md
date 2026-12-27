@@ -5,9 +5,9 @@ The plan and the order of the tickets are in
 [`stable-version-plan.md`](./stable-version-plan.md), section 1. This document
 says what is built.
 
-**Today (BES-759 to BES-763):** the tables, the roles, the endpoints, the
-pages, the invitation emails, the spaces, the keys, and the switches for
-features and models. A new member without a key can chat, dictate, listen,
+**Today (BES-759 to BES-764):** the tables, the roles, the endpoints, the
+pages, the invitation emails, the spaces, the keys, the switches for features
+and models, and the site admin page. A new member without a key can chat, dictate, listen,
 search and run research in the organization.
 
 ## Who sees it
@@ -18,7 +18,8 @@ search and run research in the organization.
 | `organizations.create` | Who can create an organization. A child of `organizations` |
 
 Both are internal, so only site admins have them. The site admin lets other
-people in with grants in `/admin`. Without the flag every endpoint answers 404.
+people in with grants in `/admin`, and picks who can create an organization on
+`/admin/organizations` ("Site admin" below). Without the flag every endpoint answers 404.
 
 **A member who loses the flag keeps the ways out.** `list`, `list-members`,
 `update-member-role`, `leave` and `delete` still answer them, with the same
@@ -28,8 +29,8 @@ delete their account. The pages show these steps to such a member too
 ("Pages" below).
 
 The number of seats is `organizations.seats`. Null means
-`DEFAULT_ORGANIZATION_SEATS` (`shared/utils/organizations.ts`). No endpoint
-sets it before BES-764. An open invitation takes a seat, so nobody gets an
+`DEFAULT_ORGANIZATION_SEATS` (`shared/utils/organizations.ts`). Only the site
+admin sets it. An open invitation takes a seat, so nobody gets an
 invitation that they cannot accept. Two people who accept at the same moment,
 after the site admin lowered the number, can pass the limit by one. The next
 one is refused.
@@ -51,7 +52,9 @@ one is refused.
 Null and 0 mean off. `organizations.feature_rules` and
 `organizations.allowed_models` hold the switches for features and the list of
 models as JSON ("Features and models" below). Null means no rule and every
-model.
+model. `organizations.site_feature_rules` and `organizations.suspended_at` are
+what the site admin set ("Site admin" below). Null means nothing is blocked and
+the organization works.
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -412,6 +415,8 @@ differ. The answers:
 | Case | Answer |
 |---|---|
 | The organization turned the feature off | 403 `organization-feature-off`, "Acme turned off documents" |
+| The site admin blocked the feature | 403 `organization-feature-off`, "Acme cannot use documents" |
+| The organization is suspended | 403 `organization-suspended` |
 | The model is not in the list | 403 `organization-model-off` |
 | The person does not have the feature at all | 404, as everywhere |
 
@@ -432,7 +437,8 @@ differ. The answers:
   next call is refused. In a call with a separate read aloud model, the next
   reply is not spoken.
 
-**What a member sees.** `GET /api/v1/features` has `offFeatures`,
+**What a member sees.** `GET /api/v1/features` has `offFeatures` (with
+`blockedFeatures`, the part that the site admin turned off),
 `activeFeatures` (only what differs from the personal space) and
 `allowedModels` for each space. `useSpacePolicy()` reads them. The tools menu
 and the pages say what the organization turned off, and the picker shows only
@@ -450,6 +456,62 @@ change.
 `GET .../policy/history`. A change needs a fresh authenticator code and writes
 one row to `organization_policy_events` in the same batch.
 
+## Site admin
+
+`/admin/organizations` (BES-764) lists the organizations and opens one in the
+side panel (`?organization=<id>`), like the Users tab. The routes are under
+`/api/v1/admin/organizations/`, behind `requireAdmin`, and every change needs a
+fresh authenticator code.
+
+**What the site admin sees:** name, address, day of creation, owners with their
+addresses, the number of members by role, the number of open invitations, seats,
+blocked features and the state. **Never** a chat, a file, a key or the list of
+members (`server/utils/admin/organizations-queries.ts`). Add nothing of these to
+the answer.
+
+| Change | What it does |
+|---|---|
+| Seats, 1 to 1000 or the default | Fewer seats than members remove nobody. New invitations and joins wait for a free seat |
+| Block a feature group | Off for everybody in the space. The organization's own choice stays in `feature_rules` and counts again later. Its switch is locked |
+| Suspend | Closes the space, see below |
+| Restore | Everything is back as it was |
+| Who can create an organization | Nobody, chosen people or everyone |
+
+**A suspended organization is closed, not deleted.** `isInReachableSpace`, the
+key resolver, the policy and `requireOrganizationMember` all refuse it, so no
+member reaches a chat, a file or a key, and public links of its chats stop. The
+voice calls and research that run at that moment end (`endOrganizationWork`).
+The ways out stay: leave, change a role, delete, see the members. An invitation
+to it cannot be accepted, and the invited person does not see it. Nobody gets an
+email about it. The suspension deletes nothing, but the usual cleanup goes on:
+a file whose retention ends in that time is deleted like any other.
+
+**Who can create an organization** is not a new setting. It is the rule and the
+grants of the `organizations.create` flag
+(`server/utils/admin/organization-creation.ts`), so the Features tab shows the
+same state:
+
+- *Nobody* turns the rule off, also for site admins. The chosen people stay
+  saved.
+- *Chosen people* is the state without a rule: site admins and people with a
+  grant. Adding a person gives them the `organizations` flag too, if they do not
+  have it. Removing a person takes only the right to create.
+- *Everyone* means everyone who has the `organizations` flag. It never opens
+  organizations to the public. While the site cannot roll out features, the
+  server refuses it with a 409.
+- A rule made on the Features tab that is none of the three shows as a custom
+  rule, and a pick on this page replaces it.
+
+**A change works for the next request.** Seats, blocked features, the suspension
+and the rules of the two flags are read from D1 and never from KV
+(`readFeatureRules` in `loadOrganizationAccess`).
+
+**The record.** Every change writes one row to `feature_audit_log` in the same
+batch, with `target_organization_id` and the values before and after, and a
+line to Axiom. A change that changes nothing writes no row. The panel shows the
+last 10, the Audit tab all of them. A row keeps only the number of the
+organization, so the name is gone once the organization is.
+
 ## Deleting an account
 
 - The only owner of an organization that has other members cannot delete their
@@ -466,17 +528,21 @@ one row to `organization_policy_events` in the same batch.
 
 ## Open
 
-- The site admin page and usage: BES-764 and BES-765.
+- Usage and the monthly limit: BES-765.
 - Skill scripts on a key of an organization ("Keys" above).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the invitation email to people without an account, which is not in
-  `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, and
-  the logo.
+  `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, the
+  logo, what the site admin sees of an organization, and its suspension.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.
 
 ## Tests
+
+`tests/integration/server/admin-organizations.spec.ts` covers the changes of the
+site admin, their records and who can create an organization. The effect of a
+suspension or a blocked feature is in the specs of the area it closes.
 
 `tests/integration/api/organizations-area.spec.ts` covers the routes of the
 pages, the logo and the sweep. The pages have unit tests in

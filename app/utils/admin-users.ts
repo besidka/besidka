@@ -1,18 +1,8 @@
 import type { StoragePlan } from '#shared/utils/storage-plan'
+import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
+import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
 
 const MEBIBYTE = 1024 * 1024
-
-export function parseAdminUsersPage(value: unknown): number {
-  const raw = Array.isArray(value) ? value[0] : value
-
-  if (typeof raw !== 'string') {
-    return 1
-  }
-
-  const page = Number.parseInt(raw, 10)
-
-  return Number.isSafeInteger(page) && page > 0 ? page : 1
-}
 
 export function bytesToMebibytes(bytes: number): number {
   return Math.round((bytes / MEBIBYTE) * 100) / 100
@@ -111,26 +101,6 @@ export function splitEmailForWrap(email: string): {
   }
 }
 
-export interface AdminUserChangeEntry {
-  action: string
-  flag: string | null
-  before: unknown
-  after: unknown
-}
-
-export interface AdminUserChangeSummary {
-  title: string
-  details: string | null
-}
-
-function readRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null
-  }
-
-  return value as Record<string, unknown>
-}
-
 function readNumber(record: Record<string, unknown>, key: string) {
   const value = record[key]
 
@@ -175,17 +145,17 @@ function describeStoragePlan(record: Record<string, unknown>): string {
 }
 
 function readRole(value: unknown): string | null {
-  const role = readRecord(value)?.role
+  const role = readAdminRecord(value)?.role
 
   return typeof role === 'string' ? role : null
 }
 
 export function describeAdminUserChange(
-  entry: AdminUserChangeEntry,
-): AdminUserChangeSummary {
+  entry: AdminChangeEntry,
+): AdminChangeSummary {
   switch (entry.action) {
     case 'storage-plan.set': {
-      const after = readRecord(entry.after)
+      const after = readAdminRecord(entry.after)
 
       return {
         title: 'Storage plan set',
@@ -216,21 +186,7 @@ export function describeAdminUserChange(
       return { title: 'Feature access set', details: entry.flag }
     case 'grant.revoke':
       return { title: 'Feature access removed', details: entry.flag }
-    default: {
-      const snapshot = entry.after ?? entry.before
-
-      return {
-        title: entry.action,
-        details: snapshot === null || snapshot === undefined
-          ? null
-          : JSON.stringify(snapshot),
-      }
-    }
+    default:
+      return describeUnknownAdminChange(entry)
   }
-}
-
-export function formatAdminChangeTime(epochSeconds: number): string {
-  const iso = new Date(epochSeconds * 1000).toISOString()
-
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`
 }

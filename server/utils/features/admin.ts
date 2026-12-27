@@ -65,6 +65,10 @@ export type FeatureAdminAction
     | 'feedback.delete'
     | 'feedback.delete-images'
     | 'storage-plan.set'
+    | 'organization-seats.set'
+    | 'organization-feature.set'
+    | 'organization.suspend'
+    | 'organization.restore'
 
 interface FeatureRuleLedgerState {
   enabled: boolean
@@ -91,6 +95,8 @@ interface FeatureAccessLedgerEntry {
     before: Record<string, unknown> | null
     after: Record<string, unknown>
   }
+  targetOrganizationId?: number
+  organization?: Record<string, unknown>
 }
 
 type AuditSnapshot = Record<string, unknown> | null
@@ -140,6 +146,7 @@ export interface AuditInsertInput {
   action: FeatureAdminAction
   flag: string | null
   targetUserId: number | null
+  targetOrganizationId?: number
   before: AuditSnapshot
   after: AuditSnapshot
 }
@@ -155,6 +162,7 @@ export function buildAuditValues(
     action: input.action,
     flag: input.flag,
     targetUserId: input.targetUserId,
+    targetOrganizationId: input.targetOrganizationId ?? null,
     before: input.before,
     after: input.after,
     createdAt: context.now ?? new Date(),
@@ -609,7 +617,11 @@ export function logFeatureAdminRead(
   logger: LoggerLike,
   resource: string,
   resultCount: number,
-  extra: { page?: number, targetUserId?: number } = {},
+  extra: {
+    page?: number
+    targetUserId?: number
+    targetOrganizationId?: number
+  } = {},
 ) {
   logger.set({
     attributes: {
@@ -620,6 +632,9 @@ export function logFeatureAdminRead(
         ...(extra.page !== undefined ? { page: extra.page } : {}),
         ...(extra.targetUserId !== undefined
           ? { targetUserId: extra.targetUserId }
+          : {}),
+        ...(extra.targetOrganizationId !== undefined
+          ? { targetOrganizationId: extra.targetOrganizationId }
           : {}),
       },
     },

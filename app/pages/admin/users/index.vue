@@ -114,7 +114,7 @@
                 <td>
                   <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <NuxtLink
-                      :to="userLink(user.id)"
+                      :to="rowLink(user.id)"
                       class="link link-hover -ml-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
                     >
                       <AdminUserEmail
@@ -152,7 +152,7 @@
             :key="user.id"
           >
             <NuxtLink
-              :to="userLink(user.id)"
+              :to="rowLink(user.id)"
               class="grid gap-2 rounded-box px-2 py-3 hover:bg-base-200/60 pointer-coarse:min-h-12"
             >
               <span class="grid min-w-0">
@@ -239,7 +239,7 @@
           class="flex flex-wrap items-center justify-between gap-3 py-3"
         >
           <NuxtLink
-            :to="userLink(admin.id)"
+            :to="rowLink(admin.id)"
             class="link link-hover -ml-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
           >
             <AdminUserEmail
@@ -265,7 +265,7 @@
         >
           <NuxtLink
             v-if="role.email"
-            :to="userLink(role.userId)"
+            :to="rowLink(role.userId)"
             class="link link-hover -ml-1.5 grid min-w-0 rounded-box px-1.5 py-0.5 outline-offset-2"
           >
             <AdminUserEmail
@@ -316,7 +316,6 @@
 import { parseError } from 'evlog'
 import { ASSIGNABLE_FEATURE_ROLES } from '#shared/utils/features/admin-schemas'
 import { LazyAdminUserPanel } from '#components'
-import { parseAdminUsersPage } from '~/utils/admin-users'
 import type { AdminSearchUser } from '~/utils/admin-features'
 
 interface AdminRoleRow {
@@ -339,21 +338,24 @@ useSeoMeta({
   robots: 'noindex, nofollow',
 })
 
-const route = useRoute()
-
-const currentPage = computed<number>(() => {
-  return parseAdminUsersPage(route.query.page)
-})
-const searchQuery = computed<string>(() => {
-  return typeof route.query.q === 'string' ? route.query.q.trim() : ''
-})
-const searchText = shallowRef<string>(searchQuery.value)
-
-const listQuery = computed(() => {
-  return {
-    page: currentPage.value,
-    q: searchQuery.value || undefined,
-  }
+const {
+  searchQuery,
+  searchText,
+  listQuery,
+  rowLink,
+  onRowClick,
+  pageLink,
+  keepPageInRange,
+} = useAdminList({
+  panelParam: 'user',
+  viewKeyPrefix: ADMIN_USER_VIEW_KEY_PREFIX,
+  buildPanel: (userId) => {
+    return {
+      title: `Account #${userId}`,
+      component: LazyAdminUserPanel,
+      props: { userId },
+    }
+  },
 })
 
 const {
@@ -374,155 +376,12 @@ const { data, status, error, refresh } = await useLazyFetch(
 const isSaving = shallowRef<boolean>(false)
 
 const rangeText = computed<string>(() => {
-  if (!list.value || !list.value.users.length) {
-    return ''
-  }
-
-  const first = (list.value.page - 1) * list.value.pageSize + 1
-  const last = first + list.value.users.length - 1
-
-  return `${first} to ${last} of ${list.value.total}`
+  return list.value
+    ? formatAdminListRange(list.value, list.value.users.length)
+    : ''
 })
 
-const applySearch = useDebounceFn(async (text: string) => {
-  const trimmed = text.trim()
-
-  if (trimmed === searchQuery.value) {
-    return
-  }
-
-  await navigateTo({
-    query: {
-      q: trimmed || undefined,
-      user: route.query.user,
-    },
-  }, { replace: true })
-}, 300)
-
-watch(searchText, (text) => {
-  applySearch(text)
-})
-
-watch(searchQuery, (query) => {
-  if (query !== searchText.value.trim()) {
-    searchText.value = query
-  }
-})
-
-watch(list, async (value) => {
-  if (!value || value.page <= value.pageCount) {
-    return
-  }
-
-  await navigateTo({
-    query: { ...route.query, page: pageQueryValue(value.pageCount) },
-  }, { replace: true })
-}, { immediate: true })
-
-const sidePanel = useSidePanel()
-
-const openUserId = computed<number | null>(() => {
-  const raw = Array.isArray(route.query.user)
-    ? route.query.user[0]
-    : route.query.user
-
-  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
-    return null
-  }
-
-  const id = Number(raw)
-
-  return Number.isSafeInteger(id) && id > 0 ? id : null
-})
-
-function userLink(userId: number) {
-  return { query: { ...route.query, user: String(userId) } }
-}
-
-function syncPanelWithRoute() {
-  const userId = openUserId.value
-  const currentKey = sidePanel.viewKey.value
-  const isUserView = currentKey?.startsWith(ADMIN_USER_VIEW_KEY_PREFIX)
-
-  if (userId === null) {
-    if (isUserView) {
-      sidePanel.close()
-    }
-
-    return
-  }
-
-  const viewKey = `${ADMIN_USER_VIEW_KEY_PREFIX}${userId}`
-
-  if (currentKey === viewKey) {
-    return
-  }
-
-  sidePanel.open({
-    viewKey,
-    title: `Account #${userId}`,
-    mode: 'detail',
-    component: LazyAdminUserPanel,
-    props: { userId },
-  })
-}
-
-onMounted(() => {
-  syncPanelWithRoute()
-})
-
-watch(openUserId, () => {
-  syncPanelWithRoute()
-})
-
-watch(sidePanel.viewKey, async (viewKey) => {
-  if (openUserId.value === null) {
-    return
-  }
-
-  if (viewKey?.startsWith(ADMIN_USER_VIEW_KEY_PREFIX)) {
-    return
-  }
-
-  const query = { ...route.query }
-
-  delete query.user
-
-  await navigateTo({ query }, { replace: true })
-})
-
-onBeforeUnmount(() => {
-  if (sidePanel.viewKey.value?.startsWith(ADMIN_USER_VIEW_KEY_PREFIX)) {
-    sidePanel.close()
-  }
-})
-
-async function onRowClick(event: MouseEvent, userId: number) {
-  const target = event.target as HTMLElement | null
-
-  if (target?.closest('a, button')) {
-    return
-  }
-
-  if (window.getSelection()?.toString()) {
-    return
-  }
-
-  await navigateTo(userLink(userId))
-}
-
-function pageQueryValue(page: number): string | undefined {
-  return page > 1 ? String(page) : undefined
-}
-
-function pageLink(page: number) {
-  return {
-    query: {
-      ...route.query,
-      page: pageQueryValue(page),
-    },
-  }
-}
+keepPageInRange(list)
 
 function formatAccounts(total: number): string {
   return `${total} ${total === 1 ? 'account' : 'accounts'}`

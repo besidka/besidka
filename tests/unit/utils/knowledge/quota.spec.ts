@@ -14,6 +14,10 @@ type SqliteDatabase = InstanceType<typeof Database>
 
 function createDb(sqlite: SqliteDatabase) {
   sqlite.exec(`
+    CREATE TABLE organizations (
+      id integer PRIMARY KEY,
+      suspended_at integer
+    );
     CREATE TABLE organization_members (
       id integer PRIMARY KEY,
       organization_id integer NOT NULL,
@@ -202,6 +206,7 @@ describe('knowledge quota', () => {
       expect(await getUserStorageUsageBytes(1)).toBe(100)
 
       sqlite.exec(`
+        INSERT INTO organizations (id) VALUES (5);
         INSERT INTO organization_members (organization_id, user_id)
         VALUES (5, 1)
       `)

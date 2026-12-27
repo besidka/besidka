@@ -306,7 +306,12 @@ export async function listAdminUserRoles(
 
 export async function listAdminAuditLog(
   db: FeatureAdminReadDatabase,
-  filters: { cursor?: number, flag?: string, targetUserId?: number },
+  filters: {
+    cursor?: number
+    flag?: string
+    targetUserId?: number
+    targetOrganizationId?: number
+  },
 ) {
   const actor = alias(schema.users, 'actor')
   const target = alias(schema.users, 'target')
@@ -320,6 +325,8 @@ export async function listAdminAuditLog(
       flag: schema.featureAuditLog.flag,
       targetUserId: schema.featureAuditLog.targetUserId,
       targetEmail: target.email,
+      targetOrganizationId: schema.featureAuditLog.targetOrganizationId,
+      targetOrganizationName: schema.organizations.name,
       before: schema.featureAuditLog.before,
       after: schema.featureAuditLog.after,
       createdAt: schema.featureAuditLog.createdAt,
@@ -327,6 +334,10 @@ export async function listAdminAuditLog(
     .from(schema.featureAuditLog)
     .leftJoin(actor, eq(actor.id, schema.featureAuditLog.actorUserId))
     .leftJoin(target, eq(target.id, schema.featureAuditLog.targetUserId))
+    .leftJoin(schema.organizations, eq(
+      schema.organizations.id,
+      schema.featureAuditLog.targetOrganizationId,
+    ))
     .where(and(
       filters.cursor
         ? lt(schema.featureAuditLog.id, filters.cursor)
@@ -334,6 +345,12 @@ export async function listAdminAuditLog(
       filters.flag ? eq(schema.featureAuditLog.flag, filters.flag) : undefined,
       filters.targetUserId
         ? eq(schema.featureAuditLog.targetUserId, filters.targetUserId)
+        : undefined,
+      filters.targetOrganizationId
+        ? eq(
+          schema.featureAuditLog.targetOrganizationId,
+          filters.targetOrganizationId,
+        )
         : undefined,
     ))
     .orderBy(desc(schema.featureAuditLog.id))

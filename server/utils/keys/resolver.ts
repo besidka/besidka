@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
 import * as schema from '~~/server/db/schema'
@@ -184,8 +184,8 @@ type OrganizationKeySpace = Extract<KeySpace, { type: 'organization' }>
 
 /**
  * The keys of an organization for one of its members. The membership is part
- * of the same query, so a person who was removed gets nothing from that
- * moment, also in work that started before.
+ * of the same query, so a person who was removed, or whose organization is
+ * suspended, gets nothing from that moment, also in work that started before.
  */
 async function readOrganizationKeys(
   db: DbClient,
@@ -214,6 +214,7 @@ async function readOrganizationKeys(
     .where(and(
       eq(organizationMembers.organizationId, organizationId),
       eq(organizationMembers.userId, userId),
+      isNull(organizations.suspendedAt),
     ))
   const keys = rows.flatMap(({ provider, apiKey, paidTierConfirmedAt }) => {
     return provider && apiKey

@@ -18,6 +18,7 @@ mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useSpacePolicy', () => () => ({
   space: { value: { name: 'Acme' } },
   isFeatureGroupOff: mocks.isFeatureGroupOff,
+  isFeatureGroupBlocked: () => false,
 }))
 
 vi.mock('#app', async (importOriginal) => {

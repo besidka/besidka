@@ -11,8 +11,10 @@ function createPolicy(
   return {
     organizationName: 'Acme',
     featureRules,
+    blockedFeatures: new Set(),
     allowedModels: null,
     isPaidByOrganization: true,
+    isSuspended: false,
   }
 }
 

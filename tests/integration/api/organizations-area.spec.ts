@@ -2,7 +2,10 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrganizationRole } from '#shared/utils/organizations'
 import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
-import { ORGANIZATION_TWO_FACTOR_REQUIRED } from '#shared/utils/organizations'
+import {
+  ORGANIZATION_SUSPENDED_CODE,
+  ORGANIZATION_TWO_FACTOR_REQUIRED,
+} from '#shared/utils/organizations'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -388,6 +391,33 @@ describe('organization area routes', () => {
     expect((await request(owner, 'invitations', params)).status).toBe(404)
     expect((await request(owner, 'putLogo', params)).status).toBe(404)
     expect((await request(plain, 'list')).status).toBe(404)
+  })
+
+  it('keeps only the ways out while it is suspended', async () => {
+    const owner = await createPerson('owner')
+    const guest = await createPerson('guest')
+    const params = { slug: 'acme' }
+    const id = await createOrganization('acme', [[owner, 'owner']])
+    const invitation = await createInvitation(id, owner, guest.email)
+
+    await db().update(schema.organizations).set({ suspendedAt: new Date() })
+
+    expect((await request(owner, 'list')).payload).toMatchObject({
+      canUse: true, organizations: [{ slug: 'acme', isSuspended: true }],
+    })
+    expect((await request(owner, 'detail', params)).payload)
+      .toMatchObject({ canUse: false, isSuspended: true })
+    expect((await request(owner, 'members', params)).status).toBe(200)
+
+    for (const route of ['invitations', 'putLogo', 'deleteLogo'] as const) {
+      expect((await request(owner, route, params)).payload.code)
+        .toBe(ORGANIZATION_SUSPENDED_CODE)
+    }
+
+    expect((await request(guest, 'detail', params)).status).toBe(404)
+    expect((await request(guest, 'list')).payload.invitations).toEqual([])
+    expect((await request(guest, 'invitation', { id: invitation })).status)
+      .toBe(404)
   })
 
   it('asks a manager for two-factor and a fresh code', async () => {

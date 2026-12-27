@@ -12,11 +12,13 @@
       aria-hidden="true"
     />
     <p class="font-medium text-balance">
-      {{ space.name }} turned off {{ noun }}
+      {{ space.name }} {{ isBlocked ? 'cannot use' : 'turned off' }} {{ noun }}
     </p>
     <p class="mx-auto mt-2 max-w-md text-sm text-base-content/70 text-balance">
-      An owner or admin decides what members can use here. Nothing was
-      deleted, and it still works in your personal space.
+      {{ isBlocked
+        ? 'The site admin turned it off for this organization.'
+        : 'An owner or admin decides what members can use here.' }}
+      Nothing was deleted, and it still works in your personal space.
     </p>
   </div>
 </template>
@@ -28,7 +30,11 @@ const props = defineProps<{
   group: OrganizationFeatureGroupKey
 }>()
 
-const { space } = useSpacePolicy()
+const { space, isFeatureGroupBlocked } = useSpacePolicy()
+
+const isBlocked = computed<boolean>(() => {
+  return isFeatureGroupBlocked(props.group)
+})
 
 const noun = computed<string>(() => {
   return ORGANIZATION_FEATURE_GROUPS[props.group].noun

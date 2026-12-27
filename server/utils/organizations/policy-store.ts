@@ -83,6 +83,7 @@ export async function readOrganizationPolicy(
     ) as OrganizationPolicyPayload['features'],
     allowedModels: policy?.allowedModels ? [...policy.allowedModels] : null,
     isPaidByOrganization: policy?.isPaidByOrganization ?? false,
+    blockedFeatures: [...policy?.blockedFeatures ?? []],
   }
 }
 

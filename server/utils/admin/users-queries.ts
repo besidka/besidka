@@ -10,7 +10,7 @@ import { count, desc, eq, or, sql } from 'drizzle-orm'
 import { ADMIN_USERS_PAGE_SIZE } from '#shared/utils/features/admin-schemas'
 import { STORAGE_PLAN_PRESETS } from '#shared/utils/storage-plan'
 import * as schema from '~~/server/db/schema'
-import { escapeLikePattern } from '~~/server/utils/db/like'
+import { containsText } from '~~/server/utils/db/like'
 import { readRolesByUser } from '~~/server/utils/features/admin-queries'
 import { isEnvAdminEmail } from '~~/server/utils/features/evaluate'
 import { getUserStorageBreakdown } from '~~/server/utils/storage/usage'
@@ -43,10 +43,9 @@ function buildUserFilter(query: string | undefined) {
     return undefined
   }
 
-  const pattern = `%${escapeLikePattern(text)}%`
   const conditions = [
-    sql`${schema.users.email} like ${pattern} escape '\\'`,
-    sql`${schema.users.name} like ${pattern} escape '\\'`,
+    containsText(schema.users.email, text),
+    containsText(schema.users.name, text),
   ]
 
   if (/^\d+$/.test(text)) {

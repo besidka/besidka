@@ -23,6 +23,7 @@ import {
   isLabsFeatureOfGroup,
   readOrganizationFeatureRules,
 } from '#shared/utils/organization-features'
+import { ORGANIZATION_SUSPENDED_CODE } from '#shared/utils/organizations'
 import * as schema from '~~/server/db/schema'
 import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 
@@ -37,7 +38,10 @@ type DbClient = ReturnType<typeof useDb>
 
 export interface OrganizationPolicy {
   organizationName: string
+  /** What the owners and admins chose. */
   featureRules: OrganizationFeatureRules
+  /** What the site admin does not let this organization use (BES-764). */
+  blockedFeatures: ReadonlySet<OrganizationFeatureGroupKey>
   /** Keys from `toAllowedModelKey`. Null means every model. */
   allowedModels: ReadonlySet<string> | null
   /**
@@ -45,6 +49,7 @@ export interface OrganizationPolicy {
    * decides about a feature that spends money.
    */
   isPaidByOrganization: boolean
+  isSuspended: boolean
 }
 
 const { organizations } = schema
@@ -54,8 +59,10 @@ const CLOSED_POLICY: OrganizationPolicy = {
   featureRules: Object.fromEntries(
     ORGANIZATION_FEATURE_GROUP_KEYS.map(groupKey => [groupKey, 'off']),
   ),
+  blockedFeatures: new Set(),
   allowedModels: new Set(),
   isPaidByOrganization: false,
+  isSuspended: false,
 }
 
 function toAllowedModels(value: unknown): ReadonlySet<string> | null {
@@ -70,17 +77,36 @@ function toAllowedModels(value: unknown): ReadonlySet<string> | null {
     : [])
 }
 
+export function toBlockedFeatures(
+  siteFeatureRules: unknown,
+): Set<OrganizationFeatureGroupKey> {
+  const rules = readOrganizationFeatureRules(siteFeatureRules)
+
+  return new Set(ORGANIZATION_FEATURE_GROUP_KEYS.filter((groupKey) => {
+    return rules[groupKey] === 'off'
+  }))
+}
+
+/** A suspended organization allows nothing. */
 export function toOrganizationPolicy(row: {
   name: string
   featureRules: unknown
   allowedModels: unknown
   allowsMemberKeys: boolean | null
+  siteFeatureRules: unknown
+  suspendedAt: Date | null
 }): OrganizationPolicy {
+  if (row.suspendedAt) {
+    return { ...CLOSED_POLICY, organizationName: row.name, isSuspended: true }
+  }
+
   return {
     organizationName: row.name,
     featureRules: readOrganizationFeatureRules(row.featureRules),
+    blockedFeatures: toBlockedFeatures(row.siteFeatureRules),
     allowedModels: toAllowedModels(row.allowedModels),
     isPaidByOrganization: row.allowsMemberKeys !== true,
+    isSuspended: false,
   }
 }
 
@@ -102,6 +128,8 @@ export async function loadOrganizationPolicy(
       featureRules: organizations.featureRules,
       allowedModels: organizations.allowedModels,
       allowsMemberKeys: organizations.allowsMemberKeys,
+      siteFeatureRules: organizations.siteFeatureRules,
+      suspendedAt: organizations.suspendedAt,
     })
     .from(organizations)
     .where(eq(organizations.id, spaceId))
@@ -144,11 +172,13 @@ export async function loadKeyScopePolicy(
   return await loadOrganizationPolicy(db, getScopeSpaceId(scope))
 }
 
+/** Off by the choice of the organization, or blocked by the site admin. */
 export function isFeatureGroupOff(
   policy: OrganizationPolicy | null,
   groupKey: OrganizationFeatureGroupKey,
 ): boolean {
   return policy?.featureRules[groupKey] === 'off'
+    || policy?.blockedFeatures.has(groupKey) === true
 }
 
 export function isFeatureOffByOrganization(
@@ -169,6 +199,7 @@ export function isFeatureOnForEveryone(
 
   return groupKey !== null
     && policy?.isPaidByOrganization === true
+    && !policy.blockedFeatures.has(groupKey)
     && policy.featureRules[groupKey] === 'on'
     && isLabsFeatureOfGroup(groupKey, flag)
 }
@@ -180,11 +211,36 @@ export function isModelAllowed(
   return isAllowedModel(policy?.allowedModels ?? null, model)
 }
 
+export function createOrganizationSuspendedError(organizationName: string) {
+  return createError({
+    message: `${organizationName} is suspended`,
+    status: 403,
+    code: ORGANIZATION_SUSPENDED_CODE,
+    why: 'The site admin suspended this organization. Its chats, files and '
+      + 'keys are kept, but nobody can use them now.',
+    fix: 'Switch to your personal space, or ask the site admin.',
+  })
+}
+
 export function createFeatureGroupOffError(
   policy: OrganizationPolicy,
   groupKey: OrganizationFeatureGroupKey,
 ) {
   const { noun } = ORGANIZATION_FEATURE_GROUPS[groupKey]
+
+  if (policy.isSuspended) {
+    return createOrganizationSuspendedError(policy.organizationName)
+  }
+
+  if (policy.blockedFeatures.has(groupKey)) {
+    return createError({
+      message: `${policy.organizationName} cannot use ${noun}`,
+      status: 403,
+      code: ORGANIZATION_FEATURE_OFF_CODE,
+      why: 'The site admin turned it off for this organization.',
+      fix: 'Switch to your personal space, or ask the site admin.',
+    })
+  }
 
   return createError({
     message: `${policy.organizationName} turned off ${noun}`,
@@ -215,6 +271,10 @@ export function assertModelAllowed(
 ): void {
   if (!policy || isModelAllowed(policy, model)) {
     return
+  }
+
+  if (policy.isSuspended) {
+    throw createOrganizationSuspendedError(policy.organizationName)
   }
 
   const name = model.gatewayId
