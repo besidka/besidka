@@ -122,8 +122,8 @@ export function createJoinRequestGoneError() {
   return createError({
     message: 'This request is not open any more',
     status: 404,
-    why: 'The person canceled it, joined in another way, or no longer has a '
-      + 'confirmed address on your domain.',
+    why: 'The person canceled it, joined in another way, cannot use '
+      + 'organizations, or no longer has a confirmed address on your domain.',
   })
 }
 

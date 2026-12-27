@@ -1,4 +1,5 @@
 import { defineEventHandler } from 'nuxt/server'
+import { loadOrganizationAccess } from '~~/server/utils/organizations/access'
 import {
   approveJoinRequest,
   isOrganizationFull,
@@ -13,7 +14,10 @@ import {
   readIdParam,
 } from '~~/server/utils/organizations/join-request'
 
-/** Makes the person a member, if their address still opens the way. */
+/**
+ * Makes the person a member, if their address still opens the way and they can
+ * still use organizations, like for an invitation that they accept.
+ */
 export default defineEventHandler(async (event) => {
   const { organization, userId } = await openJoinRequestAnswer(event)
   const db = useDb()
@@ -22,7 +26,7 @@ export default defineEventHandler(async (event) => {
     ? []
     : await listOpenJoinRequests(db, organization.id, requestId)
 
-  if (!request) {
+  if (!request || !(await loadOrganizationAccess(db, request.userId)).canUse) {
     throw createJoinRequestGoneError()
   }
 

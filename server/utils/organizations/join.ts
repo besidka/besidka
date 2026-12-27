@@ -310,25 +310,24 @@ export async function requestToJoin(
 }
 
 /**
- * The row stays until the sweep deletes it, because it holds the time of the
- * last email about it.
+ * Takes back every open request of the person, also one that their address or
+ * the domain does not open any more. The rows stay until the sweep deletes
+ * them, because they hold the time of the last email.
  */
-export async function cancelJoinRequest(
+export async function cancelJoinRequests(
   db: DbClient,
   userId: number,
-  organizationId: number,
-): Promise<boolean> {
+): Promise<number[]> {
   const rows = await db
     .update(organizationJoinRequests)
     .set({ status: 'canceled' })
     .where(and(
-      eq(organizationJoinRequests.organizationId, organizationId),
       eq(organizationJoinRequests.userId, userId),
       eq(organizationJoinRequests.status, 'pending'),
     ))
-    .returning({ id: organizationJoinRequests.id })
+    .returning({ organizationId: organizationJoinRequests.organizationId })
 
-  return rows.length > 0
+  return rows.map(row => row.organizationId)
 }
 
 interface OpenJoinRequest extends Joiner {
@@ -400,6 +399,10 @@ export function toJoinRequestItem(
   }
 }
 
+/**
+ * Refuses nothing for somebody who is a member already: another manager may
+ * approve the same request at this moment.
+ */
 export async function declineJoinRequest(
   db: DbClient,
   organizationId: number,
@@ -412,6 +415,13 @@ export async function declineJoinRequest(
       eq(organizationJoinRequests.id, requestId),
       eq(organizationJoinRequests.organizationId, organizationId),
       eq(organizationJoinRequests.status, 'pending'),
+      notExists(db
+        .select({ id: organizationMembers.id })
+        .from(organizationMembers)
+        .where(and(
+          eq(organizationMembers.organizationId, organizationId),
+          eq(organizationMembers.userId, organizationJoinRequests.userId),
+        ))),
     ))
     .returning({ id: organizationJoinRequests.id })
 

@@ -765,6 +765,58 @@ describe('joining an organization by a work email', () => {
       expect(await memberIds(id)).not.toContain(olena.id)
     })
 
+    it('cannot be approved after the person lost the feature', async () => {
+      const { owner, olena, id } = await setUp()
+
+      await join(olena, id)
+
+      const requestId = await getRequestId(owner)
+
+      await db().delete(schema.featureGrants)
+        .where(eq(schema.featureGrants.userId, olena.id))
+
+      expect((await request(owner, 'approve', { id: requestId })).status)
+        .toBe(404)
+      expect(await memberIds(id)).not.toContain(olena.id)
+    })
+
+    it('is not declined for a person who just became a member', async () => {
+      const { owner, olena, id } = await setUp()
+      const taras = await createPerson('taras@acme.test')
+
+      await join(olena, id)
+      await join(taras, id)
+
+      const { requests } = (await request(owner, 'requests')).payload
+      const [olenaId, tarasId] = [olena, taras].map((person) => {
+        return requests.find((item: any) => item.email === person.email).id
+      })
+
+      await db().insert(schema.organizationMembers).values({
+        organizationId: id, userId: olena.id, role: 'member',
+      })
+
+      expect((await request(owner, 'decline', { id: olenaId })).status)
+        .toBe(404)
+      expect((await request(owner, 'decline', { id: tarasId })).status)
+        .toBe(200)
+    })
+
+    it('can be canceled while the domain does not work', async () => {
+      const { owner, olena, id } = await setUp()
+
+      await join(olena, id)
+      await db().update(schema.organizationDomains).set({ verifiedAt: null })
+
+      expect((await request(olena, 'cancel')).status).toBe(200)
+
+      await db().update(schema.organizationDomains)
+        .set({ verifiedAt: new Date() })
+
+      expect((await request(owner, 'requests')).payload.requests).toEqual([])
+      expect((await request(olena, 'cancel')).status).toBe(404)
+    })
+
     it('says when no seat is left, and stays open', async () => {
       const { owner, olena, id } = await setUp()
 

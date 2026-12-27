@@ -50,7 +50,10 @@
         {{ note }}
       </p>
       <OrganizationVisibility />
-      <div class="grid grid-cols-2 gap-3">
+      <div
+        class="grid gap-3"
+        :class="{ 'grid-cols-2': organization.requestState !== 'declined' }"
+      >
         <UiButton
           to="/profile/organizations"
           mode="default"

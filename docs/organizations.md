@@ -267,8 +267,9 @@ before stay members.
 - Every write checks in its own statement that the address is verified, is on
   an active domain of this organization, that the organization is not
   suspended and that a seat is free (`server/utils/organizations/join.ts`).
-  The approval checks the same again, so a person who changed their address
-  after the request does not get in.
+  The approval checks the same again, and that the person still has the
+  `organizations` flag, so somebody who changed their address after the request
+  does not get in.
 - **Besidka knows that an address was confirmed once, not that the person
   still has it.** Somebody who left the company, but keeps their Besidka
   account, can still ask or join. That is why `approval` is the default, and
