@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   settings: null as unknown,
   language: 'uk' as string | null,
   apiKey: 'user-key' as string | null,
+  keyOwner: 'user' as 'user' | 'organization',
+  readKeyToEndWork: vi.fn(),
   createSession: vi.fn(),
   createGoogleSession: vi.fn(),
   hangUp: vi.fn(),
@@ -79,8 +81,15 @@ vi.mock('~~/server/utils/voice-input/settings', () => ({
 
 vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
   ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
-  readApiKey: async () => mocks.apiKey,
-  readApiKeyToEndWork: async () => mocks.apiKey,
+  resolveKey: async () => {
+    return mocks.apiKey
+      ? {
+        owner: { type: mocks.keyOwner, id: 7 },
+        decrypt: async () => mocks.apiKey,
+      }
+      : null
+  },
+  readApiKeyToEndWork: mocks.readKeyToEndWork,
 }))
 
 vi.mock('~~/server/utils/google/data-guard', () => ({
@@ -226,6 +235,8 @@ beforeEach(() => {
   mocks.rateLimit = { allowed: true, retryAfter: null }
   mocks.consentError = null
   mocks.apiKey = 'user-key'
+  mocks.keyOwner = 'user'
+  mocks.readKeyToEndWork.mockImplementation(async () => mocks.apiKey)
   mocks.isGenerating = false
   mocks.googleGuard.mockResolvedValue(undefined)
   mocks.hangUp.mockResolvedValue(true)
@@ -516,6 +527,26 @@ describe('POST /voice-chat/calls', () => {
       sessionId: 'live_1',
     })
   })
+
+  it.each(['user', 'organization'] as const)(
+    'hangs up with a key of the owner it started on: %s',
+    async (owner) => {
+      mocks.keyOwner = owner
+
+      const { call: { id } } = await start()
+
+      expect(readCalls()[0]!.key_owner_type).toBe(owner)
+
+      mocks.keyOwner = owner === 'user' ? 'organization' : 'user'
+      await call('end', {
+        reason: 'hangup', activeSeconds: 1, standbySeconds: 0,
+      }, id)
+
+      expect(mocks.readKeyToEndWork).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ provider: 'openai', ownerType: owner }),
+      )
+    },
+  )
 
   it('hangs up its session when another start won meanwhile', async () => {
     mocks.createSession.mockImplementationOnce(async () => {

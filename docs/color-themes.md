@@ -1,8 +1,9 @@
 # Color themes: plan
 
 A stage of `docs/stable-version-plan.md`. The owner asked for it on 2026-12-27
-with low priority, to be done before the first stable version. Nothing here is
-built yet. The tickets are BES-835 to BES-841 in the Linear project "First
+with low priority, to be done before the first stable version. The build started
+early, on the same day and in parallel with the organizations stage, because it
+depends on nothing. The state of each step is in section 6. The tickets are BES-835 to BES-841 in the Linear project "First
 stable version" (P-BES-5), milestone "2a. Color themes".
 
 Besidka is pink in light mode and dark cherry in dark mode. The plan lets a
@@ -29,7 +30,7 @@ person choose other colors, and lets an organization set its own.
 - **An organization can allow only light or only dark.** Then the switcher is
   hidden everywhere in that space.
 
-## 2. What does not follow the theme today
+## 2. What did not follow the theme before the build
 
 Most of the app already reads variables such as `--color-accent` and
 `--color-base-100`. The rest:
@@ -56,6 +57,29 @@ Stays as it is on purpose:
 - **Meaning:** stars, status colors, model capability chips, provider logos.
 - **Neutral:** code highlighting, black overlays, the video player.
 - **Own colors:** exported PDF, Word and PowerPoint files.
+
+### 2.1 Tokens for the places above
+
+BES-835 gave each of them a token in the two theme blocks of `main.css`, next to
+the daisyUI ones. Components read them as `bg-(--color-page)` or
+`var(--color-page)`.
+
+| Token | Used for |
+|---|---|
+| `--color-page`, `--color-page-dimmed` | Page background. The dimmed one is light mode on a system in dark mode, where iOS needs a darker bar color |
+| `--color-page-from`, `-via`, `-to` | The page gradient |
+| `--color-glow-inner`, `-middle`, `-outer` | The glow behind the cursor |
+| `--color-table-head`, `--color-table-stripe` | Tables in chats and guides |
+| `--color-tooltip-raised` | Tooltips on dark surfaces, dark mode only |
+| `--color-logo-disabled` | The logo button on the new chat page |
+| `--color-chart-1` to `--color-chart-8` | Chart series |
+
+`tests/unit/scripts/fixed-colors.spec.ts` fails when a palette shade
+(`pink-100`), a hex value or a color function with numbers appears in `app/`
+outside these blocks. Colors that carry a meaning are listed with a reason in
+`scripts/fixed-colors.mjs`. A new token also needs a line in
+`workers/artifacts-runtime/scripts/theme.mjs`, which fails on a token it does
+not know.
 
 ## 3. First test, 2026-12-27
 
@@ -192,19 +216,19 @@ person's own choice is kept and comes back in the personal space.
 
 ## 6. Order
 
-| Order | Ticket | What |
-|---|---|---|
-| 1 | BES-835 | Variables instead of hardcoded pink, no visual change |
-| 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test |
-| 3 | BES-837 | The choice in Preferences, storage, first paint |
-| 4 | BES-838 | Tab icon, status bar, artifacts |
-| 5 | BES-839 | Organization theme, may members use their own colors |
-| 6 | BES-840 | Only light or only dark, switcher hidden |
-| 7 | BES-841 | Own colors from the Tailwind palette |
+| Order | Ticket | What | State |
+|---|---|---|---|
+| 1 | BES-835 | Variables instead of hardcoded pink, no visual change | Built |
+| 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | |
+| 3 | BES-837 | The choice in Preferences, storage, first paint | |
+| 4 | BES-838 | Tab icon, status bar, artifacts | |
+| 5 | BES-839 | Organization theme, may members use their own colors | |
+| 6 | BES-840 | Only light or only dark, switcher hidden | |
+| 7 | BES-841 | Own colors from the Tailwind palette | |
 
-The stage comes after site keys and default models and before the split into
-layers, so the layers split finished code. It blocks nothing and can move.
-BES-835 is independent and can be done at any time. The feature opens to
+Steps 1 to 4 started on 2026-12-27, before the stages in front of them. The
+stage must be done before the split into layers, so the layers split finished
+code. Until step 4 is live, only admins see the themes. The feature opens to
 everyone after step 4, because half of a theme looks like a bug.
 
 The installer (BES-784) can later ask for the default theme of a self-hosted

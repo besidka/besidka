@@ -24,6 +24,10 @@ paths:
   Playwright still calls that content visible (BES-705).
 - In pages, components and app plugins set a response header with
   `useResponseHeader(name)`, never with h3 helpers on `useRequestEvent()`.
+- Never write a fixed color in `app/`: no Tailwind shade (`bg-pink-100`), hex or
+  `oklch(...)`. Use a daisyUI color or a token from the theme blocks in
+  `main.css`, so it follows the color theme. `scripts/fixed-colors.mjs` checks it
+  and lists the colors that carry a meaning. See `docs/color-themes.md`.
 - In frontend code, use `exception.message` for error titles, not `exception.statusMessage`.
 
 ## Before you change a screen

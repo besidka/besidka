@@ -6060,7 +6060,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_chubby_gamma_corps\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_parched_sebastian_shaw\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
@@ -7445,6 +7445,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/.+\.vue|app\/assets\/css\/main\.css|scripts\/small-button-hitslop\.mjs|tests\/unit\/scripts\/small-button-hitslop\.baseline\.json)$/,
       tests: ['tests/unit/scripts/small-button-hitslop.spec.ts'],
+    },
+    {
+      pattern: /^(app\/.+\.(vue|ts|css)|scripts\/fixed-colors\.mjs)$/,
+      tests: ['tests/unit/scripts/fixed-colors.spec.ts'],
     },
     {
       pattern: /^app\/.+\.(vue|ts)$/,

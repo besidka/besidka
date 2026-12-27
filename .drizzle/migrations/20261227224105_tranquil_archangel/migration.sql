@@ -1,0 +1,1 @@
+ALTER TABLE `voice_calls` ADD `key_owner_type` text;
