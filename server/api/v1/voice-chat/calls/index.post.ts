@@ -27,7 +27,7 @@ import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import {
   listKeyProviders,
-  readApiKey,
+  resolveKey,
   spaceKeyScope,
 } from '~~/server/utils/keys/resolver'
 import {
@@ -56,10 +56,7 @@ import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
-import {
-  createMissingKeyError,
-  readKeyOwnerType,
-} from '~~/server/utils/keys/owner-copy'
+import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const STARTS_PER_MINUTE = 10
 
@@ -278,15 +275,15 @@ export default defineEventHandler(async (
 
   const model = resolveVoiceChatModel(settings.model, hasKey)
   const route = model ? getVoiceChatRoute(model) : null
-  const apiKey = route
-    ? await readApiKey({
+  const key = route
+    ? await resolveKey({
       db,
       scope,
       provider: getVoiceChatKeyProviderId(route),
     })
     : null
 
-  if (!model || !route || !apiKey) {
+  if (!model || !route || !key) {
     voiceLog.outcome = 'no-key'
 
     throw createMissingKeyError(scope, { feature: 'Voice chat' }, {
@@ -344,6 +341,9 @@ export default defineEventHandler(async (
   const seed = buildVoiceChatSeed(chat?.messages ?? [])
 
   voiceLog.seedMessages = seed.length
+
+  const apiKey = await key.decrypt()
+
   await replaceOpenCalls(db, userId, voiceLog, logger)
 
   const call = await claimVoiceCall(db, {
@@ -352,6 +352,7 @@ export default defineEventHandler(async (
     chatId: chat?.id ?? null,
     model,
     voice: voice.id,
+    keyOwnerType: key.owner.type,
   })
 
   if (!call) {
@@ -387,7 +388,7 @@ export default defineEventHandler(async (
     throw createVoiceChatStartError(
       exception,
       model.providerName,
-      await readKeyOwnerType(scope, getVoiceChatKeyProviderId(route)),
+      key.owner.type,
     )
   }
 

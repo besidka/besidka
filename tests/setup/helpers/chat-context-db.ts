@@ -74,7 +74,10 @@ function readVoiceCallsDdl(): string {
   ), 'utf-8')
     .split('--> statement-breakpoint')
     .filter(statement => !statement.includes('ALTER TABLE'))
-    .concat('ALTER TABLE voice_calls ADD organization_id integer;')
+    .concat(
+      'ALTER TABLE voice_calls ADD organization_id integer;',
+      'ALTER TABLE voice_calls ADD key_owner_type text;',
+    )
     .join('\n')
 }
 
