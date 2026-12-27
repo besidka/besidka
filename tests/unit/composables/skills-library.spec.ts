@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   refreshNuxtData: vi.fn(),
   errorMessage: vi.fn(),
+  warningMessage: vi.fn(),
   successMessage: vi.fn(),
 }))
 
@@ -27,6 +28,7 @@ mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('refreshNuxtData', () => mocks.refreshNuxtData)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
+mockNuxtImport('useWarningMessage', () => mocks.warningMessage)
 mockNuxtImport('useSuccessMessage', () => mocks.successMessage)
 
 const counts = {
@@ -650,6 +652,7 @@ describe('useSkillActions', () => {
       mocks.fetch.mockResolvedValueOnce({
         providerCopy: 'deleted',
         providerCopyNames: [],
+        organizationCopiesLeft: 0,
       })
 
       await expect(useSkillActions().setScripts(skill, false))
@@ -676,6 +679,25 @@ describe('useSkillActions', () => {
         '"data-report" may still be in your Anthropic workspace. '
         + 'Delete it in the Anthropic Console, under Skills.',
       )
+    })
+
+    it('says that a copy in the workspace of an organization is tried again', async () => {
+      const skill = createSkillSummary({ id: 'skill-1', hasScripts: true })
+
+      mocks.confirm.mockResolvedValueOnce({ label: 'Turn off', index: 0 })
+      mocks.fetch.mockResolvedValueOnce({
+        providerCopy: 'none',
+        providerCopyNames: [],
+        organizationCopiesLeft: 1,
+      })
+
+      await expect(useSkillActions().setScripts(skill, false))
+        .resolves.toBe(true)
+      expect(mocks.warningMessage).toHaveBeenCalledWith(
+        'A copy in the workspace of an organization is still there',
+        expect.stringContaining('tries again every hour'),
+      )
+      expect(mocks.errorMessage).not.toHaveBeenCalled()
     })
 
     it('shows the server reason when turning scripts on fails', async () => {
@@ -720,6 +742,7 @@ describe('useSkillActions', () => {
       mocks.fetch.mockResolvedValueOnce({
         providerCopy: 'none',
         providerCopyNames: [],
+        organizationCopiesLeft: 0,
       })
 
       await expect(useSkillActions().deleteSkill(createSkillSummary()))

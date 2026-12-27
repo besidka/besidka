@@ -8,7 +8,7 @@ says what is built.
 **Today (BES-759 to BES-764):** the tables, the roles, the endpoints, the
 pages, the invitation emails, the spaces, the keys, the switches for features
 and models, and the site admin page. A new member without a key can chat, dictate, listen,
-search and run research in the organization, and a run stays on the keys it
+search, run skill scripts and run research in the organization, and a run stays on the keys it
 started on (BES-793).
 
 ## Who sees it
@@ -47,6 +47,7 @@ one is refused.
 | `organization_invitations` | Address, role, status, end date and who sent it |
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
+| `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
 | `organization_policy_events` | Who turned which feature on or off, or changed the list of models (`server/db/schemas/organization-policy.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
@@ -313,10 +314,18 @@ the call or the research belongs to, never of the space that is on the screen.
 - A gateway key never stands in for a missing direct key.
 - Things that belong to a person and not to a space use the person's own keys:
   the import and the backfill of account memory, and the checks of a skill.
-- **Skill scripts do not run on a key of an organization.** Anthropic keeps a
-  copy of the skill in the workspace of the key, and Besidka tracks these
-  copies per person. The model gets the instructions of the skill without the
-  scripts.
+- **Skill scripts run on the key of the organization** (BES-794). Anthropic
+  keeps a copy of the skill in the workspace of the key, so
+  `skill_organization_copies` holds one row for each skill and organization,
+  apart from the copy that the person's own key made. A send uses only copies
+  of the member's own skills, and no page or answer names the skills of another
+  member. Whoever manages the workspace at Anthropic can open the files, and
+  the member reads that before the first copy. The copies go when the skill is
+  deleted or its scripts are switched off, when the member leaves, when the
+  organization is deleted, and when its key is deleted or replaced. The
+  Anthropic key of a deleted organization stays, encrypted and out of use, only
+  while Anthropic has not deleted a copy yet, a week at most. Details:
+  section 7 of [`skills.md`](./skills.md).
 - **A research run stays on the keys it started on** (BES-793).
   `research_jobs.key_owners` holds the owner for each provider: the model, the
   search and the TypeSafe AI checks. Every step, poll and cancel uses a key of
@@ -353,10 +362,12 @@ saved as text in the chat, so it has its own words for a key of the organization
 the old one in the set, or old chats show it as an answer of the model.
 
 **When access ends.** When a member is removed or leaves, when the organization
-is deleted, and when an account is deleted, `endOrganizationWork`
+is deleted, and when an account is deleted, `endOrganizationAccess`
 (`server/utils/organizations/end-work.ts`) closes the voice calls and cancels
-the research of that person there. `readApiKeyToEndWork` is the one way to read
-a key without a membership, only to tell the provider to stop. A live voice call
+the research of that person there, and deletes the copies of their skills at
+Anthropic. `readApiKeyToEndWork` and `readOrganizationKeyToEndWork` are the only
+ways to read a key without a membership, and only to tell the provider to stop
+or to delete. A live voice call
 at OpenAI ends at once. xAI, Google and the Vercel gateway have no way to end a
 call from the server, so such a call can go on until the browser closes it or
 for at most 30 minutes, and it cannot write to the chat any more.
@@ -539,11 +550,15 @@ organization, so the name is gone once the organization is.
 - Connectors that admins manage, requests for them, shared projects and sharing
   inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
-- Skill scripts on a key of an organization ("Keys" above).
+- A voice call does not remember whose key it started on: BES-816.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
-  must cover the invitation email to people without an account, which is not in
-  `shared/utils/account-emails.ts` yet, the 30 days that invitations stay, the
-  logo, what the site admin sees of an organization, and its suspension.
+  must cover the copies of skills in the Anthropic workspace of an organization
+  (the privacy policy speaks only of the person's own account), the encrypted
+  Anthropic key that can stay for a week after an organization is deleted
+  ("Keys" above), the invitation email to people without an account, which is
+  not in `shared/utils/account-emails.ts` yet, the 30 days that invitations
+  stay, the logo, what the site admin sees of an organization, and its
+  suspension.
 - The name of an organization goes into the subject and text of the email. HTML
   is escaped, but a mail app can turn a name such as "evil.com" into a link.
   Decide on it before anyone except the site admin gets the flag.

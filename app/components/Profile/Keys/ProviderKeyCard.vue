@@ -93,7 +93,7 @@
           </span>
         </div>
         <div
-          v-if="leftSkillCopies.length > 0"
+          v-if="leftSkillCopiesText"
           role="alert"
           class="alert alert-warning alert-soft items-start"
           data-testid="api-key-left-skill-copies"
@@ -105,10 +105,7 @@
             aria-hidden="true"
           />
           <span class="min-w-0 wrap-anywhere">
-            Besidka could not delete the copies of these skills in your
-            earlier Anthropic workspace:
-            {{ joinSkillNames(leftSkillCopies) }}. Delete them in the
-            Anthropic Console, under Skills.
+            {{ leftSkillCopiesText }}
           </span>
         </div>
         <div class="max-md:grid md:flex md:place-content-end gap-2">
@@ -209,8 +206,9 @@ const spaceKeys = props.providerId === 'typesafe' && !place.isOrganization
   : null
 const { ensureTransferConsent } = useLegalConsent()
 
-interface SavedKeyResult {
-  leftSkillCopies?: string[]
+/** The names of the own skills, or how many there are in an organization. */
+interface KeyChangeResult {
+  leftSkillCopies?: string[] | number
 }
 
 type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
@@ -218,7 +216,27 @@ type KeyCheckStatus = 'idle' | 'valid' | 'rejected' | 'unknown'
 const apiKey = shallowRef<string>('')
 const pending = shallowRef<boolean>(false)
 const keyCheckStatus = shallowRef<KeyCheckStatus>('idle')
-const leftSkillCopies = shallowRef<string[]>([])
+const leftSkillCopies = shallowRef<string[] | number>([])
+
+const leftSkillCopiesText = computed<string>(() => {
+  const copies = leftSkillCopies.value
+
+  if (typeof copies === 'number') {
+    const counted = copies === 1
+      ? '1 copy of a skill'
+      : `${copies} copies of skills`
+
+    return `Besidka could not delete ${counted} that members run in the `
+      + 'earlier Anthropic workspace. Delete them in the Anthropic Console, '
+      + 'under Skills. Their titles start with "Besidka".'
+  }
+
+  return copies.length > 0
+    ? 'Besidka could not delete the copies of these skills in your earlier '
+    + `Anthropic workspace: ${joinSkillNames(copies)}. Delete them in the `
+    + 'Anthropic Console, under Skills.'
+    : ''
+})
 
 const isCardExpanded = shallowRef<boolean>(props.open)
 const cardOpenTrigger = shallowRef<KeyGuideOpenTrigger>('auto')
@@ -282,7 +300,7 @@ async function updateKey() {
 
   try {
     const result = await place.change(() => {
-      return $fetch<SavedKeyResult | undefined>(keyRoute.value, {
+      return $fetch<KeyChangeResult | undefined>(keyRoute.value, {
         method: 'post',
         body: {
           apiKey: apiKey.value,
@@ -290,7 +308,7 @@ async function updateKey() {
       })
     })
 
-    if (result?.leftSkillCopies?.length) {
+    if (result?.leftSkillCopies) {
       leftSkillCopies.value = result.leftSkillCopies
     }
 
@@ -349,11 +367,16 @@ async function deleteKey() {
   keyCheckStatus.value = 'idle'
 
   try {
-    await place.change(() => {
-      return $fetch(keyRoute.value, {
+    const result = await place.change(() => {
+      return $fetch<KeyChangeResult | undefined>(keyRoute.value, {
         method: 'delete',
       })
     })
+
+    if (result?.leftSkillCopies) {
+      leftSkillCopies.value = result.leftSkillCopies
+    }
+
     await refreshKeys()
     useSuccessMessage(`${meta.value.label} API key deleted successfully`)
     apiKey.value = ''

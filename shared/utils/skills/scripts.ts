@@ -33,6 +33,13 @@ export const SKILL_SCRIPTS_DISCLOSURE_POINTS = [
   + 'access, but it can read the files you give the sandbox.',
 ] as const
 
+/** Shown only to a person who is in an organization (BES-794). */
+export const SKILL_SCRIPTS_ORGANIZATION_POINT = 'In a chat of an organization '
+  + 'that has its own Anthropic key, the files are uploaded to the '
+  + 'organization\'s workspace and the time is billed to it. The people who '
+  + 'manage that workspace can open the files. Besidka does not show your '
+  + 'skills to other members.'
+
 export interface ProviderSkillName {
   providerName: string
   isRenamed: boolean
@@ -219,22 +226,36 @@ export function hasSkillScripts(
 /**
  * The definition hash of the scripts consent: the sorted skill ids with their
  * current versions. A grant given in a chat matches only this exact set, so a
- * new version of a script, or another skill joining it, asks again.
+ * new version of a script, or another skill joining it, asks again. So does
+ * the key of an organization after the member's own key, because the files go
+ * to another workspace.
  */
 export async function hashSkillScriptsSet(
   skills: ReadonlyArray<{ id: string, currentVersion: number }>,
+  organizationId: number | null = null,
 ): Promise<string> {
   const lines = skills
     .map(skill => `${skill.id}:${skill.currentVersion}`)
     .sort()
 
-  return await sha256Hex(`skill-scripts\n${lines.join('\n')}`)
+  const owner = organizationId === null
+    ? ''
+    : `organization:${organizationId}\n`
+
+  return await sha256Hex(`skill-scripts\n${owner}${lines.join('\n')}`)
 }
 
 export function buildSkillScriptsApprovalSummary(
   names: readonly string[],
+  isOrganizationKey = false,
 ): string {
   const listed = names.slice(0, SKILL_CONTAINER_MAX_SKILLS).join(', ')
+
+  if (isOrganizationKey) {
+    return `Run scripts from ${listed} in Anthropic's container on the key of `
+      + 'your organization? The skill files are copied to its Anthropic '
+      + 'workspace, and the people who manage it can open them.'
+  }
 
   return `Run scripts from ${listed} in Anthropic's container on your key?`
 }

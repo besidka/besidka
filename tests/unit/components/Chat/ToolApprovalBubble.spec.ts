@@ -153,7 +153,7 @@ describe('Chat/ToolApprovalBubble', () => {
       expect(step.get('[data-testid="reasoning-approval-step-summary"]').text())
         .toContain('Anthropic\'s container on your key?')
       expect(step.get('[data-testid="reasoning-approval-step-reason"]').text())
-        .toBe('Uploads the skill to your Anthropic workspace')
+        .toBe('Uploads the skill to the Anthropic workspace of this key')
       expect(step.find('[data-testid="reasoning-approval-step-allow-chat"]')
         .exists()).toBe(true)
       expect(step.find('[data-testid="reasoning-approval-step-allow-always"]')

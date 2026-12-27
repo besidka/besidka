@@ -1,7 +1,8 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { computed } from 'vue'
+import { computed, defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as messagesComposable from '../../../../../app/composables/messages'
+import { provideOrganizationKeyPlace } from '../../../../../app/composables/key-place'
 import { resetKeyGuideTracking } from '../../../../../app/composables/key-guide-analytics'
 import ProviderKeyCard
   from '../../../../../app/components/Profile/Keys/ProviderKeyCard.vue'
@@ -371,6 +372,31 @@ describe('Profile/Keys/ProviderKeyCard', () => {
         .toBe(checkStatus === 'rejected')
     },
   )
+
+  it('counts the copies of the members that stayed after a change of the '
+    + 'key of an organization, without names', async () => {
+    mocks.fetch.mockImplementation((url: string, options?: unknown) => {
+      return Promise.resolve(url.endsWith('/keys/anthropic') && options
+        ? { leftSkillCopies: 2 }
+        : { keys: [{ provider: 'anthropic', hasKey: true }] })
+    })
+
+    const OrganizationCard = defineComponent({
+      setup() {
+        provideOrganizationKeyPlace('acme')
+
+        return () => h(ProviderKeyCard, { providerId: 'anthropic' })
+      },
+    })
+    const wrapper = await mountSuspended(OrganizationCard)
+
+    await apiKeyInput(wrapper).setValue('sk-ant-other-workspace')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => {
+      expect(wrapper.get('[data-testid="api-key-left-skill-copies"]').text())
+        .toContain('could not delete 2 copies of skills that members run')
+    })
+  })
 
   it('deletes the key only when the countdown ends', async () => {
     summaryFor([{ provider: 'anthropic', hasKey: true }])

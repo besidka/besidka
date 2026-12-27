@@ -30,6 +30,12 @@
             >
               {{ point }}
             </li>
+            <li
+              v-if="hasSpaces"
+              data-testid="skill-scripts-dialog-organization"
+            >
+              {{ SKILL_SCRIPTS_ORGANIZATION_POINT }}
+            </li>
           </ul>
           <div
             v-if="skill.scriptsProviderName"
@@ -84,7 +90,10 @@
 
 <script setup lang="ts">
 import type { SkillSummary } from '#shared/types/skills.d'
-import { SKILL_SCRIPTS_DISCLOSURE_POINTS } from '#shared/utils/skills/scripts'
+import {
+  SKILL_SCRIPTS_DISCLOSURE_POINTS,
+  SKILL_SCRIPTS_ORGANIZATION_POINT,
+} from '#shared/utils/skills/scripts'
 
 const props = defineProps<{
   skill: Pick<SkillSummary, 'name' | 'scriptsProviderName'>
@@ -96,6 +105,7 @@ const emit = defineEmits<{
 }>()
 
 const modal = useTemplateRef<HTMLDialogElement>('modal')
+const { hasSpaces } = useSpace()
 
 const confirmLabel = computed<string>(() => {
   return props.skill.scriptsProviderName

@@ -5,6 +5,9 @@ import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { cancelResearchJob } from '~~/server/utils/research/cancel'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
+import {
+  removeOrganizationCopies,
+} from '~~/server/utils/skills/organization-copies'
 import { hangUpVoiceCall } from '~~/server/utils/voice-chat/calls'
 
 type DbClient = ReturnType<typeof useDb>
@@ -75,6 +78,20 @@ export async function endOrganizationWork(
       },
     },
   })
+}
+
+/**
+ * For a person or an organization that is gone for good, unlike a suspended
+ * one: also deletes the copies of skills that the key of the organization
+ * made at Anthropic (BES-794).
+ */
+export async function endOrganizationAccess(
+  db: DbClient,
+  owner: OrganizationWorkOwner,
+  logger: LoggerLike,
+): Promise<void> {
+  await endOrganizationWork(db, owner, logger)
+  await removeOrganizationCopies({ db, owner, logger })
 }
 
 function isWorkOf(

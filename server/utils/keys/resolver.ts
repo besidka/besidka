@@ -386,6 +386,31 @@ export async function readApiKey(
 }
 
 /**
+ * The key of an organization for the work of a person who may not be a member
+ * any more, so it asks for no membership. Only the callers that the boundary
+ * test names may use it, and only to delete what the organization still has at
+ * the provider (BES-794).
+ */
+export async function readOrganizationKeyToEndWork(input: {
+  organizationId: number
+  provider: UsableKeyProviderId
+  db?: DbClient
+}): Promise<string | null> {
+  const { db = useDb(), organizationId, provider } = input
+  const { organizationKeys } = schema
+  const [row] = await db
+    .select({ apiKey: organizationKeys.apiKey })
+    .from(organizationKeys)
+    .where(and(
+      eq(organizationKeys.organizationId, organizationId),
+      eq(organizationKeys.provider, provider),
+    ))
+    .limit(1)
+
+  return row ? await useDecryptText(row.apiKey) : null
+}
+
+/**
  * The key that ends work which is already running at a provider, or `null`.
  * It asks for no membership: the call or the research of a person who was
  * just removed must stop, or the organization goes on paying for it. Only
@@ -407,18 +432,14 @@ export async function readApiKeyToEndWork(input: {
   }
 
   if (organizationId !== null && ownerType !== 'user') {
-    const { organizationKeys } = schema
-    const [row] = await db
-      .select({ apiKey: organizationKeys.apiKey })
-      .from(organizationKeys)
-      .where(and(
-        eq(organizationKeys.organizationId, organizationId),
-        eq(organizationKeys.provider, provider),
-      ))
-      .limit(1)
+    const organizationKey = await readOrganizationKeyToEndWork({
+      db,
+      organizationId,
+      provider,
+    })
 
-    if (row) {
-      return await useDecryptText(row.apiKey)
+    if (organizationKey !== null) {
+      return organizationKey
     }
   }
 

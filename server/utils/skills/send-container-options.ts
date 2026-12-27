@@ -15,8 +15,15 @@ import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
 import { readBesidkaChatSettings } from '~~/server/utils/besidka-tools/chat-settings'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { ensureProviderSkill } from '~~/server/utils/skills/provider-upload'
+import {
+  createOrganizationCopyStore,
+} from '~~/server/utils/skills/organization-copies'
+import {
+  createPersonalCopyStore,
+  ensureProviderSkill,
+} from '~~/server/utils/skills/provider-upload'
 import type {
+  ProviderCopyStore,
   ProviderSkillReference,
   SkillUploader,
   UploadableSkill,
@@ -67,8 +74,8 @@ const INACTIVE_GATE: SkillScriptsGate = {
 }
 
 export const SKILL_SCRIPTS_GATE_DESCRIPTION = 'Ask the user to allow the '
-  + 'scripts of their skills to run in Anthropic\'s code sandbox on their own '
-  + 'key. Call this once, before you run any script that ships with a skill. '
+  + 'scripts of their skills to run in Anthropic\'s code sandbox on the key '
+  + 'of this chat. Call this once, before you run any script that ships with a skill. '
   + 'If the user denies it, continue without running scripts.'
 
 export const SKILL_SCRIPTS_ALLOWED_TEXT = 'Allowed. The scripts of the '
@@ -107,7 +114,7 @@ async function listEligibleSkills(input: {
   db: DbClient
   userId: number
   skillIds: readonly string[]
-}): Promise<UploadableSkill[]> {
+}): Promise<Array<Pick<UploadableSkill, 'id' | 'name' | 'currentVersion'>>> {
   const decodable = [...new Set(input.skillIds)]
     .filter(isDecodableSkillPublicId)
 
@@ -119,10 +126,6 @@ async function listEligibleSkills(input: {
     id: schema.skills.id,
     name: schema.skills.name,
     currentVersion: schema.skills.currentVersion,
-    providerSkillId: schema.skills.providerSkillId,
-    providerSkillVersion: schema.skills.providerSkillVersion,
-    providerUploadedName: schema.skills.providerUploadedName,
-    providerDeletedAt: schema.skills.providerDeletedAt,
   })
     .from(schema.skills)
     .where(and(
@@ -160,6 +163,28 @@ async function listEligibleSkills(input: {
     .slice(0, SKILL_CONTAINER_MAX_SKILLS)
 }
 
+/** The skills with the copies that the workspace of this key has of them. */
+async function withStoredCopies(
+  skills: Awaited<ReturnType<typeof listEligibleSkills>>,
+  store: ProviderCopyStore,
+): Promise<UploadableSkill[]> {
+  const uploadable: UploadableSkill[] = []
+
+  for (const skill of skills) {
+    const copy = await store.readCopy(skill.id)
+
+    uploadable.push({
+      ...skill,
+      providerSkillId: copy?.providerSkillId ?? null,
+      providerSkillVersion: copy?.providerSkillVersion ?? null,
+      providerUploadedName: copy?.providerUploadedName ?? null,
+      providerDeletedAt: copy?.providerDeletedAt ?? null,
+    })
+  }
+
+  return uploadable
+}
+
 function buildGateTool(input: {
   getAttachment: () => SkillScriptsAttachment | null
 }) {
@@ -180,7 +205,9 @@ function buildGateTool(input: {
  * the user (Labs opt-in included), tool approvals are on, the route is the
  * direct Anthropic provider (never a gateway) with the "Run code" tool active
  * for this message, and the skill is enabled for the chat, has its "Allow
- * scripts" toggle on and ships a script in its current version.
+ * scripts" toggle on and ships a script in its current version. With the key
+ * of an organization the copies go to its workspace and are recorded apart
+ * from the ones of the person's own key (BES-794).
  *
  * The consent cannot sit on the code execution call, because the provider
  * runs that inside its own response. It sits on whether the skills reach the
@@ -201,6 +228,8 @@ export async function prepareSkillScriptsForSend(input: {
   isDirectAnthropic: boolean
   isCodeExecutionActive: boolean
   apiKey: string | null
+  /** The organization that owns `apiKey`, null for the person's own key. */
+  keyOrganizationId?: number | null
   logger: LoggerLike
   uploader?: SkillUploader
   fetcher?: typeof fetch
@@ -222,18 +251,27 @@ export async function prepareSkillScriptsForSend(input: {
     return inactive
   }
 
-  const apiKey = input.apiKey
-  const eligibleSkills = await listEligibleSkills({
-    db: input.db,
-    userId: input.userId,
-    skillIds: input.candidateSkillIds,
-  })
+  const { apiKey, keyOrganizationId = null } = input
+  const store = keyOrganizationId === null
+    ? createPersonalCopyStore(input.db, input.userId)
+    : createOrganizationCopyStore(input.db, input.userId, keyOrganizationId)
+  const eligibleSkills = await withStoredCopies(
+    await listEligibleSkills({
+      db: input.db,
+      userId: input.userId,
+      skillIds: input.candidateSkillIds,
+    }),
+    store,
+  )
 
   if (eligibleSkills.length === 0) {
     return inactive
   }
 
-  const definitionHash = await hashSkillScriptsSet(eligibleSkills)
+  const definitionHash = await hashSkillScriptsSet(
+    eligibleSkills,
+    keyOrganizationId,
+  )
   const settings = await readBesidkaChatSettings(
     input.db,
     input.userId,
@@ -256,7 +294,10 @@ export async function prepareSkillScriptsForSend(input: {
         consentGate: true,
         definitionHash,
       },
-      summary: buildSkillScriptsApprovalSummary(skillNames),
+      summary: buildSkillScriptsApprovalSummary(
+        skillNames,
+        keyOrganizationId !== null,
+      ),
       taint: untrustedTaintOfToolResult(SKILL_SCRIPTS_GATE_TOOL_NAME),
       readSource: null,
       connector: null,
@@ -286,6 +327,7 @@ export async function prepareSkillScriptsForSend(input: {
           userId: input.userId,
           skill,
           apiKey,
+          store,
           logger: input.logger,
           uploader: input.uploader,
           fetcher: input.fetcher,
@@ -337,6 +379,7 @@ export async function prepareSkillScriptsForSend(input: {
           scripts: {
             attached: references.length,
             grant: isGrantMatched,
+            organizationKey: keyOrganizationId !== null,
           },
         },
       },

@@ -224,7 +224,7 @@ describe('provider upload', () => {
         'bsk-c-api/SKILL.md',
         'bsk-c-api/scripts/run.py',
       ])
-      expect(call.displayTitle).toBe('claude-api')
+      expect(call.displayTitle).toMatch(/^Besidka [0-9a-f]{8}: claude-api$/)
       expect(call.apiKey).toBe(API_KEY)
 
       const skillMd = new TextDecoder().decode(

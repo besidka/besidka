@@ -23,7 +23,7 @@ import { deleteAutoWebSearchFeedbackForUser } from '~~/server/utils/chats/auto-w
 import { deleteVoiceCallsForUser } from '~~/server/utils/voice-chat/calls'
 import { purgeUserFeedback } from '~~/server/utils/feedback/cleanup'
 import { purgeUserOrganizations } from '~~/server/utils/organizations/cleanup'
-import { endOrganizationWork } from '~~/server/utils/organizations/end-work'
+import { endOrganizationAccess } from '~~/server/utils/organizations/end-work'
 import { purgeUserLegalNoticeData } from '~~/server/utils/legal/purge'
 import { cancelCustomResearchRuns } from '~~/server/utils/research/custom/end'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
@@ -166,7 +166,7 @@ export async function purgeUserData(
   let organizationPurge: Awaited<ReturnType<typeof purgeUserOrganizations>>
 
   try {
-    await endOrganizationWork(db, { userId }, logger)
+    await endOrganizationAccess(db, { userId }, logger)
     organizationPurge = await purgeUserOrganizations(db, userId)
   } catch (exception) {
     logger.set({

@@ -2879,8 +2879,9 @@ export default defineEventHandler(async (event) => {
     isToolCallingAllowed: toolCallingAllowed,
     isDirectAnthropic: !gatewayId && provider?.id === 'anthropic',
     isCodeExecutionActive: codeExecutionGate.active,
-    apiKey: keyOwner === 'user'
-      ? codeExecutionSession?.apiKey ?? null
+    apiKey: codeExecutionSession?.apiKey ?? null,
+    keyOrganizationId: keyOwner === 'organization'
+      ? chat.organizationId
       : null,
     logger: aiLogger,
   })

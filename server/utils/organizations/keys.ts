@@ -15,6 +15,10 @@ import {
   requireOrganizationChange,
   requireOrganizationManager,
 } from '~~/server/utils/organizations/request'
+import {
+  readKeyOfOrganizationCopies,
+  releaseOrganizationCopiesOfKey,
+} from '~~/server/utils/skills/organization-copies'
 
 const READ_RATE_LIMIT = { window: 60, max: 120 }
 const CHANGE_RATE_LIMIT = { window: 60, max: 30 }
@@ -85,6 +89,44 @@ export function assertOrganizationKeyProvider(
       why: `Only the ${expected} key has this.`,
     })
   }
+}
+
+/**
+ * Runs a change of the Anthropic key, then deletes the copies of the members'
+ * skills that only the old key can reach (BES-794). The key changes first, so
+ * no copy is made with the old one after its copies were counted. Returns how
+ * many copies are left at Anthropic.
+ */
+export async function changeKeyWithSkillCopies(
+  event: RequestEvent,
+  change: OrganizationKeyChange,
+  key: { provider: OrganizationKeyProviderId, newApiKey: string | null },
+  saveChange: () => Promise<unknown>,
+): Promise<number> {
+  if (key.provider !== 'anthropic') {
+    await saveChange()
+
+    return 0
+  }
+
+  const db = useDb()
+  const logger = useRequestLogger(event)
+  const { organizationId } = change
+  const oldApiKey = await readKeyOfOrganizationCopies(
+    db,
+    organizationId,
+    logger,
+  )
+
+  await saveChange()
+
+  return await releaseOrganizationCopiesOfKey({
+    db,
+    organizationId,
+    oldApiKey,
+    newApiKey: key.newApiKey,
+    logger,
+  })
 }
 
 export function logOrganizationKeyChange(
