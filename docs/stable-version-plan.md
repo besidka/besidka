@@ -11,10 +11,10 @@ project "First stable version" (P-BES-5).
 | 2a | Color themes, low priority | BES-835 to BES-841 |
 | 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
 | 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
-| 5 | Release 1.0 | BES-789 |
+| 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 |
 
 The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
-on 2026-12-27.
+on 2026-12-27, and the full refresh in stage 5 on the same day.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -342,7 +342,38 @@ a build without a feature, the memory a build needs on a small server.
   repository later.
 - The developer notes in this folder stay here. The site has its own content.
 
-## 5. Risks
+## 5. Release 1.0
+
+The release itself, version numbers and the changelog are in BES-789.
+
+### 5.1 The full refresh
+
+After all the stages, everything that shows Besidka to people is made again
+once, and goes live together with the release:
+
+| Part | What is done | Ticket |
+|---|---|---|
+| Home page | Features, comparison table, FAQ, statistics, self-hosting block and the rest, then README, guides and help topics | BES-843 |
+| Carousel | Every slide compared with the real screen, stale ones captured again, new slides for the new features | BES-844 |
+| Promo video | A new version with the new features, old scenes shot again where the screen changed | BES-845 |
+| Posts | A wave about the release, the video and each stage, then the details | BES-846 |
+
+The rules of the page, and how to replace the video, are in
+`docs/landing-studio.md`.
+
+### 5.2 Each feature on the way
+
+The refresh does not replace the work of each stage:
+
+- A user-facing feature brings its own home page changes: the feature list, the
+  comparison table, the FAQ and a carousel slide.
+- These changes go live when the owner opens the feature to everyone, not when
+  its code merges. A feature that is still hidden is never on the home page.
+- Each feature also gets a set of post topics: one introduction and a few
+  details. They wait without a date until the owner opens the feature, and the
+  facts are checked again at that moment.
+
+## 6. Risks
 
 | Risk | Answer |
 |---|---|
@@ -357,7 +388,7 @@ a build without a feature, the memory a build needs on a small server.
 | An update breaks somebody's install | Backup first, additive migrations, a check after the update, a way back (BES-773, BES-784) |
 | Nitro 3 and Nuxt 5 arrive during this work | Host layers stay thin. Do not wait for them |
 
-## 6. Sources
+## 7. Sources
 
 Read on 2026-12-26.
 
