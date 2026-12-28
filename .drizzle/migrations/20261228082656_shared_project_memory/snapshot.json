@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2dabb073-00a1-44c5-b3ce-21209a696ff5",
+  "id": "dc0cc0b1-12f5-41d8-b3da-9ff4473b39ff",
   "prevIds": [
-    "53a681b1-193c-4312-8753-e0b11bd71afe"
+    "78038a90-5752-42ff-bcfc-4328f0e69bbc"
   ],
   "ddl": [
     {
@@ -1204,6 +1204,16 @@
       "table": "organizations",
       "name": "member_colors_off",
       "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
+      "name": "color_mode",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
