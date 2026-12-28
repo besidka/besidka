@@ -27,6 +27,8 @@ export type NeverStoreKind = typeof neverStoreKindIds[number]
 export interface MemoryEntry {
   id: string
   projectId: string | null
+  /** The space of an account entry, null for the personal one. */
+  organizationId: number | null
   category: MemoryCategory
   slug: string
   title: string

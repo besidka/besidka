@@ -74,6 +74,7 @@ import {
 import { assertProjectNameCharacters } from '~~/server/utils/projects/name'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { findProjectMemoryState } from '~~/server/utils/projects/memory-state'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -195,8 +196,8 @@ export async function resolveMcpOwnedProject(
 
   throw createError({
     status: 403,
-    message: 'This project is shared with you. Its memory, skills and '
-      + 'settings belong to its owner.',
+    message: 'This project is shared with you. Its skills and settings '
+      + 'belong to its owner.',
   })
 }
 
@@ -445,6 +446,25 @@ function toMcpProjectKnowledge(items: KnowledgeItem[]) {
   }
 }
 
+/** The user's own notes in the project, and their settings (BES-824). */
+async function loadMcpProjectMemory(
+  db: DbClient,
+  userId: number,
+  projectPublicId: string,
+) {
+  const state = await findProjectMemoryState(db, userId, projectPublicId)
+
+  if (!state) {
+    throw createProjectNotFoundError(projectPublicId)
+  }
+
+  return toMcpProjectMemory(
+    state,
+    await countMcpProjectMemoryEntries(db, userId, projectPublicId),
+    await readMcpProjectMemorySettings(db, userId),
+  )
+}
+
 /** What a person gets of a project that somebody else owns. */
 function toMcpSharedProject(
   project: Awaited<ReturnType<typeof loadVisibleProject>>,
@@ -488,6 +508,7 @@ export async function getMcpProject(
       await loadVisibleProject(db, userId, open.id),
       open.knowledgeMode,
     ),
+    memory: await loadMcpProjectMemory(db, userId, open.id),
     ...toMcpProjectKnowledge(scope ? await listKnowledgeItems(scope) : []),
   }
 }
@@ -1023,10 +1044,95 @@ async function readMcpProjectState(
   }
 }
 
+/** What must stay with the web app, see `updateMcpProject`. */
+async function assertMcpMemoryUpdate(
+  db: DbClient,
+  userId: number,
+  input: McpProjectUpdateInput,
+): Promise<void> {
+  if (
+    input.memoryAutoUpdate !== undefined
+    && input.memoryAutoUpdate !== 'inherit'
+    && input.memoryAutoUpdate !== 'off'
+  ) {
+    throw createInvalidInputError(
+      'memoryAutoUpdate accepts inherit or off. Turn automatic updates on '
+      + 'in the Besidka app.',
+    )
+  }
+
+  if (input.memoryAutoUpdate === 'inherit' || input.memoryEnabled === true) {
+    const current = await findProjectMemoryState(
+      db,
+      userId,
+      input.projectId,
+    )
+
+    if (
+      input.memoryAutoUpdate === 'inherit'
+      && current?.memoryAutoUpdate === 'off'
+    ) {
+      throw createInvalidInputError(
+        'Automatic memory updates are off for this project. Turning them '
+        + 'back to the account setting would resume background updates '
+        + 'that use your API keys. Change it in Besidka instead.',
+      )
+    }
+
+    if (
+      input.memoryEnabled === true
+      && input.memoryAutoUpdate === undefined
+      && current?.memoryStatus === 'disabled'
+      && current.memoryAutoUpdate === 'on'
+    ) {
+      throw createInvalidInputError(
+        'Project memory is off and automatic updates are set to on for '
+        + 'this project. Turning memory back on would resume background '
+        + 'updates that use your API keys. Turn it on in Besidka instead.',
+      )
+    }
+  }
+}
+
+/** The memory of a project is the user's own, whoever owns the project. */
+async function applyMcpMemoryUpdate(
+  db: DbClient,
+  userId: number,
+  input: McpProjectUpdateInput,
+): Promise<void> {
+  if (input.useAccountMemory !== undefined) {
+    await applyProjectUseAccountMemory(
+      input.projectId,
+      userId,
+      input.useAccountMemory,
+      db,
+    )
+  }
+
+  if (input.memoryAutoUpdate !== undefined) {
+    await applyProjectMemoryAutoUpdate(
+      input.projectId,
+      userId,
+      input.memoryAutoUpdate,
+      db,
+    )
+  }
+
+  if (input.memoryEnabled !== undefined) {
+    await applyProjectMemoryEnabled(
+      input.projectId,
+      userId,
+      input.memoryEnabled,
+      db,
+      { forwardOnly: true },
+    )
+  }
+}
+
 /**
  * With the right to edit, a person renames a shared project and sets how its
- * files are used. Everybody pins it for themselves. Null for their own
- * project.
+ * files are used. Everybody pins it for themselves and has their own memory in
+ * it. Null for their own project.
  */
 async function updateMcpSharedProject(
   db: DbClient,
@@ -1046,15 +1152,17 @@ async function updateMcpSharedProject(
     return null
   }
 
-  const { projectId, name, pinned, knowledgeMode, ...ownerFields } = input
+  const { projectId, name, pinned, knowledgeMode } = input
 
-  if (Object.values(ownerFields).some(value => value !== undefined)) {
+  if (input.archived !== undefined) {
     throw createError({
       status: 403,
-      message: 'This project is shared with you. You can only pin it and, '
-        + 'with the right to edit, change its name and knowledgeMode.',
+      message: 'This project is shared with you. Only its owner can archive '
+        + 'it.',
     })
   }
+
+  await assertMcpMemoryUpdate(db, userId, input)
 
   const newName = name === undefined
     ? undefined
@@ -1083,10 +1191,15 @@ async function updateMcpSharedProject(
     await updateKnowledgeMode({ ...knowledgeScope, logger }, knowledgeMode)
   }
 
-  return toMcpSharedProject(
-    await loadVisibleProject(db, userId, projectId),
-    knowledgeMode ?? project.knowledgeMode,
-  )
+  await applyMcpMemoryUpdate(db, userId, input)
+
+  return {
+    ...toMcpSharedProject(
+      await loadVisibleProject(db, userId, projectId),
+      knowledgeMode ?? project.knowledgeMode,
+    ),
+    memory: await loadMcpProjectMemory(db, userId, projectId),
+  }
 }
 
 /**
@@ -1133,54 +1246,7 @@ export async function updateMcpProject(
 
   await resolveMcpOwnedProject(db, userId, spaceId, input.projectId)
 
-  if (
-    input.memoryAutoUpdate !== undefined
-    && input.memoryAutoUpdate !== 'inherit'
-    && input.memoryAutoUpdate !== 'off'
-  ) {
-    throw createInvalidInputError(
-      'memoryAutoUpdate accepts inherit or off. Turn automatic updates on '
-      + 'in the Besidka app.',
-    )
-  }
-
-  if (input.memoryAutoUpdate === 'inherit' || input.memoryEnabled === true) {
-    const current = await db.select({
-      memoryAutoUpdate: schema.projects.memoryAutoUpdate,
-      memoryStatus: schema.projects.memoryStatus,
-    })
-      .from(schema.projects)
-      .where(and(
-        eq(schema.projects.id, input.projectId),
-        eq(schema.projects.userId, userId),
-        isInSpace(schema.projects, spaceId),
-      ))
-      .get()
-
-    if (
-      input.memoryAutoUpdate === 'inherit'
-      && current?.memoryAutoUpdate === 'off'
-    ) {
-      throw createInvalidInputError(
-        'Automatic memory updates are off for this project. Turning them '
-        + 'back to the account setting would resume background updates '
-        + 'that use your API keys. Change it in Besidka instead.',
-      )
-    }
-
-    if (
-      input.memoryEnabled === true
-      && input.memoryAutoUpdate === undefined
-      && current?.memoryStatus === 'disabled'
-      && current.memoryAutoUpdate === 'on'
-    ) {
-      throw createInvalidInputError(
-        'Project memory is off and automatic updates are set to on for '
-        + 'this project. Turning memory back on would resume background '
-        + 'updates that use your API keys. Turn it on in Besidka instead.',
-      )
-    }
-  }
+  await assertMcpMemoryUpdate(db, userId, input)
 
   const name = input.name === undefined
     ? undefined
@@ -1218,33 +1284,7 @@ export async function updateMcpProject(
     )
   }
 
-  if (input.useAccountMemory !== undefined) {
-    await applyProjectUseAccountMemory(
-      input.projectId,
-      userId,
-      input.useAccountMemory,
-      db,
-    )
-  }
-
-  if (input.memoryAutoUpdate !== undefined) {
-    await applyProjectMemoryAutoUpdate(
-      input.projectId,
-      userId,
-      input.memoryAutoUpdate,
-      db,
-    )
-  }
-
-  if (input.memoryEnabled !== undefined) {
-    await applyProjectMemoryEnabled(
-      input.projectId,
-      userId,
-      input.memoryEnabled,
-      db,
-      { forwardOnly: true },
-    )
-  }
+  await applyMcpMemoryUpdate(db, userId, input)
 
   return await readMcpProjectState(db, userId, spaceId, input.projectId)
 }

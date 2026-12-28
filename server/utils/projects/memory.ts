@@ -1,7 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
-import { and, eq, ne } from 'drizzle-orm'
-import * as schema from '~~/server/db/schema'
+import { ne } from 'drizzle-orm'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
 import {
@@ -9,7 +8,7 @@ import {
   noopProjectMemoryLogger,
 } from '~~/server/utils/projects/memory-lease'
 import type { ProjectMemoryLogger } from '~~/server/utils/projects/memory-lease'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { updateProjectMemoryState } from '~~/server/utils/projects/memory-state'
 
 const TRUNCATION_ELLIPSIS = '\u2026'
 
@@ -23,6 +22,7 @@ export function getMemoryProviderId(selection: ResolvedMemoryModel) {
   return selection.providerId
 }
 
+/** The notes of this person in these projects are behind their chats. */
 export async function markProjectsMemoryStale(
   projectIds: Array<string | null | undefined>,
   userId: number,
@@ -41,18 +41,17 @@ export async function markProjectsMemoryStale(
   const memoryDirtyAt = new Date()
 
   for (const projectId of uniqueProjectIds) {
-    await db.update(schema.projects)
-      .set({
+    await updateProjectMemoryState(
+      db,
+      userId,
+      projectId,
+      {
         memoryStatus: 'stale',
         memoryDirtyAt,
         memoryError: null,
-      })
-      .where(and(
-        eq(schema.projects.id, projectId),
-        eq(schema.projects.userId, userId),
-        isInReachableSpace(schema.projects),
-        ne(schema.projects.memoryStatus, 'disabled'),
-      ))
+      },
+      table => ne(table.memoryStatus, 'disabled'),
+    )
   }
 }
 
@@ -64,13 +63,18 @@ export async function markProjectsMemoryStale(
 export async function resolveProjectMemoryDisplayStatus(
   status: ProjectMemoryStatus,
   projectId: string,
+  userId: number,
   logger: ProjectMemoryLogger = noopProjectMemoryLogger,
 ): Promise<ProjectMemoryStatus> {
   if (status !== 'refreshing') {
     return status
   }
 
-  const isLeaseHeld = await isProjectMemoryLeaseHeld(projectId, logger)
+  const isLeaseHeld = await isProjectMemoryLeaseHeld(
+    projectId,
+    userId,
+    logger,
+  )
 
   return isLeaseHeld ? status : 'stale'
 }

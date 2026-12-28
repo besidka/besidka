@@ -80,8 +80,9 @@ export const updateProjectBesidkaTool = defineBesidkaTool({
     + 'archived, knowledgeMode, useAccountMemory, memoryAutoUpdate, '
     + 'memoryEnabled. Send at '
     + 'least one field besides projectId. In a project that a colleague '
-    + 'shared with you, you can pin it, and with the right to edit also '
-    + 'change its name and knowledge mode. Requires signing in '
+    + 'shared with you, you can pin it and change the memory settings, '
+    + 'which cover only your own notes there, and with the right to edit '
+    + 'also its name and knowledge mode. Requires signing in '
     + '(projects:write).',
   inputSchema,
   annotations: {

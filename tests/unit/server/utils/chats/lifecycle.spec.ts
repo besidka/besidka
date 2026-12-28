@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => {
     refreshProjectActivityAt: vi.fn(),
     touchProjectActivity: vi.fn(),
     markProjectsMemoryStale: vi.fn(),
+    findProjectMemoryState: vi.fn(),
     logger: { set: vi.fn() },
   }
 })
@@ -129,6 +130,10 @@ vi.mock('~~/server/utils/projects/memory', () => {
   return { markProjectsMemoryStale: mocks.markProjectsMemoryStale }
 })
 
+vi.mock('~~/server/utils/projects/memory-state', () => {
+  return { findProjectMemoryState: mocks.findProjectMemoryState }
+})
+
 const {
   deleteChat,
   deleteChatMessage,
@@ -194,14 +199,14 @@ function createDb(options: FakeDbOptions = {}) {
       messages: {
         findFirst: vi.fn(async () => options.message),
       },
-      projects: {
-        findFirst: vi.fn(async () => ({
-          userId: USER_ID,
-          ...options.targetProject,
-        })),
-      },
     },
   }
+
+  mocks.findProjectMemoryState.mockResolvedValue({
+    id: 'p-target',
+    organizationId: null,
+    ...options.targetProject,
+  })
 
   return { db: db as unknown as ReturnType<typeof useDb>, updates, deletes }
 }
@@ -348,6 +353,21 @@ describe('chat lifecycle', () => {
           USER_ID,
           db,
         )
+      })
+
+    it('answers 404 when the person cannot open the target project',
+      async () => {
+        const { db, updates } = createDb()
+
+        mocks.findProjectMemoryState.mockResolvedValue(null)
+
+        await expect(moveChatsToProject(
+          db,
+          USER_ID,
+          [{ id: 'c1', projectId: null }],
+          { id: 'p-target' },
+        )).rejects.toMatchObject({ status: 404 })
+        expect(updates).toHaveLength(0)
       })
 
     it('stamps the moved chats as summarized when the target project is on',

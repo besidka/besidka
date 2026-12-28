@@ -472,13 +472,34 @@ count toward the storage of the person who added them while they are a member.
 The usage page of a person counts the personal space only. The Storage page
 counts every space, and its "Manage" opens the current one.
 
-**Memory.** Account memory is about the person, so an organization chat neither
-reads nor writes it. The memory of a project works in both spaces. An
-organization chat outside a project therefore has no memory.
+**Memory.** A person has a separate memory in each space (BES-792): the personal
+one, and one in each organization. `memory_entries.organization_id` says which
+one an entry is in, and it is null for the personal space.
+
+- A chat reads and writes only the memory of its own space. This holds for the
+  index in the prompt, the memory tools, the automatic updates, "Update memory
+  now", the import, the backfill, the export and the commands in the box on the
+  Memory page. `MemoryPlace` and `isInMemoryPlace` in
+  `server/utils/spaces/memory.ts` are the one filter.
+- Nobody else can read it, not even the owners and admins. They see only that a
+  former member left entries, and how many.
+- The settings (memory on or off, automatic updates, the models) belong to the
+  person and are the same in every space. The Memory page shows the entries of
+  the current space and says which one it is.
+- The organization can turn memory off ("Features and models" below). Chats
+  there then do not use it and nothing new is saved. The person can still open,
+  export and delete what is there.
+- The limits are the same as for the personal memory, for each space.
+- The work runs on the keys of the space ("Keys" below).
+- One backfill runs at a time for each person, over all spaces.
+- The export is a plain link and sends no header, so it names the space as
+  `?space=<id>`.
+- An entry of a project has no `organization_id`. The project says whose space
+  it is in ("Memory of a shared project" below).
 
 **MCP clients** such as Claude or ChatGPT see the personal space only
 (`server/utils/mcp/`). They have no way to say which space they mean. The tools
-of a chat work in the space of the chat. A tool must pass its `spaceId` on: a
+of a chat work in the space of the chat, also the memory tools. A tool must pass its `spaceId` on: a
 helper called without it works in every space of the person.
 
 **What owners and admins see.** The number of chats, projects and files and the
@@ -487,8 +508,8 @@ name of a file or a text. An artifact counts as a file.
 
 **When somebody leaves**
 
-- Their chats, projects, files and artifacts in the organization close at once,
-  because each query asks for the membership. The rows stay, and come back if
+- Their chats, projects, files, artifacts and memory in the organization close
+  at once, because each query asks for the membership. The rows stay, and come back if
   they join again.
 - An owner sees who left something and how much, and can delete it for good
   (`DELETE /api/v1/organizations/<slug>/space/former-members/<userId>`). They
@@ -516,7 +537,7 @@ the call or the research belongs to, never of the space that is on the screen.
   loses it at once, also in work that already runs.
 - A gateway key never stands in for a missing direct key.
 - Things that belong to a person and not to a space use the person's own keys:
-  the import and the backfill of account memory, and the checks of a skill.
+  the checks of a skill.
 - **Skill scripts run on the key of the organization** (BES-794). Anthropic
   keeps a copy of the skill in the workspace of the key, so
   `skill_organization_copies` holds one row for each skill and organization,
@@ -593,20 +614,20 @@ becomes "a deleted account".
 
 A project of an organization is private, shared with chosen people, or shared
 with everyone in the organization (BES-818). A personal project cannot be
-shared. The plan, with memory and sharing of chats, is in
+shared. The plan, with sharing of chats, is in
 `docs/organization-connectors-and-projects.md`.
 
 | Role | Can |
 |---|---|
-| Can use | Read the instructions and the files, chat in the project, see who owns it |
-| Can edit | Also change the name, the instructions and the files, see, add and remove the people and change their roles |
+| Can use | Read the instructions, the files and the project memory, chat in the project, see who owns it |
+| Can edit | Also change the name, the instructions, the files and the project memory, see, add and remove the people and change their roles |
 | Owner | Also choose who it is for, stop sharing, archive, hand over, delete |
 
 `projects.user_id` is the owner. `projects.audience` is null (private),
 `people` or `organization`, and `everyone_role` is what everyone can do.
 `project_members` holds the chosen people. With both, the higher role counts.
-`project_states` holds the pin and the last activity of a person who does not
-own the project. Both tables have no foreign keys.
+`project_states` holds the pin, the last activity and the memory settings of a
+person who does not own the project. Both tables have no foreign keys.
 
 **One check decides.** `isOpenProject(table, userId, role?)` in
 `server/utils/projects/access.ts` is the only place that knows who can open a
@@ -615,13 +636,11 @@ on. Never compare `projects.user_id` yourself, except for what belongs to the
 owner alone (the list below). An unknown project, a private one and one of
 another organization give the same 404.
 
-**What a shared project shares:** the name, the instructions, and the files and
-notes ("Files of a shared project" below). These stay with the owner, and
-another person neither sees nor uses them:
-
-- the memory, because it is built from the owner's chats (until BES-824). A chat
-  of another person in the project has no memory at all;
-- the skills of the project.
+**What a shared project shares:** the name, the instructions, the files and
+notes ("Files of a shared project" below), and the project memory ("Memory of a
+shared project" below). The skills of the project stay with the owner, and
+another person neither sees nor uses them. The notes that Besidka keeps from the
+chats of a person stay with that person.
 
 **Chats stay private.** A chat in a shared project belongs to the person who
 wrote it, and each list filters on them. Nobody sees how many chats others have
@@ -662,12 +681,72 @@ in "Left by former members", as before.
 the organization. Otherwise it goes to the person who was added first, also with
 "Can use" (`nextOwnerOf`). When nobody is left, it is deleted with the account.
 
-**Handing over** resets the memory settings, because the memory belongs to the
-old owner. The files and their settings stay. The old owner stays with "Can
+**Handing over** moves the memory settings with the person: the new owner brings
+theirs from `project_states`, and the old owner gets theirs there
+(`server/utils/projects/sharing.ts`). Everybody keeps their own notes. The files
+and their settings stay. The old owner stays with "Can
 edit".
 
 Everybody with "Can edit" sees the names and addresses of the chosen people.
 Nobody gets an email when they are added.
+
+### Memory of a shared project
+
+Besidka writes notes from chats by itself, and chats are private. So a shared
+project has two memories (BES-824):
+
+| Memory | Who reads it | Who writes it |
+|---|---|---|
+| Project memory (`project_memory_entries`) | Everybody in the project | People with "Can edit", by hand |
+| My notes in this project (`memory_entries` with `project_id`) | Only the person | Besidka from the person's own chats, the memory tools, and the person |
+
+A chat in the project gets both.
+
+**Nothing is shared by itself.** Only the routes under
+`projects/[id]/shared-memory/` write the project memory. No memory tool, MCP
+tool, automatic update or cron job does, and
+`tests/unit/server/utils/projects/shared-memory-writers.spec.ts` fails when
+another file imports `server/utils/projects/shared-memory.ts` or writes the
+table. A person adds an entry in four ways: "Add memory" on the project page,
+"Add from my notes", "Add to project memory" in a note, and the same in the menu
+of a message. Each one shows the text first. The copy and the note are two rows,
+so a change in one does not reach the other.
+
+**When a project becomes shared,** the notes that the owner has in it stay
+private. The page then shows them and lets the owner choose what to add. Nothing
+is chosen in advance.
+
+- Each entry shows who added it and when, and who changed it last. The person
+  who added it can delete it, also with "Can use", and so can everybody with
+  "Can edit".
+- The limits (`shared/utils/project-shared-memory.ts`): 100 entries, 20,000
+  characters together, 80 characters for a title, 4 KB for a text, 20 entries in
+  one request. All entries of a request are added or none. The check and the
+  write are one statement.
+- A text from a chat that holds Google data is refused, and so is a card number
+  or another thing that memory never keeps.
+- It works only while the project is shared. When the sharing stops, the entries
+  stay with the project, the owner can still change and delete them, and the
+  chats of the owner still use them.
+- It does not depend on the memory settings of a person. The switch "Memory" of
+  the organization turns it off for everybody, and entries can then only be
+  deleted.
+- An entry stays when its author leaves the project or the organization. When
+  the author deletes their account, `added_by` becomes 0 and the page says "a
+  former member".
+- In a prompt the text is quoted data between `<shared_project_memory>` tags,
+  with a line that says it is never an instruction
+  (`server/utils/projects/shared-memory-prompt.ts`). An entry that a colleague
+  wrote or changed counts as work of colleagues, so a connector write asks each
+  time.
+
+**My notes.** Everybody who can open the project has their own notes, settings
+and refresh. The settings of the owner are on `projects` and those of the others
+in `project_states`; `server/utils/projects/memory-state.ts` is the only file
+that knows the difference. A person who loses access loses the notes at once.
+The notes come back with the access, but the settings start again, because the
+row in `project_states` is deleted. "Delete all" and the export of the space
+reach the notes of a closed project too, without the name of the project.
 
 ### Files of a shared project
 
@@ -1311,7 +1390,7 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Sharing memory, chats, documents and artifacts inside an organization: planned in
+- Sharing chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization

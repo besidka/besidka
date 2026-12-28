@@ -150,6 +150,14 @@ vi.mock('~~/server/utils/projects/memory', () => ({
   markProjectsMemoryStale: mocks.markProjectsMemoryStale,
 }))
 
+vi.mock('~~/server/utils/projects/memory-state', () => ({
+  findProjectMemoryState: vi.fn(async () => ({
+    id: 'project-1',
+    organizationId: null,
+    memoryAutoUpdate: null,
+  })),
+}))
+
 vi.mock('~~/server/utils/projects/memory-refresh', () => ({
   refreshProjectMemoryFromChats: mocks.refreshProjectMemoryFromChats,
 }))

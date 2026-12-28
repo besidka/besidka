@@ -9,6 +9,8 @@ import {
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import { assertMemoryAllowed } from '~~/server/utils/spaces/memory'
 
 const startBodySchema = z.object({
   restart: z.boolean().optional(),
@@ -17,7 +19,8 @@ const startBodySchema = z.object({
 /**
  * POST /memory/backfill
  *
- * Starts a backfill of the caller's past account chats and answers with its
+ * Starts a backfill of the caller's past chats in the space on
+ * the screen and answers with its
  * progress and estimate. It only ever starts: with a job already running it
  * answers 409 (progress is made by `POST /memory/backfill/step`, which never
  * starts one). A short per-user cooldown bounds repeated start attempts.
@@ -59,11 +62,15 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
-  if (await findRunningBackfill(userId, db)) {
+  const spaceId = await resolveRequestSpace(event, userId)
+
+  await assertMemoryAllowed(db, spaceId)
+
+  if (await findRunningBackfill(userId, undefined, db)) {
     throw createError({
       message: 'A backfill is already running',
       status: 409,
-      why: 'Only one backfill can run per account at a time.',
+      why: 'Only one backfill can run at a time, in any of your spaces.',
       fix: 'Wait for it to finish or cancel it first.',
     })
   }
@@ -71,7 +78,7 @@ export default defineEventHandler(async (event) => {
   await claimBackfillCooldown({ userId, action: 'start' })
 
   const response: MemoryBackfillJobResponse = {
-    job: await startBackfill({ userId, db, logger, restart }),
+    job: await startBackfill({ userId, spaceId, db, logger, restart }),
   }
 
   return response

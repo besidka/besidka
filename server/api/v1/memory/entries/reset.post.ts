@@ -6,6 +6,7 @@ import { resetMemoryEntries } from '~~/server/utils/memory/entries'
 import type { MemoryScopeFilter } from '~~/server/utils/memory/entries'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const resetBodySchema = z.object({
   scope: z.enum(['account', 'project', 'all']),
@@ -43,9 +44,10 @@ export default defineEventHandler(async (event) => {
 
   const userId = parseInt(session.user.id)
   const { scope, projectId } = body.data
+  const spaceId = await resolveRequestSpace(event, userId)
   const scopeFilter: MemoryScopeFilter = scope === 'project' && projectId
     ? { kind: 'project', projectId }
-    : { kind: scope === 'all' ? 'all' : 'account' }
+    : { kind: scope === 'all' ? 'all' : 'account', spaceId }
 
   logger.set({
     userId,
@@ -55,7 +57,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
 
   if (scope !== 'project') {
-    await clearBackfillWindow({ userId, db })
+    await clearBackfillWindow({ userId, spaceId, db })
   }
 
   const deleted = await resetMemoryEntries({

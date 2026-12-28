@@ -101,9 +101,21 @@ describe('Projects/SharingCard', () => {
       '/api/v1/projects/project-1/sharing',
       { method: 'PATCH', body: { audience: 'people', givesFiles: false } },
     )
-    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.emitted('changed')).toEqual([[true]])
     expect(wrapper.find(byId('project-sharing-add')).exists()).toBe(true)
   })
+
+  it('offers no notes when a shared project opens to more people',
+    async () => {
+      const wrapper = await mountCard(sharingOf())
+
+      mocks.fetch.mockResolvedValue(sharingOf({ audience: 'organization' }))
+      await wrapper.get(byId('project-sharing-audience'))
+        .setValue('organization')
+      await flushPromises()
+
+      expect(wrapper.emitted('changed')).toEqual([[false]])
+    })
 
   it('says that the files are given away before the first sharing', async () => {
     const wrapper = await mountCard(sharingOf({

@@ -437,7 +437,8 @@ describe('projects API', () => {
 
     const response = await getHandler(request({ id }))
 
-    expect(kv.get).toHaveBeenCalledWith(`project-memory-refreshing:${id}`)
+    expect(kv.get)
+      .toHaveBeenCalledWith(`project-memory-refreshing:${id}:${userId}`)
     expect(response.memoryStatus).toBe(expectedStatus)
   })
 

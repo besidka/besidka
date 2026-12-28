@@ -12,8 +12,8 @@ type DbClient = ReturnType<typeof useDb>
 /**
  * Stores the per-project account-memory sharing choice explicitly as `true`
  * or `false`; `null` stays the "never chosen, shared" state of untouched
- * projects. Ownership is part of the WHERE clause, so another user's project
- * reads as not found. Returns the card.
+ * projects. The choice is the person's own, and a project they
+ * cannot open reads as not found. Returns the card.
  */
 export async function setProjectUseAccountMemory(
   projectId: string,
@@ -30,7 +30,7 @@ export async function setProjectUseAccountMemory(
 /**
  * Stores the per-project automatic-update choice (`inherit`, `on`, `off`; see
  * `applyProjectMemoryAutoUpdate`) and returns the card, which carries the
- * effective state. Another user's project reads as not found.
+ * effective state. A project they cannot open reads as not found.
  */
 export async function setProjectMemoryAutoUpdate(
   projectId: string,

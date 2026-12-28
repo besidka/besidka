@@ -2,6 +2,7 @@ import { defineEventHandler } from 'nuxt/server'
 import type { MemoryBackfillCancelResponse } from '#shared/types/memory-backfill.d'
 import { cancelBackfill } from '~~/server/utils/memory/backfill'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 /**
  * POST /memory/backfill/cancel
@@ -22,7 +23,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const userId = parseInt(session.user.id)
-  const job = await cancelBackfill({ userId, db: useDb() })
+  const job = await cancelBackfill({
+    userId,
+    spaceId: await resolveRequestSpace(event, userId),
+    db: useDb(),
+  })
 
   logger.set({
     userId,

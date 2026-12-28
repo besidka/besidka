@@ -1,9 +1,14 @@
+import type { ProjectMemoryStatus } from '#shared/types/projects.d'
 import type { ProjectRole } from '#shared/utils/project-sharing'
 import type * as schema from '~~/server/db/schema'
+import type { ProjectMemoryState } from '~~/server/utils/projects/memory-state'
 import { requireOpenProject } from '~~/server/utils/projects/access'
 import {
   loadInstructionsAuthor,
 } from '~~/server/utils/projects/instructions-author'
+import {
+  loadProjectMemoryState,
+} from '~~/server/utils/projects/memory-state'
 import {
   findOwnActivityAt,
   findProjectState,
@@ -15,8 +20,8 @@ type ProjectRow = typeof schema.projects.$inferSelect
 
 /**
  * What the page of a project gets (BES-818). A person who does not own the
- * project gets no memory, because it is built from the owner's chats, and
- * their own pin and activity instead of the owner's.
+ * project gets their own pin, activity and memory instead of the owner's. A
+ * list has only the status of the memory.
  */
 export function toVisibleProject(
   project: ProjectRow,
@@ -24,9 +29,11 @@ export function toVisibleProject(
     role: ProjectRole
     activityAt: Date
     pinnedAt: Date | null
+    memoryStatus: ProjectMemoryStatus
+    memory?: ProjectMemoryState
   },
 ) {
-  const isOwner = own.role === 'owner'
+  const memory = own.memory ?? (own.role === 'owner' ? project : null)
 
   return {
     id: project.id,
@@ -37,13 +44,13 @@ export function toVisibleProject(
     instructions: project.instructions,
     instructionsVersion: project.instructionsVersion ?? 0,
     instructionsUpdatedAt: project.instructionsUpdatedAt,
-    memory: isOwner ? project.memory : null,
-    memoryStatus: isOwner ? project.memoryStatus : 'idle' as const,
-    memoryUpdatedAt: isOwner ? project.memoryUpdatedAt : null,
-    memoryDirtyAt: isOwner ? project.memoryDirtyAt : null,
-    memoryProvider: isOwner ? project.memoryProvider : null,
-    memoryModel: isOwner ? project.memoryModel : null,
-    memoryError: isOwner ? project.memoryError : null,
+    memory: memory?.memory ?? null,
+    memoryStatus: own.memoryStatus,
+    memoryUpdatedAt: memory?.memoryUpdatedAt ?? null,
+    memoryDirtyAt: memory?.memoryDirtyAt ?? null,
+    memoryProvider: memory?.memoryProvider ?? null,
+    memoryModel: memory?.memoryModel ?? null,
+    memoryError: memory?.memoryError ?? null,
     pinnedAt: own.pinnedAt,
     archivedAt: project.archivedAt,
     activityAt: own.activityAt,
@@ -60,6 +67,7 @@ export async function loadVisibleProject(
   const project = await requireOpenProject(db, userId, projectId)
   const isOwner = project.role === 'owner'
   const state = isOwner ? null : await findProjectState(db, userId, project.id)
+  const memory = await loadProjectMemoryState(db, userId, project)
   const author = await loadInstructionsAuthor(db, project)
 
   return {
@@ -69,6 +77,8 @@ export async function loadVisibleProject(
         ? project.activityAt
         : await findOwnActivityAt(db, userId, project, state),
       pinnedAt: isOwner ? project.pinnedAt : state?.pinnedAt ?? null,
+      memoryStatus: memory.memoryStatus,
+      memory,
     }),
     instructionsUpdatedByName: author?.name ?? null,
   }

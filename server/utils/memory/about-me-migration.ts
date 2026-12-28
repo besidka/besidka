@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { AboutMeNotMigratedReason } from '#shared/types/memory.d'
 import {
   MEMORY_LIMITS,
@@ -10,6 +10,7 @@ import * as schema from '~~/server/db/schema'
 import { createMemoryEntry } from '~~/server/utils/memory/entries'
 import type { MemoryWriteLogger } from '~~/server/utils/memory/entries'
 import { memoryExtractionErrorSummary } from '~~/server/utils/memory/extract-error'
+import { isAccountMemoryInSpace } from '~~/server/utils/spaces/memory'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -59,7 +60,7 @@ async function findAccountProfileEntry(
     .where(and(
       eq(schema.memoryEntries.userId, userId),
       eq(schema.memoryEntries.category, 'profile'),
-      isNull(schema.memoryEntries.projectId),
+      isAccountMemoryInSpace(null),
     ))
     .limit(1)
 
@@ -75,7 +76,7 @@ async function isAccountMemoryFull(
     .from(schema.memoryEntries)
     .where(and(
       eq(schema.memoryEntries.userId, userId),
-      isNull(schema.memoryEntries.projectId),
+      isAccountMemoryInSpace(null),
     ))
 
   return Number(counted?.total ?? 0) >= MEMORY_LIMITS.maxAccountEntries
@@ -180,7 +181,12 @@ async function runMigration(
 
   try {
     await createMemoryEntry(
-      { db, userId, logger: recordCompliance ? logger : undefined },
+      {
+        db,
+        userId,
+        spaceId: null,
+        logger: recordCompliance ? logger : undefined,
+      },
       {
         input: {
           category: 'profile',
@@ -202,14 +208,14 @@ async function runMigration(
 }
 
 /**
- * Moves the legacy free-text "About me" into the account `profile` memory
- * entry, once. Every skip leaves `user_settings.about_me` untouched so the
- * text keeps being injected. `createMemoryEntry` cannot join a `db.batch`
- * (a guarded `insert ... select` followed by a read), so the insert comes
- * first and the column is cleared afterwards; a clear that never ran is
- * completed by the next call (see `resolveExistingProfile`). The cleared
- * column is the migration marker. Only the outcome label is logged, never
- * the text; the frequent `empty` outcome is not logged.
+ * Moves the legacy free-text "About me" into the personal `profile` memory
+ * entry, once. Every skip leaves `user_settings.about_me` untouched so the text
+ * keeps being injected. `createMemoryEntry` cannot join a `db.batch` (a guarded
+ * `insert ... select` followed by a read), so the insert comes first and the
+ * column is cleared afterwards; a clear that never ran is completed by the next
+ * call (see `resolveExistingProfile`). The cleared column is the migration
+ * marker. Only the outcome label is logged, never the text; the frequent
+ * `empty` outcome is not logged.
  *
  * `settings` is the caller's already-loaded `user_settings` row (`null` for
  * no row); it is read here only when omitted. `recordCompliance: false`

@@ -368,17 +368,30 @@
       :show-delete="canDeleteSelectedMessage"
       :show-read-aloud="canReadSelectedMessage"
       :is-reading-aloud="readAloud.isReadingMessage(selectedMessageId)"
+      :show-add-to-project-memory="canAddToProjectMemory"
       @branch="branchFromMessage"
       @delete="deleteMessage"
       @read-aloud="readMessageAloud"
+      @add-to-project-memory="addToProjectMemory"
       @close="clearMessageSelection"
+    />
+    <LazyProjectsSharedMemoryEditor
+      v-if="projectContext && artifactChatId"
+      v-model:open="isSharedMemoryOpen"
+      :project-id="projectContext.id"
+      :project-name="projectContext.name"
+      :initial-values="sharedMemoryDraft"
+      :source-chat-id="artifactChatId"
     />
   </ClientOnly>
 </template>
 <script setup lang="ts">
 import type { FileUIPart, TextUIPart, UIMessage } from 'ai'
 import type { ChatMessageMetadata } from '#shared/types/message-usage.d'
+import type { Project } from '#shared/types/projects.d'
+import type { SharedMemoryInput } from '#shared/utils/project-shared-memory'
 import { parseError } from 'evlog'
+import { hasProjectRole } from '#shared/utils/project-sharing'
 import { getFirstConnectorConsentItems } from '#shared/utils/connectors-consent'
 import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
 import {
@@ -521,7 +534,10 @@ const { rememberChatMemoryExcluded } = useChatMemoryExclusion()
 
 rememberChatMemoryExcluded(chat.value.slug, chat.value.memoryExcluded)
 
-const { rememberChatGoogleData } = useChatGoogleData()
+const {
+  isChatHoldingGoogleData,
+  rememberChatGoogleData,
+} = useChatGoogleData()
 
 rememberChatGoogleData(chat.value.slug, chat.value.holdsGoogleData)
 
@@ -696,6 +712,7 @@ interface ProjectDetails {
 const projectPickerRef = shallowRef<ProjectPickerInstance | null>(null)
 const projectInstructions = shallowRef<string | null | undefined>(undefined)
 const projectMemory = shallowRef<string | null>(null)
+const canEditSharedProject = shallowRef<boolean>(false)
 const projectMemoryStatus = shallowRef<ProjectDetails['memoryStatus']>('idle')
 
 const projectInstructionsText = computed(() => {
@@ -728,6 +745,7 @@ async function syncProjectContext(
       projectInstructions.value = null
       projectMemory.value = null
       projectMemoryStatus.value = 'idle'
+      canEditSharedProject.value = false
     }
 
     return
@@ -759,6 +777,8 @@ async function syncProjectContext(
       id: project.id,
       name: project.name,
     }
+    canEditSharedProject.value = Boolean((project as Project).audience)
+      && hasProjectRole((project as Project).role ?? 'owner', 'edit')
     projectInstructions.value = (project as ProjectDetails).instructions ?? null
     projectMemory.value = (project as ProjectDetails).memory ?? null
     projectMemoryStatus.value = (
@@ -777,6 +797,7 @@ async function syncProjectContext(
       projectInstructions.value = null
       projectMemory.value = null
       projectMemoryStatus.value = 'idle'
+      canEditSharedProject.value = false
     }
   }
 }
@@ -1183,6 +1204,27 @@ if (import.meta.client) {
 
     delete testWindow.__besidkaChatTest
   })
+}
+
+const { isFeatureGroupOff } = useSpacePolicy()
+const isSharedMemoryOpen = shallowRef<boolean>(false)
+const sharedMemoryDraft = shallowRef<SharedMemoryInput | null>(null)
+
+/** What a chat read from Google stays with the person, see the server check. */
+const canAddToProjectMemory = computed<boolean>(() => {
+  return canEditSharedProject.value
+    && !!selectedMessageCopyText.value
+    && !isChatHoldingGoogleData(chatSlug)
+    && !isFeatureGroupOff('memory')
+})
+
+function addToProjectMemory() {
+  if (!selectedMessageCopyText.value) {
+    return
+  }
+
+  sharedMemoryDraft.value = toSharedMemoryDraft(selectedMessageCopyText.value)
+  isSharedMemoryOpen.value = true
 }
 
 const canDeleteSelectedMessage = computed<boolean>(() => {

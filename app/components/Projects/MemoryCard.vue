@@ -3,8 +3,16 @@
     <div class="flex items-start justify-between gap-4">
       <div class="min-w-0">
         <h2 class="text-sm font-semibold">
-          Project memory
+          {{ isShared ? 'My notes in this project' : 'Project memory' }}
         </h2>
+        <p
+          v-if="isShared"
+          class="mt-1 text-sm opacity-70"
+          data-testid="project-memory-private"
+        >
+          Only you see them. Besidka keeps them from your own chats in this
+          project.
+        </p>
         <p
           v-if="isOffByOrganization"
           class="mt-1 text-sm opacity-70"
@@ -225,8 +233,9 @@
             class="text-sm text-base-content/70"
           >
             Share memory between this project and your chats outside of
-            projects. When off, chats in this project use only project memory
-            and search only this project's chats.
+            projects. When off, chats in this project use only
+            {{ isShared ? 'the memory on this page' : 'project memory' }} and
+            search only this project's chats.
           </span>
         </span>
         <input
@@ -255,7 +264,7 @@
           v-if="!isDisabled && !isOffByOrganization"
           type="button"
           data-testid="refresh-project-memory"
-          class="btn btn-primary btn-sm max-sm:btn-block max-sm:order-1"
+          class="btn btn-primary btn-sm hitslop max-sm:btn-block max-sm:order-1"
           :disabled="isRefreshing || isToggling"
           @click="emit('refresh')"
         >
@@ -271,16 +280,16 @@
           v-if="card && !isDisabled && !isOffByOrganization"
           type="button"
           data-testid="project-memory-add"
-          class="btn btn-ghost btn-ghost-legacy btn-sm max-sm:btn-block max-sm:order-2"
+          class="btn btn-ghost btn-ghost-legacy btn-sm hitslop max-sm:btn-block max-sm:order-2"
           @click="openCreate"
         >
-          Add memory
+          {{ isShared ? 'Add note' : 'Add memory' }}
         </button>
         <button
           v-if="!isDisabled || !isOffByOrganization"
           type="button"
           data-testid="toggle-project-memory"
-          class="btn btn-sm max-sm:btn-block max-sm:order-3"
+          class="btn btn-sm hitslop max-sm:btn-block max-sm:order-3"
           :class="isDisabled ? 'btn-primary' : 'btn-ghost'"
           :disabled="isRefreshing || isToggling"
           @click="emit('toggle')"
@@ -298,7 +307,7 @@
             path: '/profile/memory',
             query: { scope: 'project', project: projectId },
           }"
-          class="btn btn-ghost btn-ghost-legacy btn-sm max-sm:btn-block max-sm:order-4"
+          class="btn btn-ghost btn-ghost-legacy btn-sm hitslop max-sm:btn-block max-sm:order-4"
           data-testid="manage-project-memory-entries"
         >
           Open in Memory
@@ -313,7 +322,11 @@
       :limits="card.limits"
       :project-id="projectId"
       :taken-singleton-categories="takenSingletonCategories"
+      :can-add-to-project="canAddToProject"
+      :is-note="isShared"
+      :back-label="isShared ? 'My notes' : 'Memory'"
       @changed="emit('changed')"
+      @add-to-project="emit('add-to-project', $event)"
     />
   </UiBubble>
 </template>
@@ -329,11 +342,16 @@ import type { ProjectAutoUpdate } from '#shared/utils/project-memory-auto-update
 const props = withDefaults(defineProps<{
   projectId: string
   card: ProjectMemoryCardResponse | null
+  /** Other people can open the project, so the card says whose notes it has. */
+  isShared?: boolean
+  canAddToProject?: boolean
   isRefreshing: boolean
   isToggling: boolean
   isSavingAccountMemory?: boolean
   isSavingAutoUpdate?: boolean
 }>(), {
+  isShared: false,
+  canAddToProject: false,
   isSavingAccountMemory: false,
   isSavingAutoUpdate: false,
 })
@@ -342,6 +360,7 @@ const emit = defineEmits<{
   'refresh': []
   'toggle': []
   'changed': []
+  'add-to-project': [note: MemoryEntry]
   'update-account-memory': [useAccountMemory: boolean]
   'update-auto-update': [autoUpdate: ProjectAutoUpdate]
 }>()

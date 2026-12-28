@@ -114,6 +114,7 @@ describe('memory write lock for web-search sends', () => {
     const { tools } = getMemoryTools({
       db: testDb.db,
       userId: OWNER,
+      organizationId: null,
       chatId: encodePublicId(500),
       projectId: null,
       useAccountMemory: null,

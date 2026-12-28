@@ -26,6 +26,12 @@ import {
 } from '~~/server/utils/memory/extract-limits'
 import type { ExtractChatMemoryResult } from '~~/server/utils/memory/extract'
 import { projectChatSweepCondition } from '~~/server/utils/memory/project-auto-update'
+import {
+  findProjectMemoryState,
+  joinsProjectOfChat,
+  joinsStateOfChat,
+  updateProjectMemoryState,
+} from '~~/server/utils/projects/memory-state'
 import { projectMemorySettledStatus } from '~~/server/utils/projects/memory-toggle'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
@@ -76,13 +82,8 @@ function projectChatsLeftForSweep(
   return db
     .select({ id: schema.chats.id })
     .from(schema.chats)
-    .innerJoin(
-      schema.projects,
-      and(
-        eq(schema.chats.projectId, schema.projects.id),
-        eq(schema.chats.userId, schema.projects.userId),
-      ),
-    )
+    .innerJoin(schema.projects, joinsProjectOfChat())
+    .leftJoin(schema.projectStates, joinsStateOfChat())
     .leftJoin(
       schema.userSettings,
       eq(schema.userSettings.userId, schema.chats.userId),
@@ -149,10 +150,7 @@ export async function settleProjectMemoryAfterSweepPass(
   }
 
   const { projectId } = chat
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { memoryAutoUpdate: true, memoryAutoUpdateEnabledAt: true },
-  })
+  const project = await findProjectMemoryState(db, userId, projectId)
   const settings = await db.query.userSettings.findFirst({
     where: { userId },
     columns: {
@@ -168,16 +166,18 @@ export async function settleProjectMemoryAfterSweepPass(
 
   const memoryStatus = await projectMemorySettledStatus(db, projectId, userId)
 
-  await db.update(schema.projects)
-    .set({ memoryStatus, memoryDirtyAt: null, memoryError: null })
-    .where(and(
-      eq(schema.projects.id, projectId),
-      eq(schema.projects.userId, userId),
-      inArray(schema.projects.memoryStatus, SETTLEABLE_STATUSES),
+  await updateProjectMemoryState(
+    db,
+    userId,
+    projectId,
+    { memoryStatus, memoryDirtyAt: null, memoryError: null },
+    table => and(
+      inArray(table.memoryStatus, SETTLEABLE_STATUSES),
       or(
-        isNull(schema.projects.memoryDirtyAt),
-        lt(schema.projects.memoryDirtyAt, passStartedAt),
+        isNull(table.memoryDirtyAt),
+        lt(table.memoryDirtyAt, passStartedAt),
       ),
       notExists(projectChatsLeftForSweep(db, projectId, userId)),
-    ))
+    ),
+  )
 }

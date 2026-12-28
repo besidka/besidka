@@ -9,6 +9,7 @@ import {
 import { MEMORY_EXTRACTION_LIMITS } from '~~/server/utils/memory/extract-limits'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 /**
  * POST /memory/backfill/step
@@ -37,7 +38,11 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
-  const running = await findRunningBackfill(userId, db)
+  const running = await findRunningBackfill(
+    userId,
+    await resolveRequestSpace(event, userId),
+    db,
+  )
 
   if (!running) {
     throw createError({

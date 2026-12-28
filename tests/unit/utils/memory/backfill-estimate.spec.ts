@@ -104,6 +104,7 @@ describe('estimateBackfill', () => {
 
     return await estimateBackfill({
       userId,
+      spaceId: null,
       selection,
       createdBefore: EXTRACTION_NOW,
       db: testDb.db,
@@ -252,6 +253,7 @@ describe('estimateBackfill', () => {
     )
     const result = await estimateBackfill({
       userId,
+      spaceId: null,
       selection: DIRECT_SELECTION,
       window: {
         createdBefore: EXTRACTION_NOW,
@@ -447,12 +449,14 @@ describe('estimateBackfill', () => {
       )
       const latin = await estimateBackfill({
         userId: latinUser,
+        spaceId: null,
         selection: null,
         createdBefore: EXTRACTION_NOW,
         db: testDb.db,
       })
       const cyrillic = await estimateBackfill({
         userId: cyrillicUser,
+        spaceId: null,
         selection: null,
         createdBefore: EXTRACTION_NOW,
         db: testDb.db,
@@ -538,6 +542,7 @@ describe('estimateBackfill', () => {
     const forUser = async (owner: number) => {
       return await estimateBackfill({
         userId: owner,
+        spaceId: null,
         selection: null,
         createdBefore: EXTRACTION_NOW,
         db: testDb.db,
@@ -573,6 +578,7 @@ describe('estimateBackfill', () => {
 
       return await getBackfillEstimate({
         userId,
+        spaceId: null,
         selection,
         createdBefore: EXTRACTION_NOW,
         db: testDb.db,
@@ -624,6 +630,7 @@ describe('estimateBackfill', () => {
       )
       const continued = await getBackfillEstimate({
         userId,
+        spaceId: null,
         selection: DIRECT_SELECTION,
         window: {
           createdBefore: EXTRACTION_NOW,
@@ -664,7 +671,7 @@ describe('estimateBackfill', () => {
         '~~/server/utils/memory/backfill-estimate'
       )
 
-      await invalidateBackfillEstimate(userId)
+      await invalidateBackfillEstimate(userId, null)
       await chatWith([{ role: 'user', text: 'b'.repeat(500) }])
 
       expect((await cached()).chats).toBe(2)
@@ -685,7 +692,8 @@ describe('estimateBackfill', () => {
         '~~/server/utils/memory/backfill-estimate'
       )
 
-      await expect(invalidateBackfillEstimate(userId)).resolves.toBeUndefined()
+      await expect(invalidateBackfillEstimate(userId, null))
+        .resolves.toBeUndefined()
       vi.unstubAllGlobals()
     })
 
@@ -717,6 +725,7 @@ describe('estimateBackfill', () => {
 
         return await lookupBackfillEstimate({
           userId,
+          spaceId: null,
           selection: input.selection ?? DIRECT_SELECTION,
           createdBefore: EXTRACTION_NOW,
           db: (input.db ?? testDb.db) as typeof testDb.db,
@@ -812,7 +821,7 @@ describe('estimateBackfill', () => {
             '~~/server/utils/memory/backfill-estimate'
           )
 
-          await invalidateBackfillEstimate(userId)
+          await invalidateBackfillEstimate(userId, null)
           vi.setSystemTime(START + 15_000)
 
           expect((await lookup()).status).toBe('ready')

@@ -13,10 +13,15 @@ import {
   memoryEntryInputSchema,
   memoryEntryPatchSchema,
 } from '#shared/utils/memory-schemas'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
-import { insertGuardedMemoryEntry } from '~~/server/utils/memory/entries'
+import {
+  insertGuardedMemoryEntry,
+  isInMemoryPlace,
+} from '~~/server/utils/memory/entries'
+import type { MemoryPlace } from '~~/server/utils/memory/entries'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import {
   chatHoldsNoGoogleData,
   chatIsMemoryIncluded,
@@ -127,6 +132,8 @@ export interface MemoryExtractionApplyInput {
   db: DbClient
   userId: number
   projectId: string | null
+  /** The space of the chat or the text the operations come from. */
+  spaceId: SpaceId
   chatId: string | null
   entries: MemoryExtractionIndexEntry[]
   groundingTexts: string[]
@@ -216,12 +223,10 @@ function memoryExtractionIsUniqueViolation(exception: unknown): boolean {
   return false
 }
 
-function memoryExtractionScope(userId: number, projectId: string | null) {
+function memoryExtractionScope(userId: number, place: MemoryPlace) {
   return and(
     eq(schema.memoryEntries.userId, userId),
-    projectId
-      ? eq(schema.memoryEntries.projectId, projectId)
-      : isNull(schema.memoryEntries.projectId),
+    isInMemoryPlace(place),
   )
 }
 
@@ -679,6 +684,7 @@ class MemoryExtractionApplier {
     const sourceChatIds = this.input.chatId ? [this.input.chatId] : []
     const written = await insertGuardedMemoryEntry(this.input.db, {
       userId: this.input.userId,
+      spaceId: this.input.spaceId,
       decodedProjectId: this.input.projectId
         ? decodePublicId(this.input.projectId)
         : null,
@@ -847,7 +853,7 @@ class MemoryExtractionApplier {
       .from(schema.memoryEntries)
       .where(and(
         eq(schema.memoryEntries.id, entry.id),
-        memoryExtractionScope(this.input.userId, this.input.projectId),
+        memoryExtractionScope(this.input.userId, this.input),
       ))
       .limit(1)
     const row = rows[0]
@@ -927,7 +933,7 @@ class MemoryExtractionApplier {
   private unchangedRowGuard(base: MemoryExtractionIndexEntry) {
     return and(
       eq(schema.memoryEntries.id, base.id),
-      memoryExtractionScope(this.input.userId, this.input.projectId),
+      memoryExtractionScope(this.input.userId, this.input),
       inArray(schema.memoryEntries.origin, this.mutableOrigins),
       eq(schema.memoryEntries.sensitivity, 'none'),
       eq(schema.memoryEntries.updatedAt, base.updatedAt),

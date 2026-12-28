@@ -195,8 +195,8 @@
               class="text-sm"
               data-testid="memory-backfill-scope-note"
             >
-              Runs on your own API key. Reads your account chats (not
-              projects) and may take several minutes.
+              Runs on {{ keyText }}. Reads your {{ sourceText }} (not projects)
+              and may take several minutes.
             </p>
             <p
               class="text-xs text-base-content/70"
@@ -480,6 +480,12 @@ const emit = defineEmits<{
   changed: []
 }>()
 
+const { organization, keyText } = useMemorySpace()
+const sourceText = computed<string>(() => {
+  return organization.value
+    ? `chats in ${organization.value.name}`
+    : 'account chats'
+})
 const headingId = useId()
 const modal = useTemplateRef<HTMLDialogElement>('modal')
 

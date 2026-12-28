@@ -1607,12 +1607,45 @@ export function getAffectedTests(changedFiles) {
   const projectSharingTests = [
     'tests/integration/api/shared-projects.spec.ts',
     'tests/integration/api/shared-project-files.spec.ts',
+    'tests/integration/api/shared-project-memory.spec.ts',
     'tests/unit/db/shared-project-files-migration.spec.ts',
     'tests/integration/api/projects.spec.ts',
     'tests/integration/api/organization-policy.spec.ts',
     'tests/unit/server/utils/projects/colleague-work.spec.ts',
     'tests/unit/utils/project-activity.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
+  ]
+  const spaceMemoryTests = [
+    'tests/integration/api/shared-project-memory.spec.ts',
+    'tests/integration/api/shared-projects.spec.ts',
+    'tests/unit/server/utils/projects/shared-memory-writers.spec.ts',
+    'tests/unit/server/utils/spaces/boundary.spec.ts',
+    'tests/unit/server/utils/mcp/private-memory.spec.ts',
+    'tests/unit/utils/memory/entries.spec.ts',
+    'tests/unit/utils/memory/extract-sweep.spec.ts',
+    'tests/unit/utils/memory/backfill.spec.ts',
+    'tests/unit/utils/memory/index-builder.spec.ts',
+    'tests/unit/utils/memory/chat-context.spec.ts',
+    'tests/unit/db/shared-project-memory-migration.spec.ts',
+  ]
+  const spaceMemoryClientTests = [
+    'tests/unit/components/Projects/SharedMemory/Card.spec.ts',
+    'tests/unit/components/Projects/SharedMemory/Editor.spec.ts',
+    'tests/unit/components/Projects/SharedMemory/Picker.spec.ts',
+    'tests/unit/components/Projects/MemoryCard.spec.ts',
+    'tests/unit/components/Projects/SharingCard.spec.ts',
+    'tests/unit/components/Profile/Memory/SpaceNotice.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/BackfillSheet.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/DetailModal.spec.ts',
+    'tests/unit/components/Profile/Memory/Entries/Toolbar.spec.ts',
+    'tests/unit/components/Profile/Memory/Instruct/Box.spec.ts',
+    'tests/unit/components/Chat/ContextMenu.client.spec.ts',
+    'tests/unit/pages/chats/projects/[id].spec.ts',
+    'tests/unit/composables/memory-space.spec.ts',
+    'tests/unit/composables/project-shared-memory.spec.ts',
+    'tests/unit/utils/shared-memory.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
   const projectSharingClientTests = [
     'tests/unit/components/Projects/SharingCard.spec.ts',
@@ -6126,6 +6159,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/(components\/(Projects\/(SharingCard|InstructionsCard|ActionsDropdown)|Organization\/OwnerlessProjectsCard)\.vue|composables\/project-(sharing|chats)\.ts|types\/projects\.d\.ts|pages\/(chats\/projects\/.+|organizations\/\[slug\]\/index)\.vue)|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts))$/,
       tests: projectSharingClientTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(memory\/.+|projects\/(shared-memory(-[a-z]+)?|memory(-[a-z-]+)?|sharing|ownerless|share-cleanup|lifecycle)|spaces\/(memory|filters|key-scope|left-data|request)|organizations\/space-data|account\/purge-user-data|mcp\/private\/(memory|projects))|api\/v1\/(memory\/.+|projects\/\[id\]\/(shared-)?memory\/.+)|plugins\/organization-data-sweep|db\/schemas\/(memory-entries|memory-backfill-jobs|projects))\.ts|shared\/(utils\/project-shared-memory\.ts|types\/project-shared-memory\.d\.ts)|tests\/setup\/helpers\/memory-(extraction-)?db\.ts|\.drizzle\/migrations\/[^/]+_shared_project_memory\/.*)$/,
+      tests: spaceMemoryTests,
+    },
+    {
+      pattern: /^(app\/(components\/(Projects\/(SharedMemory\/.+|MemoryCard|SharingCard)|Profile\/Memory\/(SpaceNotice|Entries|Entries\/(BackfillSheet\.client|DetailModal\.client|Toolbar)|Instruct\/Box)|Chat\/ContextMenu\.client)\.vue|composables\/(memory-space|project-shared-memory)\.ts|utils\/shared-memory\.ts|pages\/(chats\/projects\/.+|chats\/\[slug\]|profile\/memory)\.vue)|shared\/(utils\/project-shared-memory\.ts|types\/project-shared-memory\.d\.ts))$/,
+      tests: spaceMemoryClientTests,
     },
     {
       pattern: /^server\/(api|routes|utils|plugins|capabilities)\/.+\.ts$/,

@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { computed, defineComponent, h, shallowRef } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MemorySettingsFields } from '../../../../../../shared/types/memory.d'
 import Toolbar from '../../../../../../app/components/Profile/Memory/Entries/Toolbar.vue'
@@ -22,6 +22,32 @@ mockNuxtImport('useLegalConsent', () => () => ({
 mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useInfoMessage', () => mocks.info)
 mockNuxtImport('useErrorMessage', () => mocks.error)
+
+const space = {
+  organization: shallowRef<{
+    id: string
+    name: string
+    offFeatures: string[]
+    blockedFeatures: string[]
+  } | null>(null),
+}
+
+mockNuxtImport('useMemorySpace', () => () => ({
+  organization: space.organization,
+  isOff: computed(() => {
+    return space.organization.value?.offFeatures.includes('memory') ?? false
+  }),
+  keyText: computed(() => {
+    return space.organization.value
+      ? 'the API keys of this space'
+      : 'your own API key'
+  }),
+  exportUrl: computed(() => {
+    return space.organization.value
+      ? `/api/v1/memory/export?space=${space.organization.value.id}`
+      : '/api/v1/memory/export'
+  }),
+}))
 
 enableAutoUnmount(afterEach)
 
@@ -1252,5 +1278,50 @@ describe('Profile/Memory/Entries/Toolbar', () => {
         expect(group.classList.contains('sm:contents')).toBe(true)
         expect(menuOf(wrapper).classes()).toContain('sm:hidden')
       })
+  })
+
+  describe('in an organization', () => {
+    function enter(offFeatures: string[] = []) {
+      space.organization.value = {
+        id: '7', name: 'Acme', offFeatures, blockedFeatures: [],
+      }
+    }
+
+    afterEach(() => {
+      space.organization.value = null
+    })
+
+    it('exports and resets the memory of that organization', async () => {
+      enter()
+      mocks.confirm.mockResolvedValue(null)
+
+      const wrapper = await mountToolbar()
+
+      for (const testId of ['memory-export', 'memory-export-menu']) {
+        expect(wrapper.get(`[data-testid="${testId}"]`).attributes('href'))
+          .toBe('/api/v1/memory/export?space=7')
+      }
+
+      await wrapper.get('[data-testid="memory-reset"]').trigger('click')
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Reset your memory in Acme?',
+        subtitle: expect.stringContaining('every entry of this memory'),
+      }))
+    })
+
+    it('adds nothing while the organization has memory off', async () => {
+      enter(['memory'])
+
+      const wrapper = await mountToolbar()
+
+      expect(wrapper.get('[data-testid="memory-import"]')
+        .attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-testid="memory-add"]').classes())
+        .toContain('btn-disabled')
+      expect(wrapper.get('[data-testid="memory-export"]').attributes('href'))
+        .toContain('space=7')
+      expect(wrapper.get('[data-testid="memory-reset"]')
+        .attributes('disabled')).toBeUndefined()
+    })
   })
 })

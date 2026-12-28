@@ -77,6 +77,8 @@ interface ModalOverrides {
   projectId?: string | null
   takenSingletonCategories?: MemoryCategory[]
   backLabel?: string
+  canAddToProject?: boolean
+  isNote?: boolean
   limits?: MemoryEntryLimits
 }
 
@@ -152,6 +154,20 @@ describe('Profile/Memory/Entries/DetailModal', () => {
   })
 
   describe('view mode', () => {
+    it('hands a note to the form of the project memory', async () => {
+      const entry = createEntry({ projectId: 'project-1' })
+      const wrapper = await mountModal(entry, { canAddToProject: true })
+
+      await byTestId(wrapper, 'memory-entry-add-to-project').trigger('click')
+      expect(wrapper.emitted('addToProject')).toEqual([[entry]])
+      expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+
+      const own = await mountModal(entry)
+
+      expect(own.find('[data-testid="memory-entry-add-to-project"]').exists())
+        .toBe(false)
+    })
+
     it('opens the dialog and lays out the entry in labeled sections',
       async () => {
         const wrapper = await mountModal()
@@ -316,6 +332,14 @@ describe('Profile/Memory/Entries/DetailModal', () => {
       await byTestId(wrapper, 'memory-entry-body-input')
         .setValue('Builds APIs')
     }
+
+    it('is headed Add note for a private note in a shared project',
+      async () => {
+        const wrapper = await mountModal(null, { isNote: true })
+
+        expect(byTestId(wrapper, 'memory-entry-title').text())
+          .toBe('Add note')
+      })
 
     it('shows an empty form headed Add memory without view actions',
       async () => {

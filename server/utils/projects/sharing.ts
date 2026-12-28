@@ -1,3 +1,4 @@
+import type { AnyColumn, SQL } from 'drizzle-orm'
 import type {
   ProjectPerson,
   ProjectSharing,
@@ -8,7 +9,6 @@ import type {
 } from '#shared/utils/project-sharing'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { OpenProject } from '~~/server/utils/projects/access'
-import type { SQL } from 'drizzle-orm'
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
@@ -451,14 +451,16 @@ export async function removeProjectPerson(
 }
 
 /**
- * What the owner alone had on the row of the project. Their pin goes to
- * `project_states`, and the settings of memory start again, because the
- * memory belongs to the person (BES-824). The files stay in the project, and
- * so do their settings; `moveFilesToOwner` goes into the same batch.
+ * What the owner alone has on the row of the project: their pin and the
+ * settings of their own notes (BES-824). Everybody else has both in
+ * `project_states`, so the values of the next owner come from there. The
+ * notes stay with each person, and the old memory text goes, because it was
+ * written from the chats of the owner before. The files stay in the project,
+ * and so do their settings; `moveFilesToOwner` goes into the same batch.
  */
 export function buildOwnerChange(newOwnerId: number) {
   const { projectStates } = schema
-  const stateOfNewOwner = (column: typeof projectStates.pinnedAt) => sql`(
+  const stateOfNewOwner = (column: AnyColumn) => sql`(
     select ${column} from ${projectStates}
     where ${projectStates.projectId} = ${projects.id}
       and ${projectStates.userId} = ${newOwnerId}
@@ -482,16 +484,20 @@ export function buildOwnerChange(newOwnerId: number) {
         then ${projects.userId} end
     )`,
     memory: null,
-    memoryStatus: 'idle' as const,
-    memoryUpdatedAt: null,
-    memoryDirtyAt: null,
-    memoryProvider: null,
-    memoryModel: null,
-    memoryError: null,
-    useAccountMemory: null,
     memoryMigratedAt: null,
-    memoryAutoUpdate: null,
-    memoryAutoUpdateEnabledAt: null,
+    memoryStatus: sql`coalesce(
+      ${stateOfNewOwner(projectStates.memoryStatus)}, 'idle'
+    )`,
+    memoryUpdatedAt: stateOfNewOwner(projectStates.memoryUpdatedAt),
+    memoryDirtyAt: stateOfNewOwner(projectStates.memoryDirtyAt),
+    memoryProvider: stateOfNewOwner(projectStates.memoryProvider),
+    memoryModel: stateOfNewOwner(projectStates.memoryModel),
+    memoryError: stateOfNewOwner(projectStates.memoryError),
+    useAccountMemory: stateOfNewOwner(projectStates.useAccountMemory),
+    memoryAutoUpdate: stateOfNewOwner(projectStates.memoryAutoUpdate),
+    memoryAutoUpdateEnabledAt: stateOfNewOwner(
+      projectStates.memoryAutoUpdateEnabledAt,
+    ),
     knowledgeStorageUserId: sql`coalesce(
       ${projects.knowledgeStorageUserId}, ${projects.userId}
     )`,
@@ -535,10 +541,12 @@ export async function handOverProject(
   }
 
   const now = Math.floor(Date.now() / 1000)
-  const pinnedAt = project.pinnedAt
-    ? Math.floor(project.pinnedAt.getTime() / 1000)
-    : null
-  const activityAt = Math.floor(project.activityAt.getTime() / 1000)
+  const toSeconds = (date: Date | null) => {
+    return date ? Math.floor(date.getTime() / 1000) : null
+  }
+  const toFlag = (value: boolean | null) => {
+    return value === null ? null : Number(value)
+  }
   const isHandedOver = sql`${eq(projects.id, project.id)}
     and ${projects.userId} = ${person.userId}
     and ${projects.audience} is not null`
@@ -569,13 +577,31 @@ export async function handOverProject(
     db.run(sql`
       insert into ${projectStates} (
         project_id, organization_id, user_id, pinned_at, activity_at,
-        created_at, updated_at
+        memory_status, memory_updated_at, memory_dirty_at, memory_provider,
+        memory_model, memory_error, use_account_memory, memory_auto_update,
+        memory_auto_update_enabled_at, created_at, updated_at
       )
       select ${projects.id}, ${projects.organizationId}, ${userId},
-        ${pinnedAt}, ${activityAt}, ${now}, ${now}
+        ${toSeconds(project.pinnedAt)}, ${toSeconds(project.activityAt)},
+        ${project.memoryStatus}, ${toSeconds(project.memoryUpdatedAt)},
+        ${toSeconds(project.memoryDirtyAt)}, ${project.memoryProvider},
+        ${project.memoryModel}, ${project.memoryError},
+        ${toFlag(project.useAccountMemory)}, ${project.memoryAutoUpdate},
+        ${toSeconds(project.memoryAutoUpdateEnabledAt)}, ${now}, ${now}
       from ${projects} where ${isHandedOver}
       on conflict (project_id, user_id) do update set
-        pinned_at = excluded.pinned_at, activity_at = excluded.activity_at
+        pinned_at = excluded.pinned_at,
+        activity_at = excluded.activity_at,
+        memory_status = excluded.memory_status,
+        memory_updated_at = excluded.memory_updated_at,
+        memory_dirty_at = excluded.memory_dirty_at,
+        memory_provider = excluded.memory_provider,
+        memory_model = excluded.memory_model,
+        memory_error = excluded.memory_error,
+        use_account_memory = excluded.use_account_memory,
+        memory_auto_update = excluded.memory_auto_update,
+        memory_auto_update_enabled_at
+          = excluded.memory_auto_update_enabled_at
     `),
     ...moveFilesToOwner(db, project.id, person.userId),
     ...deleteOwnerFromPeople(db, project.id, person.userId),

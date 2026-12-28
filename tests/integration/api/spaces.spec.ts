@@ -749,6 +749,7 @@ describe('spaces', () => {
         chats: 1,
         projects: 1,
         files: 2,
+        memoryEntries: 0,
       }])
       expect(JSON.stringify(payload)).not.toMatch(/Secret|Chat |Project |File /)
     })

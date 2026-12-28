@@ -139,6 +139,7 @@ describe('memory backfill', () => {
 
     return await startBackfill({
       userId: owner,
+      spaceId: null,
       db: testDb.db,
       logger,
       now: EXTRACTION_NOW,
@@ -314,7 +315,7 @@ describe('memory backfill', () => {
 
       await chat(10)
       await start()
-      await cancelBackfill({ userId, db: testDb.db })
+      await cancelBackfill({ userId, spaceId: null, db: testDb.db })
 
       expect((await start()).status).toBe('running')
     })
@@ -809,7 +810,7 @@ describe('memory backfill', () => {
       await chat(20)
       await chat(30)
       mocks.extractChatMemory.mockImplementation(async () => {
-        await cancelBackfill({ userId, db: testDb.db })
+        await cancelBackfill({ userId, spaceId: null, db: testDb.db })
 
         return extractionResult()
       })
@@ -1574,6 +1575,7 @@ describe('memory backfill', () => {
       >('~~/server/utils/memory/backfill-estimate')
       const estimate = await estimateBackfill({
         userId,
+        spaceId: null,
         selection: null,
         window: window as never,
         db: testDb.db,
@@ -1601,6 +1603,7 @@ describe('memory backfill', () => {
         )
         const second = await startBackfill({
           userId,
+          spaceId: null,
           db: testDb.db,
           logger,
           now: new Date(EXTRACTION_NOW.getTime() + 120_000),
@@ -1638,7 +1641,7 @@ describe('memory backfill', () => {
           '~~/server/utils/memory/backfill'
         )
 
-        await cancelBackfill({ userId, db: testDb.db })
+        await cancelBackfill({ userId, spaceId: null, db: testDb.db })
         mocks.extractChatMemory.mockClear()
 
         const second = await start()
@@ -1664,7 +1667,7 @@ describe('memory backfill', () => {
         '~~/server/utils/memory/backfill'
       )
 
-      await cancelBackfill({ userId, db: testDb.db })
+      await cancelBackfill({ userId, spaceId: null, db: testDb.db })
     }
 
     it.each(['all-read', 'cancelled'] as const)(
@@ -1680,6 +1683,7 @@ describe('memory backfill', () => {
         )
         const restarted = await startBackfill({
           userId,
+          spaceId: null,
           db: testDb.db,
           logger,
           now: EXTRACTION_NOW,
@@ -1710,7 +1714,7 @@ describe('memory backfill', () => {
           '~~/server/utils/memory/backfill'
         )
 
-        await clearBackfillWindow({ userId, db: testDb.db })
+        await clearBackfillWindow({ userId, spaceId: null, db: testDb.db })
 
         const second = await start()
 
@@ -1718,7 +1722,8 @@ describe('memory backfill', () => {
 
         expect(second.totalChats).toBe(5)
         expect(processedChatIds()).toEqual(chatIds)
-        expect(mocks.invalidateBackfillEstimate).toHaveBeenCalledWith(userId)
+        expect(mocks.invalidateBackfillEstimate)
+          .toHaveBeenCalledWith(userId, null)
         expect(await testDb.db.query.memoryBackfillJobs.findMany({
           where: { userId: otherUser },
         })).toHaveLength(1)
@@ -1734,7 +1739,7 @@ describe('memory backfill', () => {
           '~~/server/utils/memory/backfill'
         )
 
-        await clearBackfillWindow({ userId, db: testDb.db })
+        await clearBackfillWindow({ userId, spaceId: null, db: testDb.db })
 
         expect(await readJob(running.id)).toBeUndefined()
         expect(await testDb.db.query.memoryBackfillJobs.findMany({
@@ -1749,7 +1754,9 @@ describe('memory backfill', () => {
         '~~/server/utils/memory/backfill'
       )
 
-      expect(await getBackfillProgress({ userId, db: testDb.db }))
+      expect(await getBackfillProgress({
+        userId, spaceId: null, db: testDb.db,
+      }))
         .toBeNull()
     })
 
@@ -1766,14 +1773,18 @@ describe('memory backfill', () => {
         createdAt: minutesBefore(100),
       })
 
-      expect((await getBackfillProgress({ userId, db: testDb.db }))?.id)
+      expect((await getBackfillProgress({
+        userId, spaceId: null, db: testDb.db,
+      }))?.id)
         .toBe(latest.id)
 
       const running = await seedBackfillJob(testDb.db, userId, {
         createdAt: minutesBefore(900),
       })
 
-      expect((await getBackfillProgress({ userId, db: testDb.db }))?.id)
+      expect((await getBackfillProgress({
+        userId, spaceId: null, db: testDb.db,
+      }))?.id)
         .toBe(running.id)
       expect(finished.id).not.toBe(latest.id)
     })
@@ -1784,8 +1795,12 @@ describe('memory backfill', () => {
       await chat(10)
 
       const progress = await start()
-      const first = await cancelBackfill({ userId, db: testDb.db })
-      const second = await cancelBackfill({ userId, db: testDb.db })
+      const first = await cancelBackfill({
+        userId, spaceId: null, db: testDb.db,
+      })
+      const second = await cancelBackfill({
+        userId, spaceId: null, db: testDb.db,
+      })
 
       expect(first).toMatchObject({ id: progress.id, status: 'cancelled' })
       expect(first?.finishedAt).not.toBeNull()
@@ -1800,7 +1815,7 @@ describe('memory backfill', () => {
 
       const progress = await start()
 
-      await cancelBackfill({ userId, db: testDb.db })
+      await cancelBackfill({ userId, spaceId: null, db: testDb.db })
 
       const step = await advance(progress.id, { chatsLimit: 5 })
 
@@ -1811,7 +1826,9 @@ describe('memory backfill', () => {
     it('answers null when canceling with nothing started', async () => {
       const { cancelBackfill } = await import('~~/server/utils/memory/backfill')
 
-      expect(await cancelBackfill({ userId, db: testDb.db })).toBeNull()
+      expect(await cancelBackfill({
+        userId, spaceId: null, db: testDb.db,
+      })).toBeNull()
     })
 
     it('never shows or cancels another user\'s job', async () => {
@@ -1821,8 +1838,12 @@ describe('memory backfill', () => {
       const otherUser = await seedUser(testDb.db, { memoryEnabled: true })
       const otherJob = await seedBackfillJob(testDb.db, otherUser)
 
-      expect(await getBackfillProgress({ userId, db: testDb.db })).toBeNull()
-      expect(await cancelBackfill({ userId, db: testDb.db })).toBeNull()
+      expect(await getBackfillProgress({
+        userId, spaceId: null, db: testDb.db,
+      })).toBeNull()
+      expect(await cancelBackfill({
+        userId, spaceId: null, db: testDb.db,
+      })).toBeNull()
       expect((await readJob(otherJob.id))?.status).toBe('running')
     })
   })

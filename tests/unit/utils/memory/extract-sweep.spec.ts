@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schema from '~~/server/db/schema'
 import { buildDueChatsQuery } from '~~/server/utils/memory/extract-sweep'
@@ -6,6 +7,7 @@ import {
   createMemoryExtractionTestDb,
   minutesBefore,
   seedChat,
+  seedEntry,
   seedMessage,
   seedProject,
   seedUser,
@@ -772,6 +774,150 @@ describe('sweepMemoryExtraction', () => {
       })
   })
 
+  describe('organizations and shared projects', () => {
+    let acme: number
+    let colleague: number
+
+    beforeEach(async () => {
+      const [organization] = await testDb.db.insert(schema.organizations)
+        .values({ name: 'Acme', slug: 'acme' })
+        .returning()
+
+      acme = organization!.id
+      colleague = await seedUser(testDb.db, {
+        memoryEnabled: true,
+        memoryExtractionEnabledAt: minutesBefore(1000),
+      })
+      await testDb.db.insert(schema.organizationMembers).values([
+        { organizationId: acme, userId, role: 'member' },
+        { organizationId: acme, userId: colleague, role: 'owner' },
+      ])
+      mocks.generateText.mockResolvedValue({
+        output: {
+          ops: [{
+            op: 'create',
+            category: 'topics',
+            slug: null,
+            title: 'Rust hobby',
+            description: 'Writes Rust on weekends',
+            body: 'The user writes Rust on weekends.',
+            neverStore: null,
+            evidence: 'I write Rust on weekends',
+          }],
+        },
+        usage: { inputTokens: 10, outputTokens: 5 },
+      })
+    })
+
+    async function wasRead(chatId: string) {
+      return (await readChat(chatId))?.projectMemorySummaryUpdatedAt !== null
+    }
+
+    async function places() {
+      const rows = await testDb.db.select().from(schema.memoryEntries)
+
+      return rows
+        .filter(row => row.title === 'Rust hobby')
+        .map(row => [row.userId, row.projectId, row.organizationId])
+    }
+
+    async function shareProject(
+      values: Partial<typeof schema.projects.$inferInsert> = {},
+    ) {
+      return await seedProject(testDb.db, colleague, {
+        organizationId: acme, audience: 'organization', ...values,
+      })
+    }
+
+    it('remembers an organization chat inside that organization', async () => {
+      await dueChat({ organizationId: acme })
+      await sweep()
+
+      expect(await places()).toEqual([[userId, null, acme]])
+      expect(mocks.resolveMemoryModel).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: acme }),
+      )
+    })
+
+    it('shows the model only the memory of the space of the chat', async () => {
+      await seedEntry(testDb.db, userId, { body: 'PERSONAL', slug: 'a' })
+      await seedEntry(testDb.db, userId, {
+        body: 'IN-ACME', slug: 'b', organizationId: acme,
+      })
+      await dueChat({ organizationId: acme })
+      await sweep()
+
+      const prompt = JSON.stringify(mocks.generateText.mock.calls[0])
+
+      expect(prompt).toContain('IN-ACME')
+      expect(prompt).not.toContain('PERSONAL')
+    })
+
+    it('writes the own notes of a member and nothing for the others',
+      async () => {
+        const projectId = await shareProject()
+
+        await seedEntry(testDb.db, colleague, {
+          projectId, body: 'NOTE-OF-COLLEAGUE',
+        })
+        await dueChat({ organizationId: acme, projectId })
+        await sweep()
+
+        expect(await places()).toEqual([[userId, projectId, null]])
+        expect(JSON.stringify(mocks.generateText.mock.calls))
+          .not.toContain('NOTE-OF-COLLEAGUE')
+        expect(await testDb.db.select().from(schema.projectMemoryEntries))
+          .toEqual([])
+      })
+
+    it('follows the setting of the person, not of the owner', async () => {
+      const projectId = await shareProject({ memoryStatus: 'disabled' })
+      const own = await dueChat({ organizationId: acme, projectId })
+      const ofOwner = await dueChat(
+        { organizationId: acme, projectId },
+        colleague,
+      )
+
+      await sweep()
+
+      expect(await wasRead(own.id)).toBe(true)
+      expect(await wasRead(ofOwner.id)).toBe(false)
+
+      expect(await testDb.db.update(schema.projectStates)
+        .set({ memoryStatus: 'disabled' })
+        .where(eq(schema.projectStates.userId, userId))
+        .returning()).toHaveLength(1)
+
+      const later = await dueChat({ organizationId: acme, projectId })
+
+      await sweep()
+      expect(await wasRead(later.id)).toBe(false)
+    })
+
+    it('stops with the access and with the switch of the organization',
+      async () => {
+        const closed = await shareProject({ audience: null })
+
+        await dueChat({ organizationId: acme, projectId: closed })
+        await sweep()
+        expect(await places()).toEqual([])
+
+        await testDb.db.update(schema.organizations)
+          .set({ featureRules: { memory: 'off' } })
+        await dueChat({ organizationId: acme })
+        await sweep()
+        expect(mocks.generateText).not.toHaveBeenCalled()
+        expect(await places()).toEqual([])
+
+        await testDb.db.update(schema.organizations).set({ featureRules: null })
+        await testDb.db.delete(schema.organizationMembers)
+          .where(eq(schema.organizationMembers.userId, userId))
+        await dueChat({ organizationId: acme })
+        await sweep()
+        expect(await places()).toEqual([])
+      })
+  })
+
   describe('query plan', () => {
     function explain() {
       const { sql: statement, params } = buildDueChatsQuery(
@@ -832,7 +978,18 @@ describe('sweepMemoryExtraction', () => {
       expect(plan.filter((detail) => {
         return /SEARCH chats USING INDEX idx_chats_memory_due \(user_id=\? AND activity_at>\? AND activity_at<\?\)/
           .test(detail)
-      })).toHaveLength(2)
+      })).toHaveLength(3)
+    })
+
+    it('reads the settings of colleagues from their own partial index', () => {
+      const plan = explain()
+
+      expect(plan.some((detail) => {
+        return /project_states USING INDEX idx_project_states_auto_update_on/
+          .test(detail)
+      })).toBe(true)
+      expect(plan.some(detail => /SCAN project_states$/.test(detail)))
+        .toBe(false)
     })
 
     it('ranges the due-chats index from the opt-in cut-over to the idle '

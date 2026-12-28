@@ -35,7 +35,7 @@
         <span
           v-if="modelLabel"
           data-testid="memory-instruct-model"
-        >{{ modelLabel }} · </span>Runs once on your own API key.
+        >{{ modelLabel }} · </span>Runs once on {{ keyText }}.
         <span
           :class="{ 'text-error': isOverLimit }"
           data-testid="memory-instruct-counter"
@@ -192,6 +192,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   changed: []
 }>()
+
+const { keyText } = useMemorySpace()
 
 const RATE_LIMIT_STATUS = 429
 const RATE_LIMIT_MESSAGE = 'Wait a moment before trying again'

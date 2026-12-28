@@ -160,6 +160,7 @@ describe('extractMemoryFromText', () => {
 
     return await extractMemoryFromText({
       userId,
+      spaceId: null,
       text,
       scope: 'profile',
       origin: 'import',

@@ -88,6 +88,10 @@ vi.mock('~~/server/utils/projects/lifecycle', () => {
   }
 })
 
+vi.mock('~~/server/utils/projects/memory-state', () => {
+  return { findProjectMemoryState: async () => mocks.getResults.shift() }
+})
+
 vi.mock('~~/server/utils/projects/memory-toggle', () => {
   return {
     applyProjectMemoryEnabled: mocks.applyProjectMemoryEnabled,

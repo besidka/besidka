@@ -49,8 +49,15 @@ const props = defineProps<{
   save: MemorySettingsSave
 }>()
 
-const description = 'Memory generation runs on your own API keys. '
-  + 'Pick which model does the work.'
+const { organization } = useMemorySpace()
+
+const description = computed<string>(() => {
+  const keys = organization.value
+    ? 'the API keys of this space'
+    : 'your own API keys'
+
+  return `Memory generation runs on ${keys}. Pick which model does the work.`
+})
 
 const { providers } = getProviders()
 

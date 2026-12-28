@@ -33,8 +33,16 @@ beforeEach(() => {
 })
 
 const DetailModalStub = defineComponent({
-  props: ['open', 'entry', 'limits', 'projectId', 'takenSingletonCategories'],
-  emits: ['update:open', 'changed'],
+  props: [
+    'open',
+    'entry',
+    'limits',
+    'projectId',
+    'takenSingletonCategories',
+    'canAddToProject',
+    'isNote',
+  ],
+  emits: ['update:open', 'changed', 'add-to-project'],
   setup(props, { emit }) {
     return () => h('button', {
       'type': 'button',
@@ -122,6 +130,8 @@ async function mountCard(
     isToggling?: boolean
     isSavingAccountMemory?: boolean
     isSavingAutoUpdate?: boolean
+    isShared?: boolean
+    canAddToProject?: boolean
   } = {},
 ) {
   const wrapper = await mountSuspended(MemoryCard, {
@@ -147,6 +157,28 @@ async function mountCard(
 }
 
 describe('Projects/MemoryCard', () => {
+  it('says in a shared project that the notes are private', async () => {
+    const wrapper = await mountCard(createCard(), {
+      isShared: true, canAddToProject: true,
+    })
+    const modal = wrapper.getComponent(DetailModalStub)
+    const note = createEntry('entry-topic', 'topics', 'Migration plan')
+
+    expect(wrapper.get('h2').text()).toBe('My notes in this project')
+    expect(wrapper.get('[data-testid="project-memory-private"]').text())
+      .toContain('Only you see them')
+    expect(modal.props('canAddToProject')).toBe(true)
+
+    modal.vm.$emit('add-to-project', note)
+    expect(wrapper.emitted('add-to-project')).toEqual([[note]])
+
+    const own = await mountCard(createCard())
+
+    expect(own.get('h2').text()).toBe('Project memory')
+    expect(own.find('[data-testid="project-memory-private"]').exists())
+      .toBe(false)
+  })
+
   it('keeps the entries and offers no work when the organization turned it off',
     async () => {
       mocks.isFeatureGroupOff.mockImplementation((groupKey) => {
@@ -544,6 +576,16 @@ describe('Projects/MemoryCard', () => {
 
     expect(modal.attributes('data-open')).toBe('true')
     expect(modal.attributes('data-entry-id')).toBe('')
+  })
+
+  it('calls it a note next to the memory that a project shares', async () => {
+    const wrapper = await mountCard(createCard(), { isShared: true })
+
+    expect(wrapper.get('[data-testid="project-memory-add"]').text())
+      .toBe('Add note')
+    expect(wrapper.getComponent(DetailModalStub).props('isNote')).toBe(true)
+    expect(wrapper.get('[data-testid="project-memory-account"]').text())
+      .toContain('use only the memory on this page and')
   })
 
   it('offers Add memory when nothing is remembered yet', async () => {

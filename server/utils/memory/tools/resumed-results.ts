@@ -13,6 +13,7 @@ import type {
   MemoryToolContext,
   MemoryToolEntry,
 } from '~~/server/utils/memory/tools/memory-tools'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 import type { StashedResult } from '~~/server/utils/tool-approval/continuation'
 
 const READ_PART_TYPES: readonly string[] = [
@@ -79,6 +80,7 @@ function toStoredMemoryResult(part: unknown): StoredMemoryResult | null {
 export async function loadResumedMemoryResults(input: {
   db: MemoryToolContext['db']
   userId: number
+  organizationId: SpaceId
   projectId: string | null
   projectDisabled: boolean
   useAccountMemory: boolean | null
@@ -106,6 +108,7 @@ export async function loadResumedMemoryResults(input: {
       const entries = await listAllVisibleEntries({
         db: input.db,
         userId: input.userId,
+        organizationId: input.organizationId,
         projectId: input.projectId,
         projectDisabled: input.projectDisabled,
         accountVisible: isAccountMemoryVisible(input),

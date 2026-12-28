@@ -483,14 +483,11 @@ describe('shared projects', () => {
       })
     })
 
-    it('keeps memory and skills with the owner', async () => {
+    it('keeps skills with the owner', async () => {
       await shareWith(bob, 'edit')
 
-      for (const route of ['memory', 'skills'] as const) {
-        expect([route, (await request(bob, route)).status])
-          .toEqual([route, 404])
-        expect((await request(alice, route)).status).toBe(200)
-      }
+      expect((await request(bob, 'skills')).status).toBe(404)
+      expect((await request(alice, 'skills')).status).toBe(200)
     })
 
     it('lets Can edit change the project and its people', async () => {
@@ -1117,7 +1114,7 @@ describe('shared projects', () => {
       const read = await getMcpProject(db(), bob.id, acme, projectId)
 
       expect(read).toMatchObject({ instructions: SECRET, role: 'use' })
-      expect(read).not.toHaveProperty('memory')
+      expect(read).toMatchObject({ memory: { status: 'idle', entryCount: 0 } })
       expect(JSON.stringify(read)).not.toContain('Private memory')
 
       const logger = { set: vi.fn() } as never
@@ -1126,8 +1123,12 @@ describe('shared projects', () => {
         db(), bob.id, acme, { projectId, name: 'Mine' }, logger,
       )).rejects.toMatchObject({ status: 403 })
       await expect(updateMcpProject(
-        db(), bob.id, acme, { projectId, memoryEnabled: false }, logger,
+        db(), bob.id, acme, { projectId, archived: true }, logger,
       )).rejects.toMatchObject({ status: 403 })
+      expect(await updateMcpProject(
+        db(), bob.id, acme, { projectId, memoryEnabled: false }, logger,
+      )).toMatchObject({ memory: { enabled: false } })
+      expect((await row())!.memoryStatus).toBe('idle')
       expect(await updateMcpProject(
         db(), bob.id, acme, { projectId, pinned: true }, logger,
       )).toMatchObject({ pinned: true })

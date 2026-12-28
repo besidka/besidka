@@ -31,8 +31,8 @@ import {
 } from '~~/server/utils/tool-approval/cleanup'
 import {
   createProjectNotFoundError,
-  isOpenProject,
 } from '~~/server/utils/projects/access'
+import { findProjectMemoryState } from '~~/server/utils/projects/memory-state'
 import {
   refreshProjectActivityAt,
   touchProjectActivity,
@@ -148,22 +148,14 @@ export async function moveChatsToProject(
     return chat.projectId
   })
   const targetProject = project
-    ? await db.query.projects.findFirst({
-      where: {
-        id: project.id,
-        RAW: table => isOpenProject(table, userId),
-      },
-      columns: { userId: true, memoryAutoUpdate: true, organizationId: true },
-    })
-    : undefined
+    ? await findProjectMemoryState(db, userId, project.id)
+    : null
 
   if (project && !targetProject) {
     throw createProjectNotFoundError()
   }
 
-  const isSummarized = targetProject?.userId === userId
-    && targetProject.memoryAutoUpdate === 'on'
-  const forwardStamp = isSummarized
+  const forwardStamp = targetProject?.memoryAutoUpdate === 'on'
     ? { projectMemorySummaryUpdatedAt: activityAt }
     : {}
 

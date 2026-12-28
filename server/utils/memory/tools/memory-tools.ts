@@ -455,7 +455,7 @@ function isEntryVisible(
   entry: MemoryEntry,
   context: Pick<
     MemoryToolContext,
-    'projectId' | 'projectDisabled' | 'accountVisible'
+    'organizationId' | 'projectId' | 'projectDisabled' | 'accountVisible'
   >,
 ): boolean {
   if (entry.sensitivity === 'special') {
@@ -464,27 +464,34 @@ function isEntryVisible(
 
   if (entry.projectId === null) {
     return context.accountVisible
+      && entry.organizationId === context.organizationId
   }
 
   return !context.projectDisabled && entry.projectId === context.projectId
 }
 
 /**
- * Every entry the memory tools may show in this chat: account memory unless
- * the project keeps to itself, and the memory of the chat's own project
- * unless it is off. Entries marked as special-category data are left out.
+ * Every entry the memory tools may show in this chat: account memory of its
+ * space unless the project keeps to itself, and the user's own notes in the
+ * chat's project unless they are off. Entries marked as special-category data
+ * are left out.
  */
 export async function listAllVisibleEntries(
   context: Pick<
     MemoryToolContext,
-    'db' | 'userId' | 'projectId' | 'projectDisabled' | 'accountVisible'
+    | 'db'
+    | 'userId'
+    | 'organizationId'
+    | 'projectId'
+    | 'projectDisabled'
+    | 'accountVisible'
   >,
 ): Promise<MemoryEntry[]> {
   const accountEntries = context.accountVisible
     ? await listMemoryEntries({
       db: context.db,
       userId: context.userId,
-      scope: { kind: 'account' },
+      scope: { kind: 'account', spaceId: context.organizationId },
     })
     : []
   const projectEntries = context.projectId === null || context.projectDisabled
@@ -545,6 +552,7 @@ async function findEntryByReference(
     return await getMemoryEntry({
       db: context.db,
       userId: context.userId,
+      spaceId: context.organizationId,
       id: trimmedReference,
     })
   }
@@ -566,7 +574,10 @@ async function findEntryByReference(
   return await findMemoryEntryBySlug({
     db: context.db,
     userId: context.userId,
-    projectId: handle.projectScoped ? context.projectId : null,
+    place: {
+      projectId: handle.projectScoped ? context.projectId : null,
+      spaceId: context.organizationId,
+    },
     category: handle.category,
     slug: handle.slug,
   })
@@ -678,7 +689,10 @@ async function findUpsertTarget(
   const existing = await findMemoryEntryBySlug({
     db: context.db,
     userId: context.userId,
-    projectId: scope === 'project' ? context.projectId : null,
+    place: {
+      projectId: scope === 'project' ? context.projectId : null,
+      spaceId: context.organizationId,
+    },
     category: input.category,
     slug,
   })
@@ -734,6 +748,7 @@ async function writeMemoryEntry(
   const writeContext = {
     db: context.db,
     userId: context.userId,
+    spaceId: context.organizationId,
     logger: context.logger,
     jev: await resolveMemoryJevChecker({
       db: context.db,
@@ -863,8 +878,9 @@ const forgetInputSchema = z.object({
 /**
  * Builds the memory tools over the user's saved entries, all marked with
  * `withFollowUpTurn()` because the model confirms the result in prose. The
- * scope they can touch is the account memory (hidden inside a project that
- * keeps its memory separate) plus the current chat's project memory; the
+ * scope they can touch is the account memory of the space of the chat (hidden
+ * inside a project that keeps its memory separate) plus the user's own notes
+ * in the project of the chat; the
  * model can never set a project id or an origin. When `projectDisabled` is
  * set (the project turned its memory off), project-scope entries are
  * invisible and project-scope writes are refused while account memory keeps
@@ -1043,6 +1059,7 @@ export function getMemoryTools(input: {
           const removed = await deleteMemoryEntry({
             db: context.db,
             userId: context.userId,
+            spaceId: context.organizationId,
             id: entry.id,
           })
 

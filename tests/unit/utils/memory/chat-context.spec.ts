@@ -120,6 +120,7 @@ describe('chat memory context', () => {
       return buildMemoryInstructions({
         db: input.db ?? testDb.db,
         userId: USER_ID,
+        spaceId: null,
         projectId: null,
         projectMemoryDisabled: false,
         useAccountMemory: null,
@@ -173,6 +174,7 @@ describe('chat memory context', () => {
           await buildMemoryInstructions({
             db: testDb.db,
             userId: USER_ID,
+            spaceId: null,
             projectId: null,
             projectMemoryDisabled: false,
             useAccountMemory: null,
@@ -224,6 +226,7 @@ describe('chat memory context', () => {
         return await buildMemoryInstructions({
           db: testDb.db,
           userId: USER_ID,
+          spaceId: null,
           projectId: null,
           projectMemoryDisabled: false,
           useAccountMemory: null,
@@ -353,6 +356,7 @@ describe('chat memory context', () => {
         return buildMemoryInstructions({
           db,
           userId: USER_ID,
+          spaceId: null,
           projectId: encodePublicId(PROJECT_ROW_ID),
           projectMemoryDisabled,
           useAccountMemory,

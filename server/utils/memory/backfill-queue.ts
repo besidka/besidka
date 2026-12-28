@@ -5,6 +5,8 @@ import {
   chatHoldsNoGoogleData,
   chatIsMemoryIncluded,
 } from '~~/server/utils/memory/chat-memory-filters'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -25,17 +27,20 @@ export interface ResolveBackfillWindowOptions {
 
 /**
  * The one definition of "a chat the backfill will visit": the user's own
- * account chat (never a project or organization chat, never one excluded
- * from memory)
+ * chat of one space that is in no project and not excluded from memory,
  * created at or before the job's cutoff that holds at least one user
  * message. The start count, the queue cursor
  * and the estimate all use it, so processed chats can reach the total.
  */
-export function backfillEligibleChats(userId: number, createdBefore: Date) {
+export function backfillEligibleChats(
+  userId: number,
+  spaceId: SpaceId,
+  createdBefore: Date,
+) {
   return and(
     eq(schema.chats.userId, userId),
     isNull(schema.chats.projectId),
-    isNull(schema.chats.organizationId),
+    isInSpace(schema.chats, spaceId),
     lte(schema.chats.createdAt, createdBefore),
     chatIsMemoryIncluded(),
     chatHoldsNoGoogleData(),
@@ -45,6 +50,15 @@ export function backfillEligibleChats(userId: number, createdBefore: Date) {
         and ${schema.messages.role} = 'user'
     )`,
   )
+}
+
+/** Backfill jobs that read the chats of this space. */
+export function backfillJobInSpace(spaceId: SpaceId) {
+  const jobs = schema.memoryBackfillJobs
+
+  return spaceId === null
+    ? isNull(jobs.organizationId)
+    : eq(jobs.organizationId, spaceId)
 }
 
 /**
@@ -67,10 +81,11 @@ export function backfillAfterCursor(cursor: BackfillCursor | null) {
 
 export function backfillWindowChats(
   userId: number,
+  spaceId: SpaceId,
   window: Pick<BackfillWindow, 'createdBefore' | 'cursor'>,
 ) {
   return and(
-    backfillEligibleChats(userId, window.createdBefore),
+    backfillEligibleChats(userId, spaceId, window.createdBefore),
     backfillAfterCursor(window.cursor),
   )
 }
@@ -84,12 +99,13 @@ export function backfillWindowChats(
  */
 export function backfillCappedChatIds(
   userId: number,
+  spaceId: SpaceId,
   window: Pick<BackfillWindow, 'createdBefore' | 'cursor'>,
 ) {
   return sql`(
     select ${schema.chats.id} as id
     from ${schema.chats}
-    where ${backfillWindowChats(userId, window)}
+    where ${backfillWindowChats(userId, spaceId, window)}
     order by ${schema.chats.activityAt} desc, ${schema.chats.id} desc
     limit ${MEMORY_LIMITS.backfillMaxChats}
   )`
@@ -110,6 +126,7 @@ export function backfillCappedChatIds(
 export async function resolveBackfillWindow(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   now: Date,
   options: ResolveBackfillWindowOptions = {},
 ): Promise<BackfillWindow | null> {
@@ -133,7 +150,11 @@ export async function resolveBackfillWindow(
       cursorChatId: jobs.cursorChatId,
     })
     .from(jobs)
-    .where(and(eq(jobs.userId, userId), ne(jobs.status, 'running')))
+    .where(and(
+      eq(jobs.userId, userId),
+      backfillJobInSpace(spaceId),
+      ne(jobs.status, 'running'),
+    ))
     .orderBy(desc(jobs.createdAt), desc(jobs.id))
     .limit(1)
 

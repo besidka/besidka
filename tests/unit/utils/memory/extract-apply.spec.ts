@@ -110,7 +110,7 @@ describe('applyMemoryExtractionOps', () => {
     const projectId = options.projectId ?? null
     const entries = await loadMemoryExtractionIndex(
       scopedUserId,
-      projectId,
+      { projectId, spaceId: null },
       testDb.db,
     )
 
@@ -119,6 +119,7 @@ describe('applyMemoryExtractionOps', () => {
       maxOps: options.maxOps ?? 10,
       db: testDb.db,
       userId: scopedUserId,
+      spaceId: null,
       projectId,
       chatId: options.forChatId === undefined ? chatId : options.forChatId,
       entries,
@@ -307,7 +308,7 @@ describe('applyMemoryExtractionOps', () => {
       const { loadMemoryExtractionIndex } = await loadModules()
       const [indexed] = await loadMemoryExtractionIndex(
         userId,
-        null,
+        { projectId: null, spaceId: null },
         testDb.db,
       )
 
@@ -481,7 +482,11 @@ describe('applyMemoryExtractionOps', () => {
 
         await seedBigEntries()
 
-        const index = await loadMemoryExtractionIndex(userId, null, testDb.db)
+        const index = await loadMemoryExtractionIndex(
+          userId,
+          { projectId: null, spaceId: null },
+          testDb.db,
+        )
         const hidden = index.filter(entry => entry.bodyHidden)
         const visibleChars = index
           .filter(entry => !entry.bodyHidden)
@@ -1093,7 +1098,11 @@ describe('applyMemoryExtractionOps', () => {
       const logger = { set: vi.fn() }
       const { applyMemoryExtractionOps, loadMemoryExtractionIndex }
         = await loadModules()
-      const entries = await loadMemoryExtractionIndex(userId, null, testDb.db)
+      const entries = await loadMemoryExtractionIndex(
+        userId,
+        { projectId: null, spaceId: null },
+        testDb.db,
+      )
 
       await applyMemoryExtractionOps({
         ops: [
@@ -1112,6 +1121,7 @@ describe('applyMemoryExtractionOps', () => {
         maxOps: 10,
         db: testDb.db,
         userId,
+        spaceId: null,
         projectId: null,
         chatId,
         entries,
@@ -1143,6 +1153,7 @@ describe('applyMemoryExtractionOps', () => {
           maxOps: 10,
           db: testDb.db,
           userId,
+          spaceId: null,
           projectId: null,
           chatId,
           entries: [],
@@ -1168,6 +1179,7 @@ describe('applyMemoryExtractionOps', () => {
           maxOps: 10,
           db: testDb.db,
           userId,
+          spaceId: null,
           projectId: null,
           chatId,
           entries: [],
@@ -1431,7 +1443,11 @@ describe('applyMemoryExtractionOps', () => {
         = await loadModules()
       const rendered = renderMemoryExtractionIndex(
         'profile',
-        await loadMemoryExtractionIndex(userId, null, testDb.db),
+        await loadMemoryExtractionIndex(
+          userId,
+          { projectId: null, spaceId: null },
+          testDb.db,
+        ),
       )
 
       expect(rendered).toContain('ref="topics/rust-hobby" access="editable"')
@@ -1617,7 +1633,11 @@ describe('applyMemoryExtractionOps', () => {
       title: 'Rust hobby',
     })
 
-    const entries = await loadMemoryExtractionIndex(userId, null, testDb.db)
+    const entries = await loadMemoryExtractionIndex(
+      userId,
+      { projectId: null, spaceId: null },
+      testDb.db,
+    )
 
     await testDb.db.delete(schema.memoryEntries)
 
@@ -1626,6 +1646,7 @@ describe('applyMemoryExtractionOps', () => {
       maxOps: 10,
       db: testDb.db,
       userId,
+      spaceId: null,
       projectId: null,
       chatId,
       entries,
@@ -1829,7 +1850,11 @@ describe('applyMemoryExtractionOps', () => {
     ) {
       const { applyMemoryExtractionOps, loadMemoryExtractionIndex }
         = await loadModules()
-      const entries = await loadMemoryExtractionIndex(userId, null, testDb.db)
+      const entries = await loadMemoryExtractionIndex(
+        userId,
+        { projectId: null, spaceId: null },
+        testDb.db,
+      )
 
       await mutate?.()
 
@@ -1838,6 +1863,7 @@ describe('applyMemoryExtractionOps', () => {
         maxOps: 10,
         db: dbOverride ?? testDb.db,
         userId,
+        spaceId: null,
         projectId: null,
         chatId,
         entries,
