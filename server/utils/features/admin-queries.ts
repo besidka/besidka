@@ -308,6 +308,7 @@ export async function listAdminAuditLog(
   db: FeatureAdminReadDatabase,
   filters: {
     cursor?: number
+    action?: string
     flag?: string
     targetUserId?: number
     targetOrganizationId?: number
@@ -341,6 +342,9 @@ export async function listAdminAuditLog(
     .where(and(
       filters.cursor
         ? lt(schema.featureAuditLog.id, filters.cursor)
+        : undefined,
+      filters.action
+        ? eq(schema.featureAuditLog.action, filters.action)
         : undefined,
       filters.flag ? eq(schema.featureAuditLog.flag, filters.flag) : undefined,
       filters.targetUserId

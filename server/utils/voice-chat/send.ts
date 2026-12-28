@@ -2,7 +2,10 @@ import type { UIMessage } from 'ai'
 import type { GoogleDataRecipient } from '#shared/utils/google-data-recipient'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
-import { DEVICE_VOICE_ID } from '#shared/utils/read-aloud'
+import {
+  DEVICE_VOICE_ID,
+  findDefaultModelOfVoice,
+} from '#shared/utils/read-aloud'
 import { findVoiceChatModel } from '#shared/utils/voice-chat'
 import { readReadAloudRecipient } from '~~/server/utils/read-aloud/speech'
 import { findVoiceCall } from '~~/server/utils/voice-chat/calls'
@@ -156,6 +159,8 @@ export async function findOpenVoiceCall(
  * The voice provider hears the whole reply, so the data guard checks it.
  * Null when the device itself speaks. A chained call always speaks with the
  * read aloud model that is saved now: the speech route refuses another one.
+ * With nothing saved it is the model that the call started with, because the
+ * default of the site can change during the call.
  */
 export async function readVoiceCallRecipient(
   db: DbClient,
@@ -175,6 +180,7 @@ export async function readVoiceCallRecipient(
       : await readReadAloudRecipient(
         db,
         spaceKeyScope(call.userId, call.organizationId),
+        findDefaultModelOfVoice(call.voice)?.id,
       )
   }
 

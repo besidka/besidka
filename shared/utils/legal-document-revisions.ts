@@ -11,10 +11,21 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '79d1be3c31674ec579f89a158e1f53e0930d9e2f66b3883621d1aec0d168174a',
+    hash: 'a16baf1e164a1d618e5fe3afd0d5de4b90177155702495ff3f4030bbabb7ed81',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'COLOR THEMES (BES-837, 2026-12-27): the list of saved settings '
+    note: 'DEFAULT MODELS OF THE SITE (BES-797, 2026-12-28): Voice input, '
+      + 'Voice chats, Read aloud and the memory recipients say which model '
+      + 'is used when the user picked none: the default that the site sets, '
+      + 'when the user has a key of its provider, before the order that was '
+      + 'there. The memory line also names the model used when the chosen '
+      + 'one cannot be, which the code did before. Judged MINOR: a saved '
+      + 'choice never changes, the same recipients on the user\'s own key, '
+      + 'the first-use notice still names the company before anything is '
+      + 'sent, same purpose and basis. No LEGAL_NOTICES entry or consent '
+      + 'version bump. Covered by the standing approval of the owner of '
+      + '2026-12-24. '
+      + 'COLOR THEMES (BES-837, 2026-12-27): the list of saved settings '
       + 'names the color theme a person picked. Judged MINOR: one more '
       + 'setting beside the ones already listed, kept with the account and '
       + 'deleted with it, same purpose and basis, no new '

@@ -15,9 +15,10 @@ A live voice model listens and speaks, on the user's own key: GPT-Live 1.2
 (OpenAI, the default), Gemini Live 1 (Google, BES-703), Grok Voice 3.0 (xAI,
 BES-711) or GPT-Live 1.2 through Vercel AI Gateway (BES-711). The user picks
 it in the model picker (Voice, then Voice chat) or in Preferences, together
-with a female or male voice. Without a choice the call uses the first provider with a
-key, in the order OpenAI, Google, xAI. A gateway model has no default: it is
-used only when the user picked it. A picked model without a key never moves to
+with a female or male voice. Without a choice the call uses the model that the
+site admin set as the default (BES-797), if the user has a key for it, else the
+first provider with a key, in the order OpenAI, Google, xAI. A gateway model has
+no default: it is used only when the user picked it. A picked model without a key never moves to
 another provider. The voice model answers greetings and thanks itself and hands every question of
 substance to the chat model picked in the model picker (owner decision,
 2026-12-24). So the answer has the same model, tools, memory and history as a

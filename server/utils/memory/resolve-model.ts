@@ -47,6 +47,7 @@ import {
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import { spaceKeyScope, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
@@ -420,12 +421,14 @@ async function resolveFromChat(
   return resolveDirectCandidate(usage.model, usage.provider, 'chat', context)
 }
 
-function resolveFromFallback(
+async function resolveFromFallback(
   context: MemoryModelResolutionContext,
-): MemoryModelCandidate | null {
+): Promise<MemoryModelCandidate | null> {
+  const defaultModels = await loadDefaultModels(context.input.logger)
   const cheapest = resolveCheapestDirectModel(
     context.availableKeys,
     context.policy,
+    defaultModels.background,
   )
 
   if (!cheapest) {
@@ -458,7 +461,8 @@ async function runResolutionStep(
 /**
  * Decides which model runs memory work, without building it: the user's
  * explicit per-scope setting, else the model of the source chat, else the
- * cheapest provider the user has a key for. A failing setting or chat step
+ * default that the site admin set for background work, else the cheapest
+ * provider the user has a key for. A failing setting or chat step
  * falls through to the next; a failing saved-keys lookup propagates, because
  * "could not read the keys" must never be reported as "no key". `null` means
  * nothing resolved. `instantiate()` builds the model lazily so a caller can
@@ -500,7 +504,7 @@ export async function resolveMemoryModel(
 
   if (!candidate) {
     source = 'fallback'
-    candidate = resolveFromFallback(context)
+    candidate = await resolveFromFallback(context)
   }
 
   input.logger?.set({

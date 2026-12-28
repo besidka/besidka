@@ -269,6 +269,34 @@ describe('resolveVoiceInputModel', () => {
     expect(entry).toBeNull()
   })
 
+  it('uses the default of the site only when nothing is saved', () => {
+    const resolve = (saved: string | null, keyed: string[]) => {
+      return resolveVoiceInputModel(
+        providers,
+        saved,
+        route => keyed.includes(route),
+        'google-default',
+      )?.id ?? null
+    }
+
+    expect(resolve(null, ['openai', 'google'])).toBe('google-default')
+    expect(resolve(null, ['openai', 'xai'])).toBeNull()
+    expect(resolve(null, ['openai'])).not.toBe('google-default')
+    expect(resolve('unknown', ['google'])).toBeNull()
+  })
+
+  it('never takes a gateway as the default of the site', () => {
+    const gatewayEntry = listTranscriptionModels(providers)
+      .find(entry => entry.gateway)!
+
+    expect(resolveVoiceInputModel(
+      providers,
+      null,
+      route => route === gatewayEntry.route,
+      gatewayEntry.id,
+    )).toBeNull()
+  })
+
   it('returns null for an unknown saved model', () => {
     expect(resolveVoiceInputModel(providers, 'unknown', hasAll)).toBeNull()
   })

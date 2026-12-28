@@ -172,6 +172,8 @@ describe('admin API routes', () => {
       'auto-web-search/index.get.ts',
       'connectors/registry/index.get.ts',
       'connectors/registry/sync.post.ts',
+      'default-models/[task].put.ts',
+      'default-models/index.get.ts',
       'features/[flag]/grants/index.get.ts',
       'features/[flag]/grants/index.post.ts',
       'features/[flag]/index.get.ts',

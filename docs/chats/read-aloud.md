@@ -12,11 +12,13 @@ server and in the browser in the same way:
 
 1. The saved model, while the user has its key. Without the key the player asks
    for it. It never moves to another provider.
-2. Without a choice, the first of Google, OpenAI and xAI with a key.
+2. Without a choice, the default model of the site (BES-797) with a key, else
+   the first of Google, OpenAI and xAI with a key.
 3. Else the voice of the device (`model: 'device'` when the user picked it).
 
 DeepSeek and Qwen need a choice, because they speak few languages (Ukrainian is
-not among them) and sit outside of the EU and the US. A gateway always needs a
+not among them) and sit outside of the EU and the US, so an admin cannot set
+their models as the default of the site either. A gateway always needs a
 choice (`docs/providers/gateways.md`).
 
 ### The voice of the device

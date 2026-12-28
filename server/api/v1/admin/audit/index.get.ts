@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
 
   const query = await getValidatedQuery(event, z.object({
     cursor: z.coerce.number().int().positive().optional(),
+    action: z.string().trim().min(1).max(100).optional(),
     flag: z.string().trim().min(1).max(100).optional(),
     targetUserId: z.coerce.number().int().positive().optional(),
     targetOrganizationId: z.coerce.number().int().positive().optional(),

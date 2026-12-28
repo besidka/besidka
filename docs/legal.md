@@ -1914,6 +1914,26 @@ standing approval of legal changes of 2026-12-24.
   Each tool can also be set to Blocked.
 - **Records.** Art. 30 row 10d, DPIA 3.16, 3.17 and risk 92.
 
+## 2026-12-28 Default models of the site (BES-797): decisions
+
+Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's
+standing approval of legal changes of 2026-12-24.
+
+- **What changes.** An admin can set the model that dictation, voice chat, read
+  aloud and background work use for a person who picked none. So the provider for
+  such a person can be another one than before, always one they have a key for.
+- **Text.** The Privacy Policy names the site's default before the old order in
+  Voice input, Voice chats, Read aloud and the memory recipients.
+- **Told first.** The first-use notices of voice input, voice chats and read
+  aloud are per provider, so a new default asks again before anything is sent.
+  The server checks those of voice chats and read aloud, and the app that of
+  voice input, as before. The transfer consents for DeepSeek and Qwen still
+  apply. Read aloud has no site default from these two.
+- **Never while a page is open.** The server uses the model that the page shows,
+  so a change by an admin does not move a recording that is under way.
+- **Classification.** Minor: same recipients, purpose, basis and retention, and a
+  saved choice never changes. No notice, no consent version bump.
+
 ## Not legal advice
 
 The whole legal package is engineer-drafted and has not been reviewed by a

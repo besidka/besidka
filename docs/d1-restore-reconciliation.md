@@ -76,6 +76,7 @@ command below is for the operator, preview first.
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
+| Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -776,6 +777,16 @@ moves it to `created_at + days` when that is later), or the retention
 cleanup cron deletes those files on the old schedule.
 
 Replay is runbook step 4, with the feature access lines.
+
+## Default models of the site
+
+`site_settings` holds the default model per task that an admin set at
+`/admin/default-models` (BES-797). It rolls back to B together with
+`feature_audit_log`, so the replay source is the Axiom ledger: every change logs
+`attributes.featureAccess` with `action: 'default-model.set'` and `defaultModel`
+(the task, the model before and after). Set the newest value of each task again
+on the page. Then delete the KV key `site:default-models:v1`, or wait 5 minutes
+for it to expire.
 
 ## Search index
 

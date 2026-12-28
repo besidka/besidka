@@ -3,6 +3,7 @@ import {
   computeReadAloudCost,
   describeReadAloudRecipients,
   DEVICE_VOICE_ID,
+  findDefaultModelOfVoice,
   findReadAloudModel,
   getReadAloudPieces,
   getReadAloudPrice,
@@ -65,6 +66,30 @@ describe('resolveReadAloudModel', () => {
   it('takes the first direct provider with a key', () => {
     expect(resolveReadAloudModel(null, withKeys('openai', 'xai'))?.route)
       .toBe('openai')
+  })
+
+  it('uses the default of the site only when nothing is saved', () => {
+    const resolve = (saved: string | null, ...keys: string[]) => {
+      return resolveReadAloudModel(saved, withKeys(...keys), 'grok-tts')?.id
+    }
+
+    expect(resolve(null, 'google', 'xai')).toBe('grok-tts')
+    expect(resolve(null, 'google')).not.toBe('grok-tts')
+    expect(resolve(DEVICE_VOICE_ID, 'xai')).toBeUndefined()
+  })
+
+  it('knows the provider of a call by its voice', () => {
+    const defaults = READ_ALOUD_MODELS.filter(({ route }) => {
+      return ['google', 'openai', 'xai'].includes(route)
+    })
+
+    for (const { route, voices } of defaults) {
+      for (const voice of voices) {
+        expect(findDefaultModelOfVoice(voice.id)?.route).toBe(route)
+      }
+    }
+
+    expect(findDefaultModelOfVoice('nobody')).toBeNull()
   })
 
   it('never picks a gateway on its own', () => {
