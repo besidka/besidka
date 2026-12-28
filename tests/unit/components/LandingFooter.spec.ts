@@ -305,6 +305,18 @@ describe('LandingFooter.vue', () => {
       wrapper.unmount()
     })
 
+  it('links the name of the author to the portfolio', async () => {
+    const wrapper = await mountSuspended(LandingFooter)
+    const nameLink = wrapper.findAll('a').find((link) => {
+      return link.text() === 'Serhii Chernenko'
+    })
+
+    expect(nameLink?.attributes('href')).toBe('https://serhiichernenko.com')
+    expect(nameLink?.attributes('target')).toBe('_blank')
+
+    wrapper.unmount()
+  })
+
   it('links the profiles of the author under the name', async () => {
     const wrapper = await mountSuspended(LandingFooter)
     const links = wrapper
@@ -312,6 +324,7 @@ describe('LandingFooter.vue', () => {
       .findAll('a')
 
     expect(links.map(link => link.attributes('href'))).toEqual([
+      'https://serhiichernenko.com',
       'https://github.com/serhii-chernenko',
       'https://www.linkedin.com/in/serhiichernenko/',
       'https://x.com/serhiichernenko',
@@ -320,7 +333,7 @@ describe('LandingFooter.vue', () => {
     ])
 
     for (const link of links) {
-      expect(link.attributes('aria-label')).toMatch(/^Serhii Chernenko on /)
+      expect(link.attributes('aria-label')).toContain('Serhii Chernenko')
       expect(link.attributes('rel')).toBe('noopener noreferrer')
       expect(link.classes()).toContain('pointer-coarse:min-h-12')
     }
