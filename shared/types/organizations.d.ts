@@ -48,6 +48,8 @@ export interface OrganizationDetail extends OrganizationSummary {
   isTwoFactorMissing: boolean
   /** Null for a member who does not manage the organization. */
   seats: OrganizationSeatsUsage | null
+  /** The monitoring service that gets the telemetry (BES-849), if any. */
+  telemetryHost: string | null
 }
 
 export interface OrganizationMemberItem {

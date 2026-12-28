@@ -31,6 +31,9 @@ import {
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import {
+  saveOrganizationTelemetry,
+} from '~~/server/utils/organizations/telemetry/store'
+import {
   createMemoryExtractionTestDb,
   seedChat,
   seedProject,
@@ -1211,6 +1214,32 @@ describe('organization policy', () => {
 
     it.each(['$$$+', 'cheap', 2])('refuses the price %j', async (price) => {
       expect((await setHighestPrice(price)).status).toBe(400)
+    })
+  })
+
+  it('tells the own service of the organization what changed', async () => {
+    await saveOrganizationTelemetry(
+      db(),
+      { organizationId: acme, actorUserId: alice.id },
+      { endpoint: 'https://logs.example.com/v1/logs', headersEncrypted: 'x' },
+    )
+
+    await setProviders(alice, ['openai', 'openrouter'], false)
+    await setHighestPrice('$$')
+    await setHighestPrice(null)
+
+    await vi.waitFor(async () => {
+      const queue = await db().select()
+        .from(schema.organizationTelemetryEvents)
+
+      expect(queue.map(({ data }) => data)).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          action: 'provider-off',
+          provider: 'openai,openrouter',
+        }),
+        expect.objectContaining({ action: 'price-limited' }),
+        expect.objectContaining({ action: 'models-all' }),
+      ]))
     })
   })
 

@@ -6,7 +6,7 @@ project "First stable version" (P-BES-5).
 
 | Order | Milestone | Tickets |
 |---|---|---|
-| 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832 |
+| 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832, BES-849 |
 | 2 | Site keys and default models | BES-797 to BES-809 |
 | 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 |
 | 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
@@ -14,7 +14,8 @@ project "First stable version" (P-BES-5).
 | 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 |
 
 The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
-on 2026-12-27, and the full refresh in stage 5 on the same day.
+on 2026-12-27, and the full refresh in stage 5 on the same day. Telemetry of an
+organization (BES-849) joined stage 1 on 2026-12-28.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -88,6 +89,16 @@ The full plan is in `docs/organization-connectors-and-projects.md`.
 - **Shared projects:** instructions, files and a shared memory for a team. Chats,
   documents and artifacts stay private until their author shares them.
 - Connectors come first, then projects. Both are built before stage 2.
+
+### 1.6 Telemetry to the organization's own service
+
+An owner or admin enters one OTLP address and its key, and the organization
+gets its usage, errors and admin changes in its own monitoring service
+(BES-849). One form fits every service that takes OpenTelemetry logs, such as
+Axiom, Datadog and Grafana. Only a short list of fields leaves Besidka: the
+person, the model, tokens, cost, the kind of an error and the change of an
+admin. Never the text of a chat, a location or the message of an error. See
+"Telemetry" in `docs/organizations.md`.
 
 ## 1a. Site keys and default models
 

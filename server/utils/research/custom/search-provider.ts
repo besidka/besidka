@@ -90,6 +90,8 @@ export interface CreateResearchSearchClientInput {
   screenResults: ExternalSearchScreener | null
   /** Called after every request that the provider bills. */
   onSpent?: (costUsd: number | null) => Promise<void>
+  /** Called when the provider refused or failed a request for good. */
+  onFailed?: (exception: unknown) => Promise<void>
   logger?: LoggerLike
 }
 
@@ -227,13 +229,28 @@ export function createResearchSearchClient(
     return screenResults ? await screenResults(output, signal) : output
   }
 
+  async function send<Result>(
+    signal: AbortSignal,
+    request: () => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await withRateLimitRetry(signal, request)
+    } catch (exception) {
+      if (!signal.aborted) {
+        await input.onFailed?.(exception)
+      }
+
+      throw exception
+    }
+  }
+
   return {
     provider,
     maxParallelRequests: provider === 'moonshotai'
       ? 1
       : RESEARCH_MAX_PARALLEL_REQUESTS,
     search: async (request) => {
-      const output = await withRateLimitRetry(request.signal, async () => {
+      const output = await send(request.signal, async () => {
         return await runSearch(input, request)
       })
 
@@ -244,7 +261,7 @@ export function createResearchSearchClient(
     readPage: provider !== 'exa'
       ? null
       : async ({ url, title, signal }) => {
-        const page = await withRateLimitRetry(signal, async () => {
+        const page = await send(signal, async () => {
           return await readExaPage({
             apiKey,
             url,

@@ -35,6 +35,7 @@ const organization: OrganizationDetail = {
   canUse: true,
   isTwoFactorMissing: false,
   seats: null,
+  telemetryHost: null,
 }
 
 let placeOfCards: ReturnType<typeof useKeyPlace> | null = null

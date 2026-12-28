@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
   }, useRequestLogger(event))
   logOrganizationConnectorChange(event, change, 'account-deleted', {
     connectorId: connector.id,
+    host: connector.host,
   })
 
   return { success: true }

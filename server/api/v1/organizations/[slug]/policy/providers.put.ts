@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     event,
     change,
     isShown ? 'provider-on' : 'provider-off',
-    { providers: providers.join(',') },
+    { provider: providers.join(',') },
   )
 
   return { providers, isShown }

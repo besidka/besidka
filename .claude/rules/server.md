@@ -100,8 +100,13 @@ in an organization. See `docs/providers/keys.md`.
 A feature that spends on a key names itself in `spaceKeyScope(..., feature)`
 and is counted, or an organization cannot see what it paid for and the monthly
 limit of a member does not hold. A model from a provider factory or a gateway
-counts itself. Everything else calls `recordKeyUsage()`. See "Usage and limits"
-in `docs/organizations.md`.
+counts itself. Everything else calls `recordKeyUsage()`, and `recordKeyError()`
+when the provider fails. See "Usage and limits" in `docs/organizations.md`.
+
+A route that changes an organization reports it after the change, with a
+`logOrganization...Change` helper or `reportAdminChange()`. An organization can
+send these events to its own service, so never add free text, a chat, a location
+or the message of an error to them. See "Telemetry" in `docs/organizations.md`.
 
 ## Spaces
 

@@ -53,6 +53,8 @@ one is refused.
 | `organization_key_events` | Who changed which key and when, without the key |
 | `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
 | `organization_policy_events` | Who turned which feature on or off, or changed the list of models, a monthly limit or the colors (`server/db/schemas/organization-policy.ts`) |
+| `organization_telemetry` | The address of the organization's own monitoring service and the encrypted headers with its key, one row per organization (`server/db/schemas/organization-telemetry.ts`) |
+| `organization_telemetry_events` | What waits to be sent there, for a day at most |
 | `organization_connectors` | The connectors on the list, one row per address, with the encrypted address (`server/db/schemas/organization-connectors.ts`) |
 | `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
 | `organization_connector_people` | Who can use a connector that is for chosen people |
@@ -171,7 +173,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
 | `/organizations/<slug>/connectors` | The rule, the requests of members, the list of connectors with people and tools, the Google client with its services and tools, blocked addresses and the history. Owners and admins with the feature |
-| `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
+| `/organizations/<slug>/usage` | What the keys cost, the monthly limits, the organization's own monitoring service, and the history of both. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, colors, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 | `/organizations/join` | A person whose work email opens an organization, before they join or ask |
@@ -1462,6 +1464,110 @@ account is deleted, its numbers are added to user 0 ("Deleted accounts"), so the
 organization keeps its totals without the person. A member who leaves stays in
 the list with their name, because the organization paid for them.
 
+## Telemetry
+
+An organization can send what its members use and what its admins change to its
+own monitoring service (BES-849), on the Usage page. It is one form for every
+service: an OTLP address and the headers with the key. There is no form per
+service and no adapter of evlog, because all of them take OpenTelemetry logs:
+
+| Service | Address | Headers |
+|---|---|---|
+| Axiom | `https://api.axiom.co` | `Authorization=Bearer TOKEN,X-Axiom-Dataset=NAME` |
+| Datadog | The OTLP logs address of its site | `dd-api-key=KEY` |
+| Grafana Cloud | `https://otlp-gateway-<zone>.grafana.net/otlp` | `Authorization=Basic%20TOKEN` |
+
+The body is Protobuf (`telemetry/otlp.ts`, written by hand, checked against the
+official library). JSON is optional in the standard, and Datadog documents only
+Protobuf for logs. The headers have the form of `OTEL_EXPORTER_OTLP_HEADERS`, so
+people can paste what the service shows, or one `Name: value` in a line.
+
+**What goes out.** The types in `shared/utils/organization-telemetry.ts` are the
+whole list, and `toTelemetryRecord` in `telemetry/send.ts` is the one place that
+turns them into fields:
+
+| Event | Fields besides the person (`user.id`, `user.email`) |
+|---|---|
+| `besidka.usage` | Feature, provider, model, tokens, number of requests, cost, whether it is estimated |
+| `besidka.error` | Feature, provider, model, the kind of the error and its HTTP status |
+| `besidka.admin` | The action, and where it has one: the feature, provider, host, domain, role, amount, number of models, or the member it was about |
+
+**What never goes out:** what is in a chat, a project or a file, a location, an IP
+address, the text of an error (providers repeat parts of the prompt or the key in
+it), the name of a connector or a project, and the address of an invited person
+who has not joined. `classifyRequestError` keeps only a kind from a list and the
+status. A new field needs a change of the types, of "What is sent" on the card,
+of `Organization/Visibility.vue` and of the legal texts.
+
+- Requests on a member's own key are the member's, so they are not sent. This is
+  the same line as in "Usage and limits": what the Usage page counts goes out.
+- Changes by the site admin are not sent. They are in the Audit tab of the site.
+- Every route that changes an organization reports it, mostly through the
+  `logOrganization...Change` helpers. `telemetry-boundary.spec.ts` fails for a
+  new route that does not. The endpoints of the plugin report through
+  `recordPluginChange` in the after hook of `server/utils/auth.ts`.
+- An event about a member sends the email address of that person, so a route may
+  name only somebody whose tie to the organization it has just proved. An id from
+  the address alone would let an owner read the email of any user. The deletion of
+  what a former member left is reported only when something was deleted. The same
+  test lists the routes that name a person.
+- Errors are the ones of requests that Besidka sends itself: chats, searches,
+  images, dictation, read aloud, the checks before a send, and the start of a
+  voice chat or of a deep research. A voice chat or a deep research that ends
+  early at the provider is in the usage only.
+
+**No request waits for the service.** A request only adds a row to the queue, in
+the batch that counts the usage, and only when the organization has an address
+(`insert ... select ... from organization_telemetry`). The job
+`organization-telemetry-sender` runs every minute and is the only code that
+contacts the service:
+
+- An organization is claimed for 2 minutes, so two runs never send the same. A
+  run sends up to 10 requests with 200 events each, for 3 organizations at a
+  time, and ends after 40 seconds. A request may take 10 seconds.
+- After a failure it waits 1, 2, 4 minutes and so on up to an hour, or as long as
+  `Retry-After` says. Events older than 24 hours are dropped.
+- An event can arrive twice, when the answer of the service got lost. Both have
+  the same `besidka.event.id`.
+- A success status means that the records have arrived, also when the body after
+  it breaks off or never ends.
+- When the service says that it refused some records, the rest has arrived.
+  Nothing is sent again, as the standard asks, and the card shows it.
+- A suspended organization sends nothing.
+
+**One organization never gets the events of another.** The claim, the events, the
+key and the address of a delivery all come from one `organization_id`. When the
+address or the key changes during a run, the next read finds no events for the
+old one.
+
+**The address.** Only `https`, without a user name, a query or a fragment, and
+through `safeFetch` with the purpose `telemetry`: public hosts on port 443 or
+8443, no redirects (the key would go along), 10 seconds, 1 MB.
+
+**The key** is stored encrypted and is as unreadable as the keys of providers. Only
+`telemetry/send.ts` reads it, and `telemetry-boundary.spec.ts` checks that. No
+answer, log line or history holds it. A new address always needs the key again:
+otherwise somebody could point a saved key at a server of their own.
+
+**Saving** needs an owner or admin and a fresh authenticator code. Besidka sends one
+test record first and saves nothing if it does not arrive. "Check" sends another
+one. "Delete" also deletes what waits. The changes are in
+`organization_policy_events` (`telemetry-saved`, `telemetry-replaced`,
+`telemetry-deleted`).
+
+**What members see.** `GET /api/v1/organizations/<slug>` gives every member the host
+of the service (`telemetryHost`), and their page of the organization says that
+a record of each of their requests goes there, with the exact time. That is more
+than the monthly totals on the Usage page, so the text names it. Before they
+join, the invitation, the page to join and the
+company sign-in say that an organization can do this.
+
+**What deletes the rows.** The hourly `organization-data-sweep` deletes events older
+than a day and the rows of organizations that are gone. The batch that deletes an
+organization deletes them too. When an account is deleted, its events stay in
+the queue without the person. What the service already has is the organization's
+to delete.
+
 ## Site admin
 
 `/admin/organizations` (BES-764) lists the organizations and opens one in the
@@ -1570,7 +1676,12 @@ organization, so the name is gone once the organization is.
   app: its client ID and encrypted secret are stored until it is deleted, the
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
-  For the colors: that the history keeps who changed them.
+  For the colors: that the history keeps who changed them. For the telemetry:
+  the fields in "Telemetry" above, one record for each request with its exact
+  time and not the monthly totals, that the organization decides where they go
+  and answers for that service, that they stay there under its rules after a
+  person leaves or deletes the account, the day in the queue, and that the key
+  is stored encrypted until it is deleted.
   For Google: the client ID and encrypted secret of the organization, the
   Google account and tokens that belong to one person in one organization, that
   owners and admins see only a number, that the company can see and end the
@@ -1589,6 +1700,11 @@ suspension or a blocked feature is in the specs of the area it closes.
 
 `tests/integration/api/organization-usage.spec.ts` covers the counting, who sees
 what, the limits and what deletes the rows.
+
+`tests/integration/api/organization-telemetry.spec.ts` covers the telemetry: who
+can save an address, that no answer or log holds the key, the exact fields of
+every event, two organizations next to each other, and a service that is dead,
+slow or replaced in the middle of a delivery.
 
 `tests/integration/api/organization-connectors.spec.ts` covers who can change the
 rules, the connector of another organization, a personal connection to a listed

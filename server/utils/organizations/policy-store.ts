@@ -9,6 +9,7 @@ import type {
   OrganizationFeatureState,
   OrganizationLimitAction,
   OrganizationPolicyAction,
+  OrganizationTelemetryAction,
 } from '#shared/utils/organization-features'
 import type { OrganizationHighestPrice } from '#shared/utils/organization-models'
 import type { SQL } from 'drizzle-orm'
@@ -51,6 +52,7 @@ interface OrganizationEvent {
   action: OrganizationPolicyAction
     | OrganizationLimitAction
     | OrganizationAppearanceAction
+    | OrganizationTelemetryAction
   feature?: OrganizationFeatureGroupKey
   /** How many models were chosen. */
   models?: number | null

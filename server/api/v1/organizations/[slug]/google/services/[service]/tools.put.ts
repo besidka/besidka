@@ -56,6 +56,7 @@ export default defineEventHandler(async (event) => {
 
   logOrganizationConnectorChange(event, change, getToolsAction(tools), {
     subject: `google-${service}`,
+    feature: `google-${service}`,
     tools: tools.length,
   })
 

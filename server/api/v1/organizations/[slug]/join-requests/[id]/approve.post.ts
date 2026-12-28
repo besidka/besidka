@@ -9,7 +9,7 @@ import { sendJoinApprovedEmail } from '~~/server/utils/organizations/join-emails
 import {
   createJoinRequestGoneError,
   createNoSeatsError,
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openJoinRequestAnswer,
   readIdParam,
 } from '~~/server/utils/organizations/join-request'
@@ -36,11 +36,11 @@ export default defineEventHandler(async (event) => {
       : createJoinRequestGoneError()
   }
 
-  logOrganizationJoin(event, {
+  logOrganizationJoinChange(event, {
     action: 'join-request-approve',
     userId,
     organizationId: organization.id,
-  }, { newMemberUserId: request.userId })
+  }, { memberUserId: request.userId })
   await sendJoinApprovedEmail(event, organization, request)
 
   return { success: true }

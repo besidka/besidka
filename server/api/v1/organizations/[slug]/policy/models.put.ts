@@ -45,7 +45,9 @@ export default defineEventHandler(async (event) => {
   logOrganizationPolicyChange(
     event,
     change,
-    allowedModels ? 'models-chosen' : 'models-all',
+    allowedModels
+      ? 'models-chosen'
+      : highestPrice ? 'price-limited' : 'models-all',
     allowedModels
       ? { models: allowedModels.length }
       : { highestPrice: highestPrice ?? 'any' },
