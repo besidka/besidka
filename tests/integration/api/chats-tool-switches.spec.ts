@@ -418,6 +418,21 @@ describe('chats in an organization that turned tools off', () => {
     })).toMatchObject({ tools: [], reasoning: 'medium' })
   })
 
+  it('does not send a person to a hidden Create image', async () => {
+    const readPrompt = async (rules: Record<string, 'off'>) => {
+      await send(rules, { tools: [] })
+
+      return JSON.stringify(mocks.streamTextOptions.at(-1))
+    }
+
+    expect(await readPrompt({})).toContain('turn on Create image')
+
+    const prompt = await readPrompt({ 'image-generation': 'off' })
+
+    expect(prompt).toContain('turned off in this organization')
+    expect(prompt).not.toContain('turn on Create image')
+  })
+
   it('refuses a model that only makes images', async () => {
     await expect(send({ 'image-generation': 'off' }, {
       model: 'gpt-image-2', tools: [],

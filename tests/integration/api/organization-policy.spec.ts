@@ -947,10 +947,17 @@ describe('organization policy', () => {
         message: 'Acme turned off image generation',
       })
       expect((await check({ modelId: 'claude-haiku-5-5' })).status).toBe(200)
-      expect((await check({ ...gateway, supportsImageGeneration: true }))
-        .status).toBe(403)
-      expect((await check({ ...gateway, supportsImageGeneration: false }))
-        .status).toBe(200)
+      expect((await check({
+        ...gateway, listed: { supportsImageGeneration: true },
+      })).status).toBe(403)
+      expect((await check({ ...gateway, listed: {} })).status).toBe(200)
+
+      const unknown = await check({ ...gateway, listed: null })
+
+      expect(unknown.payload).toMatchObject({
+        code: ORGANIZATION_MODEL_OFF_CODE,
+        message: 'Acme does not allow vendor/model',
+      })
     })
 
     it('knows which tools of a chat are off, also by the site', async () => {
