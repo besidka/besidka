@@ -217,9 +217,9 @@
           </button>
         </form>
         <p class="text-xs text-base-content/70">
-          Can use: reads the instructions and chats in the project. Can edit:
-          also changes the name and the instructions, and adds and removes
-          people.
+          Can use: reads the instructions and starts own private chats in the
+          project. Can edit: also changes the name and the instructions, and
+          adds and removes people.
         </p>
       </template>
 
