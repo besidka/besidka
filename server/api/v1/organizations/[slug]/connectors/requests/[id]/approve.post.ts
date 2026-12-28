@@ -13,8 +13,8 @@ const bodySchema = z.strictObject({
 })
 
 /**
- * Puts the requested connector on the list. The address stays on the server,
- * because it can hold a secret. Everybody who asked for it is approved.
+ * Puts the requested connector on the list, at the address that the list of
+ * requests shows. Everybody who asked for it is approved.
  */
 export default defineEventHandler(async (event) => {
   const { change, request } = await openConnectorRequestAnswer(event)

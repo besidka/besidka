@@ -65,12 +65,18 @@ export interface OrganizationConnectorsPayload {
 
 /** Everybody who asks for the same address. */
 export interface OrganizationConnectorRequestItem {
-  /** The id of the first request, for the answer to all of them. */
+  /** The id of one of the requests, for the answer to all of them. */
   id: string
   title: string
-  /** Never the whole address: it can hold a secret. */
   host: string
+  /**
+   * The whole address, because an approval gives it to everybody. It is one of
+   * the directory, or the member typed it for this request without a query.
+   */
+  address: string
   presetId: string | null
+  /** Off when a member typed the address and the name. */
+  isFromDirectory: boolean
   people: OrganizationConnectorRequestPerson[]
 }
 

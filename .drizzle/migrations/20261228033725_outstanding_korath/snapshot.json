@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "56191468-3775-405f-ad3a-2aaf9a495aea",
+  "id": "6c5dde2e-8829-446b-9c97-ce8ae3118fa0",
   "prevIds": [
-    "ec4af9dd-5a9b-41e3-b1e2-721e11190562"
+    "1ece3c81-f20d-4948-ba59-b7f6e1525128"
   ],
   "ddl": [
     {
@@ -2032,6 +2032,16 @@
       "table": "organization_connector_requests",
       "name": "preset_id",
       "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_requests",
+      "name": "is_from_directory",
+      "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,

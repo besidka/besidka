@@ -161,6 +161,7 @@ export const organizationConnectorEvents = snakeCase.table(
  * Taking a request back deletes the row, a new request for the same address
  * opens an answered one again, and the sweep deletes a request 90 days after
  * its answer. `answerNote` is what the owner or admin wrote with a refusal.
+ * `isFromDirectory` is off or null for an address that the member typed.
  */
 export const organizationConnectorRequests = snakeCase.table(
   'organization_connector_requests',
@@ -173,6 +174,7 @@ export const organizationConnectorRequests = snakeCase.table(
     urlEncrypted: text().notNull(),
     addressHash: text().notNull(),
     presetId: text(),
+    isFromDirectory: integer({ mode: 'boolean' }),
     reason: text().notNull(),
     status: text({ enum: CONNECTOR_REQUEST_STATUSES }).notNull(),
     answerNote: text(),

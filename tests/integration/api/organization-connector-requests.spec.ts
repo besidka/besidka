@@ -41,7 +41,8 @@ import {
 } from '../../setup/helpers/memory-extraction-db'
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000
-const NOTES_URL = 'https://mcp.notes.example.com/mcp?key=address-secret'
+const NOTES_URL = 'https://mcp.notes.example.com/teams/acme/mcp'
+const LINEAR_URL = 'https://mcp.linear.app/mcp'
 const TRACKER_URL = 'https://mcp.tracker.example.com/mcp'
 const NOTES_HOST = 'mcp.notes.example.com'
 
@@ -369,7 +370,9 @@ describe('requests for organization connectors', () => {
         id: expect.any(String),
         title: NOTES_HOST,
         host: NOTES_HOST,
+        address: NOTES_URL,
         presetId: null,
+        isFromDirectory: false,
         people: [
           {
             id: String(bob.id),
@@ -409,16 +412,16 @@ describe('requests for organization connectors', () => {
       }
     })
 
-    it('never sends the address of the server to a browser', async () => {
+    it('shows the address to owners and admins only', async () => {
       const id = await askAsBob()
       const texts = [
-        JSON.stringify(await page()),
         JSON.stringify(await mine(bob)),
         JSON.stringify(await answer(alice, 'approve', id)),
         JSON.stringify(await page()),
+        JSON.stringify(await mine(bob)),
       ]
 
-      expect(texts.join()).not.toContain('address-secret')
+      expect(texts.join()).not.toContain('teams/acme')
       expect(fakeDecrypt((await rows())[0]!.urlEncrypted)).toBe(NOTES_URL)
     })
 
@@ -552,6 +555,7 @@ describe('requests for organization connectors', () => {
 
     it('needs a reason with text', async () => {
       expect((await ask(bob, NOTES_URL, '   ')).status).toBe(400)
+      expect((await ask(bob, NOTES_URL, '\u200B\u200E')).status).toBe(400)
       expect(await rows()).toHaveLength(0)
     })
 
@@ -568,25 +572,128 @@ describe('requests for organization connectors', () => {
       expect(await rows()).toHaveLength(0)
     })
 
-    it('takes the address of a personal connection by its id', async () => {
+    async function askForOwn(person: Person, url: string) {
       const connector = await createConnector(db(), {
         userId: bob.id,
         title: 'My notes',
-        url: NOTES_URL,
+        url,
         slugBase: 'notes',
         createdVia: 'app',
       })
-      const askFor = (person: Person) => request(person, 'ask', {
+      const { status, payload } = await request(person, 'ask', {
         space: acme,
         body: { connectorId: connector.id, reason: 'I use it at home' },
       })
 
-      expect((await askFor(carol)).status).toBe(404)
-      expect((await askFor(bob)).status).toBe(200)
-      expect((await mine(bob)).requests).toMatchObject([
-        { title: 'My notes', connectorId: connector.id },
+      return { id: connector.id, status, code: payload.code }
+    }
+
+    it('takes a personal connection to a directory entry by its id',
+      async () => {
+        expect((await askForOwn(carol, LINEAR_URL)).status).toBe(404)
+
+        const { id, status } = await askForOwn(bob, LINEAR_URL)
+
+        expect(status).toBe(200)
+        expect((await mine(bob)).requests)
+          .toMatchObject([{ title: 'Linear', connectorId: id }])
+        expect((await page()).requests).toMatchObject([
+          { title: 'Linear', address: LINEAR_URL, isFromDirectory: true },
+        ])
+      })
+
+    it.each([
+      NOTES_URL,
+      'https://mcp.notes.example.com/mcp?key=address-secret',
+      `${LINEAR_URL}?key=address-secret`,
+    ])('never takes the saved address of another connection: %s',
+      async (url) => {
+        expect(await askForOwn(bob, url)).toMatchObject({
+          status: 409, code: 'CONNECTOR_REQUEST_ADDRESS_NEEDED',
+        })
+        expect(await rows()).toHaveLength(0)
+      })
+
+    it('refuses a typed address with a query', async () => {
+      const { status, payload } = await ask(bob, `${LINEAR_URL}?tenant=bob`)
+
+      expect(status).toBe(400)
+      expect(payload.code).toBe('CONNECTOR_REQUEST_ADDRESS_QUERY')
+      expect(await rows()).toHaveLength(0)
+    })
+
+    it('tells a typed address from the one of the directory', async () => {
+      const askAs = (person: Person, url: string) => request(person, 'ask', {
+        space: acme, body: { url, title: 'Linear', reason: 'Why' },
+      })
+
+      await askAs(bob, 'https://mcp.linear.app/bob/mcp')
+      await askAs(carol, `${LINEAR_URL}/`)
+
+      expect((await page()).requests).toMatchObject([
+        {
+          title: 'Linear',
+          address: 'https://mcp.linear.app/bob/mcp',
+          presetId: null,
+          isFromDirectory: false,
+        },
+        {
+          title: 'Linear',
+          address: LINEAR_URL,
+          presetId: 'linear',
+          isFromDirectory: true,
+        },
       ])
     })
+
+    it('uses the name of the directory, not the one of the member',
+      async () => {
+        const url = 'https://mcp.tasks.example.com/mcp?source=registry'
+
+        await db().insert(schema.mcpRegistryServers).values({
+          id: 'com.example/tasks@1.0.0',
+          name: 'com.example/tasks',
+          title: 'Tasks',
+          description: 'Tasks of a team',
+          remoteUrl: url,
+          remoteType: 'streamable-http',
+          headerNames: [],
+          status: 'active',
+          registryUpdatedAt: new Date(0),
+          syncedAt: new Date(0),
+        })
+        await request(bob, 'ask', {
+          space: acme, body: { url, title: 'Linear', reason: 'Why' },
+        })
+        await request(carol, 'ask', {
+          space: acme, body: { presetId: 'linear', title: 'X', reason: 'Why' },
+        })
+
+        expect((await page()).requests).toMatchObject([
+          { title: 'Tasks', address: url, isFromDirectory: true },
+          { title: 'Linear', address: LINEAR_URL, isFromDirectory: true },
+        ])
+      })
+
+    it('counts an address as the directory\'s once one request found it there',
+      async () => {
+        const address = { url: NOTES_URL, presetId: null }
+
+        for (const [person, title, isFromDirectory] of [
+          [bob, 'Typed', false], [carol, 'Notes', true],
+        ] as const) {
+          await askForConnector(
+            db(),
+            { organizationId: acme, userId: person.id },
+            { ...address, title, isFromDirectory },
+            'Why',
+          )
+        }
+
+        expect((await page()).requests).toMatchObject([
+          { title: 'Notes', isFromDirectory: true, people: [{}, {}] },
+        ])
+      })
 
     it('counts ten open requests and no more', async () => {
       for (let index = 0; index < MAX_OPEN_CONNECTOR_REQUESTS; index++) {
@@ -616,6 +723,7 @@ describe('requests for organization connectors', () => {
               url: `https://mcp${index}.example.com/mcp`,
               title: `Server ${index}`,
               presetId: null,
+              isFromDirectory: false,
             },
             'Why',
           )

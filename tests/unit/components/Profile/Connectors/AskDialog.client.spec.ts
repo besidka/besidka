@@ -82,6 +82,35 @@ describe('Profile/Connectors/AskDialog', () => {
     })
   })
 
+  it('asks for the address of a connection of one\'s own', async () => {
+    mocks.fetch.mockRejectedValueOnce({
+      data: {
+        message: 'Type the address that your colleagues can use',
+        data: { code: 'CONNECTOR_REQUEST_ADDRESS_NEEDED' },
+      },
+    })
+
+    const { wrapper, get } = await mountDialog({
+      ...ENTRY, target: { connectorId: 'abc' },
+    })
+
+    await get('connector-ask-reason').setValue('Why')
+    await get('connector-ask-form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(get('connector-ask-url').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.text()).toContain('address that your colleagues can use')
+
+    await get('connector-ask-url').setValue('https://mcp.example.com/mcp')
+    await get('connector-ask-form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.fetch.mock.calls[1]![1].body).toEqual({
+      url: 'https://mcp.example.com/mcp', title: 'Tracker', reason: 'Why',
+    })
+  })
+
   it('stays open with the text when the server refuses', async () => {
     mocks.fetch.mockRejectedValue(new Error('No'))
 

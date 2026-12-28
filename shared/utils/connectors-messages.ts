@@ -56,6 +56,10 @@ export const CONNECTOR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     'This connector uses the account of your organization',
   CONNECTOR_ACCOUNT_REJECTED:
     'The service did not accept the key of your organization',
+  CONNECTOR_REQUEST_ADDRESS_NEEDED:
+    'Type the address that your colleagues can use',
+  CONNECTOR_REQUEST_ADDRESS_QUERY:
+    'Leave out the question mark and the text after it',
   CONNECTOR_HEADER_INVALID: 'This header cannot be used',
   [CONNECTOR_CONSENT_ERROR_CODE]: 'Consent is required for this connector',
   CONNECTOR_CONSENT_OUTDATED: 'The consent text changed',

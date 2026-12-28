@@ -948,6 +948,20 @@ membership, the switch, the list, the blocked hosts and the limit of 10 open
 requests, so requests at the same moment cannot pass it. A declined request can
 be sent again and opens the same row. The hourly limit is 20.
 
+**The address is never a surprise.** An approval gives the address of one member
+to everybody, and many servers put an account or a key in the path or the query.
+So owners and admins read the whole address before they answer:
+
+- `findDirectoryAddress` compares it with the presets and the directory. A match
+  is saved with the address and the name of the directory, and
+  `is_from_directory` is on.
+- Every other address has the badge "Not in the directory", and the form of the
+  approval says that a member typed it. It cannot have a query, because that
+  could only be shown as a secret (`CONNECTOR_REQUEST_ADDRESS_QUERY`).
+- A personal connection outside the directory is never taken by its id, because
+  the member does not see what is saved in its address. The dialog asks them to
+  type it (`CONNECTOR_REQUEST_ADDRESS_NEEDED`).
+
 **What owners and admins see.** One item per address with everybody who asks:
 name, email address, reason and day. An answer is for all of them:
 
@@ -963,8 +977,8 @@ needs a fresh authenticator code. A decline and the switch are in the history,
 without the name of the member, the reason or the note.
 
 **What a member can reach.** Every statement of the member side names their own
-id. The request of another person is a 404, like one that does not exist. No
-answer to a browser holds the address, only the host.
+id. The request of another person is a 404, like one that does not exist. The
+answers to a member have the host, never the address.
 
 **Who is told** (`requested-connectors-notify.ts`). Owners and admins get a push
 for each request and one email a day at most: the first request sends it at

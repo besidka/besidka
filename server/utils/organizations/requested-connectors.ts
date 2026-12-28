@@ -43,6 +43,8 @@ export interface RequestedAddress {
   url: string
   title: string
   presetId: string | null
+  /** Off when the member typed an address that the directory does not have. */
+  isFromDirectory: boolean
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -83,11 +85,12 @@ export async function askForConnector(
   const saved = await db.all(sql`
     insert into ${organizationConnectorRequests} (
       created_at, updated_at, organization_id, user_id, title, host,
-      url_encrypted, address_hash, preset_id, reason, status
+      url_encrypted, address_hash, preset_id, is_from_directory, reason,
+      status
     )
     select ${now}, ${now}, ${organizations.id}, ${userId}, ${address.title},
       ${host}, ${urlEncrypted}, ${addressHash}, ${address.presetId},
-      ${reason}, 'pending'
+      ${address.isFromDirectory ? 1 : 0}, ${reason}, 'pending'
     from ${organizations}
     where ${organizations.id} = ${organizationId}
       and ${organizations.suspendedAt} is null
@@ -112,6 +115,7 @@ export async function askForConnector(
       title = excluded.title,
       url_encrypted = excluded.url_encrypted,
       preset_id = excluded.preset_id,
+      is_from_directory = excluded.is_from_directory,
       reason = excluded.reason,
       status = 'pending',
       answer_note = null,
@@ -253,8 +257,10 @@ export async function listConnectorRequests(
       id: requests.id,
       title: requests.title,
       host: requests.host,
+      urlEncrypted: requests.urlEncrypted,
       addressHash: requests.addressHash,
       presetId: requests.presetId,
+      isFromDirectory: requests.isFromDirectory,
       reason: requests.reason,
       requestedAt: requests.createdAt,
       userId: requests.userId,
@@ -273,8 +279,17 @@ export async function listConnectorRequests(
       id: String(row.id),
       title: row.title,
       host: row.host,
+      address: await useDecryptText(row.urlEncrypted),
       presetId: row.presetId,
+      isFromDirectory: !!row.isFromDirectory,
       people: [],
+    }
+
+    if (row.isFromDirectory && !item.isFromDirectory) {
+      item.id = String(row.id)
+      item.title = row.title
+      item.presetId = row.presetId
+      item.isFromDirectory = true
     }
 
     item.people.push({

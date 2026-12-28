@@ -228,6 +228,20 @@ export const CONNECTOR_ERRORS = {
       + 'withdrawn',
     fix: 'An owner or admin of the organization must replace the key',
   },
+  CONNECTOR_REQUEST_ADDRESS_NEEDED: {
+    message: 'Type the address that your colleagues can use',
+    status: 409,
+    why: 'Everybody in the organization would use the address of your own '
+      + 'connection, and it can have a personal key in it',
+    fix: 'Ask for the connector by its address',
+  },
+  CONNECTOR_REQUEST_ADDRESS_QUERY: {
+    message: 'Leave out the question mark and the text after it',
+    status: 400,
+    why: 'That part of an address often has a personal key or account in it',
+    fix: 'If the server needs it, write that in your reason. An owner or '
+      + 'admin can add the full address',
+  },
   CONNECTOR_HEADER_INVALID: {
     message: 'This header cannot be used',
     status: 400,
