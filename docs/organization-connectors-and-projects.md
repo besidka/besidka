@@ -1,9 +1,9 @@
 # Organization connectors and shared projects: plan
 
-Status: a plan. Built so far: 1.1 (BES-817) and the sign-in of each member in
-1.2 (BES-820), described as they work in "Connectors" in
-`docs/organizations.md`, and shared projects with people, roles and instructions
-(BES-818), see "Shared projects" there. The owner asked for it on 2026-12-27:
+Status: a plan. Built so far: 1.1 (BES-817), the sign-in of each member in 1.2
+(BES-820) and requests in 1.5 (BES-821), described as they work in "Connectors"
+in `docs/organizations.md`, and shared projects with people, roles and
+instructions (BES-818), see "Shared projects" there. The owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
 everybody and answer requests, and projects inside an organization share their
 instructions, files, memory and context, while chats, documents and artifacts

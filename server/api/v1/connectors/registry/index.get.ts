@@ -13,6 +13,7 @@ import {
 } from '~~/server/utils/connectors/registry-search'
 import { requireRegistryAccess } from '~~/server/utils/connectors/route'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const querySchema = z.object({
   q: z.string().trim()
@@ -59,6 +60,7 @@ export default defineEventHandler(async (event) => {
     category: isDirectoryCategoryId(category) ? category : null,
     view: query.data.view ?? 'all',
     userId,
+    organizationId: await resolveRequestSpace(event, userId),
   })
 
   useRequestLogger(event).set({

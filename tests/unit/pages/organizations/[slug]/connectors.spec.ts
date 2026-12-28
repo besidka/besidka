@@ -94,6 +94,17 @@ function byTestId(wrapper: VueWrapper, id: string) {
   return wrapper.find(`[data-testid="${id}"]`)
 }
 
+async function openDialog(
+  wrapper: VueWrapper,
+  buttonId: string,
+  formId: string,
+) {
+  await byTestId(wrapper, buttonId).trigger('click')
+  await vi.waitFor(() => {
+    expect(byTestId(wrapper, formId).exists()).toBe(true)
+  }, { timeout: 4000 })
+}
+
 enableAutoUnmount(afterEach)
 
 describe('connectors of an organization', () => {
@@ -104,6 +115,8 @@ describe('connectors of an organization', () => {
       areConnectorsOff: false,
       connectors: [buildConnector()],
       blockedHosts: [],
+      areRequestsOn: true,
+      requests: [],
     }
     people.value = []
     events.value = []
@@ -402,5 +415,120 @@ describe('connectors of an organization', () => {
       .attributes('disabled')).toBeDefined()
     expect(byTestId(wrapper, 'organization-connector-toggle-5')
       .attributes('disabled')).toBeDefined()
+  })
+
+  describe('requests', () => {
+    const REQUEST = {
+      id: '9',
+      title: 'Tracker',
+      host: 'mcp.tracker.example',
+      presetId: null,
+      people: ['bob', 'carol', 'dave', 'erin'].map((name, index) => ({
+        id: String(index + 1),
+        name,
+        email: `${name}@example.test`,
+        reason: `Reason of ${name}`,
+        requestedAt: '2026-12-20T00:00:00.000Z',
+      })),
+    }
+
+    beforeEach(() => {
+      payload.value!.requests = [REQUEST]
+    })
+
+    it('shows one row with the reasons and the rest on demand', async () => {
+      const wrapper = await mountPage()
+      const row = byTestId(wrapper, 'organization-connector-request-9')
+
+      expect(byTestId(wrapper, 'organization-connector-requests-count').text())
+        .toBe('1')
+      expect(row.text()).toContain('Reason of dave')
+      expect(row.text()).not.toContain('Reason of erin')
+
+      await byTestId(wrapper, 'organization-connector-request-more-9')
+        .trigger('click')
+
+      expect(row.text()).toContain('Reason of erin')
+    })
+
+    it('approves with the name filled in and opens the tools', async () => {
+      mocks.refresh.mockImplementation(async () => {
+        payload.value = {
+          ...payload.value!,
+          connectors: [
+            buildConnector(),
+            buildConnector({ id: '6', title: 'Tracker' }),
+          ],
+          requests: [],
+        }
+      })
+
+      const wrapper = await mountPage()
+
+      await openDialog(
+        wrapper,
+        'organization-connector-request-approve-9',
+        'organization-connector-approve-form',
+      )
+
+      const title = byTestId(wrapper, 'organization-connector-approve-title')
+
+      expect((title.element as HTMLInputElement).value).toBe('Tracker')
+
+      await byTestId(wrapper, 'organization-connector-approve-form')
+        .trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/requests/9/approve`,
+        { method: 'POST', body: { title: 'Tracker' } },
+      )
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/6/tools/list`,
+        expect.anything(),
+      )
+    })
+
+    it('declines with a note and blocks the host', async () => {
+      payload.value!.connectors = [
+        buildConnector({ title: 'Old tracker', host: 'mcp.tracker.example' }),
+      ]
+
+      const wrapper = await mountPage()
+
+      await openDialog(
+        wrapper,
+        'organization-connector-request-decline-9',
+        'organization-connector-decline-form',
+      )
+
+      const form = byTestId(wrapper, 'organization-connector-decline-form')
+
+      expect(form.text()).toContain('also stops Old tracker')
+
+      await byTestId(wrapper, 'organization-connector-decline-note')
+        .setValue('Use Notes')
+      await byTestId(wrapper, 'organization-connector-decline-block')
+        .setValue(true)
+      await form.trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/requests/9/decline`,
+        { method: 'POST', body: { note: 'Use Notes', isBlocking: true } },
+      )
+    })
+
+    it('turns requests off', async () => {
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, 'organization-connector-requests-toggle')
+        .setValue(false)
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/requests`, {
+        method: 'PUT', body: { areRequestsOn: false },
+      })
+    })
   })
 })

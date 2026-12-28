@@ -155,4 +155,26 @@ describe('Profile/Connectors/Row', () => {
         .toBe(true)
     })
   })
+
+  it('offers a request for a connector that the organization refuses',
+    async () => {
+      const connector = createConnectorItem({ enabled: true })
+      const wrapper = await mountRow(connector, {
+        refusalText: 'Acme does not allow it',
+        requestState: 'request',
+      })
+
+      await wrapper.get('[data-testid="connector-row-request"]')
+        .trigger('click')
+
+      expect(wrapper.emitted('request')).toEqual([[connector]])
+      expect(wrapper.emitted('open')).toBeUndefined()
+
+      await wrapper.setProps({ requestState: 'requested' })
+
+      expect(wrapper.find('[data-testid="connector-row-request"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="connector-row-requested"]').text())
+        .toBe('Requested')
+    })
 })

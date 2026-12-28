@@ -77,16 +77,22 @@ import { MAX_ORGANIZATION_CONNECTORS } from '#shared/utils/organization-connecto
 
 export type OrganizationConnectorPanel = 'tools' | 'people'
 
+export interface OrganizationConnectorOpenPanel {
+  id: string
+  panel: OrganizationConnectorPanel
+}
+
 const props = defineProps<{
   editor: OrganizationConnectorsEditor
   organization: OrganizationDetail
 }>()
 
+const openPanel = defineModel<OrganizationConnectorOpenPanel | null>(
+  'openPanel',
+  { default: null },
+)
+
 const isAdding = shallowRef<boolean>(false)
-const openPanel = shallowRef<{
-  id: string
-  panel: OrganizationConnectorPanel
-} | null>(null)
 
 const data = computed(() => props.editor.data.value)
 
@@ -104,28 +110,13 @@ function togglePanel(id: string, panel: OrganizationConnectorPanel) {
 
 /** The tools of the new connector open at once, because they are all off. */
 async function add(draft: ConnectorDraft) {
-  const knownIds = new Set(data.value?.connectors.map(({ id }) => id))
-  const isAdded = await props.editor.change(
-    '',
-    'POST',
-    'The connector was not added',
-    { ...draft },
-  )
+  const added = await props.editor.add('', { ...draft })
 
-  if (!isAdded) {
+  if (!added) {
     return
   }
 
   isAdding.value = false
-
-  const added = data.value?.connectors.find(({ id }) => !knownIds.has(id))
-
-  if (added) {
-    openPanel.value = { id: added.id, panel: 'tools' }
-    useSuccessMessage(
-      `${added.title} is on the list`,
-      'Review its tools, they are off until then.',
-    )
-  }
+  openPanel.value = { id: added.id, panel: 'tools' }
 }
 </script>

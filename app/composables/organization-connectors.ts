@@ -1,4 +1,7 @@
-import type { OrganizationConnectorsPayload } from '#shared/types/organization-connectors.d'
+import type {
+  OrganizationConnectorItem,
+  OrganizationConnectorsPayload,
+} from '#shared/types/organization-connectors.d'
 
 export type OrganizationConnectorsEditor = ReturnType<
   typeof useOrganizationConnectors
@@ -46,5 +49,31 @@ export function useOrganizationConnectors(slug: string) {
     return isSaved
   }
 
-  return { path, data, status, refresh, isPending, change }
+  /** The new connector on the list, or null when it was not added. */
+  async function add(
+    subpath: string,
+    body: Record<string, unknown>,
+  ): Promise<OrganizationConnectorItem | null> {
+    const knownIds = new Set(data.value?.connectors.map(({ id }) => id))
+    const isAdded = await change(
+      subpath,
+      'POST',
+      'The connector was not added',
+      body,
+    )
+    const added = isAdded
+      ? data.value?.connectors.find(({ id }) => !knownIds.has(id)) ?? null
+      : null
+
+    if (added) {
+      useSuccessMessage(
+        `${added.title} is on the list`,
+        'Review its tools, they are off until then.',
+      )
+    }
+
+    return added
+  }
+
+  return { path, data, status, refresh, isPending, change, add }
 }

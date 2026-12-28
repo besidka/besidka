@@ -271,7 +271,7 @@ const MAX_SYNC_RUNS = 12
 const isAdmin = useIsAdmin()
 const actions = useConnectorDirectoryActions()
 const googlePanel = useGoogleEntryPanel()
-const { connectors } = useConnectorsPage()
+const { connectors, organization } = useConnectorsPage()
 const { entries: googleEntries } = useGoogleEntries()
 
 const {
@@ -531,7 +531,11 @@ const connectedCount = computed<number>(() => {
   return connectors.value.filter(isConnectorConnected).length
 })
 
-watch([() => connectors.value.length, connectedCount], async () => {
+watch([
+  () => connectors.value.length,
+  connectedCount,
+  () => getOpenRequestsKey(organization.value),
+], async () => {
   await reloadCurrent()
 })
 

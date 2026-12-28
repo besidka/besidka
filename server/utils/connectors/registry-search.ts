@@ -15,11 +15,16 @@ import type {
   DirectoryIndex,
 } from '#shared/utils/connectors-directory'
 import type {
+  ConnectorDirectoryCategorySection,
   ConnectorDirectoryHome,
   ConnectorDirectoryItem,
 } from '#shared/types/connectors.d'
+import type { DirectoryStateReader } from '~~/server/utils/organizations/requested-connectors'
 import { listConnectorUrls } from '~~/server/utils/connectors/store'
 import { loadDirectoryIndex } from '~~/server/utils/connectors/directory-index'
+import {
+  createDirectoryStateReader,
+} from '~~/server/utils/organizations/requested-connectors'
 
 export const DIRECTORY_HOME_SECTION_SIZE = 6
 export const DIRECTORY_VIEWS = ['all', 'top', 'new'] as const
@@ -37,6 +42,8 @@ export interface RegistrySearchInput {
   query: string
   cursor: number
   userId: number
+  /** The organization of the open space, or null. */
+  organizationId: number | null
   category?: ConnectorCategoryId | null
   view?: DirectoryView
 }
@@ -71,10 +78,31 @@ export interface AddedConnectorMatch {
   isConnected: boolean
 }
 
-export function toDirectoryItem(
+/** What a page of directory cards says about this person. */
+export interface DirectoryReader {
+  added: ReadonlyMap<string, AddedConnectorMatch>
+  readOrganizationState: DirectoryStateReader | null
+}
+
+export async function createDirectoryReader(
+  db: RegistryDatabase,
+  person: { userId: number, organizationId: number | null },
+): Promise<DirectoryReader> {
+  const { userId, organizationId } = person
+  const [added, readOrganizationState] = await Promise.all([
+    loadAddedConnectorIds(db, userId),
+    organizationId === null
+      ? null
+      : createDirectoryStateReader(db, { userId, organizationId }),
+  ])
+
+  return { added, readOrganizationState }
+}
+
+export async function toDirectoryItem(
   entry: DirectoryEntry,
-  added: ReadonlyMap<string, AddedConnectorMatch>,
-): ConnectorDirectoryItem {
+  { added, readOrganizationState }: DirectoryReader,
+): Promise<ConnectorDirectoryItem> {
   const match = added.get(directoryUrlKey(entry.remoteUrl)) ?? null
 
   return {
@@ -92,6 +120,7 @@ export function toDirectoryItem(
     category: entry.category,
     isAdded: match?.isConnected ?? false,
     addedConnectorId: match?.id ?? null,
+    organization: await readOrganizationState?.(entry.remoteUrl) ?? null,
   }
 }
 
@@ -124,7 +153,8 @@ function selectEntries(
  * Top or New list, one category, or every entry in the browse order. It
  * reads only the cached directory index, never the registry. An empty
  * mirror answers `syncing: true`. Each item carries the id of the user's
- * own connector for the same address, if any.
+ * own connector for the same address, if any, and in the space of an
+ * organization what its rules say about the address.
  */
 export async function searchMcpRegistry(
   db: RegistryDatabase,
@@ -143,12 +173,18 @@ export async function searchMcpRegistry(
     input.cursor + REGISTRY_SEARCH_PAGE_SIZE,
   )
   const nextCursor = input.cursor + REGISTRY_SEARCH_PAGE_SIZE
-  const added = page.length > 0
-    ? await loadAddedConnectorIds(db, input.userId)
-    : new Map<string, AddedConnectorMatch>()
+  const items: ConnectorDirectoryItem[] = []
+
+  if (page.length > 0) {
+    const reader = await createDirectoryReader(db, input)
+
+    for (const entry of page) {
+      items.push(await toDirectoryItem(entry, reader))
+    }
+  }
 
   return {
-    items: page.map(entry => toDirectoryItem(entry, added)),
+    items,
     nextCursor: nextCursor < entries.length ? nextCursor : null,
     total: input.cursor === 0 ? entries.length : null,
   }
@@ -161,35 +197,43 @@ export async function searchMcpRegistry(
 export async function loadMcpRegistryHome(
   db: RegistryDatabase,
   kv: KVNamespace,
-  userId: number,
+  person: { userId: number, organizationId: number | null },
 ): Promise<ConnectorDirectoryHome> {
   const index = await loadDirectoryIndex(db, kv)
-  const added = await loadAddedConnectorIds(db, userId)
+  const reader = await createDirectoryReader(db, person)
   const top = listTopDirectoryEntries(index)
   const newest = listNewDirectoryEntries(index)
   const counts = countDirectoryCategories(index)
 
-  function firstItems(entries: DirectoryEntry[]): ConnectorDirectoryItem[] {
-    return entries
+  const categories: ConnectorDirectoryCategorySection[] = []
+
+  async function firstItems(
+    entries: DirectoryEntry[],
+  ): Promise<ConnectorDirectoryItem[]> {
+    return await Promise.all(entries
       .slice(0, DIRECTORY_HOME_SECTION_SIZE)
-      .map(entry => toDirectoryItem(entry, added))
+      .map(entry => toDirectoryItem(entry, reader)))
+  }
+
+  for (const { id, label } of CONNECTOR_CATEGORIES) {
+    const total = counts.get(id) ?? 0
+
+    if (total > 0) {
+      categories.push({
+        id,
+        label,
+        count: total,
+        items: await firstItems(listCategoryDirectoryEntries(index, id)),
+      })
+    }
   }
 
   return {
-    top: firstItems(top),
+    top: await firstItems(top),
     topCount: top.length,
-    new: firstItems(newest),
+    new: await firstItems(newest),
     newCount: newest.length,
-    categories: CONNECTOR_CATEGORIES
-      .filter(category => (counts.get(category.id) ?? 0) > 0)
-      .map((category) => {
-        return {
-          id: category.id,
-          label: category.label,
-          count: counts.get(category.id) ?? 0,
-          items: firstItems(listCategoryDirectoryEntries(index, category.id)),
-        }
-      }),
+    categories,
     total: index.entries.length,
     ...(index.sourceRows === 0 ? { syncing: true as const } : {}),
   }

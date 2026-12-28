@@ -36,7 +36,8 @@ export default defineNitroPlugin((nitroApp) => {
  * can open the data from the moment the organization is deleted; a big
  * organization takes several runs. One person whose data cannot be deleted does
  * not stop the others. Old numbers of the usage of keys go here too, and the
- * sign-ins to connectors that nobody may use any more.
+ * sign-ins to connectors that nobody may use any more, and old answers to
+ * requests for connectors. It also sends the daily email about new requests.
  */
 export async function runOrganizationDataSweep(
   input: RunOrganizationDataSweepInput,
@@ -73,6 +74,12 @@ export async function runOrganizationDataSweep(
     const { deleteOrphanedOrganizationConnectors } = await import(
       '~~/server/utils/organizations/connector-store'
     )
+    const { deleteOldConnectorRequests } = await import(
+      '~~/server/utils/organizations/requested-connectors'
+    )
+    const { sendConnectorRequestEmails } = await import(
+      '~~/server/utils/organizations/requested-connectors-notify'
+    )
     const { endOrganizationConnections } = await import(
       '~~/server/utils/organizations/connections'
     )
@@ -83,6 +90,7 @@ export async function runOrganizationDataSweep(
       '~~/server/utils/skills/organization-copies'
     )
     const db = input.db ?? useDb()
+    const now = new Date(input.controller.scheduledTime)
 
     // Before the keys: the last copy of a deleted organization frees its key.
     try {
@@ -93,12 +101,22 @@ export async function runOrganizationDataSweep(
 
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
     await deleteOrphanedOrganizationPolicyEvents(db)
-    await deleteOldKeyUsage(db, new Date(input.controller.scheduledTime))
+    await deleteOldKeyUsage(db, now)
     await deleteOrphanedOrganizationJoinData(db)
     await deleteOrphanedCompanySignIn(db)
     await deleteOrphanedOrganizationConnectors(db)
+    await deleteOldConnectorRequests(db, now)
     await endOrganizationConnections(db, { isStrandedOnly: true }, logger)
     await deleteOrphanedShares(db)
+
+    try {
+      await sendConnectorRequestEmails(db, {
+        origin: String(useRuntimeConfig().public.baseUrl).replace(/\/$/, ''),
+        now,
+      })
+    } catch (exception) {
+      errors.push(exceptionMessage(exception))
+    }
 
     for (const owner of await findDeletedOrganizationsData(
       db,

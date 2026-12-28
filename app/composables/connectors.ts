@@ -1,6 +1,6 @@
 import { parseError } from 'evlog'
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
-import type { OrganizationConnectorNotice } from '#shared/types/organization-connectors.d'
+import type { MemberOrganizationConnectors } from '#shared/types/organization-connectors.d'
 import { isConnectorNeverConnected } from '#shared/utils/connectors-connected'
 import { connectorCodeMessage } from '#shared/utils/connectors-messages'
 import { CONNECTORS_LIBRARY_KEY } from '~/composables/composer-connectors'
@@ -104,7 +104,7 @@ export function useConnectorsPage() {
   })
 
   /** Null in the personal space, which has no such rules. */
-  const organization = computed<OrganizationConnectorNotice | null>(() => {
+  const organization = computed<MemberOrganizationConnectors | null>(() => {
     return data.value?.organization ?? null
   })
 

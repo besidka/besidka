@@ -1,3 +1,4 @@
+import type { DirectoryOrganizationState } from '#shared/types/organization-connectors.d'
 import type {
   ConnectorAuthType,
   ConnectorCreatedVia,
@@ -114,6 +115,8 @@ export interface ConnectorDirectoryItem {
   category: string
   isAdded: boolean
   addedConnectorId: string | null
+  /** Null in the personal space. */
+  organization: DirectoryOrganizationState | null
 }
 
 export interface ConnectorDirectoryCategorySection {

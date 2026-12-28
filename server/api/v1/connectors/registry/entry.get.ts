@@ -4,12 +4,13 @@ import { z } from 'zod'
 import { CONNECTOR_CATEGORIES } from '~~/config/connectors-directory'
 import { REGISTRY_NAME_MAX_LENGTH } from '#shared/utils/connectors-policy'
 import {
+  createDirectoryReader,
   findMcpRegistryEntry,
-  loadAddedConnectorIds,
   toDirectoryItem,
 } from '~~/server/utils/connectors/registry-search'
 import { readCachedRegistryProbe } from '~~/server/utils/connectors/registry-probe'
 import { requireRegistryAccess } from '~~/server/utils/connectors/route'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const MAX_ID_LENGTH = REGISTRY_NAME_MAX_LENGTH + 40
 
@@ -49,7 +50,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const item = toDirectoryItem(entry, await loadAddedConnectorIds(db, userId))
+  const item = await toDirectoryItem(entry, await createDirectoryReader(db, {
+    userId,
+    organizationId: await resolveRequestSpace(event, userId),
+  }))
   const category = CONNECTOR_CATEGORIES.find((candidate) => {
     return candidate.id === entry.category
   })

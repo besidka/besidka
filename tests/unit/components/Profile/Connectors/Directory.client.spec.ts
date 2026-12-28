@@ -67,7 +67,10 @@ mockNuxtImport('useLazyFetch', () => {
   })
 })
 mockNuxtImport('useConnectorsPage', () => {
-  return () => ({ connectors: computed(() => []) })
+  return () => ({
+    connectors: computed(() => []),
+    organization: computed(() => null),
+  })
 })
 mockNuxtImport('useConnectorDirectoryActions', () => {
   return () => ({
