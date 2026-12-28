@@ -121,6 +121,10 @@ vi.mock('~~/server/utils/projects/ownerless', () => ({
   handOverProjectsOfDeletedUser: mocks.handOverProjectsOfDeletedUser,
 }))
 
+vi.mock('~~/server/utils/organizations/connector-store', () => ({
+  removePersonFromConnectors: vi.fn(async () => undefined),
+}))
+
 vi.mock('~~/server/utils/account/purge-google-connections', () => ({
   purgeUserGoogleConnections: mocks.purgeUserGoogleConnections,
 }))

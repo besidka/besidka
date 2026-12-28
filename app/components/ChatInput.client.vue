@@ -336,6 +336,7 @@
       v-model:open="isConnectorPickerOpen"
       :items="composerConnectors.items.value"
       :disabled-items="composerConnectors.disabledItems.value"
+      :refused-items="composerConnectors.refusedItems.value"
       :selected-ids="composerConnectors.selectedIds.value"
       :off-ids="composerConnectors.offIds.value"
       :is-at-limit="composerConnectors.isAtLimit.value"

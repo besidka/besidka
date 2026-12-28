@@ -37,6 +37,7 @@ export const TOOL_APPROVAL_REASONS = [
   'consent',
   'default',
   'google-egress',
+  'organization',
 ] as const
 
 export const TOOL_APPROVAL_REMEMBER_OPTIONS = [

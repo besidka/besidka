@@ -68,7 +68,7 @@
             :key="mode"
             :value="mode"
           >
-            {{ TOOL_PERMISSION_MODE_LABELS[mode] }}
+            {{ modeLabels[mode] ?? TOOL_PERMISSION_MODE_LABELS[mode] }}
           </option>
         </select>
       </header>
@@ -147,6 +147,7 @@
             :modes="tool.modes"
             :unavailable-hint="tool.unavailableHint"
             :mode-hints="tool.modeHints"
+            :mode-labels="modeLabels"
             :is-busy="isBusy"
             @select="emit('setTools', [{ name: tool.name, mode: $event }])"
           />
@@ -182,7 +183,10 @@ const props = withDefaults(defineProps<{
   groups: ToolPermissionGroup[]
   isBusy?: boolean
   collapseAfter?: number
+  /** Other words for the modes, when a rule of somebody else is set. */
+  modeLabels?: Partial<Record<ToolPermissionMode, string>>
 }>(), {
+  modeLabels: () => ({}),
   isBusy: false,
   collapseAfter: TOOL_PERMISSION_GROUP_COLLAPSE_AFTER,
 })

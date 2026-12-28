@@ -3,6 +3,10 @@ import {
   deletePolicyEventsOfOrganization,
 } from '~~/server/utils/organizations/policy-store'
 import { deleteCompanySignInOfOrganization } from '~~/server/utils/organizations/sso-store'
+import {
+  deleteConnectorsOfOrganization,
+  forgetPersonInConnectors,
+} from '~~/server/utils/organizations/connector-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import { deleteJoinRequestsOfUser } from '~~/server/utils/organizations/join'
 import type { SQL } from 'drizzle-orm'
@@ -98,7 +102,8 @@ export async function isOnlyOwnerOfSharedOrganization(
  * emails stay for their day without the person, so a new account does not
  * reset the limit of an address. The requests to join go too, and with them
  * the note that an organization declined or removed the person. The key history
- * of an organization and what its keys cost stay, without the person's id.
+ * of an organization, the one of its connectors and what its keys cost stay,
+ * without the person's id.
  *
  * Somebody may have joined, or the other owner may have left, since
  * `isOnlyOwnerOfSharedOrganization` looked. Then the database refuses the
@@ -161,6 +166,7 @@ export async function purgeUserOrganizations(
       deleteUsageOfOrganization(db, id),
       ...deleteJoinDataOfOrganization(db, id),
       ...deleteCompanySignInOfOrganization(db, id),
+      ...deleteConnectorsOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)
   }
@@ -188,6 +194,7 @@ export async function purgeUserOrganizations(
   await anonymizeOrganizationPolicyEvents(db, userId)
   await anonymizeKeyUsage(db, userId)
   await deleteJoinRequestsOfUser(db, userId)
+  await forgetPersonInConnectors(db, userId)
 
   return {
     organizationsDeleted: deletedOrganizations.length,

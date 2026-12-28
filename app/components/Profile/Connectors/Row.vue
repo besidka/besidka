@@ -56,6 +56,13 @@
         </span>
       </div>
       <p
+        v-if="refusalText"
+        class="mt-1 text-xs text-base-content/70"
+        data-testid="connector-row-refusal"
+      >
+        {{ refusalText }}. It still works in your personal space.
+      </p>
+      <p
         v-if="connector.addedByApp"
         class="mt-1 text-xs text-base-content/70"
         data-testid="connector-row-added-by"
@@ -129,7 +136,10 @@ const props = withDefaults(defineProps<{
   connector: ConnectorPageItem
   isBusy?: boolean
   isSelected?: boolean
+  /** Why the organization of the open space does not allow it. */
+  refusalText?: string
 }>(), {
+  refusalText: '',
   isBusy: false,
   isSelected: false,
 })

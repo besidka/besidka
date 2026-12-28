@@ -580,6 +580,23 @@ describe('shared projects', () => {
       expect(await shareRows()).toHaveLength(1)
     })
 
+    it('lists personal projects with the pinned ones first', async () => {
+      await seedProject(db(), alice.id, { name: 'Diary' })
+      await seedProject(db(), alice.id, {
+        name: 'Recipes', pinnedAt: new Date(),
+      })
+
+      const { status, payload } = await request(alice, 'projects')
+
+      expect(status).toBe(200)
+      expect(payload.pinned).toMatchObject([
+        { name: 'Recipes', pinnedAt: expect.any(Date) },
+      ])
+      expect(payload.projects).toMatchObject([
+        { name: 'Diary', pinnedAt: null, activityAt: expect.any(Date) },
+      ])
+    })
+
     it('refuses to share a personal project', async () => {
       const personal = await seedProject(db(), alice.id, { name: 'Diary' })
 

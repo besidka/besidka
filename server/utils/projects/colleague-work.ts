@@ -2,7 +2,7 @@
  * Whether a colleague could have written what this project puts into the chat
  * (BES-818): the project is shared, or somebody else saved the instructions
  * last before the sharing stopped. A connector write then asks each time, see
- * rule 19 of `server/utils/tool-approval/policy.ts`.
+ * rule 20 of `server/utils/tool-approval/policy.ts`.
  */
 export function holdsWorkOfColleagues(
   project: {

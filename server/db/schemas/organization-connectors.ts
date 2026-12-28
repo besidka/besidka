@@ -1,0 +1,125 @@
+import {
+  index, integer, snakeCase, text, uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+import {
+  ORGANIZATION_CONNECTOR_ACCESS,
+  ORGANIZATION_CONNECTOR_ACTIONS,
+  ORGANIZATION_TOOL_RULES,
+} from '#shared/utils/organization-connectors'
+import {
+  defaultSchema,
+  defaultSchemaCreatedAtOnly,
+  defaultSchemaIdOnly,
+} from '../../utils/schema'
+
+/**
+ * The connectors on the list of an organization (BES-817). A row is a rule
+ * for one address, not a connection: the members use their own connections.
+ * `addressHash` finds the address without decrypting it, see
+ * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
+ * set when a message met a tool that nobody reviewed. No foreign key and no
+ * cascade, like the other tables of an organization: the deletion of the
+ * organization deletes the rows of all five tables.
+ */
+export const organizationConnectors = snakeCase.table(
+  'organization_connectors',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    title: text().notNull(),
+    host: text().notNull(),
+    urlEncrypted: text().notNull(),
+    addressHash: text().notNull(),
+    presetId: text(),
+    enabled: integer({ mode: 'boolean' }).notNull(),
+    access: text({ enum: ORGANIZATION_CONNECTOR_ACCESS }).notNull(),
+    unreviewedSeenAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_organization_connectors_organization_address')
+      .on(table.organizationId, table.addressHash),
+  ],
+)
+
+/** Who can use a connector whose `access` is `chosen`. */
+export const organizationConnectorPeople = snakeCase.table(
+  'organization_connector_people',
+  {
+    ...defaultSchemaIdOnly,
+    ...defaultSchemaCreatedAtOnly,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_people_connector_user')
+      .on(table.connectorId, table.userId),
+    index('idx_organization_connector_people_organization_user')
+      .on(table.organizationId, table.userId),
+    index('idx_organization_connector_people_user').on(table.userId),
+  ],
+)
+
+/**
+ * The rule of each reviewed tool. It counts only while the tool has the
+ * definition that was reviewed. A tool without a row is off.
+ */
+export const organizationConnectorTools = snakeCase.table(
+  'organization_connector_tools',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    toolName: text().notNull(),
+    definitionHash: text().notNull(),
+    rule: text({ enum: ORGANIZATION_TOOL_RULES }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_tools_connector_name')
+      .on(table.connectorId, table.toolName),
+    index('idx_organization_connector_tools_organization')
+      .on(table.organizationId),
+  ],
+)
+
+/** A blocked host blocks its subdomains too, and wins over the list. */
+export const organizationBlockedHosts = snakeCase.table(
+  'organization_blocked_hosts',
+  {
+    ...defaultSchemaIdOnly,
+    ...defaultSchemaCreatedAtOnly,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    host: text().notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_blocked_hosts_organization_host')
+      .on(table.organizationId, table.host),
+  ],
+)
+
+/**
+ * The record of every change of the connectors of an organization. `subject`
+ * is the title of the connector or the blocked host, so it stays readable
+ * after the row is gone. `actorUserId` and `memberUserId` become null when
+ * that person deletes their account.
+ */
+export const organizationConnectorEvents = snakeCase.table(
+  'organization_connector_events',
+  {
+    ...defaultSchemaIdOnly,
+    ...defaultSchemaCreatedAtOnly,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    actorUserId: integer({ mode: 'number' }),
+    action: text({ enum: ORGANIZATION_CONNECTOR_ACTIONS }).notNull(),
+    subject: text(),
+    toolName: text(),
+    amount: integer({ mode: 'number' }),
+    memberUserId: integer({ mode: 'number' }),
+  },
+  table => [
+    index('idx_organization_connector_events_organization')
+      .on(table.organizationId, table.id),
+    index('idx_organization_connector_events_actor').on(table.actorUserId),
+    index('idx_organization_connector_events_member').on(table.memberUserId),
+  ],
+)

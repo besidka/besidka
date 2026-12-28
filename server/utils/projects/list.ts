@@ -105,7 +105,8 @@ function isAfterCursor(
 
 /**
  * The projects of a space that a person can open: their own ones and those
- * shared with them (BES-818).
+ * shared with them (BES-818). The aliases keep the values apart from the
+ * columns of the project: `db.batch` on D1 reads a row by column names.
  */
 export function selectOpenProjects(
   db: DbClient,
@@ -120,9 +121,14 @@ export function selectOpenProjects(
   return db
     .select({
       project: projects,
-      role: sql<ProjectRole>`${projectRoleOf(projects, userId)}`,
-      activityAt: sql<Date>`${activityAt}`.mapWith(projects.activityAt),
-      pinnedAt: sql<Date | null>`${pinnedAt}`.mapWith(projects.pinnedAt),
+      role: sql<ProjectRole>`${projectRoleOf(projects, userId)}`
+        .as('open_role'),
+      activityAt: sql<Date>`${activityAt}`
+        .mapWith(projects.activityAt)
+        .as('open_activity_at'),
+      pinnedAt: sql<Date | null>`${pinnedAt}`
+        .mapWith(projects.pinnedAt)
+        .as('open_pinned_at'),
     })
     .from(projects)
     .where(and(

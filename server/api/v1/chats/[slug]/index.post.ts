@@ -533,6 +533,8 @@ import {
   persistChatConnectorSelection,
   planSendConnectors,
 } from '~~/server/utils/connectors/chat-selection'
+import { createConnectorGate } from '~~/server/utils/organizations/connector-rules'
+import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 import { redactConnectorToolPartsForPersistence } from '~~/server/utils/connectors/persist'
 import {
   CONNECTOR_APPROVAL_INSTRUCTIONS,
@@ -3303,6 +3305,14 @@ export default defineEventHandler(async (event) => {
         listChatConnectorStates(db, userId, chat.id),
         listConnectors(db, userId),
       ])
+      const organizationGate = chat.organizationId === null
+        ? undefined
+        : await createConnectorGate(db, {
+          organizationId: chat.organizationId,
+          userId,
+          connectorIds: userConnectors.map(connector => connector.id),
+          logger: aiLogger,
+        })
       const knownConnectorIds = new Set(userConnectors.map((connector) => {
         return connector.id
       }))
@@ -3326,18 +3336,25 @@ export default defineEventHandler(async (event) => {
         : storedStates.offIds
       const onConnectorIds = sendBody.connectorIds ?? storedStates.onIds
       const plan = planSendConnectors({
-        connectors: userConnectors,
+        connectors: userConnectors.filter((connector) => {
+          return !organizationGate?.refusals.has(connector.id)
+        }),
         onIds: onConnectorIds,
         offIds: offConnectorIds,
       })
       const selection = plan.live
+      const refusedOnConnectors = userConnectors.filter((connector) => {
+        return organizationGate?.refusals.has(connector.id)
+          && onConnectorIds.includes(connector.id)
+          && !offConnectorIds.includes(connector.id)
+      })
 
       if (sendBody.connectorIds && !isResume) {
         try {
           await persistChatConnectorSelection(db, {
             userId,
             chatPublicId: chat.id,
-            selectedIds: selection.selected
+            selectedIds: [...selection.selected, ...refusedOnConnectors]
               .filter(connector => onConnectorIds.includes(connector.id))
               .map(connector => connector.id),
             connectors: userConnectors,
@@ -3360,6 +3377,17 @@ export default defineEventHandler(async (event) => {
 
       if (selection.selected.length > 0 && !toolCallingAllowed) {
         connectorNotices.push('Connectors are off for this message.')
+      }
+
+      if (organizationGate && toolCallingAllowed) {
+        for (const { id, title } of refusedOnConnectors) {
+          connectorNotices.push(`${title} was not used. ${
+            getConnectorRefusalText(
+              organizationGate.refusals.get(id)!,
+              organizationGate.organizationName,
+            )
+          }.`)
+        }
       }
 
       if (hasConnectors && toolCallingAllowed) {
@@ -3418,6 +3446,12 @@ export default defineEventHandler(async (event) => {
             : {}),
           ...(connectorImageSaver ? { imageSaver: connectorImageSaver } : {}),
           guard: untrustedContentGuard,
+          ...(organizationGate
+            ? {
+              organizationGate,
+              isApprovedByUser: toolApprovalSend.isApprovedByUser,
+            }
+            : {}),
           logger: aiLogger,
           requestId: getRequestId(event),
         })

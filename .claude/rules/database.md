@@ -64,7 +64,7 @@ The feedback tables (`feedback`, `feedback_replies`, `feedback_ratings`, `feedba
 
 `skill_organization_copies` (`server/db/schemas/skill-organization-copies.ts`) has no FK and no cascade: a row is the record of a copy at Anthropic, so nothing may delete it before the copy (`server/utils/skills/organization-copies.ts`). Leaving, a deleted skill, organization, account or key release the copies, and the hourly `organization-data-sweep` plugin finishes the rest (see `docs/skills.md`, section 7).
 
-The organization tables (`organizations`, `organization_members`, `organization_invitations`, `organization_invitation_emails`, `server/db/schemas/organizations.ts`, and `organization_keys`, `organization_key_events`, `server/db/schemas/organization-keys.ts`, and `organization_policy_events`, `server/db/schemas/organization-policy.ts`, and `key_usage_daily`, `server/db/schemas/key-usage.ts`, and `organization_domains`, `organization_join_requests`, `server/db/schemas/organization-domains.ts`, and `sso_providers`, `server/db/schemas/organization-sso.ts`, and `project_members`, `project_states`, `server/db/schemas/projects.ts`) have no FK and no cascade: the Better Auth plugin deletes the rows of a deleted organization, and `purgeUserOrganizations` (called by `purgeUserData`) the rows of a deleted account. Two triggers on `organization_members` keep the last owner of an organization; Drizzle does not know them, and a table rebuild would drop them (see `docs/organizations.md` and `docs/d1-restore-reconciliation.md`, "Organizations").
+The organization tables (`organizations`, `organization_members`, `organization_invitations`, `organization_invitation_emails`, `server/db/schemas/organizations.ts`, and `organization_keys`, `organization_key_events`, `server/db/schemas/organization-keys.ts`, and `organization_policy_events`, `server/db/schemas/organization-policy.ts`, and `key_usage_daily`, `server/db/schemas/key-usage.ts`, and `organization_domains`, `organization_join_requests`, `server/db/schemas/organization-domains.ts`, `sso_providers`, `server/db/schemas/organization-sso.ts`, and `organization_connectors`, `organization_connector_tools`, `organization_connector_people`, `organization_blocked_hosts`, `organization_connector_events`, `server/db/schemas/organization-connectors.ts`, and `project_members`, `project_states`, `server/db/schemas/projects.ts`) have no FK and no cascade: the Better Auth plugin deletes the rows of a deleted organization, and `purgeUserOrganizations` (called by `purgeUserData`) the rows of a deleted account. Two triggers on `organization_members` keep the last owner of an organization; Drizzle does not know them, and a table rebuild would drop them (see `docs/organizations.md` and `docs/d1-restore-reconciliation.md`, "Organizations").
 
 `google_connections` (`server/db/schemas/google-connections.ts`) has no FK and no cascade: `purgeUserData` deletes its rows through `purgeUserGoogleConnections` (`server/utils/account/purge-google-connections.ts`), the user's Google file copies leave with their `files` rows (`files.external_source`, `external_id`, `external_modified_at`, `drive_copy_id`), and the restore runbook wipes every stored token and every `keys.paid_tier_confirmed_at` (see `docs/d1-restore-reconciliation.md`, "Google").
 
@@ -137,3 +137,12 @@ A restore rolls back **only D1**. KV, R2 and Axiom keep their current state, so 
 
 Tables live in `server/db/schemas/*.ts` and are exported from `server/db/schema.ts`.
 Column names use snake_case.
+
+## Selects inside `db.batch`
+
+D1 returns the rows of a batch as objects, and Drizzle reads their values in
+order. Two selected columns with the same name (`chats.id` and `projects.id`,
+or a column next to `sql` that is only that column) become one, so a value is
+lost and the rest move. Give one of them an alias with `.as('...')`. SQLite in
+the tests does not show it: `createMemoryExtractionTestDb` checks the names,
+other test databases do not.

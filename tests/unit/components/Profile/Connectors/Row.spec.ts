@@ -110,4 +110,17 @@ describe('Profile/Connectors/Row', () => {
     expect(selected.classes()).toContain('bg-base-200')
     expect(selected.classes()).not.toContain('hover:bg-base-200/60')
   })
+
+  it('says why the organization does not allow the connector', async () => {
+    const connector = createConnectorItem({ enabled: true })
+    const refusal = '[data-testid="connector-row-refusal"]'
+    const allowed = await mountRow(connector)
+    const refused = await mountRow(connector, {
+      refusalText: 'Blocked by Acme',
+    })
+
+    expect(allowed.find(refusal).exists()).toBe(false)
+    expect(refused.get(refusal).text())
+      .toBe('Blocked by Acme. It still works in your personal space.')
+  })
 })
