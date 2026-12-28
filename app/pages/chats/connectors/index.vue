@@ -48,6 +48,7 @@
     <ProfileConnectorsOrganizationNote
       v-if="organization && !isOffInSpace"
       :notice="organization"
+      :has-google="canUseOrganizationGoogle"
     />
     <section
       v-if="organizationName && hasOrganizationRows"
@@ -488,6 +489,11 @@ const organizationGoogleEntries = computed<GoogleEntry[]>(() => {
   return googleEntries.value.filter((entry) => {
     return entry.clientMode === 'organization'
   })
+})
+
+const canUseOrganizationGoogle = computed<boolean>(() => {
+  return !!googleConnectionStatus.value?.organization?.canUse
+    && organizationGoogleEntries.value.length > 0
 })
 
 /** Google can be on where connectors are off, so it names the space itself. */

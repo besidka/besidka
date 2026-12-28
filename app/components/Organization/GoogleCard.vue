@@ -68,7 +68,7 @@
       />
       <ul
         v-if="data.client"
-        class="grid grid-cols-[minmax(0,1fr)] divide-y divide-base-content/10"
+        class="grid grid-cols-[minmax(0,1fr)] divide-y divide-base-300 border-t border-base-300 pt-4"
         data-testid="organization-google-services"
       >
         <OrganizationGoogleService

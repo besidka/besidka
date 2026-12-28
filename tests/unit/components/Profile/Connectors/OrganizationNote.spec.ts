@@ -6,9 +6,13 @@ import OrganizationNote from '../../../../../app/components/Profile/Connectors/O
 
 const LISTED = [{ title: 'Notes', host: 'mcp.notes.example', isShared: false }]
 
-async function mountText(notice: Partial<OrganizationConnectorNotice>) {
+async function mountText(
+  notice: Partial<OrganizationConnectorNotice>,
+  hasGoogle = false,
+) {
   const wrapper = await mountSuspended(OrganizationNote, {
     props: {
+      hasGoogle,
       notice: {
         organizationName: 'Acme',
         rule: 'listed',
@@ -45,6 +49,13 @@ describe('note about the connectors of an organization', () => {
   it('says when no connector works', async () => {
     expect(await mountText({}))
       .toContain('Acme has no connector on its list that you can use')
+  })
+
+  it('names Google when it is all that works', async () => {
+    expect(await mountText({}, true))
+      .toContain('In Acme you can use Google and no other connector')
+    expect(await mountText({ listed: LISTED }, true))
+      .toContain('In Acme only its connectors work')
   })
 
   it('says that the rest works in an open organization', async () => {
