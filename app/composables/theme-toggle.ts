@@ -10,6 +10,9 @@ export const useThemeToggle = () => {
     return colorMode.preference as ThemePreference
   })
 
+  /** False in a space that is only light or only dark (BES-840). */
+  const canChangeMode = computed<boolean>(() => !colorMode.forced)
+
   /** Before iOS 26 the installed app reads its bar color only at load. */
   async function reloadStandaloneApp() {
     if (
@@ -31,7 +34,7 @@ export const useThemeToggle = () => {
   }
 
   function setPreference(preference: ThemePreference) {
-    if (preference === currentPreference.value) {
+    if (!canChangeMode.value || preference === currentPreference.value) {
       return
     }
 
@@ -52,6 +55,7 @@ export const useThemeToggle = () => {
   }
 
   return {
+    canChangeMode,
     currentPreference,
     pending,
     setPreference,

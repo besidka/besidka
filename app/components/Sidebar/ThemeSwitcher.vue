@@ -1,5 +1,5 @@
 <template>
-  <ClientOnly>
+  <ClientOnly v-if="canChangeMode">
     <template #fallback>
       <SidebarSkeleton :size="size" />
     </template>
@@ -78,7 +78,12 @@ withDefaults(defineProps<Props>(), {
   mode: 'primary',
 })
 
-const { currentPreference, pending, toggle } = useThemeToggle()
+const {
+  canChangeMode,
+  currentPreference,
+  pending,
+  toggle,
+} = useThemeToggle()
 
 const label = computed<string>(() => {
   switch (currentPreference.value) {

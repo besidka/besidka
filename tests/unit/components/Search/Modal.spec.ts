@@ -32,6 +32,7 @@ const skillsActive = ref<boolean>(false)
 const besidkaToolsActive = ref<boolean>(false)
 const connectorsActive = ref<boolean>(false)
 const feedbackActive = ref<boolean>(false)
+const canChangeMode = ref<boolean>(true)
 const currentPreference = ref<ThemePreference>('light')
 const mockRoute = reactive<{ name: string | undefined, path: string }>({
   name: 'chats-new',
@@ -101,6 +102,7 @@ mockNuxtImport('useFeedbackModal', () => {
 
 mockNuxtImport('useThemeToggle', () => {
   return () => ({
+    canChangeMode,
     currentPreference,
     toggle: mocks.toggleThemeMock,
   })
@@ -157,6 +159,7 @@ describe('Search/Modal.client', () => {
     besidkaToolsActive.value = false
     connectorsActive.value = false
     currentPreference.value = 'light'
+    canChangeMode.value = true
     mockRoute.name = 'chats-new'
     mockRoute.path = '/chats/new'
 
@@ -279,6 +282,18 @@ describe('Search/Modal.client', () => {
       'search-option-theme',
       'search-option-cookies',
     ])
+  })
+
+  it('has no theme row in a space with one mode', async () => {
+    canChangeMode.value = false
+    useSearchModal().isModalOpen.value = true
+
+    const wrapper = await mountModal()
+
+    await nextTick()
+
+    expect(wrapper.find('#search-option-quick-settings').exists()).toBe(true)
+    expect(wrapper.find('#search-option-theme').exists()).toBe(false)
   })
 
   it('adds the Organizations row before Labs for people who have them',

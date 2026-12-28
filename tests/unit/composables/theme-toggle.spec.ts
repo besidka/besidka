@@ -14,9 +14,11 @@ const mocks = vi.hoisted(() => ({
 const colorModeState = reactive<{
   preference: ThemePreference
   value: 'light' | 'dark'
+  forced: boolean
 }>({
   preference: 'light',
   value: 'light',
+  forced: false,
 })
 
 mockNuxtImport('useColorMode', () => {
@@ -45,6 +47,7 @@ describe('useThemeToggle', () => {
     mocks.isPreferencesAllowed = true
     colorModeState.preference = 'light'
     colorModeState.value = 'light'
+    colorModeState.forced = false
     mocks.reloadNuxtApp.mockClear()
     mocks.requestPersistence.mockClear()
 
@@ -67,6 +70,20 @@ describe('useThemeToggle', () => {
     setPreference('dark')
     expect(colorModeState.preference).toBe('dark')
     expect(mocks.requestPersistence).toHaveBeenCalledOnce()
+  })
+
+  it('changes nothing where the space has one mode', () => {
+    const { canChangeMode, setPreference, toggle } = useThemeToggle()
+
+    expect(canChangeMode.value).toBe(true)
+
+    colorModeState.forced = true
+    toggle()
+    setPreference('dark')
+
+    expect(canChangeMode.value).toBe(false)
+    expect(colorModeState.preference).toBe('light')
+    expect(mocks.requestPersistence).not.toHaveBeenCalled()
   })
 
   it('cycles the preference light -> dark -> system -> light', () => {

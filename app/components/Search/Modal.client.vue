@@ -170,7 +170,7 @@ const besidkaToolsFeature = useFeature('besidka-tools')
 const connectorsFeature = useFeature('connectors')
 const { isModalOpen, openSearchModal, closeSearchModal } = useSearchModal()
 const { hasSpaces, organization } = useSpace()
-const { currentPreference, toggle } = useThemeToggle()
+const { canChangeMode, currentPreference, toggle } = useThemeToggle()
 const { sidebarPinned, setSidebarPinned } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()
 const cookieConsentUi = useCookieConsentUi()
@@ -425,12 +425,14 @@ function buildInterfaceGroup(): SearchModalGroup<SearchModalEntry> {
           run: openQuickSettings,
         }]
         : []),
-      {
-        id: 'search-option-theme',
-        iconName: themeIconName.value,
-        label: 'Toggle Theme',
-        run: toggleTheme,
-      },
+      ...(canChangeMode.value
+        ? [{
+          id: 'search-option-theme',
+          iconName: themeIconName.value,
+          label: 'Toggle Theme',
+          run: toggleTheme,
+        }]
+        : []),
       ...(showPinToggle.value
         ? [{
           id: 'search-option-pin-sidebar',
