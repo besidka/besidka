@@ -4377,7 +4377,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/ConnectDialog\.client\.vue))$/,
+      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/(ConnectDialog\.client|HeaderFields)\.vue))$/,
       tests: [
         'tests/unit/components/ui/Form/PasteButton.spec.ts',
         'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',

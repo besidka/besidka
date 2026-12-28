@@ -68,14 +68,8 @@
           Use an account made for this, with the fewest permissions your
           people need. Tools that change something start at "always ask".
         </p>
-        <ProfileConnectorsConsentText
-          v-model:accepted="isConsentAccepted"
-          :host="connector.host"
-          :issuer-host="null"
-          :is-disabled="editor.isPending.value"
-        />
         <p
-          class="text-xs text-base-content/70"
+          class="text-sm"
           data-testid="organization-connector-account-consent-note"
         >
           You agree for {{ organization.name }}, for the chats of everyone who
@@ -83,6 +77,12 @@
           the connector off for themselves, and you withdraw the consent by
           deleting the key.
         </p>
+        <ProfileConnectorsConsentText
+          v-model:accepted="isConsentAccepted"
+          :host="connector.host"
+          :issuer-host="null"
+          :is-disabled="editor.isPending.value"
+        />
         <div class="flex flex-wrap gap-3">
           <UiButton
             type="submit"

@@ -190,7 +190,7 @@
         <button
           v-if="listing?.state === 'ok'"
           type="button"
-          class="btn btn-ghost btn-xs"
+          class="btn btn-ghost btn-xs hitslop"
           :disabled="isToolsLoading || isBusy"
           data-testid="connector-detail-tools-refresh"
           @click="loadTools()"
@@ -216,7 +216,7 @@
         <span>{{ toolsError }}</span>
         <button
           type="button"
-          class="btn btn-sm"
+          class="btn btn-sm hitslop"
           @click="loadTools()"
         >
           Retry
@@ -233,7 +233,7 @@
         <button
           v-if="canConnectFromTools"
           type="button"
-          class="btn btn-sm btn-primary justify-self-start min-h-11 sm:min-h-8"
+          class="btn btn-sm btn-primary hitslop justify-self-start min-h-11 sm:min-h-8"
           :disabled="isBusy"
           @click="connect.open(connector.id)"
         >
