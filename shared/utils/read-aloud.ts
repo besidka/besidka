@@ -10,6 +10,7 @@ import { parsePersistedChatFailureNotice } from '#shared/utils/chat-failure-text
 import { stripModelCitationMarkers } from '#shared/utils/model-citation-markers'
 import { READ_ALOUD_MODELS } from '#shared/utils/read-aloud-models'
 import { createSpeechText, isDenseText } from '#shared/utils/speech-text'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { VOICE_CHAT_PRESENTATIONS } from '#shared/utils/voice-chat'
 import type { VoiceChatPresentation } from '#shared/utils/voice-chat'
 
@@ -372,6 +373,11 @@ export function describeReadAloudPrice(
   return `about $${estimateMinuteCost(getReadAloudPrice(model, date))} a minute`
 }
 
+interface ReadAloudPart {
+  type?: unknown
+  text?: unknown
+}
+
 /**
  * The prose of a reply. Error cards, tool results, reasoning and files are
  * not part of what the model says.
@@ -381,7 +387,9 @@ export function getReadAloudText(parts: unknown): string {
     return ''
   }
 
-  return parts.flatMap((part: { type?: unknown, text?: unknown } | null) => {
+  const texts = joinSplitAnswerText<ReadAloudPart | null>(parts)
+
+  return texts.flatMap((part) => {
     return part?.type === 'text'
       && typeof part.text === 'string'
       && !parsePersistedChatFailureNotice(part.text)

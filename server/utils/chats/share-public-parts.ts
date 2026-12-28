@@ -20,6 +20,7 @@ import { REPLY_STOPPED_PART_TYPE } from '#shared/utils/chat-reply-stopped'
 import { GOOGLE_TOOLS_WITHHELD_PART_TYPE } from '#shared/utils/google-tools-withheld'
 import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
 import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import {
   SKILL_ACTIVATION_PART_TYPE,
   SKILL_INVOCATION_PART_TYPE,
@@ -141,6 +142,8 @@ function toPublicPart(
  * owner's account (spend, models, ids), which a share never shows.
  * A research report keeps its model, size and duration, never what the run
  * used or cost.
+ * An answer that Claude cut around its citations is joined first, while the
+ * tool parts that keep two texts apart are still there.
  * The shared view and the share personal-data check both read through this,
  * so the check sees exactly what a visitor would.
  */
@@ -153,7 +156,9 @@ export function filterPublicParts<
       return {
         message: {
           ...message,
-          parts: message.parts.filter(isPublicPart).map(toPublicPart),
+          parts: joinSplitAnswerText(message.parts)
+            .filter(isPublicPart)
+            .map(toPublicPart),
         },
         hadApprovalPart: message.parts.some(isToolApprovalPart),
       }

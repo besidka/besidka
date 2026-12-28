@@ -11,6 +11,7 @@ import {
   estimateKnowledgeTextTokens,
 } from '#shared/utils/project-knowledge-budget'
 import { PAST_CHAT_PRE_RETRIEVAL_CALL_PREFIX } from '#shared/utils/past-chat-retrieval'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { jevDecide } from '~~/server/utils/jev/client'
 import type { JevStatus } from '~~/server/utils/jev/client'
 import { recordJevRoleLog } from '~~/server/utils/jev/logging'
@@ -94,7 +95,7 @@ export interface PastChatChipPart {
 }
 
 function readMessageText(message: UIMessage): string {
-  return message.parts
+  return joinSplitAnswerText(message.parts)
     .flatMap((part) => {
       return part.type === 'text' ? [part.text] : []
     })

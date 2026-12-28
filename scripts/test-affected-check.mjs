@@ -1340,6 +1340,11 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/shared/context-menu-clipping.spec.ts',
   ]
 
+  const splitAnswerTests = [
+    'tests/unit/utils/split-answer-text.spec.ts',
+    'tests/e2e/chat/split-answer.spec.ts',
+  ]
+
   const cookieConsentTests = [
     'tests/unit/composables/preference-storage.spec.ts',
     'tests/unit/components/Cookies/Banner.client.spec.ts',
@@ -4992,6 +4997,24 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/clipboard-html.spec.ts',
         ...contextMenuTests,
       ],
+    },
+    {
+      pattern: /^shared\/utils\/split-answer-text\.ts$/,
+      tests: [
+        ...splitAnswerTests,
+        'tests/e2e/chat/scroll-spacer.spec.ts',
+        'tests/e2e/chat/composer-overlays-spacer.spec.ts',
+        'tests/unit/composables/chat-scroll-spacer.spec.ts',
+        'tests/unit/utils/read-aloud.spec.ts',
+        'tests/unit/utils/voice-chat/reply.spec.ts',
+        'tests/unit/utils/search/text.spec.ts',
+        'tests/unit/utils/research/export/report-content.spec.ts',
+        'tests/unit/server/utils/chats/share-public-parts.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/pages\/chats\/\[slug\]\.vue|app\/utils\/voice-chat\/reply\.ts|shared\/utils\/read-aloud\.ts|server\/utils\/(chats\/share-public-parts|jev\/send-path|mcp\/private\/chats|memory\/tools\/(pre-retrieval|read-chat)|projects\/memory|research\/export\/report-content|search\/text|voice-chat\/seed)\.ts)$/,
+      tests: splitAnswerTests,
     },
     {
       pattern: /^shared\/utils\/model-citation-markers\.ts$/,

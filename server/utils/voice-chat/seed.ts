@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 
 export const VOICE_CHAT_SEED_MAX_MESSAGES = 20
 
@@ -13,7 +14,7 @@ export interface VoiceChatSeedMessage {
 }
 
 function readMessageText(parts: UIMessage['parts']): string {
-  return parts
+  return joinSplitAnswerText(parts)
     .map(part => part.type === 'text' ? part.text : '')
     .filter(text => text.trim().length > 0)
     .join('\n\n')
