@@ -57,6 +57,11 @@
         @turn-on="turnOnSuggestedConnector"
         @dismiss="dismissSuggestedConnector"
       />
+      <ChatInputModelNotice
+        v-if="chatModelNotice"
+        :text="chatModelNotice"
+        @dismiss="dismissChatModelNotice"
+      />
       <ChatInputVoiceInputNotice
         v-if="voiceInput.notice.value"
         :notice="voiceInput.notice.value"
@@ -476,6 +481,7 @@ const {
   selectedTransferProviderId,
   selectedModelKeyOwnerLabel,
   isModelCapabilityResolved,
+  isSelectedModelOff,
   isSelectedModelUnavailable,
   selectedModelId,
   selectedModelBillingProviderId,
@@ -485,6 +491,11 @@ const {
 const { getKeyAdder, describeMissingKey } = useKeyAccess()
 
 useStarterModel()
+
+const {
+  notice: chatModelNotice,
+  dismiss: dismissChatModelNotice,
+} = useChatModelNotice()
 
 const codeExecutionFeature = useFeature('code-execution')
 const codeExecutionFilesFeature = useFeature('code-execution.files')
@@ -524,7 +535,7 @@ const attachedArtifacts = defineModel<AttachedArtifact[]>('attachedArtifacts', {
   default: () => [],
 })
 
-const { isFeatureGroupOff } = useSpacePolicy()
+const { space, isFeatureGroupOff } = useSpacePolicy()
 
 /** The switch of the message has nothing to decide then. */
 const isMemoryOffInSpace = computed<boolean>(() => {
@@ -571,6 +582,10 @@ const missingKeyAdvice = computed<string>(() => {
 })
 
 const unavailableModelWarning = computed<string>(() => {
+  if (isSelectedModelOff.value) {
+    return `${space.value?.name} does not offer this model. Pick another model.`
+  }
+
   return `This model is no longer available on `
     + `${selectedModelKeyOwnerLabel.value}. Pick another model.`
 })
@@ -2476,6 +2491,7 @@ async function sendComposerMessage() {
 
   message.value = text
   lastSentAt = Date.now()
+  dismissChatModelNotice()
   emit('submit')
   message.value = ''
   files.value = []

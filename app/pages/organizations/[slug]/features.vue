@@ -3,6 +3,10 @@
     :editor="editor"
     :organization="organization"
   />
+  <OrganizationProvidersCard
+    :editor="editor"
+    :organization="organization"
+  />
   <OrganizationModelsCard
     :editor="editor"
     :organization="organization"

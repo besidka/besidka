@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
 }))
 
+const space = ref<{ name: string, offFeatures: string[] } | null>(null)
 const connectorsActive = ref<boolean>(false)
 const googleConnection = ref<Record<string, unknown> | null>(null)
 
@@ -30,6 +31,7 @@ mockNuxtImport('useFeature', () => {
   }))
 })
 mockNuxtImport('$fetch', () => mocks.fetch)
+mockNuxtImport('usePageSpace', () => () => space)
 mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
@@ -40,7 +42,10 @@ mockNuxtImport('useSidePanel', () => {
   return () => ({ open: mocks.openPanel })
 })
 mockNuxtImport('useFeatures', () => {
-  return () => ({ refreshFeatures: mocks.refreshFeatures })
+  return () => ({
+    features: ref(null),
+    refreshFeatures: mocks.refreshFeatures,
+  })
 })
 mockNuxtImport('useLazyFetch', () => {
   return () => ({ data: ref(null) })
@@ -127,6 +132,7 @@ describe('profile labs page', () => {
     mocks.refreshGoogle.mockReset().mockResolvedValue(undefined)
     mocks.confirm.mockReset().mockResolvedValue({ label: 'Turn off', index: 0 })
     googleConnection.value = null
+    space.value = null
     connectorsActive.value = false
   })
 
@@ -140,6 +146,26 @@ describe('profile labs page', () => {
       .exists()).toBe(true)
     expect(wrapper.find('[data-testid="labs-feature-artifacts.llm-bridge"]')
       .exists()).toBe(false)
+  })
+
+  it('leaves out what the organization of the space turned off', async () => {
+    const dictation = createFeature({
+      key: 'voice-input', title: 'Dictation', optIn: 'required',
+    })
+    const features = [createFeature(), llmBridge, dictation]
+
+    space.value = { name: 'Acme', offFeatures: ['artifacts'] }
+
+    const wrapper = await mountPage({ features })
+
+    expect(wrapper.text()).not.toContain('Artifacts')
+    expect(wrapper.text()).toContain('Dictation')
+    expect(wrapper.text()).not.toContain('Acme turned off')
+
+    space.value = null
+    await nextTick()
+
+    expect(wrapper.text()).toContain('Artifacts')
   })
 
   it('shows a toggle on every feature: opt-out on, opt-in off by default',

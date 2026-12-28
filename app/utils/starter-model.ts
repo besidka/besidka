@@ -1,11 +1,15 @@
 import type { ModelSelection } from '#shared/types/model-selection.d'
+import type { ModelLimits } from '#shared/utils/allowed-models'
 import {
+  areModelsLimited,
   isAllowedModel,
   readAllowedModelKey,
 } from '#shared/utils/allowed-models'
-import { getModel } from '#shared/utils/model'
+import { getModel, isImageGenerationModel } from '#shared/utils/model'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
+import { MODEL_PRICE_TIERS } from '#shared/utils/organization-models'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { getProviders } from '#shared/utils/providers'
 
 /**
  * One cheap, widely available model per direct provider, in the order a new
@@ -64,7 +68,8 @@ function keyProviderIdOf(providerId: string | undefined): string | undefined {
  * organization its keys come first, so nobody starts on a model that they pay
  * for themselves while the organization pays for another. When it allows only
  * some models, the default and the starters it left out do not count, and
- * without any of them it is the first allowed model that has a key.
+ * without any of them it is the first allowed model that has a key, or the
+ * cheapest one when the organization has no list of its own.
  *
  * The answer is a key of `shared/utils/allowed-models.ts`: a direct model is
  * its id. It is a model of a gateway only when the admins allowed no direct
@@ -74,11 +79,11 @@ export function pickStarterModelId(
   defaultModelId: string,
   savedKeyProviderIds: readonly string[],
   organizationKeyProviderIds: readonly string[] = [],
-  allowedModels: ReadonlySet<string> | null = null,
+  limits: ModelLimits | null = null,
 ): string | null {
   const starters = STARTER_MODELS.filter(({ providerId, modelId }) => {
     return getStarterModelId(providerId) !== null
-      && isAllowedModel(allowedModels, { modelId })
+      && isAllowedModel(limits, { modelId })
   })
   const isStarterPaid = starters.some((starter) => {
     return organizationKeyProviderIds.includes(
@@ -93,24 +98,44 @@ export function pickStarterModelId(
   }
 
   if (
-    isAllowedModel(allowedModels, { modelId: defaultModelId })
+    isAllowedModel(limits, { modelId: defaultModelId })
     && hasKey(getModel(defaultModelId).provider?.id)
   ) {
     return null
   }
 
   return starters.find(({ providerId }) => hasKey(providerId))?.modelId
-    ?? findAllowedModelKey(allowedModels, hasKey)
+    ?? findAllowedModelKey(limits, hasKey)
+}
+
+/** The chat models of the catalog, the cheapest ones first. */
+function listCatalogModelIds(): string[] {
+  return getProviders().providers
+    .flatMap(({ models }) => models)
+    .filter((model) => {
+      return !isModelLegacy(model)
+        && !model.research
+        && !isImageGenerationModel(model)
+    })
+    .toSorted((first, second) => {
+      return MODEL_PRICE_TIERS.indexOf(first.priceTier)
+        - MODEL_PRICE_TIERS.indexOf(second.priceTier)
+    })
+    .map(({ id }) => id)
 }
 
 /** The direct models come first, because a gateway is never a default. */
 function findAllowedModelKey(
-  allowedModels: ReadonlySet<string> | null,
+  limits: ModelLimits | null,
   hasKey: (providerId: string | undefined) => boolean,
 ): string | null {
-  const models = [...allowedModels ?? []].map((key) => {
-    return { key, ...readAllowedModelKey(key) }
-  })
+  if (!limits || !areModelsLimited(limits)) {
+    return null
+  }
+
+  const models = [...limits.allowedModels ?? listCatalogModelIds()]
+    .map(key => ({ key, ...readAllowedModelKey(key) }))
+    .filter(model => isAllowedModel(limits, model))
   const direct = models.find(({ gatewayId, modelId }) => {
     return !gatewayId && hasKey(getModel(modelId).provider?.id)
   })

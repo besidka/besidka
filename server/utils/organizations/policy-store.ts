@@ -10,6 +10,7 @@ import type {
   OrganizationLimitAction,
   OrganizationPolicyAction,
 } from '#shared/utils/organization-features'
+import type { OrganizationHighestPrice } from '#shared/utils/organization-models'
 import type { SQL } from 'drizzle-orm'
 import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm'
 import {
@@ -17,7 +18,9 @@ import {
   ORGANIZATION_POLICY_ACTIONS,
   ORGANIZATION_POLICY_EVENTS_LIMIT,
 } from '#shared/utils/organization-features'
+import { readHighestPrice } from '#shared/utils/organization-models'
 import * as schema from '~~/server/db/schema'
+import { selectFeatureRules } from '~~/server/utils/organizations/feature-rules'
 import { loadOrganizationPolicy } from '~~/server/utils/organizations/policy'
 
 /**
@@ -55,6 +58,8 @@ interface OrganizationEvent {
   memberUserId?: number
   /** The limit in USD. */
   amount?: number | null
+  /** The provider that was hidden or shown, or the highest price. */
+  detail?: string | null
   colorTheme?: ColorThemeChoice
 }
 
@@ -82,6 +87,7 @@ export function recordOrganizationEvent(
       memberUserId: sql<number | null>`${event.memberUserId ?? null}`
         .as('member_user_id'),
       amount: sql<number | null>`${event.amount ?? null}`.as('amount'),
+      detail: sql<string | null>`${event.detail ?? null}`.as('detail'),
       colorTheme: sql<ColorThemeChoice | null>`
         ${event.colorTheme ? JSON.stringify(event.colorTheme) : null}
       `.as('color_theme'),
@@ -103,52 +109,124 @@ export async function readOrganizationPolicy(
       }),
     ) as OrganizationPolicyPayload['features'],
     allowedModels: policy?.allowedModels ? [...policy.allowedModels] : null,
+    hiddenProviders: [...policy?.hiddenProviders ?? []],
+    highestPrice: readHighestPrice(policy?.highestPrice),
     isPaidByOrganization: policy?.isPaidByOrganization ?? false,
     blockedFeatures: [...policy?.blockedFeatures ?? []],
   }
 }
 
-/** Changes one group and leaves the others, also in two tabs at once. */
-export async function setOrganizationFeatureState(
-  db: DbClient,
-  change: OrganizationPolicyChange,
-  feature: OrganizationFeatureGroupKey,
-  state: OrganizationFeatureState,
-): Promise<void> {
-  const path = `$."${feature}"`
-  const savedRules = sql`coalesce(${organizations.featureRules}, '{}')`
-  const savedState = sql`
-    coalesce(json_extract(${savedRules}, ${path}), 'allowed')
-  `
-  const nextRules = state === 'allowed'
-    ? sql`json_remove(${savedRules}, ${path})`
-    : sql`json_set(${savedRules}, ${path}, ${state})`
+type OrganizationStatement
+  = | ReturnType<typeof recordOrganizationEvent>
+    | ReturnType<typeof updateOrganizationPolicy>
 
-  await db.batch([
-    recordOrganizationEvent(
-      db,
-      change,
-      { action: ACTION_BY_STATE[state], feature },
-      sql`${savedState} <> ${state}`,
-    ),
-    db
-      .update(organizations)
-      .set({ featureRules: nextRules })
-      .where(eq(organizations.id, change.organizationId)),
-  ])
+function updateOrganizationPolicy(
+  db: DbClient,
+  { organizationId }: OrganizationPolicyChange,
+  values: Partial<Record<
+    'allowedModels' | 'featureRules' | 'highestModelPrice' | 'providerRules',
+    SQL
+  >>,
+) {
+  return db
+    .update(organizations)
+    .set(values)
+    .where(eq(organizations.id, organizationId))
 }
 
-/** Null allows every model. The list is saved as a whole. */
-export async function setOrganizationAllowedModels(
+async function runBatch(
+  db: DbClient,
+  statements: OrganizationStatement[],
+): Promise<void> {
+  const [first, ...others] = statements
+
+  if (first) {
+    await db.batch([first, ...others])
+  }
+}
+
+/** Changes these groups and leaves the others, also in two tabs at once. */
+export async function setOrganizationFeatureStates(
   db: DbClient,
   change: OrganizationPolicyChange,
-  allowedModels: string[] | null,
+  features: readonly OrganizationFeatureGroupKey[],
+  state: OrganizationFeatureState,
 ): Promise<void> {
+  const savedRules = selectFeatureRules(organizations.featureRules)
+
+  await runBatch(db, features.flatMap((feature) => {
+    const path = `$."${feature}"`
+    const savedState = sql`
+      coalesce(json_extract(${savedRules}, ${path}), 'allowed')
+    `
+
+    return [
+      recordOrganizationEvent(
+        db,
+        change,
+        { action: ACTION_BY_STATE[state], feature },
+        sql`${savedState} <> ${state}`,
+      ),
+      updateOrganizationPolicy(db, change, {
+        featureRules: state === 'allowed'
+          ? sql`json_remove(${savedRules}, ${path})`
+          : sql`json_set(${savedRules}, ${path}, ${state})`,
+      }),
+    ]
+  }))
+}
+
+/** Hides these providers and gateways from the members, or shows them. */
+export async function setOrganizationProvidersShown(
+  db: DbClient,
+  change: OrganizationPolicyChange,
+  keyProviderIds: readonly string[],
+  isShown: boolean,
+): Promise<void> {
+  const savedRules = sql`coalesce(${organizations.providerRules}, '{}')`
+
+  await runBatch(db, keyProviderIds.flatMap((keyProviderId) => {
+    const path = `$."${keyProviderId}"`
+    const isHidden = sql`(json_extract(${savedRules}, ${path}) is 'off')`
+
+    return [
+      recordOrganizationEvent(
+        db,
+        change,
+        {
+          action: isShown ? 'provider-on' : 'provider-off',
+          detail: keyProviderId,
+        },
+        isShown ? isHidden : sql`not ${isHidden}`,
+      ),
+      updateOrganizationPolicy(db, change, {
+        providerRules: isShown
+          ? sql`json_remove(${savedRules}, ${path})`
+          : sql`json_set(${savedRules}, ${path}, 'off')`,
+      }),
+    ]
+  }))
+}
+
+/**
+ * Null allows every model, up to `highestPrice`. The list is saved as a
+ * whole. A list has no highest price: the admins already chose every model.
+ */
+export async function setOrganizationModels(
+  db: DbClient,
+  change: OrganizationPolicyChange,
+  input: {
+    allowedModels: string[] | null
+    highestPrice: OrganizationHighestPrice | null
+  },
+): Promise<void> {
+  const { allowedModels } = input
+  const highestPrice = allowedModels ? null : input.highestPrice
   const nextModels = allowedModels
     ? JSON.stringify(allowedModels.toSorted())
     : null
 
-  await db.batch([
+  await runBatch(db, [
     recordOrganizationEvent(
       db,
       change,
@@ -158,10 +236,21 @@ export async function setOrganizationAllowedModels(
       },
       sql`${organizations.allowedModels} is not ${nextModels}`,
     ),
-    db
-      .update(organizations)
-      .set({ allowedModels: sql`${nextModels}` })
-      .where(eq(organizations.id, change.organizationId)),
+    ...allowedModels
+      ? []
+      : [recordOrganizationEvent(
+        db,
+        change,
+        {
+          action: highestPrice ? 'price-limited' : 'price-any',
+          detail: highestPrice,
+        },
+        sql`${organizations.highestModelPrice} is not ${highestPrice}`,
+      )],
+    updateOrganizationPolicy(db, change, {
+      allowedModels: sql`${nextModels}`,
+      highestModelPrice: sql`${highestPrice}`,
+    }),
   ])
 }
 
@@ -176,6 +265,7 @@ export async function listOrganizationPolicyEvents(
       action: organizationPolicyEvents.action,
       feature: organizationPolicyEvents.feature,
       models: organizationPolicyEvents.models,
+      detail: organizationPolicyEvents.detail,
       createdAt: organizationPolicyEvents.createdAt,
       actorName: schema.users.name,
     })

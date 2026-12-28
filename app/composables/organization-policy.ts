@@ -24,7 +24,7 @@ export function useOrganizationPolicy(slug: string) {
 
   /** Resolves to true once the change is saved. */
   async function save(
-    part: 'features' | 'models',
+    part: 'features' | 'models' | 'providers',
     body: Record<string, unknown>,
   ): Promise<boolean> {
     const isSaved = await run(() => {

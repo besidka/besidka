@@ -1,5 +1,6 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { PersonColors, SpaceColors } from '#shared/utils/color-themes'
+import type { ModelPriceTier } from '#shared/types/providers.d'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
 import type {
   FeatureKey,
@@ -25,6 +26,10 @@ export interface ClientSpace extends OrganizationSummary, SpaceColors {
   blockedFeatures: OrganizationFeatureGroupKey[]
   /** Model keys from `toAllowedModelKey`. Null means every model. */
   allowedModels: string[] | null
+  /** Providers and gateways without a place in the picker, as key ids. */
+  hiddenProviders: string[]
+  /** The most expensive models of the picker. Null means any price. */
+  highestPrice: ModelPriceTier | null
 }
 
 /**

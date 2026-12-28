@@ -521,21 +521,6 @@
         </template>
       </div>
     </div>
-    <p
-      v-if="allowedModels && !isVoiceMode"
-      data-testid="models-picker-allowed-note"
-      class="shrink-0 flex items-center gap-2 border-t border-base-content/10 px-2.5 py-2 text-xs text-base-content/70"
-    >
-      <Icon
-        name="lucide:building-2"
-        size="14"
-        class="shrink-0"
-        aria-hidden="true"
-      />
-      <span class="min-w-0 wrap-anywhere">
-        {{ space?.name }} chose the models that you can use here.
-      </span>
-    </p>
     <ChatInputModelsTriggerGatewayRail
       v-if="gatewayRailItems.length || isVoiceChipVisible"
       :layout="layout"
@@ -593,6 +578,7 @@ import type {
   PickerSection,
   VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
+import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
@@ -767,10 +753,10 @@ const {
   isOwnKeyInOrganization,
 } = useKeyAccess()
 const {
-  space,
-  allowedModels,
+  modelLimits,
   isModelAllowed,
   isFeatureGroupOff,
+  isProviderHidden,
 } = useSpacePolicy()
 const { googleDataReasonFor } = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
@@ -820,7 +806,7 @@ const legacyLabelId = useId()
 const chatProviders = computed<Providers>(() => {
   const isResearchOff = isFeatureGroupOff('research')
 
-  if (!allowedModels.value && !isResearchOff) {
+  if (!modelLimits.value && !isResearchOff) {
     return providers
   }
 
@@ -838,14 +824,18 @@ const chatProviders = computed<Providers>(() => {
 })
 
 const allowedGatewayIds = computed<Set<string>>(() => {
-  return new Set([...allowedModels.value ?? []].flatMap((key) => {
+  return new Set([...modelLimits.value?.allowedModels ?? []].flatMap((key) => {
     return readAllowedModelKey(key).gatewayId ?? []
   }))
 })
 
-/** Every gateway keeps its voice models, which are not in the list. */
+/** A gateway keeps its voice models, which are not in the list. */
 function isGatewayShown(gatewayId: GatewayId): boolean {
-  return !allowedModels.value
+  if (isProviderHidden(gatewayId)) {
+    return false
+  }
+
+  return !modelLimits.value?.allowedModels
     || isVoiceFilter.value
     || allowedGatewayIds.value.has(gatewayId)
 }
@@ -854,8 +844,12 @@ function isGatewayModelShown(model: GatewayModel): boolean {
   const { filterGatewayModel } = props
   const gatewayId = activeGateway.value?.id
 
-  return isModelAllowed({ gatewayId, modelId: model.id })
-    && (!filterGatewayModel || filterGatewayModel(model))
+  return isModelAllowed({
+    gatewayId,
+    modelId: model.id,
+    priceTier: resolveGatewayPriceTier(model),
+  })
+  && (!filterGatewayModel || filterGatewayModel(model))
 }
 
 /**
@@ -1002,12 +996,26 @@ function setVoiceKind(kind: VoiceKind) {
 }
 
 const dictationEntries = computed<TranscriptionModelEntry[]>(() => {
-  return isVoiceChipVisible.value ? listTranscriptionModels(providers) : []
+  return isVoiceChipVisible.value
+    ? listTranscriptionModels(providers).filter((entry) => {
+      return !isProviderHidden(entry.route)
+    })
+    : []
+})
+
+const voiceChatModels = computed<VoiceChatModel[]>(() => {
+  return VOICE_CHAT_MODELS.filter((model) => {
+    return !isProviderHidden(getVoiceChatRoute(model))
+  })
+})
+
+const readAloudModels = computed<ReadAloudModel[]>(() => {
+  return READ_ALOUD_MODELS.filter(({ route }) => !isProviderHidden(route))
 })
 
 const voiceEntries = computed<VoicePickerEntry[]>(() => {
   if (voiceKind.value === 'chat') {
-    const entries = VOICE_CHAT_MODELS.map((model): VoicePickerEntry => {
+    const entries = voiceChatModels.value.map((model): VoicePickerEntry => {
       return {
         id: model.id,
         modelId: model.apiId,
@@ -1025,7 +1033,7 @@ const voiceEntries = computed<VoicePickerEntry[]>(() => {
   }
 
   if (voiceKind.value === 'read-aloud') {
-    return READ_ALOUD_MODELS.map((model) => {
+    return readAloudModels.value.map((model) => {
       return {
         id: model.id,
         modelId: model.apiId,
@@ -1160,7 +1168,7 @@ const dictationVisibleEntries = computed<TranscriptionModelEntry[]>(() => {
 })
 
 const voiceChatVisibleModels = computed<VoiceChatModel[]>(() => {
-  return VOICE_CHAT_MODELS.filter((model) => {
+  return voiceChatModels.value.filter((model) => {
     return voiceVisibleIds.value.includes(model.id)
   })
 })
@@ -1170,7 +1178,7 @@ const isChainedOptionVisible = computed<boolean>(() => {
 })
 
 const readAloudVisibleModels = computed<ReadAloudModel[]>(() => {
-  return READ_ALOUD_MODELS.filter((model) => {
+  return readAloudModels.value.filter((model) => {
     return voiceVisibleIds.value.includes(model.id)
   })
 })
@@ -1632,8 +1640,11 @@ const emptyMessage = computed<string>(() => {
     return 'No models match the selected filters.'
   }
 
-  if (allowedModels.value && !allModels.value.length) {
-    return 'The models that you can use here are under a gateway below.'
+  if (modelLimits.value && !allModels.value.length) {
+    return gatewayRailItems.value.length
+      ? 'The models that you can use here are under a gateway below.'
+      : 'There are no models here yet. Ask an owner or admin of the '
+        + 'organization.'
   }
 
   return `No models match “${searchQuery.value.trim()}”.`

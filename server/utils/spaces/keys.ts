@@ -3,7 +3,11 @@ import { createError } from 'evlog'
 import {
   ORGANIZATION_HAS_NO_KEYS_CODE,
 } from '#shared/utils/organization-keys'
-import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import { ORGANIZATION_MODEL_OFF_CODE } from '#shared/utils/organization-features'
+import {
+  listAvailableKeys,
+  withHiddenProviders,
+} from '~~/server/utils/keys/resolver'
 import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
 
 /** A search key or a key for checks alone cannot answer a message. */
@@ -30,6 +34,21 @@ export async function assertSpaceHasKeys(scope: KeyScope): Promise<void> {
 
   if (modelKeys[0]?.reachedLimit !== undefined) {
     throw createLimitReachedError(modelKeys[0].reachedLimit)
+  }
+
+  const savedKeys = await listAvailableKeys({
+    scope: withHiddenProviders(scope),
+  })
+
+  if (savedKeys.some(key => MODEL_KEY_KINDS.includes(key.kind))) {
+    throw createError({
+      message: 'This organization has no models that you can use',
+      status: 409,
+      code: ORGANIZATION_MODEL_OFF_CODE,
+      why: 'Every provider that has a key here is turned off.',
+      fix: 'Ask an owner or admin of the organization to turn one on, or '
+        + 'switch to your personal space.',
+    })
   }
 
   throw createError({

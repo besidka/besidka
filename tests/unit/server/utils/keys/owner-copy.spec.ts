@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({ listAvailableKeys: vi.fn() }))
 
 vi.mock('~~/server/utils/keys/resolver', () => ({
   listAvailableKeys: mocks.listAvailableKeys,
+  withHiddenProviders: (scope: KeyScope) => scope,
 }))
 
 const personal: KeyScope = { userId: 1, space: { type: 'personal' } }
@@ -137,5 +138,13 @@ describe('keys a send in an organization needs', () => {
 
     await expect(assertSpaceHasKeys(organization)).rejects
       .toMatchObject({ status: 409, code: 'organization-has-no-keys' })
+  })
+
+  it('says when every provider with a key is turned off', async () => {
+    mocks.listAvailableKeys.mockResolvedValueOnce([{ kind: 'search' }])
+      .mockResolvedValueOnce([{ kind: 'search' }, { kind: 'model' }])
+
+    await expect(assertSpaceHasKeys(organization)).rejects
+      .toMatchObject({ status: 409, code: 'organization-model-off' })
   })
 })

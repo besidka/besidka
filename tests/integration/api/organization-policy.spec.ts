@@ -48,6 +48,9 @@ const routes = {
   policy: () => {
     return import('~~/server/api/v1/organizations/[slug]/policy/index.get')
   },
+  providers: () => {
+    return import('~~/server/api/v1/organizations/[slug]/policy/providers.put')
+  },
   history: () => {
     return import('~~/server/api/v1/organizations/[slug]/policy/history.get')
   },
@@ -276,6 +279,16 @@ describe('organization policy', () => {
     return request(person, 'models', { body: { allowedModels } })
   }
 
+  function setProviders(person: Person, providers: string[], isShown: boolean) {
+    return request(person, 'providers', { body: { providers, isShown } })
+  }
+
+  function setHighestPrice(highestPrice: unknown) {
+    return request(alice, 'models', {
+      body: { allowedModels: null, highestPrice },
+    })
+  }
+
   function events() {
     return db().select().from(schema.organizationPolicyEvents)
   }
@@ -502,18 +515,18 @@ describe('organization policy', () => {
 
     it('lets an owner and an admin change it, and writes who', async () => {
       await setFeature(alice, 'google', 'off')
-      await setFeature(adam, 'voice', 'on')
+      await setFeature(adam, 'voice-chat', 'on')
       await setFeature(adam, 'google', 'allowed')
       await setModels(alice, ['claude-haiku-5-5', GATEWAY_KEY])
 
       expect((await request(alice, 'policy')).payload).toMatchObject({
-        features: { google: 'allowed', voice: 'on' },
+        features: { 'google': 'allowed', 'voice-chat': 'on' },
         allowedModels: ['claude-haiku-5-5', GATEWAY_KEY],
       })
       expect((await request(alice, 'history')).payload.events).toMatchObject([
         { action: 'models-chosen', models: 2, actorName: 'alice' },
         { action: 'feature-allowed', feature: 'google', actorName: 'adam' },
-        { action: 'feature-on', feature: 'voice', actorName: 'adam' },
+        { action: 'feature-on', feature: 'voice-chat', actorName: 'adam' },
         { action: 'feature-off', feature: 'google', actorName: 'alice' },
       ])
     })
@@ -573,7 +586,7 @@ describe('organization policy', () => {
     })
 
     it('has "on for everyone" only while the organization pays', async () => {
-      await setFeature(alice, 'voice', 'on')
+      await setFeature(alice, 'voice-chat', 'on')
       await db().update(schema.organizations)
         .set({ allowsMemberKeys: true })
         .where(eq(schema.organizations.id, acme))
@@ -647,10 +660,10 @@ describe('organization policy', () => {
     })
 
     it('refuses what the site admin blocked, whatever is saved', async () => {
-      await setFeature(alice, 'voice', 'on')
+      await setFeature(alice, 'voice-chat', 'on')
       await setFeature(alice, 'documents', 'off')
       await db().update(schema.organizations)
-        .set({ siteFeatureRules: { voice: 'off' } })
+        .set({ siteFeatureRules: { 'voice-chat': 'off' } })
         .where(eq(schema.organizations.id, acme))
       viewer = bob
 
@@ -661,21 +674,22 @@ describe('organization policy', () => {
       expect(refused.status).toBe(403)
       expect(refused.payload).toMatchObject({
         code: ORGANIZATION_FEATURE_OFF_CODE,
-        message: 'Acme cannot use voice',
+        message: 'Acme cannot use voice chat',
       })
       expect((await evaluateFor(bob, 'voice-chat', other)).active).toBe(true)
       expect((await request(alice, 'policy')).payload).toMatchObject({
-        blockedFeatures: ['voice'],
-        features: { voice: 'on', documents: 'off' },
+        blockedFeatures: ['voice-chat'],
+        features: { 'voice-chat': 'on', 'documents': 'off' },
       })
 
       for (const state of ['on', 'allowed', 'off']) {
-        expect((await setFeature(alice, 'voice', state)).status).toBe(403)
+        expect((await setFeature(alice, 'voice-chat', state)).status).toBe(403)
       }
 
       expect((await request(bob, 'clientFeatures')).payload.spaces[0])
         .toMatchObject({
-          offFeatures: ['documents', 'voice'], blockedFeatures: ['voice'],
+          offFeatures: ['documents', 'voice-chat'],
+          blockedFeatures: ['voice-chat'],
         })
 
       await db().update(schema.organizations).set({ siteFeatureRules: null })
@@ -710,7 +724,7 @@ describe('organization policy', () => {
         })
       }
 
-      expect((await setFeature(alice, 'voice', 'off')).status).toBe(403)
+      expect((await setFeature(alice, 'voice-chat', 'off')).status).toBe(403)
       expect((await setModels(alice, null)).status).toBe(403)
     })
 
@@ -718,7 +732,7 @@ describe('organization policy', () => {
       await db().update(schema.featureGrants)
         .set({ effect: 'deny' })
         .where(eq(schema.featureGrants.userId, bob.id))
-      await setFeature(alice, 'voice', 'on')
+      await setFeature(alice, 'voice-chat', 'on')
       viewer = bob
 
       const result = await settle(() => {
@@ -946,9 +960,228 @@ describe('organization policy', () => {
     })
   })
 
+  describe('the voice switch that came before the three', () => {
+    async function save(voice: string) {
+      await db().update(schema.organizations)
+        .set({ featureRules: { voice, google: 'off' } as never })
+        .where(eq(schema.organizations.id, acme))
+    }
+
+    it('keeps dictation, voice chat and read aloud off', async () => {
+      await save('off')
+
+      for (const flag of ['voice-input', 'voice-chat', 'read-aloud']) {
+        expect((await evaluateFor(bob, flag, acme)).active, flag).toBe(false)
+      }
+
+      expect((await request(alice, 'policy')).payload.features).toMatchObject({
+        'dictation': 'off',
+        'voice-chat': 'off',
+        'read-aloud': 'off',
+        'google': 'off',
+      })
+    })
+
+    it('keeps voice chat on for everyone', async () => {
+      await save('on')
+
+      expect((await request(alice, 'policy')).payload.features).toMatchObject({
+        'dictation': 'allowed',
+        'voice-chat': 'on',
+        'read-aloud': 'allowed',
+      })
+      expect((await evaluateFor(adam, 'voice-chat', acme)).active).toBe(true)
+    })
+
+    it('changes one of them and leaves the others', async () => {
+      await save('off')
+      await setFeature(alice, 'dictation', 'allowed')
+
+      expect((await request(alice, 'policy')).payload.features).toMatchObject({
+        'dictation': 'allowed',
+        'voice-chat': 'off',
+        'read-aloud': 'off',
+        'google': 'off',
+      })
+    })
+  })
+
+  describe('everything at once', () => {
+    it('turns every feature off and a few back on', async () => {
+      const body = { feature: [...ORGANIZATION_FEATURE_GROUP_KEYS] }
+
+      expect((await request(alice, 'features', {
+        body: { ...body, state: 'off' },
+      })).status).toBe(200)
+      expect(await events())
+        .toHaveLength(ORGANIZATION_FEATURE_GROUP_KEYS.length)
+
+      await setFeature(alice, 'dictation', 'allowed')
+
+      expect((await request(bob, 'clientFeatures')).payload.spaces[0]
+        .offFeatures).toEqual(ORGANIZATION_FEATURE_GROUP_KEYS.filter((key) => {
+        return key !== 'dictation'
+      }))
+    })
+
+    it('changes nothing when one of the list is blocked', async () => {
+      await db().update(schema.organizations)
+        .set({ siteFeatureRules: { memory: 'off' } })
+        .where(eq(schema.organizations.id, acme))
+
+      expect((await request(alice, 'features', {
+        body: { feature: ['google', 'memory'], state: 'off' },
+      })).status).toBe(403)
+      expect((await request(alice, 'features', {
+        body: { feature: [], state: 'off' },
+      })).status).toBe(400)
+      expect((await request(alice, 'policy')).payload.features.google)
+        .toBe('allowed')
+      expect(await events()).toEqual([])
+    })
+  })
+
+  describe('providers and gateways', () => {
+    async function check(
+      modelId: string,
+      gatewayId?: 'openrouter' | 'vercel',
+    ) {
+      const policy = await loadOrganizationPolicy(db(), acme)
+
+      return await settle(async () => {
+        assertModelAllowed(policy, { modelId, gatewayId })
+      })
+    }
+
+    it('hides one, refuses its models and writes who', async () => {
+      await setProviders(alice, ['anthropic', 'vercel-gateway'], false)
+
+      expect((await check('claude-haiku-5-5')).payload).toMatchObject({
+        status: 403, code: ORGANIZATION_MODEL_OFF_CODE,
+      })
+      expect((await check('vendor/model', 'vercel')).status).toBe(403)
+      expect((await check('vendor/model', 'openrouter')).status).toBe(200)
+      expect((await check('deepseek-flash')).status).toBe(200)
+
+      const { payload } = await request(bob, 'clientFeatures')
+
+      expect(payload.spaces[0].hiddenProviders)
+        .toEqual(['anthropic', 'vercel-gateway'])
+      expect(payload.spaces[1].hiddenProviders).toEqual([])
+
+      await setProviders(adam, ['anthropic', 'openai'], true)
+
+      expect((await check('claude-haiku-5-5')).status).toBe(200)
+      expect((await request(alice, 'history')).payload.events).toMatchObject([
+        { action: 'provider-on', detail: 'anthropic', actorName: 'adam' },
+        { action: 'provider-off', actorName: 'alice' },
+        { action: 'provider-off', actorName: 'alice' },
+      ])
+    })
+
+    it('leaves the saved list of models and wins over it', async () => {
+      await setModels(alice, ['claude-haiku-5-5', 'deepseek-flash'])
+      await setProviders(alice, ['anthropic'], false)
+
+      expect((await check('claude-haiku-5-5')).status).toBe(403)
+      expect((await check('deepseek-flash')).status).toBe(200)
+      expect((await request(alice, 'policy')).payload.allowedModels)
+        .toEqual(['claude-haiku-5-5', 'deepseek-flash'])
+    })
+
+    it('keeps the key of a hidden one from the members', async () => {
+      await db().insert(schema.organizationKeys).values(
+        ['anthropic', 'deepseek'].map((provider) => {
+          return {
+            organizationId: acme, provider, apiKey: 'encrypted',
+          } as never
+        }),
+      )
+      await setProviders(alice, ['anthropic'], false)
+
+      const { listAvailableKeys, spaceKeyScope } = await import(
+        '~~/server/utils/keys/resolver'
+      )
+      const keys = await listAvailableKeys({
+        scope: spaceKeyScope(bob.id, acme),
+      })
+
+      expect(JSON.stringify(keys)).toContain('deepseek')
+      expect(JSON.stringify(keys)).not.toContain('anthropic')
+    })
+
+    it.each([
+      { providers: [], isShown: false },
+      { providers: ['exa'], isShown: false },
+      { providers: ['__proto__'], isShown: false },
+      { providers: ['openai'] },
+      { providers: ['openai'], isShown: false, extra: true },
+    ])('refuses the input %j', async (body) => {
+      expect((await request(alice, 'providers', { body })).status).toBe(400)
+      expect(await events()).toEqual([])
+    })
+
+    it('refuses a member, a stranger and a visitor', async () => {
+      for (const [person, status] of [
+        [bob, 403], [eve, 404], [null, 401],
+      ] as const) {
+        expect((await request(person, 'providers', {
+          body: { providers: ['openai'], isShown: false },
+        })).status).toBe(status)
+      }
+
+      expect(await events()).toEqual([])
+    })
+  })
+
+  describe('the highest price', () => {
+    async function check(
+      model: Parameters<typeof assertModelAllowed>[1],
+    ) {
+      const policy = await loadOrganizationPolicy(db(), acme)
+
+      return (await settle(async () => {
+        assertModelAllowed(policy, model)
+      })).status
+    }
+
+    it('refuses what costs more, also through a gateway', async () => {
+      await setHighestPrice('$$$')
+
+      const gateway = { modelId: 'vendor/model', gatewayId: 'openrouter' }
+
+      expect(await check({ modelId: 'claude-fable-5-2' })).toBe(403)
+      expect(await check({ modelId: 'claude-haiku-5-5' })).toBe(200)
+      expect(await check({ ...gateway, priceTier: '$$$+' } as never)).toBe(403)
+      expect(await check({ ...gateway, priceTier: '$$' } as never)).toBe(200)
+      expect(await check({ ...gateway, priceTier: null } as never)).toBe(403)
+      expect(await check(gateway as never)).toBe(403)
+
+      await setHighestPrice(null)
+
+      expect(await check({ modelId: 'claude-fable-5-2' })).toBe(200)
+      expect((await request(alice, 'history')).payload.events).toMatchObject([
+        { action: 'price-any' },
+        { action: 'price-limited', detail: '$$$' },
+      ])
+    })
+
+    it('does not count next to a list of models', async () => {
+      await setHighestPrice('$')
+      await setModels(alice, ['claude-fable-5-2'])
+
+      expect(await check({ modelId: 'claude-fable-5-2' })).toBe(200)
+      expect((await request(alice, 'policy')).payload.highestPrice).toBeNull()
+    })
+
+    it.each(['$$$+', 'cheap', 2])('refuses the price %j', async (price) => {
+      expect((await setHighestPrice(price)).status).toBe(400)
+    })
+  })
+
   it('tells the app what the space allows', async () => {
     await setFeature(alice, 'connectors', 'off')
-    await setFeature(alice, 'voice', 'on')
+    await setFeature(alice, 'voice-chat', 'on')
     await setModels(alice, ['claude-haiku-5-5'])
 
     const { payload } = await request(bob, 'clientFeatures')

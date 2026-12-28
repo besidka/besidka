@@ -42,7 +42,7 @@ const organization: AdminOrganizationDetail = {
   openInvitations: 2,
   owners: [{ id: 5, name: 'Owner', email: 'owner@example.test' }],
   ownersTotal: 1,
-  blockedFeatures: ['voice'],
+  blockedFeatures: ['voice-chat'],
 }
 
 async function mountPanel(
@@ -147,7 +147,7 @@ describe('AdminOrganizationPanel', () => {
     const input = byTestId(wrapper, 'seats-input').element as HTMLInputElement
 
     await byTestId(wrapper, 'seats-input').setValue(25)
-    await byTestId(wrapper, 'feature-voice').setValue(true)
+    await byTestId(wrapper, 'feature-voice-chat').setValue(true)
     await flushPromises()
 
     expect(mocks.refresh).toHaveBeenCalledOnce()
@@ -183,16 +183,16 @@ describe('AdminOrganizationPanel', () => {
 
   it('blocks and allows features, and undoes a failed switch', async () => {
     const wrapper = await mountPanel()
-    const voice = byTestId(wrapper, 'feature-voice')
+    const voice = byTestId(wrapper, 'feature-voice-chat')
     const google = byTestId(wrapper, 'feature-google')
 
     expect((voice.element as HTMLInputElement).checked).toBe(false)
     await voice.setValue(true)
     await flushPromises()
     expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/features`, {
-      method: 'PUT', body: { feature: 'voice', isAllowed: true },
+      method: 'PUT', body: { feature: 'voice-chat', isAllowed: true },
     })
-    expect(mocks.success).toHaveBeenCalledWith('Voice allowed')
+    expect(mocks.success).toHaveBeenCalledWith('Voice chat allowed')
 
     mocks.fetch.mockRejectedValue(new Error('No'))
     await google.setValue(false)

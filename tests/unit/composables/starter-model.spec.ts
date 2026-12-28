@@ -1,31 +1,42 @@
+import type {
+  AllowedModelInput,
+  ModelLimits,
+} from '../../../shared/utils/allowed-models'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
+import { getModel } from '../../../shared/utils/model'
+import { isAllowedModel } from '../../../shared/utils/allowed-models'
 import { useStandInModel, useUserModel } from '../../../app/composables/model'
 import { useStarterModel } from '../../../app/composables/starter-model'
 import { isStarterSelection } from '../../../app/utils/starter-model'
 
 const savedKeyProviderIds = ref<string[] | null>(null)
-const allowedModels = ref<Set<string> | null>(null)
+const modelLimits = shallowRef<ModelLimits | null>(null)
 
 mockNuxtImport('useUserKeys', () => () => ({
   savedKeyProviderIds,
   isPaidByOrganization: () => false,
 }))
 mockNuxtImport('useSpacePolicy', () => () => ({
-  allowedModels,
-  isModelAllowed: (model: { modelId: string }) => {
-    return !allowedModels.value || allowedModels.value.has(model.modelId)
+  modelLimits,
+  isModelAllowed: (model: AllowedModelInput) => {
+    return isAllowedModel(modelLimits.value, model)
   },
 }))
 
 /** A page load in a space with these keys. */
 async function openSpace(
   keys: string[],
-  allowed: string[] | null = null,
+  limits: Partial<ModelLimits> | null = null,
 ): Promise<string> {
   savedKeyProviderIds.value = null
-  allowedModels.value = allowed && new Set(allowed)
+  modelLimits.value = limits && {
+    allowedModels: null,
+    hiddenProviders: new Set(),
+    highestPrice: null,
+    ...limits,
+  }
   useStarterModel()
   savedKeyProviderIds.value = keys
   await nextTick()
@@ -59,9 +70,30 @@ describe('useStarterModel', () => {
   it('stands in for a choice that is not allowed here', async () => {
     localStorage.setItem('model', 'claude-opus-5-6')
 
-    expect(await openSpace(['anthropic'], ['claude-sonnet-5-6']))
-      .toBe('claude-sonnet-5-6')
+    expect(await openSpace(['anthropic'], {
+      allowedModels: new Set(['claude-sonnet-5-6']),
+    })).toBe('claude-sonnet-5-6')
     expect(localStorage.getItem('model')).toBe('claude-opus-5-6')
     expect(await openSpace(['anthropic'])).toBe('claude-opus-5-6')
+  })
+
+  it('stands in with the default model when it works here', async () => {
+    const { defaultModel } = useRuntimeConfig().public
+    const { provider } = getModel(defaultModel as string)
+
+    localStorage.setItem('model', 'claude-fable-5-2')
+
+    expect(await openSpace([provider!.id], { highestPrice: '$$$' }))
+      .toBe(defaultModel)
+  })
+
+  it('stays under the highest price and off a hidden provider', async () => {
+    localStorage.setItem('model', 'claude-fable-5-2')
+
+    expect(await openSpace(['anthropic'], { highestPrice: '$$$' }))
+      .not.toBe('claude-fable-5-2')
+    expect(await openSpace(['anthropic', 'deepseek'], {
+      hiddenProviders: new Set(['anthropic']),
+    })).toBe('deepseek-flash')
   })
 })

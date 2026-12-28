@@ -131,8 +131,9 @@ itself. See "Memory of a shared project" in `docs/organizations.md`.
 An organization can turn features and models off. `requireFeature(event, flag,
 spaceId)` takes the space of the row (null for what belongs to the person), and
 a route that calls a chat model also calls `assertModelAllowed` from
-`server/utils/organizations/policy.ts`. Hiding a button is not enough. See
-"Features and models" in `docs/organizations.md`.
+`server/utils/organizations/policy.ts`, with the model from
+`withGatewayPrice`. Hiding a button is not enough. See "Features and models" in
+`docs/organizations.md`.
 
 ## Configuration
 

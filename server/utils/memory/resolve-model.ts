@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import {
   isModelAllowed,
   loadOrganizationPolicy,
@@ -180,12 +181,12 @@ function resolveDirectCandidate(
   }
 }
 
-function resolveGatewayCandidate(
+async function resolveGatewayCandidate(
   gatewayId: GatewayId,
   modelId: string,
   step: MemoryModelResolutionStep,
   context: MemoryModelResolutionContext,
-): MemoryModelCandidate | null {
+): Promise<MemoryModelCandidate | null> {
   if (!context.availableKeys.has(keyProviderIdForGateway(gatewayId))) {
     context.skipped.push(`${step}:no-key`)
 
@@ -198,7 +199,15 @@ function resolveGatewayCandidate(
     return null
   }
 
-  if (!isModelAllowed(context.policy, { gatewayId, modelId })) {
+  const { input, policy } = context
+  const model = await withGatewayPrice(
+    policy,
+    { gatewayId, modelId },
+    spaceKeyScope(input.userId, input.organizationId),
+    input.logger,
+  )
+
+  if (!isModelAllowed(policy, model)) {
     context.skipped.push(`${step}:not-allowed`)
 
     return null
@@ -240,7 +249,7 @@ async function resolveChatGatewayCandidate(
   modelId: string,
   context: MemoryModelResolutionContext,
 ): Promise<MemoryModelCandidate | null> {
-  const candidate = resolveGatewayCandidate(
+  const candidate = await resolveGatewayCandidate(
     gatewayId,
     modelId,
     'chat',
@@ -315,7 +324,12 @@ async function resolveFromSetting(
   }
 
   if (gatewayId) {
-    return resolveGatewayCandidate(gatewayId, modelId, 'setting', context)
+    return await resolveGatewayCandidate(
+      gatewayId,
+      modelId,
+      'setting',
+      context,
+    )
   }
 
   return resolveDirectCandidate(modelId, null, 'setting', context)

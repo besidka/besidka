@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
 import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 import type { RequestEvent } from 'nuxt/server'
@@ -192,9 +193,11 @@ export async function clarifyCustomResearch(input: {
 
   const selection = toSelection(modelId, gatewayId)
 
+  const policy = await loadKeyScopePolicy(useDb(), scope)
+
   assertModelAllowed(
-    await loadKeyScopePolicy(useDb(), scope),
-    selection,
+    policy,
+    await withGatewayPrice(policy, selection, scope, logger),
   )
 
   const model = await resolveResearchModel(selection, scope, logger)

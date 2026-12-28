@@ -39,7 +39,7 @@ export function useUserModel() {
   } = useOpenChatModelState()
 
   const standInModel = useStandInModel()
-  const { allowedModels, isModelAllowed } = useSpacePolicy()
+  const { modelLimits, isModelAllowed } = useSpacePolicy()
 
   function readSavedSelection(): ModelSelection {
     const parsed = openChatSelection.value ?? parseModelSelection(
@@ -72,7 +72,8 @@ export function useUserModel() {
         return saved
       }
 
-      const allowedKey = standInModel.value ?? [...allowedModels.value ?? []][0]
+      const allowedKey = standInModel.value
+        ?? [...modelLimits.value?.allowedModels ?? []][0]
 
       return allowedKey ? parseModelSelection(allowedKey, allowedKey) : saved
     },

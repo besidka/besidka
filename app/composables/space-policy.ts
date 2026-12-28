@@ -1,8 +1,12 @@
 import type { ClientSpace } from '#shared/types/features.d'
-import type { AllowedModelInput } from '#shared/utils/allowed-models'
+import type {
+  ModelLimits,
+  PricedModelInput,
+} from '#shared/utils/allowed-models'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import { isAllowedModel } from '#shared/utils/allowed-models'
-import { ORGANIZATION_FEATURE_GROUPS } from '#shared/utils/organization-features'
+import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
+import { providerMeta } from '#shared/utils/provider-meta'
 
 /** Pages about the person or about managing an organization. */
 const PERSONAL_PATH_PATTERN = /^\/(profile|organizations)(\/|$)/
@@ -17,6 +21,7 @@ export function useSpacePolicy() {
   const { features } = useFeatures()
   const spaceId = useSpaceId()
   const { currentRoute } = useRouter()
+  const gatewayCatalogs = useGatewayCatalogCache()
 
   const space = computed<ClientSpace | null>(() => {
     if (
@@ -31,11 +36,19 @@ export function useSpacePolicy() {
     }) ?? null
   })
 
-  /** Null when every model is allowed. */
-  const allowedModels = computed<ReadonlySet<string> | null>(() => {
-    const keys = space.value?.allowedModels
+  /** Null in the personal space, which allows every model. */
+  const modelLimits = computed<ModelLimits | null>(() => {
+    if (!space.value) {
+      return null
+    }
 
-    return keys ? new Set(keys) : null
+    const { allowedModels, hiddenProviders, highestPrice } = space.value
+
+    return {
+      allowedModels: allowedModels ? new Set(allowedModels) : null,
+      hiddenProviders: new Set(hiddenProviders),
+      highestPrice,
+    }
   })
 
   function isFeatureGroupOff(groupKey: OrganizationFeatureGroupKey): boolean {
@@ -49,44 +62,47 @@ export function useSpacePolicy() {
     return space.value?.blockedFeatures.includes(groupKey) ?? false
   }
 
-  function isModelAllowed(model: AllowedModelInput): boolean {
-    return isAllowedModel(allowedModels.value, model)
+  /** Takes the id of a provider or a gateway. */
+  function isProviderHidden(providerOrGatewayId: string): boolean {
+    const keyProviderId = providerMeta[providerOrGatewayId]?.keyProviderId
+
+    return Boolean(keyProviderId)
+      && modelLimits.value?.hiddenProviders.has(keyProviderId!) === true
   }
 
-  /** "Acme turned off connectors and skills. Acme cannot use voice." */
-  const offNotice = computed<string | null>(() => {
-    if (!space.value?.offFeatures.length) {
-      return null
+  /**
+   * The price of a gateway's model is in the list of the gateway. Until that
+   * list is here the price does not count, or a saved model would change for
+   * a moment on every page load.
+   */
+  function isModelAllowed(model: PricedModelInput): boolean {
+    const limits = modelLimits.value
+    const { gatewayId, modelId } = model
+
+    if (!gatewayId || !limits?.highestPrice || model.priceTier !== undefined) {
+      return isAllowedModel(limits, model)
     }
 
-    const { name, offFeatures, blockedFeatures } = space.value
-    const ownChoices = offFeatures.filter((groupKey) => {
-      return !blockedFeatures.includes(groupKey)
-    })
-    const sentences = [
-      { verb: 'turned off', groups: ownChoices },
-      { verb: 'cannot use', groups: blockedFeatures },
-    ].filter(({ groups }) => groups.length)
+    const catalog = gatewayCatalogs.value[gatewayId]
 
-    return sentences.map(({ verb, groups }) => {
-      return `${name} ${verb} ${formatNouns(groups)}.`
-    }).join(' ')
-  })
+    if (!catalog) {
+      return isAllowedModel({ ...limits, highestPrice: null }, model)
+    }
+
+    const listed = catalog.find(({ id }) => id === modelId)
+
+    return isAllowedModel(limits, {
+      ...model,
+      priceTier: listed ? resolveGatewayPriceTier(listed) : null,
+    })
+  }
 
   return {
     space,
-    allowedModels,
+    modelLimits,
     isFeatureGroupOff,
     isFeatureGroupBlocked,
+    isProviderHidden,
     isModelAllowed,
-    offNotice,
   }
-}
-
-function formatNouns(groups: readonly OrganizationFeatureGroupKey[]): string {
-  const nouns = groups.map((groupKey) => {
-    return ORGANIZATION_FEATURE_GROUPS[groupKey].noun
-  })
-
-  return new Intl.ListFormat('en-US', { type: 'conjunction' }).format(nouns)
 }

@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import { isModelAllowed, loadOrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { VapidKeys } from '~~/server/utils/push'
@@ -61,7 +62,7 @@ import {
 } from '~~/server/utils/search/injection-screening'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
 import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
-import { resolveKey } from '~~/server/utils/keys/resolver'
+import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 import {
   createResearchKeyGoneError,
@@ -272,7 +273,16 @@ async function isRunAllowed(
     loadOrganizationPolicy(db, job.organizationId),
   ])
 
-  return isActive && hasConsent && isModelAllowed(policy, job.selection)
+  if (!isActive || !hasConsent) {
+    return false
+  }
+
+  return isModelAllowed(policy, await withGatewayPrice(
+    policy,
+    job.selection,
+    spaceKeyScope(row.userId, job.organizationId),
+    logger,
+  ))
 }
 
 /**

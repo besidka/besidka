@@ -13,9 +13,16 @@ export function useStarterModel() {
   const { defaultModel } = useRuntimeConfig().public
   const prefStorage = usePreferenceStorage()
   const standInModel = useStandInModel()
-  const { allowedModels } = useSpacePolicy()
+  const { modelLimits, isModelAllowed } = useSpacePolicy()
   const { savedKeyProviderIds, isPaidByOrganization } = useUserKeys()
   const isApplied = shallowRef<boolean>(false)
+
+  /** No pick means that the default works here, if it is allowed at all. */
+  function readAllowedDefault(): string | null {
+    const modelId = defaultModel as string
+
+    return isModelAllowed({ modelId }) ? modelId : null
+  }
 
   watch(savedKeyProviderIds, (keyProviderIds) => {
     if (isApplied.value || !keyProviderIds) {
@@ -28,10 +35,14 @@ export function useStarterModel() {
       defaultModel as string,
       keyProviderIds,
       keyProviderIds.filter(isPaidByOrganization),
-      allowedModels.value,
+      modelLimits.value,
     )
 
-    standInModel.value = allowedModels.value ? starterKey : null
+    if (!modelLimits.value) {
+      standInModel.value = null
+    } else {
+      standInModel.value = starterKey ?? readAllowedDefault()
+    }
 
     const stored = prefStorage.getItem('model')
 

@@ -1478,6 +1478,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/organization-policy.spec.ts',
     'tests/unit/utils/organization-features.spec.ts',
     'tests/unit/utils/allowed-models.spec.ts',
+    'tests/unit/db/organization-model-limits-migration.spec.ts',
     'tests/unit/server/utils/besidka-tools/organization-gate.spec.ts',
     'tests/unit/server/utils/features/guards.spec.ts',
     'tests/unit/server/utils/features/background.spec.ts',
@@ -1502,6 +1503,10 @@ export function getAffectedTests(changedFiles) {
   const spacePolicyClientTests = [
     'tests/unit/composables/space-policy.spec.ts',
     'tests/unit/composables/starter-model.spec.ts',
+    'tests/unit/composables/chat-model-notice.spec.ts',
+    'tests/unit/composables/open-chat-model.spec.ts',
+    'tests/unit/composables/chat-input.spec.ts',
+    'tests/unit/pages/profile/labs.spec.ts',
     'tests/unit/components/Space/FeatureOff.spec.ts',
     'tests/unit/components/ChatInput/ModelsTrigger/Panel.spec.ts',
     'tests/unit/components/Projects/MemoryCard.spec.ts',
@@ -6056,7 +6061,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminUsersTests,
     },
     {
-      pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|queries|storage))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|organization-storage|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
+      pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|feature-rules|queries|storage))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|organization-storage|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
       tests: adminOrganizationsTests,
     },
     {
@@ -6156,15 +6161,15 @@ export function getAffectedTests(changedFiles) {
       tests: organizationKeysPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(policy(-store|-request)?|appearance)|features\/(guards|context|evaluate|background|send-features)|besidka-tools\/(organization-gate|permissions|feature-gate)|memory\/resolve-model|spaces\/memory)|api\/v1\/(organizations\/\[slug\]\/(policy|appearance)\/.+|features\/index\.get)|db\/schemas\/(organization-policy|organizations))\.ts|shared\/(utils\/(organization-features|allowed-models|replacement-model)\.ts|types\/organization-policy\.d\.ts)|\.drizzle\/migrations\/[^/]+_large_crusher_hogan\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(policy(-store|-request)?|feature-rules|model-price|appearance)|keys\/resolver|features\/(guards|context|evaluate|background|send-features)|besidka-tools\/(organization-gate|permissions|feature-gate)|memory\/resolve-model|spaces\/memory)|api\/v1\/(organizations\/\[slug\]\/(policy|appearance)\/.+|features\/index\.get)|db\/schemas\/(organization-policy|organizations))\.ts|shared\/(utils\/(organization-features|organization-models|allowed-models|replacement-model)\.ts|types\/organization-policy\.d\.ts)|\.drizzle\/migrations\/[^/]+(_large_crusher_hogan|_organization_model_limits)\/.*)$/,
       tests: organizationPolicyTests,
     },
     {
-      pattern: /^(app\/(composables\/(space-policy|starter-model|model)\.ts|components\/(Space\/FeatureOff|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
+      pattern: /^(app\/(composables\/(space-policy|starter-model|model|chat-model-notice|open-chat-model|chat-input)\.ts|pages\/profile\/labs\.vue|components\/(Space\/FeatureOff|ChatInput\/ModelNotice|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models)\.ts)$/,
       tests: spacePolicyClientTests,
     },
     {
-      pattern: /^(app\/(composables\/organization-policy\.ts|types\/organization-models\.d\.ts|utils\/organization-models\.ts|pages\/organizations\/\[slug\](\/features)?\.vue|components\/Organization\/(FeaturesCard|ModelsCard|ModelGroup|GatewayModelGroup|PolicyHistoryCard)\.vue)|shared\/utils\/(organization-features|allowed-models)\.ts)$/,
+      pattern: /^(app\/(composables\/organization-policy\.ts|types\/organization-models\.d\.ts|utils\/organization-models\.ts|pages\/organizations\/\[slug\](\/features)?\.vue|components\/Organization\/(FeaturesCard|ModelsCard|ModelGroup|GatewayModelGroup|PolicyHistoryCard|ProvidersCard|AllSwitches)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models)\.ts)$/,
       tests: organizationPolicyPageTests,
     },
     {
