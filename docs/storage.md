@@ -49,6 +49,9 @@ action opens the photo dialog (`docs/profile-photo.md`).
   project knowledge packs, and the extracted text of Office files kept next to
   a file (`office-text`). They are small, derived and removed with the item
   they belong to.
+- Files and text of a shared project. They belong to the organization and count
+  toward its own limit, see "Files of a shared project" in
+  `docs/organizations.md`.
 - Feedback screenshots (`feedback/<id>/` in R2, `docs/feedback.md`). They
   are sent to the owner, not kept for the user, never listed in the file
   manager, and the retention sweep deletes them.

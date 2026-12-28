@@ -178,7 +178,7 @@ describe('Projects/Knowledge/Reading', () => {
     })
 
     expect(find('paused').text())
-      .toContain('Your file storage has no room for more text')
+      .toContain('The file storage has no room for more text')
     expect(find('paused').text()).toContain('Nothing was sent')
     expect(find('save').exists()).toBe(false)
   })

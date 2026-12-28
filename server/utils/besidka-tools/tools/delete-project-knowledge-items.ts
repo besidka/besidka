@@ -30,7 +30,8 @@ export const deleteProjectKnowledgeItemsBesidkaTool = defineBesidkaTool({
   name: 'delete_project_knowledge_items',
   title: 'Delete project knowledge items',
   description: 'Permanently delete knowledge items from one of your Besidka '
-    + 'projects. Ids that are unknown or belong to another project are '
+    + 'projects, or from one shared with you that you can edit. Ids that '
+    + 'are unknown or belong to another project are '
     + 'skipped and reported, never an error. This cannot be undone: ask '
     + 'the user to confirm first. Requires signing in (data:delete).',
   inputSchema,

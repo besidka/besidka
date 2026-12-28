@@ -328,7 +328,7 @@ const pausedTitle = computed<string>(() => {
 
   if (ownRun.value?.fullLimit) {
     return ownRun.value.fullLimit === 'storage'
-      ? 'Your file storage has no room for more text'
+      ? 'The file storage has no room for more text'
       : 'This project has no room for more text'
   }
 

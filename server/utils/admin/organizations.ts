@@ -5,6 +5,7 @@ import type {
 } from '~~/server/utils/features/admin'
 import type { SQL } from 'drizzle-orm'
 import { and, eq, sql } from 'drizzle-orm'
+import { ORGANIZATION_STORAGE_GIGABYTE } from '#shared/utils/organization-storage'
 import * as schema from '~~/server/db/schema'
 import {
   buildAuditValues,
@@ -33,7 +34,7 @@ interface OrganizationChange {
   /** True when the change changes something. */
   condition: SQL
   values: Partial<Record<
-    'seats' | 'siteFeatureRules' | 'suspendedAt',
+    'seats' | 'siteFeatureRules' | 'storageLimitBytes' | 'suspendedAt',
     SQL
   >>
 }
@@ -120,6 +121,30 @@ export async function setOrganizationSeats(
     after: { seats },
     condition: sql`${organizations.seats} is not ${seats}`,
     values: { seats: sql`${seats}` },
+  })
+}
+
+/**
+ * Null goes back to the default storage. Nothing is deleted when the shared
+ * projects hold more than that: no file can be added until they fit again.
+ */
+export async function setOrganizationStorage(
+  context: FeatureAdminContext,
+  db: DbClient,
+  organizationId: number,
+  gigabytes: number | null,
+) {
+  const bytes = gigabytes === null
+    ? null
+    : gigabytes * ORGANIZATION_STORAGE_GIGABYTE
+
+  return await changeOrganization(context, db, {
+    action: 'organization-storage.set',
+    organizationId,
+    before: sql`json_object('bytes', ${organizations.storageLimitBytes})`,
+    after: { bytes },
+    condition: sql`${organizations.storageLimitBytes} is not ${bytes}`,
+    values: { storageLimitBytes: sql`${bytes}` },
   })
 }
 

@@ -302,4 +302,31 @@ describe('Projects/Knowledge/Item', () => {
       .toContain('rounded-box')
     expect(wrapper.html()).not.toContain('rounded-full')
   })
+
+  it('shows a person who only uses the project no controls', async () => {
+    const wrapper = await mountSuspended(Item, {
+      props: {
+        item: createKnowledgeItem({ extractStatus: 'flagged' }),
+        tokens: 1500,
+        isRemoving: false,
+        isReadOnly: true,
+      },
+    })
+
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    expect(text(wrapper, 'knowledge-item-status')).toBe('needs review')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('edit')).toHaveLength(1)
+  })
+
+  it('deletes a file that only the project has', async () => {
+    const item = createKnowledgeItem({ fileId: 'file-1' })
+    const own = await mountItem(item)
+    const held = await mountSuspended(Item, {
+      props: { item, tokens: 1500, isRemoving: false, holdsFiles: true },
+    })
+
+    expect(own.html()).toContain('Remove README.md')
+    expect(held.html()).toContain('Delete README.md')
+  })
 })

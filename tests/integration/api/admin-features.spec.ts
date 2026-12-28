@@ -201,6 +201,7 @@ describe('admin API routes', () => {
       'organizations/[id]/index.get.ts',
       'organizations/[id]/restore.post.ts',
       'organizations/[id]/seats.put.ts',
+      'organizations/[id]/storage.put.ts',
       'organizations/[id]/suspend.post.ts',
       'organizations/creation/index.get.ts',
       'organizations/creation/index.put.ts',

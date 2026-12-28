@@ -469,6 +469,7 @@ async function getHandler() {
 
 function createDb(input: {
   projectId: string | null
+  project?: Record<string, unknown>
   messages: Array<Record<string, unknown>>
 }) {
   const insertValues = vi.fn()
@@ -518,6 +519,7 @@ function createDb(input: {
                 audience: null,
                 instructionsUpdatedBy: null,
                 useAccountMemory: null,
+                ...input.project,
               }
               : null,
             messages: input.messages,
@@ -581,6 +583,7 @@ async function runSend(input: {
   steps: Array<Array<Record<string, unknown>>>
   scenario?: Scenario | null
   inProject?: boolean
+  project?: Record<string, unknown>
   messages?: Array<Record<string, unknown>>
   providerTools?: Record<string, unknown>
   gateway?: { toolCall: boolean, contextLength?: number }
@@ -622,6 +625,7 @@ async function runSend(input: {
   })
 
   const created = createDb({
+    project: input.project,
     projectId: input.inProject === false
       ? null
       : encodePublicId(PROJECT_INTERNAL_ID),
@@ -869,6 +873,33 @@ describe('project knowledge send-path wiring', () => {
     expect(assistantInsert?.usage.knowledgeTokens).toBeGreaterThan(0)
   })
 
+  it.each([
+    ['uses the files of a colleague that the organization has', true],
+    ['uses no files of a colleague that are not given', false],
+  ])('%s', async (_name, isGiven) => {
+    const { doStream } = await runSend({
+      project: {
+        userId: 2,
+        audience: 'organization',
+        filesGivenAt: isGiven ? new Date() : null,
+      },
+      steps: [createTextChunks('The fifth of May.', createUsage(500, 40))],
+    })
+    const systemPrompt = readSystemPrompt(doStream.mock.calls[0]?.[0] as any)
+
+    if (!isGiven) {
+      expect(mocks.loadKnowledgeSendData).not.toHaveBeenCalled()
+      expect(systemPrompt).not.toContain(NOTE_TEXT)
+
+      return
+    }
+
+    expect(mocks.loadKnowledgeSendData).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 2, projectId: PROJECT_INTERNAL_ID }),
+    )
+    expect(systemPrompt).toContain(NOTE_TEXT)
+  })
+
   it('registers the two knowledge tools and the file index in search mode on '
     + 'a 262k model, with first and last step usage recorded', async () => {
     stubChatProvider({ contextLength: QWEN_SIZED_WINDOW })
@@ -896,7 +927,7 @@ describe('project knowledge send-path wiring', () => {
       'read_project_knowledge',
       'search_project_knowledge',
     ])
-    expect(systemPrompt).toContain('Project files the user uploaded')
+    expect(systemPrompt).toContain('Files uploaded to this project')
     expect(systemPrompt).toContain('- [note-aurora] plans/aurora.md')
     expect(systemPrompt).toContain('search_project_knowledge')
     expect(systemPrompt).not.toContain('<project_knowledge>')

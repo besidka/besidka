@@ -96,6 +96,13 @@ export interface SentOrganizationInvitation {
   isEmailSent: boolean
 }
 
+/** Files of the shared projects, see `docs/organizations.md`. */
+export interface OrganizationStorage {
+  usedBytes: number
+  totalBytes: number
+  items: number
+}
+
 /** Totals only. Nobody but the author sees what is in a chat or a file. */
 export interface OrganizationSpaceTotals {
   chats: number

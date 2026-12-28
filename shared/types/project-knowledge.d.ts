@@ -77,7 +77,15 @@ export interface ProjectKnowledgeSummary {
   packVersion: number | null
   items: KnowledgeItem[]
   totals: KnowledgeCharCounts & { textBytes: number, items: number }
+  /** All items of the account, or of the organization that owns the files. */
   accountItems: number
+  /** The person may add, change and delete the files. */
+  canEdit: boolean
+  /**
+   * Set when the files belong to the organization (BES-823), so they count
+   * toward its storage and not toward the person's.
+   */
+  organizationStorage: { usedBytes: number, totalBytes: number } | null
 }
 
 export interface KnowledgePackHeader {

@@ -55,6 +55,14 @@
         class="h-px bg-base-content/10"
         aria-hidden="true"
       />
+      <AdminOrganizationStorage
+        :organization="detail"
+        @changed="onChanged"
+      />
+      <div
+        class="h-px bg-base-content/10"
+        aria-hidden="true"
+      />
       <AdminOrganizationFeatures
         :organization="detail"
         @changed="onChanged"

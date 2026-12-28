@@ -68,7 +68,8 @@ export const addProjectTextBesidkaTool = defineBesidkaTool({
   name: 'add_project_text',
   title: 'Add text to a project',
   description: 'Add text to the knowledge of one of your Besidka '
-    + 'projects, as one item (name and text) or up to '
+    + 'projects, or of one shared with you that you can edit, as one item '
+    + '(name and text) or up to '
     + `${MCP_KNOWLEDGE_BATCH_MAX_ITEMS} items in one call (items). This is `
     + 'the route for documents: send a spreadsheet as CSV or a markdown '
     + 'table, one item per sheet or per file, named after the source (for '

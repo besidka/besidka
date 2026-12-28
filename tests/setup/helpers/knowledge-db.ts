@@ -120,6 +120,7 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
     CREATE TABLE organizations (
       id integer PRIMARY KEY,
       suspended_at integer,
+      storage_limit_bytes integer,
       feature_rules text,
       site_feature_rules text
     );
@@ -157,6 +158,8 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       knowledge_mode text,
       knowledge_version integer,
       knowledge_pack_version integer,
+      files_given_at integer,
+      knowledge_storage_user_id integer,
       pinned_at integer,
       archived_at integer,
       activity_at integer NOT NULL
@@ -201,7 +204,8 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       external_source text,
       external_id text,
       external_modified_at integer,
-      google_derived_at integer
+      google_derived_at integer,
+      held_by_project_id integer
     );
 
     CREATE UNIQUE INDEX uq_file_storageKey ON files (storage_key);

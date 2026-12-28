@@ -58,7 +58,7 @@
               </dd>
             </dl>
             <ProjectsKnowledgeInjectionReview
-              v-if="item.extractStatus === 'flagged'"
+              v-if="item.extractStatus === 'flagged' && !isReadOnly"
               :is-allowing="isAllowing"
               :disabled="isSaving"
               @allow="allow"
@@ -80,7 +80,7 @@
               <div class="grid min-w-0 gap-1">
                 <p class="break-words">{{ extractMessage }}</p>
                 <p
-                  v-if="item.extractStatus === 'failed'"
+                  v-if="item.extractStatus === 'failed' && !isReadOnly"
                   class="text-sm"
                 >
                   {{ removeVerb }} it, then add the file again.
@@ -102,7 +102,24 @@
               @save="emit('save-reading')"
               @discard="emit('discard-reading')"
             />
-            <div class="grid gap-1">
+            <div
+              v-if="isReadOnly && item.description"
+              class="grid gap-1"
+            >
+              <h4 class="text-sm font-semibold">
+                Description
+              </h4>
+              <p
+                class="text-sm wrap-anywhere"
+                data-testid="knowledge-item-sheet-description-text"
+              >
+                {{ item.description }}
+              </p>
+            </div>
+            <div
+              v-if="!isReadOnly"
+              class="grid gap-1"
+            >
               <label
                 class="text-sm font-semibold"
                 :for="descriptionId"
@@ -222,6 +239,22 @@
           </div>
         </div>
         <div
+          v-if="isReadOnly"
+          class="mt-4 flex shrink-0 justify-end"
+        >
+          <UiButton
+            mode="neutral"
+            ghost
+            size="sm"
+            text="Close"
+            normal-case
+            class="hitslop"
+            data-testid="knowledge-item-sheet-done"
+            @click="open = false"
+          />
+        </div>
+        <div
+          v-else
           class="
             mt-4 flex shrink-0 flex-wrap items-center justify-between gap-x-3
             gap-y-4
@@ -311,6 +344,8 @@ const props = defineProps<{
   tokens: number | null
   modelName: string
   canSendPdf: boolean
+  isReadOnly?: boolean
+  holdsFiles?: boolean
   patchItem: (
     id: string,
     patch: KnowledgeItemPatchInput,
@@ -354,7 +389,8 @@ const itemName = computed<string>(() => {
 })
 
 const isOnlyCopy = computed<boolean>(() => {
-  return props.item !== null && isKnowledgeItemOnlyCopy(props.item)
+  return props.item !== null
+    && isKnowledgeItemOnlyCopy(props.item, props.holdsFiles)
 })
 
 const removeVerb = computed<string>(() => {
@@ -362,7 +398,9 @@ const removeVerb = computed<string>(() => {
 })
 
 const removeActionText = computed<string>(() => {
-  return props.item ? describeKnowledgeRemoval(props.item) : 'Removing'
+  return props.item
+    ? describeKnowledgeRemoval(props.item, props.holdsFiles)
+    : 'Removing'
 })
 
 const typeLabel = computed<string>(() => {
@@ -391,6 +429,11 @@ const statusLabel = computed<string>(() => {
 })
 
 const extractMessage = computed<string>(() => {
+  if (props.item?.extractStatus === 'flagged') {
+    return 'Besidka found a possible prompt injection, so chats do not use '
+      + 'this item. A person who can edit the project can allow it.'
+  }
+
   if (props.item?.extractStatus === 'failed') {
     return describeKnowledgeExtractError(props.item.extractError)
   }
@@ -416,11 +459,13 @@ const isImage = computed<boolean>(() => {
 })
 
 const isReadingVisible = computed<boolean>(() => {
-  return !!props.item && canReadKnowledgeItemWithModel(props.item)
+  return !props.isReadOnly
+    && !!props.item
+    && canReadKnowledgeItemWithModel(props.item)
 })
 
 const isPdfSectionVisible = computed<boolean>(() => {
-  return !!props.item && isKnowledgePdf(props.item)
+  return !props.isReadOnly && !!props.item && isKnowledgePdf(props.item)
 })
 
 const isUnscreenedPdf = computed<boolean>(() => {

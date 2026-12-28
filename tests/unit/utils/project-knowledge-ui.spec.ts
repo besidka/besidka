@@ -680,4 +680,9 @@ describe('describeKnowledgeRemoval', () => {
       extractor: 'transcribed',
     }))).toBe('Removing README.md and deleting the text a model read from it')
   })
+
+  it('says that a file of an organization is deleted', () => {
+    expect(describeKnowledgeRemoval(createItem({ fileId: 'file-1' }), true))
+      .toBe('Deleting README.md')
+  })
 })

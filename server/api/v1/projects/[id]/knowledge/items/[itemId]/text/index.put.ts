@@ -37,18 +37,18 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { userId, organizationId, projectId, projectPublicId, item } = access
+  const { actorId, projectPublicId, item } = access
 
-  await requireLegalConsent(userId)
+  await requireLegalConsent(actorId)
 
   logger.set({
-    userId,
+    userId: actorId,
     projectId: projectPublicId,
     attributes: { knowledge: { itemId: item.id } },
   })
 
   return await saveReadKnowledgeText(
-    { userId, organizationId, projectId, logger },
+    { ...access, logger },
     item,
     body.data.text,
   )

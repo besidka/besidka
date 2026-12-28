@@ -243,6 +243,7 @@ describe('getOwnedFilesByStorageKeys', () => {
 
     expect(result.size).toBe(200)
     expect(chunkSizes).toEqual([90, 90, 20])
-    expect(mocks.filesFindMany.mock.calls[0]?.[0].where.userId).toBe(1)
+    expect(mocks.filesFindMany.mock.calls[0]?.[0].where.RAW)
+      .toBeTypeOf('function')
   })
 })

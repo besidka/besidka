@@ -83,4 +83,14 @@ describe('Projects/Knowledge/ModeSelector', () => {
       expect(radio.attributes('disabled')).toBeDefined()
     }
   })
+
+  it('only shows the mode to a person who cannot change it', async () => {
+    const wrapper = await mountSuspended(ModeSelector, {
+      props: { modelValue: 'search', isReadOnly: true },
+    })
+
+    expect(wrapper.findAll('input')).toHaveLength(0)
+    expect(wrapper.get('[data-testid="knowledge-mode-current"]').text())
+      .toContain('Always search')
+  })
 })

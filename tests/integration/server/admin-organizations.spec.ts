@@ -25,6 +25,7 @@ import {
   restoreOrganization,
   setOrganizationFeatureAllowed,
   setOrganizationSeats,
+  setOrganizationStorage,
   suspendOrganization,
 } from '~~/server/utils/admin/organizations'
 import {
@@ -244,6 +245,8 @@ describe('admin organizations', () => {
         suspendedDay: null,
         seats: DEFAULT_ORGANIZATION_SEATS,
         isDefaultSeats: true,
+        storage: { usedBytes: 0, items: 0, totalBytes: 1024 ** 3 },
+        isDefaultStorage: true,
         members: 3,
         membersByRole: { owner: 1, admin: 1, member: 1 },
         openInvitations: 1,
@@ -256,6 +259,33 @@ describe('admin organizations', () => {
   })
 
   describe('changes', () => {
+    it('sets the storage and goes back to the default', async () => {
+      const id = await insertOrganization('acme')
+
+      expect(await setOrganizationStorage(buildContext(), db(), id, 5))
+        .toEqual({ isChanged: true })
+      expect(await setOrganizationStorage(buildContext(), db(), id, 5))
+        .toEqual({ isChanged: false })
+      expect(await getAdminOrganizationDetail(db(), id)).toMatchObject({
+        storage: { totalBytes: 5 * 1024 ** 3 }, isDefaultStorage: false,
+      })
+
+      await setOrganizationStorage(buildContext(), db(), id, null)
+
+      expect(await getAdminOrganizationDetail(db(), id)).toMatchObject({
+        storage: { totalBytes: 1024 ** 3 }, isDefaultStorage: true,
+      })
+      expect(await auditRows()).toMatchObject([
+        {
+          action: 'organization-storage.set',
+          targetOrganizationId: id,
+          before: { bytes: null },
+          after: { bytes: 5 * 1024 ** 3 },
+        },
+        { before: { bytes: 5 * 1024 ** 3 }, after: { bytes: null } },
+      ])
+    })
+
     it('sets the seats and goes back to the default', async () => {
       const id = await insertOrganization('acme')
       const other = await insertOrganization('other')

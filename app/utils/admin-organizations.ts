@@ -1,5 +1,7 @@
 import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
+import { formatFileSize } from '#shared/utils/files'
 import { ORGANIZATION_FEATURE_GROUPS } from '#shared/utils/organization-features'
+import { ORGANIZATION_STORAGE_DEFAULT_BYTES } from '#shared/utils/organization-storage'
 import { DEFAULT_ORGANIZATION_SEATS } from '#shared/utils/organizations'
 import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
 
@@ -15,6 +17,14 @@ function describeSeats(value: unknown): string {
   return typeof seats === 'number'
     ? String(seats)
     : `the default (${DEFAULT_ORGANIZATION_SEATS})`
+}
+
+function describeStorage(value: unknown): string {
+  const bytes = readAdminRecord(value)?.bytes
+
+  return typeof bytes === 'number'
+    ? formatFileSize(bytes)
+    : `the default (${formatFileSize(ORGANIZATION_STORAGE_DEFAULT_BYTES)})`
 }
 
 function describeFeature(value: unknown): AdminChangeSummary | null {
@@ -42,6 +52,12 @@ export function describeAdminOrganizationChange(
         title: 'Seats changed',
         details: `From ${describeSeats(entry.before)} `
           + `to ${describeSeats(entry.after)}`,
+      }
+    case 'organization-storage.set':
+      return {
+        title: 'Storage changed',
+        details: `From ${describeStorage(entry.before)} `
+          + `to ${describeStorage(entry.after)}`,
       }
     case 'organization-feature.set':
       return describeFeature(entry.after) ?? describeUnknownAdminChange(entry)

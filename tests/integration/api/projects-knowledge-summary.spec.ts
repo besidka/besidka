@@ -90,6 +90,8 @@ describe('project knowledge summary API', () => {
         items: 0,
       },
       accountItems: 0,
+      canEdit: true,
+      organizationStorage: null,
     })
   })
 

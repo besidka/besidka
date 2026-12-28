@@ -288,6 +288,11 @@ function isBatchFull(batch: PendingBatch, item: PreparedItem): boolean {
     || batch.bytes + item.textBytes > KNOWLEDGE_LIMITS.maxBatchTextBytes
 }
 
+/** A project that holds files for its organization (BES-823). */
+function projectOriginalsUrl(projectId: string): string {
+  return `/api/v1/projects/${encodeURIComponent(projectId)}/knowledge/originals`
+}
+
 export function useKnowledgeUpload(
   projectId: MaybeRefOrGetter<string | undefined>,
   knowledge: ReturnType<typeof useProjectKnowledge>
@@ -297,6 +302,8 @@ export function useKnowledgeUpload(
     return toValue(projectId) || undefined
   })
   const { ensureSendConsent } = useLegalConsent()
+  /** Where a file that this run uploaded can be deleted. */
+  const deleteUrlByFileId = new Map<string, string>()
 
   const phase = shallowRef<KnowledgeUploadPhase>('idle')
   const plan = shallowRef<KnowledgePlanSummary | null>(null)
@@ -384,10 +391,11 @@ export function useKnowledgeUpload(
   }
 
   async function deleteUploadedFile(fileId: string): Promise<boolean> {
+    const url = deleteUrlByFileId.get(fileId)
+      ?? `/api/v1/files/${encodeURIComponent(fileId)}`
+
     try {
-      await $fetch(`/api/v1/files/${encodeURIComponent(fileId)}`, {
-        method: 'DELETE',
-      })
+      await $fetch(url, { method: 'DELETE' })
 
       return true
     } catch {
@@ -742,11 +750,14 @@ export function useKnowledgeUpload(
   async function uploadOriginal(
     record: UploadRecord,
     extracted: KnowledgeExtractionResult,
-    signal: AbortSignal,
+    runState: RunState,
   ): Promise<string> {
     const { file, name } = record.accepted
+    const originalsUrl = knowledge.organizationStorage.value
+      ? projectOriginalsUrl(runState.projectId)
+      : null
     const response = await uploadWithProgress<{ id?: string }>({
-      url: '/api/v1/files/upload',
+      url: originalsUrl ?? '/api/v1/files/upload',
       file,
       headers: {
         ...getSpaceHeaders(),
@@ -754,12 +765,19 @@ export function useKnowledgeUpload(
         'X-Filename': encodeURIComponent(name),
         'X-Filesize': file.size.toString(),
       },
-      signal,
+      signal: runState.controller.signal,
     })
     const fileId = response.data?.id
 
     if (!fileId) {
       throw new Error('The upload did not return a file id')
+    }
+
+    if (originalsUrl) {
+      deleteUrlByFileId.set(
+        fileId,
+        `${originalsUrl}/${encodeURIComponent(fileId)}`,
+      )
     }
 
     return fileId
@@ -839,7 +857,11 @@ export function useKnowledgeUpload(
       updateEntry(key, { status: 'uploading-original' })
 
       try {
-        const uploadedFileId = await uploadOriginal(record, extracted, signal)
+        const uploadedFileId = await uploadOriginal(
+          record,
+          extracted,
+          runState,
+        )
 
         record.fileId = uploadedFileId
         record.uploadedFileId = uploadedFileId

@@ -12,18 +12,18 @@ export default defineEventHandler(async (event) => {
   assertNotCrossSiteRequest(event)
 
   const access = await resolveKnowledgeItem(event, { isMutation: true })
-  const { userId, organizationId, projectId, projectPublicId, item } = access
+  const { actorId, projectPublicId, item } = access
 
-  await requireLegalConsent(userId)
+  await requireLegalConsent(actorId)
 
   logger.set({
-    userId,
+    userId: actorId,
     projectId: projectPublicId,
     attributes: { knowledge: { itemId: item.id } },
   })
 
   return await allowFlaggedKnowledgeItem(
-    { userId, organizationId, projectId, logger },
+    { ...access, logger },
     item,
   )
 })

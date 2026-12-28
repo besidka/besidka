@@ -1,5 +1,5 @@
 import { createError } from 'evlog'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { z } from 'zod'
 import type {
@@ -31,21 +31,25 @@ import type {
   knowledgeNoteUpdateSchema,
 } from '#shared/utils/project-knowledge-schemas'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
-import { createStorageFullError } from '~~/server/utils/storage/errors'
-import { userStorageUsedBytesSql } from '~~/server/utils/storage/usage'
 import * as schema from '~~/server/db/schema'
+import {
+  createKnowledgeStorageFullError,
+  knowledgeItemsCountSql,
+  knowledgeUsedBytesSql,
+  loadKnowledgeAllowance,
+  maxKnowledgeItems,
+} from '~~/server/utils/knowledge/allowance'
+import type { KnowledgeProjectScope } from '~~/server/utils/knowledge/access'
 import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import {
   getEffectiveRetentionDays,
-  getEffectiveUserFilePolicy,
-  getUserStorageUsageBytes,
 } from '~~/server/utils/files/file-governance'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import {
-  countUserKnowledgeItems,
   getKnowledgeProjectState,
+  isKnowledgeProjectOf,
   toKnowledgeItemWire,
 } from '~~/server/utils/knowledge/items'
 import type { KnowledgeItemRow } from '~~/server/utils/knowledge/items'
@@ -67,8 +71,13 @@ import {
   putKnowledgeItemText,
 } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
+import {
+  copyFileToProject,
+  deleteUnusedHeldFiles,
+  takeBackRemovedFiles,
+  isProjectOriginalFile,
+} from '~~/server/utils/projects/files'
 import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
-import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 const MAX_IDS_PER_STATEMENT = 90
@@ -91,11 +100,7 @@ type KnowledgeNoteUpdateInput = z.infer<typeof knowledgeNoteUpdateSchema>
 type KnowledgeItemPatchInput = z.infer<typeof knowledgeItemPatchSchema>
 type NewKnowledgeItemValues = typeof schema.projectKnowledgeItems.$inferInsert
 
-export interface KnowledgeIngestContext {
-  userId: number
-  /** The space of the project. Its files and keys come from it. */
-  organizationId: SpaceId
-  projectId: number
+export interface KnowledgeIngestContext extends KnowledgeProjectScope {
   logger: LoggerLike
 }
 
@@ -130,10 +135,13 @@ interface LinkedFileRow {
   name: string
   size: number
   type: string
+  storageKey: string
   expiresAt: Date | null
   externalSource: string | null
   googleDerivedAt: Date | null
   isLinked: number
+  /** From the library of the person, so the project needs its own copy. */
+  isToCopy: number
 }
 
 interface LinkedFileSnapshot {
@@ -203,15 +211,16 @@ function createConflictError(conflict: ConflictDescription) {
   })
 }
 
-function createQuotaExceededError(usedBytes: number, totalBytes: number) {
-  return createStorageFullError({ usedBytes, totalBytes })
-}
+function createItemLimitError(
+  context: KnowledgeIngestContext,
+  existingItems: number,
+) {
+  const holder = context.isGiven ? 'An organization' : 'An account'
 
-function createUserItemLimitError(existingItems: number) {
   return createError({
     message: 'Knowledge item limit reached',
     status: 422,
-    why: `An account holds at most ${KNOWLEDGE_LIMITS.maxItemsPerUser} knowledge`
+    why: `${holder} holds at most ${maxKnowledgeItems(context)} knowledge`
       + ` items across all projects and it has ${existingItems}`,
     fix: 'Remove items from other projects before adding more',
   })
@@ -421,6 +430,15 @@ function isPdfOrImage(mediaType: string): boolean {
   return mediaType === 'application/pdf' || mediaType.startsWith('image/')
 }
 
+/** The meter of an organization is never cached. */
+async function refreshStorageFigure(
+  context: KnowledgeIngestContext,
+): Promise<void> {
+  if (!context.isGiven) {
+    await invalidateStorageCache(context.userId, context.logger)
+  }
+}
+
 async function readProjectFingerprints(
   context: KnowledgeIngestContext,
 ): Promise<ProjectFingerprint[]> {
@@ -446,7 +464,7 @@ function sumTextBytes(fingerprints: ProjectFingerprint[]): number {
  * The cheap pre-check that gives readable 422 and 413 errors on the common
  * path. It is not the enforcement: parallel requests all pass it, so every
  * write is also guarded in SQL (see `buildGuardedInsert`). Returns the
- * user's storage limit for those guards.
+ * storage limit of the person or the organization for those guards.
  */
 async function assertKnowledgeCapacity(
   context: KnowledgeIngestContext,
@@ -455,6 +473,7 @@ async function assertKnowledgeCapacity(
     newItems: number
     newTextBytes: number
     replacedTextBytes: number
+    copiedFileBytes?: number
   },
 ): Promise<number> {
   const existingTextBytes = sumTextBytes(input.existing)
@@ -484,30 +503,29 @@ async function assertKnowledgeCapacity(
     )
   }
 
-  if (input.newItems > 0) {
-    const userItems = await countUserKnowledgeItems(context.userId)
+  const allowance = await loadKnowledgeAllowance(context)
 
-    if (userItems + input.newItems > KNOWLEDGE_LIMITS.maxItemsPerUser) {
-      throw createUserItemLimitError(userItems)
-    }
+  if (
+    input.newItems > 0
+    && allowance.items + input.newItems > allowance.maxItems
+  ) {
+    throw createItemLimitError(context, allowance.items)
   }
 
-  const policy = await getEffectiveUserFilePolicy(context.userId)
+  const addedBytes = Math.max(addedTextBytes, 0) + (input.copiedFileBytes ?? 0)
+  const remainingBytes = allowance.totalBytes - allowance.usedBytes
 
-  if (addedTextBytes <= 0) {
-    return policy.maxStorageBytes
+  if (addedBytes > 0 && addedBytes > remainingBytes) {
+    throw createKnowledgeStorageFullError(context, allowance)
   }
 
-  const usedBytes = await getUserStorageUsageBytes(context.userId)
-  const remainingBytes = Math.max(policy.maxStorageBytes - usedBytes, 0)
-
-  if (addedTextBytes > remainingBytes) {
-    throw createQuotaExceededError(usedBytes, policy.maxStorageBytes)
-  }
-
-  return policy.maxStorageBytes
+  return allowance.totalBytes
 }
 
+/**
+ * The files that a new item may point at: a file that this project holds, or
+ * one of the library of the person who adds it.
+ */
 async function loadLinkableFiles(
   context: KnowledgeIngestContext,
   filePublicIds: string[],
@@ -518,25 +536,38 @@ async function loadLinkableFiles(
     return rows
   }
 
+  // Drizzle drops the table name from a column at the top of a selected
+  // expression, and a bare "id" in the subquery is the id of the item.
+  const fileId = sql`${schema.files.id}`
   const fetched = await useDb()
     .select({
       id: schema.files.id,
       name: schema.files.name,
       size: schema.files.size,
       type: schema.files.type,
+      storageKey: schema.files.storageKey,
       expiresAt: schema.files.expiresAt,
       externalSource: schema.files.externalSource,
       googleDerivedAt: schema.files.googleDerivedAt,
       isLinked: sql<number>`exists (
         select 1 from project_knowledge_items as knowledge_link
-        where knowledge_link.file_id = ${schema.files.id}
+        where knowledge_link.file_id = ${fileId}
           and knowledge_link.project_id = ${context.projectId}
+      )`.mapWith(Number),
+      isToCopy: sql<number>`(
+        ${context.isGiven ? 1 : 0} = 1
+        and ${schema.files.heldByProjectId} is null
       )`.mapWith(Number),
     })
     .from(schema.files)
     .where(and(
-      eq(schema.files.userId, context.userId),
-      isInSpace(schema.files, context.organizationId),
+      or(
+        context.isGiven ? isProjectOriginalFile(context) : undefined,
+        and(
+          eq(schema.files.userId, context.actorId),
+          isInSpace(schema.files, context.organizationId),
+        ),
+      ),
       inArray(schema.files.id, filePublicIds),
     ))
 
@@ -649,7 +680,7 @@ function buildFileItemRow(
   isFlagged: boolean,
 ): NewKnowledgeRow {
   const { input } = prepared
-  const fileId = input.fileId ? decodeKnowledgeEntityId(input.fileId) : null
+  const fileId = file ? decodeKnowledgeEntityId(file.id) : null
   const isReady = input.extractStatus === 'ready'
 
   return {
@@ -716,7 +747,7 @@ async function rollbackNewKnowledgeRows(
   for (const itemId of input.objectIds) {
     try {
       await deleteKnowledgeItemText({
-        userId: context.userId,
+        userId: context.storageUserId,
         projectId: context.projectId,
         itemId,
       })
@@ -746,8 +777,7 @@ async function rollbackNewKnowledgeRows(
         .set({ expiresAt: file.expiresAt })
         .where(and(
           eq(schema.files.id, file.publicId),
-          eq(schema.files.userId, context.userId),
-          isInReachableSpace(schema.files),
+          isProjectOriginalFile(context),
         ))
     } catch (exception) {
       recordKnowledgeError(logger, 'rollback-file-expiry', exception)
@@ -786,20 +816,18 @@ function buildGuardedInsert(
       ${values.extractor}
     where exists (
       select 1 from projects where id = ${projectId} and user_id = ${userId}
+        and files_given_at is ${context.isGiven ? sql`not null` : sql`null`}
     )
     and (
       select count(*) from project_knowledge_items
       where project_id = ${projectId} and user_id = ${userId}
     ) < ${KNOWLEDGE_LIMITS.maxItemsPerProject}
-    and (
-      select count(*) from project_knowledge_items
-      where user_id = ${userId}
-    ) < ${KNOWLEDGE_LIMITS.maxItemsPerUser}
+    and ${knowledgeItemsCountSql(context)} < ${maxKnowledgeItems(context)}
     and (${bytes} = 0 or (
       select coalesce(sum(text_bytes), 0) from project_knowledge_items
       where project_id = ${projectId} and user_id = ${userId}
     ) + ${bytes} <= ${KNOWLEDGE_LIMITS.maxProjectTextBytes})
-    and (${bytes} = 0 or ${userStorageUsedBytesSql(userId)} + ${bytes}
+    and (${bytes} = 0 or ${knowledgeUsedBytesSql(context)} + ${bytes}
       <= ${limits.maxStorageBytes})
     returning id
   `
@@ -820,8 +848,7 @@ async function throwGuardFailure(
     .from(schema.projects)
     .where(and(
       sql`${schema.projects.id} = ${context.projectId}`,
-      eq(schema.projects.userId, context.userId),
-      isInReachableSpace(schema.projects),
+      isKnowledgeProjectOf(context.userId),
     ))
     .get()
 
@@ -868,7 +895,7 @@ async function storeNewKnowledgeRows(
     limits: GuardLimits
   },
 ): Promise<string[]> {
-  const { userId, projectId, logger } = context
+  const { projectId, logger } = context
   const db = useDb()
   const statements: PromiseLike<unknown>[] = input.rows.map((row) => {
     return db.all(buildGuardedInsert(context, row.values, input.limits))
@@ -880,8 +907,7 @@ async function storeNewKnowledgeRows(
         .update(schema.files)
         .set({ expiresAt: null })
         .where(and(
-          eq(schema.files.userId, userId),
-          isInReachableSpace(schema.files),
+          isProjectOriginalFile(context),
           inArray(
             schema.files.id,
             input.linkedFiles.map((file) => {
@@ -933,7 +959,7 @@ async function storeNewKnowledgeRows(
       objectIds: [],
       linkedFiles: input.linkedFiles,
     })
-    await invalidateStorageCache(userId, logger)
+    await refreshStorageFigure(context)
 
     return await throwGuardFailure(context, {
       newItems: input.rows.length,
@@ -961,7 +987,7 @@ async function storeNewKnowledgeRows(
       objectIds.push(itemId)
 
       await putKnowledgeItemText({
-        userId,
+        userId: context.storageUserId,
         projectId,
         itemId,
         text: row.text,
@@ -975,12 +1001,12 @@ async function storeNewKnowledgeRows(
       objectIds,
       linkedFiles: input.linkedFiles,
     })
-    await invalidateStorageCache(userId, logger)
+    await refreshStorageFigure(context)
 
     throw createItemSaveError()
   }
 
-  await invalidateStorageCache(userId, logger)
+  await refreshStorageFigure(context)
 
   return insertedIds
 }
@@ -1024,7 +1050,7 @@ async function markInsertedItemsPending(
       }),
       linkedFiles: inserted.linkedFiles,
     })
-    await invalidateStorageCache(context.userId, context.logger)
+    await refreshStorageFigure(context)
 
     throw createCommitError()
   }
@@ -1077,7 +1103,7 @@ async function screenPreparedItems(
   })
   const verdicts = await screenKnowledgeTexts({
     scope: spaceKeyScope(
-      context.userId,
+      context.actorId,
       context.organizationId,
       'checks',
     ),
@@ -1108,7 +1134,7 @@ async function screenKnowledgeText(
 ): Promise<{ isFlagged: boolean, isUnscreened: boolean }> {
   const [verdict] = await screenKnowledgeTexts({
     scope: spaceKeyScope(
-      context.userId,
+      context.actorId,
       context.organizationId,
       'checks',
     ),
@@ -1135,7 +1161,7 @@ async function queueUnscreenedItems(
   }
 
   const queue = await queueUnscreenedKnowledgeItems({
-    userId: context.userId,
+    userId: context.actorId,
     projectId: context.projectId,
     itemIds: queuedIds,
   })
@@ -1174,18 +1200,38 @@ export async function commitKnowledgeProject(
   }
 }
 
+/** The person keeps the file in their library, and the project gets its own. */
+async function copyLibraryFile(
+  context: KnowledgeIngestContext,
+  file: LinkedFileRow,
+): Promise<LinkedFileRow> {
+  if (context.organizationId === null) {
+    throw createItemSaveError()
+  }
+
+  const copy = await copyFileToProject(
+    useDb(),
+    { projectId: context.projectId, organizationId: context.organizationId },
+    file,
+    context.logger,
+  )
+
+  return { ...file, ...copy, isToCopy: 0 }
+}
+
 /**
  * Creates the items of one upload batch. Order: sanitize, duplicate
  * `contentHash` skipping (a skipped item is never looked at again, so its
  * `fileId` is neither validated nor linked), file checks for the accepted
  * items (404 foreign or missing, 400 not a PDF or image, 409 already linked
  * to this project), per-project and per-user caps (422), user quota (413),
- * then guarded rows, text objects and the optional commit. `commit: true`
- * on a batch where every item was a duplicate changes nothing, so it only
- * settles a stale pack (no version bump). A batch without `commit` that
- * inserted rows bumps `knowledge_version` (no build), so a later empty
- * commit rebuilds the pack. Counts and byte sizes are
- * recomputed here and never read from the client.
+ * then guarded rows, text objects and the optional commit. In a project whose
+ * files belong to the organization, a file of the library is copied first.
+ * `commit: true` on a batch where every item was a duplicate changes nothing,
+ * so it only settles a stale pack (no version bump). A batch without `commit`
+ * that inserted rows bumps `knowledge_version` (no build), so a later empty
+ * commit rebuilds the pack. Counts and byte sizes are recomputed here and
+ * never read from the client.
  */
 export async function ingestKnowledgeItems(
   context: KnowledgeIngestContext,
@@ -1248,6 +1294,8 @@ export async function ingestKnowledgeItems(
 
   assertFilesLinkable(filePublicIds, files)
 
+  const filesToCopy = [...files.values()].filter(file => file.isToCopy)
+
   const newTextBytes = accepted.reduce((total, item) => {
     return total + item.textBytes
   }, 0)
@@ -1256,32 +1304,57 @@ export async function ingestKnowledgeItems(
     newItems: accepted.length,
     newTextBytes,
     replacedTextBytes: 0,
+    copiedFileBytes: filesToCopy.reduce((total, file) => {
+      return total + file.size
+    }, 0),
   })
   const screening = await screenPreparedItems(context, accepted)
-  const rows = accepted.map((item) => {
-    return buildFileItemRow(
-      context,
-      item,
-      item.input.fileId ? files.get(item.input.fileId) : undefined,
-      screening.flagged.has(item.index),
-    )
-  })
-  const linkedFiles: LinkedFileSnapshot[] = filePublicIds.map((publicId) => {
-    return { publicId, expiresAt: files.get(publicId)?.expiresAt ?? null }
-  })
+  const copyIds: number[] = []
+  let linkedFiles: LinkedFileSnapshot[]
+  let insertedIds: string[]
 
-  const insertedIds = await storeNewKnowledgeRows(context, {
-    rows,
-    linkedFiles,
-    limits: { maxStorageBytes },
-    conflict: {
-      message: 'Item already added',
-      why: 'An identical item or file was added while the request ran',
-      fix: 'Refresh the project knowledge list and try again',
-    },
-  })
-  if (!input.commit) {
-    await markInsertedItemsPending(context, { insertedIds, linkedFiles })
+  try {
+    for (const file of filesToCopy) {
+      const copy = await copyLibraryFile(context, file)
+
+      copyIds.push(decodeKnowledgeEntityId(copy.id)!)
+      files.set(file.id, copy)
+    }
+
+    linkedFiles = filePublicIds.map((publicId) => {
+      const file = files.get(publicId)!
+
+      return { publicId: file.id, expiresAt: file.expiresAt }
+    })
+    insertedIds = await storeNewKnowledgeRows(context, {
+      rows: accepted.map((item) => {
+        return buildFileItemRow(
+          context,
+          item,
+          item.input.fileId ? files.get(item.input.fileId) : undefined,
+          screening.flagged.has(item.index),
+        )
+      }),
+      linkedFiles,
+      limits: { maxStorageBytes },
+      conflict: {
+        message: 'Item already added',
+        why: 'An identical item or file was added while the request ran',
+        fix: 'Refresh the project knowledge list and try again',
+      },
+    })
+
+    if (!input.commit) {
+      await markInsertedItemsPending(context, { insertedIds, linkedFiles })
+    }
+  } catch (exception) {
+    await deleteUnusedHeldFiles(useDb(), {
+      projectId: context.projectId,
+      fileIds: copyIds,
+      logger: context.logger,
+    })
+
+    throw exception
   }
 
   const unscreenedCount = await queueUnscreenedItems(
@@ -1515,7 +1588,7 @@ async function writeItemRowAndText(
             select coalesce(sum(text_bytes), 0) from project_knowledge_items
             where project_id = ${projectId} and user_id = ${userId}
           ) + ${growthBytes} <= ${KNOWLEDGE_LIMITS.maxProjectTextBytes}
-          and ${userStorageUsedBytesSql(userId)} + ${growthBytes}
+          and ${knowledgeUsedBytesSql(context)} + ${growthBytes}
             <= ${maxStorageBytes}
         ))
       returning id
@@ -1539,7 +1612,12 @@ async function writeItemRowAndText(
   }
 
   try {
-    await putKnowledgeItemText({ userId, projectId, itemId, text })
+    await putKnowledgeItemText({
+      userId: context.storageUserId,
+      projectId,
+      itemId,
+      text,
+    })
   } catch (exception) {
     recordKnowledgeError(logger, `${operation}-text`, exception)
 
@@ -1570,7 +1648,7 @@ async function writeItemRowAndText(
       )
     }
 
-    await invalidateStorageCache(userId, logger)
+    await refreshStorageFigure(context)
 
     throw createItemSaveError()
   }
@@ -1598,7 +1676,7 @@ export async function updateKnowledgeNote(
     throw createNoteNotFoundError()
   }
 
-  const { userId, logger } = context
+  const { logger } = context
   const title = input.title === undefined
     ? current.title
     : normalizeKnowledgeTitle(input.title)
@@ -1707,7 +1785,7 @@ export async function updateKnowledgeNote(
   }
 
   if (nextBody !== null) {
-    await invalidateStorageCache(userId, logger)
+    await refreshStorageFigure(context)
   }
 
   if (isBodyChanged || isTitleChanged) {
@@ -1957,7 +2035,7 @@ export async function saveReadKnowledgeText(
     })
   }
 
-  await invalidateStorageCache(context.userId, context.logger)
+  await refreshStorageFigure(context)
   await commitKnowledgeProject(context)
 
   const unscreenedCount = await queueUnscreenedItems(context, [
@@ -1998,8 +2076,7 @@ export async function updateKnowledgeMode(
     .set({ knowledgeMode: mode })
     .where(and(
       sql`${schema.projects.id} = ${context.projectId}`,
-      eq(schema.projects.userId, context.userId),
-      isInReachableSpace(schema.projects),
+      isKnowledgeProjectOf(context.userId),
     ))
     .returning({ mode: schema.projects.knowledgeMode })
     .get()
@@ -2062,7 +2139,8 @@ async function restoreUnlinkedFileExpiry(
 /**
  * Removes items through the commit flow (text objects, rows, one version
  * bump, pack build), then restores the expiry of library files that lost
- * their last link and refreshes the storage figure. The targets must
+ * their last link and refreshes the storage figure. A file that the project
+ * holds for the organization is deleted instead (BES-823). The targets must
  * already be scoped to the project and user by the caller.
  */
 export async function removeKnowledgeItems(
@@ -2091,12 +2169,26 @@ export async function removeKnowledgeItems(
     return { ...state, removed: removeItemIds.length }
   } finally {
     try {
-      await restoreUnlinkedFileExpiry(context, fileIds)
+      if (context.isGiven) {
+        await deleteUnusedHeldFiles(useDb(), {
+          projectId: context.projectId,
+          fileIds,
+          logger: context.logger,
+        })
+      } else {
+        await takeBackRemovedFiles(useDb(), {
+          projectId: context.projectId,
+          ownerId: context.userId,
+          fileIds,
+          logger: context.logger,
+        })
+        await restoreUnlinkedFileExpiry(context, fileIds)
+      }
     } catch (exception) {
       recordKnowledgeError(context.logger, 'restore-file-expiry', exception)
     }
 
-    await invalidateStorageCache(context.userId, context.logger)
+    await refreshStorageFigure(context)
   }
 }
 

@@ -79,7 +79,9 @@ export const updateProjectBesidkaTool = defineBesidkaTool({
     + 'the failing one are already applied, in the order name, pinned, '
     + 'archived, knowledgeMode, useAccountMemory, memoryAutoUpdate, '
     + 'memoryEnabled. Send at '
-    + 'least one field besides projectId. Requires signing in '
+    + 'least one field besides projectId. In a project that a colleague '
+    + 'shared with you, you can pin it, and with the right to edit also '
+    + 'change its name and knowledge mode. Requires signing in '
     + '(projects:write).',
   inputSchema,
   annotations: {

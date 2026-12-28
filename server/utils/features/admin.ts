@@ -66,6 +66,7 @@ export type FeatureAdminAction
     | 'feedback.delete-images'
     | 'storage-plan.set'
     | 'organization-seats.set'
+    | 'organization-storage.set'
     | 'organization-feature.set'
     | 'organization.suspend'
     | 'organization.restore'

@@ -17,6 +17,10 @@ import { defaultSchema, defaultSchemaWithPublicId } from '../../utils/schema'
  * for every member with `everyoneRole`. Only `server/utils/projects/access.ts`
  * reads it, together with the membership and the switch of the organization.
  * `instructionsVersion` counts the changes of the instructions, null is zero.
+ * `filesGivenAt` is when the files of the project became the organization's
+ * (BES-823). It is set with the first sharing and never cleared.
+ * `knowledgeStorageUserId` is the person whose folder in R2 holds the text of
+ * the files, null for `userId`. A new owner does not move the objects.
  */
 export const projects = snakeCase.table(
   'projects',
@@ -33,6 +37,7 @@ export const projects = snakeCase.table(
     instructionsUpdatedBy: integer({ mode: 'number' }),
     audience: text({ enum: PROJECT_AUDIENCES }),
     everyoneRole: text({ enum: PROJECT_SHARE_ROLES }),
+    filesGivenAt: integer({ mode: 'timestamp' }),
     memory: text(),
     memoryStatus: text({
       enum: [
@@ -59,6 +64,7 @@ export const projects = snakeCase.table(
     knowledgeMode: text({ enum: knowledgeModes }),
     knowledgeVersion: integer({ mode: 'number' }),
     knowledgePackVersion: integer({ mode: 'number' }),
+    knowledgeStorageUserId: integer({ mode: 'number' }),
     pinnedAt: integer({ mode: 'timestamp' }),
     archivedAt: integer({ mode: 'timestamp' }),
     activityAt: integer({ mode: 'timestamp' })

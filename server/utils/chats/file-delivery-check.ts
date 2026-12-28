@@ -62,6 +62,7 @@ export async function assertFilesDeliverable(
   const ownedFiles = await getOwnedFilesByStorageKeys(
     input.userId,
     storageKeys,
+    { withProjectFiles: true },
   )
 
   for (const part of fileParts) {

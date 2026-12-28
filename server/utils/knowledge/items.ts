@@ -2,9 +2,11 @@ import type {
   KnowledgeItem,
   KnowledgeMode,
 } from '#shared/types/project-knowledge.d'
+import type { SQL } from 'drizzle-orm'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
+import { isPersonalKnowledgeItemSql } from '~~/server/utils/knowledge/quota'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export type KnowledgeItemRow = typeof schema.projectKnowledgeItems.$inferSelect
@@ -13,6 +15,32 @@ export interface KnowledgeProjectState {
   mode: KnowledgeMode | null
   version: number
   packVersion: number | null
+  /** The person whose folder in R2 has the text and the packs. */
+  storageUserId: number
+}
+
+/**
+ * The project of this owner, for a caller that already checked who asks. The
+ * files of a project that were given to the organization do not depend on
+ * the membership of the owner (BES-823).
+ */
+export function isKnowledgeProjectOf(userId: number): SQL {
+  const { projects } = schema
+
+  return sql`(
+    ${projects.userId} = ${userId}
+    and (${projects.filesGivenAt} is not null
+      or ${isInReachableSpace(projects)})
+  )`
+}
+
+/** A new owner of the project does not move the objects in R2. */
+export function knowledgeStorageUserIdSql(): SQL<number> {
+  const { projects } = schema
+
+  return sql<number>`coalesce(
+    ${projects.knowledgeStorageUserId}, ${projects.userId}
+  )`.mapWith(Number)
 }
 
 /**
@@ -73,8 +101,9 @@ export async function listKnowledgeItems(input: {
 
 /**
  * Counts every knowledge item the user owns across all projects, the figure
- * `KNOWLEDGE_LIMITS.maxItemsPerUser` is enforced against. Scoped by user id
- * only, so it never counts another account's rows.
+ * `KNOWLEDGE_LIMITS.maxItemsPerUser` is enforced against. Scoped by user id,
+ * so it never counts another account's rows. The items of a project whose
+ * files belong to an organization count there.
  */
 export async function countUserKnowledgeItems(
   userId: number,
@@ -82,7 +111,12 @@ export async function countUserKnowledgeItems(
   const row = await useDb()
     .select({ total: sql<number>`count(*)`.mapWith(Number) })
     .from(schema.projectKnowledgeItems)
-    .where(eq(schema.projectKnowledgeItems.userId, userId))
+    .where(and(
+      eq(schema.projectKnowledgeItems.userId, userId),
+      isPersonalKnowledgeItemSql(
+        sql`${schema.projectKnowledgeItems.projectId}`,
+      ),
+    ))
     .get()
 
   return row?.total ?? 0
@@ -103,12 +137,12 @@ export async function getKnowledgeProjectState(input: {
       mode: schema.projects.knowledgeMode,
       version: schema.projects.knowledgeVersion,
       packVersion: schema.projects.knowledgePackVersion,
+      storageUserId: knowledgeStorageUserIdSql(),
     })
     .from(schema.projects)
     .where(and(
       sql`${schema.projects.id} = ${input.projectId}`,
-      eq(schema.projects.userId, input.userId),
-      isInReachableSpace(schema.projects),
+      isKnowledgeProjectOf(input.userId),
     ))
     .limit(1)
   const row = rows[0]
@@ -121,5 +155,6 @@ export async function getKnowledgeProjectState(input: {
     mode: row.mode,
     version: row.version ?? 0,
     packVersion: row.packVersion,
+    storageUserId: row.storageUserId,
   }
 }
