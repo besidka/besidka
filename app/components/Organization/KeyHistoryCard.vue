@@ -81,6 +81,8 @@ const ACTION_TEXTS: Record<OrganizationKeyAction, string> = {
   'paid-tier-withdrawn': 'key no longer confirmed as a paid one',
   'member-keys-allowed': 'Members can use their own keys',
   'member-keys-blocked': 'Members can no longer use their own keys',
+  'site-keys-allowed': 'Free access turned on',
+  'site-keys-blocked': 'Free access turned off',
 }
 
 function describeEvent(item: OrganizationKeyEventItem): string {

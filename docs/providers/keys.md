@@ -5,8 +5,9 @@ Every feature that needs a key of the user asks one module,
 `keys` table on their own. The keys of organizations (BES-762) are in the table
 `organization_keys`, and the same module reads them.
 
-The keys of the site (BES-799) are in the table `site_keys`. **No request uses
-them yet**: `resolveKey()` does not know the table. See
+The keys of the site (BES-799) are in the table `site_keys`. The same module
+reads them too, as the last payer and only for what an open offer names
+(BES-800). See "The site as the last payer" in
 [`site-keys-and-default-models.md`](../site-keys-and-default-models.md).
 
 ## The scope
@@ -25,6 +26,12 @@ There are two spaces:
   such as `'research'`. The usage of the organization shows it.
 - `organizationKeyScope(userId, organizationId)` is only for the Keys page of
   an organization: its own keys, whatever members may use.
+
+`withSiteKeys(event, scope, service, logger)` adds the key of the site to a scope,
+for one service (BES-800). It is the only way to one. Give its result only to the
+code of that service, and pass the model id that the provider gets as `modelId`.
+Everything else in the request keeps the first scope. `withKeyFeature()` takes
+the service off again.
 
 Work that goes on after its request, such as a research run, must not move to
 the key of somebody else when the keys change. It saves the owner of each key
@@ -55,6 +62,8 @@ back to the keys of another space. See "Spaces" in
 | `readApiKeyToEndWork()` | A provider must stop work of a person who lost access. Only the two callers in `boundary.spec.ts` |
 | `readOrganizationKeyToEndWork()` | The same for the key of an organization, to delete the copies of skills it made at Anthropic. Only `server/utils/skills/organization-copies.ts` |
 | `readSiteKeyForAdmin()` | The admin page for the keys of the site checks a saved key, or shows the Account ID of Cloudflare. Only its two routes in `boundary.spec.ts` |
+| `findKeyOwnerType()` | The words of a message depend on who pays for this model |
+| `hasSiteKeyInSpace()` | Whether a chat can start in an organization that has no key |
 | `isGeminiKeyPaidTier()` | The Google data guard asks about the Gemini key |
 | `resolveGoogleOAuthClient()` | Only `server/utils/google/byo-client.ts` |
 
@@ -69,7 +78,8 @@ the request.
 wrong in an organization, so a feature calls `createMissingKeyError()` and
 `createKeyError()` with its scope and its text for a person's own key. An error
 of the provider about a key of an organization goes through
-`toOrganizationKeyCopy()`, which also removes parts of a key.
+`toOrganizationKeyCopy()`, which also removes parts of a key. An error on a key
+of the site never says why the provider refused it, or whose account it is.
 
 ## Rules
 
@@ -82,7 +92,7 @@ of the provider about a key of an organization goes through
   a setting.
 - Only the resolver decrypts a row of the table.
   `tests/unit/server/utils/keys/boundary.spec.ts` fails when a file that is not
-  on its list touches the table. Only the resolver and
+  on its list touches the table, and when a new file calls `withSiteKeys()`. Only the resolver and
   `server/utils/keys/organization-store.ts` touch the tables of an
   organization, and only the resolver and `server/utils/keys/site-store.ts` the
   table of the site. The list for `keys` has the resolver, the profile routes

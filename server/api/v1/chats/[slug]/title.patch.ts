@@ -23,7 +23,7 @@ import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { mayRunWithGoogleData } from '~~/server/utils/google/data-guard'
 import { findSkillTitleSource } from '~~/server/utils/skills/runtime/invocation'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
-import { getModel } from '#shared/utils/model'
+import { getControllerModelId, getModel } from '#shared/utils/model'
 import {
   defineEventHandler,
   readValidatedBody,
@@ -38,6 +38,7 @@ import {
 } from '~~/server/utils/legal/consent'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { withSiteKeys } from '~~/server/utils/site/free-access'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -112,7 +113,12 @@ export default defineEventHandler(async (event) => {
   }
 
   const gatewayId = body.data.gateway
-  const keyScope = spaceKeyScope(userId, chat.organizationId, 'titles')
+  const keyScope = await withSiteKeys(
+    event,
+    spaceKeyScope(userId, chat.organizationId, 'titles'),
+    'chat',
+    useRequestLogger(event),
+  )
 
   const policy = await useOrganizationPolicy(event, chat.organizationId)
 
@@ -150,9 +156,10 @@ export default defineEventHandler(async (event) => {
     googleDataAt: chat.googleDataAt,
     messages: chat.messages,
   })
-  const titleProviderId = gatewayId
-    ? undefined
-    : getModel(body.data.model).provider?.id
+  const { model: titleModel, provider: titleProvider } = gatewayId
+    ? {}
+    : getModel(body.data.model)
+  const titleProviderId = titleProvider?.id
 
   try {
     assertLegalConsent(legalConsent)
@@ -185,6 +192,9 @@ export default defineEventHandler(async (event) => {
         holdsGoogleData,
         db,
         scope: keyScope,
+        sentModelId: titleModel
+          ? getControllerModelId(titleModel)
+          : undefined,
         recipient: {
           providerId: titleProviderId,
           modelId: body.data.model,

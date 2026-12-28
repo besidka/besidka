@@ -86,6 +86,7 @@ export async function getCloudflareGatewayCredentials(
 /** The credentials together with whose they are. */
 async function resolveCloudflareGatewayKey(
   scope: KeyScope,
+  modelId?: string,
 ): Promise<{
   key: ResolvedKey
   credentials: CloudflareGatewayCredentials
@@ -93,6 +94,7 @@ async function resolveCloudflareGatewayKey(
   const key = await resolveKey({
     scope,
     provider: keyProviderIdForGateway('cloudflare'),
+    modelId,
   })
 
   if (!key) {
@@ -261,7 +263,7 @@ export async function useCloudflareGateway(
   logger?: { set: (fields: Record<string, unknown>) => void },
   options: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
-  const resolved = await resolveCloudflareGatewayKey(scope)
+  const resolved = await resolveCloudflareGatewayKey(scope, model)
 
   if (!resolved) {
     throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {

@@ -22,9 +22,15 @@ export async function useXai(
   requestedReasoning: ReasoningLevel,
   cacheKey?: string,
 ) {
+  const { model: modelData } = getModel(model)
+  const controllerModelId = modelData
+    ? getControllerModelId(modelData)
+    : model
   const key = await resolveKey({
     scope,
     provider: 'xai',
+    modelId: controllerModelId,
+    tools: requestedTools,
   })
 
   if (!key) {
@@ -38,7 +44,6 @@ export async function useXai(
     apiKey: await key.decrypt(),
     ...(cacheKey ? { headers: { 'x-grok-conv-id': cacheKey } } : {}),
   })
-  const { model: modelData } = getModel(model)
 
   if (!modelData) {
     throw createError({
@@ -47,7 +52,6 @@ export async function useXai(
     })
   }
 
-  const controllerModelId = getControllerModelId(modelData)
   const imageModelId = getImageGenerationModelId(
     modelData,
     'grok-imagine-image-2.0',

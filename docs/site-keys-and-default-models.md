@@ -2,8 +2,9 @@
 
 A stage of `docs/stable-version-plan.md`, after organizations and before the
 split into layers. The owner asked for it on 2026-12-27. The default models
-(BES-797, BES-798, section 2) and the page for the site's keys (BES-799,
-section 3a) are built. The rest is a plan. The tickets are
+(BES-797, BES-798, section 2), the page for the site's keys (BES-799,
+section 3a) and the choice of the payer (BES-800, sections 1 and 3b) are built.
+The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
 
@@ -43,9 +44,8 @@ Rules:
 - Consent for DeepSeek, Moonshot and Qwen (`shared/utils/legal-consent.ts`)
   still applies.
 
-The resolver today knows the provider, not the model. The request gets the model
-or service, and a caller that passes neither never gets a site key. There are
-about 30 callers.
+A caller that does not name the service and the model never gets a site key
+(section 3b).
 
 ## 2. Default models (built)
 
@@ -159,8 +159,7 @@ site pays, the opt-in text says what the limit is instead.
 ## 3a. Site keys (built)
 
 `/admin/site-keys` saves one key per provider for the whole site (BES-799).
-**No request of a person can use one yet**: `resolveKey()` does not know the
-table `site_keys`. BES-800 adds the site as the last payer.
+A key alone opens nothing: a request needs an open offer too (section 3b).
 
 - **Providers:** `SITE_KEY_PROVIDERS` (`shared/utils/site-keys.ts`): the seven
   model providers, the three gateways, Brave and Exa. TypeSafe AI is left out,
@@ -176,17 +175,79 @@ table `site_keys`. BES-800 adds the site as the last payer.
 - **Every change** (save, replace, delete, the paid tier of Gemini) and the check
   that follows a save need a site admin, a fresh two-factor code and a request of
   the same origin, as every admin write.
-- **Open for BES-800:** a confirmation of the paid Gemini tier belongs to the key
-  that is saved at that moment. When one admin replaces the key while another
-  confirms the old one, the new key can end up confirmed. Bind the confirmation to
-  the key that the page showed before chats rely on it. The guides on this page
-  leave out the step "Start a new chat" (`isWithoutChats`) until a chat can use a
-  site key.
+- **The paid tier of Gemini belongs to the key that the page showed** (BES-800).
+  Every saved key gets a new random `version`, which the page sends back with the
+  confirmation. When another admin replaced the key meanwhile, the answer is 409
+  and the new key stays unconfirmed. The guides on this page leave out the step
+  "Start a new chat" (`isWithoutChats`) until BES-801 can open an offer.
 - **History:** every change is a row in `feature_audit_log` with the action
   `site-key.set`, the provider and what happened, never the key.
 - **Flag `free-access`:** for admins only and not in Labs
   (`exposeToClient: false`). While it is off (`NUXT_FEATURES_DISABLED`), the site
   takes no new key, but an admin can still delete one.
+
+## 3b. The site as the last payer (built)
+
+BES-800 lets a chat and its title run on a site key. **Nobody can use it yet**:
+the flag `free-access` is for admins only, and no page writes an offer before
+BES-801.
+
+A request gets a site key only when all of this is true:
+
+1. The code of the service made its scope with `withSiteKeys(event, scope,
+   service, logger)` (`server/utils/site/free-access.ts`). It adds the service to
+   the scope while `free-access` is on for the person. When the flag is off or
+   cannot be read, the scope comes back as it was, so every key resolves as
+   before.
+2. The builder of the provider or gateway named the exact model id that it sends
+   (`modelId` of `resolveKey()`). An alias, another model or no model gets
+   nothing.
+3. No other key is there, and in an organization the switch
+   `organizations.allows_site_keys` is on and the provider is not hidden.
+4. An offer in `site_offers` is open today (UTC) and has this service with this
+   model in `site_offer_items`. Both are read from D1 for each request, so a stop
+   works at once.
+5. For Gemini, an admin confirmed the paid tier, because Google allows only that
+   tier for people in some countries.
+
+What else follows from it:
+
+- **Only the chat model and the title use that scope.** Memory, scans, search
+  with Brave or Exa, artifact AI, connectors, skill scripts and research keep the
+  first scope, so they need an own key as before. BES-806 opens more services:
+  the resolver knows them already.
+- **Tools of the provider are refused, not dropped.** Web search of the model,
+  images and Run code have their own price, or would keep a person's files in the
+  account of the site. The chat answers 400 `free-access-tool-off` before it
+  sends anything, and `resolveKey()` checks it again. The assistant does not
+  offer Run code there. A new chat saves its first message with the tools before
+  any key is known, and a retry takes the saved ones, so the refusal also takes
+  these tools off that message (`server/utils/site/free-access-send.ts`).
+  Otherwise the chat could never go on. A send that still asks for the tool is
+  refused again. In an organization the text does not offer an own key, because
+  its rules may forbid one.
+- **An error never names the account of the site.** `SITE_KEY_ERROR_COPY` in
+  `server/utils/keys/owner-copy.ts` replaces every error of the provider,
+  because many problems of an account arrive as a plain 400. A short list in
+  `server/utils/chats/errors.ts` (`SITE_KEY_OPEN_CODES`, and a message that is
+  too long or has a file the model cannot read) keeps its own words, cleaned by
+  `removeAccountDetails()`. Add a code there only when its text can never be
+  about the account. The card offers another model instead of "Check key". The
+  real reason is in the log as `siteKeyReason`.
+- **No log keeps a part of a key.** A provider can repeat one in a refusal, so
+  `exceptionMessage()` cuts it for every payer.
+- **The payer in the code** is `owner: { type: 'site', id: <offer> }`.
+  `listAvailableKeys()` leaves the site out, because the answer depends on the
+  model. `assertSpaceHasKeys()` lets a chat start in an organization without
+  keys when the site pays for some model there.
+- **The switch of an organization** is the card "Free access" on its Keys page.
+  An owner or admin sees it only while the flag is on for them. Changes go to
+  `organization_key_events` as `site-keys-allowed` and `site-keys-blocked`.
+- **A chat that holds Google data** may use a model of the site by the same rules
+  as an own key. That data then goes through the account of the site: say so in
+  the legal texts (BES-809).
+- **Not counted yet.** BES-802 records the use and adds the limits. Do not open an
+  offer to people before it.
 
 ## 4. Spending limits
 
@@ -243,8 +304,9 @@ Additive migrations only.
 | Table or column | Holds |
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
-| `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier |
-| `site_offers`, `site_offer_items` | Provider key, dates, limits, banner, state; models and services |
+| `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier and the `version` it belongs to |
+| `site_offers`, `site_offer_items` (built) | Provider, dates and whether it is open; each service with its model. Limits and the banner come with BES-802 and BES-805 |
+| `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
 | `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
@@ -310,7 +372,8 @@ the same job. The defaults page is useful for every install.
 |---|---|
 | Default models: storage, snapshot, admin page (built) | BES-797, BES-798 |
 | Site keys (built) | BES-799 |
-| Resolver, offers with dates | BES-800, BES-801 |
+| Resolver (built) | BES-800 |
+| Offers with dates | BES-801 |
 | Limits and protection | BES-802, BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |

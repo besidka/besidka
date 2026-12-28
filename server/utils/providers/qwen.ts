@@ -10,7 +10,11 @@ import {
   toReasoningEffort,
 } from './reasoning'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
-import type { KeyScope, ResolvedKey } from '~~/server/utils/keys/resolver'
+import type {
+  KeyScope,
+  ResolvedKey,
+  ResolveKeyInput,
+} from '~~/server/utils/keys/resolver'
 import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
@@ -19,8 +23,12 @@ const QWEN_BASE_URL = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
 const REASONING_EFFORT_DISABLED = 'none'
 const LEVELS_MODEL_TITLE_REASONING = 'minimal'
 
-async function resolveQwenKey(scope: KeyScope): Promise<ResolvedKey> {
+async function resolveQwenKey(
+  scope: KeyScope,
+  request: Pick<ResolveKeyInput, 'modelId' | 'tools'>,
+): Promise<ResolvedKey> {
   const key = await resolveKey({
+    ...request,
     scope,
     provider: 'qwen',
   })
@@ -50,7 +58,10 @@ export async function useQwenResponses(
   modelId: string,
   reasoningLevel: ReasoningLevel = 'off',
 ) {
-  const key = await resolveQwenKey(scope)
+  const key = await resolveQwenKey(scope, {
+    modelId,
+    tools: ['web_search'],
+  })
   const qwen = createOpenAI({
     name: 'qwen',
     apiKey: await key.decrypt(),
@@ -110,13 +121,19 @@ export async function useQwen(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
-  const key = await resolveQwenKey(scope)
+  const { model: modelData } = getModel(model)
+  const controllerModelId = modelData
+    ? getControllerModelId(modelData)
+    : model
+  const key = await resolveQwenKey(scope, {
+    modelId: controllerModelId,
+    tools: requestedTools,
+  })
   const qwen = createOpenAICompatible({
     name: 'qwen',
     apiKey: await key.decrypt(),
     baseURL: QWEN_BASE_URL,
   })
-  const { model: modelData } = getModel(model)
 
   if (!modelData) {
     throw createError({
@@ -125,7 +142,6 @@ export async function useQwen(
     })
   }
 
-  const controllerModelId = getControllerModelId(modelData)
   const isLevelsCapability = modelData.reasoning?.mode === 'levels'
 
   function getInstance(feature?: KeyUsageFeature) {

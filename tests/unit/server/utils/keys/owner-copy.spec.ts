@@ -6,14 +6,20 @@ import {
   createMissingKeyError,
   getKeyCheckAdvice,
   readKeyOwnerType,
-  removeKeyFragments,
+  removeAccountDetails,
+  SITE_KEY_ERROR_COPY,
 } from '../../../../../server/utils/keys/owner-copy'
+import { removeKeyFragments } from '../../../../../server/utils/keys/key-fragments'
 import { assertSpaceHasKeys } from '../../../../../server/utils/spaces/keys'
 
-const mocks = vi.hoisted(() => ({ listAvailableKeys: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  listAvailableKeys: vi.fn(),
+  findKeyOwnerType: vi.fn(),
+  hasSiteKeyInSpace: vi.fn(async () => false),
+}))
 
 vi.mock('~~/server/utils/keys/resolver', () => ({
-  listAvailableKeys: mocks.listAvailableKeys,
+  ...mocks,
   withHiddenProviders: (scope: KeyScope) => scope,
 }))
 
@@ -41,6 +47,8 @@ describe('errors about a key', () => {
     'sk-ant-api03-abcdef',
     'AIzaSyA1234567890',
     'xai-1234abcd',
+    'ak-zzzz1234',
+    'AQ.Ab8RN6abcdef',
   ])('hides %s, a part of a key', (fragment) => {
     const text = removeKeyFragments(`Incorrect API key: ${fragment} given`)
 
@@ -63,6 +71,48 @@ describe('errors about a key', () => {
     expect(error.fix).toBe(ASK_KEY_MANAGER_TO_CHECK)
     expect(error.link).toBeUndefined()
     expect(error.status).toBe(401)
+  })
+
+  it('tells nobody why the account of the site was refused', () => {
+    const error = createKeyError('site', refused)
+
+    expect(error).toMatchObject({ ...SITE_KEY_ERROR_COPY, status: 401 })
+    expect(error.link).toBeUndefined()
+    expect(JSON.stringify([error.message, error.why, error.fix]))
+      .not.toMatch(/sk-proj|Profile/)
+  })
+
+  it.each([
+    ['Limit reached in organization org-AbC123xyz on', 'org-AbC123xyz'],
+    ['See projects/my-app-42/locations', 'my-app-42'],
+    ['Quota of project 123456789012 is', '123456789012'],
+    ['Consumer project_number:123456789012 is', '123456789012'],
+    ['Account 0123456789abcdef0123456789abcdef has', '0123456789abcdef'],
+    ['Write to owner@company.example now', 'owner@company.example'],
+    ['Key sk-ant-api03-abcdef is', 'sk-ant-api03'],
+    ['gateway 0123456789abcdef0123456789abcdef/my-gw is gone', 'my-gw'],
+    ['team cd7f0a6e-1111-2222-3333-444455556666 failed', 'cd7f0a6e'],
+  ])('hides the account in "%s"', (text, secret) => {
+    expect(removeAccountDetails(text)).toContain('[hidden]')
+    expect(removeAccountDetails(text)).not.toContain(secret)
+  })
+
+  it.each(['a', '*', 'a@', '-a'])(
+    'reads half a megabyte of "%s" quickly',
+    (part) => {
+      const startedAt = performance.now()
+
+      removeAccountDetails(part.repeat(524_288 / part.length))
+
+      expect(performance.now() - startedAt).toBeLessThan(1_000)
+    },
+  )
+
+  it('keeps ordinary words about a request', () => {
+    const text = 'The user message is too long for this team of models. '
+      + 'Send at most 4096 tokens to claude-haiku-4-5.'
+
+    expect(removeAccountDetails(text)).toBe(text)
   })
 
   it('names what is missing in the space of the request', () => {
@@ -109,6 +159,40 @@ describe('errors about a key', () => {
     prepare()
 
     expect(await readKeyOwnerType(organization, 'openai')).toBe('organization')
+  })
+})
+
+describe('the owner when the site may pay', () => {
+  const siteScope: KeyScope = { ...personal, siteService: 'chat' }
+
+  it('asks for the model of the request', async () => {
+    mocks.findKeyOwnerType.mockResolvedValue('site')
+
+    expect(await readKeyOwnerType(siteScope, 'openai', 'gpt-5.4-mini'))
+      .toBe('site')
+    expect(mocks.findKeyOwnerType).toHaveBeenCalledWith({
+      scope: siteScope, provider: 'openai', modelId: 'gpt-5.4-mini',
+    })
+  })
+
+  it.each([
+    ['no key', null],
+    ['a failed read', new Error('offline')],
+  ])('falls back to the space after %s', async (_name, result) => {
+    mocks.findKeyOwnerType.mockImplementation(async () => {
+      if (result) {
+        throw result
+      }
+
+      return null
+    })
+
+    expect(await readKeyOwnerType(siteScope, 'openai', 'x')).toBe('user')
+    expect(await readKeyOwnerType(
+      { ...organization, siteService: 'chat' },
+      'openai',
+      'x',
+    )).toBe('organization')
   })
 })
 

@@ -9,11 +9,13 @@ const OWN_CLIENT_FILE = 'server/utils/google/byo-client.ts'
 const PROFILE_ROUTES = 'server/api/v1/profiles/keys/'
 const ORGANIZATION_STORE_FILE = 'server/utils/keys/organization-store.ts'
 const SITE_STORE_FILE = 'server/utils/keys/site-store.ts'
+const FREE_ACCESS_FILE = 'server/utils/site/free-access.ts'
 
 const SCHEMA_FILES = new Set([
   'server/db/schemas/keys.ts',
   'server/db/schemas/organization-keys.ts',
   'server/db/schemas/site-keys.ts',
+  'server/db/schemas/site-offers.ts',
   'server/db/relations.ts',
 ])
 
@@ -169,6 +171,54 @@ describe('Keys table boundary', () => {
       .filter(({ source }) => DECRYPT_PATTERN.test(source))
       .map(({ path }) => path)).toEqual([RESOLVER_FILE])
     expect(readers.sort()).toEqual([RESOLVER_FILE, ...SITE_KEY_READERS].sort())
+  })
+
+  it('opens the keys of the site only in one function', () => {
+    const setters = sources
+      .filter(({ source }) => /\bsiteService(?::(?! undefined)|\s*=[^=])/.test(
+        source.replace(/siteService\?: FreeAccessService/, ''),
+      ))
+      .map(({ path }) => path)
+
+    expect(setters).toEqual([FREE_ACCESS_FILE])
+  })
+
+  it('uses the keys of the site only where a service is wired', () => {
+    const callers = sources
+      .filter(({ path, source }) => {
+        return path !== FREE_ACCESS_FILE && source.includes('withSiteKeys(')
+      })
+      .map(({ path }) => path)
+
+    expect(callers.sort()).toEqual([
+      'server/api/v1/chats/[slug]/index.post.ts',
+      'server/api/v1/chats/[slug]/title.patch.ts',
+      'server/api/v1/chats/new/index.put.ts',
+    ])
+  })
+
+  it('reads the offers only to choose a key', () => {
+    const files = sources
+      .filter(({ path, source }) => {
+        return !SCHEMA_FILES.has(path)
+          && /\bsite(?:Offers|OfferItems|_offers|_offer_items)\b/.test(source)
+      })
+      .map(({ path }) => path)
+
+    expect(files).toEqual([RESOLVER_FILE])
+  })
+
+  it('names the model of each request of a provider and a gateway', () => {
+    const files = sources.filter(({ path, source }) => {
+      return /^server\/utils\/(?:providers|gateways)\//.test(path)
+        && source.includes('meterLanguageModel(')
+    })
+
+    expect(files.length).toBeGreaterThanOrEqual(10)
+
+    for (const { path, source } of files) {
+      expect(source, path).toMatch(/resolveKey\(\{[^}]*\bmodelId|resolveQwenKey\(scope, \{\s*modelId/)
+    }
   })
 
   it('skips the membership only to end work that is running', () => {

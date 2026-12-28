@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createError } from 'evlog'
-import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import {
+  createMissingKeyError,
+  SITE_KEY_ERROR_COPY,
+} from '~~/server/utils/keys/owner-copy'
 import { organizationKeyScope } from '~~/server/utils/keys/resolver'
 import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
@@ -59,6 +62,93 @@ describe('normalizeChatError status classification', () => {
     })
 
     expect(chatError.code).toBe('provider-rate-limit')
+  })
+})
+
+describe('normalizeChatError on a key of the site', () => {
+  it.each([
+    [401, 'Incorrect API key provided: sk-proj-ab*****wxyz'],
+    [402, 'Your credit balance is too low to access the Anthropic API'],
+    [404, 'The model does not exist for organization org-AbC123xyz'],
+    [429, 'Rate limit reached in organization org-AbC123xyz on tokens'],
+    [429, 'Your project has exceeded its monthly spending cap'],
+  ])('says nothing about its account after a %i', (statusCode, message) => {
+    const chatError = normalizeChatError({
+      error: { statusCode, message },
+      providerId: 'google',
+      usesGoogleSearch: true,
+      keyOwner: 'site',
+    })
+
+    expect(chatError).toMatchObject({
+      ...SITE_KEY_ERROR_COPY, keyOwner: 'site', status: statusCode,
+    })
+    expect(chatError.isGoogleSearchQuota).toBeUndefined()
+    expect(JSON.stringify(chatError)).not.toMatch(/org-AbC|sk-proj|credit/)
+  })
+
+  it.each([
+    'You have reached your specified API usage limits. You will regain '
+    + 'access on 2027-01-01 at 00:00 UTC.',
+    'This organization has been disabled.',
+    'Billing hard limit has been reached.',
+    'Your organization must be verified to stream this model.',
+    'API key expired. Please renew the API key.',
+    'Please enable billing on your project in Google AI Studio.',
+    'This endpoint requires more credits, or fewer max_tokens.',
+    'Your account org-abc123<ak-zzzz1234> request reached organization max '
+    + 'concurrency',
+    'gateway 0123456789abcdef0123456789abcdef/my-secret-gw not found',
+  ])('says nothing about its account after a plain 400: %s', (message) => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 400, message },
+      providerId: 'anthropic',
+      keyOwner: 'site',
+    })
+
+    expect(chatError).toMatchObject({
+      ...SITE_KEY_ERROR_COPY, keyOwner: 'site', status: 400,
+    })
+    expect(normalizeChatError({
+      error: new Error(JSON.stringify(chatError)), keyOwner: 'site',
+    })).toMatchObject(SITE_KEY_ERROR_COPY)
+  })
+
+  it('names no team after a failure of the provider', () => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 500, message: 'error for team my-company' },
+      providerId: 'xai',
+      keyOwner: 'site',
+    })
+
+    expect(chatError.code).toBe('provider-unavailable')
+    expect(JSON.stringify(chatError)).not.toContain('my-company')
+  })
+
+  it.each([
+    ['prompt is too long: 210000 tokens > 200000 maximum', 'too long'],
+    ['This model does not support image input', 'image'],
+    ['application/pdf is not supported', 'PDF'],
+  ])('still says what is wrong with the message: %s', (message, words) => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 400, message }, keyOwner: 'site',
+    })
+
+    expect(chatError.message).toContain(words)
+    expect(chatError.keyOwner).toBeUndefined()
+  })
+
+  it('keeps the words of an error that Besidka made', () => {
+    const chatError = normalizeChatError({
+      error: createError({
+        message: 'This tool needs your own key',
+        status: 400,
+      }),
+      keyOwner: 'site',
+    })
+
+    expect(chatError.message).toBe('This tool needs your own key')
+    expect(chatError.keyOwner).toBeUndefined()
   })
 })
 

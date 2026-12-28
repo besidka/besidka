@@ -213,7 +213,9 @@ describe('keys of the site', () => {
         return {
           provider,
           hasKey: provider === 'openai',
-          ...(provider === 'google' ? { paidTierConfirmed: false } : {}),
+          ...(provider === 'google'
+            ? { paidTierConfirmed: false, version: null }
+            : {}),
         }
       }),
     })
@@ -318,7 +320,9 @@ describe('keys of the site', () => {
       ['save', { provider: 'openai', body: { apiKey: SECRET } }],
       ['delete', { provider: 'google' }],
       ['cloudflare', { provider: 'cloudflare-gateway' }],
-      ['paidTier', { provider: 'google', body: { confirmed: true } }],
+      ['paidTier', {
+        provider: 'google', body: { confirmed: true, version: null },
+      }],
       ['check', { body: { provider: 'google' } }],
     ]
 
@@ -338,7 +342,9 @@ describe('keys of the site', () => {
     const changes: [RouteName, RequestOptions][] = [
       ['save', { provider: 'openai', body: { apiKey: SECRET } }],
       ['delete', { provider: 'google' }],
-      ['paidTier', { provider: 'google', body: { confirmed: true } }],
+      ['paidTier', {
+        provider: 'google', body: { confirmed: true, version: null },
+      }],
       ['check', { body: { provider: 'google' } }],
     ]
 
@@ -371,29 +377,47 @@ describe('keys of the site', () => {
   })
 
   it('keeps the paid plan of Gemini with its key', async () => {
-    expect((await request(admin, 'paidTier', {
-      provider: 'google', body: { confirmed: true },
-    })).status).toBe(404)
+    async function readVersion(): Promise<string | null> {
+      const { payload } = await request(admin, 'list')
+
+      return payload.keys.find((key: { provider: string }) => {
+        return key.provider === 'google'
+      }).version
+    }
+
+    function confirm(version: string | null, provider = 'google') {
+      return request(admin, 'paidTier', {
+        provider, body: { confirmed: true, version },
+      })
+    }
+
+    expect(await readVersion()).toBeNull()
+    expect((await confirm(null)).status).toBe(404)
 
     await save(admin, 'google')
-    await request(admin, 'paidTier', {
+
+    const version = await readVersion()
+
+    expect((await confirm(null)).status).toBe(409)
+    expect((await request(admin, 'paidTier', {
       provider: 'google', body: { confirmed: true },
-    })
-    await request(admin, 'paidTier', {
-      provider: 'google', body: { confirmed: true },
-    })
+    })).status).toBe(400)
+    expect((await savedKeys())[0]?.paidTierConfirmedAt).toBeNull()
+
+    await confirm(version)
+    await confirm(version)
 
     expect((await savedKeys())[0]?.paidTierConfirmedAt).toBeInstanceOf(Date)
 
     await save(admin, 'google', 'sk-second')
 
+    expect(await readVersion()).not.toBe(version)
+    expect((await confirm(version)).status).toBe(409)
     expect((await savedKeys())[0]?.paidTierConfirmedAt).toBeNull()
     expect((await savedChanges()).map(({ after }) => {
       return (after as { change: string }).change
     })).toEqual(['created', 'paid-tier-confirmed', 'replaced'])
-    expect((await request(admin, 'paidTier', {
-      provider: 'openai', body: { confirmed: true },
-    })).status).toBe(404)
+    expect((await confirm(version, 'openai')).status).toBe(404)
   })
 
   it('checks the saved key with the provider', async () => {

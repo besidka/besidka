@@ -82,6 +82,9 @@ Add an entry here in the same change that adds a document.
   (iOS/desktop), delivery troubleshooting
 - `docs/chats/shared-pwa-handoff.md` - Opening shared chats inside the
   installed PWA (push handoff + cold-start tap navigation)
+- `docs/chats/shared-chat-parts.md` - Which message parts a visitor of a
+  shared chat gets: the list of public part types, the provider notes that are
+  taken off, what the switch for message details adds (BES-854)
 - `docs/chats/background-tasks.md` - Tasks with connectors or tools that go on
   after the tab or the app is closed (BES-418, flag
   `tool-approvals.background`): how a reply is handed over, the 18-second
@@ -733,7 +736,8 @@ Add an entry here in the same change that adds a document.
   concept (without Cloudflare, and from an npm package in an empty folder)
 - `docs/site-keys-and-default-models.md` - The site admin picks the default model
   per task (BES-797, BES-798, built) and saves provider keys of the site
-  (BES-799, built, no request uses them yet), and the plan (BES-800 to BES-809) to open
+  (BES-799, built), which pay last and only for an open offer (BES-800, built, closed
+  for everybody), and the plan (BES-801 to BES-809) to open
   chosen models and services to people without their own key; who pays, dates and banner, spending
   limits, protection from many accounts, why the defaults need no extra request,
   the terms of credit programs and providers

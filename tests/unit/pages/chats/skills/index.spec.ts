@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 
+/** The test that opens the lazy import dialog also waits for its import. */
+const LAZY_IMPORT_TIMEOUT_MS = 15_000
+
 const skillsActive = ref<boolean>(true)
 const importActive = ref<boolean>(true)
 const commandsActive = ref<boolean>(false)
@@ -327,11 +330,11 @@ describe('chats skills page', () => {
     await wrapper.get(testId('skills-new-paste')).trigger('click')
     await vi.waitFor(() => {
       expect(findInBody('skill-import-text')).not.toBeNull()
-    })
+    }, { timeout: LAZY_IMPORT_TIMEOUT_MS })
 
     expect(findInBody('skill-import-tab-paste')!.getAttribute('aria-selected'))
       .toBe('true')
-  })
+  }, LAZY_IMPORT_TIMEOUT_MS * 2)
 
   it('shows the error state with Retry', async () => {
     list.value = null

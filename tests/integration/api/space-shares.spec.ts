@@ -512,6 +512,24 @@ describe('chats shared inside an organization', () => {
   })
 
   describe('what it shows', () => {
+    it('sees no change in a copy with parts that are private now', async () => {
+      await share('organization')
+
+      const [stored] = await db().select().from(schema.spaceShareMessages)
+
+      await db().update(schema.spaceShareMessages)
+        .set({
+          parts: [
+            { type: 'custom', kind: 'anthropic.message_start' },
+            ...stored!.parts,
+          ] as unknown as typeof stored.parts,
+        })
+        .where(eq(schema.spaceShareMessages.id, stored!.id))
+
+      expect((await request(alice, 'sharing')).payload.share)
+        .toMatchObject({ newMessagesCount: 0, hasChanges: false })
+    })
+
     it('hides later messages until the author updates', async () => {
       const slug = await share('organization')
 

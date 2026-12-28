@@ -188,6 +188,116 @@ describe('filterPublicParts', () => {
   })
 })
 
+describe('what a provider adds to an answer (BES-854)', () => {
+  const secret = 'provider-detail'
+
+  function publicPartsOf(parts: unknown[]) {
+    return filterPublicParts([{
+      role: 'assistant',
+      parts: parts as UIMessage['parts'],
+    }])[0]!.parts
+  }
+
+  it('leaves out the custom part with the model and the tokens', () => {
+    expect(publicPartsOf([
+      { type: 'step-start' },
+      {
+        type: 'custom',
+        kind: 'anthropic.message_start',
+        providerMetadata: {
+          anthropic: {
+            model: secret,
+            id: secret,
+            usage: { input_tokens: 10 },
+          },
+        },
+      },
+      { type: 'text', text: 'Hello' },
+    ])).toEqual([{ type: 'step-start' }, { type: 'text', text: 'Hello' }])
+  })
+
+  it('keeps a part type private until it is allowed', () => {
+    expect(publicPartsOf([
+      { type: 'data-from-the-future', data: { model: secret } },
+      { type: 'data-code-execution-files', data: { skipped: [secret] } },
+      { type: 'source', source: { url: secret } },
+    ])).toEqual([])
+  })
+
+  it('takes the notes of the provider off every part it keeps', () => {
+    const providerMetadata = {
+      openai: { itemId: secret, reasoningEncryptedContent: secret },
+    }
+    const kept = [
+      { type: 'reasoning', text: 'Thinking', state: 'done' },
+      { type: 'text', text: 'Hello', state: 'done' },
+      {
+        type: 'source-url',
+        sourceId: 'source-1',
+        url: 'https://example.com',
+        title: 'Example',
+      },
+      {
+        type: 'file',
+        mediaType: 'image/png',
+        filename: 'cat.png',
+        url: '/files/cat.png',
+      },
+    ]
+    const parts = publicPartsOf(kept.map((part) => {
+      return {
+        ...part,
+        ...(part.type === 'reasoning' ? { id: secret } : {}),
+        providerMetadata,
+      }
+    }))
+
+    expect(parts).toEqual(kept)
+    expect(JSON.stringify(parts)).not.toContain(secret)
+  })
+
+  it('takes the citations off a cited text that has no neighbor', () => {
+    const source = {
+      type: 'source',
+      providerMetadata: { anthropic: { encryptedIndex: secret } },
+    }
+
+    expect(publicPartsOf([{
+      type: 'text',
+      text: 'The tower is 330 m tall.',
+      state: 'done',
+      providerMetadata: { anthropic: { citations: [{ cited_text: secret }] } },
+      citations: [{ type: 'citation', source }],
+    }])).toEqual([
+      { type: 'text', text: 'The tower is 330 m tall.', state: 'done' },
+    ])
+  })
+
+  it('keeps a field private until it is allowed', () => {
+    expect(publicPartsOf([
+      { type: 'text', text: 'Hello', fromTheFuture: secret },
+      { type: 'step-start', fromTheFuture: secret },
+      { type: 'data-research-trace', id: secret, data: { entries: [] } },
+    ])).toEqual([
+      { type: 'text', text: 'Hello' },
+      { type: 'step-start' },
+      { type: 'data-research-trace', data: { entries: [] } },
+    ])
+  })
+
+  it('does not change the messages it reads', () => {
+    const parts = [{
+      type: 'text',
+      text: 'Hello',
+      providerMetadata: { openai: { itemId: 'item-1' } },
+    }]
+
+    publicPartsOf(parts)
+
+    expect(parts[0]).toHaveProperty('providerMetadata')
+  })
+})
+
 describe('dropEmptyUserMessages', () => {
   it('skips a user message that only attached a skill, keeps everything else', () => {
     const messages = filterPublicParts([

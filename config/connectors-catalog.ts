@@ -255,3 +255,202 @@ export function findConnectorPresetByHost(
       && (normalized === domain || normalized.endsWith(`.${domain}`))
   })
 }
+
+export interface WorkConnectorStep {
+  text: string
+  link?: { text: string, url: string }
+}
+
+/** A service that companies use, for the owners and admins (BES-832). */
+export interface WorkConnector {
+  id: string
+  title: string
+  presetId: ConnectorPresetId | null
+  /** The address without a preset. Null when each company has its own. */
+  url: string | null
+  /** What the address of a company looks like. Only without a `url`. */
+  addressExample: string | null
+  /** How each person signs in, after "Each person". */
+  signIn: string
+  /**
+   * One account for everybody makes sense and works with an ordinary key.
+   * False for GitLab: it takes only one kind of token, which was not checked.
+   */
+  canShareAccount: boolean
+  /** What an owner or admin prepares. Empty when there is nothing to do. */
+  steps: readonly WorkConnectorStep[]
+  /**
+   * The day of the live check: connect, list the tools, read, one change after
+   * an approval, disconnect. Without it the product does not show the entry.
+   * What was checked is in "Services for work" in `docs/organizations.md`.
+   */
+  checkedAt: `${number}-${number}-${number}` | null
+}
+
+export const WORK_CONNECTORS: readonly WorkConnector[] = [
+  {
+    id: 'slack',
+    title: 'Slack',
+    presetId: null,
+    url: 'https://mcp.slack.com/mcp',
+    addressExample: null,
+    signIn: 'signs in with their own Slack account',
+    canShareAccount: false,
+    steps: [
+      {
+        text: 'Add the connector, open its Sign-in and press "Add your app". '
+          + 'The form opens a new Slack app that is already filled in.',
+      },
+      {
+        text: 'Create the app in your workspace and paste its client ID and '
+          + 'secret. Slack may ask an admin of the workspace to approve it.',
+      },
+    ],
+    checkedAt: null,
+  },
+  {
+    id: 'github',
+    title: 'GitHub',
+    presetId: 'github',
+    url: null,
+    addressExample: null,
+    signIn: 'signs in through your GitHub app, or pastes a personal access '
+      + 'token when there is no app',
+    canShareAccount: true,
+    steps: [
+      {
+        text: 'Add the connector, open its Sign-in and press "Add your app". '
+          + 'The form says how to register the app in your organization.',
+      },
+      {
+        text: 'Install the app on the repositories that Besidka may use.',
+      },
+    ],
+    checkedAt: null,
+  },
+  {
+    id: 'atlassian',
+    title: 'Jira and Confluence Cloud',
+    presetId: 'atlassian',
+    url: null,
+    addressExample: null,
+    signIn: 'signs in with their own Atlassian account',
+    canShareAccount: true,
+    steps: [
+      {
+        text: 'In Atlassian Administration open Connectors, Atlassian MCP '
+          + 'server, press "Add domain" and enter https://besidka.com/**',
+        link: {
+          text: 'How to allow a domain',
+          url: 'https://support.atlassian.com/security-and-access-policies/docs/control-atlassian-rovo-mcp-server-settings/',
+        },
+      },
+      {
+        text: 'Only for one shared account: turn on "API token" on the same '
+          + 'page.',
+      },
+    ],
+    checkedAt: null,
+  },
+  {
+    id: 'gitlab',
+    title: 'GitLab.com',
+    presetId: null,
+    url: 'https://gitlab.com/api/v4/mcp',
+    addressExample: null,
+    signIn: 'signs in with their own GitLab account',
+    canShareAccount: false,
+    steps: [
+      {
+        text: 'An owner of your top-level group checks that "MCP client '
+          + 'access" is on in the settings of the group, under Permissions '
+          + 'and group features.',
+        link: {
+          text: 'GitLab MCP server',
+          url: 'https://docs.gitlab.com/user/model_context_protocol/mcp_server/',
+        },
+      },
+    ],
+    checkedAt: null,
+  },
+  {
+    id: 'gitlab-self-managed',
+    title: 'GitLab, self-managed',
+    presetId: null,
+    url: null,
+    addressExample: 'https://gitlab.example.com/api/v4/mcp',
+    signIn: 'signs in with their own account of your GitLab',
+    canShareAccount: false,
+    steps: [
+      {
+        text: 'Your GitLab needs a public https address and version 19.2, or '
+          + '18.6 with Premium or Ultimate.',
+        link: {
+          text: 'Servers your company hosts',
+          url: '/help#company-servers',
+        },
+      },
+      {
+        text: 'An administrator of GitLab checks that MCP client access and '
+          + 'OAuth dynamic client registration are on.',
+      },
+    ],
+    checkedAt: '2026-12-28',
+  },
+  {
+    id: 'jira-data-center',
+    title: 'Jira Data Center',
+    presetId: null,
+    url: null,
+    addressExample: 'https://mcp.example.com/mcp',
+    signIn: 'pastes a personal access token of your Jira',
+    canShareAccount: true,
+    steps: [
+      {
+        text: 'Run mcp-atlassian, a community server under the MIT license, '
+          + 'next to your Jira, with the settings from the guide. Atlassian '
+          + 'does not make or support it.',
+        link: {
+          text: 'Servers your company hosts',
+          url: '/help#company-servers',
+        },
+      },
+      {
+        text: 'Give it a public https address. A gateway can protect it.',
+      },
+    ],
+    checkedAt: '2026-12-28',
+  },
+  {
+    id: 'notion',
+    title: 'Notion',
+    presetId: 'notion',
+    url: null,
+    addressExample: null,
+    signIn: 'signs in with their own Notion account',
+    canShareAccount: false,
+    steps: [
+      {
+        text: 'Only when your workspace limits MCP clients: an owner of the '
+          + 'workspace approves Besidka.',
+      },
+    ],
+    checkedAt: null,
+  },
+  {
+    id: 'linear',
+    title: 'Linear',
+    presetId: 'linear',
+    url: null,
+    addressExample: null,
+    signIn: 'signs in with their own Linear account',
+    canShareAccount: true,
+    steps: [],
+    checkedAt: null,
+  },
+]
+
+/** Only what passed a live check. */
+export const CHECKED_WORK_CONNECTORS = WORK_CONNECTORS.filter((entry) => {
+  return entry.checkedAt !== null
+})

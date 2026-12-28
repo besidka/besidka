@@ -5,6 +5,7 @@ import {
 } from '#shared/utils/organization-keys'
 import { ORGANIZATION_MODEL_OFF_CODE } from '#shared/utils/organization-features'
 import {
+  hasSiteKeyInSpace,
   listAvailableKeys,
   withHiddenProviders,
 } from '~~/server/utils/keys/resolver'
@@ -47,7 +48,8 @@ export async function areModelKeysOff(input: {
  * Stops a send in an organization without any key for a model, before a chat
  * is made. The person keeps the draft and learns who can add a key, instead
  * of the advice to add one to their own profile. It also stops a member who
- * has reached their monthly limit on every key that they could use.
+ * has reached their monthly limit on every key that they could use. A scope of
+ * `withSiteKeys` also passes when the site pays for a model here.
  */
 export async function assertSpaceHasKeys(scope: KeyScope): Promise<void> {
   if (scope.space.type === 'personal') {
@@ -59,6 +61,10 @@ export async function assertSpaceHasKeys(scope: KeyScope): Promise<void> {
   const modelKeys = keys.filter(isModelKey)
 
   if (modelKeys.some(key => key.reachedLimit === undefined)) {
+    return
+  }
+
+  if (await hasSiteKeyInSpace({ scope })) {
     return
   }
 

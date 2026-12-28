@@ -308,6 +308,9 @@ describe('chat duplicate message detection', () => {
     vi.stubGlobal('attachCloudflareMeta', vi.fn())
     vi.stubGlobal('getModelCostMap', vi.fn(() => ({})))
     vi.stubGlobal('shipWideEventToAxiom', vi.fn(async () => undefined))
+    vi.stubGlobal('keyProviderIdForGateway', (gatewayId: string) => {
+      return gatewayId === 'openrouter' ? 'openrouter' : `${gatewayId}-gateway`
+    })
     vi.stubGlobal('useKV', () => ({
       get: vi.fn(async () => null),
       put: vi.fn(async () => undefined),

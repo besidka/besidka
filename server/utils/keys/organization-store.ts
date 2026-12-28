@@ -104,17 +104,23 @@ export async function listOrganizationKeys(
   })
 }
 
-export async function readOrganizationMemberKeysSetting(
+export async function readOrganizationKeySettings(
   db: DbClient,
   organizationId: number,
-): Promise<boolean> {
+): Promise<{ isMemberKeyAllowed: boolean, isSiteKeyAllowed: boolean }> {
   const [row] = await db
-    .select({ allowsMemberKeys: organizations.allowsMemberKeys })
+    .select({
+      allowsMemberKeys: organizations.allowsMemberKeys,
+      allowsSiteKeys: organizations.allowsSiteKeys,
+    })
     .from(organizations)
     .where(eq(organizations.id, organizationId))
     .limit(1)
 
-  return row?.allowsMemberKeys === true
+  return {
+    isMemberKeyAllowed: row?.allowsMemberKeys === true,
+    isSiteKeyAllowed: row?.allowsSiteKeys === true,
+  }
 }
 
 /**
@@ -242,6 +248,32 @@ export async function setOrganizationMemberKeys(
     db
       .update(organizations)
       .set({ allowsMemberKeys: isAllowed })
+      .where(eq(organizations.id, change.organizationId)),
+  ])
+}
+
+/** Whether chats here may run on a key of the site (BES-800). */
+export async function setOrganizationSiteKeys(
+  db: DbClient,
+  change: OrganizationKeyChange,
+  isAllowed: boolean,
+): Promise<void> {
+  const isDifferent = sql`coalesce(${organizations.allowsSiteKeys}, 0)
+    <> ${isAllowed ? 1 : 0}`
+
+  await db.batch([
+    recordEvent(
+      db,
+      change,
+      {
+        action: isAllowed ? 'site-keys-allowed' : 'site-keys-blocked',
+        provider: null,
+      },
+      isDifferent,
+    ),
+    db
+      .update(organizations)
+      .set({ allowsSiteKeys: isAllowed })
       .where(eq(organizations.id, change.organizationId)),
   ])
 }

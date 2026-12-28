@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { exceptionMessage, exceptionSummary } from '~~/server/utils/evlog-attributes'
 
 describe('exceptionMessage', () => {
+  it('cuts the part of a key that a provider repeats', () => {
+    expect(exceptionMessage(new Error(
+      'Incorrect API key provided: sk-proj-*****************QQ77. Check it',
+    ))).toBe('Incorrect API key provided: [hidden] Check it')
+  })
+
   it('returns the message of an Error', () => {
     expect(exceptionMessage(new Error('boom'))).toBe('boom')
   })

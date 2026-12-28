@@ -1501,6 +1501,20 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Admin/Organization/Creation.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const freeAccessTests = [
+    'tests/integration/server/site-key-resolver.spec.ts',
+    'tests/integration/api/chats-site-key.spec.ts',
+    'tests/unit/db/site-offers-migration.spec.ts',
+    'tests/integration/api/site-keys.spec.ts',
+    'tests/integration/api/organization-keys.spec.ts',
+    'tests/integration/api/chats-title.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/server/utils/keys/resolver.spec.ts',
+    'tests/unit/server/utils/keys/owner-copy.spec.ts',
+    'tests/unit/server/utils/google/data-guard.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/utils/chat-error-action.spec.ts',
+  ]
   const siteKeysTests = [
     'tests/integration/api/site-keys.spec.ts',
     'tests/unit/server/utils/keys/boundary.spec.ts',
@@ -1576,6 +1590,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/organization-connectors.spec.ts',
   ]
   const organizationConnectorPageTests = [
+    'tests/unit/components/Organization/WorkConnectors.spec.ts',
     'tests/unit/pages/organizations/[slug]/connectors.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
     'tests/unit/pages/chats/connectors/index.spec.ts',
@@ -6170,6 +6185,10 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
+      pattern: /^(shared\/(utils\/(free-access|site-keys|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offers\/.*)$/,
+      tests: freeAccessTests,
+    },
+    {
       pattern: /^(shared\/(utils\/site-keys\.ts|types\/site-keys\.d\.ts)|server\/(utils\/(admin\/site-keys|keys\/(site-store|resolver|input|check)|gateways\/cloudflare|features\/(admin(-request)?|context))|api\/v1\/admin\/site-keys\/.+|db\/schemas\/site-keys)\.ts|app\/(composables\/(key-place|user-keys)\.ts|utils\/admin-site-keys\.ts|components\/Profile\/Keys\/Sections\.vue|pages\/admin\/site-keys\.vue)|\.drizzle\/migrations\/[^/]+_site_keys\/.*)$/,
       tests: siteKeysTests,
     },
@@ -6266,7 +6285,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceKeysClientTests,
     },
     {
-      pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
+      pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|SiteKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
       tests: organizationKeysPageTests,
     },
     {
@@ -6302,7 +6321,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(guide-path|organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/connector-apps\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(guide-path|organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|WorkConnectors|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/(connector-apps|connectors-catalog)\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {
