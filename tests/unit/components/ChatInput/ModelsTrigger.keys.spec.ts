@@ -397,6 +397,39 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         .toBe('No models')
     })
 
+    it.each([
+      { hiddenProviders: ['google', 'openai'], label: 'Choose a model' },
+      {
+        hiddenProviders: ['google', 'openai', 'openrouter'],
+        label: 'No models',
+      },
+    ])('says "$label" when no provider is left', async ({
+      hiddenProviders,
+      label,
+    }) => {
+      keyedProviderIds.value = ['openrouter']
+      useSpaceId().value = '3'
+      useFeatures().features.value = {
+        spaces: [{
+          id: '3',
+          name: 'Acme',
+          slug: 'acme',
+          role: 'member',
+          activeFeatures: {},
+          offFeatures: [],
+          blockedFeatures: [],
+          allowedModels: null,
+          hiddenProviders,
+          highestPrice: null,
+        }],
+      } as unknown as ClientFeaturesPayload
+
+      const wrapper = await mountPicker()
+
+      expect(wrapper.get('[data-testid="current-model-trigger"]').text())
+        .toBe(label)
+    })
+
     it('stays hidden as soon as any key exists', async () => {
       const wrapper = await openPicker()
 

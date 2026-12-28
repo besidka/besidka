@@ -14,6 +14,7 @@ import type {
 import { createMemoryBlobStore } from '../../setup/helpers/artifacts-store'
 import { createGrantedLegalConsentRecord } from '../../setup/fixtures/legal-consent'
 import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import { toOrganizationPolicy } from '~~/server/utils/organizations/policy'
 
 const mocks = vi.hoisted(() => ({
   featureActive: true,
@@ -23,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   gatewayCatalog: vi.fn(),
   cloudflareCatalog: vi.fn(),
   cloudflareCredentials: vi.fn(),
+  policy: vi.fn(),
 }))
 
 vi.mock('~~/server/utils/gateways/catalog', async (importOriginal) => {
@@ -41,6 +43,15 @@ vi.mock('~~/server/utils/gateways/cloudflare', async (importOriginal) => {
       typeof import('~~/server/utils/gateways/cloudflare')
     >(),
     getCloudflareGatewayCredentials: mocks.cloudflareCredentials,
+  }
+})
+
+vi.mock('~~/server/utils/organizations/policy', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/organizations/policy')
+    >(),
+    useOrganizationPolicy: mocks.policy,
   }
 })
 
@@ -181,6 +192,8 @@ describe('artifact bridge models API', () => {
     mocks.cloudflareCatalog.mockResolvedValue([])
     mocks.cloudflareCredentials.mockReset()
     mocks.cloudflareCredentials.mockResolvedValue(null)
+    mocks.policy.mockReset()
+    mocks.policy.mockResolvedValue(null)
 
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => kv)
@@ -461,6 +474,43 @@ describe('artifact bridge models API', () => {
         })
         expect(result.defaultModelId).toBe('gpt-6-luna')
       })
+
+    it('leaves out what costs more than the organization allows, also a '
+      + 'batch variant', async () => {
+      const opus = {
+        ...HAIKU,
+        id: 'anthropic/claude-opus',
+        name: 'Claude Opus',
+        pricing: { input: '0.000005', output: '0.000025' },
+      }
+
+      await startAs({}, ['openrouter'])
+      mocks.gatewayCatalog.mockResolvedValue([
+        HAIKU,
+        opus,
+        {
+          ...opus,
+          id: `${opus.id}:batch`,
+          pricing: { input: '0.0000025', output: '0.0000125' },
+        },
+      ])
+
+      expect(gatewayModels((await read()).result)).toHaveLength(3)
+
+      mocks.policy.mockResolvedValue(toOrganizationPolicy({
+        name: 'Acme',
+        featureRules: null,
+        allowedModels: null,
+        providerRules: null,
+        highestModelPrice: '$$',
+        allowsMemberKeys: false,
+        siteFeatureRules: null,
+        suspendedAt: null,
+      }))
+
+      expect(gatewayModels((await read()).result).map(({ id }) => id))
+        .toEqual([HAIKU.id])
+    })
 
     it('never picks one as the default', async () => {
       await startAs({}, ['vercel-gateway'])

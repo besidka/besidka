@@ -568,7 +568,6 @@ import type { SegmentedOption } from '~/types/chat-input-tools'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { Model, ModelTool, Providers } from '#shared/types/providers.d'
-import { readAllowedModelKey } from '#shared/utils/allowed-models'
 import type {
   GatewayCapabilityFilter,
   GatewayCapabilityFilterOption,
@@ -771,6 +770,7 @@ const {
 } = useKeyAccess()
 const {
   modelLimits: spaceModelLimits,
+  isGatewayAllowed,
   isModelAllowed,
   isFeatureGroupOff,
   isProviderHidden,
@@ -852,21 +852,11 @@ const chatProviders = computed<Providers>(() => {
     .filter(({ models }) => models.length > 0)
 })
 
-const allowedGatewayIds = computed<Set<string>>(() => {
-  return new Set([...modelLimits.value?.allowedModels ?? []].flatMap((key) => {
-    return readAllowedModelKey(key).gatewayId ?? []
-  }))
-})
-
 /** A gateway keeps its voice models, which are not in the list. */
 function isGatewayShown(gatewayId: GatewayId): boolean {
-  if (isProviderHidden(gatewayId)) {
-    return false
-  }
-
-  return !modelLimits.value?.allowedModels
-    || isVoiceFilter.value
-    || allowedGatewayIds.value.has(gatewayId)
+  return isVoiceFilter.value
+    ? !isProviderHidden(gatewayId)
+    : isGatewayAllowed(gatewayId)
 }
 
 const gatewayCatalogs = useGatewayCatalogCache()

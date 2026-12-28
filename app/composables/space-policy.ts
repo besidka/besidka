@@ -1,10 +1,14 @@
 import type { ClientSpace } from '#shared/types/features.d'
+import type { GatewayId } from '#shared/types/gateways.d'
 import type {
   ModelLimits,
   PricedModelInput,
 } from '#shared/utils/allowed-models'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
-import { isAllowedModel } from '#shared/utils/allowed-models'
+import {
+  isAllowedModel,
+  readAllowedModelKey,
+} from '#shared/utils/allowed-models'
 import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { providerMeta } from '#shared/utils/provider-meta'
 
@@ -70,6 +74,19 @@ export function useSpacePolicy() {
       && modelLimits.value?.hiddenProviders.has(keyProviderId!) === true
   }
 
+  /** Members can choose at least one model of it, as far as is known here. */
+  function isGatewayAllowed(gatewayId: GatewayId): boolean {
+    const allowedModels = modelLimits.value?.allowedModels
+
+    if (isProviderHidden(gatewayId)) {
+      return false
+    }
+
+    return !allowedModels || [...allowedModels].some((key) => {
+      return readAllowedModelKey(key).gatewayId === gatewayId
+    })
+  }
+
   /**
    * The price of a gateway's model is in the list of the gateway. Until that
    * list is here the price does not count, or a saved model would change for
@@ -103,6 +120,7 @@ export function useSpacePolicy() {
     isFeatureGroupOff,
     isFeatureGroupBlocked,
     isProviderHidden,
+    isGatewayAllowed,
     isModelAllowed,
   }
 }

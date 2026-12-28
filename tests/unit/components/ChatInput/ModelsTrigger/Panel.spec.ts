@@ -5,7 +5,7 @@ import type {
   AllowedModelInput,
   ModelLimits,
 } from '#shared/utils/allowed-models'
-import { isAllowedModel } from '#shared/utils/allowed-models'
+import { isAllowedModel, readAllowedModelKey } from '#shared/utils/allowed-models'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import {
   mergeReadAloudSettings,
@@ -62,6 +62,14 @@ mockNuxtImport('useSpacePolicy', () => () => ({
   modelLimits,
   isProviderHidden: (id: string) => {
     return modelLimits.value?.hiddenProviders.has(id) ?? false
+  },
+  isGatewayAllowed: (gatewayId: string) => {
+    const { allowedModels, hiddenProviders } = modelLimits.value ?? {}
+
+    return !hiddenProviders?.has(gatewayId)
+      && (!allowedModels || [...allowedModels].some((key) => {
+        return readAllowedModelKey(key).gatewayId === gatewayId
+      }))
   },
   isFeatureGroupOff: (groupKey: string) => {
     return groupKey === 'research' && isResearchOff.value

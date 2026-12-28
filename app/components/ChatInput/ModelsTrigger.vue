@@ -21,7 +21,7 @@
         class="!size-4 text-base-content/40"
       />
       <span class="block truncate text-left min-w-0">
-        {{ hasNoModel ? 'No models' : selectedModelName }}
+        {{ hasNoModel ? emptyLabel : selectedModelName }}
       </span>
       <Icon
         name="lucide:chevron-down"
@@ -137,6 +137,7 @@
 <script setup lang="ts">
 import type { StyleValue } from 'vue'
 import type { GatewayId } from '#shared/types/gateways.d'
+import { enabledGateways } from '#shared/utils/provider-meta'
 
 interface PanelHandle {
   prepareOpen: (options?: { voice?: boolean }) => Promise<void>
@@ -151,8 +152,8 @@ const {
   name: selectedModelName,
   iconProviderId: selectedIconProviderId,
 } = useSelectedModelInfo()
-const { modelLimits, isModelAllowed } = useSpacePolicy()
-const { savedKeyProviderIds } = useUserKeys()
+const { modelLimits, isGatewayAllowed, isModelAllowed } = useSpacePolicy()
+const { savedKeyProviderIds, hasKeyForProvider } = useUserKeys()
 
 const hasOpened = shallowRef<boolean>(false)
 const isOpen = shallowRef<boolean>(false)
@@ -174,13 +175,22 @@ const openPopover = useState<'models' | 'tools' | null>(
 const { isKeyboardOpen } = useVisualViewportInset()
 
 /**
- * The organization left nothing to choose. Before the keys load it is not
- * known yet, because the model that stands in for the saved one needs them.
+ * The organization left no model that could stand in for the saved one. Before
+ * the keys load it is not known yet, because that model needs them.
  */
 const hasNoModel = computed<boolean>(() => {
   return modelLimits.value !== null
     && Boolean(savedKeyProviderIds.value)
     && !isModelAllowed(selection.value)
+})
+
+/** A gateway is never a default, so its models wait for a choice. */
+const emptyLabel = computed<string>(() => {
+  const hasGateway = enabledGateways.some((gatewayId) => {
+    return hasKeyForProvider(gatewayId) && isGatewayAllowed(gatewayId)
+  })
+
+  return hasGateway ? 'Choose a model' : 'No models'
 })
 
 const selectedModelId = computed<string>(() => {

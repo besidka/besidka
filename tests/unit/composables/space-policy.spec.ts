@@ -52,6 +52,24 @@ describe('useSpacePolicy', () => {
     expect(useSpacePolicy().isFeatureGroupBlocked('connectors')).toBe(false)
   })
 
+  it('knows which gateways have a model that members can choose', () => {
+    const allowGateways = (allowedModels: string[] | null) => {
+      useFeatures().features.value = {
+        spaces: [{ ...space, allowedModels }],
+      } as unknown as ClientFeaturesPayload
+
+      return (['vercel', 'openrouter', 'cloudflare'] as const)
+        .filter(useSpacePolicy().isGatewayAllowed)
+    }
+    const listed = ['openrouter', 'vercel'].map((gatewayId) => {
+      return JSON.stringify({ source: 'gateway', gatewayId, modelId: 'v/m' })
+    })
+
+    expect(allowGateways(null)).toEqual(['openrouter', 'cloudflare'])
+    expect(allowGateways(listed)).toEqual(['openrouter'])
+    expect(allowGateways(['claude-haiku-5-5'])).toEqual([])
+  })
+
   it('looks up the price of a gateway model in the loaded list', () => {
     const gatewayId = 'openrouter' as const
 

@@ -10,7 +10,6 @@ import {
 import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
-import { resolvePriceTierFromPerMillion } from '~~/providers/merge'
 import {
   readAvailableKeys,
   resolveCheapestDirectModel,
@@ -95,18 +94,10 @@ export default defineEventHandler(async (
   const gateways = gatewaysAllowed
     ? await listArtifactBridgeGatewayModels(
       { keyScope: access.keyScope, availableKeys, legalConsent },
+      policy,
       logger,
     )
     : { models: [], unavailableGateways: [] }
-  const gatewayModels = gateways.models.filter((model) => {
-    return isModelAllowed(policy, {
-      gatewayId: model.gatewayId,
-      modelId: model.id,
-      priceTier: model.inputPricePerMillion === null
-        ? null
-        : resolvePriceTierFromPerMillion(model.inputPricePerMillion),
-    })
-  })
   const defaultModels = await loadDefaultModels(logger)
   const remaining = await readArtifactBridgeRemaining({
     viewerUserId,
@@ -116,7 +107,7 @@ export default defineEventHandler(async (
   event.res.headers.set('Cache-Control', 'private, no-store')
 
   return {
-    models: [...directModels, ...gatewayModels],
+    models: [...directModels, ...gateways.models],
     defaultModelId: resolveCheapestDirectModel(
       availableKeys,
       policy,
