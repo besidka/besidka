@@ -100,8 +100,9 @@ async function readSpeechModel(
 export async function readReadAloudRecipient(
   db: DbClient,
   scope: KeyScope,
+  shownModelId?: string,
 ): Promise<GoogleDataRecipient | null> {
-  const { model } = await readSpeechModel(db, scope)
+  const { model } = await readSpeechModel(db, scope, shownModelId)
 
   return model ? getReadAloudRecipient(model) : null
 }

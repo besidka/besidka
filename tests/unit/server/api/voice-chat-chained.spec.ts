@@ -435,6 +435,11 @@ describe('who hears the answer of the chat model', () => {
 
     expect(await readVoiceCallRecipient(testDb.db, chainedCall))
       .toMatchObject({ providerId: 'xai', gatewayId: null })
+
+    setSettings({ readAloud: { model: null } })
+    setKeys('google', 'xai')
+    expect(await readVoiceCallRecipient(testDb.db, chainedCall))
+      .toMatchObject({ providerId: 'xai', gatewayId: null })
     expect(await readVoiceCallRecipient(testDb.db, {
       ...chainedCall,
       voice: 'device',

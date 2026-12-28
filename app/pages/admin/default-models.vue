@@ -45,6 +45,7 @@
           :target="{ action: 'default-model.set' }"
           :describe="describeDefaultModelChange"
           empty-text="No default model was changed yet."
+          is-card
         />
       </section>
     </template>

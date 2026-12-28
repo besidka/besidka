@@ -98,6 +98,29 @@ describe('Chat/ErrorCard action', () => {
       .toBe('Check Anthropic key')
   })
 
+  it('never offers the default of the site, which may have no key', async () => {
+    const { features } = useFeatures()
+
+    features.value = {
+      ...features.value!,
+      defaultModels: { chat: 'claude-haiku-5-5' },
+    }
+
+    const wrapper = await mountSuspended(ErrorCard, {
+      props: {
+        actionable: true,
+        error: {
+          code: 'provider-quota-exceeded',
+          message: 'Google AI Studio has no quota left.',
+          providerId: 'google',
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-testid="chat-error-action"]').text())
+      .toContain('Switch to Gemini')
+  })
+
   it('opens the model picker for a model the account cannot use', async () => {
     const nuxtApp = useNuxtApp()
     let isPickerOpened = false

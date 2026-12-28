@@ -295,6 +295,20 @@ export function resolveReadAloudVoice(
     ?? model.voices[0]!
 }
 
+/**
+ * The model behind the voice of a running call. Only for a person who saved no
+ * model: such a call speaks with a direct provider, and each of them has
+ * voices of its own.
+ */
+export function findDefaultModelOfVoice(
+  voiceId: string,
+): ReadAloudModel | null {
+  return READ_ALOUD_MODELS.find((model) => {
+    return canReadByDefault(model)
+      && model.voices.some(voice => voice.id === voiceId)
+  }) ?? null
+}
+
 /** The price on a day, because a provider can announce a change ahead. */
 export function getReadAloudPrice(
   model: Pick<ReadAloudModel, 'price' | 'laterPrices'>,

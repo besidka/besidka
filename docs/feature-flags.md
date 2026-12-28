@@ -435,7 +435,8 @@ As built:
   | `PUT users/[id]/storage-plan` | The whole storage plan with `expectedUpdatedAt` (409 when stale), audit action `storage-plan.set` |
   | `GET roles`, `POST roles`, `POST roles/[id]/revoke` | Role rows plus the env admins; grant and revoke `tester` only |
   | `organizations/**` | The organizations of the site and who can create one (BES-764, `docs/organizations.md`, "Site admin"), audit actions `organization-seats.set`, `organization-storage.set`, `organization-feature.set`, `organization.suspend` and `organization.restore` |
-  | `GET audit?cursor=&flag=&targetUserId=&targetOrganizationId=` | Audit rows newest first, 50 per page, with actor and target emails and the name of the organization |
+  | `GET default-models`, `PUT default-models/[task]` | The model that the site uses for a person who picked none (BES-797, `docs/site-keys-and-default-models.md`), audit action `default-model.set` |
+  | `GET audit?cursor=&action=&flag=&targetUserId=&targetOrganizationId=` | Audit rows newest first, 50 per page, with actor and target emails and the name of the organization |
 
 - **Writers** in `server/utils/features/admin.ts`: `setFeatureRule`,
   `setFeatureGrant`, `revokeFeatureGrant`, `setUserRole`, `revokeUserRole`.
