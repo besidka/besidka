@@ -4,18 +4,22 @@ What takes Besidka from the MVP stage to its first stable version. The owner
 set the scope and the order on 2026-12-26. The tickets are in the Linear
 project "First stable version" (P-BES-5).
 
-| Order | Milestone | Tickets |
-|---|---|---|
-| 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832, BES-849 |
-| 2 | Site keys and default models | BES-797 to BES-809 |
-| 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 |
-| 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 |
-| 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 |
-| 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 |
+| Order | Milestone | Tickets | Audit |
+|---|---|---|---|
+| 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832, BES-849 | BES-858 |
+| 2 | Site keys and default models | BES-797 to BES-809 | BES-859 |
+| 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 | BES-860 |
+| 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 | BES-861 |
+| 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 | BES-862 |
+| 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 | |
 
 The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
 on 2026-12-27, and the full refresh in stage 5 on the same day. Telemetry of an
 organization (BES-849) joined stage 1 on 2026-12-28.
+
+Each stage ends with a security audit of its new code (section 4a). The owner
+added this on 2026-12-28. A stage is not finished, and its features do not open
+to everyone, before its audit is done.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -356,6 +360,82 @@ a build without a feature, the memory a build needs on a small server.
   repository later.
 - The developer notes in this folder stay here. The site has its own content.
 
+## 4a. Security audit after each stage
+
+When the code of a stage is merged, that code is audited with
+[Cloudflare's security audit skill](https://github.com/cloudflare/security-audit-skill).
+Its ticket is the last one of the stage. The code of color themes is merged, so
+that audit can run at any time. The skill was used here once before, see
+`docs/security-audit-2026-10.md`.
+
+### 4a.1 The tool
+
+- **Pinned version:** commit `ff8913ca900023b4b50b7d0db54fb9c321d7d29f`
+  (2026-12-17). Clone it outside this repository and follow its files. The copy
+  in `.agents/skills/security-audit/` is from September 2026 and has only the
+  older and much longer way of working.
+- **Read before use:** `SKILL.md`, `UNIT-REVIEW.md` and every script that a run
+  starts. Take a newer commit only after reading what changed, and write the new
+  hash here.
+- **It needs** Node.js 18 or later, git, and an agent that can start other
+  agents. The default audit only reads code and runs none of it.
+
+### 4a.2 A run
+
+1. Start in a disposable cloud session, from a fresh clone of `main` with full
+   history. Note the commit. No `.dev.vars` file is needed, and none may be
+   there.
+2. List the files that the stage added or changed and pass them as `--scope`.
+   Add the files that decide access for them, even if the stage did not change
+   them.
+3. Run `advise.cjs` with this scope. It prints the steps and an estimate of
+   agents and hours.
+4. Run the unit review, the second check of every finding, the cross-unit pass,
+   and the other steps that `advise.cjs` lists. Give it the baseline of the last
+   audit when there is one.
+5. If a critical or high finding is confirmed in stage 1 or 2, add the second
+   unit pass. These stages hold other people's keys and chats, and one pass
+   misses a part of the defects.
+
+Estimates of `advise.cjs` on 2026-12-28, at medium effort with 4 agents at a
+time: about 230 agents and 4 hours for everything merged since stage 1 began,
+fewer when only the files of stage 1 are in the scope. About 30 agents and
+under an hour for color themes. The whole repository would take about 500 agents
+and 9 hours, which is why each audit covers one stage.
+
+### 4a.3 What never leaves the session
+
+- The code goes only to the model that does the audit. No secrets, no user data
+  and no production data are part of a run.
+- No requests to besidka.com, to a preview, to a real database or to the
+  Cloudflare API. What only a live service can answer is written down as a
+  question and checked by hand.
+- The dependency check may send the names and versions of public packages to the
+  OSV database and the public registries. The lockfile is public anyway.
+
+### 4a.4 Findings
+
+This repository is public, and its Linear tickets are mirrored to public GitHub
+issues. So until the fix is live:
+
+- The report, the findings and the baseline stay in the owner's private project
+  files. They are never committed.
+- Tickets, branch names, commit messages, pull requests and their comments do
+  not say what the weakness is or how to use it. A neutral title such as
+  "tighten the check of project files" is enough.
+- A pull request with a fix shows the weakness in its diff, so it is merged as
+  soon as its review and CI are clean.
+
+| Severity | Before the stage is finished |
+|---|---|
+| Critical, high | Fixed, live and checked again by a fresh agent. If the weakness is already open to people, the fix goes before all other work |
+| Medium | Fixed, or a written decision of the owner to leave it |
+| Low | Listed in the report |
+
+After the fixes are live, a short record goes to `docs/`, in the form of
+`docs/security-audit-2026-10.md`: the audited commit, the scope, what was fixed,
+and what was left on purpose without details that help an attacker.
+
 ## 5. Release 1.0
 
 The release itself, version numbers and the changelog are in BES-789.
@@ -394,6 +474,7 @@ The refresh does not replace the work of each stage:
 | One space reads the data or uses the key of another | One resolver, one space check, tests that try to break it, strict review |
 | Account takeover through single sign-on | Verified domains only, never `trustEmailVerified`, own pull request |
 | A shared connector or project shows people more than they may see | Own accounts by default, two memories, one access check, strict review (BES-817, BES-818) |
+| A weakness in a new stage reaches everyone | A security audit of each stage before it opens (4a) |
 | Besidka processes data on behalf of an organization | Legal texts before organizations open to others (BES-769) |
 | Many accounts or a mistake empty the site's keys | A required total limit, a daily limit for the site, a stop button that works at once (BES-802, BES-803) |
 | Provider or credit terms do not allow sharing | Only models whose terms were read, written consent where needed (BES-808) |
@@ -404,10 +485,11 @@ The refresh does not replace the work of each stage:
 
 ## 7. Sources
 
-Read on 2026-12-26.
+Read on 2026-12-26, the security audit skill on 2026-12-28.
 
 - [Better Auth organization](https://www.better-auth.com/docs/plugins/organization), [SSO](https://www.better-auth.com/docs/plugins/sso)
 - [Nuxt layers](https://nuxt.com/docs/4.x/guide/going-further/layers), [NuxtHub database](https://hub.nuxt.com/docs/database)
 - [Vercel function limits](https://vercel.com/docs/functions/limitations), [Vercel cron](https://vercel.com/docs/cron-jobs/usage-and-pricing), [Turso on Vercel](https://vercel.com/marketplace/tursocloud)
 - [ECS Express Mode](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/express-service-overview.html), [Coolify catalog rules](https://coolify.io/docs/get-started/contribute/service)
 - [Docus](https://docus.dev), [Workers routes](https://developers.cloudflare.com/workers/configuration/routing/routes/)
+- [Security audit skill](https://github.com/cloudflare/security-audit-skill)
