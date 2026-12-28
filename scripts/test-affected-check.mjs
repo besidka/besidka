@@ -1652,6 +1652,7 @@ export function getAffectedTests(changedFiles) {
   ]
   const spaceShareTests = [
     'tests/integration/api/space-shares.spec.ts',
+    'tests/unit/server/utils/foreign-key-violation.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
   ]
   const spaceShareClientTests = [
@@ -6208,7 +6209,7 @@ export function getAffectedTests(changedFiles) {
       tests: projectSharingTests,
     },
     {
-      pattern: /^(server\/(utils\/(space-shares\/.+|projects\/(access|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/share|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(store|shared-chat))|api\/v1\/(space-shares\/.+|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_shares\/.*)$/,
+      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/share|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(store|shared-chat))|api\/v1\/(space-shares\/.+|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_shares\/.*)$/,
       tests: spaceShareTests,
     },
     {
@@ -7380,7 +7381,7 @@ export function getAffectedTests(changedFiles) {
       tests: legalAdminTests,
     },
     {
-      pattern: /^(server\/utils\/legal\/(notice-sweep|notice-email|notice-sender)\.ts|server\/plugins\/legal-notice-sweep\.ts|server\/db\/schemas\/legal-notice-deliveries\.ts|server\/utils\/email(-template)?\.ts|app\/emails\/LegalNoticeEmail\.vue|shared\/utils\/legal-notices\.ts)$/,
+      pattern: /^(server\/utils\/legal\/(notice-sweep|notice-email|notice-sender)\.ts|server\/plugins\/legal-notice-sweep\.ts|server\/db\/schemas\/legal-notice-deliveries\.ts|server\/utils\/(email(-template)?|foreign-key-violation)\.ts|app\/emails\/LegalNoticeEmail\.vue|shared\/utils\/legal-notices\.ts)$/,
       tests: legalNoticeEmailTests,
     },
     {

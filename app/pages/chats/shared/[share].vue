@@ -63,6 +63,7 @@
             text="Open my chat"
             icon-name="lucide:message-circle"
             size="sm"
+            normal-case
             class="hitslop shrink-0 max-md:btn-block max-md:w-full"
             data-testid="space-share-open-own"
           />
@@ -71,6 +72,7 @@
             text="Continue in my copy"
             icon-name="lucide:git-fork"
             size="sm"
+            normal-case
             class="hitslop shrink-0 max-md:btn-block max-md:w-full"
             :disabled="isCopying"
             data-testid="space-share-copy"

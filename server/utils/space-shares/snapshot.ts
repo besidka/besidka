@@ -18,6 +18,7 @@ import {
   extractStorageKeyFromFileUrl,
   getOwnedFilesByStorageKeys,
 } from '~~/server/utils/files/file-governance'
+import { isForeignKeyViolation } from '~~/server/utils/foreign-key-violation'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 
@@ -209,6 +210,52 @@ function deleteOtherSnapshots(
   ] as const
 }
 
+/** False when the share or a file of it was deleted at the same time. */
+async function insertSnapshotRows(
+  db: DbClient,
+  inserts: BatchItem<'sqlite'>[],
+): Promise<boolean> {
+  try {
+    for (const chunk of chunksOf(inserts, WRITE_BATCH_SIZE)) {
+      await db.batch(chunk as [BatchItem<'sqlite'>])
+    }
+
+    return true
+  } catch (exception) {
+    if (!isForeignKeyViolation(exception)) {
+      throw exception
+    }
+
+    return false
+  }
+}
+
+async function deleteSnapshot(
+  db: DbClient,
+  shareId: string,
+  snapshotId: string,
+): Promise<void> {
+  await db.batch([
+    db.delete(spaceShareMessages).where(and(
+      eq(spaceShareMessages.shareId, shareId),
+      eq(spaceShareMessages.snapshotId, snapshotId),
+    )),
+    db.delete(spaceShareFiles).where(and(
+      eq(spaceShareFiles.shareId, shareId),
+      eq(spaceShareFiles.snapshotId, snapshotId),
+    )),
+  ])
+}
+
+function createSnapshotConflictError() {
+  return createError({
+    message: 'The chat was not shared',
+    status: 409,
+    why: 'It changed or was shared from another tab at the same time.',
+    fix: 'Try again.',
+  })
+}
+
 /**
  * Replaces the copy that readers see with the chat as it is now. The author
  * has confirmed the Google data of `chat`, if it holds any. The last step
@@ -249,11 +296,10 @@ export async function replaceSnapshot(
     }),
   ]
 
-  for (const chunk of chunksOf<BatchItem<'sqlite'>>(
-    inserts,
-    WRITE_BATCH_SIZE,
-  )) {
-    await db.batch(chunk as [BatchItem<'sqlite'>])
+  if (!await insertSnapshotRows(db, inserts)) {
+    await deleteSnapshot(db, share.id, snapshotId)
+
+    throw createSnapshotConflictError()
   }
 
   const now = new Date()
@@ -286,23 +332,9 @@ export async function replaceSnapshot(
     return
   }
 
-  await db.batch([
-    db.delete(spaceShareMessages).where(and(
-      eq(spaceShareMessages.shareId, share.id),
-      eq(spaceShareMessages.snapshotId, snapshotId),
-    )),
-    db.delete(spaceShareFiles).where(and(
-      eq(spaceShareFiles.shareId, share.id),
-      eq(spaceShareFiles.snapshotId, snapshotId),
-    )),
-  ])
+  await deleteSnapshot(db, share.id, snapshotId)
 
-  throw createError({
-    message: 'The chat was not shared',
-    status: 409,
-    why: 'It changed or was shared from another tab at the same time.',
-    fix: 'Try again.',
-  })
+  throw createSnapshotConflictError()
 }
 
 /**

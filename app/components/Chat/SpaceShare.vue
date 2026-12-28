@@ -272,7 +272,7 @@
             :href="sharePath"
             target="_blank"
             rel="noopener noreferrer"
-            class="link link-primary text-sm"
+            class="link text-sm"
           >
             Open shared page
           </a>

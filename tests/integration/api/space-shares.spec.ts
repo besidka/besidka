@@ -18,6 +18,10 @@ import {
   deleteOrphanedSpaceShares,
 } from '~~/server/utils/space-shares/cleanup'
 import {
+  readShareableChat,
+  replaceSnapshot,
+} from '~~/server/utils/space-shares/snapshot'
+import {
   createMemoryExtractionTestDb,
   seedChat,
   seedMessage,
@@ -792,6 +796,19 @@ describe('chats shared inside an organization', () => {
 
       expect(await share('organization')).not.toBe(slug)
       expect(await openTo(slug)).toEqual([])
+    })
+
+    it('answers an update that lost the race with a stop', async () => {
+      await share('organization')
+
+      const [row] = await db().select().from(schema.spaceShares)
+      const shareable = await readShareableChat(db(), alice.id, chat.slug)
+
+      await request(alice, 'stop')
+
+      await expect(replaceSnapshot(db(), alice.id, row!, shareable!))
+        .rejects.toMatchObject({ status: 409 })
+      expect(await count(schema.spaceShareMessages)).toBe(0)
     })
 
     it('closes for a removed person', async () => {
