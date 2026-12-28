@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "71d4d49d-dfdd-4e62-bec9-994e0eea211b",
+  "id": "7bd03cbb-8789-468f-b5c2-98b2dab6932f",
   "prevIds": [
-    "dc0cc0b1-12f5-41d8-b3da-9ff4473b39ff"
+    "7461635e-24e7-4799-b4c5-948882cacac4"
   ],
   "ddl": [
     {
@@ -96,6 +96,10 @@
     },
     {
       "name": "organization_connectors",
+      "entityType": "tables"
+    },
+    {
+      "name": "organization_google_clients",
       "entityType": "tables"
     },
     {
@@ -2527,6 +2531,126 @@
     {
       "table": "organization_connectors",
       "name": "unreviewed_seen_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "client_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "client_secret_encrypted",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "revision",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "is_drive_on",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "is_gmail_on",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "is_calendar_on",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "tool_rules",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "rejected_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -11235,6 +11359,26 @@
       "entityType": "columns"
     },
     {
+      "table": "google_connections",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "google_connections",
+      "name": "organization_client_revision",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "auto_web_search_feedback",
       "name": "id",
       "type": "integer",
@@ -12852,6 +12996,20 @@
         },
         {
           "value": "address_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "uq_organization_google_clients_organization",
+      "columns": [
+        {
+          "value": "organization_id",
           "isExpression": false
         }
       ],
@@ -15309,6 +15467,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "google_connections",
+      "name": "idx_google_connections_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "auto_web_search_feedback",
       "name": "uq_auto_web_search_feedback_user_message",
       "columns": [
@@ -16504,6 +16676,15 @@
     {
       "table": "organization_connectors",
       "name": "organization_connectors_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "organization_google_clients",
+      "name": "organization_google_clients_pk",
       "columns": [
         "id"
       ],
