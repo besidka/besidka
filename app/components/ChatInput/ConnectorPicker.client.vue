@@ -239,7 +239,7 @@
                     Tools changed
                   </span>
                   <NuxtLink
-                    v-if="item.needsConsent"
+                    v-if="item.needsConsent && !item.isWaitingForAdmin"
                     :to="`/chats/connectors?connector=${item.id}`"
                     class="btn btn-sm hitslop min-h-11 shrink-0 sm:min-h-8"
                     :data-testid="`connector-picker-consent-${item.slug}`"
@@ -343,11 +343,13 @@
                         class="truncate text-xs text-base-content/60"
                         :data-testid="`connector-picker-mode-${item.slug}`"
                       >
-                        {{ item.host }} · {{ getModeLabel(item) }}
+                        {{ item.block === 'admin'
+                          ? WAITING_TEXT
+                          : `${item.host} · ${getModeLabel(item)}` }}
                       </span>
                     </span>
                     <NuxtLink
-                      v-if="item.block"
+                      v-if="item.block && item.block !== 'admin'"
                       :to="`/chats/connectors?connector=${item.id}`"
                       class="btn btn-sm min-h-11 shrink-0 sm:min-h-8"
                       :data-testid="`connector-picker-review-${item.slug}`"
@@ -356,7 +358,7 @@
                       {{ item.block === 'review' ? 'Review tools' : 'Connect' }}
                     </NuxtLink>
                     <input
-                      v-else
+                      v-else-if="!item.block"
                       type="checkbox"
                       class="toggle toggle-sm toggle-accent shrink-0"
                       role="switch"
@@ -490,6 +492,8 @@ import type {
   ComposerDisabledConnectorItem,
   ComposerRefusedConnectorItem,
 } from '~/composables/composer-connectors'
+
+const WAITING_TEXT = 'Waits for an admin of your organization'
 
 const props = withDefaults(defineProps<{
   items: ComposerConnectorItem[]
@@ -669,6 +673,10 @@ function getRowClass(item: ComposerConnectorItem): string {
 }
 
 function getRowText(item: ComposerConnectorItem): string {
+  if (item.isWaitingForAdmin) {
+    return WAITING_TEXT
+  }
+
   if (item.needsConsent) {
     return 'Needs consent'
   }

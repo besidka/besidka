@@ -539,6 +539,7 @@ import {
   listWaitingConnectors,
 } from '~~/server/utils/connectors/sign-in-tool'
 import { createConnectorGate } from '~~/server/utils/organizations/connector-rules'
+import { listSpaceConnectors } from '~~/server/utils/organizations/shared-connections'
 import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 import { redactConnectorToolPartsForPersistence } from '~~/server/utils/connectors/persist'
 import {
@@ -561,7 +562,6 @@ import {
 import type { KeptConnectorImages } from '~~/server/utils/connectors/kept-images'
 import { withConnectorImageParts } from '~~/server/utils/connectors/image-parts-stream'
 import {
-  listConnectors,
   settleConnectorToolCall,
 } from '~~/server/utils/connectors/store'
 import { hasAwaitingApprovalToolPart } from '#shared/utils/tool-approval-parts'
@@ -3309,7 +3309,10 @@ export default defineEventHandler(async (event) => {
     ) {
       const [storedStates, userConnectors] = await Promise.all([
         listChatConnectorStates(db, userId, chat.id),
-        listConnectors(db, userId, chat.organizationId),
+        listSpaceConnectors(db, {
+          organizationId: chat.organizationId,
+          userId,
+        }, aiLogger),
       ])
       const organizationGate = chat.organizationId === null
         ? undefined

@@ -3260,7 +3260,7 @@ to the public id on the way out (`encodePublicId`) and decodes it on the way in
 | `origin` | text | `https://host[:port]`, plain, for display and consent. Derived from the URL inside `createConnector`, never taken from the caller |
 | `url_encrypted` | text | full canonical URL, encrypted (paths and queries can carry secrets) |
 | `transport` | text | `streamable-http` or `sse` (TypeScript enum) |
-| `auth_type` | text, null | `none`, `oauth` or `header`; null until discovery |
+| `auth_type` | text, null | `none`, `oauth`, `header` or `shared` (the one account of an organization, BES-822); null until discovery |
 | `status` | text | `needs-auth`, `ready`, `drifted`, `error`. Not `disabled`: `enabled` is the only switch |
 | `enabled` | integer (bool) | false on create; set only in the app |
 | `preset_id` | text, null | |

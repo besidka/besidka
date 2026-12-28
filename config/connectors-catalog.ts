@@ -4,7 +4,7 @@ export interface ConnectorPreset {
   id: string
   title: string
   url: string
-  auth: readonly Exclude<ConnectorAuthType, 'none'>[]
+  auth: readonly Exclude<ConnectorAuthType, 'none' | 'shared'>[]
   headerName: string | null
   notice: string | null
 }

@@ -930,13 +930,18 @@ and cost, no audio and no text. After the account and chat replay, run:
   reviewed in the window are off until the next review. Then delete what a
   deleted organization or account left. Of a deleted organization, in
   `organization_connectors`, `organization_connector_tools`,
-  `organization_connector_people`, `organization_blocked_hosts`,
+  `organization_connector_people`, `organization_connector_accounts`,
+  `organization_connector_opt_outs`, `organization_blocked_hosts`,
   `organization_connector_requests` and `organization_connector_events`: `DELETE FROM <table> WHERE organization_id NOT
   IN (SELECT id FROM organizations)` (the hourly sweep does the same).
 - Requests for connectors return as they were: one that was answered or taken
   back in the window is open again, and an owner or admin answers it once more.
   Purge the accounts that were deleted in the window again, which deletes theirs.
   At most one more email goes out.
+- The keys that everybody uses (`organization_connector_accounts`) return as they
+  were, so one that was deleted or replaced in the window is back. Delete all
+  rows of the table, and ask the owners to save their keys again. A member who
+  turned a connector off in the window may have it on again.
 - Sign-ins of members to the connectors of an organization (`connectors` with an
   `organization_id`) return for people who left in the window. They are refused
   at once, because each call reads the membership, and the hourly sweep deletes

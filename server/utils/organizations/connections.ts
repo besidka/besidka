@@ -5,7 +5,8 @@ import type {
 } from '~~/server/utils/connectors/store'
 import type { ResolvedConnectorTarget } from '~~/server/utils/connectors/add'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import type { OrganizationConnectorRow } from '~~/server/utils/organizations/connector-store'
+import { and, asc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm'
 import {
   CONNECTOR_REVOKE_DEADLINE_MS,
 } from '#shared/utils/connectors-policy'
@@ -43,12 +44,14 @@ const END_BATCH = 25
 
 /**
  * Throws unless this person may sign in to this connector right now. Asked
- * when the sign-in starts and again when it comes back.
+ * when the sign-in starts and again when it comes back. `isShared` is for a
+ * connection that uses the key of the organization instead.
  */
 export async function assertOrganizationSignIn(
   db: DbClient,
   userId: number,
   owner: OrganizationConnectionOwner,
+  isShared = false,
 ): Promise<void> {
   const rules = await loadOrganizationConnectorRules(db, {
     organizationId: owner.organizationId,
@@ -61,6 +64,12 @@ export async function assertOrganizationSignIn(
 
   if (!listed || !canSignInToListed(rules, listed)) {
     throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
+  }
+
+  if (listed.isShared !== isShared) {
+    throw createConnectorError(listed.isShared
+      ? 'CONNECTOR_ORGANIZATION_ACCOUNT'
+      : 'CONNECTOR_ORGANIZATION_REFUSED')
   }
 }
 
@@ -100,6 +109,12 @@ export async function resolveOrganizationTarget(
     throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
   }
 
+  return await toOrganizationTarget(listed)
+}
+
+export async function toOrganizationTarget(
+  listed: OrganizationConnectorRow,
+): Promise<ResolvedConnectorTarget> {
   const url = await useDecryptText(listed.urlEncrypted)
   const preset = listed.presetId
     ? findConnectorPreset(listed.presetId)
@@ -116,7 +131,10 @@ export async function resolveOrganizationTarget(
     url,
     host: new URL(url).host,
     title: listed.title,
-    organization: owner,
+    organization: {
+      organizationId: listed.organizationId,
+      organizationConnectorId: listed.id,
+    },
   }
 }
 
@@ -257,6 +275,53 @@ async function readStoredCredentials(
   }
 }
 
+/**
+ * Keeps the choice of a member who had turned the connector off, for the case
+ * that everybody uses one account later. Nothing stays for a person who left
+ * or a connector that is gone.
+ */
+function rememberOptOuts(db: DbClient, ids: readonly number[]) {
+  const {
+    connectors,
+    organizationConnectorOptOuts: optOuts,
+    organizationConnectors: listed,
+    organizationMembers: members,
+  } = schema
+
+  return [
+    db.delete(optOuts).where(exists(db
+      .select({ id: connectors.id })
+      .from(connectors)
+      .where(and(
+        inArray(connectors.id, [...ids]),
+        eq(connectors.organizationConnectorId, optOuts.connectorId),
+        eq(connectors.userId, optOuts.userId),
+      )))),
+    db.insert(optOuts).select(db
+      .select({
+        id: sql<number>`null`.as('id'),
+        createdAt: sql<Date>`unixepoch()`.as('created_at'),
+        organizationId: listed.organizationId,
+        connectorId: listed.id,
+        userId: connectors.userId,
+      })
+      .from(connectors)
+      .innerJoin(listed, and(
+        eq(listed.id, connectors.organizationConnectorId),
+        eq(listed.organizationId, connectors.organizationId),
+      ))
+      .innerJoin(members, and(
+        eq(members.organizationId, connectors.organizationId),
+        eq(members.userId, connectors.userId),
+      ))
+      .where(and(
+        inArray(connectors.id, [...ids]),
+        eq(connectors.enabled, false),
+      )))
+      .onConflictDoNothing(),
+  ] as const
+}
+
 async function deleteConnectionRows(
   db: DbClient,
   ids: readonly number[],
@@ -274,6 +339,7 @@ async function deleteConnectionRows(
   } = schema
 
   await db.batch([
+    ...rememberOptOuts(db, ids),
     db.delete(connectorCredentials)
       .where(inArray(connectorCredentials.connectorId, publicIds)),
     db.delete(connectorToolSettings)

@@ -256,7 +256,7 @@ Private projects and the personal space keep today's rules and code path.
 | 1 | BES-817 | Connectors page, allowed and blocked, tool rules |
 | 2 | BES-820 | Members sign in with their own account |
 | 3 | BES-821 | Requests and the waiting list |
-| 4 | BES-822 | One shared service account |
+| 4 | BES-822 | One shared service account (built: "One account for everyone" in `docs/organizations.md`) |
 | 5 | BES-827 | The organization's own app for Slack and GitHub |
 | 6 | BES-828 | Google for an organization |
 | 7 | BES-829 | Servers that a company hosts itself |

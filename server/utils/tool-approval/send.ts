@@ -206,6 +206,7 @@ export interface SendToolEntry {
     id: string
     host: string
     organizationConnectorId: number | null
+    isShared?: boolean
     remoteToolName: string
   } | null
 }
@@ -800,6 +801,8 @@ export function buildConnectorApprovalEntry(input: {
   connectorTitle: string
   connectorHost: string
   organizationConnectorId: number | null
+  /** The call runs with the account of the organization (BES-822). */
+  isShared?: boolean
   remoteToolName: string
   remoteToolTitle?: string
   definitionHash: string
@@ -854,6 +857,7 @@ export function buildConnectorApprovalEntry(input: {
       id: input.connectorId,
       host: input.connectorHost,
       organizationConnectorId: input.organizationConnectorId,
+      ...(input.isShared ? { isShared: true } : {}),
       remoteToolName: input.remoteToolName,
     },
   }
@@ -2461,6 +2465,9 @@ export function createToolApprovalStreamCollector(
           ...(pending.preview ? { preview: pending.preview } : {}),
           ...(pending.link ? { link: pending.link } : {}),
           ...(pending.driveNames ? { driveNames: pending.driveNames } : {}),
+          ...(pending.entry.connector?.isShared
+            ? { usesOrganizationAccount: true }
+            : {}),
         }
 
         controller.enqueue({

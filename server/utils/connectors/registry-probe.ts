@@ -8,11 +8,13 @@ import {
 } from '#shared/utils/connectors-policy'
 import { DIRECTORY_PRESET_ID_PREFIX } from '#shared/utils/connectors-directory'
 import type { DirectoryEntry } from '#shared/utils/connectors-directory'
+import type { ConnectorHeaderCredential } from '#shared/utils/connectors-auth'
 import type {
   ConnectorDirectoryAuthKind,
   ConnectorDirectoryProbe,
   ConnectorDirectoryTool,
 } from '#shared/types/connectors.d'
+import { listHeaderSecrets } from '~~/server/utils/connectors/credentials'
 import {
   createConcurrencyLimiter,
   createConnectorClientHandle,
@@ -196,12 +198,25 @@ export async function listToolsAnonymously(
   url: string,
   logger?: LoggerLike,
 ): Promise<ConnectorToolDefinition[]> {
+  return await listToolsWithHeader(url, null, logger)
+}
+
+/** Without a connection in D1: for a key that is not saved yet, or none. */
+export async function listToolsWithHeader(
+  url: string,
+  header: ConnectorHeaderCredential | null,
+  logger?: LoggerLike,
+): Promise<ConnectorToolDefinition[]> {
+  const secrets = header ? listHeaderSecrets(header.value) : []
   const handle = createConnectorClientHandle({
     connectorId: 'registry-probe',
     slug: 'probe',
     url,
     transport: 'streamable-http',
-    resolveAuth: async () => ({ headers: {}, secrets: [] }),
+    resolveAuth: async () => ({
+      headers: header ? { [header.name]: header.value } : {},
+      secrets,
+    }),
     limiter: createConcurrencyLimiter(1),
     logger,
   })
@@ -211,6 +226,7 @@ export async function listToolsAnonymously(
     const { definitions } = await listRemoteDefinitions(
       client,
       AbortSignal.timeout(REGISTRY_PROBE_TIMEOUT_MS),
+      secrets,
     )
 
     return definitions

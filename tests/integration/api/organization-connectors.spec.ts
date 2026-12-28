@@ -1229,6 +1229,7 @@ describe('organization connectors', () => {
             host: 'mcp.notes.example.com',
             presetId: null,
             connectionId: notes,
+            isShared: false,
           }],
           refusals: { [tracker]: 'not-listed' },
           canAsk: true,

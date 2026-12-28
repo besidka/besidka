@@ -8,7 +8,16 @@ const HOUR_SECONDS = 60 * MINUTE_SECONDS
 
 export const CONNECTOR_TRANSPORTS = ['streamable-http', 'sse'] as const
 
-export const CONNECTOR_AUTH_TYPES = ['none', 'oauth', 'header'] as const
+/**
+ * `shared` is a connection of a member that works with the one key of their
+ * organization (BES-822). It has no credentials of its own.
+ */
+export const CONNECTOR_AUTH_TYPES = [
+  'none',
+  'oauth',
+  'header',
+  'shared',
+] as const
 
 export const CONNECTOR_STATUSES = [
   'needs-auth',

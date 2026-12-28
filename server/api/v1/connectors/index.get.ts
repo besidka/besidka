@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
     db,
     userId,
     organizationId,
+    useRequestLogger(event),
   )
 
   if (organizationId === null) {

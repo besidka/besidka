@@ -55,6 +55,8 @@ export interface ToolApprovalPartData {
   preview?: string
   link?: string
   driveNames?: DriveNames
+  /** The service sees the organization as the author of this call. */
+  usesOrganizationAccount?: boolean
 }
 
 export const DRIVE_NAME_MAX_LENGTH = 200

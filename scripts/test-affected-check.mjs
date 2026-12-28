@@ -1511,11 +1511,13 @@ export function getAffectedTests(changedFiles) {
   const organizationConnectorTests = [
     'tests/integration/api/organization-connectors.spec.ts',
     'tests/integration/api/organization-connector-requests.spec.ts',
+    'tests/integration/api/organization-connector-accounts.spec.ts',
     'tests/integration/api/chats-connector-send.spec.ts',
     'tests/integration/api/connectors-oauth-flow.spec.ts',
     'tests/unit/db/organization-connectors-migration.spec.ts',
     'tests/unit/db/organization-connector-sign-in-migration.spec.ts',
     'tests/unit/db/organization-connector-requests-migration.spec.ts',
+    'tests/unit/db/organization-connector-accounts-migration.spec.ts',
     'tests/unit/server/utils/connectors/organization-baseline.spec.ts',
     'tests/unit/server/utils/connectors/sign-in-tool.spec.ts',
     'tests/unit/server/utils/connectors/send-tools.spec.ts',
@@ -1538,6 +1540,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Profile/Connectors/DetailPanel.spec.ts',
     'tests/unit/components/Profile/Connectors/ConnectDialog.client.spec.ts',
     'tests/unit/components/Chat/ConnectorsNotice.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
     'tests/unit/utils/connector-sign-in.spec.ts',
     'tests/unit/utils/organization-connectors.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
@@ -4377,7 +4380,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/ConnectDialog\.client\.vue))$/,
+      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/(ConnectDialog\.client|HeaderFields)\.vue))$/,
       tests: [
         'tests/unit/components/ui/Form/PasteButton.spec.ts',
         'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
@@ -6094,11 +6097,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|requested-connectors(-notify)?|connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|route)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.get|requests\/.+|registry\/.+)|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.get|\[id\]\/.+|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-sign-in|tool-permissions)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|ConnectDialog\.client)|Chat\/ConnectorsNotice|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {

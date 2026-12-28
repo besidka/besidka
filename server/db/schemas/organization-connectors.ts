@@ -21,7 +21,7 @@ import {
  * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
  * set when a message met a tool that nobody reviewed. No foreign key and no
  * cascade, like the other tables of an organization: the deletion of the
- * organization deletes the rows of all six tables.
+ * organization deletes the rows of all eight tables.
  */
 export const organizationConnectors = snakeCase.table(
   'organization_connectors',
@@ -40,6 +40,58 @@ export const organizationConnectors = snakeCase.table(
   table => [
     uniqueIndex('uq_organization_connectors_organization_address')
       .on(table.organizationId, table.addressHash),
+  ],
+)
+
+/**
+ * The one key that everybody uses for a connector (BES-822). A connector with
+ * no row here asks each member to sign in. A table of its own, so no reader of
+ * the list ever loads the key: only
+ * `server/utils/organizations/connector-account.ts` does. The organization
+ * owns the key, so it outlives the account of the person who saved it. The
+ * consent is the one that person gave for everybody. `rejectedAt` is set when
+ * the service stops accepting the key.
+ */
+export const organizationConnectorAccounts = snakeCase.table(
+  'organization_connector_accounts',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    headerName: text().notNull(),
+    headerValueEncrypted: text().notNull(),
+    consentVersion: text().notNull(),
+    consentedAt: integer({ mode: 'timestamp' }).notNull(),
+    rejectedAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_accounts_connector')
+      .on(table.connectorId),
+    index('idx_organization_connector_accounts_organization')
+      .on(table.organizationId),
+  ],
+)
+
+/**
+ * Who had turned a connector off when their connection to it ended, because an
+ * owner or admin deleted the key or changed how people sign in (BES-822). The
+ * next shared connection of that person starts turned off.
+ */
+export const organizationConnectorOptOuts = snakeCase.table(
+  'organization_connector_opt_outs',
+  {
+    ...defaultSchemaIdOnly,
+    ...defaultSchemaCreatedAtOnly,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_opt_outs_connector_user')
+      .on(table.connectorId, table.userId),
+    index('idx_organization_connector_opt_outs_organization_user')
+      .on(table.organizationId, table.userId),
+    index('idx_organization_connector_opt_outs_user').on(table.userId),
   ],
 )
 

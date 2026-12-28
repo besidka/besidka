@@ -1,7 +1,10 @@
 import { parseError } from 'evlog'
 import type { MaybeRefOrGetter } from 'vue'
 import { CONNECTORS_PER_SEND } from '#shared/utils/connectors-policy'
-import type { ConnectorToolMode } from '#shared/utils/connectors-policy'
+import type {
+  ConnectorAuthType,
+  ConnectorToolMode,
+} from '#shared/utils/connectors-policy'
 import type {
   OrganizationConnectorNotice,
   OrganizationListedConnector,
@@ -21,9 +24,11 @@ export interface ComposerConnectorItem {
   presetId: string | null
   isIconAvailable: boolean
   needsConsent?: boolean
+  /** The consent is up to an owner or admin of the organization. */
+  isWaitingForAdmin?: boolean
 }
 
-export type ConnectorEnableBlock = 'review' | 'connect'
+export type ConnectorEnableBlock = 'review' | 'connect' | 'admin'
 
 export interface ComposerDisabledConnectorItem extends ComposerConnectorItem {
   block: ConnectorEnableBlock | null
@@ -98,7 +103,8 @@ function isConnectedConnector(connector: { status: string }): boolean {
  * picker, mirroring `assertCanEnable` in the connector `PATCH` route: a
  * changed or never reviewed tool list needs the review on the Connectors
  * page, and a consent that is not current needs the Connect dialog. The tools
- * of a connector of an organization are reviewed there. Null means the picker
+ * of a connector of an organization are reviewed there, and so is the consent
+ * for its one account. Null means the picker
  * may turn it on.
  */
 export function getConnectorEnableBlock(connector: {
@@ -106,6 +112,7 @@ export function getConnectorEnableBlock(connector: {
   consent: { state: string }
   tools: { isBaselined: boolean }
   organizationConnectorId?: string | null
+  authType?: ConnectorAuthType | null
 }): ConnectorEnableBlock | null {
   const isReviewed = connector.status !== 'drifted'
     && connector.tools.isBaselined
@@ -115,7 +122,7 @@ export function getConnectorEnableBlock(connector: {
   }
 
   if (connector.status !== 'ready' || connector.consent.state !== 'current') {
-    return 'connect'
+    return connector.authType === 'shared' ? 'admin' : 'connect'
   }
 
   return null
@@ -231,6 +238,7 @@ export function useComposerConnectors(
           presetId: connector.presetId,
           isIconAvailable: hasConnectorIcon(connector),
           needsConsent: connector.consent.state !== 'current',
+          isWaitingForAdmin: isWaitingForAdmin(connector),
         }
       })
       .sort((left, right) => left.title.localeCompare(right.title))
