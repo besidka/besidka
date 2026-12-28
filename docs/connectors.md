@@ -851,6 +851,8 @@ message".
    `chatToolSchema` is not widened). The server verifies ownership,
    `enabled`, `status='ready'` and current consent, and stores the choice in
    `connector_chat_settings`. An omitted field means the stored per-chat state.
+   In a chat of an organization, the connectors that it does not allow are left
+   out first, and a notice names the ones that were chosen (BES-817).
 2. **Gate.** For each selected connector: connector consent current, gate
    consent current, else `CONNECTOR_CONSENT_REQUIRED` with
    `data.connectorId` and the send does not start. **Amended by BES-690
@@ -2109,6 +2111,12 @@ after the L3 audit (2026-11-15):
   `memory_forget`) ask after any taint kind, web included, unless the user
   set `memory_write` to Always allow (section 7.12); native artifact and
   document writes still count only connector and skill taint.
+- **An organization can ask every time (rule 19, BES-817).** In a chat of an
+  organization, a tool that its owners or admins set to "Always ask" asks with
+  reason `organization` and offers only "Allow once". It comes after rule 13
+  and before the grants, so no "Always allow" of the member skips it. The rules
+  of the organization are read again right before each call. See "Connectors" in
+  `docs/organizations.md`.
 - **State fails loudly.** Recording an unknown taint kind or an invalid read
   source throws. Past 64 read sources the set collapses to one `overflow`
   value that makes every connector call ask `cross-source`. A state that

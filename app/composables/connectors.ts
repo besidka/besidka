@@ -1,5 +1,6 @@
 import { parseError } from 'evlog'
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
+import type { OrganizationConnectorNotice } from '#shared/types/organization-connectors.d'
 import { isConnectorNeverConnected } from '#shared/utils/connectors-connected'
 import { connectorCodeMessage } from '#shared/utils/connectors-messages'
 import { CONNECTORS_LIBRARY_KEY } from '~/composables/composer-connectors'
@@ -102,11 +103,16 @@ export function useConnectorsPage() {
     return (data.value?.connectors ?? []) as ConnectorPageItem[]
   })
 
+  /** Null in the personal space, which has no such rules. */
+  const organization = computed<OrganizationConnectorNotice | null>(() => {
+    return data.value?.organization ?? null
+  })
+
   const hasLoaded = computed<boolean>(() => {
     return !!data.value
   })
 
-  return { connectors, hasLoaded, status, error, refresh }
+  return { connectors, organization, hasLoaded, status, error, refresh }
 }
 
 export function useConnectorById(connectorId: MaybeRefOrGetter<string>) {

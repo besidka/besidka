@@ -1,0 +1,454 @@
+import type { OrganizationConnectorNotice } from '#shared/types/organization-connectors.d'
+import type {
+  OrganizationConnectorRefusal,
+  OrganizationConnectorRule,
+  OrganizationToolRule,
+} from '#shared/utils/organization-connectors'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import {
+  DEFAULT_ORGANIZATION_CONNECTOR_RULE,
+  isHostUnder,
+} from '#shared/utils/organization-connectors'
+import * as schema from '~~/server/db/schema'
+import {
+  listConnectorUrls,
+  readConnectorUrl,
+} from '~~/server/utils/connectors/store'
+import { exceptionSummary } from '~~/server/utils/evlog-attributes'
+import {
+  hashConnectorAddress,
+  readAddressHost,
+} from '~~/server/utils/organizations/connector-address'
+import {
+  isFeatureGroupOff,
+  toOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+
+/**
+ * Whether a connector of a member, and each of its tools, may be used in the
+ * space of an organization (BES-817). `createConnectorGate` is the only way
+ * in: the send plans with it and asks it again before every call, so a
+ * change counts for the next call of a message that already runs. See
+ * "Connectors" in `docs/organizations.md`.
+ */
+
+type DbClient = ReturnType<typeof useDb>
+
+const {
+  organizationBlockedHosts,
+  organizationConnectorPeople,
+  organizationConnectorTools,
+  organizationConnectors,
+  organizationMembers,
+  organizations,
+} = schema
+
+interface ListedConnector {
+  id: number
+  title: string
+  host: string
+  addressHash: string
+  enabled: boolean
+  isForPerson: boolean
+}
+
+interface ReviewedTool {
+  definitionHash: string
+  rule: OrganizationToolRule
+}
+
+export interface OrganizationConnectorRules {
+  organizationName: string
+  /** Suspended, gone, connectors off, or the person is not a member. */
+  isClosed: boolean
+  rule: OrganizationConnectorRule
+  blockedHosts: readonly string[]
+  listed: readonly ListedConnector[]
+  /** By the id of the listed connector, then by the name of the tool. */
+  tools: ReadonlyMap<number, ReadonlyMap<string, ReviewedTool>>
+}
+
+export interface ConnectorAddress {
+  host: string
+  addressHash: string
+}
+
+/**
+ * One batch, so all the rules are from the same moment. Only the tools of
+ * `addressHashes` are read. A D1 batch returns rows by the name of the
+ * column, so two columns of one query never share a name here.
+ */
+export async function loadOrganizationConnectorRules(
+  db: DbClient,
+  input: {
+    organizationId: number
+    userId: number
+    addressHashes: readonly string[]
+  },
+): Promise<OrganizationConnectorRules> {
+  const { organizationId, userId } = input
+  const [
+    organizationRows,
+    blockedRows,
+    connectorRows,
+    toolRows,
+  ] = await db.batch([
+    db
+      .select({
+        name: organizations.name,
+        featureRules: organizations.featureRules,
+        allowedModels: organizations.allowedModels,
+        allowsMemberKeys: organizations.allowsMemberKeys,
+        siteFeatureRules: organizations.siteFeatureRules,
+        suspendedAt: organizations.suspendedAt,
+        connectorRule: organizations.connectorRule,
+        memberId: sql<number | null>`${organizationMembers.id}`
+          .as('member_id'),
+      })
+      .from(organizations)
+      .leftJoin(organizationMembers, and(
+        eq(organizationMembers.organizationId, organizations.id),
+        eq(organizationMembers.userId, userId),
+      ))
+      .where(eq(organizations.id, organizationId))
+      .limit(1),
+    db
+      .select({ host: organizationBlockedHosts.host })
+      .from(organizationBlockedHosts)
+      .where(eq(organizationBlockedHosts.organizationId, organizationId)),
+    db
+      .select({
+        id: organizationConnectors.id,
+        title: organizationConnectors.title,
+        host: organizationConnectors.host,
+        addressHash: organizationConnectors.addressHash,
+        enabled: organizationConnectors.enabled,
+        access: organizationConnectors.access,
+        personId: sql<number | null>`${organizationConnectorPeople.id}`
+          .as('person_id'),
+      })
+      .from(organizationConnectors)
+      .leftJoin(organizationConnectorPeople, and(
+        eq(
+          organizationConnectorPeople.connectorId,
+          organizationConnectors.id,
+        ),
+        eq(organizationConnectorPeople.userId, userId),
+      ))
+      .where(eq(organizationConnectors.organizationId, organizationId))
+      .orderBy(asc(organizationConnectors.title)),
+    db
+      .select({
+        connectorId: organizationConnectorTools.connectorId,
+        toolName: organizationConnectorTools.toolName,
+        definitionHash: organizationConnectorTools.definitionHash,
+        rule: organizationConnectorTools.rule,
+      })
+      .from(organizationConnectorTools)
+      .innerJoin(
+        organizationConnectors,
+        eq(organizationConnectors.id, organizationConnectorTools.connectorId),
+      )
+      .where(and(
+        eq(organizationConnectors.organizationId, organizationId),
+        inArray(
+          organizationConnectors.addressHash,
+          [...new Set(input.addressHashes)],
+        ),
+      )),
+  ])
+  const organization = organizationRows[0]
+  const tools = new Map<number, Map<string, ReviewedTool>>()
+
+  for (const { connectorId, toolName, definitionHash, rule } of toolRows) {
+    const ofConnector = tools.get(connectorId) ?? new Map()
+
+    ofConnector.set(toolName, { definitionHash, rule })
+    tools.set(connectorId, ofConnector)
+  }
+
+  const policy = organization ? toOrganizationPolicy(organization) : null
+
+  return {
+    organizationName: organization?.name ?? 'This organization',
+    isClosed: !organization?.memberId
+      || policy === null
+      || policy.isSuspended
+      || isFeatureGroupOff(policy, 'connectors'),
+    rule: organization?.connectorRule ?? DEFAULT_ORGANIZATION_CONNECTOR_RULE,
+    blockedHosts: blockedRows.map(({ host }) => host),
+    listed: connectorRows.map((row) => {
+      return {
+        id: row.id,
+        title: row.title,
+        host: row.host,
+        addressHash: row.addressHash,
+        enabled: row.enabled,
+        isForPerson: row.access === 'everyone'
+          || (row.access === 'chosen' && row.personId !== null),
+      }
+    }),
+    tools,
+  }
+}
+
+export type ConnectorVerdict
+  = | { refusal: OrganizationConnectorRefusal }
+    /** `listed` is null for one that no rule names, in an open space. */
+    | { refusal: null, listed: ListedConnector | null }
+
+/**
+ * A blocked host wins over the list. The rules of a listed connector count
+ * in an open space too, and there no other address of its host works, or a
+ * small change of the address would be a way around them.
+ */
+export function judgeConnector(
+  rules: OrganizationConnectorRules,
+  address: ConnectorAddress,
+): ConnectorVerdict {
+  if (rules.isClosed) {
+    return { refusal: 'closed' }
+  }
+
+  if (rules.blockedHosts.some(host => isHostUnder(address.host, host))) {
+    return { refusal: 'blocked' }
+  }
+
+  const listed = rules.listed.find((connector) => {
+    return connector.addressHash === address.addressHash
+  })
+
+  if (!listed) {
+    if (rules.listed.some(({ host }) => host === address.host)) {
+      return { refusal: 'other-address' }
+    }
+
+    return rules.rule === 'open'
+      ? { refusal: null, listed: null }
+      : { refusal: 'not-listed' }
+  }
+
+  if (!listed.enabled) {
+    return { refusal: 'off' }
+  }
+
+  return listed.isForPerson
+    ? { refusal: null, listed }
+    : { refusal: 'person' }
+}
+
+export type ToolVerdict = OrganizationToolRule | 'unreviewed'
+
+/** A listed tool that is new, or not as it was reviewed, is off. */
+export function judgeTool(
+  rules: OrganizationConnectorRules,
+  listed: ListedConnector | null,
+  tool: { name: string, definitionHash: string },
+): ToolVerdict {
+  if (!listed) {
+    return 'allow'
+  }
+
+  const reviewed = rules.tools.get(listed.id)?.get(tool.name)
+
+  return reviewed?.definitionHash === tool.definitionHash
+    ? reviewed.rule
+    : 'unreviewed'
+}
+
+export interface ConnectorCallCheck {
+  connectorId: string
+  toolName: string
+  definitionHash: string
+  /** The user saw this call and allowed it. */
+  isApproved: boolean
+}
+
+export type ConnectorCallVerdict = 'allow' | 'ask' | 'refuse'
+
+export interface ConnectorGate {
+  organizationName: string
+  /** By the id of the connector. A missing one is allowed. */
+  refusals: ReadonlyMap<string, OrganizationConnectorRefusal>
+  judgeTool: (
+    connectorId: string,
+    tool: { name: string, definitionHash: string },
+  ) => ToolVerdict
+  /** Reads the rules again. `ask` is for a call that nobody approved. */
+  checkCall: (call: ConnectorCallCheck) => Promise<ConnectorCallVerdict>
+  /** Tells the owners and admins that a tool waits for a review. */
+  reportUnreviewed: (connectorId: string) => Promise<void>
+  /** For the pages of the member. */
+  notice: () => OrganizationConnectorNotice
+}
+
+/**
+ * The rules of one person in one organization, for their own connectors. A
+ * connector whose address cannot be read is refused.
+ */
+export async function createConnectorGate(
+  db: DbClient,
+  input: {
+    organizationId: number
+    userId: number
+    connectorIds: readonly string[]
+    logger: LoggerLike
+  },
+): Promise<ConnectorGate> {
+  const { organizationId, userId, logger } = input
+  const addresses = new Map<string, ConnectorAddress>()
+
+  for (const { id, url } of await listConnectorUrls(db, userId)) {
+    addresses.set(id, await toAddress(organizationId, url))
+  }
+
+  const rules = await loadOrganizationConnectorRules(db, {
+    organizationId,
+    userId,
+    addressHashes: [...addresses.values()].map(({ addressHash }) => {
+      return addressHash
+    }),
+  })
+  const verdicts = new Map(input.connectorIds.map((connectorId) => {
+    const address = addresses.get(connectorId)
+    const verdict: ConnectorVerdict = address
+      ? judgeConnector(rules, address)
+      : { refusal: 'not-listed' }
+
+    return [connectorId, verdict]
+  }))
+  const refusals = new Map([...verdicts].flatMap(([connectorId, verdict]) => {
+    return verdict.refusal ? [[connectorId, verdict.refusal] as const] : []
+  }))
+
+  async function checkCall(
+    call: ConnectorCallCheck,
+  ): Promise<ConnectorCallVerdict> {
+    try {
+      const url = await readConnectorUrl(db, userId, call.connectorId)
+
+      if (!url) {
+        return 'refuse'
+      }
+
+      const address = await toAddress(organizationId, url)
+      const currentRules = await loadOrganizationConnectorRules(db, {
+        organizationId,
+        userId,
+        addressHashes: [address.addressHash],
+      })
+      const verdict = judgeConnector(currentRules, address)
+
+      if (verdict.refusal) {
+        return 'refuse'
+      }
+
+      const tool = judgeTool(currentRules, verdict.listed, {
+        name: call.toolName,
+        definitionHash: call.definitionHash,
+      })
+
+      if (tool === 'ask') {
+        return call.isApproved ? 'allow' : 'ask'
+      }
+
+      return tool === 'allow' ? 'allow' : 'refuse'
+    } catch (exception) {
+      logger.set({
+        attributes: {
+          connectors: { organizationCheck: exceptionSummary(exception) },
+        },
+      })
+
+      return 'refuse'
+    }
+  }
+
+  return {
+    organizationName: rules.organizationName,
+    refusals,
+    judgeTool(connectorId, tool) {
+      const verdict = verdicts.get(connectorId)
+
+      return !verdict || verdict.refusal
+        ? 'off'
+        : judgeTool(rules, verdict.listed, tool)
+    },
+    checkCall,
+    async reportUnreviewed(connectorId) {
+      const verdict = verdicts.get(connectorId)
+
+      if (!verdict || verdict.refusal || !verdict.listed) {
+        return
+      }
+
+      try {
+        await db
+          .update(organizationConnectors)
+          .set({
+            unreviewedSeenAt: new Date(),
+            updatedAt: sql`${organizationConnectors.updatedAt}`,
+          })
+          .where(and(
+            eq(organizationConnectors.id, verdict.listed.id),
+            isNull(organizationConnectors.unreviewedSeenAt),
+          ))
+      } catch (exception) {
+        logger.set({
+          attributes: {
+            connectors: { unreviewedReport: exceptionSummary(exception) },
+          },
+        })
+      }
+    },
+    notice() {
+      return {
+        organizationName: rules.organizationName,
+        rule: rules.rule,
+        listed: rules.listed.flatMap((connector) => {
+          const { refusal } = judgeConnector(rules, connector)
+
+          return refusal
+            ? []
+            : [{ title: connector.title, host: connector.host }]
+        }),
+        refusals: Object.fromEntries(refusals),
+      }
+    },
+  }
+}
+
+async function toAddress(
+  organizationId: number,
+  url: string,
+): Promise<ConnectorAddress> {
+  return {
+    host: readAddressHost(url),
+    addressHash: await hashConnectorAddress(organizationId, url),
+  }
+}
+
+/** Which of these connectors a chat cannot use, by the rules of its space. */
+export async function listRefusedConnectorIds(
+  db: DbClient,
+  input: {
+    organizationId: number | null
+    userId: number
+    connectorIds: readonly string[]
+    logger: LoggerLike
+  },
+): Promise<ReadonlySet<string>> {
+  const { organizationId } = input
+
+  if (organizationId === null) {
+    return new Set()
+  }
+
+  const { refusals } = await createConnectorGate(db, {
+    ...input,
+    organizationId,
+  })
+
+  return new Set(refusals.keys())
+}

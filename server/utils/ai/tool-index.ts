@@ -139,9 +139,16 @@ export function firstSentenceOf(description: string): string {
 }
 
 export function toolIndexClassOf(
-  descriptor: Pick<ToolApprovalDescriptor, 'access' | 'destructiveHint'>,
+  descriptor: Pick<
+    ToolApprovalDescriptor,
+    'access' | 'destructiveHint' | 'asksEveryTime'
+  >,
 ): ToolIndexClass {
-  if (descriptor.destructiveHint || descriptor.access === 'delete') {
+  if (
+    descriptor.destructiveHint
+    || descriptor.asksEveryTime
+    || descriptor.access === 'delete'
+  ) {
     return 'always-ask'
   }
 

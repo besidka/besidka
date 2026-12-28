@@ -4,6 +4,9 @@ import {
   deleteCompanyLinksOfMember,
   deleteCompanySignInOfOrganization,
 } from '~~/server/utils/organizations/sso-store'
+import {
+  deleteConnectorsOfOrganization,
+} from '~~/server/utils/organizations/connector-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import {
   closeWayBack,
@@ -181,6 +184,7 @@ export function createOrganizationPlugin(
           deleteUsageOfOrganization(db, organizationId),
           ...deleteJoinDataOfOrganization(db, organizationId),
           ...deleteCompanySignInOfOrganization(db, organizationId),
+          ...deleteConnectorsOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

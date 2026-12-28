@@ -1033,4 +1033,18 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(find('connector-picker-bulk')).toBeNull()
     })
   })
+
+  it('lists a connector that the organization refuses without a switch',
+    async () => {
+      await mountPicker({
+        items: [items[0]!],
+        refusedItems: [{ ...items[2]!, reason: 'Not on the list of Acme' }],
+      })
+
+      const row = get('connector-picker-refused-sentry')
+
+      expect(row.textContent).toContain('Not on the list of Acme')
+      expect(row.querySelector('input, button')).toBeNull()
+    },
+  )
 })

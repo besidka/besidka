@@ -326,7 +326,42 @@
               </ul>
             </div>
             <div
-              v-if="!items.length && !disabledItems.length && !isLoaded"
+              v-if="refusedItems.length"
+              :class="{ 'mt-2': items.length || disabledItems.length }"
+              data-testid="connector-picker-refused-group"
+            >
+              <p
+                class="px-3 pt-2 pb-1 text-xs font-semibold uppercase text-base-content/70"
+                aria-hidden="true"
+              >
+                Not allowed here
+              </p>
+              <ul class="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                <li
+                  v-for="item in refusedItems"
+                  :key="item.id"
+                  class="flex w-full items-center gap-3 rounded-box px-3 py-2 max-sm:min-h-11"
+                  :data-testid="`connector-picker-refused-${item.slug}`"
+                >
+                  <ProfileConnectorsAvatar
+                    :title="item.title"
+                    :connector-id="item.id"
+                    :preset-id="item.presetId"
+                    :is-icon-available="item.isIconAvailable"
+                  />
+                  <span class="flex min-w-0 grow flex-col">
+                    <span class="truncate text-sm font-medium">
+                      {{ item.title }}
+                    </span>
+                    <span class="text-xs wrap-anywhere text-base-content/60">
+                      {{ item.reason }}
+                    </span>
+                  </span>
+                </li>
+              </ul>
+            </div>
+            <div
+              v-if="!hasAnyItem && !isLoaded"
               class="grid gap-2 p-2"
               aria-hidden="true"
               data-testid="connector-picker-skeleton"
@@ -335,7 +370,7 @@
               <div class="skeleton skeleton--default h-10 w-full rounded-box" />
             </div>
             <div
-              v-else-if="!items.length && !disabledItems.length"
+              v-else-if="!hasAnyItem"
               class="px-6 py-10 text-center"
               data-testid="connector-picker-empty"
             >
@@ -403,11 +438,13 @@ import type {
 import type {
   ComposerConnectorItem,
   ComposerDisabledConnectorItem,
+  ComposerRefusedConnectorItem,
 } from '~/composables/composer-connectors'
 
 const props = withDefaults(defineProps<{
   items: ComposerConnectorItem[]
   disabledItems?: ComposerDisabledConnectorItem[]
+  refusedItems?: ComposerRefusedConnectorItem[]
   selectedIds: string[]
   offIds?: string[]
   isAtLimit: boolean
@@ -421,6 +458,7 @@ const props = withDefaults(defineProps<{
   isRegistryAvailable?: boolean
 }>(), {
   disabledItems: () => [],
+  refusedItems: () => [],
   offIds: () => [],
   besidka: null,
   googleRows: () => [],
@@ -453,6 +491,12 @@ const bulkNotice = shallowRef<string>('')
 
 const manualItems = computed<ComposerConnectorItem[]>(() => {
   return props.items.filter(item => item.toolMode === 'manual')
+})
+
+const hasAnyItem = computed<boolean>(() => {
+  return props.items.length > 0
+    || props.disabledItems.length > 0
+    || props.refusedItems.length > 0
 })
 
 const itemIds = computed<string[]>(() => {

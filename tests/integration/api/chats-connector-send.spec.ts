@@ -45,6 +45,9 @@ const mocks = vi.hoisted(() => ({
   codeExecutionCleanup: vi.fn(async () => undefined),
   persistFile: vi.fn(),
   existingFile: null as Record<string, any> | null,
+  organizationId: null as number | null,
+  gate: null as Record<string, any> | null,
+  createGate: vi.fn(),
   store: {
     connectors: [] as Array<Record<string, any>>,
     credentials: null as Record<string, any> | null,
@@ -170,6 +173,39 @@ vi.mock('~~/server/utils/features/send-features', () => ({
     isFeatureActive: (flag: string) => mocks.flags.has(flag),
   }),
 }))
+
+vi.mock('~~/server/utils/organizations/connector-rules', () => ({
+  createConnectorGate: async (_db: unknown, input: unknown) => {
+    mocks.createGate(input)
+
+    return mocks.gate
+  },
+}))
+
+vi.mock('~~/server/utils/organizations/policy', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/organizations/policy')
+    >(),
+    useOrganizationPolicy: async () => null,
+  }
+})
+
+/** The keys are not the subject here, so a personal key pays. */
+vi.mock('~~/server/utils/keys/resolver', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('~~/server/utils/keys/resolver')
+  >()
+
+  return {
+    ...actual,
+    spaceKeyScope: (
+      userId: number,
+      _organizationId: number | null,
+      feature: Parameters<typeof actual.spaceKeyScope>[2],
+    ) => actual.spaceKeyScope(userId, null, feature),
+  }
+})
 
 vi.mock('~~/server/utils/connectors/store', () => {
   const { store } = mocks
@@ -324,7 +360,7 @@ function createDb() {
         chats: {
           findFirst: vi.fn(async () => ({
             id: 'chat-1',
-            organizationId: null,
+            organizationId: mocks.organizationId,
             projectId: null,
             project: null,
             messages: [],
@@ -706,6 +742,88 @@ describe('connector tools in the chat send', () => {
     expect(
       server.requests.every(request => request.method !== 'GET'),
     ).toBe(true)
+  })
+
+  describe('in a chat of an organization', () => {
+    function openOrganizationChat(overrides: Record<string, any> = {}) {
+      mocks.organizationId = 7
+      mocks.gate = {
+        organizationName: 'Acme',
+        refusals: new Map(),
+        judgeTool: () => 'allow',
+        checkCall: vi.fn(async () => 'allow'),
+        reportUnreviewed: vi.fn(async () => undefined),
+        ...overrides,
+      }
+    }
+
+    afterEach(() => {
+      mocks.organizationId = null
+      mocks.gate = null
+      mocks.createGate.mockClear()
+    })
+
+    const callSteps = [
+      toolCallChunks('call-1', 'mcp__linear__list_issues', {}),
+      textChunks('Done.'),
+    ]
+
+    it('never asks the rules in the personal space', async () => {
+      await runSend({
+        server, connectorIds: [CONNECTOR_ID], steps: callSteps,
+      })
+
+      expect(mocks.createGate).not.toHaveBeenCalled()
+      expect(mocks.store.audit).toMatchObject([{ outcome: 'ok' }])
+    })
+
+    it('uses the space of the chat, never a header', async () => {
+      openOrganizationChat()
+      await runSend({
+        server, connectorIds: [CONNECTOR_ID], steps: callSteps,
+      })
+
+      expect(mocks.createGate).toHaveBeenCalledWith(expect.objectContaining({
+        organizationId: 7, userId: 1, connectorIds: [CONNECTOR_ID],
+      }))
+      expect(mocks.gate!.checkCall).toHaveBeenCalledOnce()
+      expect(mocks.store.audit).toMatchObject([{ outcome: 'ok' }])
+    })
+
+    it('offers no tool of a refused connector, says why and keeps the '
+      + 'choice of the chat', async () => {
+      openOrganizationChat({
+        refusals: new Map([[CONNECTOR_ID, 'not-listed']]),
+      })
+      seedConnector({ toolMode: 'manual' })
+
+      const { doStream } = await runSend({
+        server, connectorIds: [CONNECTOR_ID], steps: [textChunks('Hi.')],
+      })
+      const sent = doStream.mock.calls[0]?.[0] as any
+
+      expect(readToolNames(sent)).toEqual([])
+      expect(server.requests).toEqual([])
+      expect(JSON.stringify(mocks.writers.map(({ write }) => {
+        return write.mock.calls
+      })) + readSystemPrompt(sent)).toContain('Not on the list of Acme')
+      expect(mocks.store.chatSettings).toMatchObject([
+        { connectorId: CONNECTOR_ID, enabled: true },
+      ])
+    })
+
+    it('stops a call when the rule changed while the message runs', async (
+    ) => {
+      openOrganizationChat({ checkCall: vi.fn(async () => 'refuse') })
+      await runSend({
+        server, connectorIds: [CONNECTOR_ID], steps: callSteps,
+      })
+
+      expect(server.requests.filter((request) => {
+        return request.rpcMethod === 'tools/call'
+      })).toEqual([])
+      expect(mocks.store.audit).toMatchObject([{ outcome: 'denied' }])
+    })
   })
 
   describe('images in a tool result', () => {

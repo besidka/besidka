@@ -4,6 +4,9 @@ import {
 import type {
   OrganizationFeatureRules,
 } from '#shared/utils/organization-features'
+import {
+  ORGANIZATION_CONNECTOR_RULES,
+} from '#shared/utils/organization-connectors'
 import { ORGANIZATION_ROLES } from '#shared/utils/organizations'
 import { defaultSchema } from '../../utils/schema'
 
@@ -27,6 +30,7 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * null means that nothing is blocked and that the organization is active.
  * `memberMonthlyLimit` is in USD, null for no limit (BES-765). A member with
  * `hasOwnMonthlyLimit` has `monthlyLimit` instead, where null is no limit.
+ * `connectorRule` is null for the default, only listed connectors (BES-817).
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -44,6 +48,7 @@ export const organizations = snakeCase.table(
       .$type<OrganizationFeatureRules>(),
     suspendedAt: integer({ mode: 'timestamp' }),
     memberMonthlyLimit: real(),
+    connectorRule: text({ enum: ORGANIZATION_CONNECTOR_RULES }),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

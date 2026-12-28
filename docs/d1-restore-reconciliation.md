@@ -913,6 +913,15 @@ and cost, no audio and no text. After the account and chat replay, run:
   history of the keys. `DELETE FROM organization_policy_events WHERE
   organization_id NOT IN (SELECT id FROM organizations)`; the hourly sweep does
   the same.
+- The rules for connectors return to their old state, so a connector, a person
+  or a tool that was turned off in the window works again. Ask the owners to
+  check their Connectors page, or replay the changes from Axiom. Tools that were
+  reviewed in the window are off until the next review. Then delete what a
+  deleted organization or account left. Of a deleted organization, in
+  `organization_connectors`, `organization_connector_tools`,
+  `organization_connector_people`, `organization_blocked_hosts` and
+  `organization_connector_events`: `DELETE FROM <table> WHERE organization_id NOT
+  IN (SELECT id FROM organizations)` (the hourly sweep does the same).
 - `organization_key_events` loses the changes of the window. Nobody can restore
   them except from Axiom.
 - `organization_invitation_emails` counts the invitation emails of the last day.
