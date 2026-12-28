@@ -369,7 +369,8 @@ export interface FilesGiving {
   statements: (db: DbClient) => readonly [
     BatchItem<'sqlite'>, BatchItem<'sqlite'>, BatchItem<'sqlite'>,
   ]
-  undo: () => Promise<void>
+  /** For after the batch, also when it changed nothing or failed. */
+  deleteUnusedCopies: () => Promise<void>
 }
 
 const FILES_TO_COPY_LIMIT = 100
@@ -498,7 +499,7 @@ export async function prepareFilesGiving(
 
   const copies: [originalId: number, copyId: number][] = []
 
-  async function undo(): Promise<void> {
+  async function deleteUnusedCopies(): Promise<void> {
     await deleteUnusedHeldFiles(db, {
       projectId,
       fileIds: copies.map(([, copyId]) => copyId),
@@ -519,7 +520,7 @@ export async function prepareFilesGiving(
       copies.push([original.id, decodePublicId(copy.id)])
     }
   } catch (exception) {
-    await undo()
+    await deleteUnusedCopies()
 
     throw exception
   }
@@ -586,7 +587,7 @@ export async function prepareFilesGiving(
         )
       `),
     ],
-    undo,
+    deleteUnusedCopies,
   }
 }
 

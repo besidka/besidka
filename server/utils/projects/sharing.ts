@@ -261,10 +261,8 @@ export async function setProjectAudience(
         fix: 'Reload the page and try again.',
       })
     }
-  } catch (exception) {
-    await giving?.undo()
-
-    throw exception
+  } finally {
+    await giving?.deleteUnusedCopies()
   }
 }
 

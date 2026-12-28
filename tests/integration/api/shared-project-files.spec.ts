@@ -628,6 +628,24 @@ describe('files of shared projects', () => {
         .toEqual([deck.storageKey, offer.storageKey].sort())
     })
 
+    it('keeps no copy of a file whose item is removed meanwhile', async () => {
+      const deck = await addLibraryFile(alice, 'deck')
+
+      await addMessage(alice, { type: 'file', url: `/files/${deck.storageKey}` })
+      await addItem(alice, { fileId: deck.id })
+
+      const [item] = await itemsOf()
+
+      onRead = async () => {
+        await request(alice, 'removeItem', { params: { itemId: item!.id } })
+      }
+
+      expect((await share('people', { givesFiles: true })).status).toBe(200)
+      expect(await itemsOf()).toEqual([])
+      expect(await heldFiles()).toEqual([])
+      expect((await fileRow(deck.id))!.heldByProjectId).toBeNull()
+    })
+
     it('refuses more items than an organization can have', async () => {
       const otherId = await seedProject(db(), alice.id, {
         organizationId: acme, name: 'Full',
