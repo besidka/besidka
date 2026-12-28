@@ -43,7 +43,7 @@ Most of the app already reads variables such as `--color-accent` and
 | Skeletons | Already variables, with fixed gray values | Small, BES-835 |
 | Chart series, `diagram-theme.css` | `pink-300` in dark mode, the other series are tied to status colors | Small, BES-835 and BES-836 |
 | Loading bar at the top of the page, `app.vue` | The green and blue of Nuxt | Small, BES-836 |
-| Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838. The installed iPhone app needs a reload |
+| Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838 |
 | Tab icon, `favicon.svg`, `favicon-dark.svg` | Fixed colors in the file | Small, BES-838 |
 | Artifacts, `packages/artifacts-protocol` | Another address, gets only "light" or "dark" | Medium, BES-838 |
 | Background of an exported diagram | Fixed | Small, BES-838 |
@@ -255,7 +255,13 @@ The colors of a page never change while it loads. `useColorTheme()` and
   `app/plugins/13.browser-theme.client.ts` watches the attributes of `<html>`
   and writes the current `--color-page` into `<meta name="theme-color">`. A
   light page on a dark system gets `--color-page-dimmed`, because iOS replaces a
-  bright bar with black there. The cached home page has the Besidka color in its
+  bright bar with black there. Since iOS 26 Safari and the installed app ignore
+  that meta and take the color of the page, but only when a fixed element at the
+  top edge comes or goes. So `app/composables/ios-browser-bar.ts` shows a strip
+  12 px high in the page color for 100 ms. Tried in the iPhone Simulator with iOS
+  26.5: 2 frames are enough, 4 px, a transparent strip and `replaceState` are
+  not. Older iOS keeps the reload after a change of light or dark, and its
+  installed app shows a new accent in the bar at the next start. The cached home page has the Besidka color in its
   HTML (`app/app.config.ts`) until the plugin runs.
 - **Tab icon.** The Besidka accent keeps the two files. Another accent replaces
   the color of the body in `favicon-dark.svg` and shows the result as a data URI

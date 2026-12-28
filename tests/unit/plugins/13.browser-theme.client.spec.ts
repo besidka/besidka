@@ -1,4 +1,5 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const TOKENS: Record<string, string> = {
@@ -11,10 +12,13 @@ const mocks = vi.hoisted(() => ({
   head: vi.fn(),
   setFavicon: vi.fn(),
   observe: vi.fn(),
+  repaintIosBar: vi.fn(),
 }))
 
 mockNuxtImport('useHead', () => mocks.head)
+mockNuxtImport('repaintIosBar', () => mocks.repaintIosBar)
 mockNuxtImport('useThemeFavicon', () => () => ({
+  favicon: { value: '/favicon-dark.svg' },
   setFavicon: mocks.setFavicon,
 }))
 
@@ -74,6 +78,21 @@ describe('browser theme plugin', () => {
     root.dataset.accent = 'pink'
     reportChange()
     expect(mocks.setFavicon).toHaveBeenLastCalledWith('light', undefined)
+    expect(mocks.repaintIosBar).not.toHaveBeenCalled()
+  })
+
+  it('replaces the icon links of nuxt.config.ts by their keys', async () => {
+    await runPlugin()
+
+    const config = readFileSync('nuxt.config.ts', 'utf8')
+    const links = mocks.head.mock.lastCall![0].link
+
+    expect(links).toHaveLength(3)
+
+    for (const { key, rel, href } of links) {
+      expect(config).toContain(`{ key: '${key}', rel: '${rel}'`)
+      expect(href()).toBe('/favicon-dark.svg')
+    }
   })
 
   it('follows a new color theme and a new mode without a reload', async () => {
@@ -89,6 +108,7 @@ describe('browser theme plugin', () => {
     reportChange()
 
     expect(readBarColor()).toBe('#ecfccb')
+    expect(mocks.repaintIosBar).toHaveBeenCalledExactlyOnceWith('#ecfccb')
     expect(mocks.setFavicon)
       .toHaveBeenLastCalledWith('light', TOKENS['--color-accent'])
 

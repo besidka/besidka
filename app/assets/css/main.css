@@ -684,7 +684,7 @@ Meanwhile dark:xx and light:xx in *.vue templates will still work as expected.
   }
 }
 
-/* `themeColor` in app.config.ts repeats the three page colors as hex */
+/* `themeColor` in app.config.ts repeats the light page color as hex */
 @utility main-background {
   @variant light {
     @apply bg-(--color-page);

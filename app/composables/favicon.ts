@@ -8,8 +8,6 @@ const FAVICONS: Record<FaviconTheme, string> = {
 /** The body of the logo in favicon-dark.svg, its only color but white. */
 const FAVICON_BODY_COLOR = '#f8a6d3'
 
-const FAVICON_LINKS = 'link[rel="icon"], link[rel="shortcut icon"]'
-
 let faviconSource: Promise<string> | null = null
 
 async function loadFaviconSource(): Promise<string> {
@@ -24,17 +22,12 @@ async function loadFaviconSource(): Promise<string> {
   }
 }
 
-function showFavicon(href: string) {
-  document.querySelectorAll<HTMLLinkElement>(FAVICON_LINKS).forEach((link) => {
-    link.href = href
-  })
-}
-
 /**
  * The tab icon. Without an accent it is one of the two files. An accent of a
  * color theme paints the body of the logo, and a failed load keeps the file.
  */
 export const useThemeFavicon = () => {
+  const favicon = shallowRef<string>(FAVICONS.light)
   let lastRequest = 0
 
   async function setFavicon(theme: FaviconTheme, accentColor?: string) {
@@ -43,26 +36,26 @@ export const useThemeFavicon = () => {
     lastRequest = request
 
     if (!accentColor) {
-      showFavicon(FAVICONS[theme])
+      favicon.value = FAVICONS[theme]
 
       return
     }
 
-    let favicon: string
+    let href: string
 
     try {
       const source = await loadFaviconSource()
       const image = source.replaceAll(FAVICON_BODY_COLOR, accentColor)
 
-      favicon = `data:image/svg+xml,${encodeURIComponent(image)}`
+      href = `data:image/svg+xml,${encodeURIComponent(image)}`
     } catch {
-      favicon = FAVICONS[theme]
+      href = FAVICONS[theme]
     }
 
     if (request === lastRequest) {
-      showFavicon(favicon)
+      favicon.value = href
     }
   }
 
-  return { setFavicon }
+  return { favicon, setFavicon }
 }

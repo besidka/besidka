@@ -108,6 +108,24 @@ describe('useThemeToggle', () => {
     expect(mocks.reloadNuxtApp).toHaveBeenCalledWith({ force: true })
   })
 
+  it('does not reload where the bar follows the page', async () => {
+    vi.useFakeTimers()
+    mocks.isIos = true
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) '
+      + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 '
+      + 'Mobile/15E148 Safari/604.1',
+    )
+
+    const { toggle, pending } = useThemeToggle()
+
+    toggle()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(pending.value).toBe(false)
+    expect(mocks.reloadNuxtApp).not.toHaveBeenCalled()
+  })
+
   it('skips the iOS reload while preferences are not allowed', async () => {
     vi.useFakeTimers()
     mocks.isIos = true

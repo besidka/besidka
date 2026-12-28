@@ -3,6 +3,13 @@ import { DEFAULT_COLOR_THEME_CHOICE } from '#shared/utils/color-themes'
 
 const THEME_ATTRIBUTES = ['data-theme', 'data-accent', 'data-neutral']
 
+/** The keys of the links in nuxt.config.ts, so these replace them. */
+const FAVICON_LINKS = [
+  { key: 'favicon-ico', rel: 'shortcut icon' },
+  { key: 'favicon-png', rel: 'icon' },
+  { key: 'favicon-svg', rel: 'icon' },
+] as const
+
 /**
  * The bar of the browser or of the installed app and the tab icon follow the
  * colors on the page. The colors come from the page tokens after an attribute
@@ -14,7 +21,7 @@ export default defineNuxtPlugin({
   setup() {
     const root = document.documentElement
     const barColor = shallowRef<string>('')
-    const { setFavicon } = useThemeFavicon()
+    const { favicon, setFavicon } = useThemeFavicon()
     const darkSystem = window.matchMedia('(prefers-color-scheme: dark)')
 
     function update() {
@@ -26,9 +33,16 @@ export default defineNuxtPlugin({
       const isDimmed = theme === 'light' && darkSystem.matches
       const styles = getComputedStyle(root)
 
+      const previousBarColor = barColor.value
+
       barColor.value = styles
         .getPropertyValue(isDimmed ? '--color-page-dimmed' : '--color-page')
         .trim()
+
+      if (previousBarColor && previousBarColor !== barColor.value) {
+        repaintIosBar(barColor.value)
+      }
+
       setFavicon(
         theme,
         hasOwnAccent
@@ -42,6 +56,14 @@ export default defineNuxtPlugin({
         name: 'theme-color',
         content: () => barColor.value || undefined,
       }],
+      link: FAVICON_LINKS.map(({ key, rel }) => {
+        return {
+          key,
+          rel,
+          type: 'image/svg+xml',
+          href: () => favicon.value,
+        }
+      }),
     })
 
     new MutationObserver(update).observe(root, {

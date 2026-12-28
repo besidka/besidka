@@ -10,8 +10,13 @@ export const useThemeToggle = () => {
     return colorMode.preference as ThemePreference
   })
 
+  /** Before iOS 26 the installed app reads its bar color only at load. */
   async function reloadStandaloneApp() {
-    if (!isIos || !useCookieConsent().isAllowed('preferences')) {
+    if (
+      !isIos
+      || canRepaintIosBar(navigator.userAgent)
+      || !useCookieConsent().isAllowed('preferences')
+    ) {
       return
     }
 
