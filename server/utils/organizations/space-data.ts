@@ -103,13 +103,9 @@ export async function listFormerMembers(
       union all
       select ${memoryEntries.userId}, 0, 0, 0, count(*)
       from ${memoryEntries}
+      left join ${projects} on ${projects.id} = ${memoryEntries.projectId}
       where ${memoryEntries.organizationId} = ${organizationId}
-      group by ${memoryEntries.userId}
-      union all
-      select ${memoryEntries.userId}, 0, 0, 0, count(*)
-      from ${projects}
-      inner join ${memoryEntries} on ${memoryEntries.projectId} = ${projects.id}
-      where ${projects.organizationId} = ${organizationId}
+        or ${projects.organizationId} = ${organizationId}
       group by ${memoryEntries.userId}
     ) as left_data
     inner join ${users} on ${users.id} = left_data.owner_id

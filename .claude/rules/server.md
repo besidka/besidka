@@ -249,6 +249,10 @@ await db.batch(
 )
 ```
 
+**D1 compound `SELECT` limit**: D1 allows 5 parts joined with `union all` in one
+statement and answers a sixth with "too many terms in compound SELECT". The
+SQLite of the tests allows more, so only a preview shows the error.
+
 **DELETE requests with body**: Per RFC 9110, DELETE request bodies have "no generally defined semantics" and Cloudflare's edge network may strip them. Use POST for bulk operations requiring a body:
 ```typescript
 // Wrong - body may be stripped by edge network
