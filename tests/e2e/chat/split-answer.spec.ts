@@ -82,7 +82,7 @@ async function openChat(page: Page): Promise<Locator> {
     return root.__vue_app__.config.globalProperties.$router.push(path)
   }, `/chats/${slug}`)
 
-  return page.locator('.chat-bubble').last()
+  return page.locator('.bubble-blocks').last()
 }
 
 test.use({ viewport: { width: 390, height: 844 } })
