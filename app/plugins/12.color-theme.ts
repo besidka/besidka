@@ -5,7 +5,8 @@ import { COLOR_THEME_SCRIPT } from '~/utils/color-theme-script'
  * Keeps the colors still while a page loads. The server writes the attributes
  * on a page that it makes for a person. A cached public page takes them from
  * the copy in the browser, and what the account answers later changes only
- * that copy: the page itself follows with the next navigation.
+ * that copy: the page itself follows with the next navigation. For a visitor
+ * the answer is null, which removes the copy that an ended session left.
  */
 export default defineNuxtPlugin({
   name: 'color-theme',
@@ -26,9 +27,7 @@ export default defineNuxtPlugin({
       },
     })
 
-    const savedColorTheme = computed(() => {
-      return features.value?.colorTheme ?? null
-    })
+    const savedColorTheme = computed(() => features.value?.colorTheme)
 
     if (import.meta.server) {
       useHead({
@@ -38,23 +37,24 @@ export default defineNuxtPlugin({
           tagPriority: 'critical',
         }],
       })
-      applyColorTheme(savedColorTheme.value)
+      applyColorTheme(savedColorTheme.value ?? null)
 
       return
     }
 
-    let isPageCached = Boolean(nuxtApp.payload.isCached)
+    let isWaitingForNavigation = !colorTheme.value
+      || Boolean(nuxtApp.payload.isCached)
 
     if (!colorTheme.value) {
       applyColorTheme(readPageColorTheme())
     }
 
     watch(savedColorTheme, (choice) => {
-      if (!choice) {
+      if (choice === undefined) {
         return
       }
 
-      if (isPageCached) {
+      if (isWaitingForNavigation) {
         rememberColorTheme(choice)
       } else {
         applyColorTheme(choice)
@@ -63,7 +63,7 @@ export default defineNuxtPlugin({
 
     useRouter().afterEach((to, from, failure) => {
       if (
-        !isPageCached
+        !isWaitingForNavigation
         || failure
         || from === START_LOCATION
         || to.path === from.path
@@ -71,9 +71,9 @@ export default defineNuxtPlugin({
         return
       }
 
-      isPageCached = false
+      isWaitingForNavigation = false
 
-      if (savedColorTheme.value) {
+      if (savedColorTheme.value !== undefined) {
         applyColorTheme(savedColorTheme.value)
       }
     })

@@ -7,6 +7,31 @@ import {
 import { COLOR_THEME_STORAGE_KEY } from '~/utils/color-theme-script'
 import { parseError } from 'evlog'
 
+interface ColorThemeSaves {
+  /** Ends when every save so far has its answer. */
+  queue: Promise<void>
+  pendingCount: number
+  /** What the account holds, to go back to when a save fails. */
+  savedChoice: ColorThemeChoice | null
+}
+
+const colorThemeSaves = new WeakMap<object, ColorThemeSaves>()
+
+function useColorThemeSaves(nuxtApp: object): ColorThemeSaves {
+  let saves = colorThemeSaves.get(nuxtApp)
+
+  if (!saves) {
+    saves = {
+      queue: Promise.resolve(),
+      pendingCount: 0,
+      savedChoice: null,
+    }
+    colorThemeSaves.set(nuxtApp, saves)
+  }
+
+  return saves
+}
+
 /**
  * The accent and the gray on `<html>` (docs/color-themes.md, section 5). The
  * account holds the choice. Null means that the page has no attributes, so it
@@ -17,10 +42,7 @@ export function useColorTheme() {
     'color-theme',
     () => null,
   )
-  const lastRequestToken = useState<number>(
-    'color-theme:request-token',
-    () => 0,
-  )
+  const saves = useColorThemeSaves(useNuxtApp())
   const { features } = useFeatures()
   const prefStorage = usePreferenceStorage()
 
@@ -56,29 +78,26 @@ export function useColorTheme() {
     }
   }
 
-  async function setColorTheme(choice: ColorThemeChoice): Promise<void> {
-    const previousChoice = colorTheme.value
-
-    if (isSameColorTheme(choice, previousChoice)) {
+  async function saveColorTheme(choice: ColorThemeChoice): Promise<void> {
+    if (
+      !isSameColorTheme(choice, colorTheme.value)
+      || isSameColorTheme(choice, saves.savedChoice)
+    ) {
       return
     }
-
-    const requestToken = lastRequestToken.value + 1
-
-    lastRequestToken.value = requestToken
-    applySavedColorTheme(choice)
 
     try {
       await $fetch('/api/v1/profiles/settings', {
         method: 'PATCH',
         body: { colorTheme: choice },
       })
+      saves.savedChoice = choice
     } catch (exception) {
-      if (lastRequestToken.value !== requestToken) {
+      if (!isSameColorTheme(choice, colorTheme.value)) {
         return
       }
 
-      applySavedColorTheme(previousChoice)
+      applySavedColorTheme(saves.savedChoice)
 
       const parsedException = parseError(exception)
 
@@ -87,6 +106,31 @@ export function useColorTheme() {
         parsedException.why,
       )
     }
+  }
+
+  /**
+   * The page changes at once. The saves go one after another, so the account
+   * ends with the last choice, and a choice that was replaced while it waited
+   * is not sent.
+   */
+  async function setColorTheme(choice: ColorThemeChoice): Promise<void> {
+    if (isSameColorTheme(choice, colorTheme.value)) {
+      return
+    }
+
+    if (saves.pendingCount === 0) {
+      saves.savedChoice = colorTheme.value
+    }
+
+    saves.pendingCount += 1
+    applySavedColorTheme(choice)
+    saves.queue = saves.queue
+      .then(() => saveColorTheme(choice))
+      .finally(() => {
+        saves.pendingCount -= 1
+      })
+
+    await saves.queue
   }
 
   return {

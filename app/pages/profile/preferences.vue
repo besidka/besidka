@@ -99,7 +99,7 @@
           </p>
           <div
             v-if="!isSettingsReady"
-            class="skeleton skeleton--default h-8 w-full rounded-box"
+            class="skeleton skeleton--default h-11.5 w-full rounded-box pointer-coarse:h-14"
             data-testid="preferences-reasoning-skeleton"
           />
           <div
@@ -113,7 +113,7 @@
             <label
               v-for="level in levelOptions"
               :key="level.value"
-              class="tab grow basis-0 flex-nowrap gap-1 px-1"
+              class="tab grow basis-0 flex-nowrap gap-1 px-1 pointer-coarse:min-h-12"
             >
               <input
                 type="radio"

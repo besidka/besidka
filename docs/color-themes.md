@@ -222,7 +222,9 @@ of the theme, so a ready-made theme and own colors are the same thing.
   names, the Besidka pair when nothing is saved or the feature is off.
 - Preferences shows the card "Appearance" with light, dark or system (this
   browser only, as before) and the twelve themes. A click changes the page at
-  once and goes back with an error message when saving fails.
+  once. Saves go one after another, so the account ends with the last choice. When
+  saving fails, the page goes back to the last saved colors with an error
+  message.
 
 ### 5.2 No flash of the wrong color
 
@@ -238,7 +240,8 @@ The colors of a page never change while it loads. `useColorTheme()` and
   first paint, the way light and dark work.
 - The copy is `besidka:color-theme` in localStorage, for example `sky gray`. It
   is written when the account answers and when a person picks a theme, never
-  for the Besidka colors, and it is removed on sign-out.
+  for the Besidka colors. It is removed on sign-out, and on the next page load
+  when the session ended in another way (the account answers `null`).
 - When the account answers with other colors than the copy (picked on another
   device), a public page updates only the copy. The page follows with the next
   navigation, so nothing jumps under the reader.

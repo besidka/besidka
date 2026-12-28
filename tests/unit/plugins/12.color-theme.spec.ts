@@ -66,6 +66,7 @@ describe('color theme plugin', () => {
   afterEach(() => scope.stop())
 
   it('follows the account on a page made for the person', async () => {
+    colorTheme.value = SKY
     features.value = { colorTheme: SKY }
     await runPlugin(false)
 
@@ -101,6 +102,26 @@ describe('color theme plugin', () => {
 
     expect(colorTheme.value).toEqual(SKY)
   })
+
+  it.each([[true], [false]])(
+    'removes the copy that an ended session left (cached page: %s)',
+    async (isCached) => {
+      pageColorTheme.value = SKY
+      await runPlugin(isCached)
+
+      expect(mocks.remember).toHaveBeenLastCalledWith(SKY)
+
+      features.value = { colorTheme: null }
+      await nextTick()
+
+      expect(colorTheme.value).toEqual(SKY)
+      expect(mocks.remember).toHaveBeenLastCalledWith(null)
+
+      navigate('/signin', '/')
+
+      expect(colorTheme.value).toBeNull()
+    },
+  )
 
   it('takes the colors away with the sign-out', async () => {
     user.value = { id: '1' }
