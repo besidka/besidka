@@ -8,7 +8,7 @@ project "First stable version" (P-BES-5).
 |---|---|---|---|
 | 1 | Organizations | BES-758 to BES-769, BES-792, BES-817 to BES-829, BES-832, BES-849 | BES-858 |
 | 2 | Site keys and default models | BES-797 to BES-809 | BES-859 |
-| 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 | BES-860 |
+| 2a | Color themes, started early on 2026-12-27 | BES-835 to BES-841 | None |
 | 3 | Flexible self-hosting | BES-770 to BES-784, BES-811, BES-830 | BES-861 |
 | 4 | Docs at `/docs`, blog at `/blog` | BES-785 to BES-788 | BES-862 |
 | 5 | Release 1.0, with a full refresh of the home page, the carousel and the promo video | BES-789, BES-843 to BES-846 | |
@@ -17,9 +17,10 @@ The owner added stages 2 and 2a, and connectors and shared projects in stage 1,
 on 2026-12-27, and the full refresh in stage 5 on the same day. Telemetry of an
 organization (BES-849) joined stage 1 on 2026-12-28.
 
-Each stage ends with a security audit of its new code (section 4a). The owner
-added this on 2026-12-28. A stage is not finished, and its features do not open
-to everyone, before its audit is done.
+Each stage except color themes ends with a security audit of its new code
+(section 4a). The owner added this on 2026-12-28 and decided that color themes
+do not need one. The other stages are not finished, and their features do not
+open to everyone, before their audit is done.
 
 Phase 6 (scheduled routines, BES-790) and phase 7 (browser agent, BES-791) of
 `docs/agentic-capabilities-roadmap.md` wait until this version is out.
@@ -364,8 +365,8 @@ a build without a feature, the memory a build needs on a small server.
 
 When the code of a stage is merged, that code is audited with
 [Cloudflare's security audit skill](https://github.com/cloudflare/security-audit-skill).
-Its ticket is the last one of the stage. The code of color themes is merged, so
-that audit can run at any time. The skill was used here once before, see
+Its ticket is the last one of the stage. Color themes have no audit, by the
+owner's decision. The skill was used here once before, see
 `docs/security-audit-2026-10.md`.
 
 ### 4a.1 The tool
@@ -399,9 +400,9 @@ that audit can run at any time. The skill was used here once before, see
 
 Estimates of `advise.cjs` on 2026-12-28, at medium effort with 4 agents at a
 time: about 230 agents and 4 hours for everything merged since stage 1 began,
-fewer when only the files of stage 1 are in the scope. About 30 agents and
-under an hour for color themes. The whole repository would take about 500 agents
-and 9 hours, which is why each audit covers one stage.
+fewer when only the files of stage 1 are in the scope. The whole repository
+would take about 500 agents and 9 hours, which is why each audit covers one
+stage.
 
 ### 4a.3 What never leaves the session
 
