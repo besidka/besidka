@@ -30,6 +30,19 @@ describe('resolveChatErrorAction', () => {
     })
   })
 
+  it.each([
+    ['provider-auth', 'anthropic'],
+    ['provider-quota-exceeded', 'google'],
+    ['provider-rate-limit', 'openai'],
+  ] as const)('offers another model for %s on a key of the site',
+    (code, providerId) => {
+      expect(resolveChatErrorAction({
+        ...error(code, providerId), keyOwner: 'site',
+      }, context)).toEqual({
+        kind: 'choose-model', label: 'Choose another model',
+      })
+    })
+
   it('leads a consent refusal to the panel of its connector', () => {
     expect(resolveChatErrorAction({
       ...error('connector-consent-required'),

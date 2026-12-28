@@ -64,7 +64,7 @@ The tool approval tables (`besidka_tool_permissions`, `besidka_chat_settings`, `
 
 The feedback tables (`feedback`, `feedback_replies`, `feedback_ratings`, `feedback_rating_history`, `server/db/schemas/feedback.ts`) have no FK and no cascade: `purgeUserFeedback` (called by `purgeUserData`) deletes the user's rows, replies, current rating, rating history and the screenshots under `feedback/<id>/` in R2, the admin delete and the hourly `feedback-retention-sweep` plugin remove the rest (see `docs/feedback.md` and `docs/d1-restore-reconciliation.md`, "Feedback").
 
-`site_settings` and `site_keys` (`server/db/schemas/site-settings.ts`, `site-keys.ts`) belong to the site, not to a person: no FK, and nothing deletes their rows with an account. Who changed them is in `feature_audit_log` (see `docs/site-keys-and-default-models.md`).
+`site_settings`, `site_keys`, `site_offers` and `site_offer_items` (`server/db/schemas/site-settings.ts`, `site-keys.ts`, `site-offers.ts`) belong to the site, not to a person: no FK, and nothing deletes their rows with an account. Who changed them is in `feature_audit_log` (see `docs/site-keys-and-default-models.md`).
 
 `skill_organization_copies` (`server/db/schemas/skill-organization-copies.ts`) has no FK and no cascade: a row is the record of a copy at Anthropic, so nothing may delete it before the copy (`server/utils/skills/organization-copies.ts`). Leaving, a deleted skill, organization, account or key release the copies, and the hourly `organization-data-sweep` plugin finishes the rest (see `docs/skills.md`, section 7).
 

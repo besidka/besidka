@@ -101,6 +101,7 @@ export async function listSiteKeys(
     .select({
       provider: siteKeys.provider,
       paidTierConfirmedAt: siteKeys.paidTierConfirmedAt,
+      version: siteKeys.version,
     })
     .from(siteKeys)
 
@@ -111,7 +112,10 @@ export async function listSiteKeys(
       provider,
       hasKey: row !== undefined,
       ...(provider === 'google'
-        ? { paidTierConfirmed: Boolean(row?.paidTierConfirmedAt) }
+        ? {
+          paidTierConfirmed: Boolean(row?.paidTierConfirmedAt),
+          version: row?.version ?? null,
+        }
         : {}),
     }
   })
@@ -128,6 +132,7 @@ export async function saveSiteKey(
   const { db } = context
   const { encryptedApiKey, provider } = key
   const now = context.now ?? new Date()
+  const version = crypto.randomUUID()
 
   const [records] = await db.batch([
     recordChange(context, provider, sql<SiteKeyChange>`
@@ -139,6 +144,7 @@ export async function saveSiteKey(
       .values({
         provider,
         apiKey: encryptedApiKey,
+        version,
         createdAt: now,
         updatedAt: now,
       })
@@ -146,6 +152,7 @@ export async function saveSiteKey(
         target: siteKeys.provider,
         set: {
           apiKey: encryptedApiKey,
+          version,
           paidTierConfirmedAt: null,
           updatedAt: now,
         },
@@ -177,17 +184,25 @@ export async function deleteSiteKey(
 
 /**
  * Records or withdraws the statement that the Gemini key is on a project
- * with billing. Confirming again keeps the first time. False without a key.
+ * with billing, for the key with this `version` alone: another admin may have
+ * replaced the key that the page showed. Confirming again keeps the first
+ * time.
  */
 export async function setSiteGeminiPaidTier(
   context: FeatureAdminContext,
-  isConfirmed: boolean,
-): Promise<boolean> {
+  statement: { isConfirmed: boolean, version: string | null },
+): Promise<'saved' | 'missing' | 'replaced'> {
   const { db } = context
+  const { isConfirmed, version } = statement
   const now = context.now ?? new Date()
-  const isDifferent = isConfirmed
-    ? isNull(siteKeys.paidTierConfirmedAt)
-    : isNotNull(siteKeys.paidTierConfirmedAt)
+  const isDifferent = and(
+    isConfirmed
+      ? isNull(siteKeys.paidTierConfirmedAt)
+      : isNotNull(siteKeys.paidTierConfirmedAt),
+    version === null
+      ? isNull(siteKeys.version)
+      : eq(siteKeys.version, version),
+  )
   const [records] = await db.batch([
     recordChange(
       context,
@@ -206,7 +221,15 @@ export async function setSiteGeminiPaidTier(
 
   logChange(context, 'google', records)
 
-  const [key] = await selectKey(db, 'google').limit(1)
+  const [key] = await db
+    .select({ version: siteKeys.version })
+    .from(siteKeys)
+    .where(eq(siteKeys.provider, 'google'))
+    .limit(1)
 
-  return key !== undefined
+  if (!key) {
+    return 'missing'
+  }
+
+  return key.version === version ? 'saved' : 'replaced'
 }

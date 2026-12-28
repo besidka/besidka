@@ -24,9 +24,15 @@ export async function useDeepSeek(
   requestedReasoning: ReasoningLevel,
   logger?: LoggerLike,
 ) {
+  const { model: modelData } = getModel(model)
+  const controllerModelId = modelData
+    ? getControllerModelId(modelData)
+    : model
   const key = await resolveKey({
     scope,
     provider: 'deepseek',
+    modelId: controllerModelId,
+    tools: requestedTools,
   })
 
   if (!key) {
@@ -38,7 +44,6 @@ export async function useDeepSeek(
 
   const apiKey = await key.decrypt()
   const deepseek = createDeepSeek({ apiKey })
-  const { model: modelData } = getModel(model)
 
   if (!modelData) {
     throw createError({
@@ -46,8 +51,6 @@ export async function useDeepSeek(
       status: 400,
     })
   }
-
-  const controllerModelId = getControllerModelId(modelData)
 
   function getInstance(feature?: KeyUsageFeature) {
     return meterLanguageModel(deepseek(controllerModelId), {

@@ -11,9 +11,13 @@ interface KeyListResponse {
     paidTierConfirmed?: boolean
     /** Only in the list of a space: who pays. */
     owner?: SpaceKeyOwner | null
+    /** Only for the Gemini key of the site: which key this row is about. */
+    version?: string | null
   }>
   /** Only in the list of an organization. */
   isMemberKeyAllowed?: boolean
+  /** Only for the people who manage them. Null hides the switch. */
+  isSiteKeyAllowed?: boolean | null
   areModelKeysOff?: boolean
 }
 
@@ -269,6 +273,12 @@ export function useKeyList(
     return entry?.paidTierConfirmed === true
   })
 
+  const geminiKeyVersion = computed<string | null>(() => {
+    return knownRows.value?.find((row) => {
+      return row.provider === 'google'
+    })?.version ?? null
+  })
+
   /** Null in the personal space, without a key and until the rows load. */
   function getSpaceKeyOwner(keyProviderId: string): SpaceKeyOwner | null {
     return knownRows.value?.find((row) => {
@@ -284,6 +294,11 @@ export function useKeyList(
   /** The organization lets its members use their own keys there. */
   const isMemberKeyAllowed = computed<boolean>(() => {
     return known.value?.isMemberKeyAllowed === true
+  })
+
+  /** The organization lets its chats run on the keys of the site. */
+  const isSiteKeyAllowed = computed<boolean | null>(() => {
+    return known.value?.isSiteKeyAllowed ?? null
   })
 
   /**
@@ -319,11 +334,13 @@ export function useKeyList(
     getSpaceKeyOwner,
     isPaidByOrganization,
     isMemberKeyAllowed,
+    isSiteKeyAllowed,
     areModelKeysOff,
     hasAnyKey,
     hasModelKey,
     savedKeyProviderIds,
     isGeminiPaidTierConfirmed,
+    geminiKeyVersion,
     refresh,
   }
 }

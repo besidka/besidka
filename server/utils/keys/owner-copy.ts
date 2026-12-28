@@ -5,7 +5,10 @@ import type {
 } from '~~/server/utils/keys/resolver'
 import { createError } from 'evlog'
 import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
-import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import {
+  findKeyOwnerType,
+  listAvailableKeys,
+} from '~~/server/utils/keys/resolver'
 
 /**
  * The words of an error about a key (BES-762). A member of an organization
@@ -51,6 +54,29 @@ export function toOrganizationKeyCopy(copy: KeyErrorCopy): KeyErrorCopy {
   }
 }
 
+/**
+ * The account of the provider belongs to the site, so nobody learns why it was
+ * refused, only what they can do (BES-800).
+ */
+export const SITE_KEY_ERROR_COPY = {
+  message: 'Free access to this model does not work right now',
+  why: 'This model runs on a key of this site, and the provider did not '
+    + 'accept the request.',
+  fix: 'Try again later, choose another model, or use your own key for this '
+    + 'provider.',
+} as const satisfies KeyErrorCopy
+
+/**
+ * Names that a provider puts into an error about an account, such as
+ * "organization org-AbC123", "projects/my-app" or an account id.
+ */
+const ACCOUNT_DETAIL_PATTERN
+  = /\b(?:org|proj|acct|team|user|wrkspc)[-_]\w{4,}|\bprojects?(?:\/|[ _]number[: ]+|\s+(?=\d{6}))[\w-]+|\b[0-9a-f]{32}\b|[\w.+-]+@[\w-]+\.[\w.-]+/gi
+
+export function removeAccountDetails(text: string): string {
+  return removeKeyFragments(text).replace(ACCOUNT_DETAIL_PATTERN, '[hidden]')
+}
+
 /** What to do about a key that does not work, in the space of the request. */
 export function getKeyCheckAdvice(scope: KeyScope): string {
   return scope.space.type === 'organization'
@@ -60,6 +86,10 @@ export function getKeyCheckAdvice(scope: KeyScope): string {
 
 /** An error about a key that the provider refused, limited or cannot bill. */
 export function createKeyError(owner: KeyOwnerType, error: ErrorInput) {
+  if (owner === 'site') {
+    return createError({ ...error, ...SITE_KEY_ERROR_COPY, link: undefined })
+  }
+
   return createError(owner === 'organization'
     ? { ...error, ...toOrganizationKeyCopy(error), link: undefined }
     : error)
@@ -100,19 +130,39 @@ export function isOrganizationKeyMissing(
     && error.code === ORGANIZATION_KEY_MISSING_CODE
 }
 
+async function readKeyOwnerTypeWithSite(
+  scope: KeyScope,
+  provider: UsableKeyProviderId,
+  modelId: string | undefined,
+): Promise<KeyOwnerType> {
+  const fallback = scope.space.type === 'personal' ? 'user' : 'organization'
+
+  try {
+    return await findKeyOwnerType({ scope, provider, modelId }) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 /**
  * Who owns the key that this request used, for the words of an error only.
- * The personal space needs no read. Without an answer it is the
- * organization, whose words never send a member to a key they cannot see.
+ * The personal space needs no read, unless the site may pay: then `modelId`
+ * decides. Without an answer it is the organization, whose words never send a
+ * member to a key they cannot see.
  */
 export async function readKeyOwnerType(
   scope: KeyScope,
   provider: UsableKeyProviderId,
+  modelId?: string,
 ): Promise<KeyOwnerType> {
   const pinnedOwner = scope.ownerByProvider?.[provider]
 
   if (pinnedOwner) {
     return pinnedOwner
+  }
+
+  if (scope.siteService) {
+    return await readKeyOwnerTypeWithSite(scope, provider, modelId)
   }
 
   if (scope.space.type === 'personal') {

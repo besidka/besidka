@@ -57,7 +57,8 @@ export function resolveChatErrorProvider(
  * model other than the default offers the default, which has the largest free
  * limits, unless the built-in search was on, which needs a paid key on the
  * default too; a model the account cannot use, or another quota error, opens
- * the model picker; a connector that waits for consent leads to its panel.
+ * the model picker, and so does every refusal of a key of the site; a
+ * connector that waits for consent leads to its panel.
  */
 export function resolveChatErrorAction(
   error: ChatErrorPayload,
@@ -72,6 +73,10 @@ export function resolveChatErrorAction(
       label: CONNECTOR_CONSENT_ACTION_LABEL,
       href: buildConnectorConsentPath(error.connectorIds ?? []),
     }
+  }
+
+  if (error.keyOwner === 'site') {
+    return CHOOSE_MODEL_ACTION
   }
 
   if (error.code === 'provider-auth') {

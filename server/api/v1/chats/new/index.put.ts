@@ -42,6 +42,7 @@ import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { withSiteKeys } from '~~/server/utils/site/free-access'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
@@ -96,7 +97,12 @@ export default defineEventHandler(async (event) => {
     requireLegalConsent(userId),
   ])
 
-  await assertSpaceHasKeys(spaceKeyScope(userId, organizationId))
+  await assertSpaceHasKeys(await withSiteKeys(
+    event,
+    spaceKeyScope(userId, organizationId),
+    'chat',
+    logger,
+  ))
 
   logger.set({
     userId,

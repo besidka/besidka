@@ -26,7 +26,9 @@ import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
   ASK_KEY_MANAGER_TO_CHECK,
   isOrganizationKeyMissing,
+  removeAccountDetails,
   removeKeyFragments,
+  SITE_KEY_ERROR_COPY,
   toOrganizationKeyCopy,
 } from '~~/server/utils/keys/owner-copy'
 
@@ -133,6 +135,32 @@ function toOrganizationChatError(error: ChatErrorPayload): ChatErrorPayload {
   }
 }
 
+/**
+ * The same error on a key of the site (BES-800). The provider talks about the
+ * account of the site, so its reason stays in the logs, and every other text
+ * loses what names that account.
+ */
+function toSiteChatError(error: ChatErrorPayload): ChatErrorPayload {
+  if (
+    KEY_ERROR_CODES.has(error.code)
+    || error.code === 'provider-rate-limit'
+  ) {
+    return {
+      ...error,
+      ...SITE_KEY_ERROR_COPY,
+      isGoogleSearchQuota: undefined,
+      keyOwner: 'site',
+    }
+  }
+
+  return {
+    ...error,
+    message: removeAccountDetails(error.message),
+    ...(error.why ? { why: removeAccountDetails(error.why) } : {}),
+    ...(error.fix ? { fix: removeAccountDetails(error.fix) } : {}),
+  }
+}
+
 export function normalizeChatError(
   input: NormalizeChatErrorInput,
 ): ChatErrorPayload {
@@ -161,6 +189,10 @@ export function normalizeChatError(
   }
 
   const error = describeChatError(input)
+
+  if (input.keyOwner === 'site') {
+    return toSiteChatError(error)
+  }
 
   if (input.keyOwner !== 'organization') {
     return error

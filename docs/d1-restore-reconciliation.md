@@ -79,6 +79,7 @@ command below is for the operator, preview first.
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
 | Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
 | Keys of the site deleted or replaced in the window (`site_keys`) | A deleted key is back, a replaced key has its old value | High (cost) | No |
+| Offers of the site closed or changed in the window (`site_offers`, `site_offer_items`), and free access turned off by an organization (`organizations.allows_site_keys`) | People use the key of the site again for what was closed. The chats of that organization go through the account of the site again | High (cost and access) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -801,6 +802,10 @@ in the window again on the page. For a key that was added or replaced, the owner
 saves it again. A key that was replaced because it leaked must also be revoked
 at the provider.
 
+`site_offers` and `site_offer_items` say what people may use on these keys
+(BES-800). No page changes them before BES-801. After a restore close every offer
+with `UPDATE site_offers SET is_open = 0`, then open the right ones again.
+
 ## Search index
 
 `message_search` is an FTS5 table inside the same D1 database. It is restored
@@ -925,8 +930,12 @@ and cost, no audio and no text. After the account and chat replay, run:
 - `organizations.allows_member_keys` returns to its old value. When it was
   turned off in the window, set it to 0 again: otherwise members pay with their
   own keys without knowing.
-- `UPDATE organizations SET allows_member_keys = 0` is the safe answer when the
-  logs are not enough.
+- `organizations.allows_site_keys` returns to its old value too. When it was turned
+  off in the window (`attributes.organization.action` `key-site-keys-blocked`), set
+  it to 0 again: otherwise chats of the organization go through the account of the
+  site.
+- `UPDATE organizations SET allows_member_keys = 0, allows_site_keys = 0` is the
+  safe answer when the logs are not enough.
 - `organizations.feature_rules` and `organizations.allowed_models` return to
   their old values. Replay the changes from Axiom
   (`attributes.organization.action` `feature-off`, `feature-allowed`,

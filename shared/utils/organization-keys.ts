@@ -26,6 +26,8 @@ export const ORGANIZATION_KEY_ACTIONS = [
   'paid-tier-withdrawn',
   'member-keys-allowed',
   'member-keys-blocked',
+  'site-keys-allowed',
+  'site-keys-blocked',
 ] as const
 
 export type OrganizationKeyAction = typeof ORGANIZATION_KEY_ACTIONS[number]

@@ -14,12 +14,17 @@ export interface OrganizationKeyItem {
 export interface OrganizationKeysPayload {
   keys: OrganizationKeyItem[]
   isMemberKeyAllowed: boolean
+  /**
+   * Whether chats here may run on a key of the site (BES-800). Null while the
+   * site offers this to nobody that the viewer may know of.
+   */
+  isSiteKeyAllowed: boolean | null
 }
 
 export interface OrganizationKeyEventItem {
   id: string
   action: OrganizationKeyAction
-  /** Null for the switch of the member keys. */
+  /** Null for the switches of the member keys and of the site's keys. */
   provider: OrganizationKeyProviderId | null
   /** Null after that person deleted their account. */
   actorName: string | null

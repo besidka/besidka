@@ -33,7 +33,7 @@ export const voiceCalls = snakeCase.table(
     providerSessionId: text(),
     // Null on a call from before BES-816 and on one without a live voice
     // model, whose requests each pick a key.
-    keyOwnerType: text({ enum: ['user', 'organization'] }),
+    keyOwnerType: text({ enum: ['user', 'organization', 'site'] }),
     startedAt: integer({ mode: 'timestamp' }).notNull(),
     endedAt: integer({ mode: 'timestamp' }),
     activeSeconds: real().notNull().default(0),

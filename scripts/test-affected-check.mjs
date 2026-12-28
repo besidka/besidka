@@ -1493,6 +1493,20 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Admin/Organization/Creation.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const freeAccessTests = [
+    'tests/integration/server/site-key-resolver.spec.ts',
+    'tests/integration/api/chats-site-key.spec.ts',
+    'tests/unit/db/site-offers-migration.spec.ts',
+    'tests/integration/api/site-keys.spec.ts',
+    'tests/integration/api/organization-keys.spec.ts',
+    'tests/integration/api/chats-title.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/server/utils/keys/resolver.spec.ts',
+    'tests/unit/server/utils/keys/owner-copy.spec.ts',
+    'tests/unit/server/utils/google/data-guard.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/utils/chat-error-action.spec.ts',
+  ]
   const siteKeysTests = [
     'tests/integration/api/site-keys.spec.ts',
     'tests/unit/server/utils/keys/boundary.spec.ts',
@@ -6106,6 +6120,10 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
+      pattern: /^(shared\/(utils\/(free-access|site-keys|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools)?|keys\/(resolver|owner-copy|organization-store)|spaces\/keys|chats\/errors|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offers\/.*)$/,
+      tests: freeAccessTests,
+    },
+    {
       pattern: /^(shared\/(utils\/site-keys\.ts|types\/site-keys\.d\.ts)|server\/(utils\/(admin\/site-keys|keys\/(site-store|resolver|input|check)|gateways\/cloudflare|features\/(admin(-request)?|context))|api\/v1\/admin\/site-keys\/.+|db\/schemas\/site-keys)\.ts|app\/(composables\/(key-place|user-keys)\.ts|utils\/admin-site-keys\.ts|components\/Profile\/Keys\/Sections\.vue|pages\/admin\/site-keys\.vue)|\.drizzle\/migrations\/[^/]+_site_keys\/.*)$/,
       tests: siteKeysTests,
     },
@@ -6202,7 +6220,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceKeysClientTests,
     },
     {
-      pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
+      pattern: /^(app\/(composables\/(key-place|user-keys)\.ts|pages\/organizations\/\[slug\](\/keys)?\.vue|components\/(Organization\/(MemberKeysCard|SiteKeysCard|KeyHistoryCard)|Profile\/Keys\/.+)\.vue)|shared\/utils\/organization-keys\.ts)$/,
       tests: organizationKeysPageTests,
     },
     {

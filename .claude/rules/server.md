@@ -97,6 +97,11 @@ job, not of the page. Its errors about a key come from
 `server/utils/keys/owner-copy.ts`, because "add a key in your profile" is wrong
 in an organization. See `docs/providers/keys.md`.
 
+Only `withSiteKeys()` (`server/utils/site/free-access.ts`) opens a key of the site,
+for one service and the exact model that the request sends. Give its scope to that
+service alone: memory, uploads and Run code never run in the account of the site.
+See "The site as the last payer" in `docs/site-keys-and-default-models.md`.
+
 A feature that spends on a key names itself in `spaceKeyScope(..., feature)`
 and is counted, or an organization cannot see what it paid for and the monthly
 limit of a member does not hold. A model from a provider factory or a gateway

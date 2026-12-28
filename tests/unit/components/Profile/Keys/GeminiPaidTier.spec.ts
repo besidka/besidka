@@ -1,6 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, shallowRef } from 'vue'
+import { computed, defineComponent, h, shallowRef } from 'vue'
+import { provideSiteKeyPlace } from '../../../../../app/composables/key-place'
 import GeminiPaidTier
   from '../../../../../app/components/Profile/Keys/GeminiPaidTier.vue'
 import { GOOGLE_DATA_PAID_TIER_STATEMENT } from '../../../../../shared/utils/google-data-recipient'
@@ -19,8 +20,19 @@ mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
 mockNuxtImport('usePersonalKeys', () => {
   return () => ({
     isGeminiPaidTierConfirmed: computed(() => mocks.confirmed.value),
+    geminiKeyVersion: computed(() => 'version-1'),
     refresh: mocks.refresh,
   })
+})
+mockNuxtImport('useKeyList', () => () => usePersonalKeys())
+mockNuxtImport('withAdminStepUp', () => (change: () => unknown) => change())
+
+const SitePlace = defineComponent({
+  setup() {
+    provideSiteKeyPlace()
+
+    return () => h(GeminiPaidTier)
+  },
 })
 
 async function flushPromises() {
@@ -70,6 +82,24 @@ describe('Profile/Keys/GeminiPaidTier', () => {
     )
     expect(mocks.refresh).toHaveBeenCalledOnce()
     expect(mocks.successMessage).toHaveBeenCalled()
+  })
+
+  it('names the key of the site that the page shows', async () => {
+    mocks.fetch.mockRejectedValue(Object.assign(new Error('Replaced'), {
+      status: 409,
+    }))
+
+    const wrapper = await mountSuspended(SitePlace)
+
+    await wrapper.get('[data-testid="gemini-paid-tier-toggle"]').setValue(true)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/admin/site-keys/google/paid-tier',
+      { method: 'POST', body: { confirmed: true, version: 'version-1' } },
+    )
+    expect(mocks.errorMessage).toHaveBeenCalled()
+    expect(mocks.refresh).toHaveBeenCalledOnce()
   })
 
   it('withdraws the confirmation', async () => {

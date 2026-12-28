@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createError } from 'evlog'
-import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import {
+  createMissingKeyError,
+  SITE_KEY_ERROR_COPY,
+} from '~~/server/utils/keys/owner-copy'
 import { organizationKeyScope } from '~~/server/utils/keys/resolver'
 import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import {
@@ -59,6 +62,43 @@ describe('normalizeChatError status classification', () => {
     })
 
     expect(chatError.code).toBe('provider-rate-limit')
+  })
+})
+
+describe('normalizeChatError on a key of the site', () => {
+  it.each([
+    [401, 'Incorrect API key provided: sk-proj-ab*****wxyz'],
+    [402, 'Your credit balance is too low to access the Anthropic API'],
+    [404, 'The model does not exist for organization org-AbC123xyz'],
+    [429, 'Rate limit reached in organization org-AbC123xyz on tokens'],
+    [429, 'Your project has exceeded its monthly spending cap'],
+  ])('says nothing about its account after a %i', (statusCode, message) => {
+    const chatError = normalizeChatError({
+      error: { statusCode, message },
+      providerId: 'google',
+      usesGoogleSearch: true,
+      keyOwner: 'site',
+    })
+
+    expect(chatError).toMatchObject({
+      ...SITE_KEY_ERROR_COPY, keyOwner: 'site', status: statusCode,
+    })
+    expect(chatError.isGoogleSearchQuota).toBeUndefined()
+    expect(JSON.stringify(chatError)).not.toMatch(/org-AbC|sk-proj|credit/)
+  })
+
+  it('keeps another reason, without the names of the account', () => {
+    const chatError = normalizeChatError({
+      error: {
+        statusCode: 400,
+        message: 'Too many tokens for org-AbC123xyz: send at most 4096.',
+      },
+      keyOwner: 'site',
+    })
+
+    expect(chatError.message)
+      .toBe('Too many tokens for [hidden]: send at most 4096.')
+    expect(chatError.keyOwner).toBeUndefined()
   })
 })
 

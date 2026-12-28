@@ -21,6 +21,11 @@
     :place="place"
     :organization="organization"
   />
+  <OrganizationSiteKeysCard
+    v-if="place.keys.isSiteKeyAllowed.value !== null"
+    :place="place"
+    :organization="organization"
+  />
   <OrganizationKeyHistoryCard :organization="organization" />
 </template>
 <script setup lang="ts">

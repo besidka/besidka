@@ -77,11 +77,13 @@ export async function readGeminiPaidTierConfirmed(
   db: DbClient,
   scope: KeyScope,
   logger?: LoggerLike,
+  modelId?: string,
 ): Promise<boolean> {
   try {
     return await isGeminiKeyPaidTier({
       db,
       scope,
+      modelId,
     })
   } catch (exception) {
     logger?.set({
@@ -112,11 +114,21 @@ export async function decideGoogleDataGuard(input: {
   /** The keys of the space that the content belongs to. */
   scope: KeyScope
   recipient: GoogleDataRecipient
+  /**
+   * The id that the provider gets, for a scope of `withSiteKeys`. Without it
+   * a Gemini key of the site does not count.
+   */
+  sentModelId?: string
   gatewaySafeguardsSent: boolean
   logger?: LoggerLike
 }): Promise<GoogleDataGuardDecision> {
   const geminiPaidTierConfirmed = needsPaidTierFact(input.recipient)
-    ? await readGeminiPaidTierConfirmed(input.db, input.scope, input.logger)
+    ? await readGeminiPaidTierConfirmed(
+      input.db,
+      input.scope,
+      input.logger,
+      input.sentModelId,
+    )
     : false
   const decision = decideGoogleDataRecipient(input.recipient, {
     geminiPaidTierConfirmed,
@@ -330,6 +342,8 @@ export async function assertGoogleDataRecipient(input: {
   /** The keys of the space that the content belongs to. */
   scope: KeyScope
   recipient: GoogleDataRecipient
+  /** See `decideGoogleDataGuard`. */
+  sentModelId?: string
   gatewaySafeguardsSent: boolean
   site: string
   continuation?: boolean
@@ -371,6 +385,8 @@ export async function mayRunWithGoogleData(input: {
   /** The keys of the space that the content belongs to. */
   scope: KeyScope
   recipient: GoogleDataRecipient
+  /** See `decideGoogleDataGuard`. */
+  sentModelId?: string
   gatewaySafeguardsSent: boolean
   site: string
   logger?: LoggerLike

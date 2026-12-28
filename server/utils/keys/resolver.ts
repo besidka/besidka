@@ -1,19 +1,27 @@
+import type { Tools } from '#shared/types/chats.d'
+import type { FreeAccessService } from '#shared/utils/free-access'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import {
+  and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql,
+} from 'drizzle-orm'
 import { createError } from 'evlog'
+import { NO_OFFER_MODEL } from '#shared/utils/free-access'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
+import { toUsageDay } from '#shared/utils/key-usage'
 import { readHiddenProviders } from '#shared/utils/organization-models'
+import { isSiteKeyProvider } from '#shared/utils/site-keys'
 import * as schema from '~~/server/db/schema'
 import {
   createLimitReachedError,
   selectReachedLimit,
 } from '~~/server/utils/keys/usage-limit'
+import { assertToolsOnSiteKey } from '~~/server/utils/site/free-access-tools'
 
 /**
  * The only place that decides which saved key a request uses, and the only
  * one that decrypts a row of the `keys`, `organization_keys` and `site_keys`
- * tables (BES-758, BES-762, BES-799). See `docs/providers/keys.md`.
+ * tables (BES-758, BES-762, BES-800). See `docs/providers/keys.md`.
  * `tests/unit/server/utils/keys/boundary.spec.ts` fails when another file
  * reads one of the tables without being listed there.
  */
@@ -59,11 +67,19 @@ export interface KeyScope {
   isLimitSkipped?: boolean
   /** Set by `withHiddenProviders`. */
   isHiddenIncluded?: boolean
+  /**
+   * The service that the site may pay for when no other key is there. Only
+   * `withSiteKeys` sets it (BES-800).
+   */
+  siteService?: FreeAccessService
 }
 
-/** Who pays for the use of the key: a person or an organization. */
+/**
+ * Who pays for the use of the key: a person, an organization, or the site. For
+ * the site `id` is the offer that the request belongs to.
+ */
 export interface KeyOwner {
-  type: 'user' | 'organization'
+  type: 'user' | 'organization' | 'site'
   id: number
 }
 
@@ -82,6 +98,13 @@ export interface ResolvedKey {
 export interface ResolveKeyInput {
   scope: KeyScope
   provider: UsableKeyProviderId
+  /**
+   * The id that the provider gets. Without it a key of the site is never the
+   * answer, except for a search, which has no model.
+   */
+  modelId?: string
+  /** The tools of the request. A key of the site refuses some of them. */
+  tools?: Readonly<Tools>
   db?: DbClient
 }
 
@@ -129,12 +152,18 @@ export function spaceKeyScope(
     }
 }
 
-/** The same keys for another kind of work. */
+/** The same keys for another kind of work, which the site does not pay for. */
 export function withKeyFeature(
   scope: KeyScope,
   feature: KeyUsageFeature,
 ): KeyScope {
-  return scope.space.type === 'organization' ? { ...scope, feature } : scope
+  const ownScope = scope.siteService
+    ? { ...scope, siteService: undefined }
+    : scope
+
+  return scope.space.type === 'organization'
+    ? { ...ownScope, feature }
+    : ownScope
 }
 
 /**
@@ -262,6 +291,7 @@ type OrganizationKeySpace = Extract<KeySpace, { type: 'organization' }>
 interface OrganizationKeys {
   keys: SavedKeyWithValue[]
   isOwnKeyAllowed: boolean
+  isSiteKeyAllowed: boolean
   /** Here the own key of the member does not count either (BES-848). */
   hiddenProviders: ReadonlySet<string>
 }
@@ -286,6 +316,7 @@ async function readOrganizationKeys(
   const rows = await db
     .select({
       allowsMemberKeys: organizations.allowsMemberKeys,
+      allowsSiteKeys: organizations.allowsSiteKeys,
       providerRules: organizations.providerRules,
       provider: organizationKeys.provider,
       apiKey: organizationKeys.apiKey,
@@ -330,7 +361,132 @@ async function readOrganizationKeys(
     hiddenProviders,
     isOwnKeyAllowed: !space.isOwnKeyExcluded
       && rows[0]?.allowsMemberKeys === true,
+    isSiteKeyAllowed: !space.isOwnKeyExcluded
+      && rows[0]?.allowsSiteKeys === true,
   }
+}
+
+/** Open today, in UTC. Read from D1 each time, so a stop counts at once. */
+function isOpenOffer(now: Date = new Date()) {
+  const { siteOffers } = schema
+  const today = toUsageDay(now)
+
+  return and(
+    eq(siteOffers.isOpen, true),
+    or(isNull(siteOffers.startsOn), lte(siteOffers.startsOn, today)),
+    or(isNull(siteOffers.endsOn), gte(siteOffers.endsOn, today)),
+  )
+}
+
+/**
+ * Google allows only the paid tier for people in some countries, and the site
+ * does not know where a person is, so an unconfirmed Gemini key pays for
+ * nobody.
+ */
+function isPayingSiteKey() {
+  const { siteKeys } = schema
+
+  return or(
+    ne(siteKeys.provider, 'google'),
+    isNotNull(siteKeys.paidTierConfirmedAt),
+  )
+}
+
+/**
+ * The key of the site for exactly one service and model of an open offer
+ * (BES-800). The caller has made sure that no other key is there: a broken own
+ * key is never replaced, or the person would not know who pays and where the
+ * request goes.
+ */
+async function findSiteKey(
+  db: DbClient,
+  scope: KeyScope,
+  provider: UsableKeyProviderId,
+  modelId: string | undefined,
+): Promise<SavedKeyWithValue | null> {
+  const { siteService } = scope
+  const isSearch = KEY_KINDS[provider] === 'search'
+
+  if (
+    !siteService
+    || !isSiteKeyProvider(provider)
+    || !isOwnerInScope(scope, provider, 'site')
+    || isSearch !== (siteService === 'web-search')
+    || (!isSearch && !modelId)
+  ) {
+    return null
+  }
+
+  const { siteKeys, siteOfferItems, siteOffers } = schema
+  const [row] = await db
+    .select({
+      apiKey: siteKeys.apiKey,
+      paidTierConfirmedAt: siteKeys.paidTierConfirmedAt,
+      offerId: siteOfferItems.offerId,
+    })
+    .from(siteOfferItems)
+    .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
+    .innerJoin(siteKeys, eq(siteKeys.provider, siteOffers.provider))
+    .where(and(
+      eq(siteOffers.provider, provider),
+      eq(siteOfferItems.service, siteService),
+      eq(siteOfferItems.model, isSearch ? NO_OFFER_MODEL : modelId!),
+      isOpenOffer(),
+      isPayingSiteKey(),
+    ))
+    .orderBy(siteOfferItems.offerId)
+    .limit(1)
+
+  return row
+    ? {
+      provider,
+      apiKey: row.apiKey,
+      owner: { type: 'site', id: row.offerId },
+      isPaidTierConfirmed: Boolean(row.paidTierConfirmedAt),
+    }
+    : null
+}
+
+/**
+ * Whether the site pays for any model in this organization. Only for the
+ * question whether a chat can start there at all: `resolveKey` decides about
+ * the model of the request.
+ */
+export async function hasSiteKeyInSpace(input: {
+  scope: KeyScope
+  db?: DbClient
+}): Promise<boolean> {
+  const { db = useDb(), scope } = input
+  const { siteService, space } = scope
+
+  if (!siteService || space.type !== 'organization') {
+    return false
+  }
+
+  const { hiddenProviders, isSiteKeyAllowed } = await readOrganizationKeys(
+    db,
+    scope,
+    space,
+    [],
+  )
+
+  if (!isSiteKeyAllowed) {
+    return false
+  }
+
+  const { siteKeys, siteOfferItems, siteOffers } = schema
+  const rows = await db
+    .selectDistinct({ provider: siteOffers.provider })
+    .from(siteOffers)
+    .innerJoin(siteOfferItems, eq(siteOfferItems.offerId, siteOffers.id))
+    .innerJoin(siteKeys, eq(siteKeys.provider, siteOffers.provider))
+    .where(and(
+      eq(siteOfferItems.service, siteService),
+      isOpenOffer(),
+      isPayingSiteKey(),
+    ))
+
+  return rows.some(({ provider }) => !hiddenProviders.has(provider))
 }
 
 function createUnknownSpaceError() {
@@ -343,21 +499,25 @@ function createUnknownSpaceError() {
 
 /**
  * Whose key counts for one provider. In an organization the member's own key
- * counts only where the organization has none and allows it. A space that the
+ * counts only where the organization has none and allows it. The key of the
+ * site is the last one, for a scope of `withSiteKeys` alone. A space that the
  * code does not know fails, so no key of another space is used.
  */
 async function findKey(
   db: DbClient,
   scope: KeyScope,
   provider: UsableKeyProviderId,
+  modelId?: string,
 ): Promise<SavedKeyWithValue | null> {
   const { space, userId } = scope
   const isOwnKeyInScope = isOwnerInScope(scope, provider, 'user')
 
   if (space.type === 'personal') {
-    return isOwnKeyInScope
+    const ownKey = isOwnKeyInScope
       ? await findPersonalKey(db, userId, provider)
       : null
+
+    return ownKey ?? await findSiteKey(db, scope, provider, modelId)
   }
 
   if (space.type !== 'organization') {
@@ -367,6 +527,7 @@ async function findKey(
   const {
     hiddenProviders,
     isOwnKeyAllowed,
+    isSiteKeyAllowed,
     keys,
   } = await readOrganizationKeys(
     db,
@@ -379,12 +540,23 @@ async function findKey(
     return keys[0]
   }
 
-  return isOwnKeyAllowed && isOwnKeyInScope && !hiddenProviders.has(provider)
+  if (hiddenProviders.has(provider)) {
+    return null
+  }
+
+  const ownKey = isOwnKeyAllowed && isOwnKeyInScope
     ? await findPersonalKey(db, userId, provider)
     : null
+
+  return ownKey ?? (isSiteKeyAllowed
+    ? await findSiteKey(db, scope, provider, modelId)
+    : null)
 }
 
-/** The same choice as `findKey`, for several providers at once. */
+/**
+ * The same choice as `findKey`, for several providers at once. It leaves the
+ * site out, because whether the site pays depends on the model.
+ */
 async function listKeys(
   db: DbClient,
   scope: KeyScope,
@@ -438,21 +610,26 @@ async function listKeys(
  * saved. It answers for exactly the provider that was asked for: a missing
  * model key is never replaced with a gateway key, or the other way round. It
  * throws when the key is of the organization and the member has reached their
- * monthly limit.
+ * monthly limit, and when the key is of the site and does not pay for one of
+ * the tools.
  */
 export async function resolveKey(
   input: ResolveKeyInput,
 ): Promise<ResolvedKey | null> {
-  const { db = useDb(), provider, scope } = input
+  const { db = useDb(), modelId, provider, scope, tools = [] } = input
 
   if (!isUsableProvider(provider)) {
     return null
   }
 
-  const key = await findKey(db, scope, provider)
+  const key = await findKey(db, scope, provider, modelId)
 
   if (!key?.apiKey) {
     return null
+  }
+
+  if (key.owner.type === 'site') {
+    assertToolsOnSiteKey(tools)
   }
 
   if (key.reachedLimit !== undefined) {
@@ -467,6 +644,20 @@ export async function resolveKey(
     owner: key.owner,
     decrypt: () => useDecryptText(encrypted),
   }
+}
+
+/**
+ * Who pays for this request, or `null` without a key. It reads no key value
+ * and does not throw at a monthly limit, so it suits a message or a check.
+ */
+export async function findKeyOwnerType(
+  input: Pick<ResolveKeyInput, 'scope' | 'provider' | 'modelId' | 'db'>,
+): Promise<KeyOwner['type'] | null> {
+  const { db = useDb(), modelId, provider, scope } = input
+
+  return isUsableProvider(provider)
+    ? (await findKey(db, scope, provider, modelId))?.owner.type ?? null
+    : null
 }
 
 /** The plain key for a caller that uses it at once, or `null`. */
@@ -505,9 +696,8 @@ export async function readOrganizationKeyToEndWork(input: {
 
 /**
  * The key of the site for its admin page: to ask the provider if it accepts
- * the key, and to show the Account ID of Cloudflare. `resolveKey` does not know
- * the keys of the site, so no request of a person can use one (BES-799). Only
- * the callers that the boundary test names may use this function.
+ * the key, and to show the Account ID of Cloudflare. It asks for no offer, so
+ * only the callers that the boundary test names may use this function.
  */
 export async function readSiteKeyForAdmin(input: {
   provider: SiteKeyProviderId
@@ -541,7 +731,7 @@ export async function readApiKeyToEndWork(input: {
 }): Promise<string | null> {
   const { db = useDb(), organizationId, ownerType, provider, userId } = input
 
-  if (!isUsableProvider(provider)) {
+  if (!isUsableProvider(provider) || ownerType === 'site') {
     return null
   }
 
@@ -616,10 +806,11 @@ export async function listKeyProviders(input: {
  */
 export async function isGeminiKeyPaidTier(input: {
   scope: KeyScope
+  modelId?: string
   db?: DbClient
 }): Promise<boolean> {
-  const { db = useDb(), scope } = input
-  const key = await findKey(db, scope, 'google')
+  const { db = useDb(), modelId, scope } = input
+  const key = await findKey(db, scope, 'google', modelId)
 
   return key?.isPaidTierConfirmed ?? false
 }

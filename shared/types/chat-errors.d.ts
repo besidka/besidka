@@ -53,8 +53,8 @@ export interface ChatErrorPayload {
    */
   isGoogleSearchQuota?: boolean
   /**
-   * Set when the key of an organization failed. The person who reads the
-   * card may not be able to change it.
+   * Set when the key of an organization or of the site failed. The person who
+   * reads the card may not be able to change it.
    */
-  keyOwner?: 'organization'
+  keyOwner?: 'organization' | 'site'
 }
