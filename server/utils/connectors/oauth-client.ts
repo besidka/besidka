@@ -39,6 +39,8 @@ const CLIENT_ERRORS: ReadonlySet<unknown> = new Set([
   'invalid_client_id',
   'bad_client_secret',
   'incorrect_client_credentials',
+  // GitHub, for a client id that does not exist there.
+  'Not Found',
 ])
 
 export interface PkcePair {

@@ -700,6 +700,30 @@ describe('connectors of an organization', () => {
       expect(byTestId(wrapper, `${APP}-form`).exists()).toBe(true)
     })
 
+    it('offers no other try when the service cannot take an app', async () => {
+      const wrapper = await openForm({}, () => {
+        throw Object.assign(new Error('No'), {
+          data: {
+            message: 'This service does not work with an app of your own',
+            code: 'CONNECTOR_ORGANIZATION_APP_UNSUPPORTED',
+          },
+        })
+      })
+
+      expect(byTestId(wrapper, `${APP}-error`).exists()).toBe(true)
+      expect(byTestId(wrapper, `${APP}-retry`).exists()).toBe(false)
+    })
+
+    it('calls only the suggested scopes reading ones', async () => {
+      const wrapper = await openForm()
+      const help = () => byTestId(wrapper, `${APP}-scopes-help`).text()
+
+      expect(help()).toContain('These only read.')
+      await byTestId(wrapper, `${APP}-scopes`)
+        .setValue('pages:read pages:write')
+      expect(help()).toContain('may let people change something')
+    })
+
     it('says that Slack needs one and opens its form filled in', async () => {
       const wrapper = await openForm({
         host: 'mcp.slack.com', title: 'Slack', canShareAccount: false,

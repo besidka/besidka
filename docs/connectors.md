@@ -717,7 +717,8 @@ what ends a sign-in is in "The organization's own app" in
   address for it. Slack publishes no endpoint and gets the token at
   `auth.revoke` (`config/connector-apps.ts`). **GitHub tokens are not revoked at
   GitHub**, because its API wants the secret at another address: Besidka
-  deletes them, and a token of a GitHub App ends by itself after 8 hours. A
+  deletes them, and a token of a GitHub App ends by itself after 8 hours,
+  unless its owner turned that off. The steps ask to keep it on. A
   server that refuses a revocation without the secret keeps the token until it
   expires. The company ends everything at once by deleting the app, and the page
   says so.

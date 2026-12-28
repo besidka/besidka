@@ -55,7 +55,8 @@ export function getConnectorAppSteps(
       {
         text: 'In the settings of your GitHub organization, open Developer '
           + 'settings, GitHub Apps, New GitHub App. Use the redirect address '
-          + 'below as the callback URL and turn the webhook off.',
+          + 'below as the callback URL, let user tokens expire, and turn the '
+          + 'webhook off.',
         link: {
           id: 'guide',
           text: 'Guide from GitHub',

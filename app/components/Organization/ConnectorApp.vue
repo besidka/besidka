@@ -77,6 +77,7 @@
       </div>
       <div class="flex flex-wrap gap-3">
         <UiButton
+          v-if="loadError.code !== 'CONNECTOR_ORGANIZATION_APP_UNSUPPORTED'"
           text="Try again"
           size="sm"
           mode="default"
@@ -348,10 +349,14 @@ const tokenHost = computed<string>(() => {
   return setup.value ? new URL(setup.value.tokenEndpoint).host : ''
 })
 
+const scopeList = computed<string[]>(() => {
+  return scopes.value.split(/[\s,]+/).filter(Boolean)
+})
+
 const steps = computed<ConnectorAppStep[]>(() => {
   return getConnectorAppSteps(service.value?.id ?? null, {
     redirectUrl: setup.value?.redirectUrl ?? '',
-    scopes: scopes.value.split(/[\s,]+/).filter(Boolean),
+    scopes: scopeList.value,
   })
 })
 
@@ -361,11 +366,18 @@ const scopesHelp = computed<string>(() => {
       + 'OAuth App needs scopes here, and "repo" also lets people change code.'
   }
 
-  return setup.value?.suggestedScopes.length
+  const suggested = setup.value?.suggestedScopes ?? []
+
+  if (!suggested.length) {
+    return 'With a space between them. Start with those that only read. Leave '
+      + 'this empty if the service sets them in the app.'
+  }
+
+  return scopeList.value.every(scope => suggested.includes(scope))
     ? 'These only read. Add others if people also need to change something, '
     + 'and give the app the same ones.'
-    : 'With a space between them. Start with those that only read. Leave this '
-      + 'empty if the service sets them in the app.'
+    : 'Some of these may let people change something. Give the app the same '
+      + 'ones.'
 })
 
 const canSave = computed<boolean>(() => {

@@ -330,6 +330,7 @@ describe('connector OAuth client', () => {
       'invalid_client_id',
       'bad_client_secret',
       'incorrect_client_credentials',
+      'Not Found',
     ])('reads %s as a refused app', async (error) => {
       fetchMock.mockResolvedValue(json({ error }))
 

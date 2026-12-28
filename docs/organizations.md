@@ -976,7 +976,8 @@ page says so first. A sign-in that was open during the change ends with
 `CONNECTOR_ORGANIZATION_APP_CHANGED`.
 
 **What Besidka cannot end.** GitHub keeps a token of a deleted sign-in valid
-until it expires, 8 hours for a GitHub App and without an end for an OAuth App
+until it expires: 8 hours for a GitHub App by default, and without an end for
+an OAuth App or a GitHub App whose owner turned the expiration off
 (section 5.3 of `docs/connectors.md`). Deleting the app or its secret at the
 service ends everything, and the page says that after a delete.
 
