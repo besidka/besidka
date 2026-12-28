@@ -1,7 +1,7 @@
 import type { Theme } from '@besidka/artifacts-protocol'
 import { paletteDeclarations } from '../palette.ts'
 import { reportError } from '../report.ts'
-import { getTheme, onThemeChange } from '../theme.ts'
+import { getColorDeclarations, getTheme, onThemeChange } from '../theme.ts'
 import type { HostActionOutcome } from './host-actions.ts'
 
 export type IconName
@@ -197,28 +197,20 @@ pre code {
   --pele-error: var(--besidka-danger);
   --pele-font: 'Nunito', sans-serif;
   --pele-font-mono: 'Atkinson Hyperlegible Mono', monospace;
-  --pele-series-1: var(--color-accent);
-  --pele-series-2: var(--color-info);
-  --pele-series-3: var(--color-success);
-  --pele-series-4: var(--color-warning);
-  --pele-series-5: var(--color-error);
-  --pele-series-6: var(--besidka-fg);
-  --pele-series-7: color-mix(in oklab, var(--color-accent) 50%, var(--color-info));
-  --pele-series-8: color-mix(in oklab, var(--color-success) 50%, var(--color-warning));
+  --pele-series-1: var(--color-chart-1);
+  --pele-series-2: var(--color-chart-2);
+  --pele-series-3: var(--color-chart-3);
+  --pele-series-4: var(--color-chart-4);
+  --pele-series-5: var(--color-chart-5);
+  --pele-series-6: var(--color-chart-6);
+  --pele-series-7: var(--color-chart-7);
+  --pele-series-8: var(--color-chart-8);
   display: flex;
   justify-content: center;
   cursor: zoom-in;
 }
 .block[data-theme='dark'] .diagram {
   --pele-surface-alt: color-mix(in oklab, var(--besidka-fg) 22%, var(--besidka-bg));
-  --pele-series-1: var(--color-pink-300);
-  --pele-series-2: var(--color-sky-400);
-  --pele-series-3: var(--color-emerald-300);
-  --pele-series-4: var(--color-amber-300);
-  --pele-series-5: var(--color-red-400);
-  --pele-series-6: var(--color-stone-100);
-  --pele-series-7: var(--color-violet-400);
-  --pele-series-8: var(--color-lime-400);
 }
 .diagram svg {
   max-width: 100%;
@@ -597,6 +589,7 @@ export function createShell(root: ShadowRoot, labelText: string): KitShell {
     body,
     setTheme: (theme) => {
       block.dataset.theme = theme
+      block.style.cssText = getColorDeclarations(theme)
     },
   }
 }

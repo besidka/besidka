@@ -343,8 +343,6 @@ describe('artifact design stylesheet', () => {
       ':where(.textarea) {',
       'border-radius: var(--radius-box);',
       'outline-color: var(--custom-outline-color, var(--btn-color));',
-      '--custom-outline-color: var(--color-neutral-content);',
-      '--btn-color: var(--color-neutral-content);',
       'color: color-mix(in oklab, var(--color-base-content) 85%, transparent);',
       ':where([data-theme="dark"]) :is(.label, .fieldset-label) {',
     ]) {
@@ -352,6 +350,20 @@ describe('artifact design stylesheet', () => {
       expect(BESIDKA_COMPONENT_OVERRIDES).toContain(rule)
     }
   })
+
+  it('draws the dark neutral outline in white, not in the text color of a fill',
+    () => {
+      const mainCss = readFileSync(MAIN_CSS_PATH, 'utf8')
+
+      for (const property of ['--custom-outline-color', '--btn-color']) {
+        expect(mainCss)
+          .toContain(`${property}: var(--color-neutral-content);`)
+        expect(BESIDKA_COMPONENT_OVERRIDES)
+          .toContain(`${property}: var(--color-white);`)
+      }
+
+      expect(BESIDKA_COMPONENT_OVERRIDES).not.toContain('neutral-content')
+    })
 
   it('leaves out the dark outline rules that the inverted primary and secondary do not need', () => {
     for (const rule of [

@@ -52,8 +52,8 @@ export const IGNORED_PATHS = [
 /** Colors that keep their value in every theme, with the reason. */
 export const ALLOWED_COLORS = {
   'app/app.config.ts': {
-    reason: 'The browser bar reads a hex, equal to the page tokens',
-    colors: ['#fde4f1', '#834f68', '#4b283c'],
+    reason: 'The browser bar reads a hex, equal to the page token',
+    colors: ['#fde4f1'],
   },
   'app/components/ChatInput/ModelsTrigger/GatewayModelDetail.vue': {
     reason: 'Model capability chips',
@@ -86,6 +86,10 @@ export const ALLOWED_COLORS = {
   'app/composables/diagram-export.ts': {
     reason: 'Backdrop of an exported diagram without a theme',
     colors: ['#292524'],
+  },
+  'app/composables/favicon.ts': {
+    reason: 'The color to replace in the tab icon file',
+    colors: ['#f8a6d3'],
   },
   'app/utils/code-highlight.ts': {
     reason: 'Code highlighting',

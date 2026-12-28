@@ -245,6 +245,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/workers/artifacts-runtime/diagram-parity.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit-menu.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit-theme.spec.ts',
+    'tests/unit/workers/artifacts-runtime/color-themes.spec.ts',
+    'tests/unit/workers/artifacts-runtime/color-themes-document.spec.ts',
     'tests/unit/workers/artifacts-runtime/mermaid-view.spec.ts',
     'tests/unit/workers/artifacts-runtime/render.spec.ts',
     'tests/unit/workers/artifacts-runtime/bridge.spec.ts',
@@ -6795,9 +6797,10 @@ export function getAffectedTests(changedFiles) {
       tests: artifactsRuntimeTests,
     },
     {
-      pattern: /^app\/assets\/css\/main\.css$/,
+      pattern: /^app\/assets\/css\/(main|color-themes)\.css$/,
       tests: [
         'tests/unit/workers/artifacts-runtime/design.spec.ts',
+        'tests/unit/workers/artifacts-runtime/color-themes.spec.ts',
         'tests/unit/workers/artifacts-runtime/kit-theme.spec.ts',
       ],
     },
@@ -7504,11 +7507,15 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/color-themes.spec.ts'],
     },
     {
-      pattern: /^(shared\/utils\/color-themes\.ts|app\/composables\/(color-theme|theme-toggle|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/plugins\/12\.color-theme\.ts|app\/components\/Settings\/Appearance\.vue|app\/pages\/profile\/preferences\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
+      pattern: /^(shared\/utils\/color-themes\.ts|app\/composables\/(color-theme|theme-toggle|ios-browser-bar|ios-in-app-browser|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/composables\/favicon\.ts|app\/plugins\/(12\.color-theme|13\.browser-theme\.client)\.ts|public\/favicon-dark\.svg|app\/components\/Settings\/Appearance\.vue|app\/pages\/profile\/preferences\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
       tests: [
         'tests/unit/composables/color-theme.spec.ts',
         'tests/unit/utils/color-theme-script.spec.ts',
         'tests/unit/plugins/12.color-theme.spec.ts',
+        'tests/unit/plugins/13.browser-theme.client.spec.ts',
+        'tests/unit/composables/favicon.spec.ts',
+        'tests/unit/composables/ios-browser-bar.spec.ts',
+        'tests/unit/composables/theme-toggle.spec.ts',
         'tests/unit/components/Settings/Appearance.spec.ts',
         'tests/unit/pages/profile/preferences.spec.ts',
         'tests/unit/server/api/v1/features/index.get.spec.ts',

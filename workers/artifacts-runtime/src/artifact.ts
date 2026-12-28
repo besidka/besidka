@@ -2,6 +2,7 @@ import type {
   ArtifactPayload,
   RenderedParams,
   Theme,
+  ThemeColors,
 } from '@besidka/artifacts-protocol'
 import {
   attachDesignSystem,
@@ -29,7 +30,12 @@ import {
 } from './reveal.ts'
 import { ROOT_ELEMENT_ID, createShellDocument } from './shell.ts'
 import { observeDocumentSize } from './size.ts'
-import { applyThemeToDocument, getTheme, setTheme } from './theme.ts'
+import {
+  applyThemeToDocument,
+  getTheme,
+  setTheme,
+  setThemeColors,
+} from './theme.ts'
 
 const DEFAULT_TITLE = 'Besidka artifact'
 
@@ -293,4 +299,8 @@ export function renderPartial(payload: ArtifactPayload) {
 
 export function changeTheme(theme: Theme) {
   setTheme(theme)
+}
+
+export function changeThemeColors(colors: ThemeColors | null) {
+  setThemeColors(colors)
 }
