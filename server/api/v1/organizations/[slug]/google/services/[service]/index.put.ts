@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
     event,
     change,
     isOn ? 'connector-on' : 'connector-off',
-    { subject: `google-${service}` },
+    { subject: `google-${service}`, feature: `google-${service}` },
   )
 
   return { success: true }

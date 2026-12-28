@@ -17,6 +17,7 @@ import {
 import {
   requireOrganizationChange,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 /** Sets the logo from the raw request body: the square that the user cut. */
 export default defineEventHandler(async (event) => {
@@ -55,6 +56,10 @@ export default defineEventHandler(async (event) => {
       organization: { action: 'logo-set', organizationId: organization.id },
     },
   })
+  reportAdminChange(event, {
+    organizationId: organization.id,
+    actorUserId: userId,
+  }, 'logo-set')
 
   return { logoUrl: buildOrganizationLogoPath(organization.slug, name) }
 })

@@ -73,6 +73,7 @@ command below is for the operator, preview first.
 | Keys of organizations deleted or replaced in the window, and the switch for members' own keys turned off (`organization_keys`, `organizations.allows_member_keys`) | A deleted key works for every member again, and members can pay with their own keys again | High (access and cost) | No |
 | Work email domains deleted or lapsed, people declined or removed, "Join at once" turned off in the window (`organization_domains`, `organization_join_requests`) | A deleted domain opens the organization again, and a person who was refused or removed can ask or join again | High (access) | No |
 | Company sign-in deleted or changed, or a person disconnected from it in the window (`sso_providers`, `accounts` with `org-<id>`) | The old identity provider signs people in again | High (access) | No |
+| Telemetry address of an organization deleted or replaced in the window (`organization_telemetry`) | Email addresses and usage of members go to the old service again | High (privacy) | No |
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
@@ -910,6 +911,11 @@ and cost, no audio and no text. After the account and chat replay, run:
   check their Keys page. The hourly sweep deletes the keys of organizations that
   are gone. It keeps an Anthropic key until the copies of skills made with it are
   gone too, so do not delete those by hand.
+- `organization_telemetry`: an address that was deleted or replaced in the window
+  sends to the old service again, from the first minute. Before the Worker runs
+  again, delete the rows of the organizations with `telemetry-deleted` or
+  `telemetry-replaced` in Axiom (`attributes.organization.action`), and
+  `DELETE FROM organization_telemetry_events`, whose events have been sent.
 - `skill_organization_copies`: a copy that was deleted in the window comes back
   as a row. Anthropic then answers 404, and the row goes with the next send or
   the next hourly run. A copy uploaded in the window has no row, so nothing

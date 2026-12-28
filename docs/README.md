@@ -764,6 +764,7 @@ Add an entry here in the same change that adds a document.
   leaves), the switches for features and the list of models, the site
   admin page (seats, blocked features, suspension, who can create one), what the
   keys cost per member and model with the monthly limits (`key_usage_daily`), the
+  telemetry to the organization's own monitoring service (OTLP, what is sent), the
   starting model of a space, the two flags, the tables
   without foreign keys, what each role may do, two-factor authentication and
   the fresh code for owners and admins, the guard in front of the Better Auth

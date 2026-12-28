@@ -102,6 +102,7 @@ export default defineEventHandler(async (event) => {
   }, logger)
   logOrganizationConnectorChange(event, change, 'account-saved', {
     connectorId: connector.id,
+    host: connector.host,
   })
   logger.set({
     attributes: {

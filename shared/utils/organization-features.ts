@@ -218,6 +218,16 @@ export const ORGANIZATION_APPEARANCE_ACTIONS = [
 export type OrganizationAppearanceAction
   = typeof ORGANIZATION_APPEARANCE_ACTIONS[number]
 
+/** Changes of the telemetry (BES-849), in the same record. */
+export const ORGANIZATION_TELEMETRY_ACTIONS = [
+  'telemetry-saved',
+  'telemetry-replaced',
+  'telemetry-deleted',
+] as const
+
+export type OrganizationTelemetryAction
+  = typeof ORGANIZATION_TELEMETRY_ACTIONS[number]
+
 const groupKeyByFlag = new Map<string, OrganizationFeatureGroupKey>(
   ORGANIZATION_FEATURE_GROUP_KEYS.flatMap((groupKey) => {
     return ORGANIZATION_FEATURE_GROUPS[groupKey].flags.map((flag) => {

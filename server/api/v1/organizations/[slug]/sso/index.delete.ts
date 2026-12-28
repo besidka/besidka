@@ -1,6 +1,6 @@
 import { defineEventHandler } from 'nuxt/server'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openDomainChange,
 } from '~~/server/utils/organizations/join-request'
 import {
@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
 
   await db.batch(deleteCompanySignInOfOrganization(db, organization.id))
-  logOrganizationJoin(event, {
+  logOrganizationJoinChange(event, {
     action: 'company-sign-in-delete',
     userId,
     organizationId: organization.id,

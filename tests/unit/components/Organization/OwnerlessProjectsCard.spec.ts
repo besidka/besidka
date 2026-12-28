@@ -27,6 +27,7 @@ const organization: OrganizationDetail = {
   canUse: true,
   isTwoFactorMissing: false,
   seats: null,
+  telemetryHost: null,
 }
 
 const hidden: OwnerlessProject = {

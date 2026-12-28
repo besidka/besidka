@@ -7,8 +7,11 @@ import {
 } from '~~/server/utils/keys/search-meter'
 
 const recordKeyUsage = vi.hoisted(() => vi.fn())
+const recordKeyError = vi.hoisted(() => vi.fn())
 
-vi.mock('~~/server/utils/keys/usage', () => ({ recordKeyUsage }))
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage, recordKeyError,
+}))
 
 const scope = spaceKeyScope(7, 3, 'chat')
 
@@ -23,6 +26,7 @@ function run(formatted: FormattedTools) {
 describe('meterSearchTools', () => {
   beforeEach(() => {
     recordKeyUsage.mockReset()
+    recordKeyError.mockReset()
     vi.stubGlobal('useRuntimeConfig', () => ({
       public: { braveSearchCostPerThousandUsd: '5' },
     }))
@@ -63,12 +67,21 @@ describe('meterSearchTools', () => {
     )
   })
 
-  it('records nothing for a search that failed', async () => {
+  it('counts no cost for a search that failed, only the error', async () => {
+    const exception = new Error('no')
+
     await expect(run(meterSearchTools(buildTools(async () => {
-      throw new Error('no')
+      throw exception
     }), {
       scope, key: { provider: 'brave', owner: { type: 'organization', id: 3 } },
-    }))).rejects.toThrow('no')
+    }))).rejects.toBe(exception)
     expect(recordKeyUsage).not.toHaveBeenCalled()
+    expect(recordKeyError).toHaveBeenCalledExactlyOnceWith({
+      scope,
+      provider: 'brave',
+      ownerType: 'organization',
+      feature: 'web-search',
+      model: SEARCH_USAGE_MODEL,
+    }, exception)
   })
 })

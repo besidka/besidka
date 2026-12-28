@@ -16,6 +16,7 @@ import {
   openConnectorRequestAnswer,
   readConnectorChangeBody,
 } from '~~/server/utils/organizations/connector-request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 import {
   declineConnectorRequest,
 } from '~~/server/utils/organizations/requested-connectors'
@@ -76,7 +77,12 @@ export default defineEventHandler(async (event) => {
   logOrganizationConnectorChange(event, change, 'request-declined', {
     people: declinedUserIds.length,
     blocked: isBlocking ? 1 : 0,
+    host: request.host,
   })
+
+  if (isBlocking) {
+    reportAdminChange(event, change, 'host-blocked', { host: request.host })
+  }
 
   return { success: true }
 })

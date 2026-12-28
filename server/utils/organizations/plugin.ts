@@ -15,6 +15,9 @@ import {
 import type {
   OrganizationWorkOwner,
 } from '~~/server/utils/organizations/end-work'
+import {
+  deleteTelemetryOfOrganization,
+} from '~~/server/utils/organizations/telemetry/store'
 import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins'
 import { eq } from 'drizzle-orm'
@@ -185,6 +188,7 @@ export function createOrganizationPlugin(
           ...deleteJoinDataOfOrganization(db, organizationId),
           ...deleteCompanySignInOfOrganization(db, organizationId),
           ...deleteConnectorsOfOrganization(db, organizationId),
+          ...deleteTelemetryOfOrganization(db, organizationId),
         ])
         await deleteOrganizationLogos(organizationId)
       },

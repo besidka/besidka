@@ -17,6 +17,7 @@ import {
   requireJoinableOrganization,
   requireJoiner,
 } from '~~/server/utils/organizations/join-request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 const bodySchema = z.strictObject({
   organizationId: z.string().regex(/^[1-9]\d{0,14}$/),
@@ -74,6 +75,11 @@ export default defineEventHandler(
 
     if (isJoining) {
       if (await joinOrganization(db, joiner, organizationId)) {
+        reportAdminChange(event, {
+          organizationId,
+          actorUserId: joiner.userId,
+        }, 'member-join', { role: 'member', domain: target.domain })
+
         return { state: 'joined' }
       }
 

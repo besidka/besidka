@@ -12,7 +12,7 @@ import {
   toOrganizationDomainItem,
 } from '~~/server/utils/organizations/domains'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openDomainChange,
 } from '~~/server/utils/organizations/join-request'
 import { isPublicMailDomain } from '~~/server/utils/organizations/public-mail-domains'
@@ -56,7 +56,7 @@ export default defineEventHandler(
       })
     }
 
-    logOrganizationJoin(event, {
+    logOrganizationJoinChange(event, {
       action: 'domain-add',
       userId,
       organizationId: organization.id,

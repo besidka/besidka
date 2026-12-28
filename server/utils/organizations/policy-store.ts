@@ -9,6 +9,7 @@ import type {
   OrganizationFeatureState,
   OrganizationLimitAction,
   OrganizationPolicyAction,
+  OrganizationTelemetryAction,
 } from '#shared/utils/organization-features'
 import type { SQL } from 'drizzle-orm'
 import { and, desc, eq, inArray, notExists, sql } from 'drizzle-orm'
@@ -48,6 +49,7 @@ interface OrganizationEvent {
   action: OrganizationPolicyAction
     | OrganizationLimitAction
     | OrganizationAppearanceAction
+    | OrganizationTelemetryAction
   feature?: OrganizationFeatureGroupKey
   /** How many models were chosen. */
   models?: number | null
