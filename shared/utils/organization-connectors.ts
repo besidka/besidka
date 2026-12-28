@@ -36,6 +36,24 @@ export const MAX_ORGANIZATION_CONNECTOR_PEOPLE = 200
 export const MAX_ORGANIZATION_CONNECTOR_TOOLS = 1000
 export const ORGANIZATION_CONNECTOR_EVENTS_LIMIT = 50
 
+/**
+ * What members ask for (BES-821). A blocked connector is `declined` too, and
+ * nobody can ask for it again while its host is blocked.
+ */
+export const CONNECTOR_REQUEST_STATUSES = [
+  'pending',
+  'approved',
+  'declined',
+] as const
+
+export type ConnectorRequestStatus = typeof CONNECTOR_REQUEST_STATUSES[number]
+
+export const MAX_OPEN_CONNECTOR_REQUESTS = 10
+export const CONNECTOR_REQUEST_REASON_MAX_LENGTH = 500
+export const CONNECTOR_REQUEST_NOTE_MAX_LENGTH = 500
+/** An answered request is deleted after this time. */
+export const CONNECTOR_REQUEST_RETENTION_DAYS = 90
+
 export const ORGANIZATION_CONNECTOR_ACTIONS = [
   'rule-listed',
   'rule-open',
@@ -53,6 +71,9 @@ export const ORGANIZATION_CONNECTOR_ACTIONS = [
   'tools-reviewed',
   'host-blocked',
   'host-unblocked',
+  'request-declined',
+  'requests-on',
+  'requests-off',
 ] as const
 
 export type OrganizationConnectorAction
@@ -83,6 +104,13 @@ export const ORGANIZATION_CONNECTOR_REFUSALS = [
 
 export type OrganizationConnectorRefusal
   = typeof ORGANIZATION_CONNECTOR_REFUSALS[number]
+
+/** A member can ask for a connector that is refused for one of these. */
+export function canAskForConnector(
+  refusal: OrganizationConnectorRefusal | null,
+): boolean {
+  return refusal === 'not-listed' || refusal === 'other-address'
+}
 
 const REFUSAL_TEXTS: Readonly<
   Record<OrganizationConnectorRefusal, (name: string) => string>

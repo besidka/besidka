@@ -17,6 +17,7 @@ enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   add: vi.fn(),
+  ask: vi.fn(),
   openAdded: vi.fn(),
   connectOpen: vi.fn(),
   sidePanelClose: vi.fn(),
@@ -31,6 +32,7 @@ const entryData = ref<{
 } | null>(null)
 const probeData = ref<ConnectorDirectoryProbe | null>(null)
 const connectors = ref<ConnectorPageItem[]>([])
+const organization = ref<unknown>(null)
 
 mockNuxtImport('useLazyFetch', () => {
   return (url: string) => {
@@ -47,11 +49,14 @@ mockNuxtImport('useConnectorConnect', () => () => ({
 }))
 mockNuxtImport('useConnectorsPage', () => () => ({
   connectors: computed(() => connectors.value),
+  organization: computed(() => organization.value),
 }))
 mockNuxtImport('useConnectorDirectoryActions', () => () => ({
   add: mocks.add,
   openAdded: mocks.openAdded,
   openEntry: vi.fn(),
+  ask: mocks.ask,
+  signIn: vi.fn(),
 }))
 
 function probe(patch: Partial<ConnectorDirectoryProbe> = {}) {
@@ -227,6 +232,29 @@ describe('Profile/Connectors/DirectoryDetailPanel', () => {
     await primary.trigger('click')
 
     expect(mocks.connectOpen).toHaveBeenCalledWith('conn1')
+  })
+
+  it('offers a request instead of Add in an organization', async () => {
+    organization.value = { canAsk: true, listed: [], requests: [] }
+    entryData.value!.item = createDirectoryItem({
+      organization: {
+        refusal: 'not-listed',
+        organizationConnectorId: null,
+        isRequested: false,
+      },
+    })
+
+    const wrapper = await mountPanel()
+
+    expect(wrapper.find('[data-testid="connector-directory-detail-primary"]')
+      .exists()).toBe(false)
+
+    await wrapper.get('[data-testid="connector-directory-request"]')
+      .trigger('click')
+
+    expect(mocks.ask).toHaveBeenCalledOnce()
+
+    organization.value = null
   })
 
   it('marks a curated entry as Featured with its tooltip', async () => {

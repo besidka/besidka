@@ -124,7 +124,9 @@
         class="text-sm text-base-content/70"
         data-testid="connector-directory-empty"
       >
-        Nothing found. Try another word, or add the server by its address.
+        Nothing found. Try another word, or
+        {{ isRequestOnly ? 'request' : 'add' }} the server by its
+        address.
       </p>
 
       <ul
@@ -271,7 +273,7 @@ const MAX_SYNC_RUNS = 12
 const isAdmin = useIsAdmin()
 const actions = useConnectorDirectoryActions()
 const googlePanel = useGoogleEntryPanel()
-const { connectors } = useConnectorsPage()
+const { connectors, organization } = useConnectorsPage()
 const { entries: googleEntries } = useGoogleEntries()
 
 const {
@@ -298,6 +300,11 @@ let latestRequest = 0
 
 const home = computed<ConnectorDirectoryHome | null>(() => {
   return (homeData.value ?? null) as ConnectorDirectoryHome | null
+})
+
+/** A member who can only use the list asks for a server, not adds it. */
+const isRequestOnly = computed<boolean>(() => {
+  return organization.value?.rule === 'listed' && organization.value.canAsk
 })
 
 const trimmedQuery = computed<string>(() => query.value.trim())
@@ -531,7 +538,11 @@ const connectedCount = computed<number>(() => {
   return connectors.value.filter(isConnectorConnected).length
 })
 
-watch([() => connectors.value.length, connectedCount], async () => {
+watch([
+  () => connectors.value.length,
+  connectedCount,
+  () => getOpenRequestsKey(organization.value),
+], async () => {
   await reloadCurrent()
 })
 

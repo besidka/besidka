@@ -31,6 +31,9 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * `memberMonthlyLimit` is in USD, null for no limit (BES-765). A member with
  * `hasOwnMonthlyLimit` has `monthlyLimit` instead, where null is no limit.
  * `connectorRule` is null for the default, only listed connectors (BES-817).
+ * `connectorRequestsOff` is null while members can ask for connectors, and
+ * `connectorRequestsEmailedAt` is the time of the last email about them
+ * (BES-821).
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -49,6 +52,8 @@ export const organizations = snakeCase.table(
     suspendedAt: integer({ mode: 'timestamp' }),
     memberMonthlyLimit: real(),
     connectorRule: text({ enum: ORGANIZATION_CONNECTOR_RULES }),
+    connectorRequestsOff: integer({ mode: 'boolean' }),
+    connectorRequestsEmailedAt: integer({ mode: 'timestamp' }),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

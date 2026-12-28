@@ -2,11 +2,16 @@ import type { RequestEvent } from 'nuxt/server'
 import type { OrganizationConnectorAction } from '#shared/utils/organization-connectors'
 import type { OrganizationConnectorRow } from '~~/server/utils/organizations/connector-store'
 import type { OrganizationPolicyChange } from '~~/server/utils/organizations/policy-store'
+import type { ConnectorRequestRow } from '~~/server/utils/organizations/requested-connectors'
 import type { ZodType } from 'zod'
 import { createError } from 'evlog'
 import { readValidatedBody } from 'nuxt/server'
+import {
+  MAX_ORGANIZATION_CONNECTORS,
+} from '#shared/utils/organization-connectors'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
+  addOrganizationConnector,
   findOrganizationConnector,
 } from '~~/server/utils/organizations/connector-store'
 import { readIdParam } from '~~/server/utils/organizations/join-request'
@@ -14,6 +19,12 @@ import {
   openOrganizationPolicy,
   openOrganizationPolicyChange,
 } from '~~/server/utils/organizations/policy-request'
+import {
+  findOpenConnectorRequest,
+} from '~~/server/utils/organizations/requested-connectors'
+import {
+  pushConnectorAnswer,
+} from '~~/server/utils/organizations/requested-connectors-notify'
 
 /** The connector in the path, or 404 when another organization has it. */
 async function requireListedConnector(
@@ -59,6 +70,38 @@ export async function openOrganizationConnectorChange(
   }
 }
 
+export function createConnectorRequestGoneError() {
+  return createError({
+    message: 'This request is not open any more',
+    status: 404,
+    why: 'The member took it back, or somebody else answered it.',
+  })
+}
+
+/** The open request in the path, for an owner or admin with a fresh code. */
+export async function openConnectorRequestAnswer(
+  event: RequestEvent,
+): Promise<{
+  change: OrganizationPolicyChange
+  request: ConnectorRequestRow
+}> {
+  const change = await openOrganizationPolicyChange(event)
+  const requestId = readIdParam(event)
+  const request = requestId === null
+    ? null
+    : await findOpenConnectorRequest(
+      useDb(),
+      change.organizationId,
+      requestId,
+    )
+
+  if (!request) {
+    throw createConnectorRequestGoneError()
+  }
+
+  return { change, request }
+}
+
 export async function readConnectorChangeBody<Body>(
   event: RequestEvent,
   schema: ZodType<Body>,
@@ -94,5 +137,42 @@ export function logOrganizationConnectorChange(
         ...details,
       },
     },
+  })
+}
+
+/** Puts an address on the list and tells the members who asked for it. */
+export async function addConnectorToList(
+  event: RequestEvent,
+  change: OrganizationPolicyChange,
+  target: { url: string, host: string, title: string, presetId: string | null },
+): Promise<void> {
+  const { state, approvedUserIds } = await addOrganizationConnector(
+    useDb(),
+    change,
+    target,
+  )
+
+  pushConnectorAnswer(event, change.organizationId, approvedUserIds)
+
+  if (state === 'blocked') {
+    throw createError({
+      message: `${target.host} is blocked`,
+      status: 409,
+      why: 'A blocked host wins over the list.',
+      fix: 'Unblock it first.',
+    })
+  }
+
+  if (state !== 'added') {
+    throw createError({
+      message: state === 'listed'
+        ? 'This connector is on the list already'
+        : `The list can have ${MAX_ORGANIZATION_CONNECTORS} connectors`,
+      status: 409,
+    })
+  }
+
+  logOrganizationConnectorChange(event, change, 'connector-added', {
+    ...(target.presetId ? { presetId: target.presetId } : {}),
   })
 }

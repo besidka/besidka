@@ -1,6 +1,6 @@
 import { CURATED_CONNECTORS } from '~~/config/connectors-directory'
 import type { CuratedConnector } from '~~/config/connectors-directory'
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
   CONNECTOR_TITLE_MAX_LENGTH,
@@ -16,6 +16,7 @@ import {
   CONNECTOR_PRESETS,
   findConnectorPreset,
   findConnectorPresetByHost,
+  findConnectorPresetByUrl,
 } from '~~/config/connectors-catalog'
 import * as schema from '~~/server/db/schema'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
@@ -196,6 +197,57 @@ export async function findActiveRegistryEntry(
     title: curated?.title ?? entry.title,
     headerNames: Array.isArray(entry.headerNames) ? entry.headerNames : [],
   }
+}
+
+export interface DirectoryAddress {
+  url: string
+  title: string
+  presetId: string | null
+}
+
+/**
+ * The entry of the directory with this address, or null when nobody but the
+ * user vouches for it. A preset comes first, then a curated entry, because
+ * anybody can publish an entry with an address that is not theirs. The
+ * comparison ignores a trailing slash, like the list of an organization.
+ */
+export async function findDirectoryAddress(
+  db: DbClient,
+  url: string,
+): Promise<DirectoryAddress | null> {
+  const preset = findConnectorPresetByUrl(url)
+
+  if (preset) {
+    return { url: preset.url, title: preset.title, presetId: preset.id }
+  }
+
+  const { origin, pathname, search } = new URL(url)
+  const path = pathname.replace(/\/+$/, '')
+  const entries = await db.select({
+    id: schema.mcpRegistryServers.id,
+    name: schema.mcpRegistryServers.name,
+  })
+    .from(schema.mcpRegistryServers)
+    .where(and(
+      inArray(schema.mcpRegistryServers.remoteUrl, [
+        `${origin}${path}${search}`,
+        `${origin}${path}/${search}`,
+      ]),
+      eq(schema.mcpRegistryServers.status, 'active'),
+    ))
+    .orderBy(asc(schema.mcpRegistryServers.id))
+  const known = entries.find(({ name }) => {
+    return CURATED_ENTRIES.some(({ registryName }) => registryName === name)
+  }) ?? entries[0]
+  const entry = known ? await findActiveRegistryEntry(db, known.id) : null
+
+  if (!entry) {
+    return null
+  }
+
+  const target = resolveConnectorTarget({ source: { via: 'registry', entry } })
+
+  return { url: target.url, title: target.title, presetId: null }
 }
 
 /**

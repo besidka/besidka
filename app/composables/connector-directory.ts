@@ -69,6 +69,7 @@ export function useConnectorDetailPanel() {
 export function useConnectorDirectoryActions() {
   const sidePanel = useSidePanel()
   const connect = useConnectorConnect()
+  const connectorAsk = useConnectorAsk()
   const detailPanel = useConnectorDetailPanel()
 
   function openEntry(item: ConnectorDirectoryItem) {
@@ -93,9 +94,29 @@ export function useConnectorDirectoryActions() {
     )
   }
 
+  /** Asks the organization of the open space for the connector. */
+  function ask(item: ConnectorDirectoryItem) {
+    connectorAsk.open({
+      title: item.title,
+      host: item.host,
+      target: item.presetId
+        ? { presetId: item.presetId }
+        : { registryId: item.id },
+    })
+  }
+
+  /** Signs in to the entry on the list of the organization. */
+  function signIn(item: ConnectorDirectoryItem) {
+    const organizationConnectorId = item.organization?.organizationConnectorId
+
+    if (organizationConnectorId) {
+      connect.openDraft({ organizationConnectorId })
+    }
+  }
+
   function openAdded(connector: Pick<ConnectorPageItem, 'id' | 'title'>) {
     detailPanel.open(connector)
   }
 
-  return { openEntry, add, openAdded }
+  return { openEntry, add, ask, signIn, openAdded }
 }

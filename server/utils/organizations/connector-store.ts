@@ -69,6 +69,7 @@ const {
   organizationBlockedHosts,
   organizationConnectorEvents,
   organizationConnectorPeople,
+  organizationConnectorRequests,
   organizationConnectorTools,
   organizationConnectors,
   organizationMembers,
@@ -82,6 +83,7 @@ const ORGANIZATION_TABLES = [
   organizationConnectorTools,
   organizationBlockedHosts,
   organizationConnectorEvents,
+  organizationConnectorRequests,
 ] as const
 
 interface ConnectorEvent {
@@ -93,7 +95,7 @@ interface ConnectorEvent {
 }
 
 /** The batch has the change after it, with the same condition. */
-function recordConnectorEvent(
+export function recordConnectorEvent(
   db: DbClient,
   change: OrganizationPolicyChange,
   event: ConnectorEvent,
@@ -120,7 +122,10 @@ function recordConnectorEvent(
 export async function readOrganizationConnectors(
   db: DbClient,
   organizationId: number,
-): Promise<Omit<OrganizationConnectorsPayload, 'areConnectorsOff'>> {
+): Promise<Omit<
+  OrganizationConnectorsPayload,
+  'areConnectorsOff' | 'requests'
+>> {
   const [
     organizationRows,
     connectors,
@@ -132,7 +137,10 @@ export async function readOrganizationConnectors(
   ] = await db
     .batch([
       db
-        .select({ rule: organizations.connectorRule })
+        .select({
+          rule: organizations.connectorRule,
+          areRequestsOff: organizations.connectorRequestsOff,
+        })
         .from(organizations)
         .where(eq(organizations.id, organizationId))
         .limit(1),
@@ -237,6 +245,7 @@ export async function readOrganizationConnectors(
       }
     }),
     blockedHosts: blocked.map(({ id, host }) => ({ id: String(id), host })),
+    areRequestsOn: !organizationRows[0]?.areRequestsOff,
   }
 }
 
@@ -276,12 +285,39 @@ export async function setOrganizationConnectorRule(
   ])
 }
 
-export type AddConnectorResult
-  = 'added' | 'listed' | 'blocked' | 'full'
+export interface AddConnectorResult {
+  state: 'added' | 'listed' | 'blocked' | 'full'
+  /** The members who asked for it. Their requests are approved now. */
+  approvedUserIds: number[]
+}
+
+/** True when the list of blocked hosts covers this host. */
+export function isHostBlocked(organizationId: number, host: string): SQL {
+  return sql`exists (
+    select 1 from organization_blocked_hosts b
+    where b.organization_id = ${organizationId}
+      and (
+        b.host = ${host}
+        or substr(${host}, -length(b.host) - 1) = '.' || b.host
+      )
+  )`
+}
+
+export function isAddressListed(
+  organizationId: number,
+  addressHash: string,
+): SQL {
+  return sql`exists (
+    select 1 from organization_connectors c
+    where c.organization_id = ${organizationId}
+      and c.address_hash = ${addressHash}
+  )`
+}
 
 /**
  * Puts an address on the list. All of its tools are off until somebody
  * reviews them. The limit and the blocked hosts are part of the statement.
+ * It also approves the open requests for this address.
  */
 export async function addOrganizationConnector(
   db: DbClient,
@@ -292,19 +328,8 @@ export async function addOrganizationConnector(
   const host = readAddressHost(target.url)
   const addressHash = await hashConnectorAddress(organizationId, target.url)
   const urlEncrypted = await useEncryptText(target.url)
-  const isListed = sql`exists (
-    select 1 from organization_connectors c
-    where c.organization_id = ${organizationId}
-      and c.address_hash = ${addressHash}
-  )`
-  const isBlocked = sql`exists (
-    select 1 from organization_blocked_hosts b
-    where b.organization_id = ${organizationId}
-      and (
-        b.host = ${host}
-        or substr(${host}, -length(b.host) - 1) = '.' || b.host
-      )
-  )`
+  const isListed = isAddressListed(organizationId, addressHash)
+  const isBlocked = isHostBlocked(organizationId, host)
   const isFull = sql`(
     select count(*) from organization_connectors c
     where c.organization_id = ${organizationId}
@@ -312,7 +337,7 @@ export async function addOrganizationConnector(
   const canAdd = sql`
     not ${isListed} and not ${isBlocked} and not (${isFull})
   `
-  const [, added, states] = await db.batch([
+  const [, added, approved, states] = await db.batch([
     recordConnectorEvent(
       db,
       change,
@@ -338,6 +363,15 @@ export async function addOrganizationConnector(
       .where(and(eq(organizations.id, organizationId), canAdd)))
       .returning({ id: organizationConnectors.id }),
     db
+      .update(organizationConnectorRequests)
+      .set({ status: 'approved', answerNote: null, answeredAt: new Date() })
+      .where(and(
+        isOpenRequestOf(organizationId),
+        eq(organizationConnectorRequests.addressHash, addressHash),
+        isListed,
+      ))
+      .returning({ userId: organizationConnectorRequests.userId }),
+    db
       .select({
         isBlocked: sql<number>`${isBlocked}`.as('is_blocked'),
         isListed: sql<number>`${isListed}`.as('is_listed'),
@@ -346,15 +380,17 @@ export async function addOrganizationConnector(
       .where(eq(organizations.id, organizationId)),
   ])
 
+  const approvedUserIds = approved.map(({ userId }) => userId)
+
   if (added.length > 0) {
-    return 'added'
+    return { state: 'added', approvedUserIds }
   }
 
   if (states[0]?.isBlocked) {
-    return 'blocked'
+    return { state: 'blocked', approvedUserIds }
   }
 
-  return states[0]?.isListed ? 'listed' : 'full'
+  return { state: states[0]?.isListed ? 'listed' : 'full', approvedUserIds }
 }
 
 export async function setOrganizationConnectorEnabled(
@@ -410,6 +446,7 @@ export async function setOrganizationConnectorAccess(
   ])
 }
 
+/** An approved request says that the connector is there, so it goes too. */
 export async function deleteOrganizationConnector(
   db: DbClient,
   change: OrganizationPolicyChange,
@@ -426,6 +463,14 @@ export async function deleteOrganizationConnector(
       .where(eq(organizationConnectorPeople.connectorId, connector.id)),
     db.delete(organizationConnectorTools)
       .where(eq(organizationConnectorTools.connectorId, connector.id)),
+    db.delete(organizationConnectorRequests).where(and(
+      eq(
+        organizationConnectorRequests.organizationId,
+        connector.organizationId,
+      ),
+      eq(organizationConnectorRequests.addressHash, connector.addressHash),
+      eq(organizationConnectorRequests.status, 'approved'),
+    )),
     db.delete(organizationConnectors).where(isRow(connector)),
   ])
 }
@@ -645,28 +690,55 @@ export async function clearUnreviewedTools(
     .where(isRow(connector))
 }
 
-/** False means that the host is on the list or the list is full. */
+export interface BlockHostResult {
+  /** False means that the host is on the list or the list is full. */
+  isBlocked: boolean
+  /** The members who asked for a connector on it. They are declined now. */
+  declinedUserIds: number[]
+}
+
 export async function blockOrganizationHost(
   db: DbClient,
   change: OrganizationPolicyChange,
   host: string,
-): Promise<boolean> {
+): Promise<BlockHostResult> {
+  const { record, block, declineRequests } = buildHostBlock(db, change, host)
+  const [, added, declined] = await db.batch([record, block, declineRequests])
+
+  return {
+    isBlocked: added.length > 0,
+    declinedUserIds: declined.map(({ userId }) => userId),
+  }
+}
+
+/**
+ * The statements of one block, for a batch in this order. Nobody can approve
+ * a request for a blocked host, so the open ones are declined with it.
+ */
+export function buildHostBlock(
+  db: DbClient,
+  change: OrganizationPolicyChange,
+  host: string,
+  condition?: SQL,
+) {
   const { organizationId } = change
-  const canBlock = sql`not exists (
+  const canBlock = and(condition, sql`not exists (
     select 1 from organization_blocked_hosts b
     where b.organization_id = ${organizationId} and b.host = ${host}
   ) and (
     select count(*) from organization_blocked_hosts b
     where b.organization_id = ${organizationId}
-  ) < ${MAX_ORGANIZATION_BLOCKED_HOSTS}`
-  const [, added] = await db.batch([
-    recordConnectorEvent(
+  ) < ${MAX_ORGANIZATION_BLOCKED_HOSTS}`)
+  const requestHost = organizationConnectorRequests.host
+
+  return {
+    record: recordConnectorEvent(
       db,
       change,
       { action: 'host-blocked', subject: host },
       canBlock,
     ),
-    db.insert(organizationBlockedHosts).select(db
+    block: db.insert(organizationBlockedHosts).select(db
       .select({
         id: sql<number>`null`.as('id'),
         createdAt: sql<Date>`unixepoch()`.as('created_at'),
@@ -676,9 +748,19 @@ export async function blockOrganizationHost(
       .from(organizations)
       .where(and(eq(organizations.id, organizationId), canBlock)))
       .returning({ id: organizationBlockedHosts.id }),
-  ])
-
-  return added.length > 0
+    declineRequests: db
+      .update(organizationConnectorRequests)
+      .set({ status: 'declined', answerNote: null, answeredAt: new Date() })
+      .where(and(
+        isOpenRequestOf(organizationId),
+        sql`(
+          ${requestHost} = ${host}
+          or substr(${requestHost}, -length(${host}) - 1) = '.' || ${host}
+        )`,
+        isHostBlocked(organizationId, host),
+      ))
+      .returning({ userId: organizationConnectorRequests.userId }),
+  }
 }
 
 /** The host that is free again, or null when it was not on the list. */
@@ -774,17 +856,30 @@ export async function deleteOrphanedOrganizationConnectors(
   }
 }
 
-/** Somebody who comes back must be chosen again. */
+/**
+ * Somebody who comes back must be chosen again, and what they asked for goes
+ * with them.
+ */
 export async function removePersonFromConnectors(
   db: DbClient,
   owner: { organizationId?: number, userId: number },
 ): Promise<void> {
-  await db.delete(organizationConnectorPeople).where(and(
-    eq(organizationConnectorPeople.userId, owner.userId),
-    owner.organizationId === undefined
-      ? undefined
-      : eq(organizationConnectorPeople.organizationId, owner.organizationId),
-  ))
+  const { organizationId, userId } = owner
+
+  await db.batch([
+    db.delete(organizationConnectorPeople).where(and(
+      eq(organizationConnectorPeople.userId, userId),
+      organizationId === undefined
+        ? undefined
+        : eq(organizationConnectorPeople.organizationId, organizationId),
+    )),
+    db.delete(organizationConnectorRequests).where(and(
+      eq(organizationConnectorRequests.userId, userId),
+      organizationId === undefined
+        ? undefined
+        : eq(organizationConnectorRequests.organizationId, organizationId),
+    )),
+  ])
 }
 
 /** The organizations keep the record without the person. */
@@ -795,6 +890,8 @@ export async function forgetPersonInConnectors(
   await db.batch([
     db.delete(organizationConnectorPeople)
       .where(eq(organizationConnectorPeople.userId, userId)),
+    db.delete(organizationConnectorRequests)
+      .where(eq(organizationConnectorRequests.userId, userId)),
     db
       .update(organizationConnectorEvents)
       .set({ actorUserId: null })
@@ -804,6 +901,13 @@ export async function forgetPersonInConnectors(
       .set({ memberUserId: null })
       .where(eq(organizationConnectorEvents.memberUserId, userId)),
   ])
+}
+
+export function isOpenRequestOf(organizationId: number) {
+  return and(
+    eq(organizationConnectorRequests.organizationId, organizationId),
+    eq(organizationConnectorRequests.status, 'pending'),
+  )
 }
 
 function isConnectorOf(organizationId: number, connectorId: number) {
