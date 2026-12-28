@@ -515,7 +515,8 @@ describe('files of shared projects', () => {
       const [copy] = await heldFiles()
 
       expect(kept!.fileId).toBe(decodePublicId(file.id))
-      expect((await fileRow(file.id))!.heldByProjectId).toBeNull()
+      expect(await fileRow(file.id))
+        .toMatchObject({ heldByProjectId: null, expiresAt: null })
       expect(given!.fileId).toBe(decodePublicId(copy!.id))
       expect(copy).toMatchObject({ name: 'deck', expiresAt: null })
       expect(copy!.storageKey).not.toBe(file.storageKey)
@@ -546,6 +547,30 @@ describe('files of shared projects', () => {
       expect(await heldFiles()).toEqual([])
       expect(bucket.has(copy!.storageKey)).toBe(false)
       expect((await download(alice, file.storageKey)).status).toBe(200)
+    })
+
+    it.each([
+      ['free', 30],
+      ['vip', null],
+    ] as const)('lets the kept file of a %s account expire in %s days', async (
+      tier, days,
+    ) => {
+      const file = await addLibraryFile(alice, 'offer')
+
+      await db().insert(schema.storages).values({
+        userId: alice.id, tier, storage: 1024 * 1024 * 1024,
+      } as never)
+      await addMessage(alice, { type: 'file', url: `/files/${file.storageKey}` })
+      await addItem(alice, { fileId: file.id })
+      expect((await fileRow(file.id))!.expiresAt).toBeNull()
+      expect((await share('people', { givesFiles: true })).status).toBe(200)
+
+      const { expiresAt } = (await fileRow(file.id))!
+
+      expect(expiresAt && Math.round(
+        (expiresAt.getTime() - Date.now()) / DAY_IN_MS,
+      )).toBe(days)
+      expect((await heldFiles())[0]!.expiresAt).toBeNull()
     })
 
     it('moves a file that only a colleague has in a message', async () => {

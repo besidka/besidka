@@ -684,8 +684,9 @@ removed after the server read the list (`prepareFilesGiving` in
   their chats, in another project, or as a document that Besidka made. The owner
   keeps the original, so a colleague who deletes the item, or a new owner who
   makes the project private, never takes an attachment out of a private chat. A
-  public link of that chat keeps the file as well. At most 100 files can be
-  copied at once.
+  public link of that chat keeps the file as well. An original that no project
+  uses any more expires again as the plan of its owner says. At most 100 files
+  can be copied at once.
 - One use is not found: an image inside a document that Besidka made. The
   finished document keeps the picture, but a new version of it needs the image
   again.

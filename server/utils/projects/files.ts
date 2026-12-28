@@ -16,9 +16,13 @@ import {
   encodePublicId,
 } from '~~/server/utils/custom-db-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import {
+  getEffectiveRetentionDays,
+} from '~~/server/utils/files/file-governance'
 import { invalidateFileCache } from '~~/server/utils/files/convert-files-for-ai'
 import {
   decodeKnowledgeProjectId,
+  getKnowledgeRetentionExpiresAt,
 } from '~~/server/utils/knowledge/linked-files'
 import {
   createOrganizationStorageFullError,
@@ -368,6 +372,7 @@ export interface FilesGiving {
   condition: SQL
   statements: (db: DbClient) => readonly [
     BatchItem<'sqlite'>, BatchItem<'sqlite'>, BatchItem<'sqlite'>,
+    BatchItem<'sqlite'>,
   ]
   /** For after the batch, also when it changed nothing or failed. */
   deleteUnusedCopies: () => Promise<void>
@@ -497,6 +502,10 @@ export async function prepareFilesGiving(
     })
   }
 
+  const expiresAt = toCopy.length > 0
+    ? getKnowledgeRetentionExpiresAt(await getEffectiveRetentionDays(ownerId))
+    : null
+  const expiresAtSeconds = expiresAt && Math.floor(expiresAt.getTime() / 1000)
   const copies: [originalId: number, copyId: number][] = []
 
   async function deleteUnusedCopies(): Promise<void> {
@@ -578,6 +587,17 @@ export async function prepareFilesGiving(
         where id in (
             select file_id from project_knowledge_items
             where project_id = ${projectId} and file_id is not null
+          )
+          and ${isGiven}
+      `),
+      // A file without a project expires like any other file of its owner.
+      db.run(sql`
+        update files set expires_at = ${expiresAtSeconds}
+        where id in (select value from json_each(${copiedIds}))
+          and expires_at is null
+          and not exists (
+            select 1 from project_knowledge_items as other_link
+            where other_link.file_id = files.id
           )
           and ${isGiven}
       `),
