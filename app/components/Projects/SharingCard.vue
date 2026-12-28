@@ -345,10 +345,10 @@ const limitsText = computed<string>(() => {
   } and stay in the project when the person who added them leaves.`
 
   return isOwner.value
-    ? `${files} The skills of this project stay with you, and so do your `
-    + 'own notes. Other people do not see or use them.'
-    : `${files} The skills of ${sharing.value?.ownerName} and the notes of `
-      + 'each person are not shared.'
+    ? `${files} The skills of this project stay with you, and so does what `
+    + 'Besidka remembers from your chats. Other people do not see or use it.'
+    : `${files} The skills of ${sharing.value?.ownerName} and what Besidka `
+      + 'remembers from the chats of each person are not shared.'
 })
 
 /** Null when nothing changes hands. The files are given only once. */
@@ -486,9 +486,9 @@ async function onLeave() {
 async function onMakeOwner(person: ProjectPerson) {
   const answer = await useConfirm({
     text: `Make ${person.name} the owner of ${props.projectName}?`,
-    subtitle: 'You stay in the project, can edit it and keep your notes. '
-      + 'Your skills stop working in it, and only the new owner can give '
-      + 'the project back.',
+    subtitle: 'You stay in the project, can edit it and keep your own '
+      + 'memory notes. Your skills stop working in it, and only the new '
+      + 'owner can give the project back.',
     actions: ['Make owner'],
     labelDecline: 'Cancel',
   })

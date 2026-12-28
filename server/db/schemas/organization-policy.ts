@@ -1,5 +1,7 @@
 import { index, integer, real, snakeCase, text } from 'drizzle-orm/sqlite-core'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import {
+  ORGANIZATION_APPEARANCE_ACTIONS,
   ORGANIZATION_FEATURE_GROUP_KEYS,
   ORGANIZATION_LIMIT_ACTIONS,
   ORGANIZATION_POLICY_ACTIONS,
@@ -15,6 +17,7 @@ import {
  * account. No foreign key and no cascade, like the record of the keys. The
  * changes of the monthly limits are here too (BES-765): `amount` in USD, and
  * `memberUserId` for the limit of one member, also null after they are gone.
+ * So are the changes of the appearance (BES-839), with the theme that was set.
  */
 export const organizationPolicyEvents = snakeCase.table(
   'organization_policy_events',
@@ -24,12 +27,17 @@ export const organizationPolicyEvents = snakeCase.table(
     organizationId: integer({ mode: 'number' }).notNull(),
     actorUserId: integer({ mode: 'number' }),
     action: text({
-      enum: [...ORGANIZATION_POLICY_ACTIONS, ...ORGANIZATION_LIMIT_ACTIONS],
+      enum: [
+        ...ORGANIZATION_POLICY_ACTIONS,
+        ...ORGANIZATION_LIMIT_ACTIONS,
+        ...ORGANIZATION_APPEARANCE_ACTIONS,
+      ],
     }).notNull(),
     feature: text({ enum: ORGANIZATION_FEATURE_GROUP_KEYS }),
     models: integer({ mode: 'number' }),
     memberUserId: integer({ mode: 'number' }),
     amount: real(),
+    colorTheme: text({ mode: 'json' }).$type<ColorThemeChoice>(),
   },
   table => [
     index('idx_organization_policy_events_organization')

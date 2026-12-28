@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 
 const MIGRATION_PATH = join(
   process.cwd(),
-  '.drizzle/migrations/20261228081539_shared_project_memory/migration.sql',
+  '.drizzle/migrations/20261228082656_shared_project_memory/migration.sql',
 )
 
 it('only adds a table, columns and indexes', () => {

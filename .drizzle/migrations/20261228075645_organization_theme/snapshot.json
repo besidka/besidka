@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "0c9e3fa5-08ec-48ff-be55-c2d36e289895",
+  "id": "53a681b1-193c-4312-8753-e0b11bd71afe",
   "prevIds": [
     "127d935b-c1ab-480a-86c4-227260cd8c21"
   ],
@@ -104,10 +104,6 @@
     },
     {
       "name": "project_members",
-      "entityType": "tables"
-    },
-    {
-      "name": "project_memory_entries",
       "entityType": "tables"
     },
     {
@@ -1191,6 +1187,26 @@
       "entityType": "columns"
     },
     {
+      "table": "organizations",
+      "name": "color_theme",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
+      "name": "member_colors_off",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "organization_key_events",
       "name": "id",
       "type": "integer",
@@ -1404,6 +1420,16 @@
       "table": "organization_policy_events",
       "name": "amount",
       "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_policy_events",
+      "name": "color_theme",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -2981,96 +3007,6 @@
       "entityType": "columns"
     },
     {
-      "table": "project_memory_entries",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "project_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "organization_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "body",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "added_by",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "updated_by",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "project_states",
       "name": "id",
       "type": "integer",
@@ -3143,96 +3079,6 @@
     {
       "table": "project_states",
       "name": "activity_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_status",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "'idle'",
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_updated_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_dirty_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_provider",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_model",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_error",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "use_account_memory",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_auto_update",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "project_states",
-      "name": "memory_auto_update_enabled_at",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -3922,16 +3768,6 @@
     },
     {
       "table": "memory_entries",
-      "name": "organization_id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_entries",
       "name": "category",
       "type": "text",
       "notNull": true,
@@ -4075,16 +3911,6 @@
       "name": "user_id",
       "type": "integer",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "memory_backfill_jobs",
-      "name": "organization_id",
-      "type": "integer",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -12855,34 +12681,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "project_memory_entries",
-      "name": "idx_project_memory_entries_project",
-      "columns": [
-        {
-          "value": "project_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "idx_project_memory_entries_organization",
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "project_states",
       "name": "uq_project_states_project_user",
       "columns": [
@@ -12929,20 +12727,6 @@
       ],
       "isUnique": false,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "project_states",
-      "name": "idx_project_states_auto_update_on",
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "memory_auto_update = 'on'",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -13182,33 +12966,7 @@
         }
       ],
       "isUnique": true,
-      "where": "project_id is null and organization_id is null",
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "memory_entries",
-      "name": "uq_memory_entries_organization_slug",
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        },
-        {
-          "value": "organization_id",
-          "isExpression": false
-        },
-        {
-          "value": "category",
-          "isExpression": false
-        },
-        {
-          "value": "slug",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": "project_id is null and organization_id is not null",
+      "where": "project_id is null",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -13271,24 +13029,6 @@
       ],
       "isUnique": false,
       "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "memory_entries",
-      "name": "idx_memory_entries_organization",
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false
-        },
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": "organization_id is not null",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -16438,15 +16178,6 @@
     {
       "table": "project_members",
       "name": "project_members_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "project_memory_entries",
-      "name": "project_memory_entries_pk",
       "columns": [
         "id"
       ],

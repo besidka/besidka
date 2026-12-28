@@ -1,5 +1,6 @@
 import type { RequestEvent } from 'nuxt/server'
 import type {
+  OrganizationAppearanceAction,
   OrganizationLimitAction,
   OrganizationPolicyAction,
 } from '#shared/utils/organization-features'
@@ -52,7 +53,9 @@ export async function openOrganizationPolicyChange(
 export function logOrganizationPolicyChange(
   event: RequestEvent,
   change: OrganizationPolicyChange,
-  action: OrganizationPolicyAction | OrganizationLimitAction,
+  action: OrganizationPolicyAction
+    | OrganizationLimitAction
+    | OrganizationAppearanceAction,
   details: Record<string, string | number> = {},
 ): void {
   useRequestLogger(event).set({

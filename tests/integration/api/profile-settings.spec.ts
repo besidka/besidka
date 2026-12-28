@@ -697,6 +697,10 @@ describe('profile settings API', () => {
       body: { colorTheme: { accent: 'blue', neutral: 'slate' } },
     } as any)).rejects.toThrow('Not found')
     expect(dbMock.getSettings()?.colorTheme).toEqual(colorTheme)
+
+    await expect(patchHandler({ body: { colorTheme: null } } as any))
+      .resolves.toEqual({ colorTheme: null })
+    expect(dbMock.getSettings()?.colorTheme).toBeNull()
   })
 
   it('saves and returns sidebarPinned', async () => {

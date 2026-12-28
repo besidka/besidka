@@ -29,8 +29,8 @@
           </form>
         </div>
         <p class="mb-4 shrink-0 text-sm text-base-content/70">
-          Besidka wrote these notes from your chats, and only you see them.
-          Everybody in {{ projectName }} sees a copy of what you choose here.
+          Only you see these notes. Everybody in {{ projectName }} sees a copy
+          of what you choose here.
         </p>
         <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-box border border-base-content/10">
           <ul class="scroll-list grid min-h-0 flex-1 gap-1">

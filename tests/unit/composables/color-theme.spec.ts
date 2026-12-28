@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
   errorMessage: vi.fn(),
   isPreferencesAllowed: true,
 }))
-const features = ref<{ colorTheme: ColorThemeChoice | null } | null>(null)
+const features = ref<{
+  colorTheme: ColorThemeChoice | null
+  hasOwnColorTheme: boolean
+} | null>(null)
 
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
@@ -36,17 +39,15 @@ describe('useColorTheme', () => {
     localStorage.clear()
     mocks.fetch.mockResolvedValue({})
     mocks.isPreferencesAllowed = true
-    features.value = { colorTheme: BESIDKA }
-    useColorTheme().applyColorTheme(BESIDKA)
+    features.value = { colorTheme: BESIDKA, hasOwnColorTheme: true }
   })
 
   it('shows a choice at once and saves it in the account', async () => {
-    const { colorTheme, setColorTheme } = useColorTheme()
+    const { ownColorTheme, setColorTheme } = useColorTheme()
     const saving = setColorTheme(SKY)
 
-    expect(colorTheme.value).toEqual(SKY)
+    expect(ownColorTheme.value).toEqual(SKY)
     expect(features.value?.colorTheme).toEqual(SKY)
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('sky gray')
 
     await saving
 
@@ -57,46 +58,43 @@ describe('useColorTheme', () => {
   })
 
   it('goes back to the last colors when saving fails', async () => {
-    const { colorTheme, setColorTheme } = useColorTheme()
+    const { ownColorTheme, setColorTheme } = useColorTheme()
 
     mocks.fetch.mockRejectedValueOnce(new Error('offline'))
     await setColorTheme(SKY)
 
-    expect(colorTheme.value).toEqual(BESIDKA)
+    expect(ownColorTheme.value).toEqual(BESIDKA)
     expect(features.value?.colorTheme).toEqual(BESIDKA)
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(mocks.errorMessage).toHaveBeenCalledOnce()
   })
 
   it('goes back to the last saved colors when two quick picks fail',
     async () => {
-      const { colorTheme, setColorTheme } = useColorTheme()
+      const { ownColorTheme, setColorTheme } = useColorTheme()
 
       mocks.fetch.mockRejectedValue(new Error('offline'))
       await Promise.all([setColorTheme(SKY), setColorTheme(OCEAN)])
 
-      expect(colorTheme.value).toEqual(BESIDKA)
+      expect(ownColorTheme.value).toEqual(BESIDKA)
       expect(features.value?.colorTheme).toEqual(BESIDKA)
-      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
       expect(mocks.errorMessage).toHaveBeenCalledOnce()
     })
 
   it('goes back to the first pick when only the second one fails',
     async () => {
-      const { colorTheme, setColorTheme } = useColorTheme()
+      const { ownColorTheme, setColorTheme } = useColorTheme()
       const first = setColorTheme(SKY)
 
       await vi.waitFor(() => expect(mocks.fetch).toHaveBeenCalledOnce())
       mocks.fetch.mockRejectedValueOnce(new Error('offline'))
       await Promise.all([first, setColorTheme(OCEAN)])
 
-      expect(colorTheme.value).toEqual(SKY)
-      expect(localStorage.getItem(STORAGE_KEY)).toBe('sky gray')
+      expect(ownColorTheme.value).toEqual(SKY)
     })
 
   it('saves one after another and sends only the last waiting choice',
     async () => {
-      const { colorTheme, setColorTheme } = useColorTheme()
+      const { ownColorTheme, setColorTheme } = useColorTheme()
       let answerFirst: () => void = () => {}
 
       mocks.fetch.mockImplementationOnce(() => new Promise<void>((resolve) => {
@@ -116,13 +114,13 @@ describe('useColorTheme', () => {
       answerFirst()
       await Promise.all([first, second, third])
 
-      expect(colorTheme.value).toEqual(OCEAN)
+      expect(ownColorTheme.value).toEqual(OCEAN)
       expect(mocks.fetch.mock.calls.map(call => call[1].body.colorTheme))
         .toEqual([SKY, OCEAN])
     })
 
   it('does not bring colors back after a sign-out', async () => {
-    const { colorTheme, applyColorTheme, setColorTheme } = useColorTheme()
+    const { ownColorTheme, setColorTheme } = useColorTheme()
     let failSave: (reason: Error) => void = () => {}
 
     mocks.fetch.mockImplementationOnce(() => new Promise((resolve, reject) => {
@@ -132,11 +130,11 @@ describe('useColorTheme', () => {
     const saving = setColorTheme(SKY)
 
     await vi.waitFor(() => expect(mocks.fetch).toHaveBeenCalledOnce())
-    applyColorTheme(null)
+    features.value = null
     failSave(new Error('signed out'))
     await saving
 
-    expect(colorTheme.value).toBeNull()
+    expect(ownColorTheme.value).toBeNull()
     expect(mocks.errorMessage).not.toHaveBeenCalled()
   })
 
@@ -146,10 +144,28 @@ describe('useColorTheme', () => {
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
 
+  it('saves the Besidka colors as a choice, and can take it back', async () => {
+    const { ownColorTheme, setColorTheme } = useColorTheme()
+
+    features.value = { colorTheme: BESIDKA, hasOwnColorTheme: false }
+    expect(ownColorTheme.value).toBeNull()
+
+    await setColorTheme(BESIDKA)
+    expect(ownColorTheme.value).toEqual(BESIDKA)
+
+    await setColorTheme(null)
+    expect(features.value)
+      .toEqual({ colorTheme: BESIDKA, hasOwnColorTheme: false })
+    expect(mocks.fetch.mock.calls.map(call => call[1].body.colorTheme))
+      .toEqual([BESIDKA, null])
+  })
+
   it('writes no copy for the Besidka colors or without consent', () => {
     const { rememberColorTheme } = useColorTheme()
 
     rememberColorTheme(SKY)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('sky gray')
+
     rememberColorTheme(BESIDKA)
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
 

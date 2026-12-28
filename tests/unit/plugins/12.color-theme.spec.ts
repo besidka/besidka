@@ -2,7 +2,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EffectScope } from 'vue'
 import { effectScope, nextTick, ref, shallowRef } from 'vue'
-import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import type { ColorThemeChoice, SpaceColors } from '#shared/utils/color-themes'
 
 const SKY: ColorThemeChoice = { accent: 'sky', neutral: 'gray' }
 const OCEAN: ColorThemeChoice = { accent: 'blue', neutral: 'slate' }
@@ -11,14 +11,20 @@ const mocks = vi.hoisted(() => ({
   head: vi.fn(),
   remember: vi.fn(),
   afterEach: vi.fn(),
+  hook: vi.fn(),
 }))
-const features = ref<{ colorTheme: ColorThemeChoice | null } | null>(null)
+const features = ref<{
+  colorTheme: ColorThemeChoice | null
+  hasOwnColorTheme?: boolean
+} | null>(null)
+const pageSpace = shallowRef<SpaceColors | null>(null)
 const user = ref<{ id: string } | null>(null)
 const colorTheme = shallowRef<ColorThemeChoice | null>(null)
 const pageColorTheme = shallowRef<ColorThemeChoice | null>(null)
 
 mockNuxtImport('useHead', () => mocks.head)
 mockNuxtImport('useFeatures', () => () => ({ features }))
+mockNuxtImport('usePageSpace', () => () => pageSpace)
 mockNuxtImport('useAuth', () => () => ({ user }))
 mockNuxtImport('useRouter', () => () => ({
   afterEach: mocks.afterEach,
@@ -28,9 +34,8 @@ mockNuxtImport('useColorTheme', () => () => ({
   colorTheme,
   readPageColorTheme: () => pageColorTheme.value,
   rememberColorTheme: mocks.remember,
-  applyColorTheme: (choice: ColorThemeChoice | null) => {
+  showColorTheme: (choice: ColorThemeChoice | null) => {
     colorTheme.value = choice
-    mocks.remember(choice)
   },
 }))
 
@@ -45,7 +50,7 @@ async function runPlugin(isCached: boolean): Promise<void> {
   }
 
   scope = effectScope()
-  scope.run(() => setup({ payload: { isCached } }))
+  scope.run(() => setup({ payload: { isCached }, hook: mocks.hook }))
 }
 
 function navigate(to: string, from: string, failure?: Error): void {
@@ -59,6 +64,7 @@ describe('color theme plugin', () => {
     vi.clearAllMocks()
     features.value = null
     user.value = null
+    pageSpace.value = null
     colorTheme.value = null
     pageColorTheme.value = null
   })
@@ -122,6 +128,45 @@ describe('color theme plugin', () => {
       expect(colorTheme.value).toBeNull()
     },
   )
+
+  it('shows the colors of the open organization and keeps no copy', async () => {
+    colorTheme.value = OCEAN
+    features.value = { colorTheme: SKY, hasOwnColorTheme: true }
+    pageSpace.value = { colorTheme: OCEAN, areMemberColorsAllowed: false }
+    await runPlugin(false)
+
+    expect(colorTheme.value).toEqual(OCEAN)
+
+    pageSpace.value = null
+    await nextTick()
+
+    expect(colorTheme.value).toEqual(SKY)
+
+    pageSpace.value = { colorTheme: OCEAN, areMemberColorsAllowed: true }
+    await nextTick()
+
+    expect(colorTheme.value).toEqual(SKY)
+    expect(mocks.remember).not.toHaveBeenCalledWith(OCEAN)
+  })
+
+  it('has the new colors on the page before it shows', async () => {
+    const { dataset } = document.documentElement
+
+    colorTheme.value = SKY
+    features.value = { colorTheme: SKY }
+    await runPlugin(false)
+
+    const [hookName, finishPage] = mocks.hook.mock.lastCall ?? []
+
+    expect(hookName).toBe('page:finish')
+    finishPage()
+    expect(dataset).toMatchObject({ accent: 'sky', neutral: 'gray' })
+
+    colorTheme.value = null
+    finishPage()
+    expect(dataset).not.toHaveProperty('accent')
+    expect(dataset).not.toHaveProperty('neutral')
+  })
 
   it('takes the colors away with the sign-out', async () => {
     user.value = { id: '1' }
