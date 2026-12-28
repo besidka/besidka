@@ -8,7 +8,10 @@ import {
 import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { joinsOpenProject } from '~~/server/utils/projects/access'
+import {
+  joinsOpenProject,
+  openProjectId,
+} from '~~/server/utils/projects/access'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
@@ -57,7 +60,7 @@ export default defineEventHandler(async (event) => {
     activityAt: schema.chats.activityAt,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
-    projectId: schema.projects.id,
+    projectId: openProjectId,
     projectName: schema.projects.name,
     shareSlug: schema.chatShares.slug,
     expiresAt: schema.chatShares.expiresAt,

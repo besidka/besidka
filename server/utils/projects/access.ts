@@ -147,6 +147,13 @@ export function joinsOpenProject(userId: number): SQL | undefined {
   )
 }
 
+/**
+ * The id of the project next to other columns of a chat. `db.batch` on D1
+ * reads a row by the names of its columns, so two columns named `id` become
+ * one and the values move.
+ */
+export const openProjectId = schema.projects.id.as('open_project_id')
+
 export type OpenProject = typeof schema.projects.$inferSelect & {
   role: ProjectRole
 }

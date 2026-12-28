@@ -10,7 +10,10 @@ import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { joinsOpenProject } from '~~/server/utils/projects/access'
+import {
+  joinsOpenProject,
+  openProjectId,
+} from '~~/server/utils/projects/access'
 import { loadVisibleProject } from '~~/server/utils/projects/view'
 
 const DEFAULT_LIMIT = 30
@@ -71,7 +74,7 @@ export default defineEventHandler(async (event) => {
     activityAt: schema.chats.activityAt,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
-    projectId: schema.projects.id,
+    projectId: openProjectId,
     projectName: schema.projects.name,
     shared: buildChatSharedColumn(),
   })
@@ -96,7 +99,7 @@ export default defineEventHandler(async (event) => {
     activityAt: schema.chats.activityAt,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
-    projectId: schema.projects.id,
+    projectId: openProjectId,
     projectName: schema.projects.name,
     shared: buildChatSharedColumn(),
   })
