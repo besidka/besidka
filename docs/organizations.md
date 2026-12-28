@@ -941,7 +941,8 @@ OAuth sign-in that takes a client secret.
 
 **Where it is.** "Sign-in" on the row of the connector, under "Each person signs
 in". Slack is in the "Add connector" dialog of an organization only, and its row
-says "Needs your app" until there is one. What is special about a service is in
+says "Needs your app" until there is one. A member who tries before that reads
+whom to ask instead of the consent. What is special about a service is in
 `config/connector-apps.ts`.
 
 **The form** asks the service for its sign-in each time it opens. It shows the

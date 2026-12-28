@@ -248,14 +248,16 @@ describe('the app of an organization', () => {
     return server
   }
 
-  async function item(): Promise<OrganizationConnectorItem> {
+  async function item(
+    host = new URL(MCP_SERVER_URL).host,
+  ): Promise<OrganizationConnectorItem> {
     const { payload } = await request<OrganizationConnectorsPayload>(
       alice,
       'list',
     )
 
     return payload.connectors.find((connector) => {
-      return connector.host === new URL(MCP_SERVER_URL).host
+      return connector.host === host
     })!
   }
 
@@ -705,6 +707,22 @@ describe('the app of an organization', () => {
     expect(payload.code).toBe('CONNECTOR_ORGANIZATION_APP_NEEDED')
     expect((await saveApp()).status).toBe(200)
     await signIn(bob)
+  })
+
+  it('says so before the consent for a service that takes nothing else', async () => {
+    await request(alice, 'delete', { params: { id } })
+    await request(alice, 'add', {
+      body: { url: 'https://mcp.slack.com/mcp', title: 'Slack' },
+    })
+    server.requests.length = 0
+
+    const organizationConnectorId = (await item('mcp.slack.com')).id
+    const { payload } = await request(bob, 'memberDiscover', {
+      space: acme, body: { organizationConnectorId },
+    })
+
+    expect(payload.code).toBe('CONNECTOR_ORGANIZATION_APP_NEEDED')
+    expect(server.requests).toEqual([])
   })
 
   it('is refused for a service that takes no secret', async () => {

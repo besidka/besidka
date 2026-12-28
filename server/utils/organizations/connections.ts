@@ -10,6 +10,7 @@ import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import {
   CONNECTOR_REVOKE_DEADLINE_MS,
 } from '#shared/utils/connectors-policy'
+import { findConnectorAppService } from '~~/config/connector-apps'
 import { findConnectorPreset } from '~~/config/connectors-catalog'
 import * as schema from '~~/server/db/schema'
 import { resolveConnectorTarget } from '~~/server/utils/connectors/add'
@@ -108,7 +109,8 @@ export async function assertNewOrganizationSignIn(
  * stays on the server, because it can hold a secret: the member sees only the
  * host. The preset gives the name of the tools and the kinds of sign-in, never
  * another address than the one on the list. With an app of the organization
- * there is one kind of sign-in, whatever the preset says.
+ * there is one kind of sign-in, whatever the preset says. A service that takes
+ * nothing but such an app is refused here, before the consent.
  */
 export async function resolveOrganizationTarget(
   db: DbClient,
@@ -128,6 +130,10 @@ export async function resolveOrganizationTarget(
   }
 
   const target = await toOrganizationTarget(listed)
+
+  if (!hasApp && findConnectorAppService(target.host)?.isAppRequired) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_NEEDED')
+  }
 
   return hasApp
     ? {
