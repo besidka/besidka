@@ -215,6 +215,7 @@ import {
   CONNECTOR_CATALOG_FOOTER,
   CONNECTOR_PRESETS,
 } from '~~/config/connectors-catalog'
+import { CONNECTOR_APP_SERVICES } from '~~/config/connector-apps'
 
 type AddTab = 'directory' | 'url'
 
@@ -224,7 +225,23 @@ interface DirectoryResult {
   host: string
   presetId: string | null
   registryId: string | null
+  /** For a service that is in no directory. */
+  url?: string
 }
+
+/** They work only in an organization, so the directory does not have them. */
+const APP_RESULTS: readonly DirectoryResult[] = CONNECTOR_APP_SERVICES
+  .filter(({ isAppRequired }) => isAppRequired)
+  .map(({ id, title, url }) => {
+    return {
+      id,
+      title,
+      host: new URL(url).host,
+      presetId: null,
+      registryId: null,
+      url,
+    }
+  })
 
 const TABS: readonly { id: AddTab, label: string }[] = [
   { id: 'directory', label: 'Directory' },
@@ -235,6 +252,7 @@ const SEARCH_DEBOUNCE_MS = 250
 
 const props = defineProps<{
   addedPresetIds: ReadonlySet<string>
+  addedHosts: ReadonlySet<string>
   isBusy: boolean
 }>()
 
@@ -259,23 +277,32 @@ const term = computed<string>(() => query.value.trim())
 
 /** Without the directory only the built-in presets can be picked. */
 const results = computed<DirectoryResult[]>(() => {
+  const words = term.value.toLowerCase()
+  const hasWords = ({ title: name }: { title: string }) => {
+    return name.toLowerCase().includes(words)
+  }
+  const appResults = APP_RESULTS.filter(hasWords)
+
   if (registryFeature.value.active) {
-    return found.value
+    return isSearching.value && !found.value.length
+      ? []
+      : [...appResults, ...found.value]
   }
 
-  const words = term.value.toLowerCase()
-
-  return CONNECTOR_PRESETS
-    .filter(preset => preset.title.toLowerCase().includes(words))
-    .map((preset) => {
-      return {
-        id: preset.id,
-        title: preset.title,
-        host: new URL(preset.url).host,
-        presetId: preset.id,
-        registryId: null,
-      }
-    })
+  return [
+    ...appResults,
+    ...CONNECTOR_PRESETS
+      .filter(hasWords)
+      .map((preset) => {
+        return {
+          id: preset.id,
+          title: preset.title,
+          host: new URL(preset.url).host,
+          presetId: preset.id,
+          registryId: null,
+        }
+      }),
+  ]
 })
 
 function toResult(item: ConnectorDirectoryItem): DirectoryResult {
@@ -335,11 +362,21 @@ async function search(cursor: number) {
   }
 }
 
-function isAdded({ presetId }: DirectoryResult): boolean {
-  return presetId !== null && props.addedPresetIds.has(presetId)
+function isAdded({ host, presetId, url: address }: DirectoryResult): boolean {
+  return address
+    ? props.addedHosts.has(host)
+    : presetId !== null && props.addedPresetIds.has(presetId)
 }
 
-function pick({ presetId, registryId }: DirectoryResult) {
+function pick(result: DirectoryResult) {
+  const { presetId, registryId } = result
+
+  if (result.url) {
+    emit('picked', { url: result.url, title: result.title })
+
+    return
+  }
+
   emit('picked', presetId ? { presetId } : { registryId: registryId! })
 }
 

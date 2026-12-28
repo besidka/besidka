@@ -13,6 +13,7 @@ import {
 } from '~~/server/utils/connectors/header-auth'
 import { revokeStoredConnectorCredentials } from '~~/server/utils/connectors/revoke'
 import {
+  assertKeyAllowed,
   assertOwnSignIn,
   requireConnectorAccess,
   requireUsableConnector,
@@ -46,6 +47,7 @@ export default defineEventHandler(async (event) => {
   const connector = await requireUsableConnector(event, userId)
 
   assertOwnSignIn(connector)
+  assertKeyAllowed(connector)
 
   const body = await readConnectorBody(event, bodySchema)
 

@@ -255,7 +255,10 @@ export async function requireUsableConnector(
       useDb(),
       userId,
       organization,
-      connector.authType === 'shared',
+      {
+        isShared: connector.authType === 'shared',
+        appRevision: connector.organizationAppRevision,
+      },
     )
   }
 
@@ -269,6 +272,13 @@ export async function requireUsableConnector(
 export function assertOwnSignIn(connector: ConnectorRecord): void {
   if (connector.authType === 'shared') {
     throw createConnectorError('CONNECTOR_ORGANIZATION_ACCOUNT')
+  }
+}
+
+/** The same for a key, where the organization has its own app (BES-827). */
+export function assertKeyAllowed(connector: ConnectorRecord): void {
+  if (connector.organizationAppRevision !== null) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_ONLY')
   }
 }
 

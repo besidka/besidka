@@ -43,6 +43,15 @@ export const ORGANIZATION_ACCOUNT_TEXT = 'Uses the account of your organization'
 /** Shorter secrets cannot be taken out of the answers of a service. */
 export const ORGANIZATION_CONNECTOR_KEY_MIN_LENGTH = 8
 
+/** The app of an organization at the service of a connector (BES-827). */
+export const MAX_CONNECTOR_APP_CLIENT_ID_LENGTH = 512
+export const MAX_CONNECTOR_APP_SECRET_LENGTH = 2048
+/** Printable ASCII without spaces (RFC 6749, appendix A). */
+export const CONNECTOR_APP_FIELD_PATTERN = /^[\x21-\x7E]+$/
+/** Scopes with a space or comma between them, or none. */
+export const CONNECTOR_APP_SCOPES_PATTERN
+  = /^[\s\x21\x23-\x5B\x5D-\x7E]*$/
+
 export const MAX_ORGANIZATION_CONNECTORS = 50
 /** The days of the calls that owners and admins see as a number. */
 export const ORGANIZATION_CONNECTOR_CALLS_DAYS = 30
@@ -80,6 +89,9 @@ export const ORGANIZATION_CONNECTOR_ACTIONS = [
   'account-saved',
   'account-replaced',
   'account-deleted',
+  'app-saved',
+  'app-replaced',
+  'app-deleted',
   'access-everyone',
   'access-chosen',
   'person-added',

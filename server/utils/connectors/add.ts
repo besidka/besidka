@@ -114,6 +114,8 @@ export interface ResolvedConnectorTarget {
   createdByClientId: string | null
   /** Set when the address comes from the list of an organization. */
   organization: OrganizationConnectionOwner | null
+  /** Its members sign in through its own app, and never with a key. */
+  usesOrganizationApp?: boolean
 }
 
 export interface RegistryEntryAddress {

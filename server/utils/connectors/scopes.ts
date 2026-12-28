@@ -7,8 +7,9 @@ export interface ScopeComparison {
   degraded: boolean
 }
 
+/** GitHub and Slack answer with commas between the scopes, not spaces. */
 function scopeSet(scope: string): Set<string> {
-  return new Set(scope.split(/\s+/).filter(Boolean))
+  return new Set(scope.split(/[\s,]+/).filter(Boolean))
 }
 
 /**

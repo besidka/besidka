@@ -65,6 +65,10 @@ export default defineEventHandler(async (event) => {
 
   event.res.headers.set('cache-control', 'no-store')
 
+  if (target.usesOrganizationApp) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_ONLY')
+  }
+
   const credential = readConnectorHeaderCredential(body)
 
   if (credential && preset && !preset.auth.includes('header')) {

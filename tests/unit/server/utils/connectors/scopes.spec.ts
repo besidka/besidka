@@ -15,6 +15,11 @@ describe('compareGrantedScope', () => {
       .toEqual({ grantedScope: 'write read admin', degraded: false })
   })
 
+  it('reads scopes with commas between them', () => {
+    expect(compareGrantedScope('repo read:org', 'read:org,repo').degraded)
+      .toBe(false)
+  })
+
   it('flags a narrower grant', () => {
     expect(compareGrantedScope('read write', 'read'))
       .toEqual({ grantedScope: 'read', degraded: true })

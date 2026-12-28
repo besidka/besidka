@@ -573,6 +573,29 @@ describe('one account for everyone', () => {
     })
   })
 
+  it('takes the place of the app of the organization', async () => {
+    const id = await add()
+
+    await db().insert(schema.organizationConnectorApps).values({
+      organizationId: acme,
+      connectorId: Number(id),
+      clientId: 'client',
+      clientSecretEncrypted: fakeEncrypt('secret'),
+      issuer: 'https://auth.example.com',
+      tokenEndpoint: 'https://auth.example.com/token',
+      tokenEndpointAuthMethod: 'client_secret_post',
+      revision: 'one',
+    })
+    serve({ key: 'another' })
+    expect((await saveAccount(id)).status).toBeGreaterThanOrEqual(400)
+    expect((await item()).app).not.toBeNull()
+
+    serve()
+    expect((await saveAccount(id)).status).toBe(200)
+    expect((await item()).app).toBeNull()
+    expect(await history()).toContain('app-deleted')
+  })
+
   describe('a member who may not use it', () => {
     it('is refused by the server until an admin chooses them', async () => {
       const id = await share()

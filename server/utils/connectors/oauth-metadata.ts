@@ -40,6 +40,7 @@ export interface ConnectorOAuthDiscovery {
   resource: string
   issuer: string
   requestedScope: string | null
+  scopesSupported: string[]
   metadata: AuthorizationServerMetadata
 }
 
@@ -410,13 +411,15 @@ export async function resolveOAuthDiscovery(
 
   const metadata = await fetchAuthorizationServerMetadata(issuer, logger)
   const scopesSupported = readStringArray(protectedResource, 'scopes_supported')
+    ?? []
 
   return {
     resource,
     issuer: metadata.issuer,
     requestedScope: normalizeScope(
-      challenge?.scope ?? scopesSupported?.join(' ') ?? null,
+      challenge?.scope ?? scopesSupported.join(' '),
     ),
+    scopesSupported,
     metadata,
   }
 }

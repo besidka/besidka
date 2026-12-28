@@ -45,11 +45,15 @@ export default defineEventHandler(async (event) => {
     ? findConnectorPreset(connector.presetId)
     : undefined
 
+  const usesOrganizationApp = connector.organizationAppRevision !== null
+
   let discovery: Awaited<ReturnType<typeof discoverConnectorAuth>>
 
   try {
     discovery = await discoverConnectorAuth(serverUrl, logger, {
-      allowOAuth: !preset || preset.auth.includes('oauth'),
+      allowOAuth: usesOrganizationApp
+        || !preset
+        || preset.auth.includes('oauth'),
     })
   } catch (exception) {
     logger.set({
@@ -88,6 +92,7 @@ export default defineEventHandler(async (event) => {
     host,
     issuerHost,
     issuerDiffers: issuerHost !== null && issuerHost !== host,
-    notice: preset?.notice ?? null,
+    notice: usesOrganizationApp ? null : preset?.notice ?? null,
+    usesOrganizationApp,
   }
 })

@@ -10,6 +10,7 @@ import { and, asc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm'
 import {
   CONNECTOR_REVOKE_DEADLINE_MS,
 } from '#shared/utils/connectors-policy'
+import { findConnectorAppService } from '~~/config/connector-apps'
 import { findConnectorPreset } from '~~/config/connectors-catalog'
 import * as schema from '~~/server/db/schema'
 import { resolveConnectorTarget } from '~~/server/utils/connectors/add'
@@ -45,14 +46,19 @@ const END_BATCH = 25
 /**
  * Throws unless this person may sign in to this connector right now. Asked
  * when the sign-in starts and again when it comes back. `isShared` is for a
- * connection that uses the key of the organization instead.
+ * connection that uses the key of the organization instead. For a connection
+ * that exists, `appRevision` is the app it was made with: after another one is
+ * saved, it cannot sign in again and a new one takes its place.
  */
 export async function assertOrganizationSignIn(
   db: DbClient,
   userId: number,
   owner: OrganizationConnectionOwner,
-  isShared = false,
-): Promise<void> {
+  { isShared = false, appRevision }: {
+    isShared?: boolean
+    appRevision?: string | null
+  } = {},
+): Promise<{ hasApp: boolean }> {
   const rules = await loadOrganizationConnectorRules(db, {
     organizationId: owner.organizationId,
     userId,
@@ -71,6 +77,16 @@ export async function assertOrganizationSignIn(
       ? 'CONNECTOR_ORGANIZATION_ACCOUNT'
       : 'CONNECTOR_ORGANIZATION_REFUSED')
   }
+
+  if (
+    !isShared
+    && appRevision !== undefined
+    && appRevision !== listed.appRevision
+  ) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_CHANGED')
+  }
+
+  return { hasApp: listed.appRevision !== null }
 }
 
 /** The same, for a first sign-in. */
@@ -78,26 +94,30 @@ export async function assertNewOrganizationSignIn(
   db: DbClient,
   userId: number,
   owner: OrganizationConnectionOwner,
-): Promise<void> {
-  await assertOrganizationSignIn(db, userId, owner)
+): Promise<{ hasApp: boolean }> {
+  const access = await assertOrganizationSignIn(db, userId, owner)
 
   if (await hasOrganizationConnection(db, userId, owner)) {
     throw createConnectorError('CONNECTOR_ORGANIZATION_SIGNED_IN')
   }
+
+  return access
 }
 
 /**
  * The address that an owner or admin saved, for the sign-in of a member. It
  * stays on the server, because it can hold a secret: the member sees only the
  * host. The preset gives the name of the tools and the kinds of sign-in, never
- * another address than the one on the list.
+ * another address than the one on the list. With an app of the organization
+ * there is one kind of sign-in, whatever the preset says. A service that takes
+ * nothing but such an app is refused here, before the consent.
  */
 export async function resolveOrganizationTarget(
   db: DbClient,
   userId: number,
   owner: OrganizationConnectionOwner,
 ): Promise<ResolvedConnectorTarget> {
-  await assertNewOrganizationSignIn(db, userId, owner)
+  const { hasApp } = await assertNewOrganizationSignIn(db, userId, owner)
 
   const listed = await findOrganizationConnector(
     db,
@@ -109,7 +129,20 @@ export async function resolveOrganizationTarget(
     throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
   }
 
-  return await toOrganizationTarget(listed)
+  const target = await toOrganizationTarget(listed)
+
+  if (!hasApp && findConnectorAppService(target.host)?.isAppRequired) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_NEEDED')
+  }
+
+  return hasApp
+    ? {
+      ...target,
+      allowOAuth: true,
+      headerNames: [],
+      usesOrganizationApp: true,
+    }
+    : target
 }
 
 export async function toOrganizationTarget(
