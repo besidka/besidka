@@ -24,6 +24,9 @@ const EVENT_TEXTS: Record<OrganizationConnectorAction, EventText> = {
   'tools-reviewed': ({ subject, tools }) => `${subject}: ${tools} reviewed`,
   'host-blocked': ({ subject }) => `${subject} blocked`,
   'host-unblocked': ({ subject }) => `${subject} unblocked`,
+  'request-declined': ({ subject }) => `Request for ${subject} declined`,
+  'requests-on': () => 'Requests turned on',
+  'requests-off': () => 'Requests turned off',
 }
 
 /** One line of the history, such as "Notion: 4 tools reviewed". */

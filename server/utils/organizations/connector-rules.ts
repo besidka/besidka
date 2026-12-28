@@ -305,6 +305,8 @@ export interface ConnectorGate {
   checkCall: (call: ConnectorCallCheck) => Promise<ConnectorCallVerdict>
   /** Tells the owners and admins that a tool waits for a review. */
   reportUnreviewed: (connectorId: string) => Promise<void>
+  /** The personal connections of the person, by the hash of the address. */
+  personalConnections: () => ReadonlyMap<string, string>
   /** For the pages of the member. */
   notice: () => OrganizationConnectorNotice
 }
@@ -435,6 +437,13 @@ export async function createConnectorGate(
           },
         })
       }
+    },
+    personalConnections() {
+      return new Map([...addresses].flatMap(([connectorId, address]) => {
+        return address.organizationConnectorId === null
+          ? [[address.addressHash, connectorId] as const]
+          : []
+      }))
     },
     notice() {
       return {

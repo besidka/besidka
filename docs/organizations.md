@@ -58,6 +58,7 @@ one is refused.
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_connector_events` | Who changed which connector rule and when |
+| `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
 | `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
@@ -73,6 +74,9 @@ files of shared projects. Null means 1 GB.
 `organization_members.has_own_monthly_limit` with `monthly_limit` are the monthly
 limits ("Usage and limits" below). `organizations.connector_rule` is the rule for
 connectors ("Connectors" below). Null means only connectors from the list.
+`organizations.connector_requests_off` closes requests for connectors, null
+means open, and `connector_requests_emailed_at` is when the last email about
+them went out.
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -102,6 +106,8 @@ who leave at the same moment both pass its count.
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
 | Choose the connectors, who can use them and what their tools can do | Yes | Yes | No |
+| Ask for a connector and take the request back | No, they add it | No, they add it | Yes, only their own |
+| See and answer requests for connectors, turn requests off | Yes | Yes | No |
 | See the usage of everybody | Yes | Yes | No, only their own |
 | Set the monthly limits | Yes | Yes, but not the own limit of an owner | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
@@ -155,7 +161,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>/invitations` | Requests to join, invitations, work email domains and company sign-in. Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
-| `/organizations/<slug>/connectors` | The rule, the list of connectors with people and tools, blocked addresses and the history. Owners and admins with the feature |
+| `/organizations/<slug>/connectors` | The rule, the requests of members, the list of connectors with people and tools, blocked addresses and the history. Owners and admins with the feature |
 | `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
@@ -820,8 +826,8 @@ one row to `organization_policy_events` in the same batch.
 
 Owners and admins decide which connectors work in the space of the organization,
 on `/organizations/<slug>/connectors` (BES-817). Each member signs in to a
-listed connector once, with their own account (BES-820). The plan for the rest
-(requests, shared accounts) is in `docs/organization-connectors-and-projects.md`.
+listed connector once, with their own account (BES-820), and asks for one that
+is missing (BES-821). The plan for shared accounts is in `docs/organization-connectors-and-projects.md`.
 
 **A row is a rule for an address, not a connection.** It holds no token. The
 personal space has no such rules, so a refused connector still works there.
@@ -931,8 +937,74 @@ connector, so it works again when the rule changes. It does not count for the
 limit of five, and "Turn all off" does not take it out. The person can turn the
 connector itself off on the Connectors page.
 
+### Requests
+
+A member asks for a connector that is not on the list, with a reason
+(`server/utils/organizations/requested-connectors.ts`).
+
+**Where.** "Request" stands in place of "Add" in the directory, next to a
+refused personal connection, and on "Your requests" of the Connectors page, also
+by address. A blocked connector shows "Blocked by your organization".
+
+**Who.** Only the role `member`: owners and admins add the connector themselves.
+Only for the refusals `not-listed` and `other-address` (`canAskForConnector`). A
+connector that is on the list, but off or for other people, cannot be requested.
+The page tells the member to ask an owner or admin.
+
+**One row per person and address.** The insert is one statement that checks the
+membership, the switch, the list, the blocked hosts and the limit of 10 open
+requests, so requests at the same moment cannot pass it. A declined request can
+be sent again and opens the same row. The hourly limit is 20.
+
+**The address is never a surprise.** An approval gives the address of one member
+to everybody, and many servers put an account or a key in the path or the query.
+So owners and admins read the whole address before they answer:
+
+- `findDirectoryAddress` compares it with the presets and the directory. A match
+  is saved with the address and the name of the directory, and
+  `is_from_directory` is on.
+- Every other address has the badge "Not in the directory", and the form of the
+  approval says that a member typed it. It cannot have a query, because that
+  could only be shown as a secret (`CONNECTOR_REQUEST_ADDRESS_QUERY`).
+- A personal connection outside the directory is never taken by its id, because
+  the member does not see what is saved in its address. The dialog asks them to
+  type it (`CONNECTOR_REQUEST_ADDRESS_NEEDED`).
+
+**What owners and admins see.** One item per address with everybody who asks:
+name, email address, reason and day. An answer is for all of them:
+
+| Answer | What happens |
+|---|---|
+| Approve | A small form with the name filled in puts the connector on the list. The open requests for the address are approved in the same batch, and its tools open for the review |
+| Decline | With an optional note that the people who asked can read |
+| Decline and block | The same, and the host is blocked in the same batch. If the list of blocked hosts is full, nothing changes |
+
+The connector that is added by hand also approves the requests for its address,
+and a host that is blocked by hand declines the requests under it. An answer
+needs a fresh authenticator code. A decline and the switch are in the history,
+without the name of the member, the reason or the note.
+
+**What a member can reach.** Every statement of the member side names their own
+id. The request of another person is a 404, like one that does not exist. The
+answers to a member have the host, never the address.
+
+**Who is told** (`requested-connectors-notify.ts`). Owners and admins get a push
+for each request and one email a day at most: the first request sends it at
+once, and the hourly sweep sends the next one for requests that came after it.
+The people who asked get a push for the answer. No push and no email names a
+person, a connector, a reason or a note.
+
+**The switch** closes new requests. Open ones stay until somebody answers them.
+
+**What deletes a request:** the person takes it back, it was answered 90 days
+ago (`organization-data-sweep`), the person leaves or deletes their account, or
+the organization is deleted. An approved one also goes when the connector is
+deleted from the list.
+
+### Changes and use
+
 **Changes.** The routes are under `/api/v1/organizations/<slug>/connectors`:
-the list, `rule`, `blocked-hosts`, `history`, and for one connector its switch,
+the list, `rule`, `requests`, `blocked-hosts`, `history`, and for one connector its switch,
 `people` and `tools`. A change needs a fresh authenticator code and writes one
 row to `organization_connector_events` in the same batch. A change that changes
 nothing writes no row. The history keeps the title of a deleted connector.
@@ -1100,7 +1172,7 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Requests for connectors, shared accounts and keys for them, and sharing
+- Shared accounts and keys for connectors, and sharing
   memory, chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
@@ -1124,7 +1196,10 @@ organization, so the name is gone once the organization is.
   sign-ins of members to connectors: the token and the consent that belong to one
   person in one organization, that owners and admins see two numbers and nothing
   else, when a token is revoked and deleted, and the 90 days that the record of a
-  call stays. The privacy policy lists the fields of a voice chat record: add
+  call stays. For requests for connectors: owners and admins see the name, the
+  email address and the reason, the address of the server is stored encrypted,
+  the note of the answer, the 90 days after an answer, the pushes and the daily
+  email. The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
 
@@ -1142,6 +1217,9 @@ rules, the connector of another organization, a personal connection to a listed
 address, a rule that changes while an answer runs, who can sign in, and what ends
 a sign-in. `tests/integration/api/connectors-oauth-flow.spec.ts` signs a member in
 through a test server and takes the access away in the middle of it.
+`tests/integration/api/organization-connector-requests.spec.ts` goes the whole
+way with two members and one admin and tries to read or answer the request of
+somebody else.
 `tests/integration/api/chats-connector-send.spec.ts` and
 `tests/unit/server/utils/connectors/send-tools.spec.ts` cover the message itself.
 
