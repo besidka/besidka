@@ -300,6 +300,17 @@ describe('chats shared inside an organization', () => {
     }) as never)
   }
 
+  /** Runs `step` after the request has read the chat, before it writes. */
+  function beforeNextBatch(step: () => Promise<unknown>) {
+    const batch = db().batch.bind(db())
+
+    vi.spyOn(db(), 'batch').mockImplementationOnce((async (queries: any) => {
+      await step()
+
+      return await batch(queries)
+    }) as never)
+  }
+
   async function count(table: any): Promise<number> {
     return (await db().select().from(table)).length
   }
@@ -580,6 +591,60 @@ describe('chats shared inside an organization', () => {
       expect(payload.messages).toHaveLength(1)
     })
 
+    it.each(['m3', null])(
+      'never brings back a message deleted during an update (id %s)',
+      async (publicId) => {
+        const slug = await share('organization')
+
+        await say('user', [{ type: 'text', text: LATER }], publicId as never)
+
+        const message = await db().query.messages.findFirst({
+          where: { chatId: chat.id }, orderBy: { createdAt: 'desc' },
+        })
+
+        countDeletesLikeD1()
+        beforeNextBatch(() => deleteChatMessage(
+          db(), alice.id, chat.id, message!.publicId ?? message!.id,
+          { set: vi.fn() } as never,
+        ))
+
+        expect((await request(alice, 'update', { body: {} })).status).toBe(409)
+
+        const { payload } = await read(bob, slug)
+
+        expect(JSON.stringify(payload)).not.toContain(LATER)
+        expect(payload.messages).toHaveLength(2)
+        expect(await count(schema.spaceShareMessages)).toBe(2)
+        expect((await request(alice, 'update', { body: {} })).status).toBe(200)
+      },
+    )
+
+    it('never shows a message deleted during the first share', async () => {
+      countDeletesLikeD1()
+
+      const batch = db().batch.bind(db())
+      let calls = 0
+
+      vi.spyOn(db(), 'batch').mockImplementation((async (queries: any) => {
+        calls += 1
+
+        if (calls === 2) {
+          await deleteChatMessage(
+            db(), alice.id, chat.id, 'm2', { set: vi.fn() } as never,
+          )
+        }
+
+        return await batch(queries)
+      }) as never)
+
+      expect((await request(alice, 'share', {
+        body: { audience: 'organization', showFiles: false },
+      })).status).toBe(409)
+      expect((await request(alice, 'sharing')).payload.share).toBeNull()
+      expect(await titles(bob)).toEqual([])
+      expect(await count(schema.spaceShareMessages)).toBe(0)
+    })
+
     it('needs a confirmation for Google data', async () => {
       await db().update(schema.chats).set({ googleDataAt: new Date() })
 
@@ -604,6 +669,11 @@ describe('chats shared inside an organization', () => {
       }
 
       expect((await request(alice, 'update', { body: {} })).status).toBe(409)
+      expect(await openTo(slug)).toEqual(['alice', 'bob'])
+
+      await share('organization', { includeGoogleContent: true })
+      await share('people')
+
       expect(await openTo(slug)).toEqual(['alice', 'bob'])
     })
 
@@ -657,6 +727,33 @@ describe('chats shared inside an organization', () => {
 
       expect(await open(bob)).toBe(403)
       expect(await open(alice)).toBe(200)
+    })
+
+    it('leaves files that stay hidden out of a private copy', async () => {
+      const file = await addFile(alice.id)
+      const hidden = await addFile(alice.id, {
+        name: 'Salaries.png', externalSource: 'google',
+      })
+
+      await say('user', [file, hidden].map(row => ({
+        type: 'file',
+        url: `/files/${row.storageKey}`,
+        filename: row.name,
+        mediaType: row.type,
+      })), 'm3')
+
+      const slug = await share('organization', { showFiles: true })
+      const { payload } = await request(bob, 'copy', {
+        params: { slug }, body: {},
+      })
+      const copy = await db().query.chats.findFirst({
+        where: { slug: payload.slug }, with: { messages: true },
+      })
+      const text = JSON.stringify(copy!.messages)
+
+      expect(text).toContain(file.storageKey)
+      expect(text).not.toContain(hidden.storageKey)
+      expect(text).not.toContain('Salaries')
     })
 
     it('never shows a file of another person in the chat', async () => {
@@ -876,6 +973,30 @@ describe('chats shared inside an organization', () => {
       }] as never, null)
 
       expect(await openTo(slug)).toEqual([])
+      expect((await request(alice, 'sharing')).payload.share).toBeNull()
+    })
+
+    it('is not shared with a project that the chat just left', async () => {
+      await setProjectAudience(
+        db(), alice.id, projectId, { audience: 'organization' },
+        { set: vi.fn() },
+      )
+
+      const move = async (from: string | null, to: any) => {
+        await moveChatsToProject(db(), alice.id, [{
+          id: chat.id, projectId: from, organizationId: acme,
+        }] as never, to)
+      }
+
+      beforeNextBatch(() => move(projectId, null))
+
+      expect((await request(alice, 'share', {
+        body: { audience: 'project', showFiles: false },
+      })).status).toBe(409)
+
+      await move(null, { id: projectId })
+
+      expect(await titles(bob)).toEqual([])
       expect((await request(alice, 'sharing')).payload.share).toBeNull()
     })
 

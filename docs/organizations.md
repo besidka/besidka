@@ -849,7 +849,11 @@ a message that the author deletes leaves the copy at once.
 
 The new copy is written next to the old one under another `snapshot_id`, and one
 statement at the end switches to it. So a reader gets the old copy or the new
-one, and an update that fails changes nothing.
+one, and an update that fails changes nothing. That statement also asks whether
+every copied message is still in the chat. Without it, a message that the author
+deletes while an update runs would come back in the copy. The answer is then a
+409, and the old copy stays. A change of the audience asks in the same way
+whether the chat is still in its project.
 
 **One check decides.** `isOpenSpaceShare(table, userId)` in
 `server/utils/space-shares/access.ts` is the only place that reads the audience.
@@ -881,7 +885,8 @@ chat that holds some.
 **A reader cannot write in it.** "Continue in my copy" makes a private chat of
 the reader in the same organization, and in the same project when the chat was
 shared with the people of the project. The copy stays when the share ends, but
-the files of the author close. It keeps the mark of Google data, and its first
+the files of the author close. It never gets a file that the share does not
+open, not even the name. It keeps the mark of Google data, and its first
 messages count as text of somebody else for memory.
 
 | What happens | Result |

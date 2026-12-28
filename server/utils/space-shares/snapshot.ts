@@ -14,6 +14,7 @@ import {
   dropEmptyUserMessages,
   filterPublicParts,
 } from '~~/server/utils/chats/share-public-parts'
+import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
   extractStorageKeyFromFileUrl,
   getOwnedFilesByStorageKeys,
@@ -46,6 +47,8 @@ export interface ShareableChat {
   usedConnector: boolean
   /** What a reader would see, with the same redaction as a public link. */
   messages: SnapshotMessage[]
+  /** The rows of these messages in the chat itself. */
+  messageRowIds: number[]
 }
 
 const WRITE_BATCH_SIZE = 50
@@ -55,6 +58,7 @@ const {
   chats,
   documents,
   files,
+  messages,
   spaceShareFiles,
   spaceShareMessages,
   spaceShares,
@@ -98,11 +102,14 @@ export async function readShareableChat(
     .map((message) => {
       return {
         id: message.publicId ?? message.id,
+        rowId: decodePublicId(message.id),
         role: message.role,
         parts: message.parts,
         reasoning: message.reasoning,
       }
     })
+
+  const shown = dropEmptyUserMessages(filterPublicParts(messages))
 
   return {
     id: chat.id,
@@ -117,7 +124,8 @@ export async function readShareableChat(
       return message.role === 'assistant'
         && message.parts.some(part => isConnectorUsagePart(part))
     }),
-    messages: dropEmptyUserMessages(filterPublicParts(messages)),
+    messages: shown.map(({ rowId: _rowId, ...message }) => message),
+    messageRowIds: shown.map(message => message.rowId),
   }
 }
 
@@ -247,7 +255,7 @@ async function deleteSnapshot(
   ])
 }
 
-function createSnapshotConflictError() {
+export function createSnapshotConflictError() {
   return createError({
     message: 'The chat was not shared',
     status: 409,
@@ -258,9 +266,10 @@ function createSnapshotConflictError() {
 
 /**
  * Replaces the copy that readers see with the chat as it is now. The author
- * has confirmed the Google data of `chat`, if it holds any. The last step
- * counts the rows again: another update that ran at the same time may have
- * deleted some of them, and then nothing changes.
+ * has confirmed the Google data of `chat`, if it holds any. `chat` was read a
+ * moment ago, so the last step counts again and changes nothing when a row is
+ * missing: another update may have deleted rows of this copy, and the author
+ * may have deleted a message of the chat, which must not come back here.
  */
 export async function replaceSnapshot(
   db: DbClient,
@@ -323,6 +332,12 @@ export async function replaceSnapshot(
           where ${spaceShareMessages.shareId} = ${spaceShares.id}
             and ${spaceShareMessages.snapshotId} = ${snapshotId}
         ) = ${chat.messages.length}`,
+        sql`(select count(*) from ${messages}
+          where ${messages.chatId} = ${spaceShares.chatId}
+            and ${messages.id} in (
+              select value from json_each(${JSON.stringify(chat.messageRowIds)})
+            )
+        ) = ${chat.messageRowIds.length}`,
       ))
       .returning({ id: spaceShares.id }),
     ...deleteOtherSnapshots(db, share.id, snapshotId),

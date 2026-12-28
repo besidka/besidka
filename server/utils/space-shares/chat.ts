@@ -27,6 +27,7 @@ import {
 import { findOpenProject } from '~~/server/utils/projects/access'
 import {
   compareWithSnapshot,
+  createSnapshotConflictError,
   readShareableChat,
   replaceSnapshot,
   selectSnapshotMessages,
@@ -51,7 +52,13 @@ export interface SpaceShareChange extends SpaceShareSettings {
   includeGoogleContent?: boolean
 }
 
-const { organizationMembers, spaceSharePeople, spaceShares, users } = schema
+const {
+  chats,
+  organizationMembers,
+  spaceSharePeople,
+  spaceShares,
+  users,
+} = schema
 
 async function requireOrganizationChat(
   db: DbClient,
@@ -248,6 +255,14 @@ function isOwnShare(shareId: string, userId: number): SQL | undefined {
   )
 }
 
+/** The chat may have left the project since it was read. */
+function isChatInProject(projectId: string): SQL {
+  return sql`exists (select 1 from ${chats}
+    where ${chats.id} = ${spaceShares.chatId}
+      and ${isInReachableSpace(chats)}
+      and ${eq(chats.projectId, projectId)})`
+}
+
 function insertPerson(
   db: DbClient,
   shareId: string,
@@ -371,16 +386,24 @@ export async function shareChat(
     : null
   const shareId = share?.id ?? await prepareShare(db, userId, chat)
 
-  await db.batch([
+  const [changed] = await db.batch([
     db.update(spaceShares)
       .set({
         audience: change.audience,
         projectId: projectId ?? sql`NULL`,
         showFiles: change.showFiles,
       })
-      .where(isOwnShare(shareId, userId)),
+      .where(and(
+        isOwnShare(shareId, userId),
+        projectId === null ? undefined : isChatInProject(projectId),
+      ))
+      .returning({ id: spaceShares.id }),
     ...(person ? [insertPerson(db, shareId, userId, person.id)] : []),
   ])
+
+  if (changed.length === 0) {
+    throw createSnapshotConflictError()
+  }
 
   if (person) {
     await assertPersonAdded(db, shareId, person.id)

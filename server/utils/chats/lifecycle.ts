@@ -165,7 +165,6 @@ export async function moveChatsToProject(
     : {}
 
   for (const chunk of chunkIds(chats.map(chat => chat.id))) {
-    await closeSharesWithOtherProject(db, userId, chunk, project?.id ?? null)
     await db.update(schema.chats)
       .set({
         projectId: project ? project.id : sql`NULL`,
@@ -179,6 +178,7 @@ export async function moveChatsToProject(
           : isInReachableSpace(schema.chats),
         inArray(schema.chats.id, chunk),
       ))
+    await closeSharesWithOtherProject(db, userId, chunk, project?.id ?? null)
   }
 
   if (project) {

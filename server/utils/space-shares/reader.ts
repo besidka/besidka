@@ -128,6 +128,32 @@ async function listShownFiles(
   return new Map(rows.map(({ id, ...file }) => [id, file]))
 }
 
+/** Without the files that a reader cannot open, so no name of one is left. */
+async function keepShownFileParts(
+  db: DbClient,
+  share: OpenSpaceShare,
+  messages: SnapshotMessage[],
+): Promise<SnapshotMessage[]> {
+  const shownFiles = await listShownFiles(db, share)
+  const storageKeys = new Set([...shownFiles.values()].map((file) => {
+    return file.storageKey
+  }))
+
+  return messages.map((message) => {
+    return {
+      ...message,
+      parts: message.parts.filter((part) => {
+        const storageKey = part.type === 'file'
+          ? extractStorageKeyFromFileUrl(part.url)
+          : null
+
+        return part.type !== 'file'
+          || (storageKey !== null && storageKeys.has(storageKey))
+      }),
+    }
+  })
+}
+
 /** The shown file of each document that these messages have. */
 async function findDocumentFiles(
   db: DbClient,
@@ -358,7 +384,9 @@ export async function copySharedChat(
 
   const copied = shown.slice(0, lastIndex + 1)
   const messages = dropDocumentParts(dropEmptyUserMessages(
-    share.showFiles ? copied : stripFileParts(copied),
+    share.showFiles
+      ? await keepShownFileParts(db, share, copied)
+      : stripFileParts(copied),
   ))
   const projectId = share.audience === 'project' ? share.projectId : null
   const chat = await db.insert(schema.chats)

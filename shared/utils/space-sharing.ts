@@ -34,14 +34,16 @@ export interface SpaceShareSettings {
 
 /**
  * The change can show the chat, or more of it, to somebody new. Google data
- * then needs a confirmation again.
+ * then needs a confirmation again. Everybody who can open the chat is in the
+ * organization, so nothing is wider than all of it.
  */
 export function widensSpaceShare(
   current: SpaceShareSettings | null,
   next: SpaceShareSettings & { email?: string },
 ): boolean {
   return current === null
-    || next.audience !== current.audience
+    || (next.audience !== current.audience
+      && current.audience !== 'organization')
     || Boolean(next.email)
     || (next.showFiles && !current.showFiles)
 }
