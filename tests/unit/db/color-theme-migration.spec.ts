@@ -4,15 +4,27 @@ import { describe, expect, it } from 'vitest'
 
 const MIGRATIONS_PATH = join(process.cwd(), '.drizzle/migrations')
 
-describe('color_theme migration', () => {
-  it('only adds one nullable column to user_settings', () => {
-    const folder = readdirSync(MIGRATIONS_PATH)
-      .find(name => name.endsWith('_color_theme'))
-    const sql = readFileSync(
-      join(MIGRATIONS_PATH, folder ?? '', 'migration.sql'),
-      'utf-8',
-    ).trim()
+function readMigration(name: string): string[] {
+  const folder = readdirSync(MIGRATIONS_PATH)
+    .find(folderName => folderName.endsWith(`_${name}`))
 
-    expect(sql).toBe('ALTER TABLE `user_settings` ADD `color_theme` text;')
+  return readFileSync(
+    join(MIGRATIONS_PATH, folder ?? '', 'migration.sql'),
+    'utf-8',
+  ).split('--> statement-breakpoint').map(statement => statement.trim())
+}
+
+describe('color theme migrations', () => {
+  it('only adds one nullable column to user_settings', () => {
+    expect(readMigration('color_theme'))
+      .toEqual(['ALTER TABLE `user_settings` ADD `color_theme` text;'])
+  })
+
+  it('only adds nullable columns for the colors of an organization', () => {
+    expect(readMigration('organization_theme')).toEqual([
+      'ALTER TABLE `organizations` ADD `color_theme` text;',
+      'ALTER TABLE `organizations` ADD `member_colors_off` integer;',
+      'ALTER TABLE `organization_policy_events` ADD `color_theme` text;',
+    ])
   })
 })

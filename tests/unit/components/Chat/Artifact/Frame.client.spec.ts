@@ -473,9 +473,9 @@ describe('ChatArtifactFrame', () => {
 
   it('gives the artifact the color theme and tells it about a new one',
     async () => {
-      const { applyColorTheme } = useColorTheme()
+      const { showColorTheme } = useColorTheme()
 
-      applyColorTheme({ accent: 'sky', neutral: 'gray' })
+      showColorTheme({ accent: 'sky', neutral: 'gray' })
 
       const { connection } = await mountFrame()
       const notifications: Array<[string, unknown]> = []
@@ -487,7 +487,7 @@ describe('ChatArtifactFrame', () => {
         hostContext: { colors: { accent: 'sky', neutral: 'gray' } },
       })
 
-      applyColorTheme(null)
+      showColorTheme(null)
       await flushPromises()
 
       expect(notifications).toContainEqual([

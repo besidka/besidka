@@ -1,5 +1,5 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
-import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import type { PersonColors, SpaceColors } from '#shared/utils/color-themes'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
 import type {
   FeatureKey,
@@ -16,7 +16,7 @@ export interface ClientFeatureState {
 }
 
 /** What an organization allows, applied to what the person has. */
-export interface ClientSpace extends OrganizationSummary {
+export interface ClientSpace extends OrganizationSummary, SpaceColors {
   /** The features whose state in this space is not the personal one. */
   activeFeatures: Partial<Record<FeatureKey, boolean>>
   /** Turned off by the organization or blocked by the site admin. */
@@ -27,7 +27,11 @@ export interface ClientSpace extends OrganizationSummary {
   allowedModels: string[] | null
 }
 
-export interface ClientFeaturesPayload {
+/**
+ * `colorTheme` is the Besidka one when nothing is saved or the feature is off,
+ * and null for a visitor.
+ */
+export interface ClientFeaturesPayload extends PersonColors {
   features: Partial<Record<FeatureKey, ClientFeatureState>>
   isAdmin: boolean
   /** The flag, or a membership that is left after the flag was taken away. */
@@ -36,11 +40,6 @@ export interface ClientFeaturesPayload {
   isCompanySignInOpen: boolean
   /** The organizations whose space the person can work in. */
   spaces: ClientSpace[]
-  /**
-   * The saved colors of the person, the Besidka ones when nothing is saved or
-   * the feature is off. Null for a visitor.
-   */
-  colorTheme: ColorThemeChoice | null
   /** The space saved in the session, or null for the personal one. */
   activeSpaceId: string | null
 }

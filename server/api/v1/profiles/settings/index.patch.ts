@@ -84,7 +84,7 @@ export default defineEventHandler(async (event) => {
     readAloud: readAloudSettingsPatchSchema.optional(),
     research: researchSettingsSchema.optional(),
     backgroundTasks: backgroundTaskSettingsSchema.optional(),
-    colorTheme: colorThemeSchema.optional(),
+    colorTheme: colorThemeSchema.nullable().optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 

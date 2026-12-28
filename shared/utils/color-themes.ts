@@ -66,6 +66,40 @@ export function isSameColorTheme(
     && first?.neutral === second?.neutral
 }
 
+/** What a person has chosen, as the features answer tells it. */
+export interface PersonColors {
+  /** Null for a visitor. */
+  colorTheme: ColorThemeChoice | null
+  hasOwnColorTheme: boolean
+}
+
+/** What an organization has chosen for its space. */
+export interface SpaceColors {
+  colorTheme: ColorThemeChoice
+  areMemberColorsAllowed: boolean
+}
+
+/**
+ * Which theme wins on a page (docs/color-themes.md, section 5.4). The space is
+ * null in the personal space and on public pages.
+ */
+export function resolveColorTheme(
+  person: PersonColors,
+  space: SpaceColors | null,
+): ColorThemeChoice | null {
+  const isOwnShown = !space
+    || (space.areMemberColorsAllowed && person.hasOwnColorTheme)
+
+  return isOwnShown ? person.colorTheme : space.colorTheme
+}
+
+/** The name of a ready-made theme, or null for another pair of colors. */
+export function getColorThemeName(choice: ColorThemeChoice): string | null {
+  return COLOR_THEMES.find((theme) => {
+    return isSameColorTheme(theme, choice)
+  })?.name ?? null
+}
+
 export const COLOR_THEMES = [
   DEFAULT_COLOR_THEME,
   { id: 'orchid', name: 'Orchid', accent: 'fuchsia', neutral: 'mauve' },

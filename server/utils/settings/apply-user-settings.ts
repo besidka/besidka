@@ -47,7 +47,7 @@ export interface UserSettingsFieldUpdates {
   readAloud?: ReadAloudSettings
   research?: ResearchSettings
   backgroundTasks?: BackgroundTaskSettings
-  colorTheme?: ColorThemeChoice
+  colorTheme?: ColorThemeChoice | null
 }
 
 export function toPublicSettingsFields(

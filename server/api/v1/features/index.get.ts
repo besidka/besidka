@@ -4,7 +4,7 @@ import type {
   ClientSpace,
 } from '#shared/types/features.d'
 import type { FeatureKey } from '#shared/utils/features/registry'
-import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import type { PersonColors } from '#shared/utils/color-themes'
 import { defineEventHandler } from 'nuxt/server'
 import {
   COLOR_THEMES_FEATURE_KEY,
@@ -18,6 +18,7 @@ import {
 import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
 import type { FeatureResolution } from '~~/server/utils/features/provider'
 import type { OrganizationMembership } from '~~/server/utils/organizations/queries'
+import { readOrganizationColors } from '~~/server/utils/organizations/appearance'
 import {
   isFeatureGroupOff,
   toOrganizationPolicy,
@@ -37,14 +38,22 @@ const clientFeatureKeys = FEATURE_KEYS.filter((key) => {
   return FEATURE_REGISTRY[key].exposeToClient
 })
 
-async function readColorTheme(userId: number): Promise<ColorThemeChoice> {
+const DEFAULT_COLORS: PersonColors = {
+  colorTheme: DEFAULT_COLOR_THEME_CHOICE,
+  hasOwnColorTheme: false,
+}
+
+async function readPersonColors(userId: number): Promise<PersonColors> {
   const settings = await useDb().query.userSettings.findFirst({
     where: { userId },
     columns: { colorTheme: true },
   })
 
-  return parseColorThemeChoice(settings?.colorTheme)
-    ?? DEFAULT_COLOR_THEME_CHOICE
+  const colorTheme = parseColorThemeChoice(settings?.colorTheme)
+
+  return colorTheme
+    ? { colorTheme, hasOwnColorTheme: true }
+    : DEFAULT_COLORS
 }
 
 export default defineEventHandler(async (event) => {
@@ -64,6 +73,9 @@ export default defineEventHandler(async (event) => {
       variant: resolution.value ? resolution.variant : null,
     }
   }
+
+  const areColorThemesActive = features[COLOR_THEMES_FEATURE_KEY]?.active
+    === true
 
   function toClientSpace(membership: OrganizationMembership): ClientSpace {
     const policy = toOrganizationPolicy(membership)
@@ -90,17 +102,18 @@ export default defineEventHandler(async (event) => {
       }),
       blockedFeatures: [...policy.blockedFeatures],
       allowedModels: policy.allowedModels ? [...policy.allowedModels] : null,
+      ...readOrganizationColors(areColorThemesActive ? membership : null),
     }
   }
 
   const canUseOrganizations = features.organizations?.active === true
-  const [memberships, colorTheme] = context.userId === null
-    ? [[], null]
+  const [memberships, personColors] = context.userId === null
+    ? [[], { colorTheme: null, hasOwnColorTheme: false }]
     : await Promise.all([
       listOrganizationMemberships(useDb(), context.userId),
-      features[COLOR_THEMES_FEATURE_KEY]?.active
-        ? readColorTheme(context.userId)
-        : DEFAULT_COLOR_THEME_CHOICE,
+      areColorThemesActive
+        ? readPersonColors(context.userId)
+        : DEFAULT_COLORS,
     ])
   const spaces = canUseOrganizations
     ? memberships
@@ -118,7 +131,7 @@ export default defineEventHandler(async (event) => {
     hasOrganizations: canUseOrganizations || memberships.length > 0,
     isCompanySignInOpen: await isOpenToNewPeople(context.rules, context.config),
     spaces,
-    colorTheme,
+    ...personColors,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
   }
 

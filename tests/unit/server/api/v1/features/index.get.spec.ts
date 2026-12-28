@@ -163,13 +163,16 @@ describe('GET /api/v1/features', () => {
     mocks.findSettings.mockResolvedValueOnce({
       colorTheme: { accent: 'sky', neutral: 'gray' },
     })
-    expect((await callRoute()).body.colorTheme)
-      .toEqual({ accent: 'sky', neutral: 'gray' })
+    expect((await callRoute()).body).toMatchObject({
+      colorTheme: { accent: 'sky', neutral: 'gray' },
+      hasOwnColorTheme: true,
+    })
 
     mocks.findSettings.mockResolvedValueOnce({
       colorTheme: { accent: 'crimson', neutral: 'gray' },
     })
-    expect((await callRoute()).body.colorTheme).toEqual(besidka)
+    expect((await callRoute()).body)
+      .toMatchObject({ colorTheme: besidka, hasOwnColorTheme: false })
   })
 
   it('records no exposure for a rollout decision', async () => {
