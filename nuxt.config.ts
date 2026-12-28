@@ -1218,6 +1218,11 @@ export default defineNuxtConfig({
             type: 'cookie',
           },
           {
+            id: 'color-theme',
+            name: 'besidka:color-theme',
+            type: 'localStorage',
+          },
+          {
             id: 'file-manager-view-mode',
             name: 'file-manager-view-mode',
             type: 'localStorage',

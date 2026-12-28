@@ -32,6 +32,7 @@ export const nuxtSpecExceptions: readonly string[] = [
   'tests/unit/utils/artifact-frame-policy.spec.ts',
   'tests/unit/utils/auth.spec.ts',
   'tests/unit/utils/clipboard-html.spec.ts',
+  'tests/unit/utils/color-theme-script.spec.ts',
   'tests/unit/utils/diagram-export-drawio.spec.ts',
   'tests/unit/utils/diagram-export-fonts.spec.ts',
   'tests/unit/utils/diagram-export-png.spec.ts',

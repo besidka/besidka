@@ -417,6 +417,12 @@ const featureList = [
     available: true,
   }),
   internalFeature({
+    key: 'ui.color-themes',
+    title: 'Color themes',
+    description: 'Choose the colors of Besidka in Preferences.',
+    available: true,
+  }),
+  internalFeature({
     key: 'ui.side-panel-demo',
     title: 'Side panel demo',
     description: 'A demo of the right-hand side panel.',
