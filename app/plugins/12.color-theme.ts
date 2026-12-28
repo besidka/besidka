@@ -68,13 +68,44 @@ export default defineNuxtPlugin({
       }
     }, { immediate: true })
 
+    let isNavigating = false
+
+    /**
+     * `useHead` is a frame late and waits for the end of a navigation. A space
+     * can bring other colors together with another mode, and `<html>` gets the
+     * mode at once, so the colors do not wait either.
+     */
+    function writeColorTheme(): void {
+      const { dataset } = document.documentElement
+
+      if (!colorTheme.value) {
+        delete dataset.accent
+        delete dataset.neutral
+
+        return
+      }
+
+      dataset.accent = colorTheme.value.accent
+      dataset.neutral = colorTheme.value.neutral
+    }
+
     watch(nextColorTheme, (choice) => {
-      if (choice !== undefined && !isWaitingForNavigation) {
-        showColorTheme(choice)
+      if (choice === undefined || isWaitingForNavigation) {
+        return
+      }
+
+      showColorTheme(choice)
+
+      if (!isNavigating) {
+        writeColorTheme()
       }
     }, { immediate: true })
 
     useRouter().afterEach((to, from, failure) => {
+      if (!failure) {
+        isNavigating = from !== START_LOCATION && to.path !== from.path
+      }
+
       if (
         !isWaitingForNavigation
         || failure
@@ -91,24 +122,14 @@ export default defineNuxtPlugin({
       }
     })
 
-    /**
-     * The next page can have other colors: the one of another organization or
-     * a public one. `useHead` waits for the end of the navigation and is then
-     * a frame late, so the new page would show in the old colors first.
-     */
-    nuxtApp.hook('page:finish', () => {
-      const { dataset } = document.documentElement
+    /** The page that is left keeps its colors until the next one shows. */
+    function finishNavigation(): void {
+      isNavigating = false
+      writeColorTheme()
+    }
 
-      if (!colorTheme.value) {
-        delete dataset.accent
-        delete dataset.neutral
-
-        return
-      }
-
-      dataset.accent = colorTheme.value.accent
-      dataset.neutral = colorTheme.value.neutral
-    })
+    nuxtApp.hook('page:finish', finishNavigation)
+    nuxtApp.hook('page:loading:end', finishNavigation)
 
     const { user } = useAuth()
 

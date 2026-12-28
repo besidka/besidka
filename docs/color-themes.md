@@ -339,7 +339,9 @@ everybody, on the pages of the table in section 5.4.
 - The person's own choice is not touched. It is on again in the personal space
   and on public pages, for example the home page, which keeps its switcher.
 - The page that is left keeps its mode until the next page shows
-  (`page:finish`). A switch of the space changes the mode at once.
+  (`page:finish`). A switch of the space changes the mode at once, and
+  `app/plugins/12.color-theme.ts` writes the colors in the same frame, because
+  `useHead` alone would be a frame behind.
 - `canChangeMode` of `useThemeToggle()` answers whether the mode can change.
   `SidebarThemeSwitcher` hides itself with it, which covers the sidebar, the
   profile, admin and organization layouts and the error page. The row in the

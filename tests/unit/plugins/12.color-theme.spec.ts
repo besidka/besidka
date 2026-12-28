@@ -156,7 +156,7 @@ describe('color theme plugin', () => {
     features.value = { colorTheme: SKY }
     await runPlugin(false)
 
-    const [hookName, finishPage] = mocks.hook.mock.lastCall ?? []
+    const [hookName, finishPage] = mocks.hook.mock.calls[0] ?? []
 
     expect(hookName).toBe('page:finish')
     finishPage()
@@ -166,6 +166,27 @@ describe('color theme plugin', () => {
     finishPage()
     expect(dataset).not.toHaveProperty('accent')
     expect(dataset).not.toHaveProperty('neutral')
+  })
+
+  it('changes the open page at once and a left page not at all', async () => {
+    const { dataset } = document.documentElement
+
+    colorTheme.value = SKY
+    features.value = { colorTheme: SKY }
+    await runPlugin(false)
+
+    pageSpace.value = { colorTheme: OCEAN, areMemberColorsAllowed: false }
+    await nextTick()
+    expect(dataset).toMatchObject({ accent: 'blue', neutral: 'slate' })
+
+    navigate('/help', '/chats/new')
+    pageSpace.value = null
+    await nextTick()
+    expect(colorTheme.value).toEqual(SKY)
+    expect(dataset).toMatchObject({ accent: 'blue', neutral: 'slate' })
+
+    mocks.hook.mock.calls[0]?.[1]()
+    expect(dataset).toMatchObject({ accent: 'sky', neutral: 'gray' })
   })
 
   it('takes the colors away with the sign-out', async () => {
