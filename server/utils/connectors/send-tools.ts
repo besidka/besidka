@@ -90,6 +90,7 @@ import type {
 import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   listConnectorChatSettings,
+  organizationOf,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
@@ -142,6 +143,10 @@ import {
   readRequestCredentials,
   settleSharedConnection,
 } from '~~/server/utils/organizations/connector-account'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
+import type { ConnectorGateway } from '~~/server/utils/organizations/connector-gateway'
 import type { ConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import { buildConnectorApprovalEntry } from '~~/server/utils/tool-approval/send'
 import { googleEgressGrantKey } from '#shared/utils/google-tool-approvals'
@@ -327,6 +332,12 @@ function noticeForFailure(title: string, code: string): string {
   if (code === 'CONNECTOR_ACCOUNT_REJECTED') {
     return `${title} did not accept the key of your organization, so its `
       + 'tools were not used. Ask an owner or admin to replace the key.'
+  }
+
+  if (code === 'CONNECTOR_GATEWAY_REFUSED') {
+    return `The gateway in front of ${title} refused Besidka, so its tools `
+      + 'were not used. Ask an owner or admin of your organization to check '
+      + 'its headers.'
   }
 
   return `${title} could not be reached, so its tools were not used.`
@@ -864,7 +875,11 @@ export async function getConnectorTools(
   const credentialsByConnector = new Map<string, ConnectorCredentials | null>()
   const logRedactions = new Map<string, Set<string>>()
 
-  function addLogRedactions(connectorId: string, url?: string): void {
+  function addLogRedactions(
+    connectorId: string,
+    url?: string,
+    gateway?: ConnectorGateway | null,
+  ): void {
     const values = logRedactions.get(connectorId) ?? new Set<string>()
     const credentials = credentialsByConnector.get(connectorId)
 
@@ -874,6 +889,7 @@ export async function getConnectorTools(
       credentials?.accessToken,
       credentials?.headerValue,
       ...(url ? collectUrlRedactions(url) : []),
+      ...gateway?.secrets ?? [],
     ]) {
       if (value) {
         values.add(value)
@@ -972,6 +988,20 @@ export async function getConnectorTools(
     )
   }
 
+  /** Its secrets join those that never show up in a tool or its result. */
+  async function readGateway(
+    connector: ConnectorRecord,
+    secrets: Set<string>,
+  ): Promise<ConnectorGateway | null> {
+    const gateway = await readConnectorGateway(db, organizationOf(connector))
+
+    for (const secret of gateway?.secrets ?? []) {
+      secrets.add(secret)
+    }
+
+    return gateway
+  }
+
   async function prepare(
     connector: ConnectorRecord,
     signal: AbortSignal,
@@ -1001,6 +1031,7 @@ export async function getConnectorTools(
         throw createConnectorError('CONNECTOR_NOT_FOUND')
       }
 
+      const gateway = await readGateway(connector, secrets)
       const handle = createConnectorClientHandle({
         connectorId: connector.id,
         slug: connector.slug,
@@ -1011,9 +1042,10 @@ export async function getConnectorTools(
         logger,
         logsHost: connector.presetId !== null,
         largeCallResponses: input.forwardImages === true,
+        gateway,
         dependencies: input.dependencies,
       })
-      addLogRedactions(connector.id, url)
+      addLogRedactions(connector.id, url, gateway)
 
       handles.push(handle)
 
@@ -1152,6 +1184,8 @@ export async function getConnectorTools(
         throw createConnectorError('CONNECTOR_NOT_FOUND')
       }
 
+      const gateway = await readGateway(connector, secrets)
+
       realHandle = createConnectorClientHandle({
         connectorId: connector.id,
         slug: connector.slug,
@@ -1162,9 +1196,10 @@ export async function getConnectorTools(
         logger,
         logsHost: connector.presetId !== null,
         largeCallResponses: input.forwardImages === true,
+        gateway,
         dependencies: input.dependencies,
       })
-      addLogRedactions(connector.id, url)
+      addLogRedactions(connector.id, url, gateway)
 
       return realHandle
     }

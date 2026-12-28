@@ -22,10 +22,15 @@ const addMessage = (message: Message) => {
   ]
 }
 
-export const useErrorMessage = (title: string = '', description?: string) => {
+export const useErrorMessage = (
+  title: string = '',
+  description?: string,
+  link?: MessageLink,
+) => {
   addMessage({
     title: title || 'Something went wrong',
     description,
+    ...(link ? { link } : {}),
     type: 'error' as MessageType,
   })
 }

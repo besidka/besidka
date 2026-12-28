@@ -60,6 +60,7 @@ one is refused.
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_connector_accounts` | The one key that everybody uses for a connector, encrypted, with the consent of the admin who saved it |
 | `organization_connector_apps` | The client ID and encrypted secret of an app that the organization registered at the service, one per connector |
+| `organization_connector_gateways` | One or two encrypted headers for a gateway in front of a connector, with their names and the one origin that gets them |
 | `organization_connector_opt_outs` | Who had turned a connector off when their connection to it ended |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_google_clients` | The Google client of an organization with its encrypted secret, the services that are on and the rules for tools (`server/db/schemas/organization-google.ts`) |
@@ -1215,6 +1216,72 @@ out. The next token request that works takes the mark away.
 deletes the app in the same batch, and an app cannot be saved while there is a
 shared key.
 
+### A gateway in front of the server
+
+besidka.com reaches public https addresses only. A company that hosts an MCP
+server itself gives it a public name and puts a gateway in front of it, such as
+Cloudflare Access. An owner or admin saves one or two headers that the gateway
+asks for (BES-829, `server/utils/organizations/connector-gateway.ts`). A service
+token of Cloudflare Access has two: `CF-Access-Client-Id` and
+`CF-Access-Client-Secret`.
+
+**Where it is.** "Sign-in" on the row of the connector, below the way in, for
+every connector that is not a preset and not a service of
+`config/connector-apps.ts`. It works next to all ways to sign in: OAuth, a key
+of a member, the organization's own app and one account for everyone.
+
+**Before a save** Besidka sends one request with the headers. A 2xx, a 401 or a
+`Bearer` challenge means that the server was reached. Without a challenge, a 403
+or a 401 with an HTML page is `CONNECTOR_GATEWAY_REFUSED` (`isGatewayRefusal`),
+and so is a redirect to another origin. Then nothing is saved. Cloudflare Access
+answers a wrong or expired service token with that 401 and no token with a 403
+or its sign-in page (checked 2026-12-28).
+
+**The values are write-only and go to one origin.**
+
+- No route returns them. The page gets the names. The history has the change,
+  never a value or a name.
+- `safeFetch` gets them as `gateway`, not as headers, and adds them to a request
+  whose origin is the one of the connector. They are never part of the headers
+  that a redirect passes on, and a request that left the origin once does not get
+  them back. See 4.2 in `docs/connectors.md`.
+- An OAuth server on another host does not get them, also when it stands behind
+  the same gateway. Then that host must let discovery, registration and token
+  requests through by itself.
+- They are taken out of tool results, descriptions and log lines, like a key. A
+  short value cannot be taken out, so each one needs at least 8 characters.
+- A name such as `Authorization`, `Cookie` or `Mcp-Session-Id` is refused, see
+  `isGatewayHeaderName`.
+
+**The browser of a member** opens the sign-in page of the server without these
+headers. The gateway must let the person through by itself, as it does for the
+website of that server.
+
+**A refusal** in a chat turns off nothing. The message says that the gateway
+refused Besidka and to ask an owner or admin, and the member stays signed in.
+When a refusal comes for a key that a member just typed, Besidka asks once
+more without the key, to blame the right one.
+
+**Replacing or deleting** the headers ends no sign-in. When the connector leaves
+the list or its host is blocked, the headers stay until the sign-ins of the
+members are revoked, because the revocation needs them.
+`deleteStrandedGateways` deletes them right after, and the hourly sweep does it
+again if the first try was cut short.
+
+**Checked live** on 2026-12-28 behind a test gateway with two headers, each with
+a sign-in or key, the list of tools, one read, one change and a disconnect
+(GitHub without the change):
+
+| Server | Version | How a person gets in |
+|---|---|---|
+| GitLab Enterprise Edition, self-managed | 19.7.0 | OAuth, Besidka registers itself |
+| `github-mcp-server http` | 2.4.2, against github.com | A personal access token |
+| `mcp-atlassian` with Jira Data Center | 0.25.2 | `Authorization: Token <personal access token>` as a custom header |
+
+`github-mcp-server` answers 403 "invalid Host header" when a proxy on the same
+machine reaches it through `localhost`. The guide for people is "Servers your
+company hosts" in `content/help/company-servers.md`.
+
 ### Requests
 
 A member asks for a connector that is not on the list, with a reason
@@ -1676,6 +1743,8 @@ organization, so the name is gone once the organization is.
   app: its client ID and encrypted secret are stored until it is deleted, the
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
+  For a gateway: its headers are stored encrypted until they, the connector or
+  the organization are deleted, and go only to the address of that connector.
   For the colors: that the history keeps who changed them. For the telemetry:
   the fields in "Telemetry" above, one record for each request with its exact
   time and not the monthly totals, that the organization decides where they go
@@ -1717,6 +1786,9 @@ account for everyone: no sign-in, a refusal for others, and no key in an answer.
 through the app of an organization at a test server, looks for the secret in every
 request, answer, log line and stored row, and changes the app in the middle of a
 sign-in.
+`tests/integration/api/organization-connector-gateways.spec.ts` puts a gateway in
+front of a test server, signs a member in, calls a tool, revokes, and checks the
+headers of every request on the way.
 `tests/integration/api/organization-connector-requests.spec.ts` goes the whole
 way with two members and one admin and tries to read or answer the request of
 somebody else.

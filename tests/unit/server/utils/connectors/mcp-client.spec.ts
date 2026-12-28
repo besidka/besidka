@@ -40,8 +40,44 @@ describe('connector transport fetch', () => {
     await transportFetch('https://mcp.example.com/mcp', { method: 'POST' })
     await transportFetch('https://mcp.example.com/mcp', { method: 'DELETE' })
 
-    expect(createFetch).toHaveBeenCalledWith('mcp')
+    expect(createFetch).toHaveBeenCalledWith('mcp', {})
     expect(safeFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the gateway when it refuses, and never without one', async () => {
+    const gateway = {
+      origin: 'https://mcp.example.com',
+      headers: [{ name: 'X-Gate', value: 'gate-secret' }],
+    }
+    const answer = (status: number, headers: Record<string, string> = {}) => {
+      return new Response('no', { status, headers })
+    }
+    const challenge = { 'www-authenticate': 'Bearer scope="x"' }
+    const page = { 'content-type': 'text/html;charset=UTF-8' }
+    const send = async (response: Response, isBehindGateway = true) => {
+      const createFetch = vi.fn(() => {
+        return (async () => response) as unknown as typeof fetch
+      })
+
+      return await createConnectorTransportFetch(
+        'streamable-http',
+        createFetch,
+        undefined,
+        true,
+        false,
+        isBehindGateway ? gateway : null,
+      )('https://mcp.example.com/mcp', { method: 'POST' })
+    }
+
+    await expect(send(answer(403)))
+      .rejects.toMatchObject({ code: 'CONNECTOR_GATEWAY_REFUSED' })
+    expect((await send(answer(403), false)).status).toBe(403)
+    expect((await send(answer(403, challenge))).status).toBe(403)
+    await expect(send(answer(401, page)))
+      .rejects.toMatchObject({ code: 'CONNECTOR_GATEWAY_REFUSED' })
+    expect((await send(answer(401, { ...page, ...challenge }))).status)
+      .toBe(401)
+    expect((await send(answer(401))).status).toBe(401)
   })
 
   async function sentInits(largeCallResponses: boolean) {

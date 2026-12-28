@@ -118,6 +118,8 @@ export type ConnectorAuditPath = typeof CONNECTOR_AUDIT_PATHS[number]
 
 export const CONNECTOR_URL_MAX_LENGTH = 2048
 export const CONNECTOR_ALLOWED_PORTS: readonly number[] = [443, 8443]
+/** How to connect a server that a company hosts itself. */
+export const COMPANY_SERVERS_GUIDE = '/help#company-servers'
 export const CONNECTOR_HEADER_VALUE_MAX_BYTES = 4096
 export const CONNECTOR_HEADER_NAME_PATTERN = /^[A-Za-z0-9-]{1,64}$/
 export const CONNECTOR_REJECTED_HEADER_NAMES: readonly string[] = [
@@ -134,6 +136,22 @@ export const CONNECTOR_REJECTED_HEADER_NAMES: readonly string[] = [
   'trailer',
   'proxy-authorization',
 ]
+/** They belong to the sign-in of the member or to the request itself. */
+const RESERVED_GATEWAY_HEADER_NAMES: readonly string[] = [
+  ...CONNECTOR_REJECTED_HEADER_NAMES,
+  'accept',
+  'authorization',
+  'content-encoding',
+  'content-type',
+  'user-agent',
+]
+
+/** A header that a gateway in front of a server can ask for (BES-829). */
+export function isGatewayHeaderName(name: string): boolean {
+  return CONNECTOR_HEADER_NAME_PATTERN.test(name)
+    && !RESERVED_GATEWAY_HEADER_NAMES.includes(name.toLowerCase())
+}
+
 export const CONNECTORS_PER_USER = 20
 /** A person's own connectors and, in an organization, those on its list. */
 export const CONNECTORS_PER_SPACE = CONNECTORS_PER_USER

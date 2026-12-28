@@ -58,12 +58,23 @@ describe('addConnector own-server rule', () => {
     expect(failure.message).toBe('This address is not allowed')
   })
 
-  it('does not loosen other rejections', async () => {
-    expect((await failureOf('http://besidka.com/mcp')).message)
-      .toBe('This address is not allowed')
-    expect((await failureOf('https://127.0.0.1/mcp')).message)
-      .toBe('This address is not allowed')
-    expect((await failureOf('https://localhost/mcp')).message)
+  it('says that a private address cannot be reached', async () => {
+    for (const url of [
+      'http://besidka.com/mcp',
+      'https://127.0.0.1/mcp',
+      'https://localhost/mcp',
+      'https://mcp.corp.internal/mcp',
+      'https://mcp.example.com:9000/mcp',
+    ]) {
+      expect(await failureOf(url)).toMatchObject({
+        message: 'Besidka cannot reach this address',
+        code: 'CONNECTOR_NOT_PUBLIC',
+      })
+    }
+
+    expect(CONNECTOR_ERRORS.CONNECTOR_NOT_PUBLIC.link)
+      .toBe('/help#company-servers')
+    expect((await failureOf('https://user:pass@mcp.example.com/mcp')).message)
       .toBe('This address is not allowed')
   })
 

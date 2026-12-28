@@ -36,6 +36,10 @@ export interface OrganizationConnectorItem {
   account: OrganizationConnectorAccountState | null
   /** The app that members sign in through. Null without one. */
   app: OrganizationConnectorAppItem | null
+  /** A gateway can be in front of it: never for a known public service. */
+  canHaveGateway: boolean
+  /** The names of the headers for its gateway. Never a value. */
+  gatewayHeaderNames: string[]
 }
 
 /** Never the client secret or a part of it. */

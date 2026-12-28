@@ -40,6 +40,7 @@ import {
   needsOwnSignIn,
 } from '#shared/utils/organization-connectors'
 import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
+import { findConnectorAppService } from '~~/config/connector-apps'
 import { findConnectorPreset } from '~~/config/connectors-catalog'
 import * as schema from '~~/server/db/schema'
 import {
@@ -75,6 +76,7 @@ const {
   organizationConnectorAccounts,
   organizationConnectorApps,
   organizationConnectorEvents,
+  organizationConnectorGateways,
   organizationConnectorOptOuts,
   organizationConnectorPeople,
   organizationConnectorRequests,
@@ -86,6 +88,10 @@ const {
   users,
 } = schema
 
+/**
+ * Without the headers for gateways: `deleteStrandedGateways` deletes them once
+ * the sign-ins are revoked.
+ */
 const ORGANIZATION_TABLES = [
   organizationConnectors,
   organizationConnectorAccounts,
@@ -149,6 +155,7 @@ export async function readOrganizationConnectors(
     calls,
     accounts,
     apps,
+    gateways,
   ] = await db
     .batch([
       db
@@ -245,6 +252,16 @@ export async function readOrganizationConnectors(
           organizationConnectorApps.organizationId,
           organizationId,
         )),
+      db
+        .select({
+          connectorId: organizationConnectorGateways.connectorId,
+          headerNames: organizationConnectorGateways.headerNames,
+        })
+        .from(organizationConnectorGateways)
+        .where(eq(
+          organizationConnectorGateways.organizationId,
+          organizationId,
+        )),
     ])
   const totalOf = (
     totals: readonly { connectorId: number | null, total: number }[],
@@ -288,6 +305,10 @@ export async function readOrganizationConnectors(
         app: toAppItem(apps.find(({ connectorId }) => {
           return connectorId === row.id
         })),
+        canHaveGateway: canHaveGateway(row),
+        gatewayHeaderNames: gateways.find(({ connectorId }) => {
+          return connectorId === row.id
+        })?.headerNames ?? [],
       }
     }),
     blockedHosts: blocked.map(({ id, host }) => ({ id: String(id), host })),
@@ -340,6 +361,13 @@ export function canShareAccount(
 
   return !needsOwnSignIn(connector.host)
     && (!preset || preset.auth.includes('header'))
+}
+
+/** Whether a company can have put it behind a gateway of its own. */
+export function canHaveGateway(
+  connector: Pick<OrganizationConnectorRow, 'host' | 'presetId'>,
+): boolean {
+  return !connector.presetId && !findConnectorAppService(connector.host)
 }
 
 export async function findOrganizationConnector(

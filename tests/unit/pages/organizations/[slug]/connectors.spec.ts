@@ -68,6 +68,8 @@ function buildConnector(
     canShareAccount: true,
     account: null,
     app: null,
+    canHaveGateway: false,
+    gatewayHeaderNames: [],
     ...overrides,
   }
 }
@@ -934,6 +936,118 @@ describe('connectors of an organization', () => {
 
       expect(mocks.fetch).toHaveBeenCalledWith(
         `${API_PATH}/5/account`,
+        expect.objectContaining({ method: 'DELETE' }),
+      )
+    })
+  })
+
+  describe('a gateway in front of the server', () => {
+    const GATEWAY = 'organization-connector-gateway'
+    const NAMES = ['CF-Access-Client-Id', 'CF-Access-Client-Secret']
+
+    async function openSignIn(
+      overrides: Partial<OrganizationConnectorItem> = {},
+    ) {
+      payload.value!.connectors = [buildConnector({
+        canHaveGateway: true, ...overrides,
+      })]
+
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, 'organization-connector-sign-in-5')
+        .trigger('click')
+      await flushPromises()
+
+      return wrapper
+    }
+
+    function valueOf(wrapper: VueWrapper, id: string) {
+      return (byTestId(wrapper, id).element as HTMLInputElement).value
+    }
+
+    it('is not offered for a public service', async () => {
+      const wrapper = await openSignIn({ canHaveGateway: false })
+
+      expect(byTestId(wrapper, `${GATEWAY}-block-5`).exists()).toBe(false)
+    })
+
+    it('saves both headers and forgets the values', async () => {
+      const wrapper = await openSignIn()
+
+      await byTestId(wrapper, `${GATEWAY}-open`).trigger('click')
+      expect(NAMES).toEqual([
+        valueOf(wrapper, `${GATEWAY}-name-0`),
+        valueOf(wrapper, `${GATEWAY}-name-1`),
+      ])
+      expect(byTestId(wrapper, `${GATEWAY}-value-1`).attributes('type'))
+        .toBe('password')
+      expect(byTestId(wrapper, `${GATEWAY}-help`).text())
+        .toContain('sent only to mcp.notes.example')
+      expect(byTestId(wrapper, `${GATEWAY}-save`).classes())
+        .toContain('btn-disabled')
+      await byTestId(wrapper, `${GATEWAY}-value-0`).setValue(' token-id ')
+      await byTestId(wrapper, `${GATEWAY}-value-1`).setValue('token-secret')
+      await byTestId(wrapper, `${GATEWAY}-form`).trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5/gateway`, {
+        method: 'PUT',
+        body: {
+          headers: [
+            { name: NAMES[0], value: 'token-id' },
+            { name: NAMES[1], value: 'token-secret' },
+          ],
+        },
+      })
+      expect(byTestId(wrapper, `${GATEWAY}-form`).exists()).toBe(false)
+      await byTestId(wrapper, `${GATEWAY}-open`).trigger('click')
+      expect(valueOf(wrapper, `${GATEWAY}-value-1`)).toBe('')
+    })
+
+    it('leaves out an empty second header', async () => {
+      const wrapper = await openSignIn()
+
+      await byTestId(wrapper, `${GATEWAY}-open`).trigger('click')
+      await byTestId(wrapper, `${GATEWAY}-name-0`).setValue('X-Gate')
+      await byTestId(wrapper, `${GATEWAY}-value-0`).setValue('token-one')
+      await byTestId(wrapper, `${GATEWAY}-form`).trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/5/gateway`,
+        expect.objectContaining({
+          body: { headers: [{ name: 'X-Gate', value: 'token-one' }] },
+        }),
+      )
+    })
+
+    it('keeps what was typed when the gateway refuses it', async () => {
+      const wrapper = await openSignIn()
+
+      await byTestId(wrapper, `${GATEWAY}-open`).trigger('click')
+      await byTestId(wrapper, `${GATEWAY}-value-0`).setValue('token-id')
+      mocks.fetch.mockRejectedValueOnce(new Error('No'))
+      await byTestId(wrapper, `${GATEWAY}-form`).trigger('submit')
+      await flushPromises()
+
+      expect(valueOf(wrapper, `${GATEWAY}-value-0`)).toBe('token-id')
+      expect(mocks.error).toHaveBeenCalledOnce()
+    })
+
+    it('shows the saved names and deletes them', async () => {
+      const wrapper = await openSignIn({
+        gatewayHeaderNames: NAMES, canHaveGateway: false,
+      })
+
+      expect(byTestId(wrapper, `${GATEWAY}-details`).text())
+        .toContain(NAMES.join(', '))
+      wrapper.findAllComponents({ name: 'UiCountdownButton' })
+        .find(button => button.props('text') === 'Delete headers')!
+        .vm.$emit('confirm')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/5/gateway`,
         expect.objectContaining({ method: 'DELETE' }),
       )
     })

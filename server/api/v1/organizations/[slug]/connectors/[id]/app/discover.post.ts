@@ -26,6 +26,7 @@ export default defineEventHandler(
     await requireFeature(event, 'connectors.oauth', null)
 
     const { tokenEndpoint, suggestedScopes } = await discoverConnectorApp(
+      useDb(),
       connector,
       useRequestLogger(event),
     )

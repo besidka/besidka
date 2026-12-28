@@ -2,7 +2,7 @@
 title: Using connectors
 order: 9
 description: Connect a remote MCP server so the model can use its tools, and decide which tools may run.
-updatedAt: '2026-11-30'
+updatedAt: '2026-12-28'
 ---
 A connector links a remote MCP server to your chats. The model can then use that server's tools.
 
@@ -22,3 +22,4 @@ A connector links a remote MCP server to your chats. The model can then use that
 - Switch **Use in chats** off to pause a connector. You can add up to 20.
 - The server receives what the model writes into each call. See [Connectors you add](/privacy-policy#connectors-you-add).
 - Connectors are on for everyone. You do not need Labs.
+- Your company can run its own servers. See [Servers your company hosts](#company-servers).

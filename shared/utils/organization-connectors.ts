@@ -52,6 +52,8 @@ export const CONNECTOR_APP_FIELD_PATTERN = /^[\x21-\x7E]+$/
 export const CONNECTOR_APP_SCOPES_PATTERN
   = /^[\s\x21\x23-\x5B\x5D-\x7E]*$/
 
+/** The headers for a gateway in front of a connector (BES-829). */
+export const MAX_CONNECTOR_GATEWAY_HEADERS = 2
 export const MAX_ORGANIZATION_CONNECTORS = 50
 /** The days of the calls that owners and admins see as a number. */
 export const ORGANIZATION_CONNECTOR_CALLS_DAYS = 30
@@ -92,6 +94,9 @@ export const ORGANIZATION_CONNECTOR_ACTIONS = [
   'app-saved',
   'app-replaced',
   'app-deleted',
+  'gateway-saved',
+  'gateway-replaced',
+  'gateway-deleted',
   'access-everyone',
   'access-chosen',
   'person-added',

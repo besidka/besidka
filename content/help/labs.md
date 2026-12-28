@@ -1,6 +1,6 @@
 ---
 title: Using Labs
-order: 12
+order: 13
 description: Labs is where you turn optional features on or off and see which ones use your own API keys.
 updatedAt: '2026-12-26'
 ---

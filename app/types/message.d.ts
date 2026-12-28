@@ -12,7 +12,7 @@ export interface Message {
   title: string
   description?: string
   /**
-   * A button that opens a page. Such a message comes on its own, not as an
+   * A button that opens a page. Such a message can come on its own, not as an
    * answer to a click, so it stays until it is closed and never takes focus
    * from the field the user is typing in.
    */

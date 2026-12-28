@@ -1,5 +1,8 @@
 import { createError } from 'evlog'
-import { CONNECTOR_CONSENT_ERROR_CODE } from '#shared/utils/connectors-policy'
+import {
+  COMPANY_SERVERS_GUIDE,
+  CONNECTOR_CONSENT_ERROR_CODE,
+} from '#shared/utils/connectors-policy'
 
 interface ConnectorErrorText {
   message: string
@@ -36,6 +39,23 @@ export const CONNECTOR_ERRORS = {
     status: 502,
     why: 'The first request to the server got an unexpected answer',
     fix: 'Check the address, or try again later',
+  },
+  CONNECTOR_NOT_PUBLIC: {
+    message: 'Besidka cannot reach this address',
+    status: 400,
+    why: 'The server must be reachable from the internet, by a host name and '
+      + 'https on port 443 or 8443. An IP number or a name that exists only '
+      + 'inside a network does not work',
+    fix: 'Check the address, or try again later',
+    link: COMPANY_SERVERS_GUIDE,
+  },
+  CONNECTOR_GATEWAY_REFUSED: {
+    message: 'The gateway in front of this server refused Besidka',
+    status: 502,
+    why: 'It did not accept the headers that your organization saved, or the '
+      + 'server itself refused the request',
+    fix: 'An owner or admin of the organization must check the headers under '
+      + 'Sign-in of this connector',
   },
   CONNECTOR_OAUTH_UNSUPPORTED: {
     message: 'This server does not offer OAuth sign-in',
