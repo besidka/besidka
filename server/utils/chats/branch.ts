@@ -26,6 +26,7 @@ import {
   indexMessagesForSearch,
   type SearchIndexLogger,
 } from '~~/server/utils/search/index-writer'
+import { toOpenProjectId } from '~~/server/utils/projects/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MESSAGE_BATCH_SIZE = 50
@@ -245,13 +246,14 @@ export async function branchChat(
     messages: messagesToCopy,
   })
 
+  const projectId = await toOpenProjectId(db, userId, chat.projectId)
   const newChat = await db
     .insert(schema.chats)
     .values({
       userId,
       organizationId: chat.organizationId,
       title,
-      ...(chat.projectId ? { projectId: chat.projectId } : {}),
+      ...(projectId ? { projectId } : {}),
       ...(chat.memoryExcluded ? { memoryExcluded: true } : {}),
       ...(googleDataAt ? { googleDataAt } : {}),
     })
@@ -279,8 +281,8 @@ export async function branchChat(
     logger,
   )
 
-  await refreshProjectActivityAt([chat.projectId], userId, db)
-  await markProjectsMemoryStale([chat.projectId], userId, db)
+  await refreshProjectActivityAt([projectId], userId, db)
+  await markProjectsMemoryStale([projectId], userId, db)
 
   return { id: newChat.id, slug: newChat.slug, title }
 }

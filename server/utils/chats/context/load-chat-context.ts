@@ -36,6 +36,10 @@ import {
   loadChatContextResearchExports,
 } from '~~/server/utils/chats/context/research-exports'
 import type { ChatContextMessage } from '~~/server/utils/chats/context/sections'
+import {
+  joinsOpenProject,
+  openProjectId,
+} from '~~/server/utils/projects/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type ContextDb = ReturnType<typeof useDb>
@@ -234,7 +238,7 @@ export async function loadOwnedChatContext(
     slug: schema.chats.slug,
     title: schema.chats.title,
     organizationId: schema.chats.organizationId,
-    projectId: schema.chats.projectId,
+    projectId: openProjectId,
     projectName: schema.projects.name,
     memoryExcluded: schema.chats.memoryExcluded,
     pinnedAt: schema.chats.pinnedAt,
@@ -242,7 +246,7 @@ export async function loadOwnedChatContext(
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.slug, slug),

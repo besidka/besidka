@@ -36,6 +36,21 @@ describe('ProjectsActionsDropdown', () => {
     expect((dropdown.element as HTMLDetailsElement).open).toBe(false)
   })
 
+  it.each([
+    ['use', ['Pin']],
+    ['edit', ['Pin', 'Rename']],
+    ['owner', ['Pin', 'Rename', 'Archive', 'Delete']],
+  ] as const)('offers a person with %s only what they can do',
+    async (role, labels) => {
+      const wrapper = await mountSuspended(ProjectsActionsDropdown, {
+        props: { project: { ...createProject(), role } },
+        global: { stubs: { Icon: true } },
+      })
+
+      expect(wrapper.findAll('button').map(button => button.text()))
+        .toEqual(labels)
+    })
+
   describe('menu placement', () => {
     const MENU_HEIGHT = 320
     const TRIGGER_HEIGHT = 32

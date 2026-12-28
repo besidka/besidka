@@ -375,18 +375,15 @@ export async function setProjectSkills(
 
 /**
  * A project is deleted: its pins go with it. The table has no foreign key,
- * so nothing cascades. Returns how many rows were removed.
+ * so nothing cascades. A project that was handed over holds the pins of every
+ * owner it had. Returns how many rows were removed.
  */
 export async function deleteProjectSkillsForProject(
   db: DbClient,
-  userId: number,
   projectId: string,
 ): Promise<number> {
   const rows = await db.delete(schema.projectSkills)
-    .where(and(
-      eq(schema.projectSkills.projectId, projectId),
-      eq(schema.projectSkills.userId, userId),
-    ))
+    .where(eq(schema.projectSkills.projectId, projectId))
     .returning({ id: schema.projectSkills.id })
 
   return rows.length

@@ -138,8 +138,23 @@
                     />
                   </div>
                 </div>
-                <div class="text-xs text-base-content/70">
+                <div
+                  class="flex items-center justify-between gap-2 text-xs text-base-content/70"
+                >
                   {{ formatActivityAge(new Date(project.activityAt)) }}
+                  <span
+                    v-if="project.audience"
+                    v-tooltip="'Shared'"
+                    class="flex shrink-0"
+                    data-testid="project-shared"
+                  >
+                    <Icon
+                      name="lucide:users"
+                      size="14"
+                      aria-hidden="true"
+                    />
+                    <span class="sr-only">Shared</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -194,8 +209,23 @@
                     />
                   </div>
                 </div>
-                <div class="text-xs text-base-content/70">
+                <div
+                  class="flex items-center justify-between gap-2 text-xs text-base-content/70"
+                >
                   {{ formatActivityAge(new Date(project.activityAt)) }}
+                  <span
+                    v-if="project.audience"
+                    v-tooltip="'Shared'"
+                    class="flex shrink-0"
+                    data-testid="project-shared"
+                  >
+                    <Icon
+                      name="lucide:users"
+                      size="14"
+                      aria-hidden="true"
+                    />
+                    <span class="sr-only">Shared</span>
+                  </span>
                 </div>
               </div>
             </div>

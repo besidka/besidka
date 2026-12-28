@@ -2388,7 +2388,7 @@ describe('getConnectorTools', () => {
         }]
 
         await addConnector(seeds[0]!)
-        testDb.db.run(sql`DROP TABLE connector_tool_settings`)
+        await testDb.db.run(sql`DROP TABLE connector_tool_settings`)
 
         await expect(run({ connectorSeeds: seeds, servers: [alpha] }))
           .rejects.toBeTruthy()

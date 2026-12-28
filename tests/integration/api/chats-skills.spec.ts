@@ -9,6 +9,11 @@ import {
   readVercelGenerationId,
 } from '../../../server/utils/gateways/index'
 
+vi.mock('~~/server/utils/projects/activity', () => ({
+  refreshProjectActivityAt: vi.fn(),
+  touchProjectActivity: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
@@ -298,7 +303,20 @@ function createDb() {
             id: 'chat-1',
             organizationId: null,
             projectId: mocks.chatProjectId,
-            project: null,
+            project: mocks.chatProjectId
+              ? {
+                id: mocks.chatProjectId,
+                userId: 1,
+                name: 'Launch',
+                instructions: null,
+                instructionsUpdatedBy: null,
+                audience: null,
+                memory: null,
+                memoryStatus: 'idle',
+                memoryMigratedAt: null,
+                useAccountMemory: null,
+              }
+              : null,
             messages: mocks.historyMessages,
           })),
         },

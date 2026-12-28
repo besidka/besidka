@@ -29,7 +29,14 @@ import {
 import {
   cleanupToolApprovalsForDeletedChats,
 } from '~~/server/utils/tool-approval/cleanup'
-import { refreshProjectActivityAt } from '~~/server/utils/projects/activity'
+import {
+  createProjectNotFoundError,
+  isOpenProject,
+} from '~~/server/utils/projects/access'
+import {
+  refreshProjectActivityAt,
+  touchProjectActivity,
+} from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import {
@@ -120,8 +127,9 @@ export async function setChatPinnedAt(
 /**
  * Moves owned chats into a project, or out of any project when `project` is
  * null. The caller has already resolved the chats for this user, dropped the
- * ones already in the target and verified the project belongs to the user
- * and to the space of the chats. A chat of another space is never moved.
+ * ones already in the target and verified that the user can open the project
+ * and that it is in the space of the chats. A chat of another space is never
+ * moved.
  * Every source project gets its activity time recomputed and, with the
  * target, its memory marked stale. When the target project has automatic
  * updates set to `on` itself, the moved chats are stamped as already
@@ -141,11 +149,21 @@ export async function moveChatsToProject(
   })
   const targetProject = project
     ? await db.query.projects.findFirst({
-      where: { id: project.id, userId, RAW: isInReachableSpace },
-      columns: { memoryAutoUpdate: true, organizationId: true },
+      where: {
+        id: project.id,
+        RAW: table => isOpenProject(table, userId),
+      },
+      columns: { userId: true, memoryAutoUpdate: true, organizationId: true },
     })
     : undefined
-  const forwardStamp = targetProject?.memoryAutoUpdate === 'on'
+
+  if (project && !targetProject) {
+    throw createProjectNotFoundError()
+  }
+
+  const isSummarized = targetProject?.userId === userId
+    && targetProject.memoryAutoUpdate === 'on'
+  const forwardStamp = isSummarized
     ? { projectMemorySummaryUpdatedAt: activityAt }
     : {}
 
@@ -166,9 +184,7 @@ export async function moveChatsToProject(
   }
 
   if (project) {
-    await db.update(schema.projects)
-      .set({ activityAt })
-      .where(eq(schema.projects.id, project.id))
+    await touchProjectActivity(db, userId, project.id, activityAt)
   }
 
   await refreshProjectActivityAt(sourceProjectIds, userId, db)

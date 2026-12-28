@@ -12,6 +12,7 @@ import { listChatVoiceCalls } from '~~/server/utils/voice-chat/cost'
 import { chatHoldsGoogleData } from '~~/server/utils/tool-approval/google'
 import { defineEventHandler } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
+import { toOpenProjectId } from '~~/server/utils/projects/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const RECENTLY_FAILED_RESEARCH_JOB_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -114,6 +115,7 @@ export default defineEventHandler(async (event) => {
     voiceCalls,
     latestResearchJob,
     backgroundRun,
+    projectId,
   ] = await Promise.all([
     restoreMessageImages(),
     listChatVoiceCalls(db, userId, chat.id),
@@ -122,12 +124,14 @@ export default defineEventHandler(async (event) => {
       orderBy: { id: 'desc' },
     }),
     findVisibleBackgroundRun(db, chat.id),
+    toOpenProjectId(db, userId, chat.projectId),
   ])
 
   const { googleDataAt, ...chatColumns } = chat
 
   return {
     ...chatColumns,
+    projectId,
     holdsGoogleData: chatHoldsGoogleData({
       googleDataAt,
       messages: chat.messages,

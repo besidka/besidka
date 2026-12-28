@@ -29,6 +29,10 @@ import {
   purgeProjectKnowledgeForProject,
 } from '~~/server/utils/knowledge/purge'
 import { detachChatsFromMemory } from '~~/server/utils/memory/chat-deletion'
+import {
+  deleteSharesOfProject,
+  isPrivateProject,
+} from '~~/server/utils/projects/share-cleanup'
 import { cancelResearchRuns } from '~~/server/utils/research/cancel'
 import { removeChatsFromSearchIndex } from '~~/server/utils/search/index-writer'
 import { cleanupSkillsForDeletedChats } from '~~/server/utils/skills/cleanup'
@@ -138,6 +142,26 @@ async function deleteLeftChats(
   return chatIds.length
 }
 
+/**
+ * A project that is shared stays for its people, until an owner of the
+ * organization names a new owner or deletes it, or the organization is gone
+ * (BES-818).
+ */
+function isDeletableProject(db: DbClient, owner: LeftDataOwner) {
+  const { organizations } = schema
+
+  return and(
+    isLeftBy(db, schema.projects, owner),
+    or(
+      isPrivateProject(),
+      notExists(db
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(eq(organizations.id, owner.organizationId))),
+    ),
+  )
+}
+
 async function deleteLeftProjects(
   db: DbClient,
   owner: LeftDataOwner,
@@ -145,21 +169,36 @@ async function deleteLeftProjects(
   const projects = await db
     .select({ id: schema.projects.id })
     .from(schema.projects)
-    .where(isLeftBy(db, schema.projects, owner))
+    .where(isDeletableProject(db, owner))
     .limit(PROJECTS_PER_BATCH)
 
   for (const project of projects) {
+    const items = schema.projectKnowledgeItems
     const internalId = decodeKnowledgeProjectId(project.id)
 
     if (internalId !== null) {
-      await purgeProjectKnowledgeForProject(owner.userId, internalId)
+      const fileOwners = await db
+        .selectDistinct({ userId: items.userId })
+        .from(items)
+        .where(eq(items.projectId, internalId))
+      const userIds = new Set([
+        owner.userId,
+        ...fileOwners.map(fileOwner => fileOwner.userId),
+      ])
+
+      for (const userId of userIds) {
+        await purgeProjectKnowledgeForProject(userId, internalId)
+      }
     }
 
-    await deleteProjectSkillsForProject(db, owner.userId, project.id)
-    await db.delete(schema.projects).where(and(
-      isLeftBy(db, schema.projects, owner),
-      eq(schema.projects.id, project.id),
-    ))
+    await deleteProjectSkillsForProject(db, project.id)
+    await db.batch([
+      db.delete(schema.projects).where(and(
+        isDeletableProject(db, owner),
+        eq(schema.projects.id, project.id),
+      )),
+      ...deleteSharesOfProject(db, project.id),
+    ])
   }
 
   return projects.length

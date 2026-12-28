@@ -1,16 +1,3 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-} from 'drizzle-orm'
-import * as schema from '~~/server/db/schema'
-import { containsLikeEscaped } from '~~/server/utils/db/like'
 import { parsePaginationLimit } from '~~/server/utils/pagination/limit'
 import {
   createProjectsCursor,
@@ -18,12 +5,32 @@ import {
 } from '~~/server/utils/projects/cursor'
 import { defineEventHandler, getQuery } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { isInSpace } from '~~/server/utils/spaces/filters'
+import type { ProjectListInput } from '~~/server/utils/projects/list'
+import { selectOpenProjects } from '~~/server/utils/projects/list'
+import { toVisibleProject } from '~~/server/utils/projects/view'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const DEFAULT_LIMIT = 10
 const MAX_LIMIT = 100
 const MAX_PINNED = 50
+
+type OpenProjectRow = Awaited<ReturnType<typeof selectOpenProjects>>[number]
+
+function toPage(
+  rows: OpenProjectRow[],
+  limit: number,
+  sortBy: 'activity' | 'name',
+) {
+  const projects = rows.map(row => toVisibleProject(row.project, row))
+  const lastProject = projects[projects.length - 1]
+
+  return {
+    projects,
+    nextCursor: projects.length === limit && lastProject
+      ? createProjectsCursor(lastProject, sortBy)
+      : null,
+  }
+}
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -61,84 +68,34 @@ export default defineEventHandler(async (event) => {
     limit,
   })
 
-  const searchFilter = search.length >= 1
-    ? containsLikeEscaped(schema.projects.name, search)
-    : undefined
-
-  const archiveFilter = archived
-    ? isNotNull(schema.projects.archivedAt)
-    : isNull(schema.projects.archivedAt)
-
-  const orderByColumns = sortBy === 'name'
-    ? [asc(schema.projects.name), asc(schema.projects.id)]
-    : [desc(schema.projects.activityAt), desc(schema.projects.id)]
-
-  let cursorFilter: ReturnType<typeof or> | undefined = undefined
-
-  if (parsedCursor) {
-    if (parsedCursor.sortBy === 'name') {
-      cursorFilter = or(
-        gt(schema.projects.name, parsedCursor.name),
-        and(
-          eq(schema.projects.name, parsedCursor.name),
-          gt(schema.projects.id, parsedCursor.id),
-        ),
-      )
-    } else {
-      cursorFilter = or(
-        lt(schema.projects.activityAt, parsedCursor.activityAt),
-        and(
-          eq(schema.projects.activityAt, parsedCursor.activityAt),
-          lt(schema.projects.id, parsedCursor.id),
-        ),
-      )
-    }
+  const input: Omit<ProjectListInput, 'isPinned' | 'limit'> = {
+    sortBy,
+    isArchived: archived,
+    search,
+    cursor: parsedCursor,
   }
-
-  const projectsQuery = db.select()
-    .from(schema.projects)
-    .where(and(
-      eq(schema.projects.userId, userId),
-      isInSpace(schema.projects, organizationId),
-      isNull(schema.projects.pinnedAt),
-      archiveFilter,
-      searchFilter,
-      cursorFilter,
-    ))
-    .orderBy(...orderByColumns)
-    .limit(limit)
+  const projectsQuery = selectOpenProjects(db, userId, organizationId, {
+    ...input,
+    isPinned: false,
+    limit,
+  })
 
   if (parsedCursor) {
-    const projects = await projectsQuery
-    const lastProject = projects[projects.length - 1]
-    const nextCursor = projects.length === limit && lastProject
-      ? createProjectsCursor(lastProject, sortBy)
-      : null
-
     return {
       pinned: [],
-      projects,
-      nextCursor,
+      ...toPage(await projectsQuery, limit, sortBy),
     }
   }
 
-  const pinnedQuery = db.select()
-    .from(schema.projects)
-    .where(and(
-      eq(schema.projects.userId, userId),
-      isInSpace(schema.projects, organizationId),
-      isNotNull(schema.projects.pinnedAt),
-      archiveFilter,
-      searchFilter,
-    ))
-    .orderBy(...orderByColumns)
-    .limit(MAX_PINNED)
+  const pinnedQuery = selectOpenProjects(db, userId, organizationId, {
+    ...input,
+    isPinned: true,
+    limit: MAX_PINNED,
+  })
+  const [pinned, rows] = await db.batch([pinnedQuery, projectsQuery])
 
-  const [pinned, projects] = await db.batch([pinnedQuery, projectsQuery])
-  const lastProject = projects[projects.length - 1]
-  const nextCursor = projects.length === limit && lastProject
-    ? createProjectsCursor(lastProject, sortBy)
-    : null
-
-  return { pinned, projects, nextCursor }
+  return {
+    pinned: pinned.map(row => toVisibleProject(row.project, row)),
+    ...toPage(rows, limit, sortBy),
+  }
 })

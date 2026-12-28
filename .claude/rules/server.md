@@ -113,6 +113,12 @@ lets a former member read an organization's chat.
 `tests/unit/server/utils/spaces/boundary.spec.ts` fails without them. See
 "Spaces" in `docs/organizations.md`.
 
+A project can be shared inside an organization, so `projects.user_id` does not
+say who can open it. Ask `isOpenProject` or `requireOpenProject` from
+`server/utils/projects/access.ts`, with the role that the action needs. Files,
+memory and skills of a project belong to its owner alone. See "Shared projects"
+in `docs/organizations.md`.
+
 An organization can turn features and models off. `requireFeature(event, flag,
 spaceId)` takes the space of the row (null for what belongs to the person), and
 a route that calls a chat model also calls `assertModelAllowed` from

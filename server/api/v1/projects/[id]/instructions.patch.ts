@@ -1,6 +1,4 @@
-import { and, eq } from 'drizzle-orm'
 import { createError } from 'evlog'
-import * as schema from '~~/server/db/schema'
 import {
   defineEventHandler,
   readValidatedBody,
@@ -8,7 +6,9 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import {
+  updateProjectInstructions,
+} from '~~/server/utils/projects/instructions-update'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
 
   const body = await readValidatedBody(event, z.object({
     instructions: z.string().trim().max(10_000).nullable(),
+    version: z.number().int().min(0).optional(),
   }).safeParse)
 
   if (body.error) {
@@ -56,25 +57,8 @@ export default defineEventHandler(async (event) => {
     hasInstructions: !!instructions,
   })
 
-  const project = await db.query.projects.findFirst({
-    where: { id: params.data.id, userId, RAW: isInReachableSpace },
-    columns: { id: true },
+  return await updateProjectInstructions(db, userId, params.data.id, {
+    instructions,
+    version: body.data.version,
   })
-
-  if (!project) {
-    throw createError({
-      message: 'Project not found',
-      status: 404,
-    })
-  }
-
-  await db.update(schema.projects)
-    .set({ instructions, updatedAt: new Date() })
-    .where(and(
-      eq(schema.projects.id, project.id),
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
-    ))
-
-  return { instructions }
 })

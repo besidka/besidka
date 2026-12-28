@@ -34,6 +34,7 @@ import type {
 } from '~~/server/utils/mcp/private/chat-project'
 import { buildMcpShareUrl } from '~~/server/utils/mcp/private/chat-share-summary'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
+import { joinsOpenProject } from '~~/server/utils/projects/access'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
@@ -169,13 +170,13 @@ async function readChatState(
     title: schema.chats.title,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
-    projectId: schema.chats.projectId,
+    projectId: schema.projects.id,
     projectName: schema.projects.name,
   })
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.id, chatId),

@@ -76,6 +76,9 @@ export async function runOrganizationDataSweep(
     const { endOrganizationConnections } = await import(
       '~~/server/utils/organizations/connections'
     )
+    const { deleteOrphanedShares } = await import(
+      '~~/server/utils/projects/share-cleanup'
+    )
     const { sweepOrganizationCopies } = await import(
       '~~/server/utils/skills/organization-copies'
     )
@@ -95,6 +98,7 @@ export async function runOrganizationDataSweep(
     await deleteOrphanedCompanySignIn(db)
     await deleteOrphanedOrganizationConnectors(db)
     await endOrganizationConnections(db, { isStrandedOnly: true }, logger)
+    await deleteOrphanedShares(db)
 
     for (const owner of await findDeletedOrganizationsData(
       db,

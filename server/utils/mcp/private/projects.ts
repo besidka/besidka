@@ -1,21 +1,11 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-  sql,
-} from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import type {
   KnowledgeItem,
   KnowledgeMode,
 } from '#shared/types/project-knowledge.d'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
+import type { ProjectAudience, ProjectRole } from '#shared/utils/project-sharing'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import type {
   ProjectAutoUpdateSettingsFields,
@@ -30,7 +20,6 @@ import {
   knowledgeNoteUpdateSchema,
 } from '#shared/utils/project-knowledge-schemas'
 import * as schema from '~~/server/db/schema'
-import { containsLikeEscaped } from '~~/server/utils/db/like'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
 import {
@@ -54,10 +43,18 @@ import {
   isValidMcpCursorId,
 } from '~~/server/utils/mcp/private/chats'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
+import { readable } from '~~/server/utils/mcp/readable-error'
+import type { OpenProject } from '~~/server/utils/projects/access'
+import { findOpenProject } from '~~/server/utils/projects/access'
 import {
   createProjectsCursor,
   parseProjectsCursor,
 } from '~~/server/utils/projects/cursor'
+import {
+  updateProjectInstructions,
+} from '~~/server/utils/projects/instructions-update'
+import { selectOpenProjects } from '~~/server/utils/projects/list'
+import { loadVisibleProject } from '~~/server/utils/projects/view'
 import {
   deleteProject,
   renameProject,
@@ -125,6 +122,8 @@ export interface McpProjectSummaryRow {
   pinnedAt: Date | null
   archivedAt: Date | null
   activityAt: Date | null
+  audience?: ProjectAudience | null
+  role?: ProjectRole
 }
 
 export interface McpKnowledgeItemSummary {
@@ -183,11 +182,35 @@ export async function resolveMcpOwnedProject(
     ))
     .get()
 
-  if (!project) {
+  if (project) {
+    return { projectId, projectPublicId }
+  }
+
+  await resolveMcpOpenProject(db, userId, spaceId, projectPublicId)
+
+  throw createError({
+    status: 403,
+    message: 'This project is shared with you. Its files, memory, skills and '
+      + 'settings belong to its owner.',
+  })
+}
+
+/** Also a project that is shared with the user (BES-818). */
+export async function resolveMcpOpenProject(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+  projectPublicId: string,
+): Promise<OpenProject> {
+  const project = decodeKnowledgeEntityId(projectPublicId) === null
+    ? null
+    : await findOpenProject(db, userId, projectPublicId)
+
+  if (!project || project.organizationId !== spaceId) {
     throw createProjectNotFoundError(projectPublicId)
   }
 
-  return { projectId, projectPublicId }
+  return project
 }
 
 export function toMcpKnowledgeItemSummary(
@@ -213,12 +236,22 @@ export function toMcpProjectSummary(row: McpProjectSummaryRow) {
   return {
     id: row.id,
     name: row.name,
+    ...toMcpProjectSharing(row),
     hasInstructions: Boolean(row.instructions),
     knowledgeMode: row.knowledgeMode ?? 'auto',
     pinned: row.pinnedAt !== null,
     archived: row.archivedAt !== null,
     activityAt: toIsoTimestamp(row.activityAt),
   }
+}
+
+/** Nothing for a project that only its owner can open. */
+function toMcpProjectSharing(
+  row: { audience?: ProjectAudience | null, role?: ProjectRole },
+) {
+  return row.audience
+    ? { shared: true, role: row.role ?? 'owner' }
+    : {}
 }
 
 export function toMcpProjectMemory(
@@ -309,32 +342,6 @@ export async function createMcpProject(
   return toMcpProjectSummary(project)
 }
 
-function buildMcpProjectsCursorFilter(
-  cursor: ReturnType<typeof parseProjectsCursor>,
-) {
-  if (cursor?.sortBy === 'activity') {
-    return or(
-      lt(schema.projects.activityAt, cursor.activityAt),
-      and(
-        eq(schema.projects.activityAt, cursor.activityAt),
-        lt(schema.projects.id, cursor.id),
-      ),
-    )
-  }
-
-  if (cursor?.sortBy === 'name') {
-    return or(
-      gt(schema.projects.name, cursor.name),
-      and(
-        eq(schema.projects.name, cursor.name),
-        gt(schema.projects.id, cursor.id),
-      ),
-    )
-  }
-
-  return undefined
-}
-
 export async function listMcpProjects(
   db: DbClient,
   userId: number,
@@ -361,32 +368,18 @@ export async function listMcpProjects(
     throw createInvalidMcpCursorError()
   }
 
-  const cursorFilter = buildMcpProjectsCursorFilter(cursor)
-  const orderByColumns = sortBy === 'name'
-    ? [asc(schema.projects.name), asc(schema.projects.id)]
-    : [desc(schema.projects.activityAt), desc(schema.projects.id)]
-  const rows = await db.select({
-    id: schema.projects.id,
-    name: schema.projects.name,
-    instructions: schema.projects.instructions,
-    knowledgeMode: schema.projects.knowledgeMode,
-    pinnedAt: schema.projects.pinnedAt,
-    archivedAt: schema.projects.archivedAt,
-    activityAt: schema.projects.activityAt,
+  const openProjects = await selectOpenProjects(db, userId, spaceId, {
+    sortBy,
+    isArchived: input.archived === true,
+    isPinned: input.pinnedOnly ? true : undefined,
+    search,
+    cursor,
+    limit,
   })
-    .from(schema.projects)
-    .where(and(
-      eq(schema.projects.userId, userId),
-      isInSpace(schema.projects, spaceId),
-      input.archived
-        ? isNotNull(schema.projects.archivedAt)
-        : isNull(schema.projects.archivedAt),
-      input.pinnedOnly ? isNotNull(schema.projects.pinnedAt) : undefined,
-      search ? containsLikeEscaped(schema.projects.name, search) : undefined,
-      cursorFilter,
-    ))
-    .orderBy(...orderByColumns)
-    .limit(limit)
+  const rows = openProjects.map(({ project, ...own }) => ({
+    ...project,
+    ...own,
+  }))
   const lastRow = rows[rows.length - 1]
 
   return {
@@ -397,7 +390,43 @@ export async function listMcpProjects(
   }
 }
 
+/** What a person gets of a project that somebody else owns. */
+function toMcpSharedProject(
+  project: Awaited<ReturnType<typeof loadVisibleProject>>,
+) {
+  return {
+    id: project.id,
+    name: project.name,
+    ...toMcpProjectSharing(project),
+    instructions: project.instructions ?? null,
+    instructionsVersion: project.instructionsVersion,
+    pinned: project.pinnedAt !== null,
+    archived: project.archivedAt !== null,
+    activityAt: toIsoTimestamp(project.activityAt),
+    createdAt: toIsoTimestamp(project.createdAt),
+    knowledge: undefined,
+  }
+}
+
 export async function getMcpProject(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+  projectPublicId: string,
+) {
+  const open = await resolveMcpOpenProject(
+    db,
+    userId,
+    spaceId,
+    projectPublicId,
+  )
+
+  return open.role === 'owner'
+    ? await getMcpOwnedProject(db, userId, spaceId, projectPublicId)
+    : toMcpSharedProject(await loadVisibleProject(db, userId, open.id))
+}
+
+async function getMcpOwnedProject(
   db: DbClient,
   userId: number,
   spaceId: SpaceId,
@@ -413,6 +442,8 @@ export async function getMcpProject(
     id: schema.projects.id,
     name: schema.projects.name,
     instructions: schema.projects.instructions,
+    instructionsVersion: schema.projects.instructionsVersion,
+    audience: schema.projects.audience,
     knowledgeMode: schema.projects.knowledgeMode,
     pinnedAt: schema.projects.pinnedAt,
     archivedAt: schema.projects.archivedAt,
@@ -446,7 +477,9 @@ export async function getMcpProject(
   return {
     id: project.id,
     name: project.name,
+    ...toMcpProjectSharing(project),
     instructions: project.instructions ?? null,
+    instructionsVersion: project.instructionsVersion ?? 0,
     knowledgeMode: project.knowledgeMode ?? 'auto',
     pinned: project.pinnedAt !== null,
     archived: project.archivedAt !== null,
@@ -559,9 +592,26 @@ export async function updateMcpProjectInstructions(
   db: DbClient,
   userId: number,
   spaceId: SpaceId,
-  input: { projectId: string, instructions: string | null },
+  input: {
+    projectId: string
+    instructions: string | null
+    instructionsVersion?: number
+  },
 ) {
-  await resolveMcpOwnedProject(db, userId, spaceId, input.projectId)
+  const project = await resolveMcpOpenProject(
+    db,
+    userId,
+    spaceId,
+    input.projectId,
+  )
+
+  if (project.audience !== null && input.instructionsVersion === undefined) {
+    throw createInvalidInputError(
+      'This project is shared, so somebody else may have changed the '
+      + 'instructions. Read them with get_project and send its '
+      + 'instructionsVersion.',
+    )
+  }
 
   const instructions = input.instructions?.trim() || null
 
@@ -575,15 +625,18 @@ export async function updateMcpProjectInstructions(
     )
   }
 
-  await db.update(schema.projects)
-    .set({ instructions, updatedAt: new Date() })
-    .where(and(
-      eq(schema.projects.id, input.projectId),
-      eq(schema.projects.userId, userId),
-      isInSpace(schema.projects, spaceId),
-    ))
+  const saved = await readable(() => {
+    return updateProjectInstructions(db, userId, input.projectId, {
+      instructions,
+      version: input.instructionsVersion,
+    })
+  })
 
-  return { projectId: input.projectId, instructions }
+  return {
+    projectId: input.projectId,
+    instructions,
+    instructionsVersion: saved.instructionsVersion,
+  }
 }
 
 export async function addMcpProjectNote(
@@ -906,6 +959,50 @@ async function readMcpProjectState(
 }
 
 /**
+ * A person can rename a project that they can edit and pin one that they can
+ * use. Null for their own project.
+ */
+async function updateMcpSharedProject(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+  input: McpProjectUpdateInput,
+) {
+  const project = await resolveMcpOpenProject(
+    db,
+    userId,
+    spaceId,
+    input.projectId,
+  )
+
+  if (project.role === 'owner') {
+    return null
+  }
+
+  const { projectId, name, pinned, ...ownerFields } = input
+
+  if (Object.values(ownerFields).some(value => value !== undefined)) {
+    throw createError({
+      status: 403,
+      message: 'This project is shared with you. You can only pin it and, '
+        + 'with the right to edit, rename it.',
+    })
+  }
+
+  if (name !== undefined) {
+    const newName = normalizeMcpProjectName(name)
+
+    await readable(() => renameProject(db, userId, projectId, newName))
+  }
+
+  if (pinned !== undefined) {
+    await setProjectPinned(db, userId, projectId, pinned)
+  }
+
+  return toMcpSharedProject(await loadVisibleProject(db, userId, projectId))
+}
+
+/**
  * Applies the given fields with set semantics, so repeating a call changes
  * nothing. Turning project memory on only restores its lifecycle state: it
  * never reads chats and never calls a model, so it cannot spend the user's
@@ -926,19 +1023,27 @@ export async function updateMcpProject(
   input: McpProjectUpdateInput,
   logger: LoggerLike,
 ) {
+  if (!hasMcpProjectUpdate(input)) {
+    await resolveMcpOpenProject(db, userId, spaceId, input.projectId)
+
+    throw createInvalidInputError(
+      'Send at least one of name, pinned, archived, knowledgeMode, '
+      + 'memoryEnabled, useAccountMemory or memoryAutoUpdate.',
+    )
+  }
+
+  const shared = await updateMcpSharedProject(db, userId, spaceId, input)
+
+  if (shared) {
+    return shared
+  }
+
   const { projectId } = await resolveMcpOwnedProject(
     db,
     userId,
     spaceId,
     input.projectId,
   )
-
-  if (!hasMcpProjectUpdate(input)) {
-    throw createInvalidInputError(
-      'Send at least one of name, pinned, archived, knowledgeMode, '
-      + 'memoryEnabled, useAccountMemory or memoryAutoUpdate.',
-    )
-  }
 
   if (
     input.memoryAutoUpdate !== undefined

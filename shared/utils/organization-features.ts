@@ -19,6 +19,7 @@ export const ORGANIZATION_FEATURE_GROUP_KEYS = [
   'code-execution',
   'background-tasks',
   'besidka-tools',
+  'project-sharing',
 ] as const
 
 export type OrganizationFeatureGroupKey
@@ -131,6 +132,13 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
     description: 'Tools that let a model use the Besidka data of a member.',
     noun: 'Besidka tools',
     flags: ['besidka-tools'],
+  },
+  'project-sharing': {
+    title: 'Shared projects',
+    description: 'Members share a project with each other. Turning it off '
+      + 'closes shared projects for everybody but their owners.',
+    noun: 'shared projects',
+    flags: [],
   },
 }
 

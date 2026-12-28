@@ -20,6 +20,15 @@ vi.mock('~~/server/utils/knowledge/access', () => {
   return { decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId }
 })
 
+vi.mock('~~/server/utils/projects/access', async (importOriginal) => {
+  return {
+    ...await importOriginal<Record<string, unknown>>(),
+    findOpenProject: async () => mocks.projectRow
+      ? { id: 'proj1', role: 'owner', organizationId: null, audience: null }
+      : null,
+  }
+})
+
 vi.mock('~~/server/utils/knowledge/ingest', () => {
   return {
     createKnowledgeNote: mocks.createKnowledgeNote,

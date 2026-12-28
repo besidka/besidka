@@ -1181,7 +1181,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Read one of your Besidka projects: name, instructions, pinned and archived state, knowledge mode, project memory state (enabled, status, account memory, entry count), knowledge totals against the limits and the knowledge items (id, kind, title, size, status, flagged, pinned). With the skills:read scope it also lists the skills pinned to the project (id, name, level, state). Use read_project_knowledge_item to read an item. Requires signing in (projects:read).",
+      "description": "Read one of your Besidka projects: name, instructions and their version, pinned and archived state, knowledge mode, project memory state (enabled, status, account memory, entry count), knowledge totals against the limits and the knowledge items (id, kind, title, size, status, flagged, pinned). With the skills:read scope it also lists the skills pinned to the project (id, name, level, state). Use read_project_knowledge_item to read an item. A project that a colleague shared with you has only its name, instructions, your role and state. Requires signing in (projects:read).",
       "inputSchema": {
         "properties": {
           "projectId": {
@@ -1767,7 +1767,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List your Besidka projects, most recent activity first unless sorted by name, with id, name and pinned state. Use get_project to read instructions and the knowledge item list. Requires signing in (projects:read).",
+      "description": "List your Besidka projects, most recent activity first unless sorted by name, with id, name and pinned state. In an organization it includes projects shared with you. Use get_project to read instructions and the knowledge item list. Requires signing in (projects:read).",
       "inputSchema": {
         "properties": {
           "archived": {
@@ -2833,6 +2833,12 @@
               }
             ],
             "description": "New instructions, up to 10000 characters. null clears them"
+          },
+          "instructionsVersion": {
+            "description": "instructionsVersion from get_project. Required for a shared project: the change is refused if somebody saved newer ones",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "projectId": {
             "description": "Project id from list_projects",

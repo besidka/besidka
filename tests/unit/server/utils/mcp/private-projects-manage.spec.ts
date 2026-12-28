@@ -30,6 +30,15 @@ vi.mock('~~/server/utils/knowledge/access', () => {
   return { decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId }
 })
 
+vi.mock('~~/server/utils/projects/access', async (importOriginal) => {
+  return {
+    ...await importOriginal<Record<string, unknown>>(),
+    findOpenProject: async () => mocks.getResults[0]
+      ? { id: 'proj1', role: 'owner', organizationId: null, audience: null }
+      : null,
+  }
+})
+
 vi.mock('~~/server/utils/knowledge/ingest', () => {
   return {
     commitKnowledgeRequest: mocks.commitKnowledgeRequest,
@@ -1058,14 +1067,19 @@ describe('MCP project management domain functions', () => {
     })
 
     it('hands out a name cursor on a full page', async () => {
+      const activityAt = new Date('2026-10-01T00:00:00.000Z')
       const rows = [{
-        id: 'abc',
-        name: 'Vaimo',
-        instructions: null,
-        knowledgeMode: null,
+        project: {
+          id: 'abc',
+          name: 'Vaimo',
+          instructions: null,
+          knowledgeMode: null,
+          audience: null,
+          archivedAt: null,
+        },
+        role: 'owner',
         pinnedAt: null,
-        archivedAt: null,
-        activityAt: new Date('2026-10-01T00:00:00.000Z'),
+        activityAt,
       }]
       const result = await listMcpProjects(
         createListDb(rows),
