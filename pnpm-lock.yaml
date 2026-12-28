@@ -465,8 +465,8 @@ importers:
         specifier: ^21.3.0
         version: 21.3.0
       '@fontsource/atkinson-hyperlegible-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/nunito':
         specifier: ^5.3.1
         version: 5.3.1
@@ -2084,8 +2084,8 @@ packages:
   '@fingerprintjs/botd@2.0.0':
     resolution: {integrity: sha512-yhuz23NKEcBDTHmGz/ULrXlGnbHenO+xZmVwuBkuqHUkqvaZ5TAA0kAgcRy4Wyo5dIBdkIf57UXX8/c9UlMLJg==}
 
-  '@fontsource/atkinson-hyperlegible-mono@5.3.1':
-    resolution: {integrity: sha512-S+hQ0n4YYYihRpgrsIVri3syqkSVAnVEzJ1rSDoJ+rvjyL1JnRq3/105/h3qkqtCcLNcxY9cgX2txM8e+mt44g==}
+  '@fontsource/atkinson-hyperlegible-mono@6.0.0':
+    resolution: {integrity: sha512-8xemuyAjUj4PBEMKAobTldXtb0DemTM+AJpxMGUXuPXBMZdZeV15exSCXSt6o6NWWV0vBydDjS8q9xd/FwzUoQ==}
 
   '@fontsource/nunito@5.3.1':
     resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
@@ -12901,7 +12901,7 @@ snapshots:
 
   '@fingerprintjs/botd@2.0.0': {}
 
-  '@fontsource/atkinson-hyperlegible-mono@5.3.1': {}
+  '@fontsource/atkinson-hyperlegible-mono@6.0.0': {}
 
   '@fontsource/nunito@5.3.1': {}
 
