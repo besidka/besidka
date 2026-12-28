@@ -92,6 +92,35 @@ describe('useStarterModel', () => {
     features.value = null
   })
 
+  it('follows the free models of the site, but not a choice', async () => {
+    const { features } = useFeatures()
+    const { userModel } = useUserModel()
+
+    function setFreeModels(chat: string[]) {
+      features.value = {
+        defaultModels: {}, freeModels: { chat },
+      } as unknown as ClientFeaturesPayload
+
+      return nextTick()
+    }
+
+    expect(await openSpace(['deepseek'])).toBe('deepseek-flash')
+
+    await setFreeModels(['claude-haiku-5-5'])
+    expect(userModel.value).toBe('claude-haiku-5-5')
+    expect(isStarterSelection(localStorage.getItem('model')!)).toBe(true)
+
+    await setFreeModels([])
+    expect(userModel.value).toBe('deepseek-flash')
+
+    await setFreeModels(['claude-haiku-5-5'])
+    expect(await openSpace(['deepseek', 'anthropic'])).toBe('deepseek-flash')
+
+    userModel.value = 'gemini-3.5-flash-lite'
+    expect(await openSpace([])).toBe('gemini-3.5-flash-lite')
+    features.value = null
+  })
+
   it('stands in for a choice that is not allowed here', async () => {
     localStorage.setItem('model', 'claude-opus-5-6')
 

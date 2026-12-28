@@ -1,5 +1,6 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { DefaultModels } from '#shared/utils/default-models'
+import type { FreeModels } from '#shared/utils/site-offers'
 import type { PersonColors, SpaceColors } from '#shared/utils/color-themes'
 import type { ModelPriceTier } from '#shared/types/providers.d'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
@@ -31,6 +32,8 @@ export interface ClientSpace extends OrganizationSummary, SpaceColors {
   hiddenProviders: string[]
   /** The most expensive models of the picker. Null means any price. */
   highestPrice: ModelPriceTier | null
+  /** Whether chats here may run on the keys of the site. */
+  allowsFreeModels: boolean
 }
 
 /**
@@ -50,6 +53,8 @@ export interface ClientFeaturesPayload extends PersonColors {
   activeSpaceId: string | null
   /** What the site admin set. The rest uses the defaults in the code. */
   defaultModels: DefaultModels
+  /** What this person can use today without a key of their own. */
+  freeModels: FreeModels
 }
 
 export interface LabsFeature {

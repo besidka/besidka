@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as schema from '~~/server/db/schema'
 import { setDefaultModel } from '~~/server/utils/admin/default-models'
 import { listAdminAuditLog } from '~~/server/utils/features/admin-queries'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import {
-  DEFAULT_MODELS_CACHE_KEY,
-  loadDefaultModels,
   selectDefaultModels,
-} from '~~/server/utils/site/default-models'
+  SITE_SNAPSHOT_CACHE_KEY,
+} from '~~/server/utils/site/snapshot'
 import { createMemoryExtractionTestDb } from '../../setup/helpers/memory-extraction-db'
 
 const CHAT_MODEL = 'claude-haiku-5-5'
@@ -122,8 +122,8 @@ describe('default models of the site', () => {
 
     expect(useDb).toHaveBeenCalledTimes(1)
     expect(kv.put).toHaveBeenCalledWith(
-      DEFAULT_MODELS_CACHE_KEY,
-      '{}',
+      SITE_SNAPSHOT_CACHE_KEY,
+      JSON.stringify({ defaultModels: {}, offers: [] }),
       { expirationTtl: 300 },
     )
   })
@@ -141,7 +141,7 @@ describe('default models of the site', () => {
     expect(await loadDefaultModels(logger)).toEqual({})
     expect(logger.set).toHaveBeenCalledWith({
       attributes: {
-        defaultModels: { operation: 'load', error: 'D1 is down' },
+        siteSnapshot: { operation: 'load', error: 'D1 is down' },
       },
     })
   })

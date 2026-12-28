@@ -42,6 +42,7 @@ export interface OrganizationMembership {
   providerRules: unknown
   highestModelPrice: unknown
   allowsMemberKeys: boolean | null
+  allowsSiteKeys: boolean | null
   siteFeatureRules: unknown
   suspendedAt: Date | null
   colorTheme: unknown
@@ -80,6 +81,7 @@ function selectMemberships(db: DbClient) {
       providerRules: organizations.providerRules,
       highestModelPrice: organizations.highestModelPrice,
       allowsMemberKeys: organizations.allowsMemberKeys,
+      allowsSiteKeys: organizations.allowsSiteKeys,
       siteFeatureRules: organizations.siteFeatureRules,
       suspendedAt: organizations.suspendedAt,
       colorTheme: organizations.colorTheme,

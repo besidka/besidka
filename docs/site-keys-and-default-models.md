@@ -3,7 +3,8 @@
 A stage of `docs/stable-version-plan.md`, after organizations and before the
 split into layers. The owner asked for it on 2026-12-27. The default models
 (BES-797, BES-798, section 2), the page for the site's keys (BES-799,
-section 3a) and the choice of the payer (BES-800, sections 1 and 3b) are built.
+section 3a), the choice of the payer (BES-800, sections 1 and 3b) and the offers
+with dates (BES-801, section 3c) are built.
 The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
@@ -79,7 +80,7 @@ default in the code by itself.
 
 | Task | Order for a person who saved nothing |
 |---|---|
-| Chat | The site's model, then the built-in default, then the low-cost starters of BES-795, each only with a key and allowed in the space. Without any key: the site's model |
+| Chat | A free model of a provider that the person has no key for (section 3c), then the site's model, then the built-in default, then the low-cost starters of BES-795, each only with a key and allowed in the space. Without any key: the site's model |
 | Dictation, voice chat, read aloud | The site's model with a key, then the rule in the code |
 | Memory | The person's model for memory, the model of the chat, the site's model with a key, then the cheapest one |
 | AI requests of artifacts | The site's model is the first choice in the list, when the viewer has a key |
@@ -104,11 +105,14 @@ retirement date, shows a warning on its card.
 
 `GET /api/v1/features` is already filled while the server renders a chat page
 (`prefillServerFeatures` in `app/composables/features.ts`). The defaults
-(`defaultModels`) and later the active offers travel in that answer, so the browser sends nothing new.
+(`defaultModels`) and the free models (`freeModels`) travel in that answer, so
+the browser sends nothing new.
 
-On the server the values come from one KV snapshot, `site:default-models:v1`,
-that is written again on each admin change, the pattern of `features:config:v1`,
-with the same 5 minute fallback.
+On the server both come from one KV snapshot, `site:snapshot:v1`
+(`server/utils/site/snapshot.ts`), that is written again on each change of a
+default model, an offer or a key of the site, the pattern of
+`features:config:v1`, with the same 5 minute fallback. The snapshot keeps the
+dates of each offer, so an offer opens and ends on its day without a new write.
 
 | Option | Result |
 |---|---|
@@ -178,8 +182,7 @@ A key alone opens nothing: a request needs an open offer too (section 3b).
 - **The paid tier of Gemini belongs to the key that the page showed** (BES-800).
   Every saved key gets a new random `version`, which the page sends back with the
   confirmation. When another admin replaced the key meanwhile, the answer is 409
-  and the new key stays unconfirmed. The guides on this page leave out the step
-  "Start a new chat" (`isWithoutChats`) until BES-801 can open an offer.
+  and the new key stays unconfirmed.
 - **History:** every change is a row in `feature_audit_log` with the action
   `site-key.set`, the provider and what happened, never the key.
 - **Flag `free-access`:** for admins only and not in Labs
@@ -188,9 +191,8 @@ A key alone opens nothing: a request needs an open offer too (section 3b).
 
 ## 3b. The site as the last payer (built)
 
-BES-800 lets a chat and its title run on a site key. **Nobody can use it yet**:
-the flag `free-access` is for admins only, and no page writes an offer before
-BES-801.
+BES-800 lets a chat and its title run on a site key. **Only admins can use it**:
+the flag `free-access` is for them alone until the owner opens it.
 
 A request gets a site key only when all of this is true:
 
@@ -224,13 +226,15 @@ What else follows from it:
   any key is known, and a retry takes the saved ones, so the refusal also takes
   these tools off that message (`server/utils/site/free-access-send.ts`).
   Otherwise the chat could never go on. A send that still asks for the tool is
-  refused again. In an organization the text does not offer an own key, because
+  refused again. When the person adds an own key meanwhile, a retry that asks for
+  the tool gets it back (`resolveFirstMessageTools`). In an organization the text does not offer an own key, because
   its rules may forbid one.
 - **An error never names the account of the site.** `SITE_KEY_ERROR_COPY` in
   `server/utils/keys/owner-copy.ts` replaces every error of the provider,
   because many problems of an account arrive as a plain 400. A short list in
   `server/utils/chats/errors.ts` (`SITE_KEY_OPEN_CODES`, and a message that is
-  too long or has a file the model cannot read) keeps its own words, cleaned by
+  too long or has a file that is too large or that the model cannot read) keeps
+  its own words, cleaned by
   `removeAccountDetails()`. Add a code there only when its text can never be
   about the account. The card offers another model instead of "Check key". The
   real reason is in the log as `siteKeyReason`.
@@ -248,6 +252,54 @@ What else follows from it:
   the legal texts (BES-809).
 - **Not counted yet.** BES-802 records the use and adds the limits. Do not open an
   offer to people before it.
+
+## 3c. Offers with dates (built)
+
+`/admin/free-access` lists the offers (BES-801). One offer belongs to one
+provider and names its models one by one.
+
+- **Only the models on the list are free.** The page never adds a new model of a
+  provider. A model without a known price cannot be added, because no limit in
+  USD would hold for it. A price that starts at a tier (`from $0.10`) is known.
+  A direct model and the same model of a gateway are two entries. The list of a
+  gateway loads with the key of the site.
+- **Dates** are whole days in UTC, both included, and each one is optional. The
+  offer opens and ends by itself. A reply that has started finishes.
+- **An offer is saved closed.** Only "Open the offer" opens it
+  (`PUT free-access/[id]/state`), and only with a key that can pay, a model and a
+  last day that is not over. Saving the models never opens it, so an old page
+  cannot open an offer that another admin stopped.
+- **"Stop now" works at once**, because the resolver reads D1 for each request.
+  Only the page of a person can still show the model as free: until its next
+  load, and up to a minute longer while KV catches up. A send then gets the
+  usual error about a missing key.
+- **A retired model** is not free from its last day on, and the card warns about
+  it.
+- **History:** each change is a row in `feature_audit_log` with the action
+  `site-offer.set`, the provider, the models and the dates.
+
+### A free model becomes the default
+
+`pickStarterModelId()` (`app/utils/starter-model.ts`) puts the free models of the
+answer before every other default:
+
+| The person | Starts on |
+|---|---|
+| Picked a model | That model, always |
+| Has no key at all, or none for the provider of the offer | The default chat model of the site if it is free, else the first model in the order of the admin |
+| Has a key for the provider of the offer | The rules of section 2 |
+| Is in an organization | The same, while the organization allows free access and the model. A key of the organization counts as a key of the person |
+
+- "Make first" on the card sets the order. With several offers, the older offer
+  comes first.
+- When the offer ends or stops, or the person adds a key, the next page load
+  picks again by section 2.
+- A gateway model is never a default. The picker does not open the list of a
+  gateway for a person without its key before BES-804.
+- `useFreeAccess()` (`app/composables/free-access.ts`) tells the page which models
+  are free. It only shapes the page: the server decides about each request.
+- Only chats follow this rule. Dictation, voice chat and read aloud follow with
+  BES-806.
 
 ## 4. Spending limits
 
@@ -312,7 +364,7 @@ Additive migrations only.
 
 The plan had the tables `site_setting_events` and `site_key_events` for the
 changes. They go to `feature_audit_log` instead, with the actions
-`default-model.set` and `site-key.set`. That table already has the retention, the account
+`default-model.set`, `site-key.set` and `site-offer.set`. That table already has the retention, the account
 purge, the Audit page and the copy in Axiom that more tables would need again.
 
 `purgeUserData` removes the person from the usage rows and keeps the totals.
@@ -373,7 +425,8 @@ the same job. The defaults page is useful for every install.
 | Default models: storage, snapshot, admin page (built) | BES-797, BES-798 |
 | Site keys (built) | BES-799 |
 | Resolver (built) | BES-800 |
-| Offers with dates | BES-801 |
+| Offers with dates (built) | BES-801 |
+| Tools per offer | BES-863 |
 | Limits and protection | BES-802, BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |

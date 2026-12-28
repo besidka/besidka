@@ -218,6 +218,26 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         .toBe(true)
     })
 
+    it('leaves a model that the site pays for selectable', async () => {
+      const { features } = useFeatures()
+
+      features.value = {
+        freeModels: { chat: ['openai-model'] },
+      } as unknown as ClientFeaturesPayload
+
+      const wrapper = await openPicker()
+      const row = wrapper.get('#model-option-openai-model')
+
+      expect(row.attributes('aria-disabled')).toBeUndefined()
+      expect(wrapper.find('button[aria-label="Choose OpenAI model"]').exists())
+        .toBe(true)
+
+      features.value = null
+      await wrapper.vm.$nextTick()
+
+      expect(row.attributes('aria-disabled')).toBe('true')
+    })
+
     it('ignores a click on a keyless row instead of selecting it', async () => {
       const selectionMock = createSelectionMock('google-model')
 

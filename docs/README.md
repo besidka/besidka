@@ -736,10 +736,10 @@ Add an entry here in the same change that adds a document.
   concept (without Cloudflare, and from an npm package in an empty folder)
 - `docs/site-keys-and-default-models.md` - The site admin picks the default model
   per task (BES-797, BES-798, built) and saves provider keys of the site
-  (BES-799, built), which pay last and only for an open offer (BES-800, built, closed
-  for everybody), and the plan (BES-801 to BES-809) to open
-  chosen models and services to people without their own key; who pays, dates and banner, spending
-  limits, protection from many accounts, why the defaults need no extra request,
+  (BES-799, built), which pay last and only for an open offer (BES-800, built, for
+  admins only). Offers with models and dates, and the free model that becomes the
+  default (BES-801, built), and the plan (BES-802 to BES-809, BES-863) for
+  tools, limits and more services; who pays, dates and banner, spending limits, protection from many accounts, why the defaults need no extra request,
   the terms of credit programs and providers
 - `docs/color-themes.md` - Color themes for people and organizations (BES-835 to
   BES-841, in progress): the color tokens and the test against fixed colors, the

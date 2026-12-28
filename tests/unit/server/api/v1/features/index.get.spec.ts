@@ -17,7 +17,9 @@ const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,
   memberships: vi.fn(async (): Promise<unknown[]> => []),
   findSettings: vi.fn(async (): Promise<unknown> => undefined),
-  defaultModels: vi.fn(async (): Promise<unknown> => ({})),
+  snapshot: vi.fn(async (): Promise<unknown> => {
+    return { defaultModels: {}, offers: [] }
+  }),
 }))
 
 vi.mock('~~/server/utils/organizations/queries', () => ({
@@ -25,8 +27,8 @@ vi.mock('~~/server/utils/organizations/queries', () => ({
   toOrganizationSummary: (membership: unknown) => membership,
 }))
 
-vi.mock('~~/server/utils/site/default-models', () => ({
-  loadDefaultModels: mocks.defaultModels,
+vi.mock('~~/server/utils/site/snapshot', () => ({
+  loadSiteSnapshot: mocks.snapshot,
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -119,9 +121,12 @@ describe('GET /api/v1/features', () => {
   })
 
   it('sends the default models of the site to everyone', async () => {
-    const defaultModels = { 'chat': 'gpt-5.4-mini', 'read-aloud': 'model-a' }
+    const defaultModels = { chat: 'gpt-5.4-mini' }
 
-    mocks.defaultModels.mockResolvedValueOnce(defaultModels)
+    mocks.snapshot.mockResolvedValueOnce({
+      defaultModels: { ...defaultModels, 'read-aloud': 'retired' },
+      offers: [],
+    })
     mocks.context = createContext(null)
     expect((await callRoute()).body.defaultModels).toEqual(defaultModels)
 

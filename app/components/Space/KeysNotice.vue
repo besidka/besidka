@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="organization && !hasModelKey"
+    v-if="organization && !hasModelKey && !hasFreeChatModel"
     class="mx-auto w-screen px-4 sm:w-4xl sm:max-w-chat-column sm:px-24"
   >
     <div
@@ -42,6 +42,7 @@
 <script setup lang="ts">
 const { organization, isSwitching, switchSpace } = useSpace()
 const { hasModelKey, areModelKeysOff } = useUserKeys()
+const { hasFreeChatModel } = useFreeAccess()
 const { getKeyAdder, getKeysPath, getFeaturesPath } = useKeyAccess()
 
 const actionPath = computed<string | null>(() => {

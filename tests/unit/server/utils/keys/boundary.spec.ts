@@ -10,6 +10,7 @@ const PROFILE_ROUTES = 'server/api/v1/profiles/keys/'
 const ORGANIZATION_STORE_FILE = 'server/utils/keys/organization-store.ts'
 const SITE_STORE_FILE = 'server/utils/keys/site-store.ts'
 const FREE_ACCESS_FILE = 'server/utils/site/free-access.ts'
+const OFFER_STORE_FILE = 'server/utils/site/offers.ts'
 
 const SCHEMA_FILES = new Set([
   'server/db/schemas/keys.ts',
@@ -29,8 +30,9 @@ const END_WORK_CALLERS = [
 const ORGANIZATION_END_WORK_CALLER
   = 'server/utils/skills/organization-copies.ts'
 
-/** The admin page of the site keys. No request of a person may be here. */
+/** The admin pages of the site. No request of a person may be here. */
 const SITE_KEY_READERS = [
+  'server/utils/site/offer-models.ts',
   'server/api/v1/admin/site-keys/[provider]/index.get.ts',
   'server/api/v1/admin/site-keys/check/index.post.ts',
 ]
@@ -197,7 +199,22 @@ describe('Keys table boundary', () => {
     ])
   })
 
-  it('reads the offers only to choose a key', () => {
+  it('lists the models of a gateway with the key of the site only for admins',
+    () => {
+      const callers = sources
+        .filter(({ path, source }) => {
+          return path !== 'server/utils/site/offer-models.ts'
+            && /\b(?:listOfferableModels|assertOfferableModels)\(/.test(source)
+        })
+        .map(({ path }) => path)
+
+      expect(callers.length).toBe(3)
+      expect(callers.filter((path) => {
+        return !path.startsWith('server/api/v1/admin/free-access/')
+      })).toEqual([])
+    })
+
+  it('reads the offers only to choose a key and for their admin page', () => {
     const files = sources
       .filter(({ path, source }) => {
         return !SCHEMA_FILES.has(path)
@@ -205,7 +222,7 @@ describe('Keys table boundary', () => {
       })
       .map(({ path }) => path)
 
-    expect(files).toEqual([RESOLVER_FILE])
+    expect(files.sort()).toEqual([OFFER_STORE_FILE, RESOLVER_FILE].sort())
   })
 
   it('names the model of each request of a provider and a gateway', () => {

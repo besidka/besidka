@@ -304,7 +304,9 @@ describe('start of a voice chat on dictation and read aloud', () => {
       readAloud: { model: null },
     })
     vi.stubGlobal('useKV', () => ({
-      get: async () => '{"dictation":"gpt-transcribe"}',
+      get: async () => {
+        return '{"defaultModels":{"dictation":"gpt-transcribe"},"offers":[]}'
+      },
     }))
 
     await expect(start()).rejects

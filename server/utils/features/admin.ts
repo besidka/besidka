@@ -72,6 +72,7 @@ export type FeatureAdminAction
     | 'organization.restore'
     | 'default-model.set'
     | 'site-key.set'
+    | 'site-offer.set'
 
 interface FeatureRuleLedgerState {
   enabled: boolean
@@ -102,6 +103,7 @@ interface FeatureAccessLedgerEntry {
   organization?: Record<string, unknown>
   defaultModel?: Record<string, unknown>
   siteKey?: Record<string, unknown>
+  siteOffer?: Record<string, unknown>
 }
 
 type AuditSnapshot = Record<string, unknown> | null

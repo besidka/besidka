@@ -10,10 +10,10 @@ import {
   throwAdminError,
 } from '~~/server/utils/features/admin'
 import {
+  refreshSiteSnapshot,
   selectDefaultModels,
   toDefaultModelKey,
-  writeDefaultModelsSnapshot,
-} from '~~/server/utils/site/default-models'
+} from '~~/server/utils/site/snapshot'
 
 /**
  * Sets the default model of a task for the whole site, or with null goes back
@@ -36,7 +36,7 @@ export async function setDefaultModel(
     )
   }
 
-  const { db, kv, logger } = context
+  const { db } = context
   const { siteSettings } = schema
   const key = toDefaultModelKey(task)
   const { [task]: savedModelId = null } = await selectDefaultModels(db)
@@ -69,7 +69,7 @@ export async function setDefaultModel(
     }),
   ])
 
-  await writeDefaultModelsSnapshot(kv, await selectDefaultModels(db), logger)
+  await refreshSiteSnapshot(context)
 
   logFeatureAccess(context, {
     action: 'default-model.set',

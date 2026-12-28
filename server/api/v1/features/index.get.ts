@@ -15,7 +15,9 @@ import {
   FEATURE_KEYS,
   FEATURE_REGISTRY,
 } from '#shared/utils/features/registry'
+import { toUsableDefaultModels } from '#shared/utils/default-models'
 import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
+import { providers } from '~~/providers'
 import type { FeatureResolution } from '~~/server/utils/features/provider'
 import type { OrganizationMembership } from '~~/server/utils/organizations/queries'
 import { readOrganizationColors } from '~~/server/utils/organizations/appearance'
@@ -29,7 +31,8 @@ import {
   isFeatureActive,
 } from '~~/server/utils/features/evaluate'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { loadDefaultModels } from '~~/server/utils/site/default-models'
+import { listFreeModelsForPerson } from '~~/server/utils/site/free-models'
+import { loadSiteSnapshot } from '~~/server/utils/site/snapshot'
 import { isOpenToNewPeople } from '~~/server/utils/organizations/new-person'
 import {
   listOrganizationMemberships,
@@ -61,9 +64,9 @@ async function readPersonColors(userId: number): Promise<PersonColors> {
 export default defineEventHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'private, no-store')
 
-  const [context, defaultModels] = await Promise.all([
+  const [context, snapshot] = await Promise.all([
     useFeatureContext(event),
-    loadDefaultModels(useRequestLogger(event)),
+    loadSiteSnapshot(useRequestLogger(event)),
   ])
   const features: Partial<Record<FeatureKey, ClientFeatureState>> = {}
   const resolutions = new Map<FeatureKey, FeatureResolution>()
@@ -109,6 +112,7 @@ export default defineEventHandler(async (event) => {
       allowedModels: policy.allowedModels ? [...policy.allowedModels] : null,
       hiddenProviders: [...policy.hiddenProviders],
       highestPrice: policy.highestPrice,
+      allowsFreeModels: membership.allowsSiteKeys === true,
       ...readOrganizationColors(areColorThemesActive ? membership : null),
     }
   }
@@ -140,7 +144,8 @@ export default defineEventHandler(async (event) => {
     spaces,
     ...personColors,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
-    defaultModels,
+    defaultModels: toUsableDefaultModels(providers, snapshot.defaultModels),
+    freeModels: await listFreeModelsForPerson(context, snapshot.offers),
   }
 
   return payload

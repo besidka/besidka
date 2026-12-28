@@ -1518,6 +1518,22 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/admin-site-keys.spec.ts',
     'tests/unit/pages/admin/site-keys.spec.ts',
   ]
+  const siteOffersTests = [
+    'tests/integration/api/site-offers.spec.ts',
+    'tests/integration/api/chats-site-key.spec.ts',
+    'tests/integration/server/default-models.spec.ts',
+    'tests/integration/api/admin-features.spec.ts',
+    'tests/unit/utils/site-offers.spec.ts',
+    'tests/unit/utils/admin-site-offers.spec.ts',
+    'tests/unit/components/Admin/SiteOffer/Card.spec.ts',
+    'tests/unit/layouts/admin.spec.ts',
+    'tests/unit/server/api/v1/features/index.get.spec.ts',
+    'tests/unit/composables/free-access.spec.ts',
+    'tests/unit/composables/starter-model.spec.ts',
+    'tests/unit/utils/starter-model.spec.ts',
+    'tests/unit/components/Space/KeysNotice.spec.ts',
+    'tests/unit/components/ChatInput/ModelsTrigger.keys.spec.ts',
+  ]
   const defaultModelsTests = [
     'tests/unit/utils/default-models.spec.ts',
     'tests/unit/utils/admin-default-models.spec.ts',
@@ -6168,7 +6184,11 @@ export function getAffectedTests(changedFiles) {
       tests: adminOrganizationsTests,
     },
     {
-      pattern: /^(shared\/utils\/default-models\.ts|server\/(utils\/(site|admin)\/default-models|api\/v1\/admin\/default-models\/.+|db\/schemas\/site-settings)\.ts|app\/(composables\/default-models\.ts|utils\/admin-default-models\.ts|components\/Admin\/DefaultModel\/.+\.vue|pages\/admin\/default-models\.vue)|\.drizzle\/migrations\/[^/]+_site_settings\/.*)$/,
+      pattern: /^(shared\/(utils\/site-offers\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|free-models|snapshot|default-models)|keys\/(resolver|site-store))|api\/v1\/(admin\/free-access\/.+|features\/index\.get)|db\/schemas\/site-offers)\.ts|app\/(composables\/(free-access|starter-model)\.ts|utils\/(admin-site-offers|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Space\/KeysNotice|ChatInput\/ModelsTrigger\/Panel)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
+      tests: siteOffersTests,
+    },
+    {
+      pattern: /^(shared\/utils\/default-models\.ts|server\/(utils\/((site|admin)\/default-models|site\/snapshot)|api\/v1\/admin\/default-models\/.+|db\/schemas\/site-settings)\.ts|app\/(composables\/default-models\.ts|utils\/admin-default-models\.ts|components\/Admin\/DefaultModel\/.+\.vue|pages\/admin\/default-models\.vue)|\.drizzle\/migrations\/[^/]+_site_settings\/.*)$/,
       tests: defaultModelsTests,
     },
     {

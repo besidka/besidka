@@ -129,13 +129,47 @@ describe('normalizeChatError on a key of the site', () => {
     ['prompt is too long: 210000 tokens > 200000 maximum', 'too long'],
     ['This model does not support image input', 'image'],
     ['application/pdf is not supported', 'PDF'],
+    [
+      'messages.0.content.1.image.source.base64: image exceeds 5 MB maximum: '
+      + '6912345 bytes > 5242880 bytes',
+      'too large',
+    ],
+    [
+      'At least one of the image dimensions exceed max allowed size: 8000 '
+      + 'pixels',
+      'too large',
+    ],
+    ['A maximum of 100 PDF pages may be provided.', 'too large'],
+    ['Request payload size exceeds the limit: 20971520 bytes.', 'too large'],
+    ['Could not process image', 'could not read'],
+    ['The PDF specified was not valid.', 'could not read'],
+    ['You uploaded an unsupported image.', 'could not read'],
+    ['Unable to process input image. Please retry', 'could not read'],
+    ['The document has no pages.', 'could not read'],
   ])('still says what is wrong with the message: %s', (message, words) => {
     const chatError = normalizeChatError({
       error: { statusCode: 400, message }, keyOwner: 'site',
     })
 
     expect(chatError.message).toContain(words)
+    expect(chatError.fix ?? '').not.toContain('Try again later')
     expect(chatError.keyOwner).toBeUndefined()
+  })
+
+  it.each([
+    'Your image requests exceed the billing plan of organization org-AbC123',
+    'File storage exceeds the quota of project proj_abc123',
+    'This account is disabled',
+  ])('says nothing about the account of the site: %s', (message) => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 400, message }, keyOwner: 'site',
+    })
+
+    expect(chatError).toMatchObject({
+      message: 'Free access to this model does not work right now',
+      fix: 'Try again later or choose another model.',
+      keyOwner: 'site',
+    })
   })
 
   it('keeps the words of an error that Besidka made', () => {

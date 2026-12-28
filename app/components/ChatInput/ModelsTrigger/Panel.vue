@@ -386,9 +386,7 @@
                     :model="entry.model"
                     :provider-id="entry.providerId"
                     :provider-name="entry.providerName"
-                    :is-key-missing="
-                      isModelKeyMissing(entry.providerId)
-                    "
+                    :is-key-missing="isModelKeyMissing(entry)"
                     :is-own-key="!isCatalogOnly
                       && isOwnKeyInOrganization(entry.providerId)"
                     :is-selected="
@@ -425,9 +423,7 @@
                     <ChatInputModelsTriggerModelDetail
                       :model="entry.model"
                       :provider-name="entry.providerName"
-                      :is-key-missing="
-                        isModelKeyMissing(entry.providerId)
-                      "
+                      :is-key-missing="isModelKeyMissing(entry)"
                       :payer="isCatalogOnly
                         ? null
                         : getPayer(entry.providerId)"
@@ -760,6 +756,7 @@ const {
   areModelKeysOff,
   savedKeyProviderIds,
 } = useUserKeys()
+const { isFreeChatModel } = useFreeAccess()
 const {
   organization,
   getKeysPath,
@@ -1617,8 +1614,10 @@ const legacyModels = computed<PickerModel[]>(() => {
   })
 })
 
-function isModelKeyMissing(providerId: string): boolean {
+/** A model that the site pays for needs no key (BES-801). */
+function isModelKeyMissing({ model, providerId }: PickerModel): boolean {
   return keylessProviderIds.value.includes(providerId)
+    && !isFreeChatModel({ modelId: model.id })
 }
 
 /**
@@ -1635,8 +1634,8 @@ const selectableModels = computed<PickerModel[]>(() => {
     return []
   }
 
-  return filteredModels.value.filter(({ providerId }) => {
-    return !isModelKeyMissing(providerId)
+  return filteredModels.value.filter((entry) => {
+    return !isModelKeyMissing(entry)
   })
 })
 
@@ -2002,7 +2001,7 @@ function selectModel(modelId: string) {
     return model.id === modelId
   })
 
-  if (entry && isModelKeyMissing(entry.providerId)) {
+  if (entry && isModelKeyMissing(entry)) {
     return
   }
 

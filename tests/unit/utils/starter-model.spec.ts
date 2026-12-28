@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { toAllowedModelKey } from '#shared/utils/allowed-models'
 import { getModel } from '#shared/utils/model'
 import { parseModelSelection } from '#shared/utils/model-selection'
 import {
@@ -89,6 +90,71 @@ describe('pickStarterModelId', () => {
       saved,
       allow(['claude-opus-5-6', 'claude-haiku-5-5']),
     )).toBe('claude-haiku-5-5')
+  })
+})
+
+describe('pickStarterModelId with free models (BES-801)', () => {
+  const free = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'gpt-5.4-mini']
+
+  function pick(
+    savedKeys: string[],
+    options: {
+      defaultModelId?: string
+      freeModelKeys?: string[]
+      allowedModels?: string[]
+    } = {},
+  ) {
+    return pickStarterModelId(
+      options.defaultModelId ?? DEFAULT_MODEL_ID,
+      savedKeys,
+      [],
+      options.allowedModels
+        ? {
+          allowedModels: new Set(options.allowedModels),
+          hiddenProviders: new Set<string>(),
+          highestPrice: null,
+        }
+        : null,
+      DEFAULT_MODEL_ID,
+      options.freeModelKeys ?? free,
+    )
+  }
+
+  it('starts a person without any key on the first free model', () => {
+    expect(pick([])).toBe('claude-haiku-5-5')
+    expect(pick([], { freeModelKeys: free.toReversed() }))
+      .toBe('gpt-5.4-mini')
+  })
+
+  it('does so also with a key of another provider', () => {
+    expect(pick(['google'])).toBe('claude-haiku-5-5')
+    expect(pick(['deepseek', 'exa'])).toBe('claude-haiku-5-5')
+  })
+
+  it('keeps the default of the site when it is free', () => {
+    expect(pick([], { defaultModelId: 'claude-sonnet-5-6' })).toBeNull()
+  })
+
+  it('skips the models of a provider that has a key here', () => {
+    expect(pick(['anthropic'])).toBe('gpt-5.4-mini')
+    expect(pick(['anthropic', 'openai'])).toBe('claude-haiku-5-5')
+    expect(pick(['anthropic', 'google'], {
+      freeModelKeys: ['claude-sonnet-5-6'],
+    })).toBeNull()
+  })
+
+  it('never starts on a free model of a gateway', () => {
+    const key = toAllowedModelKey({
+      gatewayId: 'openrouter', modelId: 'claude-haiku-5-5',
+    })
+
+    expect(pick([], { freeModelKeys: [key] })).toBeNull()
+  })
+
+  it('leaves out what the organization does not allow', () => {
+    expect(pick([], { allowedModels: ['gpt-5.4-mini'] }))
+      .toBe('gpt-5.4-mini')
+    expect(pick([], { allowedModels: ['grok-4.6'] })).toBeNull()
   })
 })
 

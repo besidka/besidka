@@ -11,6 +11,7 @@ import * as schema from '~~/server/db/schema'
 import {
   logFeatureAccess,
 } from '~~/server/utils/features/admin'
+import { refreshSiteSnapshot } from '~~/server/utils/site/snapshot'
 
 /**
  * Saves, deletes and lists the keys of the site (BES-799). It never decrypts
@@ -94,6 +95,16 @@ function logChange(
   })
 }
 
+/** An offer opens nothing without a key, so what people see changes too. */
+async function finishChange(
+  context: FeatureAdminContext,
+  provider: SiteKeyProviderId,
+  records: Parameters<typeof logChange>[2],
+): Promise<void> {
+  await refreshSiteSnapshot(context)
+  logChange(context, provider, records)
+}
+
 export async function listSiteKeys(
   db: Pick<FeatureAdminContext['db'], 'select'>,
 ): Promise<SiteKeyItem[]> {
@@ -159,7 +170,7 @@ export async function saveSiteKey(
       }),
   ])
 
-  logChange(context, provider, records)
+  await finishChange(context, provider, records)
 }
 
 /** Does nothing when there is no key to delete. */
@@ -179,7 +190,7 @@ export async function deleteSiteKey(
     db.delete(siteKeys).where(eq(siteKeys.provider, provider)),
   ])
 
-  logChange(context, provider, records)
+  await finishChange(context, provider, records)
 }
 
 /**
@@ -219,7 +230,7 @@ export async function setSiteGeminiPaidTier(
       .where(and(eq(siteKeys.provider, 'google'), isDifferent)),
   ])
 
-  logChange(context, 'google', records)
+  await finishChange(context, 'google', records)
 
   const [key] = await db
     .select({ version: siteKeys.version })

@@ -69,7 +69,7 @@
 const currentRoute = useRoute()
 
 /**
- * Eleven labels do not fit the row, so only the open tab shows its own. On a
+ * Twelve labels do not fit the row, so only the open tab shows its own. On a
  * phone the row scrolls, because the touch targets of 48 px do not fit either.
  */
 const tabs = [
@@ -102,6 +102,12 @@ const tabs = [
     to: '/admin/site-keys',
     label: 'Site keys',
     icon: 'lucide:key-round',
+  },
+  {
+    id: 'free-access',
+    to: '/admin/free-access',
+    label: 'Free access',
+    icon: 'lucide:gift',
   },
   {
     id: 'reports',

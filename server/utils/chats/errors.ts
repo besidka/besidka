@@ -169,6 +169,53 @@ const CHAT_TOO_LONG_COPY = {
   fix: 'Start a new chat, or choose a model that reads longer chats.',
 }
 
+const FILE_TERM = '(?:image|file|document|pdf|attachment)'
+const FILE_TOO_LARGE_PATTERN = new RegExp([
+  `\\b${FILE_TERM}s?\\b[^\\n]{0,80}\\b(?:exceeds?|too (?:large|big))\\b`,
+  '\\brequest(?: payload)?(?: size)? exceeds the (?:limit|maximum)\\b',
+  '\\brequest_too_large\\b',
+  '\\bmaximum of \\d+ pdf pages\\b',
+].join('|'), 'i')
+const FILE_UNREADABLE_PATTERN = new RegExp([
+  `\\b(?:could not|unable to|cannot|failed to) (?:process|read|decode|parse)`
+  + `\\b[^\\n]{0,40}\\b${FILE_TERM}`,
+  `\\b(?:unsupported|invalid|corrupt(?:ed)?) ${FILE_TERM}\\b`,
+  `\\b${FILE_TERM}\\b[^\\n]{0,60}\\b(?:not (?:represent )?(?:a )?valid`
+  + '|has no pages|password[- ]protected)\\b',
+].join('|'), 'i')
+const ACCOUNT_LIMIT_PATTERN = /\b(?:quotas?|billing|credits?|rate limits?)\b/i
+const FILE_TOO_LARGE_COPY = {
+  message: 'An attached file is too large for this model.',
+  why: undefined,
+  fix: 'Attach a smaller one, or remove it and send the message again.',
+}
+const FILE_UNREADABLE_COPY = {
+  message: 'The model could not read an attached file.',
+  why: undefined,
+  fix: 'Attach it in another format, or remove it and send the message again.',
+}
+
+/**
+ * The advice for a plain 400 that is about the message and not about the
+ * account, so waiting would not help (BES-801). The words are Besidka's own:
+ * those of the provider can name the account.
+ */
+function findMessageProblemCopy(message: string) {
+  if (CHAT_TOO_LONG_PATTERN.test(message)) {
+    return CHAT_TOO_LONG_COPY
+  }
+
+  if (ACCOUNT_LIMIT_PATTERN.test(message)) {
+    return null
+  }
+
+  if (FILE_TOO_LARGE_PATTERN.test(message)) {
+    return FILE_TOO_LARGE_COPY
+  }
+
+  return FILE_UNREADABLE_PATTERN.test(message) ? FILE_UNREADABLE_COPY : null
+}
+
 /**
  * The same error on a key of the site (BES-800). The provider talks about the
  * account of the site, and it reports many problems of an account as a plain
@@ -180,8 +227,13 @@ function toSiteChatError(
   error: ChatErrorPayload,
   source: unknown,
 ): ChatErrorPayload {
-  if (error.code === 'unknown' && CHAT_TOO_LONG_PATTERN.test(error.message)) {
-    return { ...error, ...CHAT_TOO_LONG_COPY }
+  const messageProblemCopy = error.code === 'unknown'
+    && !isBesidkaToolError(source)
+    ? findMessageProblemCopy(error.message)
+    : null
+
+  if (messageProblemCopy) {
+    return { ...error, ...messageProblemCopy }
   }
 
   const isAboutMessage = SITE_KEY_OPEN_CODES.has(error.code)
@@ -675,6 +727,8 @@ const SITE_KEY_OPEN_MESSAGES: ReadonlySet<string> = new Set([
   IMAGE_INPUT_REJECTION_MESSAGE,
   PDF_INPUT_REJECTION_MESSAGE,
   CHAT_TOO_LONG_COPY.message,
+  FILE_TOO_LARGE_COPY.message,
+  FILE_UNREADABLE_COPY.message,
 ])
 
 /**
