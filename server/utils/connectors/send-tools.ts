@@ -1991,6 +1991,7 @@ export async function getConnectorTools(
         }
 
         const saved = await saveForwardedImages(candidate, toolCallId, images)
+        const secrets = [...candidate.secrets]
 
         return {
           images,
@@ -1999,8 +2000,11 @@ export async function getConnectorTools(
             slug: candidate.connector.slug,
             toolName: candidate.definition.name,
             text: redactSecrets(
-              callToolResultToText(result, saved.lines),
-              [...candidate.secrets],
+              callToolResultToText(
+                redactSecretsDeep(result, secrets),
+                saved.lines,
+              ),
+              secrets,
             ),
           }),
           outcome: (result as { isError?: boolean }).isError

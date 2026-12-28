@@ -456,7 +456,7 @@ export async function createConnector(
           urlEncrypted,
           transport: input.transport ?? 'streamable-http',
           ...initialState,
-          enabled: organization !== null,
+          enabled: startsEnabled(input),
           presetId: input.presetId ?? null,
           createdVia: input.createdVia,
           createdByClientId: input.createdByClientId ?? null,
@@ -526,6 +526,27 @@ export async function createConnector(
     why: 'Another connector took the same name at the same time',
     fix: 'Try again',
   })
+}
+
+/**
+ * A sign-in to a connector of an organization starts turned on. So does a
+ * connection to its one account, but not for a member who had turned the
+ * connector off before (BES-822).
+ */
+function startsEnabled(input: CreateConnectorInput): boolean | SQL<boolean> {
+  const { organization, connected, userId } = input
+
+  if (!organization || connected?.authType !== 'shared') {
+    return !!organization
+  }
+
+  const { organizationConnectorOptOuts: optOuts } = schema
+
+  return sql<boolean>`not exists (
+    select 1 from ${optOuts}
+    where ${optOuts.connectorId} = ${organization.organizationConnectorId}
+      and ${optOuts.userId} = ${userId}
+  )`
 }
 
 /** Null for a personal connection. */

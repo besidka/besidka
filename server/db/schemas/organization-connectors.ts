@@ -107,6 +107,29 @@ export const organizationConnectorApps = snakeCase.table(
   ],
 )
 
+/**
+ * Who had turned a connector off when their connection to it ended, because an
+ * owner or admin deleted the key or changed how people sign in (BES-822). The
+ * next shared connection of that person starts turned off.
+ */
+export const organizationConnectorOptOuts = snakeCase.table(
+  'organization_connector_opt_outs',
+  {
+    ...defaultSchemaIdOnly,
+    ...defaultSchemaCreatedAtOnly,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_opt_outs_connector_user')
+      .on(table.connectorId, table.userId),
+    index('idx_organization_connector_opt_outs_organization_user')
+      .on(table.organizationId, table.userId),
+    index('idx_organization_connector_opt_outs_user').on(table.userId),
+  ],
+)
+
 /** Who can use a connector whose `access` is `chosen`. */
 export const organizationConnectorPeople = snakeCase.table(
   'organization_connector_people',

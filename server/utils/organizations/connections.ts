@@ -6,7 +6,7 @@ import type {
 import type { ResolvedConnectorTarget } from '~~/server/utils/connectors/add'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { OrganizationConnectorRow } from '~~/server/utils/organizations/connector-store'
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, eq, exists, inArray, isNotNull, sql } from 'drizzle-orm'
 import {
   CONNECTOR_REVOKE_DEADLINE_MS,
 } from '#shared/utils/connectors-policy'
@@ -308,6 +308,53 @@ async function readStoredCredentials(
   }
 }
 
+/**
+ * Keeps the choice of a member who had turned the connector off, for the case
+ * that everybody uses one account later. Nothing stays for a person who left
+ * or a connector that is gone.
+ */
+function rememberOptOuts(db: DbClient, ids: readonly number[]) {
+  const {
+    connectors,
+    organizationConnectorOptOuts: optOuts,
+    organizationConnectors: listed,
+    organizationMembers: members,
+  } = schema
+
+  return [
+    db.delete(optOuts).where(exists(db
+      .select({ id: connectors.id })
+      .from(connectors)
+      .where(and(
+        inArray(connectors.id, [...ids]),
+        eq(connectors.organizationConnectorId, optOuts.connectorId),
+        eq(connectors.userId, optOuts.userId),
+      )))),
+    db.insert(optOuts).select(db
+      .select({
+        id: sql<number>`null`.as('id'),
+        createdAt: sql<Date>`unixepoch()`.as('created_at'),
+        organizationId: listed.organizationId,
+        connectorId: listed.id,
+        userId: connectors.userId,
+      })
+      .from(connectors)
+      .innerJoin(listed, and(
+        eq(listed.id, connectors.organizationConnectorId),
+        eq(listed.organizationId, connectors.organizationId),
+      ))
+      .innerJoin(members, and(
+        eq(members.organizationId, connectors.organizationId),
+        eq(members.userId, connectors.userId),
+      ))
+      .where(and(
+        inArray(connectors.id, [...ids]),
+        eq(connectors.enabled, false),
+      )))
+      .onConflictDoNothing(),
+  ] as const
+}
+
 async function deleteConnectionRows(
   db: DbClient,
   ids: readonly number[],
@@ -325,6 +372,7 @@ async function deleteConnectionRows(
   } = schema
 
   await db.batch([
+    ...rememberOptOuts(db, ids),
     db.delete(connectorCredentials)
       .where(inArray(connectorCredentials.connectorId, publicIds)),
     db.delete(connectorToolSettings)

@@ -75,6 +75,7 @@ const {
   organizationConnectorAccounts,
   organizationConnectorApps,
   organizationConnectorEvents,
+  organizationConnectorOptOuts,
   organizationConnectorPeople,
   organizationConnectorRequests,
   organizationConnectorTools,
@@ -88,6 +89,7 @@ const ORGANIZATION_TABLES = [
   organizationConnectors,
   organizationConnectorAccounts,
   organizationConnectorApps,
+  organizationConnectorOptOuts,
   organizationConnectorPeople,
   organizationConnectorTools,
   organizationBlockedHosts,
@@ -553,6 +555,8 @@ export async function deleteOrganizationConnector(
     ),
     db.delete(organizationConnectorPeople)
       .where(eq(organizationConnectorPeople.connectorId, connector.id)),
+    db.delete(organizationConnectorOptOuts)
+      .where(eq(organizationConnectorOptOuts.connectorId, connector.id)),
     db.delete(organizationConnectorTools)
       .where(eq(organizationConnectorTools.connectorId, connector.id)),
     db.delete(organizationConnectorAccounts)
@@ -1004,6 +1008,12 @@ export async function removePersonFromConnectors(
         ? undefined
         : eq(organizationConnectorPeople.organizationId, organizationId),
     )),
+    db.delete(organizationConnectorOptOuts).where(and(
+      eq(organizationConnectorOptOuts.userId, userId),
+      organizationId === undefined
+        ? undefined
+        : eq(organizationConnectorOptOuts.organizationId, organizationId),
+    )),
     db.delete(organizationConnectorRequests).where(and(
       eq(organizationConnectorRequests.userId, userId),
       organizationId === undefined
@@ -1021,6 +1031,8 @@ export async function forgetPersonInConnectors(
   await db.batch([
     db.delete(organizationConnectorPeople)
       .where(eq(organizationConnectorPeople.userId, userId)),
+    db.delete(organizationConnectorOptOuts)
+      .where(eq(organizationConnectorOptOuts.userId, userId)),
     db.delete(organizationConnectorRequests)
       .where(eq(organizationConnectorRequests.userId, userId)),
     db

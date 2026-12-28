@@ -185,6 +185,12 @@ const isFormOpen = computed<boolean>(() => {
   return !props.connector.account || isReplacing.value
 })
 
+/** Another owner or admin can save or delete the key while this is open. */
+watch(() => !!props.connector.account, (isShared) => {
+  choice.value = isShared ? 'shared' : 'own'
+  closeForm()
+})
+
 const problem = computed<string>(() => {
   return props.connector.account ? PROBLEMS[props.connector.account] : ''
 })
