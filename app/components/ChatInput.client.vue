@@ -400,6 +400,7 @@ import type { ComposerSkillItem } from '~/composables/composer-skills'
 import type { FileMetadata } from '#shared/types/files.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
+import { limitReasoningLevel } from '#shared/utils/tool-switches'
 import type { AttachedFile, FileSourceFilter } from '~/types/file-manager'
 import type {
   FileDeliveryResolver,
@@ -535,7 +536,7 @@ const attachedArtifacts = defineModel<AttachedArtifact[]>('attachedArtifacts', {
   default: () => [],
 })
 
-const { space, isFeatureGroupOff } = useSpacePolicy()
+const { space, isFeatureGroupOff, offTools } = useSpacePolicy()
 
 /** The switch of the message has nothing to decide then. */
 const isMemoryOffInSpace = computed<boolean>(() => {
@@ -555,10 +556,10 @@ const reasoning = defineModel<ReasoningLevel>('reasoning', {
 })
 
 const effectiveDefaultReasoningLevel = computed<ReasoningLevel>(() => {
-  return resolveInitialReasoningLevel(
+  return limitReasoningLevel(resolveInitialReasoningLevel(
     defaultReasoningLevel.value,
     prefStorage.getItem('settings_reasoning_level'),
-  )
+  ), offTools.value)
 })
 
 const missingKeyWarning = computed<string>(() => {
@@ -1415,6 +1416,7 @@ const isReasoningSectionVisible = computed<boolean>(() => {
 
 const isWebSearchSectionVisible = computed<boolean>(() => {
   return (isWebSearchSupported.value || isToolCallingSupported.value)
+    && !offTools.value.has('web-search')
     && !isResearchMode.value
     && !isImageGenerationActive.value
 })

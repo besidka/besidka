@@ -4,7 +4,8 @@ import { getFeatureDefinition } from '#shared/utils/features/registry'
 /**
  * What an organization can turn on or off for its members (BES-763). A group
  * is one or more features of the registry with everything under them, plus
- * what has no flag, such as project memory. See "Features and models" in
+ * what has no flag, such as project memory and the tools of a chat from
+ * `shared/utils/tool-switches.ts`. See "Features and models" in
  * `docs/organizations.md`.
  */
 export const ORGANIZATION_FEATURE_GROUP_KEYS = [
@@ -13,7 +14,10 @@ export const ORGANIZATION_FEATURE_GROUP_KEYS = [
   'connectors',
   'google',
   'skills',
+  'web-search',
   'research',
+  'image-generation',
+  'high-reasoning',
   'dictation',
   'voice-chat',
   'read-aloud',
@@ -83,6 +87,13 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
     noun: 'skills',
     flags: ['skills'],
   },
+  'web-search': {
+    title: 'Web search',
+    description: 'Chat models search the web, also with Brave and Exa. Deep '
+      + 'research has its own switch.',
+    noun: 'web search',
+    flags: [],
+  },
   'research': {
     title: 'Deep research',
     description: 'Long research runs that search the web and write a report.',
@@ -92,6 +103,20 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
       title: 'Deep research on any model',
       flags: ['research.custom', 'research.custom.max'],
     },
+  },
+  'image-generation': {
+    title: 'Image generation',
+    description: 'Images that a model draws in a chat. Off also hides the '
+      + 'models that only make images.',
+    noun: 'image generation',
+    flags: [],
+  },
+  'high-reasoning': {
+    title: 'High reasoning',
+    description: 'The High level, which thinks the longest and costs the '
+      + 'most. Off leaves Low and Medium.',
+    noun: 'high reasoning',
+    flags: [],
   },
   'dictation': {
     title: 'Dictation',

@@ -39,10 +39,11 @@ async function loadCatalog(
 
 /**
  * The model with its price for `assertModelAllowed` and `isModelAllowed`
- * (BES-848). The price of a gateway's model is only in the list of the
- * gateway, so it is read only when the organization has a highest price. A
- * model without a known price does not fit under one. A list that cannot be
- * read is an error of its own: the model may well be allowed.
+ * (BES-848), and whether it makes images. For a gateway's model both are only
+ * in the list of the gateway, so it is read only when the organization has a
+ * highest price or turned image generation off. A model without a known price
+ * does not fit under one. A list that cannot be read is an error of its own:
+ * the model may well be allowed.
  */
 export async function withGatewayPrice(
   policy: OrganizationPolicy | null,
@@ -52,7 +53,11 @@ export async function withGatewayPrice(
 ): Promise<PricedModelInput> {
   const { gatewayId, modelId } = model
 
-  if (!gatewayId || !policy?.highestPrice) {
+  if (
+    !gatewayId
+    || !policy
+    || !(policy.highestPrice || policy.offTools.has('image-generation'))
+  ) {
     return model
   }
 
@@ -64,10 +69,10 @@ export async function withGatewayPrice(
     const gatewayName = providerMeta[gatewayId]?.label ?? gatewayId
 
     throw createError({
-      message: `Could not check the price of ${modelId}`,
+      message: `Could not check ${modelId}`,
       status: 502,
-      why: `${policy.organizationName} limits the price of models, and the `
-        + `model list of ${gatewayName} did not load.`,
+      why: `${policy.organizationName} limits which models members can use, `
+        + `and the model list of ${gatewayName} did not load.`,
       fix: 'Try again in a moment, or choose a model of a direct provider.',
     })
   }
@@ -77,5 +82,6 @@ export async function withGatewayPrice(
   return {
     ...model,
     priceTier: listed ? resolveGatewayLimitTier(listed, catalog) : null,
+    supportsImageGeneration: listed ? listed.supportsImageGeneration : null,
   }
 }

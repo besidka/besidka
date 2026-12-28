@@ -28,6 +28,7 @@ import {
 } from '~~/server/utils/features/guards'
 import {
   assertModelAllowed,
+  getOffTools,
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import {
@@ -921,6 +922,55 @@ describe('organization policy', () => {
           return requireFeatureGroup(createEvent(), 'memory', space)
         })).status).toBe(status)
       }
+    })
+
+    it('refuses a model that does only what is off', async () => {
+      const gateway = {
+        gatewayId: 'openrouter', modelId: 'vendor/model',
+      } as const
+
+      async function check(model: Parameters<typeof assertModelAllowed>[1]) {
+        const policy = await loadOrganizationPolicy(db(), acme)
+
+        return await settle(async () => assertModelAllowed(policy, model))
+      }
+
+      expect((await check({ modelId: 'gpt-image-2' })).status).toBe(200)
+
+      await setFeature(alice, 'image-generation', 'off')
+
+      const refused = await check({ modelId: 'gpt-image-2' })
+
+      expect(refused.status).toBe(403)
+      expect(refused.payload).toMatchObject({
+        code: ORGANIZATION_FEATURE_OFF_CODE,
+        message: 'Acme turned off image generation',
+      })
+      expect((await check({ modelId: 'claude-haiku-5-5' })).status).toBe(200)
+      expect((await check({ ...gateway, supportsImageGeneration: true }))
+        .status).toBe(403)
+      expect((await check({ ...gateway, supportsImageGeneration: false }))
+        .status).toBe(200)
+    })
+
+    it('knows which tools of a chat are off, also by the site', async () => {
+      await setFeature(alice, 'web-search', 'off')
+      await setFeature(alice, 'high-reasoning', 'off')
+      await db().update(schema.organizations)
+        .set({ siteFeatureRules: { 'image-generation': 'off' } })
+        .where(eq(schema.organizations.id, acme))
+
+      const policy = await loadOrganizationPolicy(db(), acme)
+      const refused = await settle(async () => {
+        assertModelAllowed(policy, { modelId: 'gpt-image-2' })
+      })
+
+      expect([...getOffTools(policy)])
+        .toEqual(['web-search', 'image-generation', 'high-reasoning'])
+      expect(refused.payload).toMatchObject({
+        message: 'Acme cannot use image generation',
+      })
+      expect(getOffTools(null).size).toBe(0)
     })
 
     it('refuses a model that is not in the list', async () => {

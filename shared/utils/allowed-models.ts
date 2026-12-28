@@ -1,6 +1,8 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ModelPriceTier } from '#shared/types/providers.d'
-import { getModel } from '#shared/utils/model'
+import type { OffTools, ToolSwitchKey } from '#shared/utils/tool-switches'
+import { isSelfSearchingModel } from '#shared/utils/google-data-recipient'
+import { getModel, isImageGenerationModel } from '#shared/utils/model'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import {
   parseModelSelection,
@@ -74,6 +76,8 @@ export interface ModelLimits {
   hiddenProviders: ReadonlySet<string>
   /** Counts only while every model is allowed. Null allows any price. */
   highestPrice: ModelPriceTier | null
+  /** Hides the models that can do nothing else (BES-856). */
+  offTools: OffTools
 }
 
 export interface PricedModelInput extends AllowedModelInput {
@@ -82,6 +86,33 @@ export interface PricedModelInput extends AllowedModelInput {
    * Without it the model does not fit under a highest price.
    */
   priceTier?: ModelPriceTier | null
+  /**
+   * For a model of a gateway, from the same list. Null when the list does not
+   * have the model, and undefined when nobody knows.
+   */
+  supportsImageGeneration?: boolean | null
+}
+
+/**
+ * The tool that a model always uses and that is off, if there is one: a model
+ * that only makes images, or one that searches the web by itself. Every model
+ * of a gateway that makes images makes nothing else.
+ */
+export function findOffToolOfModel(
+  { offTools }: Pick<ModelLimits, 'offTools'>,
+  { gatewayId, modelId, supportsImageGeneration }: PricedModelInput,
+): ToolSwitchKey | null {
+  const makesImages = gatewayId
+    ? supportsImageGeneration === true || supportsImageGeneration === null
+    : isImageGenerationModel(getModel(modelId).model)
+
+  if (offTools.has('image-generation') && makesImages) {
+    return 'image-generation'
+  }
+
+  return offTools.has('web-search') && isSelfSearchingModel(modelId)
+    ? 'web-search'
+    : null
 }
 
 export function areModelsLimited(limits: ModelLimits): boolean {
@@ -110,6 +141,10 @@ export function isAllowedModel(
 ): boolean {
   if (!limits) {
     return true
+  }
+
+  if (findOffToolOfModel(limits, model)) {
+    return false
   }
 
   const providerId = model.gatewayId ?? getModel(model.modelId).provider?.id

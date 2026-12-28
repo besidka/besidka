@@ -7,12 +7,14 @@ import type {
   OrganizationFeatureGroupKey,
   OrganizationFeatureRules,
 } from '#shared/utils/organization-features'
+import type { OffTools } from '#shared/utils/tool-switches'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import type { H3EventContext } from 'h3'
 import { eq } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
+  findOffToolOfModel,
   isAllowedModel,
   normalizeAllowedModelKey,
 } from '#shared/utils/allowed-models'
@@ -31,6 +33,11 @@ import {
   readHighestPrice,
 } from '#shared/utils/organization-models'
 import { ORGANIZATION_SUSPENDED_CODE } from '#shared/utils/organizations'
+import {
+  NO_OFF_TOOLS,
+  TOOL_SWITCH_KEYS,
+  readOffTools,
+} from '#shared/utils/tool-switches'
 import * as schema from '~~/server/db/schema'
 import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 
@@ -68,6 +75,7 @@ const CLOSED_POLICY: OrganizationPolicy = {
   allowedModels: new Set(),
   hiddenProviders: new Set(),
   highestPrice: null,
+  offTools: new Set(TOOL_SWITCH_KEYS),
   isPaidByOrganization: false,
   isSuspended: false,
 }
@@ -110,11 +118,16 @@ export function toOrganizationPolicy(row: {
   }
 
   const allowedModels = toAllowedModels(row.allowedModels)
+  const featureRules = readOrganizationFeatureRules(row.featureRules)
+  const blockedFeatures = toBlockedFeatures(row.siteFeatureRules)
 
   return {
     organizationName: row.name,
-    featureRules: readOrganizationFeatureRules(row.featureRules),
-    blockedFeatures: toBlockedFeatures(row.siteFeatureRules),
+    featureRules,
+    blockedFeatures,
+    offTools: readOffTools((key) => {
+      return featureRules[key] === 'off' || blockedFeatures.has(key)
+    }),
     allowedModels,
     hiddenProviders: readHiddenProviders(row.providerRules),
     highestPrice: allowedModels
@@ -181,6 +194,11 @@ export async function useOrganizationPolicy(
   return await policy
 }
 
+/** The tools of a chat that are off. The personal space has none. */
+export function getOffTools(policy: OrganizationPolicy | null): OffTools {
+  return policy?.offTools ?? NO_OFF_TOOLS
+}
+
 /** For work that knows its keys, and so its space, but not the request. */
 export async function loadKeyScopePolicy(
   db: Pick<DbClient, 'select'>,
@@ -223,7 +241,8 @@ export function isFeatureOnForEveryone(
 
 /**
  * A model of a gateway needs its `priceTier` here once the organization has a
- * highest price. `withGatewayPrice` reads it.
+ * highest price, and `supportsImageGeneration` once image generation is off.
+ * `withGatewayPrice` reads both.
  */
 export function isModelAllowed(
   policy: OrganizationPolicy | null,
@@ -296,6 +315,12 @@ export function assertModelAllowed(
 
   if (policy.isSuspended) {
     throw createOrganizationSuspendedError(policy.organizationName)
+  }
+
+  const offTool = findOffToolOfModel(policy, model)
+
+  if (offTool) {
+    throw createFeatureGroupOffError(policy, offTool)
   }
 
   const name = model.gatewayId

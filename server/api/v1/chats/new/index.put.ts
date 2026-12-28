@@ -8,6 +8,10 @@ import type { FileUIPart, TextUIPart } from 'ai'
 import { isDataArtifactAttachmentPart } from '#shared/utils/artifacts'
 import { isDataSkillInvocationPart } from '#shared/utils/skills/runtime'
 import { isDataBuiltinCommandPart } from '#shared/utils/builtin-commands'
+import {
+  limitReasoningLevel,
+  withoutOffTools,
+} from '#shared/utils/tool-switches'
 import { ulid } from 'ulid'
 import * as schema from '~~/server/db/schema'
 import {
@@ -21,6 +25,10 @@ import { resolveDriveFileParts } from '~~/server/utils/google/drive-parts'
 import { resolveSkillInvocationPart } from '~~/server/utils/skills/runtime/invocation'
 import { resolveBuiltinCommandPart } from '~~/server/utils/chats/builtin-commands'
 import { validateMessageFilePolicy } from '~~/server/utils/files/file-governance'
+import {
+  getOffTools,
+  useOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import { isOpenProjectInSpace } from '~~/server/utils/projects/access'
 import { touchProjectActivity } from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
@@ -97,6 +105,10 @@ export default defineEventHandler(async (event) => {
   ])
 
   await assertSpaceHasKeys(spaceKeyScope(userId, organizationId))
+
+  const offTools = getOffTools(
+    await useOrganizationPolicy(event, organizationId),
+  )
 
   logger.set({
     userId,
@@ -247,8 +259,8 @@ export default defineEventHandler(async (event) => {
       chatId: chat.id,
       role: 'user',
       parts: parts as (TextUIPart | FileUIPart)[],
-      tools: body.data.tools,
-      reasoning: body.data.reasoning,
+      tools: withoutOffTools(body.data.tools, offTools),
+      reasoning: limitReasoningLevel(body.data.reasoning, offTools),
       voiceInput: normalizeMessageVoiceInput(providers, body.data.voiceInput),
     },
     publicId: userMessagePublicId,

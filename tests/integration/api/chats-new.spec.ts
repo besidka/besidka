@@ -5,6 +5,7 @@ vi.mock('~~/server/utils/legal/consent', () => {
 })
 
 const mocks = vi.hoisted(() => ({
+  policy: vi.fn(),
   validateMessageFilePolicy: vi.fn(async () => undefined),
   loggerSet: vi.fn(),
   markProjectsMemoryStale: vi.fn(async () => undefined),
@@ -28,6 +29,15 @@ const mocks = vi.hoisted(() => ({
     },
   })),
 }))
+
+vi.mock('~~/server/utils/organizations/policy', async (importOriginal) => {
+  return {
+    ...await importOriginal<
+      typeof import('~~/server/utils/organizations/policy')
+    >(),
+    useOrganizationPolicy: mocks.policy,
+  }
+})
 
 vi.mock('~~/server/utils/files/file-governance', () => ({
   validateMessageFilePolicy: mocks.validateMessageFilePolicy,
@@ -82,6 +92,7 @@ describe('new chat API', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
+    mocks.policy.mockResolvedValue(null)
     mocks.validateMessageFilePolicy.mockResolvedValue(undefined)
     mocks.loggerSet.mockReset()
     mocks.markProjectsMemoryStale.mockResolvedValue(undefined)
@@ -211,6 +222,43 @@ describe('new chat API', () => {
     )
     expect(mocks.startResearchJobForChat).not.toHaveBeenCalled()
   })
+
+  it('saves the first message without what the organization turned off',
+    async () => {
+      const handler = await getNewChatHandler()
+      const insertedValues: Record<string, unknown>[] = []
+      const insert = vi.fn(() => ({
+        values: vi.fn((values: Record<string, unknown>) => {
+          insertedValues.push(values)
+
+          return {
+            returning: () => ({
+              get: async () => ({
+                id: 'row-1', slug: 'chat-1', publicId: 'message-public-id',
+              }),
+            }),
+          }
+        }),
+      }))
+      const body = {
+        parts: [{ type: 'text', text: 'Hello' }],
+        tools: ['web_search'],
+        reasoning: 'high',
+      }
+
+      vi.stubGlobal('useDb', () => ({ insert }))
+      await handler({ body } as any)
+      mocks.policy.mockResolvedValue({
+        offTools: new Set(['web-search', 'high-reasoning']),
+      })
+      await handler({ body } as any)
+
+      expect(insertedValues.filter(({ role }) => role === 'user'))
+        .toMatchObject([
+          { tools: ['web_search'], reasoning: 'high' },
+          { tools: [], reasoning: 'medium' },
+        ])
+    })
 
   it('creates the chat excluded from memory when asked to', async () => {
     const handler = await getNewChatHandler()

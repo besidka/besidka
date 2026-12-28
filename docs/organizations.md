@@ -918,10 +918,11 @@ allow. `isFeatureActive` (`server/utils/features/evaluate.ts`) takes the policy
 as its last argument. The policy changes only `active`, never `value`.
 
 **Groups.** `shared/utils/organization-features.ts` puts the flags into
-14 groups, each with one switch. A flag under a flag of a group follows it. A test
+17 groups, each with one switch. A flag under a flag of a group follows it. A test
 fails for a new flag that is neither in a group nor in
 `FEATURES_WITHOUT_ORGANIZATION_SWITCH`, so decide where it belongs. Project
-memory and shared projects have no flag and are groups of their own.
+memory, shared projects and the three tools of a chat below have no flag and
+are groups of their own.
 
 | State | Members |
 |---|---|
@@ -946,6 +947,34 @@ can close everything and open a few. What the site admin blocked is left out.
   agreed, so the page says that each member decides.
 - A feature that asks for the consent of the person, such as Google, can never
   be turned on for them.
+
+**Tools of a chat** (BES-856). Web search, image generation and high reasoning
+have a switch, but no flag: they are parts of a message and not features of an
+account. `shared/utils/tool-switches.ts` holds their keys and what each one
+does, and both the browser and the server use it. It knows nothing about
+organizations. It takes a set of what is off (`OffTools`), so anybody else who
+pays for a key can use it too. `getOffTools(policy)` makes the set for an
+organization.
+
+| Switch | Off means |
+|---|---|
+| Web search | The search of the provider, Brave and Exa are gone from the message field and from the request. A model that always searches (`isSelfSearchingModel`) is hidden and refused |
+| Image generation | The tool is gone in the same way. A model that only makes images is hidden and refused |
+| High reasoning | Low and Medium stay. A request with High runs on Medium, also in deep research on any model |
+
+- The server leaves a tool out and lowers a level. It does not refuse the
+  message, so a message from before the change can be sent again. Only a model
+  that can do nothing else is refused, with `organization-feature-off`.
+- The first message of a new chat is saved without them too.
+- Deep research has its own switch and still searches when web search is off.
+- Whether a model of a gateway makes images is only in the list of the gateway,
+  so `withGatewayPrice` reads the list for this switch as well. A model that is
+  not in the list is refused while image generation is off, and one for which
+  the gateway says nothing is allowed.
+- A model that always reasons and has no level to choose thinks as long as it
+  wants. To stop that, leave it out of the list of models.
+- An open page keeps its buttons until it reads the features again. The server
+  uses the new rules from the next request.
 
 **Providers and gateways** (BES-848). An admin can hide a provider or a gateway
 as a whole. `organizations.provider_rules` holds the ids of the keys that are
@@ -1002,7 +1031,7 @@ differ. The answers:
 
 | Case | Answer |
 |---|---|
-| The organization turned the feature off | 403 `organization-feature-off`, "Acme turned off documents" |
+| The organization turned the feature off, or the only thing the model can do | 403 `organization-feature-off`, "Acme turned off documents" |
 | The site admin blocked the feature | 403 `organization-feature-off`, "Acme cannot use documents" |
 | The organization is suspended | 403 `organization-suspended` |
 | The model is not in the list, too expensive, or its provider is hidden | 403 `organization-model-off` |

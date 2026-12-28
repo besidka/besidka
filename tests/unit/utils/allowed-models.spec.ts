@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   areModelsLimited,
+  findOffToolOfModel,
   isAllowedModel,
   isKnownAllowedModelKey,
   readAllowedModelKey,
@@ -22,6 +23,7 @@ function limit(limits: Partial<ModelLimits> = {}): ModelLimits {
     allowedModels: null,
     hiddenProviders: new Set(),
     highestPrice: null,
+    offTools: new Set(),
     ...limits,
   }
 }
@@ -107,6 +109,40 @@ describe('allowed models', () => {
       .toBe(true)
     expect(isAllowedModel(limits, { ...gatewayModel, priceTier: '$$$' }))
       .toBe(false)
+  })
+
+  it('refuses a model that does only what is off', () => {
+    const withoutImages = limit({ offTools: new Set(['image-generation']) })
+    const withoutSearch = limit({ offTools: new Set(['web-search']) })
+
+    expect(isAllowedModel(limit(), { modelId: 'gpt-image-2' })).toBe(true)
+    expect(findOffToolOfModel(withoutImages, { modelId: 'gpt-image-2' }))
+      .toBe('image-generation')
+    expect(isAllowedModel(withoutImages, { modelId: 'gpt-image-2' }))
+      .toBe(false)
+    expect(isAllowedModel(withoutSearch, { modelId: 'gpt-image-2' }))
+      .toBe(true)
+    expect(isAllowedModel(withoutImages, { modelId: 'claude-haiku-5-5' }))
+      .toBe(true)
+    expect(isAllowedModel(withoutSearch, {
+      gatewayId: 'openrouter', modelId: 'openai/gpt-5.4:online',
+    })).toBe(false)
+    expect(isAllowedModel(withoutSearch, gatewayModel)).toBe(true)
+  })
+
+  it('needs the list of the gateway to know which models make images', () => {
+    const limits = limit({ offTools: new Set(['image-generation']) })
+
+    function isAllowed(supportsImageGeneration?: boolean | null) {
+      return isAllowedModel(limits, {
+        ...gatewayModel, supportsImageGeneration,
+      })
+    }
+
+    expect(isAllowed(true)).toBe(false)
+    expect(isAllowed(null)).toBe(false)
+    expect(isAllowed(false)).toBe(true)
+    expect(isAllowed()).toBe(true)
   })
 
   it('knows whether anything is limited', () => {
