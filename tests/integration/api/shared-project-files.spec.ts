@@ -118,6 +118,7 @@ describe('files of shared projects', () => {
   let previousCi: string | undefined
   let bucket: Map<string, Uint8Array>
   let failsDelete: boolean
+  let clearedKeys: string[]
   let viewer: Person | null
   let alice: Person
   let bob: Person
@@ -340,11 +341,14 @@ describe('files of shared projects', () => {
     testDb = createMemoryExtractionTestDb()
     bucket = new Map()
     failsDelete = false
+    clearedKeys = []
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => ({
       get: async () => null,
       put: async () => {},
-      delete: async () => {},
+      delete: async (key: string) => {
+        clearedKeys.push(key)
+      },
       list: async () => ({ keys: [], list_complete: true }),
     }))
     vi.stubGlobal('useFileStorage', () => ({
@@ -442,6 +446,7 @@ describe('files of shared projects', () => {
       expect(await fileRow(file.id)).toMatchObject({
         heldByProjectId: projectId, organizationId: acme,
       })
+      expect(clearedKeys).toContain(`storage-stats:${alice.id}`)
       expect((await request(alice, 'library')).payload.files).toEqual([])
       expect(await usedBytes()).toBe(PDF.length + TEXT.length)
     })

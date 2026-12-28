@@ -5,6 +5,7 @@ import {
   PROJECT_AUDIENCES,
   PROJECT_SHARE_ROLES,
 } from '#shared/utils/project-sharing'
+import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   loadProjectSharing,
@@ -38,13 +39,13 @@ export default defineEventHandler(async (event): Promise<ProjectSharing> => {
     'audience',
   )
 
-  await setProjectAudience(
-    db,
-    userId,
-    projectId,
-    body.data,
-    useRequestLogger(event),
-  )
+  const logger = useRequestLogger(event)
+
+  await setProjectAudience(db, userId, projectId, body.data, logger)
+
+  if (body.data.givesFiles) {
+    await invalidateStorageCache(userId, logger)
+  }
 
   return await loadProjectSharing(db, userId, projectId)
 })
