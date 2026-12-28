@@ -12,8 +12,9 @@ type DbClient = ReturnType<typeof useDb>
 export async function loadChatContextConnectors(
   db: DbClient,
   userId: number,
+  organizationId: number | null,
 ): Promise<ReadonlyMap<string, ChatContextConnector>> {
-  const connectors = await listConnectors(db, userId)
+  const connectors = await listConnectors(db, userId, organizationId)
 
   return new Map(connectors.map((connector) => {
     return [connector.slug, { id: connector.id, title: connector.title }]

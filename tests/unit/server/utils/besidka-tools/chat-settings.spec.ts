@@ -201,7 +201,9 @@ describe('Besidka chat settings', () => {
         definitionHash: HASH,
       })
 
-      expect(await listChatToolApprovalGrants(testDb.db, userId, CHAT))
+      expect(await listChatToolApprovalGrants(
+        testDb.db, userId, CHAT, null,
+      ))
         .toEqual([{
           scope: 'chat',
           connectorId: '',
@@ -209,7 +211,9 @@ describe('Besidka chat settings', () => {
           toolName: 'run_skill_scripts',
           source: 'besidka',
         }])
-      expect(await listChatToolApprovalGrants(testDb.db, userId, OTHER_CHAT))
+      expect(await listChatToolApprovalGrants(
+        testDb.db, userId, OTHER_CHAT, null,
+      ))
         .toEqual([])
     })
 
@@ -305,7 +309,9 @@ describe('Besidka chat settings', () => {
         testDb.db,
       )
 
-      expect(await listChatToolApprovalGrants(testDb.db, userId, CHAT))
+      expect(await listChatToolApprovalGrants(
+        testDb.db, userId, CHAT, null,
+      ))
         .toEqual([
           {
             scope: 'chat',
@@ -325,7 +331,9 @@ describe('Besidka chat settings', () => {
 
       await setBesidkaChatEnabled(testDb.db, userId, CHAT, false)
 
-      expect((await listChatToolApprovalGrants(testDb.db, userId, CHAT))
+      expect((await listChatToolApprovalGrants(
+        testDb.db, userId, CHAT, null,
+      ))
         .map(grant => grant.scope)).toEqual(['chat'])
     })
 })

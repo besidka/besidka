@@ -13,7 +13,7 @@ import {
 import * as schema from '~~/server/db/schema'
 import {
   listConnectorUrls,
-  readConnectorUrl,
+  readConnectorAddress,
 } from '~~/server/utils/connectors/store'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
@@ -26,11 +26,12 @@ import {
 } from '~~/server/utils/organizations/policy'
 
 /**
- * Whether a connector of a member, and each of its tools, may be used in the
- * space of an organization (BES-817). `createConnectorGate` is the only way
- * in: the send plans with it and asks it again before every call, so a
- * change counts for the next call of a message that already runs. See
- * "Connectors" in `docs/organizations.md`.
+ * Whether a connection of a member, and each of its tools, may be used in the
+ * space of an organization (BES-817). A listed connector works only through
+ * the sign-in that the member made for this organization (BES-820).
+ * `createConnectorGate` is the only way in: the send plans with it and asks
+ * it again before every call, so a change counts for the next call of a
+ * message that already runs. See "Connectors" in `docs/organizations.md`.
  */
 
 type DbClient = ReturnType<typeof useDb>
@@ -49,6 +50,7 @@ interface ListedConnector {
   title: string
   host: string
   addressHash: string
+  presetId: string | null
   enabled: boolean
   isForPerson: boolean
 }
@@ -62,6 +64,8 @@ export interface OrganizationConnectorRules {
   organizationName: string
   /** Suspended, gone, connectors off, or the person is not a member. */
   isClosed: boolean
+  /** The person is an owner or admin. */
+  isManager: boolean
   rule: OrganizationConnectorRule
   blockedHosts: readonly string[]
   listed: readonly ListedConnector[]
@@ -72,6 +76,8 @@ export interface OrganizationConnectorRules {
 export interface ConnectorAddress {
   host: string
   addressHash: string
+  /** The listed connector that the sign-in is for. Null when personal. */
+  organizationConnectorId: number | null
 }
 
 /**
@@ -105,6 +111,8 @@ export async function loadOrganizationConnectorRules(
         connectorRule: organizations.connectorRule,
         memberId: sql<number | null>`${organizationMembers.id}`
           .as('member_id'),
+        memberRole: sql<string | null>`${organizationMembers.role}`
+          .as('member_role'),
       })
       .from(organizations)
       .leftJoin(organizationMembers, and(
@@ -123,6 +131,7 @@ export async function loadOrganizationConnectorRules(
         title: organizationConnectors.title,
         host: organizationConnectors.host,
         addressHash: organizationConnectors.addressHash,
+        presetId: organizationConnectors.presetId,
         enabled: organizationConnectors.enabled,
         access: organizationConnectors.access,
         personId: sql<number | null>`${organizationConnectorPeople.id}`
@@ -176,6 +185,8 @@ export async function loadOrganizationConnectorRules(
       || policy === null
       || policy.isSuspended
       || isFeatureGroupOff(policy, 'connectors'),
+    isManager: organization?.memberRole === 'owner'
+      || organization?.memberRole === 'admin',
     rule: organization?.connectorRule ?? DEFAULT_ORGANIZATION_CONNECTOR_RULE,
     blockedHosts: blockedRows.map(({ host }) => host),
     listed: connectorRows.map((row) => {
@@ -184,6 +195,7 @@ export async function loadOrganizationConnectorRules(
         title: row.title,
         host: row.host,
         addressHash: row.addressHash,
+        presetId: row.presetId,
         enabled: row.enabled,
         isForPerson: row.access === 'everyone'
           || (row.access === 'chosen' && row.personId !== null),
@@ -201,7 +213,9 @@ export type ConnectorVerdict
 /**
  * A blocked host wins over the list. The rules of a listed connector count
  * in an open space too, and there no other address of its host works, or a
- * small change of the address would be a way around them.
+ * small change of the address would be a way around them. A sign-in for the
+ * organization belongs to one listed connector and never falls back to the
+ * rules of an address that nobody listed.
  */
 export function judgeConnector(
   rules: OrganizationConnectorRules,
@@ -219,6 +233,12 @@ export function judgeConnector(
     return connector.addressHash === address.addressHash
   })
 
+  if (address.organizationConnectorId !== null) {
+    return listed?.id === address.organizationConnectorId
+      ? judgeListedConnector(listed)
+      : { refusal: 'not-listed' }
+  }
+
   if (!listed) {
     if (rules.listed.some(({ host }) => host === address.host)) {
       return { refusal: 'other-address' }
@@ -229,6 +249,12 @@ export function judgeConnector(
       : { refusal: 'not-listed' }
   }
 
+  const verdict = judgeListedConnector(listed)
+
+  return verdict.refusal ? verdict : { refusal: 'own-sign-in' }
+}
+
+function judgeListedConnector(listed: ListedConnector): ConnectorVerdict {
   if (!listed.enabled) {
     return { refusal: 'off' }
   }
@@ -284,8 +310,9 @@ export interface ConnectorGate {
 }
 
 /**
- * The rules of one person in one organization, for their own connectors. A
- * connector whose address cannot be read is refused.
+ * The rules of one person in one organization, for their connections. One
+ * whose address cannot be read is refused, and so is one that belongs to
+ * another space.
  */
 export async function createConnectorGate(
   db: DbClient,
@@ -299,8 +326,10 @@ export async function createConnectorGate(
   const { organizationId, userId, logger } = input
   const addresses = new Map<string, ConnectorAddress>()
 
-  for (const { id, url } of await listConnectorUrls(db, userId)) {
-    addresses.set(id, await toAddress(organizationId, url))
+  const connections = await listConnectorUrls(db, userId, organizationId)
+
+  for (const connection of connections) {
+    addresses.set(connection.id, await toAddress(organizationId, connection))
   }
 
   const rules = await loadOrganizationConnectorRules(db, {
@@ -326,13 +355,18 @@ export async function createConnectorGate(
     call: ConnectorCallCheck,
   ): Promise<ConnectorCallVerdict> {
     try {
-      const url = await readConnectorUrl(db, userId, call.connectorId)
+      const connection = await readConnectorAddress(
+        db,
+        userId,
+        call.connectorId,
+        organizationId,
+      )
 
-      if (!url) {
+      if (!connection) {
         return 'refuse'
       }
 
-      const address = await toAddress(organizationId, url)
+      const address = await toAddress(organizationId, connection)
       const currentRules = await loadOrganizationConnectorRules(db, {
         organizationId,
         userId,
@@ -407,11 +441,19 @@ export async function createConnectorGate(
         organizationName: rules.organizationName,
         rule: rules.rule,
         listed: rules.listed.flatMap((connector) => {
-          const { refusal } = judgeConnector(rules, connector)
+          const { refusal } = judgeListedAddress(rules, connector)
 
           return refusal
             ? []
-            : [{ title: connector.title, host: connector.host }]
+            : [{
+              id: String(connector.id),
+              title: connector.title,
+              host: connector.host,
+              presetId: connector.presetId,
+              connectionId: connections.find((connection) => {
+                return connection.organizationConnectorId === connector.id
+              })?.id ?? null,
+            }]
         }),
         refusals: Object.fromEntries(refusals),
       }
@@ -419,13 +461,42 @@ export async function createConnectorGate(
   }
 }
 
+/** Whether the person may use this entry of the list, with a sign-in. */
+export function judgeListedAddress(
+  rules: OrganizationConnectorRules,
+  listed: ListedConnector,
+): ConnectorVerdict {
+  return judgeConnector(rules, {
+    host: listed.host,
+    addressHash: listed.addressHash,
+    organizationConnectorId: listed.id,
+  })
+}
+
+/**
+ * Whether the person may sign in to this entry of the list. An owner or
+ * admin also may while it is off or for other people, because the server
+ * lists its tools for a review only after a sign-in. The gate still refuses
+ * their calls.
+ */
+export function canSignInToListed(
+  rules: OrganizationConnectorRules,
+  listed: ListedConnector,
+): boolean {
+  const { refusal } = judgeListedAddress(rules, listed)
+
+  return refusal === null
+    || (rules.isManager && (refusal === 'off' || refusal === 'person'))
+}
+
 async function toAddress(
   organizationId: number,
-  url: string,
+  connection: { url: string, organizationConnectorId: number | null },
 ): Promise<ConnectorAddress> {
   return {
-    host: readAddressHost(url),
-    addressHash: await hashConnectorAddress(organizationId, url),
+    host: readAddressHost(connection.url),
+    addressHash: await hashConnectorAddress(organizationId, connection.url),
+    organizationConnectorId: connection.organizationConnectorId,
   }
 }
 

@@ -2,7 +2,7 @@ import { requireFeature } from '~~/server/utils/features/guards'
 import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
-import { CONNECTORS_PER_USER } from '#shared/utils/connectors-policy'
+import { CONNECTORS_PER_SPACE } from '#shared/utils/connectors-policy'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import {
   listSelectableChatConnectorIds,
@@ -20,8 +20,8 @@ import {
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
-  connectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_USER),
-  offConnectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_USER)
+  connectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_SPACE),
+  offConnectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_SPACE)
     .optional(),
 })
 
@@ -63,7 +63,7 @@ export default defineEventHandler(async (event) => {
 
   await requireFeature(event, 'connectors', chat.organizationId)
 
-  const connectors = await listConnectors(db, userId)
+  const connectors = await listConnectors(db, userId, chat.organizationId)
   const refusedIds = await listRefusedConnectorIds(db, {
     organizationId: chat.organizationId,
     userId,
@@ -127,7 +127,7 @@ export default defineEventHandler(async (event) => {
   return await listSelectableChatConnectorIds(
     db,
     userId,
-    chat.id,
+    chat,
     refusedIds,
   )
 })

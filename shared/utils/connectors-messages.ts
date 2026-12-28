@@ -48,6 +48,10 @@ export const CONNECTOR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   CONNECTOR_CREDENTIALS_REJECTED: 'The server did not accept this key',
   CONNECTOR_AUTH_REQUIRED: 'This server needs a sign-in or a key',
   CONNECTOR_LIMIT_REACHED: 'Connector limit reached',
+  CONNECTOR_ORGANIZATION_REFUSED:
+    'Your organization does not let you use this connector',
+  CONNECTOR_ORGANIZATION_SIGNED_IN:
+    'You are signed in to this connector already',
   CONNECTOR_HEADER_INVALID: 'This header cannot be used',
   [CONNECTOR_CONSENT_ERROR_CODE]: 'Consent is required for this connector',
   CONNECTOR_CONSENT_OUTDATED: 'The consent text changed',

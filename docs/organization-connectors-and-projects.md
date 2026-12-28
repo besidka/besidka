@@ -1,9 +1,9 @@
 # Organization connectors and shared projects: plan
 
-Status: a plan. Built so far: 1.1 (BES-817), described as it works in
-"Connectors" in `docs/organizations.md`, and shared projects with people, roles
-and instructions (BES-818), see "Shared projects" there. The owner asked for it
-on 2026-12-27:
+Status: a plan. Built so far: 1.1 (BES-817) and the sign-in of each member in
+1.2 (BES-820), described as they work in "Connectors" in
+`docs/organizations.md`, and shared projects with people, roles and instructions
+(BES-818), see "Shared projects" there. The owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
 everybody and answer requests, and projects inside an organization share their
 instructions, files, memory and context, while chats, documents and artifacts
@@ -14,7 +14,8 @@ It belongs to stage 1 of `docs/stable-version-plan.md`. Read
 for the MCP client and `docs/google.md` for Google.
 
 Today a connector, a Google connection and a project each belong to one person.
-In an organization a connector works only when its rules allow the address.
+In an organization a connector works only when its rules allow the address, and a
+listed one only through the member's sign-in for that organization.
 
 ## 1. Connectors of an organization
 

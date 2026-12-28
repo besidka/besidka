@@ -19,8 +19,11 @@ import {
   eq,
   exists,
   getTableColumns,
+  gte,
+  inArray,
   ne,
   notExists,
+  notInArray,
   sql,
 } from 'drizzle-orm'
 import {
@@ -29,6 +32,7 @@ import {
   MAX_ORGANIZATION_CONNECTORS,
   MAX_ORGANIZATION_CONNECTOR_PEOPLE,
   MAX_ORGANIZATION_CONNECTOR_TOOLS,
+  ORGANIZATION_CONNECTOR_CALLS_DAYS,
   ORGANIZATION_CONNECTOR_EVENTS_LIMIT,
   isHostUnder,
 } from '#shared/utils/organization-connectors'
@@ -57,7 +61,11 @@ export interface ReviewedToolInput {
   rule: OrganizationToolRule
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const RECENT_CALLS_MS = ORGANIZATION_CONNECTOR_CALLS_DAYS * DAY_MS
+
 const {
+  connectorToolCalls,
   organizationBlockedHosts,
   organizationConnectorEvents,
   organizationConnectorPeople,
@@ -113,7 +121,15 @@ export async function readOrganizationConnectors(
   db: DbClient,
   organizationId: number,
 ): Promise<Omit<OrganizationConnectorsPayload, 'areConnectorsOff'>> {
-  const [organizationRows, connectors, blocked, people, tools] = await db
+  const [
+    organizationRows,
+    connectors,
+    blocked,
+    people,
+    tools,
+    members,
+    calls,
+  ] = await db
     .batch([
       db
         .select({ rule: organizations.connectorRule })
@@ -150,7 +166,47 @@ export async function readOrganizationConnectors(
           organizationConnectorTools.connectorId,
           organizationConnectorTools.rule,
         ),
+      db
+        .select({
+          connectorId: schema.connectors.organizationConnectorId,
+          total: count().as('total'),
+        })
+        .from(schema.connectors)
+        .where(and(
+          eq(schema.connectors.organizationId, organizationId),
+          ne(schema.connectors.status, 'needs-auth'),
+        ))
+        .groupBy(schema.connectors.organizationConnectorId),
+      db
+        .select({
+          connectorId: connectorToolCalls.organizationConnectorId,
+          total: count().as('total'),
+        })
+        .from(connectorToolCalls)
+        .where(and(
+          inArray(
+            connectorToolCalls.organizationConnectorId,
+            db
+              .select({ id: organizationConnectors.id })
+              .from(organizationConnectors)
+              .where(eq(organizationConnectors.organizationId, organizationId)),
+          ),
+          gte(
+            connectorToolCalls.createdAt,
+            new Date(Date.now() - RECENT_CALLS_MS),
+          ),
+          notInArray(connectorToolCalls.outcome, ['denied', 'pending']),
+        ))
+        .groupBy(connectorToolCalls.organizationConnectorId),
     ])
+  const totalOf = (
+    totals: readonly { connectorId: number | null, total: number }[],
+    connectorId: number,
+  ) => {
+    return totals.find((row) => {
+      return row.connectorId === connectorId
+    })?.total ?? 0
+  }
 
   return {
     rule: organizationRows[0]?.rule ?? DEFAULT_ORGANIZATION_CONNECTOR_RULE,
@@ -169,9 +225,9 @@ export async function readOrganizationConnectors(
         isEnabled: row.enabled,
         isBlocked: blocked.some(({ host }) => isHostUnder(row.host, host)),
         access: row.access,
-        people: people.find(({ connectorId }) => {
-          return connectorId === row.id
-        })?.total ?? 0,
+        people: totalOf(people, row.id),
+        connectedMembers: totalOf(members, row.id),
+        recentCalls: totalOf(calls, row.id),
         tools: {
           allow: countTools('allow'),
           ask: countTools('ask'),

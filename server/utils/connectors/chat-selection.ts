@@ -211,16 +211,16 @@ export function planSendConnectors(input: {
 export async function listSelectableChatConnectorIds(
   db: DbClient,
   userId: number,
-  chatPublicId: string,
+  chat: { id: string, organizationId: number | null },
   refusedIds?: ReadonlySet<string>,
 ): Promise<{ connectorIds: string[], offConnectorIds: string[] }> {
-  const states = await listChatConnectorStates(db, userId, chatPublicId)
+  const states = await listChatConnectorStates(db, userId, chat.id)
 
   if (states.onIds.length === 0 && states.offIds.length === 0) {
     return { connectorIds: [], offConnectorIds: [] }
   }
 
-  const connectors = await listConnectors(db, userId)
+  const connectors = await listConnectors(db, userId, chat.organizationId)
   const knownIds = new Set(connectors.map(connector => connector.id))
 
   return {

@@ -134,7 +134,8 @@ export async function refreshConnectors(): Promise<void> {
 }
 
 /**
- * What the user picked to add: a preset, a directory entry or an address.
+ * What the user picked to add: a preset, a directory entry, an address or a
+ * connector of the organization.
  * Nothing is stored for it until the connect succeeds.
  */
 export interface ConnectorDraft {
@@ -142,6 +143,8 @@ export interface ConnectorDraft {
   title?: string
   presetId?: string
   registryId?: string
+  /** An entry on the list of the organization of the open space. */
+  organizationConnectorId?: string
 }
 
 /**

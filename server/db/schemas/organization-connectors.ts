@@ -14,7 +14,8 @@ import {
 
 /**
  * The connectors on the list of an organization (BES-817). A row is a rule
- * for one address, not a connection: the members use their own connections.
+ * for one address, not a connection: the sign-in of a member is a row of
+ * `connectors` that names this one (BES-820).
  * `addressHash` finds the address without decrypting it, see
  * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
  * set when a message met a tool that nobody reviewed. No foreign key and no

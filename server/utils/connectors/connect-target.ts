@@ -16,7 +16,12 @@ import type {
   ResolvedConnectorTarget,
 } from '~~/server/utils/connectors/add'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
+import { assertConnectorCapacity } from '~~/server/utils/connectors/store'
 import { requireFeature } from '~~/server/utils/features/guards'
+import {
+  resolveOrganizationTarget,
+} from '~~/server/utils/organizations/connections'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -32,6 +37,14 @@ export const connectorTargetShape = {
 
 export const connectorTargetSchema = z.object(connectorTargetShape)
 
+/** Also a connector on the list of the organization of the request. */
+export const connectTargetShape = {
+  ...connectorTargetShape,
+  organizationConnectorId: z.string().regex(/^[1-9]\d{0,14}$/).optional(),
+}
+
+export const connectTargetSchema = z.object(connectTargetShape)
+
 export const connectorConsentSchema = z.object({
   accepted: z.literal(true),
   version: z.string().min(1).max(32),
@@ -43,6 +56,7 @@ export const connectorConsentSchema = z.object({
 export const connectorToolModeSchema = z.enum(CONNECTOR_TOOL_MODES)
 
 export type ConnectorTargetBody = z.infer<typeof connectorTargetSchema>
+export type ConnectTargetBody = z.infer<typeof connectTargetSchema>
 export type ConnectorConsentBody = z.infer<typeof connectorConsentSchema>
 
 /**
@@ -82,6 +96,40 @@ export async function resolveConnectTarget(
     url: body.url,
     title: body.title,
     source: { via: 'registry', entry },
+  })
+}
+
+/**
+ * The target of a new connection of this person: their own choice, or a
+ * connector on the list of the organization that the request names. The
+ * check that a new connection fits runs here too, before any request goes
+ * out: the cap for a personal one, the rules of the list for the other.
+ */
+export async function resolveNewConnection(
+  event: RequestEvent,
+  db: DbClient,
+  userId: number,
+  body: ConnectTargetBody,
+): Promise<ResolvedConnectorTarget> {
+  const { organizationConnectorId, ...target } = body
+
+  if (organizationConnectorId === undefined) {
+    const resolved = await resolveConnectTarget(event, db, target)
+
+    await assertConnectorCapacity(db, userId)
+
+    return resolved
+  }
+
+  const organizationId = await resolveRequestSpace(event, userId)
+
+  if (organizationId === null) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
+  }
+
+  return await resolveOrganizationTarget(db, userId, {
+    organizationId,
+    organizationConnectorId: Number(organizationConnectorId),
   })
 }
 

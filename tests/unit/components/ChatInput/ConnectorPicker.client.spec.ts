@@ -6,6 +6,7 @@ import type {
   ComposerConnectorItem,
   ComposerDisabledConnectorItem,
 } from '../../../../app/composables/composer-connectors'
+import type { OrganizationListedConnector } from '#shared/types/organization-connectors.d'
 import type {
   ComposerGoogleRow,
 } from '../../../../app/composables/composer-google-tools'
@@ -99,6 +100,7 @@ async function mountPicker(
   overrides: Partial<{
     items: ComposerConnectorItem[]
     disabledItems: ComposerDisabledConnectorItem[]
+    waitingItems: OrganizationListedConnector[]
     selectedIds: string[]
     offIds: string[]
     isAtLimit: boolean
@@ -1047,4 +1049,33 @@ describe('ChatInput/ConnectorPicker', () => {
       expect(row.querySelector('input, button')).toBeNull()
     },
   )
+
+  it('lists the connectors of the organization that need a sign-in, without '
+    + 'a switch', async () => {
+    const wrapper = await mountPicker({
+      items: [],
+      waitingItems: [{
+        id: '5',
+        title: 'Notes',
+        host: 'mcp.notes.example',
+        presetId: null,
+        connectionId: null,
+      }],
+    })
+    const row = get('connector-picker-waiting-5')
+    const link = get('connector-picker-sign-in-5')
+
+    expect(row.textContent).toContain('Notes')
+    expect(row.textContent).toContain('mcp.notes.example')
+    expect(row.querySelector('input')).toBeNull()
+    expect(link.getAttribute('href')).toContain('/chats/connectors?sign-in=5')
+    expect(link.getAttribute('aria-label')).toBe('Sign in to Notes')
+    expect(link.className).toContain('hitslop')
+
+    link.addEventListener('click', event => event.preventDefault())
+    link.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('toggle')).toBeUndefined()
+  })
 })

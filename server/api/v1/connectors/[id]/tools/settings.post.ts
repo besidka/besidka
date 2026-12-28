@@ -15,7 +15,7 @@ import {
 } from '~~/server/utils/connectors/errors'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import {
   readConnectorToolBaseline,
@@ -167,7 +167,7 @@ async function resolveAllowedHashes(input: {
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event, { selection: true })
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const body = await readConnectorBody(event, bodySchema)
   const logger = useRequestLogger(event)
   const alwaysAllowNames = body.tools

@@ -6,8 +6,9 @@
     <div class="grid gap-1">
       <h2 class="text-lg font-bold">Connectors</h2>
       <p class="text-sm text-base-content/70">
-        The tools of a new connector stay off until you review them. The same
-        goes for a tool that its server adds or changes later.
+        Each member signs in to a connector once, with their own account. The
+        tools of a new connector stay off until you review them. The same goes
+        for a tool that its server adds or changes later.
       </p>
     </div>
     <div
@@ -41,6 +42,7 @@
           :key="connector.id"
           :connector="connector"
           :editor="editor"
+          :organization="organization"
           :can-change="organization.canUse"
           :open-panel="openPanel?.id === connector.id
             ? openPanel.panel

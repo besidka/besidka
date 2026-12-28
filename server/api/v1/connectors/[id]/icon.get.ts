@@ -16,7 +16,7 @@ import {
 } from '~~/server/utils/connectors/registry-icon'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import { readConnectorUrl } from '~~/server/utils/connectors/store'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
     write: false,
     icon: true,
   })
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
 
   if (isConsentWithdrawn(connector)) {
     return iconMissResponse()

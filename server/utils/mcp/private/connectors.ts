@@ -255,7 +255,7 @@ export async function listMcpConnectors(
     MCP_CONNECTOR_LIST_MAX_LIMIT,
   )
   const [connectors, counts] = await Promise.all([
-    listConnectors(context.db, context.userId),
+    listConnectors(context.db, context.userId, null),
     countConnectorToolSettings(context.db, context.userId),
   ])
   const page = connectors.slice(offset, offset + limit)
@@ -278,7 +278,12 @@ export async function getMcpConnector(
   await assertMcpConnectorsAvailable(context)
   assertConnectorId(input.id)
 
-  const connector = await getConnector(context.db, context.userId, input.id)
+  const connector = await getConnector(
+    context.db,
+    context.userId,
+    input.id,
+    null,
+  )
 
   if (!connector) {
     throw createNotFoundError()
@@ -379,7 +384,12 @@ export async function updateMcpConnectorTools(
     }
   }
 
-  const connector = await getConnector(context.db, context.userId, input.id)
+  const connector = await getConnector(
+    context.db,
+    context.userId,
+    input.id,
+    null,
+  )
 
   if (!connector) {
     throw createNotFoundError()
@@ -452,6 +462,7 @@ export async function deleteMcpConnectors(
     context.userId,
     wellFormedIds,
     context.logger,
+    null,
   )
 
   return {
