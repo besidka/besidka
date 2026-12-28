@@ -586,7 +586,7 @@ describe('refreshProjectMemoryFromChats', () => {
 
   describe('cooldown and deadline', () => {
     const COOLDOWN_KEY = (projectId: string) => {
-      return `project-memory-refresh-cooldown:${projectId}`
+      return `project-memory-refresh-cooldown:${projectId}:${userId}`
     }
 
     it('starts a 60 second cooldown after a pass that called the model', async () => {

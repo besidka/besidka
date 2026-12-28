@@ -111,8 +111,12 @@ const totals = computed(() => {
   ]
 })
 
-function describeCount(count: number, noun: string): string {
-  return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
+function describeCount(
+  count: number,
+  one: string,
+  many: string = `${one}s`,
+): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
 }
 
 function describeLeftData(member: OrganizationFormerMember): string {
@@ -120,6 +124,9 @@ function describeLeftData(member: OrganizationFormerMember): string {
     describeCount(member.chats, 'chat'),
     describeCount(member.projects, 'project'),
     describeCount(member.files, 'file'),
+    ...(member.memoryEntries > 0
+      ? [describeCount(member.memoryEntries, 'memory entry', 'memory entries')]
+      : []),
   ].join(', ')
 }
 

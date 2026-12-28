@@ -1,5 +1,5 @@
 import { createError } from 'evlog'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { MemoryCategory } from '#shared/types/memory.d'
 import type {
@@ -14,10 +14,16 @@ import {
 } from '~~/server/utils/custom-db-types'
 import type { ComplianceLogger } from '~~/server/utils/memory/compliance'
 import {
-  assertOwnedProject,
+  assertMemoryProject,
+  buildMemoryAccessGuard,
+  describeMemoryPlace,
+  isInMemoryPlace,
   toMemoryEntryWire,
 } from '~~/server/utils/memory/entries'
-import type { MemoryEntryRow } from '~~/server/utils/memory/entries'
+import type {
+  MemoryEntryRow,
+  MemoryPlace,
+} from '~~/server/utils/memory/entries'
 import {
   slugifyMemoryTitle,
   suffixMemorySlug,
@@ -35,6 +41,7 @@ import {
   memoryJevRejection,
 } from '~~/server/utils/memory/jev-check'
 import type { MemoryJevChecker } from '~~/server/utils/memory/jev-check'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -54,6 +61,7 @@ export interface MemoryInstructApplyInput {
   db: DbClient
   userId: number
   projectId: string | null
+  spaceId: SpaceId
   operations: MemoryInstructApplyOperation[]
   logger?: ComplianceLogger
   jev?: MemoryJevChecker | null
@@ -94,12 +102,6 @@ function isUniqueViolation(exception: unknown): boolean {
   return false
 }
 
-function projectCondition(projectId: string | null) {
-  return projectId === null
-    ? isNull(schema.memoryEntries.projectId)
-    : eq(schema.memoryEntries.projectId, projectId)
-}
-
 function createStaleError() {
   return createError({
     message: 'Memory changed since the preview',
@@ -118,15 +120,13 @@ function createNotFoundError() {
   })
 }
 
-function createLimitError(projectId: string | null) {
-  const cap = memoryInstructEntryCap(projectId)
+function createLimitError(place: MemoryPlace) {
+  const cap = memoryInstructEntryCap(place.projectId)
 
   return createError({
     message: 'Memory limit reached',
     status: 409,
-    why: `At most ${cap} entries fit in ${projectId === null
-      ? 'your account memory'
-      : 'a project'}.`,
+    why: `At most ${cap} entries fit in ${describeMemoryPlace(place)}.`,
     fix: 'Untick some new entries, or remove entries first.',
   })
 }
@@ -328,7 +328,7 @@ function buildApplyPlan(
     rows.length - deletes.length + createOperations.length
     > memoryInstructEntryCap(projectId)
   ) {
-    throw createLimitError(projectId)
+    throw createLimitError(input)
   }
 
   const takenSlugs = new Set(rows.map(row => `${row.category}/${row.slug}`))
@@ -349,7 +349,7 @@ function buildApplyPlan(
 function buildDeleteStatement(
   db: DbClient,
   userId: number,
-  projectId: string | null,
+  place: MemoryPlace,
   row: MemoryEntryRow,
 ) {
   return db
@@ -357,7 +357,7 @@ function buildDeleteStatement(
     .where(and(
       eq(schema.memoryEntries.id, row.id),
       eq(schema.memoryEntries.userId, userId),
-      projectCondition(projectId),
+      isInMemoryPlace(place),
       eq(schema.memoryEntries.updatedAt, row.updatedAt),
     ))
     .returning({ id: schema.memoryEntries.id })
@@ -366,7 +366,7 @@ function buildDeleteStatement(
 function buildUpdateStatement(
   db: DbClient,
   userId: number,
-  projectId: string | null,
+  place: MemoryPlace,
   update: PlannedUpdate,
 ) {
   return db
@@ -383,7 +383,7 @@ function buildUpdateStatement(
     .where(and(
       eq(schema.memoryEntries.id, update.row.id),
       eq(schema.memoryEntries.userId, userId),
-      projectCondition(projectId),
+      isInMemoryPlace(place),
       eq(schema.memoryEntries.updatedAt, update.row.updatedAt),
     ))
     .returning()
@@ -392,24 +392,29 @@ function buildUpdateStatement(
 function buildCreateStatement(
   db: DbClient,
   userId: number,
-  projectId: string | null,
+  place: MemoryPlace,
   create: PlannedCreate,
 ) {
   const timestamp = Math.floor(Date.now() / 1000)
+  const { projectId, spaceId } = place
   const decodedProjectId = projectId === null ? null : decodePublicId(projectId)
+  const organizationId = projectId === null ? spaceId : null
   const cap = memoryInstructEntryCap(projectId)
-  const ownershipGuard = decodedProjectId === null
-    ? sql`1 = 1`
-    : sql`exists (select 1 from projects where id = ${decodedProjectId} and user_id = ${userId})`
+  const accessGuard = buildMemoryAccessGuard({
+    userId,
+    decodedProjectId,
+    spaceId,
+  })
 
   return db.all<{ id: number }>(sql`
     insert into memory_entries (
-      created_at, updated_at, user_id, project_id, category, slug, title,
-      description, body, sensitivity, sensitive_category, origin,
+      created_at, updated_at, user_id, project_id, organization_id, category,
+      slug, title, description, body, sensitivity, sensitive_category, origin,
       source_chat_ids, source_message_id
     )
     select
       ${timestamp}, ${timestamp}, ${userId}, ${decodedProjectId},
+      ${organizationId},
       ${create.category}, ${create.slug}, ${create.fields.title},
       ${create.fields.description}, ${create.fields.body},
       'none', null, 'user', '[]', null
@@ -417,8 +422,9 @@ function buildCreateStatement(
       select count(*) from memory_entries
       where user_id = ${userId}
         and project_id is ${decodedProjectId}
+        and organization_id is ${organizationId}
     ) < ${cap}
-    and ${ownershipGuard}
+    and ${accessGuard}
     returning id
   `)
 }
@@ -462,27 +468,28 @@ async function selectRowsByIds(
 }
 
 /**
- * Applies the operations the user ticked in a memory instruction preview,
- * with no model call. Each operation is re-validated as an ordinary entry
- * write on the user's own entries in one scope (account when `projectId` is
- * null, else that owned project): update and delete targets must belong to
- * that scope and still carry the `updatedAt` the preview showed (a 409 asks
- * for a new preview otherwise), every create and update passes the field
- * rules and the compliance gate (400 or 422), profile and preferences stay
- * single, and the entry cap must hold after deletes. Everything is then
- * written in one `db.batch()`: deletes, updates and guarded inserts, each
- * keyed on owner, scope and `updatedAt` (inserts on the cap and project
- * ownership), so a concurrent edit is never overwritten. A statement that
- * lands no row because of such a race is counted as `skipped`.
+ * Applies the operations the user ticked in a memory instruction preview, with
+ * no model call. Each operation is re-validated as an ordinary entry write on
+ * the user's own entries in one scope (account when `projectId` is null, that
+ * of the space, else the notes in that project): update and delete targets must
+ * belong to that scope and still carry the `updatedAt` the preview showed (a
+ * 409 asks for a new preview otherwise), every create and update passes the
+ * field rules and the compliance gate (400 or 422), profile and preferences
+ * stay single, and the entry cap must hold after deletes. Everything is then
+ * written in one `db.batch()`: deletes, updates and guarded inserts, each keyed
+ * on owner, scope and `updatedAt` (inserts on the cap and the access), so a
+ * concurrent edit is never overwritten. A statement that lands no row because
+ * of such a race is counted as `skipped`.
  */
 export async function applyMemoryInstruction(
   input: MemoryInstructApplyInput,
 ): Promise<MemoryInstructApplyResponse> {
   const { db, userId, projectId } = input
+  const place: MemoryPlace = { projectId, spaceId: input.spaceId }
   const logger = input.logger ?? NOOP_LOGGER
 
   if (projectId !== null) {
-    await assertOwnedProject(db, userId, projectId)
+    await assertMemoryProject(db, userId, projectId)
   }
 
   const rows = await db
@@ -490,7 +497,7 @@ export async function applyMemoryInstruction(
     .from(schema.memoryEntries)
     .where(and(
       eq(schema.memoryEntries.userId, userId),
-      projectCondition(projectId),
+      isInMemoryPlace(place),
     ))
   const plan = buildApplyPlan(rows, input, logger)
 
@@ -498,13 +505,13 @@ export async function applyMemoryInstruction(
 
   const statements: PromiseLike<unknown>[] = [
     ...plan.deletes.map((row) => {
-      return buildDeleteStatement(db, userId, projectId, row)
+      return buildDeleteStatement(db, userId, place, row)
     }),
     ...plan.updates.map((update) => {
-      return buildUpdateStatement(db, userId, projectId, update)
+      return buildUpdateStatement(db, userId, place, update)
     }),
     ...plan.creates.map((create) => {
-      return buildCreateStatement(db, userId, projectId, create)
+      return buildCreateStatement(db, userId, place, create)
     }),
   ]
   const results = await runApplyBatch(db, statements)

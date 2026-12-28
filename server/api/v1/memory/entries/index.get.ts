@@ -9,6 +9,7 @@ import {
 import type { MemoryScopeFilter } from '~~/server/utils/memory/entries'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const querySchema = z.object({
   scope: z.enum(['account', 'project', 'all']).optional(),
@@ -48,7 +49,10 @@ export default defineEventHandler(async (event) => {
   const projectId = scope === 'project' ? (query.data.projectId ?? null) : null
   const scopeFilter: MemoryScopeFilter = projectId
     ? { kind: 'project', projectId }
-    : { kind: scope === 'all' ? 'all' : 'account' }
+    : {
+      kind: scope === 'all' ? 'all' : 'account',
+      spaceId: await resolveRequestSpace(event, userId),
+    }
 
   logger.set({ userId, attributes: { memoryEntries: { scope } } })
 

@@ -525,6 +525,9 @@ function createDb(input: {
             messages: input.messages,
           })),
         },
+        projectStates: {
+          findFirst: vi.fn(async () => undefined),
+        },
         keys: {
           findFirst: vi.fn(async () => ({ apiKey: 'encrypted-key' })),
         },

@@ -585,7 +585,11 @@ describe('memory extraction input', () => {
       body: 'Plain body',
     })
 
-    const entries = await loadMemoryExtractionIndex(userId, null, testDb.db)
+    const entries = await loadMemoryExtractionIndex(
+      userId,
+      { projectId: null, spaceId: null },
+      testDb.db,
+    )
     const plain = entries.find(entry => entry.slug === 'plain-one')
     const special = entries.find(entry => entry.slug === 'special-one')
 
@@ -778,7 +782,11 @@ describe('memory extraction input', () => {
           updatedAt: new Date('2026-10-01T10:00:00Z'),
         })
 
-        const entries = await loadMemoryExtractionIndex(userId, null, testDb.db)
+        const entries = await loadMemoryExtractionIndex(
+          userId,
+          { projectId: null, spaceId: null },
+          testDb.db,
+        )
 
         expect(entries.map(entry => entry.slug))
           .toEqual(['newest', 'middle', 'oldest'])

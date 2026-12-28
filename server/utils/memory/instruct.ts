@@ -48,7 +48,7 @@ import { resolveMemoryModel } from '~~/server/utils/memory/resolve-model'
 import { memoryJevRejection } from '~~/server/utils/memory/jev-check'
 import type { MemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
-import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -83,6 +83,8 @@ export interface MemoryInstructPreviewInput {
   db: DbClient
   userId: number
   projectId: string | null
+  /** The space of the project, or of the account memory. */
+  spaceId: SpaceId
   text: string
   logger?: ComplianceLogger
   selection?: ResolvedMemoryModel
@@ -556,10 +558,10 @@ async function generateMemoryInstructOps(
 
 /**
  * Previews what the user's free-text instruction would change in one memory
- * scope (account when `projectId` is null, else that project, whose
- * ownership the caller has checked). Never-store data is redacted out of the
- * text before the single model call on the user's own key, the model sees
- * the scope's index with only the relevant bodies (see
+ * scope (account of the space when `projectId` is null, else the user's notes
+ * in that project, which the caller has checked). Never-store data is redacted
+ * out of the text before the single model call on the user's own key, the model
+ * sees the scope's index with only the relevant bodies (see
  * `selectMemoryInstructBodies`), and its ops are planned by
  * `planMemoryInstructOperations`. Nothing is written, and the text is never
  * logged or returned.
@@ -567,7 +569,7 @@ async function generateMemoryInstructOps(
 export async function previewMemoryInstruction(
   input: MemoryInstructPreviewInput,
 ): Promise<MemoryInstructPreviewResult> {
-  const { db, userId, projectId } = input
+  const { db, userId, projectId, spaceId } = input
   const redaction = redactNeverStore(input.text)
   const redactedText = redaction.text
   const tally = createMemoryInstructComplianceTally()
@@ -583,13 +585,17 @@ export async function previewMemoryInstruction(
   }
 
   const scope = memoryInstructScope(projectId)
-  const indexEntries = await loadMemoryExtractionIndex(userId, projectId, db)
+  const indexEntries = await loadMemoryExtractionIndex(
+    userId,
+    { projectId, spaceId },
+    db,
+  )
   const storedEntries = indexEntries.filter((entry) => {
     return entry.sensitivity !== 'special'
   })
   const selection = input.selection ?? await resolveMemoryModel({
     userId,
-    organizationId: await resolveProjectSpace(db, userId, projectId),
+    organizationId: spaceId,
     scope,
     projectId,
     db,

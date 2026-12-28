@@ -8,7 +8,9 @@ remember" editor, 3.19 the TypeSafe AI (Jev) checks and their delta audit, and
 3.21 the Always allow setting for `memory_write` (`memory_forget` has none) and
 the Blocked state of both write tools, and
 the decision log (section 7) records the owner decisions after W6. Project
-knowledge (3.6) is documented in `docs/project-knowledge-design.md`.
+knowledge (3.6) is documented in `docs/project-knowledge-design.md`. Memory in
+organizations and in shared projects (BES-792, BES-824) is in
+`docs/organizations.md`, "Memory" and "Memory of a shared project".
 Decisions marked **(owner)** are
 recommendations logged per the "minimize questions" preference; the owner can
 overturn any of them before the phase that depends on it starts.
@@ -132,6 +134,7 @@ New table `memory_entries`:
 | `id` | public id |
 | `userId` | owner; see 3.7 on FK |
 | `projectId` | null = account scope; set = project scope |
+| `organizationId` | null = the personal space; set = the person's memory in that organization. Always null for a project entry (BES-792) |
 | `category` | `profile` \| `preferences` \| `areas` \| `topics` \| `people` |
 | `slug`, `title` | unique per (user, project, category, slug); the slug is always derived on the server from the title (or is the category for `profile`/`preferences`), a client slug is ignored (3.17) |
 | `description` | **mandatory, single line, ≤ 100 chars** — the index line |
@@ -367,7 +370,8 @@ the reason the opt-in is out of v1 (section 7).
   `user | tool | import` entries the id is dropped and the entry kept — the
   user saved it deliberately, and tidying old chats must not erase "remember
   I'm allergic to X". Claude and ChatGPT don't cascade at all.
-- **Project deletion**: deletes project-scope entries.
+- **Project deletion**: deletes project-scope entries, of every person in a
+  shared project, and its shared memory (BES-824).
 - **Account deletion**: add `memory_entries` to `purgeUserData` explicitly.
   FK `userId → users` with cascade is consistent with every other table but
   extends the documented rebuild blast radius; **(owner)** recommendation:

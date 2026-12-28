@@ -12,7 +12,10 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { resolveMemoryEntryKeyScope } from '~~/server/utils/spaces/key-scope'
+import {
+  keyScopeSpaceId,
+  resolveMemoryEntryKeyScope,
+} from '~~/server/utils/spaces/key-scope'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -81,6 +84,7 @@ export default defineEventHandler(async (event) => {
     {
       db,
       userId,
+      spaceId: keyScopeSpaceId(keyScope),
       logger,
       jev: await resolveMemoryJevChecker({
         db,

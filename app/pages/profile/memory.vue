@@ -11,6 +11,7 @@
     </NuxtLink>
   </div>
   <div class="grid gap-6">
+    <ProfileMemorySpaceNotice />
     <ProfileMemoryControls
       :settings="values"
       :save="saveSettings"

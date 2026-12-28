@@ -3,9 +3,8 @@ import {
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
-import { and, eq, ne } from 'drizzle-orm'
+import { ne } from 'drizzle-orm'
 import { createError } from 'evlog'
-import * as schema from '~~/server/db/schema'
 import { extractChatMemory, extractProjectLegacyBlob } from '~~/server/utils/memory/extract'
 import { memoryExtractionErrorSummary } from '~~/server/utils/memory/extract-error'
 import { MEMORY_EXTRACTION_LIMITS } from '~~/server/utils/memory/extract-limits'
@@ -28,6 +27,12 @@ import {
   applyProjectMemoryEnabled,
   projectMemorySettledStatus,
 } from '~~/server/utils/projects/memory-toggle'
+import {
+  findProjectMemoryState,
+  updateProjectMemoryState,
+} from '~~/server/utils/projects/memory-state'
+import type { ProjectMemorySettings } from '~~/server/utils/projects/memory-state'
+import { createProjectNotFoundError } from '~~/server/utils/projects/access'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
@@ -37,8 +42,11 @@ const NO_KEY_ERROR = 'No saved API key is available for project memory.'
 const BLOB_NOT_CONVERTED_NOTICE
   = 'Existing project memory could not be converted automatically; it is kept as is.'
 
-export function projectMemoryRefreshCooldownKey(projectId: string) {
-  return `project-memory-refresh-cooldown:${projectId}`
+export function projectMemoryRefreshCooldownKey(
+  projectId: string,
+  userId: number,
+) {
+  return `project-memory-refresh-cooldown:${projectId}:${userId}`
 }
 
 interface RefreshPassState {
@@ -60,10 +68,11 @@ interface RefreshTotals {
 
 async function isRefreshCoolingDown(
   projectId: string,
+  userId: number,
   logger: ProjectMemoryLogger,
 ) {
   try {
-    const cooldownKey = projectMemoryRefreshCooldownKey(projectId)
+    const cooldownKey = projectMemoryRefreshCooldownKey(projectId, userId)
     const cooldown = await useKV().get(cooldownKey)
 
     return !!cooldown
@@ -83,10 +92,13 @@ async function isRefreshCoolingDown(
 
 async function startRefreshCooldown(
   projectId: string,
+  userId: number,
   logger: ProjectMemoryLogger,
 ) {
   try {
-    await useKV().put(projectMemoryRefreshCooldownKey(projectId), '1', {
+    const cooldownKey = projectMemoryRefreshCooldownKey(projectId, userId)
+
+    await useKV().put(cooldownKey, '1', {
       expirationTtl: MEMORY_EXTRACTION_LIMITS.extractNowCooldownSeconds,
     })
   } catch (exception) {
@@ -111,18 +123,15 @@ async function writeRefreshState(
   db: DbClient,
   projectId: string,
   userId: number,
-  values: Partial<typeof schema.projects.$inferInsert> & {
-    memoryStatus?: ProjectMemoryStatus
-  },
+  values: Partial<ProjectMemorySettings>,
 ) {
-  await db.update(schema.projects)
-    .set(values)
-    .where(and(
-      eq(schema.projects.id, projectId),
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
-      ne(schema.projects.memoryStatus, 'disabled'),
-    ))
+  await updateProjectMemoryState(
+    db,
+    userId,
+    projectId,
+    values,
+    table => ne(table.memoryStatus, 'disabled'),
+  )
 }
 
 async function readUserMemoryEnabled(db: DbClient, userId: number) {
@@ -191,16 +200,16 @@ async function selectChatsWithUnreadUserText(
 }
 
 /**
- * The explicit "Refresh memory" action: extracts a project's memory into
- * project-scope entries. The click is the user's consent for this project, so
- * it needs memory on but not the background extraction opt-in. Under the
- * project lease it converts the legacy blob first (blob-only pass), then reads
- * at most `projectRefreshMaxChatsPerClick` chats that have user text newer
- * than their own refresh watermark, strictly one after the other, with one
- * model resolved once. Chats left over, or a message that arrived during the
- * pass, keep the project `stale`; a pass where every processed chat failed
- * marks it `failed` and leaves the entries untouched. Every state write skips
- * a project that was disabled meanwhile. Returns the card.
+ * The explicit "Refresh memory" action: turns the person's own chats of a
+ * project into their private notes there. The click is the user's consent for
+ * this project, so it needs memory on but not the background extraction opt-in.
+ * Under the project lease it converts the legacy blob first (blob-only pass),
+ * then reads at most `projectRefreshMaxChatsPerClick` chats that have user text
+ * newer than their own refresh watermark, strictly one after the other, with
+ * one model resolved once. Chats left over, or a message that arrived during
+ * the pass, keep the project `stale`; a pass where every processed chat failed
+ * marks it `failed` and leaves the entries untouched. Every state write skips a
+ * project that was disabled meanwhile. Returns the card.
  */
 export async function refreshProjectMemoryFromChats(
   input: RefreshProjectMemoryFromChatsInput,
@@ -208,23 +217,10 @@ export async function refreshProjectMemoryFromChats(
   const db = input.db ?? useDb()
   const logger = input.logger ?? noopProjectMemoryLogger
   const { projectId, userId } = input
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: {
-      id: true,
-      organizationId: true,
-      memory: true,
-      memoryStatus: true,
-      memoryDirtyAt: true,
-      memoryMigratedAt: true,
-    },
-  })
+  const project = await findProjectMemoryState(db, userId, projectId)
 
   if (!project) {
-    throw createError({
-      message: 'Project not found',
-      status: 404,
-    })
+    throw createProjectNotFoundError()
   }
 
   if (project.memoryStatus === 'disabled') {
@@ -247,7 +243,7 @@ export async function refreshProjectMemoryFromChats(
     'memory',
   )
 
-  if (await isRefreshCoolingDown(project.id, logger)) {
+  if (await isRefreshCoolingDown(project.id, userId, logger)) {
     throw createError({
       message: 'Project memory was refreshed moments ago',
       status: 429,
@@ -256,7 +252,7 @@ export async function refreshProjectMemoryFromChats(
     })
   }
 
-  const lease = await acquireProjectMemoryLease(project.id, logger)
+  const lease = await acquireProjectMemoryLease(project.id, userId, logger)
 
   if (!lease) {
     return await buildProjectMemoryCard(project.id, userId, db, logger)
@@ -338,7 +334,7 @@ async function runLeasedRefresh(
     })
   } finally {
     if (passState.modelCalled) {
-      await startRefreshCooldown(project.id, logger)
+      await startRefreshCooldown(project.id, userId, logger)
     }
   }
 }
@@ -482,10 +478,7 @@ async function writeFinalRefreshState(
     firstFailureReason: string | null
   },
 ) {
-  const currentState = await db.query.projects.findFirst({
-    where: { id: project.id, userId, RAW: isInReachableSpace },
-    columns: { memoryStatus: true, memoryDirtyAt: true },
-  })
+  const currentState = await findProjectMemoryState(db, userId, project.id)
 
   if (currentState?.memoryStatus === 'disabled') {
     return
@@ -573,7 +566,7 @@ export async function toggleProjectMemory(
 
   const canRefresh = await readUserMemoryEnabled(db, userId)
     && await hasUserLegalConsent(userId, db)
-    && !await isRefreshCoolingDown(projectId, logger)
+    && !await isRefreshCoolingDown(projectId, userId, logger)
 
   if (!canRefresh) {
     return await buildProjectMemoryCard(projectId, userId, db, logger)

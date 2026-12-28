@@ -1,4 +1,4 @@
-import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
+import { assertMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { memoryInstructApplyBodySchema } from '#shared/utils/memory-instruct'
@@ -7,16 +7,19 @@ import { resolveMemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { resolveProjectKeyScope } from '~~/server/utils/spaces/key-scope'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 /**
  * POST /memory/instruct/apply
  *
- * Applies the operations the user ticked in a memory instruction preview to
- * one scope (the account when `projectId` is absent, else that owned
- * project). No model is called: every operation is re-validated as ordinary
- * entry CRUD by `applyMemoryInstruction`, including the `updatedAt` the
- * preview showed, so a concurrent edit is never overwritten.
+ * Applies the operations the user ticked in a memory instruction preview to one
+ * scope (the memory of the space on the screen when `projectId` is absent, else
+ * the caller's notes in that project). No model is called: every operation is
+ * re-validated as ordinary entry CRUD by `applyMemoryInstruction`, including
+ * the `updatedAt` the preview showed, so a concurrent edit is never
+ * overwritten.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -68,17 +71,25 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
 
-  await assertProjectMemoryAllowed(db, userId, projectId)
+  const spaceId = await resolveProjectSpace(
+    db,
+    userId,
+    projectId,
+    await resolveRequestSpace(event, userId),
+  )
+
+  await assertMemoryAllowed(db, spaceId)
 
   const response = await applyMemoryInstruction({
     db,
     userId,
     projectId,
+    spaceId,
     operations: body.data.operations,
     logger,
     jev: await resolveMemoryJevChecker({
       db,
-      scope: await resolveProjectKeyScope(db, userId, projectId),
+      scope: spaceKeyScope(userId, spaceId, 'memory'),
       logger,
     }),
   })

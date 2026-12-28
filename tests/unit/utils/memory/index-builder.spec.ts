@@ -42,6 +42,7 @@ function makeEntry(overrides: Partial<MemoryEntry> = {}): MemoryEntry {
   return {
     id,
     projectId: null,
+    organizationId: null,
     category: 'topics',
     slug: `entry-${id.toLowerCase()}`,
     title: 'Title',
@@ -1159,6 +1160,7 @@ describe('loadMemoryIndex', () => {
       db: testDb.db,
       userId: 1,
       projectId: null,
+      spaceId: null,
       useAccountMemory: null,
       hasMemoryTools: true,
       ...overrides,

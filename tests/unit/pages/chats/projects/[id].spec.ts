@@ -123,8 +123,11 @@ const MemoryCardStub = defineComponent({
     'isSavingAccountMemory',
     'isSavingAutoUpdate',
     'projectId',
+    'isShared',
+    'canAddToProject',
   ],
   emits: [
+    'add-to-project',
     'update-account-memory',
     'update-auto-update',
     'toggle',
@@ -156,6 +159,21 @@ const MemoryCardStub = defineComponent({
   },
 })
 
+const sharedMemory = {
+  addNote: vi.fn(),
+  openPicker: vi.fn(),
+}
+
+const SharedMemoryCardStub = defineComponent({
+  name: 'ProjectsSharedMemoryCard',
+  props: ['projectId', 'projectName', 'isShared', 'notes'],
+  setup(_props, { expose }) {
+    expose(sharedMemory)
+
+    return () => h('div', { 'data-testid': 'shared-memory-card-stub' })
+  },
+})
+
 async function mountPage() {
   const wrapper = await mountSuspended(ProjectPage, {
     route: '/chats/projects/project-1',
@@ -165,6 +183,7 @@ async function mountPage() {
           template: '<div><slot name="toolbar" /><slot /></div>',
         },
         ProjectsMemoryCard: MemoryCardStub,
+        ProjectsSharedMemoryCard: SharedMemoryCardStub,
         ProjectsInstructionsCard: true,
         ProjectsKnowledgePanel: true,
         ProjectsSharingCard: true,
@@ -536,17 +555,55 @@ describe('chats/projects/[id] page of a shared project', () => {
     const instructions = wrapper
       .getComponent({ name: 'ProjectsInstructionsCard' })
 
-    expect(wrapper.find('[data-testid="memory-card-stub"]').exists())
-      .toBe(false)
     expect(wrapper.find('projects-knowledge-panel-stub').exists()).toBe(false)
     expect(wrapper.find('projects-sharing-card-stub').exists()).toBe(true)
     expect(instructions.props()).toMatchObject({
       isReadOnly: true,
       updatedByName: 'Alice',
     })
-    expect(mocks.fetch.mock.calls.some(([url]) => {
-      return String(url).includes('/memory')
-    })).toBe(false)
+  })
+
+  it('shows each person their own notes next to the shared memory',
+    async () => {
+      shareAs('use')
+
+      const wrapper = await mountPage()
+      const notes = wrapper.getComponent(MemoryCardStub)
+
+      expect(notes.props())
+        .toMatchObject({ isShared: true, canAddToProject: false })
+      expect(wrapper.getComponent(SharedMemoryCardStub).props('isShared'))
+        .toBe(true)
+    })
+
+  it('offers the notes of the owner after the sharing, and adds none',
+    async () => {
+      const note = { id: 'note', title: 'Note', body: 'Text' }
+
+      shareAs('owner')
+      memoryCard.value = createCard({
+        groups: [{ category: 'topics', entries: [note] }],
+      } as unknown as Partial<ProjectMemoryCardResponse>)
+
+      const wrapper = await mountPage()
+
+      expect(wrapper.getComponent(SharedMemoryCardStub).props('notes'))
+        .toEqual([note])
+      wrapper.getComponent({ name: 'ProjectsSharingCard' }).vm.$emit('shared')
+      expect(sharedMemory.openPicker).toHaveBeenCalledTimes(1)
+      wrapper.getComponent(MemoryCardStub).vm.$emit('add-to-project', note)
+      expect(sharedMemory.addNote).toHaveBeenCalledWith(note)
+      expect(mocks.fetch.mock.calls.some(([url]) => {
+        return String(url).includes('shared-memory')
+      })).toBe(false)
+    })
+
+  it('has no shared memory in a personal project', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="shared-memory-card-stub"]').exists())
+      .toBe(false)
+    expect(wrapper.getComponent(MemoryCardStub).props('isShared')).toBe(false)
   })
 
   it('shows a newer version instead of overwriting it, then saves over it',

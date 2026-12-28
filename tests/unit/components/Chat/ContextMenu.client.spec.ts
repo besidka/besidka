@@ -1851,6 +1851,20 @@ describe('Chat/ContextMenu.client', () => {
         .toBe(false)
     })
 
+    it('offers the project memory only where the page asks for it',
+      async () => {
+        const testId = '[data-testid="message-menu-add-to-project-memory"]'
+        const wrapper = await mountMenu({ showAddToProjectMemory: true })
+
+        await wrapper.get(testId).trigger('click')
+        expect(wrapper.emitted('addToProjectMemory')).toHaveLength(1)
+        expect(wrapper.emitted('close')).toHaveLength(1)
+
+        const other = await mountMenu({})
+
+        expect(other.find(testId).exists()).toBe(false)
+      })
+
     it('shows what the reading cost', async () => {
       const wrapper = await mountMenu({
         info: {

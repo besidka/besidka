@@ -252,12 +252,29 @@ export async function handOverProjectsOfDeletedUser(
   return handedOver
 }
 
-/** 0 is nobody. Null would mean that the owner wrote the instructions. */
+/**
+ * 0 is nobody. Null would mean that the owner wrote the instructions. A
+ * project that still belongs to the person here goes with the account, and
+ * its shared memory with it; no foreign key does that.
+ */
 async function forgetPersonInProjects(
   db: DbClient,
   userId: number,
 ): Promise<void> {
+  const { projectMemoryEntries } = schema
+
   await db.batch([
+    db.delete(projectMemoryEntries).where(sql`exists (
+      select 1 from ${projects}
+      where ${projects.id} = ${projectMemoryEntries.projectId}
+        and ${projects.userId} = ${userId}
+    )`),
+    db.update(projectMemoryEntries)
+      .set({ addedBy: 0 })
+      .where(eq(projectMemoryEntries.addedBy, userId)),
+    db.update(projectMemoryEntries)
+      .set({ updatedBy: 0 })
+      .where(eq(projectMemoryEntries.updatedBy, userId)),
     db.update(projects)
       .set({ instructionsUpdatedBy: 0 })
       .where(and(

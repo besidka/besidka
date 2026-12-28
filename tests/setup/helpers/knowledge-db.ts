@@ -177,7 +177,27 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       organization_id integer NOT NULL,
       user_id integer NOT NULL,
       pinned_at integer,
-      activity_at integer
+      activity_at integer,
+      memory_status text NOT NULL DEFAULT 'idle',
+      memory_updated_at integer,
+      memory_dirty_at integer,
+      memory_provider text,
+      memory_model text,
+      memory_error text,
+      use_account_memory integer,
+      memory_auto_update text,
+      memory_auto_update_enabled_at integer
+    );
+    CREATE TABLE project_memory_entries (
+      id integer PRIMARY KEY,
+      created_at integer NOT NULL,
+      updated_at integer NOT NULL,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      title text NOT NULL,
+      body text NOT NULL,
+      added_by integer NOT NULL,
+      updated_by integer NOT NULL
     );
 
     CREATE TABLE files (

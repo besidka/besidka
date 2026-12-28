@@ -8,6 +8,7 @@ import {
   isNull,
   lt,
   lte,
+  ne,
   or,
   sql,
 } from 'drizzle-orm'
@@ -32,6 +33,10 @@ import {
   MEMORY_EXTRACTION_WAITING_FOR_TEXT_FAILURES,
 } from '~~/server/utils/memory/extract-limits'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
+import {
+  joinsProjectOfChat,
+  joinsStateOfChat,
+} from '~~/server/utils/projects/memory-state'
 import {
   isSweepPassSettling,
   settleProjectMemoryAfterSweepPass,
@@ -135,13 +140,8 @@ function dueChatsOfExtractionOptedInUsers(
     .select(rankedColumns)
     .from(schema.userSettings)
     .crossJoin(schema.chats)
-    .leftJoin(
-      schema.projects,
-      and(
-        eq(schema.chats.projectId, schema.projects.id),
-        eq(schema.chats.userId, schema.projects.userId),
-      ),
-    )
+    .leftJoin(schema.projects, joinsProjectOfChat())
+    .leftJoin(schema.projectStates, joinsStateOfChat())
     .where(and(
       eq(schema.chats.userId, schema.userSettings.userId),
       isExtractionOptedIn,
@@ -182,6 +182,7 @@ function dueChatsOfProjectsOptedInOnTheirOwn(
     .from(schema.projects)
     .crossJoin(schema.chats)
     .crossJoin(schema.userSettings)
+    .leftJoin(schema.projectStates, joinsStateOfChat())
     .where(and(
       eq(schema.chats.projectId, schema.projects.id),
       eq(schema.chats.userId, schema.projects.userId),
@@ -203,13 +204,51 @@ function dueChatsOfProjectsOptedInOnTheirOwn(
 }
 
 /**
- * Two disjoint arms, ranked per user so the per-user cap applies in SQL. The
+ * The same for a project of a colleague that the person set to `on` for their
+ * own notes: it starts from `project_states` (BES-824).
+ */
+function dueChatsOfSharedProjectsOptedIn(
+  db: DbClient,
+  idleCutoff: Date,
+  now: Date,
+) {
+  const { chats, projects, projectStates, userSettings } = schema
+
+  return db
+    .select(rankedColumns)
+    .from(projectStates)
+    .crossJoin(chats)
+    .crossJoin(userSettings)
+    .innerJoin(projects, joinsProjectOfChat())
+    .where(and(
+      eq(chats.projectId, projectStates.projectId),
+      eq(chats.userId, projectStates.userId),
+      eq(userSettings.userId, projectStates.userId),
+      ne(projects.userId, projectStates.userId),
+      eq(projectStates.memoryAutoUpdate, 'on'),
+      sql`coalesce(${userSettings.memoryExtractionEnabled}, 0) != 1`,
+      currentLegalConsentCondition(),
+      memoryIsNotOff(),
+      lte(chats.activityAt, idleCutoff),
+      gt(chats.activityAt, projectStates.memoryAutoUpdateEnabledAt),
+      chatIsMemoryIncluded(),
+      chatHoldsNoGoogleData(),
+      chatIsInMemorySpace(),
+      chatHasUnextractedActivity(),
+      projectChatSweepCondition(),
+      projectChatIsDirty(),
+      attemptCondition(now),
+    ))
+}
+
+/**
+ * Three disjoint arms, ranked per user so the per-user cap applies in SQL. The
  * extraction arm is the account opt-in: users with the switch on, account
  * chats and the project chats their projects allow. The override arm covers
  * users with the switch off who set a project to `on`: it is driven from those
  * projects (a `CROSS JOIN` pins that order), so nothing is read for anybody
- * else. A user is in exactly one arm,
- * which keeps the per-user rank correct across the union.
+ * else. The last arm is the same for projects that a colleague shared. A user
+ * of the last two can be in both, and `selectDueChats` keeps their cap.
  */
 export function buildDueChatsQuery(
   db: DbClient,
@@ -222,6 +261,7 @@ export function buildDueChatsQuery(
   const ranked = unionAll(
     dueChatsOfExtractionOptedInUsers(db, idleCutoff, now),
     dueChatsOfProjectsOptedInOnTheirOwn(db, idleCutoff, now),
+    dueChatsOfSharedProjectsOptedIn(db, idleCutoff, now),
   ).as('ranked_due_chats')
 
   return db
@@ -321,28 +361,28 @@ function addCounts(
 }
 
 /**
- * Picks due chats and extracts them one after the other until the batch or
- * the runtime budget is spent. Selection (`buildDueChatsQuery`) has two
- * disjoint arms. The first starts from the users who opted in
- * (`memory_extraction_enabled` on, `memory_enabled` null or true) through a
- * partial index and reaches their chats through the partial index
- * `idx_chats_memory_due` (dirty chats not excluded from memory). The join is a
- * `CROSS JOIN` on purpose: it pins `user_settings` as the outer loop, which
- * SQLite otherwise flips into a scan of every user's due chats. Account chats
- * need the opt-in and are due when idle and dirty on `memory_extracted_at`;
- * project chats follow `projectChatSweepCondition` (their own project, same
- * owner, not disabled, the project's automatic-update setting and the
+ * Picks due chats and extracts them one after the other until the batch or the
+ * runtime budget is spent. Selection (`buildDueChatsQuery`) has three arms. The
+ * first starts from the users who opted in (`memory_extraction_enabled` on,
+ * `memory_enabled` null or true) through a partial index and reaches their
+ * chats through the partial index `idx_chats_memory_due` (dirty chats not
+ * excluded from memory). The join is a `CROSS JOIN` on purpose: it pins
+ * `user_settings` as the outer loop, which SQLite otherwise flips into a scan
+ * of every user's due chats. Account chats need the opt-in and are due when
+ * idle and dirty on `memory_extracted_at`; project chats follow
+ * `projectChatSweepCondition` (a project that the owner of the chat can open,
+ * not disabled for them, the project's automatic-update setting and the
  * applicable cut-over) and are dirty on the project watermark. The second arm
  * is for users with the switch off who set a project to `on`: it starts from
  * those projects and only ever returns chats of such projects, so nothing is
- * read while nobody has opted in. A chat is due when it was never attempted,
- * or crashed outside the attempt backoff, or waits for more user text and has
- * new activity, or failed outside the backoff and under the failure cap unless
- * new activity lifted it. At most `perUserCapPerTick` chats per user. A chat
- * that throws never stops the loop. Afterwards it services running backfill
- * jobs inside whatever runtime budget is left (see `sweepBackfillJobs`),
- * unless `isBackfillEnabled` is false (the backfill kill switch). Reports
- * counts only.
+ * read while nobody has opted in. The third does the same for projects that a
+ * colleague shared with the user. A chat is due when it was never attempted, or
+ * crashed outside the attempt backoff, or waits for more user text and has new
+ * activity, or failed outside the backoff and under the failure cap unless new
+ * activity lifted it. At most `perUserCapPerTick` chats per user. A chat that
+ * throws never stops the loop. Afterwards it services running backfill jobs
+ * inside whatever runtime budget is left (see `sweepBackfillJobs`), unless
+ * `isBackfillEnabled` is false (the backfill kill switch). Reports counts only.
  */
 export async function sweepMemoryExtraction(
   input: SweepMemoryExtractionInput,

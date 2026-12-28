@@ -49,9 +49,8 @@ export interface MemoryTestDb {
  * Creates an in-memory SQLite DB with the `memory_entries`, `user_settings`,
  * `projects` and a minimal `chats` table (the columns the memory tools read),
  * minus the foreign keys, so a spec can seed a user, a project or a chat
- * without a `users` row. The `memory_entries` DDL and its two partial unique
- * indexes are the exact `20261025130157_memory_contract` migration
- * statements.
+ * without a `users` row. The `memory_entries` DDL and its partial unique
+ * indexes are the ones of the migrations.
  */
 export function createMemoryTestDb(): MemoryTestDb {
   const sqlite = new Database(':memory:')
@@ -63,6 +62,7 @@ export function createMemoryTestDb(): MemoryTestDb {
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
       project_id integer,
+      organization_id integer,
       category text NOT NULL,
       slug text NOT NULL,
       title text NOT NULL,
@@ -78,7 +78,10 @@ export function createMemoryTestDb(): MemoryTestDb {
 
     CREATE UNIQUE INDEX uq_memory_entries_account_slug
       ON memory_entries (user_id, category, slug)
-      WHERE project_id is null;
+      WHERE project_id is null and organization_id is null;
+    CREATE UNIQUE INDEX uq_memory_entries_organization_slug
+      ON memory_entries (user_id, organization_id, category, slug)
+      WHERE project_id is null and organization_id is not null;
     CREATE UNIQUE INDEX uq_memory_entries_project_slug
       ON memory_entries (user_id, project_id, category, slug)
       WHERE project_id is not null;
@@ -135,6 +138,8 @@ export function createMemoryTestDb(): MemoryTestDb {
 
     CREATE TABLE organizations (
       id integer PRIMARY KEY,
+      feature_rules text,
+      site_feature_rules text,
       suspended_at integer
     );
     CREATE TABLE organization_members (
@@ -152,6 +157,8 @@ export function createMemoryTestDb(): MemoryTestDb {
       organization_id integer,
       name text NOT NULL,
       instructions text,
+      audience text,
+      everyone_role text,
       memory text,
       memory_status text NOT NULL DEFAULT 'idle',
       memory_updated_at integer,
@@ -166,6 +173,33 @@ export function createMemoryTestDb(): MemoryTestDb {
       pinned_at integer,
       archived_at integer,
       activity_at integer NOT NULL
+    );
+
+    CREATE TABLE project_members (
+      id integer PRIMARY KEY,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL
+    );
+    CREATE TABLE project_states (
+      id integer PRIMARY KEY,
+      created_at integer NOT NULL,
+      updated_at integer NOT NULL,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      pinned_at integer,
+      activity_at integer,
+      memory_status text NOT NULL DEFAULT 'idle',
+      memory_updated_at integer,
+      memory_dirty_at integer,
+      memory_provider text,
+      memory_model text,
+      memory_error text,
+      use_account_memory integer,
+      memory_auto_update text,
+      memory_auto_update_enabled_at integer
     );
 
     CREATE TABLE chats (

@@ -1,11 +1,14 @@
-import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, isNotNull, or, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { ownMemoryState } from '~~/server/utils/projects/memory-state'
 
 /**
  * SQL twin of `resolveProjectAutoUpdate` for a project chat, shared by the
  * sweep selection and the "chats left for the sweep" settle check so the two
- * can never drift. Reads `chats.activity_at`, `projects.*` and the owner's
- * `user_settings.*`, so the caller must have all three joined. A chat passes
+ * can never drift. Reads `chats.activity_at`, `user_settings.*` of the
+ * owner of the chat, and the state of their notes: on `projects` when the
+ * project is theirs, else in `project_states`. So the caller must have all
+ * four joined. A chat passes
  * when its project is not disabled and either the project is `on` (cut-over
  * recorded, activity after the later of the project stamp and the account
  * stamp while the account switch is on) or the project inherits (account
@@ -17,11 +20,11 @@ import * as schema from '~~/server/db/schema'
  */
 export function projectChatSweepCondition() {
   const { activityAt } = schema.chats
-  const {
-    memoryStatus,
-    memoryAutoUpdate,
-    memoryAutoUpdateEnabledAt,
-  } = schema.projects
+  const memoryStatus = ownMemoryState('memoryStatus')
+  const memoryAutoUpdate = ownMemoryState('memoryAutoUpdate')
+  const memoryAutoUpdateEnabledAt = ownMemoryState(
+    'memoryAutoUpdateEnabledAt',
+  )
   const {
     memoryExtractionEnabled,
     memoryExtractionEnabledAt,
@@ -30,15 +33,15 @@ export function projectChatSweepCondition() {
   const accountCutOverOrZero = sql`case when ${isAccountExtractionOn} then coalesce(${memoryExtractionEnabledAt}, 0) else 0 end`
 
   return and(
-    ne(memoryStatus, 'disabled'),
+    sql`${memoryStatus} <> 'disabled'`,
     or(
       and(
-        eq(memoryAutoUpdate, 'on'),
-        isNotNull(memoryAutoUpdateEnabledAt),
+        sql`${memoryAutoUpdate} = 'on'`,
+        sql`${memoryAutoUpdateEnabledAt} is not null`,
         sql`${activityAt} > max(${accountCutOverOrZero}, ${memoryAutoUpdateEnabledAt})`,
       ),
       and(
-        isNull(memoryAutoUpdate),
+        sql`${memoryAutoUpdate} is null`,
         isAccountExtractionOn,
         isNotNull(memoryExtractionEnabledAt),
         sql`${activityAt} > max(${memoryExtractionEnabledAt}, coalesce(${memoryAutoUpdateEnabledAt}, 0))`,

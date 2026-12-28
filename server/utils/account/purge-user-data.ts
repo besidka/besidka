@@ -93,7 +93,9 @@ export interface PurgeUserDataResult {
  * data survive it and must be handled here. The user's `memory_entries` rows
  * are also deleted explicitly, together with the user's
  * `memory_backfill_jobs`, ahead of the R2 and KV work that may abort, as a
- * safeguard next to their cascade foreign keys:
+ * safeguard next to their cascade foreign keys. What the person added to the
+ * memory of a shared project stays there without their name, see
+ * `handOverProjectsOfDeletedUser`:
  *   - R2 objects behind `files.storageKey` (a D1 cascade never touches R2),
  *   - R2 project-knowledge objects under `knowledge/u<userId>/` (extracted
  *     text and packs, which no D1 row references by key),

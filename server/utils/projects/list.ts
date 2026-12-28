@@ -1,4 +1,5 @@
 import type { SQL } from 'drizzle-orm'
+import type { ProjectMemoryStatus } from '#shared/types/projects.d'
 import type { ProjectRole } from '#shared/utils/project-sharing'
 import type { ProjectCursor } from '~~/server/utils/projects/cursor'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
@@ -35,7 +36,10 @@ export interface ProjectListInput {
 }
 
 function stateOf(
-  column: typeof projectStates.pinnedAt | typeof projectStates.activityAt,
+  column:
+    | typeof projectStates.pinnedAt
+    | typeof projectStates.activityAt
+    | typeof projectStates.memoryStatus,
   userId: number,
 ): SQL {
   return sql`(
@@ -77,6 +81,18 @@ function pinOf(userId: number, spaceId: SpaceId): SQL {
   return sql`(case
     when ${projects.userId} = ${userId} then ${projects.pinnedAt}
     else ${stateOf(projectStates.pinnedAt, userId)}
+  end)`
+}
+
+/** The state of the person's own notes in the project (BES-824). */
+function memoryStatusOf(userId: number, spaceId: SpaceId): SQL {
+  if (spaceId === null) {
+    return sql`${projects.memoryStatus}`
+  }
+
+  return sql`(case
+    when ${projects.userId} = ${userId} then ${projects.memoryStatus}
+    else coalesce(${stateOf(projectStates.memoryStatus, userId)}, 'idle')
   end)`
 }
 
@@ -129,6 +145,8 @@ export function selectOpenProjects(
       pinnedAt: sql<Date | null>`${pinnedAt}`
         .mapWith(projects.pinnedAt)
         .as('open_pinned_at'),
+      memoryStatus: sql<ProjectMemoryStatus>`${memoryStatusOf(userId, spaceId)}`
+        .as('open_memory_status'),
     })
     .from(projects)
     .where(and(

@@ -18,7 +18,9 @@ import {
   renderMemoryExtractionIndex,
 } from '~~/server/utils/memory/extract-input'
 import { PROJECT_MEMORY_LIMITS } from '~~/server/utils/projects/memory-limits'
-import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { spaceKeyPart } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -45,6 +47,7 @@ interface ScriptSampleRow {
 
 export interface EstimateBackfillInput {
   userId: number
+  spaceId: SpaceId
   selection: ResolvedMemoryModelSelection | null
   window?: BackfillWindow
   createdBefore?: Date
@@ -62,6 +65,7 @@ function resolveEstimateWindow(input: EstimateBackfillInput): BackfillWindow {
 async function readChatTotals(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   window: BackfillWindow,
 ): Promise<{ chats: number, userChars: number, transcriptChars: number }> {
   const limits = MEMORY_EXTRACTION_LIMITS
@@ -94,7 +98,7 @@ async function readChatTotals(
             end
           )
         ), 0) as transcript_chars
-      from ${backfillCappedChatIds(userId, window)} as capped_chats
+      from ${backfillCappedChatIds(userId, spaceId, window)} as capped_chats
       join messages as message
         on message.chat_id = capped_chats.id
         and message.role in ('user', 'assistant')
@@ -118,6 +122,7 @@ async function readChatTotals(
 async function readScriptSample(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   window: BackfillWindow,
 ): Promise<string> {
   const rows = await db.all<ScriptSampleRow>(sql`
@@ -125,7 +130,7 @@ async function readScriptSample(
     from (
       select messages.parts as parts
       from messages
-      join ${backfillCappedChatIds(userId, window)} as capped_chats
+      join ${backfillCappedChatIds(userId, spaceId, window)} as capped_chats
         on capped_chats.id = messages.chat_id
       where messages.role = 'user'
       order by messages.created_at desc
@@ -184,9 +189,14 @@ function tokensPerCharacter(
 async function estimateIndexTokens(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   family: KnowledgeTokenFamily,
 ): Promise<number> {
-  const entries = await loadMemoryExtractionIndex(userId, null, db)
+  const entries = await loadMemoryExtractionIndex(
+    userId,
+    { projectId: null, spaceId },
+    db,
+  )
 
   return estimateMemoryTokens(
     renderMemoryExtractionIndex('profile', entries),
@@ -195,31 +205,37 @@ async function estimateIndexTokens(
 }
 
 /**
- * Approximate token and dollar cost of backfilling the user's account chats
- * with `selection`. Character totals come from SQL over `messages.parts` with
- * `json_each` (user text and assistant text are each capped per message the
- * way the extraction window caps them, then per chat at the transcript
- * budget), so the chat text is never loaded; only a small recent sample of
- * user text is read to measure the Latin/Cyrillic mix for the token
- * conversion. Every pass also carries the instructions and the memory index,
- * which for many short chats dominates, so the index is priced at the
- * midpoint between its current size and its full budget. Unknown prices give
- * `null`, never a guess. Everything is labeled approximate.
+ * Approximate token and dollar cost of backfilling the user's chats of one
+ * space with `selection`. Character totals come from SQL over `messages.parts`
+ * with `json_each` (user text and assistant text are each capped per message
+ * the way the extraction window caps them, then per chat at the transcript
+ * budget), so the chat text is never loaded; only a small recent sample of user
+ * text is read to measure the Latin/Cyrillic mix for the token conversion.
+ * Every pass also carries the instructions and the memory index, which for many
+ * short chats dominates, so the index is priced at the midpoint between its
+ * current size and its full budget. Unknown prices give `null`, never a guess.
+ * Everything is labeled approximate.
  */
 export async function estimateBackfill(
   input: EstimateBackfillInput,
 ): Promise<MemoryBackfillEstimate> {
   const db = input.db ?? useDb()
   const window = resolveEstimateWindow(input)
-  const totals = await readChatTotals(db, input.userId, window)
+  const totals = await readChatTotals(
+    db,
+    input.userId,
+    input.spaceId,
+    window,
+  )
   const sample = totals.chats > 0
-    ? await readScriptSample(db, input.userId, window)
+    ? await readScriptSample(db, input.userId, input.spaceId, window)
     : ''
   const family = selectionTokenFamily(input.selection)
   const tokensPerChar = tokensPerCharacter(sample, family)
   const currentIndexTokens = await estimateIndexTokens(
     db,
     input.userId,
+    input.spaceId,
     family,
   )
   const maxIndexTokens = Math.ceil(
@@ -242,7 +258,7 @@ export async function estimateBackfill(
   const outputTokens = totals.chats * outputTokensPerChat
   const pricePerMillion = input.selection
     ? await resolveModelPricePerMillion(
-      personalKeyScope(input.userId),
+      spaceKeyScope(input.userId, input.spaceId, 'memory'),
       input.selection,
     )
     : null
@@ -320,12 +336,18 @@ function backfillSelectionKey(
   ].join(':')
 }
 
-export function backfillEstimateCacheKey(userId: number): string {
-  return `memory-backfill-estimate:${userId}`
+export function backfillEstimateCacheKey(
+  userId: number,
+  spaceId: SpaceId,
+): string {
+  return `memory-backfill-estimate:${spaceKeyPart(userId, spaceId)}`
 }
 
-export function backfillEstimateComputeKey(userId: number): string {
-  return `memory-backfill-estimate-compute:${userId}`
+export function backfillEstimateComputeKey(
+  userId: number,
+  spaceId: SpaceId,
+): string {
+  return `memory-backfill-estimate-compute:${spaceKeyPart(userId, spaceId)}`
 }
 
 function isSameSelection(
@@ -344,9 +366,10 @@ function isSameSelection(
 
 async function readCachedEntry(
   userId: number,
+  spaceId: SpaceId,
 ): Promise<CachedBackfillEstimateEntry | null> {
   try {
-    const raw = await useKV().get(backfillEstimateCacheKey(userId))
+    const raw = await useKV().get(backfillEstimateCacheKey(userId, spaceId))
 
     if (!raw) {
       return null
@@ -391,12 +414,13 @@ function isRecentFailure(
 
 async function writeCachedEntry(
   userId: number,
+  spaceId: SpaceId,
   entry: CachedBackfillEstimateEntry,
   expirationTtl: number,
 ): Promise<void> {
   try {
     await useKV().put(
-      backfillEstimateCacheKey(userId),
+      backfillEstimateCacheKey(userId, spaceId),
       JSON.stringify(entry),
       { expirationTtl },
     )
@@ -406,18 +430,19 @@ async function writeCachedEntry(
 }
 
 /**
- * Claims the per-user slot for computing a fresh estimate. KV expiry has a
- * 60 s floor, so the stamp is a timestamp compared against the cooldown.
- * Answers `false` inside the cooldown. A KV failure lets the computation
- * run, the same fail-open choice as the cache itself.
+ * Claims the slot of the user in one space for computing a fresh estimate. KV
+ * expiry has a 60 s floor, so the stamp is a timestamp compared against the
+ * cooldown. Answers `false` inside the cooldown. A KV failure lets the
+ * computation run, the same fail-open choice as the cache itself.
  */
 async function claimEstimateComputeSlot(
   userId: number,
+  spaceId: SpaceId,
   now: number,
 ): Promise<boolean> {
   try {
     const kv = useKV()
-    const key = backfillEstimateComputeKey(userId)
+    const key = backfillEstimateComputeKey(userId, spaceId)
     const lastAt = Number(await kv.get(key))
 
     const isCoolingDown = Number.isFinite(lastAt)
@@ -447,30 +472,31 @@ async function claimEstimateComputeSlot(
  */
 export async function invalidateBackfillEstimate(
   userId: number,
+  spaceId: SpaceId,
 ): Promise<void> {
   try {
     const kv = useKV()
 
-    await kv.delete(backfillEstimateCacheKey(userId))
-    await kv.delete(backfillEstimateComputeKey(userId))
+    await kv.delete(backfillEstimateCacheKey(userId, spaceId))
+    await kv.delete(backfillEstimateComputeKey(userId, spaceId))
   } catch {
     return
   }
 }
 
 /**
- * `estimateBackfill` behind a per-user KV cache (10 minutes), so repeated
- * page loads and the start request do not each rerun the heavy aggregate. A
- * cached figure is used only for the same resolved model and the same window
- * (a fresh run, or the continuation of one cursor); KV failures fall through
- * to a fresh computation.
+ * `estimateBackfill` behind a per-user and per-space KV cache (10 minutes), so
+ * repeated page loads and the start request do not each rerun the heavy
+ * aggregate. A cached figure is used only for the same resolved model and the
+ * same window (a fresh run, or the continuation of one cursor); KV failures
+ * fall through to a fresh computation.
  */
 export async function getBackfillEstimate(
   input: EstimateBackfillInput,
 ): Promise<MemoryBackfillEstimate> {
   const windowKey = backfillWindowKey(resolveEstimateWindow(input))
   const cached = matchCachedEstimate(
-    await readCachedEntry(input.userId),
+    await readCachedEntry(input.userId, input.spaceId),
     input.selection,
     windowKey,
   )
@@ -483,6 +509,7 @@ export async function getBackfillEstimate(
 
   await writeCachedEntry(
     input.userId,
+    input.spaceId,
     { estimate, windowKey },
     ESTIMATE_CACHE_TTL_SECONDS,
   )
@@ -505,7 +532,7 @@ export async function lookupBackfillEstimate(
   const now = Date.now()
   const windowKey = backfillWindowKey(resolveEstimateWindow(input))
   const selectionKey = backfillSelectionKey(input.selection)
-  const entry = await readCachedEntry(input.userId)
+  const entry = await readCachedEntry(input.userId, input.spaceId)
   const cached = matchCachedEstimate(entry, input.selection, windowKey)
 
   if (cached) {
@@ -516,7 +543,13 @@ export async function lookupBackfillEstimate(
     return { status: 'failed', exception: null }
   }
 
-  if (!(await claimEstimateComputeSlot(input.userId, now))) {
+  const isSlotFree = await claimEstimateComputeSlot(
+    input.userId,
+    input.spaceId,
+    now,
+  )
+
+  if (!isSlotFree) {
     return { status: 'cooldown' }
   }
 
@@ -525,6 +558,7 @@ export async function lookupBackfillEstimate(
 
     await writeCachedEntry(
       input.userId,
+      input.spaceId,
       { estimate, windowKey },
       ESTIMATE_CACHE_TTL_SECONDS,
     )
@@ -533,6 +567,7 @@ export async function lookupBackfillEstimate(
   } catch (exception) {
     await writeCachedEntry(
       input.userId,
+      input.spaceId,
       { failedAt: now, windowKey, selectionKey },
       KV_MIN_EXPIRATION_SECONDS,
     )

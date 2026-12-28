@@ -22,6 +22,7 @@
           normal-case
           icon-name="lucide:plus"
           text="Add memory"
+          :disabled="isOff"
           data-testid="memory-add"
           @click="emit('add')"
         />
@@ -124,6 +125,7 @@
           <button
             type="button"
             class="btn btn-sm normal-case btn-ghost btn-ghost-legacy"
+            :disabled="isOff"
             data-testid="memory-import"
             @click="openImport"
           >
@@ -131,11 +133,11 @@
             Import memory
           </button>
           <a
-            href="/api/v1/memory/export"
+            :href="exportUrl"
             download
             class="btn btn-ghost btn-ghost-legacy btn-sm"
             data-testid="memory-export"
-            @click="onDownloadClick($event, MEMORY_EXPORT_TARGET)"
+            @click="onDownloadClick($event, exportTarget)"
           >
             <Icon name="lucide:download" size="16" />
             Export JSON
@@ -201,9 +203,10 @@
                   <span class="tabular-nums">{{ backfillLabel }}</span>
                 </button>
               </li>
-              <li>
+              <li :class="{ 'menu-disabled': isOff }">
                 <button
                   type="button"
+                  :disabled="isOff"
                   data-testid="memory-import-menu"
                   @click="chooseMenuAction(openImport)"
                 >
@@ -213,7 +216,7 @@
               </li>
               <li>
                 <a
-                  href="/api/v1/memory/export"
+                  :href="exportUrl"
                   download
                   data-testid="memory-export-menu"
                   @click="onExportFromMenu"
@@ -295,6 +298,13 @@ const {
   load: loadBackfill,
 } = useMemoryBackfill()
 
+const {
+  organization,
+  isOff,
+  keyText,
+  exportUrl,
+} = useMemorySpace()
+
 const isUpdating = shallowRef<boolean>(false)
 const isResetting = shallowRef<boolean>(false)
 const isBackfillOpen = shallowRef<boolean>(false)
@@ -302,7 +312,8 @@ const isImportOpen = shallowRef<boolean>(false)
 const isMoreOpen = shallowRef<boolean>(false)
 
 const canUpdateNow = computed<boolean>(() => {
-  return props.settings.memoryEnabled
+  return !isOff.value
+    && props.settings.memoryEnabled
     && props.settings.memoryExtractionEnabled
 })
 
@@ -311,11 +322,16 @@ const isResetDisabled = computed<boolean>(() => {
 })
 
 const isBackfillGated = computed<boolean>(() => {
-  return !props.settings.memoryEnabled
+  return isOff.value
+    || !props.settings.memoryEnabled
     || !props.settings.memoryExtractionEnabled
 })
 
 const backfillGateHint = computed<string>(() => {
+  if (isOff.value) {
+    return memoryBackfillUnavailableCopy['space-closed']
+  }
+
   return props.settings.memoryEnabled
     ? memoryBackfillUnavailableCopy['extraction-disabled']
     : memoryBackfillUnavailableCopy['memory-disabled']
@@ -349,8 +365,12 @@ const isBackfillRefreshing = computed<boolean>(() => {
   return isBackfillRunning.value && !isBackfillOpen.value
 })
 
-const updateNowNote = 'Reads your latest account chat and runs on your own '
-  + 'API key.'
+const updateNowNote = computed<string>(() => {
+  return organization.value
+    ? `Reads your latest chat in ${organization.value.name} outside of `
+    + `projects and runs on ${keyText.value}.`
+    : `Reads your latest account chat and runs on ${keyText.value}.`
+})
 
 const extractionNotices: Record<string, string> = {
   'leased': 'Besidka is already updating memory from this chat.',
@@ -452,13 +472,13 @@ async function findLatestChatSlug(): Promise<string | null> {
 const { ensureSendConsent, handleConsentError } = useLegalConsent()
 const { onDownloadClick } = useFileDownload()
 
-const MEMORY_EXPORT_TARGET = {
-  url: '/api/v1/memory/export',
+const exportTarget = computed(() => ({
+  url: exportUrl.value,
   fileName: 'besidka-memory-export.json',
-}
+}))
 
 function onExportFromMenu(event: MouseEvent) {
-  onDownloadClick(event, MEMORY_EXPORT_TARGET)
+  onDownloadClick(event, exportTarget.value)
   closeMoreMenu(true)
 }
 
@@ -546,10 +566,13 @@ function announceExtraction(result: {
 
 async function resetMemory() {
   const confirmation = await useConfirm({
-    text: 'Reset your account memory?',
-    subtitle: 'This deletes every account memory entry (Profile, '
-      + 'Preferences, Topics, Areas, People). Project memory is kept. '
-      + 'This cannot be undone.',
+    text: organization.value
+      ? `Reset your memory in ${organization.value.name}?`
+      : 'Reset your account memory?',
+    subtitle: `This deletes every ${
+      organization.value ? 'entry of this memory' : 'account memory entry'
+    } (Profile, Preferences, Topics, Areas, People). Project memory is `
+    + 'kept. This cannot be undone.',
     alert: true,
     actions: ['Delete entries'],
     labelDecline: 'Cancel',

@@ -4,8 +4,8 @@ import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveLegacyProjectMemory } from '~~/server/utils/projects/legacy-memory'
 import { resolveProjectMemoryDisplayStatus } from '~~/server/utils/projects/memory'
+import { findProjectMemoryState } from '~~/server/utils/projects/memory-state'
 import { loadVisibleProject } from '~~/server/utils/projects/view'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -34,24 +34,17 @@ export default defineEventHandler(async (event) => {
   logger.set({ userId, projectId: params.data.id })
 
   const project = await loadVisibleProject(db, userId, params.data.id)
-
-  if (project.role !== 'owner') {
-    return project
-  }
-
-  const legacyMemory = await db.query.projects.findFirst({
-    where: { id: project.id, userId, RAW: isInReachableSpace },
-    columns: { id: true, memory: true, memoryMigratedAt: true },
-  })
+  const memoryState = await findProjectMemoryState(db, userId, project.id)
 
   return {
     ...project,
-    memory: legacyMemory
-      ? await resolveLegacyProjectMemory(legacyMemory, userId, db, logger)
+    memory: memoryState
+      ? await resolveLegacyProjectMemory(memoryState, userId, db, logger)
       : null,
     memoryStatus: await resolveProjectMemoryDisplayStatus(
       project.memoryStatus,
       project.id,
+      userId,
       logger,
     ),
   }

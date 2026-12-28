@@ -6,23 +6,25 @@ import { recordBlockedCounts } from '~~/server/utils/memory/compliance'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
+import { assertMemoryAllowed } from '~~/server/utils/spaces/memory'
 
 const NO_MODEL_REASON = 'no-model'
 
 /**
  * POST /memory/import
  *
- * Turns text the user pasted from another assistant into profile memory
- * entries (origin `import`). It is an explicit user action, so it needs memory
- * turned on but not the automatic extraction opt-in. The text is redacted of
- * never-store data before it reaches the model, goes through the same
- * compliance gate as chat extraction, and is never stored, logged or echoed:
- * the answer and the logs carry counts only. The text is used exactly as
- * submitted (not trimmed), so when `truncated` is true the client can
- * resubmit `text.slice(consumedChars)`. The one-minute per-user cooldown is
+ * Turns text the user pasted from another assistant into account memory entries
+ * (origin `import`) of the space on the screen. It is an explicit user action,
+ * so it needs memory turned on but not the automatic extraction opt-in. The
+ * text is redacted of never-store data before it reaches the model, goes
+ * through the same compliance gate as chat extraction, and is never stored,
+ * logged or echoed: the answer and the logs carry counts only. The text is used
+ * exactly as submitted (not trimmed), so when `truncated` is true the client
+ * can resubmit `text.slice(consumedChars)`. The one-minute per-user cooldown is
  * taken before the first model call so parallel requests cannot slip through;
- * it is released again when no model was called or the import was truncated,
- * so the continuation is not blocked (the per-user lease prevents overlap).
+ * it is released again when no model was called or the import was truncated, so
+ * the continuation is not blocked (the per-user lease prevents overlap).
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -61,6 +63,10 @@ export default defineEventHandler(async (event) => {
 
   await requireLegalConsent(userId)
 
+  const spaceId = await resolveRequestSpace(event, userId)
+
+  await assertMemoryAllowed(db, spaceId)
+
   const settings = await db.query.userSettings.findFirst({
     where: { userId },
     columns: { memoryEnabled: true },
@@ -96,6 +102,7 @@ export default defineEventHandler(async (event) => {
 
   const result = await extractMemoryFromText({
     userId,
+    spaceId,
     text,
     scope: 'profile',
     origin: 'import',

@@ -115,11 +115,18 @@ lets a former member read an organization's chat.
 
 A project can be shared inside an organization, so `projects.user_id` does not
 say who can open it. Ask `isOpenProject` or `requireOpenProject` from
-`server/utils/projects/access.ts`, with the role that the action needs. Memory
-and skills of a project belong to its owner alone. Its files belong to the
-organization once `projects.files_given_at` is set: `files.user_id` then does
-not say who can read one, `held_by_project_id` does. See "Shared projects" and
-"Files of a shared project" in `docs/organizations.md`.
+`server/utils/projects/access.ts`, with the role that the action needs. Skills
+of a project belong to its owner alone. Its files belong to the organization
+once `projects.files_given_at` is set: `files.user_id` then does not say who can
+read one, `held_by_project_id` does. See "Shared projects" and "Files of a
+shared project" in `docs/organizations.md`.
+
+Memory entries belong to one person in one place: a space or a project. Every
+statement on `memory_entries` needs a filter from
+`server/utils/spaces/memory.ts`. The memory that a project shares is another
+table, `project_memory_entries`, and only the routes under
+`projects/[id]/shared-memory/` write it: nothing may pass there from a chat by
+itself. See "Memory of a shared project" in `docs/organizations.md`.
 
 An organization can turn features and models off. `requireFeature(event, flag,
 spaceId)` takes the space of the row (null for what belongs to the person), and

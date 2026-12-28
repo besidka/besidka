@@ -16,7 +16,10 @@ import {
   requireOpenProject,
 } from '~~/server/utils/projects/access'
 import { deleteUnusedHeldFiles } from '~~/server/utils/projects/files'
-import { deleteSharesOfProject } from '~~/server/utils/projects/share-cleanup'
+import {
+  deleteSharedMemoryOf,
+  deleteSharesOfProject,
+} from '~~/server/utils/projects/share-cleanup'
 import {
   findProjectState,
   saveProjectState,
@@ -213,7 +216,10 @@ export async function deleteProjectRow(
     throw createProjectNotFoundError()
   }
 
-  await db.batch([...deleteSharesOfProject(db, projectId)])
+  await db.batch([
+    ...deleteSharesOfProject(db, projectId),
+    deleteSharedMemoryOf(db, projectId),
+  ])
 
   const projectSkillsDeleted = await deleteProjectSkillsForProject(
     db,

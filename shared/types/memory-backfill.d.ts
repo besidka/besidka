@@ -13,6 +13,7 @@ export type MemoryBackfillStatus
 export type MemoryBackfillUnavailableReason
   = 'memory-disabled'
     | 'extraction-disabled'
+    | 'space-closed'
     | 'no-model'
     | 'estimate-failed'
     | 'estimate-cooldown'

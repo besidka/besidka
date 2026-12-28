@@ -47,6 +47,7 @@ describe('loadResumedMemoryResults (BES-635)', () => {
     const { tools } = getMemoryTools({
       db: testDb.db,
       userId: OWNER,
+      organizationId: null,
       chatId: encodePublicId(500),
       projectId: null,
       useAccountMemory: null,
@@ -77,6 +78,7 @@ describe('loadResumedMemoryResults (BES-635)', () => {
     return await loadResumedMemoryResults({
       db: testDb.db,
       userId: OWNER,
+      organizationId: null,
       projectId: null,
       projectDisabled: false,
       useAccountMemory: null,

@@ -5,6 +5,7 @@ import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { loadMemoryIndex } from '~~/server/utils/memory/index-builder'
 import { loadMemoryRuntimeSettings } from '~~/server/utils/memory/runtime-settings'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -68,6 +69,7 @@ export async function buildMemoryInstructions(input: {
   db: DbClient
   userId: number
   projectId: string | null
+  spaceId: SpaceId
   projectMemoryDisabled: boolean | null
   useAccountMemory: boolean | null
   settings: MemoryRuntimeSettings
@@ -93,6 +95,7 @@ export async function buildMemoryInstructions(input: {
       db: input.db,
       userId: input.userId,
       projectId: isProjectDisabled ? null : input.projectId,
+      spaceId: input.spaceId,
       useAccountMemory: input.useAccountMemory,
       hasMemoryTools: input.hasMemoryTools,
       tokenFamily: input.tokenFamily,

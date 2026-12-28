@@ -4,90 +4,121 @@ import {
   isFeatureGroupOff,
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
-import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
 import type { SQL } from 'drizzle-orm'
 import type { MemoryRuntimeSettings } from '~~/server/utils/memory/runtime-settings'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
+import { isOpenProject } from '~~/server/utils/projects/access'
 import {
   isInReachableSpace,
   isInSpace,
 } from '~~/server/utils/spaces/filters'
 
+/**
+ * Which private memory is where (BES-792, BES-824). An entry without a
+ * project belongs to the space in `organization_id`: null is the personal
+ * memory, a number is what the person keeps inside that organization. An
+ * entry of a project follows the project, which can be shared, and is still
+ * private to the person in `user_id`. Every query keeps the check of the
+ * user next to these filters. The memory that people of a project share is
+ * another table, see `server/utils/projects/shared-memory.ts`.
+ */
+
 type DbClient = ReturnType<typeof useDb>
 
-function isInProjectWhere(condition: SQL): SQL {
+function hasProject(condition: SQL): SQL {
   const { memoryEntries, projects } = schema
 
-  return sql`(${memoryEntries.projectId} is null or exists (
+  return sql`(${memoryEntries.projectId} is not null and exists (
     select 1 from ${projects}
     where ${projects.id} = ${memoryEntries.projectId}
-      and ${projects.userId} = ${memoryEntries.userId}
       and ${condition}
   ))`
 }
 
-/**
- * A memory entry has no space of its own. An account entry is personal, and
- * a project entry follows its project.
- */
+function isOfOpenProject(): SQL {
+  const { memoryEntries, projects } = schema
+
+  return isOpenProject(projects, memoryEntries.userId)
+}
+
+/** Memory of exactly this space that is in no project. */
+export function isAccountMemoryInSpace(spaceId: SpaceId): SQL {
+  const { memoryEntries } = schema
+
+  return sql`(${memoryEntries.projectId} is null
+    and ${isInSpace(memoryEntries, spaceId)})`
+}
+
+/** The person can open the entry by its id now. */
 export function isMemoryEntryInReachableSpace(): SQL {
-  return isInProjectWhere(isInReachableSpace(schema.projects))
+  const { memoryEntries } = schema
+
+  return sql`((${memoryEntries.projectId} is null
+    and ${isInReachableSpace(memoryEntries)})
+    or ${hasProject(isOfOpenProject())})`
 }
 
-export function isMemoryEntryInPersonalSpace(): SQL {
-  return isInProjectWhere(isInSpace(schema.projects, null))
+/** Everything of the person in one space that they can open now. */
+export function isMemoryEntryInSpace(spaceId: SpaceId): SQL {
+  const { projects } = schema
+
+  return sql`(${isAccountMemoryInSpace(spaceId)}
+    or ${hasProject(sql`${projects.organizationId} is ${spaceId}
+      and ${isOfOpenProject()}`)})`
 }
 
-interface MemorySpaceChat {
-  organizationId: SpaceId
-  projectId: string | null
-  project?: { useAccountMemory: boolean | null } | null
+/** `isMemoryEntryInSpace` for a caller that names a space. */
+export function isMemoryEntryInGivenSpace(spaceId: SpaceId | undefined): SQL {
+  return spaceId === undefined
+    ? isMemoryEntryInReachableSpace()
+    : isMemoryEntryInSpace(spaceId)
 }
 
 /**
- * Account memory is about the person and stays in the personal space: a chat
- * of an organization neither reads nor writes it, whatever the settings say.
- * Memory of a project works in both spaces, because the project belongs to
- * one of them, unless its organization turned memory off. So an organization
- * chat outside a project has no memory.
+ * Everything the person has in one space, also the notes of a project that
+ * they cannot open any more. Only for an export and for deleting everything:
+ * a list shows what is open.
+ */
+export function isMemoryEntryKeptInSpace(spaceId: SpaceId): SQL {
+  const { memoryEntries, projects } = schema
+
+  return sql`(${isAccountMemoryInSpace(spaceId)}
+    or ${hasProject(isInSpace({
+      organizationId: projects.organizationId,
+      userId: memoryEntries.userId,
+    }, spaceId))})`
+}
+
+/** The space of an account entry in the `where` of a relational query. */
+export function memorySpaceWhere(spaceId: SpaceId) {
+  return spaceId === null ? { isNull: true as const } : spaceId
+}
+
+/**
+ * The memory settings are the person's own and count in every space. An
+ * organization that turned memory off has none in its chats.
  */
 export function resolveChatMemorySettings(
   settings: MemoryRuntimeSettings,
-  chat: MemorySpaceChat,
   policy: OrganizationPolicy | null,
 ): MemoryRuntimeSettings {
-  const canUseMemory = chat.organizationId === null
-    || (chat.projectId !== null && !isFeatureGroupOff(policy, 'memory'))
-
-  return canUseMemory ? settings : { ...settings, memoryEnabled: false }
-}
-
-/** `useAccountMemory` of a send: always off in an organization chat. */
-export function resolveChatAccountMemory(
-  chat: MemorySpaceChat,
-): boolean | null {
-  return chat.organizationId === null
-    ? chat.project?.useAccountMemory ?? null
-    : false
+  return isFeatureGroupOff(policy, 'memory')
+    ? { ...settings, memoryEnabled: false }
+    : settings
 }
 
 /**
- * Refuses to write memory of a project whose organization turned memory off.
- * Reading, deleting and turning it off for the project stay possible. No
- * project means account memory, which belongs to the person.
+ * Refuses to write memory in an organization that turned memory off. Reading,
+ * deleting and turning it off for a project stay possible.
  */
-export async function assertProjectMemoryAllowed(
+export async function assertMemoryAllowed(
   db: DbClient,
-  userId: number,
-  projectId: string | null | undefined,
+  spaceId: SpaceId,
 ): Promise<void> {
   assertFeatureGroupAllowed(
-    await loadOrganizationPolicy(
-      db,
-      await resolveProjectSpace(db, userId, projectId),
-    ),
+    await loadOrganizationPolicy(db, spaceId),
     'memory',
   )
 }

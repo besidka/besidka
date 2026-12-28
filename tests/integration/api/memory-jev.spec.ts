@@ -273,6 +273,7 @@ describe('TypeSafe AI Jev on memory write paths', () => {
 
     return await extractMemoryFromText({
       userId,
+      spaceId: null,
       text,
       scope: 'profile',
       origin: 'import',
@@ -533,6 +534,7 @@ describe('TypeSafe AI Jev on memory write paths', () => {
       const { tools } = getMemoryTools({
         db: testDb.db,
         userId,
+        spaceId: null,
         chatId: 'chat-public-id',
         organizationId: null,
         projectId: null,
@@ -581,7 +583,7 @@ describe('TypeSafe AI Jev on memory write paths', () => {
           '~~/server/utils/memory/entries'
         )
 
-        await createMemoryEntry({ db: testDb.db, userId }, {
+        await createMemoryEntry({ db: testDb.db, userId, spaceId: null }, {
           input: {
             category: 'profile',
             title: 'About me',
