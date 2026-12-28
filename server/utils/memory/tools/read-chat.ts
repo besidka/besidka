@@ -3,6 +3,7 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { createError } from 'evlog'
 import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
 import { parsePersistedChatFailureNotice } from '#shared/utils/chat-failure-text'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import {
   READ_CHAT_CONTINUATION_PREFIX,
   READ_CHAT_MAX_CHARS,
@@ -71,7 +72,7 @@ function extractMessageText(parts: UIMessage['parts']): string {
 
   const values: string[] = []
 
-  for (const part of parts) {
+  for (const part of joinSplitAnswerText(parts)) {
     if (part.type !== 'text' || !part.text?.trim()) {
       continue
     }

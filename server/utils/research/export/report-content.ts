@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { ResearchMetadata } from '#shared/types/research.d'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 
 const TITLE_HEADING = /^#[ \t]+([^\n]+?)[ \t]*#*(?:\n|$)/
 const FALLBACK_TITLE = 'Research report'
@@ -46,7 +47,7 @@ export function readResearchReport(
   chatTitle?: string | null,
 ): ResearchReportContent | null {
   const metadataPart = parts.find(part => part.type === 'data-research')
-  const text = parts
+  const text = joinSplitAnswerText(parts)
     .flatMap(part => part.type === 'text' ? [part.text] : [])
     .join('\n\n')
     .trim()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asSchema, readUIMessageStream, uiMessageChunkSchema } from 'ai'
 import type { UIMessage } from 'ai'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import {
   buildContinuationReplayChunks,
   buildPersistedAssistantReplayChunks,
@@ -65,7 +66,16 @@ describe('buildPersistedAssistantReplayChunks', () => {
       title: 'Example',
     },
     { type: 'data-reply-stopped', id: 'stopped-1', data: { by: 'user' } },
-    { type: 'text', text: 'Done.', state: 'done' },
+    { type: 'text', text: 'Ribeye is ', state: 'done' },
+    {
+      type: 'text',
+      text: 'fatter',
+      state: 'done',
+      providerMetadata: {
+        anthropic: { citations: [{ url: 'https://example.com' }] },
+      },
+    },
+    { type: 'text', text: '.', state: 'done' },
   ] as unknown as UIMessage['parts']
 
   it('rebuilds every stored part except reasoning without text', async () => {
@@ -88,6 +98,18 @@ describe('buildPersistedAssistantReplayChunks', () => {
     expect(rebuiltParts).toEqual(storedParts.filter((part) => {
       return !(part.type === 'reasoning' && part.text === '')
     }))
+  })
+
+  it('keeps the citations that put a split answer back together', async () => {
+    const rebuilt = await rebuildMessage(buildPersistedAssistantReplayChunks({
+      publicId: 'assistant-1',
+      parts: storedParts,
+      sendReasoning: true,
+    }))
+
+    expect(joinSplitAnswerText(rebuilt.parts).filter((part) => {
+      return part.type === 'text'
+    })).toEqual([{ type: 'text', text: 'Ribeye is fatter.', state: 'done' }])
   })
 
   it('closes every step before the next one and before the finish', () => {

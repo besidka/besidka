@@ -6,6 +6,7 @@ import {
 import { jevDecide } from '~~/server/utils/jev/client'
 import type { JevDecideResult, JevQuestions } from '~~/server/utils/jev/client'
 import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { redactNeverStore } from '~~/server/utils/memory/compliance'
 
 export type SendPathTurnRole = 'user' | 'assistant'
@@ -35,7 +36,7 @@ function isSendPathTurnRole(role: string): role is SendPathTurnRole {
 }
 
 function readTextParts(parts: SendPathMessage['parts']): string {
-  return (parts ?? [])
+  return joinSplitAnswerText([...(parts ?? [])])
     .flatMap((part) => {
       return part.type === 'text' && typeof part.text === 'string'
         ? [part.text]

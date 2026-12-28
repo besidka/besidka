@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { VoiceCallReply } from '~/types/voice-call'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 
 /**
  * The reply to the last question of a chat, as the voice needs it. Without
@@ -26,7 +27,7 @@ export function describeVoiceReply(input: {
   const text = hasError
     ? ''
     : replyMessages
-      .flatMap(message => message.parts)
+      .flatMap(message => joinSplitAnswerText(message.parts))
       .flatMap(part => part.type === 'text' ? [part.text] : [])
       .join('\n\n')
 

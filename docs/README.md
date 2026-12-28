@@ -137,6 +137,9 @@ Add an entry here in the same change that adds a document.
   provider, the female and male voice setting per provider, seconds and cost,
   cleanup, voice chats on dictation and read aloud for keys without a live
   voice model (BES-704), and what is not built yet
+- `docs/chats/split-answers.md` - Why Claude cuts an answer with web search into
+  many text parts, `joinSplitAnswerText` that puts them back together, what
+  keeps two texts apart, and who must call it (BES-851)
 - `docs/chats/read-aloud.md` - Read aloud (text to speech for a reply,
   BES-704, flag `read-aloud`): the voice of the device or a provider
   voice on the user's key, the catalog of 8 routes and why no OpenAI `tts-1`
