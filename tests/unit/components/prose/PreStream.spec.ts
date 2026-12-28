@@ -66,6 +66,9 @@ const INVALID_DIAGRAM = 'flowchart LR\n  A[Start --> B\n  B --> C'
 
 const VIEWER_SELECTOR = '[data-testid="mermaid-viewer"]'
 
+/** The first test that opens the lazy viewer also waits for its import. */
+const LAZY_IMPORT_TIMEOUT_MS = 15_000
+
 async function mountPre(
   code: string,
   options: {
@@ -537,10 +540,10 @@ describe('prose/PreStream.vue mermaid viewer and export', () => {
 
     await vi.waitFor(() => {
       expect(wrapper.find(VIEWER_SELECTOR).exists()).toBe(true)
-    })
+    }, { timeout: LAZY_IMPORT_TIMEOUT_MS })
 
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce()
-  })
+  }, LAZY_IMPORT_TIMEOUT_MS * 2)
 
   it('opens the viewer when the inline diagram is clicked', async () => {
     const wrapper = await mountPre(VALID_DIAGRAM)
