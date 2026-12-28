@@ -38,18 +38,3 @@ it('only adds the table of the requests and two columns that can be null',
     ))
     expect(files[0]).not.toContain('REFERENCES')
   })
-
-it('adds the mark of a directory address as a column that can be null', () => {
-  const statements = readdirSync(MIGRATIONS_PATH, { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .map((entry) => {
-      return readFileSync(
-        join(MIGRATIONS_PATH, entry.name, 'migration.sql'),
-        'utf-8',
-      ).trim()
-    })
-    .filter(sql => sql.includes('`is_from_directory`'))
-
-  expect(statements)
-    .toEqual([`ALTER TABLE \`${TABLE}\` ADD \`is_from_directory\` integer;`])
-})

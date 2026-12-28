@@ -6,6 +6,7 @@ import type {
 import type { BackgroundTaskSettings } from '#shared/types/background-tasks.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import type { ImageUploadFormat } from '#shared/utils/image-upload-format'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
@@ -74,6 +75,7 @@ export const userSettings = snakeCase.table(
     readAloud: text({ mode: 'json' }).$type<Partial<ReadAloudSettings>>(),
     backgroundTasks: text({ mode: 'json' })
       .$type<Partial<BackgroundTaskSettings>>(),
+    colorTheme: text({ mode: 'json' }).$type<ColorThemeChoice>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),

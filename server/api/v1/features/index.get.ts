@@ -4,7 +4,13 @@ import type {
   ClientSpace,
 } from '#shared/types/features.d'
 import type { FeatureKey } from '#shared/utils/features/registry'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import { defineEventHandler } from 'nuxt/server'
+import {
+  COLOR_THEMES_FEATURE_KEY,
+  DEFAULT_COLOR_THEME_CHOICE,
+  parseColorThemeChoice,
+} from '#shared/utils/color-themes'
 import {
   FEATURE_KEYS,
   FEATURE_REGISTRY,
@@ -30,6 +36,16 @@ import {
 const clientFeatureKeys = FEATURE_KEYS.filter((key) => {
   return FEATURE_REGISTRY[key].exposeToClient
 })
+
+async function readColorTheme(userId: number): Promise<ColorThemeChoice> {
+  const settings = await useDb().query.userSettings.findFirst({
+    where: { userId },
+    columns: { colorTheme: true },
+  })
+
+  return parseColorThemeChoice(settings?.colorTheme)
+    ?? DEFAULT_COLOR_THEME_CHOICE
+}
 
 export default defineEventHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'private, no-store')
@@ -78,9 +94,14 @@ export default defineEventHandler(async (event) => {
   }
 
   const canUseOrganizations = features.organizations?.active === true
-  const memberships = context.userId === null
-    ? []
-    : await listOrganizationMemberships(useDb(), context.userId)
+  const [memberships, colorTheme] = context.userId === null
+    ? [[], null]
+    : await Promise.all([
+      listOrganizationMemberships(useDb(), context.userId),
+      features[COLOR_THEMES_FEATURE_KEY]?.active
+        ? readColorTheme(context.userId)
+        : DEFAULT_COLOR_THEME_CHOICE,
+    ])
   const spaces = canUseOrganizations
     ? memberships
       .filter(membership => membership.suspendedAt === null)
@@ -97,6 +118,7 @@ export default defineEventHandler(async (event) => {
     hasOrganizations: canUseOrganizations || memberships.length > 0,
     isCompanySignInOpen: await isOpenToNewPeople(context.rules, context.config),
     spaces,
+    colorTheme,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
   }
 

@@ -154,6 +154,12 @@ export default defineI18nLocale(() => ({
           + '{\'@\'}nuxtjs/color-mode when localStorage is unavailable.',
         duration: 'Until deleted',
       },
+      'color-theme': {
+        description:
+          'Keeps the names of the two colors of the color theme you '
+          + 'picked, so public pages open in them.',
+        duration: 'Until deleted or you sign out',
+      },
       'file-manager-view-mode': {
         description:
           'Saves whether you prefer grid or list view in the '

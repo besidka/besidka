@@ -34,6 +34,7 @@ interface SettingsRecord {
   readAloud: Record<string, unknown> | null
   research: Record<string, unknown> | null
   backgroundTasks: Record<string, unknown> | null
+  colorTheme: Record<string, unknown> | null
 }
 
 type SettingsValues = Partial<Omit<SettingsRecord, 'id'>>
@@ -67,6 +68,7 @@ const columnDefaults: Omit<SettingsRecord, 'id'> = {
   readAloud: null,
   research: null,
   backgroundTasks: null,
+  colorTheme: null,
 }
 
 const imageUploadDefaults = {
@@ -152,6 +154,11 @@ const mocks = vi.hoisted(() => ({
   getCloudflareGatewayCredentials: vi.fn(),
   enforceGatewayModelsRateLimit: vi.fn(),
   migrateAboutMe: vi.fn(),
+  requireFeature: vi.fn(),
+}))
+
+vi.mock('~~/server/utils/features/guards', () => ({
+  requireFeature: mocks.requireFeature,
 }))
 
 vi.mock('~~/server/utils/logging/request-logger', () => ({
@@ -665,6 +672,31 @@ describe('profile settings API', () => {
     await expect(patchHandler({
       body: { backgroundTasks: { costLimitUsd: 500 } },
     } as any)).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it('saves a color theme by its names while the feature is on', async () => {
+    const patchHandler = await patchSettingsHandler()
+    const dbMock = createDbMock()
+    const colorTheme = { accent: 'sky', neutral: 'gray' }
+
+    vi.stubGlobal('useDb', () => dbMock.db)
+    vi.stubGlobal('useUserSession', vi.fn().mockResolvedValue({
+      user: { id: '1' },
+    }))
+
+    await expect(patchHandler({ body: { colorTheme } } as any))
+      .resolves.toEqual({ colorTheme })
+    expect(mocks.requireFeature)
+      .toHaveBeenCalledWith(expect.anything(), 'ui.color-themes', null)
+    await expect(patchHandler({
+      body: { colorTheme: { accent: '#f0f', neutral: 'gray' } },
+    } as any)).rejects.toMatchObject({ statusCode: 400 })
+
+    mocks.requireFeature.mockRejectedValueOnce(new Error('Not found'))
+    await expect(patchHandler({
+      body: { colorTheme: { accent: 'blue', neutral: 'slate' } },
+    } as any)).rejects.toThrow('Not found')
+    expect(dbMock.getSettings()?.colorTheme).toEqual(colorTheme)
   })
 
   it('saves and returns sidebarPinned', async () => {

@@ -1,1 +1,0 @@
-ALTER TABLE `organization_connector_requests` ADD `is_from_directory` integer;

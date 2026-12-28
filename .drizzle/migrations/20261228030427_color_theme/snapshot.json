@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1ece3c81-f20d-4948-ba59-b7f6e1525128",
+  "id": "473b9ada-d788-4655-898c-a23297a95445",
   "prevIds": [
-    "ec4af9dd-5a9b-41e3-b1e2-721e11190562"
+    "f8b2cd9d-66c4-4b9e-bdf9-ac7c8336cca0"
   ],
   "ddl": [
     {
@@ -72,10 +72,6 @@
     },
     {
       "name": "organization_connector_people",
-      "entityType": "tables"
-    },
-    {
-      "name": "organization_connector_requests",
       "entityType": "tables"
     },
     {
@@ -1145,26 +1141,6 @@
       "entityType": "columns"
     },
     {
-      "table": "organizations",
-      "name": "connector_requests_off",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organizations",
-      "name": "connector_requests_emailed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "organization_key_events",
       "name": "id",
       "type": "integer",
@@ -1835,156 +1811,6 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_connector_requests",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "updated_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "organization_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "user_id",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "title",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "host",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "url_encrypted",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "address_hash",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "preset_id",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "is_from_directory",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "reason",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "status",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "answer_note",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "answered_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "organization_connector_tools",
       "name": "id",
       "type": "integer",
@@ -2577,6 +2403,16 @@
     {
       "table": "user_settings",
       "name": "background_tasks",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_settings",
+      "name": "color_theme",
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -11997,74 +11833,6 @@
       "entityType": "indexes"
     },
     {
-      "table": "organization_connector_requests",
-      "name": "uq_organization_connector_requests_person_address",
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false
-        },
-        {
-          "value": "user_id",
-          "isExpression": false
-        },
-        {
-          "value": "address_hash",
-          "isExpression": false
-        }
-      ],
-      "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "idx_organization_connector_requests_status",
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false
-        },
-        {
-          "value": "status",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "idx_organization_connector_requests_user",
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "idx_organization_connector_requests_answered",
-      "columns": [
-        {
-          "value": "answered_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
       "table": "organization_connector_tools",
       "name": "uq_organization_connector_tools_connector_name",
       "columns": [
@@ -15604,15 +15372,6 @@
     {
       "table": "organization_connector_people",
       "name": "organization_connector_people_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "organization_connector_requests",
-      "name": "organization_connector_requests_pk",
       "columns": [
         "id"
       ],
