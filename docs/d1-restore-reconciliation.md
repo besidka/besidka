@@ -904,10 +904,19 @@ and cost, no audio and no text. After the account and chat replay, run:
   organization_members WHERE organization_members.organization_id =
   project_members.organization_id AND organization_members.user_id =
   project_members.user_id)`, and the same for `project_states`.
-- `organizations.seats`, `site_feature_rules` and `suspended_at` return to their
-  old values, so an organization that was suspended in the window works again.
-  Replay the changes from Axiom (`attributes.featureAccess.action`
-  `organization-seats.set`, `organization-feature.set`, `organization.suspend`
+- `projects.files_given_at`, `projects.knowledge_storage_user_id`,
+  `files.held_by_project_id`, and the `user_id` and `organization_id` of these
+  files return to their old values. A project that was shared for the first time
+  in the window is private again after the step above, and its files are back in
+  the library of its owner. A project that got a new owner in the window has the
+  old one again. If that account was deleted, purge it again only after the
+  project has its new owner (Axiom, `attributes.projectSharing.action`), because
+  the purge deletes the files of a project that nobody else owns.
+- `organizations.seats`, `storage_limit_bytes`, `site_feature_rules` and
+  `suspended_at` return to their old values, so an organization that was
+  suspended in the window works again. Replay the changes from Axiom
+  (`attributes.featureAccess.action` `organization-seats.set`,
+  `organization-storage.set`, `organization-feature.set`, `organization.suspend`
   and `organization.restore`, with `targetOrganizationId`) on
   `/admin/organizations`. Do the suspensions first.
 - `organizations.member_monthly_limit` and

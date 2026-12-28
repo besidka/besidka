@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "d3a97b4d-855c-485e-a3b1-480de083fd18",
+  "id": "5659b22c-c833-4cf3-a2d1-ec141504ccb8",
   "prevIds": [
-    "4de0bac8-8e70-473e-ace4-c9a79e2cfa0a"
+    "f8b2cd9d-66c4-4b9e-bdf9-ac7c8336cca0"
   ],
   "ddl": [
     {
@@ -9562,6 +9562,16 @@
     },
     {
       "table": "connector_tool_calls",
+      "name": "organization_connector_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connector_tool_calls",
       "name": "chat_public_id",
       "type": "integer",
       "notNull": false,
@@ -9795,6 +9805,26 @@
       "name": "user_id",
       "type": "integer",
       "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connectors",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connectors",
+      "name": "organization_connector_id",
+      "type": "integer",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -14027,6 +14057,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "connector_tool_calls",
+      "name": "idx_connector_tool_calls_organization",
+      "columns": [
+        {
+          "value": "organization_connector_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "connector_tool_settings",
       "name": "uq_connector_tool_settings_connector_tool",
       "columns": [
@@ -14086,6 +14134,42 @@
         },
         {
           "value": "updated_at",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "connectors",
+      "name": "uq_connectors_user_organization_connector",
+      "columns": [
+        {
+          "value": "user_id",
+          "isExpression": false
+        },
+        {
+          "value": "organization_connector_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "connectors",
+      "name": "idx_connectors_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        },
+        {
+          "value": "organization_connector_id",
           "isExpression": false
         }
       ],

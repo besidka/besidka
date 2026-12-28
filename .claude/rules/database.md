@@ -50,6 +50,8 @@ Other parent tables with cascade children: `chats` → `messages`, `chat_share_f
 
 `organization_id` on `chats`, `projects`, `files`, `artifacts`, `documents`, `voice_calls` and `research_jobs` has no FK and no cascade (`docs/organizations.md`, "Spaces"): the hourly `organization-data-sweep` plugin deletes the rows of an organization that is gone. Delete such an organization's rows only through `server/utils/spaces/left-data.ts`, because their files are in R2.
 
+`files.held_by_project_id` and `projects.knowledge_storage_user_id` have no FK and no cascade (`docs/organizations.md`, "Files of a shared project"): `deleteProject` and `left-data.ts` delete the files that a project holds, and the second column can name a deleted account, because the text of the project stays in that account's folder in R2.
+
 The skills tables (`skills`, `skill_versions`, `skill_files`, `skill_chat_settings`, `server/db/schemas/skills.ts`) have no FK and no cascade: `purgeUserSkills` deletes their rows and the objects under `user-skills/u<userId>/` and `skills-staging/u<userId>/`, and `cleanupSkillsForDeletedChats` removes the per-chat rows (see `docs/d1-restore-reconciliation.md`). `project_skills` (`server/db/schemas/project-skills.ts`) is the same: no FK, deleted by `deleteProject`, `deleteUserSkill` and `purgeUserSkills`.
 
 `research_steps` (`server/db/schemas/research-jobs.ts`) cascades from `research_jobs`, which cascades from `chats`, so a deleted chat or account takes its steps along. It has no `user_id`.

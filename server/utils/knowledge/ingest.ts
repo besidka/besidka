@@ -1222,12 +1222,12 @@ async function copyLibraryFile(
  * items (404 foreign or missing, 400 not a PDF or image, 409 already linked
  * to this project), per-project and per-user caps (422), user quota (413),
  * then guarded rows, text objects and the optional commit. In a project whose
- * files belong to the organization, a file of the library is copied first. `commit: true`
- * on a batch where every item was a duplicate changes nothing, so it only
- * settles a stale pack (no version bump). A batch without `commit` that
- * inserted rows bumps `knowledge_version` (no build), so a later empty
- * commit rebuilds the pack. Counts and byte sizes are
- * recomputed here and never read from the client.
+ * files belong to the organization, a file of the library is copied first.
+ * `commit: true` on a batch where every item was a duplicate changes nothing,
+ * so it only settles a stale pack (no version bump). A batch without `commit`
+ * that inserted rows bumps `knowledge_version` (no build), so a later empty
+ * commit rebuilds the pack. Counts and byte sizes are recomputed here and
+ * never read from the client.
  */
 export async function ingestKnowledgeItems(
   context: KnowledgeIngestContext,
@@ -1672,7 +1672,7 @@ export async function updateKnowledgeNote(
     throw createNoteNotFoundError()
   }
 
-  const { userId, logger } = context
+  const { logger } = context
   const title = input.title === undefined
     ? current.title
     : normalizeKnowledgeTitle(input.title)

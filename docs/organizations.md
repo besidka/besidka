@@ -67,7 +67,9 @@ Null and 0 mean off. `organizations.feature_rules` and
 models as JSON ("Features and models" below). Null means no rule and every
 model. `organizations.site_feature_rules` and `organizations.suspended_at` are
 what the site admin set ("Site admin" below). Null means nothing is blocked and
-the organization works. `organizations.member_monthly_limit` and
+the organization works. `organizations.storage_limit_bytes` is the limit for the
+files of shared projects. Null means 1 GB.
+`organizations.member_monthly_limit` and
 `organization_members.has_own_monthly_limit` with `monthly_limit` are the monthly
 limits ("Usage and limits" below). `organizations.connector_rule` is the rule for
 connectors ("Connectors" below). Null means only connectors from the list.
@@ -579,13 +581,13 @@ becomes "a deleted account".
 
 A project of an organization is private, shared with chosen people, or shared
 with everyone in the organization (BES-818). A personal project cannot be
-shared. The plan, with files, memory and sharing of chats, is in
+shared. The plan, with memory and sharing of chats, is in
 `docs/organization-connectors-and-projects.md`.
 
 | Role | Can |
 |---|---|
-| Can use | Read the instructions, chat in the project, see who owns it |
-| Can edit | Also change the name and the instructions, see, add and remove the people and change their roles |
+| Can use | Read the instructions and the files, chat in the project, see who owns it |
+| Can edit | Also change the name, the instructions and the files, see, add and remove the people and change their roles |
 | Owner | Also choose who it is for, stop sharing, archive, hand over, delete |
 
 `projects.user_id` is the owner. `projects.audience` is null (private),
@@ -601,10 +603,10 @@ on. Never compare `projects.user_id` yourself, except for what belongs to the
 owner alone (the list below). An unknown project, a private one and one of
 another organization give the same 404.
 
-**What a shared project shares:** the name and the instructions. These stay
-with the owner, and another person neither sees nor uses them:
+**What a shared project shares:** the name, the instructions, and the files and
+notes ("Files of a shared project" below). These stay with the owner, and
+another person neither sees nor uses them:
 
-- the files and notes (until BES-823);
 - the memory, because it is built from the owner's chats (until BES-824). A chat
   of another person in the project has no memory at all;
 - the skills of the project.
@@ -623,7 +625,8 @@ null when the owner wrote them and 0 when the person deleted their account.
 in a shared project an "Always allow" does not count for a tool that changes
 something: a connector, a Besidka tool or Google. The person can allow the tool
 in this chat. It is rule 20 of `server/utils/tool-approval/policy.ts`. It also
-holds after sharing stopped, while the last words are of somebody else
+holds after sharing stopped, while the last words are of somebody else or the
+files belong to the organization, because colleagues could add some
 (`holdsWorkOfColleagues`).
 
 **When access ends**
@@ -644,14 +647,76 @@ in "Left by former members", as before.
 
 **When the owner deletes their account,** the project goes to the person with
 "Can edit" who was added first. In a project for everyone it goes to an owner of
-the organization, or else to the member with the oldest account. When nobody is
-left, it is deleted with the account.
+the organization. Otherwise it goes to the person who was added first, also with
+"Can use" (`nextOwnerOf`). When nobody is left, it is deleted with the account.
 
-**Handing over** resets what belongs to the old owner on the row: the memory
-settings and the mode of the files. The old owner stays with "Can edit".
+**Handing over** resets the memory settings, because the memory belongs to the
+old owner. The files and their settings stay. The old owner stays with "Can
+edit".
 
 Everybody with "Can edit" sees the names and addresses of the chosen people.
 Nobody gets an email when they are added.
+
+### Files of a shared project
+
+The files and notes of a shared project belong to the organization (BES-823), so
+the project keeps working after the account of the person who added them is
+deleted.
+
+**Giving.** The owner gives the files when they share the project for the first
+time. A project that has files answers 409 `project-files-not-confirmed` until
+the owner confirms it in the window. The batch that shares the project also sets
+`projects.files_given_at`, and it changes nothing when a file was added or
+removed after the server read the list (`prepareFilesGiving` in
+`server/utils/projects/files.ts`).
+
+- A file moves out of the library of the owner. `files.held_by_project_id` names
+  the project, and public links of the owner's chats lose the file.
+- A file that another project uses too is copied, so that project keeps its own.
+- **It cannot be taken back.** A project that is private again still has files of
+  the organization.
+
+**Adding.** A person with "Can edit" uploads to
+`PUT projects/[id]/knowledge/originals`, not to their library. A file that they
+pick from their library is copied, and they keep theirs. An upload that no item
+uses is deleted after a day.
+
+**One filter keeps the two kinds apart.** `isInReachableSpace` and `isInSpace`
+leave out a file with `held_by_project_id`, so no library, chat, tool or public
+link finds one by its owner. `isLibraryFile` does it for a statement without a
+space. A file of a project is found only through the project
+(`isProjectOriginalFile`, `isHeldFileOpenTo`), and `/files/<key>` asks
+`toOpenProjectId`. A person who lost access gets a 404 for the address too.
+
+**Whose id is where.** Three people can be behind one request:
+
+| Field | Who |
+|---|---|
+| `userId` | The owner of the project. Every row has this id, and a hand-over moves it to the next owner (`moveFilesToOwner`) |
+| `actorId` | The person who asks. Their consent, rate limits and key count |
+| `storageUserId` | The person whose folder in R2 has the text and the pack: `projects.knowledge_storage_user_id`, or the owner while it is null. It never changes, so a hand-over copies nothing |
+
+The folder can belong to an account that is gone. `purgeProjectKnowledge` keeps
+the text of projects that have another owner now, and deleting the project or
+the organization deletes it.
+
+**Storage.** The files and their text count toward the storage of the
+organization, not of a person (`server/utils/organizations/storage.ts`). The
+limit is 1 GB until the site admin sets another one, up to 100 GB
+(`organizations.storage_limit_bytes`), and there can be 10,000 items in all
+projects together. A write that does not fit answers 413
+`organization-storage-full`. A lower limit deletes nothing. The library of a
+member still counts toward the storage of that member.
+
+**In a chat** every member of the project uses the files in the same way: always
+included items, search and reading. The text is marked as documents that were
+uploaded to the project, never as the words of the person who asks. A request
+runs on the organization's key, or on the person's own key where the
+organization allows that.
+
+**Limits.** A file with Google content is refused in the files of every project,
+shared or not (`docs/google.md`, section 5.3). The page does not say who added a
+file.
 
 ## Features and models
 
@@ -967,13 +1032,14 @@ fresh authenticator code.
 
 **What the site admin sees:** name, address, day of creation, owners with their
 addresses, the number of members by role, the number of open invitations, seats,
-blocked features and the state. **Never** a chat, a file, a key, the usage or the
+how much storage the shared projects use, blocked features and the state. **Never** a chat, a file, a key, the usage or the
 list of members (`server/utils/admin/organizations-queries.ts`). Add nothing of these to
 the answer.
 
 | Change | What it does |
 |---|---|
 | Seats, 1 to 1000 or the default | Fewer seats than members remove nobody. New invitations and joins wait for a free seat |
+| Storage for shared projects, 1 to 100 GB or the default | A lower limit deletes nothing. New files wait for free space |
 | Block a feature group | Off for everybody in the space. The organization's own choice stays in `feature_rules` and counts again later. Its switch is locked |
 | Suspend | Closes the space, see below |
 | Restore | Everything is back as it was |
@@ -1004,7 +1070,7 @@ same state:
 - A rule made on the Features tab that is none of the three shows as a custom
   rule, and a pick on this page replaces it.
 
-**A change works for the next request.** Seats, blocked features, the suspension
+**A change works for the next request.** Seats, storage, blocked features, the suspension
 and the rules of the two flags are read from D1 and never from KV
 (`readFeatureRules` in `loadOrganizationAccess`).
 
@@ -1019,6 +1085,9 @@ organization, so the name is gone once the organization is.
 - The only owner of an organization that has other members cannot delete their
   account (409, `organization_sole_owner`). They make someone else an owner or
   delete the organization first, which works without the flag too.
+- Files and notes in a shared project stay, because they belong to the
+  organization ("Files of a shared project" above). The library of the person is
+  deleted.
 - `purgeUserOrganizations` (`server/utils/organizations/cleanup.ts`) removes
   the memberships, the organizations that have no other member, the requests to
   join, and every invitation that the person sent or received. The counts of emails stay for
@@ -1030,7 +1099,7 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Requests for connectors, shared accounts and keys for them, and sharing files,
+- Requests for connectors, shared accounts and keys for them, and sharing
   memory, chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
@@ -1049,7 +1118,8 @@ organization, so the name is gone once the organization is.
   and the history of the changes with names, and shared projects: who reads the
   instructions, that people with "Can edit" see names and addresses, that the
   project goes to somebody else when its owner leaves or deletes the account, and
-  that instructions stay after the person who wrote them has left. For the
+  that instructions and files stay after the person who added them has left or
+  has deleted the account. For the
   sign-ins of members to connectors: the token and the consent that belong to one
   person in one organization, that owners and admins see two numbers and nothing
   else, when a token is revoked and deleted, and the 90 days that the record of a
@@ -1101,6 +1171,9 @@ organizations around one project and calls the real routes: who learns that it
 exists, what each role reads and changes, that no chat becomes visible, two
 people who save the instructions together, and every way to lose access. Add a
 case there for a new route that reads a project.
+`shared-project-files.spec.ts` next to it does the same for the files: giving,
+copies, storage, roles, a deleted account, a hand-over, and the address of a file
+after every way to lose access.
 
 `tests/integration/api/organization-keys.spec.ts` does the same for the keys:
 who can change them, that no answer holds a key, whose key a member gets, and

@@ -25,9 +25,10 @@ import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 /**
  * Reads up to four page pictures of a scanned PDF, or one image, with a
  * vision model on the user's own key, or on the key of the organization. The
- * user starts every run; nothing calls this route by itself. The answer goes back to the browser, which
- * saves the assembled text with `PUT text`. Pictures and text are never
- * stored or logged here: the wide event carries ids, counts, tokens and cost.
+ * user starts every run; nothing calls this route by itself. The answer goes
+ * back to the browser, which saves the assembled text with `PUT text`.
+ * Pictures and text are never stored or logged here: the wide event carries
+ * ids, counts, tokens and cost.
  */
 export default defineEventHandler(async (
   event,
