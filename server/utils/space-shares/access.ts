@@ -1,7 +1,12 @@
 import type { AnyColumn, SQL } from 'drizzle-orm'
+import type { DocumentFormat } from '#shared/utils/documents'
 import { and, eq, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
+import {
+  isFeatureGroupOff,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import {
   isMemberWithSharing,
   isOpenProject,
@@ -196,16 +201,21 @@ export async function findOpenSpaceShare(
     : null
 }
 
+export interface SpaceShareFile {
+  /** What the readers of a shared document see. Null keeps the own name. */
+  name: string | null
+}
+
 /**
  * A file that a shared chat shows, or the file of a shared document, for a
  * person who can open the share now. There is no token, so the file closes
- * together with the share.
+ * together with the share, and while the organization has documents turned off.
  */
-export async function isFileOpenInSpaceShare(
+export async function findFileInSpaceShare(
   db: Pick<DbClient, 'select'>,
   userId: number,
   fileId: string,
-): Promise<boolean> {
+): Promise<SpaceShareFile | null> {
   const { documents, files, spaceShareFiles, spaceShares } = schema
   const [inChat] = await db
     .select({ id: spaceShareFiles.id })
@@ -225,11 +235,15 @@ export async function isFileOpenInSpaceShare(
     .limit(1)
 
   if (inChat) {
-    return true
+    return { name: null }
   }
 
-  const [document] = await db
-    .select({ id: spaceShares.id })
+  const [shared] = await db
+    .select({
+      title: spaceShares.title,
+      organizationId: spaceShares.organizationId,
+      format: documents.format,
+    })
     .from(spaceShares)
     .innerJoin(documents, and(
       eq(documents.id, spaceShares.documentId),
@@ -241,5 +255,21 @@ export async function isFileOpenInSpaceShare(
     ))
     .limit(1)
 
-  return document !== undefined
+  if (!shared) {
+    return null
+  }
+
+  const policy = await loadOrganizationPolicy(db, shared.organizationId)
+
+  return isFeatureGroupOff(policy, 'documents')
+    ? null
+    : { name: getSharedDocumentFileName(shared.title, shared.format) }
+}
+
+/** The name waits for "Update" together with the title. */
+export function getSharedDocumentFileName(
+  title: string,
+  format: DocumentFormat,
+): string {
+  return `${title}.${format}`
 }

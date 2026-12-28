@@ -15,7 +15,7 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { HeldFile } from '~~/server/utils/projects/files'
 import type { SpaceItemRef } from '~~/server/utils/space-shares/items'
 import type { SourceItem } from '~~/server/utils/space-shares/source-item'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { createError } from 'evlog'
 import { DOCUMENT_MEDIA_TYPES } from '#shared/utils/documents'
@@ -30,6 +30,10 @@ import {
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { readDocumentSpec } from '~~/server/utils/documents/store'
 import { parseStoredSpec } from '~~/server/utils/documents/stored-spec'
+import {
+  isFeatureGroupOff,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
 import { isOpenProject, requireOpenProject } from '~~/server/utils/projects/access'
 import {
   copyFileToProject,
@@ -279,6 +283,45 @@ export async function readProjectItem(
           : parseStoredSpec(await readText(specStorageKey)) ?? null,
       },
   }
+}
+
+/**
+ * Only the file of a document opens by its address, and not while the
+ * organization has documents turned off. The source of an artifact or a
+ * document is read through the item. Other files of the project stay open.
+ */
+export async function isProjectItemFileClosed(
+  db: Pick<DbClient, 'select'>,
+  file: { id: string, organizationId: number | null },
+): Promise<boolean> {
+  if (file.organizationId === null) {
+    return false
+  }
+
+  const [item] = await db
+    .select({ kind: projectItems.kind, fileId: projectItems.fileId })
+    .from(projectItems)
+    .where(and(
+      eq(projectItems.organizationId, file.organizationId),
+      or(
+        eq(projectItems.fileId, file.id),
+        eq(projectItems.specFileId, file.id),
+      ),
+    ))
+    .limit(1)
+
+  if (!item) {
+    return false
+  }
+
+  if (item.kind === 'artifact' || item.fileId !== file.id) {
+    return true
+  }
+
+  return isFeatureGroupOff(
+    await loadOrganizationPolicy(db, file.organizationId),
+    'documents',
+  )
 }
 
 /** A private copy of the person, which the project does not see. */

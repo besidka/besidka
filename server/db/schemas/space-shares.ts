@@ -142,11 +142,12 @@ export const spaceShareFiles = snakeCase.table(
  * (BES-826). It is a copy that belongs to the organization: its content is a
  * file that the project holds (`files.held_by_project_id`), so it stays when
  * the person who added it leaves. `specFileId` is the source of a document,
- * for the preview and for private copies. `sourceKey` names the original, and
- * `sourceArtifactId` closes the copy when the site takes the original down.
- * `takedownAt` keeps it closed after the original is deleted. The id is never
- * used twice, because the saved progress of its readers is kept under it, see
- * `toItemStorageId`.
+ * for the preview and for private copies. `sourceKey` names the original,
+ * see `isMadeFrom`. It never holds the number of a document, because the next
+ * document gets the number of a deleted one. `sourceArtifactId` closes the
+ * copy when the site takes the original down. `takedownAt` keeps it closed
+ * after the original is deleted. The id is never used twice, because the saved
+ * progress of its readers is kept under it, see `toItemStorageId`.
  */
 export const projectItems = snakeCase.table(
   'project_items',

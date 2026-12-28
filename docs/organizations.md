@@ -926,7 +926,9 @@ the same `isOpenSpaceShare` decides for chats, artifacts and documents. A route
 that opens one asks it and nothing else. For a project the author picks any
 project of the organization that they can open.
 
-- **Readers get one version.** The row names the version and the title.
+- **Readers get one version.** The row names the version and the title. The
+  file of a document has the shared title as its name, so a new name also waits
+  for "Update".
   A new version stays private until "Update". There is no copy of the content,
   so when the author deletes the shared version, the share closes and the window
   says so.
@@ -939,7 +941,8 @@ project of the organization that they can open.
   `created_via` is `copy`.
 - An artifact that the site took down (`takedown_at`) is closed here too.
 - Google content needs the confirmation that names it, as for a chat.
-- When the organization turned artifacts or documents off, the page answers 403.
+- When the organization turned artifacts or documents off, the page answers 403,
+  and so does the file of a shared document.
 
 **An artifact in use by a colleague.** `resolveArtifactViewerAccess` is the one
 place that lets somebody other than the owner reach saved progress and AI
@@ -964,6 +967,14 @@ organization.
   the project ("Files of a shared project" above). So it moves to a new owner,
   counts toward the storage of the organization and goes with the project. For a
   document a second held file has the source, for the preview and for copies.
+  That file, and the source of an artifact, never open at `/files/<key>`. The
+  file of a document closes there while the organization has documents off.
+- **The window offers "New version of ..." only for a copy of the same
+  original.** `project_items.source_key` holds the number of an artifact, or the
+  storage key of the added file for a document. It never holds the number of a
+  document: `documents.id` has no `AUTOINCREMENT`, so the next document gets the
+  number of a deleted one, and it would replace a copy that has nothing to do
+  with it. `isMadeFrom` compares it with the files of every version.
 - Everybody who can open the project reads the item, downloads it and makes their
   own copy. A person with "Can edit" also puts a new version in its place or
   deletes it. The project keeps no older version, so the button says "Delete".
@@ -975,7 +986,9 @@ organization.
   chat should know goes into the files of the project.
 - The id of an item starts with `item`. Its saved progress is in
   `artifact_storage` under its number below zero (`toItemStorageId`), so it never
-  meets the progress of the original.
+  meets the progress of the original. It goes with the item, or when the reader
+  leaves the organization. A reader who only loses the project keeps it, and
+  cannot open it until they are back.
 - A takedown of the original closes its copies. `project_items.takedown_at` keeps
   them closed after the original is deleted.
 - When the person who added an item deletes the account, the item stays without

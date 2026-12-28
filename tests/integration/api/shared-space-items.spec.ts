@@ -188,7 +188,7 @@ describe('artifacts and documents inside an organization', () => {
       query?: string
       body?: unknown
     } = {},
-  ): Promise<{ status: number, payload: any }> {
+  ): Promise<{ status: number, payload: any, headers?: Headers }> {
     viewer = person
     kvValues.clear()
 
@@ -223,7 +223,11 @@ describe('artifacts and documents inside an organization', () => {
     vi.stubGlobal('useEvent', () => event)
 
     try {
-      return { status: 200, payload: await handler(event) }
+      return {
+        status: 200,
+        payload: await handler(event),
+        headers: event.res.headers,
+      }
     } catch (exception) {
       const failure = exception as { status?: number }
 
@@ -855,6 +859,81 @@ describe('artifacts and documents inside an organization', () => {
     })).status).toBe(403)
   })
 
+  it('keeps the file name of the shared version until "Update"', async () => {
+    const id = await addDocument(alice)
+    const slug = await share('document', id, { audience: 'organization' })
+
+    await db().update(schema.files).set({ name: 'Salaries.docx' })
+
+    const { payload: page } = await read(bob, slug)
+    const { file } = page.content
+
+    expect(file.name).toBe('Report.docx')
+    expect(JSON.stringify(page)).not.toContain('Salaries')
+
+    const { headers } = await request(bob, 'file', {
+      params: { key: file.storageKey }, query: '?download=1',
+    })
+
+    expect(headers!.get('content-disposition')).toContain('Report.docx')
+    expect(headers!.get('content-disposition')).not.toContain('Salaries')
+  })
+
+  it('does not take a new document for a deleted one', async () => {
+    await shareProject()
+
+    const id = await addDocument(alice)
+    const itemId = await addItem('document', id)
+
+    await share('document', id, { audience: 'organization' })
+    await db().delete(schema.documents)
+
+    const next = await addDocument(alice, { title: 'Holiday' }, SECOND)
+
+    expect(next).toBe(id)
+
+    const { payload: sharing } = await request(alice, 'sharing', {
+      params: { kind: 'document', id: next },
+    })
+
+    expect(sharing.addedItems).toEqual([])
+    expect(sharing.share).toBeNull()
+
+    const { payload } = await addToProject('document', next)
+
+    expect(payload.items).toHaveLength(2)
+    expect((await readItem(bob, itemId)).payload.title).toBe('Report')
+  })
+
+  it('closes the files too while documents are turned off', async () => {
+    const id = await addDocument(alice)
+
+    await shareProject()
+
+    const itemId = await addItem('document', id)
+
+    await share('document', id, { audience: 'organization' })
+
+    const { payload } = await readItem(bob, itemId)
+    const [own] = (await db().select().from(schema.files))
+      .filter(file => file.heldByProjectId === null)
+    const keys = [own!.storageKey, payload.content.file.storageKey]
+    const open = async (person: Person) => {
+      return await Promise.all(keys.map(async (key) => {
+        return (await request(person, 'file', { params: { key } })).status
+      }))
+    }
+
+    expect(await open(bob)).toEqual([200, 200])
+
+    await db().update(schema.organizations)
+      .set({ featureRules: { documents: 'off' } })
+      .where(eq(schema.organizations.id, acme))
+
+    expect(await open(bob)).toEqual([403, 403])
+    expect((await open(alice))[0]).toBe(200)
+  })
+
   it('closes an artifact that the site took down or the author deleted', async () => {
     const id = await addArtifact(alice)
     const slug = await share('artifact', id, { audience: 'organization' })
@@ -1063,6 +1142,23 @@ describe('artifacts and documents inside an organization', () => {
       expect((await request(
         bob, kind === 'artifact' ? 'artifact' : 'document', { params: { id } },
       )).status).toBe(404)
+    })
+
+    it('names only the items of this original', async () => {
+      await shareProject()
+
+      const addedItems = async (id: string) => {
+        return (await request(alice, 'sharing', { params: { kind, id } }))
+          .payload.addedItems
+      }
+      const id = await add(kind)
+      const itemId = await addItem(kind, id)
+
+      expect(await addedItems(await add(kind))).toEqual([])
+
+      await addNewVersion(kind, id)
+
+      expect(await addedItems(id)).toEqual([{ itemId, projectId }])
     })
 
     it('takes a new version from a person who can edit', async () => {

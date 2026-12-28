@@ -65,7 +65,7 @@
         <button
           v-if="organization"
           type="button"
-          class="btn btn-sm btn-soft hitslop pointer-coarse:min-h-12"
+          class="btn btn-sm btn-soft hitslop"
           data-testid="document-preview-share-inside"
           @click="openSpaceItemShare({
             kind: 'document',

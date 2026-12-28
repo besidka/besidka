@@ -38,7 +38,10 @@ import {
   requireNewPerson,
 } from '~~/server/utils/space-shares/people'
 import { encodeProjectItemId } from '~~/server/utils/space-shares/project-item-id'
-import { loadSourceItem } from '~~/server/utils/space-shares/source-item'
+import {
+  isMadeFrom,
+  loadSourceItem,
+} from '~~/server/utils/space-shares/source-item'
 
 /**
  * How the author shows an artifact or a document to colleagues (BES-826).
@@ -142,13 +145,17 @@ async function findOriginProjectId(
   return chat?.projectId ?? null
 }
 
-async function listAddedItems(db: DbClient, source: SourceItem) {
+async function listAddedItems(
+  db: DbClient,
+  userId: number,
+  source: SourceItem,
+) {
   const rows = await db
     .select({ projectId: projectItems.projectId, id: projectItems.id })
     .from(projectItems)
     .where(and(
       eq(projectItems.organizationId, source.organizationId),
-      eq(projectItems.sourceKey, source.sourceKey),
+      isMadeFrom(source, userId),
     ))
     .orderBy(asc(projectItems.id))
     .limit(PROJECTS_LIMIT)
@@ -199,7 +206,7 @@ async function describeItemSharing(
     loadOrganizationPolicy(db, source.organizationId),
     listItemProjects(db, userId, source.organizationId),
     findOriginProjectId(db, userId, source),
-    listAddedItems(db, source),
+    listAddedItems(db, userId, source),
   ])
   const share = await findItemShare(db, userId, source, itemProjects)
 

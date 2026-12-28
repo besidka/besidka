@@ -1,3 +1,4 @@
+import type { SQL } from 'drizzle-orm'
 import type { SpaceItemKind } from '#shared/utils/space-sharing'
 import { and, desc, eq, or, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
@@ -24,6 +25,8 @@ import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
+const DOCUMENT_SOURCE_PREFIX = 'document:'
+
 interface SourceItemBase {
   organizationId: number
   title: string
@@ -31,7 +34,10 @@ interface SourceItemBase {
   originChatId: string | null
   googleDerivedAt: Date | null
   aiGenerated: boolean
-  /** Names the original in `project_items`. */
+  /**
+   * Names the original in `project_items`. For a document it is the address
+   * of its file, because the number of a deleted document is given again.
+   */
   sourceKey: string
 }
 
@@ -153,7 +159,7 @@ async function loadSourceDocument(
     originChatId: document.originChatId,
     googleDerivedAt: document.googleDerivedAt ?? file.googleDerivedAt,
     aiGenerated: isDocumentAiGenerated(document),
-    sourceKey: `document:${rootId}`,
+    sourceKey: `${DOCUMENT_SOURCE_PREFIX}${file.storageKey}`,
     documentId: document.id,
     rootId,
     specR2Key: document.specR2Key,
@@ -164,6 +170,29 @@ async function loadSourceDocument(
       type: file.type,
     },
   }
+}
+
+/**
+ * The `project_items` that were made from any version of this original. An
+ * item of a deleted original matches nothing.
+ */
+export function isMadeFrom(source: SourceItem, userId: number): SQL {
+  const { documents, files, projectItems } = schema
+
+  if (source.kind === 'artifact') {
+    return eq(projectItems.sourceKey, source.sourceKey)
+  }
+
+  return sql`${projectItems.sourceKey} in (
+    select ${DOCUMENT_SOURCE_PREFIX} || ${files.storageKey}
+    from ${documents}
+    inner join ${files} on ${files.id} = ${documents.fileId}
+      and ${files.userId} = ${documents.userId}
+    where ${documents.userId} = ${userId}
+      and ${documents.organizationId} = ${source.organizationId}
+      and (${eq(documents.id, source.rootId)}
+        or ${eq(documents.rootDocumentId, source.rootId)})
+  )`
 }
 
 export async function loadSourceItem(

@@ -219,7 +219,7 @@ async function findDocumentFiles(
 
 /**
  * The files as links that only the session of a reader opens, see
- * `isFileOpenInSpaceShare`. A document is a card without its id.
+ * `findFileInSpaceShare`. A document is a card without its id.
  */
 async function showFileParts(
   db: DbClient,

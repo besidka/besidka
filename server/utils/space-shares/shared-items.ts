@@ -15,7 +15,10 @@ import {
 } from '~~/server/utils/artifacts/store'
 import { readDocumentSpec } from '~~/server/utils/documents/store'
 import { parseStoredSpec } from '~~/server/utils/documents/stored-spec'
-import { createSpaceShareNotFoundError } from '~~/server/utils/space-shares/access'
+import {
+  createSpaceShareNotFoundError,
+  getSharedDocumentFileName,
+} from '~~/server/utils/space-shares/access'
 import {
   copyArtifactFor,
   copyDocumentFor,
@@ -90,7 +93,11 @@ async function readItemContent(
     kind: 'document',
     format: document.format,
     version: share.version ?? 1,
-    file: { storageKey: file.storageKey, name: file.name, size: file.size },
+    file: {
+      storageKey: file.storageKey,
+      name: getSharedDocumentFileName(share.title, document.format),
+      size: file.size,
+    },
     spec: specJson === null ? null : parseStoredSpec(specJson) ?? null,
   }
 }
