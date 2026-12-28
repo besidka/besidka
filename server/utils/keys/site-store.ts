@@ -4,11 +4,11 @@ import type {
   SiteKeyProviderId,
 } from '#shared/utils/site-keys'
 import type { FeatureAdminContext } from '~~/server/utils/features/admin'
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
-import { SITE_KEY_PROVIDERS } from '#shared/utils/site-keys'
+import type { SQL } from 'drizzle-orm'
+import { and, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm'
+import { isSiteKeyChange, SITE_KEY_PROVIDERS } from '#shared/utils/site-keys'
 import * as schema from '~~/server/db/schema'
 import {
-  buildAuditInsert,
   logFeatureAccess,
 } from '~~/server/utils/features/admin'
 
@@ -20,27 +20,70 @@ import {
 
 const AUDIT_ACTION = 'site-key.set'
 
-const { siteKeys } = schema
+type DbClient = FeatureAdminContext['db']
 
-function buildAudit(
-  context: FeatureAdminContext,
+const { featureAuditLog, siteKeys } = schema
+
+function selectKey(
+  db: DbClient,
   provider: SiteKeyProviderId,
-  change: SiteKeyChange,
+  condition?: SQL,
 ) {
-  return buildAuditInsert(context, {
-    action: AUDIT_ACTION,
-    flag: null,
-    targetUserId: null,
-    before: null,
-    after: { provider, change },
-  })
+  return db
+    .select({ id: siteKeys.id })
+    .from(siteKeys)
+    .where(and(eq(siteKeys.provider, provider), condition))
 }
 
+/**
+ * Adds the audit row if `condition` holds at the moment of the change. It goes
+ * before the change in the batch, so two admins at once get the right records.
+ */
+function recordChange(
+  context: FeatureAdminContext,
+  provider: SiteKeyProviderId,
+  change: SiteKeyChange | SQL<SiteKeyChange>,
+  condition?: SQL,
+) {
+  const { actor, db, now = new Date() } = context
+
+  return db
+    .insert(featureAuditLog)
+    .select(db
+      .select({
+        id: sql<number>`null`.as('id'),
+        actorUserId: sql<number | null>`${actor.userId}`.as('actor_user_id'),
+        actorKind: sql<typeof actor.kind>`${actor.kind}`.as('actor_kind'),
+        clientId: sql<string | null>`${actor.clientId ?? null}`
+          .as('client_id'),
+        action: sql<string>`${AUDIT_ACTION}`.as('action'),
+        flag: sql<null>`null`.as('flag'),
+        targetUserId: sql<null>`null`.as('target_user_id'),
+        targetOrganizationId: sql<null>`null`.as('target_organization_id'),
+        before: sql<null>`null`.as('before'),
+        after: sql<Record<string, unknown>>`
+          json_object('provider', ${provider}, 'change', ${change})
+        `.as('after'),
+        createdAt: sql<Date>`${Math.floor(now.getTime() / 1000)}`
+          .as('created_at'),
+      })
+      .from(sql`(select 1)`)
+      .where(condition))
+    .returning({ after: featureAuditLog.after })
+}
+
+/** Nothing to log when the change had nothing to do. */
 function logChange(
   context: FeatureAdminContext,
   provider: SiteKeyProviderId,
-  change: SiteKeyChange,
+  records: { after: Record<string, unknown> | null }[],
 ): void {
+  const change = records[0]?.after?.change
+
+  if (!isSiteKeyChange(change)) {
+    return
+  }
+
   logFeatureAccess(context, {
     action: AUDIT_ACTION,
     flag: null,
@@ -49,19 +92,6 @@ function logChange(
     expiresAt: null,
     siteKey: { provider, change },
   })
-}
-
-async function findKey(
-  db: Pick<FeatureAdminContext['db'], 'select'>,
-  provider: SiteKeyProviderId,
-) {
-  const [row] = await db
-    .select({ paidTierConfirmedAt: siteKeys.paidTierConfirmedAt })
-    .from(siteKeys)
-    .where(eq(siteKeys.provider, provider))
-    .limit(1)
-
-  return row
 }
 
 export async function listSiteKeys(
@@ -98,9 +128,12 @@ export async function saveSiteKey(
   const { db } = context
   const { encryptedApiKey, provider } = key
   const now = context.now ?? new Date()
-  const change = await findKey(db, provider) ? 'replaced' : 'created'
 
-  await db.batch([
+  const [records] = await db.batch([
+    recordChange(context, provider, sql<SiteKeyChange>`
+      case when ${exists(selectKey(db, provider))}
+        then 'replaced' else 'created' end
+    `),
     db
       .insert(siteKeys)
       .values({
@@ -117,10 +150,9 @@ export async function saveSiteKey(
           updatedAt: now,
         },
       }),
-    buildAudit(context, provider, change),
   ])
 
-  logChange(context, provider, change)
+  logChange(context, provider, records)
 }
 
 /** Does nothing when there is no key to delete. */
@@ -130,16 +162,17 @@ export async function deleteSiteKey(
 ): Promise<void> {
   const { db } = context
 
-  if (!await findKey(db, provider)) {
-    return
-  }
-
-  await db.batch([
+  const [records] = await db.batch([
+    recordChange(
+      context,
+      provider,
+      'deleted',
+      exists(selectKey(db, provider)),
+    ),
     db.delete(siteKeys).where(eq(siteKeys.provider, provider)),
-    buildAudit(context, provider, 'deleted'),
   ])
 
-  logChange(context, provider, 'deleted')
+  logChange(context, provider, records)
 }
 
 /**
@@ -151,36 +184,29 @@ export async function setSiteGeminiPaidTier(
   isConfirmed: boolean,
 ): Promise<boolean> {
   const { db } = context
-  const key = await findKey(db, 'google')
-
-  if (!key) {
-    return false
-  }
-
-  if (Boolean(key.paidTierConfirmedAt) === isConfirmed) {
-    return true
-  }
-
   const now = context.now ?? new Date()
-  const change = isConfirmed ? 'paid-tier-confirmed' : 'paid-tier-withdrawn'
-
-  await db.batch([
+  const isDifferent = isConfirmed
+    ? isNull(siteKeys.paidTierConfirmedAt)
+    : isNotNull(siteKeys.paidTierConfirmedAt)
+  const [records] = await db.batch([
+    recordChange(
+      context,
+      'google',
+      isConfirmed ? 'paid-tier-confirmed' : 'paid-tier-withdrawn',
+      exists(selectKey(db, 'google', isDifferent)),
+    ),
     db
       .update(siteKeys)
       .set({
         paidTierConfirmedAt: isConfirmed ? now : null,
         updatedAt: now,
       })
-      .where(and(
-        eq(siteKeys.provider, 'google'),
-        isConfirmed
-          ? isNull(siteKeys.paidTierConfirmedAt)
-          : isNotNull(siteKeys.paidTierConfirmedAt),
-      )),
-    buildAudit(context, 'google', change),
+      .where(and(eq(siteKeys.provider, 'google'), isDifferent)),
   ])
 
-  logChange(context, 'google', change)
+  logChange(context, 'google', records)
 
-  return true
+  const [key] = await selectKey(db, 'google').limit(1)
+
+  return key !== undefined
 }

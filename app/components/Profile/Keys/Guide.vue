@@ -137,7 +137,8 @@ const place = useKeyPlace()
 
 const GUIDE_PLACES: Record<'organization' | 'site', KeyGuidePlace> = {
   organization: { area: 'your organization', page: 'Keys' },
-  site: { area: 'Admin', page: 'Site keys' },
+  // BES-800 lets chats use these keys: drop `isWithoutChats` with it.
+  site: { area: 'Admin', page: 'Site keys', isWithoutChats: true },
 }
 
 const isOpen = shallowRef<boolean>(false)

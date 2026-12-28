@@ -174,6 +174,12 @@ table `site_keys`. BES-800 adds the site as the last payer.
 - **Every change** (save, replace, delete, the paid tier of Gemini) and the check
   that follows a save need a site admin, a fresh two-factor code and a request of
   the same origin, as every admin write.
+- **Open for BES-800:** a confirmation of the paid Gemini tier belongs to the key
+  that is saved at that moment. When one admin replaces the key while another
+  confirms the old one, the new key can end up confirmed. Bind the confirmation to
+  the key that the page showed before chats rely on it. The guides on this page
+  leave out the step "Start a new chat" (`isWithoutChats`) until a chat can use a
+  site key.
 - **History:** every change is a row in `feature_audit_log` with the action
   `site-key.set`, the provider and what happened, never the key.
 - **Flag `free-access`:** for admins only and not in Labs

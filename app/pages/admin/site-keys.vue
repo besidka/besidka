@@ -23,7 +23,7 @@
       </p>
     </div>
     <ProfileKeysSections />
-    <section class="bubble rounded-box p-6">
+    <section class="bubble p-6">
       <AdminChangeHistory
         :history-key="ADMIN_SITE_KEYS_HISTORY_KEY"
         :target="{ action: 'site-key.set' }"

@@ -49,6 +49,20 @@ describe('toPlaceGuideBody', () => {
     })
   })
 
+  it('leaves out the chat step only for a key that no chat can use', () => {
+    const guide = {
+      value: [['ol', {},
+        ['li', {}, 'Create a key.'],
+        ['li', {}, 'Start a new chat and pick a model.'],
+      ]],
+    }
+    const place = { area: 'Admin', page: 'Site keys' }
+
+    expect(toPlaceGuideBody(guide, place)).toEqual(guide)
+    expect(toPlaceGuideBody(guide, { ...place, isWithoutChats: true }))
+      .toEqual({ value: [['ol', {}, ['li', {}, 'Create a key.']]] })
+  })
+
   it('knows the save step of every guide', () => {
     const guides = readdirSync(GUIDES_FOLDER).filter((name) => {
       return name.endsWith('.md') && !NOT_A_KEY_CARD.includes(name)
@@ -59,6 +73,11 @@ describe('toPlaceGuideBody', () => {
     for (const name of guides) {
       expect(readFileSync(join(GUIDES_FOLDER, name), 'utf8'), name)
         .toContain('In Besidka, go to **Profile**, **API Keys**')
+
+      if (name !== 'typesafe-ai-api-key.md') {
+        expect(readFileSync(join(GUIDES_FOLDER, name), 'utf8'), name)
+          .toMatch(/^\d+\. Start a new chat /m)
+      }
     }
   })
 })

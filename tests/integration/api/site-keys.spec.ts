@@ -233,6 +233,32 @@ describe('keys of the site', () => {
     )
   })
 
+  it('records two changes at the same moment as they happened', async () => {
+    const database = testDb.db as unknown as {
+      batch: (statements: unknown[]) => Promise<unknown[]>
+    }
+    const runBatch = database.batch
+    let queue: Promise<unknown> = Promise.resolve()
+
+    // D1 runs a batch as one transaction, the test database does not.
+    database.batch = (statements) => {
+      const result = queue.then(() => runBatch(statements))
+
+      queue = result
+
+      return result
+    }
+
+    await Promise.all([save(admin, 'exa'), save(admin, 'exa')])
+    await Promise.all([1, 2].map(() => {
+      return request(admin, 'delete', { provider: 'exa' })
+    }))
+
+    expect(await savedKeys()).toEqual([])
+    expect((await savedChanges()).map(({ after }) => after?.change))
+      .toEqual(['created', 'replaced', 'deleted'])
+  })
+
   it('takes every kind of key but TypeSafe AI', async () => {
     for (const provider of SITE_KEY_PROVIDERS) {
       const body = provider === 'cloudflare-gateway'
