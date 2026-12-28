@@ -15,7 +15,13 @@
           v-if="message.link"
           class="flex min-w-0 flex-col items-start gap-2 wrap-anywhere"
         >
-          <span class="font-bold">{{ messageTitle }}</span>
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <span class="font-bold">{{ messageTitle }}</span>
+            <span
+              v-if="message.description"
+              class="text-xs opacity-80"
+            >{{ message.description }}</span>
+          </div>
           <UiButton
             mode="accent"
             size="xs"

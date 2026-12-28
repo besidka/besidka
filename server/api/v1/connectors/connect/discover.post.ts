@@ -12,6 +12,9 @@ import { findConnectorPreset } from '~~/config/connectors-catalog'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 
 /**
  * The first step of adding a connector (docs/connectors.md sections 5.1 and
@@ -46,6 +49,7 @@ export default defineEventHandler(async (event) => {
   try {
     discovery = await discoverConnectorAuth(target.url, logger, {
       allowOAuth: isOAuthEnabled,
+      gateway: await readConnectorGateway(db, target.organization),
     })
   } catch (exception) {
     logger.set({

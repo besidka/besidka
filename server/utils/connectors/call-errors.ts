@@ -44,6 +44,8 @@ const AUTH_CODES: readonly string[] = [
 const UNREACHABLE_CODES: readonly string[] = [
   'CONNECTOR_UNREACHABLE',
   'CONNECTOR_ORIGIN_CHANGED',
+  'CONNECTOR_GATEWAY_REFUSED',
+  'CONNECTOR_NOT_PUBLIC',
 ]
 const SAFE_FETCH_CODE_PREFIX = 'safe-fetch-'
 const UNREACHABLE_SYSTEM_CODE = new RegExp(

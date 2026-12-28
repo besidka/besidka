@@ -1559,6 +1559,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/organization-connector-requests.spec.ts',
     'tests/integration/api/organization-connector-accounts.spec.ts',
     'tests/integration/api/organization-connector-apps.spec.ts',
+    'tests/integration/api/organization-connector-gateways.spec.ts',
     'tests/integration/api/chats-connector-send.spec.ts',
     'tests/integration/api/connectors-oauth-flow.spec.ts',
     'tests/unit/db/organization-connectors-migration.spec.ts',
@@ -1566,6 +1567,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/db/organization-connector-requests-migration.spec.ts',
     'tests/unit/db/organization-connector-accounts-migration.spec.ts',
     'tests/unit/db/organization-connector-apps-migration.spec.ts',
+    'tests/unit/db/organization-connector-gateways-migration.spec.ts',
     'tests/unit/config/connector-apps.spec.ts',
     'tests/unit/server/utils/connectors/organization-baseline.spec.ts',
     'tests/unit/server/utils/connectors/sign-in-tool.spec.ts',
@@ -1711,12 +1713,17 @@ export function getAffectedTests(changedFiles) {
   const spaceShareTests = [
     'tests/integration/api/space-shares.spec.ts',
     'tests/unit/server/utils/foreign-key-violation.spec.ts',
+    'tests/integration/api/shared-space-items.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
   ]
   const spaceShareClientTests = [
     'tests/unit/components/Chat/SpaceShare.spec.ts',
     'tests/unit/components/Chat/ShareModal.client.spec.ts',
     'tests/unit/components/Space/ShareList.spec.ts',
+    'tests/unit/components/Space/ItemShare.spec.ts',
+    'tests/unit/components/Space/ItemAdd.spec.ts',
+    'tests/unit/components/Space/ItemView.spec.ts',
+    'tests/unit/components/Projects/ItemsCard.spec.ts',
     'tests/unit/pages/chats/shared/[share].spec.ts',
     'tests/unit/pages/chats/shared/index.spec.ts',
     'tests/unit/pages/chats/projects/[id].spec.ts',
@@ -6291,11 +6298,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationTelemetryPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors|mcp-client|revoke|call-errors)|net\/safe-fetch|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde|bizarre_baron_strucker)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/connector-apps\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(guide-path|organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/connector-apps\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {
@@ -6315,11 +6322,11 @@ export function getAffectedTests(changedFiles) {
       tests: projectSharingTests,
     },
     {
-      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/share|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(store|shared-chat))|api\/v1\/(space-shares\/.+|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_shares\/.*)$/,
+      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|files|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/(share|store|library|revisions)|account\/purge-user-data|knowledge\/linked-files|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(access|store|shared-chat|viewer-storage.*))|api\/v1\/(space-shares\/.+|space-items\/.+|project-items\/.+|projects\/\[id\]\/items\/.+|artifacts\/\[id\]\/(storage\/.+|bridge\.get|complete\.post)|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_(shares|items)\/.*)$/,
       tests: spaceShareTests,
     },
     {
-      pattern: /^(app\/(components\/(Chat\/(SpaceShare|ShareModal\.client|SharedMessages)|Space\/Share(List|Row)|Projects\/SharedChatsCard|History\/BoxTabs)\.vue|composables\/(space-shares|space|chat-share|shared-artifacts|artifacts)\.ts|pages\/chats\/(shared\/.+|projects\/\[id\])\.vue)|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts))$/,
+      pattern: /^(app\/(components\/(Chat\/(SpaceShare|ShareModal\.client|SharedMessages|Document\/Content)|Space\/(Share|Sharing|Item|NotShared).*|Projects\/(SharedChatsCard|ItemsCard)|History\/BoxTabs)\.vue|composables\/(space-shares|space-items|space|chat-share|shared-artifacts|artifacts)\.ts|utils\/space-items\.ts|pages\/chats\/(shared\/.+|projects\/(\[id\]|items\/.+))\.vue)|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts))$/,
       tests: spaceShareClientTests,
     },
     {
@@ -7875,7 +7882,7 @@ export function getAffectedTests(changedFiles) {
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {
-      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat|chat-scroll-spacer)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
       tests: voiceChatScreenTests,
     },
     {

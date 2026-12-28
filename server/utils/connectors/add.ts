@@ -26,6 +26,7 @@ import type {
   OrganizationConnectionOwner,
 } from '~~/server/utils/connectors/store'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
+import type { SafeUrlRejection } from '~~/server/utils/net/safe-url'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -129,6 +130,14 @@ export interface AddedConnector {
   connector: ConnectorRecord
   host: string
 }
+
+/** An address like these can work inside a network of a company. */
+const NOT_PUBLIC_REASONS: ReadonlySet<SafeUrlRejection> = new Set([
+  'scheme',
+  'ip-literal',
+  'special-name',
+  'port',
+])
 
 function invalidAddress() {
   return createError({
@@ -291,7 +300,9 @@ export function resolveConnectorTarget(
       throw createConnectorError('CONNECTOR_OWN_SERVER')
     }
 
-    throw invalidAddress()
+    throw NOT_PUBLIC_REASONS.has(parsed.reason)
+      ? createConnectorError('CONNECTOR_NOT_PUBLIC')
+      : invalidAddress()
   }
 
   const typedTitle = sanitizeConnectorText(

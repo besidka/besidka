@@ -23,6 +23,7 @@ import { invalidateFileCache } from '~~/server/utils/files/convert-files-for-ai'
 import {
   decodeKnowledgeProjectId,
   getKnowledgeRetentionExpiresAt,
+  isFileNotLinkedToKnowledgeSql,
 } from '~~/server/utils/knowledge/linked-files'
 import {
   createOrganizationStorageFullError,
@@ -63,11 +64,9 @@ export function isProjectOriginalFile(scope: ProjectFileScope): SQL {
       and ${isInReachableSpace(files)})`
 }
 
+/** Neither project knowledge nor an added item (BES-826) uses the file. */
 function isNotLinked(): SQL {
-  return sql`not exists (
-    select 1 from project_knowledge_items as knowledge_link
-    where knowledge_link.file_id = ${schema.files.id}
-  )`
+  return isFileNotLinkedToKnowledgeSql(schema.files.id)
 }
 
 /** One parameter for any number of ids: D1 binds at most 100. */

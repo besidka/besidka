@@ -30,6 +30,9 @@ import {
   loadOrganizationConnectorRules,
 } from '~~/server/utils/organizations/connector-rules'
 import {
+  deleteStrandedGateways,
+} from '~~/server/utils/organizations/connector-gateway'
+import {
   findOrganizationConnector,
 } from '~~/server/utils/organizations/connector-store'
 
@@ -184,7 +187,8 @@ export interface EndedConnectionsScope {
  * stopped before this, because the gate reads the rules for every call.
  *
  * It never throws and spends at most 10 seconds on the services. What is left
- * after that, the hourly `organization-data-sweep` ends.
+ * after that, the hourly `organization-data-sweep` ends. The headers for a
+ * gateway go last, because the revocation needs them.
  */
 export async function endOrganizationConnections(
   db: DbClient,
@@ -226,7 +230,7 @@ export async function endOrganizationConnections(
         }
       }
 
-      revoked += (await revokeCredentialsBatch(credentials, {
+      revoked += (await revokeCredentialsBatch(db, credentials, {
         signal: deadline.signal,
       })).revoked
 
@@ -240,6 +244,8 @@ export async function endOrganizationConnections(
         await deleteCatalogSnapshot(kv, encodePublicId(id))
       }
     }
+
+    await deleteStrandedGateways(db, scope.organizationId)
   } catch (exception) {
     error = exceptionSummary(exception)
   } finally {

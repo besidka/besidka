@@ -428,19 +428,19 @@ describe('private MCP connector tools', () => {
     })
 
     it('refuses addresses that are not public https URLs', async () => {
-      for (const url of [
-        'https://10.0.0.1/mcp',
-        'http://mcp.example.com/mcp',
-        'https://localhost/mcp',
-        'https://user:pass@mcp.example.com/mcp',
-        'not a url',
-      ]) {
+      for (const [url, message] of [
+        ['https://10.0.0.1/mcp', 'Besidka cannot reach this address'],
+        ['http://mcp.example.com/mcp', 'Besidka cannot reach this address'],
+        ['https://localhost/mcp', 'Besidka cannot reach this address'],
+        ['https://user:pass@mcp.example.com/mcp', 'This address is not allowed'],
+        ['not a url', 'This address is not allowed'],
+      ] as const) {
         await expect(
           addMcpConnector(context(), { url }),
           url,
         ).rejects.toMatchObject({
           status: 400,
-          message: expect.stringContaining('This address is not allowed'),
+          message: expect.stringContaining(message),
         })
       }
 
@@ -745,7 +745,7 @@ describe('private MCP connector tools', () => {
       expect(result.deleted).toEqual([mine.id])
       expect(result.notFound.sort()).toEqual([foreign.id, 'skl9999'].sort())
       expect(mocks.revokeCredentialsBatch).toHaveBeenCalledTimes(1)
-      expect(mocks.revokeCredentialsBatch.mock.calls[0]![0]).toHaveLength(1)
+      expect(mocks.revokeCredentialsBatch.mock.calls[0]![1]).toHaveLength(1)
 
       expect(await testDb.db.select().from(schema.connectors))
         .toHaveLength(1)

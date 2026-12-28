@@ -362,7 +362,7 @@ describe('documents library API', () => {
         pptx: 1,
         xlsx: 1,
       })
-      expect(unfiltered.sourceCounts).toEqual({ chat: 1, mcp: 2 })
+      expect(unfiltered.sourceCounts).toEqual({ chat: 1, mcp: 2, copy: 0 })
       expect(filtered.formatCounts).toEqual(unfiltered.formatCounts)
       expect(filtered.sourceCounts).toEqual(unfiltered.sourceCounts)
     })
@@ -386,7 +386,7 @@ describe('documents library API', () => {
       expect(mcp.formatCounts).toEqual({ pdf: 1, docx: 0, pptx: 1, xlsx: 1 })
       expect(chat.formatCounts).toEqual({ pdf: 1, docx: 0, pptx: 0, xlsx: 0 })
       expect(mcpPdf.formatCounts).toEqual(mcp.formatCounts)
-      expect(mcp.sourceCounts).toEqual({ chat: 1, mcp: 3 })
+      expect(mcp.sourceCounts).toEqual({ chat: 1, mcp: 3, copy: 0 })
       expect(chat.sourceCounts).toEqual(mcp.sourceCounts)
 
       for (const format of ['pdf', 'docx', 'pptx', 'xlsx']) {
@@ -453,7 +453,7 @@ describe('documents library API', () => {
       ])
       expect(chat.total).toBe(3)
       expect(all.sourceCounts.chat).toBe(chat.total)
-      expect(all.sourceCounts).toEqual({ chat: 3, mcp: 2 })
+      expect(all.sourceCounts).toEqual({ chat: 3, mcp: 2, copy: 0 })
     })
 
   it('searches the file name and the title with escaped wildcards',
@@ -553,7 +553,7 @@ describe('documents library API', () => {
         pptx: 0,
         xlsx: 1,
       })
-      expect(result.sourceCounts).toEqual({ chat: 0, mcp: 1 })
+      expect(result.sourceCounts).toEqual({ chat: 0, mcp: 1, copy: 0 })
     })
 
   it('keeps a document whose origin chat was deleted', async () => {

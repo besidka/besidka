@@ -62,6 +62,24 @@
           :file-name="title"
           :convert-format="getDriveConvertFormat(format)"
         />
+        <button
+          v-if="organization"
+          type="button"
+          class="btn btn-sm btn-soft hitslop"
+          data-testid="document-preview-share-inside"
+          @click="openSpaceItemShare({
+            kind: 'document',
+            id: documentId,
+            title,
+          })"
+        >
+          <Icon
+            name="lucide:users"
+            size="16"
+            aria-hidden="true"
+          />
+          Share
+        </button>
         <slot name="header-actions" />
         <div
           v-if="versionOptions.length"
@@ -163,36 +181,12 @@
         Try again
       </button>
     </div>
-    <iframe
-      v-else-if="format === 'pdf' && viewHref"
-      :src="viewHref"
-      :title="`${title} PDF preview`"
-      class="h-[70vh] w-full rounded-box border border-base-300 bg-base-100"
-      loading="lazy"
-      data-testid="document-preview-pdf"
-    />
-    <ChatDocumentBlocks
-      v-else-if="spec?.format === 'docx'"
-      :blocks="spec.blocks"
-      data-testid="document-preview-outline"
-    />
-    <div
-      v-else-if="spec?.format === 'pptx'"
-      class="grid gap-4"
-      data-testid="document-preview-slides"
-    >
-      <ChatDocumentSlide
-        v-for="(slide, slideIndex) in spec.slides"
-        :key="`slide-${slideIndex}`"
-        :slide="slide"
-        :position="slideIndex + 1"
-        :total="spec.slides.length"
-      />
-    </div>
-    <ChatDocumentSheets
-      v-else-if="spec?.format === 'xlsx'"
-      :sheets="spec.sheets"
-      data-testid="document-preview-sheets"
+    <ChatDocumentContent
+      v-else
+      :format="format"
+      :title="title"
+      :view-url="viewHref"
+      :spec="spec"
     />
   </article>
 </template>
@@ -230,6 +224,8 @@ const props = defineProps<{
 }>()
 
 const { onDownloadClick } = useFileDownload()
+const { organization } = useSpace()
+const { open: openSpaceItemShare } = useSpaceItemShareModal()
 
 const needsFileUrls = computed<boolean>(() => {
   return !props.viewUrl || !props.downloadUrl

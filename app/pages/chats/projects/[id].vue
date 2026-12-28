@@ -109,6 +109,12 @@
       @add-to-project="addNoteToSharedMemory"
     />
 
+    <ProjectsItemsCard
+      v-if="project?.organizationId"
+      :key="`items:${project.id}:${project.role}`"
+      :project-id="project.id"
+    />
+
     <ProjectsSharedChatsCard
       v-if="project?.organizationId"
       :key="`shared-chats:${project.id}`"

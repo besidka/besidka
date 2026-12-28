@@ -14,7 +14,9 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 import { toOpenProjectId } from '~~/server/utils/projects/access'
-import { isFileOpenInSpaceShare } from '~~/server/utils/space-shares/access'
+import type { SpaceShareFile } from '~~/server/utils/space-shares/access'
+import { findFileInSpaceShare } from '~~/server/utils/space-shares/access'
+import { isProjectItemFileClosed } from '~~/server/utils/space-shares/project-items'
 import { isMemberOfSpace } from '~~/server/utils/spaces/membership'
 
 const unsafeBidiControlPattern
@@ -79,14 +81,17 @@ export default defineEventHandler(async (event) => {
   const session = await useUserSession()
   const userId = session ? parseInt(session.user.id) : null
   const isHeld = file.heldByProjectId !== null
+  let shared: SpaceShareFile | null = null
   let hasAccess = isHeld
     ? userId !== null
     && await toOpenProjectId(useDb(), userId, file.heldByProjectId) !== null
+    && !await isProjectItemFileClosed(useDb(), file)
     : userId === file.userId
       && await isMemberOfSpace(useDb(), userId, file.organizationId)
 
   if (!hasAccess && !isHeld && userId !== null) {
-    hasAccess = await isFileOpenInSpaceShare(useDb(), userId, file.id)
+    shared = await findFileInSpaceShare(useDb(), userId, file.id)
+    hasAccess = shared !== null
   }
 
   if (!hasAccess && !isHeld) {
@@ -120,7 +125,7 @@ export default defineEventHandler(async (event) => {
 
   const query = getQuery(event)
   const contentDisposition = query.download === '1'
-    ? buildAttachmentContentDisposition(file.name, file.type)
+    ? buildAttachmentContentDisposition(shared?.name ?? file.name, file.type)
     : 'inline'
 
   applyResponseHeaders(event, {

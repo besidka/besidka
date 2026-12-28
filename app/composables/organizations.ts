@@ -48,6 +48,9 @@ export function useOrganizationChange() {
       useErrorMessage(
         parsedException.message || failureMessage,
         parsedException.why,
+        isGuidePath(parsedException.link)
+          ? { to: parsedException.link, text: 'Read the guide' }
+          : undefined,
       )
 
       return false

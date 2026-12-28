@@ -65,13 +65,15 @@ table says so:
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_connector_accounts` | The one key that everybody uses for a connector, encrypted, with the consent of the admin who saved it |
 | `organization_connector_apps` | The client ID and encrypted secret of an app that the organization registered at the service, one per connector |
+| `organization_connector_gateways` | One or two encrypted headers for a gateway in front of a connector, with their names and the one origin that gets them |
 | `organization_connector_opt_outs` | Who had turned a connector off when their connection to it ended |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_google_clients` | The Google client of an organization with its encrypted secret, the services that are on and the rules for tools (`server/db/schemas/organization-google.ts`) |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
 | `google_connections` with an `organization_id` | The Google account that one member connected for the organization (`server/db/schemas/google-connections.ts`) |
-| `space_shares` | One row per shared chat: who shares it, with whom, and which copy is shown (`server/db/schemas/space-shares.ts`). `space_share_people` holds the chosen people, `space_share_messages` and `space_share_files` the copy. They go with the chat, and with the project when it is shared with the people of one: foreign keys with a cascade |
+| `space_shares` | One row per shared chat: who shares it, with whom, and which copy is shown (`server/db/schemas/space-shares.ts`). `space_share_people` holds the chosen people, `space_share_messages` and `space_share_files` the copy. They go with the chat, and with the project when it is shared with the people of one: foreign keys with a cascade. A row of an artifact or a document has no copy: it names one version |
+| `project_items` | The artifacts and documents that belong to a shared project. The content is a file that the project holds |
 | `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
@@ -676,7 +678,7 @@ files belong to the organization, because colleagues could add some
 |---|---|
 | A person is removed, leaves the project, or it becomes narrower | Their chats stay with them, outside the project |
 | Sharing stops | The same for everybody, and the list of people is cleared |
-| The switch "Shared projects and chats" on the Features page is off, or the site admin blocks it | Only the owner opens the project. Nothing is deleted, and it all comes back |
+| The switch "Sharing between members" on the Features page is off, or the site admin blocks it | Only the owner opens the project. Nothing is deleted, and it all comes back |
 | A person leaves the organization | Their places in projects are deleted. If they join again, somebody adds them again |
 | The project is deleted | Everybody keeps their chats, outside it |
 
@@ -900,10 +902,98 @@ messages count as text of somebody else for memory.
 | The author leaves the organization or deletes the account | The share is deleted, also for a later return |
 | A reader leaves | Their place among the chosen people is deleted |
 | The chat moves to another project or out of it, or the author loses the project | A share with the people of the project is deleted. The others stay |
-| The switch "Shared projects and chats" is off, or the organization is suspended | It closes, and comes back with the switch. The author can still stop it |
+| The switch "Sharing between members" is off, or the organization is suspended | It closes, and comes back with the switch. The author can still stop it |
 
 Readers find it on `/chats/shared` under "With me" and on the page of the
 project. `/chats/shared/<slug>` is the page. Nobody gets an email or a push.
+
+## Shared documents and artifacts
+
+An artifact or a document of an organization is private until its author shares
+it (BES-826). The chat where it was made stays private. The menu of the item has
+"Share in <organization>", a window with two tabs:
+
+| Tab | What it does |
+|---|---|
+| Show to people | Colleagues read it. It stays the author's, and closes when the author stops or leaves |
+| Add to a project | The project gets a copy that belongs to the organization and stays when the author leaves ("Documents and artifacts of a project" below) |
+
+A public link is a third thing, in its own window, with its own rules
+(`docs/artifacts.md`, `docs/documents.md`).
+
+**Showing** has the choices of a shared chat: only you, the people of a project,
+chosen people, everyone. It is a row in `space_shares` with another `kind`, and
+the same `isOpenSpaceShare` decides for chats, artifacts and documents. A route
+that opens one asks it and nothing else. For a project the author picks any
+project of the organization that they can open.
+
+- **Readers get one version.** The row names the version and the title. The
+  file of a document has the shared title as its name, so a new name also waits
+  for "Update".
+  A new version stays private until "Update". There is no copy of the content,
+  so when the author deletes the shared version, the share closes and the window
+  says so.
+- An artifact opens through `space-shares/[slug]/artifacts/...` only in that
+  version. The file of a document opens at `/files/<key>` only while the share
+  is open. The routes of the original (`artifacts/[id]`, `documents/[id]`)
+  answer 404 to a colleague.
+- **"Make a copy"** saves a private artifact or document of the reader. It counts
+  toward their storage, keeps the Google mark, and stays when the share ends. Its
+  `created_via` is `copy`.
+- An artifact that the site took down (`takedown_at`) is closed here too.
+- Google content needs the confirmation that names it, as for a chat.
+- When the organization turned artifacts or documents off, the page answers 403,
+  and so does the file of a shared document.
+
+**An artifact in use by a colleague.** `resolveArtifactViewerAccess` is the one
+place that lets somebody other than the owner reach saved progress and AI
+requests. It wants `?share=<slug>` of an open share, or the id of an item of an
+open project. A public link never gets there (BES-506).
+
+- The saved progress is the reader's own, and neither the author nor another
+  reader gets it.
+- An AI request uses the key of the organization and counts toward the limit of
+  the reader.
+- The progress of a reader stays while the author shares the artifact, and for 30
+  days after the last save. It is deleted when the reader leaves
+  (`viewer-storage-retention.ts`, `space-shares/cleanup.ts`).
+
+### Documents and artifacts of a project
+
+A person with "Can edit" adds the newest version of their own artifact or
+document to a shared project. The window says that this gives a copy to the
+organization.
+
+- The content is a file with `files.held_by_project_id`, like the other files of
+  the project ("Files of a shared project" above). So it moves to a new owner,
+  counts toward the storage of the organization and goes with the project. For a
+  document a second held file has the source, for the preview and for copies.
+  That file, and the source of an artifact, never open at `/files/<key>`. The
+  file of a document closes there while the organization has documents off.
+- **The window offers "New version of ..." only for a copy of the same
+  original.** `project_items.source_key` holds the number of an artifact, or the
+  storage key of the added file for a document. It never holds the number of a
+  document: `documents.id` has no `AUTOINCREMENT`, so the next document gets the
+  number of a deleted one, and it would replace a copy that has nothing to do
+  with it. `isMadeFrom` compares it with the files of every version.
+- Everybody who can open the project reads the item, downloads it and makes their
+  own copy. A person with "Can edit" also puts a new version in its place or
+  deletes it. The project keeps no older version, so the button says "Delete".
+- Two people who replace the same item in the same moment: the second one gets a
+  409. The statement compares the file that it replaces.
+- **Google content is refused**, as in the files of every project. It can be shown
+  to the people of the project instead.
+- A project has at most 200 items. They are not in the context of a chat. What a
+  chat should know goes into the files of the project.
+- The id of an item starts with `item`. Its saved progress is in
+  `artifact_storage` under its number below zero (`toItemStorageId`), so it never
+  meets the progress of the original. It goes with the item, or when the reader
+  leaves the organization. A reader who only loses the project keeps it, and
+  cannot open it until they are back.
+- A takedown of the original closes its copies. `project_items.takedown_at` keeps
+  them closed after the original is deleted.
+- When the person who added an item deletes the account, the item stays without
+  their name.
 
 ## Features and models
 
@@ -1335,6 +1425,76 @@ out. The next token request that works takes the mark away.
 deletes the app in the same batch, and an app cannot be saved while there is a
 shared key.
 
+### A gateway in front of the server
+
+besidka.com reaches public https addresses only. A company that hosts an MCP
+server itself gives it a public name and puts a gateway in front of it, such as
+Cloudflare Access. An owner or admin saves one or two headers that the gateway
+asks for (BES-829, `server/utils/organizations/connector-gateway.ts`). A service
+token of Cloudflare Access has two: `CF-Access-Client-Id` and
+`CF-Access-Client-Secret`.
+
+**Where it is.** "Sign-in" on the row of the connector, below the way in, for
+every connector that is not a preset and not a service of
+`config/connector-apps.ts`. It works next to all ways to sign in: OAuth, a key
+of a member, the organization's own app and one account for everyone.
+
+**Before a save** Besidka sends one request with the headers. A 2xx, a 401 or a
+`Bearer` challenge means that the server was reached. Without a challenge, a 403
+or a 401 with an HTML page is `CONNECTOR_GATEWAY_REFUSED` (`isGatewayRefusal`),
+and so is a redirect to another origin. Then nothing is saved. Cloudflare Access
+answers a wrong or expired service token with that 401 and no token with a 403
+or its sign-in page (checked 2026-12-28).
+
+**The values are write-only and go to one origin.**
+
+- No route returns them. The page gets the names. The history has the change,
+  never a value or a name.
+- `safeFetch` gets them as `gateway`, not as headers, and adds them to a request
+  whose origin is the one of the connector. They are never part of the headers
+  that a redirect passes on, and a request that left the origin once does not get
+  them back. See 4.2 in `docs/connectors.md`.
+- An OAuth server on another host does not get them, also when it stands behind
+  the same gateway. Then that host must let discovery, registration and token
+  requests through by itself.
+- They are taken out of tool results, descriptions and log lines, like a key. A
+  short value cannot be taken out, so each one needs at least 8 characters.
+- A name such as `Authorization`, `Cookie` or `Mcp-Session-Id` is refused, see
+  `isGatewayHeaderName`.
+
+**The browser of a member** opens the sign-in page of the server without these
+headers. The gateway must let the person through by itself, as it does for the
+website of that server.
+
+**A refusal** in a chat turns off nothing, and the member stays signed in. With
+Always on, the message says that the gateway refused Besidka and to ask an owner
+or admin. In Auto there is no message, as for every connector that fails. When
+the refusal comes while a token is renewed, or for a call from a saved tool list,
+the message is the general one that the connector could not be reached.
+When a refusal comes for a key that a member just typed, Besidka asks once
+more without the key, to blame the right one.
+
+**Replacing or deleting** the headers ends no sign-in. When the connector leaves
+the list or its host is blocked, the headers stay until the sign-ins of the
+members are revoked, because the revocation needs them.
+`deleteStrandedGateways` deletes them right after, and the hourly sweep does it
+again if the first try was cut short. When the organization is deleted, they go
+once its list is gone.
+
+**Checked live** on 2026-12-28 behind a test gateway with two headers, each with
+a sign-in or key, the list of tools, one read, one change and a disconnect
+(GitHub without the change):
+
+| Server | Version | How a person gets in |
+|---|---|---|
+| GitLab Enterprise Edition, self-managed | 19.7.0 | OAuth, Besidka registers itself |
+| `github-mcp-server http` | 2.4.2, against github.com | A personal access token |
+| `mcp-atlassian` with Jira Data Center | 0.25.2 | `Authorization: Token <personal access token>` as a custom header |
+
+`github-mcp-server` answers 403 "invalid Host header" when a proxy on the same
+machine reaches it through `localhost`. The guide for people is "Servers your
+company hosts" in `content/help/company-servers.md`.
+
 ### Requests
 
 A member asks for a connector that is not on the list, with a reason
@@ -1764,8 +1924,8 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Sharing documents and artifacts inside an organization: planned in
-  `docs/organization-connectors-and-projects.md` (BES-826).
+- A chat of a project does not see the artifacts and documents that were added to
+  the project.
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
   (the privacy policy speaks only of the person's own account), the encrypted
@@ -1796,6 +1956,8 @@ organization, so the name is gone once the organization is.
   app: its client ID and encrypted secret are stored until it is deleted, the
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
+  For a gateway: its headers are stored encrypted until they, the connector or
+  the organization are deleted, and go only to the address of that connector.
   For the colors: that the history keeps who changed them. For the telemetry:
   the fields in "Telemetry" above, one record for each request with its exact
   time and not the monthly totals, that the organization decides where they go
@@ -1811,7 +1973,10 @@ organization, so the name is gone once the organization is.
   For shared chats: who reads the copy, that an update is needed for new
   messages, that Google content in replies is shown after a confirmation, that
   private copies of readers stay when the author stops or leaves, and when the
-  copy is deleted.
+  copy is deleted. For shared documents and artifacts: the same, that a copy in
+  a project belongs to the organization and stays after its author has left, and
+  that the progress a reader saves in an artifact of a colleague is kept while it
+  is shared and for 30 days after the last save.
   The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
@@ -1841,6 +2006,9 @@ account for everyone: no sign-in, a refusal for others, and no key in an answer.
 through the app of an organization at a test server, looks for the secret in every
 request, answer, log line and stored row, and changes the app in the middle of a
 sign-in.
+`tests/integration/api/organization-connector-gateways.spec.ts` puts a gateway in
+front of a test server, signs a member in, calls a tool, revokes, and checks the
+headers of every request on the way.
 `tests/integration/api/organization-connector-requests.spec.ts` goes the whole
 way with two members and one admin and tries to read or answer the request of
 somebody else.
@@ -1885,7 +2053,10 @@ after every way to lose access.
 `tests/integration/api/space-shares.spec.ts` shares a chat among five people and
 tries to open it, its files, its artifacts and the chat itself from outside of
 each audience, before "Update", and after every way to end it. Add a case there
-for a new route that opens a share.
+for a new route that opens a share. `shared-space-items.spec.ts` next to it does
+the same for artifacts and documents, shown to people and added to a project,
+with the direct addresses of the original, the file, the saved progress and the
+chat where it was made.
 
 `tests/integration/api/organization-keys.spec.ts` does the same for the keys:
 who can change them, that no answer holds a key, whose key a member gets, and

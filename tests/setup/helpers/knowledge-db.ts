@@ -117,6 +117,13 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
     CREATE INDEX idx_project_knowledge_items_file
       ON project_knowledge_items (file_id);
 
+    CREATE TABLE project_items (
+      id integer PRIMARY KEY,
+      project_id integer NOT NULL,
+      file_id integer NOT NULL,
+      spec_file_id integer
+    );
+
     CREATE TABLE organizations (
       id integer PRIMARY KEY,
       suspended_at integer,

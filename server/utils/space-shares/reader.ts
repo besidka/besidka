@@ -1,18 +1,26 @@
 import type { UIMessage } from 'ai'
+import type { ArtifactKind } from '#shared/utils/artifacts'
+import type { DocumentFormat } from '#shared/utils/documents'
 import type {
   SharedSpaceChat,
+  SharedSpacePage,
+  SpaceItemCopy,
   SpaceShareMessage,
   SpaceShareSummary,
 } from '#shared/types/space-sharing.d'
 import type { SpaceShareList } from '#shared/utils/space-sharing'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { RequireSpaceItem } from '~~/server/utils/space-shares/project-items'
 import type { OpenSpaceShare } from '~~/server/utils/space-shares/access'
 import type { SnapshotMessage } from '~~/server/utils/space-shares/snapshot'
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
 import { ARTIFACT_DATA_PART_TYPE } from '#shared/utils/artifacts'
 import { isDataDocumentPart } from '#shared/utils/documents'
 import * as schema from '~~/server/db/schema'
-import { decodeArtifactId } from '~~/server/utils/artifacts/store'
+import {
+  decodeArtifactId,
+  encodeArtifactId,
+} from '~~/server/utils/artifacts/store'
 import {
   buildBranchTitle,
   insertBranchedMessages,
@@ -41,12 +49,17 @@ import {
   isSharedByPerson,
   isSharedWithPerson,
 } from '~~/server/utils/space-shares/access'
+import {
+  copySharedItem,
+  readSharedItem,
+} from '~~/server/utils/space-shares/shared-items'
 import { selectSnapshotMessages } from '~~/server/utils/space-shares/snapshot'
 import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
 
 /**
  * What a colleague gets from a chat that is shared inside an organization
- * (BES-825): the page, the lists and a private copy of their own.
+ * (BES-825): the page, the lists and a private copy of their own. An artifact
+ * or a document (BES-826) goes on in `shared-items.ts`.
  */
 
 type DbClient = ReturnType<typeof useDb>
@@ -206,7 +219,7 @@ async function findDocumentFiles(
 
 /**
  * The files as links that only the session of a reader opens, see
- * `isFileOpenInSpaceShare`. A document is a card without its id.
+ * `findFileInSpaceShare`. A document is a card without its id.
  */
 async function showFileParts(
   db: DbClient,
@@ -276,12 +289,23 @@ function ownChatSlug(userId: number) {
   )`
 }
 
-export async function readSharedChat(
+export async function readSpaceShare(
   db: DbClient,
   userId: number,
   slug: string,
-): Promise<SharedSpaceChat> {
+): Promise<SharedSpacePage> {
   const share = await requireOpenSpaceShare(db, userId, slug)
+
+  return share.kind === 'chat'
+    ? await readSharedChat(db, userId, share)
+    : await readSharedItem(db, userId, share)
+}
+
+async function readSharedChat(
+  db: DbClient,
+  userId: number,
+  share: OpenSpaceShare,
+): Promise<SharedSpaceChat> {
   const [author] = await db
     .select({ name: users.name, chatSlug: ownChatSlug(userId) })
     .from(users)
@@ -295,6 +319,7 @@ export async function readSharedChat(
   )
 
   return {
+    kind: 'chat',
     slug: share.slug,
     title: share.title,
     organizationId: share.organizationId,
@@ -307,10 +332,34 @@ export async function readSharedChat(
   }
 }
 
+/** The kind of a shared artifact, or the format of a shared document. */
+function itemFormat() {
+  return sql<ArtifactKind | DocumentFormat | null>`coalesce((
+    select ${artifacts.kind} from ${artifacts}
+    where ${artifacts.id} = ${spaceShares.artifactId}
+  ), (
+    select ${documents.format} from ${documents}
+    where ${documents.id} = ${spaceShares.documentId}
+  ))`
+}
+
+/** A chat that is in the project, or an item for the people of the project. */
+function isShownInProject(organizationId: number, projectId: string) {
+  const { chats } = schema
+
+  return sql`(exists (select 1 from ${chats}
+    where ${chats.id} = ${spaceShares.chatId}
+      and ${eq(chats.projectId, projectId)}
+      and ${isInSpace(chats, organizationId)})
+    or (${spaceShares.kind} <> 'chat'
+      and ${spaceShares.audience} = 'project'
+      and ${eq(spaceShares.projectId, projectId)}))`
+}
+
 /**
- * Chats that others share with this person in one organization, or that the
- * person shares there. With `projectId` only chats that are in this project,
- * which the caller has opened.
+ * What others share with this person in one organization, or what the person
+ * shares there. With `projectId` only what belongs to this project, which the
+ * caller has opened.
  */
 export async function listSpaceShares(
   db: DbClient,
@@ -323,16 +372,19 @@ export async function listSpaceShares(
     offset: number
   },
 ): Promise<{ items: SpaceShareSummary[], hasMore: boolean }> {
-  const { chats } = schema
   const rows = await db
     .select({
       slug: spaceShares.slug,
       kind: spaceShares.kind,
+      format: itemFormat().as('item_format'),
       title: spaceShares.title,
       authorName: users.name,
       audience: spaceShares.audience,
       sharedAt: spaceShares.sharedAt,
       chatSlug: ownChatSlug(userId),
+      authorId: spaceShares.userId,
+      artifactId: spaceShares.artifactId,
+      documentId: spaceShares.documentId,
     })
     .from(spaceShares)
     .innerJoin(users, eq(users.id, spaceShares.userId))
@@ -343,10 +395,7 @@ export async function listSpaceShares(
         : isSharedByPerson(spaceShares, userId),
       input.projectId === undefined
         ? undefined
-        : sql`exists (select 1 from ${chats}
-          where ${chats.id} = ${spaceShares.chatId}
-            and ${eq(chats.projectId, input.projectId)}
-            and ${isInSpace(chats, input.organizationId)})`,
+        : isShownInProject(input.organizationId, input.projectId),
     ))
     .orderBy(desc(spaceShares.sharedAt), desc(spaceShares.id))
     .limit(input.limit + 1)
@@ -354,10 +403,39 @@ export async function listSpaceShares(
 
   return {
     items: rows.slice(0, input.limit).map((row) => {
-      return { ...row, sharedAt: row.sharedAt?.toISOString() ?? '' }
+      const { authorId, artifactId, documentId, ...share } = row
+      const itemId = artifactId === null
+        ? documentId
+        : encodeArtifactId(artifactId)
+
+      return {
+        ...share,
+        sharedAt: row.sharedAt?.toISOString() ?? '',
+        itemId: authorId === userId ? itemId : null,
+      }
     }),
     hasMore: rows.length > input.limit,
   }
+}
+
+/** The answer of a chat is the address of the copy, as before BES-826. */
+export async function copySpaceShare(
+  db: DbClient,
+  userId: number,
+  slug: string,
+  messageId: string | undefined,
+  logger: LoggerLike,
+  requireItem: RequireSpaceItem,
+): Promise<{ kind: 'chat', slug: string } | SpaceItemCopy> {
+  const share = await requireOpenSpaceShare(db, userId, slug)
+
+  if (share.kind === 'chat') {
+    return await copySharedChat(db, userId, share, messageId, logger)
+  }
+
+  await requireItem(share.kind, share.organizationId)
+
+  return await copySharedItem(db, userId, share, logger)
 }
 
 /**
@@ -365,14 +443,13 @@ export async function listSpaceShares(
  * them up to `messageId`. It stays when the share ends, but its files close
  * together with the share. A copy of a chat with Google data keeps the mark.
  */
-export async function copySharedChat(
+async function copySharedChat(
   db: DbClient,
   userId: number,
-  slug: string,
+  share: OpenSpaceShare,
   messageId: string | undefined,
   logger: LoggerLike,
-): Promise<{ slug: string }> {
-  const share = await requireOpenSpaceShare(db, userId, slug)
+): Promise<{ kind: 'chat', slug: string }> {
   const shown = await readShownMessages(db, share)
   const lastIndex = messageId === undefined
     ? shown.length - 1
@@ -411,7 +488,7 @@ export async function copySharedChat(
   await refreshProjectActivityAt([projectId], userId, db)
   await markProjectsMemoryStale([projectId], userId, db)
 
-  return { slug: chat.slug }
+  return { kind: 'chat', slug: chat.slug }
 }
 
 /** The files that a copy of a shared chat can still show to its owner. */
@@ -432,18 +509,22 @@ export async function listOpenFileKeys(
 export interface SpaceShareArtifact {
   organizationId: number
   authorId: number
+  artifactId: number
   /** The title in the shared copy, never a newer one. */
   title: string | null
+  googleDerived: boolean
+  isTakenDown: boolean
 }
 
 /**
- * An artifact version that the shown copy has. It must still belong to the
- * author of the chat, so a chat that names somebody else's opens nothing.
+ * An artifact that the share shows: the shared one, or one in the copy of a
+ * chat. It must still belong to the author, so a chat that names somebody
+ * else's opens nothing. Without `version` any shown version counts.
  */
 export async function findSharedArtifact(
   db: DbClient,
   userId: number,
-  input: { slug: string, artifactId: string, version: number },
+  input: { slug: string, artifactId: string, version?: number },
 ): Promise<SpaceShareArtifact | null> {
   const share = await findOpenSpaceShare(db, userId, input.slug)
   const artifactId = decodeArtifactId(input.artifactId)
@@ -452,10 +533,30 @@ export async function findSharedArtifact(
     return null
   }
 
+  const shared = {
+    organizationId: share.organizationId,
+    authorId: share.userId,
+    artifactId,
+  }
+
+  if (share.kind !== 'chat') {
+    return share.artifactId === artifactId
+      && (input.version === undefined || input.version === share.version)
+      ? {
+        ...shared,
+        title: share.title,
+        googleDerived: share.googleOptInAt !== null,
+        isTakenDown: false,
+      }
+      : null
+  }
+
   const part = sql`json_each(${spaceShareMessages.parts}) as part`
   const [row] = await db
     .select({
       title: sql<unknown>`json_extract(part.value, '$.data.title')`,
+      googleDerivedAt: artifacts.googleDerivedAt,
+      takedownAt: artifacts.takedownAt,
     })
     .from(sql`${spaceShareMessages}, ${part}`)
     .innerJoin(artifacts, and(
@@ -469,15 +570,19 @@ export async function findSharedArtifact(
       eq(spaceShareMessages.snapshotId, share.snapshotId),
       sql`json_extract(part.value, '$.type') = ${ARTIFACT_DATA_PART_TYPE}`,
       sql`json_extract(part.value, '$.data.artifactId') = ${input.artifactId}`,
-      sql`json_extract(part.value, '$.data.version') = ${input.version}`,
+      input.version === undefined
+        ? undefined
+        : sql`json_extract(part.value, '$.data.version') = ${input.version}`,
     ))
     .limit(1)
 
   return row
     ? {
-      organizationId: share.organizationId,
-      authorId: share.userId,
+      ...shared,
       title: typeof row.title === 'string' ? row.title : null,
+      googleDerived: row.googleDerivedAt !== null
+        || share.googleOptInAt !== null,
+      isTakenDown: row.takedownAt !== null,
     }
     : null
 }

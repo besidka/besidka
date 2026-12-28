@@ -2,7 +2,7 @@ import { requireFeature } from '~~/server/utils/features/guards'
 import type { RequestEvent } from 'nuxt/server'
 import { ARTIFACT_STORAGE_KEY_PATTERN } from '#shared/utils/artifacts'
 import { createError } from 'evlog'
-import { getRequestHeader } from 'nuxt/server'
+import { getQuery, getRequestHeader } from 'nuxt/server'
 import { z } from 'zod'
 import type { ArtifactViewerAccess } from '~~/server/utils/artifacts/access'
 import { resolveArtifactViewerAccess } from '~~/server/utils/artifacts/access'
@@ -61,6 +61,13 @@ export function assertRequestBodyLength(
   })
 }
 
+const shareSlugSchema = z.string().min(1).max(64)
+
+/** `?share=` names a share inside an organization, never a public link. */
+export function getShareSlug(event: RequestEvent): string | undefined {
+  return shareSlugSchema.safeParse(getQuery(event).share).data
+}
+
 export type ArtifactStorageOperation = 'list' | 'set' | 'delete' | 'reset'
 
 const paramsSchema = z.object({
@@ -80,10 +87,12 @@ export interface ArtifactStorageRequest {
  * viewer's own `artifacts.storage` flag first (it includes the global
  * `artifacts` rule): a session, current legal consent (A-12), the consent for
  * saved progress (BES-740, for reads and saves; a delete never needs it),
- * valid params and ownership of the artifact. Only the owner has saved
- * progress (BES-506): a share token is never read here, and anyone else gets
- * the 404 of an unknown id. An organization that turned artifacts off stops
- * reads and saves in its space, and the owner can still delete what is saved.
+ * valid params and an artifact that `resolveArtifactViewerAccess` opens: the
+ * viewer's own, or one that they can open inside their organization
+ * (BES-826). The token of a public link is never read here (BES-506), and
+ * anyone else gets the 404 of an unknown id. An organization that turned
+ * artifacts off stops reads and saves in its space, and the viewer can still
+ * delete what is saved.
  * Every route acts only on the caller's own rows, so no route can return
  * another viewer's values, the owner's included.
  */
@@ -130,6 +139,7 @@ export async function resolveArtifactStorageRequest(
     db,
     viewerUserId,
     artifactId: params.data.id,
+    shareSlug: getShareSlug(event),
   })
 
   if (operation === 'list' || operation === 'set') {

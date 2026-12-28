@@ -41,6 +41,16 @@ describe('ui/Message', () => {
     expect(link.attributes('href')).toBe('/chats/report')
   })
 
+  it('shows the description next to a link', async () => {
+    const wrapper = await mountMessage({
+      ...linked,
+      description: 'It has 12 sources.',
+    })
+
+    expect(wrapper.text()).toContain('It has 12 sources.')
+    expect(wrapper.get('a').text()).toBe('Open chat')
+  })
+
   it('keeps a message with a link until it is closed', async () => {
     const wrapper = await mountMessage(linked)
 

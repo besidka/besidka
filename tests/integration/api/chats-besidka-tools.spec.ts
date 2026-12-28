@@ -238,6 +238,7 @@ vi.mock('~~/server/utils/connectors/store', () => {
 
   return {
     listConnectors: async () => store.connectors,
+    organizationOf: () => null,
     readConnectorCredentials: async () => store.credentials,
     readConnectorUrl: async (
       _db: unknown,

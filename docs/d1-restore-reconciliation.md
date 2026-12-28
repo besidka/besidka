@@ -77,7 +77,8 @@ command below is for the operator, preview first.
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
-| Sharing of a chat inside an organization stopped or made narrower, a person removed from it, or a shared message deleted in the window (`space_shares`, `space_share_people`, `space_share_messages`) | They can read the shared copy again, as it was at B | High (privacy) | No |
+| Sharing of a chat, an artifact or a document inside an organization stopped or made narrower, a person removed from it, or a shared message deleted in the window (`space_shares`, `space_share_people`, `space_share_messages`) | They can read the shared copy again, as it was at B | High (privacy) | No |
+| Artifacts and documents deleted from a shared project in the window (`project_items`) | They come back to the list, but their files in R2 are gone, so they do not open | Low | No |
 | Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
 | Keys of the site deleted or replaced in the window (`site_keys`) | A deleted key is back, a replaced key has its old value | High (cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
@@ -984,7 +985,8 @@ and cost, no audio and no text. After the account and chat replay, run:
   deleted organization or account left. Of a deleted organization, in
   `organization_connectors`, `organization_connector_tools`,
   `organization_connector_people`, `organization_connector_accounts`,
-  `organization_connector_apps`, `organization_connector_opt_outs`,
+  `organization_connector_apps`, `organization_connector_gateways`,
+  `organization_connector_opt_outs`,
   `organization_blocked_hosts`,
   `organization_connector_requests` and `organization_connector_events`: `DELETE FROM <table> WHERE organization_id NOT
   IN (SELECT id FROM organizations)` (the hourly sweep does the same).
@@ -1000,6 +1002,9 @@ and cost, no audio and no text. After the account and chat replay, run:
   secret that was replaced or deleted is back. Delete all rows and ask the owners
   to save their apps again. The sign-ins that were made with them end by
   themselves in the hourly sweep.
+- The same for the headers of gateways (`organization_connector_gateways`). Delete
+  all rows and ask the owners to save them again. Until then a server behind a
+  gateway refuses its members, who stay signed in.
 - Sign-ins of members to the connectors of an organization (`connectors` with an
   `organization_id`) return for people who left in the window. They are refused
   at once, because each call reads the membership, and the hourly sweep deletes

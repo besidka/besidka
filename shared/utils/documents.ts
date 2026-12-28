@@ -28,6 +28,7 @@ export const DOCUMENT_CREATED_VIA = [
   'mcp',
   'research',
   'schedule',
+  'copy',
 ] as const
 
 export const DOCUMENT_MAX_CALLS_PER_TURN = 3
@@ -277,7 +278,7 @@ export function getDocumentFileName(
   return `${cleaned || 'document'}.${format}`
 }
 
-export const DOCUMENT_LIBRARY_SOURCES = ['chat', 'mcp'] as const
+export const DOCUMENT_LIBRARY_SOURCES = ['chat', 'mcp', 'copy'] as const
 
 export type DocumentLibrarySource = typeof DOCUMENT_LIBRARY_SOURCES[number]
 
@@ -287,6 +288,7 @@ export const DOCUMENT_SOURCE_LIBRARY_LABELS: Record<
 > = {
   chat: 'Chat',
   mcp: 'Connected app',
+  copy: 'Copied from a colleague',
 }
 
 /**
@@ -337,7 +339,7 @@ export function createEmptyDocumentFormatCounts(): DocumentFormatCounts {
 }
 
 export function createEmptyDocumentSourceCounts(): DocumentSourceCounts {
-  return { chat: 0, mcp: 0 }
+  return { chat: 0, mcp: 0, copy: 0 }
 }
 
 export function getDocumentFormatFromMediaType(

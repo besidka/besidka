@@ -13,6 +13,7 @@ const EXPECTED_SECTIONS = [
   'voice-chat',
   'read-aloud',
   'connectors',
+  'company-servers',
   'google',
   'google-data',
   'skills',

@@ -1,6 +1,7 @@
 /**
- * Who can open a chat that its author shares inside an organization
- * (BES-825). See "Shared chats" in `docs/organizations.md`.
+ * Who can open what its author shares inside an organization: a chat
+ * (BES-825), an artifact or a document (BES-826). See "Shared chats" and
+ * "Shared documents and artifacts" in `docs/organizations.md`.
  */
 export const SPACE_SHARE_AUDIENCES = [
   'people',
@@ -16,9 +17,19 @@ export const SPACE_SHARE_AUDIENCE_LABELS: Record<SpaceShareAudience, string> = {
   organization: 'Everyone',
 }
 
-export const SPACE_SHARE_KINDS = ['chat'] as const
+export const SPACE_SHARE_KINDS = ['chat', 'artifact', 'document'] as const
 
 export type SpaceShareKind = typeof SPACE_SHARE_KINDS[number]
+
+/** What can be shared on its own and be added to a project. */
+export type SpaceItemKind = Exclude<SpaceShareKind, 'chat'>
+
+export const SPACE_ITEM_KINDS = [
+  'artifact',
+  'document',
+] as const satisfies readonly SpaceItemKind[]
+
+export const PROJECT_ITEMS_LIMIT = 200
 
 export const SPACE_SHARE_PEOPLE_LIMIT = 200
 export const SPACE_SHARES_PAGE_SIZE = 20

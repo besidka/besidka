@@ -1,6 +1,6 @@
 ---
 title: Using skills
-order: 10
+order: 11
 description: Save reusable instructions the model loads when needed, and run them as slash commands.
 updatedAt: '2026-12-25'
 ---

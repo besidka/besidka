@@ -50,13 +50,21 @@ export function isFileLinkedToProjectSql(
   )`
 }
 
+/**
+ * Also counts the content of an artifact or a document that somebody added to
+ * a shared project (BES-826), so no cleanup of files deletes it.
+ */
 export function isFileNotLinkedToKnowledgeSql(
   fileIdColumn: AnyColumn,
 ): SQL {
-  return sql`not exists (
+  return sql`(not exists (
     select 1 from project_knowledge_items as knowledge_link
     where knowledge_link.file_id = ${fileIdColumn}
-  )`
+  ) and not exists (
+    select 1 from project_items as item_link
+    where item_link.file_id = ${fileIdColumn}
+      or item_link.spec_file_id = ${fileIdColumn}
+  ))`
 }
 
 /**
