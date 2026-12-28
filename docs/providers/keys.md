@@ -5,6 +5,10 @@ Every feature that needs a key of the user asks one module,
 `keys` table on their own. The keys of organizations (BES-762) are in the table
 `organization_keys`, and the same module reads them.
 
+The keys of the site (BES-799) are in the table `site_keys`. **No request uses
+them yet**: `resolveKey()` does not know the table. See
+[`site-keys-and-default-models.md`](../site-keys-and-default-models.md).
+
 ## The scope
 
 `KeyScope` says for whom the key is: the user and the space of the request.
@@ -50,6 +54,7 @@ back to the keys of another space. See "Spaces" in
 | `listAvailableKeys()` | A list also needs the owner of each key |
 | `readApiKeyToEndWork()` | A provider must stop work of a person who lost access. Only the two callers in `boundary.spec.ts` |
 | `readOrganizationKeyToEndWork()` | The same for the key of an organization, to delete the copies of skills it made at Anthropic. Only `server/utils/skills/organization-copies.ts` |
+| `readSiteKeyForAdmin()` | The admin page for the keys of the site checks a saved key, or shows the Account ID of Cloudflare. Only its two routes in `boundary.spec.ts` |
 | `isGeminiKeyPaidTier()` | The Google data guard asks about the Gemini key |
 | `resolveGoogleOAuthClient()` | Only `server/utils/google/byo-client.ts` |
 
@@ -79,7 +84,8 @@ of the provider about a key of an organization goes through
   `tests/unit/server/utils/keys/boundary.spec.ts` fails when a file that is not
   on its list touches the table. Only the resolver and
   `server/utils/keys/organization-store.ts` touch the tables of an
-  organization. The list for `keys` has the resolver, the profile routes
+  organization, and only the resolver and `server/utils/keys/site-store.ts` the
+  table of the site. The list for `keys` has the resolver, the profile routes
   in `server/api/v1/profiles/keys/` (they save, delete and list the user's own
   keys), the Google OAuth client, the admin user panel and the hourly count of
   keys. The last two read no key value.
@@ -89,4 +95,5 @@ of the provider about a key of an organization goes through
 Add its id to the enum in `server/db/schemas/keys.ts`, to
 `ORGANIZATION_KEY_PROVIDERS` in `shared/utils/organization-keys.ts` and to
 `KEY_KINDS` in the resolver. The type check fails while the last one is
-missing.
+missing. Add it to `SITE_KEY_PROVIDERS` in `shared/utils/site-keys.ts` only when
+the site may pay for it.

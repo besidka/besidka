@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { toOrganizationGuideBody } from '../../../app/utils/key-guide-place'
+import { toPlaceGuideBody } from '../../../app/utils/key-guide-place'
 
 const GUIDES_FOLDER = join(process.cwd(), 'content/key-guides')
 const NOT_A_KEY_CARD = ['google-oauth-client.md']
@@ -25,9 +25,11 @@ const body = {
   ],
 }
 
-describe('toOrganizationGuideBody', () => {
-  it('names the key page of the organization in the save step only', () => {
-    expect(toOrganizationGuideBody(body, 'your organization')).toEqual({
+describe('toPlaceGuideBody', () => {
+  it('names the given key page in the save step only', () => {
+    expect(toPlaceGuideBody(body, {
+      area: 'your organization', page: 'Keys',
+    })).toEqual({
       type: 'minimark',
       value: [
         body.value[0],

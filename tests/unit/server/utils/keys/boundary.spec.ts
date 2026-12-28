@@ -8,10 +8,12 @@ const RESOLVER_FILE = 'server/utils/keys/resolver.ts'
 const OWN_CLIENT_FILE = 'server/utils/google/byo-client.ts'
 const PROFILE_ROUTES = 'server/api/v1/profiles/keys/'
 const ORGANIZATION_STORE_FILE = 'server/utils/keys/organization-store.ts'
+const SITE_STORE_FILE = 'server/utils/keys/site-store.ts'
 
 const SCHEMA_FILES = new Set([
   'server/db/schemas/keys.ts',
   'server/db/schemas/organization-keys.ts',
+  'server/db/schemas/site-keys.ts',
   'server/db/relations.ts',
 ])
 
@@ -24,6 +26,12 @@ const END_WORK_CALLERS = [
 /** Deletes the copies of skills in the workspace of an organization. */
 const ORGANIZATION_END_WORK_CALLER
   = 'server/utils/skills/organization-copies.ts'
+
+/** The admin page of the site keys. No request of a person may be here. */
+const SITE_KEY_READERS = [
+  'server/api/v1/admin/site-keys/[provider]/index.get.ts',
+  'server/api/v1/admin/site-keys/check/index.post.ts',
+]
 
 /**
  * The files outside the resolver that may touch the `keys` table, and why.
@@ -50,6 +58,8 @@ const TABLE_PATTERNS = [
 ]
 
 const ORGANIZATION_TABLE_PATTERN = /\borganization(?:Keys|_keys)\b/
+
+const SITE_TABLE_PATTERN = /\bsite(?:Keys|_keys)\b/
 
 const DECRYPT_PATTERN = /\b(?:use)?[dD]ecryptText\b/
 
@@ -143,6 +153,23 @@ describe('Keys table boundary', () => {
         .filter(({ source }) => DECRYPT_PATTERN.test(source))
         .map(({ path }) => path)).toEqual([RESOLVER_FILE])
     })
+
+  it('reads the keys of the site only for their admin page', () => {
+    const files = sources
+      .filter(({ path, source }) => {
+        return !SCHEMA_FILES.has(path) && SITE_TABLE_PATTERN.test(source)
+      })
+    const readers = sources
+      .filter(({ source }) => source.includes('readSiteKeyForAdmin('))
+      .map(({ path }) => path)
+
+    expect(files.map(({ path }) => path).sort())
+      .toEqual([RESOLVER_FILE, SITE_STORE_FILE].sort())
+    expect(files
+      .filter(({ source }) => DECRYPT_PATTERN.test(source))
+      .map(({ path }) => path)).toEqual([RESOLVER_FILE])
+    expect(readers.sort()).toEqual([RESOLVER_FILE, ...SITE_KEY_READERS].sort())
+  })
 
   it('skips the membership only to end work that is running', () => {
     const callers = sources

@@ -100,7 +100,7 @@ describe('keys of an organization', () => {
   it('points the key cards to the organization', async () => {
     await mountPage()
 
-    expect(placeOfCards?.isOrganization).toBe(true)
+    expect(placeOfCards?.owner).toBe('organization')
     expect(placeOfCards?.apiPath).toBe('/api/v1/organizations/acme/keys')
     expect(placeOfCards?.keys.keyStatusForProvider('openai')).toBe('saved')
   })

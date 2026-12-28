@@ -153,6 +153,7 @@ export const FEATURES_WITHOUT_ORGANIZATION_SWITCH: readonly FeatureKey[] = [
   'feedback',
   'organizations',
   'organizations.create',
+  'free-access',
   'ui.color-themes',
   'ui.side-panel-demo',
 ]

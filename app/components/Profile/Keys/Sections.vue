@@ -63,7 +63,7 @@
       :aria-labelledby="`key-tab-${searchTabId}`"
       :data-testid="`key-panel-${searchTabId}`"
     >
-      <ProfileKeysSearchProvidersInfo :is-organization="place.isOrganization" />
+      <ProfileKeysSearchProvidersInfo :owner="place.owner" />
       <ul class="grid gap-4">
         <li
           v-for="providerId in enabledSearchProviders"
@@ -127,13 +127,16 @@
       </ul>
     </div>
     <div
+      v-if="hasMemoryChecks"
       v-show="activeTab === memoryChecksTabId"
       :id="`key-panel-${memoryChecksTabId}`"
       role="tabpanel"
       :aria-labelledby="`key-tab-${memoryChecksTabId}`"
       :data-testid="`key-panel-${memoryChecksTabId}`"
     >
-      <ProfileKeysMemoryChecksInfo :is-organization="place.isOrganization" />
+      <ProfileKeysMemoryChecksInfo
+        :is-organization="place.owner === 'organization'"
+      />
       <ul class="grid gap-4">
         <li
           v-for="providerId in enabledMemoryCheckProviders"
@@ -224,15 +227,18 @@ const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'keydown', 'pointerdown']
 
 const config = useRuntimeConfig().public
 const route = useRoute()
+/** The site takes no TypeSafe AI key (`shared/utils/site-keys.ts`). */
+const hasMemoryChecks = place.owner !== 'site'
+const MEMORY_CHECKS_TAB: KeyTab = {
+  id: memoryChecksTabId,
+  label: 'Smart checks',
+  icon: 'lucide:shield-check',
+}
 const baseTabs: KeyTab[] = [
   { id: providersTabId, label: 'Direct Providers', icon: 'lucide:key-round' },
   { id: searchTabId, label: 'Search Providers', icon: 'lucide:globe' },
   { id: gatewaysTabId, label: 'Gateways', icon: 'lucide:waypoints' },
-  {
-    id: memoryChecksTabId,
-    label: 'Smart checks',
-    icon: 'lucide:shield-check',
-  },
+  ...(hasMemoryChecks ? [MEMORY_CHECKS_TAB] : []),
 ]
 
 const tabs = computed<KeyTab[]>(() => {
@@ -295,7 +301,10 @@ function resolveRequestedProviderTarget(): ProviderTarget | null {
     return { id: providerParam, tab: searchTabId }
   }
 
-  if (enabledMemoryCheckProviders.includes(providerParam)) {
+  if (
+    hasMemoryChecks
+    && enabledMemoryCheckProviders.includes(providerParam)
+  ) {
     return { id: providerParam, tab: memoryChecksTabId }
   }
 

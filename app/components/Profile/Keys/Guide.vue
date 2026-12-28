@@ -110,7 +110,8 @@ import type { KeyGuidesCollectionItem } from '@nuxt/content'
 import type { KeyGuideOpenTrigger } from '#shared/types/analytics.d'
 import { providerMeta } from '#shared/utils/provider-meta'
 import type { UserKeyStatus } from '~/composables/user-keys'
-import { toOrganizationGuideBody } from '~/utils/key-guide-place'
+import type { KeyGuidePlace } from '~/utils/key-guide-place'
+import { toPlaceGuideBody } from '~/utils/key-guide-place'
 import { formatUtcDate } from '~/utils/utc-date'
 import {
   KEY_GUIDE_SURFACE_INJECTION_KEY,
@@ -134,6 +135,11 @@ provide<KeyGuideSurface>(KEY_GUIDE_SURFACE_INJECTION_KEY, 'card')
 const { trackGuideOpen } = useKeyGuideAnalytics()
 const place = useKeyPlace()
 
+const GUIDE_PLACES: Record<'organization' | 'site', KeyGuidePlace> = {
+  organization: { area: 'your organization', page: 'Keys' },
+  site: { area: 'Admin', page: 'Site keys' },
+}
+
 const isOpen = shallowRef<boolean>(false)
 
 let hasSettledOpenState = false
@@ -150,13 +156,13 @@ const providerLabel = computed<string>(() => {
 const shownDoc = computed<KeyGuidesCollectionItem | null>(() => {
   const { doc } = props
 
-  if (!doc || !place.isOrganization) {
+  if (!doc || place.owner === 'person') {
     return doc
   }
 
   return {
     ...doc,
-    body: toOrganizationGuideBody(doc.body, 'your organization'),
+    body: toPlaceGuideBody(doc.body, GUIDE_PLACES[place.owner]),
   }
 })
 

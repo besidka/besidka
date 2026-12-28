@@ -201,7 +201,7 @@ const apiKeyInput = ref<InstanceType<typeof UiFormInput> | null>()
 
 const { Validation } = useValidation()
 const { keyStatusForProvider, refresh: refreshKeys } = place.keys
-const spaceKeys = props.providerId === 'typesafe' && !place.isOrganization
+const spaceKeys = props.providerId === 'typesafe' && place.owner === 'person'
   ? useUserKeys()
   : null
 const { ensureTransferConsent } = useLegalConsent()
@@ -289,7 +289,7 @@ async function pasteApiKey(text: string) {
 }
 
 async function updateKey() {
-  const isAllowed = place.isOrganization
+  const isAllowed = place.owner !== 'person'
     || await ensureTransferConsent(props.providerId, 'key')
 
   if (!isAllowed) {
@@ -406,7 +406,7 @@ function joinSkillNames(names: string[]): string {
 }
 
 async function describeLiveUploads(): Promise<string> {
-  if (props.providerId !== 'anthropic' || place.isOrganization) {
+  if (props.providerId !== 'anthropic' || place.owner !== 'person') {
     return ''
   }
 
