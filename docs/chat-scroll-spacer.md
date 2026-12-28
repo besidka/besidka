@@ -1,6 +1,6 @@
 # Chat scroll and spacer behavior
 
-Last updated: December 24, 2026
+Last updated: December 28, 2026
 Scope: `app/composables/chat-scroll-spacer.ts`,
 `app/composables/chat-image-ui.ts`, and `app/components/ChatInput.client.vue`
 
@@ -45,6 +45,7 @@ events in `app/composables/chat-scroll-spacer.ts` today:
 | The assistant message is the last one and the status is `ready` | `captureMessageDimensions()` then `adjustSpacerAfterResponse()` after a 150 ms debounce | The final adjust. Runs once per message id. Changes only the spacer when the reader scrolled during the reply |
 | Regenerate (`chat:regenerate`) | `pushUserMessageToTop()` | Pins the user message again |
 | Continuation (`chat:continue`) | `pinUserMessageForContinuation()` | Pins and stores the scroll target |
+| Small talk of a voice chat is added (`chat:voice-turns-shown`) | `placeVoiceTurn()` then `placeFinishedReply()` after 150 ms | Moves smoothly to the new pair. The pair comes finished, so its user message is never the last one and the first row of this table never sees it (BES-852) |
 | The messages container resizes while a continuation target is stored | `onMessagesResize()` then `keepContinuationPinned()` (a `ResizeObserver` through `useResizeObserver`) | Moves the target when the user message changed its height, grows the spacer and returns to the target |
 | The messages container resizes after a turn was placed, until the reader moves the view | `onMessagesResize()` then `followPushedUserMessage()`, `followFinishedReply()` or `scrollToContentBottom()` | Places the turn again from the real heights. See [A placement follows late heights](#a-placement-follows-late-heights) |
 | Composer height report (`chat-input:height`) | `scheduleFitSpacerToInputHeight()` then `fitSpacerToInputHeight()`; `growSpacerToClearInput()` | Updates `inputHeight`. Fits the spacer while no push has run and no user message exists. After a push it only grows a spacer that is smaller than the composer. With a draft typed it only updates `inputHeight` |
@@ -85,9 +86,10 @@ not seen.
 **The reader always wins.** The placement is dropped by a `wheel` (after the
 250 ms momentum window), a `touchmove`, any `pointerdown` in the scroll
 container, a scroll key, Enter or Tab outside an editable element,
-`chat:submit`, `chat:scroll-to-bottom`, `reservePinnedSpace()`, a continuation
-pin and a change of chat. "Any `pointerdown`" is on purpose: a reader who opens
-a box must not be moved because that box grew.
+`chat:submit`, `chat:scroll-to-bottom`, `chat:voice-turns-shown`,
+`reservePinnedSpace()`, a continuation pin and a change of chat. "Any
+`pointerdown`" is on purpose: a reader who opens a box must not be moved
+because that box grew.
 
 **A finished reply does not take the view back (BES-750).** Until this fix, the
 final adjust always scrolled to its target, so a reader who had scrolled down a
@@ -100,7 +102,8 @@ a jump seen by `onPlacedViewScroll()`. A press on a message, Enter and Tab end
 the placement with `endTurnPlacement()`, but the finished reply is still placed.
 The final adjust calls `onPlacedViewScroll()` itself, because the `scroll` event
 of the last moment may not have arrived yet. A new send, a regenerate, a
-continuation pin, `reservePinnedSpace()` and a change of chat clear the flag.
+continuation pin, small talk of a voice chat, `reservePinnedSpace()` and a
+change of chat clear the flag.
 
 A jump can also start outside the messages, with no input event in the
 container: a file in the Chat panel scrolls to its message. So
@@ -237,7 +240,7 @@ listed after the table.
   - Measures message geometry
   - Computes scroll targets and spacer size
   - Handles hooks: `chat-input:height`, `chat:submit`, `chat:regenerate`,
-    `chat:continue`, `chat:scroll-to-bottom`
+    `chat:continue`, `chat:voice-turns-shown`, `chat:scroll-to-bottom`
 - `app/components/ChatInput.client.vue`
   - Detects chat input size using `useElementSize`
   - Emits `chat-input:height`
@@ -626,6 +629,7 @@ Relevant events:
 - `chat:submit`
 - `chat:regenerate`
 - `chat:continue`
+- `chat:voice-turns-shown`
 - `chat:scroll-to-bottom`
 - `chat-input:height`
 - `chat-input:visibility-changed`

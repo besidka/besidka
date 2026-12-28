@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { readComposerMetrics } from '../helpers/composer-metrics'
 import { openGrantedMember } from '../helpers/skills'
 import type { VoiceCallRequest } from '../helpers/voice-call'
 import {
@@ -31,8 +32,25 @@ function streamBody(chunks: Record<string, unknown>[]): string {
   ].join('')
 }
 
+/** How far under the top of the messages a placed message may start. */
+const TOP_ALIGNMENT_MAX = 160
+const TALL_ANSWER_LINES = Array.from({ length: 30 }, (_item, index) => {
+  return `Line ${index + 1} keeps the answer taller than the screen.`
+}).join('\n\n')
+
+async function expectLastUserMessageAtTop(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const { lastUserTop } = await readComposerMetrics(page)
+
+    return lastUserTop >= 0 && lastUserTop <= TOP_ALIGNMENT_MAX
+  }).toBe(true)
+}
+
 /** Answers every question of any chat, and returns what was sent. */
-async function mockReplies(page: Page): Promise<Record<string, any>[]> {
+async function mockReplies(
+  page: Page,
+  textAfter: string = '',
+): Promise<Record<string, any>[]> {
   const sent: Record<string, any>[] = []
 
   await page.route(
@@ -61,7 +79,10 @@ async function mockReplies(page: Page): Promise<Record<string, any>[]> {
           {
             type: 'text-delta',
             id: 'text-1',
-            delta: `The **answer** number ${sent.length} is here.`,
+            delta: [
+              `The **answer** number ${sent.length} is here.`,
+              textAfter,
+            ].join('\n\n').trim(),
           },
           { type: 'text-end', id: 'text-1' },
           { type: 'finish-step' },
@@ -76,6 +97,7 @@ async function mockReplies(page: Page): Promise<Record<string, any>[]> {
 
 async function openVoiceMember(
   browser: Parameters<typeof openGrantedMember>[0],
+  textAfter: string = '',
 ): Promise<{
   page: Page
   requests: VoiceCallRequest[]
@@ -96,7 +118,7 @@ async function openVoiceMember(
   })
 
   const requests = await mockVoiceCallRoutes(page)
-  const sent = await mockReplies(page)
+  const sent = await mockReplies(page, textAfter)
 
   return { page, requests, sent }
 }
@@ -189,6 +211,39 @@ test('small talk is saved, and mute, standby and a lost call show',
     await expect(page.getByTestId('voice-call-bar')).toBeHidden()
     await expect(page.getByTestId('voice-call-notice'))
       .toContainText('The voice service ended this chat')
+
+    await page.context().close()
+  })
+
+test('the chat moves to small talk and to a question asked by voice',
+  async ({ browser }) => {
+    const { page } = await openVoiceMember(browser, TALL_ANSWER_LINES)
+    const created = await page.request.put('/api/v1/chats/new', {
+      data: {
+        parts: [{ type: 'text', text: 'A question typed before' }],
+        tools: [],
+      },
+    })
+
+    await page.goto(`/chats/${(await created.json()).slug}`)
+    await expect(page.getByText('The answer number 1 is here.')).toBeVisible()
+    await page.getByTestId('scroll-to-bottom').click()
+    await startCall(page)
+
+    await chatByVoice(page, {
+      user: 'Hello there!',
+      voice: 'Hi, how are you?',
+      startMs: 1_000,
+    })
+    await expect(page.getByText('Hi, how are you?')).toBeInViewport()
+    await expectLastUserMessageAtTop(page)
+
+    await askByVoice(page, 'What is next on the list?', 9_000)
+    await expect(page.getByText('What is next on the list?'))
+      .toBeInViewport()
+    await expect(page.getByText('The answer number 2 is here.'))
+      .toBeInViewport()
+    await expectLastUserMessageAtTop(page)
 
     await page.context().close()
   })
