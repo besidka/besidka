@@ -28,10 +28,10 @@ describe('Space/FeatureOff', () => {
     isBlocked.value = true
 
     const wrapper = await mountSuspended(FeatureOff, {
-      props: { group: 'voice' },
+      props: { group: 'dictation' },
     })
 
-    expect(wrapper.text()).toContain('Acme cannot use voice')
+    expect(wrapper.text()).toContain('Acme cannot use dictation')
     expect(wrapper.text()).toContain('The site admin turned it off')
     expect(wrapper.text()).not.toContain('An owner or admin')
   })

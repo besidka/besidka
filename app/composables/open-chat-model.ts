@@ -3,6 +3,8 @@ import type { ModelSelection } from '#shared/types/model-selection.d'
 interface OpenChatModel {
   chatSlug: string
   selection: ModelSelection | null
+  /** What wrote the last reply, also when it cannot send any more. */
+  lastReplySelection: ModelSelection | null
 }
 
 /**
@@ -36,9 +38,15 @@ export function useOpenChatModelState() {
     picks.value = { ...picks.value, [openChat.value.chatSlug]: value }
   }
 
+  /** The person chose a model for the open chat since the page loaded. */
+  const isPicked = computed<boolean>(() => {
+    return Boolean(openChat.value && picks.value[openChat.value.chatSlug])
+  })
+
   return {
     openChat,
     selection,
+    isPicked,
     pick,
   }
 }
@@ -72,6 +80,7 @@ export function useOpenChatModel(
       selection: lastReplySelection && hasKeyForSelection(lastReplySelection)
         ? lastReplySelection
         : null,
+      lastReplySelection,
     }
   }, { immediate: true })
 

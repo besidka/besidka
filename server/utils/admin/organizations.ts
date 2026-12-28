@@ -13,6 +13,7 @@ import {
   throwAdminError,
 } from '~~/server/utils/features/admin'
 import { endOrganizationWork } from '~~/server/utils/organizations/end-work'
+import { selectFeatureRules } from '~~/server/utils/organizations/feature-rules'
 
 /**
  * What the site admin changes in an organization (BES-764). Every request of
@@ -160,7 +161,7 @@ export async function setOrganizationFeatureAllowed(
   input: { feature: OrganizationFeatureGroupKey, isAllowed: boolean },
 ) {
   const path = `$."${input.feature}"`
-  const rules = sql`coalesce(${organizations.siteFeatureRules}, '{}')`
+  const rules = selectFeatureRules(organizations.siteFeatureRules)
   const isBlocked = sql`(json_extract(${rules}, ${path}) is 'off')`
 
   return await changeOrganization(context, db, {

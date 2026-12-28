@@ -219,6 +219,7 @@ const groupId = useId()
 const { isDesktop } = useDevice()
 const { organization, describeKeyOwner } = useKeyAccess()
 const { voiceInput, setVoiceInput } = useUserSetting()
+const { isProviderHidden } = useSpacePolicy()
 const {
   isKeysLoaded,
   hasVoiceKey,
@@ -243,8 +244,8 @@ const isWithoutKey = computed<boolean>(() => {
 
 const modelEntries = computed<TranscriptionModelEntry[]>(() => {
   return listTranscriptionModels(getProviders().providers).filter((entry) => {
-    return !isModelLegacy(entry.model)
-      || entry.id === selectedModelId.value
+    return !isProviderHidden(entry.route)
+      && (!isModelLegacy(entry.model) || entry.id === selectedModelId.value)
   })
 })
 

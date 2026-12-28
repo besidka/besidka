@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import {
   assertModelAllowed,
   useOrganizationPolicy,
@@ -113,10 +114,13 @@ export default defineEventHandler(async (event) => {
   const gatewayId = body.data.gateway
   const keyScope = spaceKeyScope(userId, chat.organizationId, 'titles')
 
-  assertModelAllowed(
-    await useOrganizationPolicy(event, chat.organizationId),
+  const policy = await useOrganizationPolicy(event, chat.organizationId)
+
+  assertModelAllowed(policy, await withGatewayPrice(
+    policy,
     { gatewayId, modelId: body.data.model },
-  )
+    keyScope,
+  ))
 
   const initialMessage = chat.messages[0]
 

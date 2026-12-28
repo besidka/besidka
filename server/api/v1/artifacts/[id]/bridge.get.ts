@@ -94,12 +94,10 @@ export default defineEventHandler(async (
   const gateways = gatewaysAllowed
     ? await listArtifactBridgeGatewayModels(
       { keyScope: access.keyScope, availableKeys, legalConsent },
+      policy,
       logger,
     )
     : { models: [], unavailableGateways: [] }
-  const gatewayModels = gateways.models.filter(({ gatewayId, id }) => {
-    return isModelAllowed(policy, { gatewayId, modelId: id })
-  })
   const defaultModels = await loadDefaultModels(logger)
   const remaining = await readArtifactBridgeRemaining({
     viewerUserId,
@@ -109,7 +107,7 @@ export default defineEventHandler(async (
   event.res.headers.set('Cache-Control', 'private, no-store')
 
   return {
-    models: [...directModels, ...gatewayModels],
+    models: [...directModels, ...gateways.models],
     defaultModelId: resolveCheapestDirectModel(
       availableKeys,
       policy,

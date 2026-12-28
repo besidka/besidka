@@ -3,6 +3,7 @@ import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
+import { readHiddenProviders } from '#shared/utils/organization-models'
 import * as schema from '~~/server/db/schema'
 import {
   createLimitReachedError,
@@ -56,6 +57,8 @@ export interface KeyScope {
    * the member does not stop it (BES-765).
    */
   isLimitSkipped?: boolean
+  /** Set by `withHiddenProviders`. */
+  isHiddenIncluded?: boolean
 }
 
 /** Who pays for the use of the key: a person or an organization. */
@@ -141,6 +144,17 @@ export function withKeyFeature(
 export function withoutKeyLimit(scope: KeyScope): KeyScope {
   return scope.space.type === 'organization'
     ? { ...scope, isLimitSkipped: true }
+    : scope
+}
+
+/**
+ * For the answer of work that already runs at a provider, and is paid for,
+ * when an admin hides that provider meanwhile (BES-848). Also for telling a
+ * hidden key from a missing one. Never for a new request.
+ */
+export function withHiddenProviders(scope: KeyScope): KeyScope {
+  return scope.space.type === 'organization'
+    ? { ...scope, isHiddenIncluded: true }
     : scope
 }
 
@@ -245,23 +259,34 @@ async function listPersonalKeys(
 
 type OrganizationKeySpace = Extract<KeySpace, { type: 'organization' }>
 
+interface OrganizationKeys {
+  keys: SavedKeyWithValue[]
+  isOwnKeyAllowed: boolean
+  /** Here the own key of the member does not count either (BES-848). */
+  hiddenProviders: ReadonlySet<string>
+}
+
 /**
  * The keys of an organization for one of its members. The membership is part
  * of the same query, so a person who was removed, or whose organization is
  * suspended, gets nothing from that moment, also in work that started before.
+ * A provider or gateway that the organization hides has no key either, so
+ * nothing runs on it, whatever feature asks. Managers of the keys still see
+ * them.
  */
 async function readOrganizationKeys(
   db: DbClient,
   scope: KeyScope,
   space: OrganizationKeySpace,
   providers?: UsableKeyProviderId[],
-): Promise<{ keys: SavedKeyWithValue[], isOwnKeyAllowed: boolean }> {
-  const { isLimitSkipped, userId } = scope
+): Promise<OrganizationKeys> {
+  const { isHiddenIncluded, isLimitSkipped, userId } = scope
   const { organizationId } = space
   const { organizationKeys, organizationMembers, organizations } = schema
   const rows = await db
     .select({
       allowsMemberKeys: organizations.allowsMemberKeys,
+      providerRules: organizations.providerRules,
       provider: organizationKeys.provider,
       apiKey: organizationKeys.apiKey,
       paidTierConfirmedAt: organizationKeys.paidTierConfirmedAt,
@@ -283,10 +308,13 @@ async function readOrganizationKeys(
       eq(organizationMembers.userId, userId),
       isNull(organizations.suspendedAt),
     ))
+  const hiddenProviders = space.isOwnKeyExcluded || isHiddenIncluded
+    ? new Set<string>()
+    : readHiddenProviders(rows[0]?.providerRules)
   const keys = rows.flatMap((row) => {
     const { apiKey, paidTierConfirmedAt, provider, reachedLimit } = row
 
-    return provider && apiKey
+    return provider && apiKey && !hiddenProviders.has(provider)
       ? [{
         provider,
         apiKey,
@@ -299,6 +327,7 @@ async function readOrganizationKeys(
 
   return {
     keys,
+    hiddenProviders,
     isOwnKeyAllowed: !space.isOwnKeyExcluded
       && rows[0]?.allowsMemberKeys === true,
   }
@@ -335,7 +364,11 @@ async function findKey(
     throw createUnknownSpaceError()
   }
 
-  const { isOwnKeyAllowed, keys } = await readOrganizationKeys(
+  const {
+    hiddenProviders,
+    isOwnKeyAllowed,
+    keys,
+  } = await readOrganizationKeys(
     db,
     scope,
     space,
@@ -346,7 +379,7 @@ async function findKey(
     return keys[0]
   }
 
-  return isOwnKeyAllowed && isOwnKeyInScope
+  return isOwnKeyAllowed && isOwnKeyInScope && !hiddenProviders.has(provider)
     ? await findPersonalKey(db, userId, provider)
     : null
 }
@@ -371,7 +404,11 @@ async function listKeys(
     throw createUnknownSpaceError()
   }
 
-  const { isOwnKeyAllowed, keys: savedKeys } = await readOrganizationKeys(
+  const {
+    hiddenProviders,
+    isOwnKeyAllowed,
+    keys: savedKeys,
+  } = await readOrganizationKeys(
     db,
     scope,
     space,
@@ -388,7 +425,11 @@ async function listKeys(
 
   return [
     ...keys,
-    ...own.filter(key => !saved.has(key.provider) && isInScope(key)),
+    ...own.filter((key) => {
+      return !saved.has(key.provider)
+        && !hiddenProviders.has(key.provider)
+        && isInScope(key)
+    }),
   ]
 }
 

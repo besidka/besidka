@@ -58,7 +58,7 @@
       @change="onModelChange"
     >
       <option
-        v-for="option in VOICE_CHAT_MODELS"
+        v-for="option in models"
         :key="option.id"
         :value="option.id"
         :disabled="!hasKey(option) && option.id !== shownModel.id"
@@ -185,6 +185,7 @@ const { voiceChat, setVoiceChat } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
 const { organization, describeKeyOwner } = useKeyAccess()
 const { model, isChained, chained } = useVoiceCall()
+const { isProviderHidden } = useSpacePolicy()
 
 /** Without any key that works, the live models are what to add a key for. */
 const isChainedShown = computed<boolean>(() => {
@@ -196,12 +197,23 @@ const isWithoutKey = computed<boolean>(() => {
   return savedKeyProviderIds.value !== null && !model.value
 })
 
+/** Without the providers that the organization of the open space hides. */
+const models = computed<VoiceChatModel[]>(() => {
+  return VOICE_CHAT_MODELS.filter((option) => {
+    return !isProviderHidden(getVoiceChatRoute(option))
+  })
+})
+
 const savedModel = computed<VoiceChatModel | null>(() => {
-  return findVoiceChatModel(voiceChat.value.model ?? '')
+  const saved = findVoiceChatModel(voiceChat.value.model ?? '')
+
+  return saved && models.value.includes(saved) ? saved : null
 })
 
 const shownModel = computed<VoiceChatModel>(() => {
-  return model.value ?? savedModel.value ?? VOICE_CHAT_MODELS[0]!
+  return model.value ?? savedModel.value
+    ?? models.value[0]
+    ?? VOICE_CHAT_MODELS[0]!
 })
 
 const modelToPick = computed<VoiceChatModel | null>(() => {

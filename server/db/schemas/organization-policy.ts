@@ -19,7 +19,9 @@ import {
  * changes of the monthly limits are here too (BES-765): `amount` in USD, and
  * `memberUserId` for the limit of one member, also null after they are gone.
  * So are the changes of the appearance (BES-839), with the theme that was set,
- * and the ones of the telemetry (BES-849), without its address.
+ * and the ones of the telemetry (BES-849), without its address. `detail` is
+ * the provider that was hidden or shown, or the highest price of a model
+ * (BES-848).
  */
 export const organizationPolicyEvents = snakeCase.table(
   'organization_policy_events',
@@ -40,6 +42,7 @@ export const organizationPolicyEvents = snakeCase.table(
     models: integer({ mode: 'number' }),
     memberUserId: integer({ mode: 'number' }),
     amount: real(),
+    detail: text(),
     colorTheme: text({ mode: 'json' }).$type<ColorThemeChoice>(),
   },
   table => [

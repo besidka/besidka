@@ -36,6 +36,7 @@ import {
   readAllowedModelKey,
   toAllowedModelKey,
 } from '#shared/utils/allowed-models'
+import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
 import { providerMeta } from '#shared/utils/provider-meta'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 
@@ -88,10 +89,14 @@ watch(() => isOpen.value || Boolean(props.search), async (isShown) => {
 
 /** With the chosen models that the gateway no longer lists. */
 const options = computed<OrganizationModelOption[]>(() => {
-  const listed = (models.value ?? []).map(({ id, name }) => {
+  const listed = (models.value ?? []).map((model) => {
     return {
-      key: toAllowedModelKey({ gatewayId: props.gatewayId, modelId: id }),
-      name,
+      key: toAllowedModelKey({
+        gatewayId: props.gatewayId,
+        modelId: model.id,
+      }),
+      name: model.name,
+      priceTier: resolveGatewayPriceTier(model),
     }
   })
   const listedKeys = new Set(listed.map(({ key }) => key))
@@ -99,7 +104,7 @@ const options = computed<OrganizationModelOption[]>(() => {
     const { gatewayId, modelId } = readAllowedModelKey(key)
 
     return gatewayId === props.gatewayId && !listedKeys.has(key)
-      ? { key, name: modelId }
+      ? { key, name: modelId, priceTier: null }
       : []
   })
 

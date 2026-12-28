@@ -51,4 +51,6 @@ export interface SpaceKeyItem {
 export interface SpaceKeysPayload {
   keys: SpaceKeyItem[]
   isMemberKeyAllowed: boolean
+  /** Keys for a model are saved, but the provider of each one is off. */
+  areModelKeysOff: boolean
 }

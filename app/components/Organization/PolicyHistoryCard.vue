@@ -4,7 +4,7 @@
     data-testid="organization-policy-history"
   >
     <div class="grid gap-1">
-      <h2 class="text-lg font-bold">Changes of the features and models</h2>
+      <h2 class="text-lg font-bold">Changes of the features, providers and models</h2>
       <p class="text-sm text-base-content/70">
         The last {{ ORGANIZATION_POLICY_EVENTS_LIMIT }} changes, newest first.
       </p>
@@ -26,7 +26,7 @@
       class="text-sm text-base-content/70"
       data-testid="organization-policy-history-empty"
     >
-      Nobody changed a feature or the models yet.
+      Nobody changed a feature, a provider or the models yet.
     </p>
     <ul
       v-else
@@ -58,9 +58,10 @@ import type {
 import type { OrganizationDetail } from '#shared/types/organizations.d'
 import type { OrganizationPolicyAction } from '#shared/utils/organization-features'
 import {
-  ORGANIZATION_FEATURE_GROUPS,
   ORGANIZATION_POLICY_EVENTS_LIMIT,
+  getOrganizationFeatureTitle,
 } from '#shared/utils/organization-features'
+import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
 
 const props = defineProps<{
   organization: OrganizationDetail
@@ -83,16 +84,28 @@ const ACTION_TEXTS: Record<OrganizationPolicyAction, string> = {
   'feature-on': 'turned on for everyone',
   'models-chosen': 'chosen',
   'models-all': 'Every model allowed',
+  'price-limited': 'Models above',
+  'price-any': 'Models of any price allowed',
+  'provider-off': 'turned off',
+  'provider-on': 'turned on',
 }
 
 function describeEvent(item: OrganizationPolicyEventItem): string {
   const text = ACTION_TEXTS[item.action]
 
   if (item.feature) {
-    const title = ORGANIZATION_FEATURE_GROUPS[item.feature]?.title
-      ?? item.feature
+    return `${getOrganizationFeatureTitle(item.feature) ?? item.feature} ${text}`
+  }
 
-    return `${title} ${text}`
+  if (item.action === 'price-limited') {
+    return `${text} ${item.detail} hidden`
+  }
+
+  if (item.detail) {
+    const { label } = resolveProviderMetaByKeyProviderId(item.detail)
+      ?? { label: item.detail }
+
+    return `${label} ${text}`
   }
 
   if (item.models !== null) {

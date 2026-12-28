@@ -20,7 +20,10 @@ import { getHostedResearchProviderId } from '~~/server/utils/research/hosted-pro
 import { getResearchAdapter } from '~~/server/utils/research/adapters'
 import { mockResearchAdapter } from '~~/server/utils/research/adapters/mock'
 import { describeResearchAdapterException } from '~~/server/utils/research/adapter-error'
-import { readApiKey } from '~~/server/utils/keys/resolver'
+import {
+  readApiKey,
+  withHiddenProviders,
+} from '~~/server/utils/keys/resolver'
 import {
   researchKeyScope,
   toResearchKeyGonePayload,
@@ -87,7 +90,7 @@ export async function finalizeResearchJob(
     return { outcome: 'failed' }
   }
 
-  const scope = researchKeyScope(job)
+  const scope = withHiddenProviders(researchKeyScope(job))
   const apiKey = await readApiKey({
     scope,
     provider: providerId,

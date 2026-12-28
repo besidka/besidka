@@ -601,6 +601,7 @@ describe('organization keys', () => {
         const saved = payload.keys.filter((key: any) => key.hasKey)
 
         expect(payload.isMemberKeyAllowed).toBe(true)
+        expect(payload.areModelKeysOff).toBe(false)
         expect(saved).toEqual([
           { provider: 'openai', hasKey: true, owner: 'organization' },
           { provider: 'anthropic', hasKey: true, owner: 'you' },

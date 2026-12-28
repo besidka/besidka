@@ -13,6 +13,8 @@ function createPolicy(
     featureRules,
     blockedFeatures: new Set(),
     allowedModels: null,
+    hiddenProviders: new Set(),
+    highestPrice: null,
     isPaidByOrganization: true,
     isSuspended: false,
   }

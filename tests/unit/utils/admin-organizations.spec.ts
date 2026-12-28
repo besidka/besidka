@@ -37,6 +37,15 @@ describe('admin organizations utils', () => {
     })
   })
 
+  it('still names the switch that dictation, voice chat and read aloud '
+    + 'had together', () => {
+    expect(describeChange(
+      'organization-feature.set',
+      null,
+      { feature: 'voice', isAllowed: false },
+    ).title).toBe('Voice blocked')
+  })
+
   it('counts members by role', () => {
     expect(formatMembersByRole({ owner: 1, admin: 0, member: 5 }))
       .toBe('1 owner, 5 members')

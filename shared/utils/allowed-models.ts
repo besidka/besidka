@@ -1,10 +1,13 @@
 import type { GatewayId } from '#shared/types/gateways.d'
+import type { ModelPriceTier } from '#shared/types/providers.d'
 import { getModel } from '#shared/utils/model'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import {
   parseModelSelection,
   serializeModelSelection,
 } from '#shared/utils/model-selection'
+import { MODEL_PRICE_TIERS } from '#shared/utils/organization-models'
+import { providerMeta } from '#shared/utils/provider-meta'
 import { getReplacementModelId } from '#shared/utils/replacement-model'
 
 /**
@@ -63,10 +66,63 @@ export function isKnownAllowedModelKey(key: string): boolean {
     && (Boolean(gatewayId) || getModel(modelId).model !== null)
 }
 
-/** Null allows every model. */
-export function isAllowedModel(
-  allowedModels: ReadonlySet<string> | null,
-  model: AllowedModelInput,
+/** What an organization leaves its members of all models. */
+export interface ModelLimits {
+  /** Keys from `toAllowedModelKey`. Null allows every model. */
+  allowedModels: ReadonlySet<string> | null
+  /** Ids of keys, such as `openai` and `vercel-gateway` (BES-848). */
+  hiddenProviders: ReadonlySet<string>
+  /** Counts only while every model is allowed. Null allows any price. */
+  highestPrice: ModelPriceTier | null
+}
+
+export interface PricedModelInput extends AllowedModelInput {
+  /**
+   * For a model of a gateway, whose price is only in the list of the gateway.
+   * Without it the model does not fit under a highest price.
+   */
+  priceTier?: ModelPriceTier | null
+}
+
+export function areModelsLimited(limits: ModelLimits): boolean {
+  return limits.allowedModels !== null
+    || limits.highestPrice !== null
+    || limits.hiddenProviders.size > 0
+}
+
+function isPriceAllowed(
+  highestPrice: ModelPriceTier,
+  { gatewayId, modelId, priceTier }: PricedModelInput,
 ): boolean {
-  return allowedModels === null || allowedModels.has(toAllowedModelKey(model))
+  const tier = gatewayId
+    ? priceTier
+    : getModel(toAllowedModelKey({ modelId })).model?.priceTier
+
+  return Boolean(tier)
+    && MODEL_PRICE_TIERS.indexOf(tier!)
+    <= MODEL_PRICE_TIERS.indexOf(highestPrice)
+}
+
+/** Null is for the personal space, which allows every model. */
+export function isAllowedModel(
+  limits: ModelLimits | null,
+  model: PricedModelInput,
+): boolean {
+  if (!limits) {
+    return true
+  }
+
+  const providerId = model.gatewayId ?? getModel(model.modelId).provider?.id
+  const keyProviderId = providerId && providerMeta[providerId]?.keyProviderId
+
+  if (keyProviderId && limits.hiddenProviders.has(keyProviderId)) {
+    return false
+  }
+
+  if (limits.allowedModels) {
+    return limits.allowedModels.has(toAllowedModelKey(model))
+  }
+
+  return limits.highestPrice === null
+    || isPriceAllowed(limits.highestPrice, model)
 }

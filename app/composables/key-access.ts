@@ -103,6 +103,14 @@ export function useKeyAccess() {
     return target.tab ? `${path}?tab=${target.tab}` : path
   }
 
+  /** Where providers and models are chosen. Null for who cannot do it. */
+  function getFeaturesPath(): string | null {
+    return organization.value
+      && isOrganizationManagerRole(organization.value.role)
+      ? `/organizations/${organization.value.slug}/features`
+      : null
+  }
+
   /** "Add your OpenAI key to use it", in the words of this space. */
   function describeMissingKey(keyName: string, purpose: string): string {
     switch (getKeyAdder()) {
@@ -133,6 +141,7 @@ export function useKeyAccess() {
     getPayer,
     getKeyAdder,
     getKeysPath,
+    getFeaturesPath,
     describeMissingKey,
     describeKeyOwner,
   }

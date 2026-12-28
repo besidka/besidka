@@ -262,6 +262,19 @@ describe('whose key a research run uses', () => {
         expect((await readJob(job.id)).status).toBe('cancelled')
       })
 
+    it('still gets its report after an admin hides the provider', async () => {
+      await saveOrganizationKey('openai')
+
+      const job = await seedJob({ keyOwners: { openai: 'organization' } })
+
+      await testDb.db.update(schema.organizations)
+        .set({ providerRules: { openai: 'off' } })
+      await finalize(job)
+
+      expect(mocks.adapter.status).toHaveBeenCalledOnce()
+      expect((await readJob(job.id)).status).not.toBe('failed')
+    })
+
     it('says that the key of the organization is gone', async () => {
       await saveOwnKey('openai')
 

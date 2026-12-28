@@ -14,6 +14,7 @@ interface KeyListResponse {
   }>
   /** Only in the list of an organization. */
   isMemberKeyAllowed?: boolean
+  areModelKeysOff?: boolean
 }
 
 interface KnownKeys extends KeyListResponse {
@@ -26,6 +27,7 @@ export type KeyList = ReturnType<typeof useKeyList>
 
 const PERSONAL_KEYS_PATH = '/api/v1/profiles/keys'
 const PERSONAL_KEYS_KEY = 'user-keys'
+const SPACE_KEYS_KEY_PREFIX = 'space-keys:'
 /** The keys of every list this file and `key-place.ts` keep. */
 const KEY_LIST_PATTERN = /^(user-keys$|site-keys$|space-keys:|organization-keys:)/
 
@@ -40,8 +42,21 @@ export function useUserKeys() {
 
   return useKeyList(
     () => spaceId.value ? '/api/v1/spaces/keys' : PERSONAL_KEYS_PATH,
-    () => spaceId.value ? `space-keys:${spaceId.value}` : PERSONAL_KEYS_KEY,
+    () => spaceId.value ? `${SPACE_KEYS_KEY_PREFIX}${spaceId.value}` : PERSONAL_KEYS_KEY,
   )
+}
+
+/**
+ * After an organization turned a provider on or off, which changes the keys
+ * that work in its chats (BES-848).
+ */
+export async function refreshSpaceKeys(): Promise<void> {
+  const listKeys = Object.keys(useNuxtApp().payload.data).filter((key) => {
+    return key.startsWith(SPACE_KEYS_KEY_PREFIX)
+  })
+
+  clearNuxtData(listKeys)
+  await refreshNuxtData(listKeys)
 }
 
 /** The user's own keys, whatever space they are in. */
@@ -272,6 +287,14 @@ export function useKeyList(
   })
 
   /**
+   * The organization has keys for a model, but turned the provider of each one
+   * off. Another key does not help then. Fails closed.
+   */
+  const areModelKeysOff = computed<boolean>(() => {
+    return known.value?.areModelKeysOff === true
+  })
+
+  /**
    * One saved key can change several lists: the user's own key also counts in
    * an organization that allows it, and the list of an organization's key page
    * is not the list of its chats. The other lists are forgotten, so the next
@@ -296,6 +319,7 @@ export function useKeyList(
     getSpaceKeyOwner,
     isPaidByOrganization,
     isMemberKeyAllowed,
+    areModelKeysOff,
     hasAnyKey,
     hasModelKey,
     savedKeyProviderIds,

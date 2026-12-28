@@ -73,7 +73,8 @@ one is refused.
 Null and 0 mean off. `organizations.feature_rules` and
 `organizations.allowed_models` hold the switches for features and the list of
 models as JSON ("Features and models" below). Null means no rule and every
-model. `organizations.site_feature_rules` and `organizations.suspended_at` are
+model. `organizations.provider_rules` and `organizations.highest_model_price`
+hide providers and expensive models. Null means nothing is hidden. `organizations.site_feature_rules` and `organizations.suspended_at` are
 what the site admin set ("Site admin" below). Null means nothing is blocked and
 the organization works. `organizations.storage_limit_bytes` is the limit for the
 files of shared projects. Null means 1 GB.
@@ -837,8 +838,8 @@ member turned it on. An organization can only narrow what the levels above
 allow. `isFeatureActive` (`server/utils/features/evaluate.ts`) takes the policy
 as its last argument. The policy changes only `active`, never `value`.
 
-**Groups.** `shared/utils/organization-features.ts` puts the flags into 12
-groups, each with one switch. A flag under a flag of a group follows it. A test
+**Groups.** `shared/utils/organization-features.ts` puts the flags into
+14 groups, each with one switch. A flag under a flag of a group follows it. A test
 fails for a new flag that is neither in a group nor in
 `FEATURES_WITHOUT_ORGANIZATION_SWITCH`, so decide where it belongs. Project
 memory and shared projects have no flag and are groups of their own.
@@ -849,12 +850,54 @@ memory and shared projects have no flag and are groups of their own.
 | Allowed (default, no rule) | As in the personal space. What is in Labs, each member turns on |
 | On for everyone | The Labs part is on for all members |
 
+Dictation, voice chat and read aloud are three groups since BES-848. A rule
+under the former key `voice` still counts: "off" is all three off, and "on" is
+voice chat on for everyone. `readOrganizationFeatureRules` expands it on every
+read, and the first change of a switch saves the three keys instead
+(`selectFeatureRules` in `server/utils/organizations/feature-rules.ts`). A
+voice chat without a live voice model also needs the switches of dictation and
+read aloud, because it is made of them.
+
+"Turn all off" and "Turn all on" send every group in one request, so an admin
+can close everything and open a few. What the site admin blocked is left out.
+
 - "On for everyone" exists only for features that ask for an opt-in because
   they spend money: the organization's keys pay. It counts only while members
   cannot use their own keys. Otherwise a member could pay without having
   agreed, so the page says that each member decides.
 - A feature that asks for the consent of the person, such as Google, can never
   be turned on for them.
+
+**Providers and gateways** (BES-848). An admin can hide a provider or a gateway
+as a whole. `organizations.provider_rules` holds the ids of the keys that are
+off, such as `openai` and `vercel-gateway`.
+
+- `server/utils/keys/resolver.ts` acts as if the organization had no key for a
+  hidden one, so nothing runs on it: no chat, image, dictation, voice chat,
+  read aloud or research. Search keys (Brave, Exa) and TypeSafe have no switch.
+- The Keys page still shows the key, and work that has started can still stop at
+  the provider (`readOrganizationKeyToEndWork`). A deep research run at the
+  provider itself goes on, and its report still arrives (`withHiddenProviders`).
+- It wins over the list of models. The chosen models of a hidden provider stay
+  in the list and count again when the provider is back.
+- A hidden provider does not hide its models in a gateway that is on.
+- When every provider that has a key is off, `/api/v1/spaces/keys` answers with
+  `areModelKeysOff`. The app then says that the providers are off, because a new
+  key would not help.
+
+**The highest price** (BES-848). While every model is allowed, an admin can
+hide the ones above `$`, `$$` or `$$$`, the same signs as in the picker
+(`organizations.highest_model_price`). It also counts for models that come
+later, which a list cannot do. With a list of models it does not count, because
+the list already names what is allowed.
+
+The price of a gateway's model is only in the list of the gateway. So a route
+that calls a chat model passes the model through `withGatewayPrice`
+(`server/utils/organizations/model-price.ts`) before `assertModelAllowed`. A
+model without a known price is refused, and when the list does not load, the
+answer is a 502. A batch variant (`-batch`, `:batch`) is the same model
+at about half the price, so it counts with the price of that model
+(`resolveGatewayLimitTier`). Hiding an expensive model hides both.
 
 **Models.** The list holds keys from `toAllowedModelKey`
 (`shared/utils/allowed-models.ts`): the id of a direct model, or a gateway with
@@ -867,8 +910,8 @@ gateway, because these are two routes with two prices.
 - It covers every request to a chat model: chats, titles, memory, research,
   the answers inside artifacts and the reading of scans. Where Besidka picks
   the model, it picks the cheapest one from the list.
-- Models for dictation, read aloud and voice chat follow the Voice switch and
-  not the list.
+- Models for dictation, read aloud and voice chat follow their own switches and
+  the switch of their provider, not the list or the highest price.
 
 **The server refuses.** Each route calls `requireFeature(event, flag, spaceId)`
 or `requireFeatureGroup`, and `assertModelAllowed` before it calls a provider.
@@ -883,7 +926,8 @@ differ. The answers:
 | The organization turned the feature off | 403 `organization-feature-off`, "Acme turned off documents" |
 | The site admin blocked the feature | 403 `organization-feature-off`, "Acme cannot use documents" |
 | The organization is suspended | 403 `organization-suspended` |
-| The model is not in the list | 403 `organization-model-off` |
+| The model is not in the list, too expensive, or its provider is hidden | 403 `organization-model-off` |
+| Every provider with a key is hidden | 409 `organization-model-off` |
 | The person does not have the feature at all | 404, as everywhere |
 
 - A policy of an organization that does not exist closes everything
@@ -899,16 +943,27 @@ differ. The answers:
   Its content does not.
 - A public link of an artifact that a member shared before keeps working. The
   member can stop sharing it.
-- A voice call that is already open goes on after an admin turns Voice off. The
+- A voice call that is already open goes on after an admin turns voice chat off. The
   next call is refused. In a call with a separate read aloud model, the next
   reply is not spoken.
 
 **What a member sees.** `GET /api/v1/features` has `offFeatures` (with
 `blockedFeatures`, the part that the site admin turned off),
-`activeFeatures` (only what differs from the personal space) and
-`allowedModels` for each space. `useSpacePolicy()` reads them. The tools menu
-and the pages say what the organization turned off, and the picker shows only
-the models of the list.
+`activeFeatures` (only what differs from the personal space), `allowedModels`,
+`hiddenProviders` and `highestPrice` for each space. `useSpacePolicy()` reads
+them.
+
+- What is off is not there: not in the picker with its lists of providers, the
+  tools menu, the voice settings or Labs. Nothing says that something is
+  missing. Only a page that a person opens by its address says that the
+  organization turned it off (`Space/FeatureOff.vue`), and the list of what
+  they already have there stays for them to delete.
+- Labs shows the space that is open and leaves out what is off in it. The
+  personal space shows everything again.
+- A chat whose last reply came from a model that is now hidden says so above
+  the message field and names the model that goes on
+  (`app/composables/chat-model-notice.ts`). The old replies keep the name of
+  their model.
 
 **The starting model** (BES-795). `app/utils/starter-model.ts` picks a model
 for a person who never picked one and marks it `isStarter`. A marked model is
@@ -918,9 +973,10 @@ not in the list, the space shows a stand-in and the saved choice does not
 change.
 
 **Changes.** `GET /api/v1/organizations/<slug>/policy`,
-`PUT .../policy/features`, `PUT .../policy/models` and
-`GET .../policy/history`. A change needs a fresh authenticator code and writes
-one row to `organization_policy_events` in the same batch.
+`PUT .../policy/features`, `PUT .../policy/providers`,
+`PUT .../policy/models` and `GET .../policy/history`. A change needs a fresh
+authenticator code and writes to `organization_policy_events` in the same batch,
+one row for each switch that really changed.
 
 ## Connectors
 

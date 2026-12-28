@@ -14,7 +14,9 @@ export const ORGANIZATION_FEATURE_GROUP_KEYS = [
   'google',
   'skills',
   'research',
-  'voice',
+  'dictation',
+  'voice-chat',
+  'read-aloud',
   'memory',
   'code-execution',
   'background-tasks',
@@ -91,15 +93,28 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
       flags: ['research.custom', 'research.custom.max'],
     },
   },
-  'voice': {
-    title: 'Voice',
-    description: 'Dictation, voice chats and read aloud.',
-    noun: 'voice',
-    flags: ['voice-input', 'voice-chat', 'read-aloud'],
+  'dictation': {
+    title: 'Dictation',
+    description: 'Members speak, and the text goes into the message.',
+    noun: 'dictation',
+    flags: ['voice-input'],
+  },
+  'voice-chat': {
+    title: 'Voice chat',
+    description: 'A spoken conversation with a model. With a key that has no '
+      + 'live voice model it also needs Dictation and Read aloud.',
+    noun: 'voice chat',
+    flags: ['voice-chat'],
     labs: {
       title: 'Voice chat',
       flags: ['voice-chat'],
     },
+  },
+  'read-aloud': {
+    title: 'Read aloud',
+    description: 'A voice reads the replies of a chat.',
+    noun: 'read aloud',
+    flags: ['read-aloud'],
   },
   'memory': {
     title: 'Project memory',
@@ -188,6 +203,10 @@ export const ORGANIZATION_POLICY_ACTIONS = [
   'feature-on',
   'models-chosen',
   'models-all',
+  'price-limited',
+  'price-any',
+  'provider-off',
+  'provider-on',
 ] as const
 
 export type OrganizationPolicyAction
@@ -270,6 +289,36 @@ export function isLabsFeatureOfGroup(
   return labs?.flags.some(labsFlag => labsFlag === flag) ?? false
 }
 
+/**
+ * Dictation, voice chat and read aloud were one group until BES-848. A rule
+ * that was saved for it counts for all three, until each has its own.
+ */
+export const LEGACY_VOICE_GROUP_KEY = 'voice'
+
+export const LEGACY_VOICE_RULES: Readonly<
+  Record<OrganizationFeatureRule, OrganizationFeatureRules>
+> = {
+  off: { 'dictation': 'off', 'voice-chat': 'off', 'read-aloud': 'off' },
+  on: { 'voice-chat': 'on' },
+}
+
+/** For the record of changes, which still names the former voice group. */
+export function getOrganizationFeatureTitle(key: string): string | null {
+  if (key === LEGACY_VOICE_GROUP_KEY) {
+    return 'Voice'
+  }
+
+  return isOrganizationFeatureGroupKey(key)
+    ? ORGANIZATION_FEATURE_GROUPS[key].title
+    : null
+}
+
+function isOrganizationFeatureRule(
+  value: unknown,
+): value is OrganizationFeatureRule {
+  return ORGANIZATION_FEATURE_RULES.some(rule => rule === value)
+}
+
 /** Drops what an older or newer version of the app may have written. */
 export function readOrganizationFeatureRules(
   value: unknown,
@@ -278,8 +327,17 @@ export function readOrganizationFeatureRules(
     return {}
   }
 
-  return Object.fromEntries(Object.entries(value).filter(([key, rule]) => {
+  const saved = new Map(Object.entries(value))
+  const voiceRule = saved.get(LEGACY_VOICE_GROUP_KEY)
+  const ownRules = [...saved].filter(([key, rule]) => {
     return isOrganizationFeatureGroupKey(key)
-      && ORGANIZATION_FEATURE_RULES.some(known => known === rule)
-  }))
+      && isOrganizationFeatureRule(rule)
+  })
+
+  return {
+    ...(isOrganizationFeatureRule(voiceRule)
+      ? LEGACY_VOICE_RULES[voiceRule]
+      : {}),
+    ...Object.fromEntries(ownRules),
+  }
 }

@@ -90,6 +90,14 @@
               @change="emit('choose', [option.key], isChecked($event))"
             >
             <span class="min-w-0 wrap-anywhere">{{ option.name }}</span>
+            <span
+              v-if="option.priceTier"
+              class="badge badge-xs badge-soft ml-auto shrink-0 font-semibold"
+              :class="getPriceTierClass(option.priceTier)"
+              data-testid="organization-models-option-price"
+            >
+              {{ option.priceTier }}
+            </span>
           </label>
         </li>
       </ul>

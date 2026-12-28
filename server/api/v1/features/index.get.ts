@@ -107,6 +107,8 @@ export default defineEventHandler(async (event) => {
       }),
       blockedFeatures: [...policy.blockedFeatures],
       allowedModels: policy.allowedModels ? [...policy.allowedModels] : null,
+      hiddenProviders: [...policy.hiddenProviders],
+      highestPrice: policy.highestPrice,
       ...readOrganizationColors(areColorThemesActive ? membership : null),
     }
   }
