@@ -1493,6 +1493,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Admin/Organization/Creation.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const siteKeysTests = [
+    'tests/integration/api/site-keys.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/utils/admin-site-keys.spec.ts',
+    'tests/unit/pages/admin/site-keys.spec.ts',
+  ]
   const defaultModelsTests = [
     'tests/unit/utils/default-models.spec.ts',
     'tests/unit/utils/admin-default-models.spec.ts',
@@ -1687,6 +1693,19 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/projects/colleague-work.spec.ts',
     'tests/unit/utils/project-activity.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
+  ]
+  const spaceShareTests = [
+    'tests/integration/api/space-shares.spec.ts',
+    'tests/unit/server/utils/foreign-key-violation.spec.ts',
+    'tests/unit/server/utils/spaces/boundary.spec.ts',
+  ]
+  const spaceShareClientTests = [
+    'tests/unit/components/Chat/SpaceShare.spec.ts',
+    'tests/unit/components/Chat/ShareModal.client.spec.ts',
+    'tests/unit/components/Space/ShareList.spec.ts',
+    'tests/unit/pages/chats/shared/[share].spec.ts',
+    'tests/unit/pages/chats/shared/index.spec.ts',
+    'tests/unit/pages/chats/projects/[id].spec.ts',
   ]
   const spaceMemoryTests = [
     'tests/integration/api/shared-project-memory.spec.ts',
@@ -4838,6 +4857,10 @@ export function getAffectedTests(changedFiles) {
       tests: keyGuideTests,
     },
     {
+      pattern: /^(server\/utils\/(organizations\/new-person|features\/evaluate)|shared\/utils\/features\/registry)\.ts$/,
+      tests: ['tests/integration/api/stats.spec.ts'],
+    },
+    {
       pattern: /^server\/api\/v1\/(events|stats)\/.*\.ts$/,
       tests: landingTests,
     },
@@ -5055,11 +5078,11 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(server\/utils\/chats\/share(-pii-check|-public-parts)?\.ts|shared\/utils\/share-pii\.ts|shared\/types\/share-pii\.d\.ts|server\/utils\/files\/rewrite-share-file-urls\.ts|server\/utils\/shared\/author-avatar\.ts|app\/composables\/chat-share\.ts|app\/components\/Chat\/ShareModal\.client\.vue|app\/types\/chat-share\.d\.ts|app\/composables\/ios-in-app-browser\.ts|app\/pages\/shared\/\[slug\]\.vue|shared\/utils\/og-description\.ts)$/,
+        /^(server\/utils\/chats\/share(-pii-check|-public-parts)?\.ts|shared\/utils\/share-pii\.ts|shared\/types\/share-pii\.d\.ts|server\/utils\/files\/rewrite-share-file-urls\.ts|server\/utils\/shared\/author-avatar\.ts|app\/composables\/chat-share\.ts|app\/components\/Chat\/ShareModal\.client\.vue|app\/types\/chat-share\.d\.ts|app\/composables\/ios-in-app-browser\.ts|app\/(pages\/shared\/\[slug\]|components\/Chat\/SharedMessages)\.vue|shared\/utils\/og-description\.ts)$/,
       tests: chatShareTests,
     },
     {
-      pattern: /^app\/pages\/shared\/\[slug\]\.vue$/,
+      pattern: /^app\/(pages\/shared\/\[slug\]|components\/Chat\/SharedMessages)\.vue$/,
       tests: [
         'tests/e2e/shared/not-found-visible-text.spec.ts',
         ...contextMenuTests,
@@ -5884,7 +5907,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges|drive-file-tiles)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|Files|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
+        /^(shared\/utils\/(google-drive|google-drive-links|google-brand-icons|artifact-frame-policy)\.ts|shared\/types\/(chat-context|files)\.d\.ts|server\/utils\/google\/(download|drive|drive-import|drive-parts|picker-token|picker-frame|http|route)\.ts|server\/api\/v1\/google\/drive\/.*\.ts|server\/utils\/files\/(persist-file|file-governance|rewrite-share-file-urls)\.ts|server\/utils\/storage\/categories\.ts|app\/pages\/profile\/storage\.vue|server\/utils\/chats\/(share-public-parts|request-schema)\.ts|server\/utils\/chats\/context\/sections\.ts|server\/plugins\/artifacts-frame-src\.ts|server\/api\/v1\/files\/index\.get\.ts|server\/api\/v1\/chats\/(\[slug\]\/index\.post|new\/index\.put)\.ts|app\/composables\/(google-picker|chat-drive-files|chat)\.ts|app\/utils\/(storage-categories|artifact-frame-policy|chat-input-tiles|composer-mirror-ranges|drive-file-tiles)\.ts|app\/types\/(chat-input-tools|file-manager)\.d\.ts|app\/components\/Chat\/(DriveFiles|Files|ContextPanelItem)\.vue|app\/components\/Chat\/Artifact\/Frame\.client\.vue|app\/components\/ChatInput\.client\.vue|app\/components\/ChatInput\/(ToolsMenu\.client|SettingTile|CommandMirror|Files\/Attached\/(Preview\.client|ChipShell|ChipPreviewBox|DriveImport|DriveImportNote|GoogleLinkAnnouncement))\.vue|app\/components\/ChatInput\/ToolsMenu\/(Content|ActionRowWithInfo)\.vue|app\/(pages\/(chats\/(\[slug\]|new)|shared\/\[slug\])|components\/Chat\/SharedMessages)\.vue|tests\/setup\/helpers\/(knowledge-db|knowledge-send-db)\.ts)$/,
       tests: googleDrivePickerTests,
     },
     {
@@ -6102,6 +6125,10 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
+      pattern: /^(shared\/(utils\/site-keys\.ts|types\/site-keys\.d\.ts)|server\/(utils\/(admin\/site-keys|keys\/(site-store|resolver|input|check)|gateways\/cloudflare|features\/(admin(-request)?|context))|api\/v1\/admin\/site-keys\/.+|db\/schemas\/site-keys)\.ts|app\/(composables\/(key-place|user-keys)\.ts|utils\/admin-site-keys\.ts|components\/Profile\/Keys\/Sections\.vue|pages\/admin\/site-keys\.vue)|\.drizzle\/migrations\/[^/]+_site_keys\/.*)$/,
+      tests: siteKeysTests,
+    },
+    {
       pattern: /^app\/(composables\/admin-list\.ts|utils\/admin-list\.ts|components\/Admin\/ChangeHistory\.vue)$/,
       tests: adminListTests,
     },
@@ -6246,6 +6273,14 @@ export function getAffectedTests(changedFiles) {
       tests: projectSharingTests,
     },
     {
+      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/share|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(store|shared-chat))|api\/v1\/(space-shares\/.+|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_shares\/.*)$/,
+      tests: spaceShareTests,
+    },
+    {
+      pattern: /^(app\/(components\/(Chat\/(SpaceShare|ShareModal\.client|SharedMessages)|Space\/Share(List|Row)|Projects\/SharedChatsCard|History\/BoxTabs)\.vue|composables\/(space-shares|space|chat-share|shared-artifacts|artifacts)\.ts|pages\/chats\/(shared\/.+|projects\/\[id\])\.vue)|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts))$/,
+      tests: spaceShareClientTests,
+    },
+    {
       pattern: /^(app\/(components\/(Projects\/(SharingCard|InstructionsCard|ActionsDropdown)|Organization\/OwnerlessProjectsCard)\.vue|composables\/project-(sharing|chats)\.ts|types\/projects\.d\.ts|pages\/(chats\/projects\/.+|organizations\/\[slug\]\/index)\.vue)|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts))$/,
       tests: projectSharingClientTests,
     },
@@ -6327,7 +6362,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/utils\/reasoning-step-icons\.ts|app\/components\/Chat\/Reasoning(\/(StepIcon|ApprovalStep|ConnectorStep|MemoryStep|SearchStep|SkillStep))?\.vue|app\/composables\/composer-connectors\.ts|app\/pages\/shared\/\[slug\]\.vue|server\/utils\/chats\/test\/reasoning-icons-fixture\.ts|shared\/utils\/chat-test-errors\.ts)$/,
+        /^(app\/utils\/reasoning-step-icons\.ts|app\/components\/Chat\/Reasoning(\/(StepIcon|ApprovalStep|ConnectorStep|MemoryStep|SearchStep|SkillStep))?\.vue|app\/composables\/composer-connectors\.ts|app\/(pages\/shared\/\[slug\]|components\/Chat\/SharedMessages)\.vue|server\/utils\/chats\/test\/reasoning-icons-fixture\.ts|shared\/utils\/chat-test-errors\.ts)$/,
       tests: reasoningStepIconsTests,
     },
     {
@@ -7023,7 +7058,7 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^(app\/components\/Shared\/ExitLink\.vue|app\/pages\/shared\/\[slug\]\.vue)$/,
+        /^(app\/components\/Shared\/ExitLink\.vue|app\/(pages\/shared\/\[slug\]|components\/Chat\/SharedMessages)\.vue)$/,
       tests: sharedExitLinkTests,
     },
     {
@@ -7410,7 +7445,7 @@ export function getAffectedTests(changedFiles) {
       tests: legalAdminTests,
     },
     {
-      pattern: /^(server\/utils\/legal\/(notice-sweep|notice-email|notice-sender)\.ts|server\/plugins\/legal-notice-sweep\.ts|server\/db\/schemas\/legal-notice-deliveries\.ts|server\/utils\/email(-template)?\.ts|app\/emails\/LegalNoticeEmail\.vue|shared\/utils\/legal-notices\.ts)$/,
+      pattern: /^(server\/utils\/legal\/(notice-sweep|notice-email|notice-sender)\.ts|server\/plugins\/legal-notice-sweep\.ts|server\/db\/schemas\/legal-notice-deliveries\.ts|server\/utils\/(email(-template)?|foreign-key-violation)\.ts|app\/emails\/LegalNoticeEmail\.vue|shared\/utils\/legal-notices\.ts)$/,
       tests: legalNoticeEmailTests,
     },
     {

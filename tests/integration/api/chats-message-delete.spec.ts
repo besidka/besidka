@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   cleanupFilesOrphanedByChatDeletion: vi.fn(),
 }))
 
+vi.mock('~~/server/utils/space-shares/cleanup', () => ({
+  closeSharesWithOtherProject: vi.fn(),
+  deleteSharedMessage: vi.fn(),
+}))
+
 vi.mock('evlog', () => ({
   useLogger: () => ({
     set: mocks.loggerSet,

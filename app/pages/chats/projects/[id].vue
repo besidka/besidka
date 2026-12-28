@@ -109,6 +109,12 @@
       @add-to-project="addNoteToSharedMemory"
     />
 
+    <ProjectsSharedChatsCard
+      v-if="project?.organizationId"
+      :key="`shared-chats:${project.id}`"
+      :project-id="project.id"
+    />
+
     <HistoryChatSections
       :pinned="pinned"
       :chats="chats"

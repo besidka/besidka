@@ -23,6 +23,10 @@ Both are internal, so only site admins have them. The site admin lets other
 people in with grants in `/admin`, and picks who can create an organization on
 `/admin/organizations` ("Site admin" below). Without the flag every endpoint answers 404.
 
+The home page shows how many organizations exist once `organizations` is on for
+everyone (`isOpenToNewPeople`, a full rollout). Before that `/api/v1/stats`
+leaves the number out (`toPublicLandingStats`).
+
 **A member who loses the flag keeps the ways out.** `list`, `list-members`,
 `update-member-role`, `leave` and `delete` still answer them, with the same
 role, two-factor and fresh code checks (`isWayOut` in the guard). Otherwise an
@@ -39,7 +43,8 @@ one is refused.
 
 ## Tables
 
-`server/db/schemas/organizations.ts`, no foreign keys and no cascade:
+`server/db/schemas/organizations.ts`, no foreign keys and no cascade unless the
+table says so:
 
 | Table | Holds |
 |---|---|
@@ -67,6 +72,7 @@ one is refused.
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
 | `google_connections` with an `organization_id` | The Google account that one member connected for the organization (`server/db/schemas/google-connections.ts`) |
+| `space_shares` | One row per shared chat: who shares it, with whom, and which copy is shown (`server/db/schemas/space-shares.ts`). `space_share_people` holds the chosen people, `space_share_messages` and `space_share_files` the copy. They go with the chat, and with the project when it is shared with the people of one: foreign keys with a cascade |
 | `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
@@ -620,8 +626,7 @@ becomes "a deleted account".
 
 A project of an organization is private, shared with chosen people, or shared
 with everyone in the organization (BES-818). A personal project cannot be
-shared. The plan, with sharing of chats, is in
-`docs/organization-connectors-and-projects.md`.
+shared. The plan is in `docs/organization-connectors-and-projects.md`.
 
 | Role | Can |
 |---|---|
@@ -650,7 +655,7 @@ chats of a person stay with that person.
 
 **Chats stay private.** A chat in a shared project belongs to the person who
 wrote it, and each list filters on them. Nobody sees how many chats others have
-there.
+there. The author can share one ("Shared chats" below).
 
 **The instructions** have a version. A save names the version that the person
 read, and the check and the write are one statement. A newer one answers 409
@@ -672,7 +677,7 @@ files belong to the organization, because colleagues could add some
 |---|---|
 | A person is removed, leaves the project, or it becomes narrower | Their chats stay with them, outside the project |
 | Sharing stops | The same for everybody, and the list of people is cleared |
-| The switch "Shared projects" on the Features page is off, or the site admin blocks it | Only the owner opens the project. Nothing is deleted, and it all comes back |
+| The switch "Shared projects and chats" on the Features page is off, or the site admin blocks it | Only the owner opens the project. Nothing is deleted, and it all comes back |
 | A person leaves the organization | Their places in projects are deleted. If they join again, somebody adds them again |
 | The project is deleted | Everybody keeps their chats, outside it |
 
@@ -826,6 +831,80 @@ organization allows that.
 **Limits.** A file with Google content is refused in the files of every project,
 shared or not (`docs/google.md`, section 5.3). The page does not say who added a
 file.
+
+## Shared chats
+
+A chat of an organization is private until its author shares it (BES-825). The
+share window has two tabs in an organization: "Inside <organization>" and
+"Public link". They are two separate things (`space_shares` and `chat_shares`),
+and a chat can have both. A personal chat has only the public link.
+
+| Choice | Who reads it |
+|---|---|
+| Only you | Nobody else, also not an owner or admin. The default |
+| People of the project | Everybody who can open the project of the chat now |
+| Chosen people | Members that the author added by their exact address, at most 200 |
+| Everyone | Every member of the organization |
+
+**Readers see a copy, not the chat.** Sharing copies the messages, the title and
+the list of files (`replaceSnapshot` in `server/utils/space-shares/snapshot.ts`).
+New messages, edited replies and a new title stay private until the author
+presses "Update", and the window says how many messages are new. A change of the
+audience never updates the copy. There is one exception, in favor of the author:
+a message that the author deletes leaves the copy at once.
+
+The new copy is written next to the old one under another `snapshot_id`, and one
+statement at the end switches to it. So a reader gets the old copy or the new
+one, and an update that fails changes nothing. That statement also asks whether
+every copied message is still in the chat. Without it, a message that the author
+deletes while an update runs would come back in the copy. The answer is then a
+409, and the old copy stays. A change of the audience asks in the same way
+whether the chat is still in its project.
+
+**One check decides.** `isOpenSpaceShare(table, userId)` in
+`server/utils/space-shares/access.ts` is the only place that reads the audience.
+Each request asks it, so a change works at once. It needs all of this:
+
+- the reader and the author are members of the organization, which is not
+  suspended and has sharing on
+- the chat still belongs to its author and to the organization
+- for the people of a project: the chat is still in that project, and the reader
+  can open it
+- the reader is in the audience, or is the author
+
+A share that is closed, one for other people and one that never existed give the
+same 404. The slug of a share is not the slug of its chat, and a new share gets
+a new one.
+
+**What the copy never holds:** steps and results of tools and connectors, the
+same as a public link (`filterPublicParts`), usage and cost. It is filtered when
+it is written and again when it is read. Files show only with "Show images &
+file names": then a reader opens them with their session at `/files/<key>`
+(`isFileOpenInSpaceShare`), without a token, so they close with the share.
+Google files and files of a project are never opened this way. An artifact opens
+in the version that the copy names, with the title it had there.
+
+**Google data** needs its own confirmation, which names the files and mails:
+the first time, for each wider audience or new person, and for every update of a
+chat that holds some.
+
+**A reader cannot write in it.** "Continue in my copy" makes a private chat of
+the reader in the same organization, and in the same project when the chat was
+shared with the people of the project. The copy stays when the share ends, but
+the files of the author close. It never gets a file that the share does not
+open, not even the name. It keeps the mark of Google data, and its first
+messages count as text of somebody else for memory.
+
+| What happens | Result |
+|---|---|
+| The author stops sharing | It closes at once. The copy is deleted |
+| The author leaves the organization or deletes the account | The share is deleted, also for a later return |
+| A reader leaves | Their place among the chosen people is deleted |
+| The chat moves to another project or out of it, or the author loses the project | A share with the people of the project is deleted. The others stay |
+| The switch "Shared projects and chats" is off, or the organization is suspended | It closes, and comes back with the switch. The author can still stop it |
+
+Readers find it on `/chats/shared` under "With me" and on the page of the
+project. `/chats/shared/<slug>` is the page. Nobody gets an email or a push.
 
 ## Features and models
 
@@ -1711,8 +1790,8 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Sharing chats, documents and artifacts inside an organization: planned in
-  `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
+- Sharing documents and artifacts inside an organization: planned in
+  `docs/organization-connectors-and-projects.md` (BES-826).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
   (the privacy policy speaks only of the person's own account), the encrypted
@@ -1757,6 +1836,10 @@ organization, so the name is gone once the organization is.
   access of its people in its Google Workspace, that the chats with Google
   content are the organization's like its other chats, and when a token is
   revoked and deleted.
+  For shared chats: who reads the copy, that an update is needed for new
+  messages, that Google content in replies is shown after a confirmation, that
+  private copies of readers stay when the author stops or leaves, and when the
+  copy is deleted.
   The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
@@ -1829,6 +1912,11 @@ case there for a new route that reads a project.
 `shared-project-files.spec.ts` next to it does the same for the files: giving,
 copies, storage, roles, a deleted account, a hand-over, and the address of a file
 after every way to lose access.
+
+`tests/integration/api/space-shares.spec.ts` shares a chat among five people and
+tries to open it, its files, its artifacts and the chat itself from outside of
+each audience, before "Update", and after every way to end it. Add a case there
+for a new route that opens a share.
 
 `tests/integration/api/organization-keys.spec.ts` does the same for the keys:
 who can change them, that no answer holds a key, whose key a member gets, and

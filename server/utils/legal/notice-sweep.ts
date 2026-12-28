@@ -27,6 +27,7 @@ import {
 } from '~~/server/utils/email'
 import type { RenderedEmail } from '~~/server/utils/email-template'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
+import { isForeignKeyViolation } from '~~/server/utils/foreign-key-violation'
 import { buildLegalNoticeEmail } from '~~/server/utils/legal/notice-email'
 import {
   checkLegalNoticeClaim,
@@ -77,10 +78,6 @@ const UNKNOWN_ERROR_CODE = 'E_UNKNOWN'
 const NOOP_ERROR_CODE = 'E_EMAIL_NOOP'
 
 const UNDELIVERABLE_ERROR_CODE = 'E_RECIPIENT_UNDELIVERABLE'
-
-const FOREIGN_KEY_ERROR_MESSAGE = 'FOREIGN KEY CONSTRAINT FAILED'
-
-const FOREIGN_KEY_ERROR_CODE = 'SQLITE_CONSTRAINT_FOREIGNKEY'
 
 const WITHHELD_ERROR_CODES: Record<
   Exclude<LegalNoticeClaimCheck, 'approved'>,
@@ -178,28 +175,6 @@ function isSkippableErrorCode(code: string): boolean {
   return code === 'E_RECIPIENT_SUPPRESSED'
     || code === UNDELIVERABLE_ERROR_CODE
     || code.startsWith('E_VALIDATION')
-}
-
-function isForeignKeyViolation(exception: unknown): boolean {
-  let current: unknown = exception
-
-  for (let depth = 0; depth < 5 && current; depth++) {
-    const message = current instanceof Error
-      ? current.message.toUpperCase()
-      : ''
-    const code = (current as { code?: unknown }).code
-
-    if (
-      message.includes(FOREIGN_KEY_ERROR_MESSAGE)
-      || code === FOREIGN_KEY_ERROR_CODE
-    ) {
-      return true
-    }
-
-    current = current instanceof Error ? current.cause : undefined
-  }
-
-  return false
 }
 
 function startOfUtcDay(instant: Date): Date {

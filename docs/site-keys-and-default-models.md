@@ -1,8 +1,9 @@
 # Site keys and default models: plan
 
 A stage of `docs/stable-version-plan.md`, after organizations and before the
-split into layers. The owner asked for it on 2026-12-27. The default models are
-built (BES-797, BES-798), see section 2. The rest is a plan. The tickets are
+split into layers. The owner asked for it on 2026-12-27. The default models
+(BES-797, BES-798, section 2) and the page for the site's keys (BES-799,
+section 3a) are built. The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
 
@@ -35,6 +36,8 @@ Rules:
 - In an organization space the site's key is off until an owner or admin of the
   organization turns it on, because work chats would go through the site's
   provider account.
+  A provider or model that the organization has hidden stays closed for the site's
+  key too ("Features and models" in [`organizations.md`](organizations.md)).
 - No silent switch to another model or to a gateway. A free model through a
   gateway is offered in the picker, the person selects it.
 - Consent for DeepSeek, Moonshot and Qwen (`shared/utils/legal-consent.ts`)
@@ -153,6 +156,38 @@ site pays, the opt-in text says what the limit is instead.
   legal notice first. Not shown to a person whose own or organization key pays
   for that provider.
 
+## 3a. Site keys (built)
+
+`/admin/site-keys` saves one key per provider for the whole site (BES-799).
+**No request of a person can use one yet**: `resolveKey()` does not know the
+table `site_keys`. BES-800 adds the site as the last payer.
+
+- **Providers:** `SITE_KEY_PROVIDERS` (`shared/utils/site-keys.ts`): the seven
+  model providers, the three gateways, Brave and Exa. TypeSafe AI is left out,
+  because its memory checks stay on own keys.
+- **The page** is the Keys page of a profile and of an organization with another
+  place (`provideSiteKeyPlace()` in `app/composables/key-place.ts`), so all three
+  look and work the same. It says that a key alone opens nothing, and asks for a
+  separate key or project with a spending limit at the provider.
+- **Nobody reads a key back.** The page learns that a key is there. It shows no
+  last characters, no error of the check has a part of the key, and the key or a
+  hint of it never goes into `GET /api/v1/features`. One exception, as on the two
+  other pages: the Account ID and the gateway of Cloudflare, which are no secret.
+- **Every change** (save, replace, delete, the paid tier of Gemini) and the check
+  that follows a save need a site admin, a fresh two-factor code and a request of
+  the same origin, as every admin write.
+- **Open for BES-800:** a confirmation of the paid Gemini tier belongs to the key
+  that is saved at that moment. When one admin replaces the key while another
+  confirms the old one, the new key can end up confirmed. Bind the confirmation to
+  the key that the page showed before chats rely on it. The guides on this page
+  leave out the step "Start a new chat" (`isWithoutChats`) until a chat can use a
+  site key.
+- **History:** every change is a row in `feature_audit_log` with the action
+  `site-key.set`, the provider and what happened, never the key.
+- **Flag `free-access`:** for admins only and not in Labs
+  (`exposeToClient: false`). While it is off (`NUXT_FEATURES_DISABLED`), the site
+  takes no new key, but an admin can still delete one.
+
 ## 4. Spending limits
 
 | Limit per offer | Starts at | With Claude Haiku 5.5 |
@@ -208,15 +243,15 @@ Additive migrations only.
 | Table or column | Holds |
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
-| `site_keys`, `site_key_events` | Modeled on `organization_keys`: encrypted, nobody reads a key back, a change needs a fresh two-factor code |
+| `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier |
 | `site_offers`, `site_offer_items` | Provider key, dates, limits, banner, state; models and services |
 | `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
-The plan had a table `site_setting_events` for the changes. They go to
-`feature_audit_log` instead, with the action `default-model.set`. That table
-already has the retention, the account purge, the Audit page and the copy in
-Axiom that a second one would need again.
+The plan had the tables `site_setting_events` and `site_key_events` for the
+changes. They go to `feature_audit_log` instead, with the actions
+`default-model.set` and `site-key.set`. That table already has the retention, the account
+purge, the Audit page and the copy in Axiom that more tables would need again.
 
 `purgeUserData` removes the person from the usage rows and keeps the totals.
 `docs/d1-restore-reconciliation.md` needs a line for each table.
@@ -274,7 +309,8 @@ the same job. The defaults page is useful for every install.
 | Step | Tickets |
 |---|---|
 | Default models: storage, snapshot, admin page (built) | BES-797, BES-798 |
-| Site keys, resolver, offers with dates | BES-799, BES-800, BES-801 |
+| Site keys (built) | BES-799 |
+| Resolver, offers with dates | BES-800, BES-801 |
 | Limits and protection | BES-802, BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |

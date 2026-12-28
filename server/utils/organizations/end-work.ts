@@ -13,6 +13,7 @@ import {
   removePersonFromConnectors,
 } from '~~/server/utils/organizations/connector-store'
 import { deleteSharesOf } from '~~/server/utils/projects/share-cleanup'
+import { deleteSpaceSharesOf } from '~~/server/utils/space-shares/cleanup'
 import { cancelResearchJob } from '~~/server/utils/research/cancel'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import {
@@ -93,9 +94,10 @@ export async function endOrganizationWork(
 /**
  * For a person or an organization that is gone for good, unlike a suspended
  * one: also deletes the copies of skills that the key of the organization
- * made at Anthropic (BES-794) and the shares of projects (BES-818), takes the
- * person off the lists of chosen people of its connectors (BES-817), and ends
- * their sign-ins to those connectors (BES-820) and to Google (BES-828).
+ * made at Anthropic (BES-794) and the shares of projects (BES-818) and chats
+ * (BES-825), takes the person off the lists of chosen people of its connectors
+ * (BES-817), and ends their sign-ins to those connectors (BES-820) and to
+ * Google (BES-828).
  */
 export async function endOrganizationAccess(
   db: DbClient,
@@ -109,6 +111,14 @@ export async function endOrganizationAccess(
   } catch (exception) {
     logger.set({
       attributes: { organizationProjectShares: exceptionSummary(exception) },
+    })
+  }
+
+  try {
+    await deleteSpaceSharesOf(db, owner)
+  } catch (exception) {
+    logger.set({
+      attributes: { organizationSpaceShares: exceptionSummary(exception) },
     })
   }
 

@@ -84,7 +84,7 @@ describe('Projects/SharingCard', () => {
     const wrapper = await mountCard(sharingOf({ audience: null, people: [] }))
 
     expect(wrapper.get(byId('project-sharing-privacy')).text())
-      .toContain('Chats stay private')
+      .toContain('A chat stays private')
     expect(wrapper.find(byId('project-sharing-add')).exists()).toBe(false)
     expect(wrapper.find(byId('project-sharing-limits')).exists()).toBe(false)
   })

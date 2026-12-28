@@ -17,8 +17,8 @@
           class="mt-1 text-sm opacity-70"
           data-testid="project-sharing-privacy"
         >
-          Chats stay private to the person who writes them, also in a shared
-          project.
+          A chat stays private to the person who writes it, also in a shared
+          project, until they share it.
         </p>
       </div>
       <div

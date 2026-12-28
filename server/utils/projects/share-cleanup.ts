@@ -11,7 +11,14 @@ import { decodeKnowledgeProjectId } from '~~/server/utils/knowledge/linked-files
 
 type DbClient = ReturnType<typeof useDb>
 
-const { chats, organizations, projectMembers, projects, projectStates } = schema
+const {
+  chats,
+  organizations,
+  projectMembers,
+  projects,
+  projectStates,
+  spaceShares,
+} = schema
 
 /**
  * The person of a row is neither the owner of the project nor somebody it is
@@ -36,12 +43,17 @@ function hasNoShare(projectId: number, userId: SQL): SQL {
 
 /**
  * Runs in the same batch as a change of the sharing: the chats of a person
- * who lost the project stay with the person, outside the project.
+ * who lost the project stay with the person, outside the project. What the
+ * person shared with the people of the project closes (BES-825).
  */
 export function detachPeopleWithoutShare(db: DbClient, projectId: string) {
   const internalId = decodeKnowledgeProjectId(projectId) ?? 0
 
   return [
+    db.delete(spaceShares).where(and(
+      eq(spaceShares.projectId, projectId),
+      hasNoShare(internalId, sql`${spaceShares.userId}`),
+    )),
     db.update(chats)
       .set({ projectId: sql`NULL` })
       .where(and(

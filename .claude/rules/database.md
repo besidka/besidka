@@ -40,7 +40,7 @@ These tables ALL cascade-delete when `users` is rebuilt — **never** rebuild `u
 
 - `sessions`, `accounts`, `chats`, `messages`, `projects`, `files`, `storages`, `keys`, `user_settings`, `chat_shares`, `chat_share_files`, `two_factors`, `passkeys`, `user_attribution`, `user_activation_events`, `memory_entries`, `memory_backfill_jobs`, `project_knowledge_items`, `push_subscriptions`, `push_notices`, `legal_notice_deliveries`
 
-Other parent tables with cascade children: `chats` → `messages`, `chat_share_files`, `research_jobs`, `chat_background_runs`; `research_jobs` → `research_steps`; `push_subscriptions` → `push_notices`; `projects` → `chats` (project-scoped), `projects` → `memory_entries` (project-scoped entries), `projects` → `project_knowledge_items`, `files` → `project_knowledge_items`.
+Other parent tables with cascade children: `chats` → `messages`, `chat_share_files`, `research_jobs`, `chat_background_runs`; `research_jobs` → `research_steps`; `push_subscriptions` → `push_notices`; `projects` → `chats` (project-scoped), `projects` → `memory_entries` (project-scoped entries), `projects` → `project_knowledge_items`, `files` → `project_knowledge_items`; `chats` → `space_shares` and `projects` → `space_shares` (shared with the people of the project), `space_shares` → `space_share_people`, `space_share_messages`, `space_share_files`; `files` → `space_share_files`.
 
 `user_roles` and the `feature_*` tables (`server/db/schemas/features.ts`) have no FK to `users` and no cascade: `purgeUserData` deletes them explicitly and anonymizes `feature_audit_log` (see `docs/feature-flags.md`).
 
@@ -63,6 +63,8 @@ The tool approval tables (`besidka_tool_permissions`, `besidka_chat_settings`, `
 `voice_calls` (`server/db/schemas/voice-calls.ts`) has no FK and no cascade: `purgeUserData` deletes the user's rows, and the chat deletion hooks (`deleteChat`, bulk delete) delete a chat's rows through `deleteVoiceCallsForChats`. `messages.voice_call_id` is a marker without a FK and may point at a deleted call (see `docs/d1-restore-reconciliation.md`).
 
 The feedback tables (`feedback`, `feedback_replies`, `feedback_ratings`, `feedback_rating_history`, `server/db/schemas/feedback.ts`) have no FK and no cascade: `purgeUserFeedback` (called by `purgeUserData`) deletes the user's rows, replies, current rating, rating history and the screenshots under `feedback/<id>/` in R2, the admin delete and the hourly `feedback-retention-sweep` plugin remove the rest (see `docs/feedback.md` and `docs/d1-restore-reconciliation.md`, "Feedback").
+
+`site_settings` and `site_keys` (`server/db/schemas/site-settings.ts`, `site-keys.ts`) belong to the site, not to a person: no FK, and nothing deletes their rows with an account. Who changed them is in `feature_audit_log` (see `docs/site-keys-and-default-models.md`).
 
 `skill_organization_copies` (`server/db/schemas/skill-organization-copies.ts`) has no FK and no cascade: a row is the record of a copy at Anthropic, so nothing may delete it before the copy (`server/utils/skills/organization-copies.ts`). Leaving, a deleted skill, organization, account or key release the copies, and the hourly `organization-data-sweep` plugin finishes the rest (see `docs/skills.md`, section 7).
 

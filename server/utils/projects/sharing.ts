@@ -36,6 +36,7 @@ import {
   deleteSharesOfProject,
   detachPeopleWithoutShare,
 } from '~~/server/utils/projects/share-cleanup'
+import { findMemberByEmail } from '~~/server/utils/spaces/membership'
 
 /**
  * Who a project of an organization is shared with (BES-818). The owner of the
@@ -295,15 +296,11 @@ export async function addProjectPerson(
     })
   }
 
-  const [person] = await db
-    .select({ id: users.id, name: users.name })
-    .from(users)
-    .innerJoin(organizationMembers, and(
-      eq(organizationMembers.userId, users.id),
-      eq(organizationMembers.organizationId, project.organizationId),
-    ))
-    .where(eq(users.email, input.email.trim().toLowerCase()))
-    .limit(1)
+  const person = await findMemberByEmail(
+    db,
+    project.organizationId,
+    input.email,
+  )
 
   if (!person) {
     throw createError({

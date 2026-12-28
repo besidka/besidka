@@ -3,13 +3,16 @@
     <div
       class="
         grid grid-cols-2 gap-2
-        md:grid-cols-3
+        md:grid-cols-12
       "
     >
       <LandingStatCard
-        v-for="(item, index) in metrics"
+        v-for="(item, index) in visibleMetrics"
         :key="item.metric"
-        :class="{ 'max-md:col-span-2': isFullWidthCard(index) }"
+        :class="[
+          isInRowOfFour(index) ? 'md:col-span-3' : 'md:col-span-4',
+          { 'max-md:col-span-2': isFullWidthCard(index) },
+        ]"
         :metric="item.metric"
         :label="item.label"
         :icon="item.icon"
@@ -43,6 +46,8 @@ const props = withDefaults(defineProps<{
     label: string
     icon?: string
     format?: 'compact' | 'full'
+    /** Shows the card only when the answer has this number. */
+    isOptional?: boolean
   }[]
 }>(), {})
 
@@ -59,9 +64,28 @@ const hasChanges = computed<boolean>(() => {
     && Object.keys(changes).length > 0
 })
 
+const visibleMetrics = computed(() => {
+  const source = data.value as Record<string, unknown> | null | undefined
+
+  return props.metrics.filter((item) => {
+    return !item.isOptional || typeof source?.[item.metric] === 'number'
+  })
+})
+
 function isFullWidthCard(index: number): boolean {
-  return index === props.metrics.length - 1
-    && props.metrics.length % 2 === 1
+  const count = visibleMetrics.value.length
+
+  return index === count - 1 && count % 2 === 1
+}
+
+/**
+ * On desktop a row has three cards. When one card would be left alone, the
+ * last row takes four, so there is no extra row and no empty cell.
+ */
+function isInRowOfFour(index: number): boolean {
+  const count = visibleMetrics.value.length
+
+  return count % 3 === 1 && count >= 4 && index >= count - 4
 }
 
 provide<InjectedStats>('stat-grid-data', { data, pending })

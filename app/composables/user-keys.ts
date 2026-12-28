@@ -29,7 +29,7 @@ const PERSONAL_KEYS_PATH = '/api/v1/profiles/keys'
 const PERSONAL_KEYS_KEY = 'user-keys'
 const SPACE_KEYS_KEY_PREFIX = 'space-keys:'
 /** The keys of every list this file and `key-place.ts` keep. */
-const KEY_LIST_PATTERN = /^(user-keys$|space-keys:|organization-keys:)/
+const KEY_LIST_PATTERN = /^(user-keys$|site-keys$|space-keys:|organization-keys:)/
 
 /**
  * The keys that work for the user in the space they are in: their own keys in

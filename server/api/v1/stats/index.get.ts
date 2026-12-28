@@ -1,7 +1,11 @@
-import type { LandingStats } from '~~/server/utils/landing/stats'
+import type {
+  LandingStats,
+  PublicLandingStats,
+} from '~~/server/utils/landing/stats'
 import {
   cachedStats,
   LANDING_METRICS,
+  toPublicLandingStats,
 } from '~~/server/utils/landing/stats'
 import { defineEventHandler } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -14,13 +18,15 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  *
  * Response shape: every metric in `LANDING_METRICS` as a number (users,
  * chats, messages, files, uploadedFiles, generatedImages, sharedChats,
- * researches, projects, documents, artifacts, connectors, skills), plus:
+ * researches, projects, documents, artifacts, connectors, skills,
+ * organizations), plus:
  * {
  *   changes: { [metric]: { recent: number, previous: number } }
  *     // rows created in the last 30 days and in the 30 days before
  *   updatedAt: string   // ISO8601, when the D1 counts were last fetched
  *   source: 'cache' | 'fallback'
  * }
+ * `organizations` is left out until everyone can use organizations.
  */
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -35,14 +41,20 @@ export default defineEventHandler(async (event) => {
     updatedAt: new Date(0).toISOString(),
   } as LandingStats
 
-  let result: LandingStats & { source: 'cache' | 'fallback' }
+  let stats: LandingStats
+  let source: 'cache' | 'fallback'
 
   try {
-    const data = await cachedStats(event)
-
-    result = { ...data, source: 'cache' }
+    stats = await cachedStats(event)
+    source = 'cache'
   } catch {
-    result = { ...STATS_FALLBACK, source: 'fallback' }
+    stats = STATS_FALLBACK
+    source = 'fallback'
+  }
+
+  const result: PublicLandingStats & { source: 'cache' | 'fallback' } = {
+    ...await toPublicLandingStats(stats, logger),
+    source,
   }
 
   logger.set({

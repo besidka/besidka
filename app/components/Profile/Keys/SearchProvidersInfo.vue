@@ -14,9 +14,7 @@
         Models without built-in web search can search through Besidka
         with a Brave or Exa key if they support tool calling — models
         with native search keep using their own. One search provider
-        runs per message, and {{ isOrganization
-          ? 'the provider bills it to the organization\'s key'
-          : 'you\'re billed by the provider on your own key' }}. Exa
+        runs per message, and {{ payerText }}. Exa
         searches at Lite, Auto (default) or Deep, chosen in the chat's web
         search menu.
       </p>
@@ -66,10 +64,22 @@
 </template>
 
 <script setup lang="ts" vapor>
-defineProps<{
-  /** The keys of an organization, not of the person. */
-  isOrganization?: boolean
-}>()
+import type { KeyPlaceOwner } from '~/composables/key-place'
+
+const props = withDefaults(defineProps<{
+  /** Whose keys the page shows. */
+  owner?: KeyPlaceOwner
+}>(), {
+  owner: 'person',
+})
+
+const PAYER_TEXTS: Record<KeyPlaceOwner, string> = {
+  person: 'you\'re billed by the provider on your own key',
+  organization: 'the provider bills it to the organization\'s key',
+  site: 'the provider bills it to the site\'s key',
+}
+
+const payerText = computed<string>(() => PAYER_TEXTS[props.owner])
 
 interface SearchPricingRow {
   name: string
