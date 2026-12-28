@@ -71,17 +71,18 @@
       @left="onProjectLeft"
     />
 
+    <ProjectsSkillsCard
+      v-if="isProjectOwner && projectId && skillsFeature.active"
+      :project-id="projectId"
+    />
+
+    <ProjectsKnowledgePanel
+      v-if="projectId && project"
+      :key="`${projectId}:${project.role}`"
+      :project-id="projectId"
+    />
+
     <template v-if="isProjectOwner">
-      <ProjectsSkillsCard
-        v-if="projectId && skillsFeature.active"
-        :project-id="projectId"
-      />
-
-      <ProjectsKnowledgePanel
-        v-if="projectId"
-        :project-id="projectId"
-      />
-
       <ProjectsMemoryCard
         :project-id="projectId"
         :card="memoryCard ?? null"
@@ -704,6 +705,7 @@ async function keepMyInstructions() {
 async function onSharingChanged() {
   await hydrateAndRefresh()
   await syncProjectDetails(projectId.value)
+  await refreshNuxtData(`project-knowledge:${projectId.value}`)
 }
 
 async function onProjectLeft() {

@@ -4,17 +4,23 @@ import {
 } from '~~/server/utils/projects/colleague-work'
 
 describe('holdsWorkOfColleagues', () => {
+  const own = {
+    audience: null,
+    filesGivenAt: null,
+    instructionsUpdatedBy: null,
+  }
+
   it.each([
     ['no project', null, false],
-    ['a private project', { audience: null, instructionsUpdatedBy: null },
-      false],
-    ['own last words', { audience: null, instructionsUpdatedBy: 1 }, false],
-    ['a shared project', { audience: 'people', instructionsUpdatedBy: 1 },
-      true],
+    ['a private project', own, false],
+    ['own last words', { ...own, instructionsUpdatedBy: 1 }, false],
+    ['a shared project',
+      { ...own, audience: 'people', instructionsUpdatedBy: 1 }, true],
+    ['files that colleagues could add before sharing stopped',
+      { ...own, filesGivenAt: new Date() }, true],
     ['words of a colleague that stayed after sharing stopped',
-      { audience: null, instructionsUpdatedBy: 2 }, true],
-    ['words of a deleted person', { audience: null, instructionsUpdatedBy: 0 },
-      true],
+      { ...own, instructionsUpdatedBy: 2 }, true],
+    ['words of a deleted person', { ...own, instructionsUpdatedBy: 0 }, true],
   ])('answers for %s', (_name, project, expected) => {
     expect(holdsWorkOfColleagues(project, 1)).toBe(expected)
   })

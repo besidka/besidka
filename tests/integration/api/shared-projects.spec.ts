@@ -483,10 +483,10 @@ describe('shared projects', () => {
       })
     })
 
-    it('keeps files, memory and skills with the owner', async () => {
+    it('keeps memory and skills with the owner', async () => {
       await shareWith(bob, 'edit')
 
-      for (const route of ['files', 'memory', 'skills'] as const) {
+      for (const route of ['memory', 'skills'] as const) {
         expect([route, (await request(bob, route)).status])
           .toEqual([route, 404])
         expect((await request(alice, route)).status).toBe(200)
@@ -619,6 +619,29 @@ describe('shared projects', () => {
       }
 
       expect(status).toBe(429)
+    })
+
+    it('dates the project from when the person was added', async () => {
+      await shareWith(bob, 'use')
+
+      const added = new Date('2026-12-15T00:00:00.000Z')
+
+      await db().update(schema.projectMembers).set({ createdAt: added })
+
+      const open = (await request(bob, 'project')).payload
+      const { payload } = await request(bob, 'projects', { space: acme })
+
+      expect(open.activityAt).toEqual(added)
+      expect(payload.projects[0].activityAt).toEqual(added)
+      expect((await request(alice, 'project')).payload.activityAt)
+        .toEqual(new Date('2026-12-01T00:00:00.000Z'))
+
+      await request(alice, 'handOver', {
+        body: {
+          personId: (await request(alice, 'sharing')).payload.people[0].id,
+        },
+      })
+      expect((await row())!.activityAt).toEqual(added)
     })
 
     it('keeps the pin and the activity of each person apart', async () => {
@@ -825,6 +848,30 @@ describe('shared projects', () => {
 
       await join(bob, acme)
       expect((await request(bob, 'project')).status).toBe(404)
+    })
+
+    it('ends the work also when the shares cannot be deleted', async () => {
+      const logger = { set: vi.fn() }
+      const failing = new Proxy(db(), {
+        get: (target, key) => key === 'batch'
+          ? async () => {
+            throw new Error('d1 down')
+          }
+          : Reflect.get(target, key),
+      })
+
+      await endOrganizationAccess(
+        failing,
+        { userId: bob.id, organizationId: acme },
+        logger as never,
+      )
+
+      const attributes = logger.set.mock.calls.map(([call]) => {
+        return Object.keys(call.attributes)[0]
+      })
+
+      expect(attributes).toContain('organizationProjectShares')
+      expect(attributes).toContain('organizationWorkEnd')
     })
 
     it('keeps the project of an owner who left', async () => {

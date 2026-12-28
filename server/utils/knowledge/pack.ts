@@ -17,6 +17,7 @@ import { resolveServerLogger } from '~~/server/utils/files/logger'
 import { chunkKnowledgeText } from '~~/server/utils/knowledge/chunk'
 import {
   getKnowledgeProjectState,
+  isKnowledgeProjectOf,
 } from '~~/server/utils/knowledge/items'
 import type { KnowledgeProjectState } from '~~/server/utils/knowledge/items'
 import {
@@ -36,7 +37,6 @@ import {
   readKnowledgeItemText,
 } from '~~/server/utils/knowledge/text-store'
 import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const MEBIBYTE = 1024 * 1024
 const MAX_DECOMPRESSED_PACK_BYTES
@@ -614,6 +614,7 @@ async function buildLeasedPack(
 ): Promise<BuildResult> {
   const { userId, projectId } = input
   const state = await requireProjectState(input)
+  const { storageUserId } = state
 
   if (!needsBuild(state)) {
     return {
@@ -648,7 +649,7 @@ async function buildLeasedPack(
   let isListingKnown = true
 
   try {
-    keysByVersion = await listPackVersions(userId, projectId)
+    keysByVersion = await listPackVersions(storageUserId, projectId)
   } catch (exception) {
     isListingKnown = false
     packLog(logger, 'list', {
@@ -668,7 +669,7 @@ async function buildLeasedPack(
     ? listedPreviousVersion
     : state.packVersion
   const previous = await readPreviousPack(
-    userId,
+    storageUserId,
     projectId,
     previousVersion,
     logger,
@@ -720,7 +721,7 @@ async function buildLeasedPack(
     }
 
     const stored = await readKnowledgeItemText({
-      userId,
+      userId: storageUserId,
       projectId,
       itemId: row.internalId,
     })
@@ -809,7 +810,7 @@ async function buildLeasedPack(
   const storage = useFileStorage()
 
   await storage.put(
-    knowledgePackKey(userId, projectId, targetVersion),
+    knowledgePackKey(storageUserId, projectId, targetVersion),
     compressed,
     { httpMetadata: { contentType: 'application/gzip' } },
   )
@@ -819,8 +820,7 @@ async function buildLeasedPack(
     .set({ knowledgePackVersion: targetVersion })
     .where(and(
       sql`${schema.projects.id} = ${projectId}`,
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
+      isKnowledgeProjectOf(userId),
       sql`(${schema.projects.knowledgePackVersion} is null
         or ${schema.projects.knowledgePackVersion} < ${targetVersion})`,
     ))
@@ -980,6 +980,7 @@ function idListSql(ids: number[]) {
 
 async function removeScopedItems(input: {
   userId: number
+  storageUserId: number
   projectId: number
   itemIds: number[]
 }): Promise<number> {
@@ -1008,7 +1009,7 @@ async function removeScopedItems(input: {
     }
 
     await deleteKnowledgeItemTexts({
-      userId: input.userId,
+      userId: input.storageUserId,
       projectId: input.projectId,
       itemIds: ownedIds,
     })
@@ -1040,13 +1041,14 @@ export async function commitKnowledgeChange(input: {
   const logger = resolveServerLogger(input.logger)
   const { userId, projectId } = input
 
-  await requireProjectState({ userId, projectId })
+  const { storageUserId } = await requireProjectState({ userId, projectId })
 
   let removalFailure: unknown = null
 
   try {
     const removedCount = await removeScopedItems({
       userId,
+      storageUserId,
       projectId,
       itemIds: input.removeItemIds ?? [],
     })

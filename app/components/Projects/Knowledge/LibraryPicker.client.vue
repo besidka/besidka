@@ -28,6 +28,14 @@
             </button>
           </form>
         </div>
+        <p
+          v-if="isCopied"
+          class="mb-3 shrink-0 text-sm text-base-content/70"
+          data-testid="knowledge-library-copied"
+        >
+          Besidka adds a copy that belongs to the organization. Your own file
+          stays in your library.
+        </p>
         <div class="mb-3 grid shrink-0 gap-1">
           <label
             class="text-sm font-semibold"
@@ -184,6 +192,8 @@ import type { ProjectKnowledgeError } from '~/types/project-knowledge.d'
 
 const props = withDefaults(defineProps<{
   linkedFileIds?: string[]
+  /** The project keeps a copy of its own (BES-823). */
+  isCopied?: boolean
 }>(), {
   linkedFileIds: () => [],
 })

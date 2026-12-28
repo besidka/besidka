@@ -40,6 +40,7 @@ interface SheetOptions {
   item?: KnowledgeItem | null
   canSendPdf?: boolean
   tokens?: number | null
+  isReadOnly?: boolean
 }
 
 async function mountSheet(options: SheetOptions = {}) {
@@ -49,6 +50,7 @@ async function mountSheet(options: SheetOptions = {}) {
       tokens: options.tokens === undefined ? 300 : options.tokens,
       modelName: 'Test Model',
       canSendPdf: options.canSendPdf ?? true,
+      isReadOnly: options.isReadOnly,
       patchItem: mocks.patchItem,
       allowItem: mocks.allowItem,
       readingModel: createKnowledgeReadingModel(),
@@ -472,6 +474,22 @@ describe('Projects/Knowledge/ItemEditSheet', () => {
 
     await byTestId(wrapper, 'knowledge-item-sheet-cancel').trigger('click')
 
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('lets a person who cannot change the file only read about it', async () => {
+    const wrapper = await mountSheet({
+      item: { ...scannedPdf, description: 'The signed contract' },
+      isReadOnly: true,
+    })
+
+    expect(byTestId(wrapper, 'knowledge-item-sheet-description-text').text())
+      .toBe('The signed contract')
+    expect(wrapper.findAll('input, textarea')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Remove')
+    expect(wrapper.text()).not.toContain('Read with a model')
+
+    await byTestId(wrapper, 'knowledge-item-sheet-done').trigger('click')
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 })

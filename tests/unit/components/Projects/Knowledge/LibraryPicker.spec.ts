@@ -339,4 +339,13 @@ describe('Projects/Knowledge/LibraryPicker', () => {
         expect(mocks.fetch).toHaveBeenCalledTimes(1)
       })
   })
+
+  it('says that a project of an organization gets a copy', async () => {
+    const own = await mountPicker()
+    const shared = await mountPicker({ isCopied: true })
+    const note = '[data-testid="knowledge-library-copied"]'
+
+    expect(own.find(note).exists()).toBe(false)
+    expect(shared.get(note).text()).toContain('Your own file stays')
+  })
 })

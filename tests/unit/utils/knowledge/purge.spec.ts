@@ -214,8 +214,30 @@ describe('deleteKnowledgePrefix', () => {
 })
 
 describe('purgeProjectKnowledge', () => {
+  let handedOver: { id: number }[] = []
+
   beforeEach(() => {
     vi.clearAllMocks()
+    handedOver = []
+    vi.stubGlobal('useDb', () => ({ all: async () => handedOver }))
+  })
+
+  it('keeps the text of the projects that have another owner now', async () => {
+    const keptKeys = buildKeys('knowledge/u42/p2/', 2)
+    const bucket = createFakeBucket({
+      keys: [
+        ...buildKeys('knowledge/u42/p1/', 2),
+        ...keptKeys,
+        ...buildKeys('knowledge/u42/p20/', 1),
+      ],
+    })
+
+    vi.stubGlobal('useFileStorage', () => bucket)
+    handedOver = [{ id: 2 }]
+
+    await purgeProjectKnowledge(42)
+
+    expect([...bucket.remaining]).toEqual(keptKeys)
   })
 
   it('purges the user prefix through the file storage binding', async () => {

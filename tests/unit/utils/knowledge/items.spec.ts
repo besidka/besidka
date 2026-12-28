@@ -208,7 +208,9 @@ describe('knowledge items', () => {
       expect(await getKnowledgeProjectState({
         userId: OWNER,
         projectId: PROJECT,
-      })).toEqual({ mode: null, version: 0, packVersion: null })
+      })).toEqual({
+        mode: null, version: 0, packVersion: null, storageUserId: OWNER,
+      })
     })
 
     it('returns mode, version and pack version', async () => {
@@ -223,7 +225,9 @@ describe('knowledge items', () => {
       expect(await getKnowledgeProjectState({
         userId: OWNER,
         projectId: 20,
-      })).toEqual({ mode: 'search', version: 5, packVersion: 4 })
+      })).toEqual({
+        mode: 'search', version: 5, packVersion: 4, storageUserId: OWNER,
+      })
     })
 
     it('returns null for a missing project', async () => {

@@ -21,6 +21,10 @@ export interface ProjectSharing {
   everyoneRole: ProjectShareRole
   /** The organization or the site admin turned sharing off. */
   isOff: boolean
+  /** Files and notes. Sharing gives them to the organization. */
+  filesCount: number
+  /** The files belong to the organization, which cannot be taken back. */
+  hasGivenFiles: boolean
   /** Empty for a person who does not manage the people. */
   people: ProjectPerson[]
 }

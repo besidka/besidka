@@ -295,7 +295,11 @@ async function selectCurrentMessageFiles(
     return []
   }
 
-  const owned = await getOwnedFilesByStorageKeys(userId, storageKeys)
+  const owned = await getOwnedFilesByStorageKeys(
+    userId,
+    storageKeys,
+    { withProjectFiles: true },
+  )
   const selected: DescribedInputFile[] = []
 
   for (const storageKey of storageKeys) {

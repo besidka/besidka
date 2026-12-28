@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { FeatureRole } from '#shared/utils/features/registry'
 import { FEATURE_ROLES } from '#shared/utils/features/registry'
 import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
+import { MAX_ORGANIZATION_STORAGE_GIGABYTES } from '#shared/utils/organization-storage'
 import { MAX_ORGANIZATION_SEATS } from '#shared/utils/organizations'
 
 export const FEATURE_BASIS_POINTS_TOTAL = 10_000
@@ -103,6 +104,16 @@ export const adminUserUsageQuerySchema = z.object({
 /** Null goes back to the default number. */
 export const adminOrganizationSeatsSchema = z.strictObject({
   seats: z.number().int().min(1).max(MAX_ORGANIZATION_SEATS).nullable(),
+})
+
+/** Null goes back to the default storage. */
+export const adminOrganizationStorageSchema = z.strictObject({
+  gigabytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ORGANIZATION_STORAGE_GIGABYTES)
+    .nullable(),
 })
 
 export const adminOrganizationFeatureSchema = z.strictObject({

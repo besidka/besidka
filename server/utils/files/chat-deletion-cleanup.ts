@@ -9,6 +9,7 @@ import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { findKnowledgeLinkedFileIds } from '~~/server/utils/knowledge/linked-files'
 import { cleanupDocumentsForDeletedFiles } from '~~/server/utils/documents/cleanup'
+import { isLibraryFile } from '~~/server/utils/spaces/filters'
 import { deleteConnectorImageFiles } from '~~/server/utils/files/connector-images'
 import type { ConnectorImageFile } from '~~/server/utils/files/connector-images'
 
@@ -55,6 +56,7 @@ export async function findChatOriginFiles(
     .where(and(
       eq(schema.messages.chatId, chatId),
       eq(schema.files.userId, userId),
+      isLibraryFile(),
     ))
 }
 
@@ -84,6 +86,7 @@ export async function findChatsOriginFiles(
       .where(and(
         inArray(schema.messages.chatId, chunk),
         eq(schema.files.userId, userId),
+        isLibraryFile(),
       ))
 
     originFiles.push(...rows)
@@ -107,6 +110,7 @@ export async function findMessageOriginFiles(
     .where(and(
       eq(schema.files.originMessageId, messageId),
       eq(schema.files.userId, userId),
+      isLibraryFile(),
     ))
 }
 
@@ -236,6 +240,7 @@ export async function cleanupFilesOrphanedByChatDeletion(
       .delete(schema.files)
       .where(and(
         eq(schema.files.userId, userId),
+        isLibraryFile(),
         inArray(schema.files.id, chunk.map(file => file.id)),
       ))
 

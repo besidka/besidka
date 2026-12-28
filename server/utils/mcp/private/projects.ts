@@ -6,6 +6,7 @@ import type {
 } from '#shared/types/project-knowledge.d'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
 import type { ProjectAudience, ProjectRole } from '#shared/utils/project-sharing'
+import { hasProjectRole } from '#shared/utils/project-sharing'
 import { MEMORY_SETTING_DEFAULTS } from '#shared/utils/memory-policy'
 import type {
   ProjectAutoUpdateSettingsFields,
@@ -21,7 +22,11 @@ import {
 } from '#shared/utils/project-knowledge-schemas'
 import * as schema from '~~/server/db/schema'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
+import type { KnowledgeProjectScope } from '~~/server/utils/knowledge/access'
+import {
+  decodeKnowledgeEntityId,
+  toKnowledgeScope,
+} from '~~/server/utils/knowledge/access'
 import {
   commitKnowledgeRequest,
   createKnowledgeNote,
@@ -190,7 +195,7 @@ export async function resolveMcpOwnedProject(
 
   throw createError({
     status: 403,
-    message: 'This project is shared with you. Its files, memory, skills and '
+    message: 'This project is shared with you. Its memory, skills and '
       + 'settings belong to its owner.',
   })
 }
@@ -211,6 +216,40 @@ export async function resolveMcpOpenProject(
   }
 
   return project
+}
+
+/**
+ * The files of a project. Everybody who can open a shared project reads them,
+ * and `edit` is needed to change them (BES-823).
+ */
+async function resolveMcpKnowledgeProject(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+  projectPublicId: string,
+  needed: 'use' | 'edit',
+): Promise<KnowledgeProjectScope> {
+  const project = await resolveMcpOpenProject(
+    db,
+    userId,
+    spaceId,
+    projectPublicId,
+  )
+  const scope = toKnowledgeScope(project, userId)
+
+  if (!scope) {
+    throw createProjectNotFoundError(projectPublicId)
+  }
+
+  if (!hasProjectRole(project.role, needed)) {
+    throw createError({
+      status: 403,
+      message: 'This project is shared with you. You can use its files, but '
+        + 'only a person who can edit the project adds or removes them.',
+    })
+  }
+
+  return scope
 }
 
 export function toMcpKnowledgeItemSummary(
@@ -390,9 +429,26 @@ export async function listMcpProjects(
   }
 }
 
+function toMcpProjectKnowledge(items: KnowledgeItem[]) {
+  return {
+    knowledgeTotals: {
+      items: items.length,
+      textBytes: items.reduce((total, item) => {
+        return total + item.textBytes
+      }, 0),
+      limits: {
+        maxItems: KNOWLEDGE_LIMITS.maxItemsPerProject,
+        maxTextBytes: KNOWLEDGE_LIMITS.maxProjectTextBytes,
+      },
+    },
+    knowledge: items.map(toMcpKnowledgeItemSummary),
+  }
+}
+
 /** What a person gets of a project that somebody else owns. */
 function toMcpSharedProject(
   project: Awaited<ReturnType<typeof loadVisibleProject>>,
+  knowledgeMode: KnowledgeMode | null,
 ) {
   return {
     id: project.id,
@@ -400,11 +456,11 @@ function toMcpSharedProject(
     ...toMcpProjectSharing(project),
     instructions: project.instructions ?? null,
     instructionsVersion: project.instructionsVersion,
+    knowledgeMode: knowledgeMode ?? 'auto',
     pinned: project.pinnedAt !== null,
     archived: project.archivedAt !== null,
     activityAt: toIsoTimestamp(project.activityAt),
     createdAt: toIsoTimestamp(project.createdAt),
-    knowledge: undefined,
   }
 }
 
@@ -421,9 +477,19 @@ export async function getMcpProject(
     projectPublicId,
   )
 
-  return open.role === 'owner'
-    ? await getMcpOwnedProject(db, userId, spaceId, projectPublicId)
-    : toMcpSharedProject(await loadVisibleProject(db, userId, open.id))
+  if (open.role === 'owner') {
+    return await getMcpOwnedProject(db, userId, spaceId, projectPublicId)
+  }
+
+  const scope = toKnowledgeScope(open, userId)
+
+  return {
+    ...toMcpSharedProject(
+      await loadVisibleProject(db, userId, open.id),
+      open.knowledgeMode,
+    ),
+    ...toMcpProjectKnowledge(scope ? await listKnowledgeItems(scope) : []),
+  }
 }
 
 async function getMcpOwnedProject(
@@ -490,17 +556,7 @@ async function getMcpOwnedProject(
       memoryEntryCount,
       await readMcpProjectMemorySettings(db, userId),
     ),
-    knowledgeTotals: {
-      items: items.length,
-      textBytes: items.reduce((total, item) => {
-        return total + item.textBytes
-      }, 0),
-      limits: {
-        maxItems: KNOWLEDGE_LIMITS.maxItemsPerProject,
-        maxTextBytes: KNOWLEDGE_LIMITS.maxProjectTextBytes,
-      },
-    },
-    knowledge: items.map(toMcpKnowledgeItemSummary),
+    ...toMcpProjectKnowledge(items),
   }
 }
 
@@ -532,12 +588,14 @@ export async function readMcpKnowledgeItem(
     includeFlagged?: boolean
   },
 ) {
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'use',
   )
+  const { projectId } = scope
   const itemId = decodeKnowledgeEntityId(input.itemId)
 
   if (itemId === null) {
@@ -552,7 +610,7 @@ export async function readMcpKnowledgeItem(
     .from(schema.projectKnowledgeItems)
     .where(and(
       eq(schema.projectKnowledgeItems.id, input.itemId),
-      eq(schema.projectKnowledgeItems.userId, userId),
+      eq(schema.projectKnowledgeItems.userId, scope.userId),
       eq(schema.projectKnowledgeItems.projectId, projectId),
     ))
     .get()
@@ -572,7 +630,11 @@ export async function readMcpKnowledgeItem(
     }
   }
 
-  const text = await getKnowledgeItemText({ userId, projectId, itemId })
+  const text = await getKnowledgeItemText({
+    userId: scope.storageUserId,
+    projectId,
+    itemId,
+  })
   const maxChars = clampMcpLimit(
     input.maxChars,
     MCP_KNOWLEDGE_READ_DEFAULT_CHARS,
@@ -651,11 +713,12 @@ export async function addMcpProjectNote(
   },
   logger: LoggerLike,
 ) {
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'edit',
   )
   const parsed = knowledgeNoteCreateSchema.safeParse({
     title: input.title,
@@ -672,7 +735,7 @@ export async function addMcpProjectNote(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const note = await createKnowledgeNote(
-    { userId, organizationId: spaceId, projectId, logger },
+    { ...scope, logger },
     parsed.data,
   )
 
@@ -703,11 +766,12 @@ export async function addMcpProjectText(
   input: { projectId: string, name: string, text: string },
   logger: LoggerLike,
 ) {
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'edit',
   )
 
   if (input.text.trim().length === 0) {
@@ -728,7 +792,7 @@ export async function addMcpProjectText(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await ingestKnowledgeItems(
-    { userId, organizationId: spaceId, projectId, logger },
+    { ...scope, logger },
     parsed.data,
   )
   const [item] = result.items
@@ -781,11 +845,12 @@ export async function addMcpProjectTexts(
     )
   }
 
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'edit',
   )
   const items = await Promise.all(input.items.map(buildMcpTextItem))
   const parsed = knowledgeItemsBatchCreateSchema.safeParse({
@@ -802,7 +867,7 @@ export async function addMcpProjectTexts(
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await ingestKnowledgeItems(
-    { userId, organizationId: spaceId, projectId, logger },
+    { ...scope, logger },
     parsed.data,
   )
 
@@ -959,14 +1024,16 @@ async function readMcpProjectState(
 }
 
 /**
- * A person can rename a project that they can edit and pin one that they can
- * use. Null for their own project.
+ * With the right to edit, a person renames a shared project and sets how its
+ * files are used. Everybody pins it for themselves. Null for their own
+ * project.
  */
 async function updateMcpSharedProject(
   db: DbClient,
   userId: number,
   spaceId: SpaceId,
   input: McpProjectUpdateInput,
+  logger: LoggerLike,
 ) {
   const project = await resolveMcpOpenProject(
     db,
@@ -979,19 +1046,31 @@ async function updateMcpSharedProject(
     return null
   }
 
-  const { projectId, name, pinned, ...ownerFields } = input
+  const { projectId, name, pinned, knowledgeMode, ...ownerFields } = input
 
   if (Object.values(ownerFields).some(value => value !== undefined)) {
     throw createError({
       status: 403,
       message: 'This project is shared with you. You can only pin it and, '
-        + 'with the right to edit, rename it.',
+        + 'with the right to edit, change its name and knowledgeMode.',
     })
   }
 
-  if (name !== undefined) {
-    const newName = normalizeMcpProjectName(name)
+  const newName = name === undefined
+    ? undefined
+    : normalizeMcpProjectName(name)
 
+  const knowledgeScope = knowledgeMode === undefined
+    ? null
+    : await resolveMcpKnowledgeProject(
+      db,
+      userId,
+      spaceId,
+      projectId,
+      'edit',
+    )
+
+  if (newName !== undefined) {
     await readable(() => renameProject(db, userId, projectId, newName))
   }
 
@@ -999,7 +1078,15 @@ async function updateMcpSharedProject(
     await setProjectPinned(db, userId, projectId, pinned)
   }
 
-  return toMcpSharedProject(await loadVisibleProject(db, userId, projectId))
+  if (knowledgeScope && knowledgeMode !== undefined) {
+    await enforceKnowledgeWriteRateLimit(userId)
+    await updateKnowledgeMode({ ...knowledgeScope, logger }, knowledgeMode)
+  }
+
+  return toMcpSharedProject(
+    await loadVisibleProject(db, userId, projectId),
+    knowledgeMode ?? project.knowledgeMode,
+  )
 }
 
 /**
@@ -1032,18 +1119,19 @@ export async function updateMcpProject(
     )
   }
 
-  const shared = await updateMcpSharedProject(db, userId, spaceId, input)
+  const shared = await updateMcpSharedProject(
+    db,
+    userId,
+    spaceId,
+    input,
+    logger,
+  )
 
   if (shared) {
     return shared
   }
 
-  const { projectId } = await resolveMcpOwnedProject(
-    db,
-    userId,
-    spaceId,
-    input.projectId,
-  )
+  await resolveMcpOwnedProject(db, userId, spaceId, input.projectId)
 
   if (
     input.memoryAutoUpdate !== undefined
@@ -1116,7 +1204,16 @@ export async function updateMcpProject(
 
   if (input.knowledgeMode !== undefined) {
     await updateKnowledgeMode(
-      { userId, organizationId: spaceId, projectId, logger },
+      {
+        ...await resolveMcpKnowledgeProject(
+          db,
+          userId,
+          spaceId,
+          input.projectId,
+          'edit',
+        ),
+        logger,
+      },
       input.knowledgeMode,
     )
   }
@@ -1193,8 +1290,7 @@ export async function deleteMcpProject(
 
 async function resolveMcpKnowledgeItemRow(
   db: DbClient,
-  userId: number,
-  projectId: number,
+  scope: KnowledgeProjectScope,
   itemPublicId: string,
 ) {
   if (decodeKnowledgeEntityId(itemPublicId) === null) {
@@ -1205,8 +1301,8 @@ async function resolveMcpKnowledgeItemRow(
     .from(schema.projectKnowledgeItems)
     .where(and(
       eq(schema.projectKnowledgeItems.id, itemPublicId),
-      eq(schema.projectKnowledgeItems.userId, userId),
-      eq(schema.projectKnowledgeItems.projectId, projectId),
+      eq(schema.projectKnowledgeItems.userId, scope.userId),
+      eq(schema.projectKnowledgeItems.projectId, scope.projectId),
     ))
     .get()
 
@@ -1259,18 +1355,14 @@ export async function updateMcpKnowledgeItem(
   input: McpKnowledgeItemUpdateInput,
   logger: LoggerLike,
 ) {
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'edit',
   )
-  const item = await resolveMcpKnowledgeItemRow(
-    db,
-    userId,
-    projectId,
-    input.itemId,
-  )
+  const item = await resolveMcpKnowledgeItemRow(db, scope, input.itemId)
   const isNote = item.kind === 'note'
   const isTextEdit = input.title !== undefined || input.body !== undefined
 
@@ -1315,7 +1407,7 @@ export async function updateMcpKnowledgeItem(
 
   await enforceKnowledgeWriteRateLimit(userId)
 
-  const context = { userId, organizationId: spaceId, projectId, logger }
+  const context = { ...scope, logger }
 
   if (hasMetadataFields && metadataUpdate.success) {
     await updateKnowledgeItemMetadata(context, item, metadataUpdate.data)
@@ -1325,12 +1417,7 @@ export async function updateMcpKnowledgeItem(
     await updateKnowledgeNote(context, item, noteUpdate.data)
   }
 
-  const freshItem = await resolveMcpKnowledgeItemRow(
-    db,
-    userId,
-    projectId,
-    input.itemId,
-  )
+  const freshItem = await resolveMcpKnowledgeItemRow(db, scope, input.itemId)
 
   return toMcpKnowledgeItemSummary(toKnowledgeItemWire(freshItem))
 }
@@ -1351,17 +1438,18 @@ export async function deleteMcpKnowledgeItems(
     )
   }
 
-  const { projectId } = await resolveMcpOwnedProject(
+  const scope = await resolveMcpKnowledgeProject(
     db,
     userId,
     spaceId,
     input.projectId,
+    'edit',
   )
 
   await enforceKnowledgeWriteRateLimit(userId)
 
   const result = await commitKnowledgeRequest(
-    { userId, organizationId: spaceId, projectId, logger },
+    { ...scope, logger },
     { remove: input.itemIds, folderId: null },
   )
 

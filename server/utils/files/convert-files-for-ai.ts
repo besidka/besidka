@@ -183,6 +183,7 @@ export async function convertFilesForAI(
   const ownedFiles = await getOwnedFilesByStorageKeys(
     userId,
     storageKeysFromMessages,
+    { withProjectFiles: true },
   )
 
   for (const message of messages) {

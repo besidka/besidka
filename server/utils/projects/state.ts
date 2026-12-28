@@ -8,7 +8,7 @@ import * as schema from '~~/server/db/schema'
 
 type DbClient = ReturnType<typeof useDb>
 
-const { projectStates } = schema
+const { projectMembers, projectStates } = schema
 
 export async function findProjectState(
   db: DbClient,
@@ -28,6 +28,32 @@ export async function findProjectState(
     .limit(1)
 
   return state ?? null
+}
+
+/**
+ * When the person last used a project that somebody else owns. Before that it
+ * is when they were added, the same as in `selectOpenProjects`.
+ */
+export async function findOwnActivityAt(
+  db: DbClient,
+  userId: number,
+  project: { id: string, createdAt: Date },
+  state: { activityAt: Date | null } | null,
+): Promise<Date> {
+  if (state?.activityAt) {
+    return state.activityAt
+  }
+
+  const [member] = await db
+    .select({ createdAt: projectMembers.createdAt })
+    .from(projectMembers)
+    .where(and(
+      eq(projectMembers.projectId, project.id),
+      eq(projectMembers.userId, userId),
+    ))
+    .limit(1)
+
+  return member?.createdAt ?? project.createdAt
 }
 
 /** The caller has checked that the person can open the project. */

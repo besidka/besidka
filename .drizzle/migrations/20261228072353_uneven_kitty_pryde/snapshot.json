@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "48e83cd4-d81a-4354-9e2d-2e732dcbb372",
+  "id": "127d935b-c1ab-480a-86c4-227260cd8c21",
   "prevIds": [
-    "d162ec51-3b51-4591-a712-5285758778cf"
+    "52ca7464-c00b-4ed5-a1c4-41bb05538e58"
   ],
   "ddl": [
     {
@@ -1079,6 +1079,16 @@
     {
       "table": "organizations",
       "name": "seats",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
+      "name": "storage_limit_bytes",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -3168,6 +3178,16 @@
     },
     {
       "table": "projects",
+      "name": "files_given_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "memory",
       "type": "text",
       "notNull": false,
@@ -3299,6 +3319,16 @@
     {
       "table": "projects",
       "name": "knowledge_pack_version",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "knowledge_storage_user_id",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -4809,6 +4839,16 @@
     {
       "table": "files",
       "name": "google_derived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "files",
+      "name": "held_by_project_id",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -13283,6 +13323,20 @@
       ],
       "isUnique": false,
       "where": "external_source IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "files",
+      "name": "idx_files_held_by_project",
+      "columns": [
+        {
+          "value": "held_by_project_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": "held_by_project_id IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },

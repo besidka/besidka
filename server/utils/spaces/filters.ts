@@ -18,6 +18,24 @@ export interface SpaceRow {
 interface SpaceTable {
   organizationId: AnyColumn
   userId: AnyColumn
+  /** Only `files` has it, see `isNotHeld`. */
+  heldByProjectId?: AnyColumn
+}
+
+/**
+ * A file of a project whose files belong to the organization is in nobody's
+ * library (BES-823). It is found through the project alone, in
+ * `server/utils/projects/files.ts`.
+ */
+function isNotHeld(table: SpaceTable): SQL {
+  return table.heldByProjectId
+    ? sql` and ${table.heldByProjectId} is null`
+    : sql``
+}
+
+/** Library files only, for a statement that has no filter of a space. */
+export function isLibraryFile(): SQL {
+  return sql`${schema.files.heldByProjectId} is null`
 }
 
 /** A suspended organization is closed for every member (BES-764). */
@@ -41,7 +59,8 @@ function isMemberSql(table: SpaceTable): SQL {
  * `RAW` of a relational query too.
  */
 export function isInReachableSpace(table: SpaceTable): SQL {
-  return sql`(${table.organizationId} is null or ${isMemberSql(table)})`
+  return sql`((${table.organizationId} is null
+    or ${isMemberSql(table)})${isNotHeld(table)})`
 }
 
 /**
@@ -50,8 +69,9 @@ export function isInReachableSpace(table: SpaceTable): SQL {
  */
 export function isInSpace(table: SpaceTable, spaceId: SpaceId): SQL {
   return spaceId === null
-    ? sql`${table.organizationId} is null`
-    : sql`(${table.organizationId} = ${spaceId} and ${isMemberSql(table)})`
+    ? sql`(${table.organizationId} is null${isNotHeld(table)})`
+    : sql`(${table.organizationId} = ${spaceId}
+      and ${isMemberSql(table)}${isNotHeld(table)})`
 }
 
 /** `isInSpace` for a caller that names a space, `isInReachableSpace` else. */

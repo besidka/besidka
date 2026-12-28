@@ -29,6 +29,7 @@ import {
   purgeProjectKnowledgeForProject,
 } from '~~/server/utils/knowledge/purge'
 import { detachChatsFromMemory } from '~~/server/utils/memory/chat-deletion'
+import { deleteUnusedHeldFiles } from '~~/server/utils/projects/files'
 import {
   deleteSharesOfProject,
   isPrivateProject,
@@ -39,6 +40,7 @@ import { cleanupSkillsForDeletedChats } from '~~/server/utils/skills/cleanup'
 import {
   deleteProjectSkillsForProject,
 } from '~~/server/utils/skills/project/pins'
+import { isLibraryFile } from '~~/server/utils/spaces/filters'
 import {
   cleanupToolApprovalsForDeletedChats,
 } from '~~/server/utils/tool-approval/cleanup'
@@ -142,32 +144,45 @@ async function deleteLeftChats(
   return chatIds.length
 }
 
+function isOrganizationGone(db: DbClient, owner: LeftDataOwner) {
+  const { organizations } = schema
+
+  return notExists(db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.id, owner.organizationId)))
+}
+
 /**
  * A project that is shared stays for its people, until an owner of the
  * organization names a new owner or deletes it, or the organization is gone
  * (BES-818).
  */
 function isDeletableProject(db: DbClient, owner: LeftDataOwner) {
-  const { organizations } = schema
-
   return and(
     isLeftBy(db, schema.projects, owner),
-    or(
-      isPrivateProject(),
-      notExists(db
-        .select({ id: organizations.id })
-        .from(organizations)
-        .where(eq(organizations.id, owner.organizationId))),
-    ),
+    or(isPrivateProject(), isOrganizationGone(db, owner)),
+  )
+}
+
+/** The files of a shared project go with the project (BES-823). */
+function isDeletableFile(db: DbClient, owner: LeftDataOwner) {
+  return and(
+    isLeftBy(db, schema.files, owner),
+    or(isLibraryFile(), isOrganizationGone(db, owner)),
   )
 }
 
 async function deleteLeftProjects(
   db: DbClient,
   owner: LeftDataOwner,
+  logger: LoggerLike,
 ): Promise<number> {
   const projects = await db
-    .select({ id: schema.projects.id })
+    .select({
+      id: schema.projects.id,
+      storageUserId: schema.projects.knowledgeStorageUserId,
+    })
     .from(schema.projects)
     .where(isDeletableProject(db, owner))
     .limit(PROJECTS_PER_BATCH)
@@ -183,6 +198,7 @@ async function deleteLeftProjects(
         .where(eq(items.projectId, internalId))
       const userIds = new Set([
         owner.userId,
+        ...(project.storageUserId ? [project.storageUserId] : []),
         ...fileOwners.map(fileOwner => fileOwner.userId),
       ])
 
@@ -199,6 +215,10 @@ async function deleteLeftProjects(
       )),
       ...deleteSharesOfProject(db, project.id),
     ])
+
+    if (internalId !== null) {
+      await deleteUnusedHeldFiles(db, { projectId: internalId, logger })
+    }
   }
 
   return projects.length
@@ -242,7 +262,7 @@ async function deleteLeftFiles(
   const files = await db
     .select({ id: schema.files.id, storageKey: schema.files.storageKey })
     .from(schema.files)
-    .where(isLeftBy(db, schema.files, owner))
+    .where(isDeletableFile(db, owner))
     .limit(FILES_PER_BATCH)
 
   if (files.length === 0) {
@@ -259,7 +279,7 @@ async function deleteLeftFiles(
   }
 
   await db.delete(schema.files).where(and(
-    isLeftBy(db, schema.files, owner),
+    isDeletableFile(db, owner),
     inArray(schema.files.id, fileIds),
   ))
   await cleanupDocumentsForDeletedFiles(db, {
@@ -296,7 +316,7 @@ export async function deleteLeftDataBatch(
     return batch
   }
 
-  batch.projects = await deleteLeftProjects(db, owner)
+  batch.projects = await deleteLeftProjects(db, owner, logger)
   batch.artifacts = await deleteLeftArtifacts(db, owner, logger)
   batch.files = await deleteLeftFiles(db, owner, logger)
   batch.hasMore = batch.projects === PROJECTS_PER_BATCH

@@ -27,7 +27,8 @@ function createDb(sqlite: SqliteDatabase) {
     CREATE TABLE projects (
       id integer PRIMARY KEY,
       user_id integer NOT NULL,
-      organization_id integer
+      organization_id integer,
+      files_given_at integer
     );
     CREATE TABLE files (
       id integer PRIMARY KEY,
@@ -40,7 +41,8 @@ function createDb(sqlite: SqliteDatabase) {
       size integer NOT NULL,
       type text NOT NULL DEFAULT 'text/plain',
       source text NOT NULL DEFAULT 'upload',
-      external_source text
+      external_source text,
+      held_by_project_id integer
     );
 
     CREATE TABLE artifacts (

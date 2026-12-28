@@ -34,10 +34,14 @@ const note = createKnowledgeItem({
   mediaType: 'text/markdown',
 })
 
-async function mountEditor(item: KnowledgeItem | null = null) {
+async function mountEditor(
+  item: KnowledgeItem | null = null,
+  isReadOnly = false,
+) {
   const wrapper = await mountSuspended(NoteEditor, {
     props: {
       item,
+      isReadOnly,
       createNote: mocks.createNote,
       updateNote: mocks.updateNote,
       allowItem: mocks.allowItem,
@@ -512,5 +516,20 @@ describe('Projects/Knowledge/NoteEditor', () => {
     await byTestId(wrapper, 'knowledge-note-cancel').trigger('click')
 
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('shows a note as text to a person who cannot change it', async () => {
+    mocks.getItemText.mockResolvedValue({
+      ok: true, result: { text: 'Ship on Friday' },
+    })
+
+    const wrapper = await mountEditor(note, true)
+
+    expect(wrapper.text()).toContain('Meeting notes')
+    expect(byTestId(wrapper, 'knowledge-note-text').text())
+      .toBe('Ship on Friday')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="knowledge-note-save"]').exists())
+      .toBe(false)
   })
 })

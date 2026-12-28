@@ -211,6 +211,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/utils/files/persist-file.spec.ts',
     'tests/unit/utils/knowledge/quota.spec.ts',
     'tests/unit/utils/knowledge/ingest.spec.ts',
+    'tests/integration/api/shared-project-files.spec.ts',
     'tests/integration/api/files-upload.spec.ts',
     'tests/integration/api/projects-knowledge-items.spec.ts',
     'tests/integration/api/documents.spec.ts',
@@ -918,6 +919,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/knowledge/sweep.spec.ts',
     'tests/unit/utils/knowledge/unscreened.spec.ts',
     'tests/integration/server/knowledge-retention.spec.ts',
+    'tests/integration/api/shared-project-files.spec.ts',
     'tests/integration/server/project-knowledge-sweep-plugin.spec.ts',
     'tests/integration/server/chat-deletion-cleanup.spec.ts',
     'tests/integration/api/files-delete.spec.ts',
@@ -1604,6 +1606,8 @@ export function getAffectedTests(changedFiles) {
   ]
   const projectSharingTests = [
     'tests/integration/api/shared-projects.spec.ts',
+    'tests/integration/api/shared-project-files.spec.ts',
+    'tests/unit/db/shared-project-files-migration.spec.ts',
     'tests/integration/api/projects.spec.ts',
     'tests/integration/api/organization-policy.spec.ts',
     'tests/unit/server/utils/projects/colleague-work.spec.ts',
@@ -5984,7 +5988,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminUsersTests,
     },
     {
-      pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|queries))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
+      pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|queries|storage))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|organization-storage|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
       tests: adminOrganizationsTests,
     },
     {
@@ -6100,7 +6104,7 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|overjoyed_dexter_bennett)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
@@ -6116,7 +6120,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceTests,
     },
     {
-      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/projects)\.ts|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_glorious_red_skull\/.*)$/,
+      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work|storage)|knowledge\/.+|files\/(chat-deletion-cleanup|file-governance)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|routes\/files\/\[key\]\.get|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/(projects|files))\.ts|shared\/(utils\/(project-sharing|organization-storage)\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_(glorious_red_skull|red_spyke)\/.*)$/,
       tests: projectSharingTests,
     },
     {

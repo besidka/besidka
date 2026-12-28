@@ -3,10 +3,13 @@ import type {
 } from '#shared/types/project-knowledge.d'
 import { createError, createRequestLogger } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
+import { hasProjectRole } from '#shared/utils/project-sharing'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
+import {
+  loadKnowledgeAllowance,
+} from '~~/server/utils/knowledge/allowance'
 import { resolveKnowledgeProject } from '~~/server/utils/knowledge/access'
 import {
-  countUserKnowledgeItems,
   getKnowledgeProjectState,
   listKnowledgeItems,
 } from '~~/server/utils/knowledge/items'
@@ -29,6 +32,7 @@ type WaitUntilCtx = {
  */
 async function refreshPackInBackground(input: {
   userId: number
+  actorId: number
   projectId: number
   projectPublicId: string
   waitUntil: (promise: Promise<unknown>) => void
@@ -41,7 +45,7 @@ async function refreshPackInBackground(input: {
 
   backgroundLogger.set({
     operation: 'knowledge-pack-refresh',
-    userId: input.userId,
+    userId: input.actorId,
     projectId: input.projectPublicId,
   })
 
@@ -60,7 +64,7 @@ export default defineEventHandler(
   async (event): Promise<ProjectKnowledgeSummary> => {
     const logger = useRequestLogger(event)
     const access = await resolveKnowledgeProject(event)
-    const { userId, projectId, projectPublicId } = access
+    const { userId, actorId, projectId, projectPublicId } = access
     const state = await getKnowledgeProjectState({ userId, projectId })
 
     if (!state) {
@@ -73,7 +77,7 @@ export default defineEventHandler(
     }
 
     const items = await listKnowledgeItems({ userId, projectId })
-    const accountItems = await countUserKnowledgeItems(userId)
+    const allowance = await loadKnowledgeAllowance(access)
     const totals = items.reduce((sums, item) => {
       return {
         latinChars: sums.latinChars + item.latinChars,
@@ -99,6 +103,7 @@ export default defineEventHandler(
     if (isPackStale && cfCtx?.waitUntil) {
       cfCtx.waitUntil(refreshPackInBackground({
         userId,
+        actorId,
         projectId,
         projectPublicId,
         waitUntil: cfCtx.waitUntil.bind(cfCtx),
@@ -109,13 +114,14 @@ export default defineEventHandler(
     }
 
     logger.set({
-      userId,
+      userId: actorId,
       projectId: projectPublicId,
       attributes: {
         knowledge: {
           operation: 'summary',
           items: totals.items,
-          accountItems,
+          accountItems: allowance.items,
+          isGiven: access.isGiven,
           textBytes: totals.textBytes,
           version: state.version,
           packVersion: state.packVersion,
@@ -131,7 +137,14 @@ export default defineEventHandler(
       packVersion: state.packVersion,
       items,
       totals,
-      accountItems,
+      accountItems: allowance.items,
+      canEdit: hasProjectRole(access.role, 'edit'),
+      organizationStorage: access.isGiven
+        ? {
+          usedBytes: allowance.usedBytes,
+          totalBytes: allowance.totalBytes,
+        }
+        : null,
     }
   },
 )

@@ -21,19 +21,30 @@ const mocks = vi.hoisted(() => {
     listKnowledgeItems: vi.fn(),
     toKnowledgeItemWire: vi.fn(),
     getResults: [] as unknown[],
+    isProjectOpen: false,
     settings: null as Record<string, unknown> | null,
     logger: { set: vi.fn() },
   }
 })
 
 vi.mock('~~/server/utils/knowledge/access', () => {
-  return { decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId }
+  return {
+    decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId,
+    toKnowledgeScope: (project: { organizationId: number | null }) => ({
+      userId: 1,
+      actorId: 1,
+      storageUserId: 1,
+      projectId: 7,
+      organizationId: project.organizationId,
+      isGiven: false,
+    }),
+  }
 })
 
 vi.mock('~~/server/utils/projects/access', async (importOriginal) => {
   return {
     ...await importOriginal<Record<string, unknown>>(),
-    findOpenProject: async () => mocks.getResults[0]
+    findOpenProject: async () => mocks.isProjectOpen || mocks.getResults[0]
       ? { id: 'proj1', role: 'owner', organizationId: null, audience: null }
       : null,
   }
@@ -195,6 +206,7 @@ describe('MCP project management domain functions', () => {
     }
 
     mocks.getResults = []
+    mocks.isProjectOpen = false
     mocks.settings = null
     mocks.decodeKnowledgeEntityId.mockReturnValue(7)
     mocks.toKnowledgeItemWire.mockImplementation((row: unknown) => row)
@@ -295,12 +307,13 @@ describe('MCP project management domain functions', () => {
         expect(mocks.setProjectArchived)
           .toHaveBeenCalledWith(expect.anything(), 1, 'proj1', false)
         expect(mocks.updateKnowledgeMode).toHaveBeenCalledWith(
-          {
+          expect.objectContaining({
             userId: 1,
+            actorId: 1,
             organizationId: null,
             projectId: 7,
             logger: mocks.logger,
-          },
+          }),
           'search',
         )
         expect(mocks.applyProjectUseAccountMemory)
@@ -699,7 +712,8 @@ describe('MCP project management domain functions', () => {
       )).rejects.toMatchObject({ status: 404 })
 
       mocks.decodeKnowledgeEntityId.mockReturnValue(7)
-      mocks.getResults = [{ id: 'proj1' }, undefined]
+      mocks.isProjectOpen = true
+      mocks.getResults = [undefined]
 
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
@@ -714,7 +728,6 @@ describe('MCP project management domain functions', () => {
     it('rejects a title or text edit on a non-note', async () => {
       for (const fields of [{ title: 'New' }, { body: 'New text' }]) {
         mocks.getResults = [
-          { id: 'proj1' },
           knowledgeItemRow({ kind: 'file' }),
         ]
 
@@ -735,7 +748,7 @@ describe('MCP project management domain functions', () => {
     })
 
     it('rejects a call without any field', async () => {
-      mocks.getResults = [{ id: 'proj1' }, knowledgeItemRow()]
+      mocks.getResults = [knowledgeItemRow()]
 
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
@@ -747,7 +760,7 @@ describe('MCP project management domain functions', () => {
     })
 
     it('rejects an over-long description', async () => {
-      mocks.getResults = [{ id: 'proj1' }, knowledgeItemRow()]
+      mocks.getResults = [knowledgeItemRow()]
 
       await expect(updateMcpKnowledgeItem(
         createQueuedDb(),
@@ -768,7 +781,6 @@ describe('MCP project management domain functions', () => {
         const row = knowledgeItemRow()
 
         mocks.getResults = [
-          { id: 'proj1' },
           row,
           knowledgeItem({ title: 'New', description: null }),
         ]
@@ -793,12 +805,13 @@ describe('MCP project management domain functions', () => {
         expect(mocks.enforceKnowledgeWriteRateLimit)
           .toHaveBeenCalledWith(1)
         expect(mocks.updateKnowledgeNote).toHaveBeenCalledWith(
-          {
+          expect.objectContaining({
             userId: 1,
+            actorId: 1,
             organizationId: null,
             projectId: 7,
             logger: mocks.logger,
-          },
+          }),
           row,
           { title: 'New', body: 'New text', description: null },
         )
@@ -811,7 +824,6 @@ describe('MCP project management domain functions', () => {
       const row = knowledgeItemRow()
 
       mocks.getResults = [
-        { id: 'proj1' },
         row,
         knowledgeItem({ pinned: true, description: 'Short' }),
       ]
@@ -852,7 +864,6 @@ describe('MCP project management domain functions', () => {
       const row = knowledgeItemRow()
 
       mocks.getResults = [
-        { id: 'proj1' },
         row,
         knowledgeItem({ pinned: true, description: 'Fresh' }),
       ]
@@ -883,7 +894,6 @@ describe('MCP project management domain functions', () => {
         const row = knowledgeItemRow({ kind: 'file' })
 
         mocks.getResults = [
-          { id: 'proj1' },
           row,
           knowledgeItem({ kind: 'file', description: 'Spec' }),
         ]
@@ -969,12 +979,13 @@ describe('MCP project management domain functions', () => {
         expect(mocks.enforceKnowledgeWriteRateLimit)
           .toHaveBeenCalledWith(1)
         expect(mocks.commitKnowledgeRequest).toHaveBeenCalledWith(
-          {
+          expect.objectContaining({
             userId: 1,
+            actorId: 1,
             organizationId: null,
             projectId: 7,
             logger: mocks.logger,
-          },
+          }),
           { remove: ['item1', 'item2', 'ghost'], folderId: null },
         )
         expect(result).toEqual({ deleted: 2, skipped: ['ghost'] })
