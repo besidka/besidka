@@ -4,6 +4,21 @@
     <h2 class="mt-2">Choose how Besidka behaves by default</h2>
   </div>
   <div class="grid gap-6">
+    <ProfileSecuritySectionCard
+      v-if="isColorThemeActive"
+      heading="Appearance"
+    >
+      <template #icon>
+        <Icon
+          name="lucide:palette"
+          size="20"
+          class="shrink-0"
+          aria-hidden="true"
+          data-testid="preferences-appearance-icon"
+        />
+      </template>
+      <SettingsAppearance :is-ready="isMounted" />
+    </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard heading="Notifications">
       <template #icon>
         <Icon
@@ -319,6 +334,7 @@
 <script setup lang="ts">
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { VOICE_INPUT_FEATURE_KEY } from '#shared/utils/voice-input'
+import { COLOR_THEMES_FEATURE_KEY } from '#shared/utils/color-themes'
 import { READ_ALOUD_FEATURE_KEY } from '#shared/utils/read-aloud'
 import { VOICE_CHAT_FEATURE_KEY } from '#shared/utils/voice-chat'
 
@@ -374,6 +390,11 @@ const isVoiceChatActive = computed<boolean>(() => {
 const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
 const isReadAloudActive = computed<boolean>(() => {
   return readAloudFeature.value.active
+})
+
+const colorThemeFeature = useFeature(COLOR_THEMES_FEATURE_KEY)
+const isColorThemeActive = computed<boolean>(() => {
+  return colorThemeFeature.value.active
 })
 
 const {

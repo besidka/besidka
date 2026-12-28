@@ -1,4 +1,5 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
 import type {
   FeatureKey,
@@ -35,6 +36,11 @@ export interface ClientFeaturesPayload {
   isCompanySignInOpen: boolean
   /** The organizations whose space the person can work in. */
   spaces: ClientSpace[]
+  /**
+   * The saved colors of the person, the Besidka ones when nothing is saved or
+   * the feature is off. Null for a visitor.
+   */
+  colorTheme: ColorThemeChoice | null
   /** The space saved in the session, or null for the personal one. */
   activeSpaceId: string | null
 }

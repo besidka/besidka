@@ -11,10 +11,16 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '60a676f63131ebed43d52d2c599289fc6e4833daa9fb36f4670aff02c85a652a',
+    hash: '79d1be3c31674ec579f89a158e1f53e0930d9e2f66b3883621d1aec0d168174a',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
+    note: 'COLOR THEMES (BES-837, 2026-12-27): the list of saved settings '
+      + 'names the color theme a person picked. Judged MINOR: one more '
+      + 'setting beside the ones already listed, kept with the account and '
+      + 'deleted with it, same purpose and basis, no new '
+      + 'recipient. No LEGAL_NOTICES entry or consent version bump. '
+      + 'The text below describes earlier changes. '
+      + 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
       + 'unchanged. MATERIAL: the notice 2026-12-read-aloud (banner and '
       + 'change history, no email) announces Read aloud and the voice chats '
       + 'without a live voice model below. No consent version bump. The '
@@ -532,7 +538,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' BES-577 (2026-12-11): the AI-mark bullet adds that an image Run code makes from the user\'s own image is labeled as edited with AI. Owner approved this exact sentence in chat on 2026-12-11 as minor: no notice, no LEGAL_NOTICES entry and no consent version bump.',
   },
   'cookie-policy': {
-    hash: '1d95c95ddfd088f1c80246d5ce3acd8c58635a5ea72c567a183a3f42b657b4f0',
+    hash: 'd561536f2994be3d0925b5ee2af580244642fbce38d321d16fe6942e06d024bd',
     classification: 'minor',
     note: 'chat_input_backup also holds dictated text (BES-23); '
       + 'Turnstile also on the artifact report form for signed-out '
@@ -567,6 +573,11 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + 'sign-in forms, no new cookie or storage. Judged MINOR; the purpose '
       + 'is described in the Privacy Policy, whose record carries the '
       + 'material classification. The owner approved the Turnstile choice '
-      + 'and the policy edits in chat on 2026-12-14.',
+      + 'and the policy edits in chat on 2026-12-14.'
+      + ' BES-837 (2026-12-27): a besidka:color-theme localStorage row in '
+      + 'the preferences category, the names of the two colors of the '
+      + 'picked color theme, so public pages open in them. Judged MINOR: '
+      + 'same purpose and category as the light or dark theme row, only '
+      + 'with consent, removed on sign-out, no new recipient.',
   },
 } as const satisfies Record<LegalDocumentId, LegalDocumentRevision>

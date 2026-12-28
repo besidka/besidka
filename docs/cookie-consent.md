@@ -1146,6 +1146,13 @@ Two limits of the server gate. A cross-host preview sign-in through
 host's consent cookie, so it fails closed (no cookie). And the consent cookie
 is `SameSite=Lax`, so it is sent on the top-level OAuth callback navigation.
 
+### The copy of the color theme
+
+`besidka:color-theme` holds the names of the two colors of a color theme, for
+public pages only. `useColorTheme()` writes it through `usePreferenceStorage()`,
+so it exists only with `preferences` consent. The account holds the choice
+itself. See section 5.2 of `docs/color-themes.md`.
+
 ### Adding a new preference key
 
 1. Declare it in `nuxt.config.ts` under the `preferences` category.
