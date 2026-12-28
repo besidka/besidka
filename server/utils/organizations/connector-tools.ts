@@ -43,6 +43,9 @@ import {
   createConnectorGate,
 } from '~~/server/utils/organizations/connector-rules'
 import {
+  readListedGateway,
+} from '~~/server/utils/organizations/connector-gateway'
+import {
   readSavedAccount,
   settleAccount,
 } from '~~/server/utils/organizations/connector-account'
@@ -61,6 +64,11 @@ import {
 type DbClient = ReturnType<typeof useDb>
 
 const HTTP_UNAUTHORIZED = 401
+/** A sign-in would not help against these. */
+const SERVER_PROBLEM_CODES: ReadonlySet<string> = new Set([
+  'CONNECTOR_GATEWAY_REFUSED',
+  'CONNECTOR_NOT_PUBLIC',
+])
 
 function createConnectionMissingError(title: string) {
   return createError({
@@ -77,16 +85,18 @@ function createConnectionMissingError(title: string) {
  * the service is only logged by its code, because it could repeat the key.
  */
 export async function listAccountTools(
+  db: DbClient,
   connector: OrganizationConnectorRow,
   header: ConnectorHeaderCredential,
   logger: LoggerLike,
 ): Promise<ConnectorToolDefinition[]> {
   const url = await useDecryptText(connector.urlEncrypted)
+  const gateway = await readListedGateway(db, connector)
 
   try {
-    await verifyConnectorCredentialHeader(url, header, logger)
+    await verifyConnectorCredentialHeader(url, header, logger, gateway)
 
-    return await listToolsWithHeader(url, header, logger)
+    return await listToolsWithHeader(url, header, logger, gateway)
   } catch (exception) {
     const isRejected = classifyConnectorCallError(exception).httpStatus
       === HTTP_UNAUTHORIZED
@@ -109,7 +119,12 @@ async function loadAccountToolDefinitions(
   const account = { connectorId: connector.id, generation }
 
   try {
-    const definitions = await listAccountTools(connector, header, logger)
+    const definitions = await listAccountTools(
+      db,
+      connector,
+      header,
+      logger,
+    )
 
     await settleAccount(db, account, true, logger)
 
@@ -171,27 +186,41 @@ async function loadOrganizationToolDefinitions(
   }
 
   const url = await useDecryptText(connector.urlEncrypted)
+  const gateway = await readListedGateway(db, connector)
   let definitions: ConnectorToolDefinition[]
 
   try {
-    const { status } = await probeConnectorServer(url, logger)
+    const { status, isGatewayRefusal } = await probeConnectorServer(
+      url,
+      logger,
+      {},
+      gateway,
+    )
+
+    if (isGatewayRefusal) {
+      throw createConnectorError('CONNECTOR_GATEWAY_REFUSED')
+    }
 
     if (status < 200 || status >= 300) {
       throw createConnectionMissingError(connector.title)
     }
 
-    definitions = await listToolsAnonymously(url, logger)
+    definitions = await listToolsAnonymously(url, logger, gateway)
   } catch (exception) {
+    const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+
     logger.set({
       attributes: {
         organizationConnectorTools: {
-          code: connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE'),
+          code,
           ...exceptionSummary(exception),
         },
       },
     })
 
-    throw createConnectionMissingError(connector.title)
+    throw SERVER_PROBLEM_CODES.has(code)
+      ? exception
+      : createConnectionMissingError(connector.title)
   }
 
   return { definitions, hashes: await hashToolDefinitions(definitions) }

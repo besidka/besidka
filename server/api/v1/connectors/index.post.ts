@@ -30,6 +30,9 @@ import {
 } from '~~/server/utils/connectors/store'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 
 const bodySchema = z.object({
   ...connectTargetShape,
@@ -91,11 +94,19 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
+    const gateway = await readConnectorGateway(db, target.organization)
+
     if (credential) {
-      await verifyConnectorCredentialHeader(target.url, credential, logger)
+      await verifyConnectorCredentialHeader(
+        target.url,
+        credential,
+        logger,
+        gateway,
+      )
     } else {
       const discovery = await discoverConnectorAuth(target.url, logger, {
         allowOAuth: target.allowOAuth,
+        gateway,
       })
 
       if (discovery.authType !== 'none') {

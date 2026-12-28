@@ -80,8 +80,13 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const definitions = await listAccountTools(connector, credential, logger)
   const db = useDb()
+  const definitions = await listAccountTools(
+    db,
+    connector,
+    credential,
+    logger,
+  )
   const isSaved = await saveConnectorAccount(db, change, connector, {
     credential,
     consentVersion: consent.version,

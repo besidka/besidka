@@ -93,6 +93,8 @@
         text="Delete"
         :action-text="`Deleting ${connector.title}, its rules${
           connector.account ? ', its key' : connector.app ? ', your app' : ''
+        }${
+          connector.gatewayHeaderNames.length ? ', its gateway headers' : ''
         } and sign-ins`"
         size="sm"
         outline

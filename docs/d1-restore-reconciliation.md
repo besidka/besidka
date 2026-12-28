@@ -984,7 +984,8 @@ and cost, no audio and no text. After the account and chat replay, run:
   deleted organization or account left. Of a deleted organization, in
   `organization_connectors`, `organization_connector_tools`,
   `organization_connector_people`, `organization_connector_accounts`,
-  `organization_connector_apps`, `organization_connector_opt_outs`,
+  `organization_connector_apps`, `organization_connector_gateways`,
+  `organization_connector_opt_outs`,
   `organization_blocked_hosts`,
   `organization_connector_requests` and `organization_connector_events`: `DELETE FROM <table> WHERE organization_id NOT
   IN (SELECT id FROM organizations)` (the hourly sweep does the same).
@@ -1000,6 +1001,9 @@ and cost, no audio and no text. After the account and chat replay, run:
   secret that was replaced or deleted is back. Delete all rows and ask the owners
   to save their apps again. The sign-ins that were made with them end by
   themselves in the hourly sweep.
+- The same for the headers of gateways (`organization_connector_gateways`). Delete
+  all rows and ask the owners to save them again. Until then a server behind a
+  gateway refuses its members, who stay signed in.
 - Sign-ins of members to the connectors of an organization (`connectors` with an
   `organization_id`) return for people who left in the window. They are refused
   at once, because each call reads the membership, and the hourly sweep deletes

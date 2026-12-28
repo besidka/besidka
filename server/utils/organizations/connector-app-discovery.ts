@@ -7,6 +7,9 @@ import { CONNECTOR_SCOPE_MAX_LENGTH } from '#shared/utils/connectors-policy'
 import { CONNECTOR_APP_SERVICES } from '~~/config/connector-apps'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { discoverConnectorAuth } from '~~/server/utils/connectors/oauth-metadata'
+import {
+  readListedGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 
 /**
  * What a service says about its sign-in, for the form where an owner or admin
@@ -84,12 +87,14 @@ function chooseAuthMethod(
 }
 
 export async function discoverConnectorApp(
+  db: ReturnType<typeof useDb>,
   connector: OrganizationConnectorRow,
   logger: LoggerLike,
 ): Promise<ConnectorAppDiscovery> {
   const discovery = await discoverConnectorAuth(
     await useDecryptText(connector.urlEncrypted),
     logger,
+    { gateway: await readListedGateway(db, connector) },
   )
 
   if (discovery.authType !== 'oauth') {

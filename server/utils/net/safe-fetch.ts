@@ -15,6 +15,7 @@ import {
   SAFE_FETCH_TELEMETRY_USER_AGENT,
 } from '#shared/utils/connectors-policy'
 import { SKILL_MAX_GITHUB_ARCHIVE_BYTES } from '#shared/utils/skills-policy'
+import { createConnectorError } from '~~/server/utils/connectors/errors'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
 import type { SafeUrlRejection } from '~~/server/utils/net/safe-url'
@@ -92,8 +93,18 @@ export const SAFE_FETCH_PURPOSE_POLICY: Readonly<
   },
 }
 
+/**
+ * The headers that a gateway in front of a server asks for, such as a service
+ * token of Cloudflare Access. `origin` is the only place that gets them.
+ */
+export interface SafeFetchGateway {
+  origin: string
+  headers: readonly { name: string, value: string }[]
+}
+
 export interface SafeFetchInit extends RequestInit {
   purpose: SafeFetchPurpose
+  gateway?: SafeFetchGateway | null
   maxRedirects?: number
   timeoutMs?: number
   maxResponseBytes?: number
@@ -102,7 +113,7 @@ export interface SafeFetchInit extends RequestInit {
 
 export type SafeFetchOptions = Pick<
   SafeFetchInit,
-  'maxRedirects' | 'timeoutMs' | 'maxResponseBytes' | 'logger'
+  'gateway' | 'maxRedirects' | 'timeoutMs' | 'maxResponseBytes' | 'logger'
 >
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
@@ -302,6 +313,27 @@ function buildHopHeaders(
   return headers
 }
 
+/**
+ * The headers of one request with those of the gateway. They are added here
+ * and never to the headers that go on to the next hop, so no redirect can
+ * carry them away.
+ */
+function withGatewayHeaders(
+  headers: Headers,
+  url: URL,
+  gateway: SafeFetchGateway | null,
+): Headers {
+  if (!gateway || url.origin !== gateway.origin) {
+    return headers
+  }
+
+  for (const { name, value } of gateway.headers) {
+    headers.set(name, value)
+  }
+
+  return headers
+}
+
 function nextMethod(status: number, method: string): string {
   if (status === 303 && method !== 'HEAD') {
     return 'GET'
@@ -492,6 +524,10 @@ async function resolveRequest(
  * the body is counted as it streams, so a cap stops a transfer early rather
  * than after buffering.
  *
+ * With `gateway`, its headers join each request to its origin, a redirect
+ * inside that origin included. A request that left the origin once never gets
+ * them again, also when a redirect leads it back.
+ *
  * This guard cannot see DNS: Workers neither pin a resolution nor expose the
  * resolved address, so a public name that resolves to a private address
  * passes here. See docs/connectors.md section 4.5.
@@ -521,6 +557,7 @@ export async function safeFetch(
   let headers = request.headers
   let body = request.body
   let redirects = 0
+  let gateway = init.gateway ?? null
 
   try {
     for (;;) {
@@ -550,10 +587,14 @@ export async function safeFetch(
       try {
         response = await fetch(currentUrl.toString(), {
           method,
-          headers: buildHopHeaders(headers, init.purpose, {
-            crossOrigin: false,
-            dropBody: false,
-          }),
+          headers: withGatewayHeaders(
+            buildHopHeaders(headers, init.purpose, {
+              crossOrigin: false,
+              dropBody: false,
+            }),
+            currentUrl,
+            gateway,
+          ),
           body: body ?? undefined,
           redirect: 'manual',
           signal: controller.signal,
@@ -618,7 +659,13 @@ export async function safeFetch(
       const isCrossOrigin = nextUrl.origin !== currentUrl.origin
 
       if (isCrossOrigin && purposePolicy.redirects === 'same-origin') {
-        throw createOriginChangedError()
+        throw gateway
+          ? createConnectorError('CONNECTOR_GATEWAY_REFUSED')
+          : createOriginChangedError()
+      }
+
+      if (isCrossOrigin) {
+        gateway = null
       }
 
       if (

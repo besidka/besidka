@@ -7,6 +7,9 @@ import {
 import {
   deleteConnectorsOfOrganization,
 } from '~~/server/utils/organizations/connector-store'
+import {
+  deleteStrandedGateways,
+} from '~~/server/utils/organizations/connector-gateway'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import {
   closeWayBack,
@@ -190,6 +193,7 @@ export function createOrganizationPlugin(
           ...deleteConnectorsOfOrganization(db, organizationId),
           ...deleteTelemetryOfOrganization(db, organizationId),
         ])
+        await deleteStrandedGateways(db, organizationId)
         await deleteOrganizationLogos(organizationId)
       },
     },

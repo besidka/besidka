@@ -2,7 +2,8 @@
 
 Status: a plan. Built so far: 1.1 (BES-817), the sign-in of each member in 1.2
 (BES-820), one account for everyone (BES-822), the organization's own app in 1.3
-(BES-827) and requests in 1.5 (BES-821), described as they work in "Connectors"
+(BES-827), requests in 1.5 (BES-821) and a gateway in front of a server in 1.6
+(BES-829), described as they work in "Connectors"
 in `docs/organizations.md`, and shared projects with people, roles and
 instructions (BES-818) and files (BES-823), see "Shared projects" there. The owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
@@ -130,10 +131,12 @@ besidka.com reaches only public HTTPS addresses (`docs/connectors.md`, section
 4). It runs on Workers, has no fixed address to allow in a firewall, and cannot
 enter a private network. These rules stay.
 
-- **On besidka.com (BES-829):** the company puts the MCP server behind a public
+- **On besidka.com (BES-829, built):** the company puts the MCP server behind a public
   name and protects it with a gateway. The admin can save up to two extra
   headers for that gateway, for example the service token of Cloudflare Access.
-  They go only to that address, next to the member's own sign-in.
+  They go only to that address, next to the member's own sign-in. How it works
+  and which servers were tried: "A gateway in front of the server" in
+  `docs/organizations.md`.
 - **On a self-hosted Besidka (BES-830, stage 3):** the person who runs the
   server lists exact private hosts in an environment variable. An admin of an
   organization cannot. Metadata addresses of cloud hosts stay closed even when
@@ -267,7 +270,7 @@ Private projects and the personal space keep today's rules and code path.
 | 4 | BES-822 | One shared service account (built: "One account for everyone" in `docs/organizations.md`) |
 | 5 | BES-827 | The organization's own app for Slack and GitHub (built) |
 | 6 | BES-828 | Google for an organization |
-| 7 | BES-829 | Servers that a company hosts itself |
+| 7 | BES-829 | Servers that a company hosts itself (built) |
 | 8 | BES-832 | Work catalog, guides, live checks |
 | 9 | BES-818 | Shared projects: people, roles, instructions |
 | 10 | BES-823 | Files that belong to the organization |

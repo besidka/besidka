@@ -258,6 +258,22 @@ server. That is not a redirect: it is discovered from the PRM document, and the
 consent screen names the issuer host when it differs from the server host
 (section 5.2).
 
+**A gateway in front of a server (BES-829).** `safeFetch` takes
+`gateway: { origin, headers }`. It adds these headers to a request right before
+it is sent, only when the origin of that hop is `origin`, and never to the
+headers that the next hop starts from. After a redirect to another origin they
+are gone for the rest of the request, also when it comes back. With a gateway, a
+redirect of an `mcp` request to another origin is the sign-in page of the
+gateway, so the error is `CONNECTOR_GATEWAY_REFUSED`. Only connectors of an
+organization have one, see "A gateway in front of the server" in
+`docs/organizations.md`.
+
+**An address that is not public.** An `http` address, an IP, an internal name or
+another port answers `CONNECTOR_NOT_PUBLIC`, which links to "Servers your company
+hosts" in the guide. So does a host that Cloudflare cannot find or connect to
+(521, 522, 523, 525, 526, 530) or a failed connection while a connector is
+added. The rules of 4.1 did not change.
+
 ### 4.3 Header rules
 
 Header name `^[A-Za-z0-9-]{1,64}$`, value at most 4,096 bytes with no NUL,

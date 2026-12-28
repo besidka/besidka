@@ -605,6 +605,81 @@ describe('safeFetch', () => {
     })
   })
 
+  describe('the headers of a gateway', () => {
+    const gateway = {
+      origin: 'https://example.com',
+      headers: [
+        { name: 'CF-Access-Client-Id', value: 'gate-id' },
+        { name: 'CF-Access-Client-Secret', value: 'gate-secret' },
+      ],
+    }
+
+    function gateSecrets(): (string | null)[] {
+      return calls().map((call) => {
+        return headersOf(call).get('cf-access-client-secret')
+      })
+    }
+
+    function answer(...locations: string[]) {
+      for (const location of locations) {
+        fetchMock.mockImplementationOnce(async () => redirect(307, location))
+      }
+
+      fetchMock.mockImplementationOnce(async () => ok())
+    }
+
+    it.each(['mcp', 'oauth'] as const)(
+      'join a sign-in at the origin and stay on it: %s',
+      async (purpose) => {
+        answer('/moved')
+        await safeFetch('https://example.com/start', {
+          purpose,
+          gateway,
+          headers: { authorization: 'Bearer personal' },
+        })
+
+        expect(gateSecrets()).toEqual(['gate-secret', 'gate-secret'])
+        expect(headersOf(calls()[1]!).get('authorization'))
+          .toBe('Bearer personal')
+      },
+    )
+
+    it.each([
+      'https://auth.example.com/token',
+      'https://example.com:8443/token',
+      'https://example.com.evil.example/token',
+    ])('never go to another origin: %s', async (url) => {
+      answer()
+      await safeFetch(url, { purpose: 'oauth', gateway })
+
+      expect(gateSecrets()).toEqual([null])
+    })
+
+    it('never follow a redirect, also when it leads back', async () => {
+      answer('https://other.example.org/a', 'https://example.com/b')
+      await safeFetch('https://example.com/start', { purpose: 'oauth', gateway })
+
+      expect(calls().map(([url]) => url)).toEqual([
+        'https://example.com/start',
+        'https://other.example.org/a',
+        'https://example.com/b',
+      ])
+      expect(gateSecrets()).toEqual(['gate-secret', null, null])
+    })
+
+    it('stop with a clear error at the sign-in page of the gateway',
+      async () => {
+        answer('https://team.cloudflareaccess.example/start')
+
+        const exception = await errorOf(
+          safeFetch('https://example.com/mcp', { purpose: 'mcp', gateway }),
+        )
+
+        expect(exception.code).toBe('CONNECTOR_GATEWAY_REFUSED')
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      })
+  })
+
   describe('byte cap', () => {
     it('aborts a stream above the cap without reading the rest', async () => {
       const chunk = new Uint8Array(1024)

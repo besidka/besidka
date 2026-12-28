@@ -9,6 +9,10 @@ import {
 } from '~~/server/utils/connectors/store'
 import type { ConnectorCredentials } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SafeFetchGateway } from '~~/server/utils/net/safe-fetch'
+import {
+  readConnectionGateways,
+} from '~~/server/utils/organizations/connector-gateway'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -24,7 +28,11 @@ export interface RevocationResult {
  */
 export async function revokeConnectorCredentials(
   credentials: ConnectorCredentials,
-  options: { signal?: AbortSignal, logger?: LoggerLike } = {},
+  options: {
+    gateway?: SafeFetchGateway | null
+    signal?: AbortSignal
+    logger?: LoggerLike
+  } = {},
 ): Promise<RevocationResult> {
   const registration = credentials.clientRegistration
 
@@ -47,6 +55,7 @@ export async function revokeConnectorCredentials(
       registration,
       token,
       tokenTypeHint,
+      gateway: options.gateway,
       signal: options.signal,
       logger: options.logger,
     })
@@ -70,7 +79,12 @@ export async function revokeStoredConnectorCredentials(
       return { attempted: false, revoked: 0 }
     }
 
-    return await revokeConnectorCredentials(credentials, options)
+    const gateways = await readConnectionGateways(db, [connectorId])
+
+    return await revokeConnectorCredentials(credentials, {
+      ...options,
+      gateway: gateways.get(connectorId),
+    })
   } catch {
     return { attempted: false, revoked: 0 }
   }
@@ -79,15 +93,20 @@ export async function revokeStoredConnectorCredentials(
 /**
  * Revokes a list of credentials with at most four connectors in flight
  * (each sends its two revocations one after the other), inside the Workers
- * limit of six simultaneous connections. The list is read before the fan-out
+ * limit of six simultaneous connections. Everything is read before the fan-out
  * and the workers only call `fetch`, so no binding is resolved inside it.
  * When `signal` aborts, in-flight requests are canceled and no new one
  * starts; the caller deletes the credentials either way.
  */
 export async function revokeCredentialsBatch(
+  db: DbClient,
   credentials: readonly ConnectorCredentials[],
   options: { signal?: AbortSignal, logger?: LoggerLike } = {},
 ): Promise<RevocationResult> {
+  const gateways = await readConnectionGateways(
+    db,
+    credentials.map(({ connectorId }) => connectorId),
+  )
   let next = 0
   let attempted = false
   let revoked = 0
@@ -96,6 +115,7 @@ export async function revokeCredentialsBatch(
     while (next < credentials.length && !options.signal?.aborted) {
       const entry = credentials[next++]!
       const result = await revokeConnectorCredentials(entry, {
+        gateway: gateways.get(entry.connectorId),
         signal: options.signal,
       })
 
@@ -135,7 +155,7 @@ export async function revokeAllUserConnectorTokens(
   try {
     const credentials = await listUserConnectorCredentials(db, userId)
 
-    result = await revokeCredentialsBatch(credentials, {
+    result = await revokeCredentialsBatch(db, credentials, {
       signal: controller.signal,
     })
   } catch {
