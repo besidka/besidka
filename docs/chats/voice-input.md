@@ -45,6 +45,9 @@ route counts.
   chip in the model picker and no Voice input section in Quick settings.
   Send stays as it was. Preferences keeps the card, with the model select
   disabled and a link to API Keys.
+- Nothing saved, and a key for the provider of the default dictation model of
+  the site (`/admin/default-models`, BES-797): that model shows as chosen and
+  dictation uses it. The two rules below hold without such a default or key.
 - One direct key and nothing saved: that provider's default model shows as
   chosen and dictation uses it, because there is nothing to choose. Gateway
   keys next to it change nothing: a gateway model is used only when picked.
@@ -168,8 +171,10 @@ up, so the same model id on two routes never mixes.
   with no regard to price or the dictation language (it picked DeepSeek,
   which drops the language hint and has no Ukrainian, over Qwen), and chat
   models have no automatic choice either. `resolveVoiceInputModel` now
-  returns the saved model while it is active and keyed, the only direct
-  provider's default when nothing is saved, and `null` otherwise. A gateway
+  returns the saved model while it is active and keyed. When nothing is saved
+  it returns the site's default model if it is keyed (BES-797), then the only
+  direct provider's default, and `null` otherwise. The site's default is one
+  named model that the user sees as chosen, never "Automatic". A gateway
   model is used only when the user saved it (project rule 9). The server
   answers 422 `voice-input-no-model` when a key exists but no model can be
   used, and 422 `voice-input-no-key` when no voice key exists.

@@ -17,11 +17,16 @@ const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,
   memberships: vi.fn(async (): Promise<unknown[]> => []),
   findSettings: vi.fn(async (): Promise<unknown> => undefined),
+  defaultModels: vi.fn(async (): Promise<unknown> => ({})),
 }))
 
 vi.mock('~~/server/utils/organizations/queries', () => ({
   listOrganizationMemberships: mocks.memberships,
   toOrganizationSummary: (membership: unknown) => membership,
+}))
+
+vi.mock('~~/server/utils/site/default-models', () => ({
+  loadDefaultModels: mocks.defaultModels,
 }))
 
 vi.mock('nuxt/server', () => ({
@@ -73,7 +78,10 @@ async function callRoute() {
   const { default: handler } = await import(
     '~~/server/api/v1/features/index.get'
   )
-  const event = { context: {}, res: { headers: new Headers() } }
+  const event = {
+    context: { log: { set: vi.fn() } },
+    res: { headers: new Headers() },
+  }
   const body = await (handler as (input: unknown) => Promise<unknown>)(event)
 
   return { body: body as Record<string, any>, headers: event.res.headers }
@@ -108,6 +116,16 @@ describe('GET /api/v1/features', () => {
     expect(body.features).not.toHaveProperty(['documents.mcp'])
     expect(body.features).not.toHaveProperty(['research.mcp'])
     expect(body.features).toHaveProperty(['ui.side-panel-demo'])
+  })
+
+  it('sends the default models of the site to everyone', async () => {
+    const defaultModels = { 'chat': 'gpt-5.4-mini', 'read-aloud': 'model-a' }
+
+    mocks.defaultModels.mockResolvedValueOnce(defaultModels)
+    mocks.context = createContext(null)
+    expect((await callRoute()).body.defaultModels).toEqual(defaultModels)
+
+    expect((await callRoute()).body.defaultModels).toEqual({})
   })
 
   it('reports the admin state and enabled internal flags', async () => {

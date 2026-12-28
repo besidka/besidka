@@ -1,3 +1,4 @@
+import type { ClientFeaturesPayload } from '#shared/types/features.d'
 import type {
   AllowedModelInput,
   ModelLimits,
@@ -9,6 +10,7 @@ import { getModel } from '../../../shared/utils/model'
 import { isAllowedModel } from '../../../shared/utils/allowed-models'
 import { useStandInModel, useUserModel } from '../../../app/composables/model'
 import { useStarterModel } from '../../../app/composables/starter-model'
+import { useFeatures } from '../../../app/composables/features'
 import { isStarterSelection } from '../../../app/utils/starter-model'
 
 const savedKeyProviderIds = ref<string[] | null>(null)
@@ -65,6 +67,29 @@ describe('useStarterModel', () => {
     expect(localStorage.getItem('model')).toBe('claude-haiku-5-5')
     expect(await openSpace(['deepseek'])).toBe('claude-haiku-5-5')
     expect(localStorage.getItem('model')).toBe('claude-haiku-5-5')
+  })
+
+  it('follows the default of the site, but not a choice', async () => {
+    const { features } = useFeatures()
+
+    expect(await openSpace(['anthropic'])).toBe('claude-haiku-5-5')
+
+    features.value = {
+      defaultModels: { chat: 'claude-sonnet-5-6' },
+    } as ClientFeaturesPayload
+    await nextTick()
+
+    expect(useUserModel().userModel.value).toBe('claude-sonnet-5-6')
+    expect(localStorage.getItem('model')).toBeNull()
+
+    useUserModel().userModel.value = 'claude-haiku-5-5'
+    features.value = {
+      defaultModels: { chat: 'claude-opus-5-6' },
+    } as ClientFeaturesPayload
+    await nextTick()
+
+    expect(await openSpace(['anthropic'])).toBe('claude-haiku-5-5')
+    features.value = null
   })
 
   it('stands in for a choice that is not allowed here', async () => {

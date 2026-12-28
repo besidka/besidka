@@ -29,6 +29,7 @@ import {
   readLegalConsent,
 } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 
 const paramsSchema = z.object({
   id: z.string().min(1).max(64),
@@ -106,6 +107,7 @@ export default defineEventHandler(async (
         : resolvePriceTierFromPerMillion(model.inputPricePerMillion),
     })
   })
+  const defaultModels = await loadDefaultModels(logger)
   const remaining = await readArtifactBridgeRemaining({
     viewerUserId,
     artifactInternalId: access.artifactInternalId,
@@ -115,9 +117,13 @@ export default defineEventHandler(async (
 
   return {
     models: [...directModels, ...gatewayModels],
-    defaultModelId: resolveCheapestDirectModel(availableKeys, policy)?.modelId
-      ?? directModels[0]?.id
-      ?? null,
+    defaultModelId: resolveCheapestDirectModel(
+      availableKeys,
+      policy,
+      defaultModels.background,
+    )?.modelId
+    ?? directModels[0]?.id
+    ?? null,
     consentGranted: hasArtifactConsent(legalConsent, 'ai'),
     gatewaysAllowed,
     unavailableGateways: gateways.unavailableGateways,

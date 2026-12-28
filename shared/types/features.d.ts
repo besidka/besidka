@@ -1,4 +1,5 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import type { DefaultModels } from '#shared/utils/default-models'
 import type { PersonColors, SpaceColors } from '#shared/utils/color-themes'
 import type { ModelPriceTier } from '#shared/types/providers.d'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
@@ -47,6 +48,8 @@ export interface ClientFeaturesPayload extends PersonColors {
   spaces: ClientSpace[]
   /** The space saved in the session, or null for the personal one. */
   activeSpaceId: string | null
+  /** What the site admin set. The rest uses the defaults in the code. */
+  defaultModels: DefaultModels
 }
 
 export interface LabsFeature {

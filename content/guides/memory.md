@@ -88,7 +88,7 @@ An explicit "remember this" inside that chat still saves, because you asked for 
 Not unless you turn it on. **Use memory** is on by default, and it covers the memory you write, the memory tools and chat search. **Generate memory from chats** is off by default. When you switch it on, Besidka reads chats that have been idle for ten minutes and proposes entries, in the background, on your own API key.
 
 - It looks only forward. Chats from before you switched it on are never read, unless you start **Build memory from past chats**, which shows a cost estimate first and reads at most 200 chats per run.
-- It uses the model you chose under **Models for memory**. If you chose none, it uses the model of your latest answer in that chat, and failing that the cheapest suitable model on a key you saved. A chat with very little text from you is skipped until it grows.
+- It uses the model you chose under **Models for memory**. If you chose none, it uses the model of your latest answer in that chat, and failing that the model this site sets for background work, if you have a key for it, or else the cheapest suitable model on a key you saved. A chat with very little text from you is skipped until it grows.
 - Each entry must quote words you wrote, otherwise it is dropped.
 - The cost is a short model call per idle chat. The design estimate is about $0.001 to $0.004 per chat on a cheap model, and more on an expensive one. Your provider's console is the final word.
 - When you switch it off, Besidka asks whether to keep or delete the entries it generated.

@@ -71,6 +71,10 @@ function keyProviderIdOf(providerId: string | undefined): string | undefined {
  * without any of them it is the first allowed model that has a key, or the
  * cheapest one when the organization has no list of its own.
  *
+ * `builtInModelId` is the default in the code, when `defaultModelId` is the
+ * one of the site admin: it goes before the starters, so another default of the
+ * site takes nothing from a person who has no key for it.
+ *
  * The answer is a key of `shared/utils/allowed-models.ts`: a direct model is
  * its id. It is a model of a gateway only when the admins allowed no direct
  * one that has a key.
@@ -80,6 +84,7 @@ export function pickStarterModelId(
   savedKeyProviderIds: readonly string[],
   organizationKeyProviderIds: readonly string[] = [],
   limits: ModelLimits | null = null,
+  builtInModelId: string = defaultModelId,
 ): string | null {
   const starters = STARTER_MODELS.filter(({ providerId, modelId }) => {
     return getStarterModelId(providerId) !== null
@@ -97,11 +102,17 @@ export function pickStarterModelId(
     return saved.has(keyProviderIdOf(providerId) ?? '')
   }
 
-  if (
-    isAllowedModel(limits, { modelId: defaultModelId })
-    && hasKey(getModel(defaultModelId).provider?.id)
-  ) {
+  const isReady = (modelId: string) => {
+    return isAllowedModel(limits, { modelId })
+      && hasKey(getModel(modelId).provider?.id)
+  }
+
+  if (isReady(defaultModelId)) {
     return null
+  }
+
+  if (isReady(builtInModelId)) {
+    return builtInModelId
   }
 
   return starters.find(({ providerId }) => hasKey(providerId))?.modelId

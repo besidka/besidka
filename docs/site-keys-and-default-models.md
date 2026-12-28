@@ -1,9 +1,10 @@
 # Site keys and default models: plan
 
 A stage of `docs/stable-version-plan.md`, after organizations and before the
-split into layers. The owner asked for it on 2026-12-27. Nothing here is built
-yet. The tickets are BES-797 to BES-809 in the Linear project "First stable
-version" (P-BES-5), milestone "2. Site keys and default models".
+split into layers. The owner asked for it on 2026-12-27. The default models are
+built (BES-797, BES-798), see section 2. The rest is a plan. The tickets are
+BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
+milestone "2. Site keys and default models".
 
 Two things:
 
@@ -43,9 +44,9 @@ The resolver today knows the provider, not the model. The request gets the model
 or service, and a caller that passes neither never gets a site key. There are
 about 30 callers.
 
-## 2. Default models
+## 2. Default models (built)
 
-| Task | Today | After |
+| Task | Default in the code | With this change |
 |---|---|---|
 | Chat | `default: true` in `providers/*.ts`, built into `runtimeConfig.public.defaultModel` | Site setting |
 | Dictation | `resolveVoiceInputModel`: the provider's default with one key, otherwise the person picks | Site setting, shown as the selected model |
@@ -65,15 +66,46 @@ about 30 callers.
   default is one named model that the person sees.
 - Direct models only, because a gateway is always the user's explicit choice.
 
+### How a default is used
+
+`loadDefaultModels()` (`server/utils/site/default-models.ts`) returns the saved
+models that can be used today. `toUsableDefaultModels()`
+(`shared/utils/default-models.ts`) drops a model that retired, left the catalog,
+belongs to a gateway or does not fit the task, so every reader falls back to the
+default in the code by itself.
+
+| Task | Order for a person who saved nothing |
+|---|---|
+| Chat | The site's model, then the built-in default, then the low-cost starters of BES-795, each only with a key and allowed in the space. Without any key: the site's model |
+| Dictation, voice chat, read aloud | The site's model with a key, then the rule in the code |
+| Memory | The person's model for memory, the model of the chat, the site's model with a key, then the cheapest one |
+| AI requests of artifacts | The site's model is the first choice in the list, when the viewer has a key |
+
+For the three voice tasks the browser sends the model that the page shows, and
+the server uses that one when the person saved nothing. So a change by an admin
+never moves a recording or a reply to another provider while a page is open.
+When the shown model cannot be used any more, dictation answers 409
+`voice-input-model-changed`.
+
+### The admin page
+
+`/admin/default-models` has one card per task and the history of changes. Only a
+site admin can open it, so it has no feature flag. A change needs a fresh
+two-factor code (`docs/auth-security.md`), as every admin write. The server
+refuses a model that the task cannot use, and for read aloud a voice of
+DeepSeek or Qwen, which always needs the person's own choice
+(`docs/chats/read-aloud.md`). A picked model that retired, or has a
+retirement date, shows a warning on its card.
+
 ### No extra request
 
 `GET /api/v1/features` is already filled while the server renders a chat page
-(`prefillServerFeatures` in `app/composables/features.ts`). The defaults and the
-active offers travel in that answer, so the browser sends nothing new.
+(`prefillServerFeatures` in `app/composables/features.ts`). The defaults
+(`defaultModels`) and later the active offers travel in that answer, so the browser sends nothing new.
 
-On the server the values come from one KV snapshot that is written again on each
-admin change, the pattern of `features:config:v1`, with the same 5 minute
-fallback.
+On the server the values come from one KV snapshot, `site:default-models:v1`,
+that is written again on each admin change, the pattern of `features:config:v1`,
+with the same 5 minute fallback.
 
 | Option | Result |
 |---|---|
@@ -175,11 +207,16 @@ Additive migrations only.
 
 | Table or column | Holds |
 |---|---|
-| `site_settings`, `site_setting_events` | Default model per task, who changed it and when |
+| `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
 | `site_keys`, `site_key_events` | Modeled on `organization_keys`: encrypted, nobody reads a key back, a change needs a fresh two-factor code |
 | `site_offers`, `site_offer_items` | Provider key, dates, limits, banner, state; models and services |
 | `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
+
+The plan had a table `site_setting_events` for the changes. They go to
+`feature_audit_log` instead, with the action `default-model.set`. That table
+already has the retention, the account purge, the Audit page and the copy in
+Axiom that a second one would need again.
 
 `purgeUserData` removes the person from the usage rows and keeps the totals.
 `docs/d1-restore-reconciliation.md` needs a line for each table.
@@ -236,11 +273,11 @@ the same job. The defaults page is useful for every install.
 
 | Step | Tickets |
 |---|---|
-| Default models: storage, snapshot, admin page | BES-797, BES-798 |
+| Default models: storage, snapshot, admin page (built) | BES-797, BES-798 |
 | Site keys, resolver, offers with dates | BES-799, BES-800, BES-801 |
 | Limits and protection | BES-802, BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |
 
-Everything sits behind an admin-only flag. Opening it to users is the owner's
+Free access sits behind an admin-only flag. Opening it to users is the owner's
 decision, and needs BES-802, BES-803, BES-808 and BES-809 to be done first.

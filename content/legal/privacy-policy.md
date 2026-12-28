@@ -354,7 +354,7 @@ The check uses fixed word and pattern rules in English, Ukrainian, Polish and Ru
 ### Who receives memory
 
 - The **AI provider or gateway of the chat you are in** receives the memory index, any entry the assistant reads, chat excerpts and project knowledge, with your messages.
-- The **provider of the model you chose for memory** receives the chat text it works on, when memory is written from chats or from your own words (paths 3, 4 and 5). By default that is "Same as chat", the model you are chatting with. If you choose a different one, that company receives the text.
+- The **provider of the model you chose for memory** receives the chat text it works on, when memory is written from chats or from your own words (paths 3, 4 and 5). By default that is "Same as chat", the model you are chatting with. If you choose a different one, that company receives the text. If neither can be used, for example because you deleted its key, the text goes to another provider you have a key for: the one of the model that this site sets for background work, or else of a low-cost model.
 - **TypeSafe AI**, only if you saved a TypeSafe AI key: the text of each memory entry about to be saved, after never-stored items are removed, and, for entries a model wrote, a short excerpt of your text the entry was taken from. Entries the automatic check already refused are never sent. Before memory is generated from a chat, the chat text with never-stored items removed is sent too. See [TypeSafe AI checks](#typesafe-ai-checks).
 - Nobody else. Cloudflare stores it for me as my processor. Where these companies are, and what that means, is under [Transfers outside the EU](#transfers-outside-the-eu).
 
@@ -895,7 +895,7 @@ The text copy lives as long as its file, which is 30 days on the Free plan or wh
 
 ## Voice input
 
-You can speak a message instead of typing it, with your own key of **OpenAI, Google, xAI, DeepSeek or Qwen**, sent directly to that provider, or with a voice model you pick under your own **Vercel AI Gateway, OpenRouter or Cloudflare AI Gateway** account. Anthropic and Moonshot AI offer no speech to text. Your recording goes to the voice model you chose or, if you have only one direct key and chose none, to that provider. It never switches to another provider on its own, and a gateway is used only for a voice model you chose under it.
+You can speak a message instead of typing it, with your own key of **OpenAI, Google, xAI, DeepSeek or Qwen**, sent directly to that provider, or with a voice model you pick under your own **Vercel AI Gateway, OpenRouter or Cloudflare AI Gateway** account. Anthropic and Moonshot AI offer no speech to text. Your recording goes to the voice model you chose. If you chose none, it goes to the default voice model of this site, when you have a direct key of its provider, or else, if you have only one direct key, to that provider. The app shows the model it uses as selected. It never switches to another provider on its own, and a gateway is used only for a voice model you chose under it.
 
 ### What happens when you speak
 
@@ -923,7 +923,7 @@ A recording can pick up other people who speak near you. Their voices and words 
 
 ## Voice chats
 
-You can talk with the assistant out loud: you speak, and you hear the answer. A **live voice model** of **OpenAI, Google or xAI** listens and speaks, with your own key of that provider, or a voice model of OpenAI that you picked under your own **Vercel AI Gateway** account. You pick the voice model in the model picker or in Preferences; without a choice it is the first of OpenAI, Google and xAI that you have a key for. A gateway is used only for a voice model you picked under it. A voice chat never switches to another provider or gateway on its own. If you have no key with a live voice model and picked none, or if you pick **Dictation and read aloud**, a voice chat works in another way, described [below](#voice-chats-without-a-live-voice-model). The answers to your questions come from the chat model you picked for the chat, which can be of another provider. Voice chats are off until you switch on **Voice chat** in Labs.
+You can talk with the assistant out loud: you speak, and you hear the answer. A **live voice model** of **OpenAI, Google or xAI** listens and speaks, with your own key of that provider, or a voice model of OpenAI that you picked under your own **Vercel AI Gateway** account. You pick the voice model in the model picker or in Preferences; without a choice it is the default voice model of this site, when you have a key of its provider, or else the first of OpenAI, Google and xAI that you have a key for. A gateway is used only for a voice model you picked under it. A voice chat never switches to another provider or gateway on its own. If you have no key with a live voice model and picked none, or if you pick **Dictation and read aloud**, a voice chat works in another way, described [below](#voice-chats-without-a-live-voice-model). The answers to your questions come from the chat model you picked for the chat, which can be of another provider. Voice chats are off until you switch on **Voice chat** in Labs.
 
 ### What happens in a voice chat with a live voice model
 
@@ -971,7 +971,7 @@ You can have a reply of the assistant read aloud: open the menu of the reply and
 - **The voice of your device.** Your browser reads with a voice that is installed on your device. The text goes nowhere for this and nothing is billed. I use only voices that your browser says are on the device, never its online voices.
 - **A voice of an AI provider**, with your own key of **OpenAI, Google, xAI, DeepSeek or Qwen**, or with a read aloud model you pick under your own **Vercel AI Gateway, OpenRouter or Cloudflare AI Gateway** account. Anthropic and Moonshot AI offer no such voices.
 
-You choose in the model picker or in Preferences. Without a choice, the first of Google, OpenAI and xAI that you have a key for reads the reply, and without such a key the voice of your device. A voice of DeepSeek or Qwen and a gateway are used only for a model you picked. Read aloud never switches to another provider on its own.
+You choose in the model picker or in Preferences. Without a choice, the default read aloud model of this site, which is one of Google, OpenAI or xAI, reads the reply when you have a key of its provider, or else the first of Google, OpenAI and xAI that you have a key for, and without such a key the voice of your device. A voice of DeepSeek or Qwen and a gateway are used only for a model you picked. Read aloud never switches to another provider on its own.
 
 ### What happens when a provider reads a reply
 

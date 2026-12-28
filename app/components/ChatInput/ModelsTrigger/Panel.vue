@@ -389,7 +389,8 @@
                     :is-key-missing="
                       isModelKeyMissing(entry.providerId)
                     "
-                    :is-own-key="isOwnKeyInOrganization(entry.providerId)"
+                    :is-own-key="!isCatalogOnly
+                      && isOwnKeyInOrganization(entry.providerId)"
                     :is-selected="
                       selectedProviderModelId === entry.model.id
                     "
@@ -427,7 +428,9 @@
                       :is-key-missing="
                         isModelKeyMissing(entry.providerId)
                       "
-                      :payer="getPayer(entry.providerId)"
+                      :payer="isCatalogOnly
+                        ? null
+                        : getPayer(entry.providerId)"
                       @close="closeDetail"
                     />
                   </li>
@@ -578,6 +581,7 @@ import type {
   PickerSection,
   VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
+import type { ModelLimits } from '#shared/utils/allowed-models'
 import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
@@ -701,6 +705,12 @@ const props = withDefaults(defineProps<{
   layout?: PickerLayout
   voiceInput?: boolean
   openInVoice?: boolean
+  /**
+   * The models of the catalog, whatever keys the person has and whatever the
+   * organization of the open space allows: a site admin picks for others. No
+   * gateways, because a gateway is never a default.
+   */
+  isCatalogOnly?: boolean
 }>(), {
   filterModel: undefined,
   filterGatewayModel: undefined,
@@ -709,6 +719,7 @@ const props = withDefaults(defineProps<{
   layout: 'popover',
   voiceInput: false,
   openInVoice: false,
+  isCatalogOnly: false,
 })
 
 const emit = defineEmits<{
@@ -759,12 +770,12 @@ const {
   isOwnKeyInOrganization,
 } = useKeyAccess()
 const {
-  modelLimits,
+  modelLimits: spaceModelLimits,
   isModelAllowed,
   isFeatureGroupOff,
   isProviderHidden,
 } = useSpacePolicy()
-const { googleDataReasonFor } = useGoogleDataRecipientReason()
+const googleDataRecipient = useGoogleDataRecipientReason()
 const { isDesktop } = useDevice()
 
 const pickerMode = shallowRef<PickerMode>(getModeFromSelection())
@@ -805,12 +816,24 @@ const filterSectionId = useId()
 const legacyListId = useId()
 const legacyLabelId = useId()
 
+const modelLimits = computed<ModelLimits | null>(() => {
+  return props.isCatalogOnly ? null : spaceModelLimits.value
+})
+
+function googleDataReasonFor(
+  recipient: Parameters<typeof googleDataRecipient.googleDataReasonFor>[0],
+): string {
+  return props.isCatalogOnly
+    ? ''
+    : googleDataRecipient.googleDataReasonFor(recipient)
+}
+
 /**
  * Without the models that the organization of the open space left out, and
  * without the research models when it turned deep research off.
  */
 const chatProviders = computed<Providers>(() => {
-  const isResearchOff = isFeatureGroupOff('research')
+  const isResearchOff = !props.isCatalogOnly && isFeatureGroupOff('research')
 
   if (!modelLimits.value && !isResearchOff) {
     return providers
@@ -869,6 +892,10 @@ function isGatewayModelShown(model: GatewayModel): boolean {
  * as `vercel-gateway`, so the bare id must never reach a key lookup.
  */
 const gatewayRailItems = computed(() => {
+  if (props.isCatalogOnly) {
+    return []
+  }
+
   return enabledGateways.filter(isGatewayShown).map((gatewayId) => {
     return {
       id: gatewayId,
@@ -879,6 +906,10 @@ const gatewayRailItems = computed(() => {
 })
 
 const keylessProviderIds = computed<string[]>(() => {
+  if (props.isCatalogOnly) {
+    return []
+  }
+
   return providers
     .filter((provider) => {
       return !hasKeyForProvider(provider.id)
@@ -1287,6 +1318,10 @@ const selectedRailProvider = computed(() => {
 })
 
 const keyBanner = computed<KeyBanner | null>(() => {
+  if (props.isCatalogOnly) {
+    return null
+  }
+
   const gateway = activeGateway.value
 
   if (gateway) {

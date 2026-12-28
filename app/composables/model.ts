@@ -31,7 +31,7 @@ export function useStandInModel() {
  * preference stays for the other spaces.
  */
 export function useUserModel() {
-  const { defaultModel } = useRuntimeConfig().public
+  const { defaultChatModelId } = useDefaultModels()
   const prefStorage = usePreferenceStorage()
   const {
     selection: openChatSelection,
@@ -44,7 +44,7 @@ export function useUserModel() {
   function readSavedSelection(): ModelSelection {
     const parsed = openChatSelection.value ?? parseModelSelection(
       prefStorage.getItem('model'),
-      defaultModel as string,
+      defaultChatModelId.value,
     )
 
     if (parsed.source === 'provider') {
@@ -54,7 +54,7 @@ export function useUserModel() {
         return {
           source: 'provider',
           modelId: getFallbackModelId(parsed.modelId)
-            ?? defaultModel as string,
+            ?? defaultChatModelId.value,
         }
       }
     }

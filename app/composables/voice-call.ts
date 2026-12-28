@@ -217,12 +217,18 @@ export function useVoiceCall() {
       || (status.value !== 'idle' && status.value !== 'ended')
   })
 
+  const { defaultModels } = useDefaultModels()
+
   function hasSavedKey(keyProviderId: string): boolean {
     return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
   }
 
   const model = computed<VoiceChatModel | null>(() => {
-    return resolveVoiceChatModel(settings.value.model, hasSavedKey)
+    return resolveVoiceChatModel(
+      settings.value.model,
+      hasSavedKey,
+      defaultModels.value['voice-chat'],
+    )
   })
 
   /** The next call runs on dictation and read aloud. */

@@ -1,7 +1,5 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
-import type { Model } from '#shared/types/providers.d'
-import { isModelLegacy } from '#shared/utils/model-lifecycle'
-import { isDeepResearchModel } from '#shared/utils/research'
+import { isUsableTextModel } from '#shared/utils/default-models'
 
 /**
  * The shared usability filter for a catalog model picked for memory work: it
@@ -9,17 +7,7 @@ import { isDeepResearchModel } from '#shared/utils/research'
  * image-generation model, and must not be legacy (deprecated, or past its
  * retirement date), the same rule that blocks a chat send.
  */
-export function isUsableMemoryCatalogModel(model: Model): boolean {
-  if (!model.modalities.output.includes('text')) {
-    return false
-  }
-
-  if (isDeepResearchModel(model) || model.imageGeneration) {
-    return false
-  }
-
-  return !isModelLegacy(model)
-}
+export const isUsableMemoryCatalogModel = isUsableTextModel
 
 /**
  * The gateway-catalog counterpart of `isUsableMemoryCatalogModel`: declared

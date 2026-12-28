@@ -1,5 +1,6 @@
 import { parseError } from 'evlog'
 import { ulid } from 'ulid'
+import type { ChainedVoiceModels } from '#shared/types/voice-chat.d'
 import { CHAINED_SPEECH_MAX_CHARACTERS } from '#shared/utils/voice-chat-chained'
 import {
   speakWithDevice,
@@ -63,6 +64,8 @@ const MAX_APPROVAL_ANSWER_WORDS = 4
 export interface ChainedVoiceServices {
   /** The device speaks, so no text leaves it and no sound can be paused. */
   isDeviceVoice: boolean
+  /** The server checks these when the user saved no models. */
+  models: ChainedVoiceModels
   transcribe: (
     phrase: { wav: Uint8Array, sequence: number },
     signal: AbortSignal,
@@ -618,7 +621,10 @@ export function createChainedVoiceTransport(
 
       capture = started
 
-      const answer = await exchange({ type: 'chained' })
+      const answer = await exchange({
+        type: 'chained',
+        ...services.models,
+      })
 
       if (isClosed) {
         throw new VoiceTransportError('closed')
