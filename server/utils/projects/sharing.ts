@@ -221,6 +221,7 @@ export async function setProjectAudience(
     ? await prepareFilesGiving(db, {
       projectId: decodePublicId(project.id),
       organizationId: project.organizationId,
+      ownerId: userId,
     }, logger)
     : null
   const isOwned = and(

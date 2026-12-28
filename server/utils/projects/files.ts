@@ -2,10 +2,14 @@ import type { AnyColumn, SQL } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import type { KnowledgeProjectScope } from '~~/server/utils/knowledge/access'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
-import { getPreferredFileExtension } from '#shared/utils/files'
+import {
+  extractLocalFileStorageKey,
+  getPreferredFileExtension,
+} from '#shared/utils/files'
 import { withDerivedKeys } from '#shared/utils/office-files'
+import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import * as schema from '~~/server/db/schema'
 import {
   decodePublicId,
@@ -308,6 +312,48 @@ export async function deleteUnusedHeldFile(
   }) > 0
 }
 
+/**
+ * For an item that its owner removed in the moment when the project gave its
+ * files away. The owner removed it from a private project, so the file goes
+ * back to the library, and a copy that was made for giving is deleted.
+ */
+export async function takeBackRemovedFiles(
+  db: DbClient,
+  input: {
+    projectId: number
+    ownerId: number
+    fileIds: number[]
+    logger: LoggerLike
+  },
+): Promise<void> {
+  const { files } = schema
+  const { projectId, ownerId, fileIds, logger } = input
+  const isHeldWithoutItem = and(
+    sql`${files.heldByProjectId} = ${projectId}`,
+    isNotLinked(),
+  )
+
+  await db
+    .update(files)
+    .set({ heldByProjectId: sql`null` })
+    .where(and(
+      isHeldWithoutItem,
+      eq(files.userId, ownerId),
+      isOneOfIds(files.id, fileIds),
+    ))
+
+  const copies = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(and(isHeldWithoutItem, isNull(files.expiresAt)))
+
+  await deleteUnusedHeldFiles(db, {
+    projectId,
+    fileIds: copies.map(copy => decodePublicId(copy.id)),
+    logger,
+  })
+}
+
 interface FileOfProject {
   id: number
   name: string
@@ -328,12 +374,48 @@ export interface FilesGiving {
 
 const FILES_TO_COPY_LIMIT = 100
 
-function isLinkedElsewhere(fileId: SQL, projectId: number): SQL {
-  return sql`exists (
+/** Another project has the file, or it is a document that Besidka made. */
+function isUsedElsewhere(fileId: SQL, projectId: number): SQL {
+  return sql`(exists (
     select 1 from project_knowledge_items as other_link
     where other_link.file_id = ${fileId}
       and other_link.project_id <> ${projectId}
-  )`
+  ) or exists (
+    select 1 from documents as made_document
+    where made_document.file_id = ${fileId}
+  ))`
+}
+
+async function readLastMessageId(db: DbClient): Promise<number> {
+  const [row] = await db.all<{ id: number }>(sql`
+    select coalesce(max(id), 0) as "id" from messages
+  `)
+
+  return Number(row?.id ?? 0)
+}
+
+/** The files that the messages of a person show, in one pass over them. */
+async function listStorageKeysInChats(
+  db: DbClient,
+  ownerId: number,
+): Promise<Set<string>> {
+  const url = sql`case when part.type = 'object' then coalesce(
+    json_extract(part.value, '$.url'),
+    json_extract(part.value, '$.data.url')
+  ) end`
+  const rows = await db.all<{ url: string }>(sql`
+    select distinct ${url} as "url"
+    from chats as own_chat
+    inner join messages as own_message on own_message.chat_id = own_chat.id
+    inner join json_each(own_message.parts) as part
+    where own_chat.user_id = ${ownerId}
+      and instr(own_message.parts, '/files/') > 0
+      and ${url} like '/files/%'
+  `)
+
+  return new Set(rows.flatMap(({ url }) => {
+    return extractLocalFileStorageKey(url) ?? []
+  }))
 }
 
 async function listPersonalOriginals(
@@ -344,7 +426,7 @@ async function listPersonalOriginals(
     select original.id as "id", original.name as "name",
       original.size as "size", original.type as "type",
       original.storage_key as "storageKey",
-      ${isLinkedElsewhere(sql`original.id`, projectId)} as "isUsedElsewhere"
+      ${isUsedElsewhere(sql`original.id`, projectId)} as "isUsedElsewhere"
     from files as original
     where original.held_by_project_id is null
       and original.id in (
@@ -357,18 +439,26 @@ async function listPersonalOriginals(
 /**
  * The files of a project become the organization's when its owner shares it
  * for the first time. A file moves out of the library of the owner. One that
- * another project uses as well is copied first, so that project keeps it. The
- * returned statements go into the batch that shares the project, after the
- * statement that sets `files_given_at`.
+ * the owner uses in another place as well, in a chat, in another project or as
+ * a document, is copied first, so that place keeps it. Otherwise a colleague
+ * could delete the attachment of a private chat. The returned statements go
+ * into the batch that shares the project, after the statement that sets
+ * `files_given_at`.
  */
 export async function prepareFilesGiving(
   db: DbClient,
-  project: { projectId: number, organizationId: number },
+  project: { projectId: number, organizationId: number, ownerId: number },
   logger: LoggerLike,
 ): Promise<FilesGiving> {
-  const { projectId, organizationId } = project
+  const { projectId, organizationId, ownerId } = project
+  const lastMessageId = await readLastMessageId(db)
   const originals = await listPersonalOriginals(db, projectId)
-  const toCopy = originals.filter(original => original.isUsedElsewhere)
+  const keysInChats = originals.length > 0
+    ? await listStorageKeysInChats(db, ownerId)
+    : new Set<string>()
+  const toCopy = originals.filter((original) => {
+    return original.isUsedElsewhere || keysInChats.has(original.storageKey)
+  })
   const [content] = await db.all<{ textBytes: number, items: number }>(sql`
     select coalesce(sum(text_bytes), 0) as "textBytes", count(*) as "items"
     from project_knowledge_items where project_id = ${projectId}
@@ -382,13 +472,27 @@ export async function prepareFilesGiving(
     throw createOrganizationStorageFullError(storage)
   }
 
+  const itemsCount = storage.items + (content?.items ?? 0)
+
+  if (itemsCount > KNOWLEDGE_LIMITS.maxItemsPerOrganization) {
+    throw createError({
+      message: 'The shared projects of the organization have too many files',
+      status: 422,
+      why: `They would have ${itemsCount} files and notes, and an `
+        + `organization can have ${KNOWLEDGE_LIMITS.maxItemsPerOrganization}.`,
+      fix: 'Remove files or notes from this project or from shared projects.',
+    })
+  }
+
   if (toCopy.length > FILES_TO_COPY_LIMIT) {
     throw createError({
-      message: 'Too many files of this project are used in other projects',
+      message: 'Too many files of this project are used in your chats or '
+        + 'other projects',
       status: 409,
       why: `${toCopy.length} files would have to be copied, and `
         + `${FILES_TO_COPY_LIMIT} can be copied at once.`,
-      fix: 'Remove some of these files from this project or from the others.',
+      fix: 'Remove some of these files from this project, share it, and add '
+        + 'them again.',
     })
   }
 
@@ -437,7 +541,19 @@ export async function prepareFilesGiving(
           and uncopied.file_id not in (
             select value from json_each(${copiedIds})
           )
-          and ${isLinkedElsewhere(sql`uncopied.file_id`, projectId)}
+          and (
+            ${isUsedElsewhere(sql`uncopied.file_id`, projectId)}
+            or exists (
+              select 1 from messages as new_message
+              inner join chats as own_chat
+                on own_chat.id = new_message.chat_id
+              inner join files as original
+                on original.id = uncopied.file_id
+              where new_message.id > ${lastMessageId}
+                and own_chat.user_id = ${ownerId}
+                and instr(new_message.parts, original.storage_key) > 0
+            )
+          )
       )
     )`,
     statements: db => [

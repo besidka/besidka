@@ -363,9 +363,10 @@ const givingText = computed<string | null>(() => {
 
   return `Its ${filesCount} ${
     filesCount === 1 ? 'file or note goes' : 'files and notes go'
-  } to ${organizationName}. They leave your library and your public chat `
-  + 'links, and they stay in the project when you leave or delete your '
-  + 'account. Making the project private again does not give them back.'
+  } to ${organizationName}. They leave your library, and they stay in the `
+  + 'project when you leave or delete your account. A file that you also use '
+  + 'in your chats or other projects stays yours, and the project gets a '
+  + 'copy. Making the project private again does not give them back.'
 })
 
 function describeNarrowing(audience: ProjectAudience | null): string | null {

@@ -677,8 +677,18 @@ removed after the server read the list (`prepareFilesGiving` in
 `server/utils/projects/files.ts`).
 
 - A file moves out of the library of the owner. `files.held_by_project_id` names
-  the project, and public links of the owner's chats lose the file.
-- A file that another project uses too is copied, so that project keeps its own.
+  the project.
+- A file that the owner uses in another place too is copied: in a message of
+  their chats, in another project, or as a document that Besidka made. The owner
+  keeps the original, so a colleague who deletes the item, or a new owner who
+  makes the project private, never takes an attachment out of a private chat. A
+  public link of that chat keeps the file as well. At most 100 files can be
+  copied at once.
+- One use is not found: an image inside a document that Besidka made. The
+  finished document keeps the picture, but a new version of it needs the image
+  again.
+- An item that the owner removes in the same moment goes back to the library
+  (`takeBackRemovedFiles`).
 - **It cannot be taken back.** A project that is private again still has files of
   the organization.
 

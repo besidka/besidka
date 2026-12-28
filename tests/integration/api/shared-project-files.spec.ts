@@ -9,6 +9,7 @@ import type {
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PROJECT_FILES_NOT_CONFIRMED_CODE } from '#shared/utils/project-sharing'
+import { KNOWLEDGE_LIMITS } from '#shared/utils/project-knowledge-policy'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 import * as schema from '~~/server/db/schema'
 import { purgeUserData } from '~~/server/utils/account/purge-user-data'
@@ -20,6 +21,7 @@ import {
   getOwnedFilesByStorageKeys,
   recomputeUserFileExpiry,
 } from '~~/server/utils/files/file-governance'
+import { removeKnowledgeItems } from '~~/server/utils/knowledge/ingest'
 import { loadKnowledgeSendData } from '~~/server/utils/knowledge/send-data'
 import {
   addMcpProjectText,
@@ -118,6 +120,8 @@ describe('files of shared projects', () => {
   let previousCi: string | undefined
   let bucket: Map<string, Uint8Array>
   let failsDelete: boolean
+  /** Runs once when a stored file is read. */
+  let onRead: (() => Promise<void>) | null
   let clearedKeys: string[]
   let viewer: Person | null
   let alice: Person
@@ -305,6 +309,22 @@ describe('files of shared projects', () => {
     return await add(person, role)
   }
 
+  /** A private chat of the person with a message that shows something. */
+  async function addMessage(person: Person, part: Record<string, unknown>) {
+    const slug = crypto.randomUUID()
+    const [chat] = await db().insert(schema.chats)
+      .values({ userId: person.id, organizationId: acme, slug })
+      .returning()
+
+    await db().insert(schema.messages).values({
+      chatId: chat!.id,
+      publicId: slug,
+      role: 'user',
+      parts: [part] as never,
+      tools: [],
+    })
+  }
+
   async function fileRow(id: string) {
     return await db().query.files.findFirst({ where: { id } })
   }
@@ -341,6 +361,7 @@ describe('files of shared projects', () => {
     testDb = createMemoryExtractionTestDb()
     bucket = new Map()
     failsDelete = false
+    onRead = null
     clearedKeys = []
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => ({
@@ -358,6 +379,11 @@ describe('files of shared projects', () => {
         return { key }
       },
       get: async (key: string) => {
+        const run = onRead
+
+        onRead = null
+        await run?.()
+
         const data = bucket.get(key)
 
         return data
@@ -451,6 +477,23 @@ describe('files of shared projects', () => {
       expect(await usedBytes()).toBe(PDF.length + TEXT.length)
     })
 
+    it('takes several files and refuses only the same one twice', async () => {
+      const deck = await addLibraryFile(alice, 'deck')
+      const offer = await addLibraryFile(alice, 'offer')
+
+      await addItem(alice, { fileId: deck.id })
+      expect((await addItem(alice, {
+        fileId: offer.id, text: 'The offer.',
+      })).status).toBe(200)
+
+      const { status, payload } = await addItem(alice, {
+        fileId: offer.id, text: 'Another text.',
+      })
+
+      expect([status, payload.message]).toEqual([409, 'File already added'])
+      expect(await itemsOf()).toHaveLength(2)
+    })
+
     it('asks nothing for a project without files', async () => {
       expect((await share('organization')).status).toBe(200)
       expect((await request(alice, 'summary')).payload)
@@ -477,6 +520,134 @@ describe('files of shared projects', () => {
       expect(copy).toMatchObject({ name: 'deck', expiresAt: null })
       expect(copy!.storageKey).not.toBe(file.storageKey)
       expect(bucket.has(copy!.storageKey)).toBe(true)
+    })
+
+    it.each([
+      ['an attachment', (url: string) => ({ type: 'file', url })],
+      ['an image of a connector', (url: string) => {
+        return { type: 'data-connector-image', data: { url } }
+      }],
+    ])('leaves %s of a private chat to its owner', async (_, toPart) => {
+      const file = await addLibraryFile(alice, 'offer')
+
+      await addMessage(alice, toPart(`/files/${file.storageKey}`))
+      await addItem(alice, { fileId: file.id })
+      await shareWith(bob, 'edit')
+
+      const [item] = await itemsOf()
+      const [copy] = await heldFiles()
+
+      expect((await fileRow(file.id))!.heldByProjectId).toBeNull()
+      expect(item!.fileId).toBe(decodePublicId(copy!.id))
+
+      expect((await request(bob, 'removeItem', {
+        params: { itemId: item!.id },
+      })).status).toBe(200)
+      expect(await heldFiles()).toEqual([])
+      expect(bucket.has(copy!.storageKey)).toBe(false)
+      expect((await download(alice, file.storageKey)).status).toBe(200)
+    })
+
+    it('moves a file that only a colleague has in a message', async () => {
+      const file = await addLibraryFile(alice, 'offer')
+
+      await addMessage(bob, { type: 'file', url: `/files/${file.storageKey}` })
+      await addItem(alice, { fileId: file.id })
+      await share('people', { givesFiles: true })
+
+      expect((await fileRow(file.id))!.heldByProjectId).toBe(projectId)
+    })
+
+    it('leaves a document that Besidka made to its owner', async () => {
+      const file = await addLibraryFile(alice, 'report')
+
+      await db().insert(schema.documents).values({
+        userId: alice.id,
+        organizationId: acme,
+        fileId: file.id,
+        format: 'pdf',
+        status: 'ready',
+        createdVia: 'chat',
+      })
+      await addItem(alice, { fileId: file.id })
+      await share('people', { givesFiles: true })
+
+      expect((await fileRow(file.id))!.heldByProjectId).toBeNull()
+      expect(await heldFiles()).toHaveLength(1)
+    })
+
+    it('starts over when a file gets into a chat while it is given', async () => {
+      const deck = await addLibraryFile(alice, 'deck')
+      const offer = await addLibraryFile(alice, 'offer')
+
+      await addMessage(alice, { type: 'file', url: `/files/${deck.storageKey}` })
+      await addItem(alice, { fileId: deck.id })
+      await addItem(alice, { fileId: offer.id, text: 'The offer.' })
+      expect(await itemsOf()).toHaveLength(2)
+      onRead = async () => {
+        await addMessage(
+          alice, { type: 'file', url: `/files/${offer.storageKey}` },
+        )
+      }
+
+      expect((await share('people', { givesFiles: true })).status).toBe(409)
+      expect(await heldFiles()).toEqual([])
+      expect((await share('people', { givesFiles: true })).status).toBe(200)
+      expect((await fileRow(offer.id))!.heldByProjectId).toBeNull()
+      expect(await heldFiles()).toHaveLength(2)
+    })
+
+    it('gives back a file whose item is removed at the same time', async () => {
+      const deck = await addLibraryFile(alice, 'deck')
+      const offer = await addLibraryFile(alice, 'offer')
+
+      await addMessage(alice, { type: 'file', url: `/files/${deck.storageKey}` })
+      await addItem(alice, { fileId: deck.id })
+      await addItem(alice, { fileId: offer.id, text: 'The offer.' })
+      expect(await itemsOf()).toHaveLength(2)
+
+      const targets = (await itemsOf()).map(item => ({
+        itemId: decodePublicId(item.id), fileId: item.fileId,
+      }))
+
+      await share('people', { givesFiles: true })
+      await removeKnowledgeItems({
+        userId: alice.id,
+        actorId: alice.id,
+        storageUserId: alice.id,
+        organizationId: acme,
+        projectId: decodePublicId(projectId),
+        isGiven: false,
+        logger: { set: vi.fn() },
+      }, targets)
+
+      expect(await itemsOf()).toEqual([])
+      expect(await heldFiles()).toEqual([])
+      expect((await request(alice, 'library')).payload.files).toHaveLength(2)
+      expect([...bucket.keys()].filter(key => key.endsWith('.pdf')).sort())
+        .toEqual([deck.storageKey, offer.storageKey].sort())
+    })
+
+    it('refuses more items than an organization can have', async () => {
+      const otherId = await seedProject(db(), alice.id, {
+        organizationId: acme, name: 'Full',
+      })
+
+      await addItem(alice, {}, otherId)
+      await db().update(schema.projects).set({ filesGivenAt: new Date() })
+        .where(eq(schema.projects.id, otherId))
+      const limits = KNOWLEDGE_LIMITS as { maxItemsPerOrganization: number }
+      const { maxItemsPerOrganization } = limits
+
+      limits.maxItemsPerOrganization = 1
+      await addItem(alice)
+
+      const { status, payload } = await share('people', { givesFiles: true })
+
+      limits.maxItemsPerOrganization = maxItemsPerOrganization
+      expect([status, payload.message]).toEqual(
+        [422, 'The shared projects of the organization have too many files'],
+      )
     })
 
     it('refuses files that do not fit, and leaves nothing behind', async () => {

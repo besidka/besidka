@@ -14,6 +14,7 @@
         focus-visible:outline-none focus-visible:ring-2
         focus-visible:ring-accent
       "
+      :class="{ hitslop: isReadOnly }"
       data-testid="knowledge-item-open"
       @click="emit('edit', item)"
     >

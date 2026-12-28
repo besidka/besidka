@@ -74,6 +74,7 @@ import { bumpKnowledgeVersion } from '~~/server/utils/knowledge/version'
 import {
   copyFileToProject,
   deleteUnusedHeldFiles,
+  takeBackRemovedFiles,
   isProjectOriginalFile,
 } from '~~/server/utils/projects/files'
 import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
@@ -535,6 +536,9 @@ async function loadLinkableFiles(
     return rows
   }
 
+  // Drizzle drops the table name from a column at the top of a selected
+  // expression, and a bare "id" in the subquery is the id of the item.
+  const fileId = sql`${schema.files.id}`
   const fetched = await useDb()
     .select({
       id: schema.files.id,
@@ -547,7 +551,7 @@ async function loadLinkableFiles(
       googleDerivedAt: schema.files.googleDerivedAt,
       isLinked: sql<number>`exists (
         select 1 from project_knowledge_items as knowledge_link
-        where knowledge_link.file_id = ${schema.files.id}
+        where knowledge_link.file_id = ${fileId}
           and knowledge_link.project_id = ${context.projectId}
       )`.mapWith(Number),
       isToCopy: sql<number>`(
@@ -2172,6 +2176,12 @@ export async function removeKnowledgeItems(
           logger: context.logger,
         })
       } else {
+        await takeBackRemovedFiles(useDb(), {
+          projectId: context.projectId,
+          ownerId: context.userId,
+          fileIds,
+          logger: context.logger,
+        })
         await restoreUnlinkedFileExpiry(context, fileIds)
       }
     } catch (exception) {

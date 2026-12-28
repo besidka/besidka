@@ -1060,8 +1060,9 @@ async function updateMcpSharedProject(
     ? undefined
     : normalizeMcpProjectName(name)
 
-  if (knowledgeMode !== undefined) {
-    const scope = await resolveMcpKnowledgeProject(
+  const knowledgeScope = knowledgeMode === undefined
+    ? null
+    : await resolveMcpKnowledgeProject(
       db,
       userId,
       spaceId,
@@ -1069,16 +1070,17 @@ async function updateMcpSharedProject(
       'edit',
     )
 
-    await enforceKnowledgeWriteRateLimit(userId)
-    await updateKnowledgeMode({ ...scope, logger }, knowledgeMode)
-  }
-
   if (newName !== undefined) {
     await readable(() => renameProject(db, userId, projectId, newName))
   }
 
   if (pinned !== undefined) {
     await setProjectPinned(db, userId, projectId, pinned)
+  }
+
+  if (knowledgeScope && knowledgeMode !== undefined) {
+    await enforceKnowledgeWriteRateLimit(userId)
+    await updateKnowledgeMode({ ...knowledgeScope, logger }, knowledgeMode)
   }
 
   return toMcpSharedProject(

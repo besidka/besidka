@@ -125,6 +125,10 @@ describe('Projects/SharingCard', () => {
       subtitle: expect.stringContaining('Its 2 files and notes go to Acme.'),
       actions: ['Share'],
     }))
+    expect(mocks.confirm.mock.lastCall![0].subtitle).toContain(
+      'A file that you also use in your chats or other projects stays yours, '
+      + 'and the project gets a copy.',
+    )
     expect(mocks.fetch).not.toHaveBeenCalled()
     expect((select.element as HTMLSelectElement).value).toBe('')
 
