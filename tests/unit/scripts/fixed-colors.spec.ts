@@ -37,6 +37,26 @@ describe('colors follow the color theme', () => {
     ])
   })
 
+  it('finds named colors and other color spaces in styles', () => {
+    const source = `
+.a { color: pink; background: color-mix(in oklab, hotpink 40%, transparent) }
+.b { color: color(display-p3 1 0.5 0.8); fill: currentColor }`
+
+    expect(findFixedColors(source)).toEqual([
+      'pink', 'hotpink', 'color(display-p3 1 0.5 0.8)',
+    ])
+    expect(findFixedColors(`accent: 'pink', neutral: 'stone'`)).toEqual([])
+  })
+
+  it('does not take a file type or a text for a comment', () => {
+    const source = `
+<input accept="image/*" class="bg-pink-100">
+<p>Both // <b class="text-pink-200">sides</b></p>
+<style>/* pink-300 */ .a { width: 1px }</style>`
+
+    expect(findFixedColors(source)).toEqual(['pink-100', 'pink-200'])
+  })
+
   it('skips comments, issue numbers in them and the theme blocks', () => {
     const source = `
 // Issue #275: the old pink-500 glow
