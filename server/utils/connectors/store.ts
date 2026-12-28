@@ -1,6 +1,8 @@
 import {
-  and, asc, desc, eq, getTableColumns, gte, inArray, ne, sql,
+  and, asc, desc, eq, getTableColumns, gte, inArray, isNull, ne, notExists,
+  sql,
 } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
   allocateConnectorSlug,
@@ -34,6 +36,12 @@ import {
 } from '~~/server/utils/custom-db-types'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { isUniqueViolation } from '~~/server/utils/skills/unique-violation'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import {
+  isInGivenSpace,
+  isInReachableSpace,
+  isInSpace,
+} from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -81,8 +89,16 @@ const CONNECTOR_PATCH_KEYS = [
   'toolMode',
 ] as const satisfies ReadonlyArray<keyof ConnectorPatch>
 
+/** The entry on the list of an organization that a sign-in belongs to. */
+export interface OrganizationConnectionOwner {
+  organizationId: number
+  organizationConnectorId: number
+}
+
 export interface CreateConnectorInput {
   userId: number
+  /** Only for the sign-in of a member to a connector of an organization. */
+  organization?: OrganizationConnectionOwner | null
   title: string
   url: string
   slugBase: string
@@ -216,6 +232,8 @@ export interface ConnectorToolCallInput {
   userId: number
   connectorId: string
   connectorHost: string
+  /** Set for a connection of an organization, so its admins see a count. */
+  organizationConnectorId?: number | null
   chatPublicId?: string | null
   toolName: string
   argsHmac: string
@@ -349,6 +367,8 @@ function createConnectorMcpLimitError() {
  * Throws the connector-limit error when the user is already at the cap. A
  * cheap early check for callers that do slow work (a probe) before
  * `createConnector`; the atomic cap in `createConnector` stays the guard.
+ * The sign-ins of organizations do not count: the lists of the
+ * organizations limit them.
  */
 export async function assertConnectorCapacity(
   db: DbClient,
@@ -356,7 +376,10 @@ export async function assertConnectorCapacity(
 ): Promise<void> {
   const [row] = await db.select({ total: sql<number>`count(*)`.mapWith(Number) })
     .from(schema.connectors)
-    .where(eq(schema.connectors.userId, userId))
+    .where(and(
+      eq(schema.connectors.userId, userId),
+      isNull(schema.connectors.organizationId),
+    ))
 
   if ((row?.total ?? 0) >= CONNECTORS_PER_USER) {
     throw createConnectorLimitError()
@@ -398,7 +421,10 @@ function initialConnectorState(input: CreateConnectorInput, origin: string) {
  * insert: the row is removed again, atomically, when it would be the
  * (cap + 1)th, so two concurrent creates cannot both pass a count. A row
  * added over MCP is held to the same rule for connectors that are still
- * switched off (`CONNECTORS_MCP_DISABLED_MAX`).
+ * switched off (`CONNECTORS_MCP_DISABLED_MAX`). A sign-in to a connector of an
+ * organization is on from the start, because the organization reviewed its
+ * tools. It is outside the cap, and the same batch removes it again when the
+ * person or the connector lost its place in the organization in the meantime.
  */
 export async function createConnector(
   db: DbClient,
@@ -407,6 +433,7 @@ export async function createConnector(
   const origin = new URL(input.url).origin
   const urlEncrypted = await useEncryptText(input.url)
   const initialState = initialConnectorState(input, origin)
+  const organization = input.organization ?? null
 
   for (let attempt = 0; attempt < SLUG_ALLOCATION_ATTEMPTS; attempt++) {
     const slug = allocateConnectorSlug(
@@ -415,16 +442,19 @@ export async function createConnector(
     )
 
     try {
-      const [inserted, overCap, overMcpCap] = await db.batch([
+      const [inserted, overCap, overMcpCap, withoutAccess] = await db.batch([
         db.insert(schema.connectors).values({
           userId: input.userId,
+          organizationId: organization?.organizationId ?? null,
+          organizationConnectorId: organization?.organizationConnectorId
+            ?? null,
           slug,
           title: normalizeTitle(input.title),
           origin,
           urlEncrypted,
           transport: input.transport ?? 'streamable-http',
           ...initialState,
-          enabled: false,
+          enabled: organization !== null,
           presetId: input.presetId ?? null,
           createdVia: input.createdVia,
           createdByClientId: input.createdByClientId ?? null,
@@ -433,8 +463,10 @@ export async function createConnector(
           .where(and(
             sql`${schema.connectors.id} = last_insert_rowid()`,
             eq(schema.connectors.userId, input.userId),
+            isNull(schema.connectors.organizationId),
             sql`(select count(*) from ${schema.connectors}
-              where ${schema.connectors.userId} = ${input.userId})
+              where ${schema.connectors.userId} = ${input.userId}
+              and ${schema.connectors.organizationId} is null)
               > ${CONNECTORS_PER_USER}`,
           ))
           .returning({ id: schema.connectors.id }),
@@ -450,6 +482,13 @@ export async function createConnector(
               > ${CONNECTORS_MCP_DISABLED_MAX}`,
           ))
           .returning({ id: schema.connectors.id }),
+        db.delete(schema.connectors)
+          .where(and(
+            sql`${schema.connectors.id} = last_insert_rowid()`,
+            eq(schema.connectors.userId, input.userId),
+            isStrandedConnection(),
+          ))
+          .returning({ id: schema.connectors.id }),
       ])
 
       if (overCap.length > 0) {
@@ -460,10 +499,21 @@ export async function createConnector(
         throw createConnectorMcpLimitError()
       }
 
+      if (withoutAccess.length > 0) {
+        throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
+      }
+
       return toConnectorRecord(inserted[0]!)
     } catch (exception) {
       if (!isUniqueViolation(exception)) {
         throw exception
+      }
+
+      if (
+        organization
+        && await hasOrganizationConnection(db, input.userId, organization)
+      ) {
+        throw createConnectorError('CONNECTOR_ORGANIZATION_SIGNED_IN')
       }
     }
   }
@@ -476,28 +526,130 @@ export async function createConnector(
   })
 }
 
+/** Null for a personal connection. */
+export function organizationOf(
+  connector: Pick<
+    ConnectorRecord,
+    'organizationId' | 'organizationConnectorId'
+  >,
+): OrganizationConnectionOwner | null {
+  const { organizationId, organizationConnectorId } = connector
+
+  return organizationId === null || organizationConnectorId === null
+    ? null
+    : { organizationId, organizationConnectorId }
+}
+
+/** Whether this person is signed in to a connector of an organization. */
+export async function hasOrganizationConnection(
+  db: DbClient,
+  userId: number,
+  organization: OrganizationConnectionOwner,
+): Promise<boolean> {
+  return await findOrganizationConnection(db, userId, organization) !== null
+}
+
+export async function findOrganizationConnection(
+  db: DbClient,
+  userId: number,
+  organization: OrganizationConnectionOwner,
+): Promise<ConnectorRecord | null> {
+  const [row] = await db.select(connectorPublicColumns)
+    .from(schema.connectors)
+    .where(and(
+      eq(schema.connectors.userId, userId),
+      isInSpace(schema.connectors, organization.organizationId),
+      eq(
+        schema.connectors.organizationConnectorId,
+        organization.organizationConnectorId,
+      ),
+    ))
+    .limit(1)
+
+  return row ? toConnectorRecord(row) : null
+}
+
+/**
+ * A connection of an organization that nobody may use any more: the person is
+ * not a member, or the connector is not on the list, or its host is blocked.
+ * A suspended organization is not a reason, because it keeps everything.
+ */
+export function isStrandedConnection(): SQL {
+  const {
+    connectors,
+    organizationBlockedHosts,
+    organizationConnectors,
+    organizationMembers,
+  } = schema
+
+  return sql`(${connectors.organizationId} is not null and (
+    not exists (
+      select 1 from ${organizationMembers}
+      where ${organizationMembers.organizationId}
+        = ${connectors.organizationId}
+        and ${organizationMembers.userId} = ${connectors.userId}
+    )
+    or not exists (
+      select 1 from ${organizationConnectors}
+      where ${organizationConnectors.id}
+        = ${connectors.organizationConnectorId}
+        and ${organizationConnectors.organizationId}
+          = ${connectors.organizationId}
+        and not exists (
+          select 1 from ${organizationBlockedHosts}
+          where ${organizationBlockedHosts.organizationId}
+            = ${organizationConnectors.organizationId}
+            and (
+              ${organizationBlockedHosts.host} = ${organizationConnectors.host}
+              or substr(
+                ${organizationConnectors.host},
+                -length(${organizationBlockedHosts.host}) - 1
+              ) = '.' || ${organizationBlockedHosts.host}
+            )
+        )
+    )
+  ))`
+}
+
+/**
+ * The connections that a space can work with: the personal ones, and in the
+ * space of an organization also the sign-ins to its own connectors. The
+ * personal space never gets a sign-in that belongs to an organization, and
+ * one organization never gets that of another (BES-820).
+ */
+function isOfSpace(spaceId: SpaceId): SQL {
+  return spaceId === null
+    ? isInSpace(schema.connectors, null)
+    : sql`(${isInSpace(schema.connectors, null)}
+      or ${isInSpace(schema.connectors, spaceId)})`
+}
+
 export async function listConnectors(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
 ): Promise<ConnectorRecord[]> {
   const rows = await db.select(connectorPublicColumns)
     .from(schema.connectors)
-    .where(eq(schema.connectors.userId, userId))
+    .where(and(eq(schema.connectors.userId, userId), isOfSpace(spaceId)))
     .orderBy(desc(schema.connectors.updatedAt))
 
   return rows.map(toConnectorRecord)
 }
 
+/** Without `spaceId`, a connection of any space that the person can open. */
 export async function getConnector(
   db: DbClient,
   userId: number,
   connectorId: string,
+  spaceId?: SpaceId,
 ): Promise<ConnectorRecord | null> {
   const [connector] = await db.select(connectorPublicColumns)
     .from(schema.connectors)
     .where(and(
       eq(schema.connectors.userId, userId),
       connectorIdEquals(connectorId),
+      isInGivenSpace(schema.connectors, spaceId),
     ))
     .limit(1)
 
@@ -513,12 +665,34 @@ export async function readConnectorUrl(
   userId: number,
   connectorId: string,
 ): Promise<string | null> {
+  return (await readConnectorAddress(db, userId, connectorId))?.url ?? null
+}
+
+export interface ConnectorAddressEntry {
+  url: string
+  /** Null for a personal connection. */
+  organizationConnectorId: number | null
+}
+
+/** Like `readConnectorUrl`, with the place of the connection. */
+export async function readConnectorAddress(
+  db: DbClient,
+  userId: number,
+  connectorId: string,
+  spaceId?: SpaceId,
+): Promise<ConnectorAddressEntry | null> {
   const [row] = await db
-    .select({ urlEncrypted: schema.connectors.urlEncrypted })
+    .select({
+      urlEncrypted: schema.connectors.urlEncrypted,
+      organizationConnectorId: schema.connectors.organizationConnectorId,
+    })
     .from(schema.connectors)
     .where(and(
       eq(schema.connectors.userId, userId),
       connectorIdEquals(connectorId),
+      spaceId === undefined
+        ? isInReachableSpace(schema.connectors)
+        : isOfSpace(spaceId),
     ))
     .limit(1)
 
@@ -526,17 +700,19 @@ export async function readConnectorUrl(
     return null
   }
 
-  return await useDecryptText(row.urlEncrypted)
+  return {
+    url: await useDecryptText(row.urlEncrypted),
+    organizationConnectorId: row.organizationConnectorId,
+  }
 }
 
-export interface ConnectorUrlEntry {
+export interface ConnectorUrlEntry extends ConnectorAddressEntry {
   id: string
-  url: string
   isConnected: boolean
 }
 
 /**
- * The full URLs of all of a user's connectors (at most 20), decrypted in
+ * The full URLs of the connectors a space can work with, decrypted in
  * memory, for comparing them with directory addresses, with whether each
  * one was ever connected (a leftover or MCP-added row that never was does
  * not count as added). Same rule as `readConnectorUrl`: never log or return
@@ -545,17 +721,19 @@ export interface ConnectorUrlEntry {
 export async function listConnectorUrls(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
 ): Promise<ConnectorUrlEntry[]> {
   const rows = await db
     .select({
       id: schema.connectors.id,
       urlEncrypted: schema.connectors.urlEncrypted,
+      organizationConnectorId: schema.connectors.organizationConnectorId,
       status: schema.connectors.status,
       lastConnectedAt: schema.connectors.lastConnectedAt,
       consentedAt: schema.connectors.consentedAt,
     })
     .from(schema.connectors)
-    .where(eq(schema.connectors.userId, userId))
+    .where(and(eq(schema.connectors.userId, userId), isOfSpace(spaceId)))
   const urls: ConnectorUrlEntry[] = []
 
   for (const row of rows) {
@@ -563,6 +741,7 @@ export async function listConnectorUrls(
       urls.push({
         id: encodePublicId(row.id),
         url: await useDecryptText(row.urlEncrypted),
+        organizationConnectorId: row.organizationConnectorId,
         isConnected: !isConnectorNeverConnected(row),
       })
     } catch {
@@ -798,7 +977,9 @@ export async function listUserConnectorCredentials(
 /**
  * Replaces every credentials row of a connector with one row: a new sign-in
  * (or a new header) supersedes what was stored for any issuer, so a
- * connector never holds tokens from two authorization servers.
+ * connector never holds tokens from two authorization servers. The tokens go
+ * again in the same batch when the connector was deleted in the meantime, so
+ * none is ever stored without its connector.
  */
 export async function replaceConnectorCredentials(
   db: DbClient,
@@ -810,12 +991,12 @@ export async function replaceConnectorCredentials(
     ? await useEncryptText(JSON.stringify(input.clientRegistration))
     : null
 
-  await db.batch([
-    db.delete(schema.connectorCredentials)
-      .where(and(
-        eq(schema.connectorCredentials.userId, input.userId),
-        eq(schema.connectorCredentials.connectorId, input.connectorId),
-      )),
+  const isOfConnector = and(
+    eq(schema.connectorCredentials.userId, input.userId),
+    eq(schema.connectorCredentials.connectorId, input.connectorId),
+  )
+  const [, , withoutConnector] = await db.batch([
+    db.delete(schema.connectorCredentials).where(isOfConnector),
     db.insert(schema.connectorCredentials).values({
       userId: input.userId,
       connectorId: input.connectorId,
@@ -828,7 +1009,20 @@ export async function replaceConnectorCredentials(
       scope: input.scope ?? null,
       expiresAt: input.expiresAt ?? null,
     }),
+    db.delete(schema.connectorCredentials)
+      .where(and(isOfConnector, notExists(db
+        .select({ id: schema.connectors.id })
+        .from(schema.connectors)
+        .where(and(
+          eq(schema.connectors.userId, input.userId),
+          connectorIdEquals(input.connectorId),
+        )))))
+      .returning({ id: schema.connectorCredentials.id }),
   ])
+
+  if (withoutConnector.length > 0) {
+    throw createConnectorError('CONNECTOR_NOT_FOUND')
+  }
 }
 
 /**

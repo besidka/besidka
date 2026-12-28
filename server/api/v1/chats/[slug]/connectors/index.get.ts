@@ -50,19 +50,18 @@ export default defineEventHandler(async (event) => {
 
   await requireFeature(event, 'connectors', chat.organizationId)
 
+  const connectors = await listConnectors(db, userId, chat.organizationId)
   const refusedIds = await listRefusedConnectorIds(db, {
     organizationId: chat.organizationId,
     userId,
-    connectorIds: chat.organizationId === null
-      ? []
-      : (await listConnectors(db, userId)).map(({ id }) => id),
+    connectorIds: connectors.map(({ id }) => id),
     logger: useRequestLogger(event),
   })
 
   return await listSelectableChatConnectorIds(
     db,
     userId,
-    chat.id,
+    chat,
     refusedIds,
   )
 })

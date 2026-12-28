@@ -274,7 +274,7 @@ async function loadConnectors(
   userId: number,
   chatPublicId: string | null,
 ): Promise<DebugConnector[]> {
-  const connectors = await listConnectors(db, userId)
+  const connectors = await listConnectors(db, userId, null)
   const states = chatPublicId
     ? await listChatConnectorStates(db, userId, chatPublicId)
     : { onIds: [], offIds: [] }

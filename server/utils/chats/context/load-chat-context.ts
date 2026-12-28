@@ -233,6 +233,7 @@ export async function loadOwnedChatContext(
     id: schema.chats.id,
     slug: schema.chats.slug,
     title: schema.chats.title,
+    organizationId: schema.chats.organizationId,
     projectId: schema.chats.projectId,
     projectName: schema.projects.name,
     memoryExcluded: schema.chats.memoryExcluded,
@@ -284,7 +285,9 @@ export async function loadOwnedChatContext(
         visibility: 'private',
       })
       : undefined,
-    usesConnectors ? loadChatContextConnectors(db, userId) : undefined,
+    usesConnectors
+      ? loadChatContextConnectors(db, userId, chat.organizationId)
+      : undefined,
     loadChatContextResearchExports({
       db,
       userId,

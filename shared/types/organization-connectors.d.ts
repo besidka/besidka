@@ -25,6 +25,10 @@ export interface OrganizationConnectorItem {
   }
   /** Somebody met a tool that waits for a review. */
   hasNewTools: boolean
+  /** How many members are signed in. Never who. */
+  connectedMembers: number
+  /** How many calls ran in the last 30 days. Never which. */
+  recentCalls: number
 }
 
 export interface OrganizationBlockedHostItem {
@@ -95,12 +99,22 @@ export interface OrganizationConnectorHistoryPayload {
   events: OrganizationConnectorEventItem[]
 }
 
+/** A connector of the organization, as a member sees it. */
+export interface OrganizationListedConnector {
+  id: string
+  title: string
+  host: string
+  presetId: string | null
+  /** The connection of the member. Null before they sign in. */
+  connectionId: string | null
+}
+
 /** What a member sees about the rules of the space. */
 export interface OrganizationConnectorNotice {
   organizationName: string
   rule: OrganizationConnectorRule
   /** The listed connectors that this person can use. */
-  listed: { title: string, host: string }[]
+  listed: OrganizationListedConnector[]
   /** By the id of the connector of the member. */
   refusals: Record<string, OrganizationConnectorRefusal>
 }

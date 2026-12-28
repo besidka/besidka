@@ -5,9 +5,9 @@ import { readConnectorBody } from '~~/server/utils/connectors/body'
 import {
   assertCurrentConsentVersion,
   connectorConsentSchema,
-  connectorTargetShape,
   connectorToolModeSchema,
-  resolveConnectTarget,
+  connectTargetShape,
+  resolveNewConnection,
 } from '~~/server/utils/connectors/connect-target'
 import {
   connectorErrorCodeOf,
@@ -24,7 +24,6 @@ import {
 } from '~~/server/utils/connectors/oauth-metadata'
 import { requireConnectorAccess } from '~~/server/utils/connectors/route'
 import {
-  assertConnectorCapacity,
   createConnector,
   deleteConnector,
   replaceConnectorCredentials,
@@ -33,7 +32,7 @@ import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 const bodySchema = z.object({
-  ...connectorTargetShape,
+  ...connectTargetShape,
   toolMode: connectorToolModeSchema.optional(),
   consent: connectorConsentSchema,
   auth: connectorHeaderAuthSchema.optional(),
@@ -56,7 +55,10 @@ export default defineEventHandler(async (event) => {
   const body = await readConnectorBody(event, bodySchema)
   const db = useDb()
   const logger = useRequestLogger(event)
-  const target = await resolveConnectTarget(event, db, body)
+
+  await requireLegalConsent(userId, db)
+
+  const target = await resolveNewConnection(event, db, userId, body)
   const preset = target.presetId
     ? findConnectorPreset(target.presetId)
     : undefined
@@ -70,8 +72,6 @@ export default defineEventHandler(async (event) => {
   }
 
   assertCurrentConsentVersion(body.consent)
-  await requireLegalConsent(userId, db)
-  await assertConnectorCapacity(db, userId)
 
   function logConsentNotStored() {
     logger.set({
@@ -115,6 +115,7 @@ export default defineEventHandler(async (event) => {
 
   const connector = await createConnector(db, {
     userId,
+    organization: target.organization,
     title: target.title,
     url: target.url,
     slugBase: target.slugBase,

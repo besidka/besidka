@@ -1,3 +1,5 @@
+import { MAX_ORGANIZATION_CONNECTORS } from '#shared/utils/organization-connectors'
+
 const KIBIBYTE = 1024
 const MEBIBYTE = 1024 * KIBIBYTE
 const SECOND_MS = 1000
@@ -114,6 +116,9 @@ export const CONNECTOR_REJECTED_HEADER_NAMES: readonly string[] = [
   'proxy-authorization',
 ]
 export const CONNECTORS_PER_USER = 20
+/** A person's own connectors and, in an organization, those on its list. */
+export const CONNECTORS_PER_SPACE = CONNECTORS_PER_USER
+  + MAX_ORGANIZATION_CONNECTORS
 export const CONNECTORS_MCP_DISABLED_MAX = 5
 export const CONNECTORS_PER_SEND = 5
 export const CONNECTOR_TOOLS_PER_REQUEST = 40

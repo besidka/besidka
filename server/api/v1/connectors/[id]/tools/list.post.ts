@@ -7,9 +7,10 @@ import {
 } from '~~/server/utils/connectors/errors'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import { planConnectorToolsReview } from '~~/server/utils/connectors/tool-review'
+import { applyOrganizationToolRules } from '~~/server/utils/organizations/connector-tools'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
@@ -31,7 +32,7 @@ function unavailable(code: string): ConnectorToolsListing {
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event, { selection: true })
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const logger = useRequestLogger(event)
   const db = useDb()
 
@@ -62,7 +63,10 @@ export default defineEventHandler(async (event) => {
       },
     })
 
-    return plan.review as ConnectorToolsListing
+    return await applyOrganizationToolRules(
+      { db, userId, connector, logger },
+      plan,
+    ) as ConnectorToolsListing
   } catch (exception) {
     const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
 

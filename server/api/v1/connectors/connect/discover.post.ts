@@ -1,7 +1,7 @@
 import { defineEventHandler } from 'nuxt/server'
 import {
-  connectorTargetSchema,
-  resolveConnectTarget,
+  connectTargetSchema,
+  resolveNewConnection,
 } from '~~/server/utils/connectors/connect-target'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import { issuerHostOf } from '~~/server/utils/connectors/consent'
@@ -11,7 +11,6 @@ import { requireConnectorAccess } from '~~/server/utils/connectors/route'
 import { findConnectorPreset } from '~~/config/connectors-catalog'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { assertConnectorCapacity } from '~~/server/utils/connectors/store'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 
 /**
@@ -28,15 +27,15 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
-  const body = await readConnectorBody(event, connectorTargetSchema)
+  const body = await readConnectorBody(event, connectTargetSchema)
   const db = useDb()
   const logger = useRequestLogger(event)
-  const target = await resolveConnectTarget(event, db, body)
 
   event.res.headers.set('cache-control', 'no-store')
 
   await requireLegalConsent(userId, db)
-  await assertConnectorCapacity(db, userId)
+
+  const target = await resolveNewConnection(event, db, userId, body)
 
   const isOAuthEnabled = target.allowOAuth
     && (await evaluateFeatureForEvent(event, 'connectors.oauth', null)).active

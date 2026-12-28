@@ -10,10 +10,16 @@ import {
 import { createAuthRateLimitStorage } from '~~/server/utils/auth-rate-limit'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { consumeIconRateLimit } from '~~/server/utils/connectors/icon-rate-limit'
-import { getConnector } from '~~/server/utils/connectors/store'
+import {
+  getConnector,
+  organizationOf,
+} from '~~/server/utils/connectors/store'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  assertOrganizationSignIn,
+} from '~~/server/utils/organizations/connections'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 
 const RATE_LIMIT_KEY_PREFIX = 'connectors-rate-limit'
@@ -228,6 +234,25 @@ export async function requireOwnedConnector(
       connectors: { id: connector.id, host: new URL(connector.origin).host },
     },
   })
+
+  return connector
+}
+
+/**
+ * The connector for a route that contacts its server or saves a sign-in. A
+ * sign-in for an organization also needs the rules of its list, so a person
+ * who lost the connector cannot reach the server through its page either.
+ */
+export async function requireUsableConnector(
+  event: RequestEvent,
+  userId: number,
+): Promise<ConnectorRecord> {
+  const connector = await requireOwnedConnector(event, userId)
+  const organization = organizationOf(connector)
+
+  if (organization) {
+    await assertOrganizationSignIn(useDb(), userId, organization)
+  }
 
   return connector
 }

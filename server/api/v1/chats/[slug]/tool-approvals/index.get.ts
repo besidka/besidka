@@ -11,14 +11,16 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  * this chat" and "Always allow"), for the chat context panel.
  */
 export default defineEventHandler(async (event) => {
-  const { userId, chatPublicId } = await requireChatToolApprovalAccess(
-    event,
-    { write: false },
-  )
+  const {
+    userId,
+    chatPublicId,
+    organizationId,
+  } = await requireChatToolApprovalAccess(event, { write: false })
   const grants = await listChatToolApprovalGrants(
     useDb(),
     userId,
     chatPublicId,
+    organizationId,
   )
 
   useRequestLogger(event).set({

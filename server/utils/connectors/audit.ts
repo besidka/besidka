@@ -102,6 +102,7 @@ export interface ConnectorCallAuditInput {
   userId: number
   connectorId: string
   connectorHost: string
+  organizationConnectorId: number | null
   chatPublicId: string
   toolName: string
   args: unknown
@@ -128,6 +129,7 @@ export async function auditConnectorCall(
       userId: input.userId,
       connectorId: input.connectorId,
       connectorHost: input.connectorHost,
+      organizationConnectorId: input.organizationConnectorId,
       chatPublicId: input.chatPublicId,
       toolName: toAuditToolName(input.toolName),
       argsHmac: await hashArgs(input.args),

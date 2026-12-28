@@ -8,7 +8,7 @@ import {
 import { discoverConnectorAuth } from '~~/server/utils/connectors/oauth-metadata'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import {
   readConnectorCredentials,
@@ -26,7 +26,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const logger = useRequestLogger(event)
   const db = useDb()
   const serverUrl = await readConnectorUrl(db, userId, connector.id)
