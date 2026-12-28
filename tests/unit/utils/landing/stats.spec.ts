@@ -118,13 +118,13 @@ describe('landing stats', () => {
     )
   })
 
-  it('bumps the cache name to v6 so the new fields cannot be served stale', async () => {
+  it('bumps the cache name to v7 so the new fields cannot be served stale', async () => {
     vi.stubGlobal('useDb', () => createDb(null))
 
     await importStats()
 
     expect(capturedCacheOptions).toMatchObject({
-      name: 'landing-stats-v6',
+      name: 'landing-stats-v7',
       group: 'landing',
     })
   })

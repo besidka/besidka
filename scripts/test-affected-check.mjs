@@ -4855,6 +4855,10 @@ export function getAffectedTests(changedFiles) {
       tests: keyGuideTests,
     },
     {
+      pattern: /^(server\/utils\/(organizations\/new-person|features\/evaluate)|shared\/utils\/features\/registry)\.ts$/,
+      tests: ['tests/integration/api/stats.spec.ts'],
+    },
+    {
       pattern: /^server\/api\/v1\/(events|stats)\/.*\.ts$/,
       tests: landingTests,
     },

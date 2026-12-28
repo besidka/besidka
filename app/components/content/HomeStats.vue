@@ -9,6 +9,7 @@ type HomeStatCard = {
   metric: StatMetric
   label: string
   icon?: string
+  isOptional?: boolean
 }
 
 withDefaults(defineProps<{
@@ -74,6 +75,12 @@ withDefaults(defineProps<{
       metric: 'sharedChats',
       label: 'Conversations shared',
       icon: 'lucide:share-2',
+    },
+    {
+      metric: 'organizations',
+      label: 'Organizations created',
+      icon: 'lucide:building-2',
+      isOptional: true,
     },
   ],
 })

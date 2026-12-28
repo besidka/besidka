@@ -23,6 +23,10 @@ Both are internal, so only site admins have them. The site admin lets other
 people in with grants in `/admin`, and picks who can create an organization on
 `/admin/organizations` ("Site admin" below). Without the flag every endpoint answers 404.
 
+The home page shows how many organizations exist once `organizations` is on for
+everyone (`isOpenToNewPeople`, a full rollout). Before that `/api/v1/stats`
+leaves the number out (`toPublicLandingStats`).
+
 **A member who loses the flag keeps the ways out.** `list`, `list-members`,
 `update-member-role`, `leave` and `delete` still answer them, with the same
 role, two-factor and fresh code checks (`isWayOut` in the guard). Otherwise an
