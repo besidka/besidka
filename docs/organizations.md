@@ -1454,6 +1454,48 @@ a sign-in or key, the list of tools, one read, one change and a disconnect
 machine reaches it through `localhost`. The guide for people is "Servers your
 company hosts" in `content/help/company-servers.md`.
 
+### Services for work
+
+The "Add connector" dialog of an organization starts with "Tested with Besidka":
+the entries of `WORK_CONNECTORS` in `config/connectors-catalog.ts` that have a
+`checkedAt`. Each one says how a person signs in, what an owner or admin
+prepares and whether one shared account is possible. The directory below it is
+not tested by anybody.
+
+**An entry gets its `checkedAt` only after a live check** in an organization of
+test people: a member connects, Besidka lists the tools, reads something, changes
+something after an approval, and the member disconnects. For the two servers in
+containers, Besidka's own server code made the calls without a chat. The
+approval card is the same for every connector, and it was checked in a chat on
+the preview with a test server behind Cloudflare Access.
+Write the day in the entry and a line in this table. Without a day the entry
+stays in the file with its steps and the product does not show it. Use accounts
+that were made for tests, never one with real data.
+
+The GitLab entry does not offer one shared account: GitLab accepts only a
+fine-grained personal access token with the MCP permission, and that was not
+checked. `mcp-atlassian` lists no tools until `JIRA_PERSONAL_TOKEN` has some
+value, also when everybody brings their own token (`unused` is enough).
+
+| Service | Checked | How |
+|---|---|---|
+| GitLab, self-managed | 2026-12-28 | Version 19.7.0 in a container, see the table above |
+| Jira Data Center | 2026-12-28 | `mcp-atlassian` 0.25.2, see the table above |
+| Slack, GitHub, Jira and Confluence Cloud, GitLab.com, Notion, Linear | Not yet | They need a test account at the service |
+| Microsoft 365 | Not in the file | See below |
+
+**Microsoft 365** (read in Microsoft's documentation on 2026-12-28). Other
+assistants are allowed: Microsoft describes the setup for Claude, ChatGPT and
+Gemini Enterprise. The server is Work IQ at
+`https://workiq.svc.cloud.microsoft/mcp`. The company registers its own app in
+Microsoft Entra, grants it `WorkIQAgent.Ask`, turns on usage-based billing and
+covers its people with a spending policy, so the company pays Microsoft in
+Copilot Credits for each call. The permission can also write, and there is no
+narrower one in that guide. It is not in the catalog, because three things are
+open: a check needs a paid Microsoft 365 tenant, the app of an organization was
+never tried with an Entra tenant, and Microsoft names an error with the OAuth
+`resource` parameter that Besidka also sends.
+
 ### Requests
 
 A member asks for a connector that is not on the list, with a reason

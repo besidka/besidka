@@ -16,7 +16,8 @@ Besidka connects to a server from the internet. It cannot enter a private networ
 
 - The MCP server is part of GitLab: every plan since version 19.2, Premium and Ultimate since 18.6. Its address is `https://gitlab.example.com/api/v4/mcp`.
 - Add the address and press **Sign in**. You sign in to your own GitLab.
-- When that fails, ask the administrator to check **Allow access to the MCP server** and to keep OAuth dynamic client registration on.
+- When that fails, ask the administrator to turn on **MCP client access** in the admin area, under **Settings**, **General**, **Visibility and access controls**, and to keep OAuth dynamic client registration on.
+- A key instead of a sign-in must be a fine-grained personal access token with the **Execute** permission for the MCP tool, plus the permissions of the tools you use. GitLab refuses every other kind of access token.
 
 **GitHub Enterprise Server**
 
@@ -27,5 +28,7 @@ Besidka connects to a server from the internet. It cannot enter a private networ
 **Jira and Confluence Data Center**
 
 - Atlassian has no MCP server for Data Center. [mcp-atlassian](https://github.com/sooperset/mcp-atlassian) is a community project under the MIT license. Atlassian does not make or support it.
-- Run it with `--transport streamable-http` and the address of your Jira in `JIRA_URL`. The address for Besidka ends in `/mcp`.
+- Run it with `--transport streamable-http`. The address for Besidka ends in `/mcp`.
+- For Jira, set `JIRA_URL` to its address and `JIRA_PERSONAL_TOKEN` to the word `unused`. Without the second one the server offers no tools. For Confluence, do the same with `CONFLUENCE_URL` and `CONFLUENCE_PERSONAL_TOKEN`.
+- Set `MCP_ALLOWED_URL_DOMAINS` to the host names of your Jira and Confluence, so that nobody can point the server at another address.
 - Choose **Custom header**, enter the name `Authorization` and the value `Token`, a space and your personal access token.

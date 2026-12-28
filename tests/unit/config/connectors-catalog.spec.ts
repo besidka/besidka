@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CHECKED_WORK_CONNECTORS,
   CONNECTOR_CATALOG_FOOTER,
   CONNECTOR_PRESETS,
   CONNECTOR_SIGN_IN_UNAVAILABLE_HOSTS,
@@ -7,7 +8,9 @@ import {
   findConnectorPresetByHost,
   findConnectorPresetByUrl,
   isConnectorSignInUnavailable,
+  WORK_CONNECTORS,
 } from '~~/config/connectors-catalog'
+import { canShareAccount } from '~~/server/utils/organizations/connector-store'
 import { CONNECTOR_SLUG_PATTERN } from '#shared/utils/connectors-policy'
 
 describe('connector catalog', () => {
@@ -196,5 +199,55 @@ describe('connector catalog', () => {
       expect(findConnectorPresetByHost('localhost')).toBeUndefined()
       expect(findConnectorPresetByHost('')).toBeUndefined()
     })
+  })
+})
+
+describe('connectors for work', () => {
+  it('shows only what passed a live check, with a real day', () => {
+    expect(CHECKED_WORK_CONNECTORS.length).toBeGreaterThan(0)
+
+    for (const { id, checkedAt } of CHECKED_WORK_CONNECTORS) {
+      expect(checkedAt, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(Date.parse(checkedAt!), id).toBeLessThanOrEqual(Date.now())
+    }
+  })
+
+  it('knows one way to add each entry', () => {
+    const ids = WORK_CONNECTORS.map(({ id }) => id)
+
+    expect(new Set(ids).size).toBe(ids.length)
+
+    for (const entry of WORK_CONNECTORS) {
+      expect([entry.presetId, entry.url, entry.addressExample]
+        .filter(value => value !== null), entry.id).toHaveLength(1)
+    }
+  })
+
+  it('offers one shared account only where the server allows it', () => {
+    const shared = WORK_CONNECTORS.filter(entry => entry.canShareAccount)
+
+    expect(shared.length).toBeGreaterThan(0)
+
+    for (const entry of shared) {
+      const address = entry.presetId
+        ? findConnectorPreset(entry.presetId)!.url
+        : entry.url ?? entry.addressExample!
+
+      expect(canShareAccount({
+        host: new URL(address).host,
+        presetId: entry.presetId,
+      }), entry.id).toBe(true)
+    }
+  })
+
+  it('has steps in plain sentences with safe links', () => {
+    for (const { id, signIn, steps } of WORK_CONNECTORS) {
+      expect(signIn, id).not.toMatch(/\.$/)
+
+      for (const { text, link } of steps) {
+        expect(text, id).toMatch(/(\.|\*\*)$/)
+        expect(link?.url ?? '/help', id).toMatch(/^(https:\/\/|\/help)/)
+      }
+    }
   })
 })

@@ -24,7 +24,7 @@
           :aria-controls="`organization-connector-panel-${option.id}`"
           :tabindex="tab === option.id ? 0 : -1"
           :data-testid="`organization-connector-tab-${option.id}`"
-          @click="tab = option.id"
+          @click="openTab(option.id)"
           @keydown="onTabKeydown"
         >
           {{ option.label }}
@@ -56,6 +56,20 @@
               data-testid="organization-connector-search"
             >
           </label>
+          <OrganizationWorkConnectors
+            v-if="workEntries.length"
+            :entries="workEntries"
+            :added-preset-ids="addedPresetIds"
+            :added-hosts="addedHosts"
+            :is-busy="isBusy"
+            @pick="pickWork"
+          />
+          <h3
+            v-if="workEntries.length"
+            class="text-sm font-bold"
+          >
+            More connectors
+          </h3>
           <p
             v-if="searchError"
             class="text-sm text-error"
@@ -157,7 +171,7 @@
               autocomplete="off"
               autocapitalize="off"
               spellcheck="false"
-              placeholder="https://mcp.example.com/mcp"
+              :placeholder="addressExample"
               class="input w-full"
               :class="{ 'input-error': !!urlError }"
               :aria-invalid="!!urlError"
@@ -219,9 +233,11 @@ import {
   REGISTRY_SEARCH_QUERY_MIN_LENGTH,
 } from '#shared/utils/connectors-policy'
 import {
+  CHECKED_WORK_CONNECTORS,
   CONNECTOR_CATALOG_FOOTER,
   CONNECTOR_PRESETS,
 } from '~~/config/connectors-catalog'
+import type { WorkConnector } from '~~/config/connectors-catalog'
 import { CONNECTOR_APP_SERVICES } from '~~/config/connector-apps'
 
 type AddTab = 'directory' | 'url'
@@ -256,6 +272,7 @@ const TABS: readonly { id: AddTab, label: string }[] = [
 ]
 
 const SEARCH_DEBOUNCE_MS = 250
+const ADDRESS_EXAMPLE = 'https://mcp.example.com/mcp'
 
 const props = defineProps<{
   addedPresetIds: ReadonlySet<string>
@@ -277,23 +294,39 @@ const isSearching = shallowRef<boolean>(false)
 const searchError = shallowRef<string>('')
 const url = shallowRef<string>('')
 const title = shallowRef<string>('')
+const addressExample = shallowRef<string>(ADDRESS_EXAMPLE)
 const urlError = shallowRef<string>('')
+/** The name that a pick put into the form, until somebody changes it. */
+const pickedTitle = shallowRef<string>('')
 let latestSearch = 0
 
 const term = computed<string>(() => query.value.trim())
 
+function hasWords({ title: name }: { title: string }): boolean {
+  return name.toLowerCase().includes(term.value.toLowerCase())
+}
+
+const workEntries = computed<WorkConnector[]>(() => {
+  return CHECKED_WORK_CONNECTORS.filter(hasWords)
+})
+
+/** What the list above already shows is not here again. */
+function isOnlyHere({ presetId, url: address }: DirectoryResult): boolean {
+  return !workEntries.value.some((entry) => {
+    return entry.presetId
+      ? entry.presetId === presetId
+      : entry.url !== null && entry.url === address
+  })
+}
+
 /** Without the directory only the built-in presets can be picked. */
 const results = computed<DirectoryResult[]>(() => {
-  const words = term.value.toLowerCase()
-  const hasWords = ({ title: name }: { title: string }) => {
-    return name.toLowerCase().includes(words)
-  }
   const appResults = APP_RESULTS.filter(hasWords)
 
   if (registryFeature.value.active) {
     return isSearching.value && !found.value.length
       ? []
-      : [...appResults, ...found.value]
+      : [...appResults, ...found.value].filter(isOnlyHere)
   }
 
   return [
@@ -309,7 +342,7 @@ const results = computed<DirectoryResult[]>(() => {
           registryId: null,
         }
       }),
-  ]
+  ].filter(isOnlyHere)
 })
 
 function toResult(item: ConnectorDirectoryItem): DirectoryResult {
@@ -387,6 +420,43 @@ function pick(result: DirectoryResult) {
   emit('picked', presetId ? { presetId } : { registryId: registryId! })
 }
 
+/** Opened by hand, the form is for any server, not for the last pick. */
+function openTab(id: AddTab) {
+  if (id === 'url' && tab.value !== 'url') {
+    if (title.value === pickedTitle.value) {
+      title.value = ''
+    }
+
+    pickedTitle.value = ''
+    addressExample.value = ADDRESS_EXAMPLE
+  }
+
+  tab.value = id
+}
+
+async function pickWork(entry: WorkConnector) {
+  if (entry.presetId) {
+    emit('picked', { presetId: entry.presetId })
+
+    return
+  }
+
+  if (entry.url) {
+    emit('picked', { url: entry.url, title: entry.title })
+
+    return
+  }
+
+  tab.value = 'url'
+  url.value = ''
+  urlError.value = ''
+  title.value = entry.title
+  pickedTitle.value = entry.title
+  addressExample.value = entry.addressExample ?? ADDRESS_EXAMPLE
+  await nextTick()
+  document.getElementById('organization-connector-url')?.focus()
+}
+
 function pickUrl() {
   const address = url.value.trim()
 
@@ -410,7 +480,7 @@ async function onTabKeydown(event: KeyboardEvent) {
   }
 
   event.preventDefault()
-  tab.value = tab.value === 'url' ? 'directory' : 'url'
+  openTab(tab.value === 'url' ? 'directory' : 'url')
   await nextTick()
   document.getElementById(`organization-connector-tab-${tab.value}`)?.focus()
 }

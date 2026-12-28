@@ -96,7 +96,7 @@
             class="mt-2 rounded-box border border-base-content/10"
             data-testid="organization-google-client-external"
           >
-            <summary class="cursor-pointer px-3 py-2 pointer-coarse:py-3">
+            <summary class="cursor-pointer px-3 py-2 pointer-coarse:py-3.5">
               No Google Workspace?
             </summary>
             <p class="px-3 pb-3 text-xs text-base-content/70">
