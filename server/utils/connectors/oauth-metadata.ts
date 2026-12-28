@@ -549,8 +549,8 @@ export async function discoverConnectorAuth(
  * malformed token with 400); any other answer is a server that does not
  * answer as an MCP server. Used before a connector
  * with a pasted key is stored, so nothing is saved for a key that failed.
- * A refusal behind a gateway is asked again without the key: when that passes the
- * gateway, the key is what the server refused.
+ * A refusal behind a gateway is asked again without the key: when that passes
+ * the gateway, the key is what the server refused.
  */
 export async function verifyConnectorCredentialHeader(
   serverUrl: string,
