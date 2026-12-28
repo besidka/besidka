@@ -71,7 +71,7 @@
               class="badge badge-soft badge-sm"
               data-testid="google-detail-badge"
             >
-              Built in
+              {{ organization?.organizationName ?? 'Built in' }}
             </span>
           </p>
           <p
@@ -275,8 +275,14 @@
         </p>
       </div>
 
+      <ProfileConnectorsGoogleOrganizationTools
+        v-if="organization?.canUse"
+        :organization="organization"
+        :service="entry.service"
+      />
+
       <section
-        v-if="isToolsSectionShown"
+        v-else-if="isToolsSectionShown"
         class="grid gap-3"
         aria-labelledby="google-detail-tools-heading"
         data-testid="google-detail-tools"
@@ -386,6 +392,7 @@ import {
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
 import { GOOGLE_CONNECT_SENSITIVE_DATA_NOTE } from '#shared/utils/google-connections'
 import { GOOGLE_TOOL_KINDS } from '#shared/utils/google-tool-approvals'
+import type { MemberOrganizationGoogle } from '#shared/types/organization-google.d'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
   GOOGLE_OWN_DRIVE_CLIENT_LINES,
@@ -447,6 +454,25 @@ const GOOGLE_DRIVE_EDIT_INFO_TEXT = 'Besidka can open only the Google Drive '
   + 'Saving a Besidka file to Google Drive creates a new Drive file after you '
   + 'approve it. The copies are deleted when Google access ends.'
 
+const ORGANIZATION_INFO_TEXTS: Readonly<Record<GoogleEntryId, string>> = {
+  'google-drive': 'Besidka uses the Google account you connect here, and '
+    + 'only in your own chats of this organization. It reads a file only when '
+    + 'the model searches your Google Drive or opens a file a search found, '
+    + 'after you approve it. It creates, renames or moves files only when '
+    + 'your organization turned that on and you approve each change. It '
+    + 'cannot delete a file or change who can see it.',
+  'google-gmail': 'Besidka uses the Google account you connect here, and '
+    + 'only in your own chats of this organization. It reads mail only when '
+    + 'the model searches it or opens a thread, after you approve it. Google\'s '
+    + 'permission for drafts technically also allows sending mail, but '
+    + 'Besidka has no code that sends mail.',
+  'google-calendar': 'Besidka uses the Google account you connect here, and '
+    + 'only in your own chats of this organization. It lists events, checks '
+    + 'when you are busy and creates one event at a time after you approve '
+    + 'it, only on your primary calendar. It adds no guests and sends no '
+    + 'email.',
+}
+
 const GOOGLE_DRIVE_WRITE_LABEL = 'Change files in Google Drive'
 const GOOGLE_DRIVE_WRITE_GRANTED_LINE = 'Change files access granted'
 const GOOGLE_DRIVE_WRITE_NEEDS_READ_FIRST_HINT
@@ -473,6 +499,13 @@ const entry = computed<GoogleEntry | null>(() => {
     : null
 })
 
+/** Set for the Google of an organization. */
+const organization = computed<MemberOrganizationGoogle | null>(() => {
+  return entry.value?.clientMode === 'organization'
+    ? data.value?.organization ?? null
+    : null
+})
+
 const startsConnection = computed<boolean>(() => {
   const action = entry.value?.action
 
@@ -488,6 +521,11 @@ const redirectUri = computed<string | null>(() => {
 const stateNotice = computed<string | null>(() => {
   if (entry.value?.state !== 'needs-reauth') {
     return null
+  }
+
+  if (organization.value) {
+    return 'Your Google connection needs to be set up again. Reconnect to '
+      + `use Google in ${organization.value.organizationName}.`
   }
 
   return entry.value.clientMode === 'byo'
@@ -514,6 +552,10 @@ const showsRedirectNote = computed<boolean>(() => {
 })
 
 const infoText = computed<string>(() => {
+  if (organization.value) {
+    return ORGANIZATION_INFO_TEXTS[props.entryId]
+  }
+
   const base = props.entryId === 'google-drive' && docsEditFeature.value.active
     ? GOOGLE_DRIVE_EDIT_INFO_TEXT
     : INFO_TEXTS[props.entryId]
@@ -716,7 +758,7 @@ const ownDriveClientLine = computed<string | null>(() => {
 const ownClientNote = computed<OwnClientNote | null>(() => {
   const byo = data.value?.byo
 
-  if (entry.value?.id !== 'google-drive') {
+  if (entry.value?.id !== 'google-drive' || organization.value) {
     return null
   }
 

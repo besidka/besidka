@@ -4,6 +4,9 @@ import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
+  endOrganizationGoogleConnections,
+} from '~~/server/utils/google/organization-connections'
+import {
   endOrganizationConnections,
 } from '~~/server/utils/organizations/connections'
 import {
@@ -92,7 +95,7 @@ export async function endOrganizationWork(
  * one: also deletes the copies of skills that the key of the organization
  * made at Anthropic (BES-794) and the shares of projects (BES-818), takes the
  * person off the lists of chosen people of its connectors (BES-817), and ends
- * their sign-ins to those connectors (BES-820).
+ * their sign-ins to those connectors (BES-820) and to Google (BES-828).
  */
 export async function endOrganizationAccess(
   db: DbClient,
@@ -123,6 +126,7 @@ export async function endOrganizationAccess(
 
   await endOrganizationWork(db, owner, logger)
   await endOrganizationConnections(db, owner, logger)
+  await endOrganizationGoogleConnections(db, owner, logger)
   await removeOrganizationCopies({ db, owner, logger })
 }
 

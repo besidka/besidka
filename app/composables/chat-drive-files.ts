@@ -115,7 +115,7 @@ export function useChatDriveFiles(
   const pickContext = options.pickContext ?? noopGoogleDrivePickContext
   const { routeSlug } = useChatRoute()
   const { rememberChatGoogleData } = useChatGoogleData()
-  const googleDriveFeature = useFeature('google.drive')
+  const isGoogleDriveActive = usePersonalGoogleDrive()
   const connectorsFeature = useFeature('connectors')
   const driveImports = ref<DriveImportProgress[]>([])
   const linkSuggestions = ref<DriveLinkSuggestion[]>([])
@@ -752,7 +752,7 @@ export function useChatDriveFiles(
   }
 
   function isLinkDetectionAvailable(): boolean {
-    return googleDriveFeature.value.active
+    return isGoogleDriveActive.value
       && (options.isAvailable?.() ?? true)
   }
 

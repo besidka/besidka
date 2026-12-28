@@ -44,12 +44,12 @@ export type GmailFailureCode
     | 'failed'
 
 export const GMAIL_FAILURE_TEXT: Readonly<Record<GmailFailureCode, string>> = {
-  reauthorize: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
+  reauthorize: 'Google no longer accepts this connection. Connect Google '
+    + 'again on the Connectors page of Besidka.',
   api_disabled: 'The Gmail API is not turned on in the Google Cloud project '
-    + 'of your own Google client. Turn it on there and try again.',
-  no_access: 'Gmail refused the request. Reconnect your own Google client in '
-    + 'your Besidka settings and allow the Gmail access this tool needs.',
+    + 'of this Google client. Its owner can turn it on there.',
+  no_access: 'Gmail refused the request. Connect Google again on the '
+    + 'Connectors page of Besidka and allow the Gmail access this tool needs.',
   not_found: 'Gmail has no message or thread with that id.',
   rate_limited: 'Gmail asked Besidka to slow down. Try again in a moment.',
   too_large: 'This thread is too large to read here. Tell the user to open '

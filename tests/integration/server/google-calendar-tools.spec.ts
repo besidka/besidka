@@ -1974,7 +1974,7 @@ describe('Google Calendar tools on the owner\'s own client', () => {
           GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
           WINDOW,
           built,
-        ))).toContain('without the Google Calendar access this tool needs')
+        ))).toContain('without the access this tool needs')
 
         await loseGoogleByoFlags(testDb.db, userId)
 

@@ -1,5 +1,6 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
+import { isOrganizationGoogleMode } from '#shared/utils/organization-google'
 import { isWellFormedOAuthState } from '~~/server/utils/connectors/oauth-state'
 
 export const GOOGLE_OAUTH_STATE_KEY_PREFIX = 'google:oauth:'
@@ -8,7 +9,7 @@ export const GOOGLE_OAUTH_STATE_TTL_SECONDS = 600
 export interface GoogleOAuthState {
   purpose?: 'connect'
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   codeVerifier: string
   redirectUri: string
   returnTo: string
@@ -69,7 +70,11 @@ function isGoogleOAuthState(value: unknown): value is GoogleOAuthState {
 
   return (candidate.purpose === undefined || candidate.purpose === 'connect')
     && typeof candidate.userId === 'number'
-    && (candidate.clientMode === 'besidka' || candidate.clientMode === 'byo')
+    && (
+      candidate.clientMode === 'besidka'
+      || candidate.clientMode === 'byo'
+      || isOrganizationGoogleMode(candidate.clientMode)
+    )
     && typeof candidate.codeVerifier === 'string'
     && typeof candidate.redirectUri === 'string'
     && typeof candidate.returnTo === 'string'

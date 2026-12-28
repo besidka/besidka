@@ -9,7 +9,9 @@ import { assertConnectorWriteRequest } from '~~/server/utils/connectors/route'
 import { evaluateFeatureForEvent } from '~~/server/utils/features/context'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
+export const PERSONAL_GOOGLE_ONLY_CODE = 'PERSONAL_GOOGLE_ONLY'
 export const GOOGLE_FEATURE_FLAG = 'google.drive'
 export const GOOGLE_WRITES_PER_MINUTE = 10
 export const GOOGLE_READS_PER_MINUTE = 60
@@ -184,6 +186,31 @@ function assertNotCrossSiteRead(event: RequestEvent): void {
 }
 
 /**
+ * Refuses personal Google for the work of an organization (BES-828). Ask it
+ * for the space of the file too, not only for the open one: a request can
+ * name a file of another space.
+ */
+export async function requirePersonalGoogleSpace(
+  event: Pick<RequestEvent, 'context'>,
+  spaceId: SpaceId,
+): Promise<void> {
+  await requireFeature(event, GOOGLE_FEATURE_FLAG, spaceId)
+
+  if (spaceId === null) {
+    return
+  }
+
+  throw createError({
+    message: 'This works only in your personal space',
+    status: 403,
+    code: PERSONAL_GOOGLE_ONLY_CODE,
+    why: 'Files picked in Google Drive and files saved to it use your '
+      + 'personal Google connection, which an organization never gets.',
+    fix: 'Switch to your personal space, or upload the file from your device.',
+  })
+}
+
+/**
  * The gate of every Google connection route, in this order: the same-origin
  * guard (the full write guard for POST and DELETE routes; for a GET only a
  * refusal of a cross-site `Sec-Fetch-Site`, because a same-origin GET sends
@@ -198,8 +225,9 @@ function assertNotCrossSiteRead(event: RequestEvent): void {
  * `feature: false`: a user who is connected must always be able to see and
  * end the connection, even after the flag is turned off or they opt out.
  * `isSpaceWork` is for a route that brings Drive files into the open space or
- * saves its files to Drive: an organization that turned Google off refuses
- * it, while the connection itself stays a matter of the person.
+ * saves its files to Drive with a personal connection. It works only in the
+ * personal space (BES-828): personal Google and the Google of an organization
+ * never mix, and Google's Picker needs Besidka's own Google app.
  * Returns the user id.
  */
 export async function requireGoogleAccess(
@@ -229,9 +257,8 @@ export async function requireGoogleAccess(
   const userId = parseInt(session.user.id)
 
   if (options.feature !== false) {
-    await requireFeature(
+    await requirePersonalGoogleSpace(
       event,
-      GOOGLE_FEATURE_FLAG,
       options.isSpaceWork ? await resolveRequestSpace(event, userId) : null,
     )
   }

@@ -84,7 +84,8 @@ function withoutRunCodeReads(google: GoogleSendTools): GoogleSendTools {
  * (`canOfferGoogleTools`: without them no approval, cleared-call guard or
  * references-only rule would run) and `google.drive` or `google.byo` is
  * active (`google.gmail` adds the Gmail tools, `google.calendar` the Calendar
- * tools, `google.docs-edit` the in-place Google Docs tools).
+ * tools, `google.docs-edit` the in-place Google Docs tools). In a chat of an
+ * organization its own Google client decides instead of those features.
  */
 export async function planGoogleSendTools(input: {
   toolApprovalsActive: boolean
@@ -105,7 +106,8 @@ export async function planGoogleSendTools(input: {
   logger: LoggerLike
 }): Promise<GoogleSendPlan> {
   const callLog = createGoogleToolCallLog(input.logger)
-  const hasGoogleFlag = input.googleDriveActive
+  const hasGoogleFlag = input.organizationId !== null
+    || input.googleDriveActive
     || input.googleByoActive === true
   const mayHaveCandidates = canOfferGoogleTools(input)
     && hasGoogleFlag

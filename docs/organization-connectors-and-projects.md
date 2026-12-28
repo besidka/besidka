@@ -89,6 +89,8 @@ it works: "The organization's own app" in `docs/organizations.md`.
 
 ### 1.4 Google
 
+Built in BES-828. How it works: "Google" in `docs/organizations.md`.
+
 - The admin creates one Google client in the Google Cloud of the company and
   saves it in the organization. Members press "Connect Google" and pick their
   work account. The guide for the personal client is reused.

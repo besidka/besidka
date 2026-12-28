@@ -2,20 +2,29 @@ import { and, asc, eq, isNull, lt, or } from 'drizzle-orm'
 import type { KVNamespace, R2Bucket } from '@cloudflare/workers-types'
 import { createError } from 'evlog'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
+import {
+  ORGANIZATION_GOOGLE_REFUSED_CODE,
+  isOrganizationGoogleMode,
+  readOrganizationIdOfGoogleMode,
+} from '#shared/utils/organization-google'
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { deleteGoogleDerivedFiles } from '~~/server/utils/google/access-ended'
 import { assertGoogleByoAllowed } from '~~/server/utils/google/byo-access'
 import { resolveGoogleClient } from '~~/server/utils/google/client'
+import type { GoogleOAuthClient } from '~~/server/utils/google/client'
 import { GOOGLE_FETCH_TIMEOUT_MS } from '~~/server/utils/google/http'
 import type { GoogleFetchOptions } from '~~/server/utils/google/http'
 import {
   refreshGoogleAccessToken,
   revokeGoogleToken,
 } from '~~/server/utils/google/oauth'
-import type { GoogleTokenSet } from '~~/server/utils/google/oauth'
+import type {
+  GoogleTokenResult,
+  GoogleTokenSet,
+} from '~~/server/utils/google/oauth'
 import {
   acquireGoogleRefreshLock,
   GOOGLE_REFRESH_LOCK_WAIT_ATTEMPTS,
@@ -29,6 +38,12 @@ import {
   clearGoogleDriveToolAlwaysAllow,
 } from '~~/server/utils/google/tool-permissions'
 import type { GoogleConnectionRecord } from '~~/server/utils/google/store'
+import {
+  assertOrganizationGoogleAccess,
+} from '~~/server/utils/organizations/google-access'
+import {
+  settleOrganizationGoogleClient,
+} from '~~/server/utils/organizations/google-client'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -48,7 +63,13 @@ export interface GoogleTokenDependencies {
 
 export interface GoogleAccessTokenRequest {
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
+  /**
+   * The catalog name of the tool that wants the token. A connection of an
+   * organization gives none without it, because its owners and admins turn
+   * single tools off.
+   */
+  toolName?: string
   requiredScopes?: readonly string[]
   requiredFeatureFlags?: readonly string[]
   expectedGoogleSubject?: string
@@ -84,6 +105,12 @@ export interface GoogleRevocationResult {
   revoked: boolean
 }
 
+const REJECTED_CLIENT_ERRORS: ReadonlySet<string> = new Set([
+  'invalid_client',
+  'deleted_client',
+  'unauthorized_client',
+])
+
 const NOOP_LOGGER: LoggerLike = { set() {} }
 
 function defaultWait(milliseconds: number): Promise<void> {
@@ -102,7 +129,7 @@ function logToken(
 async function readTokenRow(
   db: DbClient,
   userId: number,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
 ): Promise<TokenRow | null> {
   const [row] = await db
     .select({
@@ -181,6 +208,17 @@ function refreshFailed() {
   })
 }
 
+/** Trying again never helps here: somebody has to repair the client. */
+function organizationClientRejected() {
+  return createError({
+    message: 'Google does not accept the Google client of the organization',
+    status: 403,
+    code: ORGANIZATION_GOOGLE_REFUSED_CODE,
+    why: 'The client was deleted or changed in Google Cloud',
+    fix: 'Ask an owner or admin of the organization to check it.',
+  })
+}
+
 function undecryptable() {
   return createError({
     message: 'Google connection cannot be read',
@@ -207,7 +245,8 @@ function refreshBusy() {
  * access token is revoked best effort, then the Google copies are deleted
  * (unless a copy-making mode is still active, see
  * `GOOGLE_COPY_CLIENT_MODES`); a cleanup failure is left to the hourly
- * sweep.
+ * sweep. A connection of an organization has neither copies nor Always allow,
+ * and it never touches those of the personal space.
  */
 async function endAccessAfterInvalidGrant(
   row: TokenRow,
@@ -245,6 +284,10 @@ async function endAccessAfterInvalidGrant(
   }
 
   logToken(logger, { connectionId: row.id, refresh: 'invalid-grant' })
+
+  if (isOrganizationGoogleMode(row.clientMode)) {
+    return { status: 'needs_reauth' }
+  }
 
   if (row.clientMode === 'byo') {
     await clearGoogleAlwaysAllow(row.userId, logger, dependencies.db)
@@ -285,16 +328,16 @@ async function endAccessAfterInvalidGrant(
 
 /**
  * The granted scopes after a refresh. An empty answer keeps the stored
- * set. For the bring-your-own client a refresh can only narrow the stored
- * set, never widen it: Google's answer may list earlier grants of the
- * client that this connection never asked for.
+ * set. For the client of a person or an organization a refresh can only
+ * narrow the stored set, never widen it: Google's answer may list earlier
+ * grants of the client that this connection never asked for.
  */
 function refreshedScopes(row: TokenRow, scopes: string[]): string[] {
   if (scopes.length === 0) {
     return row.grantedScopes
   }
 
-  if (row.clientMode !== 'byo') {
+  if (row.clientMode === 'besidka') {
     return scopes
   }
 
@@ -332,6 +375,37 @@ async function storeRefreshedTokens(
   return saved.length > 0
 }
 
+/** A connection of an organization ends with the client it was made with. */
+function isMadeWithClient(row: TokenRow, client: GoogleOAuthClient): boolean {
+  return !isOrganizationGoogleMode(row.clientMode)
+    || (
+      client.organizationRevision !== undefined
+      && client.organizationRevision === row.organizationClientRevision
+    )
+}
+
+function isClientRejected(result: GoogleTokenResult): boolean {
+  return !result.ok && REJECTED_CLIENT_ERRORS.has(result.error ?? '')
+}
+
+/** Tells the owners and admins that Google refuses the client they saved. */
+export async function settleGoogleClient(
+  client: GoogleOAuthClient,
+  result: GoogleTokenResult,
+  { db, logger }: Pick<GoogleTokenDependencies, 'db' | 'logger'>,
+): Promise<void> {
+  const isRejected = isClientRejected(result)
+
+  if (client.organizationRevision && (result.ok || isRejected)) {
+    await settleOrganizationGoogleClient(
+      db,
+      client.organizationRevision,
+      !isRejected,
+      logger,
+    )
+  }
+}
+
 async function performRefresh(
   row: TokenRow,
   dependencies: GoogleTokenDependencies,
@@ -355,11 +429,18 @@ async function performRefresh(
     kv: dependencies.kv,
     logger: dependencies.logger,
   })
+
+  if (!isMadeWithClient(row, client)) {
+    return { status: 'needs_reauth' }
+  }
+
   const result = await refreshGoogleAccessToken({
     client,
     refreshToken,
     now: (dependencies.now ?? Date.now)(),
   }, dependencies.fetchOptions)
+
+  await settleGoogleClient(client, result, dependencies)
 
   if (!result.ok) {
     if (result.error !== 'invalid_grant') {
@@ -369,7 +450,9 @@ async function performRefresh(
         googleError: result.error ?? 'unknown',
       })
 
-      throw refreshFailed()
+      throw client.organizationRevision && isClientRejected(result)
+        ? organizationClientRejected()
+        : refreshFailed()
     }
 
     const latest = await readTokenRow(
@@ -541,6 +624,29 @@ async function refreshUnderLock(
   }
 }
 
+/** The client the organization has now. Null for a personal connection. */
+async function assertOrganizationGate(
+  { userId, clientMode, toolName }: GoogleAccessTokenRequest,
+  { db, kv, logger }: GoogleTokenDependencies,
+): Promise<string | null> {
+  const organizationId = readOrganizationIdOfGoogleMode(clientMode)
+
+  if (organizationId === null) {
+    return null
+  }
+
+  const { client } = await assertOrganizationGoogleAccess({
+    db,
+    userId,
+    organizationId,
+    kv,
+    logger,
+    toolName: toolName ?? '',
+  })
+
+  return client.revision
+}
+
 /**
  * A valid Google access token for the user and client mode. The only place
  * that decrypts Google tokens. Returns the cached token while it has more
@@ -557,6 +663,9 @@ async function refreshUnderLock(
  * `expectedGoogleSubject`, a connection that is now on another Google
  * account answers `needs_reauth` with no token and changes nothing; a row
  * read again during the refresh must stay on the account of the first read.
+ * A token of an organization's connection needs the gate of that organization
+ * for the named tool (`assertOrganizationGoogleAccess`), and a connection made
+ * with another client than the one saved now answers `needs_reauth`.
  */
 export async function getGoogleAccessToken(
   request: GoogleAccessTokenRequest,
@@ -574,6 +683,10 @@ export async function getGoogleAccessToken(
     })
   }
 
+  const organizationRevision = await assertOrganizationGate(
+    request,
+    dependencies,
+  )
   const row = await readTokenRow(
     dependencies.db,
     request.userId,
@@ -582,6 +695,10 @@ export async function getGoogleAccessToken(
 
   if (!row) {
     return { status: 'not_connected' }
+  }
+
+  if (row.organizationClientRevision !== organizationRevision) {
+    return { status: 'needs_reauth' }
   }
 
   if (row.status === 'revoked') {
@@ -642,7 +759,7 @@ export async function requireGoogleAccessToken(
       message: 'Google is not connected',
       status: 404,
       why: 'There is no Google connection for this account',
-      fix: 'Connect Google Drive in your Besidka settings',
+      fix: 'Connect Google on the Connectors page',
     })
   }
 
@@ -652,13 +769,15 @@ export async function requireGoogleAccessToken(
     why: result.status === 'missing_scope'
       ? 'The Google connection does not grant the access this needs'
       : 'Google no longer accepts the stored authorization',
-    fix: 'Reconnect Google Drive in your Besidka settings',
+    fix: 'Connect Google again on the Connectors page',
   })
 }
 
 export interface SaveGoogleConnectionInput {
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
+  /** Which client of the organization made it. */
+  organizationClientRevision?: string
   subject: string
   email: string | null
   scopes: string[]
@@ -689,6 +808,8 @@ export async function saveGoogleConnection(
     accessToken: encryptedAccessToken,
     accessTokenExpiresAt: input.accessTokenExpiresAt,
     status: 'active' as const,
+    organizationId: readOrganizationIdOfGoogleMode(input.clientMode),
+    organizationClientRevision: input.organizationClientRevision ?? null,
     updatedAt: now,
     ...(encryptedRefreshToken ? { refreshToken: encryptedRefreshToken } : {}),
   }
@@ -726,7 +847,7 @@ export interface GoogleConnectionTokenState extends GoogleConnectionRecord {
 export async function readGoogleConnectionTokenState(
   db: DbClient,
   userId: number,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
 ): Promise<GoogleConnectionTokenState | null> {
   const row = await readTokenRow(db, userId, clientMode)
 
@@ -742,6 +863,7 @@ export async function readGoogleConnectionTokenState(
     googleEmail: row.googleEmail,
     grantedScopes: row.grantedScopes,
     status: row.status,
+    organizationClientRevision: row.organizationClientRevision,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     hasRefreshToken: row.status === 'active' && !!row.refreshToken,
@@ -842,18 +964,29 @@ async function clearReadConnection(
  * failure to read the row, or a row that keeps changing, is thrown, never
  * read as "no connection", so a caller that deletes something after it (the
  * stored own client) stops instead of leaving live tokens behind.
+ *
+ * With `organizationClientRevision` it ends only a connection made with that
+ * client, so a member who connected again with a new one keeps it (BES-828).
  */
 export async function endStoredGoogleConnection(
   db: DbClient,
   userId: number,
-  clientMode: GoogleClientMode,
-  options: { fetchOptions?: GoogleFetchOptions, logger?: LoggerLike } = {},
+  clientMode: GoogleConnectionMode,
+  options: {
+    fetchOptions?: GoogleFetchOptions
+    logger?: LoggerLike
+    organizationClientRevision?: string | null
+  } = {},
 ): Promise<GoogleRevocationResult & { connectionId: string | null }> {
+  const { organizationClientRevision: revision } = options
   const revocations: GoogleRevocationResult[] = []
   let connectionId: string | null = null
 
   for (let attempt = 0; attempt < GOOGLE_END_ATTEMPTS; attempt += 1) {
-    const row = await readTokenRow(db, userId, clientMode)
+    const stored = await readTokenRow(db, userId, clientMode)
+    const isOther = revision !== undefined
+      && stored?.organizationClientRevision !== revision
+    const row = isOther ? null : stored
 
     if (row) {
       connectionId = row.id
@@ -949,7 +1082,9 @@ export interface GoogleStaleConnectionResult {
  * expired more than a day ago, oldest first. A refresh that answers
  * `invalid_grant` runs the normal access-ended path; a successful one moves
  * the connection out of the list for another day. Refreshing costs the
- * user nothing. Failures are counted, never thrown.
+ * user nothing. Failures are counted, never thrown. A connection of an
+ * organization is left out: it is checked by its next call, and a gate that
+ * refuses it would keep it first in this list forever.
  */
 export async function validateStaleGoogleConnections(
   dependencies: GoogleTokenDependencies & { limit?: number },
@@ -970,6 +1105,7 @@ export async function validateStaleGoogleConnections(
     .from(connections)
     .where(and(
       eq(connections.status, 'active'),
+      isNull(connections.organizationId),
       or(
         isNull(connections.accessTokenExpiresAt),
         lt(

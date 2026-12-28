@@ -186,6 +186,13 @@ describe('built-in skill access', () => {
     })
   })
 
+  it('is off in an organization, where personal Google never works',
+    async () => {
+      expect(await resolveBuiltinSkillAccess(event, 7, logger)).toMatchObject({
+        isGoogleDriveActive: false,
+      })
+    })
+
   it('records exposure by default and none when asked not to', async () => {
     await resolveBuiltinSkillAccess(event, null, logger)
 
@@ -211,6 +218,7 @@ describe('built-in skill access', () => {
         event,
         db: testDb.db,
         userId,
+        organizationId: null,
         logger,
       })
     }
@@ -242,6 +250,7 @@ describe('built-in skill access', () => {
         event,
         db: testDb.db,
         userId,
+        organizationId: null,
         skillId,
         logger,
       })

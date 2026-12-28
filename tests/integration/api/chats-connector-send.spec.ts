@@ -178,6 +178,10 @@ vi.mock('~~/server/utils/features/send-features', () => ({
   }),
 }))
 
+vi.mock('~~/server/utils/features/context', () => ({
+  useFeatureContext: async () => ({ userId: null, rules: [], userState: null }),
+}))
+
 vi.mock('~~/server/utils/organizations/connector-rules', () => ({
   createConnectorGate: async (_db: unknown, input: unknown) => {
     mocks.createGate(input)
