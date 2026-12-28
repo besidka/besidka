@@ -686,7 +686,8 @@ leave out a file with `held_by_project_id`, so no library, chat, tool or public
 link finds one by its owner. `isLibraryFile` does it for a statement without a
 space. A file of a project is found only through the project
 (`isProjectOriginalFile`, `isHeldFileOpenTo`), and `/files/<key>` asks
-`toOpenProjectId`. A person who lost access gets a 404 for the address too.
+`toOpenProjectId`. A person who lost access gets a 403 for the address, like for
+the file of a stranger.
 
 **Whose id is where.** Three people can be behind one request:
 
