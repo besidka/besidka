@@ -32,9 +32,12 @@
           v-if="content.kind === 'artifact'"
           text="Open artifact"
           icon-name="lucide:panel-right-open"
+          :icon-size="16"
           size="sm"
           normal-case
-          class="hitslop max-md:btn-block max-md:w-full"
+          class="
+            hitslop max-md:btn-block max-md:w-full pointer-coarse:min-h-12
+          "
           data-testid="space-item-open"
           @click="openArtifact"
         />
