@@ -17,6 +17,7 @@ import {
   ARTIFACT_VERSION_MAX_BYTES,
 } from '#shared/utils/artifacts'
 import * as schema from '~~/server/db/schema'
+import { keepTakedownOfItems } from '~~/server/utils/space-shares/takedown'
 import { decodePublicId, encodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
@@ -944,6 +945,8 @@ export async function deleteArtifactsByInternalIds(input: {
             inArray(schema.artifactShares.artifactId, held),
             isNull(schema.artifactShares.revokedAt),
           ))
+        await input.db.delete(schema.spaceShares)
+          .where(inArray(schema.spaceShares.artifactId, held))
         result.heldIds.push(...held.map(encodeArtifactId))
       }
 
@@ -964,6 +967,9 @@ export async function deleteArtifactsByInternalIds(input: {
       }
 
       await input.db.batch([
+        keepTakedownOfItems(input.db, deletable),
+        input.db.delete(schema.spaceShares)
+          .where(inArray(schema.spaceShares.artifactId, deletable)),
         input.db.delete(schema.artifactVersions)
           .where(inArray(schema.artifactVersions.artifactId, deletable)),
         input.db.delete(schema.artifactShares)

@@ -19,6 +19,11 @@ export interface SweepViewerArtifactStorageInput {
  * after the last share link to it ended (revoked, expired or taken down,
  * whichever came first per link). The owner's own rows are kept until
  * Reset, artifact deletion or account deletion. Runs on the hourly cron.
+ *
+ * A colleague's rows in an artifact of an organization (BES-826) also stay
+ * while its author shares it there, or shares any chat that can show it, and
+ * for 30 days after they were last saved. The rows of an item of a project,
+ * which have a number below zero, go together with the item.
  */
 export async function sweepViewerArtifactStorage(
   input: SweepViewerArtifactStorageInput,
@@ -30,6 +35,20 @@ export async function sweepViewerArtifactStorage(
   const artifacts = schema.artifacts
   const shares = schema.artifactShares
 
+  const { projectItems, spaceShares } = schema
+  const isKeptForColleague = sql`exists (
+    select 1 from ${artifacts}
+    where ${artifacts.id} = ${storage.artifactId}
+      and ${artifacts.organizationId} is not null
+      and (${storage.updatedAt} > ${cutoffSeconds} or exists (
+        select 1 from ${spaceShares}
+        where ${spaceShares.userId} = ${artifacts.userId}
+          and ${spaceShares.organizationId} = ${artifacts.organizationId}
+          and (${spaceShares.artifactId} = ${artifacts.id}
+            or ${spaceShares.kind} = 'chat')
+      ))
+  )`
+
   const shareEndedAt = sql`min(
     coalesce(${shares.revokedAt}, ${NEVER_ENDS}),
     coalesce(${shares.takedownAt}, ${NEVER_ENDS}),
@@ -38,7 +57,10 @@ export async function sweepViewerArtifactStorage(
 
   const deleted = await input.db
     .delete(storage)
-    .where(sql`not exists (
+    .where(sql`(${storage.artifactId} < 0 and not exists (
+      select 1 from ${projectItems}
+      where ${projectItems.id} = -${storage.artifactId}
+    )) or (${storage.artifactId} > 0 and not exists (
       select 1 from ${artifacts}
       where ${artifacts.id} = ${storage.artifactId}
         and ${artifacts.userId} = ${storage.viewerUserId}
@@ -58,8 +80,9 @@ export async function sweepViewerArtifactStorage(
           select max(${shareEndedAt}) from ${shares}
           where ${shares.artifactId} = ${storage.artifactId}
         ), 0) <= ${cutoffSeconds}
+        and not ${isKeptForColleague}
       )
-    )`)
+    ))`)
     .returning({ artifactId: storage.artifactId })
 
   return deleted.length

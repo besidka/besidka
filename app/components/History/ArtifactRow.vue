@@ -187,6 +187,16 @@
                 Select
               </button>
             </li>
+            <li v-if="organization && !artifact.takenDown">
+              <button
+                type="button"
+                data-testid="artifact-action-share-inside"
+                @click="onShareInside"
+              >
+                <Icon name="lucide:users" size="14" />
+                Share in {{ organization.name }}
+              </button>
+            </li>
             <li v-if="canShare && !artifact.takenDown">
               <button
                 type="button"
@@ -194,7 +204,7 @@
                 @click="onShare"
               >
                 <Icon name="lucide:share-2" size="14" />
-                Share…
+                {{ organization ? 'Public link…' : 'Share…' }}
               </button>
             </li>
             <li
@@ -247,6 +257,7 @@ import {
 const TAKEN_DOWN_TOOLTIP = 'This artifact was removed after a report'
 const CONNECTED_APP_LABEL = 'Created by a connected app'
 const DELETED_CHAT_LABEL = 'Chat deleted'
+const COPIED_LABEL = 'Copied from a colleague'
 const UNTITLED_CHAT_LABEL = 'Untitled chat'
 
 const props = withDefaults(
@@ -280,6 +291,9 @@ const dropdownRef = useTemplateRef<HTMLDetailsElement>('dropdownRef')
 const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
 useDropdownKeyboard(dropdownRef)
 
+const { organization } = useSpace()
+const { open: openSpaceItemShare } = useSpaceItemShareModal()
+
 const isPicker = computed<boolean>(() => {
   return props.mode === 'picker'
 })
@@ -305,12 +319,20 @@ const originLabel = computed<string>(() => {
     return props.artifact.originChatTitle || UNTITLED_CHAT_LABEL
   }
 
+  if (props.artifact.createdVia === 'copy') {
+    return COPIED_LABEL
+  }
+
   return DELETED_CHAT_LABEL
 })
 
 const originIcon = computed<string>(() => {
   if (isConnectedApp.value) {
     return 'lucide:plug'
+  }
+
+  if (props.artifact.createdVia === 'copy') {
+    return 'lucide:copy'
   }
 
   return props.artifact.originChatSlug
@@ -377,6 +399,15 @@ function onSelect() {
 function onShare() {
   closeDropdown()
   emit('share', props.artifact)
+}
+
+function onShareInside() {
+  closeDropdown()
+  openSpaceItemShare({
+    kind: 'artifact',
+    id: props.artifact.id,
+    title: props.artifact.title,
+  })
 }
 
 function onDownload() {

@@ -40,7 +40,10 @@ import {
   getArtifactBridgeGatewayCost,
   getBridgeGatewayName,
 } from '~~/server/utils/artifacts/bridge-gateways'
-import { assertRequestBodyLength } from '~~/server/utils/artifacts/viewer-storage-request'
+import {
+  assertRequestBodyLength,
+  getShareSlug,
+} from '~~/server/utils/artifacts/viewer-storage-request'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { assertGoogleDataRecipient } from '~~/server/utils/google/data-guard'
@@ -275,6 +278,7 @@ export default defineEventHandler(async (
     db,
     viewerUserId,
     artifactId: params.data.id,
+    shareSlug: getShareSlug(event),
   })
 
   await requireFeature(event, 'artifacts.llm-bridge', access.spaceId)

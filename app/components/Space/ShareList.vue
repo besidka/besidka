@@ -12,7 +12,7 @@
       aria-hidden="true"
     />
     <p class="grow font-medium">
-      Couldn't load the shared chats
+      Couldn't load what is shared
     </p>
     <button
       type="button"
@@ -51,7 +51,7 @@
       v-for="share in items"
       :key="share.slug"
       :share="share"
-      @manage="openShareModal"
+      @manage="onManage"
     />
   </ul>
 
@@ -94,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import type { SpaceShareSummary } from '#shared/types/space-sharing.d'
 import type { SpaceShareList } from '#shared/utils/space-sharing'
 
 /** One tab of the page "Shared" in an organization. */
@@ -104,6 +105,10 @@ const props = defineProps<{
 const { organization } = useSpace()
 const { isModalOpen, openShareModal } = useChatShare()
 const {
+  isOpen: isItemModalOpen,
+  open: openItemShareModal,
+} = useSpaceItemShareModal()
+const {
   data, error, items, hasMore, isLoadingMore, refresh, loadMore,
 } = useSpaceShares({ list: props.list })
 
@@ -111,20 +116,36 @@ const emptyState = computed<{ title: string, text: string }>(() => {
   return props.list === 'with-me'
     ? {
       title: 'Nothing is shared with you yet',
-      text: `Chats that people of ${
+      text: `Chats, documents and artifacts that people of ${
         organization.value?.name
       } share with you appear here`,
     }
     : {
-      title: 'You share no chats',
-      text: 'Open the menu of a chat and choose Share to show it to '
-        + 'colleagues',
+      title: 'You share nothing',
+      text: 'Open the menu of a chat, a document or an artifact and choose '
+        + 'Share to show it to colleagues',
     }
 })
 
-watch(isModalOpen, async (isOpen) => {
-  if (!isOpen) {
+watch([isModalOpen, isItemModalOpen], async (windows) => {
+  if (!windows.includes(true)) {
     await refresh()
   }
 })
+
+function onManage(share: SpaceShareSummary) {
+  if (share.chatSlug) {
+    openShareModal(share.chatSlug)
+
+    return
+  }
+
+  if (share.kind !== 'chat' && share.itemId) {
+    openItemShareModal({
+      kind: share.kind,
+      id: share.itemId,
+      title: share.title,
+    })
+  }
+}
 </script>

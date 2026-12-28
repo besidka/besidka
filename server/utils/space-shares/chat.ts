@@ -1,30 +1,32 @@
 import type { SQL } from 'drizzle-orm'
-import type {
-  ChatSpaceSharing,
-  SpaceSharePerson,
-} from '#shared/types/space-sharing.d'
+import type { ChatSpaceSharing } from '#shared/types/space-sharing.d'
 import type { SpaceShareSettings } from '#shared/utils/space-sharing'
 import type { SpaceShareRow } from '~~/server/utils/space-shares/access'
 import type { ShareableChat } from '~~/server/utils/space-shares/snapshot'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { isDataDocumentPart } from '#shared/utils/documents'
 import { DRIVE_FILE_PART_TYPE } from '#shared/utils/google-drive'
-import {
-  SPACE_SHARE_PEOPLE_LIMIT,
-  widensSpaceShare,
-} from '#shared/utils/space-sharing'
+import { widensSpaceShare } from '#shared/utils/space-sharing'
 import * as schema from '~~/server/db/schema'
 import {
   createGoogleDataShareOptInError,
   listChatGoogleItemNames,
 } from '~~/server/utils/google/data-guard'
 import {
-  assertFeatureGroupAllowed,
   isFeatureGroupOff,
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import { findOpenProject } from '~~/server/utils/projects/access'
+import {
+  assertPersonAdded,
+  assertSharingAllowed,
+  insertPerson,
+  isOwnShare,
+  listSharePeople,
+  removeSharePerson,
+  requireNewPerson,
+} from '~~/server/utils/space-shares/people'
 import {
   compareWithSnapshot,
   createSnapshotConflictError,
@@ -33,7 +35,6 @@ import {
   selectSnapshotMessages,
 } from '~~/server/utils/space-shares/snapshot'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
-import { findMemberByEmail } from '~~/server/utils/spaces/membership'
 
 /**
  * How the author shares a chat inside its organization (BES-825). Only the
@@ -52,13 +53,7 @@ export interface SpaceShareChange extends SpaceShareSettings {
   includeGoogleContent?: boolean
 }
 
-const {
-  chats,
-  organizationMembers,
-  spaceSharePeople,
-  spaceShares,
-  users,
-} = schema
+const { chats, spaceShares } = schema
 
 async function requireOrganizationChat(
   db: DbClient,
@@ -100,29 +95,6 @@ async function findChatShare(
     && (share.audience !== 'project' || share.projectId === chat.projectId)
 
   return isShown ? share : null
-}
-
-async function listSharePeople(
-  db: DbClient,
-  share: SpaceShareRow,
-): Promise<SpaceSharePerson[]> {
-  const rows = await db
-    .select({
-      id: spaceSharePeople.id,
-      name: users.name,
-      email: users.email,
-    })
-    .from(spaceSharePeople)
-    .innerJoin(users, eq(users.id, spaceSharePeople.userId))
-    .innerJoin(organizationMembers, and(
-      eq(organizationMembers.organizationId, share.organizationId),
-      eq(organizationMembers.userId, spaceSharePeople.userId),
-    ))
-    .where(eq(spaceSharePeople.shareId, share.id))
-    .orderBy(asc(sql`${users.name} collate nocase`), asc(spaceSharePeople.id))
-    .limit(SPACE_SHARE_PEOPLE_LIMIT)
-
-  return rows.map(row => ({ ...row, id: String(row.id) }))
 }
 
 async function describeSharing(
@@ -183,16 +155,6 @@ export async function loadChatSharing(
   )
 }
 
-async function assertSharingAllowed(
-  db: DbClient,
-  chat: OrganizationChat,
-): Promise<void> {
-  assertFeatureGroupAllowed(
-    await loadOrganizationPolicy(db, chat.organizationId),
-    'project-sharing',
-  )
-}
-
 async function toShareProjectId(
   db: DbClient,
   userId: number,
@@ -218,104 +180,12 @@ async function toShareProjectId(
   return project.id
 }
 
-async function requireNewPerson(
-  db: DbClient,
-  userId: number,
-  chat: OrganizationChat,
-  email: string,
-): Promise<{ id: number, name: string }> {
-  const person = await findMemberByEmail(db, chat.organizationId, email)
-
-  if (!person) {
-    throw createError({
-      message: 'No member of the organization has this address',
-      status: 404,
-      why: 'A chat is shared only with members of its organization.',
-      fix: 'Check the address, or ask an owner or admin to invite the person.',
-    })
-  }
-
-  if (person.id === userId) {
-    throw createError({
-      message: 'This is your own address',
-      status: 409,
-      why: 'You can always open your own chat.',
-    })
-  }
-
-  return person
-}
-
-/** Still a share of this person, who is still a member. */
-function isOwnShare(shareId: string, userId: number): SQL | undefined {
-  return and(
-    eq(spaceShares.id, shareId),
-    eq(spaceShares.userId, userId),
-    isInReachableSpace(spaceShares),
-  )
-}
-
 /** The chat may have left the project since it was read. */
 function isChatInProject(projectId: string): SQL {
   return sql`exists (select 1 from ${chats}
     where ${chats.id} = ${spaceShares.chatId}
       and ${isInReachableSpace(chats)}
       and ${eq(chats.projectId, projectId)})`
-}
-
-function insertPerson(
-  db: DbClient,
-  shareId: string,
-  userId: number,
-  personId: number,
-) {
-  const now = Math.floor(Date.now() / 1000)
-
-  return db.run(sql`
-    insert into ${spaceSharePeople} (
-      share_id, organization_id, user_id, created_at, updated_at
-    )
-    select ${spaceShares.id}, ${spaceShares.organizationId}, ${personId},
-      ${now}, ${now}
-    from ${spaceShares}
-    where ${isOwnShare(shareId, userId)}
-      and exists (
-        select 1 from ${organizationMembers}
-        where ${organizationMembers.organizationId}
-          = ${spaceShares.organizationId}
-          and ${organizationMembers.userId} = ${personId}
-      )
-      and (
-        select count(*) from ${spaceSharePeople}
-        where ${spaceSharePeople.shareId} = ${spaceShares.id}
-      ) < ${SPACE_SHARE_PEOPLE_LIMIT}
-    on conflict (share_id, user_id) do nothing
-  `)
-}
-
-async function assertPersonAdded(
-  db: DbClient,
-  shareId: string,
-  personId: number,
-): Promise<void> {
-  const [row] = await db
-    .select({ id: spaceSharePeople.id })
-    .from(spaceSharePeople)
-    .where(and(
-      eq(spaceSharePeople.shareId, shareId),
-      eq(spaceSharePeople.userId, personId),
-    ))
-    .limit(1)
-
-  if (!row) {
-    throw createError({
-      message: 'The person was not added',
-      status: 409,
-      why: `A chat can be shared with ${SPACE_SHARE_PEOPLE_LIMIT} chosen `
-        + 'people, and somebody may have left just now.',
-      fix: 'Reload the page and try again.',
-    })
-  }
 }
 
 /** The row waits without a copy, so nobody can open it yet. */
@@ -370,7 +240,7 @@ export async function shareChat(
     ? share.googleOptInAt !== null
     : chat.holdsGoogleData
 
-  await assertSharingAllowed(db, chat)
+  await assertSharingAllowed(db, chat.organizationId)
 
   if (
     holdsGoogleData
@@ -382,7 +252,12 @@ export async function shareChat(
 
   const projectId = await toShareProjectId(db, userId, chat, change)
   const person = change.email
-    ? await requireNewPerson(db, userId, chat, change.email)
+    ? await requireNewPerson(
+      db,
+      userId,
+      { kind: 'chat', organizationId: chat.organizationId },
+      change.email,
+    )
     : null
   const shareId = share?.id ?? await prepareShare(db, userId, chat)
 
@@ -434,7 +309,7 @@ export async function updateChatShare(
     })
   }
 
-  await assertSharingAllowed(db, chat)
+  await assertSharingAllowed(db, chat.organizationId)
 
   if (chat.holdsGoogleData && input.includeGoogleContent !== true) {
     throw createGoogleDataShareOptInError('colleagues')
@@ -445,7 +320,6 @@ export async function updateChatShare(
   return await describeSharing(db, userId, chat)
 }
 
-/** The person loses access at once. The author can add them again. */
 export async function removeChatSharePerson(
   db: DbClient,
   userId: number,
@@ -454,21 +328,8 @@ export async function removeChatSharePerson(
 ): Promise<ChatSpaceSharing> {
   const chat = await requireOrganizationChat(db, userId, slug)
   const share = await findChatShare(db, chat)
-  const removed = share && /^[1-9]\d{0,14}$/.test(personId)
-    ? await db.delete(spaceSharePeople)
-      .where(and(
-        eq(spaceSharePeople.id, Number(personId)),
-        eq(spaceSharePeople.shareId, share.id),
-      ))
-      .returning({ id: spaceSharePeople.id })
-    : []
 
-  if (removed.length === 0) {
-    throw createError({
-      message: 'The chat is not shared with this person any more',
-      status: 404,
-    })
-  }
+  await removeSharePerson(db, { kind: 'chat', share }, personId)
 
   return await describeSharing(db, userId, chat)
 }

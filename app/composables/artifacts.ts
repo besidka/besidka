@@ -8,12 +8,16 @@ import type {
 } from '#shared/utils/artifacts'
 import { ARTIFACT_VERSION_DELETED_CODE } from '#shared/utils/artifacts'
 
-/** `space-share`: a chat that a colleague shares inside an organization. */
+/**
+ * `space-share`: what a colleague shares inside an organization, a chat or the
+ * artifact itself. `project-item`: an artifact that belongs to a project.
+ */
 export type ArtifactPanelSource
   = | 'owner'
     | 'shared'
     | 'public-share'
     | 'space-share'
+    | 'project-item'
 
 export type ArtifactStreamStatus = 'streaming' | 'done' | 'failed'
 
@@ -175,7 +179,32 @@ export function getArtifactVersionUrl(
       + `/versions/${version}`
   }
 
+  if (request.source === 'project-item') {
+    return `/api/v1/project-items/${artifactId}/content`
+  }
+
   return `/api/v1/artifacts/${artifactId}/versions/${version}`
+}
+
+/**
+ * Where the viewer has saved progress and AI requests of their own: their own
+ * artifacts, and those of colleagues that they opened inside an organization
+ * (BES-826). A public link is view only (BES-506).
+ */
+export function hasArtifactViewerFeatures(
+  source: ArtifactPanelSource,
+): boolean {
+  return ['owner', 'space-share', 'project-item'].includes(source)
+}
+
+/** The server asks again whether the share still shows the artifact. */
+export function getArtifactViewerQuery(
+  source: ArtifactPanelSource,
+  shareSlug: string | null | undefined,
+): { share: string } | undefined {
+  return source === 'space-share' && shareSlug
+    ? { share: shareSlug }
+    : undefined
 }
 
 export function resolveArtifactVersionRefresh(input: {

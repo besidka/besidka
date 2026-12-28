@@ -177,6 +177,12 @@ describe('resolveArtifactBridgeEnabled', () => {
       .toBe(false)
   })
 
+  it.each([
+    'space-share' as const, 'project-item' as const,
+  ])('is on inside an organization (%s)', (source) => {
+    expect(resolveArtifactBridgeEnabled({ ...allowed, source })).toBe(true)
+  })
+
   it.each([null, undefined, ''])('is off for the artifact id %j', (id) => {
     expect(resolveArtifactBridgeEnabled({ ...allowed, artifactId: id }))
       .toBe(false)
