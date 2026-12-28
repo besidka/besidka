@@ -20,11 +20,7 @@
     <div class="grid gap-1">
       <h3 class="text-sm font-bold">Your organization's own app</h3>
       <p class="text-xs text-base-content/70">
-        {{ connector.app
-          ? 'Members sign in through this app, and only through it.'
-          : 'Optional. Register an app at the service, and members sign in '
-            + 'through it. Your company decides what the app can do and can '
-            + 'end it there.' }}
+        {{ intro }}
       </p>
     </div>
     <dl
@@ -137,10 +133,10 @@
         </li>
       </ol>
       <div class="grid gap-1">
-        <span class="text-sm font-medium">Redirect address</span>
+        <span class="text-sm font-bold">Redirect address</span>
         <div class="flex items-center gap-3">
           <code
-            class="min-w-0 flex-1 rounded-box bg-base-200 px-3 py-2 text-xs
+            class="min-w-0 flex-1 rounded-box bg-base-100 px-3 py-2 text-xs
               break-all"
             data-testid="organization-connector-app-redirect"
           >{{ setup.redirectUrl }}</code>
@@ -161,7 +157,7 @@
       <div class="grid gap-1">
         <label
           :for="`${id}-client-id`"
-          class="text-sm font-medium"
+          class="text-sm font-bold"
         >
           Client ID
         </label>
@@ -181,7 +177,7 @@
       <div class="grid gap-1">
         <label
           :for="`${id}-client-secret`"
-          class="text-sm font-medium"
+          class="text-sm font-bold"
         >
           Client secret
         </label>
@@ -214,7 +210,7 @@
       <div class="grid gap-1">
         <label
           :for="`${id}-scopes`"
-          class="text-sm font-medium"
+          class="text-sm font-bold"
         >
           Permissions (scopes)
         </label>
@@ -318,6 +314,19 @@ const problem = computed<string>(() => {
     ? `${title} lets people sign in only through an app of their own `
     + 'company. Nobody can sign in until you add yours.'
     : ''
+})
+
+const intro = computed<string>(() => {
+  if (props.connector.app) {
+    return 'Members sign in through this app, and only through it.'
+  }
+
+  const benefit = 'Members sign in through it. Your company decides what it '
+    + 'can do and can end it there.'
+
+  return service.value?.isAppRequired
+    ? `Register an app at ${props.connector.title}. ${benefit}`
+    : `Optional. Register an app at ${props.connector.title}. ${benefit}`
 })
 
 const details = computed<{ name: string, value: string }[]>(() => {
