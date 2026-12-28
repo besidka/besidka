@@ -159,6 +159,12 @@ export default defineI18nLocale(() => ({
           + 'встановлюється {\'@\'}nuxtjs/color-mode коли localStorage недоступний.',
         duration: 'До видалення',
       },
+      'color-theme': {
+        description:
+          'Зберігає назви двох кольорів вибраної колірної теми, '
+          + 'щоб публічні сторінки відкривалися в них.',
+        duration: 'До видалення або виходу з акаунту',
+      },
       'file-manager-view-mode': {
         description:
           'Зберігає режим перегляду (сітка або список) '

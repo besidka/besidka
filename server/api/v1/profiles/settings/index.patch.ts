@@ -1,5 +1,6 @@
 import { createError } from 'evlog'
 import type { GatewayId } from '#shared/types/gateways.d'
+import { COLOR_THEMES_FEATURE_KEY } from '#shared/utils/color-themes'
 import { jevRoleSettingsPatchSchema } from '#shared/utils/jev-schemas'
 import {
   defaultReasoningLevelSchema,
@@ -10,6 +11,7 @@ import {
   favoriteGatewayModelsSchema,
   favoriteModelIdsSchema,
   backgroundTaskSettingsSchema,
+  colorThemeSchema,
   researchSettingsSchema,
 } from '#shared/utils/user-settings-schemas'
 import { readAloudSettingsPatchSchema } from '#shared/utils/read-aloud'
@@ -24,6 +26,7 @@ import {
   mergeDismissedLegalNoticeIds,
   readDismissedLegalNoticeIds,
 } from '~~/server/utils/legal/notice-dismissal'
+import { requireFeature } from '~~/server/utils/features/guards'
 import { enforceGatewayModelsRateLimit } from '~~/server/utils/gateways/catalog-rate-limit'
 import { assertMemoryModelChoice } from '~~/server/utils/memory/validate-model-choice'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -81,6 +84,7 @@ export default defineEventHandler(async (event) => {
     readAloud: readAloudSettingsPatchSchema.optional(),
     research: researchSettingsSchema.optional(),
     backgroundTasks: backgroundTaskSettingsSchema.optional(),
+    colorTheme: colorThemeSchema.optional(),
     ...memorySettingsPatchShape,
   }).superRefine(refineMemorySettingsPatch).safeParse)
 
@@ -203,6 +207,11 @@ export default defineEventHandler(async (event) => {
 
   if (body.data.backgroundTasks !== undefined) {
     fieldUpdates.backgroundTasks = body.data.backgroundTasks
+  }
+
+  if (body.data.colorTheme !== undefined) {
+    await requireFeature(event, COLOR_THEMES_FEATURE_KEY, null)
+    fieldUpdates.colorTheme = body.data.colorTheme
   }
 
   const memoryModelChoices: MemoryModelChoiceToValidate[] = []

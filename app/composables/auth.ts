@@ -343,6 +343,7 @@ export function useAuth() {
             draftBackup.clear()
             clearGoogleDrivePickDraft()
             preferenceStorage.removeItem('chat_input')
+            preferenceStorage.removeItem(COLOR_THEME_STORAGE_KEY)
             usePastedTexts().value = []
             useComposerAttachmentsHandOff().clear()
             preferenceStorage.removeItem('settings_reasoning_level')
@@ -388,6 +389,7 @@ export function useAuth() {
       draftBackup.clear()
       clearGoogleDrivePickDraft()
       preferenceStorage.removeItem('chat_input')
+      preferenceStorage.removeItem(COLOR_THEME_STORAGE_KEY)
       usePastedTexts().value = []
       useComposerAttachmentsHandOff().clear()
       preferenceStorage.removeItem('settings_reasoning_level')

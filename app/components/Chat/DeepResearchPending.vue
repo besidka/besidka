@@ -381,7 +381,7 @@ function stepTitle(entry: ResearchTraceEntry): string {
   );
 }
 
-:global([data-theme="dark"]) .research-step-title-skeleton {
+[data-theme="dark"] .research-step-title-skeleton {
   background-image: linear-gradient(
     105deg,
     color-mix(in oklab, var(--color-base-content) 95%, transparent) 0% 40%,

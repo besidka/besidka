@@ -83,6 +83,17 @@ describe('useThemeToggle', () => {
     vi.useRealTimers()
   })
 
+  it('sets a chosen preference and skips the one that is on', () => {
+    const { setPreference } = useThemeToggle()
+
+    setPreference('light')
+    expect(mocks.requestPersistence).not.toHaveBeenCalled()
+
+    setPreference('dark')
+    expect(colorModeState.preference).toBe('dark')
+    expect(mocks.requestPersistence).toHaveBeenCalledOnce()
+  })
+
   it('cycles the preference light -> dark -> system -> light', () => {
     const { currentPreference, toggle } = useThemeToggle()
 

@@ -31,6 +31,41 @@ export const DEFAULT_COLOR_THEME = {
   neutral: 'stone',
 } as const satisfies ColorTheme
 
+export const COLOR_THEMES_FEATURE_KEY = 'ui.color-themes'
+
+/** The part of a theme that is saved: a name of a theme can change later. */
+export type ColorThemeChoice = Pick<ColorTheme, 'accent' | 'neutral'>
+
+export const DEFAULT_COLOR_THEME_CHOICE: ColorThemeChoice = {
+  accent: DEFAULT_COLOR_THEME.accent,
+  neutral: DEFAULT_COLOR_THEME.neutral,
+}
+
+function isListed<Name extends string>(
+  names: readonly Name[],
+  value: unknown,
+): value is Name {
+  return names.includes(value as Name)
+}
+
+/** A saved or typed value as a choice, or null when a name is not known. */
+export function parseColorThemeChoice(value: unknown): ColorThemeChoice | null {
+  const { accent, neutral } = (value ?? {}) as Record<string, unknown>
+
+  return isListed(COLOR_THEME_ACCENTS, accent)
+    && isListed(COLOR_THEME_NEUTRALS, neutral)
+    ? { accent, neutral }
+    : null
+}
+
+export function isSameColorTheme(
+  first: ColorThemeChoice | null,
+  second: ColorThemeChoice | null,
+): boolean {
+  return first?.accent === second?.accent
+    && first?.neutral === second?.neutral
+}
+
 export const COLOR_THEMES = [
   DEFAULT_COLOR_THEME,
   { id: 'orchid', name: 'Orchid', accent: 'fuchsia', neutral: 'mauve' },

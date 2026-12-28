@@ -62,6 +62,17 @@ export const useThemeToggle = () => {
     }, 500)
   }
 
+  function setPreference(preference: ThemePreference) {
+    if (preference === currentPreference.value) {
+      return
+    }
+
+    colorMode.preference = preference
+    setThemeColorMeta(resolvedTheme.value)
+    requestPersistence()
+    reloadStandaloneApp()
+  }
+
   function toggle() {
     const nextPreference: ThemePreference
       = currentPreference.value === 'light'
@@ -70,15 +81,13 @@ export const useThemeToggle = () => {
           ? 'system'
           : 'light'
 
-    colorMode.preference = nextPreference
-    setThemeColorMeta(resolvedTheme.value)
-    requestPersistence()
-    reloadStandaloneApp()
+    setPreference(nextPreference)
   }
 
   return {
     currentPreference,
     pending,
+    setPreference,
     setThemeColorMeta,
     toggle,
   }

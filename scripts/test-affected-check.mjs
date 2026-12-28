@@ -577,6 +577,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/profile/preferences.spec.ts',
     'tests/unit/pages/chats-new.spec.ts',
     'tests/unit/db/default-reasoning-level-migration.spec.ts',
+    'tests/unit/db/color-theme-migration.spec.ts',
     'tests/unit/pages/profile/labs.spec.ts',
   ]
   const preferencesPageTests = [
@@ -6977,6 +6978,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/db/accounts-provider-account-id.spec.ts',
         'tests/unit/db/typesafe-roles-migration.spec.ts',
         'tests/unit/db/default-reasoning-level-migration.spec.ts',
+        'tests/unit/db/color-theme-migration.spec.ts',
         'tests/unit/db/project-memory-auto-update-migration.spec.ts',
       ],
     },
@@ -7493,6 +7495,19 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(app\/assets\/css\/(main|color-themes)\.css|shared\/utils\/color-themes\.ts|scripts\/color-themes\/.+\.mjs|package\.json)$/,
       tests: ['tests/unit/scripts/color-themes.spec.ts'],
+    },
+    {
+      pattern: /^(shared\/utils\/color-themes\.ts|app\/composables\/(color-theme|theme-toggle|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/plugins\/12\.color-theme\.ts|app\/components\/Settings\/Appearance\.vue|app\/pages\/profile\/preferences\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
+      tests: [
+        'tests/unit/composables/color-theme.spec.ts',
+        'tests/unit/utils/color-theme-script.spec.ts',
+        'tests/unit/plugins/12.color-theme.spec.ts',
+        'tests/unit/components/Settings/Appearance.spec.ts',
+        'tests/unit/pages/profile/preferences.spec.ts',
+        'tests/unit/server/api/v1/features/index.get.spec.ts',
+        'tests/integration/api/profile-settings.spec.ts',
+        'tests/e2e/settings/theme.spec.ts',
+      ],
     },
     {
       pattern: /^app\/.+\.(vue|ts)$/,

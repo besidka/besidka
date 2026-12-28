@@ -16,6 +16,7 @@ await holdAllFeaturesAtDefaultOff()
 const mocks = vi.hoisted(() => ({
   context: null as FeatureRequestContext | null,
   memberships: vi.fn(async (): Promise<unknown[]> => []),
+  findSettings: vi.fn(async (): Promise<unknown> => undefined),
 }))
 
 vi.mock('~~/server/utils/organizations/queries', () => ({
@@ -64,7 +65,9 @@ const adminState: FeatureUserState = {
 }
 
 async function callRoute() {
-  vi.stubGlobal('useDb', () => ({}))
+  vi.stubGlobal('useDb', () => ({
+    query: { userSettings: { findFirst: mocks.findSettings } },
+  }))
   vi.stubGlobal('useUserSession', async () => null)
 
   const { default: handler } = await import(
@@ -141,6 +144,32 @@ describe('GET /api/v1/features', () => {
     mocks.context = createContext(null)
     expect((await callRoute()).body.hasOrganizations).toBe(false)
     expect(mocks.memberships).not.toHaveBeenCalled()
+  })
+
+  it('sends the saved color theme to a person, never to a visitor', async () => {
+    const besidka = { accent: 'pink', neutral: 'stone' }
+
+    mocks.findSettings.mockClear()
+    mocks.context = createContext(null)
+    expect((await callRoute()).body.colorTheme).toBeNull()
+
+    mocks.context = createContext({ ...adminState, email: 'user@example.com' })
+    expect((await callRoute()).body.colorTheme).toEqual(besidka)
+    expect(mocks.findSettings).not.toHaveBeenCalled()
+
+    mocks.context = createContext(adminState, true)
+    expect((await callRoute()).body.colorTheme).toEqual(besidka)
+
+    mocks.findSettings.mockResolvedValueOnce({
+      colorTheme: { accent: 'sky', neutral: 'gray' },
+    })
+    expect((await callRoute()).body.colorTheme)
+      .toEqual({ accent: 'sky', neutral: 'gray' })
+
+    mocks.findSettings.mockResolvedValueOnce({
+      colorTheme: { accent: 'crimson', neutral: 'gray' },
+    })
+    expect((await callRoute()).body.colorTheme).toEqual(besidka)
   })
 
   it('records no exposure for a rollout decision', async () => {
