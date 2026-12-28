@@ -1,6 +1,7 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowRef } from 'vue'
 import { JEV_SHARE_CHECK_DEBOUNCE_MS } from '#shared/utils/jev-policy'
 import type { SharePiiCheckResult } from '#shared/types/share-pii.d'
 import ShareModal from '../../../../app/components/Chat/ShareModal.client.vue'
@@ -20,6 +21,12 @@ mockNuxtImport('useConfirm', () => {
 
 mockNuxtImport('$fetch', () => {
   return fetchMock
+})
+
+const organization = shallowRef<{ id: string, name: string } | null>(null)
+
+mockNuxtImport('useSpace', () => {
+  return () => ({ organization })
 })
 
 enableAutoUnmount(afterEach)
@@ -58,8 +65,38 @@ describe('Chat/ShareModal.client', () => {
   })
 
   afterEach(() => {
+    organization.value = null
     resetChatShareState()
     vi.unstubAllGlobals()
+  })
+
+  it('starts with colleagues in an organization', async () => {
+    organization.value = { id: '1', name: 'Acme' }
+
+    const wrapper = await mountSuspended(ShareModal, {
+      global: {
+        stubs: { ChatSpaceShare: { template: '<i data-testid="inside" />' } },
+      },
+    })
+
+    expect(wrapper.find('[data-testid="inside"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="share-generate-button"]').exists())
+      .toBe(false)
+
+    await wrapper.get('[data-testid="share-tab-public"]').trigger('change')
+
+    expect(wrapper.find('[data-testid="inside"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="share-generate-button"]').exists())
+      .toBe(true)
+  })
+
+  it('has only the public link in the personal space', async () => {
+    const wrapper = await mountSuspended(ShareModal)
+
+    expect(wrapper.find('[data-testid="share-tab-filter"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="share-generate-button"]').exists())
+      .toBe(true)
   })
 
   it('warns that replies may repeat data from a connected service only '

@@ -29,3 +29,26 @@ export async function isMemberOfSpace(
 
   return member !== undefined
 }
+
+/**
+ * A member by the exact address of their account, or null. A stranger and an
+ * address without an account look the same.
+ */
+export async function findMemberByEmail(
+  db: Pick<ReturnType<typeof useDb>, 'select'>,
+  organizationId: number,
+  email: string,
+): Promise<{ id: number, name: string } | null> {
+  const { organizationMembers, users } = schema
+  const [person] = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .innerJoin(organizationMembers, and(
+      eq(organizationMembers.userId, users.id),
+      eq(organizationMembers.organizationId, organizationId),
+    ))
+    .where(eq(users.email, email.trim().toLowerCase()))
+    .limit(1)
+
+  return person ?? null
+}

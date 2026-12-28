@@ -149,10 +149,10 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
     flags: ['besidka-tools'],
   },
   'project-sharing': {
-    title: 'Shared projects',
-    description: 'Members share a project with each other. Turning it off '
-      + 'closes shared projects for everybody but their owners.',
-    noun: 'shared projects',
+    title: 'Shared projects and chats',
+    description: 'Members share projects and chats with each other. Turning '
+      + 'it off closes them for everybody but their owners.',
+    noun: 'shared projects and chats',
     flags: [],
   },
 }

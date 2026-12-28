@@ -61,12 +61,17 @@ function createShare(shareId: string, status = 'active') {
 }
 
 describe('shared-artifacts helpers', () => {
-  it('opens the Artifacts tab only for the artifacts value', () => {
-    expect(parseSharedHistoryTab('artifacts')).toBe('artifacts')
-    expect(parseSharedHistoryTab(['artifacts'])).toBe('artifacts')
-    expect(parseSharedHistoryTab('chats')).toBe('chats')
-    expect(parseSharedHistoryTab('other')).toBe('chats')
-    expect(parseSharedHistoryTab(undefined)).toBe('chats')
+  it('opens the named tab, or the first one that is shown', () => {
+    const personal = ['chats', 'artifacts'] as const
+    const inside = ['with-me', 'by-me', ...personal] as const
+
+    expect(parseSharedHistoryTab('artifacts', personal)).toBe('artifacts')
+    expect(parseSharedHistoryTab(['artifacts'], personal)).toBe('artifacts')
+    expect(parseSharedHistoryTab('with-me', personal)).toBe('chats')
+    expect(parseSharedHistoryTab(undefined, personal)).toBe('chats')
+    expect(parseSharedHistoryTab('artifacts', ['chats'])).toBe('chats')
+    expect(parseSharedHistoryTab(undefined, inside)).toBe('with-me')
+    expect(parseSharedHistoryTab('by-me', inside)).toBe('by-me')
   })
 
   it('pluralizes the active link count', () => {

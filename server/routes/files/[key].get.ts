@@ -14,6 +14,7 @@ import {
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
 import { toOpenProjectId } from '~~/server/utils/projects/access'
+import { isFileOpenInSpaceShare } from '~~/server/utils/space-shares/access'
 import { isMemberOfSpace } from '~~/server/utils/spaces/membership'
 
 const unsafeBidiControlPattern
@@ -83,6 +84,10 @@ export default defineEventHandler(async (event) => {
     && await toOpenProjectId(useDb(), userId, file.heldByProjectId) !== null
     : userId === file.userId
       && await isMemberOfSpace(useDb(), userId, file.organizationId)
+
+  if (!hasAccess && !isHeld && userId !== null) {
+    hasAccess = await isFileOpenInSpaceShare(useDb(), userId, file.id)
+  }
 
   if (!hasAccess && !isHeld) {
     const query = getQuery(event)

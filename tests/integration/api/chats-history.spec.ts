@@ -972,6 +972,7 @@ describe('chat history API', () => {
     const updateSet = vi.fn(() => ({
       where: updateWhere,
     }))
+    const deleteFrom = vi.fn(() => ({ where: vi.fn(async () => undefined) }))
     const db = {
       query: {
         chats: {
@@ -989,6 +990,7 @@ describe('chat history API', () => {
         },
       },
       update: vi.fn(() => ({ set: updateSet })),
+      delete: deleteFrom,
     }
 
     vi.stubGlobal('useDb', () => db)
@@ -1006,6 +1008,7 @@ describe('chat history API', () => {
 
     expect(singleResponse).toEqual({ projectId: 'project-1' })
     expect(bulkResponse).toEqual({ success: true })
+    expect(deleteFrom).toHaveBeenCalledTimes(2)
     expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
       projectId: 'project-1',
       activityAt: expect.any(Date),
@@ -1047,6 +1050,7 @@ describe('chat history API', () => {
     const updateSet = vi.fn(() => ({
       where: updateWhere,
     }))
+    const deleteFrom = vi.fn(() => ({ where: vi.fn(async () => undefined) }))
     const db = {
       query: {
         chats: {
@@ -1060,6 +1064,7 @@ describe('chat history API', () => {
           ])),
         },
       },
+      delete: deleteFrom,
       update: vi.fn(() => ({
         set: updateSet,
       })),
@@ -1080,6 +1085,7 @@ describe('chat history API', () => {
 
     expect(singleResponse).toEqual({ projectId: null })
     expect(bulkResponse).toEqual({ success: true })
+    expect(deleteFrom).toHaveBeenCalledTimes(2)
     expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
       projectId: expect.anything(),
       activityAt: expect.any(Date),

@@ -1,0 +1,122 @@
+import type { UIMessage } from 'ai'
+import { sql } from 'drizzle-orm'
+import {
+  index,
+  integer,
+  snakeCase,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+import { ulid } from 'ulid'
+import { persistedMessageRoles } from '#shared/utils/chat-message-role'
+import {
+  SPACE_SHARE_AUDIENCES,
+  SPACE_SHARE_KINDS,
+} from '#shared/utils/space-sharing'
+import { publicId } from '../../utils/custom-db-types'
+import { defaultSchema, defaultSchemaWithPublicId } from '../../utils/schema'
+import { chats } from './chats'
+import { files } from './files'
+import { projects } from './projects'
+
+/**
+ * What a member shares inside an organization (BES-825). Not a public link:
+ * `server/utils/space-shares/access.ts` alone decides who can open a row.
+ * `projectId` is set only for the audience `project`. `snapshotId` names the
+ * copy that readers see, and null opens nothing. `googleOptInAt` is set when
+ * that copy holds Google data, and is when the author confirmed it. No
+ * foreign key to the organization, like `project_members`.
+ */
+export const spaceShares = snakeCase.table(
+  'space_shares',
+  {
+    ...defaultSchemaWithPublicId,
+    slug: text().notNull().$defaultFn(() => ulid()),
+    organizationId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+    kind: text({ enum: SPACE_SHARE_KINDS }).notNull(),
+    chatId: publicId().references(() => chats.id, { onDelete: 'cascade' }),
+    audience: text({ enum: SPACE_SHARE_AUDIENCES }).notNull(),
+    projectId: publicId()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    title: text().notNull().default(''),
+    showFiles: integer({ mode: 'boolean' }).notNull().default(false),
+    snapshotId: text(),
+    sharedAt: integer({ mode: 'timestamp' }),
+    googleOptInAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_space_shares_slug').on(table.slug),
+    uniqueIndex('uq_space_shares_chat').on(table.chatId),
+    index('idx_space_shares_organization')
+      .on(table.organizationId, table.sharedAt),
+    index('idx_space_shares_user').on(table.userId, table.organizationId),
+    index('idx_space_shares_project')
+      .on(table.projectId)
+      .where(sql`project_id IS NOT NULL`),
+  ],
+)
+
+/** The chosen people of a share. A row alone opens nothing. */
+export const spaceSharePeople = snakeCase.table(
+  'space_share_people',
+  {
+    ...defaultSchema,
+    shareId: publicId()
+      .notNull()
+      .references(() => spaceShares.id, { onDelete: 'cascade' }),
+    organizationId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_space_share_people_share_user')
+      .on(table.shareId, table.userId),
+    index('idx_space_share_people_user').on(table.userId, table.organizationId),
+  ],
+)
+
+/**
+ * The messages of a shared chat, copied when its author shared or updated it.
+ * A copy and not a date, because a reply can change in place later. Tool
+ * steps and what a public link hides are never in here. Rows with another
+ * `snapshotId` than the share belong to an update that did not finish.
+ */
+export const spaceShareMessages = snakeCase.table(
+  'space_share_messages',
+  {
+    ...defaultSchema,
+    shareId: publicId()
+      .notNull()
+      .references(() => spaceShares.id, { onDelete: 'cascade' }),
+    snapshotId: text().notNull(),
+    position: integer({ mode: 'number' }).notNull(),
+    messageId: text().notNull(),
+    role: text({ enum: persistedMessageRoles }).notNull(),
+    parts: text({ mode: 'json' }).notNull().$type<UIMessage['parts']>(),
+    reasoning: text({ enum: ['off', 'low', 'medium', 'high'] }).notNull(),
+  },
+  table => [
+    uniqueIndex('uq_space_share_messages_position')
+      .on(table.shareId, table.snapshotId, table.position),
+  ],
+)
+
+/** The files that a copy shows. Readers get them only with `showFiles`. */
+export const spaceShareFiles = snakeCase.table(
+  'space_share_files',
+  {
+    ...defaultSchema,
+    shareId: publicId()
+      .notNull()
+      .references(() => spaceShares.id, { onDelete: 'cascade' }),
+    snapshotId: text().notNull(),
+    fileId: publicId()
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+  },
+  table => [
+    uniqueIndex('uq_space_share_files_file')
+      .on(table.shareId, table.snapshotId, table.fileId),
+    index('idx_space_share_files_file').on(table.fileId),
+  ],
+)

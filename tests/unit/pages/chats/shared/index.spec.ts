@@ -53,6 +53,12 @@ mockNuxtImport('useFeature', () => {
   })
 })
 
+const organization = ref<{ id: string, name: string } | null>(null)
+
+mockNuxtImport('useSpace', () => {
+  return () => ({ organization })
+})
+
 mockComponent('ChatArtifactShareModal', () => {
   return {
     props: ['artifactId', 'title', 'currentVersion', 'open'],
@@ -130,6 +136,10 @@ function mountPage() {
             </div>
           `,
         },
+        SpaceShareList: {
+          props: ['list'],
+          template: '<div data-testid="space-list" :data-list="list" />',
+        },
         HistoryActionsToolbar: {
           template: '<div data-testid="chats-toolbar" />',
         },
@@ -156,6 +166,7 @@ describe('pages/chats/shared/index', () => {
 
   beforeEach(() => {
     shareActive.value = true
+    organization.value = null
     mockRoute.query = {}
     chats = createChatsState()
     artifacts = createArtifactsState()
@@ -181,6 +192,30 @@ describe('pages/chats/shared/index', () => {
       expect(wrapper.find(testId('shared-artifacts-list')).exists())
         .toBe(false)
     })
+
+  it('starts with the chats of colleagues in an organization', async () => {
+    organization.value = { id: '1', name: 'Acme' }
+
+    const wrapper = await mountPage()
+
+    expect(wrapper.findAll(`${testId('shared-tab-filter')} input`)
+      .map(tab => tab.attributes('aria-label')))
+      .toEqual(['With me', 'By me', 'Public chats', 'Public artifacts'])
+    expect(wrapper.get(testId('space-list')).attributes('data-list'))
+      .toBe('with-me')
+    expect(wrapper.find(testId('chats-sections')).exists()).toBe(false)
+
+    await wrapper.get(testId('shared-tab-chats')).trigger('change')
+    expect(mocks.routerPush).toHaveBeenCalledWith({
+      path: '/chats/shared', query: { tab: 'chats' },
+    })
+
+    mockRoute.query = { tab: 'chats' }
+
+    const publicChats = await mountPage()
+
+    expect(publicChats.find(testId('chats-sections')).exists()).toBe(true)
+  })
 
   it('shows no tabs and the chats subtitle when sharing is off',
     async () => {

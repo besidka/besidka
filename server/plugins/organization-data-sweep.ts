@@ -100,6 +100,9 @@ export async function runOrganizationDataSweep(
     const { deleteOrphanedShares } = await import(
       '~~/server/utils/projects/share-cleanup'
     )
+    const { deleteOrphanedSpaceShares } = await import(
+      '~~/server/utils/space-shares/cleanup'
+    )
     const { sweepOrganizationCopies } = await import(
       '~~/server/utils/skills/organization-copies'
     )
@@ -128,6 +131,7 @@ export async function runOrganizationDataSweep(
       logger,
     )
     await deleteOrphanedShares(db)
+    await deleteOrphanedSpaceShares(db)
 
     try {
       await sendConnectorRequestEmails(db, {
