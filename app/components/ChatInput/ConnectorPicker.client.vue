@@ -261,8 +261,53 @@
               </li>
             </ul>
             <div
-              v-if="disabledItems.length"
+              v-if="waitingItems.length"
               :class="{ 'mt-2': items.length }"
+              data-testid="connector-picker-waiting-group"
+            >
+              <p
+                class="px-3 pt-2 pb-1 text-xs font-semibold uppercase text-base-content/70"
+                aria-hidden="true"
+              >
+                Needs your sign-in
+              </p>
+              <ul class="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                <li
+                  v-for="item in waitingItems"
+                  :key="item.id"
+                  class="flex w-full items-center gap-3 rounded-box px-3 py-2 hover:bg-base-200 max-sm:min-h-11"
+                  :data-testid="`connector-picker-waiting-${item.id}`"
+                >
+                  <ProfileConnectorsAvatar
+                    :title="item.title"
+                    :connector-id="item.connectionId"
+                    :preset-id="item.presetId"
+                  />
+                  <span class="flex min-w-0 grow flex-col">
+                    <span class="truncate text-sm font-medium">
+                      {{ item.title }}
+                    </span>
+                    <span class="truncate text-xs text-base-content/60">
+                      {{ item.host }}
+                    </span>
+                  </span>
+                  <NuxtLink
+                    :to="buildConnectorSignInPath(item.id, {
+                      returnTo: route.path,
+                    })"
+                    class="btn btn-sm hitslop min-h-11 shrink-0 sm:min-h-8"
+                    :aria-label="`Sign in to ${item.title}`"
+                    :data-testid="`connector-picker-sign-in-${item.id}`"
+                    @click="close"
+                  >
+                    Sign in
+                  </NuxtLink>
+                </li>
+              </ul>
+            </div>
+            <div
+              v-if="disabledItems.length"
+              :class="{ 'mt-2': items.length || waitingItems.length }"
               data-testid="connector-picker-disabled-group"
             >
               <p
@@ -327,7 +372,11 @@
             </div>
             <div
               v-if="refusedItems.length"
-              :class="{ 'mt-2': items.length || disabledItems.length }"
+              :class="{
+                'mt-2': items.length
+                  || waitingItems.length
+                  || disabledItems.length,
+              }"
               data-testid="connector-picker-refused-group"
             >
               <p
@@ -429,6 +478,7 @@ import {
   CONNECTOR_TOOL_MODE_LABELS,
   CONNECTORS_PER_SEND,
 } from '#shared/utils/connectors-policy'
+import type { OrganizationListedConnector } from '#shared/types/organization-connectors.d'
 import type { GoogleService } from '#shared/utils/google-tool-catalog'
 import { planTurnAllOn } from '~/composables/composer-connectors'
 import type {
@@ -445,6 +495,8 @@ const props = withDefaults(defineProps<{
   items: ComposerConnectorItem[]
   disabledItems?: ComposerDisabledConnectorItem[]
   refusedItems?: ComposerRefusedConnectorItem[]
+  /** Of the organization, without a sign-in of this person. */
+  waitingItems?: OrganizationListedConnector[]
   selectedIds: string[]
   offIds?: string[]
   isAtLimit: boolean
@@ -459,6 +511,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   disabledItems: () => [],
   refusedItems: () => [],
+  waitingItems: () => [],
   offIds: () => [],
   besidka: null,
   googleRows: () => [],
@@ -483,6 +536,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 
 const DIALOG_READY_TIMEOUT_MS = 1000
 
+const route = useRoute()
 const headingId = useId()
 const dialogRef = useTemplateRef<HTMLDialogElement>('dialogRef')
 const boxRef = useTemplateRef<HTMLDivElement>('boxRef')
@@ -497,6 +551,7 @@ const hasAnyItem = computed<boolean>(() => {
   return props.items.length > 0
     || props.disabledItems.length > 0
     || props.refusedItems.length > 0
+    || props.waitingItems.length > 0
 })
 
 const itemIds = computed<string[]>(() => {

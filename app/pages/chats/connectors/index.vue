@@ -49,24 +49,57 @@
       v-if="organization && !isOffInSpace"
       :notice="organization"
     />
+    <section
+      v-if="organization && hasOrganizationRows"
+      class="grid gap-1"
+      aria-labelledby="connectors-organization-heading"
+      data-testid="connectors-organization"
+    >
+      <h3
+        id="connectors-organization-heading"
+        class="px-1 text-sm font-medium wrap-anywhere"
+      >
+        From {{ organization.organizationName }}
+      </h3>
+      <ul class="list">
+        <ProfileConnectorsSignInRow
+          v-for="listed in signInRows"
+          :key="listed.id"
+          :connector="listed"
+          @sign-in="signIn"
+        />
+        <ProfileConnectorsRow
+          v-for="connector in organizationConnectors"
+          :key="connector.id"
+          :connector="connector"
+          :is-busy="busyIds.has(connector.id)"
+          :is-selected="selectedId === connector.id"
+          :refusal-text="getRefusalText(connector.id)"
+          @open="openDetail"
+          @connect="item => connect.open(item.id)"
+          @toggle="toggleConnector"
+        />
+      </ul>
+    </section>
     <div class="flex flex-wrap items-center justify-between gap-3 px-1">
       <p
         class="text-sm text-base-content/70"
         data-testid="connectors-count"
       >
         <template v-if="hasLoaded">
-          {{ connectors.length }} of {{ CONNECTORS_PER_USER }} connectors
+          {{ ownConnectors.length }} of {{ CONNECTORS_PER_USER }}
+          {{ organization ? 'connectors of your own' : 'connectors' }}
         </template>
       </p>
       <div
-        v-if="connectors.length"
+        v-if="ownConnectors.length"
         class="flex flex-wrap items-center gap-2"
       >
         <button
           v-if="registryFeature.active"
           type="button"
           class="btn btn-sm min-h-11 sm:min-h-8"
-          :disabled="connectors.length >= CONNECTORS_PER_USER"
+          :disabled="ownConnectors.length >= CONNECTORS_PER_USER"
           data-testid="connectors-add-url"
           @click="openAdd('url')"
         >
@@ -75,7 +108,7 @@
         <button
           type="button"
           class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
-          :disabled="connectors.length >= CONNECTORS_PER_USER"
+          :disabled="ownConnectors.length >= CONNECTORS_PER_USER"
           data-testid="connectors-add"
           @click="startAdding"
         >
@@ -94,7 +127,7 @@
         isBesidkaRowVisible
           || googleEntries.length
           || isGoogleLoadFailed
-          || (hasLoaded && connectors.length)
+          || (hasLoaded && ownConnectors.length)
       "
       class="list"
       data-testid="connectors-list"
@@ -159,7 +192,7 @@
       </li>
       <template v-if="hasLoaded">
         <ProfileConnectorsRow
-          v-for="connector in connectors"
+          v-for="connector in ownConnectors"
           :key="connector.id"
           :connector="connector"
           :is-busy="busyIds.has(connector.id)"
@@ -218,7 +251,7 @@
     </div>
 
     <div
-      v-else-if="!connectors.length"
+      v-else-if="isEmptyVisible"
       class="grid justify-items-center gap-3 px-2 py-8 text-center"
       data-testid="connectors-empty"
     >
@@ -270,12 +303,13 @@
     :connector-id="connect.targetId.value ?? undefined"
     :draft="connect.draft.value ?? undefined"
     @connected="onConnected"
-    @close="connect.close()"
+    @close="closeConnect"
   />
 </template>
 
 <script setup lang="ts">
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
+import type { OrganizationListedConnector } from '#shared/types/organization-connectors.d'
 import { CONNECTORS_PER_USER } from '#shared/utils/connectors-policy'
 import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 import { GOOGLE_BYO_RESULT_QUERY_KEY } from '#shared/utils/google-byo'
@@ -322,6 +356,9 @@ const HANDLED_QUERY_KEYS = new Set([
   'add',
   'tab',
   'panel',
+  'sign-in',
+  'return',
+  'space',
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
   GOOGLE_BYO_RESULT_QUERY_KEY,
 ])
@@ -352,6 +389,7 @@ const besidkaToolsFeature = useFeature(BESIDKA_TOOLS_FEATURE_KEY)
 const route = useRoute()
 
 const { isFeatureGroupOff } = useSpacePolicy()
+const { followSpace, spaceId, spaces } = useSpace()
 const isOffInSpace = computed<boolean>(() => isFeatureGroupOff('connectors'))
 
 if (!connectorsFeature.value.active) {
@@ -398,10 +436,42 @@ const view = shallowRef<ConnectorsView>('yours')
 const busyIds = shallowRef<Set<string>>(new Set())
 const liveMessage = shallowRef<string>('')
 const pendingOpenId = shallowRef<string | null>(null)
+const pendingConnectedId = shallowRef<string | null>(null)
+const pendingSignInId = shallowRef<string | null>(null)
 const isBesidkaBusy = shallowRef<boolean>(false)
 
+const ownConnectors = computed<ConnectorPageItem[]>(() => {
+  return connectors.value.filter((connector) => {
+    return connector.organizationConnectorId === null
+  })
+})
+
+const organizationConnectors = computed<ConnectorPageItem[]>(() => {
+  return connectors.value.filter((connector) => {
+    return connector.organizationConnectorId !== null
+  })
+})
+
+/** Never signed in to. One whose sign-in ended is still a connector. */
+const signInRows = computed<OrganizationListedConnector[]>(() => {
+  return organization.value?.listed.filter(({ connectionId }) => {
+    return connectionId === null
+  }) ?? []
+})
+
+const hasOrganizationRows = computed<boolean>(() => {
+  return signInRows.value.length > 0
+    || organizationConnectors.value.length > 0
+})
+
+/** A connector of one's own does not help where only the list works. */
+const isEmptyVisible = computed<boolean>(() => {
+  return ownConnectors.value.length === 0
+    && organization.value?.rule !== 'listed'
+})
+
 const addedPresetIds = computed<ReadonlySet<string>>(() => {
-  return new Set(connectors.value
+  return new Set(ownConnectors.value
     .filter(isConnectorConnected)
     .map(connector => connector.presetId)
     .filter((presetId): presetId is string => !!presetId))
@@ -553,7 +623,7 @@ function onPicked(draft: ConnectorDraft) {
   addTab.value = null
 
   const unfinished = draft.presetId
-    ? connectors.value.find((connector) => {
+    ? ownConnectors.value.find((connector) => {
       return connector.presetId === draft.presetId
         && !isConnectorConnected(connector)
     })
@@ -586,9 +656,65 @@ async function removeConnector(connector: ConnectorPageItem) {
   }
 }
 
-function onConnected(connectorId: string) {
+async function onConnected(connectorId: string) {
   connect.close()
-  pendingOpenId.value = connectorId
+  await showConnected(connectorId)
+}
+
+/** Back to the page that asked for the sign-in, else the details. */
+async function showConnected(connectorId: string) {
+  const connector = connectors.value.find(({ id }) => id === connectorId)
+  const returnPath = takeConnectorReturn(
+    connector?.organizationConnectorId ?? null,
+  )
+
+  if (returnPath) {
+    await navigateTo(returnPath)
+
+    return
+  }
+
+  if (connector) {
+    openDetail(connector)
+  }
+}
+
+function closeConnect() {
+  connect.close()
+  saveConnectorReturn('', null)
+}
+
+function signIn(listed: OrganizationListedConnector) {
+  if (listed.connectionId) {
+    connect.open(listed.connectionId)
+
+    return
+  }
+
+  connect.openDraft({ organizationConnectorId: listed.id })
+}
+
+function openRequestedSignIn(organizationConnectorId: string) {
+  const waiting = getWaitingConnectors(organization.value, connectors.value)
+    .find(({ id }) => id === organizationConnectorId)
+
+  if (waiting) {
+    signIn(waiting)
+
+    return
+  }
+
+  const connector = connectors.value.find((item) => {
+    return item.organizationConnectorId === organizationConnectorId
+  })
+
+  if (connector) {
+    openDetail(connector)
+
+    return
+  }
+
+  connect.openDraft({ organizationConnectorId })
 }
 
 function readGoogleResults(
@@ -643,6 +769,10 @@ async function handleRouteQuery() {
 
   const query = route.query
   const callback = readConnectorCallback(query)
+  const requestedSignInId = typeof query['sign-in'] === 'string'
+    && /^[1-9]\d{0,14}$/.test(query['sign-in'])
+    ? query['sign-in']
+    : null
   const requestedId = typeof query.connector === 'string'
     && /^[A-Za-z0-9]{1,64}$/.test(query.connector)
     ? query.connector
@@ -670,6 +800,7 @@ async function handleRouteQuery() {
     && !requestedBesidkaPanel
     && !requestedGoogleEntryId
     && !googleResults.length
+    && !requestedSignInId
   ) {
     return
   }
@@ -690,13 +821,21 @@ async function handleRouteQuery() {
 
   if (callback?.kind === 'connected') {
     useSuccessMessage(callback.message)
-    pendingOpenId.value = callback.connectorId
+    pendingConnectedId.value = callback.connectorId
   } else if (callback?.kind === 'error') {
     useErrorMessage(callback.message)
   }
 
   if (callback) {
     liveMessage.value = callback.message
+  }
+
+  if (requestedSignInId) {
+    saveConnectorReturn(
+      requestedSignInId,
+      readConnectorReturnPath(query.return),
+    )
+    pendingSignInId.value = requestedSignInId
   }
 
   if (requestedId) {
@@ -739,7 +878,45 @@ watch(
   },
 )
 
-onMounted(handleRouteQuery)
+watch(
+  [hasLoaded, pendingConnectedId, pendingSignInId],
+  async ([isLoaded, connectedId, signInId]) => {
+    if (!isLoaded) {
+      return
+    }
+
+    if (connectedId) {
+      pendingConnectedId.value = null
+      await showConnected(connectedId)
+    }
+
+    if (signInId) {
+      pendingSignInId.value = null
+      openRequestedSignIn(signInId)
+    }
+  },
+)
+
+/**
+ * A link of an organization's own page works in its space, and that page
+ * is open in every space. The page loads again when the space changes.
+ */
+async function openRequested() {
+  const { space } = route.query
+  const isElsewhere = typeof space === 'string'
+    && space !== spaceId.value
+    && spaces.value.some(({ id }) => id === space)
+
+  if (isElsewhere) {
+    await followSpace(Number(space))
+
+    return
+  }
+
+  await handleRouteQuery()
+}
+
+onMounted(openRequested)
 
 watch(() => route.query.connector, async (connectorId) => {
   if (typeof connectorId === 'string') {

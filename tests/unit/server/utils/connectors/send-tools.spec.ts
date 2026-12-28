@@ -207,7 +207,7 @@ describe('getConnectorTools', () => {
 
     vi.stubGlobal('fetch', options.wrapFetch?.(baseFetch) ?? baseFetch)
 
-    const connectors = await listConnectors(testDb.db, userId)
+    const connectors = await listConnectors(testDb.db, userId, null)
     const result = await getConnectorTools({
       db: testDb.db as unknown as DbClient,
       kv: kv as never,
@@ -634,6 +634,7 @@ describe('getConnectorTools', () => {
         id: connectorId,
         host: 'mcp.alpha.example.com',
         remoteToolName: 'list_issues',
+        organizationConnectorId: null,
       })
       expect(write.descriptor).toMatchObject({
         access: 'write',
@@ -1033,7 +1034,7 @@ describe('getConnectorTools', () => {
         auth: 'header',
       }]
 
-      if ((await listConnectors(testDb.db, userId)).length === 0) {
+      if ((await listConnectors(testDb.db, userId, null)).length === 0) {
         await addConnector(seeds[0]!)
       }
 
@@ -1875,7 +1876,7 @@ describe('getConnectorTools', () => {
 
       expect(markerRows).toHaveLength(1)
       expect(markerRows[0]?.toolName).toBe(CONNECTOR_BASELINE_MARKER_TOOL_NAME)
-      expect((await listConnectors(testDb.db, userId))[0]?.status)
+      expect((await listConnectors(testDb.db, userId, null))[0]?.status)
         .not.toBe('drifted')
 
       kv.values.clear()
@@ -1887,7 +1888,7 @@ describe('getConnectorTools', () => {
       expect(second.notices.join(' ')).toContain('2 tools of alpha changed '
         + 'and are hidden until you review them.')
 
-      const connector = (await listConnectors(testDb.db, userId))
+      const connector = (await listConnectors(testDb.db, userId, null))
         .find(candidate => candidate.id === connectorId)
 
       expect(connector?.status).toBe('drifted')
@@ -1916,7 +1917,7 @@ describe('getConnectorTools', () => {
       const { tools } = await run({ connectorSeeds: seeds, servers: [alpha] })
 
       expect(Object.keys(tools)).toEqual([])
-      expect((await listConnectors(testDb.db, userId))
+      expect((await listConnectors(testDb.db, userId, null))
         .find(candidate => candidate.id === connectorId)?.status)
         .toBe('drifted')
     })
@@ -1948,7 +1949,7 @@ describe('getConnectorTools', () => {
       expect(notices.join(' ')).toContain('1 tool of alpha changed and is '
         + 'hidden until you review it.')
 
-      const connector = (await listConnectors(testDb.db, userId))
+      const connector = (await listConnectors(testDb.db, userId, null))
         .find(candidate => candidate.id === connectorId)
 
       expect(connector?.status).toBe('drifted')
@@ -2003,7 +2004,7 @@ describe('getConnectorTools', () => {
       const drifted = await run({ connectorSeeds: seeds, servers: [alpha] })
 
       expect(Object.keys(drifted.tools)).toEqual(['mcp__alpha__create_issue'])
-      expect((await listConnectors(testDb.db, userId))[0]?.status)
+      expect((await listConnectors(testDb.db, userId, null))[0]?.status)
         .toBe('drifted')
 
       kv.values.clear()
@@ -2012,7 +2013,7 @@ describe('getConnectorTools', () => {
       const restored = await run({ connectorSeeds: seeds, servers: [alpha] })
 
       expect(Object.keys(restored.tools)).toHaveLength(2)
-      expect((await listConnectors(testDb.db, userId))
+      expect((await listConnectors(testDb.db, userId, null))
         .find(candidate => candidate.id === connectorId)?.status)
         .toBe('ready')
     })
@@ -2146,7 +2147,7 @@ describe('getConnectorTools', () => {
         ])
         expect(summary.failedConnectors).toBe(1)
 
-        const [connector] = (await listConnectors(testDb.db, userId))
+        const [connector] = (await listConnectors(testDb.db, userId, null))
           .filter(candidate => candidate.id === connectorId)
 
         expect(connector?.lastError?.code).toBeDefined()
@@ -2277,7 +2278,7 @@ describe('getConnectorTools', () => {
           return await base(input, init)
         }) as typeof fetch,
       })
-      const connectors = await listConnectors(testDb.db, userId)
+      const connectors = await listConnectors(testDb.db, userId, null)
 
       function lastErrorOf(slug: string) {
         return connectors.find((connector) => {
@@ -2877,7 +2878,7 @@ describe('getConnectorTools', () => {
         expect(rpcCount(alpha, 'tools/list')).toBe(1)
         expect(rpcCount(alpha, 'tools/call')).toBe(0)
 
-        const connector = (await listConnectors(testDb.db, userId))
+        const connector = (await listConnectors(testDb.db, userId, null))
           .find(candidate => candidate.id === connectorId)
 
         expect(connector?.status).toBe('drifted')
@@ -3086,6 +3087,7 @@ describe('getConnectorTools', () => {
           testDb.db as unknown as DbClient,
           userId,
           chatId,
+          null,
         )).toEqual([])
       })
 
@@ -3093,7 +3095,9 @@ describe('getConnectorTools', () => {
       const { alpha, seeds, connectorId } = await seedGrants()
       const db = testDb.db as unknown as DbClient
 
-      expect(await listChatToolApprovalGrants(db, userId, chatId)).toEqual([
+      const grants = await listChatToolApprovalGrants(db, userId, chatId, null)
+
+      expect(grants).toEqual([
         {
           scope: 'chat',
           connectorId,
@@ -3115,7 +3119,7 @@ describe('getConnectorTools', () => {
         .from(schema.connectorChatSettings)
 
       expect(chatSetting).toMatchObject({ enabled: true, alwaysAllowTools: {} })
-      expect((await listChatToolApprovalGrants(db, userId, chatId))
+      expect((await listChatToolApprovalGrants(db, userId, chatId, null))
         .map(item => item.scope)).toEqual(['always'])
 
       const afterReset = await run({ connectorSeeds: seeds, servers: [alpha] })
@@ -3145,7 +3149,9 @@ describe('getConnectorTools', () => {
         approvedDefinitionHash: null,
       })
       expect(setting?.definitionHash).toMatch(/^[0-9a-f]{64}$/)
-      expect(await listChatToolApprovalGrants(db, userId, chatId)).toEqual([])
+      expect(
+        await listChatToolApprovalGrants(db, userId, chatId, null),
+      ).toEqual([])
 
       const afterRevoke = await run({ connectorSeeds: seeds, servers: [alpha] })
 

@@ -202,12 +202,12 @@ describe('connectors store', () => {
       await expect(addConnector(userId, 'one-too-many')).rejects.toThrow(
         'Connector limit reached',
       )
-      expect(await listConnectors(testDb.db, userId)).toHaveLength(20)
+      expect(await listConnectors(testDb.db, userId, null)).toHaveLength(20)
       expect(await addConnector(otherUserId)).toEqual(
         expect.objectContaining({ userId: otherUserId }),
       )
 
-      const [first] = await listConnectors(testDb.db, userId)
+      const [first] = await listConnectors(testDb.db, userId, null)
 
       await deleteConnector(testDb.db, userId, first!.id)
 
@@ -222,7 +222,7 @@ describe('connectors store', () => {
       await addConnector(userId)
 
       expect(batch).toHaveBeenCalledTimes(1)
-      expect(batch.mock.calls[0]![0]).toHaveLength(3)
+      expect(batch.mock.calls[0]![0]).toHaveLength(4)
     })
 
     it('records who added an MCP connector', async () => {
@@ -277,7 +277,7 @@ describe('connectors store', () => {
       await addConnector(userId)
       await addConnector(otherUserId)
 
-      const connectors = await listConnectors(testDb.db, userId)
+      const connectors = await listConnectors(testDb.db, userId, null)
 
       expect(connectors).toHaveLength(1)
       expect(connectors[0]).not.toHaveProperty('urlEncrypted')

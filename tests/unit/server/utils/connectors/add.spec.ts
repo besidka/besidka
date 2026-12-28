@@ -82,6 +82,7 @@ describe('resolveConnectorTarget', () => {
       })).toEqual({
         url: 'https://mcp.example.com/mcp',
         host: 'mcp.example.com',
+        organization: null,
         title: 'Example',
         presetId: null,
         slugBase: 'example',

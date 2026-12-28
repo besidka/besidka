@@ -1,6 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { UIMessage } from 'ai'
+import { CONNECTOR_SIGN_IN_TOOL_NAME } from '#shared/utils/connector-sign-in'
 import ConnectorsNotice from '../../../../app/components/Chat/ConnectorsNotice.vue'
 
 function createMessage(parts: unknown[]): UIMessage {
@@ -63,4 +64,65 @@ describe('Chat/ConnectorsNotice', () => {
       expect(link.attributes('href')).toBe('/chats/connectors?connector=conn1')
       expect(wrapper.find('b').exists()).toBe(false)
     })
+
+  describe('a connector of the organization that needs a sign-in', () => {
+    const SIGN_IN = '[data-testid="connectors-notice-sign-in"]'
+    const message = createMessage([{
+      type: `tool-${CONNECTOR_SIGN_IN_TOOL_NAME}`,
+      toolCallId: 'call-1',
+      state: 'output-available',
+      input: { number: 1 },
+      output: { connector: { id: '5', title: 'Notes' }, message: 'x' },
+    }])
+
+    function setLibrary(connectionId: string | null) {
+      useNuxtData(CONNECTORS_LIBRARY_KEY).data.value = {
+        connectors: [{ id: 'conn1', status: 'ready' }],
+        organization: {
+          organizationName: 'Acme',
+          rule: 'listed',
+          listed: [{
+            id: '5',
+            title: 'Notes',
+            host: 'mcp.notes.example',
+            presetId: null,
+            connectionId,
+          }],
+          refusals: {},
+        },
+      }
+    }
+
+    afterEach(() => {
+      useNuxtData(CONNECTORS_LIBRARY_KEY).data.value = undefined
+    })
+
+    it('shows a link to the sign-in', async () => {
+      setLibrary(null)
+
+      const wrapper = await mountSuspended(ConnectorsNotice, {
+        props: { message },
+      })
+      const link = wrapper.get(
+        '[data-testid="connectors-notice-sign-in-link"]',
+      )
+
+      expect(wrapper.get(SIGN_IN).text())
+        .toContain('Notes needs your sign-in before the model can use it.')
+      expect(link.text()).toBe('Sign in')
+      expect(link.attributes('aria-label')).toBe('Sign in to Notes')
+      expect(link.attributes('href'))
+        .toContain('/chats/connectors?sign-in=5')
+    })
+
+    it('goes away once the person is signed in', async () => {
+      setLibrary('conn1')
+
+      const wrapper = await mountSuspended(ConnectorsNotice, {
+        props: { message },
+      })
+
+      expect(wrapper.find(SIGN_IN).exists()).toBe(false)
+    })
+  })
 })

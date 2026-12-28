@@ -41,6 +41,12 @@
           >
             {{ summary }}
           </span>
+          <span
+            class="text-sm text-base-content/70 tabular-nums"
+            :data-testid="`organization-connector-usage-${connector.id}`"
+          >
+            {{ usage }}
+          </span>
         </span>
         <input
           type="checkbox"
@@ -71,7 +77,7 @@
       />
       <UiCountdownButton
         text="Delete"
-        :action-text="`Deleting ${connector.title} and its rules`"
+        :action-text="`Deleting ${connector.title}, its rules and sign-ins`"
         size="sm"
         outline
         class="hitslop pointer-coarse:min-h-12"
@@ -82,6 +88,7 @@
     </div>
     <OrganizationConnectorTools
       v-if="openPanel === 'tools'"
+      :organization="organization"
       :connector="connector"
       :editor="editor"
     />
@@ -94,6 +101,8 @@
 </template>
 <script setup lang="ts">
 import type { OrganizationConnectorItem } from '#shared/types/organization-connectors.d'
+import type { OrganizationDetail } from '#shared/types/organizations.d'
+import { ORGANIZATION_CONNECTOR_CALLS_DAYS } from '#shared/utils/organization-connectors'
 import type { OrganizationConnectorsEditor } from '~/composables/organization-connectors'
 import type { OrganizationConnectorPanel } from '~/components/Organization/ConnectorsCard.vue'
 
@@ -105,6 +114,7 @@ const PANELS: readonly { id: OrganizationConnectorPanel, label: string }[] = [
 const props = defineProps<{
   connector: OrganizationConnectorItem
   editor: OrganizationConnectorsEditor
+  organization: OrganizationDetail
   canChange: boolean
   openPanel: OrganizationConnectorPanel | null
 }>()
@@ -133,6 +143,16 @@ const summary = computed<string>(() => {
     ? `${who}. Tools: ${tools.allow} allowed, ${tools.ask} always ask, `
     + `${tools.off} off.`
     : `${who}. All tools are off until you review them.`
+})
+
+const usage = computed<string>(() => {
+  const { connectedMembers, recentCalls } = props.connector
+
+  return `${connectedMembers.toLocaleString('en-US')} ${
+    connectedMembers === 1 ? 'member' : 'members'
+  } signed in. ${recentCalls.toLocaleString('en-US')} ${
+    recentCalls === 1 ? 'call' : 'calls'
+  } in the last ${ORGANIZATION_CONNECTOR_CALLS_DAYS} days.`
 })
 
 async function onToggle(event: Event) {
@@ -164,7 +184,7 @@ async function deleteConnector() {
   )) {
     useSuccessMessage(
       `${title} is deleted from the list`,
-      'Members keep their own connections.',
+      'The sign-ins of its members are deleted too.',
     )
   }
 }

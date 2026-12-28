@@ -974,6 +974,8 @@ describe('Besidka tools in the chat send', () => {
       origin: 'https://mcp.linear.example.com',
       transport: 'streamable-http',
       authType: 'none',
+      organizationId: null,
+      organizationConnectorId: null,
       status: 'ready',
       enabled: true,
       createdVia: 'app',

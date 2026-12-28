@@ -39,6 +39,7 @@ import {
   updateConnector,
   upsertConnectorToolSettings,
 } from '~~/server/utils/connectors/store'
+import { readCurrentToolBaseline } from '~~/server/utils/connectors/organization-baseline'
 import type {
   ConnectorRecord,
   ConnectorToolSettingInput,

@@ -25,11 +25,11 @@ async function mountText(notice: Partial<OrganizationConnectorNotice>) {
 enableAutoUnmount(afterEach)
 
 describe('note about the connectors of an organization', () => {
-  it('names the connectors on the list', async () => {
+  it('says that each connector on the list needs a sign-in', async () => {
     const text = await mountText({ listed: LISTED })
 
-    expect(text).toContain('only the connectors on its list work')
-    expect(text).toContain('Notes (mcp.notes.example)')
+    expect(text).toContain('In Acme only its connectors work')
+    expect(text).toContain('Sign in to each with your own account')
   })
 
   it('says when no connector works', async () => {

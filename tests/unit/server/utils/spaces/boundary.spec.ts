@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
-const TABLES = 'chats|projects|files|artifacts|documents'
+const TABLES = 'chats|projects|files|artifacts|documents|connectors'
 const STATEMENT_MAX_CHARACTERS = 1_600
 
 const QUERY_PATTERN = new RegExp([
@@ -51,7 +51,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/routes/files/[key].get.ts', [1, CHECKED]],
     ['server/utils/account/purge-user-data.ts', [1, ACCOUNT]],
     ['server/utils/admin/user-storage-plan.ts', [2, ACCOUNT]],
-    ['server/utils/admin/users-queries.ts', [7, ADMIN]],
+    ['server/utils/admin/users-queries.ts', [9, ADMIN]],
     ['server/utils/analytics/funnel.ts', [1, ADMIN]],
     ['server/utils/artifacts/chat-artifacts.ts', [1, LOADED]],
     ['server/utils/artifacts/context.ts', [2, FILTER]],
@@ -70,6 +70,8 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
       'server/utils/chats/test/document-scenario.ts',
       [1, 'a scenario of the test provider, in development only'],
     ],
+    ['server/utils/connectors/cleanup.ts', [1, ACCOUNT]],
+    ['server/utils/connectors/store.ts', [9, LOADED]],
     ['server/utils/documents/cleanup.ts', [12, CLEANUP]],
     ['server/utils/documents/library.ts', [7, FILTER]],
     ['server/utils/documents/store.ts', [4, LOADED]],
@@ -94,6 +96,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/memory/extract.ts', [2, LOADED]],
     ['server/utils/memory/instruct-apply.ts', [1, LOADED]],
     ['server/utils/memory/tools/search-chats.ts', [1, FILTER]],
+    ['server/utils/organizations/connections.ts', [2, CLEANUP]],
     ['server/utils/profile-avatar/store.ts', [2, ACCOUNT]],
     ['server/utils/projects/memory-sweep-settle.ts', [1, LOADED]],
     ['server/utils/projects/memory-toggle.ts', [4, LOADED]],
@@ -106,6 +109,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/spaces/memory.ts', [1, FILTER]],
     ['server/utils/tool-approval/cleanup.ts', [1, CLEANUP]],
     ['server/utils/tool-approval/google.ts', [3, LOADED]],
+    ['server/utils/usage/usage-stats.ts', [1, ADMIN]],
     ['server/utils/voice-chat/turns.ts', [2, LOADED]],
   ])
 

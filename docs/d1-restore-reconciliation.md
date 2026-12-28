@@ -922,6 +922,10 @@ and cost, no audio and no text. After the account and chat replay, run:
   `organization_connector_people`, `organization_blocked_hosts` and
   `organization_connector_events`: `DELETE FROM <table> WHERE organization_id NOT
   IN (SELECT id FROM organizations)` (the hourly sweep does the same).
+- Sign-ins of members to the connectors of an organization (`connectors` with an
+  `organization_id`) return for people who left in the window. They are refused
+  at once, because each call reads the membership, and the hourly sweep deletes
+  them. The first step in "Connectors" above deletes every token anyway.
 - `organization_key_events` loses the changes of the window. Nobody can restore
   them except from Axiom.
 - `organization_invitation_emails` counts the invitation emails of the last day.

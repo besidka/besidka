@@ -247,12 +247,19 @@
           @decide="decide"
         />
         <ProfileConnectorsToolList
-          v-if="listing.isBaselined"
+          v-if="listing.isBaselined && !areAllToolsOff"
           :tools="reviewedTools"
           :per-message-limit="listing.counts.perMessageLimit"
           :is-busy="isBusy"
           @set-modes="setToolModes"
         />
+        <p
+          v-if="offToolsText"
+          class="text-xs text-base-content/70"
+          data-testid="connector-detail-tools-off"
+        >
+          {{ offToolsText }}
+        </p>
       </template>
     </section>
 
@@ -268,19 +275,20 @@
           data-testid="connector-detail-connect"
           @click="connect.open(connector.id)"
         >
-          {{ connector.status === 'needs-auth' ? 'Connect' : 'Reconnect' }}
+          {{ connectLabel }}
         </button>
         <button
-          v-if="connector.status !== 'needs-auth'"
+          v-if="connector.status !== 'needs-auth' || isOfOrganization"
           type="button"
           class="btn btn-sm min-h-11 sm:min-h-8"
           :disabled="isBusy"
           data-testid="connector-detail-disconnect"
-          @click="disconnect"
+          @click="isOfOrganization ? endSignIn() : disconnect()"
         >
           Disconnect
         </button>
         <button
+          v-if="!isOfOrganization"
           type="button"
           class="btn btn-sm btn-error btn-outline min-h-11 sm:min-h-8"
           :disabled="isBusy"
@@ -373,10 +381,25 @@ const canToggle = computed<boolean>(() => {
     )
 })
 
+const isOfOrganization = computed<boolean>(() => {
+  return !!connector.value?.organizationConnectorId
+})
+
+const connectLabel = computed<string>(() => {
+  if (connector.value?.status !== 'needs-auth') {
+    return 'Reconnect'
+  }
+
+  return isOfOrganization.value ? 'Sign in' : 'Connect'
+})
+
+/** The tools of an organization's connector are reviewed there. */
 const isReviewed = computed<boolean>(() => {
-  return listing.value?.state === 'ok'
+  return isOfOrganization.value || (
+    listing.value?.state === 'ok'
     && listing.value.isBaselined
     && listing.value.counts.pending === 0
+  )
 })
 
 const ENABLED_HINTS: Record<ConnectorToolMode, string> = {
@@ -437,6 +460,35 @@ const consentLine = computed<string>(() => {
   }
 
   return 'Not given yet. You are asked when you connect.'
+})
+
+const offTools = computed<{ name: string, count: number } | null>(() => {
+  const organization = listing.value?.state === 'ok'
+    ? listing.value.organization
+    : undefined
+
+  return organization?.offTools
+    ? { name: organization.name, count: organization.offTools }
+    : null
+})
+
+const areAllToolsOff = computed<boolean>(() => {
+  return offTools.value !== null && reviewedTools.value.length === 0
+})
+
+const offToolsText = computed<string>(() => {
+  if (!offTools.value) {
+    return ''
+  }
+
+  const { name, count } = offTools.value
+
+  if (areAllToolsOff.value) {
+    return `All tools are off in ${name}. An owner or admin can turn them on.`
+  }
+
+  return `${count} more ${count === 1 ? 'tool is' : 'tools are'} off in `
+    + `${name}. An owner or admin can turn ${count === 1 ? 'it' : 'them'} on.`
 })
 
 const pendingTools = computed<ConnectorReviewTool[]>(() => {
@@ -672,6 +724,39 @@ async function disconnect() {
       method: 'POST',
     })
   }, 'Could not disconnect', { reloadTools: true })
+}
+
+/** The connector stays on the list of the organization, without a sign-in. */
+async function endSignIn() {
+  const current = connector.value
+
+  if (!current) {
+    return
+  }
+
+  const result = await useConfirm({
+    text: `Disconnect ${current.title}?`,
+    subtitle: 'Besidka signs out of this server and deletes your sign-in, '
+      + 'your consent and your tool settings. You can sign in again later.',
+    actions: ['Disconnect'],
+    labelDecline: 'Cancel',
+  })
+
+  if (!result) {
+    return
+  }
+
+  const isEnded = await run(() => {
+    return $fetch('/api/v1/connectors/delete/bulk', {
+      method: 'POST',
+      body: { ids: [props.connectorId] },
+    })
+  }, 'Could not disconnect')
+
+  if (isEnded) {
+    useSuccessMessage(`${current.title} disconnected`)
+    sidePanel.close()
+  }
 }
 
 async function remove() {

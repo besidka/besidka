@@ -22,13 +22,15 @@
       </div>
       <div class="flex flex-wrap gap-3">
         <UiButton
-          to="/chats/connectors"
-          text="Your connectors"
+          v-if="loadError.code === 'ORGANIZATION_CONNECTOR_NOT_CONNECTED'"
+          :to="signInPath"
+          text="Sign in"
           size="sm"
           mode="default"
           outline
           normal-case
           class="hitslop pointer-coarse:min-h-12"
+          data-testid="organization-connector-tools-sign-in"
         />
         <UiButton
           text="Try again"
@@ -113,6 +115,7 @@ import type {
   OrganizationConnectorToolItem,
   OrganizationConnectorToolsPayload,
 } from '#shared/types/organization-connectors.d'
+import type { OrganizationDetail } from '#shared/types/organizations.d'
 import type { OrganizationToolRule } from '#shared/utils/organization-connectors'
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import type { OrganizationConnectorsEditor } from '~/composables/organization-connectors'
@@ -178,6 +181,7 @@ const GROUPS: readonly {
 const props = defineProps<{
   connector: OrganizationConnectorItem
   editor: OrganizationConnectorsEditor
+  organization: OrganizationDetail
 }>()
 
 const tools = shallowRef<OrganizationConnectorToolItem[]>([])
@@ -185,9 +189,17 @@ const draft = shallowRef<ReadonlyMap<string, OrganizationToolRule>>(new Map())
 const isLoading = shallowRef<boolean>(true)
 const loadError = shallowRef<{
   message: string
+  code?: string
   why?: string
   fix?: string
 } | null>(null)
+
+const signInPath = computed<string>(() => {
+  return buildConnectorSignInPath(props.connector.id, {
+    returnTo: `/organizations/${props.organization.slug}/connectors`,
+    spaceId: props.organization.id,
+  })
+})
 
 const toolsByName = computed(() => {
   return new Map(tools.value.map(tool => [tool.name, tool]))
@@ -260,10 +272,11 @@ async function load() {
     tools.value = payload.tools
     draft.value = new Map()
   } catch (exception) {
-    const { message, why, fix } = parseError(exception)
+    const { message, code, why, fix } = parseError(exception)
 
     loadError.value = {
       message: message || 'The tools did not load',
+      code,
       why,
       fix,
     }
