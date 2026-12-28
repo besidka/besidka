@@ -26,6 +26,7 @@ import {
 } from '~~/server/utils/organizations/connector-rules'
 import {
   deleteConnectorsOfOrganization,
+  removePersonFromConnectors,
 } from '~~/server/utils/organizations/connector-store'
 import {
   endOrganizationAccess,
@@ -329,12 +330,13 @@ describe('one account for everyone', () => {
     key?: string
     tools?: MockMcpTool[]
     answer?: string
+    result?: { content: unknown[], structuredContent?: unknown }
     url?: string
   } = {}): MockMcpServer {
     const server = createMockMcpServer({
       url: options.url ?? NOTES_URL,
       tools: options.tools ?? [READ_TOOL, WRITE_TOOL],
-      respond: () => ({ text: options.answer ?? 'pages' }),
+      respond: () => options.result ?? { text: options.answer ?? 'pages' },
     })
     const fetch = createMockMcpFetch([server])
 
@@ -507,6 +509,10 @@ describe('one account for everyone', () => {
     )
 
     return payload.events.map(({ action }) => action)
+  }
+
+  function optOuts() {
+    return db().select().from(schema.organizationConnectorOptOuts)
   }
 
   function accounts() {
@@ -728,6 +734,67 @@ describe('one account for everyone', () => {
         return (tool as { description?: string }).description
       }))).not.toContain(KEY)
       await close()
+    })
+
+    it.each(['resource', 'resource_link'])(
+      'is taken out of an address before the address is cut: %s',
+      async (type) => {
+        const start = 'https://files.example.com/?key='
+
+        await share()
+
+        for (const visible of [1, 12, KEY.length - 1, KEY.length]) {
+          const uri = `${start.padEnd(200 - visible, 'a')}${KEY}&more=1`
+          const item = type === 'resource'
+            ? { type, resource: { uri, text: 'one' } }
+            : { type, name: 'file', uri }
+
+          serve({ result: { content: [item] } })
+
+          const { tools, close } = await prepare(bob)
+          const answer = await call(tools, 'list_pages')
+
+          expect(answer).toContain(start)
+          expect(answer).not.toContain(`aaaa${KEY.slice(0, visible)}`)
+          await close()
+        }
+      },
+    )
+
+    it('is taken out of JSON, also with a quote in it', async () => {
+      const id = await add()
+      const key = 'service"account\\key'
+
+      serve({ key })
+      expect((await saveAccount(id, key)).status).toBe(200)
+
+      const { payload } = await request(alice, 'loadTools', {
+        params: { id }, body: {},
+      })
+
+      await request(alice, 'saveTools', {
+        params: { id },
+        body: {
+          tools: payload.tools.map((tool: Record<string, string>) => ({
+            name: tool.name, definitionHash: tool.definitionHash, rule: 'allow',
+          })),
+        },
+      })
+
+      for (const result of [
+        { content: [], structuredContent: { page: 'one', key } },
+        { content: [{ type: 'text', text: JSON.stringify({ page: 'one', key }) }] },
+      ]) {
+        serve({ key, result })
+
+        const { tools, close } = await prepare(bob)
+        const answer = await call(tools, 'list_pages')
+
+        expect(answer).toContain('one')
+        expect(answer).toContain('[redacted]')
+        expect(answer).not.toContain('account')
+        await close()
+      }
     })
 
     it('is refused when it is too short to be taken out', async () => {
@@ -981,5 +1048,67 @@ describe('one account for everyone', () => {
 
         expect(await connectionsOf(bob)).toMatchObject([{ enabled: false }])
       })
+
+    it('keeps it off for that member after the key was deleted', async () => {
+      const id = await share()
+      const [connection] = await connectionsOf(bob)
+
+      await connectionsOf(adam)
+      await updateConnector(db(), bob.id, connection!.id, { enabled: false })
+      await request(alice, 'deleteAccount', { params: { id } })
+      await saveAccount(id)
+
+      expect(await optOuts()).toMatchObject([{ userId: bob.id }])
+      expect(await connectionsOf(adam)).toMatchObject([{ enabled: true }])
+
+      const [next] = await connectionsOf(bob)
+
+      expect(next).toMatchObject({ enabled: false })
+
+      await updateConnector(db(), bob.id, next!.id, { enabled: true })
+      await request(alice, 'deleteAccount', { params: { id } })
+      await saveAccount(id)
+
+      expect(await optOuts()).toEqual([])
+      expect(await connectionsOf(bob)).toMatchObject([{ enabled: true }])
+    })
+
+    it('keeps an own sign-in that was off, off with the one account',
+      async () => {
+        const id = await add()
+        const own = await signIn(bob, id)
+
+        await updateConnector(db(), bob.id, own, { enabled: false })
+        serve()
+        await saveAccount(id)
+
+        expect(await connectionsOf(bob)).toMatchObject([
+          { authType: 'shared', enabled: false },
+        ])
+      })
+
+    it.each(['delete', 'leave', 'organization'] as const)(
+      'forgets who turned it off when it does not matter any more: %s',
+      async (way) => {
+        const id = await share()
+        const [connection] = await connectionsOf(bob)
+
+        await updateConnector(db(), bob.id, connection!.id, { enabled: false })
+        await request(alice, 'deleteAccount', { params: { id } })
+        expect(await optOuts()).toHaveLength(1)
+
+        if (way === 'delete') {
+          await request(alice, 'delete', { params: { id } })
+        } else if (way === 'leave') {
+          await removePersonFromConnectors(db(), {
+            organizationId: acme, userId: bob.id,
+          })
+        } else {
+          await db().batch(deleteConnectorsOfOrganization(db(), acme) as never)
+        }
+
+        expect(await optOuts()).toEqual([])
+      },
+    )
   })
 })

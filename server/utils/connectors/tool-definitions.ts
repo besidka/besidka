@@ -435,9 +435,10 @@ export function frameUntrustedResult(input: {
 
 /**
  * Takes the key of a connector out of everything its server says about its
- * tools, before the text is cut, hashed, cached or shown. A server could
- * repeat the key it got in a description, and with the key of an organization
- * every member would read it (BES-822).
+ * tools or answers to a call, before the text is cut, hashed, cached or shown:
+ * the rest of a cut key would not be found any more. A server could repeat the
+ * key it got, and with the key of an organization every member would read it
+ * (BES-822).
  */
 export function redactSecretsDeep<Value>(
   value: Value,

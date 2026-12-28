@@ -687,6 +687,26 @@ describe('connectors of an organization', () => {
         .toBe('Needs your consent')
     })
 
+    it('follows a key that somebody else saves or deletes', async () => {
+      const wrapper = await openPanel()
+      const choice = () => {
+        return (byTestId(wrapper, CHOICE).element as HTMLSelectElement).value
+      }
+
+      payload.value = {
+        ...payload.value!, connectors: [buildConnector({ account: 'ready' })],
+      }
+      await flushPromises()
+
+      expect(choice()).toBe('shared')
+      expect(byTestId(wrapper, FORM).exists()).toBe(false)
+
+      payload.value = { ...payload.value!, connectors: [buildConnector()] }
+      await flushPromises()
+
+      expect(choice()).toBe('own')
+    })
+
     it('deletes the key after the countdown', async () => {
       const wrapper = await openPanel({ account: 'ready' })
 

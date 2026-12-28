@@ -57,6 +57,7 @@ one is refused.
 | `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_connector_accounts` | The one key that everybody uses for a connector, encrypted, with the consent of the admin who saved it |
+| `organization_connector_opt_outs` | Who had turned a connector off when their connection to it ended |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
@@ -903,16 +904,21 @@ one row per connector.
   service. Everything that shows or ends a sign-in uses
   `readConnectorCredentials`, which never has it.
 - An error of the service is logged by its code only.
-- It is taken out of the tools and the results of the service (`[redacted]`), as
-  written and with its scheme. An encoded form of it, such as base64, is not
-  found. A key under 8 characters is refused, because it cannot be taken out.
+- It is taken out of the tools and the results of the service (`[redacted]`)
+  before any text is cut, because the rest of a cut key is not found any more.
+  `listHeaderSecrets` has the forms that count: as written, without its scheme
+  or its name (`token=<key>`), and as an address or JSON writes it. Another
+  form, such as base64, is not found. A key under 8 characters is refused,
+  because it cannot be taken out.
 - It goes with the connector, a blocked host and the organization.
 
 **The connection of a member** is a row of `connectors` with `auth_type`
 `shared` and no credentials. `listSpaceConnectors`
 (`server/utils/organizations/shared-connections.ts`) writes it the first time
 the member opens a list of connectors or sends a message, so they have their own
-switch, mode and tool settings. The gate is the same as for a sign-in, and
+switch, mode and tool settings. Who had turned the connector off when their
+connection ended is in `organization_connector_opt_outs`, so the next shared one
+starts turned off. The gate is the same as for a sign-in, and
 `checkCall` reads the rules before each call. A sign-in of one's own to such a
 connector is refused (`shared-account`), and so is a change of the consent.
 

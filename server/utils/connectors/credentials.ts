@@ -37,6 +37,10 @@ const FORBIDDEN_HEADER_CHAR_CODES: ReadonlySet<number> = new Set([
   0x7F,
 ])
 const MAX_HEADER_CHAR_CODE = 0xFF
+const HEADER_PART_SEPARATOR = /[\s,;]+/
+const HEADER_PART_VALUE = /^[\w-]+="?([^"]*)"?$/
+/** `redactSecrets` leaves shorter ones, they are in ordinary words too. */
+const SECRET_PART_MIN_LENGTH = 8
 const textEncoder = new TextEncoder()
 
 export interface ConnectorTokenDependencies {
@@ -80,7 +84,9 @@ function hasForbiddenHeaderCharacter(value: string): boolean {
 /**
  * Everything in a header value that must never show up in an answer: the
  * whole value, the key without its scheme, and for Basic also the login and its
- * password, or the name when a service takes the key there.
+ * password, or the name when a service takes the key there. A part such as
+ * `token=<key>` also counts without its name, and each of them in the forms
+ * that an address or JSON gives it.
  */
 export function listHeaderSecrets(headerValue: string): string[] {
   const secrets = new Set([headerValue])
@@ -99,11 +105,29 @@ export function listHeaderSecrets(headerValue: string): string[] {
       secrets.add(login)
       secrets.add(password.join(':') || name!)
     } catch {
-      return [...secrets]
+      return withEncodedForms(secrets)
     }
   }
 
-  return [...secrets]
+  for (const part of headerValue.split(HEADER_PART_SEPARATOR)) {
+    const value = HEADER_PART_VALUE.exec(part)?.[1]
+
+    if (value && value.length >= SECRET_PART_MIN_LENGTH) {
+      secrets.add(value)
+    }
+  }
+
+  return withEncodedForms(secrets)
+}
+
+function withEncodedForms(secrets: ReadonlySet<string>): string[] {
+  return [...new Set([...secrets].flatMap((secret) => {
+    return [
+      secret,
+      encodeURIComponent(secret),
+      JSON.stringify(secret).slice(1, -1),
+    ]
+  }))]
 }
 
 export function isValidConnectorHeader(name: string, value: string): boolean {

@@ -34,6 +34,7 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
 const {
   getValidAccessToken,
   isValidConnectorHeader,
+  listHeaderSecrets,
 } = await import('~~/server/utils/connectors/credentials')
 const {
   createConnector,
@@ -409,5 +410,32 @@ describe('connector credentials', () => {
       expect(visible).not.toContain('access-token')
       expect(visible).not.toContain('refresh-token')
     })
+  })
+})
+
+describe('listHeaderSecrets', () => {
+  it.each([
+    ['a scheme', 'Bearer service-key-1', ['service-key-1']],
+    ['a named part', 'Token token=service-key-1', [
+      'token=service-key-1', 'service-key-1',
+    ]],
+    ['quoted parts', 'Key id="account-one", key="service-key-1"', [
+      'account-one', 'service-key-1',
+    ]],
+    ['a login', `Basic ${btoa('robot:service-key-1')}`, [
+      'robot:service-key-1', 'service-key-1',
+    ]],
+    ['an address', 'Bearer service/key+1=', ['service%2Fkey%2B1%3D']],
+    ['JSON', 'Bearer service"key\\1', ['service\\"key\\\\1']],
+  ])('knows the key in %s', (_name, header, secrets) => {
+    expect(listHeaderSecrets(header)).toEqual(
+      expect.arrayContaining([header, ...secrets]),
+    )
+  })
+
+  it('leaves the short parts of a header alone', () => {
+    expect(listHeaderSecrets('Token id=7, token=service-key-1'))
+      .not.toContain('7')
+    expect(listHeaderSecrets('Bearer c2VydmljZQ==')).not.toContain('=')
   })
 })
