@@ -214,6 +214,20 @@ export const CONNECTOR_ERRORS = {
     why: 'A member has one sign-in for each connector of the organization',
     fix: 'Reload the page',
   },
+  CONNECTOR_ORGANIZATION_ACCOUNT: {
+    message: 'This connector uses the account of your organization',
+    status: 409,
+    why: 'An owner or admin set up one account for everybody, so there is no '
+      + 'sign-in of your own',
+    fix: 'Turn the connector off if you do not want to use it',
+  },
+  CONNECTOR_ACCOUNT_REJECTED: {
+    message: 'The service did not accept the key of your organization',
+    status: 502,
+    why: 'The key that everybody uses for this connector ended or was '
+      + 'withdrawn',
+    fix: 'An owner or admin of the organization must replace the key',
+  },
   CONNECTOR_HEADER_INVALID: {
     message: 'This header cannot be used',
     status: 400,

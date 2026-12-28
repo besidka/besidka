@@ -11,12 +11,12 @@ import {
 } from '~~/server/utils/connectors/chat-selection'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { requireConnectorAccess } from '~~/server/utils/connectors/route'
-import { listConnectors } from '~~/server/utils/connectors/store'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   listRefusedConnectorIds,
 } from '~~/server/utils/organizations/connector-rules'
+import { listSpaceConnectors } from '~~/server/utils/organizations/shared-connections'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
@@ -63,12 +63,16 @@ export default defineEventHandler(async (event) => {
 
   await requireFeature(event, 'connectors', chat.organizationId)
 
-  const connectors = await listConnectors(db, userId, chat.organizationId)
+  const logger = useRequestLogger(event)
+  const connectors = await listSpaceConnectors(db, {
+    organizationId: chat.organizationId,
+    userId,
+  }, logger)
   const refusedIds = await listRefusedConnectorIds(db, {
     organizationId: chat.organizationId,
     userId,
     connectorIds: connectors.map(connector => connector.id),
-    logger: useRequestLogger(event),
+    logger,
   })
   const selection = resolveConnectorSelection(
     connectors,
@@ -114,7 +118,7 @@ export default defineEventHandler(async (event) => {
     ...(offIds ? { offIds } : {}),
   })
 
-  useRequestLogger(event).set({
+  logger.set({
     attributes: {
       connectors: {
         step: 'chat-selection',

@@ -473,8 +473,8 @@ const organizationConnectors = computed<ConnectorPageItem[]>(() => {
 
 /** Never signed in to. One whose sign-in ended is still a connector. */
 const signInRows = computed<OrganizationListedConnector[]>(() => {
-  return organization.value?.listed.filter(({ connectionId }) => {
-    return connectionId === null
+  return organization.value?.listed.filter(({ connectionId, isShared }) => {
+    return connectionId === null && !isShared
   }) ?? []
 })
 

@@ -9,6 +9,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, toValue } from 'vue'
+import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
 import ConnectorsPage from '../../../../../app/pages/organizations/[slug]/connectors.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -63,6 +64,8 @@ function buildConnector(
     hasNewTools: false,
     connectedMembers: 0,
     recentCalls: 0,
+    canShareAccount: true,
+    account: null,
     ...overrides,
   }
 }
@@ -529,6 +532,145 @@ describe('connectors of an organization', () => {
       expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/requests`, {
         method: 'PUT', body: { areRequestsOn: false },
       })
+    })
+  })
+
+  describe('one account for everyone', () => {
+    const PANEL = 'organization-connector-sign-in-5'
+    const CHOICE = 'organization-connector-sign-in-choice'
+    const FORM = 'organization-connector-account-form'
+    const SAVE = 'organization-connector-account-save'
+    const PROBLEM = 'organization-connector-account-problem'
+
+    async function openPanel(
+      overrides: Partial<OrganizationConnectorItem> = {},
+    ) {
+      payload.value!.connectors = [buildConnector(overrides)]
+
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, PANEL).trigger('click')
+      await flushPromises()
+
+      return wrapper
+    }
+
+    it('is not offered for a service that needs own sign-ins', async () => {
+      payload.value!.connectors = [buildConnector({ canShareAccount: false })]
+
+      expect(byTestId(await mountPage(), PANEL).exists()).toBe(false)
+    })
+
+    it('says what everybody sees before the key is saved, and offers chosen '
+      + 'people next to it', async () => {
+      const wrapper = await openPanel()
+
+      expect(byTestId(wrapper, FORM).exists()).toBe(false)
+
+      await byTestId(wrapper, CHOICE).setValue('shared')
+
+      const warning = byTestId(
+        wrapper,
+        'organization-connector-account-warning',
+      ).text()
+
+      expect(warning).toContain('Everyone with access sees everything this '
+        + 'account can see')
+      expect(warning).toContain('shows the name of this account as the author')
+      expect(byTestId(wrapper, FORM).exists()).toBe(true)
+
+      await byTestId(wrapper, 'organization-connector-access')
+        .setValue('chosen')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5`, {
+        method: 'PUT', body: { access: 'chosen' },
+      })
+    })
+
+    it('saves the key only with the consent, and forgets it', async () => {
+      const wrapper = await openPanel()
+
+      await byTestId(wrapper, CHOICE).setValue('shared')
+      await byTestId(wrapper, 'connector-header-value').setValue('key-12345')
+
+      expect(byTestId(wrapper, SAVE).classes()).toContain('btn-disabled')
+
+      await byTestId(wrapper, 'connector-consent-checkbox').setValue(true)
+      await byTestId(wrapper, FORM).trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5/account`, {
+        method: 'PUT',
+        body: {
+          auth: { kind: 'bearer', token: 'key-12345' },
+          consent: {
+            accepted: true,
+            version: CONNECTOR_CONSENT_VERSION,
+            issuerHost: null,
+          },
+        },
+      })
+      expect((byTestId(wrapper, 'connector-header-value')
+        .element as HTMLInputElement).value).toBe('')
+    })
+
+    it('keeps what was typed when the service refuses the key', async () => {
+      const wrapper = await openPanel()
+
+      await byTestId(wrapper, CHOICE).setValue('shared')
+      await byTestId(wrapper, 'connector-header-value').setValue('key-12345')
+      await byTestId(wrapper, 'connector-consent-checkbox').setValue(true)
+      mocks.fetch.mockRejectedValueOnce(new Error('No'))
+      await byTestId(wrapper, FORM).trigger('submit')
+      await flushPromises()
+
+      expect(mocks.error).toHaveBeenCalledOnce()
+      expect((byTestId(wrapper, 'connector-header-value')
+        .element as HTMLInputElement).value).toBe('key-12345')
+    })
+
+    it('shows a saved account and never a key', async () => {
+      const wrapper = await openPanel({ account: 'ready', recentCalls: 1 })
+
+      expect(byTestId(wrapper, 'organization-connector-usage-5').text())
+        .toBe('One account for everyone. 1 call in the last 30 days.')
+      expect(byTestId(wrapper, PROBLEM).exists()).toBe(false)
+      expect(byTestId(wrapper, FORM).exists()).toBe(false)
+      expect(byTestId(wrapper, CHOICE).attributes('disabled')).toBeDefined()
+
+      await byTestId(wrapper, 'organization-connector-account-replace')
+        .trigger('click')
+
+      expect((byTestId(wrapper, 'connector-header-value')
+        .element as HTMLInputElement).value).toBe('')
+    })
+
+    it('says when nobody can use it', async () => {
+      const rejected = await openPanel({ account: 'rejected' })
+
+      expect(byTestId(rejected, 'organization-connector-account-5').text())
+        .toBe('Key not accepted')
+      expect(byTestId(rejected, PROBLEM).text()).toContain('Replace the key')
+
+      const outdated = await openPanel({ account: 'consent-outdated' })
+
+      expect(byTestId(outdated, 'organization-connector-account-5').text())
+        .toBe('Needs your consent')
+    })
+
+    it('deletes the key after the countdown', async () => {
+      const wrapper = await openPanel({ account: 'ready' })
+
+      wrapper.findAllComponents({ name: 'UiCountdownButton' })
+        .find(button => button.props('text') === 'Delete key')!
+        .vm.$emit('confirm')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        `${API_PATH}/5/account`,
+        expect.objectContaining({ method: 'DELETE' }),
+      )
     })
   })
 })

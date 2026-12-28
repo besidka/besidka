@@ -177,4 +177,33 @@ describe('Profile/Connectors/Row', () => {
       expect(wrapper.get('[data-testid="connector-row-requested"]').text())
         .toBe('Requested')
     })
+
+  it('names the account of the organization and asks for no sign-in',
+    async () => {
+      const wrapper = await mountRow(createConnectorItem({
+        authType: 'shared', organizationConnectorId: '5', enabled: true,
+      }))
+
+      expect(wrapper.get('[data-testid="connector-row-account"]').text())
+        .toBe('Uses the account of your organization')
+      expect(wrapper.find(TOGGLE).exists()).toBe(true)
+      expect(wrapper.find(CONNECT).exists()).toBe(false)
+    })
+
+  it('waits for an admin when the consent text changed', async () => {
+    const wrapper = await mountRow(createConnectorItem({
+      authType: 'shared',
+      organizationConnectorId: '5',
+      consent: {
+        state: 'outdated',
+        issuerHost: null,
+        givenAt: '2026-11-15T10:00:00.000Z',
+      },
+    }))
+
+    expect(wrapper.get('[data-testid="connector-row-status"]').text())
+      .toBe('Waits for an admin')
+    expect(wrapper.find(CONNECT).exists()).toBe(false)
+    expect(wrapper.get(TOGGLE).attributes('disabled')).toBeDefined()
+  })
 })

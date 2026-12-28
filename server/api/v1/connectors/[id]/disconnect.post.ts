@@ -3,6 +3,7 @@ import { deleteConnectorIconCache } from '~~/server/utils/connectors/icon'
 import { deleteCatalogSnapshot } from '~~/server/utils/connectors/tool-cache'
 import { revokeStoredConnectorCredentials } from '~~/server/utils/connectors/revoke'
 import {
+  assertOwnSignIn,
   requireConnectorAccess,
   requireOwnedConnector,
 } from '~~/server/utils/connectors/route'
@@ -20,6 +21,9 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
   const connector = await requireOwnedConnector(event, userId)
+
+  assertOwnSignIn(connector)
+
   const db = useDb()
   const revocation = await revokeStoredConnectorCredentials(
     db,

@@ -6,9 +6,10 @@
     <div class="grid gap-1">
       <h2 class="text-lg font-bold">Connectors</h2>
       <p class="text-sm text-base-content/70">
-        Each member signs in to a connector once, with their own account. The
-        tools of a new connector stay off until you review them. The same goes
-        for a tool that its server adds or changes later.
+        Each member signs in to a connector once, with their own account, or you
+        set up one account for everyone. The tools of a new connector stay off
+        until you review them. The same goes for a tool that its server adds or
+        changes later.
       </p>
     </div>
     <div
@@ -75,7 +76,7 @@ import type { OrganizationDetail } from '#shared/types/organizations.d'
 import type { OrganizationConnectorsEditor } from '~/composables/organization-connectors'
 import { MAX_ORGANIZATION_CONNECTORS } from '#shared/utils/organization-connectors'
 
-export type OrganizationConnectorPanel = 'tools' | 'people'
+export type OrganizationConnectorPanel = 'tools' | 'people' | 'sign-in'
 
 export interface OrganizationConnectorOpenPanel {
   id: string

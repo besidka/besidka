@@ -69,6 +69,7 @@ import type {
 import {
   getValidAccessToken,
   isValidConnectorHeader,
+  listHeaderSecrets,
 } from '~~/server/utils/connectors/credentials'
 import {
   CONNECTOR_ERRORS,
@@ -89,7 +90,6 @@ import type {
 import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   listConnectorChatSettings,
-  readConnectorCredentials,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
@@ -118,6 +118,7 @@ import {
   isDefinitionReadOnly,
   normalizeToolDefinitions,
   redactSecrets,
+  redactSecretsDeep,
 } from '~~/server/utils/connectors/tool-definitions'
 import { recordDeclaredConnectorIcons } from '~~/server/utils/connectors/icon'
 import {
@@ -137,6 +138,10 @@ import type {
 } from '~~/server/utils/connectors/image-saver'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  readRequestCredentials,
+  settleSharedConnection,
+} from '~~/server/utils/organizations/connector-account'
 import type { ConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import { buildConnectorApprovalEntry } from '~~/server/utils/tool-approval/send'
 import { googleEgressGrantKey } from '#shared/utils/google-tool-approvals'
@@ -148,6 +153,7 @@ import type {
 type DbClient = ReturnType<typeof useDb>
 
 const SETTINGS_UPSERT_CHUNK = 50
+const HTTP_UNAUTHORIZED = 401
 const TEXT_ENCODER = new TextEncoder()
 
 const CONNECTOR_TRUST_INSTRUCTIONS = [
@@ -313,16 +319,22 @@ function hostOf(connector: ConnectorRecord): string {
   return new URL(connector.origin).host
 }
 
-function stripBearer(value: string): string {
-  return value.replace(/^Bearer\s+/i, '')
-}
-
 function noticeForFailure(title: string, code: string): string {
   if (code === 'CONNECTOR_REAUTH_REQUIRED') {
     return `${title} needs to sign in again, so its tools were not used.`
   }
 
+  if (code === 'CONNECTOR_ACCOUNT_REJECTED') {
+    return `${title} did not accept the key of your organization, so its `
+      + 'tools were not used. Ask an owner or admin to replace the key.'
+  }
+
   return `${title} could not be reached, so its tools were not used.`
+}
+
+function noticeForOutdatedAccount(title: string): string {
+  return `An owner or admin of your organization must set up ${title} again, `
+    + 'so its tools were not used.'
 }
 
 function noticeForSkippedConnector(title: string): string {
@@ -346,7 +358,7 @@ export function resolveAuth(input: {
     return async () => ({ headers: {}, secrets: [] })
   }
 
-  if (connector.authType === 'header') {
+  if (connector.authType === 'header' || connector.authType === 'shared') {
     const { headerName, headerValue } = credentials ?? {}
 
     if (
@@ -357,12 +369,13 @@ export function resolveAuth(input: {
       return null
     }
 
-    secrets.add(headerValue)
-    secrets.add(stripBearer(headerValue))
+    for (const secret of listHeaderSecrets(headerValue)) {
+      secrets.add(secret)
+    }
 
     return async () => ({
       headers: { [headerName]: headerValue },
-      secrets: [headerValue],
+      secrets: listHeaderSecrets(headerValue),
     })
   }
 
@@ -396,6 +409,21 @@ export function resolveAuth(input: {
       secrets: [token],
     }
   }
+}
+
+export function createMissingCredentialsError(connector: ConnectorRecord) {
+  return createConnectorError(connector.authType === 'shared'
+    ? 'CONNECTOR_ORGANIZATION_REFUSED'
+    : 'CONNECTOR_REAUTH_REQUIRED')
+}
+
+/** The service refused the key that everybody uses, not a sign-in. */
+export function isAccountRejected(
+  connector: ConnectorRecord,
+  exception: unknown,
+): boolean {
+  return connector.authType === 'shared'
+    && classifyConnectorCallError(exception).httpStatus === HTTP_UNAUTHORIZED
 }
 
 function rejectWhenAborted(signal: AbortSignal): Promise<never> {
@@ -521,9 +549,11 @@ async function waitAtMost(
   }
 }
 
+/** `secrets` are what the requests carry, see `redactSecretsDeep`. */
 export async function listRemoteDefinitions(
   client: ConnectorClient,
   signal: AbortSignal,
+  secrets: Iterable<string>,
 ): Promise<{
   definitions: ConnectorToolDefinition[]
   ttlMs: unknown
@@ -550,7 +580,10 @@ export async function listRemoteDefinitions(
 
   return {
     definitions: normalizeToolDefinitions(
-      rawTools.slice(0, CONNECTOR_LISTED_TOOLS_MAX),
+      redactSecretsDeep(
+        rawTools.slice(0, CONNECTOR_LISTED_TOOLS_MAX),
+        [...secrets],
+      ),
     ).definitions,
     ttlMs,
   }
@@ -880,6 +913,10 @@ export async function getConnectorTools(
   }
 
   function addConsentConnector(connector: ConnectorRecord) {
+    if (connector.authType === 'shared') {
+      return
+    }
+
     consentConnectors.push({ id: connector.id, title: connector.title })
   }
 
@@ -887,16 +924,18 @@ export async function getConnectorTools(
   const refusedIds: string[] = []
 
   for (const connector of connectors) {
-    const credentials = await readConnectorCredentials(
-      db,
-      userId,
-      connector.id,
-    )
+    const credentials = await readRequestCredentials(db, userId, connector)
 
     credentialsByConnector.set(connector.id, credentials)
 
     if (isConsentCurrent(connector, credentials)) {
       consentedConnectors.push(connector)
+
+      continue
+    }
+
+    if (connector.authType === 'shared') {
+      notices.push(noticeForOutdatedAccount(connector.title))
 
       continue
     }
@@ -953,7 +992,7 @@ export async function getConnectorTools(
       })
 
       if (!resolver) {
-        throw createConnectorError('CONNECTOR_REAUTH_REQUIRED')
+        throw createMissingCredentialsError(connector)
       }
 
       const url = await readConnectorUrl(db, userId, connector.id)
@@ -1001,11 +1040,12 @@ export async function getConnectorTools(
 
         const client = await untilDeadline(handle.getClient(), signal)
         const listed = await untilDeadline(
-          listRemoteDefinitions(client, signal),
+          listRemoteDefinitions(client, signal, secrets),
           signal,
         )
 
         definitions = listed.definitions
+        await settleSharedConnection(db, connector, credentials, true, logger)
         await recordDeclaredConnectorIcons(
           kv,
           connector.id,
@@ -1034,7 +1074,14 @@ export async function getConnectorTools(
         notice: null,
       }
     } catch (exception) {
-      const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+      const isRejected = isAccountRejected(connector, exception)
+      const code = isRejected
+        ? 'CONNECTOR_ACCOUNT_REJECTED'
+        : connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+
+      if (isRejected) {
+        await settleSharedConnection(db, connector, credentials, false, logger)
+      }
 
       summary.failedConnectors += 1
       logger.set({
@@ -1074,11 +1121,9 @@ export async function getConnectorTools(
     let liveHashesPromise: Promise<Map<string, string>> | null = null
 
     async function openRealHandle(): Promise<ConnectorClientHandle> {
-      const credentials = await readConnectorCredentials(
-        db,
-        userId,
-        connector.id,
-      )
+      const credentials = await readRequestCredentials(db, userId, connector)
+
+      credentialsByConnector.set(connector.id, credentials)
 
       if (connector.authType === 'oauth' && credentials?.issuer) {
         assertConnectorConsent(connector, issuerHostOf(credentials.issuer))
@@ -1098,7 +1143,7 @@ export async function getConnectorTools(
       })
 
       if (!resolver) {
-        throw createConnectorError('CONNECTOR_REAUTH_REQUIRED')
+        throw createMissingCredentialsError(connector)
       }
 
       const url = await readConnectorUrl(db, userId, connector.id)
@@ -1135,6 +1180,7 @@ export async function getConnectorTools(
       const listed = await listRemoteDefinitions(
         client,
         AbortSignal.timeout(CONNECTOR_LIST_TIMEOUT_MS),
+        secrets,
       )
 
       await writeCatalogSnapshot(kv, connector.id, listed.definitions)
@@ -1251,11 +1297,7 @@ export async function getConnectorTools(
         continue
       }
 
-      const credentials = await readConnectorCredentials(
-        db,
-        userId,
-        connector.id,
-      )
+      const credentials = await readRequestCredentials(db, userId, connector)
 
       if (!isConsentCurrent(connector, credentials)) {
         skipCatalog(connector, 'consent')
@@ -1735,6 +1777,23 @@ export async function getConnectorTools(
       return reference
     }
 
+    async function noteRejectedAccount(
+      { connector }: Candidate,
+      exception: unknown,
+    ): Promise<void> {
+      if (!isAccountRejected(connector, exception)) {
+        return
+      }
+
+      await settleSharedConnection(
+        db,
+        connector,
+        credentialsByConnector.get(connector.id) ?? null,
+        false,
+        logger,
+      )
+    }
+
     function createCallFailureError(
       category: ConnectorCallErrorCategory,
       reference: string,
@@ -1850,6 +1909,7 @@ export async function getConnectorTools(
         } catch (exception) {
           const detail = classifyConnectorCallError(exception)
 
+          await noteRejectedAccount(candidate, exception)
           await recordCall({
             candidate,
             args,
@@ -1978,6 +2038,7 @@ export async function getConnectorTools(
         })
         const outcome = detail.category === 'timeout' ? 'timeout' : 'error'
 
+        await noteRejectedAccount(candidate, exception)
         await recordCall({
           candidate,
           args,
@@ -2030,6 +2091,7 @@ export async function getConnectorTools(
         connectorTitle: candidate.connector.title,
         connectorHost: hostOf(candidate.connector),
         organizationConnectorId: candidate.connector.organizationConnectorId,
+        isShared: candidate.connector.authType === 'shared',
         remoteToolName: candidate.definition.name,
         ...(candidate.definition.title
           ? { remoteToolTitle: candidate.definition.title }

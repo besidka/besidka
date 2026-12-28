@@ -27,6 +27,22 @@ export const ORGANIZATION_TOOL_RULES = ['allow', 'ask', 'off'] as const
 
 export type OrganizationToolRule = typeof ORGANIZATION_TOOL_RULES[number]
 
+/**
+ * Services where one account for everybody would open the mail, files or
+ * messages of a person to the others, so each person signs in (BES-822).
+ */
+const OWN_SIGN_IN_HOSTS = ['google.com', 'googleapis.com', 'slack.com'] as const
+
+export function needsOwnSignIn(host: string): boolean {
+  return OWN_SIGN_IN_HOSTS.some(parent => isHostUnder(host, parent))
+}
+
+/** What a member reads on such a connector and before a call of its tools. */
+export const ORGANIZATION_ACCOUNT_TEXT = 'Uses the account of your organization'
+
+/** Shorter secrets cannot be taken out of the answers of a service. */
+export const ORGANIZATION_CONNECTOR_KEY_MIN_LENGTH = 8
+
 export const MAX_ORGANIZATION_CONNECTORS = 50
 /** The days of the calls that owners and admins see as a number. */
 export const ORGANIZATION_CONNECTOR_CALLS_DAYS = 30
@@ -61,6 +77,9 @@ export const ORGANIZATION_CONNECTOR_ACTIONS = [
   'connector-on',
   'connector-off',
   'connector-deleted',
+  'account-saved',
+  'account-replaced',
+  'account-deleted',
   'access-everyone',
   'access-chosen',
   'person-added',
@@ -91,6 +110,8 @@ export type OrganizationConnectorAction
  * - `person`: only chosen people can use it.
  * - `own-sign-in`: a personal connection to a listed address. The listed
  *   connector has a sign-in of its own (BES-820).
+ * - `shared-account`: a sign-in of one's own to a listed address that works
+ *   with the one key of the organization (BES-822).
  */
 export const ORGANIZATION_CONNECTOR_REFUSALS = [
   'closed',
@@ -100,6 +121,7 @@ export const ORGANIZATION_CONNECTOR_REFUSALS = [
   'off',
   'person',
   'own-sign-in',
+  'shared-account',
 ] as const
 
 export type OrganizationConnectorRefusal
@@ -122,6 +144,7 @@ const REFUSAL_TEXTS: Readonly<
   'off': name => `Turned off by ${name}`,
   'person': name => `${name} chose who can use it`,
   'own-sign-in': name => `${name} has its own sign-in for this server`,
+  'shared-account': name => `${name} uses one account for this server`,
 }
 
 export function getConnectorRefusalText(

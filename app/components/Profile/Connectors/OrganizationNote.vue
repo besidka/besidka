@@ -23,6 +23,19 @@ const props = defineProps<{
   notice: OrganizationConnectorNotice
 }>()
 
+const signInText = computed<string>(() => {
+  const { listed } = props.notice
+
+  if (listed.every(({ isShared }) => !isShared)) {
+    return 'Sign in to each with your own account.'
+  }
+
+  return listed.every(({ isShared }) => isShared)
+    ? 'They use the account of your organization, so you do not sign in.'
+    : 'Some use the account of your organization. Sign in to the others with '
+      + 'your own account.'
+})
+
 const ruleText = computed<string>(() => {
   const { organizationName, rule, listed } = props.notice
 
@@ -32,8 +45,8 @@ const ruleText = computed<string>(() => {
   }
 
   return listed.length
-    ? `In ${organizationName} only its connectors work. Sign in to each with `
-    + 'your own account. Your personal space has no such rules.'
+    ? `In ${organizationName} only its connectors work. ${signInText.value} `
+    + 'Your personal space has no such rules.'
     : `${organizationName} has no connector on its list that you can use, so `
       + 'connectors work only in your personal space.'
 })

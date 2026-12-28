@@ -4,6 +4,7 @@ import type {
   OrganizationConnectorRule,
   OrganizationToolRule,
 } from '#shared/utils/organization-connectors'
+import type { ConnectorAddressEntry } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import {
@@ -28,7 +29,8 @@ import {
 /**
  * Whether a connection of a member, and each of its tools, may be used in the
  * space of an organization (BES-817). A listed connector works only through
- * the sign-in that the member made for this organization (BES-820).
+ * the sign-in that the member made for this organization (BES-820), or with
+ * the one key of the organization (BES-822).
  * `createConnectorGate` is the only way in: the send plans with it and asks
  * it again before every call, so a change counts for the next call of a
  * message that already runs. See "Connectors" in `docs/organizations.md`.
@@ -38,6 +40,7 @@ type DbClient = ReturnType<typeof useDb>
 
 const {
   organizationBlockedHosts,
+  organizationConnectorAccounts,
   organizationConnectorPeople,
   organizationConnectorTools,
   organizationConnectors,
@@ -53,6 +56,8 @@ interface ListedConnector {
   presetId: string | null
   enabled: boolean
   isForPerson: boolean
+  /** Everybody uses the one key of the organization (BES-822). */
+  isShared: boolean
 }
 
 interface ReviewedTool {
@@ -78,6 +83,8 @@ export interface ConnectorAddress {
   addressHash: string
   /** The listed connector that the sign-in is for. Null when personal. */
   organizationConnectorId: number | null
+  /** The connection has no sign-in, it uses the key of the organization. */
+  isShared: boolean
 }
 
 /**
@@ -136,8 +143,14 @@ export async function loadOrganizationConnectorRules(
         access: organizationConnectors.access,
         personId: sql<number | null>`${organizationConnectorPeople.id}`
           .as('person_id'),
+        accountId: sql<number | null>`${organizationConnectorAccounts.id}`
+          .as('account_id'),
       })
       .from(organizationConnectors)
+      .leftJoin(organizationConnectorAccounts, eq(
+        organizationConnectorAccounts.connectorId,
+        organizationConnectors.id,
+      ))
       .leftJoin(organizationConnectorPeople, and(
         eq(
           organizationConnectorPeople.connectorId,
@@ -199,6 +212,7 @@ export async function loadOrganizationConnectorRules(
         enabled: row.enabled,
         isForPerson: row.access === 'everyone'
           || (row.access === 'chosen' && row.personId !== null),
+        isShared: row.accountId !== null,
       }
     }),
     tools,
@@ -215,7 +229,9 @@ export type ConnectorVerdict
  * in an open space too, and there no other address of its host works, or a
  * small change of the address would be a way around them. A sign-in for the
  * organization belongs to one listed connector and never falls back to the
- * rules of an address that nobody listed.
+ * rules of an address that nobody listed. A sign-in of one's own does not
+ * work once everybody uses one key, and a shared connection does not work
+ * without that key.
  */
 export function judgeConnector(
   rules: OrganizationConnectorRules,
@@ -234,9 +250,13 @@ export function judgeConnector(
   })
 
   if (address.organizationConnectorId !== null) {
-    return listed?.id === address.organizationConnectorId
+    if (listed?.id !== address.organizationConnectorId) {
+      return { refusal: 'not-listed' }
+    }
+
+    return listed.isShared === address.isShared
       ? judgeListedConnector(listed)
-      : { refusal: 'not-listed' }
+      : refuseOwnConnection(listed)
   }
 
   if (!listed) {
@@ -251,7 +271,11 @@ export function judgeConnector(
 
   const verdict = judgeListedConnector(listed)
 
-  return verdict.refusal ? verdict : { refusal: 'own-sign-in' }
+  return verdict.refusal ? verdict : refuseOwnConnection(listed)
+}
+
+function refuseOwnConnection(listed: ListedConnector): ConnectorVerdict {
+  return { refusal: listed.isShared ? 'shared-account' : 'own-sign-in' }
 }
 
 function judgeListedConnector(listed: ListedConnector): ConnectorVerdict {
@@ -462,6 +486,7 @@ export async function createConnectorGate(
               connectionId: connections.find((connection) => {
                 return connection.organizationConnectorId === connector.id
               })?.id ?? null,
+              isShared: connector.isShared,
             }]
         }),
         refusals: Object.fromEntries(refusals),
@@ -479,6 +504,7 @@ export function judgeListedAddress(
     host: listed.host,
     addressHash: listed.addressHash,
     organizationConnectorId: listed.id,
+    isShared: listed.isShared,
   })
 }
 
@@ -500,12 +526,13 @@ export function canSignInToListed(
 
 async function toAddress(
   organizationId: number,
-  connection: { url: string, organizationConnectorId: number | null },
+  connection: ConnectorAddressEntry,
 ): Promise<ConnectorAddress> {
   return {
     host: readAddressHost(connection.url),
     addressHash: await hashConnectorAddress(organizationId, connection.url),
     organizationConnectorId: connection.organizationConnectorId,
+    isShared: connection.isShared,
   }
 }
 

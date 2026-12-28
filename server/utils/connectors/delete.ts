@@ -28,7 +28,8 @@ export interface DeleteConnectorsResult {
  * deadline, and the rows, credentials and settings are removed one by one;
  * audit rows stay. Deleting withdraws the consent, which is logged with the
  * hosts. An id that is not the user's, or not of the given space, is reported
- * as not found, never why.
+ * as not found, never why. So is a connection that uses the account of an
+ * organization, because it would come back at once: the person turns it off.
  */
 export async function deleteConnectorsWithRevocation(
   db: DbClient,
@@ -69,7 +70,7 @@ export async function deleteConnectorsWithRevocation(
       spaceId,
     )
 
-    if (!connector) {
+    if (!connector || connector.authType === 'shared') {
       notFound.push(connectorId)
 
       continue

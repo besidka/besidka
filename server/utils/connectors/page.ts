@@ -10,8 +10,9 @@ import type {
 } from '#shared/types/connectors.d'
 import * as schema from '~~/server/db/schema'
 import { isConnectorConsentCurrent } from '~~/server/utils/connectors/consent'
-import { listConnectors } from '~~/server/utils/connectors/store'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import { listSpaceConnectors } from '~~/server/utils/organizations/shared-connections'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -163,8 +164,13 @@ export async function listConnectorPageItems(
   db: DbClient,
   userId: number,
   organizationId: number | null,
+  logger: LoggerLike,
 ): Promise<ConnectorPageItem[]> {
-  const connectors = await listConnectors(db, userId, organizationId)
+  const connectors = await listSpaceConnectors(
+    db,
+    { organizationId, userId },
+    logger,
+  )
 
   if (connectors.length === 0) {
     return []

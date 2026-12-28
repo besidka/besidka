@@ -52,6 +52,10 @@ export const CONNECTOR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     'Your organization does not let you use this connector',
   CONNECTOR_ORGANIZATION_SIGNED_IN:
     'You are signed in to this connector already',
+  CONNECTOR_ORGANIZATION_ACCOUNT:
+    'This connector uses the account of your organization',
+  CONNECTOR_ACCOUNT_REJECTED:
+    'The service did not accept the key of your organization',
   CONNECTOR_HEADER_INVALID: 'This header cannot be used',
   [CONNECTOR_CONSENT_ERROR_CODE]: 'Consent is required for this connector',
   CONNECTOR_CONSENT_OUTDATED: 'The consent text changed',

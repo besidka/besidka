@@ -13,6 +13,7 @@ import {
 } from '~~/server/utils/connectors/header-auth'
 import { revokeStoredConnectorCredentials } from '~~/server/utils/connectors/revoke'
 import {
+  assertOwnSignIn,
   requireConnectorAccess,
   requireUsableConnector,
 } from '~~/server/utils/connectors/route'
@@ -43,6 +44,9 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
   const connector = await requireUsableConnector(event, userId)
+
+  assertOwnSignIn(connector)
+
   const body = await readConnectorBody(event, bodySchema)
 
   const hasLegacyField = body.headerName !== undefined

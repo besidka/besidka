@@ -158,9 +158,37 @@ describe('useComposerConnectors', () => {
       presetId: 'notion',
       isIconAvailable: true,
       needsConsent: false,
+      isWaitingForAdmin: false,
     })
     expect(composable.isVisible.value).toBe(true)
   })
+
+  it('knows that an outdated consent for one account is up to an admin',
+    async () => {
+      const shared = {
+        authType: 'shared' as const,
+        organizationConnectorId: '5',
+        consent: { state: 'outdated' as const, issuerHost: null, givenAt: null },
+      }
+
+      data.value = {
+        connectors: [
+          createConnector({ id: 'on', slug: 'on', ...shared }),
+          createConnector({
+            id: 'off', slug: 'off', enabled: false, ...shared,
+          }),
+        ],
+      }
+
+      const { composable } = await mountComposable()
+
+      expect(composable.items.value[0]).toMatchObject({
+        needsConsent: true, isWaitingForAdmin: true,
+      })
+      expect(composable.disabledItems.value[0]).toMatchObject({
+        block: 'admin',
+      })
+    })
 
   it('stays visible with nothing selectable and hides only when the flag is off', async () => {
     data.value = { connectors: [createConnector({ enabled: false })] }

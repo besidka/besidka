@@ -77,6 +77,35 @@ function hasForbiddenHeaderCharacter(value: string): boolean {
   return false
 }
 
+/**
+ * Everything in a header value that must never show up in an answer: the
+ * whole value, the key without its scheme, and for Basic also the login and its
+ * password, or the name when a service takes the key there.
+ */
+export function listHeaderSecrets(headerValue: string): string[] {
+  const secrets = new Set([headerValue])
+  const [scheme, ...rest] = headerValue.split(' ')
+  const key = rest.join(' ').trim()
+
+  if (key) {
+    secrets.add(key)
+  }
+
+  if (key && scheme!.toLowerCase() === 'basic') {
+    try {
+      const login = atob(key)
+      const [name, ...password] = login.split(':')
+
+      secrets.add(login)
+      secrets.add(password.join(':') || name!)
+    } catch {
+      return [...secrets]
+    }
+  }
+
+  return [...secrets]
+}
+
 export function isValidConnectorHeader(name: string, value: string): boolean {
   if (!CONNECTOR_HEADER_NAME_PATTERN.test(name)) {
     return false

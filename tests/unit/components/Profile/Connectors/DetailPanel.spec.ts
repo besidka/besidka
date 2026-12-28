@@ -523,4 +523,25 @@ describe('Profile/Connectors/DetailPanel', () => {
       expect(mocks.sidePanelClose).toHaveBeenCalled()
     })
   })
+
+  it('leaves only the settings of the member where one account is used',
+    async () => {
+      connector.value = createConnectorItem({
+        authType: 'shared', organizationConnectorId: '5', enabled: true,
+      })
+
+      const wrapper = await mountPanel()
+
+      expect(wrapper.text()).toContain('Uses the account of your organization')
+      expect(wrapper.get('[data-testid="connector-detail-consent"]').text())
+        .toContain('An owner or admin agreed for your organization')
+      expect(wrapper.find('[data-testid="connector-detail-toggle"]').exists())
+        .toBe(true)
+
+      for (const id of ['withdraw', 'review-consent', 'connect', 'disconnect',
+        'delete']) {
+        expect(wrapper.find(`[data-testid="connector-detail-${id}"]`).exists())
+          .toBe(false)
+      }
+    })
 })

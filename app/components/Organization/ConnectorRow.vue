@@ -31,6 +31,13 @@
             >
               Tools to review
             </span>
+            <span
+              v-if="accountBadge"
+              class="badge badge-soft badge-error badge-sm"
+              :data-testid="`organization-connector-account-${connector.id}`"
+            >
+              {{ accountBadge }}
+            </span>
           </span>
           <span class="text-sm wrap-anywhere text-base-content/70">
             {{ connector.host }}
@@ -61,7 +68,7 @@
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <UiButton
-        v-for="panel in PANELS"
+        v-for="panel in panels"
         :key="panel.id"
         :text="panel.label"
         size="sm"
@@ -77,7 +84,8 @@
       />
       <UiCountdownButton
         text="Delete"
-        :action-text="`Deleting ${connector.title}, its rules and sign-ins`"
+        :action-text="`Deleting ${connector.title}, its rules${
+          connector.account ? ', its key' : ''} and sign-ins`"
         size="sm"
         outline
         class="hitslop pointer-coarse:min-h-12"
@@ -88,6 +96,12 @@
     </div>
     <OrganizationConnectorTools
       v-if="openPanel === 'tools'"
+      :organization="organization"
+      :connector="connector"
+      :editor="editor"
+    />
+    <OrganizationConnectorSignIn
+      v-else-if="openPanel === 'sign-in'"
       :organization="organization"
       :connector="connector"
       :editor="editor"
@@ -109,6 +123,7 @@ import type { OrganizationConnectorPanel } from '~/components/Organization/Conne
 const PANELS: readonly { id: OrganizationConnectorPanel, label: string }[] = [
   { id: 'tools', label: 'Tools' },
   { id: 'people', label: 'People' },
+  { id: 'sign-in', label: 'Sign-in' },
 ]
 
 const props = defineProps<{
@@ -125,6 +140,26 @@ const emit = defineEmits<{
 
 const isLocked = computed<boolean>(() => {
   return props.editor.isPending.value || !props.canChange
+})
+
+/** A service that needs a sign-in of each person has nothing to choose. */
+const panels = computed(() => {
+  const { account, canShareAccount } = props.connector
+
+  return PANELS.filter(({ id }) => {
+    return id !== 'sign-in' || canShareAccount || account !== null
+  })
+})
+
+const accountBadge = computed<string>(() => {
+  switch (props.connector.account) {
+    case 'rejected':
+      return 'Key not accepted'
+    case 'consent-outdated':
+      return 'Needs your consent'
+    default:
+      return ''
+  }
 })
 
 const toolCount = computed<number>(() => {
@@ -146,13 +181,16 @@ const summary = computed<string>(() => {
 })
 
 const usage = computed<string>(() => {
-  const { connectedMembers, recentCalls } = props.connector
-
-  return `${connectedMembers.toLocaleString('en-US')} ${
-    connectedMembers === 1 ? 'member' : 'members'
-  } signed in. ${recentCalls.toLocaleString('en-US')} ${
+  const { account, connectedMembers, recentCalls } = props.connector
+  const calls = `${recentCalls.toLocaleString('en-US')} ${
     recentCalls === 1 ? 'call' : 'calls'
   } in the last ${ORGANIZATION_CONNECTOR_CALLS_DAYS} days.`
+
+  return account
+    ? `One account for everyone. ${calls}`
+    : `${connectedMembers.toLocaleString('en-US')} ${
+      connectedMembers === 1 ? 'member' : 'members'
+    } signed in. ${calls}`
 })
 
 async function onToggle(event: Event) {
@@ -175,7 +213,7 @@ async function onToggle(event: Event) {
 }
 
 async function deleteConnector() {
-  const { id, title } = props.connector
+  const { account, id, title } = props.connector
 
   if (await props.editor.change(
     `/${id}`,
@@ -184,7 +222,9 @@ async function deleteConnector() {
   )) {
     useSuccessMessage(
       `${title} is deleted from the list`,
-      'The sign-ins of its members are deleted too.',
+      account
+        ? 'Its key is deleted here. Delete it at the service too.'
+        : 'The sign-ins of its members are deleted too.',
     )
   }
 }

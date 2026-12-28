@@ -571,13 +571,16 @@ export async function findOrganizationConnection(
 
 /**
  * A connection of an organization that nobody may use any more: the person is
- * not a member, or the connector is not on the list, or its host is blocked.
- * A suspended organization is not a reason, because it keeps everything.
+ * not a member, or the connector is not on the list, or its host is blocked,
+ * or it is a sign-in while everybody uses one key, or the other way round
+ * (BES-822). A suspended organization is not a reason, because it keeps
+ * everything.
  */
 export function isStrandedConnection(): SQL {
   const {
     connectors,
     organizationBlockedHosts,
+    organizationConnectorAccounts,
     organizationConnectors,
     organizationMembers,
   } = schema
@@ -607,6 +610,11 @@ export function isStrandedConnection(): SQL {
               ) = '.' || ${organizationBlockedHosts.host}
             )
         )
+    )
+    or (${connectors.authType} is 'shared') <> exists (
+      select 1 from ${organizationConnectorAccounts}
+      where ${organizationConnectorAccounts.connectorId}
+        = ${connectors.organizationConnectorId}
     )
   ))`
 }
@@ -672,6 +680,8 @@ export interface ConnectorAddressEntry {
   url: string
   /** Null for a personal connection. */
   organizationConnectorId: number | null
+  /** It works with the key of the organization, see `authType`. */
+  isShared: boolean
 }
 
 /** Like `readConnectorUrl`, with the place of the connection. */
@@ -685,6 +695,7 @@ export async function readConnectorAddress(
     .select({
       urlEncrypted: schema.connectors.urlEncrypted,
       organizationConnectorId: schema.connectors.organizationConnectorId,
+      authType: schema.connectors.authType,
     })
     .from(schema.connectors)
     .where(and(
@@ -703,6 +714,7 @@ export async function readConnectorAddress(
   return {
     url: await useDecryptText(row.urlEncrypted),
     organizationConnectorId: row.organizationConnectorId,
+    isShared: row.authType === 'shared',
   }
 }
 
@@ -728,6 +740,7 @@ export async function listConnectorUrls(
       id: schema.connectors.id,
       urlEncrypted: schema.connectors.urlEncrypted,
       organizationConnectorId: schema.connectors.organizationConnectorId,
+      authType: schema.connectors.authType,
       status: schema.connectors.status,
       lastConnectedAt: schema.connectors.lastConnectedAt,
       consentedAt: schema.connectors.consentedAt,
@@ -742,6 +755,7 @@ export async function listConnectorUrls(
         id: encodePublicId(row.id),
         url: await useDecryptText(row.urlEncrypted),
         organizationConnectorId: row.organizationConnectorId,
+        isShared: row.authType === 'shared',
         isConnected: !isConnectorNeverConnected(row),
       })
     } catch {

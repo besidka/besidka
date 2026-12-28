@@ -49,6 +49,12 @@
           {{ CONNECTOR_TOOL_MODE_LABELS[connector.toolMode] }}
         </span>
         <span
+          v-if="isShared"
+          data-testid="connector-row-account"
+        >
+          {{ ORGANIZATION_ACCOUNT_TEXT }}
+        </span>
+        <span
           v-if="toolsLine"
           data-testid="connector-row-tools"
         >
@@ -142,6 +148,7 @@
 <script setup lang="ts">
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
 import { CONNECTOR_TOOL_MODE_LABELS } from '#shared/utils/connectors-policy'
+import { ORGANIZATION_ACCOUNT_TEXT } from '#shared/utils/organization-connectors'
 
 const STATUS_BADGE_CLASS: Record<ConnectorStatusTone, string> = {
   success: 'badge-success',
@@ -181,6 +188,10 @@ const isOfOrganization = computed<boolean>(() => {
   return props.connector.organizationConnectorId !== null
 })
 
+const isShared = computed<boolean>(() => {
+  return props.connector.authType === 'shared'
+})
+
 const isUnfinished = computed<boolean>(() => {
   return !isOfOrganization.value && !isConnectorConnected(props.connector)
 })
@@ -194,8 +205,10 @@ const connectLabel = computed<string>(() => {
 })
 
 const needsConnect = computed<boolean>(() => {
-  return props.connector.status === 'needs-auth'
+  return !isShared.value && (
+    props.connector.status === 'needs-auth'
     || props.connector.consent.state !== 'current'
+  )
 })
 
 /** The organization reviews the tools of its own connectors. */
@@ -213,7 +226,10 @@ const refusalLine = computed<string>(() => {
 })
 
 const canEnable = computed<boolean>(() => {
-  return props.connector.enabled || props.connector.status === 'ready'
+  const { consent, enabled, status } = props.connector
+
+  return enabled
+    || (status === 'ready' && (!isShared.value || consent.state === 'current'))
 })
 
 const toolsLine = computed<string>(() => {

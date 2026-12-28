@@ -5,6 +5,7 @@ import type {
 } from '~~/server/utils/connectors/store'
 import type { ResolvedConnectorTarget } from '~~/server/utils/connectors/add'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { OrganizationConnectorRow } from '~~/server/utils/organizations/connector-store'
 import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm'
 import {
   CONNECTOR_REVOKE_DEADLINE_MS,
@@ -43,12 +44,14 @@ const END_BATCH = 25
 
 /**
  * Throws unless this person may sign in to this connector right now. Asked
- * when the sign-in starts and again when it comes back.
+ * when the sign-in starts and again when it comes back. `isShared` is for a
+ * connection that uses the key of the organization instead.
  */
 export async function assertOrganizationSignIn(
   db: DbClient,
   userId: number,
   owner: OrganizationConnectionOwner,
+  isShared = false,
 ): Promise<void> {
   const rules = await loadOrganizationConnectorRules(db, {
     organizationId: owner.organizationId,
@@ -61,6 +64,12 @@ export async function assertOrganizationSignIn(
 
   if (!listed || !canSignInToListed(rules, listed)) {
     throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
+  }
+
+  if (listed.isShared !== isShared) {
+    throw createConnectorError(listed.isShared
+      ? 'CONNECTOR_ORGANIZATION_ACCOUNT'
+      : 'CONNECTOR_ORGANIZATION_REFUSED')
   }
 }
 
@@ -100,6 +109,12 @@ export async function resolveOrganizationTarget(
     throw createConnectorError('CONNECTOR_ORGANIZATION_REFUSED')
   }
 
+  return await toOrganizationTarget(listed)
+}
+
+export async function toOrganizationTarget(
+  listed: OrganizationConnectorRow,
+): Promise<ResolvedConnectorTarget> {
   const url = await useDecryptText(listed.urlEncrypted)
   const preset = listed.presetId
     ? findConnectorPreset(listed.presetId)
@@ -116,7 +131,10 @@ export async function resolveOrganizationTarget(
     url,
     host: new URL(url).host,
     title: listed.title,
-    organization: owner,
+    organization: {
+      organizationId: listed.organizationId,
+      organizationConnectorId: listed.id,
+    },
   }
 }
 

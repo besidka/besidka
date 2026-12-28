@@ -149,7 +149,10 @@
       >
         {{ consentLine }}
       </p>
-      <div class="flex flex-wrap gap-2">
+      <div
+        v-if="!isShared"
+        class="flex flex-wrap gap-2"
+      >
         <button
           v-if="connector.consent.state === 'current'"
           type="button"
@@ -264,6 +267,7 @@
     </section>
 
     <section
+      v-if="!isShared"
       class="grid gap-2 border-t border-base-300 pt-4"
       aria-label="Connector actions"
     >
@@ -305,6 +309,7 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import type {
+  ConnectorPageItem,
   ConnectorReviewTool,
   ConnectorToolsListing,
 } from '#shared/types/connectors.d'
@@ -314,6 +319,7 @@ import {
   CONNECTOR_TOOL_MODES,
 } from '#shared/utils/connectors-policy'
 import type { ConnectorToolMode } from '#shared/utils/connectors-policy'
+import { ORGANIZATION_ACCOUNT_TEXT } from '#shared/utils/organization-connectors'
 import type { ToolPermissionChange } from '~/utils/tool-permissions'
 
 const SELECTED_MODE_CLASS = 'btn-soft btn-soft-selected font-semibold '
@@ -361,6 +367,8 @@ const authLabel = computed<string>(() => {
       return 'API key or token'
     case 'none':
       return 'No sign-in'
+    case 'shared':
+      return ORGANIZATION_ACCOUNT_TEXT
     default:
       return ''
   }
@@ -383,6 +391,11 @@ const canToggle = computed<boolean>(() => {
 
 const isOfOrganization = computed<boolean>(() => {
   return !!connector.value?.organizationConnectorId
+})
+
+/** Nothing here is up to the member, except to turn it off. */
+const isShared = computed<boolean>(() => {
+  return connector.value?.authType === 'shared'
 })
 
 const connectLabel = computed<string>(() => {
@@ -425,7 +438,9 @@ const enableHint = computed<string>(() => {
   }
 
   if (current.status !== 'ready' || current.consent.state !== 'current') {
-    return 'Connect it first.'
+    return isShared.value
+      ? 'An owner or admin of your organization has to renew it first.'
+      : 'Connect it first.'
   }
 
   return 'Off: no chat can use it.'
@@ -439,6 +454,10 @@ const consentLine = computed<string>(() => {
   }
 
   const { consent } = current
+
+  if (isShared.value) {
+    return getSharedConsentLine(current)
+  }
 
   if (consent.state === 'current' && consent.givenAt) {
     const date = new Date(consent.givenAt).toLocaleDateString()
@@ -461,6 +480,16 @@ const consentLine = computed<string>(() => {
 
   return 'Not given yet. You are asked when you connect.'
 })
+
+function getSharedConsentLine({ consent, host }: ConnectorPageItem): string {
+  return consent.state === 'current' && consent.givenAt
+    ? `An owner or admin agreed for your organization on ${
+      new Date(consent.givenAt).toLocaleDateString()
+    } to send data to ${host}. Turn it off above to send nothing from your `
+    + 'chats.'
+    : 'The consent text changed. Nothing is sent to this server until an '
+      + 'owner or admin of your organization agrees again.'
+}
 
 const offTools = computed<{ name: string, count: number } | null>(() => {
   const organization = listing.value?.state === 'ok'
@@ -516,7 +545,8 @@ const unavailableText = computed<string>(() => {
 })
 
 const canConnectFromTools = computed<boolean>(() => {
-  return connector.value?.consent.state !== 'outdated'
+  return !isShared.value
+    && connector.value?.consent.state !== 'outdated'
     && listing.value?.state === 'unavailable'
     && CONNECT_CODES.has(listing.value.code)
 })

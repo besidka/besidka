@@ -4,7 +4,7 @@ import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import OrganizationNote from '../../../../../app/components/Profile/Connectors/OrganizationNote.vue'
 
-const LISTED = [{ title: 'Notes', host: 'mcp.notes.example' }]
+const LISTED = [{ title: 'Notes', host: 'mcp.notes.example', isShared: false }]
 
 async function mountText(notice: Partial<OrganizationConnectorNotice>) {
   const wrapper = await mountSuspended(OrganizationNote, {
@@ -30,6 +30,16 @@ describe('note about the connectors of an organization', () => {
 
     expect(text).toContain('In Acme only its connectors work')
     expect(text).toContain('Sign in to each with your own account')
+  })
+
+  it('asks for no sign-in where one account is used', async () => {
+    const shared = { ...LISTED[0]!, isShared: true }
+    const all = await mountText({ listed: [shared] })
+    const some = await mountText({ listed: [shared, ...LISTED] })
+
+    expect(all).toContain('so you do not sign in')
+    expect(all).not.toContain('Sign in to')
+    expect(some).toContain('Sign in to the others with your own account')
   })
 
   it('says when no connector works', async () => {

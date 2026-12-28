@@ -7,6 +7,7 @@ import {
 } from '~~/server/utils/connectors/errors'
 import { discoverConnectorAuth } from '~~/server/utils/connectors/oauth-metadata'
 import {
+  assertOwnSignIn,
   requireConnectorAccess,
   requireUsableConnector,
 } from '~~/server/utils/connectors/route'
@@ -27,6 +28,9 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
   const connector = await requireUsableConnector(event, userId)
+
+  assertOwnSignIn(connector)
+
   const logger = useRequestLogger(event)
   const db = useDb()
   const serverUrl = await readConnectorUrl(db, userId, connector.id)

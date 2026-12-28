@@ -1228,4 +1228,16 @@ describe('Chat/Reasoning/ApprovalStep', () => {
     expect(wrapper.get('[data-testid="reasoning-approval-step"]')
       .attributes('tabindex')).toBeUndefined()
   })
+
+  it('says that a call uses the account of the organization', async () => {
+    const { wrapper } = await mountStep({
+      model: createModel({ usesOrganizationAccount: true }),
+    })
+    const { wrapper: own } = await mountStep()
+
+    expect(wrapper.get(testId('account')).text())
+      .toBe('Uses the account of your organization')
+    expect(own.find(testId('account')).exists())
+      .toBe(false)
+  })
 })

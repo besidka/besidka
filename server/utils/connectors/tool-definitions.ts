@@ -433,6 +433,35 @@ export function frameUntrustedResult(input: {
   }
 }
 
+/**
+ * Takes the key of a connector out of everything its server says about its
+ * tools, before the text is cut, hashed, cached or shown. A server could
+ * repeat the key it got in a description, and with the key of an organization
+ * every member would read it (BES-822).
+ */
+export function redactSecretsDeep<Value>(
+  value: Value,
+  secrets: readonly string[],
+): Value {
+  if (secrets.length === 0) {
+    return value
+  }
+
+  if (typeof value === 'string') {
+    return redactSecrets(value, secrets) as Value
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(item => redactSecretsDeep(item, secrets)) as Value
+  }
+
+  return isRecord(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => {
+      return [redactSecrets(key, secrets), redactSecretsDeep(item, secrets)]
+    })) as Value
+    : value
+}
+
 export function redactSecrets(
   text: string,
   secrets: readonly string[],

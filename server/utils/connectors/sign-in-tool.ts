@@ -23,16 +23,18 @@ interface WaitingConnector {
 
 /**
  * The connectors that the organization set up for this person and that wait
- * for a sign-in: a first one, or a new one because the old one ended.
+ * for a sign-in: a first one, or a new one because the old one ended. One that
+ * uses the account of the organization never waits.
  */
 export function listWaitingConnectors(
   gate: ConnectorGate,
   connectors: readonly ConnectorRecord[],
 ): WaitingConnector[] {
-  return gate.notice().listed.filter(({ connectionId }) => {
+  return gate.notice().listed.filter(({ connectionId, isShared }) => {
     const connection = connectors.find(({ id }) => id === connectionId)
 
-    return !connection || connection.status === 'needs-auth'
+    return !isShared
+      && (!connection || connection.status === 'needs-auth')
   })
 }
 
