@@ -7518,6 +7518,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/Organization/AppearanceCard.spec.ts',
         'tests/unit/utils/color-theme-script.spec.ts',
         'tests/unit/plugins/12.color-theme.spec.ts',
+        'tests/unit/components/Chat/Artifact/Frame.client.spec.ts',
         'tests/unit/plugins/13.browser-theme.client.spec.ts',
         'tests/unit/composables/favicon.spec.ts',
         'tests/unit/composables/ios-browser-bar.spec.ts',
