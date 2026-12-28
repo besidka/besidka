@@ -207,6 +207,8 @@ function createState() {
   mocks.state.items = shallowRef<KnowledgeItem[]>([])
   mocks.state.totals = shallowRef(sumKnowledgeTotals([]))
   mocks.state.accountItems = shallowRef<number>(0)
+  mocks.state.canEdit = shallowRef<boolean>(true)
+  mocks.state.organizationStorage = shallowRef<unknown>(null)
   mocks.state.summary = shallowRef<unknown>({ items: [] })
   mocks.state.mode = shallowRef<KnowledgeMode>('auto')
   mocks.state.pending = shallowRef<boolean>(false)
@@ -216,6 +218,8 @@ function createState() {
     items: mocks.state.items,
     totals: mocks.state.totals,
     accountItems: mocks.state.accountItems,
+    canEdit: mocks.state.canEdit,
+    organizationStorage: mocks.state.organizationStorage,
     mode: mocks.state.mode,
     pending: mocks.state.pending,
     error: mocks.state.error,
@@ -401,6 +405,17 @@ describe('Projects/Knowledge/Panel', () => {
         'bg-base-100',
         'shadow-none',
       ]))
+    })
+
+    it('only shows the files to a person who cannot change them', async () => {
+      mocks.state.canEdit.value = false
+      mocks.state.organizationStorage.value = { usedBytes: 1, totalBytes: 2 }
+
+      const wrapper = await mountPanel()
+
+      expect(wrapper.text()).toContain('No knowledge yet.')
+      expect(wrapper.text()).not.toContain('Add files')
+      expect(wrapper.text()).toContain('People who can edit the project')
     })
 
     it('shows a skeleton while the summary loads', async () => {

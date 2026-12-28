@@ -19,6 +19,7 @@ import { readStoragePlanRow } from '~~/server/utils/admin/users-queries'
 import {
   isFileNotLinkedToKnowledgeSql,
 } from '~~/server/utils/knowledge/linked-files'
+import { isLibraryFile } from '~~/server/utils/spaces/filters'
 
 const SECONDS_PER_DAY = 24 * 60 * 60
 
@@ -103,6 +104,7 @@ export async function extendUserFileExpiry(
     isNotNull(schema.files.expiresAt),
     ne(schema.files.source, 'avatar'),
     isFileNotLinkedToKnowledgeSql(schema.files.id),
+    isLibraryFile(),
   )
 
   if (retentionDays === null) {

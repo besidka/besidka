@@ -15,6 +15,7 @@ import * as schema from '~~/server/db/schema'
 import { toDay } from '~~/server/utils/admin/users-queries'
 import { containsText } from '~~/server/utils/db/like'
 import { getOrganizationSeats } from '~~/server/utils/organizations/access'
+import { loadOrganizationStorage } from '~~/server/utils/organizations/storage'
 import { toBlockedFeatures } from '~~/server/utils/organizations/policy'
 
 /**
@@ -203,6 +204,7 @@ export async function getAdminOrganizationDetail(
       .select({
         ...organizationColumns,
         siteFeatureRules: organizations.siteFeatureRules,
+        storageLimitBytes: organizations.storageLimitBytes,
       })
       .from(organizations)
       .where(eq(organizations.id, organizationId))
@@ -231,6 +233,7 @@ export async function getAdminOrganizationDetail(
     [organizationId],
     ADMIN_ORGANIZATION_DETAIL_OWNERS_LIMIT,
   )
+  const storage = await loadOrganizationStorage(db, organizationId)
   const membersByRole = { owner: 0, admin: 0, member: 0 }
 
   for (const { role, total } of roles) {
@@ -244,6 +247,8 @@ export async function getAdminOrganizationDetail(
       people.get(organizationId),
     ),
     isDefaultSeats: row.seats === null,
+    storage,
+    isDefaultStorage: row.storageLimitBytes === null,
     suspendedDay: toDay(row.suspendedAt),
     membersByRole,
     openInvitations: invitations?.total ?? 0,

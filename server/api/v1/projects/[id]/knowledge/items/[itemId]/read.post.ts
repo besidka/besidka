@@ -24,8 +24,8 @@ import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 /**
  * Reads up to four page pictures of a scanned PDF, or one image, with a
- * vision model on the user's own key. The user starts every run; nothing
- * calls this route by itself. The answer goes back to the browser, which
+ * vision model on the user's own key, or on the key of the organization. The
+ * user starts every run; nothing calls this route by itself. The answer goes back to the browser, which
  * saves the assembled text with `PUT text`. Pictures and text are never
  * stored or logged here: the wide event carries ids, counts, tokens and cost.
  */
@@ -36,12 +36,12 @@ export default defineEventHandler(async (
 
   assertNotCrossSiteRequest(event)
 
-  const access = await resolveKnowledgeItem(event)
-  const { userId, organizationId, projectPublicId, item } = access
-  const keyScope = spaceKeyScope(userId, organizationId, 'files')
-  const legalConsent = await requireLegalConsent(userId)
+  const access = await resolveKnowledgeItem(event, { role: 'edit' })
+  const { actorId, organizationId, projectPublicId, item } = access
+  const keyScope = spaceKeyScope(actorId, organizationId, 'files')
+  const legalConsent = await requireLegalConsent(actorId)
 
-  await enforceKnowledgeReadingRateLimit(userId, event)
+  await enforceKnowledgeReadingRateLimit(actorId, event)
 
   const body = await readCappedJsonBody(
     event,
@@ -80,7 +80,7 @@ export default defineEventHandler(async (
   }
 
   logger.set({
-    userId,
+    userId: actorId,
     projectId: projectPublicId,
     attributes: { knowledge: readingLog },
   })

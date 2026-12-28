@@ -36,7 +36,8 @@ export const addProjectNoteBesidkaTool = defineBesidkaTool({
   name: 'add_project_note',
   title: 'Add a project note',
   description: 'Add a note to the knowledge of one of your Besidka '
-    + 'projects. Chats in the project can then use it. A note identical to '
+    + 'projects, or of one shared with you that you can edit. Chats in the '
+    + 'project can then use it. A note identical to '
     + 'an existing item is refused. Requires signing in (projects:write).',
   inputSchema,
   annotations: {

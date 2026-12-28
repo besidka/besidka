@@ -8,8 +8,12 @@ import { userStorageUsedBytesSql } from '~~/server/utils/storage/usage'
 import {
   isFileNotLinkedToKnowledgeSql,
 } from '~~/server/utils/knowledge/linked-files'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import {
+  isInReachableSpace,
+  isLibraryFile,
+} from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { isHeldFileOpenTo } from '~~/server/utils/projects/access'
 
 export function extractStorageKeyFromFileUrl(url: string): string | null {
   return extractLocalFileStorageKey(url)
@@ -238,6 +242,7 @@ export async function recomputeUserFileExpiry(
   const files = await db.query.files.findMany({
     where: {
       userId,
+      heldByProjectId: { isNull: true },
       source: { ne: 'avatar' },
       RAW: table => isFileNotLinkedToKnowledgeSql(table.id),
     },
@@ -282,6 +287,7 @@ export async function recomputeUserFileExpiry(
         eq(schema.files.userId, userId),
         ne(schema.files.source, 'avatar'),
         isFileNotLinkedToKnowledgeSql(schema.files.id),
+        isLibraryFile(),
       ))
       .run()
 
@@ -531,9 +537,19 @@ export async function validateMessageFilePolicy(
   }
 }
 
+export interface OwnedFilesOptions {
+  /**
+   * Also the files that a project of an organization holds, while the person
+   * can open the project (BES-823). For what goes to a model, never for a
+   * public link of a chat.
+   */
+  withProjectFiles?: boolean
+}
+
 export async function getOwnedFilesByStorageKeys(
   userId: number,
   storageKeys: string[],
+  options: OwnedFilesOptions = {},
 ) {
   const map = new Map<string, OwnedFile>()
 
@@ -551,14 +567,20 @@ export async function getOwnedFilesByStorageKeys(
   ) {
     const files = await db.query.files.findMany({
       where: {
-        userId,
         storageKey: {
           in: uniqueStorageKeys.slice(
             offset,
             offset + STORAGE_KEY_LOOKUP_CHUNK_SIZE,
           ),
         },
-        RAW: isInReachableSpace,
+        RAW: (table) => {
+          const isOwn = sql`(${table.userId} = ${userId}
+            and ${isInReachableSpace(table)})`
+
+          return options.withProjectFiles
+            ? sql`(${isOwn} or ${isHeldFileOpenTo(table, userId)})`
+            : isOwn
+        },
       },
       columns: {
         id: true,

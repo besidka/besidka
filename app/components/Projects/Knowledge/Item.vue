@@ -78,8 +78,15 @@
       >
         {{ tokensLabel }}
       </span>
+      <span
+        v-if="isReadOnly && item.extractStatus !== 'ready'"
+        class="badge badge-soft badge-warning badge-sm"
+        data-testid="knowledge-item-status"
+      >
+        {{ readOnlyStatus }}
+      </span>
       <button
-        v-if="item.extractStatus === 'failed'"
+        v-else-if="item.extractStatus === 'failed'"
         type="button"
         class="badge badge-soft badge-error badge-sm cursor-pointer"
         data-testid="knowledge-item-status"
@@ -108,7 +115,10 @@
         {{ item.extractStatus === 'ready' ? 'ready' : 'no text found' }}
       </span>
     </div>
-    <div class="order-2 flex shrink-0 items-center gap-4">
+    <div
+      v-if="!isReadOnly"
+      class="order-2 flex shrink-0 items-center gap-4"
+    >
       <button
         v-if="isIncludeVisible"
         v-tooltip="item.pinned ? 'Stop always including' : 'Always include'"
@@ -194,6 +204,10 @@ const props = defineProps<{
   tokens: number | null
   isRemoving?: boolean
   isPinning?: boolean
+  /** The person may use the files of the project, but not change them. */
+  isReadOnly?: boolean
+  /** The project has the originals, so nothing stays in a library. */
+  holdsFiles?: boolean
   /** Why the selected model does not get this always included item. */
   unsentReason?: string
 }>()
@@ -215,7 +229,18 @@ const name = computed<string>(() => {
 })
 
 const removeVerb = computed<string>(() => {
-  return isKnowledgeItemOnlyCopy(props.item) ? 'Delete' : 'Remove'
+  return isKnowledgeItemOnlyCopy(props.item, props.holdsFiles) ? 'Delete' : 'Remove'
+})
+
+const readOnlyStatus = computed<string>(() => {
+  switch (props.item.extractStatus) {
+    case 'flagged':
+      return 'needs review'
+    case 'failed':
+      return 'failed'
+    default:
+      return 'no text found'
+  }
 })
 
 const isIncludeVisible = computed<boolean>(() => {
@@ -236,7 +261,7 @@ const {
   toggle,
   onEscape,
 } = useCountdownConfirm({
-  actionText: () => describeKnowledgeRemoval(props.item),
+  actionText: () => describeKnowledgeRemoval(props.item, props.holdsFiles),
   disabled: () => props.isRemoving,
   onConfirm: () => emit('remove', props.item),
 })

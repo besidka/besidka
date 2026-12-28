@@ -52,12 +52,12 @@ export function useProjectSharing(projectId: MaybeRefOrGetter<string>) {
 
   function setAudience(
     audience: ProjectAudience | null,
-    everyoneRole?: ProjectShareRole,
+    options: { everyoneRole?: ProjectShareRole, givesFiles?: boolean } = {},
   ) {
     return run(async () => {
       data.value = await $fetch<ProjectSharing>(path.value, {
         method: 'PATCH',
-        body: { audience, everyoneRole },
+        body: { audience, ...options },
       })
     }, 'The sharing was not changed')
   }

@@ -24,6 +24,10 @@ export const PROJECT_ROLE_LABELS: Readonly<Record<ProjectRole, string>> = {
 
 export const PROJECT_PEOPLE_LIMIT = 200
 
+/** Sharing would give files to the organization, and nobody confirmed it. */
+export const PROJECT_FILES_NOT_CONFIRMED_CODE
+  = 'project-files-not-confirmed'
+
 export const PROJECT_INSTRUCTIONS_CHANGED_CODE
   = 'project-instructions-changed'
 

@@ -31,6 +31,7 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * `memberMonthlyLimit` is in USD, null for no limit (BES-765). A member with
  * `hasOwnMonthlyLimit` has `monthlyLimit` instead, where null is no limit.
  * `connectorRule` is null for the default, only listed connectors (BES-817).
+ * `storageLimitBytes` is set by the site admin, null for the default (BES-823).
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -41,6 +42,7 @@ export const organizations = snakeCase.table(
     logo: text(),
     metadata: text(),
     seats: integer({ mode: 'number' }),
+    storageLimitBytes: integer({ mode: 'number' }),
     allowsMemberKeys: integer({ mode: 'boolean' }),
     featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
     allowedModels: text({ mode: 'json' }).$type<string[]>(),

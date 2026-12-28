@@ -87,11 +87,6 @@ interface ExistingProject {
   packVersion: number | null
 }
 
-interface ExistingItem {
-  userId: number
-  projectId: number
-}
-
 function chunkNumbers(values: number[], chunkSize: number): number[][] {
   const chunks: number[][] = []
 
@@ -163,6 +158,10 @@ function isOlderThanGrace(
   return Number.isFinite(uploadedMs) && uploadedMs <= graceCutoffMs
 }
 
+/**
+ * The user of a project is the one whose folder has the text: an earlier
+ * owner, when the project was handed over (BES-823).
+ */
 async function loadExistingProjects(
   db: ReturnType<typeof useDb>,
   projectIds: number[],
@@ -177,7 +176,7 @@ async function loadExistingProjects(
     }>(sql`
       select
         id,
-        user_id as "userId",
+        coalesce(knowledge_storage_user_id, user_id) as "userId",
         knowledge_pack_version as "packVersion"
       from projects
       where id in (${toIdList(chunk)})
@@ -194,31 +193,22 @@ async function loadExistingProjects(
   return projects
 }
 
+/** The project of each item. Its text is in the folder of that project. */
 async function loadExistingItems(
   db: ReturnType<typeof useDb>,
   itemIds: number[],
-): Promise<Map<number, ExistingItem>> {
-  const items = new Map<number, ExistingItem>()
+): Promise<Map<number, number>> {
+  const items = new Map<number, number>()
 
   for (const chunk of chunkNumbers(itemIds, MAX_IDS_PER_QUERY)) {
-    const rows = await db.all<{
-      id: number
-      userId: number
-      projectId: number
-    }>(sql`
-      select
-        id,
-        user_id as "userId",
-        project_id as "projectId"
+    const rows = await db.all<{ id: number, projectId: number }>(sql`
+      select id, project_id as "projectId"
       from project_knowledge_items
       where id in (${toIdList(chunk)})
     `)
 
     for (const row of rows) {
-      items.set(row.id, {
-        userId: row.userId,
-        projectId: row.projectId,
-      })
+      items.set(row.id, row.projectId)
     }
   }
 
@@ -360,8 +350,8 @@ function logSweepCursorError(
  * `projects` FK cascades remove item rows with no knowledge code running,
  * and a failed or interrupted request can leave an object without a row, so
  * this reconciles R2 against D1: item text objects whose row is gone, every
- * object of a project (or a user mismatch) that no longer exists, and pack
- * versions beyond the two newest.
+ * object of a project that no longer exists (or of a user whose folder is not
+ * the one of the project), and pack versions beyond the two newest.
  *
  * Safety rails: only keys matching the exact shapes `storage-keys.ts` builds
  * are touched (anything else is counted and left alone), objects uploaded
@@ -515,11 +505,7 @@ export async function sweepProjectKnowledge(
     ])
     const orphanItemKeys = liveItemCandidates
       .filter((candidate) => {
-        const item = items.get(candidate.itemId!)
-
-        return !item
-          || item.userId !== candidate.userId
-          || item.projectId !== candidate.projectId
+        return items.get(candidate.itemId!) !== candidate.projectId
       })
       .map((candidate) => {
         return candidate.key

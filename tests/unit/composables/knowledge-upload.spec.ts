@@ -660,6 +660,22 @@ describe('useKnowledgeUpload', () => {
       expect(options.signal).toBeInstanceOf(AbortSignal)
     })
 
+    it('uploads into a project of an organization, not a library', async () => {
+      const projectId = nextProject()
+
+      summaryData.value = {
+        organizationStorage: { usedBytes: 0, totalBytes: 100 },
+      } as ProjectKnowledgeSummary
+
+      const { upload } = createUpload(projectId)
+
+      await prepareAndStart(upload, [createSource('b.pdf')])
+
+      expect(mocks.uploadWithProgress.mock.calls[0]?.[0].url)
+        .toBe(`/api/v1/projects/${projectId}/knowledge/originals`)
+      expect(itemCalls()[0]?.body?.items[0].fileId).toBeTruthy()
+    })
+
     it('links library originals by file id without uploading', async () => {
       const { upload } = createUpload()
       const source = { ...createSource('lib.pdf'), fileId: 'library-file' }

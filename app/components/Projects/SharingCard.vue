@@ -217,9 +217,9 @@
           </button>
         </form>
         <p class="text-xs text-base-content/70">
-          Can use: reads the instructions and starts own private chats in the
-          project. Can edit: also changes the name and the instructions, and
-          adds and removes people.
+          Can use: reads the instructions and the files, and starts own private
+          chats in the project. Can edit: also changes the name, the
+          instructions and the files, and adds and removes people.
         </p>
       </template>
 
@@ -230,6 +230,15 @@
       >
         {{ limitsText }} Before a connector changes anything, Besidka asks each
         time in a shared project, unless you allow that tool in the chat.
+      </p>
+
+      <p
+        v-else-if="sharing.hasGivenFiles"
+        class="text-xs text-base-content/70"
+        data-testid="project-sharing-given"
+      >
+        The files and notes of this project belong to
+        {{ sharing.organizationName }}, also while only you can open it.
       </p>
 
       <div v-if="canLeave">
@@ -329,11 +338,34 @@ const summary = computed<string>(() => {
 })
 
 const limitsText = computed<string>(() => {
+  const files = `The files and notes belong to ${
+    sharing.value?.organizationName
+  } and stay in the project when the person who added them leaves.`
+
   return isOwner.value
-    ? 'The skills, files and memory of this project stay with you. Other '
+    ? `${files} The skills and memory of this project stay with you. Other `
     + 'people do not see or use them.'
-    : `The skills, files and memory of ${sharing.value?.ownerName} are not `
-      + 'shared. Your chats here use the instructions.'
+    : `${files} The skills and memory of ${sharing.value?.ownerName} are not `
+      + 'shared.'
+})
+
+/** Null when nothing changes hands. The files are given only once. */
+const givingText = computed<string | null>(() => {
+  if (!sharing.value || sharing.value.hasGivenFiles) {
+    return null
+  }
+
+  const { filesCount, organizationName } = sharing.value
+
+  if (filesCount === 0) {
+    return null
+  }
+
+  return `Its ${filesCount} ${
+    filesCount === 1 ? 'file or note goes' : 'files and notes go'
+  } to ${organizationName}. They leave your library and your public chat `
+  + 'links, and they stay in the project when you leave or delete your '
+  + 'account. Making the project private again does not give them back.'
 })
 
 function describeNarrowing(audience: ProjectAudience | null): string | null {
@@ -352,20 +384,44 @@ function describeNarrowing(audience: ProjectAudience | null): string | null {
     : null
 }
 
-async function onAudienceChange(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const audience = (select.value || null) as ProjectAudience | null
+async function confirmAudience(
+  audience: ProjectAudience | null,
+): Promise<boolean> {
+  const { projectName } = props
+
+  if (audience !== null && givingText.value) {
+    return Boolean(await useConfirm({
+      text: `Share ${projectName} and give away its files?`,
+      subtitle: givingText.value,
+      actions: ['Share'],
+      labelDecline: 'Cancel',
+    }))
+  }
+
   const warning = describeNarrowing(audience)
-  const isConfirmed = !warning || await useConfirm({
+
+  return !warning || Boolean(await useConfirm({
     text: audience === null
-      ? `Stop sharing ${props.projectName}?`
-      : `Share ${props.projectName} only with chosen people?`,
+      ? `Stop sharing ${projectName}?`
+      : `Share ${projectName} only with chosen people?`,
     subtitle: warning,
     actions: [audience === null ? 'Stop sharing' : 'Change'],
     labelDecline: 'Cancel',
-  })
+  }))
+}
 
-  if (isConfirmed && await setAudience(audience)) {
+async function onAudienceChange(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const audience = (select.value || null) as ProjectAudience | null
+
+  if (audience !== null && !sharing.value?.hasGivenFiles) {
+    await refresh()
+  }
+
+  const givesFiles = audience !== null && givingText.value !== null
+  const isConfirmed = await confirmAudience(audience)
+
+  if (isConfirmed && await setAudience(audience, { givesFiles })) {
     emit('changed')
   }
 
@@ -375,7 +431,9 @@ async function onAudienceChange(event: Event) {
 async function onEveryoneRoleChange(event: Event) {
   const select = event.target as HTMLSelectElement
 
-  await setAudience('organization', select.value as ProjectShareRole)
+  await setAudience('organization', {
+    everyoneRole: select.value as ProjectShareRole,
+  })
   select.value = sharing.value?.everyoneRole ?? 'use'
 }
 
@@ -420,8 +478,8 @@ async function onLeave() {
 async function onMakeOwner(person: ProjectPerson) {
   const answer = await useConfirm({
     text: `Make ${person.name} the owner of ${props.projectName}?`,
-    subtitle: 'You stay in the project and can edit it. Your skills, files '
-      + 'and memory stop working in it, and only the new owner can give the '
+    subtitle: 'You stay in the project and can edit it. Your skills and '
+      + 'memory stop working in it, and only the new owner can give the '
       + 'project back.',
     actions: ['Make owner'],
     labelDecline: 'Cancel',

@@ -1,4 +1,4 @@
-import { and, asc, eq, ne } from 'drizzle-orm'
+import { and, asc, eq, ne, or } from 'drizzle-orm'
 import type {
   KnowledgeItem,
   KnowledgeMode,
@@ -9,7 +9,11 @@ import * as schema from '~~/server/db/schema'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
-import { toKnowledgeItemWire } from '~~/server/utils/knowledge/items'
+import {
+  isKnowledgeProjectOf,
+  knowledgeStorageUserIdSql,
+  toKnowledgeItemWire,
+} from '~~/server/utils/knowledge/items'
 import { readKnowledgePack } from '~~/server/utils/knowledge/pack'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
@@ -83,8 +87,16 @@ async function queryKnowledgeSendData(input: {
       schema.files,
       and(
         eq(schema.projectKnowledgeItems.fileId, schema.files.id),
-        eq(schema.files.userId, input.userId),
-        isInReachableSpace(schema.files),
+        or(
+          eq(
+            schema.files.heldByProjectId,
+            encodePublicId(input.projectId),
+          ),
+          and(
+            eq(schema.files.userId, input.userId),
+            isInReachableSpace(schema.files),
+          ),
+        ),
       ),
     )
     .where(and(
@@ -103,12 +115,12 @@ async function queryKnowledgeSendData(input: {
       mode: schema.projects.knowledgeMode,
       version: schema.projects.knowledgeVersion,
       packVersion: schema.projects.knowledgePackVersion,
+      storageUserId: knowledgeStorageUserIdSql(),
     })
     .from(schema.projects)
     .where(and(
       eq(schema.projects.id, encodePublicId(input.projectId)),
-      eq(schema.projects.userId, input.userId),
-      isInReachableSpace(schema.projects),
+      isKnowledgeProjectOf(input.userId),
     ))
     .limit(1)
 
@@ -126,7 +138,7 @@ async function queryKnowledgeSendData(input: {
       return { ...toKnowledgeItemWire(row.item), storageKey: row.storageKey }
     }),
     loadPack: createPackLoader({
-      userId: input.userId,
+      userId: project.storageUserId,
       projectId: input.projectId,
       packVersion: project.packVersion,
       logger: input.logger,
@@ -135,7 +147,9 @@ async function queryKnowledgeSendData(input: {
 }
 
 /**
- * The only K2 module that reads knowledge items and state from D1. The cheap
+ * The only K2 module that reads knowledge items and state from D1. `userId`
+ * is the owner of the project, who is not always the person who sends: the
+ * caller checks that this person can open the project (BES-823). The cheap
  * items query runs first and returns null for a project without items, so a
  * project that never used knowledge costs one D1 read and no R2 call. The
  * pack is fetched only when `loadPack()` is called, once per call of this

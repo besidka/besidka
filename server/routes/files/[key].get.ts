@@ -13,6 +13,7 @@ import {
 } from 'nuxt/server'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { applyResponseHeaders } from '~~/server/utils/http/apply-response-headers'
+import { toOpenProjectId } from '~~/server/utils/projects/access'
 import { isMemberOfSpace } from '~~/server/utils/spaces/membership'
 
 const unsafeBidiControlPattern
@@ -59,6 +60,7 @@ export default defineEventHandler(async (event) => {
       id: true,
       userId: true,
       organizationId: true,
+      heldByProjectId: true,
       storageKey: true,
       name: true,
       type: true,
@@ -75,10 +77,14 @@ export default defineEventHandler(async (event) => {
 
   const session = await useUserSession()
   const userId = session ? parseInt(session.user.id) : null
-  let hasAccess = userId === file.userId
-    && await isMemberOfSpace(useDb(), userId, file.organizationId)
+  const isHeld = file.heldByProjectId !== null
+  let hasAccess = isHeld
+    ? userId !== null
+    && await toOpenProjectId(useDb(), userId, file.heldByProjectId) !== null
+    : userId === file.userId
+      && await isMemberOfSpace(useDb(), userId, file.organizationId)
 
-  if (!hasAccess) {
+  if (!hasAccess && !isHeld) {
     const query = getQuery(event)
     const tokenFromHeader = getRequestHeader(event, 'x-file-access-token')
     const tokenFromQuery = typeof query.token === 'string'

@@ -26,6 +26,7 @@ const LOADED = 'works on a row that the caller found with its space'
 const CHECKED = 'reads the space and checks the membership right after'
 const FILTER = 'takes a filter from another place that has the space'
 const SHARE = 'reads the chat of a public link that is still active'
+const PROJECT_FILE = 'reads or writes files of a project that the caller opened'
 const CLEANUP = 'cleans up for its owner or by age, in every space'
 const ACCOUNT = 'belongs to the person, in every space'
 const ADMIN = 'counts or moderates for an administrator, without the text'
@@ -43,6 +44,10 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/api/v1/chats/shares/[slug]/branch.post.ts', [1, SHARE]],
     ['server/api/v1/files/index.get.ts', [5, FILTER]],
     ['server/api/v1/files/projects/index.get.ts', [1, FILTER]],
+    [
+      'server/api/v1/projects/[id]/knowledge/items/[itemId]/original.get.ts',
+      [1, PROJECT_FILE],
+    ],
     ['server/api/v1/shared/[slug]/avatar.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/context.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/index.get.ts', [1, SHARE]],
@@ -76,7 +81,11 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/files/persist-file.ts', [2, LOADED]],
     ['server/utils/google/access-ended.ts', [5, ACCOUNT]],
     ['server/utils/google/data-guard.ts', [1, LOADED]],
-    ['server/utils/knowledge/ingest.ts', [1, LOADED]],
+    ['server/utils/knowledge/ingest.ts', [5, PROJECT_FILE]],
+    ['server/utils/knowledge/items.ts', [1, LOADED]],
+    ['server/utils/knowledge/pack.ts', [1, LOADED]],
+    ['server/utils/knowledge/purge.ts', [1, ACCOUNT]],
+    ['server/utils/knowledge/send-data.ts', [1, PROJECT_FILE]],
     ['server/utils/knowledge/sweep.ts', [1, CLEANUP]],
     ['server/utils/knowledge/unscreened.ts', [1, CLEANUP]],
     ['server/utils/knowledge/version.ts', [1, LOADED]],
@@ -92,7 +101,8 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/memory/instruct-apply.ts', [1, LOADED]],
     ['server/utils/memory/tools/search-chats.ts', [1, FILTER]],
     ['server/utils/profile-avatar/store.ts', [2, ACCOUNT]],
-    ['server/utils/projects/lifecycle.ts', [1, FILTER]],
+    ['server/utils/projects/files.ts', [4, PROJECT_FILE]],
+    ['server/utils/projects/lifecycle.ts', [2, FILTER]],
     ['server/utils/projects/memory-sweep-settle.ts', [1, LOADED]],
     ['server/utils/projects/memory-toggle.ts', [4, LOADED]],
     ['server/utils/projects/share-cleanup.ts', [1, FILTER]],
@@ -102,7 +112,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/search/index-writer.ts', [1, CLEANUP]],
     ['server/utils/search/sweeper.ts', [1, CLEANUP]],
     ['server/utils/spaces/key-scope.ts', [1, LOADED]],
-    ['server/utils/spaces/left-data.ts', [7, FILTER]],
+    ['server/utils/spaces/left-data.ts', [9, FILTER]],
     ['server/utils/spaces/memory.ts', [1, FILTER]],
     ['server/utils/tool-approval/cleanup.ts', [1, CLEANUP]],
     ['server/utils/tool-approval/google.ts', [3, LOADED]],

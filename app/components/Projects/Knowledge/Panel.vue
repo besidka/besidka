@@ -13,7 +13,10 @@
         Project knowledge
       </h2>
       <p class="mt-1 text-sm opacity-70">
-        Files and notes Besidka reads in this project's chats.
+        {{ canEdit || isInitialLoading
+          ? 'Files and notes Besidka reads in this project\'s chats.'
+          : 'Files and notes Besidka reads in your chats in this project. '
+            + 'People who can edit the project add them.' }}
       </p>
     </div>
 
@@ -69,10 +72,12 @@
           :model="modelContext"
           :storage-total-bytes="storageStats?.total ?? null"
           :account-items="knowledge.accountItems.value"
+          :organization-storage="knowledge.organizationStorage.value"
           :is-ready="isMounted"
         />
         <ProjectsKnowledgeModeSelector
           :model-value="knowledge.mode.value"
+          :is-read-only="!canEdit"
           @select="onModeSelect"
         />
         <ProfileMemoryCacheInfo
@@ -83,7 +88,10 @@
         />
       </template>
 
-      <div class="flex flex-wrap items-center gap-2 pointer-coarse:gap-y-4">
+      <div
+        v-if="canEdit"
+        class="flex flex-wrap items-center gap-2 pointer-coarse:gap-y-4"
+      >
         <ProjectsKnowledgeMenu
           label="Add files"
           menu-label="Add files"
@@ -255,7 +263,9 @@
         class="rounded-box bg-base-200/60 px-4 py-3 text-sm opacity-70"
         data-testid="knowledge-empty"
       >
-        No knowledge yet. Add files, a folder or a note.
+        {{ canEdit
+          ? 'No knowledge yet. Add files, a folder or a note.'
+          : 'No knowledge yet.' }}
       </p>
       <ProjectsKnowledgeItemList
         v-else
@@ -268,6 +278,8 @@
         :removing-id="removingId"
         :pinning-id="pinningId"
         :unsent-reasons="unsentReasons"
+        :is-read-only="!canEdit"
+        :holds-files="holdsFiles"
         @edit="openItem"
         @remove="removeItem"
         @toggle-include="toggleAlwaysInclude"
@@ -318,6 +330,7 @@
     <LazyProjectsKnowledgeNoteEditor
       v-model:open="isNoteEditorOpen"
       :item="selectedNote"
+      :is-read-only="!canEdit"
       :create-note="knowledge.createNote"
       :update-note="knowledge.updateNote"
       :allow-item="knowledge.allowItem"
@@ -329,6 +342,8 @@
       :tokens="selectedFileTokens"
       :model-name="modelContext.name"
       :can-send-pdf="modelContext.acceptsPdf"
+      :is-read-only="!canEdit"
+      :holds-files="holdsFiles"
       :patch-item="knowledge.patchItem"
       :allow-item="knowledge.allowItem"
       :reading-model="readingModel"
@@ -346,6 +361,7 @@
     <LazyProjectsKnowledgeLibraryPicker
       v-model:open="isLibraryOpen"
       :linked-file-ids="linkedFileIds"
+      :is-copied="holdsFiles"
       @select="onLibrarySelect"
     />
   </UiBubble>
@@ -433,7 +449,7 @@ onBeforeRouteUpdate((to, from) => {
 })
 
 const { selection } = useSelectedModelInfo()
-const { data: storageStats, refresh: refreshStorage } = await useLazyFetch(
+const { data: storageStats, refresh: refreshOwnStorage } = await useLazyFetch(
   '/api/v1/storage',
   { server: false },
 )
@@ -446,7 +462,7 @@ const documentVisibility = useDocumentVisibility()
 watch(documentVisibility, (visibility) => {
   if (visibility === 'visible' && reading.run.value?.phase === 'paused') {
     knowledge.refresh()
-    refreshStorage()
+    refreshOwnStorage()
   }
 })
 
@@ -467,6 +483,13 @@ const syncingFolderId = shallowRef<string | null>(null)
 const itemToReplace = shallowRef<KnowledgeItem | null>(null)
 const replacingItemId = shallowRef<string | null>(null)
 const pendingFolderSync = shallowRef<PendingFolderSync | null>(null)
+
+const canEdit = computed<boolean>(() => knowledge.canEdit.value)
+
+/** The project has the originals itself, for its organization. */
+const holdsFiles = computed<boolean>(() => {
+  return knowledge.organizationStorage.value !== null
+})
 
 const isInitialLoading = computed<boolean>(() => {
   return knowledge.pending.value && !knowledge.summary.value
@@ -668,12 +691,23 @@ async function confirmLeaveReading(): Promise<boolean> {
   return Boolean(result)
 }
 
+async function refreshStorage() {
+  await (holdsFiles.value ? knowledge.refresh() : refreshOwnStorage())
+}
+
 function getTextRoom(itemId: string): KnowledgeTextRoom {
+  const organizationStorage = knowledge.organizationStorage.value
+
   return getKnowledgeTextRoom({
     itemId,
     items: knowledge.items.value,
     projectTextBytes: knowledge.totals.value.textBytes,
-    storage: storageStats.value ?? null,
+    storage: organizationStorage
+      ? {
+        used: organizationStorage.usedBytes,
+        total: organizationStorage.totalBytes,
+      }
+      : storageStats.value ?? null,
   })
 }
 
@@ -969,7 +1003,7 @@ async function removeItem(item: KnowledgeItem) {
 
   removingId.value = null
 
-  const isOnlyCopy = isKnowledgeItemOnlyCopy(item)
+  const isOnlyCopy = isKnowledgeItemOnlyCopy(item, holdsFiles.value)
   const itemNoun = item.kind === 'note' ? 'note' : 'file'
 
   if (!outcome.ok) {
@@ -1087,7 +1121,9 @@ async function settleReplacement(phase: KnowledgeUploadPhase) {
     if (!outcome.ok) {
       reportFailure(
         `Failed to ${
-          isKnowledgeItemOnlyCopy(previousItem) ? 'delete' : 'remove'
+          isKnowledgeItemOnlyCopy(previousItem, holdsFiles.value)
+            ? 'delete'
+            : 'remove'
         } the previous file`,
         outcome.parsed,
       )

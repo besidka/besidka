@@ -4,7 +4,7 @@ import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { containsLikeEscaped } from '~~/server/utils/db/like'
 import { defineEventHandler, getQuery } from 'nuxt/server'
-import { isInSpace } from '~~/server/utils/spaces/filters'
+import { isInSpace, isLibraryFile } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const MAX_PROJECTS = 200
@@ -58,6 +58,7 @@ export default defineEventHandler(async (event) => {
       and(
         eq(schema.files.id, items.fileId),
         eq(schema.files.userId, userId),
+        isLibraryFile(),
       ),
     )
     .where(and(

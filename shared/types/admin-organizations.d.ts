@@ -1,3 +1,4 @@
+import type { OrganizationStorage } from '#shared/types/organizations.d'
 import type { OrganizationCreationMode } from '#shared/utils/features/admin-schemas'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { OrganizationRole } from '#shared/utils/organizations'
@@ -36,6 +37,9 @@ export interface AdminOrganizationList {
 
 export interface AdminOrganizationDetail extends AdminOrganizationSummary {
   isDefaultSeats: boolean
+  /** What the files of its shared projects take, and the limit. */
+  storage: OrganizationStorage
+  isDefaultStorage: boolean
   suspendedDay: string | null
   membersByRole: Record<OrganizationRole, number>
   openInvitations: number

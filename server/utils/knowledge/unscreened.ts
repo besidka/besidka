@@ -63,7 +63,8 @@ interface QueuedItem {
 }
 
 interface ItemSnapshot {
-  userId: number
+  /** The person whose folder in R2 has the text, see `projects`. */
+  storageUserId: number
   projectId: number
   extractStatus: string
   updatedAt: number
@@ -107,7 +108,9 @@ function parseQueuedKey(key: string): QueuedItem | null {
  * Queues items that ingest screening could not decide (a Jev failure or the
  * per-request call budget) for the knowledge sweep: one KV key per item,
  * `knowledge-unscreened:u<user>:p<project>:i<item>`, kept for
- * `JEV_INJECTION_SCREENING.rescreenQueueTtlSeconds`. Writes are sequential
+ * `JEV_INJECTION_SCREENING.rescreenQueueTtlSeconds`. The user is the person who
+ * added the text, because the check runs with their consent and keys, and in
+ * a shared project that is not always its owner. Writes are sequential
  * (Workers connection limit). A failed write is counted, never thrown: the
  * item then stays as it was stored, `ready` and unscreened.
  */
@@ -142,12 +145,14 @@ async function readItemSnapshot(
 ): Promise<ItemSnapshot | null> {
   const [row] = await db.all<ItemSnapshot>(sql`
     select
-      user_id as "userId",
-      project_id as "projectId",
-      extract_status as "extractStatus",
-      updated_at as "updatedAt"
-    from project_knowledge_items
-    where id = ${itemId}
+      coalesce(project.knowledge_storage_user_id, project.user_id)
+        as "storageUserId",
+      item.project_id as "projectId",
+      item.extract_status as "extractStatus",
+      item.updated_at as "updatedAt"
+    from project_knowledge_items as item
+    inner join projects as project on project.id = item.project_id
+    where item.id = ${itemId}
   `)
 
   return row ?? null
@@ -161,7 +166,6 @@ async function markItemFlagged(
   const updated = await db.all<{ id: number }>(sql`
     update project_knowledge_items set extract_status = 'flagged'
     where id = ${item.itemId}
-      and user_id = ${item.userId}
       and project_id = ${item.projectId}
       and extract_status = 'ready'
       and updated_at = ${snapshot.updatedAt}
@@ -427,7 +431,6 @@ export async function rescreenUnscreenedKnowledgeItems(input: {
 
       if (
         !snapshot
-        || snapshot.userId !== item.userId
         || snapshot.projectId !== item.projectId
         || snapshot.extractStatus !== 'ready'
       ) {
@@ -436,7 +439,11 @@ export async function rescreenUnscreenedKnowledgeItems(input: {
         continue
       }
 
-      const text = await getKnowledgeItemText(item)
+      const text = await getKnowledgeItemText({
+        userId: snapshot.storageUserId,
+        projectId: item.projectId,
+        itemId: item.itemId,
+      })
 
       if (text === null) {
         await kv.delete(item.key)

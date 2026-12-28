@@ -7,6 +7,15 @@
       How Besidka uses the knowledge
     </legend>
     <div
+      v-if="isReadOnly"
+      class="rounded-box bg-base-200/60 px-4 py-3 text-sm"
+      data-testid="knowledge-mode-current"
+    >
+      <p class="font-bold">{{ currentOption?.label }}</p>
+      <p class="mt-1 text-base-content/70">{{ currentOption?.description }}</p>
+    </div>
+    <div
+      v-else
       class="
         rounded-box border border-base-content/15 divide-y
         divide-base-content/10
@@ -48,9 +57,10 @@ interface ModeOption {
   description: string
 }
 
-defineProps<{
+const props = defineProps<{
   modelValue: KnowledgeMode
   disabled?: boolean
+  isReadOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -81,4 +91,8 @@ const options: ModeOption[] = [
       + 'miss files it never searches.',
   },
 ]
+
+const currentOption = computed<ModeOption | undefined>(() => {
+  return options.find(option => option.mode === props.modelValue)
+})
 </script>

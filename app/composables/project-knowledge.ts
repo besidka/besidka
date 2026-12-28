@@ -142,6 +142,16 @@ export function useProjectKnowledge(
     return data.value?.accountItems ?? 0
   })
 
+  /** False until the summary says so, because a colleague may only read. */
+  const canEdit = computed<boolean>(() => {
+    return data.value?.canEdit ?? false
+  })
+
+  /** Set when the project holds its files for the organization (BES-823). */
+  const organizationStorage = computed(() => {
+    return data.value?.organizationStorage ?? null
+  })
+
   const version = computed<number | null>(() => {
     return data.value?.version ?? null
   })
@@ -514,6 +524,8 @@ export function useProjectKnowledge(
     mode,
     totals,
     accountItems,
+    canEdit,
+    organizationStorage,
     version,
     packVersion,
     pending,

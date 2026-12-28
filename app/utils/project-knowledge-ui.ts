@@ -270,10 +270,14 @@ export function canAlwaysIncludeKnowledgeItem(item: KnowledgeItem): boolean {
 /**
  * True when deleting the item destroys its only copy. The library keeps the
  * original of a PDF or an image, so taking one out of a project loses
- * nothing; the text of any other file or note is gone for good.
+ * nothing; the text of any other file or note is gone for good. A project
+ * that `holdsFiles` for its organization (BES-823) has the original itself.
  */
-export function isKnowledgeItemOnlyCopy(item: KnowledgeItem): boolean {
-  return item.fileId === null
+export function isKnowledgeItemOnlyCopy(
+  item: KnowledgeItem,
+  holdsFiles = false,
+): boolean {
+  return holdsFiles || item.fileId === null
 }
 
 /**
@@ -302,10 +306,13 @@ export function getKnowledgeTextRoom(input: {
 }
 
 /** What the countdown says while an item is taken out of the project. */
-export function describeKnowledgeRemoval(item: KnowledgeItem): string {
+export function describeKnowledgeRemoval(
+  item: KnowledgeItem,
+  holdsFiles = false,
+): string {
   const name = getKnowledgeItemName(item)
 
-  if (isKnowledgeItemOnlyCopy(item)) {
+  if (isKnowledgeItemOnlyCopy(item, holdsFiles)) {
     return `Deleting ${name}`
   }
 
@@ -579,21 +586,47 @@ function describeWindowNote(state: KnowledgeMeterState): string | null {
   }`
 }
 
-export function isKnowledgeAccountLimitReached(accountItems: number): boolean {
-  return accountItems >= KNOWLEDGE_LIMITS.maxItemsPerUser
+function getKnowledgeAccountLimit(isOrganization: boolean): number {
+  return isOrganization
+    ? KNOWLEDGE_LIMITS.maxItemsPerOrganization
+    : KNOWLEDGE_LIMITS.maxItemsPerUser
+}
+
+export function isKnowledgeAccountLimitReached(
+  accountItems: number,
+  isOrganization = false,
+): boolean {
+  return accountItems >= getKnowledgeAccountLimit(isOrganization)
 }
 
 /**
  * Warns when the account-wide item count (all projects, not just this one)
  * is at 90% or more of `KNOWLEDGE_LIMITS.maxItemsPerUser`, the limit the
  * server enforces with a 422 and the per-project meter line does not show.
+ * The items of an organization's shared projects have their own limit.
  */
 export function describeKnowledgeAccountWarning(
   accountItems: number,
+  isOrganization = false,
 ): string | null {
-  const limit = KNOWLEDGE_LIMITS.maxItemsPerUser
+  const limit = getKnowledgeAccountLimit(isOrganization)
   const formattedLimit = limit.toLocaleString('en-US')
   const formattedCount = accountItems.toLocaleString('en-US')
+
+  if (isOrganization) {
+    if (accountItems < limit * ACCOUNT_ITEMS_WARNING_SHARE) {
+      return null
+    }
+
+    const isReached = accountItems >= limit
+    const usage = `${formattedCount} of ${formattedLimit} knowledge items`
+
+    return isReached
+      ? `The shared projects of the organization hold ${usage}. Delete `
+      + 'items from any of them to add more.'
+      : `The shared projects of the organization hold ${usage}. New items `
+        + `are blocked at ${formattedLimit}.`
+  }
 
   if (isKnowledgeAccountLimitReached(accountItems)) {
     return `Account limit reached: you have ${formattedCount} of `

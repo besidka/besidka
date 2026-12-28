@@ -558,7 +558,11 @@ export async function findSendGoogleContent(input: {
   const artifactIds = [...new Set(input.artifactIds)]
 
   const ownedFiles = storageKeys.length > 0
-    ? await getOwnedFilesByStorageKeys(input.userId, storageKeys)
+    ? await getOwnedFilesByStorageKeys(
+      input.userId,
+      storageKeys,
+      { withProjectFiles: true },
+    )
     : new Map()
 
   for (const [storageKey, file] of ownedFiles) {

@@ -11,6 +11,7 @@ import { ADMIN_USERS_PAGE_SIZE } from '#shared/utils/features/admin-schemas'
 import { STORAGE_PLAN_PRESETS } from '#shared/utils/storage-plan'
 import * as schema from '~~/server/db/schema'
 import { containsText } from '~~/server/utils/db/like'
+import { isPersonalKnowledgeItemSql } from '~~/server/utils/knowledge/quota'
 import { readRolesByUser } from '~~/server/utils/features/admin-queries'
 import { isEnvAdminEmail } from '~~/server/utils/features/evaluate'
 import { getUserStorageBreakdown } from '~~/server/utils/storage/usage'
@@ -167,7 +168,9 @@ function buildCountsStatement(userId: number, nowSeconds: number) {
       where user_id = ${userId} and enabled = 1) as connectors_enabled,
     (select count(*) from memory_entries where user_id = ${userId})
       as memory_entries,
-    (select count(*) from project_knowledge_items where user_id = ${userId})
+    (select count(*) from project_knowledge_items as counted
+      where counted.user_id = ${userId}
+        and ${isPersonalKnowledgeItemSql(sql`counted.project_id`)})
       as knowledge_items,
     (select count(*) from research_jobs where user_id = ${userId})
       as research_jobs,

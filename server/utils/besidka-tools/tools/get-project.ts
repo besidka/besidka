@@ -26,8 +26,8 @@ export const getProjectBesidkaTool = defineBesidkaTool({
     + 'status, flagged, pinned). With the skills:read scope it also lists '
     + 'the skills pinned to the project (id, name, level, state). Use '
     + 'read_project_knowledge_item to read an item. A project that a '
-    + 'colleague shared with you has only its name, instructions, your role '
-    + 'and state. Requires signing in '
+    + 'colleague shared with you comes with your role and without project '
+    + 'memory and skills. Requires signing in '
     + '(projects:read).',
   inputSchema,
   annotations: {
@@ -48,17 +48,14 @@ export const getProjectBesidkaTool = defineBesidkaTool({
       input.projectId,
     )
 
-    if (!project.knowledge) {
-      context.log({ project_id: project.id })
-
-      return project
-    }
-
-    const skills = await readMcpProjectSkills(
-      buildMcpSkillContext(context),
-      context.scopes,
-      project.id,
-    )
+    const isOwner = !('role' in project) || project.role === 'owner'
+    const skills = isOwner
+      ? await readMcpProjectSkills(
+        buildMcpSkillContext(context),
+        context.scopes,
+        project.id,
+      )
+      : null
 
     context.log({
       project_id: project.id,

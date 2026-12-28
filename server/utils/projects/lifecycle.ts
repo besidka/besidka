@@ -15,6 +15,7 @@ import {
   isOpenProject,
   requireOpenProject,
 } from '~~/server/utils/projects/access'
+import { deleteUnusedHeldFiles } from '~~/server/utils/projects/files'
 import { deleteSharesOfProject } from '~~/server/utils/projects/share-cleanup'
 import {
   findProjectState,
@@ -162,10 +163,11 @@ export async function deleteProject(
 
 /**
  * Everything of a project but the chats of its owner, which go back to where
- * they were: the foreign key empties `chats.project_id`. Files and memory
- * belong to a person, and a project that was handed over holds those of
- * every owner it had. `isAllowed` is checked again by the statement that
- * deletes the row.
+ * they were: the foreign key empties `chats.project_id`. A file that the
+ * project holds for the organization is deleted (BES-823), and one of the
+ * library of a person stays there. The text of the files can be in the R2
+ * folder of an earlier owner. `isAllowed` is checked again by the statement
+ * that deletes the row.
  */
 export async function deleteProjectRow(
   db: DbClient,
@@ -181,6 +183,11 @@ export async function deleteProjectRow(
   }
 
   const items = schema.projectKnowledgeItems
+  const [project] = await db
+    .select({ storageUserId: schema.projects.knowledgeStorageUserId })
+    .from(schema.projects)
+    .where(eq(schema.projects.id, projectId))
+    .limit(1)
   const owners = await db
     .selectDistinct({ userId: items.userId })
     .from(items)
@@ -217,7 +224,14 @@ export async function deleteProjectRow(
     attributes: { skills: { projectPinsDeleted: projectSkillsDeleted } },
   })
 
-  for (const userId of ownerIds) {
+  await deleteUnusedHeldFiles(db, { projectId: internalProjectId, logger })
+
+  const storageUserIds = new Set([
+    ...ownerIds,
+    ...(project?.storageUserId ? [project.storageUserId] : []),
+  ])
+
+  for (const userId of storageUserIds) {
     await purgeDeletedProjectFiles(userId, internalProjectId, logger)
     await invalidateStorageCache(userId, logger)
   }

@@ -3,12 +3,26 @@ import type { SQL } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
-/** An item of a project follows the space of the project. */
+/**
+ * An item of a project follows the space of the project. The items of a
+ * project whose files belong to the organization count toward the storage of
+ * the organization instead, see `server/utils/organizations/storage.ts`.
+ */
 export function isKnowledgeItemInReachableSpace(): SQL {
   return sql`exists (
     select 1 from ${schema.projects}
     where ${schema.projects.id} = ${schema.projectKnowledgeItems.projectId}
+      and ${schema.projects.filesGivenAt} is null
       and ${isInReachableSpace(schema.projects)}
+  )`
+}
+
+/** The files of the project of this item were not given to an organization. */
+export function isPersonalKnowledgeItemSql(projectId: SQL): SQL {
+  return sql`not exists (
+    select 1 from projects as given_project
+    where given_project.id = ${projectId}
+      and given_project.files_given_at is not null
   )`
 }
 

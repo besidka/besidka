@@ -77,7 +77,9 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       name text NOT NULL,
       knowledge_mode text,
       knowledge_version integer,
-      knowledge_pack_version integer
+      knowledge_pack_version integer,
+      files_given_at integer,
+      knowledge_storage_user_id integer
     );
 
     CREATE TABLE files (
@@ -91,7 +93,8 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       size integer NOT NULL,
       type text NOT NULL,
       source text NOT NULL DEFAULT 'upload',
-      external_source text
+      external_source text,
+      held_by_project_id integer
     );
 
     CREATE TABLE project_knowledge_items (

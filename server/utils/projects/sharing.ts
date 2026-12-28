@@ -6,14 +6,18 @@ import type {
   ProjectAudience,
   ProjectShareRole,
 } from '#shared/utils/project-sharing'
+import type { LoggerLike } from '~~/server/utils/files/logger'
 import type { OpenProject } from '~~/server/utils/projects/access'
+import type { SQL } from 'drizzle-orm'
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
+  PROJECT_FILES_NOT_CONFIRMED_CODE,
   PROJECT_PEOPLE_LIMIT,
   hasProjectRole,
 } from '#shared/utils/project-sharing'
 import * as schema from '~~/server/db/schema'
+import { decodePublicId } from '~~/server/utils/custom-db-types'
 import {
   assertFeatureGroupAllowed,
   isFeatureGroupOff,
@@ -24,6 +28,10 @@ import {
   isOpenProject,
   requireOpenProject,
 } from '~~/server/utils/projects/access'
+import {
+  moveFilesToOwner,
+  prepareFilesGiving,
+} from '~~/server/utils/projects/files'
 import {
   deleteSharesOfProject,
   detachPeopleWithoutShare,
@@ -110,6 +118,33 @@ async function listProjectPeople(
   }))
 }
 
+async function countProjectItems(
+  db: DbClient,
+  projectId: string,
+): Promise<number> {
+  const items = schema.projectKnowledgeItems
+
+  return await db.$count(items, eq(items.projectId, decodePublicId(projectId)))
+}
+
+function hasNoItems(projectId: string): SQL {
+  return sql`not exists (
+    select 1 from project_knowledge_items as project_item
+    where project_item.project_id = ${decodePublicId(projectId)}
+  )`
+}
+
+function createFilesNotConfirmedError() {
+  return createError({
+    message: 'This project has files',
+    status: 409,
+    code: PROJECT_FILES_NOT_CONFIRMED_CODE,
+    why: 'Sharing gives the files and notes of the project to the '
+      + 'organization, and you have not confirmed that.',
+    fix: 'Share the project again and confirm it.',
+  })
+}
+
 /**
  * The names and addresses of the people are for those who manage them. A
  * person with "Can use" sees who owns the project and who it is for.
@@ -134,6 +169,8 @@ export async function loadProjectSharing(
     audience: project.audience,
     everyoneRole: project.everyoneRole ?? 'use',
     isOff: isFeatureGroupOff(policy, 'project-sharing'),
+    filesCount: await countProjectItems(db, project.id),
+    hasGivenFiles: project.filesGivenAt !== null,
     people: hasProjectRole(project.role, 'edit')
       ? await listProjectPeople(db, project, userId)
       : [],
@@ -143,7 +180,8 @@ export async function loadProjectSharing(
 /**
  * Null makes the project private again and removes everybody. The people of a
  * project that becomes shared start from nothing, so a row that a race left
- * behind never opens it.
+ * behind never opens it. The first time a project is shared, its files become
+ * the organization's, and they stay so (BES-823).
  */
 export async function setProjectAudience(
   db: DbClient,
@@ -152,7 +190,10 @@ export async function setProjectAudience(
   input: {
     audience: ProjectAudience | null
     everyoneRole?: ProjectShareRole
+    /** The owner confirmed that the files go to the organization. */
+    givesFiles?: boolean
   },
+  logger: LoggerLike,
 ): Promise<void> {
   const project = await requireOrganizationProject(
     db,
@@ -165,9 +206,28 @@ export async function setProjectAudience(
     await assertSharingAllowed(db, project)
   }
 
+  const isFirstSharing = input.audience !== null
+    && project.filesGivenAt === null
+
+  if (
+    isFirstSharing
+    && !input.givesFiles
+    && await countProjectItems(db, project.id) > 0
+  ) {
+    throw createFilesNotConfirmedError()
+  }
+
+  const giving = isFirstSharing
+    ? await prepareFilesGiving(db, {
+      projectId: decodePublicId(project.id),
+      organizationId: project.organizationId,
+    }, logger)
+    : null
   const isOwned = and(
     eq(projects.id, project.id),
     isOpenProject(projects, userId, 'owner'),
+    giving?.condition,
+    giving && !input.givesFiles ? hasNoItems(project.id) : undefined,
   )
   const update = db.update(projects)
     .set({
@@ -176,20 +236,35 @@ export async function setProjectAudience(
         ? input.everyoneRole ?? project.everyoneRole ?? 'use'
         : null,
       updatedAt: new Date(),
+      ...(giving ? { filesGivenAt: new Date() } : {}),
     })
     .where(isOwned)
+    .returning({ id: projects.id })
+  const isFromNothing = input.audience === null || project.audience === null
 
-  if (input.audience === null || project.audience === null) {
-    await db.batch([
+  try {
+    const [changed] = await db.batch([
       update,
-      ...deleteSharesOfProject(db, project.id, userId),
+      ...(isFromNothing
+        ? deleteSharesOfProject(db, project.id, userId)
+        : []),
       ...detachPeopleWithoutShare(db, project.id),
+      ...(giving ? giving.statements(db) : []),
     ])
 
-    return
-  }
+    if (changed.length === 0) {
+      throw createError({
+        message: 'The project has changed',
+        status: 409,
+        why: 'Somebody changed the project or its files just now.',
+        fix: 'Reload the page and try again.',
+      })
+    }
+  } catch (exception) {
+    await giving?.undo()
 
-  await db.batch([update, ...detachPeopleWithoutShare(db, project.id)])
+    throw exception
+  }
 }
 
 /**
@@ -378,8 +453,9 @@ export async function removeProjectPerson(
 
 /**
  * What the owner alone had on the row of the project. Their pin goes to
- * `project_states`, and the settings of memory and files start again, because
- * the memory and the files belong to the person (BES-823, BES-824).
+ * `project_states`, and the settings of memory start again, because the
+ * memory belongs to the person (BES-824). The files stay in the project, and
+ * so do their settings; `moveFilesToOwner` goes into the same batch.
  */
 export function buildOwnerChange(newOwnerId: number) {
   const { projectStates } = schema
@@ -393,7 +469,13 @@ export function buildOwnerChange(newOwnerId: number) {
     userId: newOwnerId,
     pinnedAt: stateOfNewOwner(projectStates.pinnedAt),
     activityAt: sql`coalesce(
-      ${stateOfNewOwner(projectStates.activityAt)}, ${projects.createdAt}
+      ${stateOfNewOwner(projectStates.activityAt)},
+      (
+        select ${projectMembers.createdAt} from ${projectMembers}
+        where ${projectMembers.projectId} = ${projects.id}
+          and ${projectMembers.userId} = ${newOwnerId}
+      ),
+      ${projects.createdAt}
     )`,
     instructionsUpdatedBy: sql`coalesce(
       ${projects.instructionsUpdatedBy},
@@ -411,7 +493,9 @@ export function buildOwnerChange(newOwnerId: number) {
     memoryMigratedAt: null,
     memoryAutoUpdate: null,
     memoryAutoUpdateEnabledAt: null,
-    knowledgeMode: null,
+    knowledgeStorageUserId: sql`coalesce(
+      ${projects.knowledgeStorageUserId}, ${projects.userId}
+    )`,
     knowledgeVersion: sql`coalesce(${projects.knowledgeVersion}, 0) + 1`,
     updatedAt: new Date(),
   }
@@ -494,6 +578,7 @@ export async function handOverProject(
       on conflict (project_id, user_id) do update set
         pinned_at = excluded.pinned_at, activity_at = excluded.activity_at
     `),
+    ...moveFilesToOwner(db, project.id, person.userId),
     ...deleteOwnerFromPeople(db, project.id, person.userId),
   ])
 

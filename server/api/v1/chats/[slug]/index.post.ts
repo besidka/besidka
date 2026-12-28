@@ -877,6 +877,7 @@ export default defineEventHandler(async (event) => {
             instructions: true,
             instructionsUpdatedBy: true,
             audience: true,
+            filesGivenAt: true,
             memory: true,
             memoryStatus: true,
             memoryMigratedAt: true,
@@ -920,6 +921,9 @@ export default defineEventHandler(async (event) => {
   }
   const ownProject = chat.project?.userId === userId ? chat.project : null
   const ownProjectId = ownProject ? chat.projectId : null
+  const knowledgeProject = ownProject ?? (
+    chat.project?.filesGivenAt ? chat.project : null
+  )
   const { organizationId } = chat
   const keyScope = spaceKeyScope(userId, organizationId, 'chat')
 
@@ -1669,6 +1673,7 @@ export default defineEventHandler(async (event) => {
   const ownedContextFiles = await getOwnedFilesByStorageKeys(
     userId,
     getModelContextFileStorageKeys(allMessages),
+    { withProjectFiles: true },
   )
   const fileSizesByStorageKey = new Map<string, number>()
   const officeTextBytesByStorageKey = new Map<string, number>()
@@ -1701,7 +1706,11 @@ export default defineEventHandler(async (event) => {
     allMessages,
   )
   const ownedGeneratedFiles = generatedFileStorageKeys.length > 0
-    ? await getOwnedFilesByStorageKeys(userId, generatedFileStorageKeys)
+    ? await getOwnedFilesByStorageKeys(
+      userId,
+      generatedFileStorageKeys,
+      { withProjectFiles: true },
+    )
     : new Map<string, OwnedFile>()
   const generatedFilesByStorageKey = new Map<
     string,
@@ -2978,8 +2987,7 @@ export default defineEventHandler(async (event) => {
     documentToolsRegistered,
   ].filter(Boolean).length
   const knowledgeData = await loadSendKnowledgeData(
-    userId,
-    ownProjectId,
+    knowledgeProject,
     aiLogger,
   )
   const {
@@ -2992,7 +3000,7 @@ export default defineEventHandler(async (event) => {
     artifactContextBlock,
     toolGroupCount,
     knowledgeReserveTokens: resolveKnowledgeReserveTokens(
-      ownProjectId,
+      knowledgeProject,
       knowledgeData,
       knowledgeSendModel,
     ),
@@ -3009,7 +3017,6 @@ export default defineEventHandler(async (event) => {
     ...omittedFiles,
   ]
   const knowledge = await resolveSendKnowledge({
-    userId,
     knowledgeData,
     model: knowledgeSendModel,
     toolsAllowed: toolCallingAllowed,
@@ -6687,6 +6694,7 @@ interface StoredKnowledgeMessage {
 }
 
 interface SendKnowledgeData {
+  ownerId: number
   projectId: number
   data: KnowledgeSendData
 }
@@ -7102,29 +7110,35 @@ function fitSendHistory(input: {
   return result
 }
 
+type SendKnowledgeProject = { id: string, userId: number } | null
+
 /**
  * The knowledge rows of the chat's project, read once for both the history
  * cut and the knowledge context. `null` for a chat outside a project and for
- * a project without knowledge. It never throws.
+ * a project without knowledge. The files of a shared project are found by its
+ * owner, whoever sends (BES-823). It never throws.
  */
 async function loadSendKnowledgeData(
-  userId: number,
-  chatProjectId: string | null,
+  project: SendKnowledgeProject,
   logger: LoggerLike,
 ): Promise<SendKnowledgeData | null> {
-  const projectId = chatProjectId ? safeDecodePublicId(chatProjectId) : null
+  const projectId = project ? safeDecodePublicId(project.id) : null
 
-  if (projectId === null) {
+  if (project === null || projectId === null) {
     return null
   }
 
-  const data = await loadKnowledgeSendData({ userId, projectId, logger })
+  const data = await loadKnowledgeSendData({
+    userId: project.userId,
+    projectId,
+    logger,
+  })
 
-  return data ? { projectId, data } : null
+  return data ? { ownerId: project.userId, projectId, data } : null
 }
 
 function resolveKnowledgeReserveTokens(
-  chatProjectId: string | null,
+  project: SendKnowledgeProject,
   knowledge: SendKnowledgeData | null,
   model: KnowledgeSendModel,
 ): number {
@@ -7132,7 +7146,7 @@ function resolveKnowledgeReserveTokens(
     return estimateKnowledgeReserveTokens(knowledge.data.items, model)
   }
 
-  return chatProjectId === null
+  return project === null
     ? 0
     : computeKnowledgeBudget(model.contextWindow).budgetTokens
 }
@@ -7144,7 +7158,6 @@ function resolveKnowledgeReserveTokens(
  * logged as `attributes.knowledge.error` and never fails the send.
  */
 async function resolveSendKnowledge(input: {
-  userId: number
   knowledgeData: SendKnowledgeData | null
   model: KnowledgeSendModel
   toolsAllowed: boolean
@@ -7166,7 +7179,7 @@ async function resolveSendKnowledge(input: {
     return null
   }
 
-  const { projectId, data } = input.knowledgeData
+  const { ownerId, projectId, data } = input.knowledgeData
 
   try {
     input.logger.set({
@@ -7181,7 +7194,7 @@ async function resolveSendKnowledge(input: {
     const context = await resolveProjectKnowledgeContext({
       data: scheduleKnowledgePackMaintenance({
         data,
-        userId: input.userId,
+        userId: ownerId,
         projectId,
         scheduleBackgroundWork: input.scheduleBackgroundWork,
         logger: input.logger,

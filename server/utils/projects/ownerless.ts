@@ -9,6 +9,7 @@ import {
   createProjectNotFoundError,
   isOpenProject,
 } from '~~/server/utils/projects/access'
+import { moveFilesToOwner } from '~~/server/utils/projects/files'
 import { deleteProjectRow } from '~~/server/utils/projects/lifecycle'
 import {
   buildOwnerChange,
@@ -133,6 +134,7 @@ export async function nameProjectOwner(
         ))`,
       ))
       .returning({ id: projects.id }),
+    ...moveFilesToOwner(db, projectId, ownerId),
     ...deleteOwnerFromPeople(db, projectId, ownerId),
   ])
 

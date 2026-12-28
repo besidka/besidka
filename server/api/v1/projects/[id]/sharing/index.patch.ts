@@ -5,6 +5,7 @@ import {
   PROJECT_AUDIENCES,
   PROJECT_SHARE_ROLES,
 } from '#shared/utils/project-sharing'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   loadProjectSharing,
   setProjectAudience,
@@ -16,6 +17,8 @@ import {
 const bodySchema = z.object({
   audience: z.enum(PROJECT_AUDIENCES).nullable(),
   everyoneRole: z.enum(PROJECT_SHARE_ROLES).optional(),
+  /** The person was told that the files go to the organization. */
+  givesFiles: z.boolean().optional(),
 })
 
 /** The owner decides who the project is for. */
@@ -35,7 +38,13 @@ export default defineEventHandler(async (event): Promise<ProjectSharing> => {
     'audience',
   )
 
-  await setProjectAudience(db, userId, projectId, body.data)
+  await setProjectAudience(
+    db,
+    userId,
+    projectId,
+    body.data,
+    useRequestLogger(event),
+  )
 
   return await loadProjectSharing(db, userId, projectId)
 })
