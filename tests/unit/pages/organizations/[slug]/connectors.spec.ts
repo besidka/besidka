@@ -816,6 +816,54 @@ describe('connectors of an organization', () => {
     })
   })
 
+  it('keeps nothing of one tested server for the next one', async () => {
+    const wrapper = await mountPage()
+    const value = (name: string) => {
+      return (byTestId(wrapper, `organization-connector-${name}`)
+        .element as HTMLInputElement).value
+    }
+    const add = async (id: string) => {
+      await byTestId(wrapper, `organization-work-connector-add-${id}`)
+        .trigger('click')
+      await flushPromises()
+    }
+    const openTab = (id: string) => {
+      return byTestId(wrapper, `organization-connector-tab-${id}`)
+        .trigger('click')
+    }
+
+    await openDialog(
+      wrapper,
+      'organization-connector-add',
+      'organization-work-connectors',
+    )
+    await add('gitlab-self-managed')
+    await byTestId(wrapper, 'organization-connector-url')
+      .setValue('http://git.example.com/api/v4/mcp')
+    await byTestId(wrapper, 'organization-connector-url-form').trigger('submit')
+    expect(byTestId(wrapper, 'organization-connector-url')
+      .attributes('aria-invalid')).toBe('true')
+
+    await openTab('directory')
+    await add('jira-data-center')
+    expect(value('url')).toBe('')
+    expect(value('title')).toBe('Jira Data Center')
+    expect(byTestId(wrapper, 'organization-connector-url')
+      .attributes('aria-invalid')).toBe('false')
+
+    await openTab('directory')
+    await openTab('url')
+    expect(value('title')).toBe('')
+    expect(byTestId(wrapper, 'organization-connector-url')
+      .attributes('placeholder')).toBe('https://mcp.example.com/mcp')
+
+    await byTestId(wrapper, 'organization-connector-title')
+      .setValue('Our tracker')
+    await openTab('directory')
+    await openTab('url')
+    expect(value('title')).toBe('Our tracker')
+  })
+
   describe('one account for everyone', () => {
     const PANEL = 'organization-connector-sign-in-5'
     const CHOICE = 'organization-connector-sign-in-choice'

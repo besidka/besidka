@@ -74,7 +74,7 @@ did: "Services for work" in `docs/organizations.md`.
 | Slack | An internal Slack app: client ID and secret (built) | Own account | Never |
 | GitHub.com | A GitHub app of the company (built). Without it each person pastes a token | Own account | Possible, with a token of a machine account |
 | Jira and Confluence Cloud | Their Atlassian admin allows the besidka.com domain | Own account | Possible, when their admin turns on API tokens |
-| GitLab, on GitLab.com or self-managed | Nothing. The MCP server is built in and lets apps register | Own account | Possible, with a token |
+| GitLab, on GitLab.com or self-managed | Nothing. The MCP server is built in and lets apps register | Own account | Possible, only with a fine-grained personal access token, not checked |
 | Jira and Confluence Data Center | A community MCP server (1.6). Atlassian has none for it | Own token | Possible |
 | GitHub Enterprise Server | GitHub's open-source MCP server in HTTP mode (1.6) | Own token, or a sign-in through a proxy | Possible |
 | Notion, Linear and others in the directory | Nothing, they register Besidka automatically | Own account | If the service has a key |

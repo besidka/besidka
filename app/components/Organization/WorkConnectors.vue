@@ -46,7 +46,7 @@
           v-if="entry.steps.length"
           class="rounded-box border border-base-content/10 text-sm"
         >
-          <summary class="cursor-pointer px-3 py-2 pointer-coarse:py-3">
+          <summary class="cursor-pointer px-3 py-2 pointer-coarse:py-3.5">
             What to prepare
           </summary>
           <ol class="grid list-decimal gap-2 ps-8 pe-3 pb-3">

@@ -1383,6 +1383,11 @@ Write the day in the entry and a line in this table. Without a day the entry
 stays in the file with its steps and the product does not show it. Use accounts
 that were made for tests, never one with real data.
 
+The GitLab entry does not offer one shared account: GitLab accepts only a
+fine-grained personal access token with the MCP permission, and that was not
+checked. `mcp-atlassian` lists no tools until `JIRA_PERSONAL_TOKEN` has some
+value, also when everybody brings their own token (`unused` is enough).
+
 | Service | Checked | How |
 |---|---|---|
 | GitLab, self-managed | 2026-12-28 | Version 19.7.0 in a container, see the table above |

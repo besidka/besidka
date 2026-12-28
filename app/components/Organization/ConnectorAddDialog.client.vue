@@ -24,7 +24,7 @@
           :aria-controls="`organization-connector-panel-${option.id}`"
           :tabindex="tab === option.id ? 0 : -1"
           :data-testid="`organization-connector-tab-${option.id}`"
-          @click="tab = option.id"
+          @click="openTab(option.id)"
           @keydown="onTabKeydown"
         >
           {{ option.label }}
@@ -296,6 +296,8 @@ const url = shallowRef<string>('')
 const title = shallowRef<string>('')
 const addressExample = shallowRef<string>(ADDRESS_EXAMPLE)
 const urlError = shallowRef<string>('')
+/** The name that a pick put into the form, until somebody changes it. */
+const pickedTitle = shallowRef<string>('')
 let latestSearch = 0
 
 const term = computed<string>(() => query.value.trim())
@@ -418,6 +420,20 @@ function pick(result: DirectoryResult) {
   emit('picked', presetId ? { presetId } : { registryId: registryId! })
 }
 
+/** Opened by hand, the form is for any server, not for the last pick. */
+function openTab(id: AddTab) {
+  if (id === 'url' && tab.value !== 'url') {
+    if (title.value === pickedTitle.value) {
+      title.value = ''
+    }
+
+    pickedTitle.value = ''
+    addressExample.value = ADDRESS_EXAMPLE
+  }
+
+  tab.value = id
+}
+
 async function pickWork(entry: WorkConnector) {
   if (entry.presetId) {
     emit('picked', { presetId: entry.presetId })
@@ -432,7 +448,10 @@ async function pickWork(entry: WorkConnector) {
   }
 
   tab.value = 'url'
+  url.value = ''
+  urlError.value = ''
   title.value = entry.title
+  pickedTitle.value = entry.title
   addressExample.value = entry.addressExample ?? ADDRESS_EXAMPLE
   await nextTick()
   document.getElementById('organization-connector-url')?.focus()
@@ -461,7 +480,7 @@ async function onTabKeydown(event: KeyboardEvent) {
   }
 
   event.preventDefault()
-  tab.value = tab.value === 'url' ? 'directory' : 'url'
+  openTab(tab.value === 'url' ? 'directory' : 'url')
   await nextTick()
   document.getElementById(`organization-connector-tab-${tab.value}`)?.focus()
 }

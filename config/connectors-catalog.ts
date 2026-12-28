@@ -272,7 +272,10 @@ export interface WorkConnector {
   addressExample: string | null
   /** How each person signs in, after "Each person". */
   signIn: string
-  /** One account for everybody makes sense and the service allows it. */
+  /**
+   * One account for everybody makes sense and works with an ordinary key.
+   * False for GitLab: it takes only one kind of token, which was not checked.
+   */
   canShareAccount: boolean
   /** What an owner or admin prepares. Empty when there is nothing to do. */
   steps: readonly WorkConnectorStep[]
@@ -356,7 +359,7 @@ export const WORK_CONNECTORS: readonly WorkConnector[] = [
     url: 'https://gitlab.com/api/v4/mcp',
     addressExample: null,
     signIn: 'signs in with their own GitLab account',
-    canShareAccount: true,
+    canShareAccount: false,
     steps: [
       {
         text: 'An owner of your top-level group checks that "MCP client '
@@ -377,18 +380,19 @@ export const WORK_CONNECTORS: readonly WorkConnector[] = [
     url: null,
     addressExample: 'https://gitlab.example.com/api/v4/mcp',
     signIn: 'signs in with their own account of your GitLab',
-    canShareAccount: true,
+    canShareAccount: false,
     steps: [
       {
-        text: 'Your GitLab needs a public https address.',
+        text: 'Your GitLab needs a public https address and version 19.2, or '
+          + '18.6 with Premium or Ultimate.',
         link: {
           text: 'Servers your company hosts',
           url: '/help#company-servers',
         },
       },
       {
-        text: 'An administrator of GitLab checks that access to the MCP '
-          + 'server and OAuth dynamic client registration are on.',
+        text: 'An administrator of GitLab checks that MCP client access and '
+          + 'OAuth dynamic client registration are on.',
       },
     ],
     checkedAt: '2026-12-28',
@@ -404,7 +408,8 @@ export const WORK_CONNECTORS: readonly WorkConnector[] = [
     steps: [
       {
         text: 'Run mcp-atlassian, a community server under the MIT license, '
-          + 'next to your Jira. Atlassian does not make or support it.',
+          + 'next to your Jira, with the settings from the guide. Atlassian '
+          + 'does not make or support it.',
         link: {
           text: 'Servers your company hosts',
           url: '/help#company-servers',
