@@ -270,7 +270,7 @@
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
-          class="btn btn-sm min-h-11 sm:min-h-8"
+          class="btn btn-sm hitslop min-h-11 sm:min-h-8"
           :disabled="isBusy"
           data-testid="connector-detail-connect"
           @click="connect.open(connector.id)"
@@ -280,7 +280,7 @@
         <button
           v-if="connector.status !== 'needs-auth' || isOfOrganization"
           type="button"
-          class="btn btn-sm min-h-11 sm:min-h-8"
+          class="btn btn-sm hitslop min-h-11 sm:min-h-8"
           :disabled="isBusy"
           data-testid="connector-detail-disconnect"
           @click="isOfOrganization ? endSignIn() : disconnect()"
@@ -290,7 +290,7 @@
         <button
           v-if="!isOfOrganization"
           type="button"
-          class="btn btn-sm btn-error btn-outline min-h-11 sm:min-h-8"
+          class="btn btn-sm btn-error btn-outline hitslop min-h-11 sm:min-h-8"
           :disabled="isBusy"
           data-testid="connector-detail-delete"
           @click="remove"

@@ -51,9 +51,9 @@ export function createConnectorSignInTool(
   let usedBytes = 0
 
   for (const connector of connectors) {
-    const line = `${offered.length + 1} | ${
-      sanitizeToolIndexText(connector.title, TITLE_MAX)
-    } | ${sanitizeToolIndexText(connector.host, HOST_MAX)}`
+    const title = sanitizeToolIndexText(connector.title, TITLE_MAX)
+    const host = sanitizeToolIndexText(connector.host, HOST_MAX)
+    const line = `${offered.length + 1} | ${title} | ${host}`
 
     usedBytes += TEXT_ENCODER.encode(line).byteLength + 1
 
@@ -61,7 +61,7 @@ export function createConnectorSignInTool(
       break
     }
 
-    offered.push(connector)
+    offered.push({ ...connector, title })
     lines.push(line)
   }
 

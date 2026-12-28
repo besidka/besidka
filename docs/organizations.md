@@ -770,8 +770,9 @@ settings and chat choices.
   `own-sign-in`), and the personal space and the MCP server never see a sign-in
   of an organization.
 - The member needs no address and no key. The browser sends only the id of the
-  row on the list, the server reads the address, and no answer to a member holds
-  more than the host.
+  row on the list, the server reads the address, and the page shows only the
+  host. The sign-in link of an OAuth server can name the full address of the
+  server (its `resource`), so an address is not the place for a secret.
 - One per person and connector (a unique index). It does not count for the 20
   connectors of a person and is on from the start.
 - The rules are read when the sign-in starts, before the code is exchanged and
@@ -806,6 +807,9 @@ Calls stop before that, because `checkCall` reads the rules before each one.
 The hourly `organization-data-sweep` ends what is left (`isStrandedConnection`).
 A suspended organization, the switch of the connector and the list of chosen
 people only refuse. They delete nothing, so a sign-in works again after them.
+While an organization is suspended, its connectors are out of reach, also to
+disconnect one. A member who wants the sign-in gone leaves the organization,
+which works during a suspension.
 
 **The rule of the space** (`organizations.connector_rule`):
 
