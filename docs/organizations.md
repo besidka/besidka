@@ -64,11 +64,8 @@ table says so:
 | `organization_google_clients` | The Google client of an organization with its encrypted secret, the services that are on and the rules for tools (`server/db/schemas/organization-google.ts`) |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
-<<<<<<< HEAD
 | `google_connections` with an `organization_id` | The Google account that one member connected for the organization (`server/db/schemas/google-connections.ts`) |
-=======
 | `space_shares` | One row per shared chat: who shares it, with whom, and which copy is shown (`server/db/schemas/space-shares.ts`). `space_share_people` holds the chosen people, `space_share_messages` and `space_share_files` the copy. They go with the chat, and with the project when it is shared with the people of one: foreign keys with a cascade |
->>>>>>> c95a720 (feat: share chats inside an organization)
 | `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
@@ -1587,7 +1584,6 @@ organization, so the name is gone once the organization is.
   app: its client ID and encrypted secret are stored until it is deleted, the
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
-<<<<<<< HEAD
   For the colors: that the history keeps who changed them.
   For Google: the client ID and encrypted secret of the organization, the
   Google account and tokens that belong to one person in one organization, that
@@ -1595,12 +1591,10 @@ organization, so the name is gone once the organization is.
   access of its people in its Google Workspace, that the chats with Google
   content are the organization's like its other chats, and when a token is
   revoked and deleted.
-=======
-  For the colors: that the history keeps who changed them. For shared chats: who
-  reads the copy, that an update is needed for new messages, that Google content
-  in replies is shown after a confirmation, that private copies of readers stay
-  when the author stops or leaves, and when the copy is deleted.
->>>>>>> c95a720 (feat: share chats inside an organization)
+  For shared chats: who reads the copy, that an update is needed for new
+  messages, that Google content in replies is shown after a confirmation, that
+  private copies of readers stay when the author stops or leaves, and when the
+  copy is deleted.
   The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
