@@ -24,6 +24,7 @@ import {
   isFeatureGroupOff,
   loadOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
+import { filterPublicParts } from '~~/server/utils/chats/share-public-parts'
 import { findOpenProject } from '~~/server/utils/projects/access'
 import {
   compareWithSnapshot,
@@ -164,7 +165,9 @@ async function describeSharing(
         people: await listSharePeople(db, share),
         ...compareWithSnapshot(chat, {
           title: share.title,
-          messages: await selectSnapshotMessages(db, share.id),
+          messages: filterPublicParts(
+            await selectSnapshotMessages(db, share.id),
+          ),
         }),
       }
       : null,

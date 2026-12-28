@@ -11,22 +11,24 @@ import { isToolApprovalPart } from '#shared/utils/tool-approval-parts'
 const RESEARCH_PART_TYPE = 'data-research'
 
 /**
- * The only parts a visitor of a shared chat gets. A new part type stays
- * private until it is added here, because most of them tell something about
- * the owner's account, tools or model (BES-854).
+ * The only parts a visitor of a shared chat gets, and the only fields of each
+ * next to its `type`. A new part type or field stays private until it is
+ * added here (BES-854). Most of them tell something about the owner's account,
+ * tools or model: `providerMetadata`, `id` and `citations` hold item ids,
+ * signatures, encrypted reasoning and cited passages that name the provider.
  */
-const PUBLIC_PART_TYPES: ReadonlySet<string> = new Set([
-  'text',
-  'reasoning',
-  'step-start',
-  'file',
-  'source-url',
-  'source-document',
-  ARTIFACT_DATA_PART_TYPE,
-  DOCUMENT_DATA_PART_TYPE,
-  DRIVE_FILE_PART_TYPE,
-  RESEARCH_PART_TYPE,
-  'data-research-trace',
+const PUBLIC_PART_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['text', ['text', 'state']],
+  ['reasoning', ['text', 'state']],
+  ['step-start', []],
+  ['file', ['mediaType', 'filename', 'url']],
+  ['source-url', ['sourceId', 'url', 'title']],
+  ['source-document', ['sourceId', 'mediaType', 'title', 'filename']],
+  [ARTIFACT_DATA_PART_TYPE, ['data']],
+  [DOCUMENT_DATA_PART_TYPE, ['data']],
+  [DRIVE_FILE_PART_TYPE, ['data']],
+  [RESEARCH_PART_TYPE, ['data']],
+  ['data-research-trace', ['data']],
 ])
 
 /**
@@ -43,27 +45,22 @@ export function dropEmptyUserMessages<
 }
 
 function isPublicPart(part: UIMessage['parts'][number]): boolean {
-  return PUBLIC_PART_TYPES.has(part.type)
+  return PUBLIC_PART_FIELDS.has(part.type)
 }
 
-/**
- * The notes of a provider on a part (ids, signatures, encrypted reasoning,
- * cited passages) and the provider's own id of a reasoning part name the
- * provider and help only the owner's next request to it.
- */
-function withoutProviderDetails(
+function pickPublicFields(
   part: UIMessage['parts'][number],
 ): UIMessage['parts'][number] {
-  const {
-    providerMetadata: _providerMetadata,
-    id: _providerId,
-    ...publicPart
-  } = part as UIMessage['parts'][number] & {
-    providerMetadata?: unknown
-    id?: string
-  }
+  const record = part as unknown as Record<string, unknown>
+  const publicFields = PUBLIC_PART_FIELDS.get(part.type) ?? []
+  const publicEntries = publicFields
+    .filter(field => record[field] !== undefined)
+    .map(field => [field, record[field]])
 
-  return publicPart as UIMessage['parts'][number]
+  return {
+    type: part.type,
+    ...Object.fromEntries(publicEntries),
+  } as UIMessage['parts'][number]
 }
 
 /** A shared report shows no tokens, searches or spend of its run. */
@@ -114,7 +111,7 @@ function toPublicPart(
   }
 
   if (part.type !== DRIVE_FILE_PART_TYPE) {
-    return withoutProviderDetails(part)
+    return pickPublicFields(part)
   }
 
   const name = (part as { data?: { name?: unknown } }).data?.name
@@ -131,12 +128,12 @@ function toPublicPart(
 }
 
 /**
- * The message parts a public share exposes: only the types of
- * `PUBLIC_PART_TYPES`, without the provider's notes on them. So tool and
- * connector calls, approvals, skills, connector images, artifacts attached
- * from the library, notes for the owner and the `custom` parts of a provider
- * (model, tokens) stay private, whatever the share switches say. The switch
- * for message details adds the model and the usage next to the parts.
+ * The message parts a public share exposes: only the types and fields of
+ * `PUBLIC_PART_FIELDS`. So tool and connector calls, approvals, skills,
+ * connector images, artifacts attached from the library, notes for the owner
+ * and everything a provider adds (model, tokens, ids, citations) stay private,
+ * whatever the share switches say. The switch for message details adds the
+ * model and the usage next to the parts.
  * A message that held only a pending approval has nothing left to show and is
  * left out. The messages of a built-in command (`/cost`, `/stats`, `/debug`
  * and the report Besidka wrote back) are left out whole: a report describes

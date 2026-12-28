@@ -256,6 +256,35 @@ describe('what a provider adds to an answer (BES-854)', () => {
     expect(JSON.stringify(parts)).not.toContain(secret)
   })
 
+  it('takes the citations off a cited text that has no neighbor', () => {
+    const source = {
+      type: 'source',
+      providerMetadata: { anthropic: { encryptedIndex: secret } },
+    }
+
+    expect(publicPartsOf([{
+      type: 'text',
+      text: 'The tower is 330 m tall.',
+      state: 'done',
+      providerMetadata: { anthropic: { citations: [{ cited_text: secret }] } },
+      citations: [{ type: 'citation', source }],
+    }])).toEqual([
+      { type: 'text', text: 'The tower is 330 m tall.', state: 'done' },
+    ])
+  })
+
+  it('keeps a field private until it is allowed', () => {
+    expect(publicPartsOf([
+      { type: 'text', text: 'Hello', fromTheFuture: secret },
+      { type: 'step-start', fromTheFuture: secret },
+      { type: 'data-research-trace', id: secret, data: { entries: [] } },
+    ])).toEqual([
+      { type: 'text', text: 'Hello' },
+      { type: 'step-start' },
+      { type: 'data-research-trace', data: { entries: [] } },
+    ])
+  })
+
   it('does not change the messages it reads', () => {
     const parts = [{
       type: 'text',
