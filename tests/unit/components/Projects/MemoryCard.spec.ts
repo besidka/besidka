@@ -40,6 +40,7 @@ const DetailModalStub = defineComponent({
     'projectId',
     'takenSingletonCategories',
     'canAddToProject',
+    'isNote',
   ],
   emits: ['update:open', 'changed', 'add-to-project'],
   setup(props, { emit }) {
@@ -575,6 +576,16 @@ describe('Projects/MemoryCard', () => {
 
     expect(modal.attributes('data-open')).toBe('true')
     expect(modal.attributes('data-entry-id')).toBe('')
+  })
+
+  it('calls it a note next to the memory that a project shares', async () => {
+    const wrapper = await mountCard(createCard(), { isShared: true })
+
+    expect(wrapper.get('[data-testid="project-memory-add"]').text())
+      .toBe('Add note')
+    expect(wrapper.getComponent(DetailModalStub).props('isNote')).toBe(true)
+    expect(wrapper.get('[data-testid="project-memory-account"]').text())
+      .toContain('use only the memory on this page and')
   })
 
   it('offers Add memory when nothing is remembered yet', async () => {

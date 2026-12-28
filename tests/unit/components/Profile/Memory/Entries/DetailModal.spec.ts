@@ -78,6 +78,7 @@ interface ModalOverrides {
   takenSingletonCategories?: MemoryCategory[]
   backLabel?: string
   canAddToProject?: boolean
+  isNote?: boolean
   limits?: MemoryEntryLimits
 }
 
@@ -331,6 +332,14 @@ describe('Profile/Memory/Entries/DetailModal', () => {
       await byTestId(wrapper, 'memory-entry-body-input')
         .setValue('Builds APIs')
     }
+
+    it('is headed Add note for a private note in a shared project',
+      async () => {
+        const wrapper = await mountModal(null, { isNote: true })
+
+        expect(byTestId(wrapper, 'memory-entry-title').text())
+          .toBe('Add note')
+      })
 
     it('shows an empty form headed Add memory without view actions',
       async () => {

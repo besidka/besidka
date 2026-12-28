@@ -46,17 +46,31 @@ const projectChats = vi.hoisted(() => ({
   chats: [] as Array<{ id: string, pinnedAt: string | null }>,
 }))
 
+function projectOfPage() {
+  return {
+    id: 'project-1',
+    name: 'Project',
+    memoryStatus: 'ready',
+    pinnedAt: projectChats.pinnedAt,
+    archivedAt: projectChats.archivedAt,
+    instructions: null,
+    ...projectChats.extra,
+  }
+}
+
+const pageProject = shallowRef<ReturnType<typeof projectOfPage>>(
+  projectOfPage(),
+)
+
+/** The page learns only from here that the project is shared. */
+const hydrateAndRefresh = vi.fn(async () => {
+  await Promise.resolve()
+  pageProject.value = projectOfPage()
+})
+
 mockNuxtImport('useProjectChats', () => {
   return vi.fn(() => ({
-    project: shallowRef({
-      id: 'project-1',
-      name: 'Project',
-      memoryStatus: 'ready',
-      pinnedAt: projectChats.pinnedAt,
-      archivedAt: projectChats.archivedAt,
-      instructions: null,
-      ...projectChats.extra,
-    }),
+    project: pageProject,
     pinned: shallowRef(projectChats.pinned),
     chats: shallowRef(projectChats.chats),
     hasMore: shallowRef(false),
@@ -64,7 +78,7 @@ mockNuxtImport('useProjectChats', () => {
     isLoadingInitial: shallowRef(false),
     isLoadingMore: shallowRef(false),
     prime: vi.fn(),
-    hydrateAndRefresh: vi.fn(),
+    hydrateAndRefresh,
     loadMore: vi.fn(),
     removeChat: vi.fn(),
     renameChat: vi.fn(),
@@ -175,6 +189,8 @@ const SharedMemoryCardStub = defineComponent({
 })
 
 async function mountPage() {
+  pageProject.value = projectOfPage()
+
   const wrapper = await mountSuspended(ProjectPage, {
     route: '/chats/projects/project-1',
     global: {
@@ -576,20 +592,30 @@ describe('chats/projects/[id] page of a shared project', () => {
         .toBe(true)
     })
 
-  it('offers the notes of the owner after the sharing, and adds none',
+  it('offers the notes of the owner after the first sharing, and adds none',
     async () => {
       const note = { id: 'note', title: 'Note', body: 'Text' }
 
-      shareAs('owner')
+      projectChats.extra = { organizationId: 1, audience: null, role: 'owner' }
       memoryCard.value = createCard({
         groups: [{ category: 'topics', entries: [note] }],
       } as unknown as Partial<ProjectMemoryCardResponse>)
 
       const wrapper = await mountPage()
+      const card = wrapper.getComponent(SharedMemoryCardStub)
+      const sharing = wrapper.getComponent({ name: 'ProjectsSharingCard' })
 
-      expect(wrapper.getComponent(SharedMemoryCardStub).props('notes'))
-        .toEqual([note])
-      wrapper.getComponent({ name: 'ProjectsSharingCard' }).vm.$emit('shared')
+      expect(card.props()).toMatchObject({ notes: [note], isShared: false })
+      sharedMemory.openPicker.mockReset()
+      sharedMemory.openPicker.mockImplementation(() => {
+        expect(card.props('isShared')).toBe(true)
+      })
+      shareAs('owner')
+      sharing.vm.$emit('changed', true)
+      await flushPromises()
+      expect(sharedMemory.openPicker).toHaveBeenCalledTimes(1)
+      sharing.vm.$emit('changed', false)
+      await flushPromises()
       expect(sharedMemory.openPicker).toHaveBeenCalledTimes(1)
       wrapper.getComponent(MemoryCardStub).vm.$emit('add-to-project', note)
       expect(sharedMemory.addNote).toHaveBeenCalledWith(note)

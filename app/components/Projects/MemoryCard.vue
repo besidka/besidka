@@ -233,8 +233,9 @@
             class="text-sm text-base-content/70"
           >
             Share memory between this project and your chats outside of
-            projects. When off, chats in this project use only project memory
-            and search only this project's chats.
+            projects. When off, chats in this project use only
+            {{ isShared ? 'the memory on this page' : 'project memory' }} and
+            search only this project's chats.
           </span>
         </span>
         <input
@@ -282,7 +283,7 @@
           class="btn btn-ghost btn-ghost-legacy btn-sm hitslop max-sm:btn-block max-sm:order-2"
           @click="openCreate"
         >
-          Add memory
+          {{ isShared ? 'Add note' : 'Add memory' }}
         </button>
         <button
           v-if="!isDisabled || !isOffByOrganization"
@@ -322,6 +323,8 @@
       :project-id="projectId"
       :taken-singleton-categories="takenSingletonCategories"
       :can-add-to-project="canAddToProject"
+      :is-note="isShared"
+      :back-label="isShared ? 'My notes' : 'Memory'"
       @changed="emit('changed')"
       @add-to-project="emit('add-to-project', $event)"
     />

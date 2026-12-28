@@ -396,8 +396,11 @@ const props = withDefaults(defineProps<{
   initialValues?: MemoryEntryInitialValues | null
   /** The note can become a part of the memory that the project shares. */
   canAddToProject?: boolean
+  /** A private note in a shared project, next to the memory of everybody. */
+  isNote?: boolean
 }>(), {
   canAddToProject: false,
+  isNote: false,
   projectId: null,
   initialValues: null,
   takenSingletonCategories: () => [],
@@ -571,11 +574,11 @@ const blockedSingletonCategories = computed<MemoryCategory[]>(() => {
 
 const heading = computed<string>(() => {
   if (isCreating.value) {
-    return 'Add memory'
+    return props.isNote ? 'Add note' : 'Add memory'
   }
 
   if (isEditing.value) {
-    return 'Edit memory'
+    return props.isNote ? 'Edit note' : 'Edit memory'
   }
 
   return currentEntry.value?.title ?? 'Memory'

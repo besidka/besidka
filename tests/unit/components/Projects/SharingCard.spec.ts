@@ -101,8 +101,7 @@ describe('Projects/SharingCard', () => {
       '/api/v1/projects/project-1/sharing',
       { method: 'PATCH', body: { audience: 'people', givesFiles: false } },
     )
-    expect(wrapper.emitted('changed')).toHaveLength(1)
-    expect(wrapper.emitted('shared')).toHaveLength(1)
+    expect(wrapper.emitted('changed')).toEqual([[true]])
     expect(wrapper.find(byId('project-sharing-add')).exists()).toBe(true)
   })
 
@@ -115,8 +114,7 @@ describe('Projects/SharingCard', () => {
         .setValue('organization')
       await flushPromises()
 
-      expect(wrapper.emitted('changed')).toHaveLength(1)
-      expect(wrapper.emitted('shared')).toBeUndefined()
+      expect(wrapper.emitted('changed')).toEqual([[false]])
     })
 
   it('says that the files are given away before the first sharing', async () => {

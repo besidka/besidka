@@ -41,7 +41,7 @@
               class="text-sm text-base-content/70"
             >
               Saves lasting facts and preferences from your chats. Runs in the
-              background on your own API key, with the model you choose below.
+              background on {{ keyText }}, with the model you choose below.
             </span>
             <span
               v-if="settings.memoryEnabled"
@@ -50,10 +50,10 @@
               data-testid="memory-generation-project-note"
             >
               Covers your profile and project memory. Off by default. When on,
-              chats you have from now on are summarized in the background on
-              your key. Use "Build memory from past chats" to include older
-              chats. Projects set to On keep updating until you change them
-              on the project page.
+              chats you have from now on are summarized in the background. Use
+              "Build memory from past chats" to include older chats. Projects
+              set to On keep updating until you change them on the project
+              page.
             </span>
             <span
               v-if="!settings.memoryEnabled"
@@ -113,6 +113,8 @@ const props = defineProps<{
   settings: MemorySettingsFields
   save: MemorySettingsSave
 }>()
+
+const { keyText } = useMemorySpace()
 
 const KEEP_GENERATED_ACTION = 'Keep entries'
 

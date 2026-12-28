@@ -68,7 +68,6 @@
       :project-id="project.id"
       :project-name="project.name"
       @changed="onSharingChanged"
-      @shared="offerToShareNotes"
       @left="onProjectLeft"
     />
 
@@ -250,7 +249,10 @@ function addNoteToSharedMemory(note: MemoryEntry) {
   sharedMemoryCardRef.value?.addNote(note)
 }
 
-/** Sharing never shares the notes, so the person chooses what to add. */
+/**
+ * Sharing never shares the notes, so the person chooses what to add. Only
+ * after the page knows that the project is shared.
+ */
 function offerToShareNotes() {
   if (myNotes.value.length && canAddToSharedMemory.value) {
     sharedMemoryCardRef.value?.openPicker()
@@ -731,9 +733,15 @@ async function keepMyInstructions() {
   await saveProjectInstructions()
 }
 
-async function onSharingChanged() {
+async function onSharingChanged(isFirstSharing: boolean = false) {
   await hydrateAndRefresh()
   await syncProjectDetails(projectId.value)
+
+  if (isFirstSharing) {
+    await nextTick()
+    offerToShareNotes()
+  }
+
   await refreshNuxtData(`project-knowledge:${projectId.value}`)
 }
 

@@ -278,9 +278,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  changed: []
-  /** Nobody else could open the project before. */
-  shared: []
+  /** `isFirstSharing`: nobody else could open the project before. */
+  changed: [isFirstSharing?: boolean]
   left: []
 }>()
 
@@ -426,11 +425,7 @@ async function onAudienceChange(event: Event) {
   const isConfirmed = await confirmAudience(audience)
 
   if (isConfirmed && await setAudience(audience, { givesFiles })) {
-    emit('changed')
-
-    if (wasPrivate && audience !== null) {
-      emit('shared')
-    }
+    emit('changed', wasPrivate && audience !== null)
   }
 
   select.value = sharing.value?.audience ?? ''
