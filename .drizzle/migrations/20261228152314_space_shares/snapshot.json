@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "243be964-069a-42ca-86f3-760700eb079a",
+  "id": "f0a74797-40fa-4c23-85bd-7750f3a57fe6",
   "prevIds": [
-    "d4c30863-aa99-4538-b98a-0e249d5602e3"
+    "fe57932c-8485-4681-b585-9c6836306a8f"
   ],
   "ddl": [
     {
@@ -304,6 +304,10 @@
     },
     {
       "name": "site_settings",
+      "entityType": "tables"
+    },
+    {
+      "name": "site_keys",
       "entityType": "tables"
     },
     {
@@ -9023,6 +9027,66 @@
       "entityType": "columns"
     },
     {
+      "table": "site_keys",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_keys",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_keys",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_keys",
+      "name": "provider",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_keys",
+      "name": "api_key",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_keys",
+      "name": "paid_tier_confirmed_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "artifact_reports",
       "name": "id",
       "type": "integer",
@@ -15453,6 +15517,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "site_keys",
+      "name": "uq_site_keys_provider",
+      "columns": [
+        {
+          "value": "provider",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "artifact_reports",
       "name": "idx_artifact_reports_status_created",
       "columns": [
@@ -18088,6 +18166,15 @@
       "name": "site_settings_pk",
       "columns": [
         "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "site_keys",
+      "name": "site_keys_pk",
+      "columns": [
+        "id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

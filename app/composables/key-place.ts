@@ -2,11 +2,13 @@ import type { InjectionKey } from 'vue'
 import type { KeyList } from '~/composables/user-keys'
 
 /** Whose keys the cards of a key page show and change. */
+export type KeyPlaceOwner = 'person' | 'organization' | 'site'
+
 export interface KeyPlace {
-  isOrganization: boolean
-  /** The base of the key endpoints, which are the same in both places. */
+  owner: KeyPlaceOwner
+  /** The base of the key endpoints, which are the same in each place. */
   apiPath: `/api/${string}`
-  /** "your" or "the organization's", before the name of a key. */
+  /** "your", "the organization's" or "the site's", before a key. */
   ownerText: string
   keys: KeyList
   /** Runs a change of a key, with what the server asks for on the way. */
@@ -15,16 +17,16 @@ export interface KeyPlace {
 
 const KEY_PLACE: InjectionKey<KeyPlace> = Symbol('key-place')
 
-/** The keys of the person, unless a page above names an organization. */
+/** The keys of the person, unless a page above names another owner. */
 export function useKeyPlace(): KeyPlace {
-  const organizationPlace = inject(KEY_PLACE, null)
+  const providedPlace = inject(KEY_PLACE, null)
 
-  if (organizationPlace) {
-    return organizationPlace
+  if (providedPlace) {
+    return providedPlace
   }
 
   return {
-    isOrganization: false,
+    owner: 'person',
     apiPath: '/api/v1/profiles/keys',
     ownerText: 'your',
     keys: usePersonalKeys(),
@@ -45,7 +47,7 @@ export function provideOrganizationKeyPlace(slug: string): KeyPlace {
   const apiPath: KeyPlace['apiPath']
     = `/api/v1/organizations/${slug}/keys`
   const place: KeyPlace = {
-    isOrganization: true,
+    owner: 'organization',
     apiPath,
     ownerText: 'the organization\'s',
     keys: useKeyList(() => apiPath, () => `organization-keys:${slug}`),
@@ -53,6 +55,28 @@ export function provideOrganizationKeyPlace(slug: string): KeyPlace {
       const result = await withAdminStepUp(change)
 
       await refreshNuxtData(getOrganizationKeyHistoryKey(slug))
+
+      return result
+    },
+  }
+
+  provide(KEY_PLACE, place)
+
+  return place
+}
+
+/** Makes the key cards below this page work on the keys of the whole site. */
+export function provideSiteKeyPlace(): KeyPlace {
+  const apiPath: KeyPlace['apiPath'] = '/api/v1/admin/site-keys'
+  const place: KeyPlace = {
+    owner: 'site',
+    apiPath,
+    ownerText: 'the site\'s',
+    keys: useKeyList(() => apiPath, () => 'site-keys'),
+    async change(change) {
+      const result = await withAdminStepUp(change)
+
+      await refreshNuxtData(ADMIN_SITE_KEYS_HISTORY_KEY)
 
       return result
     },

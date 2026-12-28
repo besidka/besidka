@@ -154,15 +154,16 @@ that, rotate, then also run 2.3. Production secrets are Worker secrets
 
 Stored provider, gateway and search keys are encrypted by `crypto-shield`
 (AES-256-GCM, key derived with PBKDF2-SHA512, random salt and IV per value)
-through `server/utils/encryption.ts`, in the `keys.api_key` column. Signed file
-tokens use the same secret (`docs/files.md`). Changing the secret makes every
-stored key undecryptable.
+through `server/utils/encryption.ts`, in the `api_key` columns of `keys`,
+`organization_keys` and `site_keys`. Signed file tokens use the same secret
+(`docs/files.md`). Changing the secret makes every stored key undecryptable.
 
 A safe rotation needs a re-encryption job: decrypt each row with the old secret,
 encrypt with the new, write back, then switch. None exists today. Write it, test
 it on `besidka-preview`, take a bookmark, run it. If the keys must be treated as
-exposed anyway (3, row 3), deleting the `keys` rows is simpler. Tell users to
-revoke the old keys at their providers and add new ones.
+exposed anyway (3, row 3), deleting the rows of the three tables is simpler. Tell
+users and the owners of organizations to revoke the old keys at their providers
+and add new ones. The site owner does the same for the keys of the site.
 
 **Artifact links (planned, A-7).** `artifact_shares.token_encrypted` holds every
 live artifact link, encrypted with the same secret so owners can copy a link

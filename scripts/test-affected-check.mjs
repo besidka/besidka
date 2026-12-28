@@ -1493,6 +1493,12 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Admin/Organization/Creation.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const siteKeysTests = [
+    'tests/integration/api/site-keys.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/utils/admin-site-keys.spec.ts',
+    'tests/unit/pages/admin/site-keys.spec.ts',
+  ]
   const defaultModelsTests = [
     'tests/unit/utils/default-models.spec.ts',
     'tests/unit/utils/admin-default-models.spec.ts',
@@ -6111,6 +6117,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(shared\/utils\/default-models\.ts|server\/(utils\/(site|admin)\/default-models|api\/v1\/admin\/default-models\/.+|db\/schemas\/site-settings)\.ts|app\/(composables\/default-models\.ts|utils\/admin-default-models\.ts|components\/Admin\/DefaultModel\/.+\.vue|pages\/admin\/default-models\.vue)|\.drizzle\/migrations\/[^/]+_site_settings\/.*)$/,
       tests: defaultModelsTests,
+    },
+    {
+      pattern: /^(shared\/(utils\/site-keys\.ts|types\/site-keys\.d\.ts)|server\/(utils\/(admin\/site-keys|keys\/(site-store|resolver|input|check)|gateways\/cloudflare|features\/(admin(-request)?|context))|api\/v1\/admin\/site-keys\/.+|db\/schemas\/site-keys)\.ts|app\/(composables\/(key-place|user-keys)\.ts|utils\/admin-site-keys\.ts|components\/Profile\/Keys\/Sections\.vue|pages\/admin\/site-keys\.vue)|\.drizzle\/migrations\/[^/]+_site_keys\/.*)$/,
+      tests: siteKeysTests,
     },
     {
       pattern: /^app\/(composables\/admin-list\.ts|utils\/admin-list\.ts|components\/Admin\/ChangeHistory\.vue)$/,

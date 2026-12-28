@@ -64,7 +64,7 @@ command below is for the operator, preview first.
 | Google connections revoked or disconnected in the window (`google_connections`) | Encrypted access and refresh tokens return, usable again unless Google revoked them; a `revoked` or `needs_reauth` row can return as `active` | **High (a revoked Google authorization works again)** | No |
 | Google files (`files.external_source`) deleted in the window, or whose Google access ended in it | Rows return with their metadata; the R2 objects stay gone (404, counted in quota), or the content is again readable without a live connection | High (Limited Use deletion promise) | Partly (the access-ended sweep) |
 | `chats.google_data_at` set in the window | Reverts, so a chat that carries Google data reads as clean and the provider allow-list does not apply to it | **High (Google data to a refused provider)** | No |
-| `keys.paid_tier_confirmed_at` or `organization_keys.paid_tier_confirmed_at` cleared in the window | The paid-tier confirmation returns, so a Gemini key the user no longer confirms receives Google data | High | No |
+| `paid_tier_confirmed_at` of `keys`, `organization_keys` or `site_keys` cleared in the window | The paid-tier confirmation returns, so a Gemini key the user no longer confirms receives Google data | High | No |
 | Legal notice approvals withdrawn in the window (`legal_notice_approvals`) | Active again, so the sweep can email a notice the owner stopped | **High (mass email to every user)** | No |
 | Legal notice approvals given in the window | Gone; the notice stops being emailed | Low | No (the owner approves again) |
 | Consent version approved in the window (`legal_consent_version_approvals`) | Reverts to the older version once the `legal:consent-version:approved` KV cache (1 hour) and the isolate memo (1 minute) expire, so users who agreed to the newer version are asked again for the older one | Medium | No |
@@ -79,6 +79,7 @@ command below is for the operator, preview first.
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
 | Sharing of a chat inside an organization stopped or made narrower, a person removed from it, or a shared message deleted in the window (`space_shares`, `space_share_people`, `space_share_messages`) | They can read the shared copy again, as it was at B | High (privacy) | No |
 | Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
+| Keys of the site deleted or replaced in the window (`site_keys`) | A deleted key is back, a replaced key has its old value | High (cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -790,6 +791,17 @@ Replay is runbook step 4, with the feature access lines.
 on the page. Then delete the KV key `site:default-models:v1`, or wait 5 minutes
 for it to expire.
 
+## Keys of the site
+
+`site_keys` holds the provider keys that an admin saved at `/admin/site-keys`
+(BES-799). A key deleted in the window comes back, a replaced key returns to the
+old value, and one added in the window is gone. The Axiom ledger has every
+change as `attributes.featureAccess` with `action: 'site-key.set'` and `siteKey`
+(the provider and the change), never the key. Delete the keys that were deleted
+in the window again on the page. For a key that was added or replaced, the owner
+saves it again. A key that was replaced because it leaked must also be revoked
+at the provider.
+
 ## Search index
 
 `message_search` is an FTS5 table inside the same D1 database. It is restored
@@ -1194,7 +1206,7 @@ wraps this yet, so it is a one-off admin task. Then, right after the session
 wipe, run on `besidka-preview` and then `besidka`:
 
 ```bash
-npx wrangler d1 execute besidka --env production --remote --command="UPDATE google_connections SET access_token = NULL, refresh_token = NULL, access_token_expires_at = NULL, status = 'needs_reauth'; UPDATE keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google'; UPDATE organization_keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google';"
+npx wrangler d1 execute besidka --env production --remote --command="UPDATE google_connections SET access_token = NULL, refresh_token = NULL, access_token_expires_at = NULL, status = 'needs_reauth'; UPDATE keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google'; UPDATE organization_keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google'; UPDATE site_keys SET paid_tier_confirmed_at = NULL WHERE provider = 'google';"
 ```
 
 See "Google" above for why every connection is reset. Users reconnect and

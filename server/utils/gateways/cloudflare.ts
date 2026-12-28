@@ -24,7 +24,7 @@ export interface CloudflareGatewayCredentials {
   gatewayId?: string
 }
 
-function parseCloudflareCredentials(
+export function parseCloudflareCredentials(
   raw: string,
 ): CloudflareGatewayCredentials | undefined {
   let parsed: unknown

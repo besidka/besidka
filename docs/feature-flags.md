@@ -231,8 +231,9 @@ Seed choices, each to be confirmed by the ticket that builds the feature:
 - `optIn: 'required'` with `spend: 'none'`: `besidka-tools` and the four
   `google.*` flags. The opt-in is consent to a data flow, not to spend.
 - `exposeToClient: false`: the `*.mcp` flags (`artifacts.mcp`,
-  `documents.mcp`, `research.mcp`), which have no UI. Every other flag is
-  exposed so later UI can gate on it.
+  `documents.mcp`, `research.mcp`), which have no UI, and `free-access`, which
+  has only an admin page so far (BES-799). Every other flag is exposed so later
+  UI can gate on it.
 - No seed flag has `variants`.
 
 ## 5. Evaluation (P0-3)
@@ -436,6 +437,7 @@ As built:
   | `GET roles`, `POST roles`, `POST roles/[id]/revoke` | Role rows plus the env admins; grant and revoke `tester` only |
   | `organizations/**` | The organizations of the site and who can create one (BES-764, `docs/organizations.md`, "Site admin"), audit actions `organization-seats.set`, `organization-storage.set`, `organization-feature.set`, `organization.suspend` and `organization.restore` |
   | `GET default-models`, `PUT default-models/[task]` | The model that the site uses for a person who picked none (BES-797, `docs/site-keys-and-default-models.md`), audit action `default-model.set` |
+  | `GET site-keys`, `POST site-keys/[provider]`, `DELETE site-keys/[provider]`, `GET site-keys/[provider]` (Cloudflare only), `POST site-keys/google/paid-tier`, `POST site-keys/check` | The keys of the site (BES-799, `docs/site-keys-and-default-models.md`). No answer has a key, audit action `site-key.set` |
   | `GET audit?cursor=&action=&flag=&targetUserId=&targetOrganizationId=` | Audit rows newest first, 50 per page, with actor and target emails and the name of the organization |
 
 - **Writers** in `server/utils/features/admin.ts`: `setFeatureRule`,
