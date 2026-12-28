@@ -130,6 +130,13 @@ describe('resolveArtifactStorageMode', () => {
   })
 
   it.each([
+    'space-share' as const, 'project-item' as const,
+  ])('is persistent inside an organization (%s)', (source) => {
+    expect(resolveArtifactStorageMode({ ...allowed, source }))
+      .toBe('persistent')
+  })
+
+  it.each([
     ['the viewer did not consent', { consented: false }],
     ['there is no artifact id', { artifactId: null }],
     ['the artifact id is undefined', { artifactId: undefined }],
@@ -1003,6 +1010,16 @@ describe('a draft session', () => {
 })
 
 describe('resetArtifactStorage', () => {
+  it('names the share of a colleague', async () => {
+    fetchMock.mockResolvedValue({ keys: 0, bytes: 0 })
+    await resetArtifactStorage('art_1', { share: 'share-1' })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/artifacts/art_1/storage',
+      { method: 'DELETE', query: { share: 'share-1' } },
+    )
+  })
+
   it('deletes every saved value of the artifact', async () => {
     const artifactId = nextArtifactId()
 

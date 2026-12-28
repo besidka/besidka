@@ -26,6 +26,12 @@ mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
 mockNuxtImport('useDevice', () => {
   return () => ({ isDesktop: mocks.isDesktop })
 })
+mockNuxtImport('useSpace', () => {
+  return () => ({ organization: shallowRef(null) })
+})
+mockNuxtImport('useSpaceItemShareModal', () => {
+  return () => ({ open: vi.fn() })
+})
 mockNuxtImport('useLazyFetch', () => {
   return (url: string, options: unknown) => {
     mocks.lazyFetch(url, options)

@@ -6,8 +6,10 @@ import {
   ARTIFACT_LOAD_TIMEOUT_MS,
   getArtifactAutoOpenKey,
   getArtifactVersionUrl,
+  getArtifactViewerQuery,
   getArtifactViewKey,
   hasArtifactAutoOpened,
+  hasArtifactViewerFeatures,
   loadArtifactDetail,
   loadArtifactVersion,
   markArtifactAutoOpened,
@@ -15,7 +17,10 @@ import {
   useArtifactAutoOpen,
   useArtifactPanel,
 } from '../../../app/composables/artifacts'
-import type { ArtifactPanelTarget } from '../../../app/composables/artifacts'
+import type {
+  ArtifactPanelSource,
+  ArtifactPanelTarget,
+} from '../../../app/composables/artifacts'
 import { useSidePanel } from '../../../app/composables/side-panel'
 
 const { fetchMock, errorMessageMock, featureState, isLarge } = vi.hoisted(
@@ -267,6 +272,33 @@ describe('loadArtifactVersion', () => {
       source: 'shared',
       shareSlug: 'share 1',
     })).toBe('/api/v1/shared/share%201/artifacts/Art1Art1Art1Art1/versions/2')
+  })
+
+  it('builds the URLs inside an organization', () => {
+    expect(getArtifactVersionUrl({
+      artifactId: 'Art1Art1Art1Art1',
+      version: 2,
+      source: 'space-share',
+      shareSlug: 'share-1',
+    })).toBe('/api/v1/space-shares/share-1/artifacts/Art1Art1Art1Art1'
+      + '/versions/2')
+    expect(getArtifactVersionUrl({
+      artifactId: 'itemArt1Art1Art1Art1',
+      version: 2,
+      source: 'project-item',
+    })).toBe('/api/v1/project-items/itemArt1Art1Art1Art1/content')
+  })
+
+  it('offers progress and AI requests only inside an organization', () => {
+    expect([
+      'owner', 'space-share', 'project-item', 'shared', 'public-share',
+    ].filter((source) => {
+      return hasArtifactViewerFeatures(source as ArtifactPanelSource)
+    })).toEqual(['owner', 'space-share', 'project-item'])
+    expect(getArtifactViewerQuery('space-share', 'share-1'))
+      .toEqual({ share: 'share-1' })
+    expect(getArtifactViewerQuery('shared', 'share-1')).toBeUndefined()
+    expect(getArtifactViewerQuery('owner', undefined)).toBeUndefined()
   })
 
   it('never builds a version URL for a public link', () => {

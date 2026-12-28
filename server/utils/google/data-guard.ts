@@ -308,18 +308,22 @@ export function createReadAloudRecipientError(
  */
 export function createGoogleDataShareOptInError(
   readers: 'link' | 'colleagues' = 'link',
+  shared: 'chat' | 'artifact' | 'document' = 'chat',
 ) {
+  const visibleTo = readers === 'link'
+    ? 'anyone with the link'
+    : 'the colleagues you share it with'
+
   return createError({
-    message: 'Confirm sharing the Google content in this chat.',
+    message: `Confirm sharing the Google content in this ${shared}.`,
     status: 409,
     code: GOOGLE_DATA_SHARE_OPT_IN_CODE,
-    why: 'This chat holds content from Google Drive, Calendar or Gmail. '
-      + `Replies that repeat it would be visible to ${
-        readers === 'link'
-          ? 'anyone with the link'
-          : 'the colleagues you share it with'
-      }.`,
-    fix: 'Tick "Share the Google content in this chat" and share again.',
+    why: shared === 'chat'
+      ? 'This chat holds content from Google Drive, Calendar or Gmail. '
+      + `Replies that repeat it would be visible to ${visibleTo}.`
+      : `This ${shared} was made in a chat that holds content from Google `
+        + `Drive, Calendar or Gmail. It would be visible to ${visibleTo}.`,
+    fix: `Tick "Share the Google content in this ${shared}" and share again.`,
     data: { reason: GOOGLE_DATA_SHARE_OPT_IN_CODE },
   })
 }

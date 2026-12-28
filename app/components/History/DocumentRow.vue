@@ -63,7 +63,7 @@
           </NuxtLink>
           <span
             v-else
-            v-tooltip="isConnectedApp ? undefined : DELETED_CHAT_LABEL"
+            v-tooltip="item.source === 'chat' ? DELETED_CHAT_LABEL : undefined"
           >
             {{ sourceLabel }}
           </span>
@@ -150,6 +150,16 @@
                 Open chat
               </NuxtLink>
             </li>
+            <li v-if="organization">
+              <button
+                type="button"
+                data-testid="document-action-share-inside"
+                @click="onShareInside"
+              >
+                <Icon name="lucide:users" size="14" />
+                Share in {{ organization.name }}
+              </button>
+            </li>
             <li>
               <button
                 type="button"
@@ -210,6 +220,9 @@ const { isFlippedUp, updatePlacement } = useDropdownPlacement(dropdownRef)
 useDropdownKeyboard(dropdownRef)
 const { onDownloadClick } = useFileDownload()
 
+const { organization } = useSpace()
+const { open: openSpaceItemShare } = useSpaceItemShareModal()
+
 const isConnectedApp = computed<boolean>(() => {
   return props.item.source === 'mcp'
 })
@@ -225,6 +238,10 @@ const sourceLabel = computed<string>(() => {
 const sourceIcon = computed<string>(() => {
   if (isConnectedApp.value) {
     return 'lucide:plug'
+  }
+
+  if (props.item.source === 'copy') {
+    return 'lucide:copy'
   }
 
   return hasOriginChat.value
@@ -280,6 +297,15 @@ function onDownload(event: MouseEvent) {
 function onPreview() {
   closeDropdown()
   emit('preview', props.item)
+}
+
+function onShareInside() {
+  closeDropdown()
+  openSpaceItemShare({
+    kind: 'document',
+    id: props.item.id,
+    title: props.item.title,
+  })
 }
 
 function onRename() {

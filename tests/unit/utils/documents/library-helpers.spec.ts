@@ -46,6 +46,10 @@ describe('document library helpers', () => {
       pptx: 0,
       xlsx: 0,
     })
-    expect(createEmptyDocumentSourceCounts()).toEqual({ chat: 0, mcp: 0 })
+    expect(createEmptyDocumentSourceCounts()).toEqual({
+      chat: 0,
+      mcp: 0,
+      copy: 0,
+    })
   })
 })

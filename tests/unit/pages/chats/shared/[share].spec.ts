@@ -1,4 +1,7 @@
-import type { SharedSpaceChat } from '#shared/types/space-sharing.d'
+import type {
+  SharedSpaceChat,
+  SharedSpaceItem,
+} from '#shared/types/space-sharing.d'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +10,7 @@ import SharePage from '../../../../../app/pages/chats/shared/[share].vue'
 import { withRouteDefaults } from '../../../../setup/helpers/mock-route'
 
 const mocks = vi.hoisted(() => ({ copy: vi.fn(), followSpace: vi.fn() }))
-const view = shallowRef<SharedSpaceChat | null>(null)
+const view = shallowRef<SharedSpaceChat | SharedSpaceItem | null>(null)
 
 mockNuxtImport('useRoute', () => {
   return () => withRouteDefaults({
@@ -29,6 +32,7 @@ enableAutoUnmount(afterEach)
 
 function chatOf(overrides: Partial<SharedSpaceChat> = {}): SharedSpaceChat {
   return {
+    kind: 'chat',
     slug: 'share-1',
     title: 'Launch plan',
     organizationId: 3,
@@ -53,8 +57,8 @@ const MessagesStub = {
   />`,
 }
 
-async function mountPage(chat: SharedSpaceChat | null) {
-  view.value = chat
+async function mountPage(page: SharedSpaceChat | SharedSpaceItem | null) {
+  view.value = page
 
   return await mountSuspended(SharePage, {
     global: { stubs: { ChatSharedMessages: MessagesStub } },
@@ -68,6 +72,37 @@ function byId(id: string) {
 describe('/chats/shared/[share]', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('shows a document of a colleague, and no copy to its author', async () => {
+    const page: SharedSpaceItem = {
+      kind: 'document',
+      slug: 'share-1',
+      title: 'Offer',
+      organizationId: 3,
+      authorName: 'Alice',
+      isOwn: false,
+      audience: 'organization',
+      sharedAt: '2026-12-28T10:00:00.000Z',
+      content: {
+        kind: 'document',
+        format: 'docx',
+        version: 1,
+        file: { storageKey: 'offer.docx', name: 'Offer.docx', size: 10 },
+        spec: null,
+      },
+    }
+    const wrapper = await mountPage(page)
+
+    expect(wrapper.get(byId('space-item-title')).text()).toBe('Offer')
+    expect(wrapper.get(byId('space-item-about')).text()).toContain('Alice')
+
+    await wrapper.get(byId('space-item-copy')).trigger('click')
+    expect(mocks.copy).toHaveBeenCalledWith('share-1')
+
+    const own = await mountPage({ ...page, isOwn: true })
+
+    expect(own.find(byId('space-item-copy')).exists()).toBe(false)
   })
 
   it('shows a colleague the chat and a private copy to go on', async () => {
@@ -102,6 +137,6 @@ describe('/chats/shared/[share]', () => {
     const wrapper = await mountPage(null)
 
     expect(wrapper.get(byId('space-share-not-found')).text())
-      .toContain('This chat is not shared with you')
+      .toContain('This is not shared with you')
   })
 })

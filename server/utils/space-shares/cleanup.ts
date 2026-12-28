@@ -1,4 +1,13 @@
-import { and, eq, inArray, notExists, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { findSnapshotFileIds } from '~~/server/utils/space-shares/snapshot'
 
@@ -10,7 +19,10 @@ import { findSnapshotFileIds } from '~~/server/utils/space-shares/snapshot'
 type DbClient = ReturnType<typeof useDb>
 
 const {
+  artifacts,
+  artifactStorage,
   organizations,
+  projectItems,
   spaceShareFiles,
   spaceShareMessages,
   spaceSharePeople,
@@ -18,8 +30,32 @@ const {
 } = schema
 
 /**
+ * Saved progress in the artifacts of colleagues and of projects (BES-826).
+ * An item of a project has its number below zero, see `toItemStorageId`.
+ */
+function isProgressWithColleagues(
+  organizationId: number | undefined,
+): SQL | undefined {
+  const ofOrganization = (table: typeof artifacts | typeof projectItems) => {
+    return organizationId === undefined
+      ? isNotNull(table.organizationId)
+      : eq(table.organizationId, organizationId)
+  }
+
+  return sql`(${artifactStorage.artifactId} in (
+    select -${projectItems.id} from ${projectItems}
+    where ${ofOrganization(projectItems)}
+  ) or ${artifactStorage.artifactId} in (
+    select ${artifacts.id} from ${artifacts}
+    where ${ofOrganization(artifacts)}
+      and ${artifacts.userId} <> ${artifactStorage.viewerUserId}
+  ))`
+}
+
+/**
  * One person in one organization, or everything of either: what they shared,
- * and their place among the chosen people of others.
+ * their place among the chosen people of others, and what they saved in the
+ * artifacts of others.
  */
 export async function deleteSpaceSharesOf(
   db: DbClient,
@@ -37,15 +73,44 @@ export async function deleteSpaceSharesOf(
   await db.batch([
     db.delete(spaceShares).where(filter(spaceShares)),
     db.delete(spaceSharePeople).where(filter(spaceSharePeople)),
+    db.delete(artifactStorage).where(and(
+      isProgressWithColleagues(owner.organizationId),
+      owner.userId === undefined
+        ? undefined
+        : eq(artifactStorage.viewerUserId, owner.userId),
+    )),
   ])
 }
 
-/** Shares whose organization is gone, for the hourly sweep. */
+/** Shares whose organization or artifact is gone, for the hourly sweep. */
 export async function deleteOrphanedSpaceShares(db: DbClient): Promise<void> {
-  await db.delete(spaceShares).where(notExists(db
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(eq(organizations.id, spaceShares.organizationId))))
+  await db.delete(spaceShares).where(or(
+    notExists(db
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, spaceShares.organizationId))),
+    and(isNotNull(spaceShares.artifactId), notExists(db
+      .select({ id: artifacts.id })
+      .from(artifacts)
+      .where(eq(artifacts.id, spaceShares.artifactId)))),
+  ))
+}
+
+/** The items stay in their projects without the name of the person. */
+export async function forgetPersonInProjectItems(
+  db: DbClient,
+  userId: number,
+): Promise<void> {
+  const keepsDate = { updatedAt: sql`${projectItems.updatedAt}` }
+
+  await db.batch([
+    db.update(projectItems)
+      .set({ addedBy: sql`NULL`, ...keepsDate })
+      .where(eq(projectItems.addedBy, userId)),
+    db.update(projectItems)
+      .set({ changedBy: sql`NULL`, ...keepsDate })
+      .where(eq(projectItems.changedBy, userId)),
+  ])
 }
 
 /**
