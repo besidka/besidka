@@ -39,7 +39,7 @@
           />
           <span
             class="truncate text-sm font-medium"
-            :class="{ 'text-accent': isSelected }"
+            :class="{ 'text-(--color-accent-text)': isSelected }"
           >
             {{ model.name }}
           </span>
