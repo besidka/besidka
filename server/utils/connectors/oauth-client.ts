@@ -1,5 +1,8 @@
 import { CONNECTOR_REVOKE_TIMEOUT_MS } from '#shared/utils/connectors-policy'
 import type {
+  ConnectorTokenEndpointAuthMethod,
+} from '#shared/utils/connectors-policy'
+import type {
   ConnectorClientMetadataDocument,
 } from '~~/server/utils/connectors/client-metadata'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
@@ -8,7 +11,6 @@ import type {
 } from '~~/server/utils/connectors/oauth-metadata'
 import type {
   ConnectorClientRegistration,
-  ConnectorTokenEndpointAuthMethod,
 } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { safeFetch } from '~~/server/utils/net/safe-fetch'
@@ -21,6 +23,23 @@ const REGISTRATION_ERROR_PATTERN = /^[a-z_]{1,64}$/
 const REDIRECT_NOT_ALLOWED_ERROR = 'invalid_redirect_uri'
 const TOKEN_ENDPOINT_AUTH_METHODS: readonly ConnectorTokenEndpointAuthMethod[]
   = ['none', 'client_secret_post', 'client_secret_basic']
+/** Slack names its user tokens `user` when it rotates them. */
+const APP_TOKEN_TYPES: ReadonlySet<string> = new Set(['bearer', 'user'])
+/** `invalid_grant` as RFC 6749, Slack and GitHub write it. */
+const INVALID_GRANT_ERRORS: ReadonlySet<unknown> = new Set([
+  'invalid_grant',
+  'invalid_refresh_token',
+  'bad_refresh_token',
+  'token_expired',
+  'token_revoked',
+])
+/** The service does not know the client id, or refuses its secret. */
+const CLIENT_ERRORS: ReadonlySet<unknown> = new Set([
+  'invalid_client',
+  'invalid_client_id',
+  'bad_client_secret',
+  'incorrect_client_credentials',
+])
 
 export interface PkcePair {
   verifier: string
@@ -36,7 +55,12 @@ export interface ConnectorTokenSet {
 
 export type ConnectorTokenResult
   = | { ok: true, tokens: ConnectorTokenSet }
-    | { ok: false, invalidGrant: boolean }
+    | {
+      ok: false
+      invalidGrant: boolean
+      /** The service refused the client itself, not this sign-in. */
+      isClientRejected?: true
+    }
 
 type JsonObject = Record<string, unknown>
 
@@ -239,12 +263,27 @@ function clientAuthentication(
   return {}
 }
 
+function isTokenType(
+  value: unknown,
+  registration: ConnectorClientRegistration,
+): boolean {
+  if (typeof value !== 'string') {
+    return value === undefined
+  }
+
+  const tokenType = value.toLowerCase()
+
+  return registration.registrationKind === 'organization'
+    ? APP_TOKEN_TYPES.has(tokenType)
+    : tokenType === 'bearer'
+}
+
 function parseTokenResponse(
   body: JsonObject,
   now: number,
+  registration: ConnectorClientRegistration,
 ): ConnectorTokenSet | null {
   const accessToken = body.access_token
-  const tokenType = body.token_type
   const refreshToken = body.refresh_token
   const expiresIn = body.expires_in
   const scope = body.scope
@@ -257,10 +296,7 @@ function parseTokenResponse(
     return null
   }
 
-  if (
-    tokenType !== undefined
-    && (typeof tokenType !== 'string' || tokenType.toLowerCase() !== 'bearer')
-  ) {
+  if (!isTokenType(body.token_type, registration)) {
     return null
   }
 
@@ -281,6 +317,7 @@ function parseTokenResponse(
   }
 }
 
+/** Slack and GitHub answer an error with the status 200. */
 async function requestTokens(
   registration: ConnectorClientRegistration,
   tokenEndpoint: string,
@@ -304,11 +341,15 @@ async function requestTokens(
   })
   const body = await readJsonObject(response)
 
-  if (!response.ok || !body) {
-    return { ok: false, invalidGrant: body?.error === 'invalid_grant' }
+  if (!response.ok || !body || typeof body.error === 'string') {
+    return {
+      ok: false,
+      invalidGrant: INVALID_GRANT_ERRORS.has(body?.error),
+      ...(CLIENT_ERRORS.has(body?.error) ? { isClientRejected: true } : {}),
+    }
   }
 
-  const tokens = parseTokenResponse(body, startedAt)
+  const tokens = parseTokenResponse(body, startedAt, registration)
 
   return tokens ? { ok: true, tokens } : { ok: false, invalidGrant: false }
 }
@@ -374,9 +415,10 @@ export async function refreshAccessToken(input: {
 }
 
 /**
- * RFC 7009 revocation of one token. Best effort: returns whether the
- * server answered 200 and never throws, so a revocation failure never
- * blocks a disconnect or a delete.
+ * RFC 7009 revocation of one token, without the secret of an app of an
+ * organization, which goes only to the token address. Best effort: returns
+ * whether the server answered 200 and never throws, so a revocation failure
+ * never blocks a disconnect or a delete.
  */
 export async function revokeToken(input: {
   registration: ConnectorClientRegistration

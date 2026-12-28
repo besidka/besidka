@@ -31,7 +31,8 @@ export interface ConnectorLastError {
  * The connections of a person. Without `organizationId` it is personal. With
  * it, it is their own sign-in to a connector on the list of that organization
  * (`organizationConnectorId`), works only in its space and ends with their
- * access (BES-820).
+ * access (BES-820). `organizationAppRevision` names the app of the organization
+ * that the sign-in was made with (BES-827), null for a sign-in without one.
  */
 export const connectors = snakeCase.table(
   'connectors',
@@ -40,6 +41,7 @@ export const connectors = snakeCase.table(
     userId: integer({ mode: 'number' }).notNull(),
     organizationId: integer({ mode: 'number' }),
     organizationConnectorId: integer({ mode: 'number' }),
+    organizationAppRevision: text(),
     slug: text().notNull(),
     title: text().notNull(),
     origin: text().notNull(),

@@ -1,7 +1,8 @@
 # Organization connectors and shared projects: plan
 
 Status: a plan. Built so far: 1.1 (BES-817), the sign-in of each member in 1.2
-(BES-820) and requests in 1.5 (BES-821), described as they work in "Connectors"
+(BES-820), one account for everyone (BES-822), the organization's own app in 1.3
+(BES-827) and requests in 1.5 (BES-821), described as they work in "Connectors"
 in `docs/organizations.md`, and shared projects with people, roles and
 instructions (BES-818), see "Shared projects" there. The owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
@@ -69,8 +70,8 @@ product (BES-832).
 | Service | What the admin prepares | Members | Shared account |
 |---|---|---|---|
 | Gmail, Google Calendar, Google Drive | A Google client of the company (1.4) | Own work account | Never |
-| Slack | An internal Slack app: client ID and secret | Own account | Never |
-| GitHub.com | An OAuth or GitHub app of the company. Without it each person pastes a token | Own account | Possible, with a token of a machine account |
+| Slack | An internal Slack app: client ID and secret (built) | Own account | Never |
+| GitHub.com | A GitHub app of the company (built). Without it each person pastes a token | Own account | Possible, with a token of a machine account |
 | Jira and Confluence Cloud | Their Atlassian admin allows the besidka.com domain | Own account | Possible, when their admin turns on API tokens |
 | GitLab, on GitLab.com or self-managed | Nothing. The MCP server is built in and lets apps register | Own account | Possible, with a token |
 | Jira and Confluence Data Center | A community MCP server (1.6). Atlassian has none for it | Own token | Possible |
@@ -79,12 +80,12 @@ product (BES-832).
 | Any other MCP server | An address | Own account, own token or none | If it takes a key |
 | Microsoft 365 | Not decided. Its MCP server is paid by use, and it is unclear if it allows other assistants | | |
 
-**The organization's own app (BES-827).** Besidka registers itself with a
+**The organization's own app (BES-827, built).** Besidka registers itself with a
 service automatically. Slack and GitHub do not accept that. Slack accepts only
 apps from its Marketplace and apps that a company made for itself. So the admin
 creates the app in their own Slack or GitHub and saves its client ID and secret
-once. This changes decision 3 of `docs/connectors.md` ("never pre-registered")
-for organizations only. That document changes together with the code.
+once. This changed decision 3 of `docs/connectors.md` for organizations only. How
+it works: "The organization's own app" in `docs/organizations.md`.
 
 ### 1.4 Google
 
@@ -257,7 +258,7 @@ Private projects and the personal space keep today's rules and code path.
 | 2 | BES-820 | Members sign in with their own account |
 | 3 | BES-821 | Requests and the waiting list |
 | 4 | BES-822 | One shared service account (built: "One account for everyone" in `docs/organizations.md`) |
-| 5 | BES-827 | The organization's own app for Slack and GitHub |
+| 5 | BES-827 | The organization's own app for Slack and GitHub (built) |
 | 6 | BES-828 | Google for an organization |
 | 7 | BES-829 | Servers that a company hosts itself |
 | 8 | BES-832 | Work catalog, guides, live checks |

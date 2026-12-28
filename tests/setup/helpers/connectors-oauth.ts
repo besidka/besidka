@@ -72,6 +72,8 @@ export function createMockAuthServer(options: MockAuthServerOptions = {}) {
     registrations: 0,
     issuedCodes: new Set<string>(),
     metadata: options.metadata ?? defaultMetadata(),
+    /** The answer to every token request, for a service that refuses. */
+    tokenAnswer: null as { status: number, body: unknown } | null,
   }
 
   async function handle(url: string, init: RequestInit): Promise<Response> {
@@ -129,6 +131,10 @@ export function createMockAuthServer(options: MockAuthServerOptions = {}) {
   }
 
   function handleToken(form: URLSearchParams): Response {
+    if (state.tokenAnswer) {
+      return json(state.tokenAnswer.body, state.tokenAnswer.status)
+    }
+
     if (form.get('grant_type') === 'authorization_code') {
       const code = form.get('code') ?? ''
       const verifier = form.get('code_verifier') ?? ''

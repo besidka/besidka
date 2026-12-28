@@ -62,8 +62,50 @@ export const CONNECTOR_ERRORS = {
     status: 409,
     why: 'The sign-in server supports neither Client ID Metadata Documents '
       + 'nor dynamic client registration',
-    fix: 'Besidka does not support pre-registered clients. Use an API key '
-      + 'if the server offers one',
+    fix: 'Besidka does not support pre-registered clients for a connector '
+      + 'of your own. Use an API key if the server offers one',
+  },
+  CONNECTOR_ORGANIZATION_APP_NEEDED: {
+    message: 'This connector needs an app of your organization',
+    status: 409,
+    why: 'The service lets people sign in only through an app that their '
+      + 'company registered there',
+    fix: 'Ask an owner or admin of the organization to add the app under '
+      + 'Sign-in of this connector',
+  },
+  CONNECTOR_ORGANIZATION_APP_ONLY: {
+    message: 'Sign in to this connector instead',
+    status: 409,
+    why: 'Your organization has its own app for this connector, so a key '
+      + 'does not work here',
+    fix: 'Reload the page and sign in',
+  },
+  CONNECTOR_ORGANIZATION_APP_CHANGED: {
+    message: 'Your organization changed how people sign in here',
+    status: 409,
+    why: 'An owner or admin replaced or deleted the app that you signed in '
+      + 'with, or added one',
+    fix: 'Reload the page and sign in again',
+  },
+  CONNECTOR_ORGANIZATION_APP_OUTDATED: {
+    message: 'The service changed its sign-in address',
+    status: 409,
+    why: 'The secret of the app of your organization goes only to the '
+      + 'address that it was saved for',
+    fix: 'An owner or admin must check the new address and save the app '
+      + 'again under Sign-in of this connector',
+  },
+  CONNECTOR_ORGANIZATION_APP_REJECTED: {
+    message: 'The service did not accept the app of your organization',
+    status: 502,
+    why: 'Its client ID or client secret is wrong, ended or was withdrawn',
+    fix: 'An owner or admin of the organization must replace the app',
+  },
+  CONNECTOR_ORGANIZATION_APP_UNSUPPORTED: {
+    message: 'This service does not work with an app of your own',
+    status: 409,
+    why: 'It has no OAuth sign-in, or it takes no client secret',
+    fix: 'Members sign in the way the service offers',
   },
   CONNECTOR_OAUTH_REGISTRATION_FAILED: {
     message: 'The sign-in server refused to register Besidka',

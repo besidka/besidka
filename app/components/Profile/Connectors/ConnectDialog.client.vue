@@ -294,6 +294,8 @@ interface Discovery {
   title: string | null
   presetId: string | null
   headerNames: string[]
+  /** Members sign in through the app of their organization, never a key. */
+  usesOrganizationApp: boolean
 }
 
 const props = defineProps<{
@@ -360,12 +362,14 @@ const preset = computed(() => {
 })
 
 const canUseHeader = computed<boolean>(() => {
-  return !preset.value || preset.value.auth.includes('header')
+  return !discovery.value?.usesOrganizationApp
+    && (!preset.value || preset.value.auth.includes('header'))
 })
 
 const TOKEN_FALLBACK_ERROR_CODES: readonly string[] = [
   'CONNECTOR_OAUTH_NO_REGISTRATION',
   'CONNECTOR_OAUTH_REDIRECT_NOT_ALLOWED',
+  'CONNECTOR_ORGANIZATION_APP_NEEDED',
 ]
 
 const canOfferToken = computed<boolean>(() => {
@@ -545,6 +549,7 @@ async function discoverDraft(draft: ConnectorDraft): Promise<Discovery> {
     title: result.title,
     presetId: result.presetId,
     headerNames: result.headerNames,
+    usesOrganizationApp: result.usesOrganizationApp,
   }
 }
 
@@ -562,6 +567,7 @@ async function discoverExisting(connectorId: string): Promise<Discovery> {
     title: null,
     presetId: null,
     headerNames: [],
+    usesOrganizationApp: result.usesOrganizationApp,
   }
 }
 

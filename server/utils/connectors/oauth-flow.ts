@@ -24,6 +24,9 @@ import {
   exchangeAuthorizationCode,
   registerDynamicClient,
 } from '~~/server/utils/connectors/oauth-client'
+import type {
+  ConnectorTokenSet,
+} from '~~/server/utils/connectors/oauth-client'
 import { discoverConnectorAuth } from '~~/server/utils/connectors/oauth-metadata'
 import type {
   ConnectorOAuthDiscovery,
@@ -64,6 +67,11 @@ import {
   assertNewOrganizationSignIn,
   assertOrganizationSignIn,
 } from '~~/server/utils/organizations/connections'
+import {
+  resolveOrganizationAppClient,
+  settleConnectorApp,
+  withAppSecret,
+} from '~~/server/utils/organizations/connector-app'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -122,8 +130,42 @@ interface AuthorizationStartInput {
   userId: number
   connectorId: string | null
   draft?: ConnectorOAuthDraft
+  /** Set for a sign-in to a connector on the list of an organization. */
+  organization: OrganizationConnectionOwner | null
   origin: string
   logger?: LoggerLike
+}
+
+interface AuthorizationClient {
+  registration: ConnectorClientRegistration
+  requestedScope: string | null
+}
+
+/**
+ * The client that the sign-in uses: the app of the organization when it has
+ * one (BES-827), else Client ID Metadata Documents, else dynamic
+ * registration. When the first one fits and fails, the sign-in fails: no other
+ * client takes its place.
+ */
+async function resolveAuthorizationClient(
+  input: AuthorizationStartInput,
+  oauth: ConnectorOAuthDiscovery,
+): Promise<AuthorizationClient> {
+  const app = input.organization
+    ? await resolveOrganizationAppClient(
+      input.db,
+      input.organization,
+      oauth,
+      connectorRedirectUri(input.origin),
+    )
+    : null
+
+  return app
+    ? { registration: app.registration, requestedScope: app.scope }
+    : {
+      registration: await resolveClientRegistration(input, oauth),
+      requestedScope: oauth.requestedScope,
+    }
 }
 
 async function resolveClientRegistration(
@@ -151,7 +193,9 @@ async function resolveClientRegistration(
   }
 
   if (!oauth.metadata.registrationEndpoint) {
-    throw createConnectorError('CONNECTOR_OAUTH_NO_REGISTRATION')
+    throw createConnectorError(input.organization
+      ? 'CONNECTOR_ORGANIZATION_APP_NEEDED'
+      : 'CONNECTOR_OAUTH_NO_REGISTRATION')
   }
 
   const stored = input.connectorId
@@ -183,7 +227,8 @@ async function beginAuthorization(
   input: AuthorizationStartInput,
   oauth: ConnectorOAuthDiscovery,
 ): Promise<{ authorizationUrl: string }> {
-  const registration = await resolveClientRegistration(input, oauth)
+  const { registration, requestedScope }
+    = await resolveAuthorizationClient(input, oauth)
   const pkce = await createPkcePair()
   const state = createOAuthState()
 
@@ -196,7 +241,7 @@ async function beginAuthorization(
     issParameterRequired: oauth.metadata.issParameterSupported
       || registration.registrationKind === 'cimd',
     resource: oauth.resource,
-    requestedScope: oauth.requestedScope,
+    requestedScope,
     redirectUri: connectorRedirectUri(input.origin),
     registration,
     createdAt: Date.now(),
@@ -216,7 +261,7 @@ async function beginAuthorization(
       codeChallenge: pkce.challenge,
       state,
       resource: oauth.resource,
-      scope: oauth.requestedScope,
+      scope: requestedScope,
     }),
   }
 }
@@ -247,6 +292,7 @@ export async function startConnectorOAuth(
     kv: input.kv,
     userId: input.userId,
     connectorId: input.connector.id,
+    organization: organizationOf(input.connector),
     origin: input.origin,
     logger: input.logger,
   }, oauth)
@@ -254,15 +300,25 @@ export async function startConnectorOAuth(
 
 /**
  * Whether one more connection fits: the cap for a personal one, the rules of
- * the organization for a sign-in to its connector.
+ * the organization for a sign-in to its connector. On the way back the sign-in
+ * must also be of the kind that the organization has now.
  */
 async function assertCanConnect(
   db: DbClient,
   userId: number,
   organization: OrganizationConnectionOwner | null | undefined,
+  isAppSignIn?: boolean,
 ): Promise<void> {
   if (organization) {
-    await assertNewOrganizationSignIn(db, userId, organization)
+    const { hasApp } = await assertNewOrganizationSignIn(
+      db,
+      userId,
+      organization,
+    )
+
+    if (isAppSignIn !== undefined && isAppSignIn !== hasApp) {
+      throw createConnectorError('CONNECTOR_ORGANIZATION_APP_CHANGED')
+    }
 
     return
   }
@@ -316,6 +372,7 @@ export async function startConnectorDraftOAuth(
       consentVersion: input.consent.version,
       organization: input.target.organization,
     },
+    organization: input.target.organization,
     origin: input.origin,
     logger: input.logger,
   }, oauth)
@@ -461,35 +518,18 @@ async function completeExistingConnector(
   const organization = organizationOf(connector)
 
   if (organization) {
-    await assertOrganizationSignIn(input.db, input.userId, organization)
+    await assertOrganizationSignIn(input.db, input.userId, organization, {
+      appRevision: connector.organizationAppRevision,
+    })
+    assertSameApp(state, connector.organizationAppRevision)
   }
 
   await revokeSupersededCredentials(input, state, connectorId)
 
-  const result = await exchangeAuthorizationCode({
-    registration: state.registration,
-    code,
-    codeVerifier: state.codeVerifier,
-    redirectUri: state.redirectUri,
-    resource: state.resource,
-    logger: input.logger,
-  })
+  const received = await exchangeCode(input, state, organization, code)
+  const scopes = compareGrantedScope(state.requestedScope, received.scope)
 
-  if (!result.ok) {
-    throw createConnectorError('CONNECTOR_OAUTH_TOKEN_FAILED')
-  }
-
-  const scopes = compareGrantedScope(
-    state.requestedScope,
-    result.tokens.scope,
-  )
-
-  const tokens = {
-    accessToken: result.tokens.accessToken,
-    refreshToken: result.tokens.refreshToken,
-    scope: scopes.grantedScope,
-    expiresAt: result.tokens.expiresAt,
-  }
+  const tokens = { ...received, scope: scopes.grantedScope }
 
   try {
     await replaceConnectorCredentials(input.db, {
@@ -520,6 +560,59 @@ async function completeExistingConnector(
   })
 
   return { connectorId, degraded: scopes.degraded }
+}
+
+/** The app that the sign-in started with is still the one of the row. */
+function assertSameApp(
+  state: ConnectorOAuthState,
+  appRevision: string | null,
+): void {
+  if ((state.registration.organizationAppRevision ?? null) !== appRevision) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_CHANGED')
+  }
+}
+
+async function exchangeCode(
+  input: CompleteConnectorOAuthInput,
+  state: ConnectorOAuthState,
+  organization: OrganizationConnectionOwner | null,
+  code: string,
+): Promise<ConnectorTokenSet> {
+  const registration = await withAppSecret(
+    input.db,
+    organization,
+    state.registration,
+  )
+
+  if (!registration) {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_CHANGED')
+  }
+
+  const result = await exchangeAuthorizationCode({
+    registration,
+    code,
+    codeVerifier: state.codeVerifier,
+    redirectUri: state.redirectUri,
+    resource: state.resource,
+    logger: input.logger,
+  })
+
+  if (result.ok) {
+    await settleConnectorApp(input.db, state.registration, true, input.logger)
+
+    return result.tokens
+  }
+
+  if (
+    result.isClientRejected
+    && state.registration.registrationKind === 'organization'
+  ) {
+    await settleConnectorApp(input.db, state.registration, false, input.logger)
+
+    throw createConnectorError('CONNECTOR_ORGANIZATION_APP_REJECTED')
+  }
+
+  throw createConnectorError('CONNECTOR_OAUTH_TOKEN_FAILED')
 }
 
 async function revokeFreshTokens(
@@ -560,37 +653,28 @@ async function completeNewConnector(
     throw createConnectorError('CONNECTOR_OAUTH_STATE_INVALID')
   }
 
-  await assertCanConnect(input.db, input.userId, draft.organization)
-
-  const result = await exchangeAuthorizationCode({
-    registration: state.registration,
-    code,
-    codeVerifier: state.codeVerifier,
-    redirectUri: state.redirectUri,
-    resource: state.resource,
-    logger: input.logger,
-  })
-
-  if (!result.ok) {
-    throw createConnectorError('CONNECTOR_OAUTH_TOKEN_FAILED')
-  }
-
-  const scopes = compareGrantedScope(
-    state.requestedScope,
-    result.tokens.scope,
+  await assertCanConnect(
+    input.db,
+    input.userId,
+    draft.organization,
+    state.registration.registrationKind === 'organization',
   )
-  const tokens = {
-    accessToken: result.tokens.accessToken,
-    refreshToken: result.tokens.refreshToken,
-    scope: scopes.grantedScope,
-    expiresAt: result.tokens.expiresAt,
-  }
+
+  const received = await exchangeCode(
+    input,
+    state,
+    draft.organization ?? null,
+    code,
+  )
+  const scopes = compareGrantedScope(state.requestedScope, received.scope)
+  const tokens = { ...received, scope: scopes.grantedScope }
   let connectorId: string | null = null
 
   try {
     const connector = await createConnector(input.db, {
       userId: input.userId,
       organization: draft.organization,
+      organizationAppRevision: state.registration.organizationAppRevision,
       title: draft.title,
       url: draft.url,
       slugBase: draft.slugBase,

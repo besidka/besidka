@@ -37,6 +37,7 @@ export default defineEventHandler(async (event) => {
 
   const target = await resolveNewConnection(event, db, userId, body)
 
+  const usesOrganizationApp = target.usesOrganizationApp === true
   const isOAuthEnabled = target.allowOAuth
     && (await evaluateFeatureForEvent(event, 'connectors.oauth', null)).active
 
@@ -85,8 +86,9 @@ export default defineEventHandler(async (event) => {
     presetId: target.presetId,
     issuerHost,
     issuerDiffers: issuerHost !== null && issuerHost !== target.host,
-    notice: preset?.notice ?? null,
+    notice: usesOrganizationApp ? null : preset?.notice ?? null,
     headerName: preset?.headerName ?? null,
     headerNames: target.headerNames,
+    usesOrganizationApp,
   }
 })

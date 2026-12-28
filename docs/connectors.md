@@ -91,12 +91,17 @@ resolves a disagreement between tickets and is listed in section 13.
    HTTP+SSE only when `@ai-sdk/mcp` falls back to it for an old server that the
    user added by URL; registry entries that offer only SSE are skipped. stdio
    only on self-host through a proxy.
-3. **OAuth client: CIMD first, DCR fallback, never pre-registered.** PKCE S256
+3. **OAuth client: CIMD first, DCR fallback, never an app of Besidka.** PKCE S256
    mandatory, RFC 8707 `resource` = canonical server URL, RFC 9207 `iss`
    checked, RFC 9728 protected-resource discovery. No Besidka-held client
-   secret for any preset.
+   secret for any preset. **One exception (BES-827, 2026-12-28):** an
+   organization can save the client ID and secret of an app that it registered
+   itself, for one connector on its list. Then its members sign in only through
+   that app. See "The organization's own app" in section 5.3. A personal
+   connector stays never pre-registered.
 4. **GitHub preset is PAT-only in v1 (pre-check).** The user pastes a
-   fine-grained personal access token like any BYOK key. No GitHub OAuth App.
+   fine-grained personal access token like any BYOK key. No GitHub OAuth App of
+   Besidka. In an organization with its own GitHub App, members sign in instead.
 5. **Per-connector consent before any authenticated request (pre-check).** One
    screen, one explicit tick with two named parts (transfer to an unknown
    country, Art. 49(1)(a); sensitive data sent to and stored from this server,
@@ -664,6 +669,8 @@ C-4 confirms that production leaves `NUXT_AUTH_ADDITIONAL_ALLOWED_HOSTS` unset.
 
 Registration order at OAuth start:
 
+0. A connector of an organization that saved its own app: that app, and nothing
+   else (`registrationKind: 'organization'`, below).
 1. AS metadata has `client_id_metadata_document_supported: true`: use the CIMD
    URL as `client_id` (no registration request).
 2. Else, AS metadata has `registration_endpoint`: DCR (RFC 7591) with the same
@@ -671,9 +678,54 @@ Registration order at OAuth start:
    (`registrationKind: 'dcr'`). DCR is deprecated in MCP 2026-07-28 and is
    removed after summer 2027; keep it as the fallback until then.
 3. Else: error "This server needs a pre-registered client. Besidka does not
-   support that; use an API key if the server offers one."
+   support that; use an API key if the server offers one." For a connector of an
+   organization the error is `CONNECTOR_ORGANIZATION_APP_NEEDED`, which sends
+   the member to an owner or admin.
 
 An AS that rejects a preview host's CIMD falls back to DCR on that host.
+
+**The organization's own app (BES-827).** Who saves it, where it is stored and
+what ends a sign-in is in "The organization's own app" in
+`docs/organizations.md`. The OAuth part:
+
+- **The order never falls through.** Once an app is saved, a failure of the
+  metadata, the secret or the token exchange is an error. CIMD and DCR are not
+  tried, because the company chose the app to control the access.
+- **One address gets the secret.** The issuer and the token endpoint are saved
+  with the app, and the form names the host before the save. When discovery
+  names another issuer or token endpoint later, the sign-in stops with
+  `CONNECTOR_ORGANIZATION_APP_OUTDATED` before the browser leaves, until an
+  owner or admin saves the app again. A refresh uses the saved address and no
+  discovery.
+- **The secret is in no other place.** `withAppSecret`
+  (`server/utils/organizations/connector-app.ts`) adds it to one token request.
+  The KV state and the `client_registration` of the member hold the client ID
+  and the revision of the app, never the secret.
+- **Mix-up defense.** Slack sends no `iss`, so the rule for CIMD cannot hold
+  here. The state keeps the issuer and the token endpoint that the sign-in
+  started with, `iss` is compared whenever the metadata promises it, and a code
+  goes only to the token endpoint of the app together with PKCE.
+- **How the secret is sent:** `client_secret_post` when the metadata lists it,
+  else `client_secret_basic`, which is also the default of RFC 8414 when nothing
+  is listed. GitHub lists nothing and gets `client_secret_post`, as its
+  documentation says. A server that takes no secret cannot have an app.
+- **Answers that are not standard.** Slack and GitHub answer an error with the
+  status 200, write scopes with commas and have their own error codes
+  (`oauth-client.ts`). `token_type: "user"` is accepted only from an app of an
+  organization.
+- **Revocation** is asked without the secret, since that would be a second
+  address for it. Slack publishes no endpoint and gets the token at
+  `auth.revoke` (`config/connector-apps.ts`). **GitHub tokens are not revoked at
+  GitHub**, because its API wants the secret at another address: Besidka
+  deletes them, and a token of a GitHub App ends by itself after 8 hours. A
+  server that refuses a revocation without the secret keeps the token until it
+  expires. The company ends everything at once by deleting the app, and the page
+  says so.
+
+| Service | Checked on 2026-12-28 |
+| --- | --- |
+| Slack | `https://mcp.slack.com/mcp`. Issuer `https://mcp.slack.com`, sign-in on `slack.com/oauth/v2_user/authorize`, token at `slack.com/api/oauth.v2.user.access`, S256, `client_secret_post`. No DCR, CIMD, `iss` or revocation endpoint in the metadata. Only apps of the own workspace or of the Slack Marketplace, with "Slack Model Context Protocol (MCP) Server" turned on. PKCE in the settings of the app makes it a public client without a secret, so it stays off |
+| GitHub | `https://api.githubcopilot.com/mcp/`. Issuer `https://github.com/login/oauth`, S256, `iss` in the answer. No DCR, CIMD or revocation endpoint. A GitHub App has its own read-only permissions and ignores scopes. An OAuth App has no scope that only reads private repositories |
 
 CIMD is used only when the AS also advertises
 `authorization_response_iss_parameter_supported` (section 5.5 rule, mix-up
@@ -706,8 +758,10 @@ goes from the consent straight to the token form. Presets with both kinds
 fails with "This server needs a pre-registered client", the Connect dialog
 offers "Use a token instead" (only when the connector has no preset or its
 preset allows `header`) and opens the same header form for the same
-connector. A pre-registered GitHub OAuth client is not built: it needs an
-owner-created GitHub OAuth App (follow-up).
+connector. Besidka has no GitHub OAuth client of its own. A member of an
+organization that saved its own GitHub App gets the sign-in
+(`usesOrganizationApp` in the answer of the discover route) and no field for a
+token.
 
 Which path each preset accepts (C-4 fills the "Verified" column on the PR
 preview):
@@ -3297,7 +3351,7 @@ the connector belongs to the user and never rewrites `user_id` on conflict.
 | `connector_id` | publicId | no foreign key |
 | `user_id` | integer | |
 | `issuer` | text | AS issuer; empty string for header auth |
-| `client_registration` | text, encrypted, null | `{ client_id, registrationKind: 'cimd' \| 'dcr', client_secret? }` |
+| `client_registration` | text, encrypted, null | `{ client_id, registrationKind: 'cimd' \| 'dcr' \| 'organization', client_secret?, organizationAppRevision? }`. The secret of an organization's app is never here |
 | `access_token` | text, encrypted, null | |
 | `refresh_token` | text, encrypted, null | |
 | `header_name` | text, null | |
@@ -4169,7 +4223,7 @@ asked for the same shape. This replaces the Browse tab of section 10.2.
 
   | Service | Reason |
   | --- | --- |
-  | Slack | `https://mcp.slack.com/mcp` answers, but its authorization server has no DCR or CIMD; the docs say only Slack-registered apps may connect |
+  | Slack | `https://mcp.slack.com/mcp` answers, but its authorization server has no DCR or CIMD; the docs say only Slack-registered apps may connect. Not for a personal connector. An organization can add it with its own app (BES-827) |
   | HubSpot | `https://mcp.hubspot.com` answers, but no DCR or CIMD; the docs require a user-level HubSpot app with its own client credentials |
   | Box | `https://mcp.box.com` answers, but no DCR or CIMD; the docs require admin-generated integration credentials |
   | Asana | `https://mcp.asana.com/v2/mcp` answers, but no DCR or CIMD (the docs mention a client ID and secret for some clients) |
@@ -4670,9 +4724,9 @@ term forbids third-party MCP clients or the preset text.
 | Probing the server when it is added | The pre-check requires no request at add time; it also lets an MCP client make Besidka contact arbitrary hosts |
 | Holding the stream open for approvals | Client disconnect kills the invocation and the lease is 120 s (section 7.2) |
 | Trusting `readOnlyHint` to skip approvals | Annotations are untrusted (MCP spec); the pre-check requires user choice |
-| GitHub OAuth App | A Besidka-held client secret and org approval friction; PAT works today |
+| GitHub OAuth App of Besidka | A Besidka-held client secret and org approval friction; PAT works today. An organization can use its own app (section 5.3) |
 | Anthropic native MCP | Not ZDR, token handling undocumented (section 12) |
-| Slack | No DCR; only directory or internal apps can connect |
+| Slack as a personal connector | No DCR; only directory or internal apps can connect. An organization can use its own internal app (section 5.3) |
 | Microsoft 365 | No verified public remote MCP server for third-party clients |
 | Google Workspace MCP preset | Developer Preview, membership required (G-11); Drive goes through Phase 3b |
 | TypeSafe AI screening of connector results | Private third-party data to another processor needs its own consent and DPIA row |
@@ -4685,8 +4739,8 @@ term forbids third-party MCP clients or the preset text.
   stored and logged and makes the MCP connector ZDR-eligible.
 - **DCR fallback**: remove after the MCP spec drops DCR (after summer 2027) and
   all four presets accept CIMD.
-- **GitHub OAuth**: GitHub supports CIMD or DCR, or the owner accepts a GitHub
-  App with its secret and a breach-runbook row.
+- **GitHub OAuth outside an organization**: GitHub supports CIMD or DCR, or the
+  owner accepts a GitHub App with its secret and a breach-runbook row.
 - **TypeSafe screening of connector results**: a consent text, a DPIA row and a
   per-user toggle exist.
 - **"Always allow" after untrusted content (F1)**: a per-tool argument policy

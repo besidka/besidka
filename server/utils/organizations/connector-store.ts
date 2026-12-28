@@ -1,5 +1,6 @@
 import type {
   OrganizationConnectorAccountState,
+  OrganizationConnectorAppItem,
   OrganizationConnectorEventItem,
   OrganizationConnectorPersonItem,
   OrganizationConnectorsPayload,
@@ -72,6 +73,7 @@ const {
   connectorToolCalls,
   organizationBlockedHosts,
   organizationConnectorAccounts,
+  organizationConnectorApps,
   organizationConnectorEvents,
   organizationConnectorPeople,
   organizationConnectorRequests,
@@ -85,6 +87,7 @@ const {
 const ORGANIZATION_TABLES = [
   organizationConnectors,
   organizationConnectorAccounts,
+  organizationConnectorApps,
   organizationConnectorPeople,
   organizationConnectorTools,
   organizationBlockedHosts,
@@ -141,6 +144,7 @@ export async function readOrganizationConnectors(
     members,
     calls,
     accounts,
+    apps,
   ] = await db
     .batch([
       db
@@ -224,6 +228,19 @@ export async function readOrganizationConnectors(
           organizationConnectorAccounts.organizationId,
           organizationId,
         )),
+      db
+        .select({
+          connectorId: organizationConnectorApps.connectorId,
+          clientId: organizationConnectorApps.clientId,
+          tokenEndpoint: organizationConnectorApps.tokenEndpoint,
+          scopes: organizationConnectorApps.scopes,
+          rejectedAt: organizationConnectorApps.rejectedAt,
+        })
+        .from(organizationConnectorApps)
+        .where(eq(
+          organizationConnectorApps.organizationId,
+          organizationId,
+        )),
     ])
   const totalOf = (
     totals: readonly { connectorId: number | null, total: number }[],
@@ -264,6 +281,9 @@ export async function readOrganizationConnectors(
         account: toAccountState(accounts.find(({ connectorId }) => {
           return connectorId === row.id
         })),
+        app: toAppItem(apps.find(({ connectorId }) => {
+          return connectorId === row.id
+        })),
       }
     }),
     blockedHosts: blocked.map(({ id, host }) => ({ id: String(id), host })),
@@ -283,6 +303,24 @@ function toAccountState(
   }
 
   return account.rejectedAt ? 'rejected' : 'ready'
+}
+
+function toAppItem(
+  app: {
+    clientId: string
+    tokenEndpoint: string
+    scopes: string | null
+    rejectedAt: Date | null
+  } | undefined,
+): OrganizationConnectorAppItem | null {
+  return app
+    ? {
+      clientId: app.clientId,
+      tokenHost: new URL(app.tokenEndpoint).host,
+      scopes: app.scopes ?? '',
+      isRejected: app.rejectedAt !== null,
+    }
+    : null
 }
 
 /**
@@ -519,6 +557,8 @@ export async function deleteOrganizationConnector(
       .where(eq(organizationConnectorTools.connectorId, connector.id)),
     db.delete(organizationConnectorAccounts)
       .where(eq(organizationConnectorAccounts.connectorId, connector.id)),
+    db.delete(organizationConnectorApps)
+      .where(eq(organizationConnectorApps.connectorId, connector.id)),
     db.delete(organizationConnectorRequests).where(and(
       eq(
         organizationConnectorRequests.organizationId,
@@ -763,12 +803,14 @@ export async function blockOrganizationHost(
     block,
     declineRequests,
     deleteAccounts,
+    deleteApps,
   } = buildHostBlock(db, change, host)
   const [, added, declined] = await db.batch([
     record,
     block,
     declineRequests,
     deleteAccounts,
+    deleteApps,
   ])
 
   return {
@@ -780,7 +822,8 @@ export async function blockOrganizationHost(
 /**
  * The statements of one block, for a batch in this order. Nobody can approve
  * a request for a blocked host, so the open ones are declined with it. The
- * keys that everybody used on that host are deleted.
+ * keys that everybody used on that host are deleted, and the apps that members
+ * signed in through.
  */
 export function buildHostBlock(
   db: DbClient,
@@ -798,6 +841,16 @@ export function buildHostBlock(
   ) < ${MAX_ORGANIZATION_BLOCKED_HOSTS}`)
   const requestHost = organizationConnectorRequests.host
   const listedHost = organizationConnectors.host
+  const connectorsOnHost = db
+    .select({ id: organizationConnectors.id })
+    .from(organizationConnectors)
+    .where(and(
+      eq(organizationConnectors.organizationId, organizationId),
+      sql`(
+        ${listedHost} = ${host}
+        or substr(${listedHost}, -length(${host}) - 1) = '.' || ${host}
+      )`,
+    ))
 
   return {
     record: recordConnectorEvent(
@@ -831,16 +884,12 @@ export function buildHostBlock(
     deleteAccounts: db.delete(organizationConnectorAccounts).where(and(
       eq(organizationConnectorAccounts.organizationId, organizationId),
       isHostBlocked(organizationId, host),
-      inArray(organizationConnectorAccounts.connectorId, db
-        .select({ id: organizationConnectors.id })
-        .from(organizationConnectors)
-        .where(and(
-          eq(organizationConnectors.organizationId, organizationId),
-          sql`(
-            ${listedHost} = ${host}
-            or substr(${listedHost}, -length(${host}) - 1) = '.' || ${host}
-          )`,
-        ))),
+      inArray(organizationConnectorAccounts.connectorId, connectorsOnHost),
+    )),
+    deleteApps: db.delete(organizationConnectorApps).where(and(
+      eq(organizationConnectorApps.organizationId, organizationId),
+      isHostBlocked(organizationId, host),
+      inArray(organizationConnectorApps.connectorId, connectorsOnHost),
     )),
   }
 }

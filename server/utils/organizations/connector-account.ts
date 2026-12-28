@@ -19,6 +19,7 @@ import {
   isConnectorToolDefaultAllowed,
 } from '~~/server/utils/connectors/tool-definitions'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
+import { buildAppDeletion } from '~~/server/utils/organizations/connector-app'
 import {
   isHostBlocked,
   recordConnectorEvent,
@@ -52,7 +53,8 @@ function hasAccount(connectorId: number): SQL {
  *
  * With the first key every call runs under one name, so a tool that an owner
  * or admin allowed before asks again, unless it only reads. `definitions` are
- * the tools that the service lists for this key.
+ * the tools that the service lists for this key. Nobody signs in any more, so
+ * the app of the organization goes too (BES-827).
  */
 export async function saveConnectorAccount(
   db: DbClient,
@@ -131,6 +133,7 @@ export async function saveConnectorAccount(
         },
       })
       .returning({ id: organizationConnectorAccounts.id }),
+    ...buildAppDeletion(db, change, connector, canSave),
   ])
 
   return saved.length > 0

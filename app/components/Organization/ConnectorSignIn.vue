@@ -3,9 +3,13 @@
     class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-box bg-base-200/60 p-4"
     :data-testid="`organization-connector-sign-in-panel-${connector.id}`"
   >
-    <label class="grid gap-1">
+    <component
+      :is="hasChoice ? 'label' : 'div'"
+      class="grid gap-1"
+    >
       <span class="text-sm font-bold">How people sign in</span>
       <select
+        v-if="hasChoice"
         v-model="choice"
         class="select select-sm w-full pointer-coarse:min-h-12 sm:w-80"
         :disabled="editor.isPending.value || !!connector.account"
@@ -20,8 +24,13 @@
       >
         {{ choiceHint }}
       </span>
-    </label>
-    <template v-if="choice === 'shared'">
+    </component>
+    <OrganizationConnectorApp
+      v-if="choice === 'own'"
+      :connector="connector"
+      :editor="editor"
+    />
+    <template v-else>
       <div
         v-if="problem"
         class="alert alert-warning alert-soft"
@@ -180,6 +189,11 @@ const problem = computed<string>(() => {
   return props.connector.account ? PROBLEMS[props.connector.account] : ''
 })
 
+/** Some services allow only a sign-in of each person. */
+const hasChoice = computed<boolean>(() => {
+  return props.connector.canShareAccount || props.connector.account !== null
+})
+
 const choiceHint = computed<string>(() => {
   if (props.connector.account) {
     return 'Delete the key to let each person sign in again.'
@@ -188,7 +202,9 @@ const choiceHint = computed<string>(() => {
   return choice.value === 'own'
     ? 'Everyone works with their own account and sees only what it can see.'
     : 'You add one key and nobody has to sign in. The sign-ins that members '
-      + 'have now are deleted.'
+      + `have now are deleted${
+        props.connector.app ? ', and so is the app of your organization' : ''
+      }.`
 })
 
 const draft = computed<ConnectorHeaderDraft>(() => {

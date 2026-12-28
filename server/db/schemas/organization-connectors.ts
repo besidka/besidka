@@ -21,7 +21,7 @@ import {
  * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
  * set when a message met a tool that nobody reviewed. No foreign key and no
  * cascade, like the other tables of an organization: the deletion of the
- * organization deletes the rows of all seven tables.
+ * organization deletes the rows of all eight tables.
  */
 export const organizationConnectors = snakeCase.table(
   'organization_connectors',
@@ -68,6 +68,41 @@ export const organizationConnectorAccounts = snakeCase.table(
     uniqueIndex('uq_organization_connector_accounts_connector')
       .on(table.connectorId),
     index('idx_organization_connector_accounts_organization')
+      .on(table.organizationId),
+  ],
+)
+
+/**
+ * The app that an organization registered at the service of a connector
+ * (BES-827). Members sign in through it, and only through it. A table of its
+ * own for the same reason as the key above: only
+ * `server/utils/organizations/connector-app.ts` reads the secret.
+ * `tokenEndpoint` is the only address that ever gets the secret. `revision`
+ * is new with every save, and a sign-in names the one it was made with, so
+ * every older sign-in ends. Null `scopes` asks for none. `rejectedAt` is set
+ * when the service stops accepting the app.
+ */
+export const organizationConnectorApps = snakeCase.table(
+  'organization_connector_apps',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    clientId: text().notNull(),
+    clientSecretEncrypted: text().notNull(),
+    issuer: text().notNull(),
+    tokenEndpoint: text().notNull(),
+    tokenEndpointAuthMethod: text({
+      enum: ['client_secret_post', 'client_secret_basic'],
+    }).notNull(),
+    scopes: text(),
+    revision: text().notNull(),
+    rejectedAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_apps_connector')
+      .on(table.connectorId),
+    index('idx_organization_connector_apps_organization')
       .on(table.organizationId),
   ],
 )

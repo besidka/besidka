@@ -38,6 +38,13 @@
             >
               {{ accountBadge }}
             </span>
+            <span
+              v-if="isConnectorAppMissing(connector)"
+              class="badge badge-soft badge-warning badge-sm"
+              :data-testid="`organization-connector-app-${connector.id}`"
+            >
+              Needs your app
+            </span>
           </span>
           <span class="text-sm wrap-anywhere text-base-content/70">
             {{ connector.host }}
@@ -68,7 +75,7 @@
     </div>
     <div class="flex flex-wrap items-center gap-3">
       <UiButton
-        v-for="panel in panels"
+        v-for="panel in PANELS"
         :key="panel.id"
         :text="panel.label"
         size="sm"
@@ -85,7 +92,8 @@
       <UiCountdownButton
         text="Delete"
         :action-text="`Deleting ${connector.title}, its rules${
-          connector.account ? ', its key' : ''} and sign-ins`"
+          connector.account ? ', its key' : connector.app ? ', your app' : ''
+        } and sign-ins`"
         size="sm"
         outline
         class="hitslop pointer-coarse:min-h-12"
@@ -142,15 +150,6 @@ const isLocked = computed<boolean>(() => {
   return props.editor.isPending.value || !props.canChange
 })
 
-/** A service that needs a sign-in of each person has nothing to choose. */
-const panels = computed(() => {
-  const { account, canShareAccount } = props.connector
-
-  return PANELS.filter(({ id }) => {
-    return id !== 'sign-in' || canShareAccount || account !== null
-  })
-})
-
 const accountBadge = computed<string>(() => {
   switch (props.connector.account) {
     case 'rejected':
@@ -158,7 +157,7 @@ const accountBadge = computed<string>(() => {
     case 'consent-outdated':
       return 'Needs your consent'
     default:
-      return ''
+      return props.connector.app?.isRejected ? 'App not accepted' : ''
   }
 })
 
@@ -213,7 +212,7 @@ async function onToggle(event: Event) {
 }
 
 async function deleteConnector() {
-  const { account, id, title } = props.connector
+  const { account, app, id, title } = props.connector
 
   if (await props.editor.change(
     `/${id}`,
@@ -224,7 +223,9 @@ async function deleteConnector() {
       `${title} is deleted from the list`,
       account
         ? 'Its key is deleted here. Delete it at the service too.'
-        : 'The sign-ins of its members are deleted too.',
+        : `The sign-ins of its members are deleted too.${
+          app ? ' Delete your app at the service.' : ''
+        }`,
     )
   }
 }

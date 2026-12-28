@@ -57,6 +57,7 @@ one is refused.
 | `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_connector_accounts` | The one key that everybody uses for a connector, encrypted, with the consent of the admin who saved it |
+| `organization_connector_apps` | The client ID and encrypted secret of an app that the organization registered at the service, one per connector |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
@@ -808,6 +809,7 @@ consent and settings:
 |---|---|
 | A member leaves or is removed, or their account is deleted | Theirs |
 | The connector is deleted from the list, or its host is blocked | Everybody's, for that connector |
+| The organization saves, replaces or deletes its own app for the connector | Everybody's, for that connector |
 | The organization is deleted | All |
 
 Calls stop before that, because `checkCall` reads the rules before each one.
@@ -928,6 +930,63 @@ key looks fine until somebody uses it.
 
 **What members see.** "Uses the account of your organization" on the connector
 and on the card that asks before a call.
+
+### The organization's own app
+
+Slack lets people sign in only through an app of their own company, and GitHub
+does not let Besidka register itself. An owner or admin registers the app there
+and saves its client ID and secret for one connector (BES-827,
+`server/utils/organizations/connector-app.ts`). It works for any server with an
+OAuth sign-in that takes a client secret.
+
+**Where it is.** "Sign-in" on the row of the connector, under "Each person signs
+in". Slack is in the "Add connector" dialog of an organization only, and its row
+says "Needs your app" until there is one. What is special about a service is in
+`config/connector-apps.ts`.
+
+**The form** asks the service for its sign-in each time it opens. It shows the
+redirect address, the steps for that service, the one host that gets the secret,
+and scopes that only read. `pickReadScopes` picks them from what the server
+publishes by their names, and a name that says nothing is left out. An owner or
+admin can type others. A preview or a self-hosted install has another redirect
+address, so it needs its own app or one more address in the app.
+
+**The secret is write-only.** It is encrypted in `organization_connector_apps`,
+one row per connector.
+
+- No route returns it, and a change needs it again. The page gets the client ID,
+  the host of the token address, the scopes and whether the service refused the
+  app.
+- `withAppSecret` is the only reader. It adds the secret to one request to the
+  token address that was saved with it. The state of a sign-in and the
+  credentials of a member never have it.
+- It goes with the connector, a blocked host and the organization.
+
+**An app is the only way in.** With an app a member cannot use a key, and
+Besidka does not try to register itself, not even after an error. See "The
+organization's own app" in `docs/connectors.md` for the OAuth part.
+
+**What ends the sign-ins.** Every save writes a new `revision`, and a sign-in
+keeps the one it was made with (`connectors.organization_app_revision`, null
+without an app). When the two differ, the gate refuses the connection
+(`own-sign-in`) and `endOrganizationConnections` ends it, so saving the first
+app, replacing it and deleting it all end the sign-ins of that connector. The
+page says so first. A sign-in that was open during the change ends with
+`CONNECTOR_ORGANIZATION_APP_CHANGED`.
+
+**What Besidka cannot end.** GitHub keeps a token of a deleted sign-in valid
+until it expires, 8 hours for a GitHub App and without an end for an OAuth App
+(section 5.3 of `docs/connectors.md`). Deleting the app or its secret at the
+service ends everything, and the page says that after a delete.
+
+**An app that stops working.** When the service refuses the client ID or the
+secret, the app gets `rejected_at`, and the page shows "App not accepted".
+Members keep their sign-ins meanwhile, so a mistake of the service signs nobody
+out. The next token request that works takes the mark away.
+
+**One account for everyone** and an app exclude each other. Saving the shared key
+deletes the app in the same batch, and an app cannot be saved while there is a
+shared key.
 
 ### Requests
 
@@ -1160,7 +1219,7 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- An own app for Slack and GitHub, and sharing files,
+- Sharing files,
   memory, chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
@@ -1188,7 +1247,11 @@ organization, so the name is gone once the organization is.
   the note of the answer, the 90 days after an answer, the pushes and the daily
   email. For one account for everyone: that an owner or admin agrees for the chats
   of everybody who uses the connector, that a member can only turn it off, and
-  that the key is stored encrypted until it is deleted. The privacy policy lists the fields of a voice chat record: add
+  that the key is stored encrypted until it is deleted. For the organization's own
+  app: its client ID and encrypted secret are stored until it is deleted, the
+  company that registered it can see and end the sign-ins of its people at the
+  service, and a token can stay valid at the service after Besidka deleted it.
+  The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
 
@@ -1208,6 +1271,10 @@ a sign-in. `tests/integration/api/connectors-oauth-flow.spec.ts` signs a member 
 through a test server and takes the access away in the middle of it.
 `tests/integration/api/organization-connector-accounts.spec.ts` covers one
 account for everyone: no sign-in, a refusal for others, and no key in an answer.
+`tests/integration/api/organization-connector-apps.spec.ts` signs a member in
+through the app of an organization at a test server, looks for the secret in every
+request, answer, log line and stored row, and changes the app in the middle of a
+sign-in.
 `tests/integration/api/organization-connector-requests.spec.ts` goes the whole
 way with two members and one admin and tries to read or answer the request of
 somebody else.

@@ -66,6 +66,7 @@ function buildConnector(
     recentCalls: 0,
     canShareAccount: true,
     account: null,
+    app: null,
     ...overrides,
   }
 }
@@ -563,6 +564,195 @@ describe('connectors of an organization', () => {
     })
   })
 
+  describe('the app of the organization', () => {
+    const APP = 'organization-connector-app'
+    const SETUP = {
+      redirectUrl: 'https://besidka.com/api/v1/connectors/oauth/callback',
+      tokenEndpoint: 'https://auth.notes.example/token',
+      suggestedScopes: ['pages:read'],
+    }
+    const SAVED = {
+      clientId: 'client-1',
+      tokenHost: 'auth.notes.example',
+      scopes: 'pages:read',
+      isRejected: false,
+    }
+
+    async function openApp(
+      overrides: Partial<OrganizationConnectorItem> = {},
+      setup: () => unknown = () => SETUP,
+    ) {
+      payload.value!.connectors = [buildConnector(overrides)]
+      mocks.fetch.mockImplementation(async (path: string) => {
+        return path.endsWith('/app/discover') ? setup() : { success: true }
+      })
+
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, 'organization-connector-sign-in-5')
+        .trigger('click')
+      await flushPromises()
+
+      return wrapper
+    }
+
+    async function openForm(
+      overrides: Partial<OrganizationConnectorItem> = {},
+      setup: () => unknown = () => SETUP,
+    ) {
+      const wrapper = await openApp(overrides, setup)
+
+      await byTestId(wrapper, `${APP}-open`).trigger('click')
+      await flushPromises()
+
+      return wrapper
+    }
+
+    it('shows the redirect address and where the secret goes', async () => {
+      const wrapper = await openForm()
+
+      expect(byTestId(wrapper, `${APP}-redirect`).text())
+        .toBe(SETUP.redirectUrl)
+      expect(byTestId(wrapper, `${APP}-secret-help`).text())
+        .toContain('sent only to auth.notes.example')
+      expect((byTestId(wrapper, `${APP}-scopes`)
+        .element as HTMLTextAreaElement).value).toBe('pages:read')
+      expect(byTestId(wrapper, `${APP}-client-secret`).attributes('type'))
+        .toBe('password')
+      expect(byTestId(wrapper, `${APP}-warning`).exists()).toBe(false)
+    })
+
+    it('saves the app and forgets the secret', async () => {
+      const wrapper = await openForm({ connectedMembers: 2 })
+
+      expect(byTestId(wrapper, `${APP}-warning`).text())
+        .toContain('ends every sign-in')
+      await byTestId(wrapper, `${APP}-client-id`).setValue(' client-1 ')
+      expect(byTestId(wrapper, `${APP}-save`).classes())
+        .toContain('btn-disabled')
+      await byTestId(wrapper, `${APP}-client-secret`).setValue('secret-1')
+      await byTestId(wrapper, `${APP}-form`).trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/5/app`, {
+        method: 'PUT',
+        body: {
+          clientId: 'client-1',
+          clientSecret: 'secret-1',
+          scopes: 'pages:read',
+          tokenEndpoint: SETUP.tokenEndpoint,
+        },
+      })
+      expect(byTestId(wrapper, `${APP}-form`).exists()).toBe(false)
+
+      await byTestId(wrapper, `${APP}-open`).trigger('click')
+      await flushPromises()
+      expect((byTestId(wrapper, `${APP}-client-secret`)
+        .element as HTMLInputElement).value).toBe('')
+    })
+
+    it('keeps what was typed when the save fails', async () => {
+      const wrapper = await openForm()
+
+      await byTestId(wrapper, `${APP}-client-id`).setValue('client-1')
+      await byTestId(wrapper, `${APP}-client-secret`).setValue('secret-1')
+      mocks.fetch.mockRejectedValueOnce(new Error('No'))
+      await byTestId(wrapper, `${APP}-form`).trigger('submit')
+      await flushPromises()
+
+      expect((byTestId(wrapper, `${APP}-client-id`)
+        .element as HTMLInputElement).value).toBe('client-1')
+    })
+
+    it('shows a saved app, replaces it and deletes it after the countdown',
+      async () => {
+        const wrapper = await openForm({ app: SAVED })
+
+        expect(byTestId(wrapper, `${APP}-details`).text())
+          .toContain('client-1')
+        expect(byTestId(wrapper, `${APP}-warning`).exists()).toBe(true)
+        expect(byTestId(wrapper, `${APP}-save`).text()).toBe('Replace app')
+        await byTestId(wrapper, `${APP}-cancel`).trigger('click')
+
+        wrapper.findAllComponents({ name: 'UiCountdownButton' })
+          .find(button => button.props('text') === 'Delete app')!
+          .vm.$emit('confirm')
+        await flushPromises()
+
+        expect(mocks.fetch).toHaveBeenCalledWith(
+          `${API_PATH}/5/app`,
+          expect.objectContaining({ method: 'DELETE' }),
+        )
+      })
+
+    it('says when the service has no sign-in, and tries again', async () => {
+      const setup = vi.fn<() => unknown>(() => {
+        throw Object.assign(new Error('No'), {
+          data: { message: 'This service does not work with your app' },
+        })
+      })
+      const wrapper = await openForm({}, setup)
+
+      expect(byTestId(wrapper, `${APP}-error`).exists()).toBe(true)
+      setup.mockReturnValue(SETUP)
+      await byTestId(wrapper, `${APP}-retry`).trigger('click')
+      await flushPromises()
+      expect(byTestId(wrapper, `${APP}-form`).exists()).toBe(true)
+    })
+
+    it('says that Slack needs one and opens its form filled in', async () => {
+      const wrapper = await openForm({
+        host: 'mcp.slack.com', title: 'Slack', canShareAccount: false,
+      }, () => ({ ...SETUP, suggestedScopes: ['channels:read'] }))
+
+      expect(byTestId(wrapper, `${APP}-5`).text()).toBe('Needs your app')
+      expect(byTestId(wrapper, `${APP}-problem`).text())
+        .toContain('Nobody can sign in until you add yours')
+
+      const link = new URL(
+        byTestId(wrapper, `${APP}-link-create`).attributes('href')!,
+      )
+
+      expect(link.origin).toBe('https://api.slack.com')
+      expect(JSON.parse(link.searchParams.get('manifest_json')!))
+        .toMatchObject({
+          oauth_config: {
+            redirect_urls: [SETUP.redirectUrl],
+            scopes: { user: ['channels:read'] },
+          },
+        })
+    })
+
+    it('says when the service refuses the app', async () => {
+      const wrapper = await openApp({ app: { ...SAVED, isRejected: true } })
+
+      expect(byTestId(wrapper, 'organization-connector-account-5').text())
+        .toBe('App not accepted')
+      expect(byTestId(wrapper, `${APP}-problem`).text())
+        .toContain('Replace the app')
+    })
+
+    it('offers Slack in the dialog and adds it by its address', async () => {
+      payload.value!.connectors = []
+
+      const wrapper = await mountPage()
+
+      await openDialog(
+        wrapper,
+        'organization-connector-add',
+        'organization-connector-pick-slack',
+      )
+      await byTestId(wrapper, 'organization-connector-pick-slack')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledWith(API_PATH, {
+        method: 'POST',
+        body: { url: 'https://mcp.slack.com/mcp', title: 'Slack' },
+      })
+    })
+  })
+
   describe('one account for everyone', () => {
     const PANEL = 'organization-connector-sign-in-5'
     const CHOICE = 'organization-connector-sign-in-choice'
@@ -584,9 +774,11 @@ describe('connectors of an organization', () => {
     }
 
     it('is not offered for a service that needs own sign-ins', async () => {
-      payload.value!.connectors = [buildConnector({ canShareAccount: false })]
+      const wrapper = await openPanel({ canShareAccount: false })
 
-      expect(byTestId(await mountPage(), PANEL).exists()).toBe(false)
+      expect(byTestId(wrapper, CHOICE).exists()).toBe(false)
+      expect(byTestId(wrapper, 'organization-connector-app-open').exists())
+        .toBe(true)
     })
 
     it('says what everybody sees before the key is saved, and offers chosen '
