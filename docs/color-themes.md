@@ -212,20 +212,42 @@ of the theme, so a ready-made theme and own colors are the same thing.
 
 ### 5.1 Where the choice is stored
 
-- `user_settings` and `organizations` each get one additive JSON column.
-- The choice travels in the answer of `GET /api/v1/features`, which app pages
-  already load on the server together with the person's organizations. There is
-  no extra request.
+- `user_settings.color_theme` is a nullable JSON column with the two names.
+  `organizations` gets its own column with BES-839. `PATCH
+  /api/v1/profiles/settings` saves it, only for a person who has the feature
+  `ui.color-themes`.
+- The choice travels as `colorTheme` in the answer of `GET /api/v1/features`,
+  which app pages already load on the server together with the person's
+  organizations. A visitor gets `null`. A signed-in person always gets two
+  names, the Besidka pair when nothing is saved or the feature is off.
+- Preferences shows the card "Appearance" with light, dark or system (this
+  browser only, as before) and the twelve themes. A click changes the page at
+  once. Saves go one after another, so the account ends with the last choice. When
+  saving fails, the page goes back to the last saved colors with an error
+  message.
 
 ### 5.2 No flash of the wrong color
 
+The colors of a page never change while it loads. `useColorTheme()` and
+`app/plugins/12.color-theme.ts` keep to these rules:
+
 - **App pages** are made for each person, so the server writes the attributes.
+  It writes them for the Besidka theme too (`pink`, `stone`), which tells the
+  script below that this page is already right.
 - **Public pages** (`config/static-page-cache.ts`) are one cached HTML for
-  everyone. A script in the head reads the copy in the browser before the first
-  paint, the way light and dark work today.
-- The copy belongs to the "preferences" cookie category. It needs a line in the
-  Cookie Policy and in `docs/cookie-consent.md`. Without that consent, public
-  pages keep the Besidka colors and app pages still follow the account.
+  everyone, without attributes. A script in the head
+  (`app/utils/color-theme-script.ts`) reads the copy in the browser before the
+  first paint, the way light and dark work.
+- The copy is `besidka:color-theme` in localStorage, for example `sky gray`. It
+  is written when the account answers and when a person picks a theme, never
+  for the Besidka colors. It is removed on sign-out, and on the next page load
+  when the session ended in another way (the account answers `null`).
+- When the account answers with other colors than the copy (picked on another
+  device), a public page updates only the copy. The page follows with the next
+  navigation, so nothing jumps under the reader.
+- The copy belongs to the "preferences" cookie category (Cookie Policy,
+  `nuxt.config.ts`). Without that consent, public pages keep the Besidka colors
+  and app pages still follow the account.
 
 ### 5.3 Which theme wins
 
@@ -243,7 +265,7 @@ person's own choice is kept and comes back in the personal space.
 |---|---|---|---|
 | 1 | BES-835 | Variables instead of hardcoded pink, no visual change | Built |
 | 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | Built |
-| 3 | BES-837 | The choice in Preferences, storage, first paint | |
+| 3 | BES-837 | The choice in Preferences, storage, first paint | Built |
 | 4 | BES-838 | Tab icon, status bar, artifacts | |
 | 5 | BES-839 | Organization theme, may members use their own colors | |
 | 6 | BES-840 | Only light or only dark, switcher hidden | |

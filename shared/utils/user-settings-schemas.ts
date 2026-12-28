@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { getLegalNoticeById } from '#shared/utils/legal-notices'
 import { BACKGROUND_COST_LIMITS_USD } from '#shared/utils/background-tasks'
+import {
+  COLOR_THEME_ACCENTS,
+  COLOR_THEME_NEUTRALS,
+} from '#shared/utils/color-themes'
 import { reasoningLevels } from '#shared/utils/reasoning'
 import {
   RESEARCH_PRESETS,
@@ -47,6 +51,11 @@ export const researchSettingsSchema = z.object({
 
 export const backgroundTaskSettingsSchema = z.object({
   costLimitUsd: z.literal(BACKGROUND_COST_LIMITS_USD),
+})
+
+export const colorThemeSchema = z.object({
+  accent: z.enum(COLOR_THEME_ACCENTS),
+  neutral: z.enum(COLOR_THEME_NEUTRALS),
 })
 
 export const LEGAL_NOTICE_ID_MAX_CHARS = 100

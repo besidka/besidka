@@ -32,7 +32,7 @@
         <label
           v-for="option in VOICE_PRESENTATION_OPTIONS"
           :key="option.value"
-          class="tab grow basis-0 flex-nowrap gap-1 px-1"
+          class="tab grow basis-0 flex-nowrap gap-1 px-1 pointer-coarse:min-h-12"
         >
           <input
             type="radio"

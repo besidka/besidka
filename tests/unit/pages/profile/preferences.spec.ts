@@ -18,10 +18,12 @@ const mocks = vi.hoisted(() => ({
 
 const showPinToggle = ref<boolean>(true)
 const isVoiceInputActive = ref<boolean>(false)
+const isColorThemeActive = ref<boolean>(false)
 
 mockNuxtImport('useFeature', () => {
   return (flag: string) => computed(() => {
-    const active = flag === 'voice-input' && isVoiceInputActive.value
+    const active = (flag === 'voice-input' && isVoiceInputActive.value)
+      || (flag === 'ui.color-themes' && isColorThemeActive.value)
 
     return { enabled: active, active, variant: null }
   })
@@ -128,11 +130,24 @@ describe('profile preferences page', () => {
     mocks.isPushSubscribed = false
     showPinToggle.value = true
     isVoiceInputActive.value = false
+    isColorThemeActive.value = false
     useUserSetting().clearUserContext()
   })
 
   afterEach(() => {
     useUserSetting().clearUserContext()
+  })
+
+  it('shows the Appearance card only while color themes are on', async () => {
+    await loadSettings({})
+
+    expect((await mountPage()).find('[data-testid="appearance-themes"]')
+      .exists()).toBe(false)
+
+    isColorThemeActive.value = true
+
+    expect((await mountPage()).find('[data-testid="appearance-themes"]')
+      .exists()).toBe(true)
   })
 
   it('binds a Pin sidebar switch to the sidebar setting', async () => {

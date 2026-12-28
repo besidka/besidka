@@ -127,7 +127,8 @@ export function createMemoryTestDb(): MemoryTestDb {
       dismissed_legal_notice_ids text,
       voice_input text,
       research text,
-      voice_chat text
+      voice_chat text,
+      color_theme text
     );
 
     CREATE UNIQUE INDEX uq_user_settings_user ON user_settings (user_id);

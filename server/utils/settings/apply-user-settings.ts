@@ -1,5 +1,6 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import type { JevRoleSettings } from '#shared/utils/jev-policy'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
@@ -46,6 +47,7 @@ export interface UserSettingsFieldUpdates {
   readAloud?: ReadAloudSettings
   research?: ResearchSettings
   backgroundTasks?: BackgroundTaskSettings
+  colorTheme?: ColorThemeChoice
 }
 
 export function toPublicSettingsFields(

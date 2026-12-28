@@ -293,3 +293,20 @@ test.describe('Theme Switching', () => {
     expect(exists).toBeGreaterThanOrEqual(0)
   })
 })
+
+test.describe('Color theme before the first paint', () => {
+  test('takes the colors from the browser copy without the app', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('besidka:color-theme', 'sky gray')
+    })
+    await page.route(/\/_nuxt\/.+\.js$/, route => route.abort())
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+
+    const root = page.locator('html')
+
+    await expect(root).toHaveAttribute('data-accent', 'sky')
+    await expect(root).toHaveAttribute('data-neutral', 'gray')
+  })
+})
