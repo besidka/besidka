@@ -8,6 +8,9 @@ import Appearance from '~/components/Settings/Appearance.vue'
 
 enableAutoUnmount(afterEach)
 
+const SELECTED_THEME
+  = '[data-testid^="appearance-theme-"][data-testid$="-selected"]'
+
 const mocks = vi.hoisted(() => ({
   requestPersistence: vi.fn(),
   setColorTheme: vi.fn(async () => undefined),
@@ -57,7 +60,7 @@ describe('Settings Appearance', () => {
     colorTheme.value = { accent: 'sky', neutral: 'gray' }
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.findAll('[data-testid$="-selected"]')
+    expect(wrapper.findAll(SELECTED_THEME)
       .map(mark => mark.attributes('data-testid')))
       .toEqual(['appearance-theme-sky-selected'])
   })
