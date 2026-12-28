@@ -200,8 +200,7 @@
           <p>
             Made by
             <NuxtLink
-              v-if="authorGithubProfile"
-              :to="authorGithubProfile"
+              :to="authorPortfolio"
               class="link max-lg:hitslop max-lg:before:top-auto
                 max-lg:before:bottom-0 max-lg:before:translate-y-0
                 lg:pointer-coarse:inline-block lg:pointer-coarse:min-h-12
@@ -210,7 +209,6 @@
             >
               Serhii Chernenko
             </NuxtLink>
-            <template v-else>Serhii Chernenko</template>
           </p>
           <div
             class="flex items-center mt-1 pointer-coarse:mt-0
@@ -263,7 +261,6 @@ interface FooterSection {
 }
 
 const year = useState('footer-year', () => new Date().getFullYear())
-const { authorGithubProfile } = useRuntimeConfig().public
 const { track } = useLandingAnalytics()
 
 const socials = [
@@ -287,7 +284,15 @@ const socials = [
   },
 ]
 
+const authorPortfolio = 'https://serhiichernenko.com'
+
 const authorSocials = [
+  {
+    target: 'author-portfolio',
+    href: authorPortfolio,
+    icon: 'lucide:globe',
+    label: 'Portfolio of Serhii Chernenko',
+  },
   {
     target: 'author-github',
     href: 'https://github.com/serhii-chernenko',

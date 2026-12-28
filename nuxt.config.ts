@@ -568,7 +568,6 @@ export default defineNuxtConfig({
       baseUrl: '',
       privacyEmail: '',
       supportEmail: '',
-      authorGithubProfile: '',
       artifactsOrigin: process.env.NUXT_PUBLIC_ARTIFACTS_ORIGIN
         || 'https://besidka-artifacts.chernenko.workers.dev',
       defaultModel,
