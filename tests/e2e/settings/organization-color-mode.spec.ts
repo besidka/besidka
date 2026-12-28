@@ -133,3 +133,49 @@ test('a space with only the light mode has no switcher and no dark frame',
     /** In the menu of the person, which is closed. */
     await expect(page.locator(THEME_SWITCHER)).not.toHaveCount(0)
   })
+
+test('the page that is left keeps its mode until the next one shows',
+  async ({ page }) => {
+    const user = createUniqueUser('e2e-leave')
+    const slug = `leave-${Date.now().toString(36)}`
+
+    await seedCookieConsent(page)
+    await authenticateUserByApi(page, user)
+    createLightOrganization(user.email, slug)
+    await openSpace(page, null)
+
+    await page.goto(`/organizations/${slug}`)
+    await waitForHydration(page)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+    /** The layout of the profile then waits longer than its page. */
+    await page.route('**/_nuxt/*.js', async (route) => {
+      await new Promise(resolve => setTimeout(resolve, 300))
+      await route.continue()
+    })
+    await page.evaluate(() => {
+      window.shownModes = []
+
+      function record() {
+        const heading = document.querySelector('h1')?.textContent?.trim()
+        const mode = `${heading}: ${document.documentElement.dataset.theme}`
+
+        if (window.shownModes.at(-1) !== mode) {
+          window.shownModes.push(mode)
+        }
+
+        requestAnimationFrame(record)
+      }
+
+      record()
+    })
+    await page.getByRole('link', { name: 'All organizations' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.getByRole('link', { name: 'All organizations' }))
+      .toHaveCount(0)
+
+    const shownModes = await page.evaluate(() => window.shownModes)
+
+    expect(shownModes).toContain('Light Labs: light')
+    expect(shownModes).not.toContain('Light Labs: dark')
+  })

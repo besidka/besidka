@@ -89,47 +89,34 @@ export default defineNuxtPlugin({
       dataset.neutral = colorTheme.value.neutral
     }
 
-    watch(nextColorTheme, (choice) => {
-      if (choice === undefined || isWaitingForNavigation) {
+    function showNextColorTheme(): void {
+      if (isWaitingForNavigation || isNavigating) {
         return
       }
-
-      showColorTheme(choice)
-
-      if (!isNavigating) {
-        writeColorTheme()
-      }
-    }, { immediate: true })
-
-    useRouter().afterEach((to, from, failure) => {
-      if (!failure) {
-        isNavigating = from !== START_LOCATION && to.path !== from.path
-      }
-
-      if (
-        !isWaitingForNavigation
-        || failure
-        || from === START_LOCATION
-        || to.path === from.path
-      ) {
-        return
-      }
-
-      isWaitingForNavigation = false
 
       if (nextColorTheme.value !== undefined) {
         showColorTheme(nextColorTheme.value)
       }
-    })
 
-    /** The page that is left keeps its colors until the next one shows. */
-    function finishNavigation(): void {
-      isNavigating = false
       writeColorTheme()
     }
 
-    nuxtApp.hook('page:finish', finishNavigation)
-    nuxtApp.hook('page:loading:end', finishNavigation)
+    watch(nextColorTheme, showNextColorTheme, { immediate: true })
+
+    useRouter().afterEach((to, from, failure) => {
+      if (failure || from === START_LOCATION || to.path === from.path) {
+        return
+      }
+
+      isWaitingForNavigation = false
+      isNavigating = true
+    })
+
+    /** The page that is left keeps its colors until the next one shows. */
+    nuxtApp.hook('page:shown', () => {
+      isNavigating = false
+      showNextColorTheme()
+    })
 
     const { user } = useAuth()
 

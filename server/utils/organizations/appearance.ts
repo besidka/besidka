@@ -14,6 +14,7 @@ import type { OrganizationMembership } from '~~/server/utils/organizations/queri
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import {
   DEFAULT_COLOR_THEME_CHOICE,
+  FORCED_COLOR_MODES,
   parseColorThemeChoice,
 } from '#shared/utils/color-themes'
 import {
@@ -44,7 +45,9 @@ export function readOrganizationColors(
     colorTheme: parseColorThemeChoice(organization?.colorTheme)
       ?? DEFAULT_COLOR_THEME_CHOICE,
     areMemberColorsAllowed: organization?.memberColorsOff !== true,
-    colorMode: organization?.colorMode ?? null,
+    colorMode: FORCED_COLOR_MODES.find((mode) => {
+      return mode === organization?.colorMode
+    }) ?? null,
   }
 }
 

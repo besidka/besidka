@@ -404,6 +404,12 @@ describe('organization policy', () => {
 
       expect((await getColors(bob)).colorMode).toBe('dark')
 
+      await db().update(schema.organizations)
+        .set({ colorMode: 'neon' as 'dark' })
+        .where(eq(schema.organizations.id, acme))
+
+      expect((await getColors(bob)).colorMode).toBeNull()
+
       await setColors(alice, { colorMode: null })
 
       expect((await getColors(bob)).colorMode).toBeNull()

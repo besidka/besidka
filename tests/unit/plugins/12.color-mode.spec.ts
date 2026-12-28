@@ -52,8 +52,8 @@ function navigate(to: string, from: string | null): void {
   )
 }
 
-function finish(name: 'page:finish' | 'page:loading:end'): void {
-  mocks.hook.mock.calls.find(([hookName]) => hookName === name)?.[1]()
+function showPage(): void {
+  mocks.hook.mock.calls.find(([name]) => name === 'page:shown')?.[1]()
 }
 
 describe('the light or dark mode of a space', () => {
@@ -77,7 +77,7 @@ describe('the light or dark mode of a space', () => {
     pageSpace.value = { colorMode: null }
     await runPlugin()
     navigate('/chats/new', null)
-    finish('page:finish')
+    showPage()
 
     expect(colorMode)
       .toEqual({ preference: 'system', value: 'dark', forced: false })
@@ -116,9 +116,8 @@ describe('the light or dark mode of a space', () => {
         .toEqual({ preference: 'light', value: 'light', forced: false })
     })
 
-  it.each(['page:finish', 'page:loading:end'] as const)(
-    'keeps the page that is left in its mode until %s',
-    async (hookName) => {
+  it('keeps the page that is left in its mode until the next one shows',
+    async () => {
       pageSpace.value = { colorMode: 'light' }
       await runPlugin()
       navigate('/help', '/chats/new')
@@ -127,7 +126,7 @@ describe('the light or dark mode of a space', () => {
 
       expect(colorMode).toMatchObject({ value: 'light', forced: true })
 
-      finish(hookName)
+      showPage()
 
       expect(colorMode).toMatchObject({ value: 'dark', forced: false })
 
@@ -137,9 +136,8 @@ describe('the light or dark mode of a space', () => {
 
       expect(colorMode).toMatchObject({ value: 'dark', forced: false })
 
-      finish(hookName)
+      showPage()
 
       expect(colorMode).toMatchObject({ value: 'light', forced: true })
-    },
-  )
+    })
 })

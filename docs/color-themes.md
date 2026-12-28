@@ -338,8 +338,10 @@ everybody, on the pages of the table in section 5.4.
   dark frame in a space that is only light.
 - The person's own choice is not touched. It is on again in the personal space
   and on public pages, for example the home page, which keeps its switcher.
-- The page that is left keeps its mode until the next page shows
-  (`page:finish`). A switch of the space changes the mode at once, and
+- The page that is left keeps its mode and its colors until the next page shows
+  (`page:shown`, `app/plugins/11.page-shown.client.ts`). `page:finish` is too
+  early: a new layout can wait for a lazy component after its page is ready.
+- A switch of the space changes the mode at once, and
   `app/plugins/12.color-theme.ts` writes the colors in the same frame, because
   `useHead` alone would be a frame behind.
 - `canChangeMode` of `useThemeToggle()` answers whether the mode can change.

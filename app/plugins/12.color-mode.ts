@@ -85,12 +85,9 @@ export default defineNuxtPlugin({
     })
 
     /** The page that is left keeps its mode until the next one shows. */
-    function finishNavigation(): void {
+    nuxtApp.hook('page:shown', () => {
       isNavigating = false
       showMode(nextMode.value)
-    }
-
-    nuxtApp.hook('page:finish', finishNavigation)
-    nuxtApp.hook('page:loading:end', finishNavigation)
+    })
   },
 })
