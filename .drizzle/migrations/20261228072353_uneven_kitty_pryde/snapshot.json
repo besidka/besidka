@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "270ccfb7-7c46-4605-bcf5-2a06ecdb74cd",
+  "id": "127d935b-c1ab-480a-86c4-227260cd8c21",
   "prevIds": [
-    "d162ec51-3b51-4591-a712-5285758778cf"
+    "52ca7464-c00b-4ed5-a1c4-41bb05538e58"
   ],
   "ddl": [
     {
@@ -68,6 +68,10 @@
     },
     {
       "name": "organization_connector_accounts",
+      "entityType": "tables"
+    },
+    {
+      "name": "organization_connector_apps",
       "entityType": "tables"
     },
     {
@@ -1084,6 +1088,16 @@
     },
     {
       "table": "organizations",
+      "name": "storage_limit_bytes",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
       "name": "allows_member_keys",
       "type": "integer",
       "notNull": false,
@@ -1165,26 +1179,6 @@
     {
       "table": "organizations",
       "name": "connector_requests_emailed_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organizations",
-      "name": "color_theme",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organizations",
-      "name": "member_colors_off",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -1406,16 +1400,6 @@
       "table": "organization_policy_events",
       "name": "amount",
       "type": "real",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_policy_events",
-      "name": "color_theme",
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -1824,6 +1808,136 @@
     },
     {
       "table": "organization_connector_accounts",
+      "name": "rejected_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "connector_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "client_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "client_secret_encrypted",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "issuer",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "token_endpoint",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "token_endpoint_auth_method",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "scopes",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "revision",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_apps",
       "name": "rejected_at",
       "type": "integer",
       "notNull": false,
@@ -3064,6 +3178,16 @@
     },
     {
       "table": "projects",
+      "name": "files_given_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
       "name": "memory",
       "type": "text",
       "notNull": false,
@@ -3195,6 +3319,16 @@
     {
       "table": "projects",
       "name": "knowledge_pack_version",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "knowledge_storage_user_id",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -4705,6 +4839,16 @@
     {
       "table": "files",
       "name": "google_derived_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "files",
+      "name": "held_by_project_id",
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
@@ -10164,6 +10308,16 @@
     },
     {
       "table": "connectors",
+      "name": "organization_app_revision",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "connectors",
       "name": "slug",
       "type": "text",
       "notNull": true,
@@ -12127,6 +12281,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "organization_connector_apps",
+      "name": "uq_organization_connector_apps_connector",
+      "columns": [
+        {
+          "value": "connector_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "idx_organization_connector_apps_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "organization_connector_events",
       "name": "idx_organization_connector_events_organization",
       "columns": [
@@ -13141,6 +13323,20 @@
       ],
       "isUnique": false,
       "where": "external_source IS NOT NULL",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "files",
+      "name": "idx_files_held_by_project",
+      "columns": [
+        {
+          "value": "held_by_project_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": "held_by_project_id IS NOT NULL",
       "origin": "manual",
       "entityType": "indexes"
     },
@@ -15871,6 +16067,15 @@
     {
       "table": "organization_connector_accounts",
       "name": "organization_connector_accounts_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "organization_connector_apps",
+      "name": "organization_connector_apps_pk",
       "columns": [
         "id"
       ],

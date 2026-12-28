@@ -41,6 +41,7 @@ type DbClient = ReturnType<typeof useDb>
 const {
   organizationBlockedHosts,
   organizationConnectorAccounts,
+  organizationConnectorApps,
   organizationConnectorPeople,
   organizationConnectorTools,
   organizationConnectors,
@@ -58,6 +59,8 @@ interface ListedConnector {
   isForPerson: boolean
   /** Everybody uses the one key of the organization (BES-822). */
   isShared: boolean
+  /** The app that members sign in through (BES-827). Null without one. */
+  appRevision: string | null
 }
 
 interface ReviewedTool {
@@ -85,6 +88,8 @@ export interface ConnectorAddress {
   organizationConnectorId: number | null
   /** The connection has no sign-in, it uses the key of the organization. */
   isShared: boolean
+  /** The app of the organization that the sign-in was made with. */
+  appRevision: string | null
 }
 
 /**
@@ -145,10 +150,16 @@ export async function loadOrganizationConnectorRules(
           .as('person_id'),
         accountId: sql<number | null>`${organizationConnectorAccounts.id}`
           .as('account_id'),
+        appRevision: sql<string | null>`${organizationConnectorApps.revision}`
+          .as('app_revision'),
       })
       .from(organizationConnectors)
       .leftJoin(organizationConnectorAccounts, eq(
         organizationConnectorAccounts.connectorId,
+        organizationConnectors.id,
+      ))
+      .leftJoin(organizationConnectorApps, eq(
+        organizationConnectorApps.connectorId,
         organizationConnectors.id,
       ))
       .leftJoin(organizationConnectorPeople, and(
@@ -213,6 +224,7 @@ export async function loadOrganizationConnectorRules(
         isForPerson: row.access === 'everyone'
           || (row.access === 'chosen' && row.personId !== null),
         isShared: row.accountId !== null,
+        appRevision: row.appRevision,
       }
     }),
     tools,
@@ -231,7 +243,8 @@ export type ConnectorVerdict
  * organization belongs to one listed connector and never falls back to the
  * rules of an address that nobody listed. A sign-in of one's own does not
  * work once everybody uses one key, and a shared connection does not work
- * without that key.
+ * without that key. A sign-in made with another app than the organization has
+ * now, or with none, does not work either.
  */
 export function judgeConnector(
   rules: OrganizationConnectorRules,
@@ -255,6 +268,7 @@ export function judgeConnector(
     }
 
     return listed.isShared === address.isShared
+      && (listed.isShared || listed.appRevision === address.appRevision)
       ? judgeListedConnector(listed)
       : refuseOwnConnection(listed)
   }
@@ -505,6 +519,7 @@ export function judgeListedAddress(
     addressHash: listed.addressHash,
     organizationConnectorId: listed.id,
     isShared: listed.isShared,
+    appRevision: listed.appRevision,
   })
 }
 
@@ -533,6 +548,7 @@ async function toAddress(
     addressHash: await hashConnectorAddress(organizationId, connection.url),
     organizationConnectorId: connection.organizationConnectorId,
     isShared: connection.isShared,
+    appRevision: connection.appRevision,
   }
 }
 

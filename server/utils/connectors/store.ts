@@ -23,6 +23,7 @@ import type {
   ConnectorAuthType,
   ConnectorCreatedVia,
   ConnectorRegistrationKind,
+  ConnectorTokenEndpointAuthMethod,
   ConnectorToolApproval,
   ConnectorToolMode,
   ConnectorTransport,
@@ -99,6 +100,8 @@ export interface CreateConnectorInput {
   userId: number
   /** Only for the sign-in of a member to a connector of an organization. */
   organization?: OrganizationConnectionOwner | null
+  /** The app of that organization that the sign-in was made with. */
+  organizationAppRevision?: string | null
   title: string
   url: string
   slugBase: string
@@ -125,16 +128,13 @@ export interface CreateConnectedConnectorState {
   lastError?: ConnectorLastError | null
 }
 
-export type ConnectorTokenEndpointAuthMethod
-  = | 'none'
-    | 'client_secret_post'
-    | 'client_secret_basic'
-
 /**
  * What a connector needs to talk to its authorization server again after
  * the flow: the client identity, and the endpoints and resource pinned at
  * connect time, so a refresh or a revocation never rediscovers them from a
- * server that may have changed its metadata since.
+ * server that may have changed its metadata since. The registration of an
+ * app of an organization names its `organizationAppRevision` and never has the
+ * secret, see `server/utils/organizations/connector-app.ts`.
  */
 export interface ConnectorClientRegistration {
   clientId: string
@@ -145,6 +145,7 @@ export interface ConnectorClientRegistration {
   tokenEndpoint?: string
   revocationEndpoint?: string | null
   resource?: string
+  organizationAppRevision?: string
 }
 
 export interface SaveConnectorCredentialsInput {
@@ -448,6 +449,7 @@ export async function createConnector(
           organizationId: organization?.organizationId ?? null,
           organizationConnectorId: organization?.organizationConnectorId
             ?? null,
+          organizationAppRevision: input.organizationAppRevision ?? null,
           slug,
           title: normalizeTitle(input.title),
           origin,
@@ -594,7 +596,8 @@ export async function findOrganizationConnection(
  * A connection of an organization that nobody may use any more: the person is
  * not a member, or the connector is not on the list, or its host is blocked,
  * or it is a sign-in while everybody uses one key, or the other way round
- * (BES-822). A suspended organization is not a reason, because it keeps
+ * (BES-822), or it was not made with the app that the organization has now
+ * (BES-827). A suspended organization is not a reason, because it keeps
  * everything.
  */
 export function isStrandedConnection(): SQL {
@@ -602,6 +605,7 @@ export function isStrandedConnection(): SQL {
     connectors,
     organizationBlockedHosts,
     organizationConnectorAccounts,
+    organizationConnectorApps,
     organizationConnectors,
     organizationMembers,
   } = schema
@@ -636,6 +640,15 @@ export function isStrandedConnection(): SQL {
       select 1 from ${organizationConnectorAccounts}
       where ${organizationConnectorAccounts.connectorId}
         = ${connectors.organizationConnectorId}
+    )
+    or (
+      ${connectors.authType} is not 'shared'
+      and ${connectors.organizationAppRevision} is not (
+        select ${organizationConnectorApps.revision}
+        from ${organizationConnectorApps}
+        where ${organizationConnectorApps.connectorId}
+          = ${connectors.organizationConnectorId}
+      )
     )
   ))`
 }
@@ -703,6 +716,8 @@ export interface ConnectorAddressEntry {
   organizationConnectorId: number | null
   /** It works with the key of the organization, see `authType`. */
   isShared: boolean
+  /** The app of the organization that the sign-in was made with. */
+  appRevision: string | null
 }
 
 /** Like `readConnectorUrl`, with the place of the connection. */
@@ -717,6 +732,7 @@ export async function readConnectorAddress(
       urlEncrypted: schema.connectors.urlEncrypted,
       organizationConnectorId: schema.connectors.organizationConnectorId,
       authType: schema.connectors.authType,
+      appRevision: schema.connectors.organizationAppRevision,
     })
     .from(schema.connectors)
     .where(and(
@@ -736,6 +752,7 @@ export async function readConnectorAddress(
     url: await useDecryptText(row.urlEncrypted),
     organizationConnectorId: row.organizationConnectorId,
     isShared: row.authType === 'shared',
+    appRevision: row.appRevision,
   }
 }
 
@@ -762,6 +779,7 @@ export async function listConnectorUrls(
       urlEncrypted: schema.connectors.urlEncrypted,
       organizationConnectorId: schema.connectors.organizationConnectorId,
       authType: schema.connectors.authType,
+      appRevision: schema.connectors.organizationAppRevision,
       status: schema.connectors.status,
       lastConnectedAt: schema.connectors.lastConnectedAt,
       consentedAt: schema.connectors.consentedAt,
@@ -777,6 +795,7 @@ export async function listConnectorUrls(
         url: await useDecryptText(row.urlEncrypted),
         organizationConnectorId: row.organizationConnectorId,
         isShared: row.authType === 'shared',
+        appRevision: row.appRevision,
         isConnected: !isConnectorNeverConnected(row),
       })
     } catch {

@@ -386,6 +386,7 @@ export async function declineConnectorRequest(
       .where(isForAddress)
       .limit(1),
     hostBlock.deleteAccounts,
+    hostBlock.deleteApps,
   ])
 
   return left.length > 0
@@ -468,6 +469,7 @@ export async function createDirectoryStateReader(
       addressHash,
       organizationConnectorId: null,
       isShared: false,
+      appRevision: null,
     })
     const listed = rules.listed.find((connector) => {
       return connector.addressHash === addressHash
