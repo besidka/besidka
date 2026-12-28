@@ -64,6 +64,20 @@
             Preferences</NuxtLink>.
         </p>
       </fieldset>
+      <fieldset class="grid gap-2">
+        <legend class="font-bold">Own colors of the organization</legend>
+        <p class="text-sm text-base-content/70">
+          Pick a color and a gray. Besidka picks the shades, so text stays
+          readable in light and dark.
+        </p>
+        <SettingsOwnColorsPicker
+          name="organization-own-colors"
+          :selected="colorTheme"
+          :is-ready="isMounted"
+          data-testid="organization-own-colors"
+          @pick="pickColorTheme"
+        />
+      </fieldset>
       <label
         class="flex cursor-pointer items-start justify-between gap-4 pointer-coarse:min-h-12"
       >

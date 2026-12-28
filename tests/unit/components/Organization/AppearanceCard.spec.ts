@@ -8,6 +8,9 @@ import AppearanceCard from '~/components/Organization/AppearanceCard.vue'
 
 enableAutoUnmount(afterEach)
 
+const SELECTED_THEME
+  = '[data-testid^="appearance-theme-"][data-testid$="-selected"]'
+
 const FOREST: ColorThemeChoice = { accent: 'emerald', neutral: 'zinc' }
 const SKY: ColorThemeChoice = { accent: 'sky', neutral: 'gray' }
 const OCEAN: ColorThemeChoice = { accent: 'blue', neutral: 'slate' }
@@ -56,7 +59,7 @@ async function mountCard() {
 }
 
 function getSelected(wrapper: Awaited<ReturnType<typeof mountCard>>) {
-  return wrapper.findAll('[data-testid$="-selected"]')
+  return wrapper.findAll(SELECTED_THEME)
     .map(mark => mark.attributes('data-testid'))
 }
 
