@@ -36,6 +36,8 @@ Rules:
 - In an organization space the site's key is off until an owner or admin of the
   organization turns it on, because work chats would go through the site's
   provider account.
+  A provider or model that the organization has hidden stays closed for the site's
+  key too ("Features and models" in [`organizations.md`](organizations.md)).
 - No silent switch to another model or to a gateway. A free model through a
   gateway is offered in the picker, the person selects it.
 - Consent for DeepSeek, Moonshot and Qwen (`shared/utils/legal-consent.ts`)
