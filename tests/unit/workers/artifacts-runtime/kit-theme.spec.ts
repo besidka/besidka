@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  DARK_DIAGRAM_SERIES_COLORS,
+  CHART_TOKEN_NAMES,
   MAIN_CSS_PATH,
   PALETTE_MODULE_PATH,
   PALETTE_TOKEN_NAMES,
@@ -78,14 +78,11 @@ describe('runtime palette from the Besidka theme', () => {
     expect(KIT_STYLE).not.toMatch(/border-radius: 1rem/)
   })
 
-  it('declares the tokens of both themes and the series colors of dark', () => {
+  it('declares the tokens and the chart series of both themes', () => {
     for (const theme of ['light', 'dark'] as const) {
       expect(Object.keys(PALETTE_TOKENS[theme]))
-        .toEqual(expect.arrayContaining(PALETTE_TOKEN_NAMES))
+        .toEqual([...PALETTE_TOKEN_NAMES, ...CHART_TOKEN_NAMES])
     }
-
-    expect(Object.keys(PALETTE_TOKENS.dark))
-      .toEqual(expect.arrayContaining(DARK_DIAGRAM_SERIES_COLORS))
   })
 })
 

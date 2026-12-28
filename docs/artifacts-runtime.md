@@ -704,13 +704,27 @@ generated file differs from what the script would write today, so a
 
 The same script writes `src/palette.generated.ts`: the color tokens the
 block chrome and the shell need (`base-100/200/300/content`, accent, info,
-success, warning, error, plus the colors dark diagram series use), resolved
+success, warning, error and the eight chart series), resolved
 through `tailwindcss/theme.css` so Markdown, SVG and Mermaid artifacts, which
 load neither Tailwind nor daisyUI, still draw with the chat's palette. An HTML
 artifact redeclares the values it already has. `kit-theme.spec.ts` fails when
 that file is stale, and when a kit file or the kit or shell styles contain a
 color literal (hex, `rgb()`, `oklch()`, slate or stone names) or read a
 variable the palette does not declare.
+
+A color theme of the person (`docs/color-themes.md`) arrives as two names:
+`colors: { accent, neutral }` in the host context, and again in
+`ui/notifications/host-context-changed` when the person picks another theme.
+The names are optional and `null` means the Besidka colors, so an old host and
+an old runtime keep working with a new one. The runtime takes no color values
+from the host. The same script writes `src/color-themes.generated.ts` from
+`app/assets/css/color-themes.css` with the tokens of each name, and a name that
+is not in that file changes nothing. `src/theme.ts` puts the chosen accent and
+gray into one `<style>` in the layer `base`: it wins over the daisyUI theme and
+loses to the styles of the artifact. The blocks of the kit live in a shadow
+root with their own palette, so they get the same tokens as inline styles.
+`color-themes.spec.ts` fails when the generated file is stale and checks the
+contrast rules below for every accent with every gray.
 
 Deliberate differences (BES-335, BES-337, BES-359): `ARTIFACT_THEME_OVERRIDES`
 in the same script replaces tokens in both themes, because the app's glass
@@ -728,10 +742,14 @@ dark (WCAG ratio computed from Tailwind's OKLCH values).
 | dark | `secondary` / content | stone-100 / stone-800 | stone-400 / stone-950 (7.6:1, 5.9:1) | was identical to the inverted primary (BES-337) |
 | dark | `neutral` / content | stone-800 / stone-100 | stone-500 / white (4.8:1, 3.2:1) | equal to the page, then 1.5:1 as stone-700 |
 
+The other grays use the same shades of their own. Olive is the exception: white
+on olive-500 is 4.3:1. Light `secondary` is olive-600 with white, and dark
+`neutral` stays olive-500 (600 is too close to the page) with olive-950 text
+(4.6:1).
+
 Known weak spot: dark `neutral` as a text color (`btn-soft`, `btn-dash`,
 `btn-ghost`, `badge-soft` with `neutral`) is stone-500 on the stone-800 page
-(3.2:1). A lighter neutral would break the mirrored dark outline rule, which
-uses `neutral-content` as the outline color. The app theme is unchanged.
+(3.2:1). The app theme is unchanged.
 `design.spec.ts` also checks that every overridden token still has its
 `main.css` value (so a main.css change forces a decision here) and that
 the light primary is untouched.
@@ -741,15 +759,16 @@ The app-wide component rules that are not tokens are mirrored by hand in
 radius on `:where(.textarea)` (#780; the theme's `--radius-field: 2rem`
 would otherwise make textareas pills), tooltip radius, `font-weight: 400`
 on `.btn`, and the dark-theme contrast rules: outline and focused
-`btn-neutral` use `neutral-content` (the app's stone-800 neutral would be invisible as
-text on the stone-800 page), and `text-base-content/60`, `/70` and labels
+`btn-neutral` use white (the app has `neutral-content` there, which is dark for
+olive in an artifact and unreadable on the dark page), and `text-base-content/60`, `/70` and labels
 are lighter. The app's matching rules for `btn-primary` and `btn-secondary`
 (their `*-content` color) are left out on purpose: in the artifact theme
 both are light fills with dark content, so those rules would paint the
 outline button text and the focus ring dark on a stone-800 page. The
 spec checks the mirrored declarations still exist in `main.css` and that
 the two left-out ones stay out, and the e2e spec checks the outline
-primary, secondary and neutral buttons and muted text in dark. The `.btn-ghost-legacy` utility is app-only and not copied.
+primary, secondary and neutral buttons and muted text in dark. `color-themes.spec.ts`
+measures the outline colors for every accent and gray. The `.btn-ghost-legacy` utility is app-only and not copied.
 Page-level app styles (glass bubbles, gradients) are not copied.
 
 ### Reveal: no raw source before the final render (BES-361)

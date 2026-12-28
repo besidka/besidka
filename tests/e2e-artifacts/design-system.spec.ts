@@ -180,6 +180,49 @@ test.describe('artifact design system', () => {
     expect(await frame.locator('html').getAttribute('data-theme')).toBe('dark')
   })
 
+  test('follows the color theme of the host without a reload', async ({ page }) => {
+    await mount(page, 'light')
+    await render(page, {
+      kind: 'html',
+      content: '<!doctype html><head><style>#own { color: rgb(1, 2, 3) }'
+        + '</style></head><body class="bg-base-200 p-4">'
+        + '<button class="btn btn-accent">Go</button><p id="own">Own</p></body>',
+    })
+
+    const frame = artifactFrame(page)
+    const button = frame.locator('.btn-accent')
+    const besidkaAccent = await computedStyle(
+      frame, '.btn-accent', 'background-color',
+    )
+    const setColors = async (colors: object | null) => {
+      await page.evaluate((value) => {
+        (window as any).harness.setColors(value)
+      }, colors)
+    }
+
+    await setColors({ accent: 'sky', neutral: 'slate' })
+    await expect(button).not.toHaveCSS('background-color', besidkaAccent)
+
+    const skyAccent = await computedStyle(
+      frame, '.btn-accent', 'background-color',
+    )
+
+    expect(await computedStyle(frame, 'body', 'background-color'))
+      .toBe(await themeColor(frame, '--color-base-200'))
+
+    await page.evaluate(() => {
+      (window as any).harness.setTheme('dark')
+    })
+    await expect(button).not.toHaveCSS('background-color', skyAccent)
+    await expect(frame.locator('#own')).toHaveCSS('color', 'rgb(1, 2, 3)')
+
+    await page.evaluate(() => {
+      (window as any).harness.setTheme('light')
+    })
+    await setColors(null)
+    await expect(button).toHaveCSS('background-color', besidkaAccent)
+  })
+
   test('keeps outline buttons and muted text readable in dark', async ({ page }) => {
     await mount(page, 'dark')
     await render(page, {
@@ -205,7 +248,7 @@ test.describe('artifact design system', () => {
     expect(await computedStyle(frame, '#outline-secondary', 'color'))
       .toBe(await themeColor(frame, '--color-secondary'))
     expect(await computedStyle(frame, '#outline-neutral', 'color'))
-      .toBe(await themeColor(frame, '--color-neutral-content'))
+      .toBe('rgb(255, 255, 255)')
     const mutedDark = await frame.locator('html').evaluate((root) => {
       const probe = document.createElement('span')
 
@@ -221,6 +264,15 @@ test.describe('artifact design system', () => {
     })
 
     expect(await computedStyle(frame, '#muted', 'color')).toBe(mutedDark)
+
+    await page.evaluate(() => {
+      (window as any).harness.setColors({ accent: 'lime', neutral: 'olive' })
+    })
+    await expect(frame.locator('#outline')).not.toHaveCSS('color', primary)
+    expect(await themeColor(frame, '--color-neutral-content'))
+      .not.toBe('rgb(255, 255, 255)')
+    expect(await computedStyle(frame, '#outline-neutral', 'color'))
+      .toBe('rgb(255, 255, 255)')
   })
 
   test('lets the artifact\'s own CSS win over daisyUI', async ({ page }) => {

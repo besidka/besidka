@@ -1,9 +1,8 @@
-import type { FaviconTheme, ThemePreference } from '~/types/favicon.d'
+import type { ThemePreference } from '~/types/favicon.d'
 
 export const useThemeToggle = () => {
   const colorMode = useColorMode()
   const { isIos } = useDevice()
-  const appConfig = useAppConfig()
 
   const pending = useState<boolean>('theme-toggle:pending', () => false)
 
@@ -11,44 +10,13 @@ export const useThemeToggle = () => {
     return colorMode.preference as ThemePreference
   })
 
-  const resolvedTheme = computed<FaviconTheme>(() => {
-    return colorMode.value as FaviconTheme
-  })
-
-  function setThemeColorMeta(theme: FaviconTheme) {
-    const existing = document.querySelectorAll('meta[name="theme-color"]')
-
-    existing.forEach((element, index) => {
-      if (index === 0) {
-        element.removeAttribute('media')
-      } else {
-        element.remove()
-      }
-    })
-
-    let themeColorMeta = document.querySelector('meta[name="theme-color"]')
-
-    if (!themeColorMeta) {
-      themeColorMeta = document.createElement('meta')
-      themeColorMeta.setAttribute('name', 'theme-color')
-      document.head.appendChild(themeColorMeta)
-    }
-
-    if (
-      theme === 'light'
-      && window.matchMedia('(prefers-color-scheme: dark)').matches
-    ) {
-      themeColorMeta.setAttribute(
-        'content',
-        appConfig.themeColor['lightForDark'],
-      )
-    } else {
-      themeColorMeta.setAttribute('content', appConfig.themeColor[theme])
-    }
-  }
-
+  /** Before iOS 26 the installed app reads its bar color only at load. */
   async function reloadStandaloneApp() {
-    if (!isIos || !useCookieConsent().isAllowed('preferences')) {
+    if (
+      !isIos
+      || canRepaintIosBar(navigator.userAgent)
+      || !useCookieConsent().isAllowed('preferences')
+    ) {
       return
     }
 
@@ -68,7 +36,6 @@ export const useThemeToggle = () => {
     }
 
     colorMode.preference = preference
-    setThemeColorMeta(resolvedTheme.value)
     requestPersistence()
     reloadStandaloneApp()
   }
@@ -88,7 +55,6 @@ export const useThemeToggle = () => {
     currentPreference,
     pending,
     setPreference,
-    setThemeColorMeta,
     toggle,
   }
 }

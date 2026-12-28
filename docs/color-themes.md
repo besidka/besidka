@@ -43,7 +43,7 @@ Most of the app already reads variables such as `--color-accent` and
 | Skeletons | Already variables, with fixed gray values | Small, BES-835 |
 | Chart series, `diagram-theme.css` | `pink-300` in dark mode, the other series are tied to status colors | Small, BES-835 and BES-836 |
 | Loading bar at the top of the page, `app.vue` | The green and blue of Nuxt | Small, BES-836 |
-| Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838. The installed iPhone app needs a reload |
+| Browser bar color, `app.config.ts`, `theme-toggle.ts` | Repeats the page color | Small, BES-838 |
 | Tab icon, `favicon.svg`, `favicon-dark.svg` | Fixed colors in the file | Small, BES-838 |
 | Artifacts, `packages/artifacts-protocol` | Another address, gets only "light" or "dark" | Medium, BES-838 |
 | Background of an exported diagram | Fixed | Small, BES-838 |
@@ -249,7 +249,31 @@ The colors of a page never change while it loads. `useColorTheme()` and
   `nuxt.config.ts`). Without that consent, public pages keep the Besidka colors
   and app pages still follow the account.
 
-### 5.3 Which theme wins
+### 5.3 Outside the page
+
+- **Bar of the browser and of the installed app.**
+  `app/plugins/13.browser-theme.client.ts` watches the attributes of `<html>`
+  and writes the current `--color-page` into `<meta name="theme-color">`. A
+  light page on a dark system gets `--color-page-dimmed`, because iOS replaces a
+  bright bar with black there. Since iOS 26 Safari and the installed app ignore
+  that meta and take the color of the page, but only when a fixed element at the
+  same edge comes or goes. So `app/composables/ios-browser-bar.ts` shows a strip
+  12 px high in the page color for 100 ms at the top and at the bottom. With the
+  top strip alone the toolbar at the bottom of Safari keeps the old color. Tried
+  in the iPhone Simulator with iOS 26.5, not on a real iPhone: 2 frames are
+  enough, 4 px, a transparent strip and `replaceState` are not. Older iOS keeps
+  the reload after a change of light or dark, and its installed app shows a new
+  accent in the bar at the next start. The cached home page has the Besidka
+  color in its HTML (`app/app.config.ts`) until the plugin runs.
+- **Tab icon.** The Besidka accent keeps the two files. Another accent replaces
+  the color of the body in `favicon-dark.svg` and shows the result as a data URI
+  (`app/composables/favicon.ts`). The icon of an installed app stays.
+- **Artifacts** get the two names, never color values
+  (`docs/artifacts-runtime.md`, "Theme sync").
+- **An exported diagram** reads `--color-base-100` of the page, so it follows
+  the gray.
+
+### 5.4 Which theme wins
 
 1. The member's own colors, if the organization allows them.
 2. The organization's theme, in its space.
@@ -266,7 +290,7 @@ person's own choice is kept and comes back in the personal space.
 | 1 | BES-835 | Variables instead of hardcoded pink, no visual change | Built |
 | 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | Built |
 | 3 | BES-837 | The choice in Preferences, storage, first paint | Built |
-| 4 | BES-838 | Tab icon, status bar, artifacts | |
+| 4 | BES-838 | Tab icon, status bar, artifacts | Built |
 | 5 | BES-839 | Organization theme, may members use their own colors | |
 | 6 | BES-840 | Only light or only dark, switcher hidden | |
 | 7 | BES-841 | Own colors from the Tailwind palette | |

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 
 // Test theme cycling logic
 describe('ThemeSwitcher - Theme Cycling Logic', () => {
@@ -124,72 +124,7 @@ describe('ThemeSwitcher - Icon Selection Logic', () => {
 })
 
 // Test theme color meta tag logic
-describe('ThemeSwitcher - Theme Color Meta Logic', () => {
-  let mockElement: any
 
-  beforeEach(() => {
-    mockElement = {
-      setAttribute: vi.fn(),
-      getAttribute: vi.fn(),
-    }
-  })
-
-  it('should set correct color for light theme', () => {
-    const theme = 'light'
-    const themeColors = {
-      light: '#fde4f1',
-      lightForDark: '#834f68',
-      dark: '#4b283c',
-    }
-    const isDarkMode = false
-
-    const color = theme === 'light' && isDarkMode
-      ? themeColors.lightForDark
-      : themeColors[theme as keyof typeof themeColors]
-
-    mockElement.setAttribute('content', color)
-
-    expect(mockElement.setAttribute).toHaveBeenCalledWith('content', '#fde4f1')
-  })
-
-  it('should set lightForDark color when light theme in dark OS mode', () => {
-    const theme = 'light'
-    const themeColors = {
-      light: '#fde4f1',
-      lightForDark: '#834f68',
-      dark: '#4b283c',
-    }
-    const isDarkMode = true
-
-    const color = theme === 'light' && isDarkMode
-      ? themeColors.lightForDark
-      : themeColors[theme as keyof typeof themeColors]
-
-    mockElement.setAttribute('content', color)
-
-    expect(mockElement.setAttribute).toHaveBeenCalledWith('content', '#834f68')
-  })
-
-  it('should set correct color for dark theme', () => {
-    const theme = 'dark'
-    const themeColors = {
-      light: '#fde4f1',
-      lightForDark: '#834f68',
-      dark: '#4b283c',
-    }
-    const isDarkMode = false
-
-    const color = theme === 'light' && isDarkMode
-      ? themeColors.lightForDark
-      : themeColors[theme as keyof typeof themeColors]
-
-    mockElement.setAttribute('content', color)
-
-    expect(mockElement.setAttribute).toHaveBeenCalledWith('content', '#4b283c')
-  })
-})
-
-// Test favicon logic
 describe('ThemeSwitcher - Favicon Logic', () => {
   it('should use light favicon for light theme', () => {
     const theme = 'light'

@@ -456,6 +456,7 @@ describe('ChatArtifactFrame', () => {
         protocolVersion: PROTOCOL_VERSION,
         hostContext: {
           theme: expect.stringMatching(/^(light|dark)$/),
+          colors: null,
           displayMode: expect.stringMatching(/^(panel|fullscreen)$/),
           locale: expect.any(String),
           capabilities: { storage: 'memory', complete: false },
@@ -467,6 +468,31 @@ describe('ChatArtifactFrame', () => {
       expect(notifications).toContainEqual([
         METHODS.toolResult,
         { structuredContent: RESULT },
+      ])
+    })
+
+  it('gives the artifact the color theme and tells it about a new one',
+    async () => {
+      const { applyColorTheme } = useColorTheme()
+
+      applyColorTheme({ accent: 'sky', neutral: 'gray' })
+
+      const { connection } = await mountFrame()
+      const notifications: Array<[string, unknown]> = []
+      const runtime = connectRuntime(connection, (method, params) => {
+        notifications.push([method, params])
+      })
+
+      expect(await initialize(runtime)).toMatchObject({
+        hostContext: { colors: { accent: 'sky', neutral: 'gray' } },
+      })
+
+      applyColorTheme(null)
+      await flushPromises()
+
+      expect(notifications).toContainEqual([
+        METHODS.hostContextChanged,
+        { colors: null },
       ])
     })
 

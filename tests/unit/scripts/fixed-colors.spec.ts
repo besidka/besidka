@@ -89,17 +89,14 @@ const url = 'https://example.com/a#section'`
     expect(unused).toEqual([])
   })
 
-  it('repeats the page tokens in the browser bar colors', () => {
-    const config = readFileSync('app/app.config.ts', 'utf8')
+  it('repeats the page token in the bar color of the home page', () => {
+    expect(readFileSync('app/app.config.ts', 'utf8'))
+      .toContain(`themeColor: '${readThemeToken('light', '--color-page')}'`)
+  })
 
-    expect(config).toContain(
-      `light: '${readThemeToken('light', '--color-page')}'`,
-    )
-    expect(config).toContain(
-      `lightForDark: '${readThemeToken('light', '--color-page-dimmed')}'`,
-    )
-    expect(config).toContain(
-      `dark: '${readThemeToken('dark', '--color-page')}'`,
-    )
+  it('paints the tab icon by a color that the file has', () => {
+    const color = ALLOWED_COLORS['app/composables/favicon.ts']!.colors[0]!
+
+    expect(readFileSync('public/favicon-dark.svg', 'utf8')).toContain(color)
   })
 })

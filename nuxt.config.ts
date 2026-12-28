@@ -998,9 +998,9 @@ export default defineNuxtConfig({
         },
       ],
       link: [
-        { rel: 'shortcut icon', type: 'image/x-icon', href: '/favicon.ico' },
-        { rel: 'icon', type: 'image/png', href: '/favicon-96x96.png', sizes: '96x96' },
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { key: 'favicon-ico', rel: 'shortcut icon', type: 'image/x-icon', href: '/favicon.ico' },
+        { key: 'favicon-png', rel: 'icon', type: 'image/png', href: '/favicon-96x96.png', sizes: '96x96' },
+        { key: 'favicon-svg', rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
       ],
     },
