@@ -34,16 +34,21 @@ describe('ios browser bar', () => {
     expect(canRepaintIosBar(MAC_26)).toBe(false)
   })
 
-  it('shows a strip in the new color for a moment', () => {
+  it('shows a strip in the new color at both edges for a moment', () => {
     useUserAgent(IOS_26)
     repaintIosBar('#082f47')
 
-    const strip = document.body.lastElementChild as HTMLElement
+    const strips = [...document.body.children] as HTMLElement[]
 
-    expect(strip.style.position).toBe('fixed')
-    expect(strip.style.height).toBe('12px')
-    expect(strip.style.backgroundColor).toBe('#082f47')
-    expect(strip.getAttribute('aria-hidden')).toBe('true')
+    expect(strips.map(strip => strip.style.inset))
+      .toEqual(['0 0 auto', 'auto 0 0'])
+
+    for (const strip of strips) {
+      expect(strip.style.position).toBe('fixed')
+      expect(strip.style.height).toBe('12px')
+      expect(strip.style.backgroundColor).toBe('#082f47')
+      expect(strip.getAttribute('aria-hidden')).toBe('true')
+    }
 
     vi.advanceTimersByTime(100)
     expect(document.body.childElementCount).toBe(0)

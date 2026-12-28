@@ -257,12 +257,14 @@ The colors of a page never change while it loads. `useColorTheme()` and
   light page on a dark system gets `--color-page-dimmed`, because iOS replaces a
   bright bar with black there. Since iOS 26 Safari and the installed app ignore
   that meta and take the color of the page, but only when a fixed element at the
-  top edge comes or goes. So `app/composables/ios-browser-bar.ts` shows a strip
-  12 px high in the page color for 100 ms. Tried in the iPhone Simulator with iOS
-  26.5: 2 frames are enough, 4 px, a transparent strip and `replaceState` are
-  not. Older iOS keeps the reload after a change of light or dark, and its
-  installed app shows a new accent in the bar at the next start. The cached home page has the Besidka color in its
-  HTML (`app/app.config.ts`) until the plugin runs.
+  same edge comes or goes. So `app/composables/ios-browser-bar.ts` shows a strip
+  12 px high in the page color for 100 ms at the top and at the bottom. With the
+  top strip alone the toolbar at the bottom of Safari keeps the old color. Tried
+  in the iPhone Simulator with iOS 26.5, not on a real iPhone: 2 frames are
+  enough, 4 px, a transparent strip and `replaceState` are not. Older iOS keeps
+  the reload after a change of light or dark, and its installed app shows a new
+  accent in the bar at the next start. The cached home page has the Besidka
+  color in its HTML (`app/app.config.ts`) until the plugin runs.
 - **Tab icon.** The Besidka accent keeps the two files. Another accent replaces
   the color of the body in `favicon-dark.svg` and shows the result as a data URI
   (`app/composables/favicon.ts`). The icon of an installed app stays.
