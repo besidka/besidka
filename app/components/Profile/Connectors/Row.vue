@@ -60,7 +60,7 @@
         class="mt-1 text-xs text-base-content/70"
         data-testid="connector-row-refusal"
       >
-        {{ refusalText }}. It still works in your personal space.
+        {{ refusalLine }}
       </p>
       <p
         v-if="connector.addedByApp"
@@ -77,7 +77,7 @@
       <button
         v-if="isUnfinished"
         type="button"
-        class="btn btn-sm btn-ghost relative z-10 min-h-11 sm:min-h-8"
+        class="btn btn-sm btn-ghost hitslop relative z-10 min-h-11 sm:min-h-8"
         :disabled="isBusy"
         data-testid="connector-row-remove"
         @click="emit('remove', connector)"
@@ -86,18 +86,18 @@
       </button>
       <button
         type="button"
-        class="btn btn-sm btn-primary relative z-10 min-h-11 sm:min-h-8"
+        class="btn btn-sm btn-primary hitslop relative z-10 min-h-11 sm:min-h-8"
         :disabled="isBusy"
         data-testid="connector-row-connect"
         @click="emit('connect', connector)"
       >
-        {{ isUnfinished ? 'Finish connecting' : 'Connect' }}
+        {{ connectLabel }}
       </button>
     </div>
     <button
       v-else-if="needsReview"
       type="button"
-      class="btn btn-sm relative z-10 min-h-11 sm:min-h-8"
+      class="btn btn-sm hitslop relative z-10 min-h-11 sm:min-h-8"
       :disabled="isBusy"
       data-testid="connector-row-review"
       @click="emit('open', connector)"
@@ -155,8 +155,20 @@ const status = computed<ConnectorStatusLabel>(() => {
   return getConnectorStatusLabel(props.connector)
 })
 
+const isOfOrganization = computed<boolean>(() => {
+  return props.connector.organizationConnectorId !== null
+})
+
 const isUnfinished = computed<boolean>(() => {
-  return !isConnectorConnected(props.connector)
+  return !isOfOrganization.value && !isConnectorConnected(props.connector)
+})
+
+const connectLabel = computed<string>(() => {
+  if (isOfOrganization.value && props.connector.status === 'needs-auth') {
+    return 'Sign in'
+  }
+
+  return isUnfinished.value ? 'Finish connecting' : 'Connect'
 })
 
 const needsConnect = computed<boolean>(() => {
@@ -164,9 +176,18 @@ const needsConnect = computed<boolean>(() => {
     || props.connector.consent.state !== 'current'
 })
 
+/** The organization reviews the tools of its own connectors. */
 const needsReview = computed<boolean>(() => {
-  return props.connector.status === 'drifted'
+  return !isOfOrganization.value && (
+    props.connector.status === 'drifted'
     || (!props.connector.enabled && !props.connector.tools.isBaselined)
+  )
+})
+
+const refusalLine = computed<string>(() => {
+  return isOfOrganization.value
+    ? `${props.refusalText}.`
+    : `${props.refusalText}. It still works in your personal space.`
 })
 
 const canEnable = computed<boolean>(() => {
@@ -176,7 +197,11 @@ const canEnable = computed<boolean>(() => {
 const toolsLine = computed<string>(() => {
   const { tools } = props.connector
 
-  if (!tools.isBaselined || props.connector.status === 'needs-auth') {
+  if (
+    isOfOrganization.value
+    || !tools.isBaselined
+    || props.connector.status === 'needs-auth'
+  ) {
     return ''
   }
 

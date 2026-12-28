@@ -3254,6 +3254,7 @@ to the public id on the way out (`encodePublicId`) and decodes it on the way in
 | --- | --- | --- |
 | `id` | integer, autoincrement | exposed as a public id by the store |
 | `user_id` | integer, not null | |
+| `organization_id`, `organization_connector_id` | integer, null | set for the sign-in of a member to a connector of an organization (BES-820, "Connectors" in `docs/organizations.md`); both null for a personal connector |
 | `slug` | text | `^[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?$` (1 to 16), unique per user, fixed after create. Presets use the preset id (`github`, `notion`, `linear`, `atlassian`). A preset uses its id and a directory entry whose registry name is a curated one uses the curated id. Otherwise a directory entry uses its title, then a title the user typed (never one that looks like a host name), then the registrable-domain label that is not generic (`mcp`, `api`, `www`, `app`, `server`, `remote`, `gateway`): `mcp.exa.ai` gives `exa`, `mcp.example.co.uk` gives `example`, cut to 16. A preset id, a curated id or a curated title is only taken by a connector whose host belongs to that service (the preset's registrable domain, or the reversed registry namespace of the curated entry, so `ai.exa/exa` owns `exa.ai` and its subdomains): a hand-typed `https://mcp.exa.ai/mcp` is `exa`, while an entry titled "Linear" on `mcp.evil.example` is `evil`, and a host label that is reserved but not owned by the host gets `-2`. Existing rows keep their slug. On collision `-2`, `-3` |
 | `title` | text | user-editable, at most 80 characters |
 | `origin` | text | `https://host[:port]`, plain, for display and consent. Derived from the URL inside `createConnector`, never taken from the caller |
@@ -3276,7 +3277,9 @@ to the public id on the way out (`encodePublicId`) and decodes it on the way in
 | `last_connected_at` | timestamp, null | |
 | `created_at`, `updated_at` | timestamps | |
 
-Indexes: unique (`user_id`, `slug`); (`user_id`, `updated_at`).
+Indexes: unique (`user_id`, `slug`); (`user_id`, `updated_at`); unique
+(`user_id`, `organization_connector_id`), one sign-in per person; the
+`organization_id`.
 
 The store (`server/utils/connectors/store.ts`) enforces the rules a route
 must not be trusted with: `createConnector` inserts and enforces
@@ -3350,6 +3353,7 @@ Phase 6 routines.
 | `user_id` | integer | |
 | `connector_id` | publicId | plain, no foreign key |
 | `connector_host` | text | plain |
+| `organization_connector_id` | integer, null | the entry on the list of an organization, for the number of calls that its admins see |
 | `chat_public_id` | publicId, null | |
 | `tool_name` | text | remote name |
 | `args_hmac` | text | section 7.4 |
@@ -3360,7 +3364,8 @@ Phase 6 routines.
 | `duration_ms` | integer | |
 | `created_at` | timestamp | |
 
-Indexes: (`user_id`, `created_at`); (`created_at`) for the sweep. A pending
+Indexes: (`user_id`, `created_at`); (`created_at`) for the sweep;
+(`organization_connector_id`, `created_at`). A pending
 row is updated in place when the approval is answered.
 
 `chat_public_id` deliberately outlives the chat: chat delete cleanup removes
@@ -3469,7 +3474,7 @@ file; C-3, C-4, C-5, C-6 and C-8 import from it).
 | `CONNECTOR_URL_MAX_LENGTH` | 2,048 characters | C-3 |
 | `CONNECTOR_ALLOWED_PORTS` | 443, 8443 | C-3 |
 | `CONNECTOR_HEADER_VALUE_MAX_BYTES` | 4,096 | C-4 |
-| `CONNECTORS_PER_USER` | 20 | C-4, C-9 |
+| `CONNECTORS_PER_USER` | 20 personal ones; a sign-in for an organization does not count | C-4, C-9 |
 | `CONNECTORS_MCP_DISABLED_MAX` | 5 disabled MCP-added connectors per user | C-9 |
 | `CONNECTORS_PER_SEND` | 5 | C-5 |
 | `CONNECTOR_TOOLS_PER_REQUEST` | 40 | C-5 |

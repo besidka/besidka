@@ -482,4 +482,45 @@ describe('Profile/Connectors/DetailPanel', () => {
 
     expect(callsTo('/api/v1/connectors/conn1')).toHaveLength(0)
   })
+
+  describe('a sign-in for an organization', () => {
+    beforeEach(() => {
+      connector.value = createConnectorItem({
+        organizationConnectorId: '5', enabled: true,
+      })
+      listing = {
+        ...createToolsReview({ isBaselined: false }),
+        organization: { name: 'Acme', offTools: 2 },
+      }
+    })
+
+    it('needs no review and says how many tools the organization keeps off',
+      async () => {
+        const text = (await mountPanel()).text()
+
+        expect(text).toContain('Acme')
+        expect(text).toContain('2 more tools are off in Acme')
+        expect(text).not.toContain('Review')
+      })
+
+    it('is deleted with Disconnect and has no Delete of its own', async () => {
+      const wrapper = await mountPanel()
+
+      expect(wrapper.find('[data-testid="connector-detail-delete"]').exists())
+        .toBe(false)
+
+      await wrapper.get('[data-testid="connector-detail-disconnect"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+        text: 'Disconnect Linear?',
+      }))
+      expect(mocks.fetch).toHaveBeenCalledWith(
+        '/api/v1/connectors/delete/bulk',
+        { method: 'POST', body: { ids: ['conn1'] } },
+      )
+      expect(mocks.sidePanelClose).toHaveBeenCalled()
+    })
+  })
 })

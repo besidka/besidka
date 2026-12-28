@@ -6,7 +6,7 @@ import {
 import { startConnectorOAuth } from '~~/server/utils/connectors/oauth-flow'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import { readConnectorUrl } from '~~/server/utils/connectors/store'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
@@ -21,7 +21,7 @@ import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origi
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event, { oauth: true })
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const logger = useRequestLogger(event)
   const db = useDb()
 

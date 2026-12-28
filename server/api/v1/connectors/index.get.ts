@@ -18,7 +18,11 @@ export default defineEventHandler(async (event) => {
   })
   const db = useDb()
   const organizationId = await resolveRequestSpace(event, userId)
-  const connectors = await listConnectorPageItems(db, userId)
+  const connectors = await listConnectorPageItems(
+    db,
+    userId,
+    organizationId,
+  )
 
   if (organizationId === null) {
     return { connectors, organization: null }

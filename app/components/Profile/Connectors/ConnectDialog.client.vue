@@ -418,6 +418,7 @@ const emit = defineEmits<{
 }>()
 
 const oauthFeature = useFeature('connectors.oauth')
+const { hasSpaces, saveSpace } = useSpace()
 const connector = useConnectorById(() => props.connectorId ?? '')
 const step = shallowRef<ConnectStep>('discovering')
 const discovery = shallowRef<Discovery | null>(null)
@@ -828,6 +829,10 @@ async function startSignIn() {
 
     if (target.protocol !== 'https:') {
       throw new Error('The sign-in address is not https')
+    }
+
+    if (hasSpaces.value) {
+      await saveSpace()
     }
 
     liveMessage.value = 'Opening the sign-in page'

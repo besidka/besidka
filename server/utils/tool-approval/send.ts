@@ -205,6 +205,7 @@ export interface SendToolEntry {
   connector: {
     id: string
     host: string
+    organizationConnectorId: number | null
     remoteToolName: string
   } | null
 }
@@ -798,6 +799,7 @@ export function buildConnectorApprovalEntry(input: {
   connectorId: string
   connectorTitle: string
   connectorHost: string
+  organizationConnectorId: number | null
   remoteToolName: string
   remoteToolTitle?: string
   definitionHash: string
@@ -851,6 +853,7 @@ export function buildConnectorApprovalEntry(input: {
     connector: {
       id: input.connectorId,
       host: input.connectorHost,
+      organizationConnectorId: input.organizationConnectorId,
       remoteToolName: input.remoteToolName,
     },
   }

@@ -1189,4 +1189,98 @@ describe('chats connectors page', () => {
       expect(mocks.sidePanelClose).toHaveBeenCalled()
     })
   })
+
+  describe('in an organization', () => {
+    const LISTED = {
+      id: '5',
+      title: 'Notes',
+      host: 'mcp.notes.example',
+      presetId: null,
+      connectionId: null as string | null,
+    }
+    const OF_ORGANIZATION = '[data-testid="connectors-organization"]'
+    const SIGN_IN_ROW = '[data-testid="connector-sign-in-row"]'
+
+    function setData(connectionId: string | null = null) {
+      data.value = {
+        connectors: connectionId
+          ? [createConnectorItem({
+            id: connectionId,
+            title: 'Notes',
+            organizationConnectorId: '5',
+            enabled: true,
+          })]
+          : [],
+        organization: {
+          organizationName: 'Acme',
+          rule: 'listed',
+          listed: [{ ...LISTED, connectionId }],
+          refusals: {},
+        },
+      }
+    }
+
+    beforeEach(() => {
+      sessionStorage.clear()
+    })
+
+    it('offers a sign-in to each connector of the list', async () => {
+      setData()
+
+      const wrapper = await mountPage()
+      const section = wrapper.get(OF_ORGANIZATION)
+
+      expect(section.text()).toContain('From Acme')
+      expect(section.findAll(SIGN_IN_ROW)).toHaveLength(1)
+      expect(wrapper.find('[data-testid="connectors-empty"]').exists())
+        .toBe(false)
+
+      await section.get('[data-testid="connector-sign-in-row-action"]')
+        .trigger('click')
+
+      expect(connectDraft.value).toEqual({ organizationConnectorId: '5' })
+    })
+
+    it('shows the connection instead once the person is signed in',
+      async () => {
+        setData('conn5')
+
+        const wrapper = await mountPage()
+
+        expect(wrapper.find(SIGN_IN_ROW).exists()).toBe(false)
+        expect(wrapper.get(OF_ORGANIZATION)
+          .findAll('[data-testid="connector-row"]')).toHaveLength(1)
+      })
+
+    it('opens the sign-in that a chat asked for and goes back after it',
+      async () => {
+        setData()
+        queryRef.value = { 'sign-in': '5', 'return': '/chats/new' }
+
+        const wrapper = await mountPage()
+
+        expect(connectDraft.value).toEqual({ organizationConnectorId: '5' })
+        wrapper.unmount()
+
+        setData('conn5')
+        queryRef.value = { connected: 'conn5' }
+        await mountPage()
+
+        expect(mocks.navigateTo).toHaveBeenCalledWith('/chats/new')
+      })
+
+    it('never goes to another site after the sign-in', async () => {
+      setData()
+      queryRef.value = {
+        'sign-in': '5', 'return': 'https://evil.example/chats/new',
+      }
+      ;(await mountPage()).unmount()
+
+      setData('conn5')
+      queryRef.value = { connected: 'conn5' }
+      await mountPage()
+
+      expect(mocks.navigateTo).not.toHaveBeenCalled()
+    })
+  })
 })

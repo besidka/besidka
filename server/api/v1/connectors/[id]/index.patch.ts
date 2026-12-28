@@ -16,6 +16,7 @@ import {
   requireOwnedConnector,
 } from '~~/server/utils/connectors/route'
 import {
+  organizationOf,
   readConnectorCredentials,
   readConnectorToolBaseline,
   resetConnectorChatSettings,
@@ -65,6 +66,10 @@ async function assertCanEnable(userId: number, connector: ConnectorRecord) {
 
   await assertConsentsForEnable(userId, connector)
 
+  if (organizationOf(connector)) {
+    return
+  }
+
   const { isBaselined } = await readConnectorToolBaseline(
     useDb(),
     userId,
@@ -84,7 +89,9 @@ async function assertCanEnable(userId: number, connector: ConnectorRecord) {
  * needs a connected connector whose tools were reviewed on the Connectors
  * page (a first review, and no unaccepted change: `drifted` is refused), a
  * current sign-up consent and a current per-connector consent for its
- * origin and issuer; turning it off is always allowed. The review rule is
+ * origin and issuer; turning it off is always allowed. The tools of a
+ * connector of an organization are reviewed by its owners and admins instead.
+ * The review rule is
  * enforced here, not only in the page, because any client can call this
  * route. A mode change resets every chat's on or off choice for the
  * connector (`resetConnectorChatSettings`), keeping "Allow in this chat"

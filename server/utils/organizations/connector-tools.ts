@@ -1,4 +1,6 @@
 import type { OrganizationConnectorToolItem } from '#shared/types/organization-connectors.d'
+import type { ConnectorToolsReview } from '#shared/types/connectors.d'
+import type { ConnectorRecord } from '~~/server/utils/connectors/store'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { ConnectorToolDefinitions } from '~~/server/utils/connectors/tool-review'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -11,8 +13,8 @@ import { connectorErrorCodeOf } from '~~/server/utils/connectors/errors'
 import { probeConnectorServer } from '~~/server/utils/connectors/oauth-metadata'
 import { listToolsAnonymously } from '~~/server/utils/connectors/registry-probe'
 import {
-  getConnector,
-  listConnectorUrls,
+  findOrganizationConnection,
+  organizationOf,
 } from '~~/server/utils/connectors/store'
 import {
   hashToolDefinitions,
@@ -25,8 +27,8 @@ import {
 } from '~~/server/utils/connectors/tool-review'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
-  hashConnectorAddress,
-} from '~~/server/utils/organizations/connector-address'
+  createConnectorGate,
+} from '~~/server/utils/organizations/connector-rules'
 import {
   clearUnreviewedTools,
   listOrganizationConnectorTools,
@@ -35,49 +37,34 @@ import {
 /**
  * The tools of a listed connector for the review of an owner or admin
  * (BES-817). The organization has no connection of its own yet, so the list
- * comes from the connection of the person who reviews, or from the server
- * itself when it needs no sign-in.
+ * comes from the sign-in of the person who reviews, or from the server itself
+ * when it needs no sign-in.
  */
 
 type DbClient = ReturnType<typeof useDb>
 
 function createConnectionMissingError(title: string) {
   return createError({
-    message: `Connect ${title} to see its tools`,
+    message: `Sign in to ${title} to see its tools`,
     status: 409,
     code: 'ORGANIZATION_CONNECTOR_NOT_CONNECTED',
     why: 'The server lists its tools only after a sign-in.',
-    fix: 'Add this address to your own connectors, connect it, and come '
-      + 'back.',
+    fix: 'Sign in to it with your own account, and come back.',
   })
 }
 
-/** The connector of this person with exactly the address of the list. */
-async function findOwnConnector(
+/** The sign-in of this person to the listed connector, when it works. */
+async function findOwnConnection(
   db: DbClient,
   userId: number,
   connector: OrganizationConnectorRow,
-) {
-  for (const { id, url, isConnected } of await listConnectorUrls(db, userId)) {
-    if (!isConnected) {
-      continue
-    }
+): Promise<ConnectorRecord | null> {
+  const own = await findOrganizationConnection(db, userId, {
+    organizationId: connector.organizationId,
+    organizationConnectorId: connector.id,
+  })
 
-    const addressHash = await hashConnectorAddress(
-      connector.organizationId,
-      url,
-    )
-
-    if (addressHash !== connector.addressHash) {
-      continue
-    }
-
-    const own = await getConnector(db, userId, id)
-
-    return own?.status === 'ready' || own?.status === 'drifted' ? own : null
-  }
-
-  return null
+  return own?.status === 'ready' || own?.status === 'drifted' ? own : null
 }
 
 interface OrganizationToolsInput {
@@ -91,7 +78,7 @@ async function loadOrganizationToolDefinitions(
   input: OrganizationToolsInput,
 ): Promise<ConnectorToolDefinitions> {
   const { db, userId, connector, logger } = input
-  const own = await findOwnConnector(db, userId, connector)
+  const own = await findOwnConnection(db, userId, connector)
 
   if (own) {
     return await loadConnectorToolDefinitions({
@@ -190,4 +177,64 @@ export async function loadOrganizationToolItems(
   }
 
   return tools
+}
+
+/**
+ * The tools of the connection of a member, without those that the
+ * organization turned off or did not review yet. A tool that always asks in
+ * the organization cannot be set to "Always allow".
+ */
+export async function applyOrganizationToolRules(
+  input: {
+    db: DbClient
+    userId: number
+    connector: ConnectorRecord
+    logger: LoggerLike
+  },
+  { review, hashes }: {
+    review: ConnectorToolsReview
+    hashes: ReadonlyMap<string, string>
+  },
+): Promise<ConnectorToolsReview> {
+  const organization = organizationOf(input.connector)
+
+  if (!organization) {
+    return review
+  }
+
+  const gate = await createConnectorGate(input.db, {
+    organizationId: organization.organizationId,
+    userId: input.userId,
+    connectorIds: [input.connector.id],
+    logger: input.logger,
+  })
+  const tools = review.tools.flatMap((tool) => {
+    const rule = gate.judgeTool(input.connector.id, {
+      name: tool.name,
+      definitionHash: hashes.get(tool.name)!,
+    })
+
+    if (rule === 'off' || rule === 'unreviewed') {
+      return []
+    }
+
+    return rule === 'ask' && tool.mode === 'allow'
+      ? [{ ...tool, mode: 'ask' as const, canAlwaysAllow: false }]
+      : [{ ...tool, canAlwaysAllow: tool.canAlwaysAllow && rule !== 'ask' }]
+  })
+
+  return {
+    ...review,
+    tools,
+    removed: [],
+    counts: {
+      ...review.counts,
+      total: tools.length,
+      enabled: tools.filter(tool => tool.enabled).length,
+    },
+    organization: {
+      name: gate.organizationName,
+      offTools: review.tools.length - tools.length,
+    },
+  }
 }

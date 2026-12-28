@@ -58,6 +58,7 @@ one is refused.
 | `organization_connector_people` | Who can use a connector that is for chosen people |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_connector_events` | Who changed which connector rule and when |
+| `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
@@ -450,8 +451,8 @@ personal space.
 - Public links of an organization chat or artifact stop working when their
   owner is no longer a member, and work again when they join again.
 
-**What belongs to the person and not to a space:** settings, connectors, Google
-accounts, skills, usage limits and the storage plan. Files in an organization
+**What belongs to the person and not to a space:** settings, personal connectors,
+Google accounts, skills, usage limits and the storage plan. Files in an organization
 count toward the storage of the person who added them while they are a member.
 
 The usage page of a person counts the personal space only. The Storage page
@@ -752,13 +753,63 @@ one row to `organization_policy_events` in the same batch.
 ## Connectors
 
 Owners and admins decide which connectors work in the space of the organization,
-on `/organizations/<slug>/connectors` (BES-817). The plan for the rest
-(sign-in for members, requests, shared accounts) is in
-`docs/organization-connectors-and-projects.md`.
+on `/organizations/<slug>/connectors` (BES-817). Each member signs in to a
+listed connector once, with their own account (BES-820). The plan for the rest
+(requests, shared accounts) is in `docs/organization-connectors-and-projects.md`.
 
-**A row is a rule for an address, not a connection.** Members use their own
-connection to a listed address. Nothing here holds a token. The personal space
-has no such rules, so a refused connector still works there.
+**A row is a rule for an address, not a connection.** It holds no token. The
+personal space has no such rules, so a refused connector still works there.
+
+**The sign-in of a member** (`server/utils/organizations/connections.ts`) is a
+row of `connectors` with `organization_id` and `organization_connector_id`. It
+belongs to one person in one organization, with its own token, consent, tool
+settings and chat choices.
+
+- The same service in the personal space is another connection. A personal
+  connection to a listed address does not work in the organization (refusal
+  `own-sign-in`), and the personal space and the MCP server never see a sign-in
+  of an organization.
+- The member needs no address and no key. The browser sends only the id of the
+  row on the list, the server reads the address, and the page shows only the
+  host. The sign-in link of an OAuth server can name the full address of the
+  server (its `resource`), so an address is not the place for a secret.
+- One per person and connector (a unique index). It does not count for the 20
+  connectors of a person and is on from the start.
+- The rules are read when the sign-in starts, before the code is exchanged and
+  in the batch that writes the row. Somebody who lost access in between gets no
+  row, and a fresh token is revoked.
+- The list of tools needs no second review: the organization did it. The
+  baseline of the member follows the server by itself
+  (`organization-baseline.ts`). "Always allow" for a tool that changed becomes
+  "Needs approval". The member sees only the tools that are on here and can
+  only be stricter.
+- An owner or admin can sign in while the connector is off or for other people,
+  to review its tools. Their calls are refused like those of everybody.
+
+**Where the sign-in is offered.** "From <organization>" on the Connectors page,
+"Needs your sign-in" in the "+" menu, and the chat: the model gets the small
+tool `request_connector_sign_in` (`server/utils/connectors/sign-in-tool.ts`)
+with the names of the connectors that wait, and its call shows "Sign in" under
+the answer. The call sends nothing anywhere. After the sign-in the person is
+back in the chat (`app/utils/connector-sign-in.ts`).
+
+**When a sign-in ends.** `endOrganizationConnections` asks the service to revoke
+the tokens, for at most 10 seconds, and deletes the connection with its tokens,
+consent and settings:
+
+| What happens | Whose sign-ins |
+|---|---|
+| A member leaves or is removed, or their account is deleted | Theirs |
+| The connector is deleted from the list, or its host is blocked | Everybody's, for that connector |
+| The organization is deleted | All |
+
+Calls stop before that, because `checkCall` reads the rules before each one.
+The hourly `organization-data-sweep` ends what is left (`isStrandedConnection`).
+A suspended organization, the switch of the connector and the list of chosen
+people only refuse. They delete nothing, so a sign-in works again after them.
+While an organization is suspended, its connectors are out of reach, also to
+disconnect one. A member who wants the sign-in gone leaves the organization,
+which works during a suspension.
 
 **The rule of the space** (`organizations.connector_rule`):
 
@@ -792,8 +843,8 @@ back.
 - When a message meets such a tool, the row gets `unreviewed_seen_at` and the
   page shows a badge. The badge goes when nothing waits any more: a save and an
   open tool list both read the tools from the server again to see that.
-- The page reads the tools through the admin's own connection to that address,
-  or without a sign-in if the server allows it.
+- The page reads the tools through the admin's own sign-in for this
+  organization, or without one if the server allows it.
 - A server that describes its tools differently to each person never matches the
   reviewed definition, so its tools stay off for the others.
 
@@ -807,7 +858,7 @@ is the one of the chat, never the header of the request.
 
 Google tools are not connectors. They keep their switch on the Features page.
 
-**What members see.** A note on the Connectors page with the rule and the listed
+**What members see.** A note on the Connectors page with the rule, the listed
 connectors that they can use, the reason next to each refused one, and a group
 "Not allowed here" in the picker. The choice of a chat keeps a refused
 connector, so it works again when the rule changes. It does not count for the
@@ -825,8 +876,9 @@ deletes it. When an account is deleted, its choices go and the history shows "a
 deleted account". `organization-data-sweep` deletes what is left without an
 organization.
 
-**What admins do not see:** the connections of members, their tokens, and what
-was asked or answered.
+**What admins see of the use:** how many members are signed in to a connector and
+how many calls ran in the last 30 days (`connector_tool_calls`, without refused
+ones). Never who, which tool, or what was asked or answered.
 
 ## Usage and limits
 
@@ -978,9 +1030,9 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Sign-in to connectors of the organization, requests for them, and sharing
-  files, memory, chats, documents and artifacts inside an organization: planned
-  in `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
+- Requests for connectors, shared accounts and keys for them, and sharing files,
+  memory, chats, documents and artifacts inside an organization: planned in
+  `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
   (the privacy policy speaks only of the person's own account), the encrypted
@@ -997,9 +1049,13 @@ organization, so the name is gone once the organization is.
   and the history of the changes with names, and shared projects: who reads the
   instructions, that people with "Can edit" see names and addresses, that the
   project goes to somebody else when its owner leaves or deletes the account, and
-  that instructions stay after the person who wrote them has left. The privacy
-  policy lists the fields of a voice chat record: add whose key it used, the
-  person's or the organization's (`voice_calls.key_owner_type`).
+  that instructions stay after the person who wrote them has left. For the
+  sign-ins of members to connectors: the token and the consent that belong to one
+  person in one organization, that owners and admins see two numbers and nothing
+  else, when a token is revoked and deleted, and the 90 days that the record of a
+  call stays. The privacy policy lists the fields of a voice chat record: add
+  whose key it used, the person's or the organization's
+  (`voice_calls.key_owner_type`).
 
 ## Tests
 
@@ -1011,8 +1067,10 @@ suspension or a blocked feature is in the specs of the area it closes.
 what, the limits and what deletes the rows.
 
 `tests/integration/api/organization-connectors.spec.ts` covers who can change the
-rules, the connector of another organization, a personal connector that is not on
-the list, and a rule that changes while an answer runs.
+rules, the connector of another organization, a personal connection to a listed
+address, a rule that changes while an answer runs, who can sign in, and what ends
+a sign-in. `tests/integration/api/connectors-oauth-flow.spec.ts` signs a member in
+through a test server and takes the access away in the middle of it.
 `tests/integration/api/chats-connector-send.spec.ts` and
 `tests/unit/server/utils/connectors/send-tools.spec.ts` cover the message itself.
 

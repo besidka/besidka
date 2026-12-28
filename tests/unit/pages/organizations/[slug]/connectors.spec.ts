@@ -61,6 +61,8 @@ function buildConnector(
     people: 0,
     tools: { allow: 2, ask: 1, off: 0 },
     hasNewTools: false,
+    connectedMembers: 0,
+    recentCalls: 0,
     ...overrides,
   }
 }
@@ -281,10 +283,12 @@ describe('connectors of an organization', () => {
   it('explains how to see the tools of a server with a sign-in', async () => {
     toolsFailure = {
       data: {
-        message: 'Connect Notes to see its tools',
+        message: 'Sign in to Notes to see its tools',
+        code: 'ORGANIZATION_CONNECTOR_NOT_CONNECTED',
         data: {
+          code: 'ORGANIZATION_CONNECTOR_NOT_CONNECTED',
           why: 'The server lists its tools only after a sign-in.',
-          fix: 'Add this address to your own connectors.',
+          fix: 'Sign in to it with your own account, and come back.',
         },
       },
     }
@@ -296,8 +300,16 @@ describe('connectors of an organization', () => {
 
     const text = byTestId(wrapper, 'organization-connector-tools-error').text()
 
-    expect(text).toContain('Connect Notes to see its tools')
-    expect(text).toContain('Add this address to your own connectors.')
+    expect(text).toContain('Sign in to Notes to see its tools')
+    expect(text).toContain('Sign in to it with your own account')
+
+    const href = byTestId(wrapper, 'organization-connector-tools-sign-in')
+      .attributes('href')
+
+    expect(href).toBe(
+      '/chats/connectors?sign-in=5'
+      + '&return=%2Forganizations%2Facme%2Fconnectors&space=3',
+    )
   })
 
   it('warns that nobody is chosen and adds a person by email', async () => {
@@ -336,6 +348,18 @@ describe('connectors of an organization', () => {
       method: 'PUT', body: { access: 'chosen' },
     })
   })
+
+  it('shows how many members are signed in and how many calls ran',
+    async () => {
+      payload.value!.connectors = [
+        buildConnector({ connectedMembers: 1, recentCalls: 1234 }),
+      ]
+
+      const wrapper = await mountPage()
+
+      expect(byTestId(wrapper, 'organization-connector-usage-5').text())
+        .toBe('1 member signed in. 1,234 calls in the last 30 days.')
+    })
 
   it('unblocks an address', async () => {
     payload.value!.blockedHosts = [{ id: '9', host: 'blocked.example' }]

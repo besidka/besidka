@@ -5,6 +5,10 @@ import {
   MAX_ORGANIZATION_BLOCKED_HOSTS,
   normalizeBlockedHostInput,
 } from '#shared/utils/organization-connectors'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  endOrganizationConnections,
+} from '~~/server/utils/organizations/connections'
 import {
   logOrganizationConnectorChange,
   readConnectorChangeBody,
@@ -16,7 +20,10 @@ import { openOrganizationPolicyChange } from '~~/server/utils/organizations/poli
 
 const bodySchema = z.strictObject({ address: z.string().max(2000) })
 
-/** Blocks every connector on a host and on everything under it. */
+/**
+ * Blocks every connector on a host and on everything under it, and ends the
+ * sign-ins of the members to the listed ones.
+ */
 export default defineEventHandler(async (event) => {
   const change = await openOrganizationPolicyChange(event)
   const { address } = await readConnectorChangeBody(event, bodySchema)
@@ -29,7 +36,9 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (!await blockOrganizationHost(useDb(), change, host)) {
+  const db = useDb()
+
+  if (!await blockOrganizationHost(db, change, host)) {
     throw createError({
       message: `${host} is blocked already, or the list is full`,
       status: 409,
@@ -38,6 +47,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  await endOrganizationConnections(db, {
+    organizationId: change.organizationId,
+    isStrandedOnly: true,
+  }, useRequestLogger(event))
   logOrganizationConnectorChange(event, change, 'host-blocked')
 
   return { host }

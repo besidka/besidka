@@ -27,13 +27,15 @@ export interface DeleteConnectorsResult {
  * then revoked best effort, at most four connectors at a time under a 10 s
  * deadline, and the rows, credentials and settings are removed one by one;
  * audit rows stay. Deleting withdraws the consent, which is logged with the
- * hosts. An id that is not the user's is reported as not found, never why.
+ * hosts. An id that is not the user's, or not of the given space, is reported
+ * as not found, never why.
  */
 export async function deleteConnectorsWithRevocation(
   db: DbClient,
   userId: number,
   connectorIds: readonly string[],
   logger: LoggerLike,
+  spaceId?: number | null,
 ): Promise<DeleteConnectorsResult> {
   const kv = useKV()
   const deleted: string[] = []
@@ -60,7 +62,12 @@ export async function deleteConnectorsWithRevocation(
       continue
     }
 
-    const connector = await getConnector(db, userId, connectorId)
+    const connector = await getConnector(
+      db,
+      userId,
+      connectorId,
+      spaceId,
+    )
 
     if (!connector) {
       notFound.push(connectorId)

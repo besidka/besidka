@@ -5,9 +5,9 @@ import { readConnectorBody } from '~~/server/utils/connectors/body'
 import {
   assertCurrentConsentVersion,
   connectorConsentSchema,
-  connectorTargetShape,
   connectorToolModeSchema,
-  resolveConnectTarget,
+  connectTargetShape,
+  resolveNewConnection,
 } from '~~/server/utils/connectors/connect-target'
 import { connectorErrorCodeOf } from '~~/server/utils/connectors/errors'
 import { startConnectorDraftOAuth } from '~~/server/utils/connectors/oauth-flow'
@@ -17,7 +17,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
 
 const bodySchema = z.object({
-  ...connectorTargetShape,
+  ...connectTargetShape,
   toolMode: connectorToolModeSchema.optional(),
   consent: connectorConsentSchema,
 })
@@ -35,10 +35,11 @@ export default defineEventHandler(async (event) => {
   const body = await readConnectorBody(event, bodySchema)
   const db = useDb()
   const logger = useRequestLogger(event)
-  const target = await resolveConnectTarget(event, db, body)
 
   assertCurrentConsentVersion(body.consent)
   await requireLegalConsent(userId, db)
+
+  const target = await resolveNewConnection(event, db, userId, body)
 
   event.res.headers.set('cache-control', 'no-store')
 

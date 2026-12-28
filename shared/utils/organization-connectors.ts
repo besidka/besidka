@@ -28,6 +28,8 @@ export const ORGANIZATION_TOOL_RULES = ['allow', 'ask', 'off'] as const
 export type OrganizationToolRule = typeof ORGANIZATION_TOOL_RULES[number]
 
 export const MAX_ORGANIZATION_CONNECTORS = 50
+/** The days of the calls that owners and admins see as a number. */
+export const ORGANIZATION_CONNECTOR_CALLS_DAYS = 30
 export const MAX_ORGANIZATION_BLOCKED_HOSTS = 100
 export const MAX_ORGANIZATION_CONNECTOR_PEOPLE = 200
 /** Tools that are gone from the server keep their rule and count too. */
@@ -66,6 +68,8 @@ export type OrganizationConnectorAction
  * - `other-address`: another address on the host of a listed connector.
  * - `off`: the organization turned it off.
  * - `person`: only chosen people can use it.
+ * - `own-sign-in`: a personal connection to a listed address. The listed
+ *   connector has a sign-in of its own (BES-820).
  */
 export const ORGANIZATION_CONNECTOR_REFUSALS = [
   'closed',
@@ -74,6 +78,7 @@ export const ORGANIZATION_CONNECTOR_REFUSALS = [
   'other-address',
   'off',
   'person',
+  'own-sign-in',
 ] as const
 
 export type OrganizationConnectorRefusal
@@ -88,6 +93,7 @@ const REFUSAL_TEXTS: Readonly<
   'other-address': name => `${name} allows another address of this server`,
   'off': name => `Turned off by ${name}`,
   'person': name => `${name} chose who can use it`,
+  'own-sign-in': name => `${name} has its own sign-in for this server`,
 }
 
 export function getConnectorRefusalText(

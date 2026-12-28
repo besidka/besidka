@@ -56,7 +56,7 @@ export async function loadAddedConnectorIds(
 ): Promise<Map<string, AddedConnectorMatch>> {
   const added = new Map<string, AddedConnectorMatch>()
 
-  for (const connector of await listConnectorUrls(db, userId)) {
+  for (const connector of await listConnectorUrls(db, userId, null)) {
     added.set(directoryUrlKey(connector.url), {
       id: connector.id,
       isConnected: connector.isConnected,

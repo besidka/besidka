@@ -1,4 +1,8 @@
 import {
+  CONNECTOR_SIGN_IN_TOOL_NAME,
+  getConnectorSignInItems,
+} from '#shared/utils/connector-sign-in'
+import {
   afterEach,
   beforeAll,
   beforeEach,
@@ -443,6 +447,8 @@ function seedConnector(overrides: Record<string, any> = {}) {
     origin: 'https://mcp.linear.example.com',
     transport: 'streamable-http',
     authType: 'header',
+    organizationId: null,
+    organizationConnectorId: null,
     status: 'ready',
     enabled: true,
     createdVia: 'app',
@@ -750,6 +756,9 @@ describe('connector tools in the chat send', () => {
       mocks.gate = {
         organizationName: 'Acme',
         refusals: new Map(),
+        notice: () => ({
+          organizationName: 'Acme', rule: 'listed', listed: [], refusals: {},
+        }),
         judgeTool: () => 'allow',
         checkCall: vi.fn(async () => 'allow'),
         reportUnreviewed: vi.fn(async () => undefined),
@@ -811,6 +820,42 @@ describe('connector tools in the chat send', () => {
         { connectorId: CONNECTOR_ID, enabled: true },
       ])
     })
+
+    it('lets the model ask for a sign-in, also without any connector',
+      async () => {
+        openOrganizationChat({
+          notice: () => ({
+            organizationName: 'Acme',
+            rule: 'listed',
+            listed: [{
+              id: '5',
+              title: 'Notes',
+              host: 'mcp.notes.example.com',
+              presetId: null,
+              connectionId: null,
+            }],
+            refusals: {},
+          }),
+        })
+        mocks.store.connectors = []
+
+        const { doStream, assistantInsert } = await runSend({
+          server,
+          steps: [
+            toolCallChunks('call-1', CONNECTOR_SIGN_IN_TOOL_NAME, {
+              number: 1,
+            }),
+            textChunks('Sign in to Notes first.'),
+          ],
+        })
+        const [sent] = doStream.mock.calls[0] as any[]
+
+        expect(sent.tools.map(({ name }: { name: string }) => name))
+          .toContain(CONNECTOR_SIGN_IN_TOOL_NAME)
+        expect(getConnectorSignInItems(assistantInsert as any))
+          .toEqual([{ id: '5', title: 'Notes' }])
+        expect(server.requests).toEqual([])
+      })
 
     it('stops a call when the rule changed while the message runs', async (
     ) => {

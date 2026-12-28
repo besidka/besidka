@@ -20,7 +20,10 @@ import {
 import * as schema from '~~/server/db/schema'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { createConnector } from '~~/server/utils/connectors/store'
-import type { ConnectorRecord } from '~~/server/utils/connectors/store'
+import type {
+  ConnectorRecord,
+  OrganizationConnectionOwner,
+} from '~~/server/utils/connectors/store'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
 
 type DbClient = ReturnType<typeof useDb>
@@ -108,6 +111,8 @@ export interface ResolvedConnectorTarget {
   headerNames: string[]
   createdVia: ConnectorCreatedVia
   createdByClientId: string | null
+  /** Set when the address comes from the list of an organization. */
+  organization: OrganizationConnectionOwner | null
 }
 
 export interface RegistryEntryAddress {
@@ -282,6 +287,7 @@ export function resolveConnectorTarget(
     createdByClientId: input.source.via === 'mcp'
       ? input.source.clientId
       : null,
+    organization: null,
   }
 }
 

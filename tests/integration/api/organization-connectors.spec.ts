@@ -16,10 +16,15 @@ import {
   MAX_ORGANIZATION_CONNECTORS,
   MAX_ORGANIZATION_CONNECTOR_PEOPLE,
 } from '#shared/utils/organization-connectors'
+import {
+  CONNECTOR_CONSENT_VERSION,
+  CONNECTORS_PER_USER,
+} from '#shared/utils/connectors-policy'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 import * as schema from '~~/server/db/schema'
 import {
   createConnector,
+  saveConnectorCredentials,
   updateConnector,
 } from '~~/server/utils/connectors/store'
 import { createConnectorGate } from '~~/server/utils/organizations/connector-rules'
@@ -28,6 +33,10 @@ import {
   deleteOrphanedOrganizationConnectors,
   forgetPersonInConnectors,
 } from '~~/server/utils/organizations/connector-store'
+import {
+  assertOrganizationSignIn,
+  endOrganizationConnections,
+} from '~~/server/utils/organizations/connections'
 import { endOrganizationAccess } from '~~/server/utils/organizations/end-work'
 import {
   fakeDecrypt,
@@ -125,6 +134,7 @@ const routes = {
   saveChoice: () => {
     return import('~~/server/api/v1/chats/[slug]/connectors/index.put')
   },
+  startSignIn: () => import('~~/server/api/v1/connectors/oauth/start.post'),
   memberConnectors: () => import('~~/server/api/v1/connectors/index.get'),
 }
 
@@ -322,6 +332,34 @@ describe('organization connectors', () => {
       url,
       slugBase: `c${Math.random().toString(36).slice(2, 8)}`,
       createdVia: 'app',
+    })
+
+    return connector.id
+  }
+
+  /** Signs a member in to a connector on the list. */
+  async function signIn(
+    person: Person,
+    id: string,
+    url = NOTION_URL,
+    organizationId = acme,
+  ): Promise<string> {
+    const connector = await createConnector(db(), {
+      userId: person.id,
+      organization: { organizationId, organizationConnectorId: Number(id) },
+      title: new URL(url).host,
+      url,
+      slugBase: 'notes',
+      createdVia: 'app',
+      connected: {
+        authType: 'oauth',
+        consent: {
+          issuerHost: null,
+          version: CONNECTOR_CONSENT_VERSION,
+          givenAt: new Date(),
+        },
+        toolMode: 'manual',
+      },
     })
 
     return connector.id
@@ -638,23 +676,41 @@ describe('organization connectors', () => {
   })
 
   describe('which connectors work', () => {
-    it('refuses a personal connector that is not on the list', async () => {
+    it('refuses a personal connection, also to a listed address', async () => {
       const connector = await connect(bob, NOTION_URL)
 
       expect(await refusalOf(bob, connector)).toBe('not-listed')
 
       await add(NOTION_URL)
 
-      expect(await refusalOf(bob, connector)).toBeNull()
+      expect(await refusalOf(bob, connector)).toBe('own-sign-in')
+
+      await request(alice, 'rule', { body: { rule: 'open' } })
+
+      expect(await refusalOf(bob, connector)).toBe('own-sign-in')
     })
 
-    it('does not count the list of another organization', async () => {
-      const connector = await connect(bob, NOTION_URL)
+    it('allows the sign-in for this organization, only here', async () => {
+      const id = await add(NOTION_URL)
+      const ofOther = await add(NOTION_URL, 'other')
+      const connector = await signIn(bob, id)
 
-      await add(NOTION_URL, 'other')
+      expect(await refusalOf(bob, connector)).toBeNull()
+      expect(await refusalOf(bob, connector, other)).toBe('not-listed')
+
+      const elsewhere = await signIn(bob, ofOther, NOTION_URL, other)
+
+      expect(await refusalOf(bob, elsewhere, other)).toBeNull()
+      expect(await refusalOf(bob, elsewhere)).toBe('not-listed')
+    })
+
+    it('refuses a sign-in whose entry on the list is another one', async () => {
+      const id = await add(NOTION_URL)
+      const connector = await signIn(bob, id, TRACKER_URL)
+
+      await request(alice, 'rule', { body: { rule: 'open' } })
 
       expect(await refusalOf(bob, connector)).toBe('not-listed')
-      expect(await refusalOf(bob, connector, other)).toBeNull()
     })
 
     it('matches the exact address, never only the host', async () => {
@@ -687,14 +743,16 @@ describe('organization connectors', () => {
     })
 
     it('blocks everything under a host, also on the list', async () => {
-      const connector = await connect(bob, NOTION_URL)
+      const id = await add(NOTION_URL)
+      const connector = await signIn(bob, id)
       const sibling = await connect(bob, 'https://notes-example.com/mcp')
 
-      await add(NOTION_URL)
       await request(alice, 'rule', { body: { rule: 'open' } })
       await request(alice, 'block', { body: { address: 'example.com' } })
 
-      expect(await refusalOf(bob, connector)).toBe('blocked')
+      expect((await request(bob, 'memberConnectors', { space: acme }))
+        .payload.organization.listed).toEqual([])
+      expect(await refusalOf(bob, connector)).toBe('not-listed')
       expect(await refusalOf(bob, sibling)).toBeNull()
       expect((await list()).connectors).toMatchObject([{ isBlocked: true }])
 
@@ -702,7 +760,7 @@ describe('organization connectors', () => {
 
       await request(alice, 'unblock', { params: { id: blocked!.id } })
 
-      expect(await refusalOf(bob, connector)).toBeNull()
+      expect(await refusalOf(bob, await signIn(bob, id))).toBeNull()
     })
 
     it('refuses to list a blocked address', async () => {
@@ -731,8 +789,8 @@ describe('organization connectors', () => {
 
     it('refuses a connector that is off, for everyone', async () => {
       const id = await add(NOTION_URL)
-      const ofBob = await connect(bob, NOTION_URL)
-      const ofAlice = await connect(alice, NOTION_URL)
+      const ofBob = await signIn(bob, id)
+      const ofAlice = await signIn(alice, id)
 
       await change(id, { isEnabled: false })
 
@@ -746,10 +804,9 @@ describe('organization connectors', () => {
 
     it('closes when the organization is suspended, turned connectors off or '
       + 'the person left', async () => {
-      const connector = await connect(bob, NOTION_URL)
+      const connector = await signIn(bob, await add(NOTION_URL))
       const ofEve = await connect(eve, NOTION_URL)
 
-      await add(NOTION_URL)
       expect(await refusalOf(eve, ofEve)).toBe('closed')
       expect(await list()).toMatchObject({ areConnectorsOff: false })
 
@@ -762,7 +819,7 @@ describe('organization connectors', () => {
       await db().update(schema.organizations)
         .set({ featureRules: null, suspendedAt: new Date() })
         .where(eq(schema.organizations.id, acme))
-      expect(await refusalOf(bob, connector)).toBe('closed')
+      expect(await refusalOf(bob, connector)).toBe('not-listed')
 
       await db().update(schema.organizations)
         .set({ suspendedAt: null })
@@ -771,13 +828,11 @@ describe('organization connectors', () => {
 
       await db().delete(schema.organizationMembers)
         .where(eq(schema.organizationMembers.userId, bob.id))
-      expect(await refusalOf(bob, connector)).toBe('closed')
+      expect(await refusalOf(bob, connector)).toBe('not-listed')
     })
 
     it('never judges a connector of somebody else as allowed', async () => {
-      const ofAlice = await connect(alice, NOTION_URL)
-
-      await add(NOTION_URL)
+      const ofAlice = await signIn(alice, await add(NOTION_URL))
 
       expect(await refusalOf(bob, ofAlice)).toBe('not-listed')
 
@@ -790,8 +845,8 @@ describe('organization connectors', () => {
   describe('who can use a connector', () => {
     it('is only the chosen people, also for an owner', async () => {
       const id = await add(NOTION_URL)
-      const ofBob = await connect(bob, NOTION_URL)
-      const ofAlice = await connect(alice, NOTION_URL)
+      const ofBob = await signIn(bob, id)
+      const ofAlice = await signIn(alice, id)
 
       await change(id, { access: 'chosen' })
 
@@ -875,7 +930,7 @@ describe('organization connectors', () => {
 
     beforeEach(async () => {
       id = await add(NOTION_URL)
-      connector = await connect(bob, NOTION_URL)
+      connector = await signIn(bob, id)
     })
 
     it('keeps every tool of a new connector off', async () => {
@@ -943,16 +998,22 @@ describe('organization connectors', () => {
       expect(await check()).toBe('refuse')
 
       await change(id, { access: 'everyone' })
-      await request(alice, 'block', { body: { address: 'example.com' } })
-      expect(await check()).toBe('refuse')
-
-      const [blocked] = (await list()).blockedHosts
-
-      await request(alice, 'unblock', { params: { id: blocked!.id } })
       expect(await check()).toBe('allow')
 
-      await request(alice, 'delete', { params: { id } })
+      await request(alice, 'block', { body: { address: 'example.com' } })
       expect(await check()).toBe('refuse')
+    })
+
+    it('refuses the next call after the connector left the list', async () => {
+      await saveTool(id, 'allow')
+
+      const gate = await gateOf(bob, [connector])
+
+      expect(await gate.checkCall(callOf(connector))).toBe('allow')
+
+      await request(alice, 'delete', { params: { id } })
+
+      expect(await gate.checkCall(callOf(connector))).toBe('refuse')
     })
 
     it('refuses the call when the rules cannot be read', async () => {
@@ -1055,7 +1116,7 @@ describe('organization connectors', () => {
     it('takes the badge away with the save that leaves nothing to review',
       async () => {
         const id = await add(NOTION_URL)
-        const connector = await connect(bob, NOTION_URL)
+        const connector = await signIn(bob, id)
         const badge = async () => (await list()).connectors[0]!.hasNewTools
 
         vi.stubGlobal('fetch', createMockMcpFetch([createMockMcpServer({
@@ -1080,7 +1141,7 @@ describe('organization connectors', () => {
     it('saves the rules and keeps the badge when the server does not answer',
       async () => {
         const id = await add(NOTION_URL)
-        const connector = await connect(bob, NOTION_URL)
+        const connector = await signIn(bob, id)
 
         vi.stubGlobal('fetch', async () => new Response('', { status: 500 }))
         await (await gateOf(bob, [connector])).reportUnreviewed(connector)
@@ -1115,8 +1176,7 @@ describe('organization connectors', () => {
         const allowed: string[] = []
 
         for (const url of urls) {
-          await add(url)
-          allowed.push(await connectReady(bob, url))
+          allowed.push(await signIn(bob, await add(url), url))
         }
 
         const chat = await seedChat(db(), bob.id)
@@ -1145,12 +1205,14 @@ describe('organization connectors', () => {
   describe('what a member sees', () => {
     it('gets the rule, the list and the reasons in the organization only',
       async () => {
-        const notes = await connect(bob, NOTION_URL)
         const tracker = await connect(bob, TRACKER_URL)
         const id = await add(NOTION_URL)
+        const notes = await signIn(bob, id)
 
         expect((await request(bob, 'memberConnectors')).payload.organization)
           .toBeNull()
+        expect((await request(bob, 'memberConnectors')).payload.connectors)
+          .toMatchObject([{ id: tracker, organizationConnectorId: null }])
 
         const { payload } = await request(bob, 'memberConnectors', {
           space: acme,
@@ -1160,7 +1222,11 @@ describe('organization connectors', () => {
           organizationName: 'Acme',
           rule: 'listed',
           listed: [{
-            title: 'mcp.notes.example.com', host: 'mcp.notes.example.com',
+            id,
+            title: 'mcp.notes.example.com',
+            host: 'mcp.notes.example.com',
+            presetId: null,
+            connectionId: notes,
           }],
           refusals: { [tracker]: 'not-listed' },
         })
@@ -1178,6 +1244,314 @@ describe('organization connectors', () => {
     it('gets nothing about an organization of others', async () => {
       expect((await request(eve, 'memberConnectors', { space: acme })).status)
         .toBe(404)
+    })
+  })
+
+  describe('the sign-in of a member', () => {
+    let id: string
+
+    beforeEach(async () => {
+      id = await add(NOTION_URL)
+    })
+
+    function draft(person: Person, body: unknown, space?: number) {
+      return request(person, 'startSignIn', {
+        body: {
+          ...body as object,
+          consent: {
+            accepted: true,
+            version: CONNECTOR_CONSENT_VERSION,
+            issuerHost: null,
+          },
+        },
+        space,
+      })
+    }
+
+    it('needs no address and never answers with it', async () => {
+      const secretUrl = `${TRACKER_URL}?token=private-part`
+      const secret = await add(secretUrl)
+      const fetch = vi.fn(async () => new Response('', { status: 401 }))
+
+      vi.stubGlobal('fetch', fetch)
+
+      const { payload } = await draft(
+        bob,
+        { organizationConnectorId: secret },
+        acme,
+      )
+
+      expect(String((fetch.mock.calls as unknown[][])[0]?.[0]))
+        .toContain('mcp.tracker.example.com')
+      expect(JSON.stringify([payload, payload.data, payload.why]))
+        .not.toContain('private-part')
+      expect(JSON.stringify((await request(bob, 'memberConnectors', {
+        space: acme,
+      })).payload)).not.toContain('private-part')
+    })
+
+    it('is refused outside the organization, to a stranger, for an unknown '
+      + 'connector and twice', async () => {
+      const fetch = vi.fn(async () => new Response('', { status: 401 }))
+      const ofOther = await add(TRACKER_URL, 'other')
+
+      vi.stubGlobal('fetch', fetch)
+      await signIn(bob, id)
+
+      for (const [person, organizationConnectorId, space] of [
+        [bob, id, undefined],
+        [bob, id, other],
+        [bob, ofOther, acme],
+        [bob, '999', acme],
+        [bob, id, acme],
+        [eve, id, acme],
+        [eve, id, other],
+      ] as const) {
+        const { status } = await draft(
+          person,
+          { organizationConnectorId },
+          space,
+        )
+
+        expect(status).toBeGreaterThanOrEqual(400)
+        expect(status).toBeLessThan(500)
+      }
+
+      expect(fetch).not.toHaveBeenCalled()
+      expect(await db().select().from(schema.connectors)).toHaveLength(1)
+    })
+
+    it('is refused to a member while the connector is off or for others, and '
+      + 'an admin may still sign in to review the tools', async () => {
+      const ownerOf = (person: Person) => assertOrganizationSignIn(
+        db(),
+        person.id,
+        { organizationId: acme, organizationConnectorId: Number(id) },
+      )
+
+      await expect(ownerOf(bob)).resolves.toBeUndefined()
+
+      for (const body of [{ isEnabled: false }, { access: 'chosen' }]) {
+        await change(id, { isEnabled: true })
+        await change(id, body)
+        await expect(ownerOf(bob)).rejects.toThrow()
+        await expect(ownerOf(adam)).resolves.toBeUndefined()
+      }
+
+      await request(alice, 'block', { body: { address: 'example.com' } })
+      await expect(ownerOf(adam)).rejects.toThrow()
+    })
+
+    it('leaves no row when the person left while the service answered',
+      async () => {
+        await db().delete(schema.organizationMembers).where(and(
+          eq(schema.organizationMembers.organizationId, acme),
+          eq(schema.organizationMembers.userId, bob.id),
+        ))
+
+        await expect(signIn(bob, id)).rejects.toThrow()
+        expect(await db().select().from(schema.connectors)).toEqual([])
+      })
+
+    it('is one for a person and never one of the 20 personal ones',
+      async () => {
+        for (let index = 0; index < CONNECTORS_PER_USER; index++) {
+          await connect(bob, `https://mcp.own${index}.example.com/mcp`)
+        }
+
+        await signIn(bob, id)
+        await expect(signIn(bob, id)).rejects.toThrow()
+        await signIn(alice, id)
+
+        expect((await list()).connectors).toMatchObject([
+          { connectedMembers: 2, recentCalls: 0 },
+        ])
+      })
+
+    it('counts the calls of 30 days for the admins, never who or what',
+      async () => {
+        const connector = await signIn(bob, id)
+        const row = {
+          userId: bob.id,
+          connectorId: connector,
+          connectorHost: 'mcp.notes.example.com',
+          organizationConnectorId: Number(id),
+          toolName: 'list_pages',
+          argsHmac: 'secret-arguments',
+          resultBytes: 1,
+          outcome: 'ok' as const,
+          approval: 'not-applicable' as const,
+          path: 'worker' as const,
+          durationMs: 1,
+        }
+
+        for (const values of [
+          row,
+          { ...row, outcome: 'error' as const },
+          { ...row, outcome: 'denied' as const },
+          { ...row, organizationConnectorId: null },
+          { ...row, createdAt: new Date(Date.now() - 31 * DAY_IN_MS) },
+        ]) {
+          await db().insert(schema.connectorToolCalls).values(values as any)
+        }
+
+        const payload = await list()
+
+        expect(payload.connectors).toMatchObject([
+          { connectedMembers: 1, recentCalls: 2 },
+        ])
+        expect(JSON.stringify(payload)).not.toContain('secret-arguments')
+        expect(JSON.stringify(payload)).not.toContain('bob')
+      })
+  })
+
+  describe('the end of a sign-in', () => {
+    const REVOKE_URL = 'https://auth.notes.example.com/revoke'
+    let id: string
+    let ofBob: string
+    let ofAlice: string
+    let revoked: string[]
+
+    async function signInWithToken(person: Person, token: string) {
+      const connector = await signIn(person, id)
+
+      await saveConnectorCredentials(db(), {
+        userId: person.id,
+        connectorId: connector,
+        issuer: 'https://auth.notes.example.com',
+        clientRegistration: {
+          clientId: 'client',
+          registrationKind: 'cimd',
+          tokenEndpoint: 'https://auth.notes.example.com/token',
+          revocationEndpoint: REVOKE_URL,
+        },
+        accessToken: token,
+      })
+
+      return connector
+    }
+
+    async function connections() {
+      const rows = await db().select().from(schema.connectors)
+
+      return rows.map(({ userId }) => userId).toSorted()
+    }
+
+    beforeEach(async () => {
+      revoked = []
+      vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+        const sent = input instanceof Request ? input : null
+        const url = sent?.url ?? String(input)
+
+        if (url === REVOKE_URL) {
+          revoked.push(sent ? await sent.text() : String(init?.body))
+        }
+
+        return new Response('', { status: 200 })
+      })
+      id = await add(NOTION_URL)
+      await saveTool(id, 'allow')
+      ofBob = await signInWithToken(bob, 'token-of-bob')
+      ofAlice = await signInWithToken(alice, 'token-of-alice')
+      await connect(bob, TRACKER_URL)
+    })
+
+    it('comes with a removed member, also in work that runs', async () => {
+      const gate = await gateOf(bob, [ofBob])
+
+      expect(await gate.checkCall(callOf(ofBob))).toBe('allow')
+
+      await db().delete(schema.organizationMembers).where(and(
+        eq(schema.organizationMembers.organizationId, acme),
+        eq(schema.organizationMembers.userId, bob.id),
+      ))
+
+      expect(await gate.checkCall(callOf(ofBob, { isApproved: true })))
+        .toBe('refuse')
+
+      await endOrganizationAccess(
+        db(),
+        { organizationId: acme, userId: bob.id },
+        { set: vi.fn() },
+      )
+
+      expect(revoked.join()).toContain('token-of-bob')
+      expect(revoked.join()).not.toContain('token-of-alice')
+      expect(await connections()).toEqual([alice.id, bob.id])
+      expect(await db().select().from(schema.connectorCredentials))
+        .toHaveLength(1)
+      expect(await refusalOf(alice, ofAlice)).toBeNull()
+    })
+
+    it.each([
+      ['is deleted from the list', () => {
+        return request(alice, 'delete', { params: { id } })
+      }],
+      ['is blocked', () => {
+        return request(alice, 'block', { body: { address: 'example.com' } })
+      }],
+    ])('comes for everybody when the connector %s', async (_name, end) => {
+      const gate = await gateOf(alice, [ofAlice])
+
+      await end()
+
+      expect(await gate.checkCall(callOf(ofAlice))).toBe('refuse')
+      expect(revoked.join()).toContain('token-of-bob')
+      expect(revoked.join()).toContain('token-of-alice')
+      expect(await connections()).toEqual([bob.id])
+      expect(await db().select().from(schema.connectorCredentials))
+        .toEqual([])
+    })
+
+    it('does not come with a suspension, which only stops the calls',
+      async () => {
+        const gate = await gateOf(bob, [ofBob])
+
+        await db().update(schema.organizations)
+          .set({ suspendedAt: new Date() })
+          .where(eq(schema.organizations.id, acme))
+
+        expect(await gate.checkCall(callOf(ofBob))).toBe('refuse')
+
+        await endOrganizationConnections(
+          db(),
+          { isStrandedOnly: true },
+          { set: vi.fn() },
+        )
+
+        expect(revoked).toEqual([])
+        expect(await connections()).toEqual([alice.id, bob.id, bob.id])
+
+        await db().update(schema.organizations)
+          .set({ suspendedAt: null })
+          .where(eq(schema.organizations.id, acme))
+
+        expect(await gate.checkCall(callOf(ofBob))).toBe('allow')
+      })
+
+    it('is finished by the sweep when the organization is gone', async () => {
+      await db().delete(schema.organizations)
+        .where(eq(schema.organizations.id, acme))
+      await deleteOrphanedOrganizationConnectors(db())
+      await endOrganizationConnections(
+        db(),
+        { isStrandedOnly: true },
+        { set: vi.fn() },
+      )
+
+      expect(revoked).toHaveLength(2)
+      expect(await connections()).toEqual([bob.id])
+    })
+
+    it('deletes the tokens when the service does not answer', async () => {
+      vi.stubGlobal('fetch', async () => {
+        throw new Error('unreachable')
+      })
+      await request(alice, 'delete', { params: { id } })
+
+      expect(await connections()).toEqual([bob.id])
+      expect(await db().select().from(schema.connectorCredentials))
+        .toEqual([])
     })
   })
 

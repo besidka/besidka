@@ -9,7 +9,7 @@ import { readConnectorBody } from '~~/server/utils/connectors/body'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import { updateConnector } from '~~/server/utils/connectors/store'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
@@ -34,7 +34,7 @@ const bodySchema = z.object({
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const body = await readConnectorBody(event, bodySchema)
 
   await requireLegalConsent(userId)

@@ -84,7 +84,7 @@ describe('connector chat selection', () => {
     await addConnector('auth', { status: 'needs-auth', enabled: true })
     await addConnector('broken', { status: 'error', enabled: true })
 
-    const connectors = await listConnectors(testDb.db, userId)
+    const connectors = await listConnectors(testDb.db, userId, null)
 
     expect(connectors.filter(isConnectorSelectable).map(c => c.slug).sort())
       .toEqual(['drifted', 'ready'])
@@ -100,7 +100,7 @@ describe('connector chat selection', () => {
     }
 
     const offId = await addConnector('off', { status: 'ready', enabled: false })
-    const connectors = await listConnectors(testDb.db, userId)
+    const connectors = await listConnectors(testDb.db, userId, null)
     const selection = resolveConnectorSelection(connectors, [
       ids[5]!,
       offId,
@@ -128,7 +128,7 @@ describe('connector chat selection', () => {
       slugBase: 'foreign',
       createdVia: 'app',
     })
-    const mine = await listConnectors(testDb.db, userId)
+    const mine = await listConnectors(testDb.db, userId, null)
 
     expect(resolveConnectorSelection(mine, [foreign.id]).unknownIds)
       .toEqual([foreign.id])
@@ -142,7 +142,7 @@ describe('connector chat selection', () => {
         lastError: { code: 'X', message: 'upstream text' },
       })
       const summary = toConnectorSummary(
-        (await listConnectors(testDb.db, userId)).find(c => c.id === id)!,
+        (await listConnectors(testDb.db, userId, null)).find(c => c.id === id)!,
       )
 
       expect(summary).toMatchObject({
@@ -211,7 +211,9 @@ describe('connector chat selection', () => {
       await updateConnector(testDb.db, userId, off, { enabled: false })
       await updateConnector(testDb.db, userId, auth, { status: 'needs-auth' })
 
-      expect(await listSelectableChatConnectorIds(testDb.db, userId, chatId))
+      expect(await listSelectableChatConnectorIds(testDb.db, userId, {
+        id: chatId, organizationId: null,
+      }))
         .toEqual({ connectorIds: [ready], offConnectorIds: [] })
       expect((await listChatConnectorIds(testDb.db, userId, chatId)).sort())
         .toEqual([ready, off, auth].sort())
@@ -228,7 +230,9 @@ describe('connector chat selection', () => {
         alwaysAllowTools: {},
       })
 
-      expect(await listSelectableChatConnectorIds(testDb.db, userId, chatId))
+      expect(await listSelectableChatConnectorIds(testDb.db, userId, {
+        id: chatId, organizationId: null,
+      }))
         .toEqual({ connectorIds: [], offConnectorIds: [known] })
     })
 
@@ -249,7 +253,7 @@ describe('connector chat selection', () => {
           enabled: true,
           toolMode: 'always-on',
         })
-        const connectors = await listConnectors(testDb.db, userId)
+        const connectors = await listConnectors(testDb.db, userId, null)
 
         await persistChatConnectorSelection(testDb.db, {
           userId,
@@ -264,7 +268,7 @@ describe('connector chat selection', () => {
         expect((await listSelectableChatConnectorIds(
           testDb.db,
           userId,
-          chatId,
+          { id: chatId, organizationId: null },
         )).offConnectorIds.sort()).toEqual([auto, alwaysOn, manual].sort())
 
         await persistChatConnectorSelection(testDb.db, {
@@ -280,7 +284,7 @@ describe('connector chat selection', () => {
         expect((await listSelectableChatConnectorIds(
           testDb.db,
           userId,
-          chatId,
+          { id: chatId, organizationId: null },
         )).offConnectorIds).toEqual([manual])
         expect((await listConnectorChatSettings(testDb.db, userId, chatId))
           .map(row => row.connectorId)).toEqual([manual])
@@ -298,7 +302,7 @@ describe('connector chat selection', () => {
         enabled: true,
         toolMode: 'auto',
       })
-      const connectors = await listConnectors(testDb.db, userId)
+      const connectors = await listConnectors(testDb.db, userId, null)
 
       await upsertConnectorChatSettings(testDb.db, {
         userId,
@@ -379,7 +383,7 @@ describe('connector chat selection', () => {
         enabled: true,
         toolMode: 'always-on',
       })
-      const connectors = await listConnectors(testDb.db, userId)
+      const connectors = await listConnectors(testDb.db, userId, null)
 
       for (const connectorId of [manual, auto, alwaysOn]) {
         await upsertConnectorChatSettings(testDb.db, {
@@ -408,7 +412,7 @@ describe('connector chat selection', () => {
         enabled: true,
         toolMode: 'auto',
       })
-      const connectors = await listConnectors(testDb.db, userId)
+      const connectors = await listConnectors(testDb.db, userId, null)
 
       await upsertConnectorChatSettings(testDb.db, {
         userId,
@@ -427,7 +431,7 @@ describe('connector chat selection', () => {
       expect((await listSelectableChatConnectorIds(
         testDb.db,
         userId,
-        chatId,
+        { id: chatId, organizationId: null },
       )).offConnectorIds).toEqual([auto])
     })
 
@@ -449,7 +453,7 @@ describe('connector chat selection', () => {
       offIds?: string[]
     } = {}) {
       return planSendConnectors({
-        connectors: await listConnectors(testDb.db, userId),
+        connectors: await listConnectors(testDb.db, userId, null),
         onIds: input.onIds ?? [],
         offIds: input.offIds ?? [],
       })

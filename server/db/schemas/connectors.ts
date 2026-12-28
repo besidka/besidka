@@ -27,11 +27,19 @@ export interface ConnectorLastError {
   degraded?: string
 }
 
+/**
+ * The connections of a person. Without `organizationId` it is personal. With
+ * it, it is their own sign-in to a connector on the list of that organization
+ * (`organizationConnectorId`), works only in its space and ends with their
+ * access (BES-820).
+ */
 export const connectors = snakeCase.table(
   'connectors',
   {
     ...defaultSchema,
     userId: integer({ mode: 'number' }).notNull(),
+    organizationId: integer({ mode: 'number' }),
+    organizationConnectorId: integer({ mode: 'number' }),
     slug: text().notNull(),
     title: text().notNull(),
     origin: text().notNull(),
@@ -56,6 +64,10 @@ export const connectors = snakeCase.table(
   table => [
     uniqueIndex('uq_connectors_user_slug').on(table.userId, table.slug),
     index('idx_connectors_user_updated').on(table.userId, table.updatedAt),
+    uniqueIndex('uq_connectors_user_organization_connector')
+      .on(table.userId, table.organizationConnectorId),
+    index('idx_connectors_organization')
+      .on(table.organizationId, table.organizationConnectorId),
   ],
 )
 
@@ -128,6 +140,7 @@ export const connectorToolCalls = snakeCase.table(
     userId: integer({ mode: 'number' }).notNull(),
     connectorId: publicId().notNull(),
     connectorHost: text().notNull(),
+    organizationConnectorId: integer({ mode: 'number' }),
     chatPublicId: publicId(),
     toolName: text().notNull(),
     argsHmac: text().notNull(),
@@ -142,6 +155,8 @@ export const connectorToolCalls = snakeCase.table(
     index('idx_connector_tool_calls_user_created')
       .on(table.userId, table.createdAt),
     index('idx_connector_tool_calls_created').on(table.createdAt),
+    index('idx_connector_tool_calls_organization')
+      .on(table.organizationConnectorId, table.createdAt),
   ],
 )
 

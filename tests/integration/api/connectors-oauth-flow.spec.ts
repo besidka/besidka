@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
+import { SPACE_HEADER } from '#shared/utils/spaces'
+import { hashConnectorAddress } from '~~/server/utils/organizations/connector-address'
 import {
   createMemoryExtractionTestDb,
   seedUser,
@@ -1587,9 +1589,13 @@ describe('connector OAuth flow', () => {
             statements: unknown[],
           ) => Promise<unknown>
 
+          let isCreated = false
+
           vi.spyOn(testDb.db, 'batch').mockImplementation(
             (async (statements: unknown[]) => {
-              if (statements.length === 4) {
+              if (statements.length === 4 && !isCreated) {
+                isCreated = true
+              } else if (statements.length === 4) {
                 throw new Error('delete failed')
               }
 
@@ -1757,6 +1763,166 @@ describe('connector OAuth flow', () => {
         })
       })
     })
+
+  describe('the sign-in of a member of an organization', () => {
+    let organizationId: number
+    let organizationConnectorId: string
+
+    async function startOfOrganization(
+      body: Record<string, unknown> = {},
+      space: number | null = organizationId,
+    ) {
+      const { result } = await call(
+        '~~/server/api/v1/connectors/oauth/start.post',
+        {
+          headers: space === null ? {} : { [SPACE_HEADER]: String(space) },
+          body: {
+            organizationConnectorId,
+            consent: { ...CONSENT, issuerHost: 'auth.example.com' },
+            ...body,
+          },
+        },
+      )
+
+      return result.authorizationUrl as string
+    }
+
+    async function finish(authorizationUrl: string) {
+      const approval = server.authorize(authorizationUrl)
+
+      return await callback({
+        code: approval.code,
+        state: approval.state,
+        iss: approval.iss,
+      })
+    }
+
+    beforeEach(async () => {
+      mocks.flags.add('organizations')
+
+      const [organization] = await testDb.db.insert(schema.organizations)
+        .values({ name: 'Acme', slug: 'acme' })
+        .returning()
+
+      organizationId = organization!.id
+
+      await testDb.db.insert(schema.organizationMembers)
+        .values({ organizationId, userId, role: 'member' })
+
+      const [listed] = await testDb.db.insert(schema.organizationConnectors)
+        .values({
+          organizationId,
+          title: 'Company notes',
+          host: new URL(MCP_SERVER_URL).host,
+          urlEncrypted: await fakeEncrypt(MCP_SERVER_URL),
+          addressHash: await hashConnectorAddress(
+            organizationId,
+            MCP_SERVER_URL,
+          ),
+          enabled: true,
+          access: 'everyone',
+        })
+        .returning()
+
+      organizationConnectorId = String(listed!.id)
+      useServer()
+    })
+
+    it('needs only the entry on the list and stores one connection for the '
+      + 'organization', async () => {
+      const location = await finish(await startOfOrganization())
+      const [row, ...others] = await connectorRows()
+
+      expect(others).toEqual([])
+      expect(row).toMatchObject({
+        userId,
+        organizationId,
+        organizationConnectorId: Number(organizationConnectorId),
+        title: 'Company notes',
+        status: 'ready',
+        enabled: true,
+      })
+      expect(location).toContain('/chats/connectors')
+      expect(location).not.toContain(MCP_SERVER_URL)
+      expect(await credentialRows()).toHaveLength(1)
+    })
+
+    it('takes the address from the list, never from the request', async () => {
+      await finish(await startOfOrganization({
+        url: 'https://evil.example.net/mcp', title: 'Evil',
+      }))
+
+      expect(await connectorRows()).toMatchObject([
+        { title: 'Company notes', origin: MCP_ORIGIN },
+      ])
+      expect(server.requestsTo('https://evil.example.net/mcp')).toEqual([])
+    })
+
+    it('lives next to a personal connection to the same service', async () => {
+      const { connector } = await connectedConnector()
+
+      await finish(await startOfOrganization())
+
+      const rows = await connectorRows()
+
+      expect(rows.map(row => row.organizationId).toSorted())
+        .toEqual([null, organizationId].toSorted())
+      expect((await connectorRow(connector.id)).organizationId).toBeNull()
+      expect(await credentialRows()).toHaveLength(2)
+    })
+
+    it('is refused in the personal space', async () => {
+      await failureOf(startOfOrganization({}, null))
+      await expectNoConnection()
+    })
+
+    it('takes no token when the person left during the sign-in', async () => {
+      const authorizationUrl = await startOfOrganization()
+
+      await testDb.db.delete(schema.organizationMembers)
+        .where(eq(schema.organizationMembers.userId, userId))
+      await finish(authorizationUrl)
+      await expectNoConnection()
+      expect(server.requestsTo(TOKEN_URL)).toEqual([])
+    })
+
+    it('revokes the fresh tokens when the person left at the last moment',
+      async () => {
+        const authorizationUrl = await startOfOrganization()
+        const answer = server.fetch
+
+        vi.stubGlobal('fetch', async (...input: Parameters<typeof fetch>) => {
+          const url = input[0] instanceof Request
+            ? input[0].url
+            : String(input[0])
+
+          if (url === TOKEN_URL) {
+            await testDb.db.delete(schema.organizationMembers)
+              .where(eq(schema.organizationMembers.userId, userId))
+          }
+
+          return await answer(...input)
+        })
+        await finish(authorizationUrl)
+        await expectNoConnection()
+        expect(server.requestsTo(TOKEN_URL)).toHaveLength(1)
+        expect(server.requestsTo(REVOKE_URL).length).toBeGreaterThan(0)
+      })
+
+    it('stores nothing when the connector left the list during the sign-in',
+      async () => {
+        const authorizationUrl = await startOfOrganization()
+
+        await testDb.db.delete(schema.organizationConnectors)
+        await finish(authorizationUrl)
+        await expectNoConnection()
+      })
+
+    async function expectNoConnection() {
+      expect(await connectorRows()).toEqual([])
+      expect(await credentialRows()).toEqual([])
+    }
+  })
 
   describe('outbound URL rules', () => {
     it.each([
