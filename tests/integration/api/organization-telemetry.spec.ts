@@ -56,6 +56,11 @@ const routes = {
   organization: () => {
     return import('~~/server/api/v1/organizations/[slug]/index.get')
   },
+  deleteLeftData: () => {
+    return import(
+      '~~/server/api/v1/organizations/[slug]/space/former-members/[userId].delete'
+    )
+  },
 }
 
 const METHODS: Readonly<Record<keyof typeof routes, string>> = {
@@ -64,6 +69,7 @@ const METHODS: Readonly<Record<keyof typeof routes, string>> = {
   delete: 'DELETE',
   check: 'POST',
   organization: 'GET',
+  deleteLeftData: 'DELETE',
 }
 
 interface Person {
@@ -131,6 +137,7 @@ describe('telemetry of an organization', () => {
     person: Person | null,
     route: keyof typeof routes,
     body?: unknown,
+    params: Record<string, string> = {},
   ) {
     viewer = person
     kvValues.clear()
@@ -148,7 +155,7 @@ describe('telemetry of an organization', () => {
     const event = {
       method,
       context: {
-        params: { slug: 'acme' },
+        params: { slug: 'acme', ...params },
         log: { set: (fields: unknown) => logged.push(fields) },
         cloudflare: {
           context: {
@@ -274,7 +281,10 @@ describe('telemetry of an organization', () => {
       },
     }))
     vi.stubGlobal('useAnalytics', () => undefined)
-    vi.stubGlobal('useFileStorage', () => ({}))
+    vi.stubGlobal('useFileStorage', () => ({
+      list: async () => ({ objects: [], truncated: false }),
+      delete: async () => undefined,
+    }))
     vi.stubGlobal('useEncryptText', async (text: string) => {
       return `sealed-${Math.random()}-${text}`
     })
@@ -640,6 +650,44 @@ describe('telemetry of an organization', () => {
       })
     })
 
+    it('names a former member only when data of theirs was deleted', async () => {
+      const stranger = await createPerson('stranger')
+      const leaver = await createPerson('leaver')
+
+      function deleteLeftData(person: Person) {
+        return request(alice, 'deleteLeftData', undefined, {
+          userId: String(person.id),
+        })
+      }
+
+      await saveTarget(acme, ACME_URL)
+      await db().insert(schema.projects).values([
+        { userId: leaver.id, organizationId: acme, name: 'Left here' },
+        { userId: stranger.id, organizationId: other, name: 'Elsewhere' },
+        { userId: stranger.id, name: 'Personal' },
+      ])
+
+      for (const person of [stranger, { id: 999_999 }]) {
+        expect(await deleteLeftData(person))
+          .toEqual({ status: 200, payload: { hasMore: false } })
+      }
+
+      expect(await queue()).toHaveLength(0)
+
+      await deleteLeftData(leaver)
+      await deleteLeftData(leaver)
+      await sendDueTelemetry(db())
+
+      const records = sent().flatMap(delivery => delivery.records)
+
+      expect(records.map(({ attributes }) => attributes)).toEqual([
+        expect.objectContaining({
+          'besidka.action': 'former-member-data-delete',
+          'besidka.change.member.email': 'leaver@example.test',
+        }),
+      ])
+    })
+
     it('reads the changes that go through the plugin', async () => {
       await saveTarget(acme, ACME_URL)
 
@@ -825,6 +873,30 @@ describe('telemetry of an organization', () => {
 
       expect(await queue()).toHaveLength(0)
       expect((await target())!.lastError).toBe('records-refused')
+    })
+
+    it.each([
+      ['is too long', false],
+      ['breaks off', true],
+    ])('takes a success as delivered when the body %s', async (
+      _name, isBroken,
+    ) => {
+      fetchMock.mockImplementation(async () => {
+        return new Response(new ReadableStream({
+          pull(controller) {
+            if (isBroken) {
+              controller.error(new Error('Connection lost'))
+            } else {
+              controller.enqueue(new Uint8Array(512 * 1024))
+            }
+          },
+        }))
+      })
+      await spend(bob)
+      await sendDueTelemetry(db())
+
+      expect(await queue()).toHaveLength(0)
+      expect((await target())!.lastError).toBeNull()
     })
 
     it('never has two runs for one organization', async () => {

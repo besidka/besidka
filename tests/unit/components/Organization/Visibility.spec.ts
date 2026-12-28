@@ -16,7 +16,8 @@ describe('what an organization sees', () => {
     const text = await readTelemetryText('api.axiom.co')
 
     expect(text).toContain('This organization sends')
-    expect(text).toContain('with your email address')
+    expect(text).toContain('a record of each of your requests')
+    expect(text).toContain('your email address, the exact time')
     expect(text).toContain('api.axiom.co')
   })
 
@@ -24,6 +25,8 @@ describe('what an organization sees', () => {
     const text = await readTelemetryText(host)
 
     expect(text).toContain('The organization can also send')
+    expect(text).toContain('a record of each of your requests')
+    expect(text).toContain('your email address, the exact time')
     expect(text).toContain('What is in your chats never goes there.')
   })
 })

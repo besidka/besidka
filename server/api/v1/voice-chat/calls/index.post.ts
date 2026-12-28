@@ -34,6 +34,7 @@ import {
   chatHoldsGoogleData,
   chatMarkedOriginExtras,
 } from '~~/server/utils/tool-approval/google'
+import { recordKeyError } from '~~/server/utils/keys/usage'
 import {
   attachVoiceCallSession,
   claimVoiceCall,
@@ -384,6 +385,12 @@ export default defineEventHandler(async (
     voiceLog.providerLatencyMs = Date.now() - startedAt
 
     await deleteVoiceCallClaim(db, call)
+    await recordKeyError({
+      scope,
+      provider: getVoiceChatKeyProviderId(route),
+      ownerType: key.owner.type,
+      model: model.id,
+    }, exception, db)
 
     throw createVoiceChatStartError(
       exception,

@@ -118,6 +118,25 @@ function readRetryAfter(response: Response, now: number): number {
     : 0
 }
 
+/**
+ * The service has the records once it answers with a success. A body that is
+ * too long or never ends changes nothing about that, and a failure here would
+ * send the same records again.
+ */
+async function readRefusal(
+  response: Response,
+): Promise<TelemetryDeliveryError | null> {
+  try {
+    const body = new Uint8Array(await response.arrayBuffer())
+
+    return hasRefusedRecords(body, response.headers.get('content-type'))
+      ? 'records-refused'
+      : null
+  } catch {
+    return null
+  }
+}
+
 /** One request. It never throws and never keeps what the service wrote. */
 async function deliver(
   target: TelemetryTarget,
@@ -155,12 +174,8 @@ async function deliver(
       }
     }
 
-    const body = new Uint8Array(await response.arrayBuffer())
-
     return {
-      error: hasRefusedRecords(body, response.headers.get('content-type'))
-        ? 'records-refused'
-        : null,
+      error: await readRefusal(response),
       retryAfterSeconds: 0,
     }
   } catch (exception) {

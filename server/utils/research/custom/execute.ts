@@ -40,7 +40,7 @@ import {
 } from '~~/server/utils/research/custom/mock'
 import { getResearchTokenFamily } from '~~/server/utils/research/custom/estimate'
 import { SEARCH_USAGE_MODEL } from '~~/server/utils/keys/search-meter'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   resolveNativeSearchPrice,
 } from '~~/server/utils/research/custom/native-price'
@@ -245,6 +245,14 @@ async function openSearchClient(
         model: SEARCH_USAGE_MODEL,
         cost: costUsd,
       }, db)
+    },
+    onFailed: (exception) => {
+      return recordKeyError({
+        scope,
+        provider,
+        ownerType: key.owner.type,
+        model: SEARCH_USAGE_MODEL,
+      }, exception, db)
     },
     logger,
   })

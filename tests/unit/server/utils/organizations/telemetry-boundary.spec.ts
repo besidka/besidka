@@ -23,6 +23,20 @@ const ROUTES_WITHOUT_REPORT: ReadonlyMap<string, string> = new Map([
   ['join/index.delete.ts', 'a person who is no member yet'],
 ])
 
+/**
+ * An event about a member sends their email address, so each of these proves
+ * that the person belongs to the organization, or did.
+ */
+const ROUTES_THAT_NAME_A_PERSON: ReadonlyMap<string, string> = new Map([
+  ['[slug]/join-requests/[id]/approve.post.ts', 'their request to join'],
+  ['[slug]/projects/[id]/owner.post.ts', 'a member of the project'],
+  [
+    '[slug]/space/former-members/[userId].delete.ts',
+    'data of theirs was deleted',
+  ],
+  ['[slug]/usage/members/[userId].put.ts', 'a member now'],
+])
+
 function listSources(directory: string): string[] {
   return readdirSync(join(process.cwd(), directory), {
     recursive: true, encoding: 'utf8',
@@ -70,5 +84,14 @@ describe('telemetry of organizations', () => {
       .map(path => path.slice(ROUTES.length + 1))
 
     expect(silent.sort()).toEqual([...ROUTES_WITHOUT_REPORT.keys()].sort())
+  })
+
+  it('names a person only in routes that prove the tie to them', () => {
+    const naming = listSources(ROUTES)
+      .filter(path => /\.(?:post|put|patch|delete)\.ts$/.test(path))
+      .filter(path => /\bmemberUserId\b/.test(read(path)))
+      .map(path => path.slice(ROUTES.length + 1))
+
+    expect(naming.sort()).toEqual([...ROUTES_THAT_NAME_A_PERSON.keys()].sort())
   })
 })

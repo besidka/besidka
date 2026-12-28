@@ -43,7 +43,7 @@ export interface SafeFetchPurposePolicy {
 const SKILLS_URL_MAX_BYTES = 256 * 1024
 const SKILLS_GITHUB_TIMEOUT_MS = 30 * 1000
 const TELEMETRY_TIMEOUT_MS = 10 * 1000
-const TELEMETRY_MAX_BYTES = 64 * 1024
+const TELEMETRY_MAX_BYTES = 1024 * 1024
 
 export const SAFE_FETCH_PURPOSE_POLICY: Readonly<
   Record<SafeFetchPurpose, SafeFetchPurposePolicy>

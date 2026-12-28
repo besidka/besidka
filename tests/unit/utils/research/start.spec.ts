@@ -52,6 +52,7 @@ function renderWhereTokens(whereArg: unknown): string {
 }
 
 const mocks = vi.hoisted(() => ({
+  recordKeyError: vi.fn(),
   recordKeyUsage: vi.fn(),
   logResearchRun: vi.fn(async () => undefined),
   getModel: vi.fn(() => ({
@@ -115,6 +116,7 @@ vi.mock('~~/server/utils/research/adapters/mock', () => ({
 }))
 
 vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyError: mocks.recordKeyError,
   recordKeyUsage: mocks.recordKeyUsage,
 }))
 
@@ -434,6 +436,11 @@ describe('startResearchJobForChat', () => {
     await expect(startResearchJobForChat(createInput({ db })))
       .rejects.toMatchObject({ status: 500 })
 
+    expect(mocks.recordKeyError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ provider: 'openai' }),
+      expect.objectContaining({ message: 'provider unavailable' }),
+      db,
+    )
     expect(updateWhere).toHaveBeenCalledTimes(1)
 
     const renderedWhere = renderWhereTokens(updateWhere.mock.calls[0][0])
@@ -507,6 +514,7 @@ describe('startResearchJobForChat', () => {
       .rejects.toMatchObject({ status: 500 })
 
     expect(cancel).toHaveBeenCalledWith('resp_abc123', 'decrypted-api-key')
+    expect(mocks.recordKeyError).not.toHaveBeenCalled()
     expect(updateWhere).toHaveBeenCalledTimes(2)
     expect(mocks.logResearchRun).toHaveBeenCalledTimes(1)
     expect(mocks.logResearchRun).toHaveBeenCalledWith(

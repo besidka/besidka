@@ -1450,6 +1450,15 @@ of `Organization/Visibility.vue` and of the legal texts.
   `logOrganization...Change` helpers. `telemetry-boundary.spec.ts` fails for a
   new route that does not. The endpoints of the plugin report through
   `recordPluginChange` in the after hook of `server/utils/auth.ts`.
+- An event about a member sends the email address of that person, so a route may
+  name only somebody whose tie to the organization it has just proved. An id from
+  the address alone would let an owner read the email of any user. The deletion of
+  what a former member left is reported only when something was deleted. The same
+  test lists the routes that name a person.
+- Errors are the ones of requests that Besidka sends itself: chats, searches,
+  images, dictation, read aloud, the checks before a send, and the start of a
+  voice chat or of a deep research. A voice chat or a deep research that ends
+  early at the provider is in the usage only.
 
 **No request waits for the service.** A request only adds a row to the queue, in
 the batch that counts the usage, and only when the organization has an address
@@ -1464,6 +1473,8 @@ contacts the service:
   `Retry-After` says. Events older than 24 hours are dropped.
 - An event can arrive twice, when the answer of the service got lost. Both have
   the same `besidka.event.id`.
+- A success status means that the records have arrived, also when the body after
+  it breaks off or never ends.
 - When the service says that it refused some records, the rest has arrived.
   Nothing is sent again, as the standard asks, and the card shows it.
 - A suspended organization sends nothing.
@@ -1475,7 +1486,7 @@ old one.
 
 **The address.** Only `https`, without a user name, a query or a fragment, and
 through `safeFetch` with the purpose `telemetry`: public hosts on port 443 or
-8443, no redirects (the key would go along), 10 seconds, 64 KB.
+8443, no redirects (the key would go along), 10 seconds, 1 MB.
 
 **The key** is stored encrypted and is as unreadable as the keys of providers. Only
 `telemetry/send.ts` reads it, and `telemetry-boundary.spec.ts` checks that. No
@@ -1490,7 +1501,9 @@ one. "Delete" also deletes what waits. The changes are in
 
 **What members see.** `GET /api/v1/organizations/<slug>` gives every member the host
 of the service (`telemetryHost`), and their page of the organization says that
-this data goes there. Before they join, the invitation, the page to join and the
+a record of each of their requests goes there, with the exact time. That is more
+than the monthly totals on the Usage page, so the text names it. Before they
+join, the invitation, the page to join and the
 company sign-in say that an organization can do this.
 
 **What deletes the rows.** The hourly `organization-data-sweep` deletes events older
@@ -1607,9 +1620,9 @@ organization, so the name is gone once the organization is.
   app: its client ID and encrypted secret are stored until it is deleted, the
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
-  For the colors: that the history keeps who changed them.
-  For the telemetry:
-  the fields in "Telemetry" above, that the organization decides where they go
+  For the colors: that the history keeps who changed them. For the telemetry:
+  the fields in "Telemetry" above, one record for each request with its exact
+  time and not the monthly totals, that the organization decides where they go
   and answers for that service, that they stay there under its rules after a
   person leaves or deletes the account, the day in the queue, and that the key
   is stored encrypted until it is deleted.

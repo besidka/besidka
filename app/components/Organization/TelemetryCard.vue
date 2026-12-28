@@ -13,9 +13,11 @@
     <div class="grid gap-3 rounded-box bg-base-200/60 p-4 text-sm">
       <p>
         <strong>What is sent:</strong>
-        the person and their email address, the model, tokens, cost and the
-        kind of an error for each request on the organization's keys, and who
-        changes what in the organization, such as members, keys and rules.
+        for each request on the organization's keys, the person and their email
+        address, the exact time, the feature, provider and model, tokens, cost,
+        and the kind and status code of an error. Also who changes what in the
+        organization and when, with the member, provider, host or domain it is
+        about.
       </p>
       <p>
         <strong>Never sent:</strong>
@@ -48,8 +50,13 @@
         />
         <span>
           {{ TELEMETRY_DELIVERY_ERROR_TEXTS[telemetry.lastError] }}
-          Besidka tries again by itself and keeps records for
-          {{ TELEMETRY_EVENT_TTL_HOURS }} hours.
+          <template v-if="telemetry.lastError === 'records-refused'">
+            Those are not sent again.
+          </template>
+          <template v-else>
+            Besidka tries again by itself and keeps records for
+            {{ TELEMETRY_EVENT_TTL_HOURS }} hours.
+          </template>
         </span>
       </div>
       <dl
@@ -145,6 +152,7 @@
             :class="isEndpointWrong ? 'text-error' : 'text-base-content/70'"
           >
             Starts with https://. With or without /v1/logs at the end.
+            Owners and admins see it, so put a key only in the field below.
           </span>
         </label>
         <div class="grid gap-1">

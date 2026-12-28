@@ -19,7 +19,9 @@ const paramsSchema = z.object({
 
 /**
  * Deletes what a former member left in the organization, one part a request.
- * An owner can delete it without ever seeing what it is.
+ * An owner can delete it without ever seeing what it is. The id can be of
+ * anybody, so only a part that deleted something is reported: the service of
+ * the organization gets the address of the person.
  */
 export default defineEventHandler(
   async (event): Promise<OrganizationFormerMemberDeletion> => {
@@ -73,7 +75,9 @@ export default defineEventHandler(
       },
     })
 
-    if (!hasMore) {
+    const hasDeleted = Object.values(deleted).some(count => count > 0)
+
+    if (hasDeleted) {
       reportAdminChange(event, {
         organizationId: organization.id,
         actorUserId: userId,

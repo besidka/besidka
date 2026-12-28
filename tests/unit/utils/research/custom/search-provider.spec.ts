@@ -74,6 +74,28 @@ describe('createResearchSearchClient', () => {
     expect(output.costUsd).toBe(0.009)
   })
 
+  it('reports a request that failed for good and none that was stopped', async () => {
+    const onFailed = vi.fn(async () => {})
+    const onSpent = vi.fn(async () => {})
+    const client = createClient({ onFailed, onSpent })
+    const request = { query: 'q', freshness: undefined, resultCount: 7 }
+
+    fetchMock.mockResolvedValue(answer({ error: 'bad key' }, 401))
+
+    await expect(client.search({ ...request, signal })).rejects.toThrow()
+    await expect(client.readPage!({
+      url: 'https://example.com', title: 'Example', signal,
+    })).rejects.toThrow()
+    await expect(client.search({ ...request, signal: AbortSignal.abort() }))
+      .rejects.toThrow()
+
+    expect(onFailed.mock.calls).toEqual([
+      [expect.objectContaining({ status: 401 })],
+      [expect.objectContaining({ status: 401 })],
+    ])
+    expect(onSpent).not.toHaveBeenCalled()
+  })
+
   it('asks Brave for longer extracts and has no page reads', async () => {
     const client = createClient({ provider: 'brave' })
 

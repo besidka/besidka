@@ -19,17 +19,19 @@
     <p data-testid="organization-visibility-telemetry">
       <template v-if="telemetryHost">
         <strong>This organization sends</strong>
-        this usage, the kind of an error and what its members and admins change
-        in the organization, with your email address, to its own monitoring
-        service at <strong class="wrap-anywhere">{{ telemetryHost }}</strong>.
+        a record of each of your requests on its keys to its own monitoring
+        service at <strong class="wrap-anywhere">{{ telemetryHost }}</strong>:
       </template>
       <template v-else>
         <strong>The organization can also send</strong>
-        this usage, the kind of an error and changes in the organization, with
-        your email address, to a monitoring service of its own.
+        a record of each of your requests on its keys to a monitoring service of
+        its own:
       </template>
-      What is in your chats never goes there. That service keeps the data under
-      its own rules, also after you leave.
+      your email address, the exact time, the feature, the provider and model,
+      tokens, the cost and the kind of an error. It gets the same way what you
+      change in the organization and what an admin changes for you. What is in
+      your chats never goes there. That service keeps the data under its own
+      rules, also after you leave.
     </p>
     <p>
       <strong>If you leave,</strong>
