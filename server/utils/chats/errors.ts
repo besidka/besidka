@@ -23,10 +23,12 @@ import { ResearchAdapterError } from '~~/server/utils/research/adapter-error'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import { ORGANIZATION_LIMIT_REACHED_CODE } from '#shared/utils/organization-usage'
 import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
+import { removeKeyFragments } from '~~/server/utils/keys/key-fragments'
 import {
   ASK_KEY_MANAGER_TO_CHECK,
   isOrganizationKeyMissing,
-  removeKeyFragments,
+  removeAccountDetails,
+  SITE_KEY_ERROR_COPY,
   toOrganizationKeyCopy,
 } from '~~/server/utils/keys/owner-copy'
 
@@ -133,6 +135,80 @@ function toOrganizationChatError(error: ChatErrorPayload): ChatErrorPayload {
   }
 }
 
+/**
+ * The errors that a person may read as they are on a key of the site: Besidka
+ * made them, or they are about the message and not about the account.
+ */
+const SITE_KEY_OPEN_CODES: ReadonlySet<ChatErrorCode> = new Set([
+  'generation-busy',
+  'storage-quota',
+  'provider-safety',
+  'invalid-provider-output',
+  'image-save-failed',
+  'source-image-unavailable',
+  'message-persist-failed',
+  'chat-request-invalid',
+  'assistant-empty-answer',
+  'provider-queued',
+  'provider-stalled',
+  'generation-time-limit',
+  'connector-consent-required',
+  'organization-limit-reached',
+])
+
+const SITE_PROVIDER_UNAVAILABLE_COPY = {
+  message: 'The provider failed to process this request.',
+  why: 'The provider of this model has a problem right now.',
+  fix: 'Try again later or choose another model.',
+}
+const CHAT_TOO_LONG_PATTERN
+  = /\bprompt is too long\b|\bcontext[_ ](?:length|window)\b|\bmaximum (?:context|prompt) length\b|\binput token count\b[^.\n]{0,80}\bexceeds\b/i
+const CHAT_TOO_LONG_COPY = {
+  message: 'This chat is too long for the model.',
+  why: undefined,
+  fix: 'Start a new chat, or choose a model that reads longer chats.',
+}
+
+/**
+ * The same error on a key of the site (BES-800). The provider talks about the
+ * account of the site, and it reports many problems of an account as a plain
+ * 400. So every error gets the text of the site, except the ones that are known
+ * to be about the message. The reason of the provider stays in the logs
+ * (`siteKeyReason`).
+ */
+function toSiteChatError(
+  error: ChatErrorPayload,
+  source: unknown,
+): ChatErrorPayload {
+  if (error.code === 'unknown' && CHAT_TOO_LONG_PATTERN.test(error.message)) {
+    return { ...error, ...CHAT_TOO_LONG_COPY }
+  }
+
+  const isAboutMessage = SITE_KEY_OPEN_CODES.has(error.code)
+    || SITE_KEY_OPEN_MESSAGES.has(error.message)
+    || (error.code === 'unknown' && isBesidkaToolError(source))
+
+  if (isAboutMessage) {
+    return {
+      ...error,
+      message: removeAccountDetails(error.message),
+      ...(error.why ? { why: removeAccountDetails(error.why) } : {}),
+      ...(error.fix ? { fix: removeAccountDetails(error.fix) } : {}),
+    }
+  }
+
+  if (error.code === 'provider-unavailable') {
+    return { ...error, ...SITE_PROVIDER_UNAVAILABLE_COPY }
+  }
+
+  return {
+    ...error,
+    ...SITE_KEY_ERROR_COPY,
+    isGoogleSearchQuota: undefined,
+    keyOwner: 'site',
+  }
+}
+
 export function normalizeChatError(
   input: NormalizeChatErrorInput,
 ): ChatErrorPayload {
@@ -161,6 +237,10 @@ export function normalizeChatError(
   }
 
   const error = describeChatError(input)
+
+  if (input.keyOwner === 'site') {
+    return toSiteChatError(error, input.error)
+  }
 
   if (input.keyOwner !== 'organization') {
     return error
@@ -591,6 +671,11 @@ const UNSUPPORTED_MEDIA_TYPE_PDF_PATTERN
   = /\bunsupported\s+(?:file |media |mime |content )?(?:type|format)\b[^.\n]{0,30}\b(?:pdf|application\/pdf)\b/i
 const PDF_INPUT_REJECTION_MESSAGE = 'This model does not support PDF input.'
   + ' Remove the attached PDF or switch to a model that reads PDFs.'
+const SITE_KEY_OPEN_MESSAGES: ReadonlySet<string> = new Set([
+  IMAGE_INPUT_REJECTION_MESSAGE,
+  PDF_INPUT_REJECTION_MESSAGE,
+  CHAT_TOO_LONG_COPY.message,
+])
 
 /**
  * Some gateways/providers reject an image attachment at request time with a

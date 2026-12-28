@@ -5,7 +5,11 @@ import type {
 } from '~~/server/utils/keys/resolver'
 import { createError } from 'evlog'
 import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
-import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import { removeKeyFragments } from '~~/server/utils/keys/key-fragments'
+import {
+  findKeyOwnerType,
+  listAvailableKeys,
+} from '~~/server/utils/keys/resolver'
 
 /**
  * The words of an error about a key (BES-762). A member of an organization
@@ -28,14 +32,6 @@ export const ASK_KEY_MANAGER_TO_CHECK = 'Ask an owner or admin of the '
 const ASK_KEY_MANAGER_TO_ADD = 'Ask an owner or admin of the organization to '
   + 'add it, or choose another model.'
 
-/** Answers a provider can put a masked key into, such as "sk-ab***yz". */
-const KEY_FRAGMENT_PATTERN
-  = /\S*\*{3,}\S*|\b(?:sk|xai|gsk|pk|rk|csk)-[\w*-]{4,}|\bAIza[\w-]{8,}/g
-
-export function removeKeyFragments(text: string): string {
-  return text.replace(KEY_FRAGMENT_PATTERN, '[hidden]')
-}
-
 function nameOrganization(text: string): string {
   return removeKeyFragments(text)
     .replace(/\bYour (?:own )?/g, 'The organization\'s ')
@@ -51,6 +47,29 @@ export function toOrganizationKeyCopy(copy: KeyErrorCopy): KeyErrorCopy {
   }
 }
 
+/**
+ * The account of the provider belongs to the site, so nobody learns why it was
+ * refused, only what they can do (BES-800). A member of an organization may
+ * not be allowed to use an own key, so the text does not offer one.
+ */
+export const SITE_KEY_ERROR_COPY = {
+  message: 'Free access to this model does not work right now',
+  why: 'This model runs on a key of this site, and the request did not go '
+    + 'through.',
+  fix: 'Try again later or choose another model.',
+} as const satisfies KeyErrorCopy
+
+/**
+ * Names that a provider puts into an error about an account, such as
+ * "organization org-AbC123", "projects/my-app" or an account id.
+ */
+const ACCOUNT_DETAIL_PATTERN
+  = /\b(?:org|proj|acct|team|user|wrkspc)[-_]\w{4,}|\bprojects?(?:\/|[ _]number[: ]+|\s+(?=\d{6}))[\w-]+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{32}\b(?:\/[\w-]+)?|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/gi
+
+export function removeAccountDetails(text: string): string {
+  return removeKeyFragments(text).replace(ACCOUNT_DETAIL_PATTERN, '[hidden]')
+}
+
 /** What to do about a key that does not work, in the space of the request. */
 export function getKeyCheckAdvice(scope: KeyScope): string {
   return scope.space.type === 'organization'
@@ -60,6 +79,10 @@ export function getKeyCheckAdvice(scope: KeyScope): string {
 
 /** An error about a key that the provider refused, limited or cannot bill. */
 export function createKeyError(owner: KeyOwnerType, error: ErrorInput) {
+  if (owner === 'site') {
+    return createError({ ...error, ...SITE_KEY_ERROR_COPY, link: undefined })
+  }
+
   return createError(owner === 'organization'
     ? { ...error, ...toOrganizationKeyCopy(error), link: undefined }
     : error)
@@ -100,19 +123,39 @@ export function isOrganizationKeyMissing(
     && error.code === ORGANIZATION_KEY_MISSING_CODE
 }
 
+async function readKeyOwnerTypeWithSite(
+  scope: KeyScope,
+  provider: UsableKeyProviderId,
+  modelId: string | undefined,
+): Promise<KeyOwnerType> {
+  const fallback = scope.space.type === 'personal' ? 'user' : 'organization'
+
+  try {
+    return await findKeyOwnerType({ scope, provider, modelId }) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 /**
  * Who owns the key that this request used, for the words of an error only.
- * The personal space needs no read. Without an answer it is the
- * organization, whose words never send a member to a key they cannot see.
+ * The personal space needs no read, unless the site may pay: then `modelId`
+ * decides. Without an answer it is the organization, whose words never send a
+ * member to a key they cannot see.
  */
 export async function readKeyOwnerType(
   scope: KeyScope,
   provider: UsableKeyProviderId,
+  modelId?: string,
 ): Promise<KeyOwnerType> {
   const pinnedOwner = scope.ownerByProvider?.[provider]
 
   if (pinnedOwner) {
     return pinnedOwner
+  }
+
+  if (scope.siteService) {
+    return await readKeyOwnerTypeWithSite(scope, provider, modelId)
   }
 
   if (scope.space.type === 'personal') {

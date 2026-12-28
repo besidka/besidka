@@ -16,6 +16,12 @@ export const siteKeys = snakeCase.table(
     provider: text({ enum: SITE_KEY_PROVIDERS }).notNull(),
     apiKey: text().notNull(),
     paidTierConfirmedAt: integer({ mode: 'timestamp' }),
+    /**
+     * New with every saved key and made of chance alone, so that a statement
+     * about a key counts only for the key that the page showed. Null for a key
+     * from before BES-800.
+     */
+    version: text(),
   },
   table => [
     uniqueIndex('uq_site_keys_provider').on(table.provider),

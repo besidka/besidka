@@ -3,9 +3,7 @@ import { createError } from 'evlog'
 import { defineEventHandler } from 'nuxt/server'
 import { ORGANIZATION_KEY_PROVIDERS } from '#shared/utils/organization-keys'
 import { enforceKeysRateLimit } from '~~/server/utils/keys-rate-limit'
-import {
-  readOrganizationMemberKeysSetting,
-} from '~~/server/utils/keys/organization-store'
+import { readOrganizationKeySettings } from '~~/server/utils/keys/organization-store'
 import { listAvailableKeys, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { areModelKeysOff } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
@@ -49,6 +47,7 @@ export default defineEventHandler(async (event): Promise<SpaceKeysPayload> => {
   const db = useDb()
   const scope = spaceKeyScope(userId, spaceId)
   const available = await listAvailableKeys({ db, scope })
+  const { isMemberKeyAllowed } = await readOrganizationKeySettings(db, spaceId)
 
   return {
     keys: ORGANIZATION_KEY_PROVIDERS.map((provider) => {
@@ -65,7 +64,7 @@ export default defineEventHandler(async (event): Promise<SpaceKeysPayload> => {
           : {}),
       }
     }),
-    isMemberKeyAllowed: await readOrganizationMemberKeysSetting(db, spaceId),
+    isMemberKeyAllowed,
     areModelKeysOff: await areModelKeysOff({ db, scope, available }),
   }
 })

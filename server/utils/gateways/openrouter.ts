@@ -28,6 +28,8 @@ export async function useOpenRouterGateway(
   const key = await resolveKey({
     scope,
     provider: keyProviderIdForGateway('openrouter'),
+    modelId: model,
+    tools: requestedTools,
   })
 
   if (!key) {

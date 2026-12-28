@@ -299,6 +299,7 @@ describe('organization keys', () => {
           }
         }),
         isMemberKeyAllowed: false,
+        isSiteKeyAllowed: null,
       })
     })
 
@@ -581,6 +582,45 @@ describe('organization keys', () => {
 
       expect(await readKey(bob, acme, 'anthropic')).toBeNull()
     })
+
+    it('offers the keys of the site only while the site has the feature on',
+      async () => {
+        const body = { isSiteKeyAllowed: true }
+        const before = await savedEvents()
+
+        expect(await request(alice, 'setting', { body }))
+          .toMatchObject({ status: 404 })
+        expect(await savedEvents()).toEqual(before)
+
+        for (const person of [alice, bob]) {
+          await db().insert(schema.featureGrants).values({
+            userId: person.id, flag: 'free-access', effect: 'allow',
+          })
+        }
+
+        expect((await request(alice, 'list')).payload.isSiteKeyAllowed)
+          .toBe(false)
+        expect(await request(bob, 'setting', { body }))
+          .toMatchObject({ status: 403 })
+        expect((await request(alice, 'setting', { body })).payload)
+          .toEqual(body)
+        expect(await request(alice, 'setting', {
+          body: { ...body, isMemberKeyAllowed: true },
+        })).toMatchObject({ status: 400 })
+
+        await request(alice, 'setting', { body })
+
+        const { payload } = await request(alice, 'list')
+
+        expect(payload.isSiteKeyAllowed).toBe(true)
+        expect(payload.isMemberKeyAllowed).toBe(false)
+
+        await request(alice, 'setting', { body: { isSiteKeyAllowed: false } })
+
+        expect((await savedEvents()).slice(before.length)
+          .map(({ action }) => action))
+          .toEqual(['site-keys-allowed', 'site-keys-blocked'])
+      })
 
     it('does not check an own key as one of the organization', async () => {
       await db().insert(schema.keys).values({

@@ -26,9 +26,15 @@ export async function useMoonshotAi(
   requestedReasoning: ReasoningLevel,
   logger?: LoggerLike,
 ) {
+  const { model: modelData } = getModel(model)
+  const controllerModelId = modelData
+    ? getControllerModelId(modelData)
+    : model
   const key = await resolveKey({
     scope,
     provider: 'moonshotai',
+    modelId: controllerModelId,
+    tools: requestedTools,
   })
 
   if (!key) {
@@ -40,7 +46,6 @@ export async function useMoonshotAi(
 
   const apiKey = await key.decrypt()
   const moonshotai = createMoonshotAI({ apiKey })
-  const { model: modelData } = getModel(model)
 
   if (!modelData) {
     throw createError({
@@ -49,7 +54,6 @@ export async function useMoonshotAi(
     })
   }
 
-  const controllerModelId = getControllerModelId(modelData)
   const isLevelsCapability = modelData.reasoning?.mode === 'levels'
 
   function getInstance(feature?: KeyUsageFeature) {

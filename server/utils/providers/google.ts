@@ -23,9 +23,15 @@ export async function useGoogle(
   requestedTools: Tools,
   requestedReasoning: ReasoningLevel,
 ) {
+  const { model: modelData } = getModel(model)
+  const controllerModelId = modelData
+    ? getControllerModelId(modelData)
+    : model
   const key = await resolveKey({
     scope,
     provider: 'google',
+    modelId: controllerModelId,
+    tools: requestedTools,
   })
 
   if (!key) {
@@ -38,7 +44,6 @@ export async function useGoogle(
   const google = createGoogleGenerativeAI({
     apiKey: await key.decrypt(),
   })
-  const { model: modelData } = getModel(model)
 
   if (!modelData) {
     throw createError({
@@ -47,7 +52,6 @@ export async function useGoogle(
     })
   }
 
-  const controllerModelId = getControllerModelId(modelData)
   const imageModelId = getImageGenerationModelId(
     modelData,
     'gemini-3.1-flash-image',

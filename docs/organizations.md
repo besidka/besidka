@@ -78,7 +78,10 @@ table says so:
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
-Null and 0 mean off. `organizations.feature_rules` and
+Null and 0 mean off. `organizations.allows_site_keys` is the same for the keys of
+the site ("The site as the last payer" in
+[`site-keys-and-default-models.md`](./site-keys-and-default-models.md)).
+`organizations.feature_rules` and
 `organizations.allowed_models` hold the switches for features and the list of
 models as JSON ("Features and models" below). Null means no rule and every
 model. `organizations.provider_rules` and `organizations.highest_model_price`
@@ -121,7 +124,7 @@ who leave at the same moment both pass its count.
 | | Owner | Admin | Member |
 |---|---|---|---|
 | Rename the organization | Yes | Yes | No |
-| Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
+| Add, replace and delete keys, allow members' own keys and free access | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
 | Choose the colors, allow members' own colors, only light or only dark | Yes | Yes | No |
 | Choose the connectors, who can use them and what their tools can do | Yes | Yes | No |

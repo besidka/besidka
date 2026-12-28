@@ -31,7 +31,8 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * never empty them: the plugin deletes the members and invitations of an
  * organization, and `purgeUserData` the ones of a deleted account. `seats`
  * is set by the site admin; null means the default number.
- * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762). So
+ * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762). So is
+ * `allowsSiteKeys`, for the keys of the site; null means no (BES-800). So
  * are `featureRules` and `allowedModels` (BES-763): null means no rule and
  * every model. `providerRules` and `highestModelPrice` are the same kind of
  * choice (BES-848): null hides no provider and allows any price. Read them
@@ -60,6 +61,7 @@ export const organizations = snakeCase.table(
     seats: integer({ mode: 'number' }),
     storageLimitBytes: integer({ mode: 'number' }),
     allowsMemberKeys: integer({ mode: 'boolean' }),
+    allowsSiteKeys: integer({ mode: 'boolean' }),
     featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
     allowedModels: text({ mode: 'json' }).$type<string[]>(),
     providerRules: text({ mode: 'json' }).$type<OrganizationProviderRules>(),

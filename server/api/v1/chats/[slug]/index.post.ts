@@ -747,6 +747,8 @@ import {
   readKeyOwnerType,
 } from '~~/server/utils/keys/owner-copy'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { withSiteKeys } from '~~/server/utils/site/free-access'
+import { refuseToolsOnSiteKey } from '~~/server/utils/site/free-access-send'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
@@ -944,8 +946,9 @@ export default defineEventHandler(async (event) => {
     ? await loadProjectMemoryState(db, userId, chat.project)
     : null
   const keyScope = spaceKeyScope(userId, organizationId, 'chat')
+  const modelKeyScope = await withSiteKeys(event, keyScope, 'chat', logger)
 
-  await assertSpaceHasKeys(keyScope)
+  await assertSpaceHasKeys(modelKeyScope)
 
   const backgroundRound = readBackgroundRound(event)
   const isBackgroundActive = (await resolveSendFeatures(
@@ -1295,10 +1298,33 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const sentModelId = model ? getControllerModelId(model) : userModel
+  const keyOwner = await readKeyOwnerType(
+    modelKeyScope,
+    (gatewayId
+      ? keyProviderIdForGateway(gatewayId)
+      : provider?.id) as UsableKeyProviderId,
+    sentModelId,
+  )
+
+  if (keyOwner === 'site') {
+    await refuseToolsOnSiteKey({
+      db,
+      scope: modelKeyScope,
+      tools: [...candidateTools, ...requiredTools],
+      requestedTools: withoutWebSearchForGoogleData(
+        sendBody.tools,
+        holdsGoogleData,
+      ),
+      firstUserMessage,
+    })
+  }
+
   await assertGoogleDataRecipient({
     holdsGoogleData,
     db,
-    scope: keyScope,
+    scope: modelKeyScope,
+    sentModelId,
     recipient: {
       providerId: provider?.id,
       gatewayId,
@@ -1961,10 +1987,6 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const keyOwner = await readKeyOwnerType(
-    keyScope,
-    telemetryProviderId as UsableKeyProviderId,
-  )
   const isAnthropicRoute = modelProviderId?.replace(/^~/, '') === 'anthropic'
   const gatewayTelemetryAttributes = gatewayId
     ? {
@@ -2178,7 +2200,7 @@ export default defineEventHandler(async (event) => {
     if (gatewayId) {
       const gatewayResult = await useGateway(
         gatewayId,
-        keyScope,
+        modelKeyScope,
         modelId,
         requestedTools,
         reasoningLevel,
@@ -2211,7 +2233,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: openAiProviderOptions,
             reasoning: openAiReasoning,
           } = await useOpenAI(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2291,7 +2313,7 @@ export default defineEventHandler(async (event) => {
             reasoning: anthropicReasoning,
             thinkingBinding,
           } = await useAnthropic(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2316,7 +2338,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: googleProviderOptions,
             reasoning: googleReasoning,
           } = await useGoogle(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2373,7 +2395,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: xaiProviderOptions,
             reasoning: xaiReasoning,
           } = await useXai(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2429,7 +2451,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: deepseekProviderOptions,
             reasoning: deepseekReasoning,
           } = await useDeepSeek(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2452,7 +2474,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: moonshotAiProviderOptions,
             reasoning: moonshotAiReasoning,
           } = await useMoonshotAi(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -2475,7 +2497,7 @@ export default defineEventHandler(async (event) => {
             providerOptions: qwenProviderOptions,
             reasoning: qwenReasoning,
           } = await useQwen(
-            keyScope,
+            modelKeyScope,
             model.id,
             requestedTools,
             reasoningLevel,
@@ -3147,6 +3169,7 @@ export default defineEventHandler(async (event) => {
     return isRunCodeRequestToolName(answer.record.toolName)
   }) === true
   const canRunCodeRequestBeOffered = !codeExecutionGate.active
+    && keyOwner !== 'site'
     && canOfferRunCodeRequest({
       isCodeExecutionActive: sendFeatures.isFeatureActive('code-execution'),
       isToolApprovalsActive: toolApprovalsActive,
@@ -3614,7 +3637,8 @@ export default defineEventHandler(async (event) => {
       mayReceiveGoogleData: async () => {
         const decision = await decideGoogleDataGuard({
           db,
-          scope: keyScope,
+          scope: modelKeyScope,
+          sentModelId,
           recipient: {
             providerId: provider?.id,
             gatewayId,

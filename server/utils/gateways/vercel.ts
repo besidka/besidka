@@ -49,6 +49,8 @@ export async function useVercelGateway(
   const key = await resolveKey({
     scope,
     provider: keyProviderIdForGateway('vercel'),
+    modelId: model,
+    tools: requestedTools,
   })
 
   if (!key) {

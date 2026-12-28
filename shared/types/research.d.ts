@@ -29,7 +29,7 @@ export type ResearchJobProviderId = ResearchProviderId | (string & {})
  * use one key for the model and another one for the search.
  */
 export type ResearchKeyOwners = Partial<
-  Record<string, 'user' | 'organization'>
+  Record<string, 'user' | 'organization' | 'site'>
 >
 
 export type ResearchJobLevel = ResearchLevel | ResearchPreset

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 const events = ref<OrganizationKeyEventItem[]>([])
 const isMemberKeyAllowed = ref<boolean>(false)
+const isSiteKeyAllowed = ref<boolean | null>(null)
 const hasFailed = ref<boolean>(false)
 
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -76,6 +77,7 @@ describe('keys of an organization', () => {
     vi.clearAllMocks()
     events.value = []
     isMemberKeyAllowed.value = false
+    isSiteKeyAllowed.value = null
     hasFailed.value = false
     placeOfCards = null
     mocks.lazyFetch.mockImplementation((path: unknown) => {
@@ -89,6 +91,7 @@ describe('keys of an organization', () => {
             : {
               keys: [{ provider: 'openai', hasKey: true }],
               isMemberKeyAllowed: isMemberKeyAllowed.value,
+              isSiteKeyAllowed: isSiteKeyAllowed.value,
             }),
         status: ref(hasFailed.value ? 'error' : 'success'),
         pending: ref(false),
@@ -121,6 +124,32 @@ describe('keys of an organization', () => {
       { method: 'PUT', body: { isMemberKeyAllowed: true } },
     )
     expect(mocks.refreshKeys).toHaveBeenCalled()
+    expect(mocks.success).toHaveBeenCalledOnce()
+  })
+
+  it('hides free access until the site offers it', async () => {
+    const wrapper = await mountPage()
+
+    expect(wrapper.find('[data-testid="organization-site-keys"]').exists())
+      .toBe(false)
+  })
+
+  it('saves whether chats can use the free models', async () => {
+    isSiteKeyAllowed.value = false
+
+    const wrapper = await mountPage()
+    const toggle = wrapper
+      .find('[data-testid="organization-site-keys-toggle"]')
+
+    expect((toggle.element as HTMLInputElement).checked).toBe(false)
+
+    await toggle.setValue(true)
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/organizations/acme/keys',
+      { method: 'PUT', body: { isSiteKeyAllowed: true } },
+    )
     expect(mocks.success).toHaveBeenCalledOnce()
   })
 
