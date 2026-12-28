@@ -1,4 +1,5 @@
 import type {
+  ConnectorRequestStatus,
   OrganizationConnectorAccess,
   OrganizationConnectorAction,
   OrganizationConnectorRefusal,
@@ -43,6 +44,34 @@ export interface OrganizationConnectorsPayload {
   areConnectorsOff: boolean
   connectors: OrganizationConnectorItem[]
   blockedHosts: OrganizationBlockedHostItem[]
+  areRequestsOn: boolean
+  /** What members ask for, the oldest first. */
+  requests: OrganizationConnectorRequestItem[]
+}
+
+/** Everybody who asks for the same address. */
+export interface OrganizationConnectorRequestItem {
+  /** The id of one of the requests, for the answer to all of them. */
+  id: string
+  title: string
+  host: string
+  /**
+   * The whole address, because an approval gives it to everybody. It is one of
+   * the directory, or the member typed it for this request without a query.
+   */
+  address: string
+  presetId: string | null
+  /** Off when a member typed the address and the name. */
+  isFromDirectory: boolean
+  people: OrganizationConnectorRequestPerson[]
+}
+
+export interface OrganizationConnectorRequestPerson {
+  id: string
+  name: string
+  email: string
+  reason: string
+  requestedAt: string
 }
 
 export interface OrganizationConnectorPersonItem {
@@ -117,4 +146,39 @@ export interface OrganizationConnectorNotice {
   listed: OrganizationListedConnector[]
   /** By the id of the connector of the member. */
   refusals: Record<string, OrganizationConnectorRefusal>
+}
+
+/** A request, as the member who made it sees it. */
+export interface MemberConnectorRequest {
+  id: string
+  title: string
+  host: string
+  presetId: string | null
+  status: ConnectorRequestStatus
+  /** Nobody can ask for it, because its host is blocked now. */
+  isBlocked: boolean
+  reason: string
+  /** What an owner or admin wrote with a refusal. */
+  answerNote: string | null
+  requestedAt: string
+  answeredAt: string | null
+  /** A connection of one's own to the same address. */
+  connectorId: string | null
+}
+
+/** The same rules on the Connectors page, with the requests of the member. */
+export interface MemberOrganizationConnectors
+  extends OrganizationConnectorNotice {
+  /** Off, or the person can add connectors to the list themselves. */
+  canAsk: boolean
+  requests: MemberConnectorRequest[]
+}
+
+/** What the organization of the open space says about a directory entry. */
+export interface DirectoryOrganizationState {
+  /** Null when a connection of one's own works here. */
+  refusal: OrganizationConnectorRefusal | null
+  /** The entry on the list for this address, if the person can use it. */
+  organizationConnectorId: string | null
+  isRequested: boolean
 }

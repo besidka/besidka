@@ -8,19 +8,25 @@ import {
   readOrganizationConnectors,
 } from '~~/server/utils/organizations/connector-store'
 import { openOrganizationPolicy } from '~~/server/utils/organizations/policy-request'
+import {
+  listConnectorRequests,
+} from '~~/server/utils/organizations/requested-connectors'
 
-/** The connectors that members can use, for owners and admins. */
+/** The connectors and what members ask for, for owners and admins. */
 export default defineEventHandler(
   async (event): Promise<OrganizationConnectorsPayload> => {
     const { organization } = await openOrganizationPolicy(event)
 
-    const [connectors, policy] = await Promise.all([
-      readOrganizationConnectors(useDb(), organization.id),
+    const db = useDb()
+    const [connectors, requests, policy] = await Promise.all([
+      readOrganizationConnectors(db, organization.id),
+      listConnectorRequests(db, organization.id),
       useOrganizationPolicy(event, organization.id),
     ])
 
     return {
       ...connectors,
+      requests,
       areConnectorsOff: isFeatureGroupOff(policy, 'connectors'),
     }
   },

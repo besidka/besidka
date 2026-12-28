@@ -62,6 +62,24 @@
       >
         {{ refusalLine }}
       </p>
+      <span
+        v-if="requestState === 'requested'"
+        class="badge badge-soft badge-warning badge-sm mt-1"
+        data-testid="connector-row-requested"
+      >
+        Requested
+      </span>
+      <button
+        v-else-if="requestState === 'request'"
+        type="button"
+        class="btn btn-sm hitslop relative z-10 mt-2 min-h-11 sm:min-h-8"
+        :aria-label="`Request ${connector.title}`"
+        :disabled="isBusy"
+        data-testid="connector-row-request"
+        @click="emit('request', connector)"
+      >
+        Request
+      </button>
       <p
         v-if="connector.addedByApp"
         class="mt-1 text-xs text-base-content/70"
@@ -138,7 +156,10 @@ const props = withDefaults(defineProps<{
   isSelected?: boolean
   /** Why the organization of the open space does not allow it. */
   refusalText?: string
+  /** Whether the person can ask the organization for it, or did. */
+  requestState?: 'request' | 'requested' | null
 }>(), {
+  requestState: null,
   refusalText: '',
   isBusy: false,
   isSelected: false,
@@ -149,6 +170,7 @@ const emit = defineEmits<{
   connect: [connector: ConnectorPageItem]
   remove: [connector: ConnectorPageItem]
   toggle: [connector: ConnectorPageItem, enabled: boolean]
+  request: [connector: ConnectorPageItem]
 }>()
 
 const status = computed<ConnectorStatusLabel>(() => {

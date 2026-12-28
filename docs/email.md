@@ -44,6 +44,10 @@ shapes exist:
   `server/utils/organizations/join-emails.ts`: one to the owners and admins, one
   to the person who was approved. Not in the registry until BES-769, for the
   same reason.
+- **Requests for connectors** (`ActionEmail.vue`), sent by
+  `server/utils/organizations/requested-connectors-notify.ts` to at most five
+  owners and admins, one a day for an organization. It names no person and no
+  connector. Not in the registry until BES-769, for the same reason.
 - **Legal change notices** (`LegalNoticeEmail.vue`), sent by the
   `legal-notice-sweep` cron job, see
   [Legal change notices](#legal-change-notices).

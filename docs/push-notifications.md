@@ -196,6 +196,10 @@ is missed first.
   same fixed kind of text when a task ends, needs an approval, reaches a limit
   or breaks after its page was closed (`docs/chats/background-tasks.md`). The
   chat route sends no "response is ready" push for such a round.
+- **Requests for connectors of an organization**
+  (`server/utils/organizations/requested-connectors-notify.ts`): fixed text to
+  the owners and admins for a new request, and to the people who asked for the
+  answer, with `ttl` of a day. No name, connector, reason or note.
 - **Shared-chat handoff** (`chats/shares/[slug]/handoff.post.ts`): awaited,
   not fire-and-forget — the response reports the real outcome (`sent: true`
   only when a push service accepted; otherwise `reason:

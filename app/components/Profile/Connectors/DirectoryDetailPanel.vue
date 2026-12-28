@@ -79,9 +79,20 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <ProfileConnectorsDirectoryAction
+          v-if="action"
+          :item="item"
+          :action="action"
+        />
+        <ProfileConnectorsDirectoryRefusal
+          v-if="action"
+          :item="item"
+          :action="action"
+          class="text-sm"
+        />
         <button
-          v-if="addedConnector"
+          v-else-if="addedConnector"
           type="button"
           class="btn btn-primary btn-sm min-h-11 sm:min-h-8"
           data-testid="connector-directory-detail-primary"
@@ -238,7 +249,7 @@ const props = defineProps<{
 const sidePanel = useSidePanel()
 const actions = useConnectorDirectoryActions()
 const connect = useConnectorConnect()
-const { connectors } = useConnectorsPage()
+const { connectors, organization } = useConnectorsPage()
 
 const {
   data: entryData,
@@ -278,6 +289,8 @@ const isPreset = computed<boolean>(() => {
 const isSignInUnavailable = computed<boolean>(() => {
   return !!item.value && isConnectorSignInUnavailable(item.value.host)
 })
+
+const action = useDirectoryAction(item)
 
 const categoryLabel = computed<string>(() => {
   return entryData.value?.categoryLabel ?? '…'
@@ -334,7 +347,11 @@ const connectedCount = computed<number>(() => {
   return connectors.value.filter(isConnectorConnected).length
 })
 
-watch([() => connectors.value.length, connectedCount], async () => {
+watch([
+  () => connectors.value.length,
+  connectedCount,
+  () => getOpenRequestsKey(organization.value),
+], async () => {
   await refreshEntry()
 })
 

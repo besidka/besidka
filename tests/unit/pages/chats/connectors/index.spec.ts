@@ -1201,7 +1201,10 @@ describe('chats connectors page', () => {
     const OF_ORGANIZATION = '[data-testid="connectors-organization"]'
     const SIGN_IN_ROW = '[data-testid="connector-sign-in-row"]'
 
-    function setData(connectionId: string | null = null) {
+    function setData(
+      connectionId: string | null = null,
+      overrides: Record<string, unknown> = {},
+    ) {
       data.value = {
         connectors: connectionId
           ? [createConnectorItem({
@@ -1216,6 +1219,9 @@ describe('chats connectors page', () => {
           rule: 'listed',
           listed: [{ ...LISTED, connectionId }],
           refusals: {},
+          canAsk: false,
+          requests: [],
+          ...overrides,
         },
       }
     }
@@ -1239,6 +1245,26 @@ describe('chats connectors page', () => {
         .trigger('click')
 
       expect(connectDraft.value).toEqual({ organizationConnectorId: '5' })
+    })
+
+    it('shows the requests and opens the dialog by address', async () => {
+      setData(null, { canAsk: true })
+
+      const wrapper = await mountPage()
+
+      await wrapper.get('[data-testid="connectors-requests-address"]')
+        .trigger('click')
+      await vi.waitFor(() => {
+        expect(wrapper.find('[data-testid="connector-ask-url"]').exists())
+          .toBe(true)
+      }, { timeout: 4000 })
+    })
+
+    it('has no requests section while everything is allowed', async () => {
+      setData(null, { canAsk: true, rule: 'open' })
+
+      expect((await mountPage()).find('[data-testid="connectors-requests"]')
+        .exists()).toBe(false)
     })
 
     it('shows the connection instead once the person is signed in',

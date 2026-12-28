@@ -2,6 +2,7 @@ import {
   index, integer, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import {
+  CONNECTOR_REQUEST_STATUSES,
   ORGANIZATION_CONNECTOR_ACCESS,
   ORGANIZATION_CONNECTOR_ACTIONS,
   ORGANIZATION_TOOL_RULES,
@@ -20,7 +21,7 @@ import {
  * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
  * set when a message met a tool that nobody reviewed. No foreign key and no
  * cascade, like the other tables of an organization: the deletion of the
- * organization deletes the rows of all five tables.
+ * organization deletes the rows of all six tables.
  */
 export const organizationConnectors = snakeCase.table(
   'organization_connectors',
@@ -122,5 +123,41 @@ export const organizationConnectorEvents = snakeCase.table(
       .on(table.organizationId, table.id),
     index('idx_organization_connector_events_actor').on(table.actorUserId),
     index('idx_organization_connector_events_member').on(table.memberUserId),
+  ],
+)
+
+/**
+ * What members ask to have on the list (BES-821), one row for a person and an
+ * address. The address is encrypted and found by its hash, as on the list.
+ * Taking a request back deletes the row, a new request for the same address
+ * opens an answered one again, and the sweep deletes a request 90 days after
+ * its answer. `answerNote` is what the owner or admin wrote with a refusal.
+ * `isFromDirectory` is off or null for an address that the member typed.
+ */
+export const organizationConnectorRequests = snakeCase.table(
+  'organization_connector_requests',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+    title: text().notNull(),
+    host: text().notNull(),
+    urlEncrypted: text().notNull(),
+    addressHash: text().notNull(),
+    presetId: text(),
+    isFromDirectory: integer({ mode: 'boolean' }),
+    reason: text().notNull(),
+    status: text({ enum: CONNECTOR_REQUEST_STATUSES }).notNull(),
+    answerNote: text(),
+    answeredAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_requests_person_address')
+      .on(table.organizationId, table.userId, table.addressHash),
+    index('idx_organization_connector_requests_status')
+      .on(table.organizationId, table.status),
+    index('idx_organization_connector_requests_user').on(table.userId),
+    index('idx_organization_connector_requests_answered')
+      .on(table.answeredAt),
   ],
 )

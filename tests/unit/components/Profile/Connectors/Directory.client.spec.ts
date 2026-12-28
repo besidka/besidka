@@ -48,6 +48,7 @@ const mocks = vi.hoisted(() => ({
 
 const homeData = ref<ConnectorDirectoryHome | null>(null)
 const isAdmin = ref<boolean>(false)
+const organization = ref<object | null>(null)
 const googleEntries = ref<GoogleEntry[]>([])
 
 mockNuxtImport('useGoogleEntries', () => {
@@ -67,7 +68,10 @@ mockNuxtImport('useLazyFetch', () => {
   })
 })
 mockNuxtImport('useConnectorsPage', () => {
-  return () => ({ connectors: computed(() => []) })
+  return () => ({
+    connectors: computed(() => []),
+    organization: computed(() => organization.value),
+  })
 })
 mockNuxtImport('useConnectorDirectoryActions', () => {
   return () => ({
@@ -116,6 +120,7 @@ describe('Profile/Connectors/Directory', () => {
   beforeEach(() => {
     homeData.value = createHome()
     isAdmin.value = false
+    organization.value = null
     googleEntries.value = []
     for (const mock of Object.values(mocks)) {
       mock.mockReset()
@@ -214,6 +219,23 @@ describe('Profile/Connectors/Directory', () => {
       .toContain('Results')
     expect(wrapper.find('[data-testid="connector-directory-back"]').exists())
       .toBe(false)
+  })
+
+  it('points a member to a request when nothing is found', async () => {
+    organization.value = { canAsk: true, rule: 'listed', listed: [] }
+    mocks.fetch.mockResolvedValue({ items: [], nextCursor: null, total: 0 })
+
+    const wrapper = await mountDirectory()
+
+    await wrapper.get('[data-testid="connector-directory-query"]')
+      .setValue('deepwiki')
+    await new Promise(resolve => setTimeout(resolve, 350))
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="connector-directory-empty"]').text()
+      .replace(/\s+/g, ' '))
+      .toBe('Nothing found. Try another word, or request the server by its '
+        + 'address.')
   })
 
   it('opens an entry and adds one through the shared actions', async () => {

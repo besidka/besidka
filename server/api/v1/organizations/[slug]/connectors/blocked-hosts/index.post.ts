@@ -17,12 +17,16 @@ import {
   blockOrganizationHost,
 } from '~~/server/utils/organizations/connector-store'
 import { openOrganizationPolicyChange } from '~~/server/utils/organizations/policy-request'
+import {
+  pushConnectorAnswer,
+} from '~~/server/utils/organizations/requested-connectors-notify'
 
 const bodySchema = z.strictObject({ address: z.string().max(2000) })
 
 /**
  * Blocks every connector on a host and on everything under it, and ends the
- * sign-ins of the members to the listed ones.
+ * sign-ins of the members to the listed ones. The open requests for one are
+ * declined.
  */
 export default defineEventHandler(async (event) => {
   const change = await openOrganizationPolicyChange(event)
@@ -38,7 +42,15 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
 
-  if (!await blockOrganizationHost(db, change, host)) {
+  const { isBlocked, declinedUserIds } = await blockOrganizationHost(
+    db,
+    change,
+    host,
+  )
+
+  pushConnectorAnswer(event, change.organizationId, declinedUserIds)
+
+  if (!isBlocked) {
     throw createError({
       message: `${host} is blocked already, or the list is full`,
       status: 409,

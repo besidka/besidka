@@ -468,6 +468,8 @@ describe('organization connectors', () => {
         areConnectorsOff: false,
         connectors: [],
         blockedHosts: [],
+        areRequestsOn: true,
+        requests: [],
       })
     })
 
@@ -1229,6 +1231,8 @@ describe('organization connectors', () => {
             connectionId: notes,
           }],
           refusals: { [tracker]: 'not-listed' },
+          canAsk: true,
+          requests: [],
         })
         expect(payload.connectors.map((item: { id: string }) => item.id))
           .toEqual(expect.arrayContaining([notes, tracker]))

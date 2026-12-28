@@ -81,6 +81,12 @@
         />
       </ul>
     </section>
+    <ProfileConnectorsRequestsSection
+      v-if="organization && !isOffInSpace && hasRequests"
+      :organization="organization"
+      :can-browse="registryFeature.active"
+      @browse="selectView('discover')"
+    />
     <div class="flex flex-wrap items-center justify-between gap-3 px-1">
       <p
         class="text-sm text-base-content/70"
@@ -198,10 +204,12 @@
           :is-busy="busyIds.has(connector.id)"
           :is-selected="selectedId === connector.id"
           :refusal-text="getRefusalText(connector.id)"
+          :request-state="getRequestState(connector.id)"
           @open="openDetail"
           @connect="item => connect.open(item.id)"
           @remove="removeConnector"
           @toggle="toggleConnector"
+          @request="askFor"
         />
       </template>
     </ul>
@@ -298,6 +306,13 @@
     @picked="onPicked"
     @close="addTab = null"
   />
+  <LazyProfileConnectorsAskDialog
+    v-if="connectorAsk.isOpen.value && organization"
+    :ask="connectorAsk.ask.value"
+    :organization-name="organization.organizationName"
+    @sent="connectorAsk.close()"
+    @close="connectorAsk.close()"
+  />
   <LazyProfileConnectorsConnectDialog
     v-if="connect.targetId.value || connect.draft.value"
     :connector-id="connect.targetId.value ?? undefined"
@@ -311,7 +326,10 @@
 import type { ConnectorPageItem } from '#shared/types/connectors.d'
 import type { OrganizationListedConnector } from '#shared/types/organization-connectors.d'
 import { CONNECTORS_PER_USER } from '#shared/utils/connectors-policy'
-import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
+import {
+  canAskForConnector,
+  getConnectorRefusalText,
+} from '#shared/utils/organization-connectors'
 import { GOOGLE_BYO_RESULT_QUERY_KEY } from '#shared/utils/google-byo'
 import {
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
@@ -412,6 +430,7 @@ if (!connectorsFeature.value.active) {
 const router = useRouter()
 const sidePanel = useSidePanel()
 const connect = useConnectorConnect()
+const connectorAsk = useConnectorAsk()
 const { setFeatureOptIn } = useFeatureOptIn()
 const detailPanel = useConnectorDetailPanel()
 const {
@@ -462,6 +481,13 @@ const signInRows = computed<OrganizationListedConnector[]>(() => {
 const hasOrganizationRows = computed<boolean>(() => {
   return signInRows.value.length > 0
     || organizationConnectors.value.length > 0
+})
+
+const hasRequests = computed<boolean>(() => {
+  const value = organization.value
+
+  return !!value
+    && (value.requests.length > 0 || (value.canAsk && value.rule === 'listed'))
 })
 
 /** A connector of one's own does not help where only the list works. */
@@ -515,6 +541,35 @@ function getRefusalText(connectorId: string): string {
   return refusal
     ? getConnectorRefusalText(refusal, organization.value!.organizationName)
     : ''
+}
+
+function getRequestState(
+  connectorId: string,
+): 'request' | 'requested' | null {
+  const value = organization.value
+  const refusal = value?.refusals[connectorId] ?? null
+
+  if (!value || !canAskForConnector(refusal)) {
+    return null
+  }
+
+  const isRequested = value.requests.some((request) => {
+    return request.connectorId === connectorId && request.status === 'pending'
+  })
+
+  if (isRequested) {
+    return 'requested'
+  }
+
+  return value.canAsk ? 'request' : null
+}
+
+function askFor(connector: ConnectorPageItem) {
+  connectorAsk.open({
+    title: connector.title,
+    host: connector.host,
+    target: { connectorId: connector.id },
+  })
 }
 
 function openAdd(tab: AddTabId) {
@@ -946,5 +1001,6 @@ onBeforeUnmount(() => {
   }
 
   connect.close()
+  connectorAsk.close()
 })
 </script>

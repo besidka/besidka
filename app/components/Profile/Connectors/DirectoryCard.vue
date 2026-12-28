@@ -53,8 +53,13 @@
             by {{ item.publisher }}
           </p>
         </div>
+        <ProfileConnectorsDirectoryAction
+          v-if="action"
+          :item="item"
+          :action="action"
+        />
         <span
-          v-if="item.isAdded"
+          v-else-if="item.isAdded"
           class="badge badge-soft badge-success badge-sm relative z-10 shrink-0 gap-1"
           data-testid="connector-directory-added"
         >
@@ -87,8 +92,13 @@
         <span aria-hidden="true"> · </span>
         {{ getDirectoryCardAuthLabel(item) }}
       </p>
+      <ProfileConnectorsDirectoryRefusal
+        :item="item"
+        :action="action"
+        class="text-xs"
+      />
       <p
-        v-if="isSignInUnavailable && !item.isAdded"
+        v-if="isSignInUnavailable && !item.isAdded && !action"
         class="flex items-center gap-1 text-xs text-base-content/70"
         data-testid="connector-directory-unavailable"
       >
@@ -127,4 +137,6 @@ const isPreset = computed<boolean>(() => {
 const isSignInUnavailable = computed<boolean>(() => {
   return isConnectorSignInUnavailable(props.item.host)
 })
+
+const action = useDirectoryAction(() => props.item)
 </script>

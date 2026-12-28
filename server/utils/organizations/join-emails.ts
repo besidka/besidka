@@ -26,7 +26,8 @@ function resolveOrigin(event: RequestEvent): string {
   )
 }
 
-async function deliver(
+/** One failed address never stops the others. */
+export async function deliverOrganizationEmail(
   to: string[],
   props: Record<string, string>,
 ): Promise<void> {
@@ -48,7 +49,7 @@ async function deliver(
     } catch (exception) {
       resolveServerLogger().set({
         attributes: {
-          organizationJoinEmail: { error: exceptionMessage(exception) },
+          organizationEmail: { error: exceptionMessage(exception) },
         },
       })
     }
@@ -86,7 +87,7 @@ export async function sendJoinRequestEmail(
   const personName = sanitizeEmailName(person.name, 'Someone')
   const heading = `A request to join ${organizationName} on Besidka`
 
-  await deliver(recipients.map(({ email }) => email), {
+  await deliverOrganizationEmail(recipients.map(({ email }) => email), {
     preview: heading,
     heading,
     intro: `${personName} (${person.email}) asks to join the organization `
@@ -113,7 +114,7 @@ export async function sendJoinApprovedEmail(
   )
   const heading = `You joined ${organizationName} on Besidka`
 
-  await deliver([joiner.email], {
+  await deliverOrganizationEmail([joiner.email], {
     preview: heading,
     heading,
     intro: `Your request to join the organization ${organizationName} is `

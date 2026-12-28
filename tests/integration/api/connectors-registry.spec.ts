@@ -212,6 +212,7 @@ describe('GET /api/v1/connectors/registry', () => {
       category: 'docs-knowledge',
       isAdded: false,
       addedConnectorId: null,
+      organization: null,
     })
     expect(fetchSpy).not.toHaveBeenCalled()
   })
