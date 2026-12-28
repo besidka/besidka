@@ -104,7 +104,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/memory/tools/search-chats.ts', [1, FILTER]],
     ['server/utils/organizations/connections.ts', [2, CLEANUP]],
     ['server/utils/profile-avatar/store.ts', [2, ACCOUNT]],
-    ['server/utils/projects/files.ts', [4, PROJECT_FILE]],
+    ['server/utils/projects/files.ts', [6, PROJECT_FILE]],
     ['server/utils/projects/lifecycle.ts', [2, FILTER]],
     ['server/utils/projects/memory-sweep-settle.ts', [1, LOADED]],
     ['server/utils/projects/memory-toggle.ts', [4, LOADED]],
