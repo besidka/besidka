@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
   decrypt: vi.fn(),
   recordKeyUsage: vi.fn(),
+  recordKeyError: vi.fn(),
   useRealDecide: false,
 }))
 
@@ -47,6 +48,7 @@ vi.mock('ai', async (importOriginal) => {
 
 vi.mock('~~/server/utils/keys/usage', () => ({
   recordKeyUsage: mocks.recordKeyUsage,
+  recordKeyError: mocks.recordKeyError,
 }))
 
 function apiError(statusCode: number | undefined) {
@@ -78,6 +80,7 @@ beforeEach(() => {
   mocks.decide.mockReset()
   mocks.decrypt.mockReset()
   mocks.recordKeyUsage.mockReset()
+  mocks.recordKeyError.mockReset()
 })
 
 describe('classifyJevFailure', () => {
@@ -388,6 +391,10 @@ describe('the usage of an organization', () => {
     expect(await check(401, { message: 'bad key' }))
       .toMatchObject({ ok: false })
     expect(mocks.recordKeyUsage).not.toHaveBeenCalled()
+    expect(mocks.recordKeyError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ feature: 'checks' }),
+      expect.anything(),
+    )
   })
 
   it('does not count a check in the personal space', async () => {

@@ -4,6 +4,7 @@ import type {
   OrganizationUsageMember,
   OrganizationUsagePayload,
 } from '#shared/types/organization-usage.d'
+import type { OrganizationTelemetryPayload } from '#shared/types/organization-telemetry.d'
 import type { OrganizationDetail } from '#shared/types/organizations.d'
 import type { VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
@@ -23,11 +24,15 @@ const mocks = vi.hoisted(() => ({
 }))
 
 const API_PATH = '/api/v1/organizations/acme/usage'
+const TELEMETRY_PATH = '/api/v1/organizations/acme/telemetry'
 const month = toUsageMonth(new Date())
 const lastMonth = addUsageMonths(month, -1)
 
 const usage = ref<OrganizationUsagePayload | null>(null)
 const events = ref<OrganizationLimitEventItem[]>([])
+const telemetry = ref<OrganizationTelemetryPayload>({
+  telemetry: null, events: [],
+})
 const status = ref('success')
 const route = reactive<{ query: Record<string, string> }>({ query: {} })
 
@@ -49,6 +54,7 @@ const organization: OrganizationDetail = {
   isTwoFactorMissing: false,
   isSuspended: false,
   seats: null,
+  telemetryHost: null,
 }
 
 function buildTotals(overrides: Partial<KeyUsageTotals> = {}): KeyUsageTotals {
@@ -129,11 +135,16 @@ describe('usage of an organization', () => {
     vi.clearAllMocks()
     usage.value = buildUsage()
     events.value = []
+    telemetry.value = { telemetry: null, events: [] }
     status.value = 'success'
     route.query = {}
     mocks.fetch.mockResolvedValue({})
     mocks.lazyFetch.mockImplementation((path: unknown) => {
       const isHistory = toValue(path as string) === `${API_PATH}/history`
+
+      if (toValue(path as string) === TELEMETRY_PATH) {
+        return { data: telemetry, status, refresh: mocks.refresh }
+      }
 
       return {
         data: isHistory ? ref({ events: events.value }) : usage,
@@ -381,5 +392,145 @@ describe('usage of an organization', () => {
       .toContain('No limit for Taras')
     expect(byTestId(wrapper, 'organization-limit-event-3').text())
       .toContain('Limit of a deleted account: $5')
+  })
+
+  describe('the monitoring service', () => {
+    const saved = {
+      endpoint: 'https://api.axiom.co/v1/logs',
+      lastDeliveredAt: '2026-12-28T10:00:00.000Z',
+      lastError: null,
+      lastErrorAt: null,
+      nextAttemptAt: null,
+    }
+
+    it('saves an address and a key only when both can work', async () => {
+      const wrapper = await mountPage()
+      const endpoint = byTestId(wrapper, 'organization-telemetry-endpoint')
+      const headers = byTestId(wrapper, 'organization-telemetry-headers')
+
+      function isLocked() {
+        return byTestId(wrapper, 'organization-telemetry-save')
+          .classes().includes('btn-disabled')
+      }
+
+      expect(headers.attributes('type')).toBe('password')
+      expect(isLocked()).toBe(true)
+
+      await endpoint.setValue('http://api.axiom.co')
+      await headers.setValue('just-a-key')
+      expect(endpoint.attributes('aria-invalid')).toBe('true')
+      expect(headers.attributes('aria-invalid')).toBe('true')
+      expect(isLocked()).toBe(true)
+
+      await endpoint.setValue('https://api.axiom.co')
+      await headers.setValue('Authorization=Bearer key')
+      expect(isLocked()).toBe(false)
+
+      await byTestId(wrapper, 'organization-telemetry-form').trigger('submit')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(TELEMETRY_PATH, {
+        method: 'PUT',
+        body: {
+          endpoint: 'https://api.axiom.co',
+          headers: 'Authorization=Bearer key',
+        },
+      })
+      expect((headers.element as HTMLInputElement).value).toBe('')
+      expect(mocks.success).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the form when nothing was saved', async () => {
+      mocks.fetch.mockRejectedValue(new Error('refused'))
+
+      const wrapper = await mountPage()
+      const headers = byTestId(wrapper, 'organization-telemetry-headers')
+
+      await byTestId(wrapper, 'organization-telemetry-endpoint')
+        .setValue('https://api.axiom.co')
+      await headers.setValue('x-key=1')
+      await byTestId(wrapper, 'organization-telemetry-form').trigger('submit')
+      await flushPromises()
+
+      expect(mocks.success).not.toHaveBeenCalled()
+      expect((headers.element as HTMLInputElement).value).toBe('x-key=1')
+    })
+
+    it('shows a saved address without the form', async () => {
+      telemetry.value = {
+        telemetry: saved,
+        events: [{
+          id: '1',
+          action: 'telemetry-saved',
+          createdAt: '2026-12-28T10:00:00.000Z',
+          actorName: null,
+        }],
+      }
+
+      const wrapper = await mountPage()
+      const card = byTestId(wrapper, 'organization-telemetry')
+
+      expect(card.text()).toContain(saved.endpoint)
+      expect(byTestId(wrapper, 'organization-telemetry-form').exists())
+        .toBe(false)
+      expect(byTestId(wrapper, 'organization-telemetry-problem').exists())
+        .toBe(false)
+      expect(byTestId(wrapper, 'organization-telemetry-history').text())
+        .toContain('a deleted account')
+
+      await byTestId(wrapper, 'organization-telemetry-replace')
+        .trigger('click')
+      expect((byTestId(wrapper, 'organization-telemetry-headers')
+        .element as HTMLInputElement).value).toBe('')
+      expect((byTestId(wrapper, 'organization-telemetry-endpoint')
+        .element as HTMLInputElement).value).toBe(saved.endpoint)
+    })
+
+    it('says why the last delivery failed', async () => {
+      telemetry.value = {
+        telemetry: {
+          ...saved,
+          lastError: 'key-rejected',
+          lastErrorAt: '2026-12-28T11:00:00.000Z',
+        },
+        events: [],
+      }
+
+      const wrapper = await mountPage()
+
+      expect(byTestId(wrapper, 'organization-telemetry-problem').text())
+        .toContain('The service did not accept the key.')
+    })
+
+    it.each([
+      [null, 'success'], ['timeout', 'error'],
+    ] as const)('tells what a check found: %s', async (error, message) => {
+      telemetry.value = { telemetry: saved, events: [] }
+      mocks.fetch.mockResolvedValue({ error })
+
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, 'organization-telemetry-check').trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
+        `${TELEMETRY_PATH}/check`, { method: 'POST' },
+      )
+      expect(mocks[message]).toHaveBeenCalledOnce()
+    })
+
+    it('deletes the address', async () => {
+      telemetry.value = { telemetry: saved, events: [] }
+
+      const wrapper = await mountPage()
+
+      await byTestId(wrapper, 'organization-telemetry-delete')
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
+        TELEMETRY_PATH, { method: 'DELETE' },
+      )
+    })
   })
 })

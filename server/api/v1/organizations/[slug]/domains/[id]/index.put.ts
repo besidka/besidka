@@ -6,7 +6,7 @@ import {
   setOrganizationDomainJoinMode,
 } from '~~/server/utils/organizations/domains'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openSavedDomainChange,
 } from '~~/server/utils/organizations/join-request'
 
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   const { joinMode } = body.data
 
   await setOrganizationDomainJoinMode(useDb(), domain, joinMode)
-  logOrganizationJoin(event, {
+  logOrganizationJoinChange(event, {
     action: 'domain-join-mode',
     userId,
     organizationId: organization.id,

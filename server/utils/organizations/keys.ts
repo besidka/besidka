@@ -15,6 +15,7 @@ import {
   requireOrganizationChange,
   requireOrganizationManager,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 import {
   readKeyOfOrganizationCopies,
   releaseOrganizationCopiesOfKey,
@@ -129,6 +130,7 @@ export async function changeKeyWithSkillCopies(
   })
 }
 
+/** Call it after the change: the organization's own service gets it too. */
 export function logOrganizationKeyChange(
   event: RequestEvent,
   change: OrganizationKeyChange,
@@ -145,4 +147,5 @@ export function logOrganizationKeyChange(
       },
     },
   })
+  reportAdminChange(event, change, `key-${action}`, { provider })
 }

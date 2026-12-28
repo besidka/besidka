@@ -25,6 +25,7 @@ export default defineEventHandler(async (event) => {
   }, useRequestLogger(event))
   logOrganizationConnectorChange(event, change, 'app-deleted', {
     subject: 'google',
+    feature: 'google',
   })
 
   return { success: true }

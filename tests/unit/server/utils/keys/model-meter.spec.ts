@@ -8,8 +8,11 @@ import { meterLanguageModel } from '~~/server/utils/keys/model-meter'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 const recordKeyUsage = vi.hoisted(() => vi.fn())
+const recordKeyError = vi.hoisted(() => vi.fn())
 
-vi.mock('~~/server/utils/keys/usage', () => ({ recordKeyUsage }))
+vi.mock('~~/server/utils/keys/usage', () => ({
+  recordKeyUsage, recordKeyError,
+}))
 
 const MODEL_ID = 'claude-haiku-5-5'
 const scope = spaceKeyScope(7, 3, 'chat')
@@ -79,6 +82,7 @@ async function stream(
 describe('meterLanguageModel', () => {
   beforeEach(() => {
     recordKeyUsage.mockReset()
+    recordKeyError.mockReset()
     vi.stubGlobal('useRuntimeConfig', () => ({ public: {} }))
   })
 
@@ -139,10 +143,18 @@ describe('meterLanguageModel', () => {
     expect(recorded.outputTokens).toBeGreaterThanOrEqual(20)
   })
 
-  it('records nothing for an error in place of an answer', async () => {
-    await readAll(await stream([{ type: 'error', error: new Error('no') }]))
+  it('records one error and no usage without an answer', async () => {
+    const error = new Error('no')
+
+    await readAll(await stream([
+      { type: 'error', error }, { type: 'error', error },
+    ]))
 
     expect(recordKeyUsage).not.toHaveBeenCalled()
+    expect(recordKeyError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scope, ownerType: 'organization' }),
+      error,
+    )
   })
 
   it('takes the cost that a gateway reports', async () => {

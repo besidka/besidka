@@ -9,6 +9,10 @@ import {
 } from '~~/server/utils/organizations/connector-store'
 import { deleteJoinDataOfOrganization } from '~~/server/utils/organizations/domains'
 import { deleteJoinRequestsOfUser } from '~~/server/utils/organizations/join'
+import {
+  anonymizeTelemetryEvents,
+  deleteTelemetryOfOrganization,
+} from '~~/server/utils/organizations/telemetry/store'
 import type { SQL } from 'drizzle-orm'
 import { and, eq, inArray, ne, notExists, notInArray, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
@@ -167,6 +171,7 @@ export async function purgeUserOrganizations(
       ...deleteJoinDataOfOrganization(db, id),
       ...deleteCompanySignInOfOrganization(db, id),
       ...deleteConnectorsOfOrganization(db, id),
+      ...deleteTelemetryOfOrganization(db, id),
     ])
     await deleteOrganizationLogos(id)
   }
@@ -193,6 +198,7 @@ export async function purgeUserOrganizations(
   await anonymizeOrganizationKeyEvents(db, userId)
   await anonymizeOrganizationPolicyEvents(db, userId)
   await anonymizeKeyUsage(db, userId)
+  await anonymizeTelemetryEvents(db, userId)
   await deleteJoinRequestsOfUser(db, userId)
   await forgetPersonInConnectors(db, userId)
 

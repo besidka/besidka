@@ -16,6 +16,23 @@
       what is in your chats, projects and files, also not in the ones you make
       in the organization, and nothing of your personal space or your API keys.
     </p>
+    <p data-testid="organization-visibility-telemetry">
+      <template v-if="telemetryHost">
+        <strong>This organization sends</strong>
+        a record of each of your requests on its keys to its own monitoring
+        service at <strong class="wrap-anywhere">{{ telemetryHost }}</strong>:
+      </template>
+      <template v-else>
+        <strong>The organization can also send</strong>
+        a record of each of your requests on its keys to a monitoring service of
+        its own:
+      </template>
+      your email address, the exact time, the feature, the provider and model,
+      tokens, the cost and the kind of an error. It gets the same way what you
+      change in the organization and what an admin changes for you. What is in
+      your chats never goes there. That service keeps the data under its own
+      rules, also after you leave.
+    </p>
     <p>
       <strong>If you leave,</strong>
       your chats, projects and files in the organization stay in it. You can no
@@ -26,3 +43,9 @@
     </p>
   </div>
 </template>
+<script setup lang="ts">
+defineProps<{
+  /** The service that gets the data now, when the page knows it. */
+  telemetryHost?: string | null
+}>()
+</script>

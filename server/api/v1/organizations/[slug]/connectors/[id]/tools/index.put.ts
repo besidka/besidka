@@ -61,6 +61,7 @@ export default defineEventHandler(async (event) => {
 
   logOrganizationConnectorChange(event, change, getToolsAction(tools), {
     connectorId: connector.id,
+    host: connector.host,
     tools: tools.length,
   })
 

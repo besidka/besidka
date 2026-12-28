@@ -35,10 +35,10 @@ export default defineNitroPlugin((nitroApp) => {
  * exist any more, and the copies of skills at Anthropic that must go. Nobody
  * can open the data from the moment the organization is deleted; a big
  * organization takes several runs. One person whose data cannot be deleted does
- * not stop the others. Old numbers of the usage of keys go here too, and the
- * sign-ins to connectors and Google that nobody may use any more, and old
- * answers to requests for connectors. It also sends the daily email about new
- * requests.
+ * not stop the others. Old numbers of the usage of keys and telemetry that
+ * nobody took go here too, and the sign-ins to connectors and Google that
+ * nobody may use any more, and old answers to requests for connectors. It also
+ * sends the daily email about new requests.
  */
 export async function runOrganizationDataSweep(
   input: RunOrganizationDataSweepInput,
@@ -72,6 +72,9 @@ export async function runOrganizationDataSweep(
     )
     const { deleteOldKeyUsage } = await import(
       '~~/server/utils/keys/usage'
+    )
+    const { deleteOldTelemetry } = await import(
+      '~~/server/utils/organizations/telemetry/store'
     )
     const { deleteOrphanedOrganizationJoinData } = await import(
       '~~/server/utils/organizations/domains'
@@ -116,6 +119,7 @@ export async function runOrganizationDataSweep(
     deleted.keys = await deleteOrphanedOrganizationKeys(db)
     await deleteOrphanedOrganizationPolicyEvents(db)
     await deleteOldKeyUsage(db, now)
+    await deleteOldTelemetry(db, now)
     await deleteOrphanedOrganizationJoinData(db)
     await deleteOrphanedCompanySignIn(db)
     await deleteOrphanedOrganizationConnectors(db)

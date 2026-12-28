@@ -14,11 +14,18 @@ import {
 import * as schema from '~~/server/db/schema'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import { readKeyOwnerType } from '~~/server/utils/keys/owner-copy'
+import {
+  buildErrorTelemetry,
+  buildUsageTelemetry,
+  classifyRequestError,
+} from '~~/server/utils/organizations/telemetry/record'
 
 /**
  * Adds up what requests on the key of somebody else have cost (BES-765). See
  * "Usage and limits" in `docs/organizations.md`. Requests on a person's own
- * key are not counted here, also not the ones in an organization.
+ * key are not counted here, also not the ones in an organization. The same
+ * numbers go to the monitoring service of the organization, if it has one
+ * (BES-849).
  */
 
 type DbClient = ReturnType<typeof useDb>
@@ -89,28 +96,43 @@ async function addKeyUsage(db: DbClient, usage: KeyUsage): Promise<void> {
 
   const requests = usage.requests ?? 1
   const hasPrice = usage.cost !== null && Number.isFinite(usage.cost)
+  const cost = hasPrice ? Math.max(0, usage.cost!) : 0
+  const request = {
+    feature: usage.feature ?? scope.feature ?? 'other',
+    provider: usage.provider,
+    model: usage.model,
+    requests,
+    inputTokens: toCount(usage.inputTokens),
+    outputTokens: toCount(usage.outputTokens),
+  }
 
-  await db
-    .insert(keyUsageDaily)
-    .values({
-      payerType: 'organization',
-      payerId: scope.space.organizationId,
-      userId: scope.userId,
-      day: toUsageDay(new Date()),
-      feature: usage.feature ?? scope.feature ?? 'other',
-      provider: usage.provider,
-      model: usage.model,
-      requests,
-      inputTokens: toCount(usage.inputTokens),
-      outputTokens: toCount(usage.outputTokens),
-      cost: hasPrice ? Math.max(0, usage.cost!) : 0,
-      estimatedRequests: usage.isEstimated ? requests : 0,
-      unpricedRequests: hasPrice ? 0 : requests,
-    })
-    .onConflictDoUpdate({
-      target: DAY_KEY,
-      set: { ...SUMMED_COLUMNS, updatedAt: new Date() },
-    })
+  await db.batch([
+    db
+      .insert(keyUsageDaily)
+      .values({
+        ...request,
+        payerType: 'organization',
+        payerId: scope.space.organizationId,
+        userId: scope.userId,
+        day: toUsageDay(new Date()),
+        cost,
+        estimatedRequests: usage.isEstimated ? requests : 0,
+        unpricedRequests: hasPrice ? 0 : requests,
+      })
+      .onConflictDoUpdate({
+        target: DAY_KEY,
+        set: { ...SUMMED_COLUMNS, updatedAt: new Date() },
+      }),
+    buildUsageTelemetry(
+      db,
+      { organizationId: scope.space.organizationId, userId: scope.userId },
+      {
+        ...request,
+        cost: hasPrice ? cost : null,
+        isEstimated: usage.isEstimated === true,
+      },
+    ),
+  ])
 }
 
 /**
@@ -135,6 +157,57 @@ export async function recordKeyUsage(
           provider: usage.provider,
           feature: usage.feature ?? usage.scope.feature,
           ...exceptionSummary(exception),
+        },
+      },
+    })
+  }
+}
+
+/**
+ * Call it when a request on a key fails at the provider. It costs nothing, so
+ * only the telemetry of the organization gets it (BES-849): the kind of the
+ * error and its status, never its text. It never throws.
+ */
+export async function recordKeyError(
+  usage: Pick<
+    KeyUsage,
+    'scope' | 'provider' | 'model' | 'feature' | 'ownerType'
+  >,
+  exception: unknown,
+  db?: DbClient,
+): Promise<void> {
+  const { scope } = usage
+  const failure = classifyRequestError(exception)
+
+  if (scope.space.type !== 'organization' || !failure) {
+    return
+  }
+
+  try {
+    const ownerType = usage.ownerType
+      ?? await readKeyOwnerType(scope, usage.provider)
+
+    if (ownerType !== 'organization') {
+      return
+    }
+
+    await buildErrorTelemetry(
+      db ?? useDb(),
+      { organizationId: scope.space.organizationId, userId: scope.userId },
+      {
+        ...failure,
+        feature: usage.feature ?? scope.feature ?? 'other',
+        provider: usage.provider,
+        model: usage.model,
+      },
+    )
+  } catch (recordException) {
+    log.error({
+      action: 'organization-telemetry-not-recorded',
+      attributes: {
+        organizationTelemetry: {
+          kind: 'error',
+          ...exceptionSummary(recordException),
         },
       },
     })

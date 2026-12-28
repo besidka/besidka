@@ -4,6 +4,7 @@ import { nameProjectOwner } from '~~/server/utils/projects/ownerless'
 import {
   openOwnerlessProjectChange,
 } from '~~/server/utils/projects/ownerless-request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 const bodySchema = z.object({
   userId: z.string().regex(/^[1-9]\d{0,14}$/),
@@ -21,7 +22,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { organization, projectId } = await openOwnerlessProjectChange(
+  const { organization, projectId, userId } = await openOwnerlessProjectChange(
     event,
     'project-owner-name',
   )
@@ -32,6 +33,10 @@ export default defineEventHandler(async (event) => {
     projectId,
     Number(body.data.userId),
   )
+  reportAdminChange(event, {
+    organizationId: organization.id,
+    actorUserId: userId,
+  }, 'project-owner-name', { memberUserId: Number(body.data.userId) })
 
   return { success: true }
 })

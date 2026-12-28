@@ -202,6 +202,7 @@ export const SAFE_FETCH_DEFAULT_MAX_BYTES = 2 * MEBIBYTE
 export const SAFE_FETCH_MAX_REDIRECTS = 3
 export const SAFE_FETCH_CONNECTORS_USER_AGENT = 'Besidka-Connectors/1.0'
 export const SAFE_FETCH_SKILLS_USER_AGENT = 'Besidka-Skills/1.0'
+export const SAFE_FETCH_TELEMETRY_USER_AGENT = 'Besidka-Telemetry/1.0'
 export const REGISTRY_SYNC_CRON = '7 * * * *'
 export const REGISTRY_CURSOR_MAX_LENGTH = 512
 export const REGISTRY_SWEEP_MAX_SHARE = 0.5

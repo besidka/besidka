@@ -10,7 +10,7 @@ import {
   toOrganizationDomainItem,
 } from '~~/server/utils/organizations/domains'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openSavedDomainChange,
 } from '~~/server/utils/organizations/join-request'
 
@@ -24,7 +24,7 @@ export default defineEventHandler(
     const db = useDb()
     const result = await checkOrganizationDomain(db, domain)
 
-    logOrganizationJoin(event, {
+    logOrganizationJoinChange(event, {
       action: 'domain-check',
       userId,
       organizationId: organization.id,

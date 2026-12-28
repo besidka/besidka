@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  logOrganizationConnectorChange(event, change, 'host-unblocked')
+  logOrganizationConnectorChange(event, change, 'host-unblocked', { host })
 
   return { host }
 })

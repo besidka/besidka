@@ -34,7 +34,7 @@ import {
 } from './image-generation-lock'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 
 export const MAX_GENERATED_IMAGE_BYTES = 10 * 1024 * 1024
 export const MAX_GENERATED_IMAGE_DIMENSION = 8192
@@ -330,6 +330,7 @@ export function createImageGenerationTool(
       : shouldEditPrevious ? 'previous' : 'none'
     const generationMode = editSource === 'none' ? 'generate' : 'edit'
     let lease: ImageGenerationLease | undefined
+    let isAtProvider = false
 
     try {
       await assertGeneratedImageStorageAvailable(input.userId)
@@ -342,6 +343,8 @@ export function createImageGenerationTool(
       if (editSource === 'previous' && previousImage) {
         sourceImages = [await loadPreviousImageSource(previousImage)]
       }
+
+      isAtProvider = true
 
       const result = await generateImage({
         model: input.imageModel,
@@ -356,6 +359,8 @@ export function createImageGenerationTool(
           aspectRatio,
         ),
       })
+
+      isAtProvider = false
 
       if (input.keyScope) {
         await recordKeyUsage({
@@ -439,6 +444,15 @@ export function createImageGenerationTool(
         model: input.model,
       }
     } catch (exception) {
+      if (isAtProvider && input.keyScope) {
+        await recordKeyError({
+          scope: input.keyScope,
+          provider: input.provider,
+          feature: 'images',
+          model: input.model,
+        }, exception)
+      }
+
       const safeError = getSafeImageGenerationError(
         exception,
         input.provider,

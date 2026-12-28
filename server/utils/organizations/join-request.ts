@@ -1,5 +1,6 @@
 import type { RequestEvent } from 'nuxt/server'
 import type { JoinableOrganization } from '#shared/types/organization-domains.d'
+import type { TelemetryAdminAction } from '#shared/utils/organization-telemetry'
 import type { OrganizationDomainRow } from '~~/server/utils/organizations/domains'
 import type { Joiner } from '~~/server/utils/organizations/join'
 import type {
@@ -18,6 +19,7 @@ import {
   requireOrganizationOwnerChange,
   requireOrganizationRequester,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 const RATE_LIMIT_PREFIX = 'organization-join-rate-limit'
 const DOMAIN_RATE_LIMIT = { window: 60, max: 20 }
@@ -53,6 +55,23 @@ export function logOrganizationJoin(
     userId,
     attributes: { organization: { ...organization, ...details } },
   })
+}
+
+/** The same after a change of an owner or admin, which their service gets. */
+export function logOrganizationJoinChange(
+  event: RequestEvent,
+  input: {
+    action: Extract<OrganizationJoinAction, TelemetryAdminAction>
+    userId: number
+    organizationId: number
+  },
+  details: Record<string, string | number> = {},
+): void {
+  logOrganizationJoin(event, input, details)
+  reportAdminChange(event, {
+    organizationId: input.organizationId,
+    actorUserId: input.userId,
+  }, input.action, details)
 }
 
 /** The number in the path, or null for anything but its one spelling. */

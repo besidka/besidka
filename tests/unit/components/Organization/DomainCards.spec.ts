@@ -31,6 +31,7 @@ const organization: OrganizationDetail = {
   canUse: true,
   isTwoFactorMissing: false,
   seats: { total: 10, members: 3, openInvitations: 0, left: 7 },
+  telemetryHost: null,
 }
 
 const PATH = '/api/v1/organizations/acme'

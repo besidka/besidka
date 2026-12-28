@@ -93,6 +93,9 @@ import {
   isOrganizationPath,
 } from '~~/server/utils/organizations/guard'
 import {
+  recordPluginChange,
+} from '~~/server/utils/organizations/telemetry/plugin-changes'
+import {
   COMPANY_CALLBACK_PREFIX,
   COMPANY_START_PATH,
   findCompanySignInProblem,
@@ -1156,6 +1159,13 @@ function createAuth() {
                 },
               })
             }
+
+            await recordPluginChange(db, {
+              path: ctx.path,
+              userId: Number(user.id),
+              body: ctx.body,
+              returned: ctx.context.returned,
+            })
 
             if (ctx.path === ORGANIZATION_LEAVE_PATH) {
               const organizationId = Number(ctx.body?.organizationId)

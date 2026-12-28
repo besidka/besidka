@@ -20,7 +20,7 @@
       :description="`You are ${roleText} of ${organization.name}.`"
       data-testid="organization-membership"
     >
-      <OrganizationVisibility />
+      <OrganizationVisibility :telemetry-host="organization.telemetryHost" />
     </ProfileSecuritySectionCard>
     <OrganizationOwnUsageCard
       v-if="organization.canUse"
