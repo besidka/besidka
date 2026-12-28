@@ -39,6 +39,10 @@ declare module '#app' {
     'features:changed': (payload: ClientFeaturesPayload) => void
     'files:uploaded': () => void
     'files:deleted': (fileIds: string[]) => void
+    /** Another layout is on the screen, with its page in it. */
+    'layout:shown': () => void
+    /** The page of the current route is on the screen. */
+    'page:shown': () => void
     'projects:context-updated': (payload: {
       projectIds: string[]
     }) => void

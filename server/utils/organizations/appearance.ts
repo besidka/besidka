@@ -1,4 +1,8 @@
-import type { ColorThemeChoice, SpaceColors } from '#shared/utils/color-themes'
+import type {
+  ColorThemeChoice,
+  ForcedColorMode,
+  SpaceColors,
+} from '#shared/utils/color-themes'
 import type {
   OrganizationAppearanceEventItem,
 } from '#shared/types/organization-appearance.d'
@@ -6,9 +10,11 @@ import type {
   OrganizationAppearanceAction,
 } from '#shared/utils/organization-features'
 import type { OrganizationPolicyChange } from '~~/server/utils/organizations/policy-store'
+import type { OrganizationMembership } from '~~/server/utils/organizations/queries'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import {
   DEFAULT_COLOR_THEME_CHOICE,
+  FORCED_COLOR_MODES,
   parseColorThemeChoice,
 } from '#shared/utils/color-themes'
 import {
@@ -19,8 +25,9 @@ import * as schema from '~~/server/db/schema'
 import { recordOrganizationEvent } from '~~/server/utils/organizations/policy-store'
 
 /**
- * The colors of an organization (BES-839). They only shape the page, so
- * nothing on the server checks them. See `docs/color-themes.md`, section 5.4.
+ * The colors of an organization (BES-839) and its light or dark mode (BES-840).
+ * They only shape the page, so nothing on the server checks them. See
+ * `docs/color-themes.md`, section 5.4.
  */
 
 type DbClient = ReturnType<typeof useDb>
@@ -29,12 +36,18 @@ const { organizationPolicyEvents, organizations } = schema
 
 /** Null while the person does not have the color themes. */
 export function readOrganizationColors(
-  organization: { colorTheme: unknown, memberColorsOff: boolean | null } | null,
+  organization: Pick<
+    OrganizationMembership,
+    'colorTheme' | 'memberColorsOff' | 'colorMode'
+  > | null,
 ): SpaceColors {
   return {
     colorTheme: parseColorThemeChoice(organization?.colorTheme)
       ?? DEFAULT_COLOR_THEME_CHOICE,
     areMemberColorsAllowed: organization?.memberColorsOff !== true,
+    colorMode: FORCED_COLOR_MODES.find((mode) => {
+      return mode === organization?.colorMode
+    }) ?? null,
   }
 }
 
@@ -86,6 +99,26 @@ export async function setOrganizationMemberColors(
     db
       .update(organizations)
       .set({ memberColorsOff })
+      .where(eq(organizations.id, change.organizationId)),
+  ])
+}
+
+/** Null gives light and dark back to the members. */
+export async function setOrganizationColorMode(
+  db: DbClient,
+  change: OrganizationPolicyChange,
+  colorMode: ForcedColorMode | null,
+): Promise<void> {
+  await db.batch([
+    recordOrganizationEvent(
+      db,
+      change,
+      { action: `color-mode-${colorMode ?? 'both'}` },
+      sql`${organizations.colorMode} IS NOT ${colorMode}`,
+    ),
+    db
+      .update(organizations)
+      .set({ colorMode })
       .where(eq(organizations.id, change.organizationId)),
   ])
 }

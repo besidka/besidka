@@ -209,6 +209,9 @@ export const ORGANIZATION_APPEARANCE_ACTIONS = [
   'color-theme-set',
   'member-colors-on',
   'member-colors-off',
+  'color-mode-both',
+  'color-mode-light',
+  'color-mode-dark',
 ] as const
 
 export type OrganizationAppearanceAction

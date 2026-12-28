@@ -217,13 +217,15 @@ of the theme, so a ready-made theme and own colors are the same thing.
   feature `ui.color-themes`. Null takes the choice back.
 - `organizations.color_theme` is the same for an organization, and
   `organizations.member_colors_off` is null while members can use their own
-  colors (section 5.5).
+  colors (section 5.5). `organizations.color_mode` is `light` or `dark`, null
+  for both (section 5.6).
 - The choice travels as `colorTheme` in the answer of `GET /api/v1/features`,
   which app pages already load on the server together with the person's
   organizations. A visitor gets `null`. A signed-in person always gets two
   names, the Besidka pair when nothing is saved or the feature is off.
   `hasOwnColorTheme` tells a saved Besidka theme from no choice at all. Each
-  organization in `spaces` has its `colorTheme` and `areMemberColorsAllowed`.
+  organization in `spaces` has its `colorTheme`, `areMemberColorsAllowed` and
+  `colorMode`.
 - Preferences shows the card "Appearance" with light, dark or system (this
   browser only, as before) and the twelve themes. A click changes the page at
   once. Saves go one after another, so the account ends with the last choice. When
@@ -323,6 +325,33 @@ change at a time, asks for a fresh authenticator code and writes a row to
   Besidka colors back to the personal space.
 - A switch of the space changes the colors at once, before the page loads again.
 
+### 5.6 Only light or only dark
+
+The same card has "Light or dark": both, only light or only dark. It is saved,
+recorded and guarded like the colors. A space with one mode shows it to
+everybody, on the pages of the table in section 5.4.
+
+- `app/plugins/12.color-mode.ts` sets the forced mode of the module
+  `@nuxtjs/color-mode`, which the module itself takes only from a route. The
+  server writes `data-color-mode-forced` on `<html>`, and the script of the
+  module in the head reads it before the first paint, so a dark system shows no
+  dark frame in a space that is only light.
+- The person's own choice is not touched. It is on again in the personal space
+  and on public pages, for example the home page, which keeps its switcher.
+- The page that is left keeps its mode and its colors until the next page shows
+  (`page:shown`, `app/plugins/11.page-shown.client.ts`). `page:finish` is too
+  early: a new layout can wait for a lazy component after its page is ready.
+- A switch of the space changes the mode at once, and
+  `app/plugins/12.color-theme.ts` writes the colors in the same frame, because
+  `useHead` alone would be a frame behind.
+- `canChangeMode` of `useThemeToggle()` answers whether the mode can change.
+  `SidebarThemeSwitcher` hides itself with it, which covers the sidebar, the
+  profile, admin and organization layouts and the error page. The row in the
+  search popup and the choice in Preferences ask the same. Preferences says why
+  in its place. A new control for the mode must ask it too.
+- `tests/e2e/settings/organization-color-mode.spec.ts` opens each of these
+  places on a dark system and checks every painted frame.
+
 ## 6. Order
 
 | Order | Ticket | What | State |
@@ -332,7 +361,7 @@ change at a time, asks for a fresh authenticator code and writes a row to
 | 3 | BES-837 | The choice in Preferences, storage, first paint | Built |
 | 4 | BES-838 | Tab icon, status bar, artifacts | Built |
 | 5 | BES-839 | Organization theme, may members use their own colors | Built |
-| 6 | BES-840 | Only light or only dark, switcher hidden | |
+| 6 | BES-840 | Only light or only dark, switcher hidden | Built |
 | 7 | BES-841 | Own colors from the Tailwind palette | |
 
 Steps 1 to 4 started on 2026-12-27, before the stages in front of them. The

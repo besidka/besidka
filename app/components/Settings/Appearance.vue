@@ -7,47 +7,36 @@
       >
         Light or dark
       </legend>
-      <p
-        id="color-mode-description"
-        class="text-sm text-base-content/70"
-      >
-        System follows your device. This applies to this browser only.
-      </p>
-      <div
-        v-if="!isReady"
-        class="skeleton skeleton--default h-11.5 w-full rounded-box pointer-coarse:h-14"
-        data-testid="appearance-mode-skeleton"
-      />
+      <template v-if="canChangeMode">
+        <p
+          id="color-mode-description"
+          class="text-sm text-base-content/70"
+        >
+          System follows your device. This applies to this browser only.
+        </p>
+        <SettingsColorModePicker
+          name="appearance-mode"
+          :options="MODE_OPTIONS"
+          :selected="currentPreference"
+          :is-ready="isReady"
+          aria-labelledby="color-mode-title"
+          aria-describedby="color-mode-description"
+          @pick="setPreference"
+        />
+      </template>
       <div
         v-else
-        role="radiogroup"
-        aria-labelledby="color-mode-title"
-        aria-describedby="color-mode-description"
-        class="tabs tabs-box tabs-sm w-full"
-        data-testid="appearance-mode"
+        role="status"
+        class="mt-2 alert alert-info alert-soft"
+        data-testid="appearance-mode-note"
       >
-        <label
-          v-for="option in MODE_OPTIONS"
-          :key="option.value"
-          class="tab grow basis-0 flex-nowrap gap-1 px-1 pointer-coarse:min-h-12"
-        >
-          <input
-            type="radio"
-            name="color-mode"
-            :aria-label="option.label"
-            :value="option.value"
-            :checked="currentPreference === option.value"
-            :data-testid="`appearance-mode-${option.value}`"
-            @change="setPreference(option.value)"
-          >
-          <Icon
-            :name="option.icon"
-            size="14"
-            class="shrink-0"
-            aria-hidden="true"
-          />
-          <span>{{ option.label }}</span>
-        </label>
+        <Icon
+          name="lucide:info"
+          size="16"
+          class="shrink-0"
+          aria-hidden="true"
+        />
+        <span class="wrap-anywhere">{{ modeNote }}</span>
       </div>
     </fieldset>
     <fieldset class="grid gap-2">
@@ -104,32 +93,38 @@
 
 <script setup lang="ts">
 import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import type { ColorModeOption } from '~/types/color-mode.d'
 import type { ThemePreference } from '~/types/favicon.d'
 import {
   DEFAULT_COLOR_THEME_CHOICE,
   isSameColorTheme,
 } from '#shared/utils/color-themes'
 
-interface ModeOption {
-  value: ThemePreference
-  label: string
-  icon: string
-}
-
 defineProps<{
   /** False until the browser has told which mode is on. */
   isReady: boolean
 }>()
 
-const MODE_OPTIONS: ModeOption[] = [
+const MODE_OPTIONS: ColorModeOption<ThemePreference>[] = [
   { value: 'light', label: 'Light', icon: 'lucide:sun' },
   { value: 'dark', label: 'Dark', icon: 'lucide:moon' },
   { value: 'system', label: 'System', icon: 'lucide:sun-moon' },
 ]
 
-const { currentPreference, setPreference } = useThemeToggle()
+const {
+  canChangeMode,
+  currentPreference,
+  setPreference,
+} = useThemeToggle()
 const { colorTheme, ownColorTheme, setColorTheme } = useColorTheme()
 const pageSpace = usePageSpace()
+
+/** Takes the place of the choice where an organization has one mode. */
+const modeNote = computed<string>(() => {
+  return `${pageSpace.value?.name ?? 'This organization'} is always `
+    + `${pageSpace.value?.colorMode ?? 'the same'}. Your own choice comes back `
+    + 'in your personal space.'
+})
 
 /** What the page shows, or a choice that shows only in the personal space. */
 const selectedTheme = computed<ColorThemeChoice>(() => {

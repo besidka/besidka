@@ -68,35 +68,14 @@ export default defineNuxtPlugin({
       }
     }, { immediate: true })
 
-    watch(nextColorTheme, (choice) => {
-      if (choice !== undefined && !isWaitingForNavigation) {
-        showColorTheme(choice)
-      }
-    }, { immediate: true })
-
-    useRouter().afterEach((to, from, failure) => {
-      if (
-        !isWaitingForNavigation
-        || failure
-        || from === START_LOCATION
-        || to.path === from.path
-      ) {
-        return
-      }
-
-      isWaitingForNavigation = false
-
-      if (nextColorTheme.value !== undefined) {
-        showColorTheme(nextColorTheme.value)
-      }
-    })
+    let isNavigating = false
 
     /**
-     * The next page can have other colors: the one of another organization or
-     * a public one. `useHead` waits for the end of the navigation and is then
-     * a frame late, so the new page would show in the old colors first.
+     * `useHead` is a frame late and waits for the end of a navigation. A space
+     * can bring other colors together with another mode, and `<html>` gets the
+     * mode at once, so the colors do not wait either.
      */
-    nuxtApp.hook('page:finish', () => {
+    function writeColorTheme(): void {
       const { dataset } = document.documentElement
 
       if (!colorTheme.value) {
@@ -108,6 +87,35 @@ export default defineNuxtPlugin({
 
       dataset.accent = colorTheme.value.accent
       dataset.neutral = colorTheme.value.neutral
+    }
+
+    function showNextColorTheme(): void {
+      if (isWaitingForNavigation || isNavigating) {
+        return
+      }
+
+      if (nextColorTheme.value !== undefined) {
+        showColorTheme(nextColorTheme.value)
+      }
+
+      writeColorTheme()
+    }
+
+    watch(nextColorTheme, showNextColorTheme, { immediate: true })
+
+    useRouter().afterEach((to, from, failure) => {
+      if (failure || from === START_LOCATION || to.path === from.path) {
+        return
+      }
+
+      isWaitingForNavigation = false
+      isNavigating = true
+    })
+
+    /** The page that is left keeps its colors until the next one shows. */
+    nuxtApp.hook('page:shown', () => {
+      isNavigating = false
+      showNextColorTheme()
     })
 
     const { user } = useAuth()

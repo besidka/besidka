@@ -27,4 +27,9 @@ describe('color theme migrations', () => {
       'ALTER TABLE `organization_policy_events` ADD `color_theme` text;',
     ])
   })
+
+  it('only adds one nullable column for the mode of an organization', () => {
+    expect(readMigration('organization_color_mode'))
+      .toEqual(['ALTER TABLE `organizations` ADD `color_mode` text;'])
+  })
 })

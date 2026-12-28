@@ -73,10 +73,17 @@ export interface PersonColors {
   hasOwnColorTheme: boolean
 }
 
+export const FORCED_COLOR_MODES = ['light', 'dark'] as const
+
+/** The only mode that a space has. */
+export type ForcedColorMode = typeof FORCED_COLOR_MODES[number]
+
 /** What an organization has chosen for its space. */
 export interface SpaceColors {
   colorTheme: ColorThemeChoice
   areMemberColorsAllowed: boolean
+  /** Null while each person picks light or dark. */
+  colorMode: ForcedColorMode | null
 }
 
 /**
@@ -85,7 +92,7 @@ export interface SpaceColors {
  */
 export function resolveColorTheme(
   person: PersonColors,
-  space: SpaceColors | null,
+  space: Omit<SpaceColors, 'colorMode'> | null,
 ): ColorThemeChoice | null {
   const isOwnShown = !space
     || (space.areMemberColorsAllowed && person.hasOwnColorTheme)
