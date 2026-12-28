@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "5659b22c-c833-4cf3-a2d1-ec141504ccb8",
+  "id": "a5fb6a07-e5e1-4184-85ac-ae6162c67d5e",
   "prevIds": [
-    "f8b2cd9d-66c4-4b9e-bdf9-ac7c8336cca0"
+    "473b9ada-d788-4655-898c-a23297a95445"
   ],
   "ddl": [
     {
@@ -2413,6 +2413,16 @@
     {
       "table": "user_settings",
       "name": "background_tasks",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_settings",
+      "name": "color_theme",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

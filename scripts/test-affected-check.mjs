@@ -6105,7 +6105,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceTests,
     },
     {
-      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work|storage)|knowledge\/.+|files\/(chat-deletion-cleanup|file-governance)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|routes\/files\/\[key\]\.get|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/(projects|files))\.ts|shared\/(utils\/(project-sharing|organization-storage)\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_(glorious_red_skull|dashing_christian_walker)\/.*)$/,
+      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work|storage)|knowledge\/.+|files\/(chat-deletion-cleanup|file-governance)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|routes\/files\/\[key\]\.get|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/(projects|files))\.ts|shared\/(utils\/(project-sharing|organization-storage)\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_(glorious_red_skull|luxuriant_black_queen)\/.*)$/,
       tests: projectSharingTests,
     },
     {
