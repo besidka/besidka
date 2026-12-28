@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ccb4d261-3d1c-4daf-a37b-444d21c30423",
+  "id": "243be964-069a-42ca-86f3-760700eb079a",
   "prevIds": [
-    "3d29f270-0d9c-4f91-a9b3-35c72110a94b"
+    "d4c30863-aa99-4538-b98a-0e249d5602e3"
   ],
   "ddl": [
     {
@@ -1164,6 +1164,26 @@
     },
     {
       "table": "organizations",
+      "name": "provider_rules",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
+      "name": "highest_model_price",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizations",
       "name": "site_feature_rules",
       "type": "text",
       "notNull": false,
@@ -1466,6 +1486,16 @@
       "table": "organization_policy_events",
       "name": "amount",
       "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_policy_events",
+      "name": "detail",
+      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
