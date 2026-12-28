@@ -1616,6 +1616,20 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/api/voice-chat-calls.spec.ts',
     'tests/unit/server/api/voice-chat-chained.spec.ts',
   ]
+  const organizationTelemetryTests = [
+    'tests/integration/api/organization-telemetry.spec.ts',
+    'tests/integration/api/organization-usage.spec.ts',
+    'tests/unit/server/plugins/organization-telemetry-sender.spec.ts',
+    'tests/unit/server/utils/organizations/telemetry-boundary.spec.ts',
+    'tests/unit/server/utils/organizations/telemetry-otlp.spec.ts',
+    'tests/unit/utils/organization-telemetry.spec.ts',
+  ]
+  const organizationTelemetryPageTests = [
+    'tests/unit/pages/organizations/[slug]/usage.spec.ts',
+    'tests/unit/components/Organization/Visibility.spec.ts',
+    'tests/unit/utils/organization-telemetry.spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
   const organizationUsagePageTests = [
     'tests/unit/pages/organizations/[slug]/usage.spec.ts',
     'tests/unit/pages/organizations/[slug].spec.ts',
@@ -6191,6 +6205,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/(utils\/(keys\/(usage|usage-limit|model-meter|search-meter|resolver|owner-copy)|organizations\/(usage-store|usage-request|policy-store|policy-request|cleanup|plugin)|gateways\/(reported-cost|index|cloudflare|openrouter|vercel)|providers\/[a-z]+|spaces\/(keys|key-scope)|jev\/(client|roles)|ai\/(image-generation|image-generation-cost|code-execution-cost|external-search-cost|model-price)|code-execution\/stream|chats\/(errors|auto-web-search)|voice-chat\/calls|read-aloud\/speech|usage\/chat-cost|knowledge\/unscreened|search\/injection-screening|research\/(usage|cancel|finalize|start|types|key-owners|adapters\/(openai|google|mock)))|api\/v1\/(organizations\/\[slug\]\/usage\/.+|voice-chat\/calls\/.+|voice-input\/transcriptions\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(key-usage|organizations|organization-policy))\.ts|shared\/(utils\/(key-usage|organization-usage|organization-features|jev-policy)\.ts|types\/organization-usage\.d\.ts)|\.drizzle\/migrations\/[^/]+_parallel_scrambler\/.*)$/,
       tests: organizationUsageTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(organizations\/(telemetry\/.+|cleanup|plugin|keys|join-request|policy-request|policy-store|connector-request|request)|keys\/(usage|model-meter|search-meter)|net\/safe-fetch)|api\/v1\/organizations\/.+\.(post|put|patch|delete)|api\/v1\/organizations\/\[slug\]\/(telemetry\/.+|index\.get)|plugins\/organization-(data-sweep|telemetry-sender)|db\/schemas\/(organization-telemetry|organization-policy))\.ts|shared\/(utils\/(organization-telemetry|organization-features|organization-keys|organization-connectors)\.ts|types\/organization-telemetry\.d\.ts)|tests\/setup\/helpers\/otlp-logs\.ts|\.drizzle\/migrations\/[^/]+_organization_telemetry\/.*)$/,
+      tests: organizationTelemetryTests,
+    },
+    {
+      pattern: /^(app\/(composables\/organization-telemetry\.ts|pages\/organizations\/\[slug\]\/(usage|index)\.vue|components\/Organization\/(TelemetryCard|TelemetryHistoryCard|Visibility)\.vue)|shared\/(utils\/organization-telemetry\.ts|types\/organization-telemetry\.d\.ts))$/,
+      tests: organizationTelemetryPageTests,
     },
     {
       pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde)\/.*)$/,

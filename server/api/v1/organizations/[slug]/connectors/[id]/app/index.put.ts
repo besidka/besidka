@@ -98,6 +98,7 @@ export default defineEventHandler(async (event) => {
   }, logger)
   logOrganizationConnectorChange(event, change, 'app-saved', {
     connectorId: connector.id,
+    host: connector.host,
   })
 
   return { success: true }

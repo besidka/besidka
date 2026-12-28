@@ -41,6 +41,7 @@ const organization: OrganizationDetail = {
   isTwoFactorMissing: false,
   isSuspended: false,
   seats: null,
+  telemetryHost: null,
 }
 
 /** The server: the saved colors come back with the features. */

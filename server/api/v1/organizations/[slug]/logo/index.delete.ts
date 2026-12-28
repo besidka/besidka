@@ -7,6 +7,7 @@ import {
 import {
   requireOrganizationChange,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 export default defineEventHandler(async (event) => {
   const { organization, userId } = await requireOrganizationChange(event)
@@ -20,6 +21,10 @@ export default defineEventHandler(async (event) => {
       organization: { action: 'logo-delete', organizationId: organization.id },
     },
   })
+  reportAdminChange(event, {
+    organizationId: organization.id,
+    actorUserId: userId,
+  }, 'logo-delete')
 
   return { logoUrl: null }
 })

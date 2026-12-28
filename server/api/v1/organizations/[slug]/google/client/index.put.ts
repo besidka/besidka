@@ -83,6 +83,7 @@ export default defineEventHandler(async (event) => {
   }, useRequestLogger(event))
   logOrganizationConnectorChange(event, change, 'app-saved', {
     subject: 'google',
+    feature: 'google',
   })
 
   return { success: true }

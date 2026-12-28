@@ -1,7 +1,7 @@
 import { defineEventHandler } from 'nuxt/server'
 import { deleteOrganizationDomain } from '~~/server/utils/organizations/domains'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openSavedDomainChange,
 } from '~~/server/utils/organizations/join-request'
 
@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const { domain, organization, userId } = await openSavedDomainChange(event)
 
   await deleteOrganizationDomain(useDb(), organization.id, domain.id)
-  logOrganizationJoin(event, {
+  logOrganizationJoinChange(event, {
     action: 'domain-delete',
     userId,
     organizationId: organization.id,

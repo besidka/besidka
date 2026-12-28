@@ -2,7 +2,7 @@ import { defineEventHandler } from 'nuxt/server'
 import { declineJoinRequest } from '~~/server/utils/organizations/join'
 import {
   createJoinRequestGoneError,
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openJoinRequestAnswer,
   readIdParam,
 } from '~~/server/utils/organizations/join-request'
@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     throw createJoinRequestGoneError()
   }
 
-  logOrganizationJoin(event, {
+  logOrganizationJoinChange(event, {
     action: 'join-request-decline',
     userId,
     organizationId: organization.id,

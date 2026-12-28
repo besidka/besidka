@@ -37,6 +37,7 @@ import {
   resolveKey,
   spaceKeyScope,
 } from '~~/server/utils/keys/resolver'
+import { recordKeyError } from '~~/server/utils/keys/usage'
 import { rewriteResearchBrief } from '~~/server/utils/research/clarify'
 import { toResearchJobView } from '~~/server/utils/research/job-view'
 import { logResearchRun } from '~~/server/utils/research/run-log'
@@ -223,6 +224,14 @@ export async function startResearchJobForChat(
       tier: research.tier,
       maxToolCalls: research.maxToolCalls,
       brief,
+    }).catch(async (exception: unknown) => {
+      await recordKeyError({
+        scope,
+        provider: supportedProviderId,
+        model: model.id,
+      }, exception, input.db)
+
+      throw exception
     })
     const startedAt = new Date()
     const startedJob = {

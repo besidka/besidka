@@ -3,6 +3,7 @@ import type {
   OrganizationAppearanceAction,
   OrganizationLimitAction,
   OrganizationPolicyAction,
+  OrganizationTelemetryAction,
 } from '#shared/utils/organization-features'
 import type { OrganizationPolicyChange } from '~~/server/utils/organizations/policy-store'
 import type { OrganizationRequestContext } from '~~/server/utils/organizations/request'
@@ -13,6 +14,7 @@ import {
   requireOrganizationChange,
   requireOrganizationManager,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 const READ_RATE_LIMIT = { window: 60, max: 120 }
 const CHANGE_RATE_LIMIT = { window: 60, max: 60 }
@@ -50,12 +52,14 @@ export async function openOrganizationPolicyChange(
   return { organizationId: organization.id, actorUserId: userId }
 }
 
+/** Call it after the change: the organization's own service gets it too. */
 export function logOrganizationPolicyChange(
   event: RequestEvent,
   change: OrganizationPolicyChange,
   action: OrganizationPolicyAction
     | OrganizationLimitAction
-    | OrganizationAppearanceAction,
+    | OrganizationAppearanceAction
+    | OrganizationTelemetryAction,
   details: Record<string, string | number> = {},
 ): void {
   useRequestLogger(event).set({
@@ -68,4 +72,5 @@ export function logOrganizationPolicyChange(
       },
     },
   })
+  reportAdminChange(event, change, action, details)
 }

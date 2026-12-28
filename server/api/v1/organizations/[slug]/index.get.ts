@@ -8,6 +8,9 @@ import {
 import {
   requireOrganizationMember,
 } from '~~/server/utils/organizations/request'
+import {
+  readOrganizationTelemetryHost,
+} from '~~/server/utils/organizations/telemetry/store'
 
 export default defineEventHandler(
   async (event): Promise<OrganizationDetail> => {
@@ -25,6 +28,10 @@ export default defineEventHandler(
       seats: canSeeSeats
         ? await readOrganizationSeatsUsage(useDb(), organization)
         : null,
+      telemetryHost: await readOrganizationTelemetryHost(
+        useDb(),
+        organization.id,
+      ),
     }
   },
 )

@@ -19,6 +19,7 @@ const organization: OrganizationDetail = {
   isTwoFactorMissing: false,
   isSuspended: false,
   seats: null,
+  telemetryHost: null,
 }
 
 async function mountCard(

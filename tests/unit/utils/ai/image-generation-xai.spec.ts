@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   acquireImageGenerationLease: vi.fn(),
   releaseImageGenerationLease: vi.fn(),
   recordKeyUsage: vi.fn(),
+  recordKeyError: vi.fn(),
 }))
 
 vi.mock('ai', async (importOriginal) => {
@@ -42,6 +43,7 @@ vi.mock('~~/server/utils/ai/image-generation-lock', () => ({
 
 vi.mock('~~/server/utils/keys/usage', () => ({
   recordKeyUsage: mocks.recordKeyUsage,
+  recordKeyError: mocks.recordKeyError,
 }))
 
 function createPngBytes(): Uint8Array {

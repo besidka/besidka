@@ -63,7 +63,7 @@ export default defineEventHandler(async (event) => {
     organizationId: change.organizationId,
     isStrandedOnly: true,
   }, useRequestLogger(event))
-  logOrganizationConnectorChange(event, change, 'host-blocked')
+  logOrganizationConnectorChange(event, change, 'host-blocked', { host })
 
   return { host }
 })

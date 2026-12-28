@@ -251,6 +251,7 @@ Redirects follow a two-tier rule **(this doc)**:
 | `registry` | `registry.modelcontextprotocol.io` | Same-origin only, at most 3 hops; another origin stops with `CONNECTOR_ORIGIN_CHANGED` | 30 s | 2 MiB per page | `Besidka-Connectors/<version>` |
 | `skills-github` | Exactly `github.com/<owner>/<repo>.git/info/refs?service=git-upload-pack` (ref to commit SHA, update checks), and `codeload.github.com/<owner>/<repo>/zip/<sha>` (never `api.github.com`), through the narrow fetcher of `docs/skills.md` section 3.1 until C-3 lands. `githubFetch` returns `{ status, bytes }` (404 and 401 passed to the caller), not a `Response`, so the later `safeFetch` swap needs a small adapter | No redirect followed (`redirect: 'manual'`, any 3xx is an error); the older `github.com/.../archive` hop is gone | 30 s per call, body read included, inside one 60 s request deadline | 15 MiB (API answers 2 MiB) | `Besidka-Skills/<version>` (GitHub answers 403 without a UA) |
 | `skills-url` | A raw `SKILL.md` URL | At most 3 validated hops | 10 s | 256 KiB | `Besidka-Skills/<version>` |
+| `telemetry` | The monitoring service of an organization (`docs/organizations.md`, "Telemetry") | None: the key would go along | 10 s | 64 KiB | `Besidka-Telemetry/<version>` |
 
 The OAuth authorization server usually lives on another origin than the MCP
 server. That is not a redirect: it is discovered from the PRM document, and the

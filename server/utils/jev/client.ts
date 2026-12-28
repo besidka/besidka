@@ -11,7 +11,7 @@ import {
 } from '#shared/utils/jev-policy'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { readApiKey, withoutKeyLimit } from '~~/server/utils/keys/resolver'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -132,14 +132,26 @@ function meterDecisionModel(
     modelId: model.modelId,
     supportedQuestionTypes: model.supportedQuestionTypes,
     async doDecide(options) {
-      const result = await model.doDecide(options)
-      const inputTokens = result.usage?.inputTokens
-
-      await recordKeyUsage({
+      const check = {
         scope,
         provider: JEV_KEY_PROVIDER,
         feature: 'checks',
         model: JEV_MODEL_ID,
+      } as const
+      let result: Awaited<ReturnType<JevDecisionModel['doDecide']>>
+
+      try {
+        result = await model.doDecide(options)
+      } catch (exception) {
+        await recordKeyError(check, exception)
+
+        throw exception
+      }
+
+      const inputTokens = result.usage?.inputTokens
+
+      await recordKeyUsage({
+        ...check,
         inputTokens,
         cost: inputTokens === undefined
           ? null
