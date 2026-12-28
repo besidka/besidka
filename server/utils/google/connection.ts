@@ -50,6 +50,7 @@ import {
   endStoredGoogleConnection,
   readGoogleConnectionTokenState,
   saveGoogleConnection,
+  settleGoogleClient,
 } from '~~/server/utils/google/tokens'
 import {
   checkOrganizationGoogleAccess,
@@ -365,6 +366,8 @@ export async function completeGoogleConnection(input: {
     redirectUri: oauthState.redirectUri,
     now,
   }, input.fetchOptions)
+
+  await settleGoogleClient(client, exchange, { db, logger })
 
   if (!exchange.ok) {
     logConnection(logger, {

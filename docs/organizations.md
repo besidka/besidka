@@ -1162,6 +1162,8 @@ makes a new revision, and a connection works only with the revision it was made
 with. Saving, replacing or deleting the client ends every connection that was
 made with it. The services and the rules for tools stay when the client is
 replaced and go when it is deleted. Besidka's own client is refused.
+When Google refuses the client itself, at a sign-in or later, the card tells the
+owners and admins (`settleGoogleClient`).
 
 **What an admin decides:**
 

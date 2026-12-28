@@ -112,7 +112,7 @@ describe('Google of an organization', () => {
     /** Every request with the token or the client that it used. */
     calls: Array<{ path: string, form: URLSearchParams, token: string }>
     grantedScopes: string[] | null
-    refreshError: string | null
+    tokenError: string | null
     /** Something that happens while Google answers the sign-in. */
     onExchange: (() => Promise<unknown>) | null
   }
@@ -250,7 +250,7 @@ describe('Google of an organization', () => {
    */
   function useGoogle() {
     google = {
-      calls: [], grantedScopes: null, refreshError: null, onExchange: null,
+      calls: [], grantedScopes: null, tokenError: null, onExchange: null,
     }
 
     vi.stubGlobal('fetch', async (
@@ -267,16 +267,18 @@ describe('Google of an organization', () => {
       if (url.pathname === '/token') {
         const clientId = form.get('client_id')!
 
+        if (google.tokenError) {
+          return json({ error: google.tokenError }, 400)
+        }
+
         if (form.get('grant_type') === 'refresh_token') {
-          return google.refreshError
-            ? json({ error: google.refreshError }, 400)
-            : json({
-              access_token: form.get('refresh_token')!
-                .replace('refresh', 'access'),
-              expires_in: 3599,
-              token_type: 'Bearer',
-              scope: '',
-            })
+          return json({
+            access_token: form.get('refresh_token')!
+              .replace('refresh', 'access'),
+            expires_in: 3599,
+            token_type: 'Bearer',
+            scope: '',
+          })
         }
 
         const name = form.get('code')!
@@ -1100,26 +1102,48 @@ describe('Google of an organization', () => {
     })
   })
 
+  async function isRejected(): Promise<boolean> {
+    const { payload } = await request<OrganizationGooglePayload>(
+      alice,
+      'card',
+    )
+
+    return payload.client!.isRejected
+  }
+
   it('tells the admins when Google refuses the client', async () => {
     await openGmail()
     await connect(bob)
     await db().update(schema.googleConnections)
       .set({ accessTokenExpiresAt: new Date(0) })
-    google.refreshError = 'invalid_client'
+    google.tokenError = 'invalid_client'
     await searchMail(bob, acme)
 
-    const isRejected = async () => {
-      const { payload } = await request<OrganizationGooglePayload>(
-        alice,
-        'card',
-      )
-
-      return payload.client!.isRejected
-    }
-
     expect(await isRejected()).toBe(true)
-    google.refreshError = null
+    google.tokenError = null
     expect(await searchMail(bob, acme)).toContain('Mail of bob')
+    expect(await isRejected()).toBe(false)
+  })
+
+  it('tells them at the first sign-in when the secret is wrong', async () => {
+    await openGmail()
+    google.tokenError = 'invalid_client'
+
+    expect(await finishSignIn(bob, await startSignIn(bob, 'acme')))
+      .toBe('/chats/connectors?google-organization=error')
+    expect(await connectionsOf(bob)).toEqual([])
+    expect(await isRejected()).toBe(true)
+
+    google.tokenError = 'invalid_grant'
+    await finishSignIn(bob, await startSignIn(bob, 'acme'))
+    expect(await isRejected()).toBe(true)
+
+    google.tokenError = null
+    await connect(bob)
+    expect(await isRejected()).toBe(false)
+
+    google.tokenError = 'invalid_grant'
+    await finishSignIn(carol, await startSignIn(carol, 'acme'))
     expect(await isRejected()).toBe(false)
   })
 })

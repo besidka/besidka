@@ -373,10 +373,10 @@ function isMadeWithClient(row: TokenRow, client: GoogleOAuthClient): boolean {
 }
 
 /** Tells the owners and admins that Google refuses the client they saved. */
-async function settleClient(
+export async function settleGoogleClient(
   client: GoogleOAuthClient,
   result: GoogleTokenResult,
-  { db, logger }: GoogleTokenDependencies,
+  { db, logger }: Pick<GoogleTokenDependencies, 'db' | 'logger'>,
 ): Promise<void> {
   const isRejected = !result.ok
     && REJECTED_CLIENT_ERRORS.has(result.error ?? '')
@@ -425,7 +425,7 @@ async function performRefresh(
     now: (dependencies.now ?? Date.now)(),
   }, dependencies.fetchOptions)
 
-  await settleClient(client, result, dependencies)
+  await settleGoogleClient(client, result, dependencies)
 
   if (!result.ok) {
     if (result.error !== 'invalid_grant') {
