@@ -416,6 +416,18 @@ const featureList = [
     parent: 'organizations',
     available: true,
   }),
+  /**
+   * The keys of the site and what people may use on them (BES-799). It is not
+   * exposed yet, because there is nothing that a person could use.
+   */
+  internalFeature({
+    key: 'free-access',
+    title: 'Free access',
+    description: 'Use the models and services that the site pays for, '
+      + 'without an own key.',
+    exposeToClient: false,
+    available: true,
+  }),
   internalFeature({
     key: 'ui.color-themes',
     title: 'Color themes',

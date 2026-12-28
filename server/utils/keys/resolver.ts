@@ -1,4 +1,5 @@
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
+import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
@@ -11,8 +12,8 @@ import {
 
 /**
  * The only place that decides which saved key a request uses, and the only
- * one that decrypts a row of the `keys` and `organization_keys` tables
- * (BES-758, BES-762). See `docs/providers/keys.md`.
+ * one that decrypts a row of the `keys`, `organization_keys` and `site_keys`
+ * tables (BES-758, BES-762, BES-799). See `docs/providers/keys.md`.
  * `tests/unit/server/utils/keys/boundary.spec.ts` fails when another file
  * reads one of the tables without being listed there.
  */
@@ -497,6 +498,27 @@ export async function readOrganizationKeyToEndWork(input: {
       eq(organizationKeys.organizationId, organizationId),
       eq(organizationKeys.provider, provider),
     ))
+    .limit(1)
+
+  return row ? await useDecryptText(row.apiKey) : null
+}
+
+/**
+ * The key of the site for its admin page: to ask the provider if it accepts
+ * the key, and to show the Account ID of Cloudflare. `resolveKey` does not know
+ * the keys of the site, so no request of a person can use one (BES-799). Only
+ * the callers that the boundary test names may use this function.
+ */
+export async function readSiteKeyForAdmin(input: {
+  provider: SiteKeyProviderId
+  db?: DbClient
+}): Promise<string | null> {
+  const { db = useDb(), provider } = input
+  const { siteKeys } = schema
+  const [row] = await db
+    .select({ apiKey: siteKeys.apiKey })
+    .from(siteKeys)
+    .where(eq(siteKeys.provider, provider))
     .limit(1)
 
   return row ? await useDecryptText(row.apiKey) : null
