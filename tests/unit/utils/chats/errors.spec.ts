@@ -87,17 +87,67 @@ describe('normalizeChatError on a key of the site', () => {
     expect(JSON.stringify(chatError)).not.toMatch(/org-AbC|sk-proj|credit/)
   })
 
-  it('keeps another reason, without the names of the account', () => {
+  it.each([
+    'You have reached your specified API usage limits. You will regain '
+    + 'access on 2027-01-01 at 00:00 UTC.',
+    'This organization has been disabled.',
+    'Billing hard limit has been reached.',
+    'Your organization must be verified to stream this model.',
+    'API key expired. Please renew the API key.',
+    'Please enable billing on your project in Google AI Studio.',
+    'This endpoint requires more credits, or fewer max_tokens.',
+    'Your account org-abc123<ak-zzzz1234> request reached organization max '
+    + 'concurrency',
+    'gateway 0123456789abcdef0123456789abcdef/my-secret-gw not found',
+  ])('says nothing about its account after a plain 400: %s', (message) => {
     const chatError = normalizeChatError({
-      error: {
-        statusCode: 400,
-        message: 'Too many tokens for org-AbC123xyz: send at most 4096.',
-      },
+      error: { statusCode: 400, message },
+      providerId: 'anthropic',
       keyOwner: 'site',
     })
 
-    expect(chatError.message)
-      .toBe('Too many tokens for [hidden]: send at most 4096.')
+    expect(chatError).toMatchObject({
+      ...SITE_KEY_ERROR_COPY, keyOwner: 'site', status: 400,
+    })
+    expect(normalizeChatError({
+      error: new Error(JSON.stringify(chatError)), keyOwner: 'site',
+    })).toMatchObject(SITE_KEY_ERROR_COPY)
+  })
+
+  it('names no team after a failure of the provider', () => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 500, message: 'error for team my-company' },
+      providerId: 'xai',
+      keyOwner: 'site',
+    })
+
+    expect(chatError.code).toBe('provider-unavailable')
+    expect(JSON.stringify(chatError)).not.toContain('my-company')
+  })
+
+  it.each([
+    ['prompt is too long: 210000 tokens > 200000 maximum', 'too long'],
+    ['This model does not support image input', 'image'],
+    ['application/pdf is not supported', 'PDF'],
+  ])('still says what is wrong with the message: %s', (message, words) => {
+    const chatError = normalizeChatError({
+      error: { statusCode: 400, message }, keyOwner: 'site',
+    })
+
+    expect(chatError.message).toContain(words)
+    expect(chatError.keyOwner).toBeUndefined()
+  })
+
+  it('keeps the words of an error that Besidka made', () => {
+    const chatError = normalizeChatError({
+      error: createError({
+        message: 'This tool needs your own key',
+        status: 400,
+      }),
+      keyOwner: 'site',
+    })
+
+    expect(chatError.message).toBe('This tool needs your own key')
     expect(chatError.keyOwner).toBeUndefined()
   })
 })

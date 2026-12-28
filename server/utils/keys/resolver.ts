@@ -629,7 +629,7 @@ export async function resolveKey(
   }
 
   if (key.owner.type === 'site') {
-    assertToolsOnSiteKey(tools)
+    assertToolsOnSiteKey(scope, tools)
   }
 
   if (key.reachedLimit !== undefined) {

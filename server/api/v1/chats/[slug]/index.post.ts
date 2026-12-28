@@ -748,7 +748,7 @@ import {
 } from '~~/server/utils/keys/owner-copy'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
-import { assertToolsOnSiteKey } from '~~/server/utils/site/free-access-tools'
+import { refuseToolsOnSiteKey } from '~~/server/utils/site/free-access-send'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
@@ -1308,7 +1308,16 @@ export default defineEventHandler(async (event) => {
   )
 
   if (keyOwner === 'site') {
-    assertToolsOnSiteKey([...candidateTools, ...requiredTools])
+    await refuseToolsOnSiteKey({
+      db,
+      scope: modelKeyScope,
+      tools: [...candidateTools, ...requiredTools],
+      requestedTools: withoutWebSearchForGoogleData(
+        sendBody.tools,
+        holdsGoogleData,
+      ),
+      firstUserMessage,
+    })
   }
 
   await assertGoogleDataRecipient({

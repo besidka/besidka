@@ -19,6 +19,7 @@ import {
   withKeyFeature,
 } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
+import { assertToolsOnSiteKey } from '~~/server/utils/site/free-access-tools'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import {
   createMemoryExtractionTestDb,
@@ -330,6 +331,22 @@ describe('the site as the last payer', () => {
       expect(await readApiKey(input)).toBe('own-anthropic')
     },
   )
+
+  it('offers no own key in an organization, which can forbid them', () => {
+    const refuse = (organizationId: number | null) => {
+      try {
+        assertToolsOnSiteKey(siteScope(organizationId), ['web_search'])
+      } catch (exception) {
+        return JSON.stringify([
+          (exception as Error).message, (exception as { fix?: string }).fix,
+        ])
+      }
+    }
+
+    expect(refuse(null)).toContain('use your own key')
+    expect(refuse(1)).not.toContain('own key')
+    expect(refuse(1)).toContain('choose another model')
+  })
 
   it('gives other work of the same request no key of the site', async () => {
     await saveSiteKey()

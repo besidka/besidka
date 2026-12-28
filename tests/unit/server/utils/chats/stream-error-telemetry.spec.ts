@@ -174,3 +174,26 @@ describe('buildStreamErrorTelemetry', () => {
     expect(telemetry.summary).toBeUndefined()
   })
 })
+
+describe('buildStreamErrorTelemetry on a key of the site', () => {
+  const error = {
+    statusCode: 400,
+    message: 'Incorrect API key provided: sk-proj-ab*****wxyz. Limit reached',
+  }
+
+  function build(keyOwner: 'site' | 'user') {
+    const cause = Object.assign(new Error(error.message), error)
+
+    return buildStreamErrorTelemetry({
+      chatError: normalizeChatError({ error: cause, keyOwner }),
+      error: cause,
+      stage: 'stream',
+    })
+  }
+
+  it('keeps the reason that the person does not see, without the key', () => {
+    expect(build('site').siteKeyReason)
+      .toBe('Incorrect API key provided: [hidden] Limit reached')
+    expect(build('user').siteKeyReason).toBeUndefined()
+  })
+})

@@ -6133,7 +6133,7 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(free-access|site-keys|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools)?|keys\/(resolver|owner-copy|organization-store)|spaces\/keys|chats\/errors|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offers\/.*)$/,
+      pattern: /^(shared\/(utils\/(free-access|site-keys|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offers\/.*)$/,
       tests: freeAccessTests,
     },
     {

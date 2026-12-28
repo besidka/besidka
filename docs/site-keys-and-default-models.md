@@ -219,12 +219,23 @@ What else follows from it:
 - **Tools of the provider are refused, not dropped.** Web search of the model,
   images and Run code have their own price, or would keep a person's files in the
   account of the site. The chat answers 400 `free-access-tool-off` before it
-  saves or sends anything, and `resolveKey()` checks it again. The assistant does
-  not offer Run code there.
+  sends anything, and `resolveKey()` checks it again. The assistant does not
+  offer Run code there. A new chat saves its first message with the tools before
+  any key is known, and a retry takes the saved ones, so the refusal also takes
+  these tools off that message (`server/utils/site/free-access-send.ts`).
+  Otherwise the chat could never go on. A send that still asks for the tool is
+  refused again. In an organization the text does not offer an own key, because
+  its rules may forbid one.
 - **An error never names the account of the site.** `SITE_KEY_ERROR_COPY` in
-  `server/utils/keys/owner-copy.ts` replaces every error about the key, its
-  billing or its rate limit, and `removeAccountDetails()` cleans the others. The
-  card offers another model instead of "Check key".
+  `server/utils/keys/owner-copy.ts` replaces every error of the provider,
+  because many problems of an account arrive as a plain 400. A short list in
+  `server/utils/chats/errors.ts` (`SITE_KEY_OPEN_CODES`, and a message that is
+  too long or has a file the model cannot read) keeps its own words, cleaned by
+  `removeAccountDetails()`. Add a code there only when its text can never be
+  about the account. The card offers another model instead of "Check key". The
+  real reason is in the log as `siteKeyReason`.
+- **No log keeps a part of a key.** A provider can repeat one in a refusal, so
+  `exceptionMessage()` cuts it for every payer.
 - **The payer in the code** is `owner: { type: 'site', id: <offer> }`.
   `listAvailableKeys()` leaves the site out, because the answer depends on the
   model. `assertSpaceHasKeys()` lets a chat start in an organization without

@@ -5,6 +5,7 @@ import type {
 } from '~~/server/utils/keys/resolver'
 import { createError } from 'evlog'
 import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
+import { removeKeyFragments } from '~~/server/utils/keys/key-fragments'
 import {
   findKeyOwnerType,
   listAvailableKeys,
@@ -31,14 +32,6 @@ export const ASK_KEY_MANAGER_TO_CHECK = 'Ask an owner or admin of the '
 const ASK_KEY_MANAGER_TO_ADD = 'Ask an owner or admin of the organization to '
   + 'add it, or choose another model.'
 
-/** Answers a provider can put a masked key into, such as "sk-ab***yz". */
-const KEY_FRAGMENT_PATTERN
-  = /\S*\*{3,}\S*|\b(?:sk|xai|gsk|pk|rk|csk)-[\w*-]{4,}|\bAIza[\w-]{8,}/g
-
-export function removeKeyFragments(text: string): string {
-  return text.replace(KEY_FRAGMENT_PATTERN, '[hidden]')
-}
-
 function nameOrganization(text: string): string {
   return removeKeyFragments(text)
     .replace(/\bYour (?:own )?/g, 'The organization\'s ')
@@ -56,14 +49,14 @@ export function toOrganizationKeyCopy(copy: KeyErrorCopy): KeyErrorCopy {
 
 /**
  * The account of the provider belongs to the site, so nobody learns why it was
- * refused, only what they can do (BES-800).
+ * refused, only what they can do (BES-800). A member of an organization may
+ * not be allowed to use an own key, so the text does not offer one.
  */
 export const SITE_KEY_ERROR_COPY = {
   message: 'Free access to this model does not work right now',
-  why: 'This model runs on a key of this site, and the provider did not '
-    + 'accept the request.',
-  fix: 'Try again later, choose another model, or use your own key for this '
-    + 'provider.',
+  why: 'This model runs on a key of this site, and the request did not go '
+    + 'through.',
+  fix: 'Try again later or choose another model.',
 } as const satisfies KeyErrorCopy
 
 /**
@@ -71,7 +64,7 @@ export const SITE_KEY_ERROR_COPY = {
  * "organization org-AbC123", "projects/my-app" or an account id.
  */
 const ACCOUNT_DETAIL_PATTERN
-  = /\b(?:org|proj|acct|team|user|wrkspc)[-_]\w{4,}|\bprojects?(?:\/|[ _]number[: ]+|\s+(?=\d{6}))[\w-]+|\b[0-9a-f]{32}\b|[\w.+-]+@[\w-]+\.[\w.-]+/gi
+  = /\b(?:org|proj|acct|team|user|wrkspc)[-_]\w{4,}|\bprojects?(?:\/|[ _]number[: ]+|\s+(?=\d{6}))[\w-]+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b[0-9a-f]{32}\b(?:\/[\w-]+)?|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/gi
 
 export function removeAccountDetails(text: string): string {
   return removeKeyFragments(text).replace(ACCOUNT_DETAIL_PATTERN, '[hidden]')

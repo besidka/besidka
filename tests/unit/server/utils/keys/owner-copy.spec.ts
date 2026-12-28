@@ -7,9 +7,9 @@ import {
   getKeyCheckAdvice,
   readKeyOwnerType,
   removeAccountDetails,
-  removeKeyFragments,
   SITE_KEY_ERROR_COPY,
 } from '../../../../../server/utils/keys/owner-copy'
+import { removeKeyFragments } from '../../../../../server/utils/keys/key-fragments'
 import { assertSpaceHasKeys } from '../../../../../server/utils/spaces/keys'
 
 const mocks = vi.hoisted(() => ({
@@ -47,6 +47,8 @@ describe('errors about a key', () => {
     'sk-ant-api03-abcdef',
     'AIzaSyA1234567890',
     'xai-1234abcd',
+    'ak-zzzz1234',
+    'AQ.Ab8RN6abcdef',
   ])('hides %s, a part of a key', (fragment) => {
     const text = removeKeyFragments(`Incorrect API key: ${fragment} given`)
 
@@ -88,10 +90,23 @@ describe('errors about a key', () => {
     ['Account 0123456789abcdef0123456789abcdef has', '0123456789abcdef'],
     ['Write to owner@company.example now', 'owner@company.example'],
     ['Key sk-ant-api03-abcdef is', 'sk-ant-api03'],
+    ['gateway 0123456789abcdef0123456789abcdef/my-gw is gone', 'my-gw'],
+    ['team cd7f0a6e-1111-2222-3333-444455556666 failed', 'cd7f0a6e'],
   ])('hides the account in "%s"', (text, secret) => {
     expect(removeAccountDetails(text)).toContain('[hidden]')
     expect(removeAccountDetails(text)).not.toContain(secret)
   })
+
+  it.each(['a', '*', 'a@', '-a'])(
+    'reads half a megabyte of "%s" quickly',
+    (part) => {
+      const startedAt = performance.now()
+
+      removeAccountDetails(part.repeat(524_288 / part.length))
+
+      expect(performance.now() - startedAt).toBeLessThan(1_000)
+    },
+  )
 
   it('keeps ordinary words about a request', () => {
     const text = 'The user message is too long for this team of models. '

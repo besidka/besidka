@@ -226,6 +226,7 @@ function createDb(chatMessages: unknown[]) {
       update: vi.fn(() => ({ set: updateSet })),
     },
     insertValues,
+    updateSet,
   }
 }
 
@@ -360,6 +361,89 @@ describe('a chat on a key of the site', () => {
       expect(mocks.streamTextOptions).toEqual([])
     },
   )
+
+  describe('a new chat whose first message was saved with a tool', () => {
+    const firstMessage = {
+      id: 'db-user-1',
+      publicId: 'new-message-1',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Hello' }],
+      tools: ['web_search', 'web_search_exa'],
+      reasoning: 'off',
+      createdAt: new Date('2026-12-28T10:00:00Z'),
+    }
+
+    function useSavedMessage() {
+      const saved = { ...firstMessage }
+      const { db, updateSet } = createDb([saved])
+
+      updateSet.mockImplementation(((values: Partial<typeof saved>) => {
+        Object.assign(saved, values)
+
+        return { where: vi.fn(async () => undefined) }
+      }) as any)
+      vi.stubGlobal('useDb', () => db)
+
+      return saved
+    }
+
+    const refusal = { status: 400, code: 'free-access-tool-off' }
+
+    it('is refused once, then goes on without the tool', async () => {
+      const saved = useSavedMessage()
+
+      await expect(send({ tools: ['web_search'] })).rejects
+        .toMatchObject(refusal)
+      expect(saved.tools).toEqual(['web_search_exa'])
+
+      saved.tools = []
+      await send({ tools: [] })
+
+      expect(mocks.streamTextOptions).toHaveLength(1)
+    })
+
+    it('tells it also when the request leaves the saved tool out', async () => {
+      useSavedMessage()
+
+      await expect(send({ tools: [] })).rejects.toMatchObject(refusal)
+    })
+
+    it('refuses a retry that still asks for the tool', async () => {
+      useSavedMessage()
+
+      await expect(send({ tools: ['web_search'] })).rejects
+        .toMatchObject(refusal)
+      await expect(send({ tools: ['web_search'] })).rejects
+        .toMatchObject(refusal)
+      expect(mocks.streamTextOptions).toEqual([])
+    })
+
+    it('goes on with a new message without the tool', async () => {
+      const saved = useSavedMessage()
+
+      await expect(send({ tools: ['web_search'] })).rejects
+        .toMatchObject(refusal)
+
+      saved.tools = []
+      await send({
+        tools: [],
+        messages: [{ ...createNewUserMessage('Again'), id: 'new-message-2' }],
+      })
+
+      expect(mocks.streamTextOptions).toHaveLength(1)
+    })
+
+    it('keeps its tools on an own key', async () => {
+      const saved = useSavedMessage()
+
+      mocks.owner = 'user'
+      saved.tools = ['web_search']
+      await send({ tools: [] })
+
+      expect(saved.tools).toEqual(['web_search'])
+      expect(mocks.streamTextOptions).toHaveLength(1)
+    })
+  })
 
   it('keeps the tools of a person with an own key', async () => {
     mocks.owner = 'user'
