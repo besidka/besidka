@@ -6,7 +6,8 @@
   >
     <h3
       id="connector-header-kind-heading"
-      class="text-sm font-medium"
+      class="text-sm"
+      :class="titleClass"
     >
       How to send it
     </h3>
@@ -36,7 +37,8 @@
   >
     <label
       for="connector-header-name"
-      class="text-sm font-medium"
+      class="text-sm"
+      :class="titleClass"
     >
       Header name
     </label>
@@ -57,7 +59,8 @@
   <div class="grid gap-1">
     <label
       for="connector-header-value"
-      class="text-sm font-medium"
+      class="text-sm"
+      :class="titleClass"
     >
       {{ kind === 'bearer' ? 'API key or token' : 'Value' }}
     </label>
@@ -131,7 +134,7 @@ const CUSTOM_HEADER_HINT = 'Sent exactly as typed. For Authorization, '
 const props = defineProps<{
   host: string
   isDisabled?: boolean
-  /** The size of the fields on a settings card. */
+  /** The size of the fields and titles on a settings card. */
   isCompact?: boolean
 }>()
 
@@ -142,6 +145,10 @@ const error = defineModel<string>('error', { default: '' })
 
 const inputClass = computed<string>(() => {
   return props.isCompact ? 'input-sm pointer-coarse:min-h-12' : ''
+})
+
+const titleClass = computed<string>(() => {
+  return props.isCompact ? 'font-bold' : 'font-medium'
 })
 
 const placeholder = computed<string>(() => {
