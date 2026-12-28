@@ -72,7 +72,7 @@
                     />
                     <span
                       class="truncate text-sm font-medium"
-                      :class="{ 'text-accent': selectedModelId === entry.id }"
+                      :class="{ 'text-(--color-accent-text)': selectedModelId === entry.id }"
                     >
                       {{ entry.model.name }}
                     </span>

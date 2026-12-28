@@ -162,10 +162,10 @@
   --color-glow-middle: oklch(70.7% 0.165 254.624);
   --color-glow-outer: oklch(62.3% 0.214 259.815);
   --color-table-head: oklch(28.2% 0.091 267.935);
-  --color-page: #1e2c4b;
-  --color-page-from: #20242d;
-  --color-page-via: #202e51;
-  --color-page-to: #1f273a;
+  --color-page: #1d2a4a;
+  --color-page-from: #1f232c;
+  --color-page-via: #1f2d50;
+  --color-page-to: #1e2638;
   --color-table-stripe: color-mix(in oklab, oklch(93.2% 0.032 255.585) 5%, transparent);
   --color-chart-2: oklch(71.8% 0.202 349.761);
   --color-chart-5: oklch(75% 0.183 55.934);

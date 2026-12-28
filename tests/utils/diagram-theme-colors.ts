@@ -160,7 +160,7 @@ function parseOklchColor(value: string): OklabColor | null {
   return oklchToOklab(
     lightness,
     Number.parseFloat(chromaText),
-    Number.parseFloat(hueText),
+    hueText === 'none' ? 0 : Number.parseFloat(hueText),
     alpha,
   )
 }
@@ -295,12 +295,9 @@ export function oklabToSrgb(color: OklabColor): RgbColor {
   }
 }
 
-export function compositeOver(
-  foreground: OklabColor,
-  background: OklabColor,
-): RgbColor {
+/** Paints a color over pixels that already have layers under them. */
+export function paintOver(foreground: OklabColor, back: RgbColor): RgbColor {
   const front = oklabToSrgb(foreground)
-  const back = oklabToSrgb(background)
   const blend = (frontValue: number, backValue: number) => {
     return frontValue * foreground.alpha + backValue * (1 - foreground.alpha)
   }
@@ -312,24 +309,33 @@ export function compositeOver(
   }
 }
 
+export function compositeOver(
+  foreground: OklabColor,
+  background: OklabColor,
+): RgbColor {
+  return paintOver(foreground, oklabToSrgb(background))
+}
+
 export function relativeLuminance(color: RgbColor): number {
   return 0.2126 * srgbToLinear(color.red)
     + 0.7152 * srgbToLinear(color.green)
     + 0.0722 * srgbToLinear(color.blue)
 }
 
+export function pixelContrast(first: RgbColor, second: RgbColor): number {
+  const luminances = [relativeLuminance(first), relativeLuminance(second)]
+
+  return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05)
+}
+
 export function contrastRatio(
   foreground: OklabColor,
   background: OklabColor,
 ): number {
-  const foregroundLuminance = relativeLuminance(
+  return pixelContrast(
     compositeOver(foreground, background),
+    oklabToSrgb(background),
   )
-  const backgroundLuminance = relativeLuminance(oklabToSrgb(background))
-  const lighter = Math.max(foregroundLuminance, backgroundLuminance)
-  const darker = Math.min(foregroundLuminance, backgroundLuminance)
-
-  return (lighter + 0.05) / (darker + 0.05)
 }
 
 export function oklabDistance(first: OklabColor, second: OklabColor): number {

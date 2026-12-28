@@ -50,6 +50,8 @@ const MIN_ERROR_DISTANCE = 7
 
 /** Opacity of a glass card on the page, white in both modes. */
 const GLASS_ALPHA = { light: 0.5, dark: 0.15 }
+/** Opacity of the accent behind a selected row. */
+const SELECTED_TINT = 0.15
 const MUTED_ALPHAS = { light: [0.7, 0.6], dark: [0.85, 0.8] }
 
 export function shadeOklch(name) {
@@ -165,7 +167,7 @@ export function measureContrast(rgb, mode) {
     accentTextOnTint: Math.min(...cards.map((card) => {
       return contrast(
         rgb['--color-accent-text'],
-        compositeOver(accent, 0.1, card),
+        compositeOver(accent, SELECTED_TINT, card),
       )
     })),
     textOnPage: worst(text, pages),
