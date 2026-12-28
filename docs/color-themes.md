@@ -298,6 +298,10 @@ page belongs to:
 | Chats, profile, site admin | The open space of the tab. The profile counts too, so the colors do not change on the way from a chat to the settings |
 | Every other page | The person's own |
 
+When an admin changes the address of an organization, the features have the new
+address before the route does. `usePageSpace()` keeps the organization by its id
+until then, so the page does not flash in the colors of the open space.
+
 A person without the feature `ui.color-themes` sees the Besidka colors in an
 organization too.
 

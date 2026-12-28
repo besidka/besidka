@@ -59,6 +59,43 @@ describe('usePageSpace', () => {
     expect(getPageSlug('/chats/new')).toBeNull()
   })
 
+  it.each([null, '1'])(
+    'keeps the organization while its address changes, open space %s',
+    (openSpaceId) => {
+      spaceId.value = openSpaceId
+      currentRoute.value = { path: '/organizations/other/settings' }
+
+      const pageSpace = usePageSpace()
+
+      expect(pageSpace.value?.id).toBe('2')
+
+      const renamed = [{ id: '1', slug: 'acme' }, { id: '2', slug: 'renamed' }]
+
+      features.value = { spaces: renamed }
+      expect(pageSpace.value?.id).toBe('2')
+
+      features.value = { spaces: [...renamed] }
+      expect(pageSpace.value?.id).toBe('2')
+
+      currentRoute.value = { path: '/organizations/renamed/settings' }
+      expect(pageSpace.value?.id).toBe('2')
+
+      currentRoute.value = { path: '/chats/new' }
+      expect(pageSpace.value?.id ?? null).toBe(openSpaceId)
+    },
+  )
+
+  it('leaves an organization that is gone', () => {
+    currentRoute.value = { path: '/organizations/other/settings' }
+
+    const pageSpace = usePageSpace()
+
+    expect(pageSpace.value?.id).toBe('2')
+
+    features.value = { spaces: [{ id: '1', slug: 'acme' }] }
+    expect(pageSpace.value?.id).toBe('1')
+  })
+
   it('goes back to the person when they are no longer a member', () => {
     features.value = { spaces: [] }
     expect(getPageSlug('/chats/new')).toBeNull()

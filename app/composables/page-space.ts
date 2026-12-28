@@ -15,7 +15,7 @@ export function usePageSpace() {
   const spaceId = useSpaceId()
   const { currentRoute } = useRouter()
 
-  return computed<ClientSpace | null>(() => {
+  return computed<ClientSpace | null>((previousSpace) => {
     const { path } = currentRoute.value
     const spaces = features.value?.spaces
 
@@ -24,9 +24,22 @@ export function usePageSpace() {
     }
 
     const slug = ORGANIZATION_PATH_PATTERN.exec(path)?.[1]
+    const managedSpace = spaces.find(space => space.slug === slug)
 
-    return spaces.find(space => space.slug === slug)
-      ?? spaces.find(space => space.id === spaceId.value)
-      ?? null
+    if (managedSpace) {
+      return managedSpace
+    }
+
+    // After a change of the address the features have the new slug before the
+    // route does. The page keeps its organization, found by the id, until then.
+    const renamedSpace = previousSpace?.slug === slug
+      ? spaces.find(space => space.id === previousSpace?.id)
+      : undefined
+
+    if (slug && renamedSpace) {
+      return { ...renamedSpace, slug }
+    }
+
+    return spaces.find(space => space.id === spaceId.value) ?? null
   })
 }
