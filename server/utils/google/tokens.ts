@@ -4,6 +4,7 @@ import { createError } from 'evlog'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
 import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 import {
+  ORGANIZATION_GOOGLE_REFUSED_CODE,
   isOrganizationGoogleMode,
   readOrganizationIdOfGoogleMode,
 } from '#shared/utils/organization-google'
@@ -207,6 +208,17 @@ function refreshFailed() {
   })
 }
 
+/** Trying again never helps here: somebody has to repair the client. */
+function organizationClientRejected() {
+  return createError({
+    message: 'Google does not accept the Google client of the organization',
+    status: 403,
+    code: ORGANIZATION_GOOGLE_REFUSED_CODE,
+    why: 'The client was deleted or changed in Google Cloud',
+    fix: 'Ask an owner or admin of the organization to check it.',
+  })
+}
+
 function undecryptable() {
   return createError({
     message: 'Google connection cannot be read',
@@ -372,14 +384,17 @@ function isMadeWithClient(row: TokenRow, client: GoogleOAuthClient): boolean {
     )
 }
 
+function isClientRejected(result: GoogleTokenResult): boolean {
+  return !result.ok && REJECTED_CLIENT_ERRORS.has(result.error ?? '')
+}
+
 /** Tells the owners and admins that Google refuses the client they saved. */
 export async function settleGoogleClient(
   client: GoogleOAuthClient,
   result: GoogleTokenResult,
   { db, logger }: Pick<GoogleTokenDependencies, 'db' | 'logger'>,
 ): Promise<void> {
-  const isRejected = !result.ok
-    && REJECTED_CLIENT_ERRORS.has(result.error ?? '')
+  const isRejected = isClientRejected(result)
 
   if (client.organizationRevision && (result.ok || isRejected)) {
     await settleOrganizationGoogleClient(
@@ -435,7 +450,9 @@ async function performRefresh(
         googleError: result.error ?? 'unknown',
       })
 
-      throw refreshFailed()
+      throw client.organizationRevision && isClientRejected(result)
+        ? organizationClientRejected()
+        : refreshFailed()
     }
 
     const latest = await readTokenRow(
@@ -947,18 +964,29 @@ async function clearReadConnection(
  * failure to read the row, or a row that keeps changing, is thrown, never
  * read as "no connection", so a caller that deletes something after it (the
  * stored own client) stops instead of leaving live tokens behind.
+ *
+ * With `organizationClientRevision` it ends only a connection made with that
+ * client, so a member who connected again with a new one keeps it (BES-828).
  */
 export async function endStoredGoogleConnection(
   db: DbClient,
   userId: number,
   clientMode: GoogleConnectionMode,
-  options: { fetchOptions?: GoogleFetchOptions, logger?: LoggerLike } = {},
+  options: {
+    fetchOptions?: GoogleFetchOptions
+    logger?: LoggerLike
+    organizationClientRevision?: string | null
+  } = {},
 ): Promise<GoogleRevocationResult & { connectionId: string | null }> {
+  const { organizationClientRevision: revision } = options
   const revocations: GoogleRevocationResult[] = []
   let connectionId: string | null = null
 
   for (let attempt = 0; attempt < GOOGLE_END_ATTEMPTS; attempt += 1) {
-    const row = await readTokenRow(db, userId, clientMode)
+    const stored = await readTokenRow(db, userId, clientMode)
+    const isOther = revision !== undefined
+      && stored?.organizationClientRevision !== revision
+    const row = isOther ? null : stored
 
     if (row) {
       connectionId = row.id

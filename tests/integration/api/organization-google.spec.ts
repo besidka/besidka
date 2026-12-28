@@ -115,6 +115,7 @@ describe('Google of an organization', () => {
     tokenError: string | null
     /** Something that happens while Google answers the sign-in. */
     onExchange: (() => Promise<unknown>) | null
+    onRevoke: (() => Promise<unknown>) | null
   }
 
   function db() {
@@ -251,6 +252,7 @@ describe('Google of an organization', () => {
   function useGoogle() {
     google = {
       calls: [], grantedScopes: null, tokenError: null, onExchange: null,
+      onRevoke: null,
     }
 
     vi.stubGlobal('fetch', async (
@@ -299,6 +301,8 @@ describe('Google of an organization', () => {
       }
 
       if (url.pathname === '/revoke') {
+        await google.onRevoke?.()
+
         return json({})
       }
 
@@ -1100,6 +1104,41 @@ describe('Google of an organization', () => {
       expect(await connectionsOf(carol)).toEqual([`organization:${acme}`])
       expect(revoked()).toEqual([`refresh|bob|${CLIENT_ID}`])
     })
+
+    it('keeps what a member connected while the old ones end', async () => {
+      await saveClient({ clientId: NEW_CLIENT_ID, clientSecret: NEW_SECRET })
+      await connect(bob)
+      await connect(carol)
+
+      const [client] = await db().select()
+        .from(schema.organizationGoogleClients)
+
+      await db().update(schema.googleConnections)
+        .set({ organizationClientRevision: 'the old client' })
+      await db().update(schema.googleConnections)
+        .set({ updatedAt: new Date(0) })
+        .where(eq(schema.googleConnections.userId, bob.id))
+
+      const { endOrganizationGoogleConnections } = await import(
+        '~~/server/utils/google/organization-connections'
+      )
+
+      google.calls = []
+      google.onRevoke = async () => {
+        await db().update(schema.googleConnections)
+          .set({ organizationClientRevision: client!.revision })
+          .where(eq(schema.googleConnections.userId, carol.id))
+      }
+      await endOrganizationGoogleConnections(
+        db() as never,
+        { organizationId: acme },
+        { set: () => {} },
+      )
+
+      expect(await connectionsOf(bob)).toEqual([])
+      expect(await connectionsOf(carol)).toEqual([`organization:${acme}`])
+      expect(revoked()).toEqual([`refresh|bob|${NEW_CLIENT_ID}`])
+    })
   })
 
   async function isRejected(): Promise<boolean> {
@@ -1117,8 +1156,11 @@ describe('Google of an organization', () => {
     await db().update(schema.googleConnections)
       .set({ accessTokenExpiresAt: new Date(0) })
     google.tokenError = 'invalid_client'
-    await searchMail(bob, acme)
 
+    const answer = await searchMail(bob, acme)
+
+    expect(answer).toContain('Ask an owner or admin of the organization')
+    expect(answer).not.toContain('Try again')
     expect(await isRejected()).toBe(true)
     google.tokenError = null
     expect(await searchMail(bob, acme)).toContain('Mail of bob')

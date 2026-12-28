@@ -634,14 +634,16 @@ export async function disconnectGoogleConnection(input: {
   logger: LoggerLike
   storage?: FileStorage
   fetchOptions?: GoogleFetchOptions
+  /** Ends the connection only when it was made with this client. */
+  organizationClientRevision?: string | null
   now?: number
 }): Promise<GoogleDisconnectResult> {
-  const { db, userId, clientMode, logger } = input
+  const { db, userId, clientMode, logger, organizationClientRevision } = input
   const revocation = await endStoredGoogleConnection(
     db,
     userId,
     clientMode,
-    { fetchOptions: input.fetchOptions, logger },
+    { fetchOptions: input.fetchOptions, logger, organizationClientRevision },
   )
 
   if (isOrganizationGoogleMode(clientMode)) {

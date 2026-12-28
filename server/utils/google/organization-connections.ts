@@ -41,6 +41,9 @@ function isStranded(): SQL {
  * rows. The calls stopped before this, because the gate reads the membership
  * and the client for every token.
  *
+ * Each connection ends only while it still belongs to the client it was picked
+ * with, so a member who connects again meanwhile keeps the new connection.
+ *
  * It never throws and spends about 10 seconds at most. What is left after
  * that, the hourly `organization-data-sweep` ends.
  */
@@ -60,6 +63,8 @@ export async function endOrganizationGoogleConnections(
       .select({
         userId: googleConnections.userId,
         clientMode: googleConnections.clientMode,
+        organizationClientRevision:
+          googleConnections.organizationClientRevision,
       })
       .from(googleConnections)
       .where(and(
@@ -74,11 +79,11 @@ export async function endOrganizationGoogleConnections(
       .orderBy(asc(googleConnections.updatedAt))
       .limit(END_LIMIT)
 
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       const remainingMs = deadline - Date.now()
 
       if (remainingMs <= 0) {
-        left = rows.length - ended - errors.length
+        left = rows.length - index
 
         break
       }
@@ -91,7 +96,7 @@ export async function endOrganizationGoogleConnections(
           fetchOptions: { timeoutMs: remainingMs },
         })
 
-        ended += 1
+        ended += result.disconnected ? 1 : 0
         revoked += result.revoked ? 1 : 0
       } catch (exception) {
         errors.push(exceptionSummary(exception))
