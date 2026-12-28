@@ -14,7 +14,7 @@
             class="min-w-0 break-words text-xl font-bold"
             data-testid="knowledge-note-heading"
           >
-            {{ isEditing ? 'Edit note' : 'New note' }}
+            {{ heading }}
           </h3>
           <form method="dialog">
             <button
@@ -58,6 +58,35 @@
                 {{ loadError.why }}
               </p>
             </div>
+          </div>
+          <div
+            v-else-if="isReadOnly"
+            class="grid gap-4"
+          >
+            <p
+              v-if="isReviewNeeded"
+              role="status"
+              class="alert alert-soft alert-warning"
+              data-testid="knowledge-note-flagged"
+            >
+              Besidka found a possible prompt injection, so chats do not use
+              this note. A person who can edit the project can allow it.
+            </p>
+            <MDCCached
+              v-if="draftBody.trim()"
+              :value="draftBody"
+              :cache-key="previewCacheKey"
+              :components="messageComponents"
+              :parser-options="{ highlight: false }"
+              class="chat-markdown text-sm wrap-anywhere"
+              data-testid="knowledge-note-text"
+            />
+            <p
+              v-else
+              class="text-sm text-base-content/70"
+            >
+              This note has no text.
+            </p>
           </div>
           <div
             v-else
@@ -259,13 +288,14 @@
             mode="neutral"
             ghost
             size="sm"
-            text="Cancel"
+            :text="isReadOnly ? 'Close' : 'Cancel'"
             normal-case
             :disabled="isSaving"
             data-testid="knowledge-note-cancel"
             @click="open = false"
           />
           <UiButton
+            v-if="!isReadOnly"
             size="sm"
             normal-case
             :text="isSaving ? 'Saving...' : 'Save note'"
@@ -300,6 +330,7 @@ type NoteTab = 'write' | 'preview'
 
 const props = defineProps<{
   item: KnowledgeItem | null
+  isReadOnly?: boolean
   createNote: (
     input: KnowledgeNoteCreateInput,
   ) => Promise<ProjectKnowledgeOutcome<KnowledgeItem>>
@@ -341,6 +372,14 @@ let loadToken = 0
 
 const isEditing = computed<boolean>(() => {
   return props.item !== null
+})
+
+const heading = computed<string>(() => {
+  if (props.isReadOnly && props.item) {
+    return props.item.title
+  }
+
+  return isEditing.value ? 'Edit note' : 'New note'
 })
 
 const normalizedTitle = computed<string>(() => {

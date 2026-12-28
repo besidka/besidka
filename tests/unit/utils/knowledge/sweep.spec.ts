@@ -141,22 +141,33 @@ describe('sweepProjectKnowledge', () => {
       expect(result.scannedCount).toBe(2)
     })
 
-    it('deletes an object whose item row belongs to another project or user', async () => {
+    it('deletes an object whose item row belongs to another project', async () => {
       testDb.insertProject({ id: PROJECT, userId: OWNER })
       testDb.insertProject({ id: 11, userId: OWNER })
       testDb.insertItem({ id: 1, userId: OWNER, projectId: 11 })
-      testDb.insertItem({ id: 2, userId: STRANGER, projectId: PROJECT })
 
       const wrongProjectKey = knowledgeItemTextKey(OWNER, PROJECT, 1)
-      const wrongUserKey = knowledgeItemTextKey(OWNER, PROJECT, 2)
-      const fake = createFakeBucket({
-        [wrongProjectKey]: OLD,
-        [wrongUserKey]: OLD,
-      })
+      const fake = createFakeBucket({ [wrongProjectKey]: OLD })
 
       await sweep(fake)
 
       expect(fake.keys()).toEqual([])
+    })
+
+    it('keeps the text of a handed over project in the folder that has it', async () => {
+      testDb.insertProject({ id: PROJECT, userId: STRANGER })
+      testDb.sqlite.prepare(
+        'update projects set knowledge_storage_user_id = ? where id = ?',
+      ).run(OWNER, PROJECT)
+      testDb.insertItem({ id: 1, userId: STRANGER, projectId: PROJECT })
+
+      const liveKey = knowledgeItemTextKey(OWNER, PROJECT, 1)
+      const strayKey = knowledgeItemTextKey(STRANGER, PROJECT, 1)
+      const fake = createFakeBucket({ [liveKey]: OLD, [strayKey]: OLD })
+
+      await sweep(fake)
+
+      expect(fake.keys()).toEqual([liveKey])
     })
 
     it('treats an item deleted by a file cascade as gone', async () => {

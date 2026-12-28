@@ -148,6 +148,23 @@ export function joinsOpenProject(userId: number): SQL | undefined {
 }
 
 /**
+ * A file that a project holds for its organization (BES-823), for a person who
+ * can open the project now. Nobody else reaches it, not even its last owner.
+ */
+export function isHeldFileOpenTo(
+  table: { heldByProjectId: AnyColumn },
+  userId: number,
+): SQL {
+  const { projects } = schema
+
+  return sql`exists (
+    select 1 from ${projects}
+    where ${projects.id} = ${table.heldByProjectId}
+      and ${isOpenProject(projects, userId)}
+  )`
+}
+
+/**
  * The id of the project next to other columns of a chat. `db.batch` on D1
  * reads a row by the names of its columns, so two columns named `id` become
  * one and the values move.

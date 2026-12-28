@@ -78,8 +78,11 @@ describe('knowledge ingestion', () => {
   ) {
     return {
       userId,
+      actorId: userId,
+      storageUserId: userId,
       projectId,
       organizationId: null,
+      isGiven: false,
       logger: { set: mocks.loggerSet },
     }
   }

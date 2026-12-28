@@ -7,14 +7,18 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
   const access = await resolveKnowledgeItem(event)
-  const { userId, projectId, projectPublicId, itemId, item } = access
+  const { actorId, projectId, projectPublicId, itemId, item } = access
 
   applyResponseHeaders(event, { 'Cache-Control': 'no-store' })
 
-  const text = await getKnowledgeItemText({ userId, projectId, itemId })
+  const text = await getKnowledgeItemText({
+    userId: access.storageUserId,
+    projectId,
+    itemId,
+  })
 
   logger.set({
-    userId,
+    userId: actorId,
     projectId: projectPublicId,
     attributes: {
       knowledge: {

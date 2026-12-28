@@ -5,6 +5,7 @@ import type {
 import { sql } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { isPrivateProject } from '~~/server/utils/projects/share-cleanup'
+import { isLibraryFile } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -45,7 +46,8 @@ export async function loadOrganizationTotals(
 
 /**
  * People who are no longer members and whose data is still here. A shared
- * project is not theirs to lose: it waits for a new owner (BES-818).
+ * project is not theirs to lose: it waits for a new owner (BES-818), and its
+ * files with it (BES-823).
  */
 export async function listFormerMembers(
   db: DbClient,
@@ -79,6 +81,7 @@ export async function listFormerMembers(
       select ${files.userId}, 0, 0, count(*)
       from ${files}
       where ${files.organizationId} = ${organizationId}
+        and ${isLibraryFile()}
       group by ${files.userId}
       union all
       select ${artifacts.userId}, 0, 0, count(*)

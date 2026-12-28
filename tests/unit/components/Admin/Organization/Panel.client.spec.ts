@@ -8,6 +8,7 @@ import { UiCountdownButton } from '#components'
 import Panel from '../../../../../app/components/Admin/Organization/Panel.client.vue'
 
 const API_PATH = '/api/v1/admin/organizations/7'
+const GIGABYTE = 1024 ** 3
 
 const mocks = vi.hoisted(() => ({
   lazyFetch: vi.fn(),
@@ -34,6 +35,8 @@ const organization: AdminOrganizationDetail = {
   suspendedDay: null,
   seats: 10,
   isDefaultSeats: true,
+  storage: { usedBytes: 3 * GIGABYTE, totalBytes: 5 * GIGABYTE, items: 2 },
+  isDefaultStorage: false,
   members: 4,
   membersByRole: { owner: 1, admin: 0, member: 3 },
   openInvitations: 2,
@@ -88,6 +91,33 @@ describe('AdminOrganizationPanel', () => {
     expect(mocks.lazyFetch.mock.calls.find((call) => {
       return call[0] === '/api/v1/admin/audit'
     })?.[1].query.value).toEqual({ targetOrganizationId: 7 })
+  })
+
+  it('saves the storage of the shared projects', async () => {
+    const wrapper = await mountPanel()
+    const input = byTestId(wrapper, 'storage-input')
+
+    expect(byTestId(wrapper, 'storage-usage').text()).toBe('3 GB of 5 GB used')
+
+    await input.setValue(101)
+    expect(byTestId(wrapper, 'storage-hint').text())
+      .toBe('Enter a whole number from 1 to 100')
+    await input.setValue(2)
+    expect(byTestId(wrapper, 'storage-hint').text())
+      .toContain('Nothing is deleted.')
+    await byTestId(wrapper, 'storage').get('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
+      `${API_PATH}/storage`, { method: 'PUT', body: { gigabytes: 2 } },
+    )
+    expect(mocks.refresh).toHaveBeenCalledOnce()
+
+    await byTestId(wrapper, 'storage-default').trigger('click')
+    await flushPromises()
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      `${API_PATH}/storage`, { method: 'PUT', body: { gigabytes: null } },
+    )
   })
 
   it('saves the seats and loads the panel and the list again', async () => {

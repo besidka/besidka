@@ -109,7 +109,7 @@
             </button>
           </h4>
           <button
-            v-if="syncableFolderIds.includes(group.folderId)"
+            v-if="!isReadOnly && syncableFolderIds.includes(group.folderId)"
             type="button"
             class="btn btn-ghost btn-ghost-legacy btn-sm shrink-0 hitslop"
             :disabled="syncingFolderId !== null"
@@ -145,6 +145,8 @@
             :is-removing="removingId === item.id"
             :is-pinning="pinningId === item.id"
             :unsent-reason="unsentReasons[item.id]"
+            :is-read-only="isReadOnly"
+            :holds-files="holdsFiles"
             @edit="emit('edit', $event)"
             @remove="emit('remove', $event)"
             @toggle-include="emit('toggle-include', $event)"
@@ -166,6 +168,8 @@
         :is-removing="removingId === item.id"
         :is-pinning="pinningId === item.id"
         :unsent-reason="unsentReasons[item.id]"
+        :is-read-only="isReadOnly"
+        :holds-files="holdsFiles"
         @edit="emit('edit', $event)"
         @remove="emit('remove', $event)"
         @toggle-include="emit('toggle-include', $event)"
@@ -193,6 +197,8 @@ const props = withDefaults(defineProps<{
   removingId?: string | null
   pinningId?: string | null
   unsentReasons?: Record<string, string>
+  isReadOnly?: boolean
+  holdsFiles?: boolean
 }>(), {
   folderNames: () => ({}),
   preparingRows: () => [],

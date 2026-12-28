@@ -56,7 +56,8 @@ type UpdateKnowledgeItemInput = z.infer<z.ZodObject<typeof inputSchema>>
 export const updateProjectKnowledgeItemBesidkaTool = defineBesidkaTool({
   name: 'update_project_knowledge_item',
   title: 'Update a project knowledge item',
-  description: 'Edit one knowledge item of one of your Besidka projects. '
+  description: 'Edit one knowledge item of one of your Besidka projects, '
+    + 'or of one shared with you that you can edit. '
     + 'Notes can change title and text; every item can change its '
     + 'description, pinned state and, for PDFs, whether the original is '
     + 'sent as a PDF. The old text of a note is not kept. A changed note '

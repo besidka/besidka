@@ -4,7 +4,10 @@ import { requireOpenProject } from '~~/server/utils/projects/access'
 import {
   loadInstructionsAuthor,
 } from '~~/server/utils/projects/instructions-author'
-import { findProjectState } from '~~/server/utils/projects/state'
+import {
+  findOwnActivityAt,
+  findProjectState,
+} from '~~/server/utils/projects/state'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -64,7 +67,7 @@ export async function loadVisibleProject(
       role: project.role,
       activityAt: isOwner
         ? project.activityAt
-        : state?.activityAt ?? project.createdAt,
+        : await findOwnActivityAt(db, userId, project, state),
       pinnedAt: isOwner ? project.pinnedAt : state?.pinnedAt ?? null,
     }),
     instructionsUpdatedByName: author?.name ?? null,

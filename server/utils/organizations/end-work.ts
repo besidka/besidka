@@ -99,9 +99,15 @@ export async function endOrganizationAccess(
   owner: OrganizationWorkOwner,
   logger: LoggerLike,
 ): Promise<void> {
-  await deleteSharesOf(db, owner)
-
   const { organizationId, userId } = owner
+
+  try {
+    await deleteSharesOf(db, owner)
+  } catch (exception) {
+    logger.set({
+      attributes: { organizationProjectShares: exceptionSummary(exception) },
+    })
+  }
 
   if (userId !== undefined) {
     try {

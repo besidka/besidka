@@ -101,6 +101,8 @@ const props = defineProps<{
   model: KnowledgeModelContext
   storageTotalBytes: number | null
   accountItems: number
+  /** Set when the files belong to the organization of the project. */
+  organizationStorage?: ProjectKnowledgeSummary['organizationStorage']
   isReady: boolean
 }>()
 
@@ -122,14 +124,28 @@ const copy = computed<KnowledgeMeterCopy>(() => {
 })
 
 const accountWarning = computed<string | null>(() => {
-  return describeKnowledgeAccountWarning(props.accountItems)
+  return describeKnowledgeAccountWarning(
+    props.accountItems,
+    Boolean(props.organizationStorage),
+  )
 })
 
 const isAccountLimitReached = computed<boolean>(() => {
-  return isKnowledgeAccountLimitReached(props.accountItems)
+  return isKnowledgeAccountLimitReached(
+    props.accountItems,
+    Boolean(props.organizationStorage),
+  )
 })
 
 const storageLine = computed<string>(() => {
+  if (props.organizationStorage) {
+    const { usedBytes, totalBytes } = props.organizationStorage
+
+    return `Shared projects of the organization use ${
+      formatKnowledgeBytes(usedBytes)
+    } of ${formatKnowledgeBytes(totalBytes)} storage`
+  }
+
   const used = `Knowledge text ${formatKnowledgeBytes(props.totals.textBytes)}`
 
   if (props.storageTotalBytes === null) {

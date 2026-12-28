@@ -23,6 +23,7 @@ interface MeterOptions {
   model?: KnowledgeModelContext
   storageTotalBytes?: number | null
   accountItems?: number
+  organizationStorage?: { usedBytes: number, totalBytes: number }
   isReady?: boolean
 }
 
@@ -41,6 +42,7 @@ async function mountMeter(options: MeterOptions = {}) {
         ? 20 * MEGABYTE
         : options.storageTotalBytes,
       accountItems: options.accountItems ?? 3,
+      organizationStorage: options.organizationStorage,
       isReady: options.isReady ?? true,
     },
   })
@@ -273,6 +275,34 @@ describe('Projects/Knowledge/CapacityMeter', () => {
         .toBe(false)
       expect(wrapper.text()).not.toContain('Test Model')
       expect(wrapper.text()).not.toContain('tokens')
+    })
+  })
+
+  describe('files of an organization', () => {
+    const organizationStorage = {
+      usedBytes: 5 * MEGABYTE, totalBytes: 1024 * MEGABYTE,
+    }
+
+    it('shows the storage of the organization', async () => {
+      const wrapper = await mountMeter({ organizationStorage })
+
+      expect(wrapper.text()).toContain(
+        'Shared projects of the organization use 5 MB of 1 GB storage',
+      )
+    })
+
+    it('uses the item limit of the organization', async () => {
+      const below = await mountMeter({
+        organizationStorage, accountItems: 2_000,
+      })
+      const reached = await mountMeter({
+        organizationStorage, accountItems: 10_000,
+      })
+
+      expect(below.text()).not.toContain('knowledge items')
+      expect(reached.text()).toContain(
+        'The shared projects of the organization hold 10,000 of 10,000',
+      )
     })
   })
 })

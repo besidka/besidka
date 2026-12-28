@@ -50,6 +50,8 @@ function sharingOf(overrides: Partial<ProjectSharing> = {}): ProjectSharing {
     everyoneRole: 'use',
     isOff: false,
     people: [bob],
+    filesCount: 0,
+    hasGivenFiles: true,
     ...overrides,
   }
 }
@@ -97,10 +99,57 @@ describe('Projects/SharingCard', () => {
     expect(mocks.confirm).not.toHaveBeenCalled()
     expect(mocks.fetch).toHaveBeenCalledWith(
       '/api/v1/projects/project-1/sharing',
-      { method: 'PATCH', body: { audience: 'people' } },
+      { method: 'PATCH', body: { audience: 'people', givesFiles: false } },
     )
     expect(wrapper.emitted('changed')).toHaveLength(1)
     expect(wrapper.find(byId('project-sharing-add')).exists()).toBe(true)
+  })
+
+  it('says that the files are given away before the first sharing', async () => {
+    const wrapper = await mountCard(sharingOf({
+      audience: null, people: [], filesCount: 0, hasGivenFiles: false,
+    }))
+    const select = wrapper.get(byId('project-sharing-audience'))
+
+    mocks.refresh.mockImplementation(async () => {
+      view.value = sharingOf({
+        audience: null, people: [], filesCount: 2, hasGivenFiles: false,
+      })
+    })
+    mocks.confirm.mockResolvedValueOnce(null)
+    await select.setValue('people')
+    await flushPromises()
+
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      text: 'Share Launch and give away its files?',
+      subtitle: expect.stringContaining('Its 2 files and notes go to Acme.'),
+      actions: ['Share'],
+    }))
+    expect(mocks.confirm.mock.lastCall![0].subtitle).toContain(
+      'A file that you also use in your chats or other projects stays yours, '
+      + 'and the project gets a copy.',
+    )
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect((select.element as HTMLSelectElement).value).toBe('')
+
+    mocks.confirm.mockResolvedValueOnce('Share')
+    mocks.fetch.mockResolvedValue(sharingOf({ filesCount: 2 }))
+    await select.setValue('people')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/projects/project-1/sharing',
+      { method: 'PATCH', body: { audience: 'people', givesFiles: true } },
+    )
+    expect(wrapper.get(byId('project-sharing-limits')).text())
+      .toContain('The files and notes belong to Acme')
+  })
+
+  it('says whose the files are in a project that is private again', async () => {
+    const wrapper = await mountCard(sharingOf({ audience: null, people: [] }))
+
+    expect(wrapper.get(byId('project-sharing-given')).text())
+      .toContain('belong to Acme, also while only you can open it')
   })
 
   it('asks before others lose access and keeps the choice when canceled',

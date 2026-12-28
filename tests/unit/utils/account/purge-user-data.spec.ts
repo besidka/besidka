@@ -191,6 +191,7 @@ function createDb(storageKeys: string[], sessionTokens: string[] = []) {
       })),
     })),
     run: vi.fn(async () => undefined),
+    all: vi.fn(async (): Promise<unknown[]> => []),
   }
 }
 

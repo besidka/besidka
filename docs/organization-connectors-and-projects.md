@@ -3,7 +3,7 @@
 Status: a plan. Built so far: 1.1 (BES-817), the sign-in of each member in 1.2
 (BES-820) and requests in 1.5 (BES-821), described as they work in "Connectors"
 in `docs/organizations.md`, and shared projects with people, roles and
-instructions (BES-818), see "Shared projects" there. The owner asked for it on 2026-12-27:
+instructions (BES-818) and files (BES-823), see "Shared projects" there. The owner asked for it on 2026-12-27:
 admins decide which connectors an organization uses, set them up once for
 everybody and answer requests, and projects inside an organization share their
 instructions, files, memory and context, while chats, documents and artifacts
@@ -181,16 +181,19 @@ days. Never what was asked or answered.
 
 ### 2.2 Files
 
-Today a file belongs to the person who added it, counts toward their storage and
-is deleted with their account. In a shared project it belongs to the project:
+Built (BES-823), see "Files of a shared project" in `docs/organizations.md`. In a
+private project a file belongs to the person who added it, counts toward their
+storage and is deleted with their account. In a shared project it belongs to the
+project:
 
 - it stays when the person who added it leaves;
 - it counts toward the storage of the organization, whose limit the site admin
   sets next to the seats;
 - sharing a project that already has files says first that the person gives them
   to the organization;
-- a copy of a Google file is added only after the person confirms that
-  colleagues will read it.
+- a file with Google content is refused, as in every project
+  (`docs/google.md`, section 5.3). When projects accept such files, a shared one
+  asks first, because colleagues will read it.
 
 ### 2.3 Memory
 

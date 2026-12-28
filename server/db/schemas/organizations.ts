@@ -34,6 +34,7 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * `connectorRequestsOff` is null while members can ask for connectors, and
  * `connectorRequestsEmailedAt` is the time of the last email about them
  * (BES-821).
+ * `storageLimitBytes` is set by the site admin, null for the default (BES-823).
  */
 export const organizations = snakeCase.table(
   'organizations',
@@ -44,6 +45,7 @@ export const organizations = snakeCase.table(
     logo: text(),
     metadata: text(),
     seats: integer({ mode: 'number' }),
+    storageLimitBytes: integer({ mode: 'number' }),
     allowsMemberKeys: integer({ mode: 'boolean' }),
     featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
     allowedModels: text({ mode: 'json' }).$type<string[]>(),

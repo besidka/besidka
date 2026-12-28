@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { createError } from 'evlog'
 import {
   KNOWLEDGE_STORAGE_PREFIX,
@@ -31,12 +32,13 @@ export interface KnowledgePurgeBucket {
  * Deletes every R2 object under a knowledge prefix, one listed page at a
  * time. Pages are processed sequentially and each page is removed with a
  * single batch delete, so a purge never holds more than one R2 connection.
- * The prefix guard keeps a malformed argument from ever widening the delete
- * beyond `knowledge/u<userId>/...`.
+ * `keptPrefixes` are skipped. The prefix guard keeps a malformed argument from
+ * ever widening the delete beyond `knowledge/u<userId>/...`.
  */
 export async function deleteKnowledgePrefix(
   prefix: string,
   storage: KnowledgePurgeBucket = useFileStorage(),
+  keptPrefixes: string[] = [],
 ): Promise<KnowledgePurgeResult> {
   if (!guardedPrefixPattern.test(prefix)) {
     throw createError({
@@ -56,9 +58,11 @@ export async function deleteKnowledgePrefix(
       cursor,
       limit: listPageLimit,
     })
-    const keys = page.objects.map((object) => {
-      return object.key
-    })
+    const keys = page.objects
+      .map(object => object.key)
+      .filter((key) => {
+        return !keptPrefixes.some(keptPrefix => key.startsWith(keptPrefix))
+      })
 
     if (keys.length > 0) {
       await storage.delete(keys)
@@ -82,10 +86,23 @@ export async function deleteKnowledgePrefix(
   return result
 }
 
+/**
+ * Everything of an account that is deleted, except the text of projects that
+ * have another owner now: it stays in the folder of this person (BES-823).
+ */
 export async function purgeProjectKnowledge(
   userId: number,
 ): Promise<KnowledgePurgeResult> {
-  return deleteKnowledgePrefix(knowledgeUserPrefix(userId))
+  const handedOver = await useDb().all<{ id: number }>(sql`
+    select id from projects
+    where knowledge_storage_user_id = ${userId} and user_id <> ${userId}
+  `)
+
+  return deleteKnowledgePrefix(
+    knowledgeUserPrefix(userId),
+    useFileStorage(),
+    handedOver.map(({ id }) => knowledgeProjectPrefix(userId, id)),
+  )
 }
 
 export async function purgeProjectKnowledgeForProject(

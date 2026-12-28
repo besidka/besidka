@@ -17,7 +17,17 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock('~~/server/utils/knowledge/access', () => {
-  return { decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId }
+  return {
+    decodeKnowledgeEntityId: mocks.decodeKnowledgeEntityId,
+    toKnowledgeScope: (project: { organizationId: number | null }) => ({
+      userId: 1,
+      actorId: 1,
+      storageUserId: 1,
+      projectId: 5,
+      organizationId: project.organizationId,
+      isGiven: false,
+    }),
+  }
 })
 
 vi.mock('~~/server/utils/projects/access', async (importOriginal) => {
@@ -205,12 +215,13 @@ describe('mcp project knowledge helpers', () => {
 
     expect(mocks.enforceKnowledgeWriteRateLimit).toHaveBeenCalledWith(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         userId: 1,
+        actorId: 1,
         organizationId: null,
         projectId: 5,
         logger: mocks.logger,
-      },
+      }),
       {
         items: [{
           title: 'notes.md',
@@ -272,12 +283,13 @@ describe('mcp project knowledge helpers', () => {
     expect(mocks.enforceKnowledgeWriteRateLimit).toHaveBeenCalledTimes(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledTimes(1)
     expect(mocks.ingestKnowledgeItems).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         userId: 1,
+        actorId: 1,
         organizationId: null,
         projectId: 5,
         logger: mocks.logger,
-      },
+      }),
       {
         items: [
           expect.objectContaining({
@@ -479,12 +491,13 @@ describe('mcp project knowledge helpers', () => {
     }, mocks.logger)
 
     expect(mocks.createKnowledgeNote).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         userId: 1,
+        actorId: 1,
         organizationId: null,
         projectId: 5,
         logger: mocks.logger,
-      },
+      }),
       { title: 'Decisions', body: 'We ship on Friday.' },
     )
     expect(result.kind).toBe('note')
@@ -492,15 +505,10 @@ describe('mcp project knowledge helpers', () => {
 })
 
 function createReadDb() {
-  let queryIndex = 0
   const chain = {
     from: () => chain,
     where: () => chain,
-    get: async () => {
-      queryIndex += 1
-
-      return queryIndex === 1 ? mocks.projectRow : mocks.itemRow
-    },
+    get: async () => mocks.itemRow,
   }
 
   return {
