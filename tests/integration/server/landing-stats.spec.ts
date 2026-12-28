@@ -59,6 +59,7 @@ describe('landing statistics', () => {
         created_at integer
       );
       CREATE TABLE skills (id integer PRIMARY KEY, created_at integer);
+      CREATE TABLE organizations (id integer PRIMARY KEY, created_at integer);
 
       INSERT INTO users (id, created_at) VALUES
         (1, ${old}), (2, ${previous}), (3, ${recent}), (4, ${recent});
@@ -82,6 +83,8 @@ describe('landing statistics', () => {
         (2, 'needs-auth', 1, ${recent}),
         (3, 'ready', 0, ${recent});
       INSERT INTO skills (id, created_at) VALUES (1, ${recent});
+      INSERT INTO organizations (id, created_at) VALUES
+        (1, ${old}), (2, ${previous}), (3, ${recent});
     `)
 
     const database = drizzle({ client: sqlite })
@@ -115,6 +118,7 @@ describe('landing statistics', () => {
       artifacts: 1,
       connectors: 1,
       skills: 1,
+      organizations: 3,
       updatedAt: expect.any(String),
     })
     expect(result.changes).toMatchObject({
@@ -126,9 +130,10 @@ describe('landing statistics', () => {
       researches: { recent: 1, previous: 1 },
       projects: { recent: 0, previous: 1 },
       connectors: { recent: 1, previous: 0 },
+      organizations: { recent: 1, previous: 1 },
     })
     expect(result.changes.files).toBeUndefined()
-    expect(LANDING_STATS_CACHE_NAME).toBe('landing-stats-v6')
+    expect(LANDING_STATS_CACHE_NAME).toBe('landing-stats-v7')
     expect(defineCachedFunction).toHaveBeenCalledWith(
       expect.any(Function),
       expect.objectContaining({ name: LANDING_STATS_CACHE_NAME }),

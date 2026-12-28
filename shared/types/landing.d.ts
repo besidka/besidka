@@ -12,6 +12,7 @@ export type StatMetric
     | 'artifacts'
     | 'connectors'
     | 'skills'
+    | 'organizations'
 
 export interface StatChange {
   recent: number
