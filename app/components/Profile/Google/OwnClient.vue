@@ -689,7 +689,9 @@ const wasConnectionEnded = shallowRef<boolean>(false)
 const selectedCapabilities = ref<GoogleByoCapability[]>([])
 const heading = useTemplateRef<HTMLElement>('heading')
 
-const { data, refresh } = await useGoogleConnection()
+const { data, refresh } = await useGoogleConnection({
+  isPersonal: true,
+})
 const gmailFeature = useFeature('google.gmail')
 const calendarFeature = useFeature('google.calendar')
 

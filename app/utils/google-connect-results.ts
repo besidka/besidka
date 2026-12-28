@@ -1,5 +1,5 @@
 import type { GoogleConnectResult } from '#shared/utils/google-connections'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleClientKind } from '#shared/utils/organization-google'
 
 export interface GoogleConnectResultMessage {
   type: 'success' | 'info' | 'error'
@@ -11,7 +11,7 @@ type GoogleConnectResultMessages
   = Record<GoogleConnectResult, GoogleConnectResultMessage>
 
 export const GOOGLE_CONNECT_RESULT_MESSAGES: Readonly<
-  Record<GoogleClientMode, GoogleConnectResultMessages>
+  Record<GoogleClientKind, GoogleConnectResultMessages>
 > = {
   besidka: {
     connected: { type: 'success', title: 'Google Drive connected' },
@@ -71,17 +71,47 @@ export const GOOGLE_CONNECT_RESULT_MESSAGES: Readonly<
         + 'redirect URIs, then try again.',
     },
   },
+  organization: {
+    connected: { type: 'success', title: 'Google connected' },
+    partial: {
+      type: 'info',
+      title: 'Google granted only part of the access',
+      description: 'Only what Google granted works here.',
+    },
+    denied: {
+      type: 'info',
+      title: 'Google was not connected',
+      description: 'You canceled on the Google page, or your organization '
+        + 'does not allow this account there.',
+    },
+    missing_scope: {
+      type: 'error',
+      title: 'Google was not connected',
+      description: 'Google granted none of the access Besidka asked for.',
+    },
+    expired: {
+      type: 'error',
+      title: 'The connection timed out',
+      description: 'Start again from here.',
+    },
+    error: {
+      type: 'error',
+      title: 'Google could not be connected',
+      description: 'Try again. If it fails again, ask an owner or admin of '
+        + 'the organization to check its Google client.',
+    },
+  },
 }
 
 export function getGoogleConnectResultMessage(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleClientKind,
   result: GoogleConnectResult,
 ): GoogleConnectResultMessage {
   return GOOGLE_CONNECT_RESULT_MESSAGES[clientMode][result]
 }
 
 export function reportGoogleConnectResult(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleClientKind,
   result: GoogleConnectResult,
 ) {
   const message = getGoogleConnectResultMessage(clientMode, result)

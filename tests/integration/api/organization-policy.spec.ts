@@ -18,6 +18,7 @@ import {
 import { ORGANIZATION_SUSPENDED_CODE } from '#shared/utils/organizations'
 import { SPACE_HEADER } from '#shared/utils/spaces'
 import * as schema from '~~/server/db/schema'
+import { PERSONAL_GOOGLE_ONLY_CODE } from '~~/server/utils/google/route'
 import {
   evaluateFeatureForEvent,
 } from '~~/server/utils/features/context'
@@ -820,7 +821,17 @@ describe('organization policy', () => {
 
       await setFeature(alice, 'google', 'off')
 
-      for (const space of [undefined, other]) {
+      const refusals = [
+        [undefined, ORGANIZATION_FEATURE_OFF_CODE],
+        [other, PERSONAL_GOOGLE_ONLY_CODE],
+        [undefined, PERSONAL_GOOGLE_ONLY_CODE],
+      ] as const
+
+      for (const [index, [space, code]] of refusals.entries()) {
+        if (index === refusals.length - 1) {
+          await setFeature(alice, 'google', 'allowed')
+        }
+
         const attempts = [
           await request(bob, 'googleSave', {
             space, body: { storageKey: own!.storageKey },
@@ -832,9 +843,7 @@ describe('organization policy', () => {
 
         for (const { status, payload } of attempts) {
           expect(status).toBe(403)
-          expect(payload).toMatchObject({
-            code: ORGANIZATION_FEATURE_OFF_CODE,
-          })
+          expect(payload).toMatchObject({ code })
         }
       }
 

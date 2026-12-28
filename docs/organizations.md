@@ -60,8 +60,10 @@ one is refused.
 | `organization_connector_apps` | The client ID and encrypted secret of an app that the organization registered at the service, one per connector |
 | `organization_connector_opt_outs` | Who had turned a connector off when their connection to it ended |
 | `organization_blocked_hosts` | Blocked hosts |
+| `organization_google_clients` | The Google client of an organization with its encrypted secret, the services that are on and the rules for tools (`server/db/schemas/organization-google.ts`) |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
+| `google_connections` with an `organization_id` | The Google account that one member connected for the organization (`server/db/schemas/google-connections.ts`) |
 | `connectors` with an `organization_id` | The sign-in of one member to one connector on the list (`server/db/schemas/connectors.ts`) |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
@@ -167,7 +169,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>/invitations` | Requests to join, invitations, work email domains and company sign-in. Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
-| `/organizations/<slug>/connectors` | The rule, the requests of members, the list of connectors with people and tools, blocked addresses and the history. Owners and admins with the feature |
+| `/organizations/<slug>/connectors` | The rule, the requests of members, the list of connectors with people and tools, the Google client with its services and tools, blocked addresses and the history. Owners and admins with the feature |
 | `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, colors, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
@@ -466,7 +468,7 @@ personal space.
   owner is no longer a member, and work again when they join again.
 
 **What belongs to the person and not to a space:** settings, personal connectors,
-Google accounts, skills, usage limits and the storage plan. Files in an organization
+personal Google connections, skills, usage limits and the storage plan. Files in an organization
 count toward the storage of the person who added them while they are a member.
 
 The usage page of a person counts the personal space only. The Storage page
@@ -1025,7 +1027,7 @@ right before each call, so a change counts for the next call of an answer that
 is already running. If the rules cannot be read, the call is refused. The space
 is the one of the chat, never the header of the request.
 
-Google tools are not connectors. They keep their switch on the Features page.
+Google tools are not connectors and are not on the list. See "Google" below.
 
 **What members see.** A note on the Connectors page with the rule, the listed
 connectors that they can use, the reason next to each refused one, and a group
@@ -1219,11 +1221,101 @@ ago (`organization-data-sweep`), the person leaves or deletes their account, or
 the organization is deleted. An approved one also goes when the connector is
 deleted from the list.
 
+### Google
+
+An owner or admin saves one Google OAuth client, and each member connects their
+own work account through it (BES-828). `docs/google.md` describes the tools,
+the approvals and the data rule. All of it counts here too. This section is
+about what is different.
+
+**Two connections that never mix.** A connection of a member is a row of
+`google_connections` with the mode `organization:<id>`, next to the modes
+`besidka` and `byo` of the personal space. Every read names one mode, so the
+personal space can never get a connection of an organization, and the other way
+around. In the space of an organization the person's own Google does not work,
+connected or not. There is one connection per person and organization for all
+three services.
+
+**The client** (`server/utils/organizations/google-client.ts`). One row per
+organization with the client ID, the encrypted secret and a revision. Each save
+makes a new revision, and a connection works only with the revision it was made
+with. Saving, replacing or deleting the client ends every connection that was
+made with it, and a member who connects again in the meantime keeps the new
+one. The services and the rules for tools stay when the client is
+replaced and go when it is deleted. Besidka's own client is refused.
+When Google refuses the client itself, at a sign-in or later, the card tells the
+owners and admins (`settleGoogleClient`), and the tool tells the member to ask
+one of them.
+
+**What an admin decides:**
+
+- Which of Drive, Gmail and Calendar are on. A new client has all three off.
+- A rule for each tool, the same three as for connectors. *Allowed* means the
+  normal rules of `docs/google.md`: a change asks each time. *Always ask* is
+  rule 19 of the approval policy. *Off* is never offered and refused at the
+  call.
+- "Always allow" never works in an organization, also when the member set it in
+  the personal space. A tool that the member blocked there stays blocked here.
+
+A member is asked at Google only for what the tools that are on need, for all
+services at once (`getOrganizationGoogleCapabilities`). When more is turned on
+later, the member sees "Add access".
+
+**The check is on the server, for every call.** `checkOrganizationGoogleAccess`
+(`server/utils/organizations/google-access.ts`) reads the membership, the
+switches of the organization and the site admin, the client and the rules from
+D1 before each token is given out, and when the sign-in starts, before the code
+is exchanged and after the connection is saved. A member needs no switch in
+Labs: they agree when they connect.
+
+**When a connection ends.** `server/utils/google/organization-connections.ts`
+asks Google to revoke the token and deletes the row:
+
+| What happens | Whose connections |
+|---|---|
+| The member disconnects, leaves or is removed, or their account is deleted | Theirs |
+| The client is saved again, replaced or deleted | Everybody's |
+| The organization is deleted | All |
+
+The token stops working before that, because of the check above. The hourly
+`organization-data-sweep` ends what is left. A suspension and the switches only
+refuse, so a connection works again after them.
+
+**Who can connect.** With the audience *Internal* only accounts of the Google
+Workspace that owns the project can connect, and Google does not review the
+client. Without a Workspace the audience is *External*: a warning screen, at
+most 100 people in total for the life of the project, and in the status
+*Testing* every connection ends after 7 days. The setup steps on the page say
+so. A Workspace admin may also have to trust the client under API controls.
+Besidka does not check which account a member picks.
+
+**Limits:**
+
+- No access to the mailboxes of others through a service account
+  (domain-wide delegation).
+- Google's Picker, links to Google files in a message, changing a Doc or a
+  Sheet in place, "Save to Google Drive" and the built-in Google skills need
+  Besidka's own Google app, so they work only in the personal space
+  (`PERSONAL_GOOGLE_ONLY`). The space of the file or chat decides, not the
+  space that the request names, so a file of an organization cannot reach a
+  personal Drive.
+- No choice of people for a service: a service is for every member.
+- When somebody removes the access on Google's own pages, Besidka sees it at the
+  next call.
+- Google revokes the access of one account for a whole Google Cloud project. A
+  person who uses a client of the same project as their own client, or in
+  another organization, connects there again after a disconnect here.
+
+**What admins see:** how many members are connected. Never who, which account,
+or what was asked or answered.
+
 ### Changes and use
 
 **Changes.** The routes are under `/api/v1/organizations/<slug>/connectors`:
 the list, `rule`, `requests`, `blocked-hosts`, `history`, and for one connector its switch,
-`people`, `tools` and `account`. A change needs a fresh authenticator code and writes one
+`people`, `tools` and `account`. Those for Google are under
+`/api/v1/organizations/<slug>/google`: `client`, and `services/<service>` with its
+`tools`. A change needs a fresh authenticator code and writes one
 row to `organization_connector_events` in the same batch. A change that changes
 nothing writes no row. The history keeps the title of a deleted connector.
 
@@ -1423,6 +1515,12 @@ organization, so the name is gone once the organization is.
   company that registered it can see and end the sign-ins of its people at the
   service, and a token can stay valid at the service after Besidka deleted it.
   For the colors: that the history keeps who changed them.
+  For Google: the client ID and encrypted secret of the organization, the
+  Google account and tokens that belong to one person in one organization, that
+  owners and admins see only a number, that the company can see and end the
+  access of its people in its Google Workspace, that the chats with Google
+  content are the organization's like its other chats, and when a token is
+  revoked and deleted.
   The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
@@ -1450,6 +1548,10 @@ sign-in.
 `tests/integration/api/organization-connector-requests.spec.ts` goes the whole
 way with two members and one admin and tries to read or answer the request of
 somebody else.
+`tests/integration/api/organization-google.spec.ts` connects two members through
+the client of an organization at a Google stand-in, looks for that client and its
+connections in the personal space and the other way around, and takes the access
+away in every way of the table in "Google".
 `tests/integration/api/chats-connector-send.spec.ts` and
 `tests/unit/server/utils/connectors/send-tools.spec.ts` cover the message itself.
 

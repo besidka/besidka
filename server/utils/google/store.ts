@@ -8,7 +8,7 @@ import type {
   GoogleConnectionStatus,
   GoogleConnectionSummary,
 } from '#shared/utils/google-connections'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 import * as schema from '~~/server/db/schema'
 
 type DbClient = ReturnType<typeof useDb>
@@ -20,11 +20,13 @@ type DbClient = ReturnType<typeof useDb>
 export interface GoogleConnectionRecord {
   id: string
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   googleSubject: string | null
   googleEmail: string | null
   grantedScopes: string[]
   status: GoogleConnectionStatus
+  /** The client of the organization it was made with, else null. */
+  organizationClientRevision: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -37,6 +39,8 @@ export const googleConnectionRecordColumns = {
   googleEmail: schema.googleConnections.googleEmail,
   grantedScopes: schema.googleConnections.grantedScopes,
   status: schema.googleConnections.status,
+  organizationClientRevision:
+    schema.googleConnections.organizationClientRevision,
   createdAt: schema.googleConnections.createdAt,
   updatedAt: schema.googleConnections.updatedAt,
 }
@@ -44,7 +48,7 @@ export const googleConnectionRecordColumns = {
 export async function readGoogleConnection(
   db: DbClient,
   userId: number,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
 ): Promise<GoogleConnectionRecord | null> {
   const [row] = await db
     .select(googleConnectionRecordColumns)

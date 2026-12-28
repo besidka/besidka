@@ -10,9 +10,10 @@ import {
 } from '#shared/utils/google-scopes'
 import type {
   GoogleCapability,
-  GoogleClientMode,
 } from '#shared/utils/google-scopes'
 import type { GoogleByoStatus } from '#shared/utils/google-byo'
+import type { MemberOrganizationGoogle } from '#shared/types/organization-google.d'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 
 export const GOOGLE_CONNECTION_STATUSES = [
   'active',
@@ -47,7 +48,7 @@ export type GooglePartialCalendarAccess = 'events' | 'free-busy'
  * for listing and creating events, `free-busy` for the free and busy time.
  */
 export interface GoogleConnectionSummary {
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   status: GoogleConnectionStatus
   email: string | null
   isWorkspaceAccount: boolean
@@ -65,6 +66,11 @@ export interface GoogleConnectionStatusResponse {
   canConnect: boolean
   dedicatedClient: boolean
   byo: GoogleByoConnectionStatus | null
+  /**
+   * Set only in the space of an organization that offers Google. The personal
+   * connections above are then never there, connected or not.
+   */
+  organization: MemberOrganizationGoogle | null
 }
 
 const PERSONAL_GOOGLE_DOMAINS: readonly string[] = [

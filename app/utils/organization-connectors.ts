@@ -1,4 +1,5 @@
 import type { OrganizationConnectorEventItem } from '#shared/types/organization-connectors.d'
+import { findGoogleCatalogTool } from '#shared/utils/google-tool-catalog'
 import type { OrganizationConnectorAction } from '#shared/utils/organization-connectors'
 
 type EventText = (event: {
@@ -44,6 +45,8 @@ export function describeConnectorEvent(
   return EVENT_TEXTS[event.action]({
     subject: event.subject ?? 'A connector',
     member: event.memberName ?? 'a deleted account',
-    tools: event.toolName ?? `${amount} ${amount === 1 ? 'tool' : 'tools'}`,
+    tools: (event.toolName && findGoogleCatalogTool(event.toolName)?.title)
+      ?? event.toolName
+      ?? `${amount} ${amount === 1 ? 'tool' : 'tools'}`,
   })
 }

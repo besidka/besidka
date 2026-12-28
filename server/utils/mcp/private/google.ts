@@ -47,13 +47,16 @@ function toNotConnected(clientMode: GoogleClientMode): McpGoogleConnection {
   }
 }
 
-function toConnection(record: GoogleConnectionRecord): McpGoogleConnection {
+function toConnection(
+  record: GoogleConnectionRecord,
+  clientMode: GoogleClientMode,
+): McpGoogleConnection {
   if (record.status === 'revoked') {
-    return toNotConnected(record.clientMode)
+    return toNotConnected(clientMode)
   }
 
   return {
-    clientMode: record.clientMode,
+    clientMode,
     connected: true,
     status: record.status,
     capabilities: record.status === 'active'
@@ -111,7 +114,11 @@ export async function listMcpGoogleConnections(
       clientMode,
     )
 
-    connections.push(record ? toConnection(record) : toNotConnected(clientMode))
+    connections.push(
+      record
+        ? toConnection(record, clientMode)
+        : toNotConnected(clientMode),
+    )
   }
 
   return { connections }

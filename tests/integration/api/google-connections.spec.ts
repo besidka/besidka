@@ -727,6 +727,7 @@ describe('Google connection routes', () => {
         canConnect: true,
         dedicatedClient: false,
         byo: null,
+        organization: null,
       })
     })
 
@@ -747,6 +748,7 @@ describe('Google connection routes', () => {
         canConnect: true,
         dedicatedClient: false,
         byo: null,
+        organization: null,
       })
       expect(JSON.stringify(result)).not.toContain('enc:')
     })

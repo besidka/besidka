@@ -14,6 +14,10 @@
     :editor="editor"
     :organization="organization"
   />
+  <OrganizationGoogleCard
+    :editor="googleEditor"
+    :organization="organization"
+  />
   <OrganizationBlockedHostsCard
     :editor="editor"
     :organization="organization"
@@ -29,6 +33,7 @@ const props = defineProps<{
 }>()
 
 const editor = useOrganizationConnectors(props.organization.slug)
+const googleEditor = useOrganizationGoogle(props.organization.slug)
 const connectorsCard = useTemplateRef<{ $el: HTMLElement }>('connectorsCard')
 const openPanel = shallowRef<OrganizationConnectorOpenPanel | null>(null)
 

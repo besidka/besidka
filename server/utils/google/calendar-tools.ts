@@ -38,6 +38,7 @@ import {
 } from '#shared/utils/google-calendar-tools'
 import { GOOGLE_CHAT_GRANT_RUNS_PER_MESSAGE } from '#shared/utils/google-gmail-tools'
 import { hasScopes } from '#shared/utils/google-scopes'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 import { quoteText } from '~~/server/utils/besidka-tools/summary'
 import { frameUntrustedResult } from '~~/server/utils/connectors/tool-definitions'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
@@ -76,7 +77,7 @@ import {
   googleToolModelOutput,
   hashGoogleTool,
 } from '~~/server/utils/google/tool-output'
-import { getGoogleAccessToken } from '~~/server/utils/google/tokens'
+import { getGoogleToolAccessToken } from '~~/server/utils/google/tool-connection'
 import type {
   GoogleToolOutput,
   GoogleToolReference,
@@ -117,21 +118,6 @@ const FAILURE_STATUS: Readonly<Record<CalendarFailureCode, number>> = {
   calendar_error: 502,
   failed: 502,
 }
-
-const TOKEN_FAILURE_TEXT = {
-  not_connected: 'Your own Google client is not connected. Connect it in '
-    + 'your Besidka settings.',
-  needs_reauth: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
-  missing_scope: 'Your own Google client was connected without the Google '
-    + 'Calendar access this tool needs. Add it in your Besidka settings.',
-} as const
-
-const UNAVAILABLE_TEXT = 'Your own Google client is not available for this '
-  + 'account.'
-
-const UNREACHABLE_TEXT = 'Besidka could not get a Google access token. Try '
-  + 'again in a moment.'
 
 const RELATIVE_DAYS_SENTENCE = 'Work out relative days such as today, '
   + 'tomorrow or next week from the date given in the system text, never '
@@ -264,6 +250,8 @@ export interface GoogleCalendarToolsInput {
   logger: LoggerLike
   fetchImpl?: CalendarRequestContext['fetchImpl']
   expectedGoogleSubject?: string
+  /** Whose connection the tools use. The own client's by default. */
+  connectionMode?: GoogleConnectionMode
 }
 
 function toolFailure(
@@ -719,7 +707,7 @@ function summarizeCreate(callInput: unknown): string {
 export async function buildGoogleCalendarTools(
   input: GoogleCalendarToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger } = input
+  const { userId, logger } = input
   const guard = input.guard ?? createGoogleSendGuard({
     priorCalls: input.priorCalls ?? 0,
     logger,
@@ -747,42 +735,24 @@ export async function buildGoogleCalendarTools(
   }
 
   async function readContext(
+    toolName: string,
     requiredScopes: readonly string[],
   ): Promise<CalendarRequestContext> {
-    let result: Awaited<ReturnType<typeof getGoogleAccessToken>>
+    const token = await getGoogleToolAccessToken(input, {
+      toolName,
+      requiredScopes,
+      requiredFeatureFlags: [GOOGLE_CALENDAR_FEATURE_FLAG],
+    })
 
-    try {
-      result = await getGoogleAccessToken(
-        {
-          userId,
-          clientMode: 'byo',
-          requiredScopes,
-          requiredFeatureFlags: [GOOGLE_CALENDAR_FEATURE_FLAG],
-          ...(input.expectedGoogleSubject
-            ? { expectedGoogleSubject: input.expectedGoogleSubject }
-            : {}),
-        },
-        { db, kv, logger },
-      )
-    } catch (exception) {
-      const status = (exception as { status?: unknown }).status
-
-      throw status === 404
-        ? toolFailure(UNAVAILABLE_TEXT, 404, {
-          outcome: 'not_connected',
-          code: 'unavailable',
-        })
-        : toolFailure(UNREACHABLE_TEXT, 502, { outcome: 'token_unavailable' })
-    }
-
-    if (result.status !== 'ok') {
-      throw toolFailure(TOKEN_FAILURE_TEXT[result.status], 409, {
-        outcome: result.status,
+    if (!token.ok) {
+      throw toolFailure(token.message, token.status, {
+        outcome: token.outcome,
+        ...(token.code ? { code: token.code } : {}),
       })
     }
 
     return {
-      accessToken: result.accessToken,
+      accessToken: token.accessToken,
       ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     }
   }
@@ -806,6 +776,7 @@ export async function buildGoogleCalendarTools(
 
       const range = checkedRange(callInput)
       const context = await readContext(
+        GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME,
         GOOGLE_CALENDAR_TOOL_SCOPES[GOOGLE_CALENDAR_LIST_EVENTS_TOOL_NAME]!,
       )
       const listed = await listCalendarEvents(range, context)
@@ -859,6 +830,7 @@ export async function buildGoogleCalendarTools(
 
       const range = checkedRange(callInput)
       const context = await readContext(
+        GOOGLE_CALENDAR_FREE_BUSY_TOOL_NAME,
         GOOGLE_CALENDAR_TOOL_SCOPES[GOOGLE_CALENDAR_FREE_BUSY_TOOL_NAME]!,
       )
       const result = await getCalendarFreeBusy(range, context)
@@ -911,6 +883,7 @@ export async function buildGoogleCalendarTools(
       }
 
       const context = await readContext(
+        GOOGLE_CALENDAR_CREATE_EVENT_TOOL_NAME,
         GOOGLE_CALENDAR_TOOL_SCOPES[GOOGLE_CALENDAR_CREATE_EVENT_TOOL_NAME]!,
       )
       const eventId = await buildCalendarEventId(`${userId}:${executionId}`)

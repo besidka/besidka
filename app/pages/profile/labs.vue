@@ -278,7 +278,9 @@ const { data, status, refresh } = await useFetch(
 const {
   data: googleConnection,
   refresh: refreshGoogleConnection,
-} = await useGoogleConnection()
+} = await useGoogleConnection({
+  isPersonal: true,
+})
 const { keyStatusForProvider } = useUserKeys()
 const { refreshFeatures } = useFeatures()
 const { setFeatureOptIn } = useFeatureOptIn()

@@ -51,8 +51,8 @@ export const GOOGLE_FILE_DOWNLOAD_FAILURES: Readonly<
   reauthorize: {
     status: 409,
     message: 'Reconnect Google',
-    why: 'Google no longer accepts the connection to your own Google client',
-    fix: 'Reconnect Google in your Besidka settings',
+    why: 'Google no longer accepts the connection',
+    fix: 'Connect Google again on the Connectors page',
   },
   not_found: {
     status: 404,
@@ -81,7 +81,7 @@ export const GOOGLE_FILE_DOWNLOAD_FAILURES: Readonly<
   no_access: {
     status: 403,
     message: 'Google Drive did not allow the download',
-    why: 'Your own Google client has no access to this file',
+    why: 'The Google connection has no access to this file',
     fix: 'Open the file in Google',
   },
   failed: {

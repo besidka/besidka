@@ -30,6 +30,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 const activeFlags = ref<Set<string>>(new Set())
+const spaceId = ref<string | null>(null)
+const isGoogleOffInSpace = ref<boolean>(false)
 const modelSelection = ref<Record<string, string>>({
   source: 'provider',
   modelId: 'claude-sonnet-5-5',
@@ -45,6 +47,12 @@ mockNuxtImport('useFeature', () => {
     variant: null,
   }))
 })
+mockNuxtImport('useSpaceId', () => () => spaceId)
+mockNuxtImport('useSpacePolicy', () => () => ({
+  isFeatureGroupOff: (group: string) => {
+    return group === 'google' && isGoogleOffInSpace.value
+  },
+}))
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useErrorMessage', () => mocks.errorMessage)
 mockNuxtImport('useUserModel', () => {
@@ -381,6 +389,21 @@ describe('useComposerGoogleTools', () => {
 
     expect(composable.isAvailable.value).toBe(false)
   })
+
+  it('follows the organization in its space, not the flag of the person',
+    async () => {
+      activeFlags.value = new Set(['tool-approvals'])
+      spaceId.value = '3'
+
+      const { composable } = await mountComposable()
+
+      expect(composable.isAvailable.value).toBe(true)
+      isGoogleOffInSpace.value = true
+      expect(composable.isAvailable.value).toBe(false)
+      isGoogleOffInSpace.value = false
+      spaceId.value = null
+      expect(composable.isAvailable.value).toBe(false)
+    })
 
   it('loads the connection status only when asked and builds the rows',
     async () => {

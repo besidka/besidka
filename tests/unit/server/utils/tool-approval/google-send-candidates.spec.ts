@@ -187,6 +187,7 @@ describe('Google send candidates and Blocked tools', () => {
   > = {}) {
     return buildGoogleSendToolCandidates({
       userId,
+      organizationId: null,
       chatPublicId: 'chat-1',
       driveActive: true,
       byoActive: true,
@@ -770,6 +771,7 @@ describe('Google send candidates and Blocked tools', () => {
         googleGmailActive: true,
         googleCalendarActive: true,
         userId,
+        organizationId: null,
         chatPublicId: 'chat-1',
         gatewayId: 'vercel',
         holdsGoogleData: true,

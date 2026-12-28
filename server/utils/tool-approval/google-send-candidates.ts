@@ -1,8 +1,8 @@
 import type { ToolSet } from 'ai'
 import { GOOGLE_GMAIL_TOOL_NAMES } from '#shared/utils/google-gmail-tools'
 import { GOOGLE_SCOPES, hasScopes } from '#shared/utils/google-scopes'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_SERVICES,
   GOOGLE_TOOL_CATALOG,
   findGoogleCatalogTool,
 } from '#shared/utils/google-tool-catalog'
@@ -10,7 +10,14 @@ import type {
   GoogleService,
   GoogleToolPermissionMode,
 } from '#shared/utils/google-tool-catalog'
+import type { GoogleExpiredClient } from '#shared/utils/google-tools-withheld'
+import {
+  getOrganizationGoogleToolRule,
+  toOrganizationGoogleMode,
+} from '#shared/utils/organization-google'
+import type { OrganizationGoogleSettings } from '#shared/utils/organization-google'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { checkOrganizationGoogleAccess } from '~~/server/utils/organizations/google-access'
 import { checkGoogleByoAccess } from '~~/server/utils/google/byo-access'
 import type {
   GoogleByoAccessVerdict,
@@ -65,7 +72,7 @@ export interface GoogleSendTools {
   tools: ToolSet
   entries: ReadonlyMap<string, SendToolEntry>
   permissionModes?: ReadonlyMap<string, GoogleToolPermissionMode>
-  expiredClients?: readonly GoogleClientMode[]
+  expiredClients?: readonly GoogleExpiredClient[]
 }
 
 export function noGoogleSendTools(): GoogleSendTools {
@@ -169,10 +176,16 @@ export function withGoogleServicesOffBlocked(
   return merged
 }
 
+interface CandidateReasons {
+  drive?: string
+  byo?: string
+  organization?: string
+}
+
 function logCandidates(
   logger: LoggerLike,
   count: number,
-  reasons: { drive?: string, byo?: string },
+  reasons: CandidateReasons,
   servicesOff: readonly GoogleService[],
 ): void {
   logger.set({
@@ -182,6 +195,9 @@ function logCandidates(
         ...(servicesOff.length ? { googleServicesOff: servicesOff } : {}),
         ...(reasons.drive ? { googleToolCandidatesReason: reasons.drive } : {}),
         ...(reasons.byo ? { googleByoToolCandidatesReason: reasons.byo } : {}),
+        ...(reasons.organization
+          ? { googleOrganizationToolCandidatesReason: reasons.organization }
+          : {}),
       },
     },
   })
@@ -233,7 +249,8 @@ async function buildByoCandidates(input: {
   guard: ReturnType<typeof createGoogleSendGuard>
   logger: LoggerLike
 }): Promise<{ tools: GoogleSendTools, reason?: string }> {
-  const { connection, verdict } = input.byo
+  const { byo, ...shared } = input
+  const { connection, verdict } = byo
 
   if (!connection || connection.status !== 'active' || !verdict) {
     return {
@@ -246,10 +263,33 @@ async function buildByoCandidates(input: {
     return { tools: noGoogleSendTools(), reason: verdict }
   }
 
+  return await buildConnectionCandidates({ ...shared, connection })
+}
+
+/**
+ * The tools that search, read and write through one connection: the own
+ * client's, or the one of the chat's organization.
+ */
+async function buildConnectionCandidates(input: {
+  db: DbClient
+  userId: number
+  chatPublicId: string
+  gmailActive: boolean
+  calendarActive: boolean
+  connection: GoogleConnectionRecord
+  priorParts: readonly unknown[]
+  readChatGrantHashes: () => Promise<Readonly<Record<string, string>>>
+  guard: ReturnType<typeof createGoogleSendGuard>
+  logger: LoggerLike
+}): Promise<{ tools: GoogleSendTools, reason?: string }> {
+  const { connection } = input
   const chatGrantHashes = await input.readChatGrantHashes()
-  const boundAccount = connection.googleSubject
-    ? { expectedGoogleSubject: connection.googleSubject }
-    : {}
+  const boundConnection = {
+    connectionMode: connection.clientMode,
+    ...(connection.googleSubject
+      ? { expectedGoogleSubject: connection.googleSubject }
+      : {}),
+  }
   const index = await buildGoogleReferenceIndex({
     db: input.db,
     userId: input.userId,
@@ -270,7 +310,7 @@ async function buildByoCandidates(input: {
     chatGrantHashes,
     guard: input.guard,
     logger: input.logger,
-    ...boundAccount,
+    ...boundConnection,
   })
   const driveWrite = await buildGoogleDriveWriteTools({
     db: input.db,
@@ -281,7 +321,7 @@ async function buildByoCandidates(input: {
     index,
     guard: input.guard,
     logger: input.logger,
-    ...boundAccount,
+    ...boundConnection,
   })
   const calendar = input.calendarActive
     ? await buildGoogleCalendarTools({
@@ -292,7 +332,7 @@ async function buildByoCandidates(input: {
       chatGrantHashes,
       guard: input.guard,
       logger: input.logger,
-      ...boundAccount,
+      ...boundConnection,
     })
     : noGoogleSendTools()
   const allowed = [...byo.entries.keys()].filter((toolName) => {
@@ -317,6 +357,160 @@ async function buildByoCandidates(input: {
     tools: { tools: allowedTools, entries: allowedEntries },
     ...(allowedEntries.size === 0 ? { reason: 'no-scope' } : {}),
   }
+}
+
+/**
+ * The tools with the rules of the organization on top of the person's own
+ * settings: Off takes a tool away, and Always ask asks for every call. A
+ * person's Always allow is for their own Google and never counts here, while
+ * their Blocked does.
+ */
+function withOrganizationToolRules(
+  google: GoogleSendTools,
+  settings: OrganizationGoogleSettings,
+): GoogleSendTools {
+  const ruleOf = (toolName: string) => {
+    return getOrganizationGoogleToolRule(settings, toolName)
+  }
+
+  return {
+    tools: Object.fromEntries(
+      Object.entries(google.tools).filter(([toolName]) => {
+        return ruleOf(toolName) !== 'off'
+      }),
+    ),
+    entries: new Map([...google.entries]
+      .filter(([toolName]) => ruleOf(toolName) !== 'off')
+      .map(([toolName, entry]) => {
+        return [toolName, ruleOf(toolName) === 'ask'
+          ? {
+            ...entry,
+            descriptor: { ...entry.descriptor, asksEveryTime: true },
+          }
+          : entry]
+      })),
+  }
+}
+
+function withoutAlwaysAllow(
+  modes: GoogleToolPermissionModes,
+): GoogleToolPermissionModes {
+  return new Map([...modes].filter(([, mode]) => mode !== 'allow'))
+}
+
+/**
+ * The Google tools of a chat in an organization. Only the connection that the
+ * person made for this organization counts, never their personal ones, and
+ * the tools that need Besidka's own Google app (a picked file, a file saved
+ * to Drive, edits in place) are not here.
+ */
+async function buildOrganizationSendCandidates(input: {
+  db: DbClient
+  userId: number
+  organizationId: number
+  chatPublicId: string
+  featureState?: GoogleByoFeatureState
+  priorParts: readonly unknown[]
+  readChatSettings: () => Promise<GoogleChatSettings>
+  servicesOff?: readonly GoogleService[]
+  guard: ReturnType<typeof createGoogleSendGuard>
+  logger: LoggerLike
+}): Promise<GoogleSendTools> {
+  const { db, userId, organizationId, logger, readChatSettings } = input
+  const connection = await readGoogleConnection(
+    db,
+    userId,
+    toOrganizationGoogleMode(organizationId),
+  )
+  const finish = (
+    google: GoogleSendTools,
+    servicesOff: readonly GoogleService[],
+    reason?: string,
+  ) => {
+    logCandidates(
+      logger,
+      Object.keys(google.tools).length,
+      reason ? { organization: reason } : {},
+      servicesOff,
+    )
+
+    return google
+  }
+
+  if (!connection || connection.status === 'revoked') {
+    return finish(noGoogleSendTools(), [], connection?.status ?? 'none')
+  }
+
+  const access = await checkOrganizationGoogleAccess({
+    db,
+    userId,
+    organizationId,
+    logger,
+    ...(input.featureState ? { featureState: input.featureState } : {}),
+  })
+  const { client, settings, verdict } = access
+
+  if (verdict !== 'allowed' || !client || !settings) {
+    return finish(noGoogleSendTools(), [], verdict)
+  }
+
+  const servicesOff = input.servicesOff
+    ?? (await readChatSettings()).servicesOff
+
+  if (
+    connection.status !== 'active'
+    || connection.organizationClientRevision !== client.revision
+  ) {
+    const isAnyServiceOn = GOOGLE_SERVICES.some((service) => {
+      return settings.services[service] && !servicesOff.includes(service)
+    })
+
+    return finish(
+      {
+        ...noGoogleSendTools(),
+        ...(isAnyServiceOn
+          ? { expiredClients: ['organization' as const] }
+          : {}),
+      },
+      servicesOff,
+      'needs_reauth',
+    )
+  }
+
+  const built = await buildConnectionCandidates({
+    db,
+    userId,
+    chatPublicId: input.chatPublicId,
+    gmailActive: settings.services.gmail,
+    calendarActive: settings.services.calendar,
+    connection,
+    priorParts: input.priorParts,
+    readChatGrantHashes: async () => (await readChatSettings()).grantHashes,
+    guard: input.guard,
+    logger,
+  })
+  const ruled = withOrganizationToolRules(built.tools, settings)
+  const toolNames = [...ruled.entries.keys()]
+
+  if (toolNames.length === 0) {
+    return finish(ruled, servicesOff, built.reason ?? 'tools-off')
+  }
+
+  const modes = withoutAlwaysAllow(await readGooglePermissionModes(
+    db,
+    userId,
+    toolNames,
+    catalogGoogleToolClients(),
+    logger,
+  ))
+
+  return finish(
+    dropBlockedGoogleTools(
+      ruled,
+      withGoogleServicesOffBlocked(modes, servicesOff, toolNames),
+    ),
+    servicesOff,
+  )
 }
 
 /**
@@ -346,6 +540,10 @@ async function buildByoCandidates(input: {
  * `resolveGoogleToolClients` says so for this send (from the rows and the
  * gate verdict read here, so no extra query), else on Besidka's client; the
  * permission modes are read for the client each tool was built for.
+ *
+ * A chat of an organization takes another way
+ * (`buildOrganizationSendCandidates`), so the personal connections and the
+ * one of the organization never meet in one send.
  */
 export async function buildGoogleSendToolCandidates(input: {
   userId: number
@@ -383,7 +581,25 @@ export async function buildGoogleSendToolCandidates(input: {
   const readChatGrantHashes = async () => {
     return (await readChatSettings()).grantHashes
   }
-  const reasons: { drive?: string, byo?: string } = {}
+
+  if (input.organizationId !== null) {
+    const google = await buildOrganizationSendCandidates({
+      db,
+      userId: input.userId,
+      organizationId: input.organizationId,
+      chatPublicId: input.chatPublicId,
+      ...(input.featureState ? { featureState: input.featureState } : {}),
+      priorParts: input.priorParts ?? [],
+      readChatSettings,
+      ...(input.servicesOff ? { servicesOff: input.servicesOff } : {}),
+      guard,
+      logger: input.logger,
+    })
+
+    return { ...google, tools: callLog.wrap(google.tools) }
+  }
+
+  const reasons: CandidateReasons = {}
   let combined = noGoogleSendTools()
   let clients: GoogleToolClients = catalogGoogleToolClients()
   const byoState = input.byoActive
@@ -499,7 +715,7 @@ export async function buildGoogleSendToolCandidates(input: {
   const isAnyByoServiceOn = byoServices.some((service) => {
     return !servicesOff.includes(service)
   })
-  const expiredClients: GoogleClientMode[] = [
+  const expiredClients: GoogleExpiredClient[] = [
     ...(isDriveExpired && !servicesOff.includes('drive')
       ? ['besidka' as const]
       : []),

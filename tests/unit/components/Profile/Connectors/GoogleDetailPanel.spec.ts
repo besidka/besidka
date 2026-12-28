@@ -143,6 +143,7 @@ function setStatus(
     connection: null,
     canConnect: true,
     dedicatedClient: true,
+    organization: null,
     byo: byo
       ? {
         canManage: true,
@@ -1617,5 +1618,45 @@ describe('Profile/Connectors/GoogleDetailPanel', () => {
 
     expect(wrapper.get('[data-testid="google-detail-disconnect"]')
       .attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('GoogleDetailPanel in an organization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    loadStatus.value = 'success'
+    setStatus({
+      organization: {
+        organizationName: 'Acme',
+        canUse: true,
+        refusal: null,
+        services: { drive: true, gmail: true, calendar: false },
+        toolRules: {
+          google__gmail_search: 'ask', google__gmail_create_draft: 'off',
+        },
+        connection: null,
+      },
+    })
+  })
+
+  it('shows the rules of the admins, and nothing to change', async () => {
+    const wrapper = await mountPanel('google-gmail')
+    const labels = Object.fromEntries(wrapper
+      .findAll('[data-testid="google-organization-tool"]')
+      .map(row => row.findAll('span').map(part => part.text())))
+
+    expect(Object.values(labels)).toContain('Asks every time')
+    expect(Object.values(labels)).toContain('Off')
+    expect(wrapper.find('[data-tool-name]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Acme')
+    expect(wrapper.find('[data-testid="google-redirect-note"]').exists())
+      .toBe(false)
+  })
+
+  it('says what of Drive stays in the personal space', async () => {
+    const wrapper = await mountPanel('google-drive')
+
+    expect(wrapper.get('[data-testid="google-organization-drive-limit"]')
+      .text()).toContain('only in the personal space')
   })
 })

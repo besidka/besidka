@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 const statusData = ref<GoogleConnectionStatusResponse | null>(null)
 const features = ref<Record<string, boolean>>({})
+const spaceId = ref<string | null>(null)
 
 mockNuxtImport('useGoogleConnection', () => {
   return () => ({
@@ -38,6 +39,10 @@ mockNuxtImport('useFeature', () => {
     return { enabled: isActive, active: isActive, variant: null }
   })
 })
+mockNuxtImport('useSpaceId', () => () => spaceId)
+mockNuxtImport('useSpace', () => () => ({
+  organization: computed(() => spaceId.value ? { slug: 'acme' } : null),
+}))
 mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('navigateTo', () => mocks.navigateTo)
 mockNuxtImport('useConfirm', () => mocks.confirm)
@@ -66,6 +71,7 @@ function setStatus(
     connection: null,
     canConnect: true,
     dedicatedClient: true,
+    organization: null,
     byo: byo
       ? {
         canManage: true,
@@ -392,4 +398,68 @@ describe('useGoogleEntryActions', () => {
 
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
+})
+
+describe('useGoogleEntryActions in an organization', () => {
+  const PATH = '/api/v1/organizations/acme/google/connection'
+
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) {
+      mock.mockReset()
+    }
+
+    spaceId.value = '3'
+    mocks.fetch.mockResolvedValue({
+      authorizationUrl: 'https://accounts.example/consent', revoked: true,
+    })
+    setStatus({
+      organization: {
+        organizationName: 'Acme',
+        canUse: true,
+        refusal: null,
+        services: { drive: true, gmail: true, calendar: false },
+        toolRules: {},
+        connection: null,
+      },
+    })
+  })
+
+  afterEach(() => {
+    spaceId.value = null
+    useGoogleEntryActions().isBusy.value = false
+    useGoogleEntryActions().announcement.value = ''
+  })
+
+  it('connects through the client of the organization alone', async () => {
+    await useGoogleEntryActions().run(entryOf('google-gmail'))
+
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(PATH, {
+      method: 'POST',
+      body: { returnTo: '/chats/connectors?panel=google-gmail' },
+    })
+    expect(mocks.navigateTo).toHaveBeenCalledWith(
+      'https://accounts.example/consent',
+      { external: true },
+    )
+  })
+
+  it('ends only the connection of the organization, once confirmed',
+    async () => {
+      statusData.value!.organization!.connection = summary({
+        capabilities: ['identity', 'gmail-read', 'gmail-compose'],
+      })
+      mocks.confirm.mockResolvedValueOnce(null)
+      await useGoogleEntryActions().run(entryOf('google-gmail'))
+      expect(mocks.fetch).not.toHaveBeenCalled()
+
+      mocks.confirm.mockResolvedValueOnce({ label: 'Disconnect', index: 0 })
+      await useGoogleEntryActions().run(entryOf('google-gmail'))
+
+      expect(mocks.confirm).toHaveBeenLastCalledWith(expect.objectContaining({
+        text: 'Disconnect Google in Acme?',
+        subtitle: expect.stringContaining('personal Google connection stays'),
+      }))
+      expect(mocks.fetch)
+        .toHaveBeenCalledExactlyOnceWith(PATH, { method: 'DELETE' })
+    })
 })

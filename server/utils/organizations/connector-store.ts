@@ -80,6 +80,7 @@ const {
   organizationConnectorRequests,
   organizationConnectorTools,
   organizationConnectors,
+  organizationGoogleClients,
   organizationMembers,
   organizations,
   users,
@@ -95,6 +96,7 @@ const ORGANIZATION_TABLES = [
   organizationBlockedHosts,
   organizationConnectorEvents,
   organizationConnectorRequests,
+  organizationGoogleClients,
 ] as const
 
 interface ConnectorEvent {
@@ -700,7 +702,7 @@ export async function listOrganizationConnectorTools(
 }
 
 export function getToolsAction(
-  tools: readonly ReviewedToolInput[],
+  tools: readonly Pick<ReviewedToolInput, 'rule'>[],
 ): OrganizationConnectorAction {
   const [first] = tools
 

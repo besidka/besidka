@@ -31,7 +31,8 @@ export const NO_BUILTIN_SKILL_ACCESS: BuiltinSkillAccess = {
  * and `code-execution` (the Labs opt-in included). Run code being on for one
  * send is a separate, later check that only the catalog makes. The list and
  * the view routes pass `recordExposure: false`, so opening the skills page
- * records no exposure; the send path keeps it.
+ * records no exposure; the send path keeps it. These skills work on files
+ * through the personal Google connection, so an organization has none.
  */
 export async function resolveBuiltinSkillAccess(
   event: Pick<RequestEvent, 'context'>,
@@ -48,7 +49,8 @@ export async function resolveBuiltinSkillAccess(
   )
 
   return {
-    isGoogleDriveActive: features.isFeatureActive('google.drive'),
+    isGoogleDriveActive: spaceId === null
+      && features.isFeatureActive('google.drive'),
     isCodeExecutionAvailable: features.isFeatureActive('code-execution'),
   }
 }

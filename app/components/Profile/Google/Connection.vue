@@ -203,7 +203,9 @@ const announcement = shallowRef<string>('')
 const heading = useTemplateRef<HTMLElement>('heading')
 const connectButton = useTemplateRef<HTMLButtonElement>('connectButton')
 
-const { data, status, refresh } = await useGoogleConnection()
+const { data, status, refresh } = await useGoogleConnection({
+  isPersonal: true,
+})
 
 const connection = computed<GoogleConnectionSummary | null>(() => {
   return data.value?.connection ?? null

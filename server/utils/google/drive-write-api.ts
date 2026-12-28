@@ -60,13 +60,13 @@ export type DriveWriteFailureCode
 export const DRIVE_WRITE_FAILURE_TEXT: Readonly<
   Record<DriveWriteFailureCode, string>
 > = {
-  reauthorize: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
-  api_disabled: 'The Google Drive API is not turned on in your Google Cloud '
-    + 'project. Turn it on there and try again.',
+  reauthorize: 'Google no longer accepts this connection. Connect Google '
+    + 'again on the Connectors page of Besidka.',
+  api_disabled: 'The Google Drive API is not turned on in the Google Cloud '
+    + 'project of this Google client. Its owner can turn it on there.',
   no_access: 'Google Drive did not allow this. You may have no permission to '
-    + 'change this item, or Besidka needs the Change files access in your '
-    + 'Besidka settings. Nothing changed.',
+    + 'change this item, or Besidka has no Change files access. '
+    + 'Nothing changed.',
   drive_full: 'Your Google Drive storage is full, so nothing was created.',
   not_found: 'Google Drive could not find that item, or you have no access '
     + 'to it. Nothing changed.',
