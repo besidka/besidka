@@ -152,6 +152,9 @@ export const voiceCallStartSchema = z.object({
     }).strict(),
     z.object({
       type: z.literal('chained'),
+      /** What the page shows, for a user who saved no model of their own. */
+      dictationModel: z.string().min(1).max(100).optional(),
+      readAloudModel: z.string().min(1).max(100).optional(),
     }).strict(),
   ]),
 }).strict()
@@ -285,6 +288,7 @@ export function listVoiceChatVoices(
 
 /**
  * The model of the next call: the saved one while it exists and has a key,
+ * else the default model of the site (BES-797) when its provider has a key,
  * else the default model of the first provider with a key. A saved model
  * without a key never moves to another provider on its own, and a gateway
  * runs a call only when its model is the saved one. Null as well when the
@@ -293,6 +297,7 @@ export function listVoiceChatVoices(
 export function resolveVoiceChatModel(
   savedModelId: string | null,
   hasKey: (keyProviderId: string) => boolean,
+  defaultModelId?: string | null,
 ): VoiceChatModel | null {
   function isReady(model: VoiceChatModel): boolean {
     return hasKey(getVoiceChatKeyProviderId(getVoiceChatRoute(model)))
@@ -306,6 +311,12 @@ export function resolveVoiceChatModel(
 
   if (savedModel) {
     return isReady(savedModel) ? savedModel : null
+  }
+
+  const siteDefault = findVoiceChatModel(defaultModelId ?? '')
+
+  if (siteDefault && !siteDefault.gateway && isReady(siteDefault)) {
+    return siteDefault
   }
 
   return VOICE_CHAT_MODELS.find((model) => {

@@ -118,10 +118,12 @@ export function useReadAloud() {
     return feature.value.active && savedKeyProviderIds.value !== null
   })
 
+  const { defaultModels } = useDefaultModels()
+
   const model = computed<ReadAloudModel | null>(() => {
     return resolveReadAloudModel(settings.value.model, (keyProviderId) => {
       return savedKeyProviderIds.value?.includes(keyProviderId) ?? false
-    })
+    }, defaultModels.value['read-aloud'])
   })
 
   function isMicrophoneOn(): boolean {

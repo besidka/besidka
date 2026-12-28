@@ -112,7 +112,10 @@ export const voiceInputMetaSchema = z.object({
   context: z.string().max(VOICE_INPUT_MAX_CONTEXT_CHARACTERS).optional(),
   /** The voice chat that the phrase belongs to: its cost goes there. */
   voiceCallId: z.string().min(1).max(64).optional(),
-  /** The page expects this model: the user agreed to no other one. */
+  /**
+   * The page expects this model: the user agreed to no other one. It is used
+   * when the user saved none, whatever the default of the site is by now.
+   */
   modelId: z.string().min(1).max(100).optional(),
 }).strict()
 
@@ -326,8 +329,9 @@ export function getReplacedVoiceInputModel(
  * The voice model a dictation uses (BES-629: no "Automatic"). A saved model
  * is used while it is active and its route has a key; once it is legacy, the
  * model its catalog entry names as the replacement is used, on the same route
- * (BES-626). With nothing saved and exactly one direct provider keyed, that
- * provider's default model is used, as there is nothing to choose. Otherwise
+ * (BES-626). With nothing saved it is the default model of the site, when one
+ * is set and its provider is keyed (BES-797), else the default model of the
+ * only direct provider with a key, as there is nothing to choose. Otherwise
  * the answer is `null` and the user picks a model: a saved model that lost
  * its key or was retired without a replacement is never swapped for another
  * provider's, and a gateway model is used only when the user saved it. The
@@ -338,6 +342,7 @@ export function resolveVoiceInputModel(
   providers: Providers,
   savedModelId: string | null | undefined,
   hasRouteKey: (route: VoiceInputRouteId) => boolean,
+  defaultModelId?: string | null,
 ): TranscriptionModelEntry | null {
   const entries = listTranscriptionModels(providers)
 
@@ -353,6 +358,17 @@ export function resolveVoiceInputModel(
     return isModelLegacy(saved.model)
       ? getVoiceInputReplacement(providers, saved)
       : saved
+  }
+
+  const siteDefault = entries.find((entry) => {
+    return entry.id === defaultModelId
+      && !entry.gateway
+      && !isModelLegacy(entry.model)
+      && hasRouteKey(entry.route)
+  })
+
+  if (siteDefault) {
+    return siteDefault
   }
 
   const keyedDirectProviders = VOICE_INPUT_DIRECT_PROVIDER_IDS.filter(

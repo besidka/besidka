@@ -12,13 +12,15 @@ import { getProviders } from '#shared/utils/providers'
  * Google, xAI, DeepSeek, Qwen) and gateways (Cloudflare AI Gateway,
  * OpenRouter, Vercel AI Gateway). Unlike `hasKeyForProvider` this fails
  * closed: until the key summary loads no route counts, so the mic, the Voice
- * chip and the model rows never appear on a guess. With one direct key and
- * nothing saved that provider's model is used; otherwise the user picks a
- * model (BES-629: no "Automatic"). See `docs/chats/voice-input.md`.
+ * chip and the model rows never appear on a guess. With nothing saved it is
+ * the default of the site, or the model of the only direct key; otherwise the
+ * user picks a model (BES-629: no "Automatic"). See
+ * `docs/chats/voice-input.md`.
  */
 export function useVoiceInputKeys() {
   const { savedKeyProviderIds } = useUserKeys()
   const { voiceInput } = useUserSetting()
+  const { defaultModels } = useDefaultModels()
 
   const keyedRoutes = computed<VoiceInputRouteId[]>(() => {
     const saved = savedKeyProviderIds.value
@@ -65,6 +67,7 @@ export function useVoiceInputKeys() {
       getProviders().providers,
       voiceInput.value.model,
       isRouteKeyed,
+      defaultModels.value.dictation,
     )
   })
 

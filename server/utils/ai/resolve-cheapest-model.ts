@@ -101,17 +101,48 @@ function findCheapestAllowedModel(
   return candidates[0]?.candidate ?? null
 }
 
+function findSiteDefault(
+  availableKeys: ReadonlySet<string>,
+  policy: OrganizationPolicy | null,
+  defaultModelId: string | null | undefined,
+): DirectModelCandidate | null {
+  for (const providerId of DIRECT_MODEL_PROVIDER_ORDER) {
+    const provider = providers.find(({ id }) => id === providerId)
+    const model = provider?.models.find(({ id }) => id === defaultModelId)
+
+    if (!model) {
+      continue
+    }
+
+    return availableKeys.has(providerId)
+      && isUsableMemoryCatalogModel(model)
+      && isModelAllowed(policy, { modelId: model.id })
+      ? toDirectModelCandidate(providerId, model)
+      : null
+  }
+
+  return null
+}
+
 /**
  * The cheap default for background-style work on the user's own key: the
- * first provider in `DIRECT_MODEL_PROVIDER_ORDER` with a usable key and a
- * catalog model flagged `forProjectMemory`. When the organization allows none
- * of those, it is the cheapest model that it does allow. `null` when no
- * direct key fits.
+ * model that the site admin set (BES-797) when its provider has a usable key
+ * and the organization allows it, else the first provider in
+ * `DIRECT_MODEL_PROVIDER_ORDER` with a usable key and a catalog model flagged
+ * `forProjectMemory`. When the organization allows none of those, it is the
+ * cheapest model that it does allow. `null` when no direct key fits.
  */
 export function resolveCheapestDirectModel(
   availableKeys: ReadonlySet<string>,
   policy: OrganizationPolicy | null,
+  defaultModelId?: string | null,
 ): DirectModelCandidate | null {
+  const siteDefault = findSiteDefault(availableKeys, policy, defaultModelId)
+
+  if (siteDefault) {
+    return siteDefault
+  }
+
   for (const providerId of DIRECT_MODEL_PROVIDER_ORDER) {
     if (!availableKeys.has(providerId)) {
       continue

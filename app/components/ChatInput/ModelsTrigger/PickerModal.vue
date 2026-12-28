@@ -37,6 +37,7 @@
             :filter-gateway-model="filterGatewayModel"
             :recommended-model-ids="recommendedModelIds"
             :recommended-filter="recommendedFilter"
+            :is-catalog-only="isCatalogOnly"
             class="!shadow-none"
             @select="onSelect"
             @close="close"
@@ -67,9 +68,10 @@ defineProps<{
   selectedModelId: string | null
   selectedGatewayId: GatewayId | null
   filterModel: (model: Model) => boolean
-  filterGatewayModel: (model: GatewayModel) => boolean
+  filterGatewayModel?: (model: GatewayModel) => boolean
   recommendedModelIds?: string[]
   recommendedFilter?: boolean
+  isCatalogOnly?: boolean
 }>()
 
 const emit = defineEmits<{

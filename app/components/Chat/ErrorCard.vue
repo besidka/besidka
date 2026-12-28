@@ -42,7 +42,7 @@ const props = defineProps<{
 const CHAT_EVENT_PATH = '/chats'
 
 const nuxtApp = useNuxtApp()
-const { defaultModel } = useRuntimeConfig().public
+const { defaultChatModelId } = useDefaultModels()
 const { userModel } = useUserModel()
 const { track } = useLandingAnalytics()
 const { getKeysPath } = useKeyAccess()
@@ -52,7 +52,7 @@ const action = computed<ChatErrorAction | null>(() => {
     return null
   }
 
-  const fallbackModelId = defaultModel as string
+  const fallbackModelId = defaultChatModelId.value
 
   return resolveChatErrorAction(props.error, {
     currentModelId: userModel.value,

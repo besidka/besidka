@@ -67,6 +67,16 @@ describe('resolveReadAloudModel', () => {
       .toBe('openai')
   })
 
+  it('uses the default of the site only when nothing is saved', () => {
+    const resolve = (saved: string | null, ...keys: string[]) => {
+      return resolveReadAloudModel(saved, withKeys(...keys), 'grok-tts')?.id
+    }
+
+    expect(resolve(null, 'google', 'xai')).toBe('grok-tts')
+    expect(resolve(null, 'google')).not.toBe('grok-tts')
+    expect(resolve(DEVICE_VOICE_ID, 'xai')).toBeUndefined()
+  })
+
   it('never picks a gateway on its own', () => {
     expect(resolveReadAloudModel(null, withKeys(
       'openrouter',

@@ -36,7 +36,7 @@
             Admin
           </h1>
           <p class="mt-2">
-            Feature access, organizations, content reports and new users
+            Feature access, organizations, default models and content reports
           </p>
         </div>
         <UiScrollTabs
@@ -69,8 +69,8 @@
 const currentRoute = useRoute()
 
 /**
- * Nine labels do not fit the row, so only the open tab shows its own. On a
- * phone the row scrolls, because nine touch targets of 48 px do not fit either.
+ * Ten labels do not fit the row, so only the open tab shows its own. On a
+ * phone the row scrolls, because ten touch targets of 48 px do not fit either.
  */
 const tabs = [
   {
@@ -90,6 +90,12 @@ const tabs = [
     to: '/admin/organizations',
     label: 'Organizations',
     icon: 'lucide:building-2',
+  },
+  {
+    id: 'default-models',
+    to: '/admin/default-models',
+    label: 'Default models',
+    icon: 'lucide:bot',
   },
   {
     id: 'reports',

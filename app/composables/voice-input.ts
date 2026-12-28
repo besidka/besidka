@@ -375,6 +375,7 @@ export function useVoiceInput(options: UseVoiceInputOptions) {
     form.append('meta', JSON.stringify({
       dictationId,
       sequence: job.sequence,
+      modelId: resolvedModel.value?.id,
       ...(language ? { language } : {}),
       ...(dictatedText ? { context: dictatedText } : {}),
     }))

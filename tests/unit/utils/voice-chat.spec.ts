@@ -132,6 +132,19 @@ describe('resolveVoiceChatModel', () => {
     expect(resolveVoiceChatModel('gone', () => true)?.id).toBe('gpt-live-1.2')
   })
 
+  it('uses the default of the site only when nothing is saved', () => {
+    const grok = VOICE_CHAT_MODELS.find(model => model.provider === 'xai')!
+    const gateway = VOICE_CHAT_MODELS.find(model => model.gateway)!
+
+    expect(resolveVoiceChatModel(null, () => true, grok.id)).toBe(grok)
+    expect(resolveVoiceChatModel('gpt-live-1.2', () => true, grok.id)?.id)
+      .toBe('gpt-live-1.2')
+    expect(resolveVoiceChatModel(null, key => key === 'openai', grok.id)?.id)
+      .toBe('gpt-live-1.2')
+    expect(resolveVoiceChatModel(null, () => true, gateway.id)?.id)
+      .toBe('gpt-live-1.2')
+  })
+
   it('returns nothing without a key', () => {
     expect(resolveVoiceChatModel(null, () => false)).toBeNull()
     expect(resolveVoiceChatModel('gpt-live-1.2', () => false)).toBeNull()

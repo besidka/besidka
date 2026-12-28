@@ -296,6 +296,31 @@ describe('start of a voice chat on dictation and read aloud', () => {
     expect(readCalls()).toEqual([])
   })
 
+  it('takes the models that the page shows with nothing saved', async () => {
+    setKeys('deepseek', 'openai', 'xai')
+    setSettings({
+      voiceChat: { model: CHAINED_VOICE_CHAT_ID },
+      dictation: { model: null },
+      readAloud: { model: null },
+    })
+    vi.stubGlobal('useKV', () => ({
+      get: async () => '{"dictation":"gpt-transcribe"}',
+    }))
+
+    await expect(start()).rejects
+      .toMatchObject({ code: 'voice-chat-notice-required' })
+
+    expect(await call('start', {
+      chatSlug: CHAT_SLUG,
+      model: CHAINED_VOICE_CHAT_ID,
+      transport: {
+        type: 'chained',
+        dictationModel: 'deepseek-asr',
+        readAloudModel: 'grok-tts',
+      },
+    })).toMatchObject({ transport: { type: 'chained' } })
+  })
+
   it('names no recipient when the device speaks', async () => {
     setSettings({
       voiceChat: { model: CHAINED_VOICE_CHAT_ID },

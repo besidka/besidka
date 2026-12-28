@@ -44,6 +44,7 @@ import {
   readProviderReason,
   unwrapGatewayError,
 } from '~~/server/utils/voice-input/provider-errors'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import { recordVoiceInputLanguage } from '~~/server/utils/voice-input/language-stats'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
 import { runVoiceInputTranscription } from '~~/server/utils/voice-input/transcribe'
@@ -355,6 +356,7 @@ export default defineEventHandler(async (
     (route: VoiceInputRouteId) => {
       return keyProviders.has(getVoiceInputRouteKeyProviderId(route))
     },
+    meta.data.modelId ?? (await loadDefaultModels(logger)).dictation,
   )
 
   if (!entry) {
@@ -392,7 +394,21 @@ export default defineEventHandler(async (
     voiceLog.gateway = entry.route
   }
 
-  if (meta.data.modelId && meta.data.modelId !== entry.id) {
+  const isOtherModel = meta.data.modelId && meta.data.modelId !== entry.id
+
+  if (isOtherModel && !meta.data.voiceCallId && !settings.model) {
+    voiceLog.outcome = 'model-changed'
+
+    throw createError({
+      message: 'Your dictation model has changed',
+      status: 409,
+      code: 'voice-input-model-changed',
+      why: 'The model that this page shows cannot be used any more.',
+      fix: 'Reload the page, then dictate again.',
+    })
+  }
+
+  if (isOtherModel && meta.data.voiceCallId) {
     voiceLog.outcome = 'model-changed'
 
     throw createError({

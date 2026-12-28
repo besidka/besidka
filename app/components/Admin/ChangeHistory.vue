@@ -76,7 +76,10 @@ import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
 const props = defineProps<{
   /** Lets the panel load the list again after a change. */
   historyKey: string
-  target: { targetUserId: number } | { targetOrganizationId: number }
+  target:
+    | { targetUserId: number }
+    | { targetOrganizationId: number }
+    | { action: string }
   describe: (entry: AdminChangeEntry) => AdminChangeSummary
   emptyText: string
 }>()
@@ -90,7 +93,6 @@ const { data, status, error, refresh } = await useLazyFetch(
   {
     key: props.historyKey,
     query: computed(() => props.target),
-    server: false,
   },
 )
 
