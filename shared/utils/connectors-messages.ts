@@ -45,6 +45,9 @@ export const CONNECTOR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   CONNECTOR_TOOL_NOT_FOUND: 'Tool not found',
   CONNECTOR_UNREACHABLE: 'The connector could not be reached',
   CONNECTOR_NOT_READY: 'The connector is not connected yet',
+  CONNECTOR_NOT_PUBLIC: 'Besidka cannot reach this address',
+  CONNECTOR_GATEWAY_REFUSED:
+    'The gateway in front of this server refused Besidka',
   CONNECTOR_CREDENTIALS_REJECTED: 'The server did not accept this key',
   CONNECTOR_AUTH_REQUIRED: 'This server needs a sign-in or a key',
   CONNECTOR_LIMIT_REACHED: 'Connector limit reached',

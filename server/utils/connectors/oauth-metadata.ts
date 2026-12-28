@@ -3,8 +3,15 @@ import {
   CONNECTOR_SCOPE_MAX_LENGTH,
 } from '#shared/utils/connectors-policy'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
+import {
+  isGatewayRefusal,
+} from '~~/server/utils/connectors/mcp-client'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { safeFetch } from '~~/server/utils/net/safe-fetch'
+import type {
+  SafeFetchGateway,
+  SafeFetchInit,
+} from '~~/server/utils/net/safe-fetch'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
 
 const PROTECTED_RESOURCE_WELL_KNOWN = '/.well-known/oauth-protected-resource'
@@ -16,6 +23,15 @@ const CREDENTIAL_REJECTION_STATUSES: ReadonlySet<number> = new Set([
   401,
   403,
 ])
+/** No connection, no address in the DNS, or no valid certificate. */
+const UNREACHABLE_STATUSES: ReadonlySet<number> = new Set([
+  521,
+  522,
+  523,
+  525,
+  526,
+  530,
+])
 const PROBE_PROTOCOL_VERSION = '2025-06-18'
 const CHALLENGE_PARAMETER
   = /([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s,]+))/g
@@ -23,6 +39,12 @@ const CHALLENGE_PARAMETER
 export interface BearerChallenge {
   resourceMetadata: string | null
   scope: string | null
+}
+
+export interface ConnectorProbe {
+  status: number
+  challenge: BearerChallenge | null
+  isGatewayRefusal?: boolean
 }
 
 export interface AuthorizationServerMetadata {
@@ -175,10 +197,12 @@ export function resourceCoversUrl(
 async function fetchMetadataDocument(
   url: string,
   logger?: LoggerLike,
+  gateway?: SafeFetchGateway | null,
 ): Promise<JsonObject | null> {
   const response = await safeFetch(url, {
     purpose: 'oauth',
     headers: { accept: 'application/json' },
+    gateway,
     logger,
   })
 
@@ -204,13 +228,15 @@ async function fetchMetadataDocument(
  * sent. With them (the key a user pasted when adding a connector) the same
  * request carries that one header to the server's own address only: a
  * redirect to another origin is refused, so the key never leaves it.
+ * `isGatewayRefusal` is true when a gateway in front of the server answered.
  */
 export async function probeConnectorServer(
   serverUrl: string,
   logger?: LoggerLike,
   credentialHeaders: Record<string, string> = {},
-): Promise<{ status: number, challenge: BearerChallenge | null }> {
-  const response = await safeFetch(serverUrl, {
+  gateway: SafeFetchGateway | null = null,
+): Promise<ConnectorProbe> {
+  const response = await requestServer(serverUrl, {
     purpose: 'mcp',
     method: 'POST',
     timeoutMs: CONNECTOR_CONNECT_TIMEOUT_MS,
@@ -229,6 +255,7 @@ export async function probeConnectorServer(
         clientInfo: { name: 'Besidka', version: '1.0' },
       },
     }),
+    gateway,
     logger,
   })
 
@@ -237,7 +264,37 @@ export async function probeConnectorServer(
   return {
     status: response.status,
     challenge: parseBearerChallenge(response.headers.get('www-authenticate')),
+    isGatewayRefusal: gateway !== null && isGatewayRefusal(response),
   }
+}
+
+/**
+ * Cloudflare answers for a host that it cannot find or connect to, with a
+ * status of its own.
+ */
+async function requestServer(
+  serverUrl: string,
+  init: SafeFetchInit,
+): Promise<Response> {
+  let response: Response
+
+  try {
+    response = await safeFetch(serverUrl, init)
+  } catch (exception) {
+    if ((exception as { code?: unknown }).code === 'safe-fetch-network') {
+      throw createConnectorError('CONNECTOR_NOT_PUBLIC')
+    }
+
+    throw exception
+  }
+
+  if (UNREACHABLE_STATUSES.has(response.status)) {
+    await response.body?.cancel().catch(() => undefined)
+
+    throw createConnectorError('CONNECTOR_NOT_PUBLIC')
+  }
+
+  return response
 }
 
 function protectedResourceMetadataUrls(
@@ -272,9 +329,10 @@ export async function fetchProtectedResourceMetadata(
   serverUrl: string,
   challenge: BearerChallenge | null,
   logger?: LoggerLike,
+  gateway?: SafeFetchGateway | null,
 ): Promise<JsonObject | null> {
   for (const candidate of protectedResourceMetadataUrls(serverUrl, challenge)) {
-    const document = await fetchMetadataDocument(candidate, logger)
+    const document = await fetchMetadataDocument(candidate, logger, gateway)
 
     if (document) {
       return document
@@ -369,9 +427,10 @@ export function parseAuthorizationServerMetadata(
 export async function fetchAuthorizationServerMetadata(
   issuer: string,
   logger?: LoggerLike,
+  gateway?: SafeFetchGateway | null,
 ): Promise<AuthorizationServerMetadata> {
   for (const candidate of authorizationServerMetadataUrls(issuer)) {
-    const document = await fetchMetadataDocument(candidate, logger)
+    const document = await fetchMetadataDocument(candidate, logger, gateway)
 
     if (document) {
       return parseAuthorizationServerMetadata(document, issuer)
@@ -393,6 +452,7 @@ export async function resolveOAuthDiscovery(
   protectedResource: JsonObject,
   challenge: BearerChallenge | null,
   logger?: LoggerLike,
+  gateway?: SafeFetchGateway | null,
 ): Promise<ConnectorOAuthDiscovery> {
   const resource = readString(protectedResource, 'resource')
 
@@ -409,7 +469,11 @@ export async function resolveOAuthDiscovery(
     throw createConnectorError('CONNECTOR_OAUTH_METADATA_INVALID')
   }
 
-  const metadata = await fetchAuthorizationServerMetadata(issuer, logger)
+  const metadata = await fetchAuthorizationServerMetadata(
+    issuer,
+    logger,
+    gateway,
+  )
   const scopesSupported = readStringArray(protectedResource, 'scopes_supported')
     ?? []
 
@@ -429,14 +493,16 @@ export async function resolveOAuthDiscovery(
  * 2xx means no auth; 401 or 403 with protected-resource metadata means
  * OAuth; 401 or 403 without it means a header; anything else is an error.
  * With `allowOAuth: false` (a preset that takes a token only) a 401 or 403
- * means a header without any metadata request.
+ * means a header without any metadata request. The headers of a `gateway` go
+ * to the address of the server only, also when the sign-in is elsewhere.
  */
 export async function discoverConnectorAuth(
   serverUrl: string,
   logger?: LoggerLike,
-  options: { allowOAuth?: boolean } = {},
+  options: { allowOAuth?: boolean, gateway?: SafeFetchGateway | null } = {},
 ): Promise<ConnectorAuthDiscovery> {
-  const probe = await probeConnectorServer(serverUrl, logger)
+  const gateway = options.gateway ?? null
+  const probe = await probeConnectorServer(serverUrl, logger, {}, gateway)
 
   if (probe.status >= 200 && probe.status < 300) {
     return { authType: 'none' }
@@ -454,9 +520,14 @@ export async function discoverConnectorAuth(
     serverUrl,
     probe.challenge,
     logger,
+    gateway,
   )
 
   if (!protectedResource) {
+    if (probe.isGatewayRefusal) {
+      throw createConnectorError('CONNECTOR_GATEWAY_REFUSED')
+    }
+
     return { authType: 'header' }
   }
 
@@ -467,6 +538,7 @@ export async function discoverConnectorAuth(
       protectedResource,
       probe.challenge,
       logger,
+      gateway,
     ),
   }
 }
@@ -477,18 +549,29 @@ export async function discoverConnectorAuth(
  * malformed token with 400); any other answer is a server that does not
  * answer as an MCP server. Used before a connector
  * with a pasted key is stored, so nothing is saved for a key that failed.
+ * A refusal behind a gateway is asked again without the key: when that passes
+ * the gateway, the key is what the server refused.
  */
 export async function verifyConnectorCredentialHeader(
   serverUrl: string,
   header: { name: string, value: string },
   logger?: LoggerLike,
+  gateway?: SafeFetchGateway | null,
 ): Promise<void> {
   const probe = await probeConnectorServer(serverUrl, logger, {
     [header.name]: header.value,
-  })
+  }, gateway)
 
   if (probe.status >= 200 && probe.status < 300) {
     return
+  }
+
+  if (
+    probe.isGatewayRefusal
+    && (await probeConnectorServer(serverUrl, logger, {}, gateway))
+      .isGatewayRefusal
+  ) {
+    throw createConnectorError('CONNECTOR_GATEWAY_REFUSED')
   }
 
   if (CREDENTIAL_REJECTION_STATUSES.has(probe.status)) {

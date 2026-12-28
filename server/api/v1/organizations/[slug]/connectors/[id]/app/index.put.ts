@@ -56,11 +56,12 @@ export default defineEventHandler(async (event) => {
   await requireFeature(event, 'connectors', null)
   await requireFeature(event, 'connectors.oauth', null)
 
+  const db = useDb()
   const {
     issuer,
     tokenEndpoint,
     tokenEndpointAuthMethod,
-  } = await discoverConnectorApp(connector, logger)
+  } = await discoverConnectorApp(db, connector, logger)
 
   if (body.tokenEndpoint !== tokenEndpoint) {
     throw createError({
@@ -71,7 +72,6 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const db = useDb()
   const scopes = body.scopes.split(/[\s,]+/).filter(Boolean)
   const isSaved = await saveConnectorApp(db, change, connector, {
     issuer,

@@ -1269,6 +1269,46 @@ describe('useChatScrollSpacer continuations and approval pauses', () => {
     harness.scrollTos.length = 0
   }
 
+  describe('small talk of a voice chat', () => {
+    it('moves the view to the new pair', async () => {
+      const harness = createContinuationHarness(400)
+
+      await mountSuspended(harness.Harness)
+      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+      harness.scrollTos.length = 0
+
+      await useNuxtApp().callHook('chat:voice-turns-shown')
+      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+
+      expect(harness.scrollTos[0]).toEqual({ top: 88, behavior: 'smooth' })
+    })
+
+    it('moves the view after the reader scrolled', async () => {
+      const harness = createContinuationHarness(400)
+
+      await placeFinishedReply(harness)
+      harness.layout.container!.dispatchEvent(new Event('touchmove'))
+
+      await useNuxtApp().callHook('chat:voice-turns-shown')
+      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+
+      expect(harness.scrollTos[0]).toEqual({ top: 88, behavior: 'smooth' })
+    })
+
+    it('leaves the view to a question that follows at once', async () => {
+      const harness = createContinuationHarness(400)
+
+      await placeFinishedReply(harness)
+
+      await useNuxtApp().callHook('chat:voice-turns-shown')
+      harness.chatSdk.status = 'submitted'
+      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+      await nextTick()
+
+      expect(harness.scrollTos).toEqual([])
+    })
+  })
+
   describe('late height changes', () => {
     it('places a finished reply again when the user message gets its real '
       + 'height, and shows the approval bubble', async () => {

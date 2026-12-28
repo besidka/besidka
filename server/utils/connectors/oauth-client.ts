@@ -14,6 +14,7 @@ import type {
 } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { safeFetch } from '~~/server/utils/net/safe-fetch'
+import type { SafeFetchGateway } from '~~/server/utils/net/safe-fetch'
 
 const RANDOM_BYTES = 32
 const TOKEN_MAX_LENGTH = 16 * 1024
@@ -183,6 +184,7 @@ export async function registerDynamicClient(input: {
   metadata: AuthorizationServerMetadata
   clientMetadata: ConnectorClientMetadataDocument
   resource: string
+  gateway?: SafeFetchGateway | null
   logger?: LoggerLike
 }): Promise<ConnectorClientRegistration> {
   if (!input.metadata.registrationEndpoint) {
@@ -203,6 +205,7 @@ export async function registerDynamicClient(input: {
       'content-type': 'application/json',
     },
     body: JSON.stringify(registrationRequest),
+    gateway: input.gateway,
     logger: input.logger,
   })
   const body = await readJsonObject(response)
@@ -324,6 +327,7 @@ async function requestTokens(
   registration: ConnectorClientRegistration,
   tokenEndpoint: string,
   grant: Record<string, string>,
+  gateway: SafeFetchGateway | null,
   logger?: LoggerLike,
 ): Promise<ConnectorTokenResult> {
   const form = new URLSearchParams(grant)
@@ -339,6 +343,7 @@ async function requestTokens(
       ...authHeaders,
     },
     body: form.toString(),
+    gateway,
     logger,
   })
   const body = await readJsonObject(response)
@@ -378,6 +383,7 @@ export async function exchangeAuthorizationCode(input: {
   codeVerifier: string
   redirectUri: string
   resource: string
+  gateway?: SafeFetchGateway | null
   logger?: LoggerLike
 }): Promise<ConnectorTokenResult> {
   return await requestTokens(
@@ -390,6 +396,7 @@ export async function exchangeAuthorizationCode(input: {
       code_verifier: input.codeVerifier,
       resource: input.resource,
     },
+    input.gateway ?? null,
     input.logger,
   )
 }
@@ -397,6 +404,7 @@ export async function exchangeAuthorizationCode(input: {
 export async function refreshAccessToken(input: {
   registration: ConnectorClientRegistration
   refreshToken: string
+  gateway?: SafeFetchGateway | null
   logger?: LoggerLike
 }): Promise<ConnectorTokenResult> {
   const grant: Record<string, string> = {
@@ -412,6 +420,7 @@ export async function refreshAccessToken(input: {
     input.registration,
     requireTokenEndpoint(input.registration),
     grant,
+    input.gateway ?? null,
     input.logger,
   )
 }
@@ -426,6 +435,7 @@ export async function revokeToken(input: {
   registration: ConnectorClientRegistration
   token: string
   tokenTypeHint: 'access_token' | 'refresh_token'
+  gateway?: SafeFetchGateway | null
   signal?: AbortSignal
   logger?: LoggerLike
 }): Promise<boolean> {
@@ -452,6 +462,7 @@ export async function revokeToken(input: {
         ...authHeaders,
       },
       body: form.toString(),
+      gateway: input.gateway,
       signal: input.signal,
       logger: input.logger,
     })

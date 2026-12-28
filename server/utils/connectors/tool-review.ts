@@ -36,6 +36,7 @@ import {
 import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   deleteConnectorToolSettings,
+  organizationOf,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
@@ -69,6 +70,9 @@ import {
   readRequestCredentials,
   settleSharedConnection,
 } from '~~/server/utils/organizations/connector-account'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 import {
   connectorDestructiveHint,
   hasAlwaysAskToolName,
@@ -160,6 +164,12 @@ export async function loadConnectorToolDefinitions(input: {
     throw createConnectorError('CONNECTOR_NOT_FOUND')
   }
 
+  const gateway = await readConnectorGateway(db, organizationOf(connector))
+
+  for (const secret of gateway?.secrets ?? []) {
+    secrets.add(secret)
+  }
+
   const handle = createConnectorClientHandle({
     connectorId: connector.id,
     slug: connector.slug,
@@ -167,6 +177,7 @@ export async function loadConnectorToolDefinitions(input: {
     transport: connector.transport,
     resolveAuth: resolver,
     limiter: createConcurrencyLimiter(1),
+    gateway,
     logger,
     dependencies: input.dependencies,
   })

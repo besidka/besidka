@@ -143,6 +143,11 @@
         />
       </div>
     </template>
+    <OrganizationConnectorGateway
+      v-if="connector.canHaveGateway || connector.gatewayHeaderNames.length"
+      :connector="connector"
+      :editor="editor"
+    />
   </div>
 </template>
 

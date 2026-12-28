@@ -12,11 +12,15 @@ import {
   requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import {
+  organizationOf,
   readConnectorCredentials,
   readConnectorUrl,
   updateConnector,
 } from '~~/server/utils/connectors/store'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 
 /**
  * The Connect button's first step (docs/connectors.md section 5.2): one
@@ -54,6 +58,7 @@ export default defineEventHandler(async (event) => {
       allowOAuth: usesOrganizationApp
         || !preset
         || preset.auth.includes('oauth'),
+      gateway: await readConnectorGateway(db, organizationOf(connector)),
     })
   } catch (exception) {
     logger.set({

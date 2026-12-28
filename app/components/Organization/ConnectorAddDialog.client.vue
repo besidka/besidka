@@ -172,6 +172,12 @@
             >
               {{ urlError || 'The https address of a remote MCP server. '
                 + 'Members can use exactly this address.' }}
+              <NuxtLink
+                :to="COMPANY_SERVERS_GUIDE"
+                target="_blank"
+                class="link"
+                data-testid="organization-connector-url-guide"
+              >How to connect a server that your company hosts</NuxtLink>
             </p>
           </div>
           <div class="grid gap-1">
@@ -208,6 +214,7 @@
 import { parseError } from 'evlog'
 import type { ConnectorDirectoryItem } from '#shared/types/connectors.d'
 import {
+  COMPANY_SERVERS_GUIDE,
   REGISTRY_SEARCH_QUERY_MAX_LENGTH,
   REGISTRY_SEARCH_QUERY_MIN_LENGTH,
 } from '#shared/utils/connectors-policy'
@@ -385,7 +392,7 @@ function pickUrl() {
 
   urlError.value = address.toLowerCase().startsWith('https://')
     ? ''
-    : 'Use the server\'s public https address.'
+    : 'The server must be reachable from the internet by https.'
 
   if (urlError.value) {
     return

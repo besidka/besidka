@@ -6,6 +6,7 @@ import {
   createReplyStoppedPart,
   hasReplyStoppedPart,
 } from '#shared/utils/chat-reply-stopped'
+import { mergeCutAnswerText } from '#shared/utils/split-answer-text'
 import { isEmptyPausedReply } from '~~/server/utils/chats/background/interrupted-parts'
 import { deleteChatMessage } from '~~/server/utils/chats/lifecycle'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -17,14 +18,15 @@ const UNFINISHED_TOOL_STATES = new Set(['input-streaming', 'input-available'])
 
 /**
  * The parts a stopped reply is stored with: what streamed before the stop,
- * text and reasoning marked done instead of still streaming, without tool
+ * text and reasoning marked done instead of still streaming, a phrase cut
+ * before its citations put back into the text it belongs to, without tool
  * calls that never got a result (they would show as running forever), and
  * the stopped marker last.
  */
 export function finalizeStoppedReplyParts(
   parts: UIMessage['parts'],
 ): UIMessage['parts'] {
-  const finishedParts = parts
+  const finishedParts = mergeCutAnswerText(parts)
     .filter((part) => {
       return !isToolUIPart(part) || !UNFINISHED_TOOL_STATES.has(part.state)
     })

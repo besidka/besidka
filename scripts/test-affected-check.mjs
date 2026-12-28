@@ -1340,6 +1340,11 @@ export function getAffectedTests(changedFiles) {
     'tests/e2e/shared/context-menu-clipping.spec.ts',
   ]
 
+  const splitAnswerTests = [
+    'tests/unit/utils/split-answer-text.spec.ts',
+    'tests/e2e/chat/split-answer.spec.ts',
+  ]
+
   const cookieConsentTests = [
     'tests/unit/composables/preference-storage.spec.ts',
     'tests/unit/components/Cookies/Banner.client.spec.ts',
@@ -1557,6 +1562,7 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/organization-connector-requests.spec.ts',
     'tests/integration/api/organization-connector-accounts.spec.ts',
     'tests/integration/api/organization-connector-apps.spec.ts',
+    'tests/integration/api/organization-connector-gateways.spec.ts',
     'tests/integration/api/chats-connector-send.spec.ts',
     'tests/integration/api/connectors-oauth-flow.spec.ts',
     'tests/unit/db/organization-connectors-migration.spec.ts',
@@ -1564,6 +1570,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/db/organization-connector-requests-migration.spec.ts',
     'tests/unit/db/organization-connector-accounts-migration.spec.ts',
     'tests/unit/db/organization-connector-apps-migration.spec.ts',
+    'tests/unit/db/organization-connector-gateways-migration.spec.ts',
     'tests/unit/config/connector-apps.spec.ts',
     'tests/unit/server/utils/connectors/organization-baseline.spec.ts',
     'tests/unit/server/utils/connectors/sign-in-tool.spec.ts',
@@ -4869,6 +4876,10 @@ export function getAffectedTests(changedFiles) {
       tests: keyGuideTests,
     },
     {
+      pattern: /^(server\/utils\/(organizations\/new-person|features\/evaluate)|shared\/utils\/features\/registry)\.ts$/,
+      tests: ['tests/integration/api/stats.spec.ts'],
+    },
+    {
       pattern: /^server\/api\/v1\/(events|stats)\/.*\.ts$/,
       tests: landingTests,
     },
@@ -5025,6 +5036,28 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/clipboard-html.spec.ts',
         ...contextMenuTests,
       ],
+    },
+    {
+      pattern: /^shared\/utils\/split-answer-text\.ts$/,
+      tests: [
+        ...splitAnswerTests,
+        'tests/e2e/chat/scroll-spacer.spec.ts',
+        'tests/e2e/chat/composer-overlays-spacer.spec.ts',
+        'tests/unit/composables/chat-scroll-spacer.spec.ts',
+        'tests/unit/utils/read-aloud.spec.ts',
+        'tests/unit/utils/voice-chat/reply.spec.ts',
+        'tests/unit/utils/search/text.spec.ts',
+        'tests/unit/utils/research/export/report-content.spec.ts',
+        'tests/unit/server/utils/chats/share-public-parts.spec.ts',
+        'tests/unit/server/utils/chats/stopped-replies.spec.ts',
+        'tests/unit/server/utils/chats/replay-persisted-assistant.spec.ts',
+        'tests/unit/server/utils/chats/background/interrupted-parts.spec.ts',
+        'tests/unit/utils/research/chat-context.spec.ts',
+      ],
+    },
+    {
+      pattern: /^(app\/pages\/chats\/\[slug\]\.vue|app\/utils\/voice-chat\/reply\.ts|shared\/utils\/read-aloud\.ts|server\/utils\/(chats\/share-public-parts|jev\/send-path|mcp\/private\/chats|memory\/tools\/(pre-retrieval|read-chat)|projects\/memory|research\/(chat-context|export\/report-content)|search\/text|voice-chat\/seed)\.ts)$/,
+      tests: splitAnswerTests,
     },
     {
       pattern: /^shared\/utils\/model-citation-markers\.ts$/,
@@ -6261,11 +6294,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationTelemetryPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z-]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|oauth-client|oauth-metadata|scopes|add|route|page|delete|credentials|tool-definitions|errors|mcp-client|revoke|call-errors)|net\/safe-fetch|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.(get|post)|\[id\]\/.+|connect\/discover\.post|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|config\/connector-apps\.ts|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova|uneven_kitty_pryde|bizarre_baron_strucker)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/connector-apps\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(guide-path|organization-connectors|connector-apps|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|config\/connector-apps\.ts|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {
@@ -7845,7 +7878,7 @@ export function getAffectedTests(changedFiles) {
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {
-      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat|chat-scroll-spacer)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
       tests: voiceChatScreenTests,
     },
     {

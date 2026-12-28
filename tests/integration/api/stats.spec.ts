@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   cachedStats: vi.fn(),
   loggerSet: vi.fn(),
+  loadFeatureRules: vi.fn(),
 }))
 
 vi.mock('evlog', () => ({
@@ -16,11 +17,26 @@ vi.mock('~~/server/utils/landing/stats', async (importOriginal) => {
     typeof import('~~/server/utils/landing/stats')
   >()
 
+  return { ...original, cachedStats: mocks.cachedStats }
+})
+
+vi.mock('~~/server/utils/features/evaluate', async (importOriginal) => {
   return {
-    LANDING_METRICS: original.LANDING_METRICS,
-    cachedStats: mocks.cachedStats,
+    ...await importOriginal<
+      typeof import('~~/server/utils/features/evaluate')
+    >(),
+    loadFeatureRules: mocks.loadFeatureRules,
   }
 })
+
+const ORGANIZATIONS_RULE = {
+  flag: 'organizations',
+  enabled: true,
+  rolloutBps: 0,
+  allowRoles: null,
+  variants: null,
+  salt: 'salt',
+}
 
 function createEvent() {
   return { res: { headers: new Headers() } }
@@ -38,6 +54,10 @@ describe('landing stats API', () => {
     vi.clearAllMocks()
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('useDb', () => ({}))
+    vi.stubGlobal('useKV', () => ({}))
+    vi.stubGlobal('useRuntimeConfig', () => ({ featuresRolloutEnabled: 'on' }))
+    mocks.loadFeatureRules.mockResolvedValue({})
   })
 
   it('returns and logs aggregate file provenance counts', async () => {
@@ -50,6 +70,7 @@ describe('landing stats API', () => {
       generatedImages: 40,
       sharedChats: 5,
       researches: 12,
+      changes: {},
       updatedAt: '2026-07-15T12:00:00.000Z',
     }
 
@@ -115,6 +136,7 @@ describe('landing stats API', () => {
       files: 4,
       sharedChats: 5,
       researches: 6,
+      changes: {},
       updatedAt: '2026-07-08T00:00:00.000Z',
     })
 
@@ -128,6 +150,7 @@ describe('landing stats API', () => {
       files: 4,
       sharedChats: 5,
       researches: 6,
+      changes: {},
       updatedAt: '2026-07-08T00:00:00.000Z',
       source: 'cache',
     })
@@ -167,4 +190,66 @@ describe('landing stats API', () => {
         source: 'fallback',
       })
     })
+
+  describe('the number of organizations', () => {
+    const stats = {
+      users: 1,
+      organizations: 0,
+      changes: {
+        users: { recent: 1, previous: 0 },
+        organizations: { recent: 0, previous: 0 },
+      },
+      updatedAt: '2026-12-28T00:00:00.000Z',
+    }
+
+    beforeEach(() => {
+      mocks.cachedStats.mockResolvedValue(stats)
+    })
+
+    it.each([
+      ['there is no rule', {}],
+      ['only admins have them', { organizations: ORGANIZATIONS_RULE }],
+      ['a part of the people has them', {
+        organizations: { ...ORGANIZATIONS_RULE, rolloutBps: 9_999 },
+      }],
+      ['they are off', {
+        organizations: {
+          ...ORGANIZATIONS_RULE, enabled: false, rolloutBps: 10_000,
+        },
+      }],
+    ])('is left out while %s', async (_name, rules) => {
+      mocks.loadFeatureRules.mockResolvedValue(rules)
+
+      const handler = await getHandler()
+      const result = await handler(createEvent() as never)
+
+      expect(result).toEqual({
+        users: 1,
+        changes: { users: { recent: 1, previous: 0 } },
+        updatedAt: stats.updatedAt,
+        source: 'cache',
+      })
+    })
+
+    it('is given, a zero too, once everyone has them', async () => {
+      mocks.loadFeatureRules.mockResolvedValue({
+        organizations: { ...ORGANIZATIONS_RULE, rolloutBps: 10_000 },
+      })
+
+      const handler = await getHandler()
+      const result = await handler(createEvent() as never)
+
+      expect(result).toEqual({ ...stats, source: 'cache' })
+    })
+
+    it('is left out when the rules cannot be read', async () => {
+      mocks.loadFeatureRules.mockRejectedValue(new Error('D1 unavailable'))
+
+      const handler = await getHandler()
+      const result = await handler(createEvent() as never)
+
+      expect(result).not.toHaveProperty('organizations')
+      expect(result).toMatchObject({ users: 1, source: 'cache' })
+    })
+  })
 })

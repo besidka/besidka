@@ -376,7 +376,9 @@ does not wait for it, and only when the chat model is not answering. After a
 refusal it is sent up to five more times, also after the user has opened
 another chat. It is dropped in two cases: small talk before the first question
 of a new chat, because no chat exists yet, and small talk that is not saved
-yet when the tab closes. The chat shows the pairs without a reload. A
+yet when the tab closes. The chat shows the pairs without a reload and scrolls
+to them, as after a send. It does not scroll when the pairs had to wait for a
+reply of the chat model: then that reply stays in view. A
 reopened chat skips them when it looks for the model of the last reply
 (`app/utils/last-reply-model.ts`), because no chat model wrote them. A
 branched chat keeps the texts and drops the mark of the call.

@@ -75,10 +75,11 @@
         <NuxtLink
           v-if="errorLink"
           :to="errorLink"
+          :target="isGuidePath(errorLink) ? '_blank' : undefined"
           class="link text-sm"
           data-testid="connector-connect-error-link"
         >
-          Open Labs
+          {{ isGuidePath(errorLink) ? 'Read the guide' : 'Open Labs' }}
         </NuxtLink>
         <button
           v-if="canOfferToken"

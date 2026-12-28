@@ -392,6 +392,7 @@ import type { Project } from '#shared/types/projects.d'
 import type { SharedMemoryInput } from '#shared/utils/project-shared-memory'
 import { parseError } from 'evlog'
 import { hasProjectRole } from '#shared/utils/project-sharing'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { getFirstConnectorConsentItems } from '#shared/utils/connectors-consent'
 import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
 import {
@@ -1006,7 +1007,10 @@ function getMessageRenderModel(message: UIMessage): MessageRenderModel {
     return cached
   }
 
-  const displayParts = getDisplayMessageParts(message)
+  const displayParts = getDisplayMessageParts({
+    role: message.role,
+    parts: joinSplitAnswerText(message.parts),
+  })
   const grouped = groupGeneratedImageParts(
     message,
     orderOutputCardPartsLast(displayParts),
@@ -1088,7 +1092,8 @@ const selectedMessageCopyText = computed<string | null>(() => {
     return null
   }
 
-  const textParts = selectedMessage.parts.filter((part) => {
+  const parts = joinSplitAnswerText(selectedMessage.parts)
+  const textParts = parts.filter((part) => {
     return isTextUIPart(selectedMessage, part)
   })
 

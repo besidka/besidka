@@ -4,11 +4,20 @@ import type {
   StatMetric,
 } from '#shared/types/landing.d'
 import { sql } from 'drizzle-orm'
+import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  getFeatureEvaluationConfig,
+  loadFeatureRules,
+} from '~~/server/utils/features/evaluate'
+import { isOpenToNewPeople } from '~~/server/utils/organizations/new-person'
 
 export interface LandingStats extends Record<StatMetric, number> {
   changes: Partial<Record<StatMetric, StatChange>>
   updatedAt: string
 }
+
+export type PublicLandingStats = Omit<LandingStats, 'organizations'>
+  & Partial<Pick<LandingStats, 'organizations'>>
 
 interface MetricDefinition {
   metric: StatMetric
@@ -67,11 +76,12 @@ export const LANDING_METRICS: readonly MetricDefinition[] = [
     trackChange: true,
   },
   { metric: 'skills', table: 'skills', trackChange: true },
+  { metric: 'organizations', table: 'organizations', trackChange: true },
 ]
 
 export const STAT_CHANGE_WINDOW_SECONDS = 30 * 24 * 60 * 60
 
-export const LANDING_STATS_CACHE_NAME = 'landing-stats-v6'
+export const LANDING_STATS_CACHE_NAME = 'landing-stats-v7'
 
 function countExpression(
   definition: MetricDefinition,
@@ -157,3 +167,30 @@ export const cachedStats = defineCachedFunction(
     group: 'landing',
   },
 )
+
+function withoutOrganizations(stats: LandingStats): PublicLandingStats {
+  const { organizations: _count, changes, ...rest } = stats
+  const { organizations: _change, ...publicChanges } = changes
+
+  return { ...rest, changes: publicChanges }
+}
+
+/**
+ * Leaves the number of organizations out until everyone can use them
+ * (BES-853). The check runs outside the daily cache, so the number appears
+ * soon after the opening. It reads only the feature rules in KV, never the
+ * session, because the answer is the same for everyone.
+ */
+export async function toPublicLandingStats(
+  stats: LandingStats,
+  logger?: LoggerLike,
+): Promise<PublicLandingStats> {
+  try {
+    const rules = await loadFeatureRules(useKV(), useDb(), logger)
+    const isOpen = await isOpenToNewPeople(rules, getFeatureEvaluationConfig())
+
+    return isOpen ? stats : withoutOrganizations(stats)
+  } catch {
+    return withoutOrganizations(stats)
+  }
+}

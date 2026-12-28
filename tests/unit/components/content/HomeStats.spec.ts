@@ -81,15 +81,24 @@ describe('HomeStats.vue', () => {
         label: 'Conversations shared',
         icon: 'lucide:share-2',
       },
+      {
+        metric: 'organizations',
+        label: 'Organizations created',
+        icon: 'lucide:building-2',
+        isOptional: true,
+      },
     ])
   })
 
-  it('fills four rows of three on desktop', async () => {
+  it('has twelve cards that always show and one that waits', async () => {
     const wrapper = await mountSuspended(HomeStats, mountOptions)
 
     const statGrid = wrapper.getComponent({ name: 'LandingStatGrid' })
 
-    expect(statGrid.props('metrics')).toHaveLength(12)
+    const metrics = statGrid.props('metrics') as { isOptional?: boolean }[]
+
+    expect(metrics.filter(metric => !metric.isOptional)).toHaveLength(12)
+    expect(metrics).toHaveLength(13)
   })
 
   it('shows uploaded files and generated images as separate metrics',

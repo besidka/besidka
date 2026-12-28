@@ -32,6 +32,9 @@ import {
   settleConnectorApp,
   withAppSecret,
 } from '~~/server/utils/organizations/connector-app'
+import {
+  readConnectionGateways,
+} from '~~/server/utils/organizations/connector-gateway'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -332,9 +335,15 @@ async function performRefresh(
   let result: Awaited<ReturnType<typeof refreshAccessToken>>
 
   try {
+    const gateways = await readConnectionGateways(
+      dependencies.db,
+      [request.connectorId],
+    )
+
     result = await refreshAccessToken({
       registration: client,
       refreshToken: credentials.refreshToken,
+      gateway: gateways.get(request.connectorId),
       logger: dependencies.logger,
     })
   } catch (exception) {

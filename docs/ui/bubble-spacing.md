@@ -7,7 +7,9 @@ rule, whatever it holds and in any combination (BES-730):
 - **24 px between any two blocks.** A block is a text, a card, a file, a note,
   Reasoning process, Sources, Export report and so on.
 - Texts that follow each other are one text and keep the space of a line,
-  because a provider can split one answer into many text parts.
+  because a provider can split one answer into many text parts. The pieces
+  of a Claude answer with web search are joined into one text before that
+  (`docs/chats/split-answers.md`).
 
 Both spaces are what a person sees: from the letters of a text, or from the
 edge of a card, a code block, a button or a badge.

@@ -1,6 +1,7 @@
 import type { UIMessage } from 'ai'
 import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
 import { parsePersistedChatFailureNotice } from '#shared/utils/chat-failure-text'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 
 export const SEARCH_APOSTROPHE = 'ʼ'
 export const MAX_INDEXED_BODY_LENGTH = 20000
@@ -35,7 +36,7 @@ export function extractMessageSearchText(parts: unknown): string {
 
   const values: string[] = []
 
-  for (const part of parts as UIMessage['parts']) {
+  for (const part of joinSplitAnswerText(parts as UIMessage['parts'])) {
     if (part?.type !== 'text' || typeof part.text !== 'string') {
       continue
     }
