@@ -144,10 +144,27 @@ function isReasoningEffort(value: unknown): value is GatewayReasoningEffort {
   return GATEWAY_REASONING_EFFORTS.some(effort => effort === value)
 }
 
+/**
+ * Efforts that the list of Vercel gets wrong, checked with live sends. Its
+ * entry of Mistral Large 4 says `none` and `high`, but the model refuses
+ * `none` and answers with low, medium and high as what it supports.
+ */
+const VERCEL_EFFORT_CORRECTIONS: Readonly<
+  Record<string, readonly GatewayReasoningEffort[]>
+> = {
+  'mistral/mistral-large-4': ['low', 'medium', 'high'],
+}
+
 /** Vercel names the efforts, but not the default one. */
 function readVercelReasoning(
   model: VercelGatewayRawModel,
 ): GatewayReasoning | undefined {
+  const correction = VERCEL_EFFORT_CORRECTIONS[model.id]
+
+  if (correction) {
+    return { efforts: [...correction] }
+  }
+
   const options = model.reasoning_options ?? []
   const values = options.find(({ type }) => type === 'effort')?.values ?? []
   const efforts = values.filter(isReasoningEffort)

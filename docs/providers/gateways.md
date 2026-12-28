@@ -331,6 +331,11 @@ High, for the chat, its title and every other call through `useGateway`.
 | Vercel | `reasoning_options`, the `effort` entry; a `toggle` entry adds `none` | Not in the list, so it counts as High |
 | Cloudflare | None. Besidka cannot send an effort there | Unknown |
 
+The list of Vercel is wrong about Mistral Large 4: it says `none` and `high`, but
+the model refuses `none` and supports low, medium and high.
+`VERCEL_EFFORT_CORRECTIONS` in `server/utils/gateways/catalog.ts` holds such
+corrections.
+
 A router of OpenRouter (`openrouter/auto`) cannot say how the model that it
 picks reasons, so it counts as one with Low, Medium and High and an unknown
 default.

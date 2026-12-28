@@ -40,8 +40,8 @@ export const GOOGLE_DATA_SELF_SEARCH_REASON = 'This model searches the web '
  * - `:online` as a suffix, OpenRouter's shortcut that adds its web plugin to
  *   any model. It counts next to other suffixes too (`openai/gpt-5:online`,
  *   `openai/gpt-5:online:nitro`);
- * - `openrouter/fusion`, a router whose models search and read pages by
- *   themselves (https://openrouter.ai/docs/guides/routing/routers/fusion-router);
+ * - `openrouter/fusion` and `openrouter/fusion-flash`, routers whose models
+ *   search and read pages by themselves (https://openrouter.ai/docs/guides/routing/routers/fusion-router);
  * - `-search-preview` and `-search-api` in an id, OpenAI's search models
  *   (`gpt-4o-search-preview`, `openai/gpt-4o-mini-search-preview`);
  * - `sonar` as a word of the id, Perplexity's search models (`sonar`,
@@ -51,7 +51,7 @@ export const GOOGLE_DATA_SELF_SEARCH_REASON = 'This model searches the web '
  */
 const SELF_SEARCHING_MODEL_PATTERNS: readonly RegExp[] = [
   /:online(?::|$)/i,
-  /^openrouter\/fusion(?::|$)/i,
+  /^openrouter\/fusion(?:[-:]|$)/i,
   /-search-(?:preview|api)(?:-|$)/i,
   /(?:^|[/:._-])sonar(?:$|[:._-])/i,
 ]

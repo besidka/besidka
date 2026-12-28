@@ -352,6 +352,25 @@ describe('the efforts of a gateway model', () => {
     expect((await fetchVercelGatewayCatalog())[0]!.reasoning).toEqual(expected)
   })
 
+  it('corrects the efforts of Mistral Large 4, which refuses none', async () => {
+    mockFetchOnce({
+      data: [{
+        id: 'mistral/mistral-large-4',
+        name: 'Mistral Large 4',
+        type: 'language',
+        reasoning_options: [
+          { type: 'toggle' },
+          { type: 'effort', values: ['none', 'high'] },
+        ],
+      }],
+    })
+
+    const { fetchVercelGatewayCatalog } = await getFetchers()
+
+    expect((await fetchVercelGatewayCatalog())[0]!.reasoning)
+      .toEqual({ efforts: ['low', 'medium', 'high'] })
+  })
+
   it.each([
     [{}, undefined],
     [{ reasoning: { supported_efforts: null } }, undefined],

@@ -1071,10 +1071,12 @@ organization.
   titles through a gateway, memory, answers inside artifacts and the reading of
   scans (`resolveGatewayEffort`, and `instantiateDirectModel` for a direct
   model). See "Gateway reasoning" in `docs/providers/gateways.md`.
-- Three things keep their own reasoning. A model that always reasons and has no
-  level to choose thinks as long as it wants, and so do the models behind
-  OpenRouter Fusion. To stop that, leave them out of the list of models. The
-  title of a chat on a direct model is one short answer with a small limit.
+- Some models keep their own reasoning, because there is no level to lower: a
+  model that reasons by default and whose gateway lists no levels (also when it
+  could stop, such as Kimi K2.6 or GLM 5.1 on OpenRouter), the models behind
+  OpenRouter Fusion, and every model through Cloudflare, where Besidka cannot
+  send an effort. To stop that, leave them out of the list of models. The title of a chat on a direct model also
+  keeps it: it is one short answer with a small limit.
 - When image generation is off, the model is told that the organization does not
   offer it, so it does not send a person to a button that is not there
   (`buildImageRequestInstruction`).

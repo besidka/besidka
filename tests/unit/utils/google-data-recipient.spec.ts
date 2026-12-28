@@ -219,6 +219,10 @@ describe('models that search the web by themselves', () => {
       gatewayId: 'openrouter',
       modelId: 'openrouter/fusion',
     }],
+    ['OpenRouter Fusion Flash', {
+      gatewayId: 'openrouter',
+      modelId: 'openrouter/fusion-flash',
+    }],
     ['OpenAI -search-preview', {
       providerId: 'openai',
       modelId: 'gpt-4o-search-preview',
@@ -272,6 +276,7 @@ describe('models that search the web by themselves', () => {
     'vendor/model:onlineish',
     'openrouter/auto',
     'vendor/fusion',
+    'openrouter/fusionist',
     'research-search-tool',
     'grok-4',
   ])('leaves %s alone', (modelId) => {
