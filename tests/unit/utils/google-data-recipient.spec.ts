@@ -211,6 +211,18 @@ describe('models that search the web by themselves', () => {
       gatewayId: 'openrouter',
       modelId: 'anthropic/claude-opus-5:ONLINE',
     }],
+    ['OpenRouter :online before another suffix', {
+      gatewayId: 'openrouter',
+      modelId: 'openai/gpt-4o-mini:online:nitro',
+    }],
+    ['OpenRouter Fusion', {
+      gatewayId: 'openrouter',
+      modelId: 'openrouter/fusion',
+    }],
+    ['OpenRouter Fusion Flash', {
+      gatewayId: 'openrouter',
+      modelId: 'openrouter/fusion-flash',
+    }],
     ['OpenAI -search-preview', {
       providerId: 'openai',
       modelId: 'gpt-4o-search-preview',
@@ -261,6 +273,10 @@ describe('models that search the web by themselves', () => {
     'gpt-5',
     'openai/gpt-5-mini',
     'online-model-v1',
+    'vendor/model:onlineish',
+    'openrouter/auto',
+    'vendor/fusion',
+    'openrouter/fusionist',
     'research-search-tool',
     'grok-4',
   ])('leaves %s alone', (modelId) => {

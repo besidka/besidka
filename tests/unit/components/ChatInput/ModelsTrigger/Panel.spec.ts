@@ -6,6 +6,7 @@ import type {
   ModelLimits,
 } from '#shared/utils/allowed-models'
 import { isAllowedModel, readAllowedModelKey } from '#shared/utils/allowed-models'
+import { NO_OFF_TOOLS } from '#shared/utils/tool-switches'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import {
   mergeReadAloudSettings,
@@ -60,6 +61,7 @@ const isResearchOff = shallowRef<boolean>(false)
 mockNuxtImport('useSpacePolicy', () => () => ({
   space: computed(() => modelLimits.value && { name: 'Acme' }),
   modelLimits,
+  offTools: computed(() => modelLimits.value?.offTools ?? NO_OFF_TOOLS),
   isProviderHidden: (id: string) => {
     return modelLimits.value?.hiddenProviders.has(id) ?? false
   },
@@ -357,6 +359,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
       allowedModels: new Set(['google-model']),
       hiddenProviders: new Set(),
       highestPrice: null,
+      offTools: new Set(),
     }
 
     const wrapper = await mountPanel()
@@ -369,6 +372,65 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     expect(wrapper.text()).not.toContain('Acme')
 
     wrapper.unmount()
+  })
+
+  it('shows nothing of the tools that the organization turned off', async () => {
+    mocks.getProviders.mockReturnValue({
+      providers: [{
+        id: 'google',
+        name: 'Google AI Studio',
+        models: [{
+          ...googleModel, tools: ['web_search', 'image_generation'],
+        }],
+      }],
+    })
+    mocks.useGatewayCatalog.mockReturnValue({
+      models: shallowRef([
+        { ...gatewayModel, supportsWebSearch: 'native' },
+        {
+          id: 'vendor/painter',
+          name: 'Painter',
+          supportsImageGeneration: true,
+        },
+      ]),
+      pending: shallowRef(false),
+      error: shallowRef(null),
+      refresh: mocks.refreshGatewayCatalog,
+    })
+
+    async function read(selected: Parameters<typeof mountPanel>[0]) {
+      const wrapper = await mountPanel(selected)
+      const html = wrapper.html()
+
+      wrapper.unmount()
+
+      return {
+        search: /web search/i.test(html),
+        images: /image generation/i.test(html),
+        painter: html.includes('Painter'),
+      }
+    }
+
+    const gateway = {
+      selectedModelId: gatewayModel.id, selectedGatewayId: 'vercel',
+    } as const
+
+    expect(await read({}))
+      .toEqual({ search: true, images: true, painter: false })
+    expect(await read(gateway))
+      .toEqual({ search: true, images: true, painter: true })
+
+    modelLimits.value = {
+      allowedModels: null,
+      hiddenProviders: new Set(),
+      highestPrice: null,
+      offTools: new Set(['web-search', 'image-generation']),
+    }
+
+    expect(await read({}))
+      .toEqual({ search: false, images: false, painter: false })
+    expect(await read(gateway))
+      .toEqual({ search: false, images: false, painter: false })
   })
 
   it('hides the research models while deep research is off', async () => {

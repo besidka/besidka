@@ -1,3 +1,4 @@
+import type { SentReasoningEffort } from '#shared/types/gateways.d'
 import { ARTIFACT_DATA_PART_TYPE } from '#shared/utils/artifacts'
 import type {
   FinishReason,
@@ -148,19 +149,24 @@ export interface SearchAnswerContinuationRun {
   settleUsage?: () => Promise<LanguageModelUsage | undefined>
 }
 
-type ContinuationReasoningEffort = 'low' | 'medium' | 'high' | undefined
+type ContinuationReasoningEffort = SentReasoningEffort | undefined
 
 /**
  * The continuation only turns already-gathered results into prose, so it
  * runs under a short wall-clock cap: any level-based reasoning effort is
  * lowered to `low`. `undefined` (reasoning off, or a toggle-only provider
- * whose thinking is switched through provider options) passes through.
+ * whose thinking is switched through provider options) passes through, and so
+ * do `none` and `minimal`, which are already lower.
  */
 export function capContinuationReasoningEffort(
   reasoningEffort: ContinuationReasoningEffort,
 ): ContinuationReasoningEffort {
-  if (reasoningEffort === undefined) {
-    return undefined
+  if (
+    reasoningEffort === undefined
+    || reasoningEffort === 'none'
+    || reasoningEffort === 'minimal'
+  ) {
+    return reasoningEffort
   }
 
   return 'low'

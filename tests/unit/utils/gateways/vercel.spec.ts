@@ -190,6 +190,7 @@ describe('useVercelGateway', () => {
         expect.objectContaining({ modelId: 'openai/gpt-4o' }),
         'Plan a trip to Kyoto',
         4096,
+        undefined,
       )
     })
 
@@ -282,6 +283,43 @@ describe('useVercelGateway', () => {
 
       expect(result.reasoning).toBeUndefined()
     })
+
+    it('names an effort for the chat and the title when high reasoning is off',
+      async () => {
+        const useChatTitleMock = vi.fn(async () => 'A title')
+
+        stubKeyLookup()
+        vi.stubGlobal('useChatTitle', useChatTitleMock)
+        stubVercelCatalog([{
+          id: 'vendor/thinker',
+          name: 'Thinker',
+          type: 'language',
+          tags: ['reasoning'],
+          reasoning_options: [
+            { type: 'effort', values: ['low', 'high', 'max'] },
+          ],
+        }])
+
+        const { useVercelGateway } = await importVercelGatewayModule()
+        const send = async (level: 'off' | 'medium') => {
+          return await useVercelGateway(
+            personalKeyScope(1), 'vendor/thinker', [], level, undefined,
+            { offTools: new Set(['high-reasoning'] as const) },
+          )
+        }
+
+        expect((await send('medium')).reasoning).toBe('low')
+
+        const result = await send('off')
+
+        expect(result.reasoning).toBe('low')
+
+        await result.generateChatTitle('Plan a trip')
+
+        expect(useChatTitleMock).toHaveBeenCalledWith(
+          expect.anything(), 'Plan a trip', undefined, 'low',
+        )
+      })
 
     it('never returns a reasoning effort when image generation is '
       + 'requested, even at a supported reasoning level — the combination '

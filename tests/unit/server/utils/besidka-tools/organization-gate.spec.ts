@@ -15,6 +15,7 @@ function createPolicy(
     allowedModels: null,
     hiddenProviders: new Set(),
     highestPrice: null,
+    offTools: new Set(),
     isPaidByOrganization: true,
     isSuspended: false,
   }

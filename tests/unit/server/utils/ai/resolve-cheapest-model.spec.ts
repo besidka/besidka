@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Model } from '#shared/types/providers.d'
 import { providers } from '~~/providers'
 import { createGrantedLegalConsentRecord } from '../../../../setup/fixtures/legal-consent'
-import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import {
+  organizationKeyScope,
+  personalKeyScope,
+} from '~~/server/utils/keys/resolver'
 
 const mocks = vi.hoisted(() => ({
   unusableModelIds: new Set<string>(),
@@ -374,6 +377,36 @@ describe('instantiateDirectModel', () => {
 
     expect(factory).toHaveBeenCalledWith(personalKeyScope(9), 'some-model', [], 'high')
     expect(instance.reasoning).toBe('high')
+  })
+
+  it.each([
+    ['grok-4.7', undefined, 'medium'],
+    ['grok-4.7', 'high', 'medium'],
+    ['grok-4.7', 'low', 'low'],
+  ] as const)('asks %s with %s for %s when high reasoning is off', async (
+    modelId, requested, expected,
+  ) => {
+    const query = {
+      from: () => query,
+      where: () => query,
+      limit: async () => [{
+        name: 'Acme',
+        featureRules: { 'high-reasoning': 'off' },
+        allowedModels: null,
+        providerRules: null,
+        highestModelPrice: null,
+        allowsMemberKeys: true,
+        siteFeatureRules: null,
+        suspendedAt: null,
+      }],
+    }
+    const scope = organizationKeyScope(9, 7)
+    const factory = stubFactory('useXai')
+
+    vi.stubGlobal('useDb', () => ({ select: () => query }))
+    await instantiateDirectModel('xai', modelId, scope, requested)
+
+    expect(factory).toHaveBeenCalledWith(scope, modelId, [], expected)
   })
 
   it('gives the provider factory the keys of the space', async () => {

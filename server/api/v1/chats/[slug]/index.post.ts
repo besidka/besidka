@@ -24,7 +24,11 @@ import type {
   Provider,
   SupportedProviderId,
 } from '#shared/types/providers.d'
-import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
+import type {
+  GatewayId,
+  GatewayModel,
+  SentReasoningEffort,
+} from '#shared/types/gateways.d'
 import type {
   ImageGenerationAspectRatio,
   ImageGenerationProvider,
@@ -72,6 +76,10 @@ import {
   getReplayReasoningControlState,
   shouldSendReasoning,
 } from '#shared/utils/reasoning'
+import {
+  limitReasoningLevel,
+  withoutOffTools,
+} from '#shared/utils/tool-switches'
 import { resolveReasoningLevelForModel } from '~~/server/utils/providers/reasoning'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
@@ -754,6 +762,7 @@ import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import {
   assertModelAllowed,
+  getOffTools,
   useOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import { resolveChatMemorySettings } from '~~/server/utils/spaces/memory'
@@ -1025,6 +1034,14 @@ export default defineEventHandler(async (event) => {
     sendBody = body.data as ChatSendBody
   }
 
+  const policy = await useOrganizationPolicy(event, chat.organizationId)
+  const offTools = getOffTools(policy)
+
+  sendBody = {
+    ...sendBody,
+    tools: withoutOffTools(sendBody.tools, offTools),
+  }
+
   const isResume = resume !== null
   const holdsGoogleToolContent = chatHoldsGoogleToolContent([
     ...chat.messages,
@@ -1035,7 +1052,7 @@ export default defineEventHandler(async (event) => {
   let reasoningLevel: ReasoningLevel = sendBody.gateway
     && !isGatewayReasoningSupported(sendBody.gateway)
     ? 'off'
-    : sendBody.reasoning
+    : limitReasoningLevel(sendBody.reasoning, offTools)
 
   logger.set({
     userId,
@@ -1167,7 +1184,7 @@ export default defineEventHandler(async (event) => {
     ? chat.messages[0]
     : undefined
   const defaultTools = firstUserMessage
-    ? firstUserMessage.tools || []
+    ? withoutOffTools(firstUserMessage.tools || [], offTools)
     : sendBody.tools
   const persistedSentMessage = firstUserMessage
     ?? chat.messages.find((message) => {
@@ -1190,7 +1207,7 @@ export default defineEventHandler(async (event) => {
     : false
   const reusablePersistedTools = persistedSentMessage
     && (!firstUserMessage || isFirstMessageDecided)
-    ? persistedSentMessage.tools || []
+    ? withoutOffTools(persistedSentMessage.tools || [], offTools)
     : null
   const candidateTools = withoutWebSearchForGoogleData(
     collectAutoWebSearchCandidateTools({
@@ -1224,8 +1241,6 @@ export default defineEventHandler(async (event) => {
   let model: Model | undefined
   let requiredTools: ModelTool[] = []
 
-  const policy = await useOrganizationPolicy(event, chat.organizationId)
-
   assertModelAllowed(policy, await withGatewayPrice(
     policy,
     { gatewayId, modelId: userModel },
@@ -1250,7 +1265,11 @@ export default defineEventHandler(async (event) => {
 
     assertProviderTransferConsent(legalConsent, provider.id)
 
-    reasoningLevel = resolveReasoningLevelForModel(model, reasoningLevel)
+    reasoningLevel = resolveReasoningLevelForModel(
+      model,
+      reasoningLevel,
+      offTools,
+    )
 
     assertInputFilesSupported(
       newMessage.parts,
@@ -2139,7 +2158,7 @@ export default defineEventHandler(async (event) => {
   const gatewayGoogleSafeguards = googleSendPlan.gatewaySafeguards
   let instance: LanguageModel
   let parsedTools: FormattedTools = {}
-  let reasoningEffort: 'low' | 'medium' | 'high' | undefined
+  let reasoningEffort: SentReasoningEffort | undefined
   let anthropicThinkingBinding: AnthropicThinkingOption | undefined
   const providerOptions: SharedV2ProviderOptions = {}
   let generatedImage: {
@@ -2205,7 +2224,7 @@ export default defineEventHandler(async (event) => {
         requestedTools,
         reasoningLevel,
         logger,
-        { googleDataSafeguards: gatewayGoogleSafeguards },
+        { googleDataSafeguards: gatewayGoogleSafeguards, offTools },
       )
 
       instance = gatewayResult.instance
@@ -3195,11 +3214,13 @@ export default defineEventHandler(async (event) => {
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   const imageRequestInstruction = buildImageRequestInstruction({
     isImageGenerationOn: codeExecutionGate.tools.includes('image_generation'),
-    imageGenerationSupport: gatewayId
-      ? 'unknown'
-      : (model?.tools ?? []).includes('image_generation')
-        ? 'yes'
-        : 'no',
+    imageGenerationSupport: offTools.has('image-generation')
+      ? 'off'
+      : gatewayId
+        ? 'unknown'
+        : (model?.tools ?? []).includes('image_generation')
+          ? 'yes'
+          : 'no',
     isRunCodeOn: requestedTools.includes('code_execution'),
     canRequestRunCode: isRunCodeRequestOffered,
     canCreateSvgArtifact: artifactToolsRegistered

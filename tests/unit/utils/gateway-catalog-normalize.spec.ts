@@ -319,6 +319,80 @@ describe('fetchVercelGatewayCatalog', () => {
   })
 })
 
+describe('the efforts of a gateway model', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
+  it.each([
+    [undefined, undefined],
+    [null, undefined],
+    [[{ type: 'toggle' }], undefined],
+    [[{ type: 'budget_tokens' }], undefined],
+    [
+      [{ type: 'effort', values: ['low', 'high', 'later'] }],
+      { efforts: ['low', 'high'] },
+    ],
+    [
+      [{ type: 'toggle' }, { type: 'effort', values: ['minimal', 'high'] }],
+      { efforts: ['none', 'minimal', 'high'] },
+    ],
+  ])('reads %j of Vercel', async (options, expected) => {
+    mockFetchOnce({
+      data: [{
+        id: 'vendor/model',
+        name: 'Model',
+        type: 'language',
+        reasoning_options: options,
+      }],
+    })
+
+    const { fetchVercelGatewayCatalog } = await getFetchers()
+
+    expect((await fetchVercelGatewayCatalog())[0]!.reasoning).toEqual(expected)
+  })
+
+  it('corrects the efforts of Mistral Large 4, which refuses none', async () => {
+    mockFetchOnce({
+      data: [{
+        id: 'mistral/mistral-large-4',
+        name: 'Mistral Large 4',
+        type: 'language',
+        reasoning_options: [
+          { type: 'toggle' },
+          { type: 'effort', values: ['none', 'high'] },
+        ],
+      }],
+    })
+
+    const { fetchVercelGatewayCatalog } = await getFetchers()
+
+    expect((await fetchVercelGatewayCatalog())[0]!.reasoning)
+      .toEqual({ efforts: ['low', 'medium', 'high'] })
+  })
+
+  it.each([
+    [{}, undefined],
+    [{ reasoning: { supported_efforts: null } }, undefined],
+    [
+      { reasoning: { supported_efforts: ['max', 'low'], default_effort: 'max' } },
+      { efforts: ['max', 'low'], defaultEffort: 'max' },
+    ],
+    [
+      { supported_parameters: ['reasoning'] },
+      { efforts: ['low', 'medium', 'high'] },
+    ],
+  ])('reads %j of OpenRouter', async (fields, expected) => {
+    mockFetchOnce({
+      data: [{ id: 'openrouter/auto', name: 'Auto', ...fields }],
+    })
+
+    const { fetchOpenRouterCatalog } = await getFetchers()
+
+    expect((await fetchOpenRouterCatalog())[0]!.reasoning).toEqual(expected)
+  })
+})
+
 describe('fetchOpenRouterCatalog', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -377,6 +451,7 @@ describe('fetchOpenRouterCatalog', () => {
         },
         supportsTools: true,
         supportsReasoning: true,
+        reasoning: { efforts: ['low', 'medium', 'high'] },
         supportsWebSearch: 'native',
         supportsImageGeneration: false,
         toolCall: true,
@@ -1419,7 +1494,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
       const apiKeyHash = await sha256Hex('token-1')
 
       await cache.setItem(
-        `gateway-catalog:v5:cloudflare:account-1:${apiKeyHash}`,
+        `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
         {
           models: staleModels,
           cachedAt: Date.now() - (60 * 60 * 1000),
@@ -1462,7 +1537,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
     const apiKeyHash = await sha256Hex('token-1')
 
     await cache.setItem(
-      `gateway-catalog:v5:cloudflare:account-1:${apiKeyHash}`,
+      `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
       {
         models: staleModels,
         cachedAt: Date.now() - (60 * 60 * 1000),
@@ -1502,7 +1577,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
       const apiKeyHash = await sha256Hex('token-1')
 
       await cache.setItem(
-        `gateway-catalog:v5:cloudflare:account-1:${apiKeyHash}`,
+        `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
         {
           models: staleModels,
           cachedAt: Date.now() - (60 * 60 * 1000),

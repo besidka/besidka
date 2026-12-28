@@ -1483,6 +1483,9 @@ export function getAffectedTests(changedFiles) {
     'tests/integration/api/organization-policy.spec.ts',
     'tests/unit/utils/organization-features.spec.ts',
     'tests/unit/utils/allowed-models.spec.ts',
+    'tests/unit/utils/tool-switches.spec.ts',
+    'tests/unit/server/utils/organizations/model-price.spec.ts',
+    'tests/integration/api/chats-tool-switches.spec.ts',
     'tests/unit/db/organization-model-limits-migration.spec.ts',
     'tests/unit/server/utils/besidka-tools/organization-gate.spec.ts',
     'tests/unit/server/utils/features/guards.spec.ts',
@@ -1541,6 +1544,14 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/admin/organizations/index.spec.ts',
     'tests/unit/components/Admin/User/Panel.client.spec.ts',
     'tests/unit/components/Admin/Organization/Panel.client.spec.ts',
+  ]
+  const toolSwitchTests = [
+    'tests/unit/utils/tool-switches.spec.ts',
+    'tests/unit/utils/research-custom.spec.ts',
+    'tests/unit/composables/composer-deep-research.spec.ts',
+    'tests/unit/components/ChatInput.spec.ts',
+    'tests/integration/api/chats-new.spec.ts',
+    'tests/integration/api/chats-tool-switches.spec.ts',
   ]
   const spacePolicyClientTests = [
     'tests/unit/composables/space-policy.spec.ts',
@@ -3790,6 +3801,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',
     'tests/unit/utils/research/custom/lifecycle.spec.ts',
+    'tests/unit/utils/research/custom/model.spec.ts',
     'tests/unit/utils/research/custom/native-price.spec.ts',
     'tests/unit/utils/research/custom/native-search.spec.ts',
     'tests/unit/utils/research/custom/plan.spec.ts',
@@ -5720,6 +5732,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/Chat/Reasoning/StepIcon.spec.ts',
         'tests/unit/utils/reasoning-step-icons.spec.ts',
         'tests/unit/utils/research/custom/lifecycle.spec.ts',
+        'tests/unit/utils/research/custom/model.spec.ts',
       ],
     },
     {
@@ -6276,11 +6289,15 @@ export function getAffectedTests(changedFiles) {
       tests: organizationKeysPageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(policy(-store|-request)?|feature-rules|model-price|appearance)|keys\/resolver|features\/(guards|context|evaluate|background|send-features)|besidka-tools\/(organization-gate|permissions|feature-gate)|memory\/resolve-model|spaces\/memory)|api\/v1\/(organizations\/\[slug\]\/(policy|appearance)\/.+|features\/index\.get)|db\/schemas\/(organization-policy|organizations))\.ts|shared\/(utils\/(organization-features|organization-models|allowed-models|replacement-model)\.ts|types\/organization-policy\.d\.ts)|\.drizzle\/migrations\/[^/]+(_large_crusher_hogan|_organization_model_limits)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(policy(-store|-request)?|feature-rules|model-price|appearance)|keys\/resolver|features\/(guards|context|evaluate|background|send-features)|besidka-tools\/(organization-gate|permissions|feature-gate)|memory\/resolve-model|spaces\/memory)|api\/v1\/(organizations\/\[slug\]\/(policy|appearance)\/.+|features\/index\.get)|db\/schemas\/(organization-policy|organizations))\.ts|shared\/(utils\/(organization-features|organization-models|allowed-models|tool-switches|replacement-model)\.ts|types\/organization-policy\.d\.ts)|\.drizzle\/migrations\/[^/]+(_large_crusher_hogan|_organization_model_limits)\/.*)$/,
       tests: organizationPolicyTests,
     },
     {
-      pattern: /^(app\/(composables\/(space-policy|starter-model|model|chat-model-notice|open-chat-model|chat-input)\.ts|pages\/profile\/labs\.vue|components\/(Space\/FeatureOff|ChatInput\/ModelNotice|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models)\.ts)$/,
+      pattern: /^(server\/(api\/v1\/chats\/(new\/index\.put|\[slug\]\/index\.post)|utils\/(providers\/reasoning|research\/custom\/setup))|app\/(composables\/composer-deep-research|components\/ChatInput\.client)|shared\/utils\/(tool-switches|allowed-models|research-custom))\.(ts|vue)$/,
+      tests: toolSwitchTests,
+    },
+    {
+      pattern: /^(app\/(composables\/(space-policy|starter-model|model|chat-model-notice|open-chat-model|chat-input)\.ts|pages\/profile\/labs\.vue|components\/(Space\/FeatureOff|ChatInput\/ModelNotice|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models|tool-switches)\.ts)$/,
       tests: spacePolicyClientTests,
     },
     {

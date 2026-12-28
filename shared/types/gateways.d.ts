@@ -16,6 +16,20 @@ export type GatewayFavoriteModels = Partial<Record<GatewayId, string[]>>
  */
 export type WebSearchResolution = 'native' | 'universal'
 
+export type GatewayReasoningEffort
+  = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+/** What Besidka asks for. Above High there is no choice. */
+export type SentReasoningEffort
+  = Exclude<GatewayReasoningEffort, 'xhigh' | 'max'>
+
+export interface GatewayReasoning {
+  /** What the model takes. `none` is there when it can stop reasoning. */
+  efforts: GatewayReasoningEffort[]
+  /** The effort without a choice. Only OpenRouter says it. */
+  defaultEffort?: GatewayReasoningEffort
+}
+
 export interface GatewayModel {
   id: string
   name: string
@@ -37,6 +51,11 @@ export interface GatewayModel {
    * and never assert `true` without a concrete raw-catalog field backing it.
    */
   supportsReasoning?: boolean
+  /**
+   * The efforts of the routed model, `undefined` when the gateway names none:
+   * no reasoning, only on or off, or a budget in tokens.
+   */
+  reasoning?: GatewayReasoning
   supportsWebSearch?: WebSearchResolution
   /**
    * Derived from the model's own OUTPUT modalities containing `image` — a

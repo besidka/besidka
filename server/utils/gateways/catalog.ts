@@ -1,10 +1,15 @@
 import { createError } from 'evlog'
-import type { GatewayModel } from '#shared/types/gateways.d'
+import type {
+  GatewayModel,
+  GatewayReasoning,
+  GatewayReasoningEffort,
+} from '#shared/types/gateways.d'
 import {
   deriveGatewayImageGenerationSupport,
   isOpenRouterMetaRouterModelId,
   resolveGatewayWebSearchSupport,
 } from '#shared/utils/gateway-capabilities'
+import { GATEWAY_REASONING_EFFORTS } from '#shared/utils/tool-switches'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 
 const VERCEL_GATEWAY_MODELS_URL = 'https://ai-gateway.vercel.sh/v1/models'
@@ -24,11 +29,11 @@ const GATEWAY_CATALOG_CACHE_TTL_MS = 60 * 60 * 1000
  * `openrouter/auto`, which a `v3` cache entry may have written as `true` —
  * see `isOpenRouterMetaRouterModelId`; `v5` reads Cloudflare's flat
  * `max_output_length`, which a `v4` entry stored as a missing
- * `maxOutputTokens`) — a KV entry written under the old
+ * `maxOutputTokens`; `v6` adds `reasoning`) — a KV entry written under the old
  * schema would otherwise keep serving stale-shaped data for up to
  * `GATEWAY_CATALOG_CACHE_TTL_MS` after deploy.
  */
-const GATEWAY_CATALOG_SCHEMA_VERSION = 'v5'
+const GATEWAY_CATALOG_SCHEMA_VERSION = 'v6'
 /**
  * Cloudflare's catalog is a per-account resource (it requires the caller's
  * own account id + token), not a shared public one like Vercel's or
@@ -60,6 +65,12 @@ interface VercelGatewayRawModel {
   supported_parameters?: string[]
   pricing?: VercelGatewayPricing
   tags?: string[]
+  reasoning_options?: VercelGatewayReasoningOption[] | null
+}
+
+interface VercelGatewayReasoningOption {
+  type: string
+  values?: string[]
 }
 
 interface VercelGatewayModelsResponse {
@@ -89,6 +100,12 @@ interface OpenRouterRawModel {
   pricing?: OpenRouterPricing
   supported_parameters?: string[]
   top_provider?: OpenRouterTopProvider
+  reasoning?: OpenRouterReasoning | null
+}
+
+interface OpenRouterReasoning {
+  supported_efforts?: string[] | null
+  default_effort?: string | null
 }
 
 interface OpenRouterModelsResponse {
@@ -123,6 +140,75 @@ export async function fetchVercelGatewayCatalog(): Promise<GatewayModel[]> {
     .map(normalizeVercelGatewayModel)
 }
 
+function isReasoningEffort(value: unknown): value is GatewayReasoningEffort {
+  return GATEWAY_REASONING_EFFORTS.some(effort => effort === value)
+}
+
+/**
+ * Efforts that the list of Vercel gets wrong, checked with live sends. Its
+ * entry of Mistral Large 4 says `none` and `high`, but the model refuses
+ * `none` and answers with low, medium and high as what it supports.
+ */
+const VERCEL_EFFORT_CORRECTIONS: Readonly<
+  Record<string, readonly GatewayReasoningEffort[]>
+> = {
+  'mistral/mistral-large-4': ['low', 'medium', 'high'],
+}
+
+/** Vercel names the efforts, but not the default one. */
+function readVercelReasoning(
+  model: VercelGatewayRawModel,
+): GatewayReasoning | undefined {
+  const correction = VERCEL_EFFORT_CORRECTIONS[model.id]
+
+  if (correction) {
+    return { efforts: [...correction] }
+  }
+
+  const options = model.reasoning_options ?? []
+  const values = options.find(({ type }) => type === 'effort')?.values ?? []
+  const efforts = values.filter(isReasoningEffort)
+
+  if (efforts.length === 0) {
+    return undefined
+  }
+
+  const canStop = options.some(({ type }) => type === 'toggle')
+
+  return {
+    efforts: canStop && !efforts.includes('none')
+      ? ['none', ...efforts]
+      : efforts,
+  }
+}
+
+/**
+ * A router of OpenRouter takes an effort, but its entry cannot say how the
+ * model that it picks reasons, so it counts as one with the usual levels and
+ * an unknown default.
+ */
+function readOpenRouterReasoning(
+  model: OpenRouterRawModel,
+): GatewayReasoning | undefined {
+  if (!model.reasoning) {
+    return model.supported_parameters?.includes('reasoning')
+      ? { efforts: ['low', 'medium', 'high'] }
+      : undefined
+  }
+
+  const { default_effort: defaultEffort, supported_efforts } = model.reasoning
+  const efforts = (supported_efforts ?? []).filter(isReasoningEffort)
+
+  if (efforts.length === 0) {
+    return undefined
+  }
+
+  return {
+    efforts,
+    ...(isReasoningEffort(defaultEffort) ? { defaultEffort } : {}),
+  }
+}
+
 /**
  * `tags` is Vercel's own coarse capability roster (also carries `'free'`,
  * `'vision'`, `'tool-use'`, …) and the only field that surfaces *native*
@@ -152,6 +238,7 @@ function normalizeVercelGatewayModel(
     modalities: model.modalities,
     supportsTools: model.supported_parameters?.includes('tools'),
     supportsReasoning: model.tags?.includes('reasoning'),
+    reasoning: readVercelReasoning(model),
     supportsWebSearch: resolveGatewayWebSearchSupport({
       gatewayId: 'vercel',
       hasNativeSignal: Boolean(model.tags?.includes('web-search')),
@@ -226,6 +313,7 @@ function normalizeOpenRouterModel(model: OpenRouterRawModel): GatewayModel {
       : undefined,
     supportsTools: model.supported_parameters?.includes('tools'),
     supportsReasoning: model.supported_parameters?.includes('reasoning'),
+    reasoning: readOpenRouterReasoning(model),
     supportsWebSearch: resolveGatewayWebSearchSupport({
       gatewayId: 'openrouter',
       hasNativeSignal: Boolean(model.supported_parameters?.includes(

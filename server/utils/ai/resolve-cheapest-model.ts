@@ -1,8 +1,14 @@
 import { getModelCostMap } from '~~/server/utils/ai/cost-map'
-import { isModelAllowed } from '~~/server/utils/organizations/policy'
+import { getModel } from '#shared/utils/model'
+import { resolveReasoningLevelForModel } from '~~/server/utils/providers/reasoning'
+import {
+  isModelAllowed,
+  loadScopeOffTools,
+} from '~~/server/utils/organizations/policy'
 import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
+import type { SentReasoningEffort } from '#shared/types/gateways.d'
 import type { Model, SupportedProviderId } from '#shared/types/providers.d'
 import { areModelsLimited } from '#shared/utils/allowed-models'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
@@ -26,7 +32,8 @@ export const DIRECT_MODEL_PROVIDER_ORDER = [
   'xai',
 ] as const
 
-export type DirectModelReasoning = 'low' | 'medium' | 'high' | undefined
+/** A direct model has three levels, and a gateway can also get another one. */
+export type DirectModelReasoning = SentReasoningEffort | undefined
 
 export type DirectModelProviderOptions = SharedV2ProviderOptions
 
@@ -187,8 +194,16 @@ export async function instantiateDirectModel(
   scope: KeyScope,
   requestedReasoning?: ReasoningLevel,
 ): Promise<DirectModelInstance> {
-  const reasoningLevel = requestedReasoning
-    ?? (providerId === 'openai' ? 'low' : 'off')
+  const offTools = await loadScopeOffTools(scope)
+  const lowestLevel = providerId === 'openai' ? 'low' : 'off'
+  /** `off` can mean High: the default of a model that always reasons. */
+  const reasoningLevel = offTools.has('high-reasoning')
+    ? resolveReasoningLevelForModel(
+      getModel(modelId).model,
+      requestedReasoning ?? lowestLevel,
+      offTools,
+    )
+    : requestedReasoning ?? lowestLevel
 
   if (providerId === 'google') {
     const { instance, reasoning, providerOptions } = await useGoogle(

@@ -8,6 +8,8 @@ import type {
 } from '~~/server/utils/research/custom/types.d'
 import type { MemoryModelLogger } from '~~/server/utils/memory/resolve-model'
 import { getModel } from '#shared/utils/model'
+import { limitReasoningLevel } from '#shared/utils/tool-switches'
+import { loadScopeOffTools } from '~~/server/utils/organizations/policy'
 import {
   getThinkingBudgetProvider,
   type ThinkingBudgetProvider,
@@ -59,6 +61,14 @@ async function resolveOutputLimit(
   }
 }
 
+/** A run that started on High goes on without it once High is off. */
+async function limitToScope(
+  level: ReasoningLevel,
+  scope: KeyScope,
+): Promise<ReasoningLevel> {
+  return limitReasoningLevel(level, await loadScopeOffTools(scope))
+}
+
 /**
  * The model that searches, when the provider can search only through another
  * API than the one of the chat. `null` for every other provider.
@@ -66,12 +76,13 @@ async function resolveOutputLimit(
 export async function resolveNativeResearchModel(
   selection: CustomResearchSelection,
   scope: KeyScope,
-  reasoningLevel: ReasoningLevel = 'off',
+  requestedLevel: ReasoningLevel = 'off',
 ): Promise<ResearchModel | null> {
   if (selection.providerId !== 'qwen') {
     return null
   }
 
+  const reasoningLevel = await limitToScope(requestedLevel, scope)
   const [{ instance, providerOptions }, outputLimit] = await Promise.all([
     useQwenResponses(scope, selection.modelId, reasoningLevel),
     resolveOutputLimit(selection),
@@ -98,6 +109,7 @@ export async function resolveResearchModel(
   logger?: MemoryModelLogger,
   { reasoning }: { reasoning?: ReasoningLevel } = {},
 ): Promise<ResearchModel> {
+  const reasoningLevel = await limitToScope(reasoning ?? 'off', scope)
   const [instance, outputLimit] = await Promise.all([
     instantiateMemoryModel(
       {
@@ -108,14 +120,14 @@ export async function resolveResearchModel(
       },
       scope,
       logger,
-      { reasoning },
+      { reasoning: reasoning && reasoningLevel },
     ),
     resolveOutputLimit(selection),
   ])
 
   return {
     ...instance,
-    reasoningLevel: reasoning ?? 'off',
+    reasoningLevel,
     thinkingBudgetProvider: getThinkingBudgetProvider(selection),
     outputLimit,
   }

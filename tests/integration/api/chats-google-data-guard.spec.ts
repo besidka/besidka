@@ -603,7 +603,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(gateway)).toEqual({ googleDataSafeguards: true })
+      expect(gatewayOptionsOf(gateway))
+        .toMatchObject({ googleDataSafeguards: true })
     })
 
     it('keeps the 403 for a refused provider and the gateway safeguards when '
@@ -645,7 +646,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(gateway)).toEqual({ googleDataSafeguards: true })
+      expect(gatewayOptionsOf(gateway))
+        .toMatchObject({ googleDataSafeguards: true })
     })
 
     it('sends to the same provider in a chat without Google data',
@@ -705,7 +707,7 @@ describe('chat send data guard', () => {
           [],
           'off',
           expect.anything(),
-          { googleDataSafeguards: true },
+          expect.objectContaining({ googleDataSafeguards: true }),
         )
       })
 
@@ -1082,7 +1084,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(result)).toEqual({ googleDataSafeguards: false })
+      expect(gatewayOptionsOf(result))
+        .toMatchObject({ googleDataSafeguards: false })
       expect(result.firstCallProviderOptions ?? {})
         .not.toHaveProperty('gateway')
     })
@@ -1102,7 +1105,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(result)).toEqual({ googleDataSafeguards: false })
+      expect(gatewayOptionsOf(result))
+        .toMatchObject({ googleDataSafeguards: false })
       expect(result.firstCallProviderOptions ?? {})
         .not.toHaveProperty('gateway')
     })
@@ -1121,7 +1125,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(result)).toEqual({ googleDataSafeguards: true })
+      expect(gatewayOptionsOf(result))
+        .toMatchObject({ googleDataSafeguards: true })
     })
 
     it('shows the Google reason when Vercel refuses zero data retention on '
@@ -1160,7 +1165,8 @@ describe('chat send data guard', () => {
         gateway: { id: 'openrouter', modelId: 'openai/gpt-5' },
       })
 
-      expect(gatewayOptionsOf(result)).toEqual({ googleDataSafeguards: true })
+      expect(gatewayOptionsOf(result))
+        .toMatchObject({ googleDataSafeguards: true })
     })
 
     it('stops a refused upstream behind a gateway', async () => {

@@ -5,12 +5,14 @@ import type {
   PricedModelInput,
 } from '#shared/utils/allowed-models'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import type { OffTools } from '#shared/utils/tool-switches'
 import {
   isAllowedModel,
   readAllowedModelKey,
 } from '#shared/utils/allowed-models'
 import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { NO_OFF_TOOLS, readOffTools } from '#shared/utils/tool-switches'
 
 /** Pages about the person or about managing an organization. */
 const PERSONAL_PATH_PATTERN = /^\/(profile|organizations)(\/|$)/
@@ -40,6 +42,11 @@ export function useSpacePolicy() {
     }) ?? null
   })
 
+  /** Web search, image generation and High reasoning (BES-856). */
+  const offTools = computed<OffTools>(() => {
+    return space.value ? readOffTools(isFeatureGroupOff) : NO_OFF_TOOLS
+  })
+
   /** Null in the personal space, which allows every model. */
   const modelLimits = computed<ModelLimits | null>(() => {
     if (!space.value) {
@@ -52,6 +59,7 @@ export function useSpacePolicy() {
       allowedModels: allowedModels ? new Set(allowedModels) : null,
       hiddenProviders: new Set(hiddenProviders),
       highestPrice,
+      offTools: offTools.value,
     }
   })
 
@@ -88,22 +96,26 @@ export function useSpacePolicy() {
   }
 
   /**
-   * The price of a gateway's model is in the list of the gateway. Until that
-   * list is here the price does not count, or a saved model would change for
-   * a moment on every page load.
+   * The price of a gateway's model, and what the model does, is in the list
+   * of the gateway. Until that list is here neither counts, or a saved
+   * model would change for a moment on every page load.
    */
   function isModelAllowed(model: PricedModelInput): boolean {
     const limits = modelLimits.value
     const { gatewayId, modelId } = model
 
-    if (!gatewayId || !limits?.highestPrice || model.priceTier !== undefined) {
+    const needsList = gatewayId
+      && model.priceTier === undefined
+      && (limits?.highestPrice || limits?.offTools.size)
+
+    if (!needsList) {
       return isAllowedModel(limits, model)
     }
 
     const catalog = gatewayCatalogs.value[gatewayId]
 
     if (!catalog) {
-      return isAllowedModel({ ...limits, highestPrice: null }, model)
+      return isAllowedModel({ ...limits!, highestPrice: null }, model)
     }
 
     const listed = catalog.find(({ id }) => id === modelId)
@@ -111,12 +123,14 @@ export function useSpacePolicy() {
     return isAllowedModel(limits, {
       ...model,
       priceTier: listed ? resolveGatewayLimitTier(listed, catalog) : null,
+      listed: listed ?? null,
     })
   }
 
   return {
     space,
     modelLimits,
+    offTools,
     isFeatureGroupOff,
     isFeatureGroupBlocked,
     isProviderHidden,

@@ -1336,6 +1336,8 @@ describe('capContinuationReasoningEffort', () => {
     expect(capContinuationReasoningEffort('high')).toBe('low')
     expect(capContinuationReasoningEffort('medium')).toBe('low')
     expect(capContinuationReasoningEffort('low')).toBe('low')
+    expect(capContinuationReasoningEffort('minimal')).toBe('minimal')
+    expect(capContinuationReasoningEffort('none')).toBe('none')
     expect(capContinuationReasoningEffort(undefined)).toBeUndefined()
   })
 })

@@ -250,6 +250,54 @@ describe('useOpenRouterGateway', () => {
     })
   })
 
+  describe('high reasoning off', () => {
+    const options = { offTools: new Set(['high-reasoning'] as const) }
+
+    function listModel(reasoning?: Record<string, unknown>) {
+      findGatewayCatalogModel = vi.fn<CatalogLookup>(async () => {
+        return { id: 'vendor/thinker', name: 'Thinker', reasoning }
+      })
+    }
+
+    async function send(level: 'off' | 'medium') {
+      stubKeyLookup()
+
+      const useChatTitleMock = vi.fn(async () => 'A title')
+
+      vi.stubGlobal('useChatTitle', useChatTitleMock)
+
+      const useOpenRouterGateway = await importUseOpenRouterGateway()
+      const result = await useOpenRouterGateway(
+        personalKeyScope(1), 'vendor/thinker', [], level, undefined, options,
+      )
+
+      await result.generateChatTitle('Plan a trip')
+
+      return {
+        chat: readInstanceSettings(result.instance).settings.reasoning,
+        title: readInstanceSettings(useChatTitleMock.mock.calls[0]?.[0])
+          .settings.reasoning,
+      }
+    }
+
+    it('sends an effort by name to a model with a high default', async () => {
+      listModel({ efforts: ['none', 'low', 'high'], defaultEffort: 'high' })
+
+      expect(await send('off')).toEqual({
+        chat: { effort: 'none' }, title: { effort: 'none' },
+      })
+      expect(await send('medium')).toEqual({
+        chat: { effort: 'low' }, title: { effort: 'none' },
+      })
+    })
+
+    it('sends nothing for off to a model with a lower default', async () => {
+      listModel({ efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' })
+
+      expect(await send('off')).toEqual({ chat: undefined, title: undefined })
+    })
+  })
+
   describe('image generation requested', () => {
     it('sends modalities: [image, text] via extraBody, keeping tools '
       + 'empty', async () => {

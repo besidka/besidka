@@ -82,6 +82,18 @@ describe('resolveResearchReasoning', () => {
     })).toBeNull()
   })
 
+  it('stays under High when it is off', () => {
+    const { model, provider } = getModel('claude-haiku-5-5')
+    const offTools = new Set(['high-reasoning'] as const)
+
+    expect(resolveResearchReasoning('high', {
+      providerId: provider?.id, model,
+    }, offTools)).toBe('medium')
+    expect(resolveResearchReasoning('high', {
+      gatewayId: 'openrouter', supportsReasoning: true,
+    }, offTools)).toBe('medium')
+  })
+
   it('follows what the gateway can forward', () => {
     expect(resolveResearchReasoning('high', {
       gatewayId: 'openrouter',

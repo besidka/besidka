@@ -341,6 +341,7 @@
           :listbox-id="listboxId"
           :is-highlight-visible="isHighlightVisible"
           :filter-model="isGatewayModelShown"
+          :is-web-search-off="offTools.has('web-search')"
           :recommended-direct-models="recommendedDirectModels"
           :recommended-only="isRecommendedOnly"
           :google-data-reason-for="gatewayGoogleDataReasonFor"
@@ -586,6 +587,11 @@ import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
 import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
+import type { OffTools } from '#shared/utils/tool-switches'
+import {
+  NO_OFF_TOOLS,
+  withoutOffTools,
+} from '#shared/utils/tool-switches'
 
 const POPOVER_ROOT_CLASS = 'bubble-without-background max-h-[var(--models-popover-height,60dvh)] bg-base-100 border border-base-content/10 shadow-xl'
 
@@ -770,6 +776,7 @@ const {
 } = useKeyAccess()
 const {
   modelLimits: spaceModelLimits,
+  offTools: spaceOffTools,
   isGatewayAllowed,
   isModelAllowed,
   isFeatureGroupOff,
@@ -820,6 +827,10 @@ const modelLimits = computed<ModelLimits | null>(() => {
   return props.isCatalogOnly ? null : spaceModelLimits.value
 })
 
+const offTools = computed<OffTools>(() => {
+  return props.isCatalogOnly ? NO_OFF_TOOLS : spaceOffTools.value
+})
+
 function googleDataReasonFor(
   recipient: Parameters<typeof googleDataRecipient.googleDataReasonFor>[0],
 ): string {
@@ -830,7 +841,8 @@ function googleDataReasonFor(
 
 /**
  * Without the models that the organization of the open space left out, and
- * without the research models when it turned deep research off.
+ * without the research models when it turned deep research off. A tool that it
+ * turned off is no feature of a model here.
  */
 const chatProviders = computed<Providers>(() => {
   const isResearchOff = !props.isCatalogOnly && isFeatureGroupOff('research')
@@ -846,6 +858,11 @@ const chatProviders = computed<Providers>(() => {
         models: provider.models.filter((model) => {
           return isModelAllowed({ modelId: model.id })
             && !(isResearchOff && isDeepResearchModel(model))
+        }).map((model) => {
+          return {
+            ...model,
+            tools: withoutOffTools(model.tools, offTools.value),
+          }
         }),
       }
     })
@@ -872,6 +889,7 @@ function isGatewayModelShown(model: GatewayModel): boolean {
       model,
       gatewayId ? gatewayCatalogs.value[gatewayId] : undefined,
     ),
+    listed: model,
   })
   && (!filterGatewayModel || filterGatewayModel(model))
 }
@@ -1506,15 +1524,21 @@ const customResearchFeature = useFeature('research.custom')
  * can only ever match nothing.
  */
 const filterCategoryOptions = computed<ModelCategoryOption[]>(() => {
-  return activeGateway.value
+  const options = activeGateway.value
     ? gatewayModelCategoryOptions
     : modelCategoryOptions
+
+  return options.filter(({ value }) => {
+    return value !== 'image-generation'
+      || !offTools.value.has('image-generation')
+  })
 })
 
 /**
  * Hides a policy-gated option for a gateway whose send path can never carry
  * that tool (Cloudflare allows neither web search nor image generation) —
- * offering a filter no model could ever match would be a dead control.
+ * offering a filter no model could ever match would be a dead control. The
+ * same goes for a tool that the organization turned off.
  */
 const filterCapabilityOptions
   = computed<GatewayCapabilityFilterOption[]>(() => {
@@ -1531,7 +1555,10 @@ const filterCapabilityOptions
 
       const tool = GATEWAY_CAPABILITY_FILTER_TOOLS[option.value]
 
-      return !tool || isGatewayToolAllowed(gateway.id, tool)
+      return !tool || (
+        isGatewayToolAllowed(gateway.id, tool)
+        && withoutOffTools([tool], offTools.value).length > 0
+      )
     })
   })
 
