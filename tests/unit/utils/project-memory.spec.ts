@@ -18,6 +18,7 @@ vi.mock('~~/server/utils/custom-db-types', async () => {
   return await publicIdMockFactory()
 })
 
+const USER_ID = 7
 const LEASE_KEY_PREFIX = 'project-memory-refreshing:'
 
 async function loadMemoryModule() {
@@ -156,9 +157,15 @@ describe('project memory utils', () => {
       const { resolveProjectMemoryDisplayStatus } = await loadMemoryModule()
 
       expect(
-        await resolveProjectMemoryDisplayStatus('refreshing', 'project-1'),
+        await resolveProjectMemoryDisplayStatus(
+          'refreshing',
+          'project-1',
+          USER_ID,
+        ),
       ).toBe('stale')
-      expect(kvGet).toHaveBeenCalledWith(`${LEASE_KEY_PREFIX}project-1`)
+      expect(kvGet).toHaveBeenCalledWith(
+        `${LEASE_KEY_PREFIX}project-1:${USER_ID}`,
+      )
     })
 
     it('keeps refreshing while the lease is held', async () => {
@@ -167,7 +174,11 @@ describe('project memory utils', () => {
       const { resolveProjectMemoryDisplayStatus } = await loadMemoryModule()
 
       expect(
-        await resolveProjectMemoryDisplayStatus('refreshing', 'project-1'),
+        await resolveProjectMemoryDisplayStatus(
+          'refreshing',
+          'project-1',
+          USER_ID,
+        ),
       ).toBe('refreshing')
     })
 
@@ -182,6 +193,7 @@ describe('project memory utils', () => {
         await resolveProjectMemoryDisplayStatus(
           'refreshing',
           'project-1',
+          USER_ID,
           logger,
         ),
       ).toBe('refreshing')
@@ -208,7 +220,7 @@ describe('project memory utils', () => {
       const { resolveProjectMemoryDisplayStatus } = await loadMemoryModule()
 
       expect(
-        await resolveProjectMemoryDisplayStatus(status, 'project-1'),
+        await resolveProjectMemoryDisplayStatus(status, 'project-1', USER_ID),
       ).toBe(status)
       expect(kvGet).not.toHaveBeenCalled()
     })
