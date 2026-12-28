@@ -99,3 +99,39 @@ export function joinSplitAnswerText<Part>(parts: Part[]): Part[] {
 
   return joined.length === parts.length ? parts : joined
 }
+
+/**
+ * Puts a text that was cut while it was being written back into the text
+ * before it. Such a piece never gets its citations, so after a save it would
+ * look like a separate text. Call this before the open text is marked done.
+ * A piece after a cited text stays, because that text already joins it, and
+ * its citations must not cover the cut piece too.
+ */
+export function mergeCutAnswerText<Part>(parts: Part[]): Part[] {
+  const cutIndex = parts.findLastIndex((part) => {
+    return isAnswerText(part) && isOpenPiece(part)
+  })
+  const previousIndex = parts.findLastIndex((part, index) => {
+    return index < cutIndex && !isSourcePart(part)
+  })
+  const cutPiece = parts[cutIndex]
+  const previousPiece = parts[previousIndex]
+
+  if (
+    !isAnswerText(cutPiece)
+    || !isAnswerText(previousPiece)
+    || hasCitations(previousPiece)
+  ) {
+    return parts
+  }
+
+  return parts.flatMap((part, index) => {
+    if (index === cutIndex) {
+      return []
+    }
+
+    return index === previousIndex
+      ? { ...part, text: previousPiece.text + cutPiece.text }
+      : part
+  })
+}

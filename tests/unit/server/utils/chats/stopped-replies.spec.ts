@@ -4,6 +4,7 @@ import {
   REPLY_STOPPED_PART_TYPE,
   createReplyStoppedPart,
 } from '#shared/utils/chat-reply-stopped'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -94,6 +95,32 @@ describe('stopped replies', () => {
       REPLY_STOPPED_PART_TYPE,
     ])
     expect(finalized[0]).toMatchObject({ text: 'Half an answ', state: 'done' })
+  })
+
+  it('keeps a cited phrase that the stop cut inside its line', () => {
+    const citedText = {
+      type: 'text',
+      text: 'Ribeye is fatter.',
+      state: 'done',
+      providerMetadata: { anthropic: { citations: [{ url: 'x' }] } },
+    }
+    const finalized = finalizeStoppedReplyParts([
+      citedText,
+      { type: 'text', text: '\n- **Taste.** It has ', state: 'done' },
+      { type: 'text', text: 'a more dir', state: 'streaming' },
+    ] as unknown as UIMessage['parts'])
+
+    expect(finalized.slice(0, -1)).toEqual([
+      citedText,
+      {
+        type: 'text',
+        text: '\n- **Taste.** It has a more dir',
+        state: 'done',
+      },
+    ])
+    expect(joinSplitAnswerText(finalized)[0]).toMatchObject({
+      text: 'Ribeye is fatter.\n- **Taste.** It has a more dir',
+    })
   })
 
   it('finds the stopped replies of one user message only', () => {

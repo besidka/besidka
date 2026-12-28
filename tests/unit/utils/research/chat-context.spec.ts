@@ -54,6 +54,21 @@ describe('buildResearchChatContext', () => {
     ], 'Bees')).toBe('Assistant: See [the price].')
   })
 
+  it('reads an answer that arrived in pieces as one text', () => {
+    expect(buildResearchChatContext([{
+      role: 'assistant',
+      parts: [
+        { type: 'text', text: 'Ribeye is ' },
+        {
+          type: 'text',
+          text: 'fatter',
+          providerMetadata: { anthropic: { citations: [{ url: 'x' }] } },
+        },
+        { type: 'text', text: '.' },
+      ],
+    }], 'Bees')).toBe('Assistant: Ribeye is fatter.')
+  })
+
   it('takes the newest messages up to its limits', () => {
     const many = Array.from({ length: 30 }, (_value, index) => {
       return message('user', `Message ${index}`)

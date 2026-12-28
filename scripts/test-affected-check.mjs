@@ -5010,10 +5010,14 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/utils/search/text.spec.ts',
         'tests/unit/utils/research/export/report-content.spec.ts',
         'tests/unit/server/utils/chats/share-public-parts.spec.ts',
+        'tests/unit/server/utils/chats/stopped-replies.spec.ts',
+        'tests/unit/server/utils/chats/replay-persisted-assistant.spec.ts',
+        'tests/unit/server/utils/chats/background/interrupted-parts.spec.ts',
+        'tests/unit/utils/research/chat-context.spec.ts',
       ],
     },
     {
-      pattern: /^(app\/pages\/chats\/\[slug\]\.vue|app\/utils\/voice-chat\/reply\.ts|shared\/utils\/read-aloud\.ts|server\/utils\/(chats\/share-public-parts|jev\/send-path|mcp\/private\/chats|memory\/tools\/(pre-retrieval|read-chat)|projects\/memory|research\/export\/report-content|search\/text|voice-chat\/seed)\.ts)$/,
+      pattern: /^(app\/pages\/chats\/\[slug\]\.vue|app\/utils\/voice-chat\/reply\.ts|shared\/utils\/read-aloud\.ts|server\/utils\/(chats\/share-public-parts|jev\/send-path|mcp\/private\/chats|memory\/tools\/(pre-retrieval|read-chat)|projects\/memory|research\/(chat-context|export\/report-content)|search\/text|voice-chat\/seed)\.ts)$/,
       tests: splitAnswerTests,
     },
     {

@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { describeVoiceReply } from '~/utils/voice-chat/reply'
 import { getPersistedEmptyAnswerFailureText } from '#shared/utils/chat-failure-text'
 import { getReadAloudText } from '#shared/utils/read-aloud'
-import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
+import {
+  joinSplitAnswerText,
+  mergeCutAnswerText,
+} from '#shared/utils/split-answer-text'
 import { filterPublicParts } from '~~/server/utils/chats/share-public-parts'
 import { extractMessageText } from '~~/server/utils/mcp/private/chats'
 import { projectMemoryMessageText } from '~~/server/utils/projects/memory'
@@ -185,6 +188,40 @@ describe('joinSplitAnswerText', () => {
     }
 
     expect(last).toBe(answer)
+  })
+})
+
+describe('mergeCutAnswerText', () => {
+  const cut = { type: 'text', text: 'a more dir', state: 'streaming' }
+
+  it('puts a phrase cut before its citations into its own line', () => {
+    expect(mergeCutAnswerText([
+      cited('Fat.'),
+      plain('\n- **Taste.** It has '),
+      source,
+      cut,
+    ])).toEqual([
+      cited('Fat.'),
+      plain('\n- **Taste.** It has a more dir'),
+      source,
+    ])
+  })
+
+  it('leaves a cut piece after a cited text, which joins it anyway', () => {
+    const parts = [plain('It has '), cited('taste'), cut]
+
+    expect(mergeCutAnswerText(parts)).toBe(parts)
+  })
+
+  it('never crosses another part and leaves finished texts alone', () => {
+    const afterSearch = [plain('I will search.'), search, cut]
+    const finished = [plain('One.'), plain('Two.')]
+    const onlyCut = [cut]
+
+    expect(mergeCutAnswerText(afterSearch)).toBe(afterSearch)
+    expect(mergeCutAnswerText(finished)).toBe(finished)
+    expect(mergeCutAnswerText(onlyCut)).toBe(onlyCut)
+    expect(mergeCutAnswerText([])).toEqual([])
   })
 })
 

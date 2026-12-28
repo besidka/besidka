@@ -90,7 +90,13 @@ function buildReplayPartChunks(
       chunks.push(
         { type: 'text-start', id },
         { type: 'text-delta', id, delta: part.text },
-        { type: 'text-end', id },
+        {
+          type: 'text-end',
+          id,
+          ...(part.providerMetadata
+            ? { providerMetadata: part.providerMetadata }
+            : {}),
+        },
       )
 
       continue
