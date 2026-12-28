@@ -25,9 +25,9 @@
     >
       <NuxtErrorBoundary @error="onException">
         <template #error>
-          <NuxtLayout />
+          <NuxtLayout ref="layout" />
         </template>
-        <NuxtLayout />
+        <NuxtLayout ref="layout" />
       </NuxtErrorBoundary>
     </div>
   </div>
@@ -84,6 +84,16 @@ const { isOpen: isSpaceModalOpen } = useSpaceModal()
 const isAdminStepUpOpen = useAdminStepUpOpen()
 
 useKeyboardInsetRoot()
+
+const nuxtApp = useNuxtApp()
+const layout = useTemplateRef<{ layoutRef?: unknown }>('layout')
+
+/** In the same frame, so the look of the page can change together with it. */
+watch(() => layout.value?.layoutRef, async (shownLayout) => {
+  if (shownLayout) {
+    await nuxtApp.callHook('layout:shown')
+  }
+}, { flush: 'sync' })
 
 // `baseUrl` is '' unless NUXT_PUBLIC_BASE_URL is set, and an empty base throws.
 const siteOrigin = (baseUrl as string) || useRequestURL().origin

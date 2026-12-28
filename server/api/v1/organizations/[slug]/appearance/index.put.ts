@@ -1,10 +1,14 @@
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { z } from 'zod'
-import { COLOR_THEMES_FEATURE_KEY } from '#shared/utils/color-themes'
+import {
+  COLOR_THEMES_FEATURE_KEY,
+  FORCED_COLOR_MODES,
+} from '#shared/utils/color-themes'
 import { colorThemeSchema } from '#shared/utils/user-settings-schemas'
 import { requireFeature } from '~~/server/utils/features/guards'
 import {
+  setOrganizationColorMode,
   setOrganizationColorTheme,
   setOrganizationMemberColors,
 } from '~~/server/utils/organizations/appearance'
@@ -17,9 +21,13 @@ import {
 const bodySchema = z.union([
   z.strictObject({ colorTheme: colorThemeSchema }),
   z.strictObject({ areMemberColorsAllowed: z.boolean() }),
+  z.strictObject({ colorMode: z.enum(FORCED_COLOR_MODES).nullable() }),
 ])
 
-/** The colors of the organization, and whether members can use their own. */
+/**
+ * The colors of the organization, whether members can use their own, and
+ * whether it has only light or only dark.
+ */
 export default defineEventHandler(async (event) => {
   const change = await openOrganizationPolicyChange(event)
 
@@ -44,6 +52,19 @@ export default defineEventHandler(async (event) => {
     logOrganizationPolicyChange(event, change, 'color-theme-set', colorTheme)
 
     return { colorTheme }
+  }
+
+  if ('colorMode' in body.data) {
+    const { colorMode } = body.data
+
+    await setOrganizationColorMode(db, change, colorMode)
+    logOrganizationPolicyChange(
+      event,
+      change,
+      `color-mode-${colorMode ?? 'both'}`,
+    )
+
+    return { colorMode }
   }
 
   const { areMemberColorsAllowed } = body.data

@@ -66,7 +66,12 @@ describe('the colors of an organization', () => {
     mocks.change.mockImplementation(saveChange)
     ownColorTheme.value = null
     features.value = {
-      spaces: [{ id: '1', colorTheme: FOREST, areMemberColorsAllowed: true }],
+      spaces: [{
+        id: '1',
+        colorTheme: FOREST,
+        areMemberColorsAllowed: true,
+        colorMode: null,
+      }],
     }
   })
 
@@ -120,6 +125,40 @@ describe('the colors of an organization', () => {
     expect((wrapper.get('[data-testid="appearance-theme-forest"]')
       .element as HTMLInputElement).checked).toBe(true)
     expect(mocks.errorMessage).toHaveBeenCalledOnce()
+  })
+
+  it('shows and saves the only mode of the organization', async () => {
+    const wrapper = await mountCard()
+
+    function getMode(): string {
+      return (wrapper
+        .get('input[name="organization-mode"]:checked')
+        .element as HTMLInputElement).value
+    }
+
+    expect(getMode()).toBe('both')
+
+    await wrapper.get('[data-testid="organization-mode-light"]').setValue()
+    await flushPromises()
+
+    expect(mocks.change).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/organizations/acme/appearance',
+      'PUT',
+      { colorMode: 'light' },
+    )
+    expect(getMode()).toBe('light')
+
+    mocks.change.mockRejectedValueOnce(new Error('offline'))
+    await wrapper.get('[data-testid="organization-mode-dark"]').setValue()
+    await flushPromises()
+
+    expect(getMode()).toBe('light')
+
+    await wrapper.get('[data-testid="organization-mode-both"]').setValue()
+    await flushPromises()
+
+    expect(mocks.change.mock.lastCall?.[2]).toEqual({ colorMode: null })
+    expect(getMode()).toBe('both')
   })
 
   it('has a switch for the colors of members', async () => {

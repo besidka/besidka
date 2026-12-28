@@ -6,6 +6,30 @@
     <div class="grid gap-5">
       <fieldset class="grid gap-2">
         <legend
+          id="organization-mode-title"
+          class="font-bold"
+        >
+          Light or dark
+        </legend>
+        <p
+          id="organization-mode-description"
+          class="text-sm text-base-content/70"
+        >
+          With only one, everybody sees it in this organization, and nobody can
+          switch it here.
+        </p>
+        <SettingsColorModePicker
+          name="organization-mode"
+          :options="MODE_OPTIONS"
+          :selected="colorMode ?? 'both'"
+          :is-ready="isMounted"
+          aria-labelledby="organization-mode-title"
+          aria-describedby="organization-mode-description"
+          @pick="mode => pickColorMode(mode === 'both' ? null : mode)"
+        />
+      </fieldset>
+      <fieldset class="grid gap-2">
+        <legend
           id="organization-theme-title"
           class="font-bold"
         >
@@ -64,17 +88,27 @@
 </template>
 <script setup lang="ts">
 import type { OrganizationDetail } from '#shared/types/organizations.d'
+import type { ForcedColorMode } from '#shared/utils/color-themes'
+import type { ColorModeOption } from '~/types/color-mode.d'
 
 const props = defineProps<{
   organization: OrganizationDetail
 }>()
 
+const MODE_OPTIONS: ColorModeOption<ForcedColorMode | 'both'>[] = [
+  { value: 'both', label: 'Both', icon: 'lucide:sun-moon' },
+  { value: 'light', label: 'Only light', icon: 'lucide:sun' },
+  { value: 'dark', label: 'Only dark', icon: 'lucide:moon' },
+]
+
 const { ownColorTheme } = useColorTheme()
 const {
   colorTheme,
+  colorMode,
   areMemberColorsAllowed,
   isMemberColorsPending,
   pickColorTheme,
+  pickColorMode,
   setMemberColors,
 } = useOrganizationAppearance(() => props.organization)
 

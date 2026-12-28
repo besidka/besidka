@@ -59,6 +59,10 @@ function navigate(to: string, from: string, failure?: Error): void {
   handler({ path: to }, { path: from }, failure)
 }
 
+function showPage(): void {
+  mocks.hook.mock.calls.find(([name]) => name === 'page:shown')?.[1]()
+}
+
 describe('color theme plugin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -98,6 +102,9 @@ describe('color theme plugin', () => {
     expect(colorTheme.value).toEqual(SKY)
 
     navigate('/chats/new', '/')
+    expect(colorTheme.value).toEqual(SKY)
+
+    showPage()
     expect(colorTheme.value).toEqual(OCEAN)
   })
 
@@ -105,6 +112,7 @@ describe('color theme plugin', () => {
     pageColorTheme.value = SKY
     await runPlugin(true)
     navigate('/guides', '/')
+    showPage()
 
     expect(colorTheme.value).toEqual(SKY)
   })
@@ -124,6 +132,7 @@ describe('color theme plugin', () => {
       expect(mocks.remember).toHaveBeenLastCalledWith(null)
 
       navigate('/signin', '/')
+      showPage()
 
       expect(colorTheme.value).toBeNull()
     },
@@ -152,20 +161,39 @@ describe('color theme plugin', () => {
   it('has the new colors on the page before it shows', async () => {
     const { dataset } = document.documentElement
 
+    pageColorTheme.value = SKY
+    await runPlugin(true)
+    navigate('/chats/new', '/')
+    showPage()
+    expect(dataset).toMatchObject({ accent: 'sky', neutral: 'gray' })
+
+    features.value = { colorTheme: null }
+    navigate('/signin', '/chats/new')
+    showPage()
+    expect(dataset).not.toHaveProperty('accent')
+    expect(dataset).not.toHaveProperty('neutral')
+  })
+
+  it('changes the open page at once and a left page not at all', async () => {
+    const { dataset } = document.documentElement
+
     colorTheme.value = SKY
     features.value = { colorTheme: SKY }
     await runPlugin(false)
 
-    const [hookName, finishPage] = mocks.hook.mock.lastCall ?? []
+    pageSpace.value = { colorTheme: OCEAN, areMemberColorsAllowed: false }
+    await nextTick()
+    expect(dataset).toMatchObject({ accent: 'blue', neutral: 'slate' })
 
-    expect(hookName).toBe('page:finish')
-    finishPage()
+    navigate('/help', '/chats/new')
+    pageSpace.value = null
+    await nextTick()
+    expect(colorTheme.value).toEqual(OCEAN)
+    expect(dataset).toMatchObject({ accent: 'blue', neutral: 'slate' })
+
+    showPage()
+    expect(colorTheme.value).toEqual(SKY)
     expect(dataset).toMatchObject({ accent: 'sky', neutral: 'gray' })
-
-    colorTheme.value = null
-    finishPage()
-    expect(dataset).not.toHaveProperty('accent')
-    expect(dataset).not.toHaveProperty('neutral')
   })
 
   it('takes the colors away with the sign-out', async () => {

@@ -26,7 +26,7 @@
       class="text-sm text-base-content/70"
       data-testid="organization-appearance-history-empty"
     >
-      Nobody changed the colors yet.
+      Nobody changed the appearance yet.
     </p>
     <ul
       v-else
@@ -56,6 +56,7 @@ import type {
   OrganizationAppearanceHistoryPayload,
 } from '#shared/types/organization-appearance.d'
 import type { OrganizationDetail } from '#shared/types/organizations.d'
+import type { OrganizationAppearanceAction } from '#shared/utils/organization-features'
 import { getColorThemeName } from '#shared/utils/color-themes'
 import { ORGANIZATION_POLICY_EVENTS_LIMIT } from '#shared/utils/organization-features'
 
@@ -74,13 +75,19 @@ const { data, status, refresh } = await useLazyFetch<
   },
 )
 
-function describeEvent(item: OrganizationAppearanceEventItem): string {
-  if (item.action === 'member-colors-on') {
-    return 'Members can use their own colors'
-  }
+const ACTION_LABELS: Partial<Record<OrganizationAppearanceAction, string>> = {
+  'member-colors-on': 'Members can use their own colors',
+  'member-colors-off': 'Members see the colors of the organization',
+  'color-mode-both': 'Light or dark: both',
+  'color-mode-light': 'Light or dark: only light',
+  'color-mode-dark': 'Light or dark: only dark',
+}
 
-  if (item.action === 'member-colors-off') {
-    return 'Members see the colors of the organization'
+function describeEvent(item: OrganizationAppearanceEventItem): string {
+  const label = ACTION_LABELS[item.action]
+
+  if (label) {
+    return label
   }
 
   const name = item.colorTheme && getColorThemeName(item.colorTheme)
