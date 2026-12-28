@@ -2,6 +2,7 @@ import {
   index, integer, real, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import { FORCED_COLOR_MODES } from '#shared/utils/color-themes'
 import type {
   OrganizationFeatureRules,
 } from '#shared/utils/organization-features'
@@ -36,7 +37,8 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * `connectorRequestsEmailedAt` is the time of the last email about them
  * (BES-821).
  * `colorTheme` is null for the Besidka colors, and `memberColorsOff` is null
- * while members can use their own (BES-839).
+ * while members can use their own (BES-839). `colorMode` is null while the
+ * organization has both light and dark (BES-840).
  * `storageLimitBytes` is set by the site admin, null for the default (BES-823).
  */
 export const organizations = snakeCase.table(
@@ -61,6 +63,7 @@ export const organizations = snakeCase.table(
     connectorRequestsEmailedAt: integer({ mode: 'timestamp' }),
     colorTheme: text({ mode: 'json' }).$type<ColorThemeChoice>(),
     memberColorsOff: integer({ mode: 'boolean' }),
+    colorMode: text({ enum: FORCED_COLOR_MODES }),
   },
   table => [uniqueIndex('uq_organizations_slug').on(table.slug)],
 )

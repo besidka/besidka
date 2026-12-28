@@ -80,7 +80,8 @@ connectors ("Connectors" below). Null means only connectors from the list.
 `organizations.connector_requests_off` closes requests for connectors, null
 means open, and `connector_requests_emailed_at` is when the last email about
 them went out. `organizations.color_theme` and `organizations.member_colors_off`
-are the colors ([`color-themes.md`](./color-themes.md), section 5.5).
+are the colors, `organizations.color_mode` the only mode, light or dark
+([`color-themes.md`](./color-themes.md), sections 5.5 and 5.6).
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -109,7 +110,7 @@ who leave at the same moment both pass its count.
 | Rename the organization | Yes | Yes | No |
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
-| Choose the colors, allow members' own colors | Yes | Yes | No |
+| Choose the colors, allow members' own colors, only light or only dark | Yes | Yes | No |
 | Choose the connectors, who can use them and what their tools can do | Yes | Yes | No |
 | Ask for a connector and take the request back | No, they add it | No, they add it | Yes, only their own |
 | See and answer requests for connectors, turn requests off | Yes | Yes | No |

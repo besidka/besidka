@@ -342,10 +342,10 @@ describe('organization policy', () => {
 
     async function getColors(person: Person) {
       const { payload } = await request(person, 'clientFeatures')
-      const { colorTheme, areMemberColorsAllowed } = payload.spaces
+      const { colorTheme, areMemberColorsAllowed, colorMode } = payload.spaces
         .find((space: { slug: string }) => space.slug === 'acme')
 
-      return { colorTheme, areMemberColorsAllowed }
+      return { colorTheme, areMemberColorsAllowed, colorMode }
     }
 
     beforeEach(async () => {
@@ -362,7 +362,7 @@ describe('organization policy', () => {
 
     it('starts with the Besidka colors and the choice of members', async () => {
       expect(await getColors(bob)).toEqual({
-        colorTheme: BESIDKA, areMemberColorsAllowed: true,
+        colorTheme: BESIDKA, areMemberColorsAllowed: true, colorMode: null,
       })
     })
 
@@ -374,7 +374,7 @@ describe('organization policy', () => {
       await setColors(adam, { areMemberColorsAllowed: false })
 
       expect(await getColors(bob)).toEqual({
-        colorTheme: FOREST, areMemberColorsAllowed: false,
+        colorTheme: FOREST, areMemberColorsAllowed: false, colorMode: null,
       })
 
       await setColors(alice, { areMemberColorsAllowed: true })
@@ -393,13 +393,38 @@ describe('organization policy', () => {
       expect((await request(alice, 'history')).payload.events).toEqual([])
     })
 
+    it('can have only light or only dark', async () => {
+      await setColors(alice, { colorMode: null })
+      await setColors(alice, { colorMode: 'light' })
+      await setColors(adam, { colorMode: 'light' })
+
+      expect((await getColors(bob)).colorMode).toBe('light')
+
+      await setColors(adam, { colorMode: 'dark' })
+
+      expect((await getColors(bob)).colorMode).toBe('dark')
+
+      await setColors(alice, { colorMode: null })
+
+      expect((await getColors(bob)).colorMode).toBeNull()
+      expect((await request(alice, 'appearanceHistory')).payload.events)
+        .toMatchObject([
+          { action: 'color-mode-both', actorName: 'alice' },
+          { action: 'color-mode-dark', actorName: 'adam' },
+          { action: 'color-mode-light', actorName: 'alice' },
+        ])
+    })
+
     it('leaves the other organization as it is', async () => {
       await setColors(alice, { colorTheme: FOREST })
+      await setColors(alice, { colorMode: 'dark' })
 
       const [row] = await db().select().from(schema.organizations)
         .where(eq(schema.organizations.id, other))
 
-      expect(row).toMatchObject({ colorTheme: null, memberColorsOff: null })
+      expect(row).toMatchObject({
+        colorTheme: null, memberColorsOff: null, colorMode: null,
+      })
     })
 
     it('refuses a member, a stranger and a visitor', async () => {
@@ -430,6 +455,9 @@ describe('organization policy', () => {
       { colorTheme: { accent: 'red', neutral: 'zinc' } },
       { colorTheme: null },
       { areMemberColorsAllowed: 'no' },
+      { colorMode: 'system' },
+      { colorMode: 'both' },
+      { colorMode: 'light', areMemberColorsAllowed: false },
       { colorTheme: FOREST, areMemberColorsAllowed: false },
       { colorTheme: FOREST, extra: true },
     ])('refuses the input %j', async (body) => {
@@ -440,6 +468,7 @@ describe('organization policy', () => {
     it('needs the feature of the color themes', async () => {
       await setColors(alice, { colorTheme: FOREST })
       await setColors(alice, { areMemberColorsAllowed: false })
+      await setColors(alice, { colorMode: 'dark' })
       await db().delete(schema.featureGrants)
         .where(eq(schema.featureGrants.flag, 'ui.color-themes'))
 
@@ -447,7 +476,7 @@ describe('organization policy', () => {
         .toBe(404)
       expect((await request(alice, 'appearanceHistory')).status).toBe(404)
       expect(await getColors(bob)).toEqual({
-        colorTheme: BESIDKA, areMemberColorsAllowed: true,
+        colorTheme: BESIDKA, areMemberColorsAllowed: true, colorMode: null,
       })
     })
   })

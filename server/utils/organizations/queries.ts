@@ -6,6 +6,7 @@ import type {
   OrganizationSummary,
   ReceivedOrganizationInvitation,
 } from '#shared/types/organizations.d'
+import type { ForcedColorMode } from '#shared/utils/color-themes'
 import type { OrganizationRole } from '#shared/utils/organizations'
 import { and, asc, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm'
 import {
@@ -43,6 +44,7 @@ export interface OrganizationMembership {
   suspendedAt: Date | null
   colorTheme: unknown
   memberColorsOff: boolean | null
+  colorMode: ForcedColorMode | null
 }
 
 function buildLogoUrl(slug: string, logo: string | null): string | null {
@@ -78,6 +80,7 @@ function selectMemberships(db: DbClient) {
       suspendedAt: organizations.suspendedAt,
       colorTheme: organizations.colorTheme,
       memberColorsOff: organizations.memberColorsOff,
+      colorMode: organizations.colorMode,
     })
     .from(organizationMembers)
     .innerJoin(

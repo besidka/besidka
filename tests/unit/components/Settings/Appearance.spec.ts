@@ -15,10 +15,14 @@ const mocks = vi.hoisted(() => ({
 }))
 const colorTheme = ref<ColorThemeChoice | null>(null)
 const ownColorTheme = ref<ColorThemeChoice | null>(null)
-const pageSpace = ref<SpaceColors & { name: string } | null>(null)
+const pageSpace = ref<
+  Partial<SpaceColors> & { name: string } | null
+>(null)
+const canChangeMode = ref<boolean>(true)
 
 mockNuxtImport('requestPersistence', () => mocks.requestPersistence)
 mockNuxtImport('useThemeToggle', () => () => ({
+  canChangeMode,
   currentPreference: ref('dark'),
   setPreference: mocks.setPreference,
 }))
@@ -39,6 +43,7 @@ describe('Settings Appearance', () => {
     colorTheme.value = null
     ownColorTheme.value = null
     pageSpace.value = null
+    canChangeMode.value = true
   })
 
   it('offers every ready-made theme and marks the one that is on', async () => {
@@ -88,6 +93,23 @@ describe('Settings Appearance', () => {
     const FOREST: ColorThemeChoice = { accent: 'emerald', neutral: 'zinc' }
     const NOTE = '[data-testid="appearance-organization-note"]'
     const USE_ORGANIZATION = '[data-testid="appearance-use-organization"]'
+
+    it('has no choice of light or dark where there is only one', async () => {
+      canChangeMode.value = false
+      pageSpace.value = {
+        name: 'Acme',
+        colorTheme: { accent: 'pink', neutral: 'stone' },
+        areMemberColorsAllowed: true,
+        colorMode: 'light',
+      }
+
+      const wrapper = await mountAppearance()
+
+      expect(wrapper.find('input[name="appearance-mode"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="appearance-mode-note"]').text())
+        .toContain('Acme is always light.')
+    })
 
     it('says that the organization decides, and marks the own theme',
       async () => {

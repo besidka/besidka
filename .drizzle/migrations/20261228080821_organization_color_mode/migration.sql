@@ -1,0 +1,1 @@
+ALTER TABLE `organizations` ADD `color_mode` text;

@@ -7517,7 +7517,7 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/color-themes.spec.ts'],
     },
     {
-      pattern: /^(shared\/(utils\/color-themes\.ts|types\/organization-appearance\.d\.ts)|app\/composables\/(color-theme|page-space|organization-appearance|theme-toggle|ios-browser-bar|ios-in-app-browser|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/composables\/favicon\.ts|app\/plugins\/(12\.color-theme|13\.browser-theme\.client)\.ts|public\/favicon-dark\.svg|app\/components\/(Settings\/(Appearance|ColorThemePicker)|Organization\/Appearance(History)?Card)\.vue|app\/pages\/(profile\/preferences|organizations\/\[slug\]\/settings)\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
+      pattern: /^(shared\/(utils\/color-themes\.ts|types\/organization-appearance\.d\.ts)|app\/composables\/(color-theme|page-space|organization-appearance|theme-toggle|ios-browser-bar|ios-in-app-browser|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/composables\/favicon\.ts|app\/plugins\/(12\.color-theme|12\.color-mode|13\.browser-theme\.client)\.ts|public\/favicon-dark\.svg|app\/components\/(Settings\/(Appearance|ColorThemePicker|ColorModePicker)|Sidebar\/ThemeSwitcher|Organization\/Appearance(History)?Card)\.vue|app\/pages\/(profile\/preferences|organizations\/\[slug\]\/settings)\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
       tests: [
         'tests/unit/composables/color-theme.spec.ts',
         'tests/unit/composables/page-space.spec.ts',
@@ -7525,6 +7525,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/Organization/AppearanceCard.spec.ts',
         'tests/unit/utils/color-theme-script.spec.ts',
         'tests/unit/plugins/12.color-theme.spec.ts',
+        'tests/unit/plugins/12.color-mode.spec.ts',
         'tests/unit/components/Chat/Artifact/Frame.client.spec.ts',
         'tests/unit/plugins/13.browser-theme.client.spec.ts',
         'tests/unit/composables/favicon.spec.ts',
@@ -7535,6 +7536,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/server/api/v1/features/index.get.spec.ts',
         'tests/integration/api/profile-settings.spec.ts',
         'tests/e2e/settings/theme.spec.ts',
+        'tests/e2e/settings/organization-color-mode.spec.ts',
       ],
     },
     {
