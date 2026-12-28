@@ -28,6 +28,8 @@ import {
   evaluateFeature,
   isFeatureActive,
 } from '~~/server/utils/features/evaluate'
+import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import { isOpenToNewPeople } from '~~/server/utils/organizations/new-person'
 import {
   listOrganizationMemberships,
@@ -59,7 +61,10 @@ async function readPersonColors(userId: number): Promise<PersonColors> {
 export default defineEventHandler(async (event) => {
   event.res.headers.set('Cache-Control', 'private, no-store')
 
-  const context = await useFeatureContext(event)
+  const [context, defaultModels] = await Promise.all([
+    useFeatureContext(event),
+    loadDefaultModels(useRequestLogger(event)),
+  ])
   const features: Partial<Record<FeatureKey, ClientFeatureState>> = {}
   const resolutions = new Map<FeatureKey, FeatureResolution>()
 
@@ -133,6 +138,7 @@ export default defineEventHandler(async (event) => {
     spaces,
     ...personColors,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
+    defaultModels,
   }
 
   return payload

@@ -203,6 +203,23 @@ describe('resolveCheapestDirectModel', () => {
     },
   )
 
+  it('puts the default of the site first when its provider has a key', () => {
+    const resolve = (...keys: string[]) => {
+      return resolveCheapestDirectModel(
+        new Set(keys),
+        null,
+        CHEAPEST_BY_PROVIDER.deepseek,
+      )?.modelId
+    }
+
+    expect(resolve('openai', 'deepseek')).toBe(CHEAPEST_BY_PROVIDER.deepseek)
+    expect(resolve('openai')).toBe(CHEAPEST_BY_PROVIDER.openai)
+
+    mocks.unusableModelIds.add(CHEAPEST_BY_PROVIDER.deepseek)
+
+    expect(resolve('openai', 'deepseek')).toBe(CHEAPEST_BY_PROVIDER.openai)
+  })
+
   it('returns the name from the catalog', () => {
     const catalogModel = providers
       .find((provider) => {

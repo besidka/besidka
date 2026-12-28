@@ -115,6 +115,7 @@ vi.mock('~~/server/utils/voice-input/language-stats', () => ({
 
 const AUDIO_TEXT = 'SECRET TRANSCRIPT TEXT'
 const CONTEXT_TEXT = 'SECRET CONTEXT'
+const DICTATION = { dictationId: 'dictation-1', sequence: 0 }
 
 function buildWavBytes(seconds: number): Uint8Array {
   const dataBytes = Math.round(seconds * 32_000)
@@ -424,6 +425,53 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
     expect(failure.status).toBe(422)
     expect(failure.code).toBe('voice-input-no-model')
     expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('uses the default of the site with nothing saved (BES-797)', async () => {
+    mocks.keyProviders = ['openai', 'google', 'xai']
+    vi.stubGlobal('useKV', () => ({
+      get: async () => '{"dictation":"grok-voice-transcribe-2.0"}',
+    }))
+
+    const { usage } = await callRoute(createEvent())
+
+    expect(usage.model).toBe('grok-voice-transcribe-2.0')
+  })
+
+  it('uses the model that the page shows with nothing saved', async () => {
+    mocks.keyProviders = ['openai', 'google', 'xai']
+    vi.stubGlobal('useKV', () => ({
+      get: async () => '{"dictation":"grok-voice-transcribe-2.0"}',
+    }))
+
+    const { usage } = await callRoute(createEvent({
+      meta: { ...DICTATION, modelId: 'gemini-transcribe-1' },
+    }))
+
+    expect(usage.model).toBe('gemini-transcribe-1')
+  })
+
+  it('sends no voice when the model of the page lost its key', async () => {
+    mocks.keyProviders = ['openai']
+
+    const failure = await failureOf(callRoute(createEvent({
+      meta: { ...DICTATION, modelId: 'gemini-transcribe-1' },
+    })))
+
+    expect(failure)
+      .toMatchObject({ status: 409, code: 'voice-input-model-changed' })
+    expect(mocks.transcription).not.toHaveBeenCalled()
+  })
+
+  it('keeps to a saved model, whatever the page shows', async () => {
+    mocks.keyProviders = ['openai', 'google']
+    mocks.settings.model = 'gpt-transcribe'
+
+    const { usage } = await callRoute(createEvent({
+      meta: { ...DICTATION, modelId: 'gemini-transcribe-1' },
+    }))
+
+    expect(usage.model).toBe('gpt-transcribe')
   })
 
   it('uses a gateway model only when the user saved it', async () => {

@@ -213,14 +213,28 @@ export function describeReadAloudRecipients(model: ReadAloudModel): string {
 }
 
 /**
+ * A model that may read without the person's own choice. DeepSeek, Qwen and
+ * every gateway have no default model, so they always need a choice.
+ */
+export function canReadByDefault(model: ReadAloudModel): boolean {
+  return READ_ALOUD_MODELS.some((candidate) => {
+    return candidate.route === model.route
+      && candidate.default
+      && !isReadAloudGateway(candidate.route)
+  })
+}
+
+/**
  * The model that reads the next reply: the saved one while it exists and has
- * a key, else the default model of the first direct provider with a key. A
+ * a key, else the default model of the site (BES-797) when its provider has a
+ * key, else the default model of the first direct provider with a key. A
  * saved model without a key never moves to another provider on its own, and
  * a gateway reads only when its model is the saved one.
  */
 export function resolveReadAloudModel(
   savedModelId: string | null,
   hasKey: (keyProviderId: string) => boolean,
+  defaultModelId?: string | null,
 ): ReadAloudModel | null {
   function isReady(model: ReadAloudModel): boolean {
     return hasKey(getReadAloudKeyProviderId(model.route))
@@ -234,6 +248,15 @@ export function resolveReadAloudModel(
 
   if (savedModel) {
     return isReady(savedModel) ? savedModel : null
+  }
+
+  const siteDefault = findReadAloudModel(defaultModelId ?? '')
+  const isSiteDefaultUsed = siteDefault
+    && canReadByDefault(siteDefault)
+    && isReady(siteDefault)
+
+  if (isSiteDefaultUsed) {
+    return siteDefault
   }
 
   return READ_ALOUD_MODELS.find((model) => {
@@ -270,6 +293,20 @@ export function resolveReadAloudVoice(
     ?? voices.find(voice => model.defaultVoiceIds.includes(voice.id))
     ?? voices[0]
     ?? model.voices[0]!
+}
+
+/**
+ * The model behind the voice of a running call. Only for a person who saved no
+ * model: such a call speaks with a direct provider, and each of them has
+ * voices of its own.
+ */
+export function findDefaultModelOfVoice(
+  voiceId: string,
+): ReadAloudModel | null {
+  return READ_ALOUD_MODELS.find((model) => {
+    return canReadByDefault(model)
+      && model.voices.some(voice => voice.id === voiceId)
+  }) ?? null
 }
 
 /** The price on a day, because a provider can announce a change ahead. */

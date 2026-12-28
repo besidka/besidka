@@ -70,6 +70,7 @@ export type FeatureAdminAction
     | 'organization-feature.set'
     | 'organization.suspend'
     | 'organization.restore'
+    | 'default-model.set'
 
 interface FeatureRuleLedgerState {
   enabled: boolean
@@ -98,6 +99,7 @@ interface FeatureAccessLedgerEntry {
   }
   targetOrganizationId?: number
   organization?: Record<string, unknown>
+  defaultModel?: Record<string, unknown>
 }
 
 type AuditSnapshot = Record<string, unknown> | null

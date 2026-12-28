@@ -34,6 +34,7 @@ import {
   readProviderReason,
   unwrapGatewayError,
 } from '~~/server/utils/voice-input/provider-errors'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { listKeyProviders } from '~~/server/utils/keys/resolver'
 import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
@@ -73,18 +74,25 @@ export function getReadAloudRecipient(
   }
 }
 
+/**
+ * With nothing saved, the model that the page shows is the right one: the
+ * default of the site can change while the page is open (BES-797).
+ */
 async function readSpeechModel(
   db: DbClient,
   scope: KeyScope,
+  shownModelId?: string,
 ): Promise<{ settings: ReadAloudSettings, model: ReadAloudModel | null }> {
   const settings = await readReadAloudSettings(db, scope.userId)
   const keyProviders = await listKeyProviders({ db, scope })
+  const defaultModelId = shownModelId
+    ?? (await loadDefaultModels())['read-aloud']
 
   return {
     settings,
     model: resolveReadAloudModel(settings.model, (keyProviderId) => {
       return keyProviders.has(keyProviderId)
-    }),
+    }, defaultModelId),
   }
 }
 
@@ -92,8 +100,9 @@ async function readSpeechModel(
 export async function readReadAloudRecipient(
   db: DbClient,
   scope: KeyScope,
+  shownModelId?: string,
 ): Promise<GoogleDataRecipient | null> {
-  const { model } = await readSpeechModel(db, scope)
+  const { model } = await readSpeechModel(db, scope, shownModelId)
 
   return model ? getReadAloudRecipient(model) : null
 }
@@ -105,8 +114,9 @@ export async function readReadAloudRecipient(
 export async function isDeviceVoiceUsed(
   db: DbClient,
   scope: KeyScope,
+  shownModelId?: string,
 ): Promise<boolean> {
-  const { settings, model } = await readSpeechModel(db, scope)
+  const { settings, model } = await readSpeechModel(db, scope, shownModelId)
 
   return !model && !findReadAloudModel(settings.model ?? '')
 }
@@ -125,7 +135,11 @@ export async function openSpeechAccess(input: {
   speechLog: Record<string, unknown>
 }): Promise<SpeechAccess> {
   const { db, scope, speechLog } = input
-  const { settings, model } = await readSpeechModel(db, scope)
+  const { settings, model } = await readSpeechModel(
+    db,
+    scope,
+    input.modelId,
+  )
   const isOtherModel = model && input.modelId && model.id !== input.modelId
 
   if (isOtherModel) {

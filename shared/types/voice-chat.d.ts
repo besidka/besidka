@@ -125,12 +125,19 @@ export interface VoiceCallUsage extends VoiceCallSeconds {
   tokens?: VoiceCallTokenUsage
 }
 
+/** The two halves of a chained call, as the page shows them. */
+export interface ChainedVoiceModels {
+  dictationModel?: string
+  /** A read aloud model, or the voice of the device. */
+  readAloudModel?: string
+}
+
 /** What the browser sends to open the connection of a call. */
 export type VoiceCallOffer
   = | { type: 'webrtc', sdp: string }
     | { type: 'websocket' }
     /** No session with a voice provider: see `voice-chat-chained.ts`. */
-    | { type: 'chained' }
+    | { type: 'chained' } & ChainedVoiceModels
 
 /**
  * What the browser needs to finish the connection. The subprotocols of a

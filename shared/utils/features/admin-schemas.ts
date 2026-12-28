@@ -106,6 +106,11 @@ export const adminOrganizationSeatsSchema = z.strictObject({
   seats: z.number().int().min(1).max(MAX_ORGANIZATION_SEATS).nullable(),
 })
 
+/** Null goes back to the default in the code. */
+export const adminDefaultModelSchema = z.strictObject({
+  modelId: z.string().trim().min(1).max(100).nullable(),
+})
+
 /** Null goes back to the default storage. */
 export const adminOrganizationStorageSchema = z.strictObject({
   gigabytes: z
