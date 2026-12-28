@@ -29,6 +29,11 @@ const mocks = vi.hoisted(() => {
   }
 })
 
+vi.mock('~~/server/utils/space-shares/cleanup', () => ({
+  closeSharesWithOtherProject: vi.fn(),
+  deleteSharedMessage: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/files/chat-deletion-cleanup', () => {
   return {
     findChatOriginFiles: mocks.findChatOriginFiles,

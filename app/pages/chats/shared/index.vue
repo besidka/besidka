@@ -8,7 +8,7 @@
     </template>
 
     <template
-      v-if="hasArtifactsTab"
+      v-if="tabOptions.length > 1"
       #toolbar
     >
       <HistoryBoxTabs
@@ -20,7 +20,13 @@
       />
     </template>
 
-    <template v-if="activeTab === 'chats'">
+    <SpaceShareList
+      v-if="activeTab === 'with-me' || activeTab === 'by-me'"
+      :key="activeTab"
+      :list="activeTab"
+    />
+
+    <template v-else-if="activeTab === 'chats'">
       <HistoryActionsToolbar
         :selected-count="selectedCount"
         :visible="isSelectionMode"
@@ -203,18 +209,46 @@ const hasArtifactsTab = computed<boolean>(() => {
   return shareFeature.value.active
 })
 
-const activeTab = computed<SharedHistoryTab>(() => {
-  const tab = parseSharedHistoryTab(route.query.tab)
+const { organization } = useSpace()
 
-  return tab === 'artifacts' && hasArtifactsTab.value ? tab : 'chats'
+const tabOptions = computed<{ value: SharedHistoryTab, label: string }[]>(
+  () => {
+    const isInOrganization = organization.value !== null
+
+    return [
+      ...(isInOrganization
+        ? [
+          { value: 'with-me' as const, label: 'With me' },
+          { value: 'by-me' as const, label: 'By me' },
+        ]
+        : []),
+      {
+        value: 'chats' as const,
+        label: isInOrganization ? 'Public chats' : 'Chats',
+      },
+      ...(hasArtifactsTab.value
+        ? [{
+          value: 'artifacts' as const,
+          label: isInOrganization ? 'Public artifacts' : 'Artifacts',
+        }]
+        : []),
+    ]
+  },
+)
+
+const activeTab = computed<SharedHistoryTab>(() => {
+  return parseSharedHistoryTab(
+    route.query.tab,
+    tabOptions.value.map(option => option.value),
+  )
 })
 
-const tabOptions = [
-  { value: 'chats', label: 'Chats' },
-  { value: 'artifacts', label: 'Artifacts' },
-]
-
 const subtitle = computed<string>(() => {
+  if (organization.value) {
+    return `Chats shared inside ${organization.value.name}, and your public `
+      + 'links'
+  }
+
   return hasArtifactsTab.value
     ? 'Chats and artifacts you\'ve shared with a public link'
     : 'Chats you\'ve shared with a public link'
@@ -302,10 +336,10 @@ watch(isManageOpen, async (open, wasOpen) => {
 async function onSelectTab(value: string) {
   const query = { ...route.query }
 
-  if (value === 'artifacts') {
-    query.tab = 'artifacts'
-  } else {
+  if (value === tabOptions.value[0]?.value) {
     delete query.tab
+  } else {
+    query.tab = value
   }
 
   await router.push({ path: route.path, query })

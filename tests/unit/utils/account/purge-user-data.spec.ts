@@ -117,6 +117,10 @@ vi.mock('~~/server/utils/projects/share-cleanup', async importActual => ({
   deleteSharesOf: mocks.deleteSharesOf,
 }))
 
+vi.mock('~~/server/utils/space-shares/cleanup', () => ({
+  deleteSpaceSharesOf: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/projects/ownerless', () => ({
   handOverProjectsOfDeletedUser: mocks.handOverProjectsOfDeletedUser,
 }))

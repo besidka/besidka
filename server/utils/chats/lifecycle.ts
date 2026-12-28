@@ -44,6 +44,10 @@ import {
   removeMessageRowsFromSearchIndex,
   safeDecodePublicId,
 } from '~~/server/utils/search/index-writer'
+import {
+  closeSharesWithOtherProject,
+  deleteSharedMessage,
+} from '~~/server/utils/space-shares/cleanup'
 import { isInReachableSpace, isInSpace } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
@@ -135,7 +139,8 @@ export async function setChatPinnedAt(
  * updates set to `on` itself, the moved chats are stamped as already
  * summarized, so the background sweep reads only messages written after the
  * move and never spends the user's key on what was written under another
- * scope.
+ * scope. A chat that is shared with the people of its project is not shared
+ * any more.
  */
 export async function moveChatsToProject(
   db: DbClient,
@@ -173,6 +178,7 @@ export async function moveChatsToProject(
           : isInReachableSpace(schema.chats),
         inArray(schema.chats.id, chunk),
       ))
+    await closeSharesWithOtherProject(db, userId, chunk, project?.id ?? null)
   }
 
   if (project) {
@@ -422,6 +428,11 @@ export async function deleteChatMessage(
     })
   }
 
+  await deleteSharedMessage(db, {
+    userId,
+    chatId,
+    messageId: message.publicId ?? message.id,
+  })
   await removeMessageRowsFromSearchIndex({
     db,
     messageRowIds: messageRowId === null ? [] : [messageRowId],

@@ -11,7 +11,25 @@
           Share chat
         </h3>
 
+        <HistoryBoxTabs
+          v-if="organization"
+          class="mt-4"
+          :options="tabOptions"
+          :model-value="activeTab"
+          label="How to share"
+          test-id-prefix="share-tab"
+          @select="onSelectTab"
+        />
+
+        <ChatSpaceShare
+          v-if="isInsideTab && targetChatSlug"
+          :key="targetChatSlug"
+          :chat-slug="targetChatSlug"
+          @close="close"
+        />
+
         <div
+          v-if="!isInsideTab"
           class="flex-1 min-h-0 overflow-y-auto mt-2.5 py-1.5 -mx-1.5 px-1.5 space-y-4"
         >
           <template v-if="isLoading">
@@ -316,7 +334,7 @@
                 :href="share.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="link link-primary text-sm"
+                class="link text-sm"
               >
                 Open shared page
               </a>
@@ -324,12 +342,15 @@
           </template>
         </div>
 
-        <div class="shrink-0 modal-action">
+        <div
+          v-if="!isInsideTab"
+          class="shrink-0 modal-action"
+        >
           <button
             v-if="share"
             type="button"
             data-testid="share-revoke-button"
-            class="btn btn-error btn-soft btn-sm"
+            class="btn btn-error btn-soft btn-sm hitslop"
             :disabled="isSaving || isLoading"
             @click="onRevoke"
           >
@@ -337,7 +358,7 @@
           </button>
           <button
             type="button"
-            class="btn btn-ghost btn-sm"
+            class="btn btn-ghost btn-sm hitslop"
             @click="close"
           >
             Close
@@ -345,7 +366,7 @@
           <button
             type="button"
             data-testid="share-generate-button"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary btn-sm hitslop"
             :disabled="isSaving || isLoading || isGoogleOptInMissing"
             @click="onGenerate"
           >
@@ -388,7 +409,26 @@ const {
   revokeShare,
 } = useChatShare()
 
+type ShareTab = 'inside' | 'public'
+
 const modal = useTemplateRef<HTMLDialogElement>('modal')
+const { organization } = useSpace()
+
+/** Colleagues come first in an organization, a public link is one press off. */
+const activeTab = shallowRef<ShareTab>('inside')
+
+const isInsideTab = computed<boolean>(() => {
+  return organization.value !== null && activeTab.value === 'inside'
+})
+
+const tabOptions = computed(() => [
+  { value: 'inside', label: `Inside ${organization.value?.name}` },
+  { value: 'public', label: 'Public link' },
+])
+
+function onSelectTab(value: string) {
+  activeTab.value = value === 'public' ? 'public' : 'inside'
+}
 
 const duration = shallowRef<ChatShareDuration>('never')
 const indexable = shallowRef<boolean>(false)
@@ -495,6 +535,7 @@ watch(targetChatSlug, (slug) => {
     return
   }
 
+  activeTab.value = 'inside'
   resetToDefaults()
 })
 
@@ -514,9 +555,13 @@ watch(share, (nextShare) => {
 }, { immediate: true })
 
 watch(
-  [isModalOpen, targetChatSlug, isLoading, showFiles],
-  ([open, slug, loading, shouldShowFiles], _previous, onCleanup) => {
-    if (!open || !slug || loading) {
+  [isModalOpen, targetChatSlug, isLoading, showFiles, isInsideTab],
+  (
+    [open, slug, loading, shouldShowFiles, isInside],
+    _previous,
+    onCleanup,
+  ) => {
+    if (!open || !slug || loading || isInside) {
       return
     }
 

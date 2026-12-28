@@ -100,7 +100,8 @@ async function loadGrantedDocumentFiles(
   return filesByDocumentId
 }
 
-function buildSharedPart(
+/** A document card without its id, with a link to the file if there is one. */
+export function buildSharedPart(
   data: DataDocumentPartData,
   file: { url: string, name: string, size: number, type: string } | null,
 ): SharedDocumentPart {

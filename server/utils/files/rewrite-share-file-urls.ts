@@ -110,12 +110,17 @@ export async function rewriteShareFileParts<
   return rewrittenMessages
 }
 
+/**
+ * `openStorageKeys` are the files of a chat shared inside an organization
+ * (BES-825). The session of the reader opens them, so they need no token.
+ */
 export async function rewriteBranchedChatFileParts<
   TMessage extends { parts: UIMessage['parts'] },
 >(
   messages: TMessage[],
   ownerUserId: number,
   shareId: string | null,
+  openStorageKeys: ReadonlySet<string> = new Set(),
   event: H3Event = useEvent(),
 ): Promise<TMessage[]> {
   const storageKeys = collectFileStorageKeys(messages)
@@ -141,7 +146,7 @@ export async function rewriteBranchedChatFileParts<
         continue
       }
 
-      if (ownedFiles.has(storageKey)) {
+      if (ownedFiles.has(storageKey) || openStorageKeys.has(storageKey)) {
         rewrittenParts.push({
           ...part,
           url: buildOwnedFileUrl(part.url, storageKey),
@@ -249,7 +254,7 @@ async function tokenizeFilePart(
   }
 }
 
-function buildOwnedFileUrl(
+export function buildOwnedFileUrl(
   sourceUrl: string,
   storageKey: string,
 ): string {
