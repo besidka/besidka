@@ -57,7 +57,7 @@ export const fileManagerBuiltInSourceTabs: readonly BuiltInFileSourceTab[] = [
  * `isEnabled`, which runs later inside a `computed`.
  */
 export function getFileManagerExtraSourceTabs(): ExtraFileSourceTab[] {
-  const googleDrive = useFeature('google.drive')
+  const isGoogleDriveActive = usePersonalGoogleDrive()
 
   return [
     {
@@ -66,7 +66,7 @@ export function getFileManagerExtraSourceTabs(): ExtraFileSourceTab[] {
       label: GOOGLE_DRIVE_TAB_LABEL,
       testId: GOOGLE_DRIVE_TAB_TEST_ID,
       component: LazyChatInputFilesModalSelectDrive,
-      isEnabled: () => googleDrive.value.active,
+      isEnabled: () => isGoogleDriveActive.value,
     },
   ]
 }

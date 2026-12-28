@@ -6,7 +6,7 @@ import {
 } from '../../../app/utils/google-connect-results'
 
 describe('google-connect-results', () => {
-  it.each(['besidka', 'byo'] as const)(
+  it.each(['besidka', 'byo', 'organization'] as const)(
     'words every result for the %s client',
     (clientMode) => {
       for (const result of GOOGLE_CONNECT_RESULTS) {

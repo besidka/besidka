@@ -1,11 +1,13 @@
 import {
   GOOGLE_CALENDAR_ICON,
   GOOGLE_DRIVE_ICON,
+  GOOGLE_G_ICON,
   GOOGLE_GMAIL_ICON,
 } from '#shared/utils/google-brand-icons'
 import { GOOGLE_BYO_CAPABILITIES } from '#shared/utils/google-byo'
 import type { GoogleByoCapability } from '#shared/utils/google-byo'
 import {
+  GOOGLE_ENTRY_IDS,
   GOOGLE_KEYS_TAB_PATH,
   GOOGLE_LABS_PATH,
 } from '#shared/utils/google-connectors'
@@ -14,8 +16,13 @@ import type {
   GoogleConnectionStatusResponse,
   GoogleConnectionSummary,
 } from '#shared/utils/google-connections'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import type { GoogleService } from '#shared/utils/google-tool-catalog'
+import type { MemberOrganizationGoogle } from '#shared/types/organization-google.d'
+import type { GoogleClientKind } from '#shared/utils/organization-google'
+import {
+  ORGANIZATION_GOOGLE_SERVICES_OFF,
+  getOrganizationGoogleCapabilities,
+} from '#shared/utils/organization-google'
 
 export type GoogleEntryState
   = | 'off-in-labs'
@@ -35,7 +42,7 @@ export interface GoogleEntry {
   title: string
   icon: string
   description: string
-  clientMode: GoogleClientMode
+  clientMode: GoogleClientKind
   state: GoogleEntryState
   stateLine: string
   email: string | null
@@ -56,6 +63,8 @@ export interface GoogleEntriesInput {
   driveFeature: GoogleFeatureState
   isGmailActive: boolean
   isCalendarActive: boolean
+  /** The open space is an organization's, so nothing personal is listed. */
+  isOrganizationSpace?: boolean
 }
 
 interface EntryDefinition {
@@ -163,7 +172,7 @@ const STATE_LINES: Readonly<Record<GoogleEntryState, string>> = {
 
 function buildEntry(
   definition: EntryDefinition,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleClientKind,
   connection: GoogleConnectionSummary | null,
   overrides: Partial<GoogleEntry> & Pick<GoogleEntry, 'state'>,
 ): GoogleEntry {
@@ -369,16 +378,190 @@ function resolveByoEntry(
   })
 }
 
+/** What a member is asked for at Google because of this one service. */
+export function getOrganizationGoogleServiceCapabilities(
+  organization: MemberOrganizationGoogle,
+  service: GoogleService,
+): GoogleByoCapability[] {
+  return getOrganizationGoogleCapabilities({
+    services: {
+      ...ORGANIZATION_GOOGLE_SERVICES_OFF,
+      [service]: organization.services[service],
+    },
+    toolRules: organization.toolRules,
+  })
+}
+
+function describeOrganizationService(
+  service: GoogleService,
+  capabilities: readonly GoogleByoCapability[],
+): string {
+  const canRead = capabilities.includes('gmail-read')
+  const canDraft = capabilities.includes('gmail-compose')
+
+  if (service === 'drive') {
+    return capabilities.includes('drive-write')
+      ? 'Search your Google Drive and read what a search finds. After you '
+      + 'approve, create files and folders, and rename or move your own.'
+      : 'Search your Google Drive and read what a search finds.'
+  }
+
+  if (service === 'calendar') {
+    return 'List your events, check when you are busy and create one event '
+      + 'after you approve it.'
+  }
+
+  if (canRead && canDraft) {
+    return GOOGLE_ENTRY_DEFINITIONS['google-gmail'].description
+  }
+
+  return canDraft
+    ? 'Write email drafts. Besidka never sends mail.'
+    : 'Search and read your email. Besidka never sends mail.'
+}
+
+function describeMissingOrganizationAccess(
+  service: GoogleService,
+  capabilities: readonly GoogleByoCapability[],
+  connection: GoogleConnectionSummary,
+): string | null {
+  const missing = capabilities.filter((capability) => {
+    return !connection.capabilities.includes(capability)
+  })
+
+  if (missing.length === 0) {
+    return null
+  }
+
+  if (service === 'calendar') {
+    return describeMissingCalendarAccess(connection)
+  }
+
+  if (missing.length === capabilities.length) {
+    return service === 'drive'
+      ? 'Google Drive access not granted'
+      : 'Gmail access not granted'
+  }
+
+  if (service === 'drive') {
+    return missing.includes('drive-write')
+      ? 'Change files access not granted'
+      : 'Read access not granted'
+  }
+
+  return missing.includes('gmail-compose')
+    ? 'Drafts access not granted'
+    : 'Read access not granted'
+}
+
+function resolveOrganizationEntry(
+  organization: MemberOrganizationGoogle,
+  entryId: GoogleEntryId,
+): GoogleEntry | null {
+  const { connection } = organization
+  const { service } = GOOGLE_ENTRY_DEFINITIONS[entryId]
+  const capabilities = getOrganizationGoogleServiceCapabilities(
+    organization,
+    service,
+  )
+
+  if (!organization.canUse) {
+    return connection && entryId === 'google-drive'
+      ? buildEntry({
+        ...GOOGLE_ENTRY_DEFINITIONS[entryId],
+        title: 'Google',
+        icon: GOOGLE_G_ICON,
+        description: 'You can still end the connection you made for '
+          + `${organization.organizationName}.`,
+      }, 'organization', connection, {
+        state: 'unavailable',
+        stateLine: organization.refusal
+          ?? `${organization.organizationName} has no Google service on`,
+        email: connection.email,
+        action: 'disconnect',
+        actionLabel: 'Disconnect',
+      })
+      : null
+  }
+
+  if (!organization.services[service]) {
+    return null
+  }
+
+  const definition: EntryDefinition = {
+    ...GOOGLE_ENTRY_DEFINITIONS[entryId],
+    description: describeOrganizationService(service, capabilities),
+    connectLabel: 'Connect Google',
+  }
+
+  if (!connection) {
+    return buildEntry(definition, 'organization', null, {
+      state: 'not-connected',
+      action: 'connect',
+      actionLabel: definition.connectLabel,
+    })
+  }
+
+  if (connection.status !== 'active') {
+    return buildEntry(definition, 'organization', connection, {
+      state: 'needs-reauth',
+      email: connection.email,
+      action: 'reconnect',
+      actionLabel: 'Reconnect',
+    })
+  }
+
+  const missing = describeMissingOrganizationAccess(
+    service,
+    capabilities,
+    connection,
+  )
+
+  if (missing) {
+    return buildEntry(definition, 'organization', connection, {
+      state: 'partial',
+      stateLine: missing,
+      email: connection.email,
+      action: 'add-access',
+      actionLabel: 'Add access',
+    })
+  }
+
+  return buildEntry(definition, 'organization', connection, {
+    state: 'connected',
+    stateLine: connection.email ?? 'Unknown account',
+    email: connection.email,
+    action: 'disconnect',
+    actionLabel: 'Disconnect',
+  })
+}
+
 /**
  * The Google entries the Connectors page shows, in order: Google Drive when
  * `google.drive` is available to the user (or a connection is left over),
  * then Gmail and Google Calendar only for the owner who passes the own
  * client gate (`byo.canManage`), or for a leftover own-client connection of
  * someone who no longer passes it.
+ *
+ * In the space of an organization: the services that its owners and admins
+ * turned on, all on the one connection of the member, or only a way to end
+ * what is left of it.
  */
 export function resolveGoogleEntries(
   input: GoogleEntriesInput,
 ): GoogleEntry[] {
+  const organization = input.status?.organization
+
+  if (organization) {
+    return GOOGLE_ENTRY_IDS
+      .map(entryId => resolveOrganizationEntry(organization, entryId))
+      .filter(entry => entry !== null)
+  }
+
+  if (input.isOrganizationSpace) {
+    return []
+  }
+
   return [
     resolveDriveEntry(input),
     resolveByoEntry(input, 'google-gmail'),

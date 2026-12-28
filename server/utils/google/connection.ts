@@ -2,6 +2,11 @@ import type { KVNamespace, R2Bucket } from '@cloudflare/workers-types'
 import type { GoogleConnectResult } from '#shared/utils/google-connections'
 import { hasScopes } from '#shared/utils/google-scopes'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
+import {
+  isOrganizationGoogleMode,
+  readOrganizationIdOfGoogleMode,
+} from '#shared/utils/organization-google'
 import {
   createOAuthState,
   createPkcePair,
@@ -26,6 +31,7 @@ import {
   requiredConnectionScopes,
   resolveGoogleClient,
 } from '~~/server/utils/google/client'
+import type { GoogleOAuthClient } from '~~/server/utils/google/client'
 import type { GoogleFetchOptions } from '~~/server/utils/google/http'
 import {
   buildGoogleAuthorizationUrl,
@@ -45,6 +51,9 @@ import {
   readGoogleConnectionTokenState,
   saveGoogleConnection,
 } from '~~/server/utils/google/tokens'
+import {
+  checkOrganizationGoogleAccess,
+} from '~~/server/utils/organizations/google-access'
 
 type DbClient = ReturnType<typeof useDb>
 type FileStorage = Pick<R2Bucket, 'delete'>
@@ -72,13 +81,15 @@ function logConnection(logger: LoggerLike, values: Record<string, unknown>) {
  * caller forces it; a reconnect passes the stored Google subject as
  * `login_hint`, never the email. `excludedScopes` are left out of the
  * request even when the stored grant holds them (the Calendar scopes while
- * `google.calendar` is off), so the connection then drops them.
+ * `google.calendar` is off), so the connection then drops them. A connection
+ * of an organization asks for exactly the scopes that its owners and admins
+ * turned on, so a scope they turned off leaves with the next connect.
  */
 export async function startGoogleConnection(input: {
   db: DbClient
   kv: KVNamespace
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   origin: string
   returnTo: string
   logger: LoggerLike
@@ -100,10 +111,11 @@ export async function startGoogleConnection(input: {
     input.clientMode,
   )
   const keptScopes = existing?.status === 'active'
+    && input.clientMode === 'byo'
     ? existing.grantedScopes
     : []
   const excludedScopes = input.excludedScopes ?? []
-  const requestedScopes = input.clientMode === 'byo'
+  const requestedScopes = input.clientMode !== 'besidka'
     ? filterByoCapabilityScopes([
       ...(input.capabilityScopes ?? []),
       ...keptScopes,
@@ -155,18 +167,18 @@ export async function startGoogleConnection(input: {
 /**
  * What a callback stores as granted. The request asks Google to include
  * earlier grants (`include_granted_scopes=true`), so the answer can hold
- * more than this flow asked for. For the bring-your-own client only the
- * granted scopes that were requested (the ticked capabilities, which start
- * already includes the kept ones) plus identity are stored, so the stored
- * set never claims access the owner did not ask for here. Besidka's client
- * keeps Google's answer as before.
+ * more than this flow asked for. For the client of a person or of an
+ * organization only the granted scopes that were requested (the ticked
+ * capabilities, which start already includes the kept ones) plus identity
+ * are stored, so the stored set never claims access nobody asked for here.
+ * Besidka's client keeps Google's answer as before.
  */
 function scopesToStore(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
   granted: readonly string[],
   requested: readonly string[],
 ): string[] {
-  if (clientMode !== 'byo') {
+  if (clientMode === 'besidka') {
     return [...granted]
   }
 
@@ -368,7 +380,7 @@ export async function completeGoogleConnection(input: {
     return hasScopes(tokens.scopes, [scope])
   })
   const isPartial = grantedRequired.length < requiredScopes.length
-  const isUsable = oauthState.clientMode === 'byo'
+  const isUsable = oauthState.clientMode !== 'besidka'
     ? grantedRequired.length > 0
     : !isPartial
 
@@ -417,7 +429,10 @@ export async function completeGoogleConnection(input: {
     && isSameAccount
     && existing.status === 'active'
 
-  if (!isActiveSameAccount) {
+  if (
+    !isActiveSameAccount
+    && !isOrganizationGoogleMode(oauthState.clientMode)
+  ) {
     await clearAlwaysAllowBeforeSaving(
       input,
       tokens,
@@ -435,9 +450,17 @@ export async function completeGoogleConnection(input: {
     await assertByoClientUnchanged(input, client, tokens)
   }
 
+  if (!await canUseOrganizationClient(input, client)) {
+    await revokeFreshTokens(tokens, input.fetchOptions)
+    logConnection(logger, { step: 'client-check', outcome: 'changed' })
+
+    throw new GoogleConnectionError('GOOGLE_CLIENT_CHANGED')
+  }
+
   const connectionId = await saveGoogleConnection(db, {
     userId: oauthState.userId,
     clientMode: oauthState.clientMode,
+    organizationClientRevision: client.organizationRevision,
     subject: identity.subject,
     email: identity.email,
     scopes: scopesToStore(
@@ -454,6 +477,22 @@ export async function completeGoogleConnection(input: {
     await endConnectionOfChangedByoClient(input, client)
   }
 
+  if (!await canUseOrganizationClient(input, client)) {
+    await disconnectGoogleConnection({
+      db,
+      userId: oauthState.userId,
+      clientMode: oauthState.clientMode,
+      logger,
+      fetchOptions: input.fetchOptions,
+    })
+    logConnection(logger, {
+      step: 'client-check',
+      outcome: 'changed-after-save',
+    })
+
+    throw new GoogleConnectionError('GOOGLE_CLIENT_CHANGED')
+  }
+
   logConnection(logger, {
     step: 'connected',
     connectionId,
@@ -464,6 +503,37 @@ export async function completeGoogleConnection(input: {
   })
 
   return { kind: 'done', result: isPartial ? 'partial' : 'connected' }
+}
+
+/**
+ * Whether the person may still use this client of the organization. Asked
+ * right before the connection is saved and once more after it: somebody who
+ * was removed, or a client that was replaced, at the same moment must not
+ * leave a live token behind. True for a personal connection.
+ */
+async function canUseOrganizationClient(
+  { db, oauthState, logger }: {
+    db: DbClient
+    oauthState: GoogleOAuthState
+    logger: LoggerLike
+  },
+  client: GoogleOAuthClient,
+): Promise<boolean> {
+  const organizationId = readOrganizationIdOfGoogleMode(oauthState.clientMode)
+
+  if (organizationId === null) {
+    return true
+  }
+
+  const access = await checkOrganizationGoogleAccess({
+    db,
+    userId: oauthState.userId,
+    organizationId,
+    logger,
+  })
+
+  return access.verdict === 'allowed'
+    && access.client?.revision === client.organizationRevision
 }
 
 async function replaceDifferentAccount(
@@ -486,6 +556,10 @@ async function replaceDifferentAccount(
     oauthState.clientMode,
     { fetchOptions: input.fetchOptions, logger },
   )
+
+  if (isOrganizationGoogleMode(oauthState.clientMode)) {
+    return
+  }
 
   let complete = false
 
@@ -547,12 +621,13 @@ export interface GoogleDisconnectResult {
  * the tokens and marks the row `revoked`, deletes the Google copies made
  * before this moment, and deletes the row only when that cleanup finished
  * and the row is still `revoked`. Otherwise the row stays for the hourly
- * sweep, which finishes the cleanup and removes it.
+ * sweep, which finishes the cleanup and removes it. A connection of an
+ * organization has no copies and no Always allow, so only its row goes.
  */
 export async function disconnectGoogleConnection(input: {
   db: DbClient
   userId: number
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   logger: LoggerLike
   storage?: FileStorage
   fetchOptions?: GoogleFetchOptions
@@ -565,6 +640,19 @@ export async function disconnectGoogleConnection(input: {
     clientMode,
     { fetchOptions: input.fetchOptions, logger },
   )
+
+  if (isOrganizationGoogleMode(clientMode)) {
+    if (revocation.connectionId) {
+      await deleteRevokedGoogleConnection(db, revocation.connectionId)
+    }
+
+    return {
+      disconnected: revocation.connectionId !== null,
+      revoked: revocation.revoked || !revocation.attempted,
+      filesDeleted: 0,
+      filesPending: false,
+    }
+  }
 
   if (!revocation.connectionId) {
     await clearAlwaysAllowOnEnd(userId, clientMode, logger, db)

@@ -4,6 +4,7 @@ import type {
   GoogleConnectionStatusResponse,
   GoogleConnectionSummary,
 } from '#shared/utils/google-connections'
+import type { MemberOrganizationGoogle } from '#shared/types/organization-google.d'
 import {
   GOOGLE_BYO_DISCONNECT_SERVICES,
   getGoogleByoRequestedCapabilities,
@@ -48,6 +49,7 @@ function input(
       canConnect: true,
       dedicatedClient: true,
       byo: null,
+      organization: null,
       ...status,
     },
     driveFeature: { enabled: true, active: true },
@@ -452,5 +454,100 @@ describe('GOOGLE_BYO_DISCONNECT_SERVICES', () => {
   it('names every service the one own-client grant stops', () => {
     expect(GOOGLE_BYO_DISCONNECT_SERVICES)
       .toBe('Gmail, Google Calendar and whole-Drive search')
+  })
+})
+
+describe('resolveGoogleEntries in an organization', () => {
+  function organization(
+    patch: Partial<MemberOrganizationGoogle> = {},
+  ): MemberOrganizationGoogle {
+    return {
+      organizationName: 'Acme',
+      canUse: true,
+      refusal: null,
+      services: { drive: false, gmail: true, calendar: true },
+      toolRules: {},
+      connection: null,
+      ...patch,
+    }
+  }
+
+  function entriesOf(patch: Partial<MemberOrganizationGoogle> = {}) {
+    return resolveGoogleEntries(input(
+      { isOrganizationSpace: true },
+      { organization: organization(patch) },
+    ))
+  }
+
+  const granted = connection({
+    clientMode: 'organization:3' as never,
+    capabilities: ['identity', 'gmail-read', 'gmail-compose'],
+  })
+
+  it('lists nothing personal, even without Google of its own', () => {
+    expect(resolveGoogleEntries(input({ isOrganizationSpace: true }, {
+      connection: connection(), byo: byo({ connection: connection() }),
+    }))).toEqual([])
+  })
+
+  it('offers one sign-in for the services that are on', () => {
+    expect(entriesOf().map((entry) => {
+      return [entry.id, entry.clientMode, entry.state, entry.actionLabel]
+    })).toEqual([
+      ['google-gmail', 'organization', 'not-connected', 'Connect Google'],
+      ['google-calendar', 'organization', 'not-connected', 'Connect Google'],
+    ])
+  })
+
+  it('shows access that is still missing after an admin turned on more',
+    () => {
+      const [gmail, calendar] = entriesOf({ connection: granted })
+
+      expect(gmail).toMatchObject({
+        state: 'connected', stateLine: 'person@example.test',
+      })
+      expect(calendar).toMatchObject({
+        state: 'partial',
+        stateLine: 'Google Calendar access not granted',
+        actionLabel: 'Add access',
+      })
+    })
+
+  it('does not miss access that no tool needs', () => {
+    const [gmail] = entriesOf({
+      toolRules: { google__gmail_create_draft: 'off' },
+      connection: { ...granted, capabilities: ['identity', 'gmail-read'] },
+    })
+
+    expect(gmail!.state).toBe('connected')
+    expect(gmail!.description).not.toContain('draft')
+  })
+
+  it('asks to connect again after the client changed', () => {
+    const [gmail] = entriesOf({
+      connection: { ...granted, status: 'needs_reauth' },
+    })
+
+    expect(gmail).toMatchObject({
+      state: 'needs-reauth', actionLabel: 'Reconnect',
+    })
+  })
+
+  it('leaves one way to end a connection nobody can use', () => {
+    const entries = entriesOf({
+      canUse: false,
+      refusal: 'Acme turned off Google',
+      services: { drive: false, gmail: false, calendar: false },
+      connection: granted,
+    })
+
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({
+      title: 'Google',
+      state: 'unavailable',
+      stateLine: 'Acme turned off Google',
+      action: 'disconnect',
+      canDisconnect: true,
+    })
   })
 })

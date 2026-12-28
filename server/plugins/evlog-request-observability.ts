@@ -83,6 +83,7 @@ const QUERY_FREE_PATH_PREFIXES = [
   '/api/v1/connectors/oauth/callback',
   '/api/v1/google/oauth/callback',
   '/api/v1/google/byo/callback',
+  '/api/v1/google/organization/callback',
   '/api/v1/google/drive/created-files/download',
 ]
 

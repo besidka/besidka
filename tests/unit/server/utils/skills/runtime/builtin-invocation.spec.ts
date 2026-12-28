@@ -142,7 +142,9 @@ describe('built-in skill invocation', () => {
 
     await connectDrive()
 
-    const input = { event, db: testDb.db, userId, parts, logger }
+    const input = {
+      event, db: testDb.db, userId, organizationId: null, parts, logger,
+    }
     const sheets = BUILTIN_SKILLS.find((skill) => {
       return skill.id === 'builtin:google-sheets'
     })

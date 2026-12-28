@@ -137,6 +137,14 @@ BYO and Gmail route: run `checkGoogleByoAccess` (verified email, `google.byo`
 and its Labs opt-in), not only the flag stage; the kill switch is
 `NUXT_FEATURES_DISABLED=google.byo` (section 10).
 
+**The client of an organization (BES-828).** A third kind of connection, with
+the mode `organization:<id>`, runs on a client that an owner or admin saved
+for the whole organization. It has the scopes and the tools of the own client
+(sections 14, 15 and 19) and works only in the space of that organization,
+where the two modes above never work. Its rules are in "Google" in
+`docs/organizations.md`. `server/utils/google/tool-connection.ts` picks the
+connection for a tool call.
+
 `shared/utils/google-scopes.ts` is the single map of scope strings. It lists
 which client may request each capability, normalizes the short identity names
 (`email`, `profile`) to the expanded `userinfo.*` form Google returns, and
@@ -910,7 +918,8 @@ user and client mode (unique `(user_id, client_mode)`, index on `user_id`):
 | Column | Type | Consumer |
 |---|---|---|
 | `user_id` | integer, not null | every lookup; purge |
-| `client_mode` | text `besidka` or `byo`, not null | the connection flow and the client resolver |
+| `organization_id`, `organization_client_revision` | set only for the mode `organization:<id>`: the organization and the revision of its client that the connection was made with | "Google" in `docs/organizations.md` |
+| `client_mode` | text `besidka`, `byo` or `organization:<id>`, not null | the connection flow and the client resolver |
 | `google_subject` | text | the callback: a different subject for the same mode revokes the old grant and replaces the row |
 | `google_email` | text | the connection card in the Google tab and `login_hint` on reconnect; never returned by MCP |
 | `granted_scopes` | JSON array of strings, not null | `hasScopes` after every callback and before every token use; the picker-token gate |

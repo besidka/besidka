@@ -619,6 +619,13 @@ lock keys within one.
   restore and need no repair; the connection row and the user's tokens at
   Google are then out of step, and the user simply connects again. Say so in
   the user notice (step 7).
+- **The Google client of an organization comes back** (`organization_google_clients`)
+  with its secret, its services and its rules for tools as they were at B. The
+  wipe of step 2d covers the connections of members too, because they are rows
+  of the same table. Ask the owners and admins of each organization whose
+  `organization_connector_events` in Axiom show a change of Google in the
+  window to check the client, the services and the tools. A client that was
+  deleted in the window works again until somebody deletes it.
 - **Google files whose access ended.** Restored `files` rows with
   `external_source` set can belong to a connection that ended in the window.
   Their R2 objects were deleted when access ended, so they answer 404 and

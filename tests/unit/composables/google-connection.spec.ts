@@ -3,6 +3,7 @@ import type { NuxtApp } from '#app'
 import {
   GOOGLE_CONNECTION_FETCH_KEY,
   buildGoogleFeatureSignature,
+  getGoogleConnectionKey,
   readCachedConnection,
   readCachedConnectionForFeatures,
 } from '../../../app/composables/google-connection'
@@ -17,6 +18,17 @@ function nuxtAppWith(data: Record<string, unknown>): NuxtApp {
 }
 
 describe('useGoogleConnection cache', () => {
+  it('keeps the status of each space under a key of its own', () => {
+    const keys = [null, undefined, '3', '4'].map(getGoogleConnectionKey)
+
+    expect(keys).toEqual([
+      GOOGLE_CONNECTION_FETCH_KEY,
+      GOOGLE_CONNECTION_FETCH_KEY,
+      `${GOOGLE_CONNECTION_FETCH_KEY}:3`,
+      `${GOOGLE_CONNECTION_FETCH_KEY}:4`,
+    ])
+  })
+
   it('reuses the status fetched earlier in the session', () => {
     const nuxtApp = nuxtAppWith({ [GOOGLE_CONNECTION_FETCH_KEY]: cached })
 

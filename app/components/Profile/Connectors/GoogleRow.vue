@@ -26,6 +26,7 @@
           {{ entry.title }}
         </button>
         <span
+          v-if="entry.clientMode !== 'organization'"
           class="badge badge-soft badge-sm shrink-0"
           data-testid="google-entry-row-badge"
         >

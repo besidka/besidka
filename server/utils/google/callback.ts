@@ -9,6 +9,11 @@ import {
 import type { GoogleConnectResult } from '#shared/utils/google-connections'
 import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
+  GOOGLE_ORGANIZATION_RESULT_QUERY_KEY,
+  isOrganizationGoogleMode,
+} from '#shared/utils/organization-google'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
+import {
   isCallbackBudgetExhausted,
   recordCallbackFailure,
 } from '~~/server/utils/connectors/callback-limit'
@@ -31,9 +36,17 @@ import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origi
 const FOUND = 302
 const URL_PARSE_BASE = 'http://localhost'
 
-const RESULT_QUERY_KEYS: Readonly<Record<GoogleClientMode, string>> = {
+/** One callback path for every organization, the state says which one. */
+export type GoogleCallbackKind = GoogleClientMode | 'organization'
+
+const RESULT_QUERY_KEYS: Readonly<Record<GoogleCallbackKind, string>> = {
   besidka: GOOGLE_CONNECT_RESULT_QUERY_KEY,
   byo: GOOGLE_BYO_RESULT_QUERY_KEY,
+  organization: GOOGLE_ORGANIZATION_RESULT_QUERY_KEY,
+}
+
+function toCallbackKind(mode: GoogleConnectionMode): GoogleCallbackKind {
+  return isOrganizationGoogleMode(mode) ? 'organization' : mode
 }
 
 function queryString(value: unknown): string | null {
@@ -42,7 +55,7 @@ function queryString(value: unknown): string | null {
 
 function withResult(
   returnTo: string,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleCallbackKind,
   result: GoogleConnectResult,
 ): string {
   const url = new URL(returnTo, URL_PARSE_BASE)
@@ -87,7 +100,7 @@ function withDrivePickResult(
  */
 export async function handleGoogleOAuthCallback(
   event: RequestEvent,
-  input: { userId: number, clientMode: GoogleClientMode },
+  input: { userId: number, clientMode: GoogleCallbackKind },
 ) {
   const { userId, clientMode } = input
   const logger = useRequestLogger(event)
@@ -143,7 +156,7 @@ export async function handleGoogleOAuthCallback(
     return finish(defaultReturn, 'error', 'state-user-mismatch')
   }
 
-  if (oauthState.clientMode !== clientMode) {
+  if (toCallbackKind(oauthState.clientMode) !== clientMode) {
     await recordCallbackFailure(kv, clientKey)
 
     return finish(defaultReturn, 'error', 'state-mode-mismatch')

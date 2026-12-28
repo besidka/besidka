@@ -4,11 +4,10 @@ import { z } from 'zod'
 import { isSafeFileStorageKey } from '#shared/utils/files'
 import { GOOGLE_DRIVE_SAVE_FAILURE_STATUS } from '#shared/utils/google-drive-tools'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
-import { requireFeature } from '~~/server/utils/features/guards'
 import { saveFileToGoogleDrive } from '~~/server/utils/google/drive-save'
 import {
-  GOOGLE_FEATURE_FLAG,
   requireGoogleAccess,
+  requirePersonalGoogleSpace,
 } from '~~/server/utils/google/route'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
@@ -49,7 +48,7 @@ export default defineEventHandler(async (event) => {
     kv: useKV(),
     userId,
     assertSpaceAllowed: (spaceId) => {
-      return requireFeature(event, GOOGLE_FEATURE_FLAG, spaceId)
+      return requirePersonalGoogleSpace(event, spaceId)
     },
     target: { storageKey: body.storageKey },
     ...(body.convert ? { convert: true } : {}),

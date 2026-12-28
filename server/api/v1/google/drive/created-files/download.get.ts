@@ -2,6 +2,8 @@ import { defineEventHandler, getQuery } from 'nuxt/server'
 import { createError } from 'evlog'
 import { z } from 'zod'
 import { GOOGLE_DRIVE_FILE_ID_PATTERN } from '#shared/utils/google-drive'
+import { GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME } from '#shared/utils/google-drive-tools'
+import { toOrganizationGoogleMode } from '#shared/utils/organization-google'
 import {
   GOOGLE_FILE_DOWNLOAD_FORMATS,
   buildGoogleFileDisposition,
@@ -9,14 +11,17 @@ import {
 } from '#shared/utils/google-file-download'
 import { GOOGLE_SCOPES } from '#shared/utils/google-scopes'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
-import { requireGoogleByoAccess } from '~~/server/utils/google/byo-access'
+import { assertGoogleByoAllowed } from '~~/server/utils/google/byo-access'
 import {
   downloadCreatedGoogleFile,
   findCreatedGoogleFile,
 } from '~~/server/utils/google/created-file-download'
+import { requireGoogleAccess } from '~~/server/utils/google/route'
 import { requireGoogleAccessToken } from '~~/server/utils/google/tokens'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import { resolveChatOrRequestSpace } from '~~/server/utils/spaces/request'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 const querySchema = z.object({
   chatSlug: z.ulid(),
@@ -31,17 +36,37 @@ const querySchema = z.object({
  * The file id counts only when that chat's stored tool parts say the tool
  * created it (the kind and the name come from the stored part, never from the
  * query), the chat is the signed-in user's, and the user holds an active own
- * Google client connection behind the `google.byo` gate. Drive's
+ * Google client connection behind the `google.byo` gate, or for a chat of an
+ * organization the connection made for that organization. Drive's
  * answer goes to the browser through the Worker and is stored nowhere: no R2,
  * D1 or KV copy, no model. At most 30 downloads an hour a user.
  */
 export default defineEventHandler(async (event) => {
-  const userId = await requireGoogleByoAccess(event, {
-    write: false,
-    rateLimit: 'download',
-  })
   const logger = useRequestLogger(event)
   const query = querySchema.safeParse(getQuery(event))
+  let spaceId: SpaceId = null
+  const userId = await requireGoogleAccess(event, {
+    write: false,
+    rateLimit: 'download',
+    feature: false,
+    authorize: async (sessionUserId) => {
+      spaceId = query.success
+        ? await resolveChatOrRequestSpace(
+          event,
+          sessionUserId,
+          query.data.chatSlug,
+        )
+        : null
+
+      if (spaceId === null) {
+        await assertGoogleByoAllowed({
+          db: useDb(),
+          userId: sessionUserId,
+          logger,
+        })
+      }
+    },
+  })
 
   if (!query.success) {
     throw createError({
@@ -80,7 +105,12 @@ export default defineEventHandler(async (event) => {
     const { accessToken } = await requireGoogleAccessToken(
       {
         userId,
-        clientMode: 'byo',
+        ...(spaceId === null
+          ? { clientMode: 'byo' }
+          : {
+            clientMode: toOrganizationGoogleMode(spaceId),
+            toolName: GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME,
+          }),
         requiredScopes: [GOOGLE_SCOPES.driveReadonly],
       },
       { db, kv: useKV(), logger },

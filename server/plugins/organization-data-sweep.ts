@@ -36,8 +36,9 @@ export default defineNitroPlugin((nitroApp) => {
  * can open the data from the moment the organization is deleted; a big
  * organization takes several runs. One person whose data cannot be deleted does
  * not stop the others. Old numbers of the usage of keys go here too, and the
- * sign-ins to connectors that nobody may use any more, and old answers to
- * requests for connectors. It also sends the daily email about new requests.
+ * sign-ins to connectors and Google that nobody may use any more, and old
+ * answers to requests for connectors. It also sends the daily email about new
+ * requests.
  */
 export async function runOrganizationDataSweep(
   input: RunOrganizationDataSweepInput,
@@ -83,6 +84,9 @@ export async function runOrganizationDataSweep(
     const { endOrganizationConnections } = await import(
       '~~/server/utils/organizations/connections'
     )
+    const { endOrganizationGoogleConnections } = await import(
+      '~~/server/utils/google/organization-connections'
+    )
     const { deleteOrphanedShares } = await import(
       '~~/server/utils/projects/share-cleanup'
     )
@@ -107,6 +111,11 @@ export async function runOrganizationDataSweep(
     await deleteOrphanedOrganizationConnectors(db)
     await deleteOldConnectorRequests(db, now)
     await endOrganizationConnections(db, { isStrandedOnly: true }, logger)
+    await endOrganizationGoogleConnections(
+      db,
+      { isStrandedOnly: true },
+      logger,
+    )
     await deleteOrphanedShares(db)
 
     try {

@@ -7,18 +7,32 @@ import {
   GOOGLE_SCOPE_CAPABILITIES,
 } from '#shared/utils/google-scopes'
 import type { GoogleClientMode, GoogleScope } from '#shared/utils/google-scopes'
+import {
+  GOOGLE_ORGANIZATION_CALLBACK_PATH,
+  isOrganizationGoogleMode,
+  readOrganizationIdOfGoogleMode,
+} from '#shared/utils/organization-google'
+import type { GoogleConnectionMode, OrganizationGoogleMode } from '#shared/utils/organization-google'
 import type { FeatureKv } from '~~/server/utils/features/evaluate'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { assertGoogleByoAllowed } from '~~/server/utils/google/byo-access'
 import { readGoogleByoClient } from '~~/server/utils/google/byo-client'
+import {
+  assertOrganizationGoogleAccess,
+} from '~~/server/utils/organizations/google-access'
+import {
+  readOrganizationGoogleCredentials,
+} from '~~/server/utils/organizations/google-client'
 
 export const GOOGLE_CONNECTION_CALLBACK_PATH = '/api/v1/google/oauth/callback'
 
 export interface GoogleOAuthClient {
-  clientMode: GoogleClientMode
+  clientMode: GoogleConnectionMode
   clientId: string
   clientSecret: string
   dedicated: boolean
+  /** Only for the client of an organization: which saved one it is. */
+  organizationRevision?: string
 }
 
 export interface GoogleClientContext {
@@ -89,8 +103,9 @@ export function filterByoCapabilityScopes(
   })
 }
 
+/** The client of an organization asks for the same as the own client. */
 export function getConnectionScopes(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
   capabilityScopes: readonly string[] = [],
 ): GoogleScope[] {
   if (clientMode === 'besidka') {
@@ -104,7 +119,7 @@ export function getConnectionScopes(
 }
 
 export function requiredConnectionScopes(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
   capabilityScopes: readonly string[] = [],
 ): GoogleScope[] {
   if (clientMode === 'besidka') {
@@ -114,7 +129,13 @@ export function requiredConnectionScopes(
   return filterByoCapabilityScopes(capabilityScopes)
 }
 
-export function getGoogleCallbackPath(clientMode: GoogleClientMode): string {
+export function getGoogleCallbackPath(
+  clientMode: GoogleConnectionMode,
+): string {
+  if (isOrganizationGoogleMode(clientMode)) {
+    return GOOGLE_ORGANIZATION_CALLBACK_PATH
+  }
+
   return clientMode === 'byo'
     ? GOOGLE_BYO_CALLBACK_PATH
     : GOOGLE_CONNECTION_CALLBACK_PATH
@@ -122,7 +143,7 @@ export function getGoogleCallbackPath(clientMode: GoogleClientMode): string {
 
 export function buildGoogleRedirectUri(
   origin: string,
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
 ): string {
   return `${origin}${getGoogleCallbackPath(clientMode)}`
 }
@@ -213,18 +234,65 @@ async function resolveByoClient(
   return { clientMode: 'byo', ...stored, dedicated: true }
 }
 
+function organizationClientMissing() {
+  return createError({
+    message: 'The Google client of the organization was changed',
+    status: 409,
+    why: 'An owner or admin replaced or deleted it a moment ago',
+    fix: 'Reload the page and connect Google again',
+  })
+}
+
+/** Only for a member who may use it now, and never another client. */
+async function resolveOrganizationClient(
+  clientMode: OrganizationGoogleMode,
+  context: GoogleClientContext | undefined,
+): Promise<GoogleOAuthClient> {
+  const organizationId = readOrganizationIdOfGoogleMode(clientMode)
+
+  if (!context || organizationId === null) {
+    throw byoContextMissing()
+  }
+
+  const { client } = await assertOrganizationGoogleAccess({
+    ...context,
+    organizationId,
+  })
+  const credentials = await readOrganizationGoogleCredentials(context.db, {
+    organizationId,
+    revision: client.revision,
+  })
+
+  if (!credentials || isBesidkaGoogleClientId(credentials.clientId)) {
+    throw organizationClientMissing()
+  }
+
+  return {
+    clientMode,
+    ...credentials,
+    dedicated: true,
+    organizationRevision: client.revision,
+  }
+}
+
 /**
  * The OAuth client for a mode. Besidka's mode uses the dedicated Drive
  * client when it is configured, otherwise the sign-in client from the
  * private runtime config. The bring-your-own mode first passes the
  * verified email and `google.byo` gate (`assertGoogleByoAllowed`) for the
  * user in `context`, then reads the user's stored client; it never falls
- * back to Besidka's client. Never logs or returns the secret to a browser.
+ * back to Besidka's client. The mode of an organization passes the gate of
+ * that organization (`assertOrganizationGoogleAccess`). Never logs or
+ * returns the secret to a browser.
  */
 export async function resolveGoogleClient(
-  clientMode: GoogleClientMode,
+  clientMode: GoogleConnectionMode,
   context?: GoogleClientContext,
 ): Promise<GoogleOAuthClient> {
+  if (isOrganizationGoogleMode(clientMode)) {
+    return await resolveOrganizationClient(clientMode, context)
+  }
+
   if (clientMode === 'byo') {
     return await resolveByoClient(context)
   }

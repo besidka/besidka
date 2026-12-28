@@ -64,12 +64,8 @@
         >
       </label>
       <p class="text-sm text-base-content/70">
-        Gmail, Calendar and Drive have their own switch on the
-        <NuxtLink
-          :to="`/organizations/${organization.slug}/features`"
-          class="link"
-        >
-          Features page</NuxtLink>.
+        Gmail, Calendar and Drive are not on the list. They have their own
+        card below.
       </p>
     </template>
   </section>

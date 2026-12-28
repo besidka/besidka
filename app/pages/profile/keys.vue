@@ -43,7 +43,9 @@ useSeoMeta({
 
 const googleDriveFeature = useFeature('google.drive')
 const connectorsFeature = useFeature('connectors')
-const { data: googleConnectionData } = await useGoogleConnection()
+const { data: googleConnectionData } = await useGoogleConnection({
+  isPersonal: true,
+})
 
 const isConnectorsActive = computed<boolean>(() => {
   return connectorsFeature.value.active

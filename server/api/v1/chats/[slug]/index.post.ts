@@ -520,9 +520,9 @@ import type {
 } from '~~/server/utils/providers/anthropic'
 import { CONNECTORS_NOTICE_PART_TYPE } from '#shared/utils/connectors-parts'
 import type { ConnectorConsentItem } from '#shared/utils/connectors-consent'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import { createGoogleToolsWithheldPart } from '#shared/utils/google-tools-withheld'
 import type {
+  GoogleExpiredClient,
   GoogleToolsWithheldReason,
 } from '#shared/utils/google-tools-withheld'
 import {
@@ -2045,7 +2045,8 @@ export default defineEventHandler(async (event) => {
     && sendBody.googleServicesOff !== undefined
     && toolApprovalsActive
     && (
-      sendFeatures.isFeatureActive('google.drive')
+      chat.organizationId !== null
+      || sendFeatures.isFeatureActive('google.drive')
       || sendFeatures.isFeatureActive('google.byo')
     )
     ? await (await import('~~/server/utils/besidka-tools/chat-settings'))
@@ -2075,7 +2076,8 @@ export default defineEventHandler(async (event) => {
     priorGoogleCalls: googleToolCallIdsOf(resume?.assistant.parts ?? [])
       .length,
     priorParts: resume?.assistant.parts ?? [],
-    ...(sendFeatures.isFeatureActive('google.byo')
+    ...(chat.organizationId !== null
+      || sendFeatures.isFeatureActive('google.byo')
       ? { featureState: await useFeatureContext(event) }
       : {}),
     logger: aiLogger,
@@ -3241,7 +3243,7 @@ export default defineEventHandler(async (event) => {
   const consentConnectors: ConnectorConsentItem[] = []
   let connectorSignInTools: ToolSet = {}
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
-  let expiredGoogleClients: readonly GoogleClientMode[] = []
+  let expiredGoogleClients: readonly GoogleExpiredClient[] = []
   const hashConnectorArgs = createConnectorArgsHasher(
     useRuntimeConfig().encryptionKey,
   )
