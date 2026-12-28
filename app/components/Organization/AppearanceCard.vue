@@ -66,12 +66,16 @@
       </fieldset>
       <fieldset class="grid gap-2">
         <legend class="font-bold">Own colors of the organization</legend>
-        <p class="text-sm text-base-content/70">
+        <p
+          id="organization-own-colors-description"
+          class="text-sm text-base-content/70"
+        >
           Pick a color and a gray. Besidka picks the shades, so text stays
           readable in light and dark.
         </p>
         <SettingsOwnColorsPicker
           name="organization-own-colors"
+          description-id="organization-own-colors-description"
           :selected="colorTheme"
           :is-ready="isMounted"
           data-testid="organization-own-colors"

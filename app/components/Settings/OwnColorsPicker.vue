@@ -14,7 +14,8 @@
       <div
         role="radiogroup"
         :aria-labelledby="`${name}-${group.part}-title`"
-        class="grid grid-cols-5 gap-1 sm:grid-cols-9"
+        :aria-describedby="descriptionId"
+        class="grid grid-cols-4 gap-1 min-[22.5rem]:grid-cols-5 md:grid-cols-9"
       >
         <template v-if="!isReady">
           <span
@@ -96,6 +97,8 @@ interface SwatchGroup {
 const props = defineProps<{
   /** Of the radio buttons, so it is different for each picker. */
   name: string
+  /** The id of the text above the picker. */
+  descriptionId: string
   selected: ColorThemeChoice
   /** False until the browser has told which mode is on. */
   isReady: boolean

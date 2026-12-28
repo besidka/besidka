@@ -13,7 +13,7 @@ async function mountPicker(
   isReady = true,
 ) {
   return await mountSuspended(OwnColorsPicker, {
-    props: { name: 'own', selected, isReady },
+    props: { name: 'own', descriptionId: 'own-description', selected, isReady },
   })
 }
 
@@ -26,6 +26,14 @@ function getValues(
 }
 
 describe('the picker of own colors', () => {
+  it('links both groups to the text above them', async () => {
+    const wrapper = await mountPicker()
+
+    expect(wrapper.findAll('[role="radiogroup"]').map((group) => {
+      return group.attributes('aria-describedby')
+    })).toEqual(['own-description', 'own-description'])
+  })
+
   it('offers 15 colors and 9 grays by name, without red and rose', async () => {
     const wrapper = await mountPicker()
     const accents = getValues(wrapper, 'input[name="own-accent"]')
