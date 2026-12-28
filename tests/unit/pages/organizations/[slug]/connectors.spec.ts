@@ -780,6 +780,42 @@ describe('connectors of an organization', () => {
     })
   })
 
+  it('asks for the address of a tested server that a company hosts', async (
+  ) => {
+    const wrapper = await mountPage()
+
+    await openDialog(
+      wrapper,
+      'organization-connector-add',
+      'organization-work-connectors',
+    )
+    expect(byTestId(wrapper, 'organization-work-connector-slack').exists())
+      .toBe(false)
+
+    await byTestId(
+      wrapper,
+      'organization-work-connector-add-gitlab-self-managed',
+    ).trigger('click')
+    await flushPromises()
+
+    const address = byTestId(wrapper, 'organization-connector-url')
+
+    expect(address.attributes('placeholder'))
+      .toBe('https://gitlab.example.com/api/v4/mcp')
+
+    await address.setValue('https://git.acme.com/api/v4/mcp')
+    await byTestId(wrapper, 'organization-connector-url-form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(API_PATH, {
+      method: 'POST',
+      body: {
+        url: 'https://git.acme.com/api/v4/mcp',
+        title: 'GitLab, self-managed',
+      },
+    })
+  })
+
   describe('one account for everyone', () => {
     const PANEL = 'organization-connector-sign-in-5'
     const CHOICE = 'organization-connector-sign-in-choice'

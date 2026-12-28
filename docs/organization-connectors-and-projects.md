@@ -64,9 +64,9 @@ happens next depends on the service.
 
 ### 1.3 Services
 
-How each one connects, from the documentation of the services. None was tried
-with Besidka yet. Only a service that passed a live check is listed in the
-product (BES-832).
+How each one connects, from the documentation of the services. Only a service
+that passed a live check is listed in the product (BES-832, built). Which ones
+did: "Services for work" in `docs/organizations.md`.
 
 | Service | What the admin prepares | Members | Shared account |
 |---|---|---|---|
@@ -79,7 +79,7 @@ product (BES-832).
 | GitHub Enterprise Server | GitHub's open-source MCP server in HTTP mode (1.6) | Own token, or a sign-in through a proxy | Possible |
 | Notion, Linear and others in the directory | Nothing, they register Besidka automatically | Own account | If the service has a key |
 | Any other MCP server | An address | Own account, own token or none | If it takes a key |
-| Microsoft 365 | Not decided. Its MCP server is paid by use, and it is unclear if it allows other assistants | | |
+| Microsoft 365 | An app in their Microsoft Entra and usage-based billing. Other assistants are allowed, the company pays Microsoft for each call. Not listed yet | Own account | Never |
 
 **The organization's own app (BES-827, built).** Besidka registers itself with a
 service automatically. Slack and GitHub do not accept that. Slack accepts only
@@ -271,7 +271,7 @@ Private projects and the personal space keep today's rules and code path.
 | 5 | BES-827 | The organization's own app for Slack and GitHub (built) |
 | 6 | BES-828 | Google for an organization |
 | 7 | BES-829 | Servers that a company hosts itself (built) |
-| 8 | BES-832 | Work catalog, guides, live checks |
+| 8 | BES-832 | Work catalog, guides, live checks (built, six services wait for a check) |
 | 9 | BES-818 | Shared projects: people, roles, instructions |
 | 10 | BES-823 | Files that belong to the organization |
 | 11 | BES-824, BES-792 | Shared memory, private memory |
