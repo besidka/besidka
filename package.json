@@ -27,6 +27,7 @@
 		"typecheck:research": "tsc --noEmit -p workers/research-orchestrator",
 		"artifacts:build": "pnpm --filter artifacts-runtime build",
 		"artifacts:dev": "pnpm --filter artifacts-runtime dev",
+		"themes": "node scripts/color-themes/build.mjs",
 		"artifacts:theme": "pnpm --filter artifacts-runtime theme",
 		"test:e2e:artifacts": "playwright test -c playwright.artifacts.config.ts",
 		"analyze": "ROLLDOWN_OPTIONS_VALIDATION=loose nuxt analyze",

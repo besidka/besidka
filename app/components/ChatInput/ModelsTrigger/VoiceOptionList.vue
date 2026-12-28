@@ -55,7 +55,7 @@
                   />
                   <span
                     class="truncate text-sm font-medium"
-                    :class="{ 'text-accent': row.isSelected }"
+                    :class="{ 'text-(--color-accent-text)': row.isSelected }"
                   >
                     {{ row.name }}
                   </span>
