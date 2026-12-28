@@ -1579,6 +1579,22 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/organizations/invitations/[id].spec.ts',
     'tests/unit/layouts/profile.spec.ts',
   ]
+  const projectSharingTests = [
+    'tests/integration/api/shared-projects.spec.ts',
+    'tests/integration/api/projects.spec.ts',
+    'tests/integration/api/organization-policy.spec.ts',
+    'tests/unit/server/utils/projects/colleague-work.spec.ts',
+    'tests/unit/utils/project-activity.spec.ts',
+    'tests/unit/server/utils/spaces/boundary.spec.ts',
+  ]
+  const projectSharingClientTests = [
+    'tests/unit/components/Projects/SharingCard.spec.ts',
+    'tests/unit/components/Projects/InstructionsCard.spec.ts',
+    'tests/unit/components/Projects/ActionsDropdown.spec.ts',
+    'tests/unit/components/Organization/OwnerlessProjectsCard.spec.ts',
+    'tests/unit/pages/chats/projects/[id].spec.ts',
+    'tests/unit/scripts/small-button-hitslop.spec.ts',
+  ]
   const spaceTests = [
     'tests/integration/api/spaces.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
@@ -6075,6 +6091,14 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/(utils\/(spaces|organizations|keys)|api\/v1\/organizations)\/.+\.ts|server\/plugins\/organization-data-sweep\.ts|server\/db\/schemas\/(artifacts|chats|documents|files|organizations|projects|research-jobs|voice-calls)\.ts|shared\/utils\/spaces\.ts|\.drizzle\/migrations\/[^/]+_superb_caretaker\/.*)$/,
       tests: spaceTests,
+    },
+    {
+      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/projects)\.ts|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_glorious_red_skull\/.*)$/,
+      tests: projectSharingTests,
+    },
+    {
+      pattern: /^(app\/(components\/(Projects\/(SharingCard|InstructionsCard|ActionsDropdown)|Organization\/OwnerlessProjectsCard)\.vue|composables\/project-(sharing|chats)\.ts|types\/projects\.d\.ts|pages\/(chats\/projects\/.+|organizations\/\[slug\]\/index)\.vue)|shared\/(utils\/project-sharing\.ts|types\/(project-sharing|projects)\.d\.ts))$/,
+      tests: projectSharingClientTests,
     },
     {
       pattern: /^server\/(api|routes|utils|plugins|capabilities)\/.+\.ts$/,

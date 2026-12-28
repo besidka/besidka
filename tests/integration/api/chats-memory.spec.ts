@@ -12,6 +12,11 @@ import {
   readVercelGenerationId,
 } from '../../../server/utils/gateways/index'
 
+vi.mock('~~/server/utils/projects/activity', () => ({
+  refreshProjectActivityAt: vi.fn(),
+  touchProjectActivity: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
@@ -934,6 +939,9 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
             instructions: PROJECT_INSTRUCTIONS,
             memory: null,
             memoryStatus: 'idle',
+            userId: 1,
+            audience: null,
+            instructionsUpdatedBy: null,
             useAccountMemory: null,
           },
         },
@@ -1068,6 +1076,9 @@ describe('memory send-path wiring', { timeout: 30_000 }, () => {
       instructions: null,
       memory: null,
       memoryStatus: 'idle',
+      userId: 1,
+      audience: null,
+      instructionsUpdatedBy: null,
       useAccountMemory: false,
     }
 

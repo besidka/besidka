@@ -1,5 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('~~/server/utils/projects/activity', () => ({
+  refreshProjectActivityAt: vi.fn(),
+  touchProjectActivity: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
@@ -208,6 +213,9 @@ function createDb(chat: {
     instructions: string | null
     memory: string | null
     memoryStatus: string
+    userId: number
+    audience: string | null
+    instructionsUpdatedBy: number | null
     memoryMigratedAt?: Date | null
   } | null
   messages: unknown[]
@@ -295,6 +303,9 @@ async function sendWithProject(
       instructions: 'Stay focused on milestone decisions',
       memory: PROJECT_MEMORY_BLOB,
       memoryStatus: 'ready',
+      userId: 1,
+      audience: null,
+      instructionsUpdatedBy: null,
       ...project,
     },
     messages: [],
@@ -405,6 +416,9 @@ describe('chat project instructions', () => {
         instructions: 'Stay focused on milestone decisions',
         memory: null,
         memoryStatus: 'idle',
+        userId: 1,
+        audience: null,
+        instructionsUpdatedBy: null,
       },
       messages: [],
     })
@@ -457,6 +471,9 @@ describe('chat project instructions', () => {
         instructions: null,
         memory: null,
         memoryStatus: 'idle',
+        userId: 1,
+        audience: null,
+        instructionsUpdatedBy: null,
       },
       messages: [],
     })
@@ -494,6 +511,9 @@ describe('chat project instructions', () => {
         instructions: null,
         memory: 'User prefers milestone-based updates.',
         memoryStatus: 'ready',
+        userId: 1,
+        audience: null,
+        instructionsUpdatedBy: null,
       },
       messages: [],
     })

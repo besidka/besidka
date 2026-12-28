@@ -6,6 +6,7 @@ import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import {
   removePersonFromConnectors,
 } from '~~/server/utils/organizations/connector-store'
+import { deleteSharesOf } from '~~/server/utils/projects/share-cleanup'
 import { cancelResearchJob } from '~~/server/utils/research/cancel'
 import { ACTIVE_RESEARCH_JOB_STATUSES } from '~~/server/utils/research/job-claim'
 import {
@@ -86,14 +87,16 @@ export async function endOrganizationWork(
 /**
  * For a person or an organization that is gone for good, unlike a suspended
  * one: also deletes the copies of skills that the key of the organization
- * made at Anthropic (BES-794), and takes the person off the lists of chosen
- * people of its connectors (BES-817).
+ * made at Anthropic (BES-794), the shares of projects (BES-818), and takes the
+ * person off the lists of chosen people of its connectors (BES-817).
  */
 export async function endOrganizationAccess(
   db: DbClient,
   owner: OrganizationWorkOwner,
   logger: LoggerLike,
 ): Promise<void> {
+  await deleteSharesOf(db, owner)
+
   const { organizationId, userId } = owner
 
   if (userId !== undefined) {

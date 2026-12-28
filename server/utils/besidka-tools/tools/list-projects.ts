@@ -44,7 +44,8 @@ export const listProjectsBesidkaTool = defineBesidkaTool({
   name: 'list_projects',
   title: 'List my projects',
   description: 'List your Besidka projects, most recent activity first '
-    + 'unless sorted by name, with id, name and pinned state. Use '
+    + 'unless sorted by name, with id, name and pinned state. In an '
+    + 'organization it includes projects shared with you. Use '
     + 'get_project to read instructions and the '
     + 'knowledge item list. Requires signing in (projects:read).',
   inputSchema,

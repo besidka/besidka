@@ -193,6 +193,23 @@ describe('rule 11 for a tool set to Always allow', () => {
     expect(decision.status.type).toBe('user-approval')
   })
 
+  it('asks for every write in a chat of a shared project', () => {
+    for (const [toolName, kind] of [
+      ['google__drive_save_file', 'write'],
+      ['google__drive_list_picked', 'read'],
+    ] as const) {
+      const decision = resolveToolApproval({
+        descriptor: { ...descriptor(toolName, kind), googleClient: 'byo' },
+        state: createApprovalState(),
+        permissionMode: 'allow',
+        asksForEveryWrite: true,
+      })
+
+      expect(decision.status.type)
+        .toBe(kind === 'write' ? 'user-approval' : 'not-applicable')
+    }
+  })
+
   it('never lets Always allow cover a name outside the catalog', () => {
     const decision = resolveToolApproval({
       descriptor: descriptor('google__list_files', 'write'),

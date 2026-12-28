@@ -8,7 +8,6 @@ import type { FileUIPart, TextUIPart } from 'ai'
 import { isDataArtifactAttachmentPart } from '#shared/utils/artifacts'
 import { isDataSkillInvocationPart } from '#shared/utils/skills/runtime'
 import { isDataBuiltinCommandPart } from '#shared/utils/builtin-commands'
-import { and, eq } from 'drizzle-orm'
 import { ulid } from 'ulid'
 import * as schema from '~~/server/db/schema'
 import {
@@ -22,6 +21,8 @@ import { resolveDriveFileParts } from '~~/server/utils/google/drive-parts'
 import { resolveSkillInvocationPart } from '~~/server/utils/skills/runtime/invocation'
 import { resolveBuiltinCommandPart } from '~~/server/utils/chats/builtin-commands'
 import { validateMessageFilePolicy } from '~~/server/utils/files/file-governance'
+import { isOpenProjectInSpace } from '~~/server/utils/projects/access'
+import { touchProjectActivity } from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { trackLandingEvent } from '~~/server/utils/landing/analytics-events'
 import { assertNoGoogleDataForResearch } from '~~/server/utils/research/custom/google-data'
@@ -40,7 +41,6 @@ import {
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { isInSpace } from '~~/server/utils/spaces/filters'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
@@ -211,8 +211,9 @@ export default defineEventHandler(async (event) => {
     const project = await db.query.projects.findFirst({
       where: {
         id: body.data.projectId!,
-        userId,
-        RAW: table => isInSpace(table, organizationId),
+        RAW: (table) => {
+          return isOpenProjectInSpace(table, userId, organizationId)
+        },
       },
       columns: { id: true },
     })
@@ -254,13 +255,7 @@ export default defineEventHandler(async (event) => {
   })
 
   if (projectId) {
-    await db.update(schema.projects)
-      .set({ activityAt })
-      .where(and(
-        eq(schema.projects.id, projectId),
-        eq(schema.projects.userId, userId),
-      ))
-
+    await touchProjectActivity(db, userId, projectId, activityAt)
     await markProjectsMemoryStale([projectId], userId, db)
   }
 

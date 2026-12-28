@@ -119,7 +119,9 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
 
     CREATE TABLE organizations (
       id integer PRIMARY KEY,
-      suspended_at integer
+      suspended_at integer,
+      feature_rules text,
+      site_feature_rules text
     );
     CREATE TABLE organization_members (
       id integer PRIMARY KEY,
@@ -136,6 +138,11 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       organization_id integer,
       name text NOT NULL,
       instructions text,
+      instructions_version integer,
+      instructions_updated_at integer,
+      instructions_updated_by integer,
+      audience text,
+      everyone_role text,
       memory text,
       memory_status text NOT NULL DEFAULT 'idle',
       memory_updated_at integer,
@@ -145,12 +152,29 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
       memory_error text,
       use_account_memory integer,
       memory_migrated_at integer,
+      memory_auto_update text,
+      memory_auto_update_enabled_at integer,
       knowledge_mode text,
       knowledge_version integer,
       knowledge_pack_version integer,
       pinned_at integer,
       archived_at integer,
       activity_at integer NOT NULL
+    );
+    CREATE TABLE project_members (
+      id integer PRIMARY KEY,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL
+    );
+    CREATE TABLE project_states (
+      id integer PRIMARY KEY,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      pinned_at integer,
+      activity_at integer
     );
 
     CREATE TABLE files (
@@ -281,6 +305,18 @@ export function createKnowledgeTestDb(): KnowledgeTestDb {
   const db = drizzle({ client: sqlite, relations }) as unknown as ReturnType<
     typeof import('~~/server/utils/db').useDb
   >
+
+  Object.assign(db, {
+    batch: async (statements: PromiseLike<unknown>[]) => {
+      const results: unknown[] = []
+
+      for (const statement of statements) {
+        results.push(await statement)
+      }
+
+      return results
+    },
+  })
 
   function nowSeconds(): number {
     return Math.floor(Date.now() / 1000)

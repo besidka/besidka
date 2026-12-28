@@ -11,6 +11,7 @@ import { createSearchCursor } from '../../../server/utils/chats/history/search-c
 const mocks = vi.hoisted(() => ({
   loggerSet: vi.fn(),
   refreshProjectActivityAt: vi.fn(async () => undefined),
+  touchProjectActivity: vi.fn(),
   markProjectsMemoryStale: vi.fn(async () => undefined),
   detachArtifactsFromChats: vi.fn(async (_input: unknown) => 0),
   cancelResearchRuns: vi.fn(async (..._args: unknown[]) => 0),
@@ -73,6 +74,7 @@ vi.mock('~~/server/utils/features/context', () => ({
 
 vi.mock('~~/server/utils/projects/activity', () => ({
   refreshProjectActivityAt: mocks.refreshProjectActivityAt,
+  touchProjectActivity: mocks.touchProjectActivity,
 }))
 
 vi.mock('~~/server/utils/memory/chat-deletion', () => ({
@@ -958,14 +960,9 @@ describe('chat history API', () => {
   it('moves chats into projects and marks affected project memory stale', async () => {
     const singleHandler = await getProjectMoveHandler()
     const bulkHandler = await getBulkProjectMoveHandler()
-    const schema = await import('../../../server/db/schema')
     const updateWhere = vi.fn(async () => undefined)
-    const projectActivityWhere = vi.fn(async () => undefined)
     const updateSet = vi.fn(() => ({
       where: updateWhere,
-    }))
-    const projectSet = vi.fn(() => ({
-      where: projectActivityWhere,
     }))
     const db = {
       query: {
@@ -983,17 +980,7 @@ describe('chat history API', () => {
           findFirst: vi.fn(async () => ({ id: 'project-1' })),
         },
       },
-      update: vi.fn((table: unknown) => {
-        if (table === schema.projects) {
-          return {
-            set: projectSet,
-          }
-        }
-
-        return {
-          set: updateSet,
-        }
-      }),
+      update: vi.fn(() => ({ set: updateSet })),
     }
 
     vi.stubGlobal('useDb', () => db)
@@ -1015,9 +1002,9 @@ describe('chat history API', () => {
       projectId: 'project-1',
       activityAt: expect.any(Date),
     }))
-    expect(projectSet).toHaveBeenCalledWith(expect.objectContaining({
-      activityAt: expect.any(Date),
-    }))
+    expect(mocks.touchProjectActivity).toHaveBeenCalledWith(
+      db, 1, 'project-1', expect.any(Date),
+    )
     expect(mocks.refreshProjectActivityAt).toHaveBeenNthCalledWith(
       1,
       ['project-source'],

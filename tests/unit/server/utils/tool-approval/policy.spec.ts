@@ -1998,3 +1998,59 @@ describe('rule 17, a Besidka-run web search after a private read', () => {
       .toEqual({ type: 'denied', reason: 'invalid-input' })
   })
 })
+
+describe('rule 20, a write in a chat of a shared project', () => {
+  const always = { permissionMode: 'allow', alwaysGrant: grant() } as const
+
+  it.each([
+    ['connector', connectorTool()],
+    ['Besidka', besidkaTool()],
+  ])('asks for a %s write despite Always allow', (_name, descriptor) => {
+    const input: ResolveToolApprovalInput = {
+      descriptor,
+      state: createApprovalState(),
+      ...always,
+      alwaysGrant: grant({ connectorId: descriptor.connectorId }),
+    }
+
+    expect(resolveToolApproval(input).status.type).toBe('not-applicable')
+    expect(resolveToolApproval({ ...input, asksForEveryWrite: true }))
+      .toEqual({
+        status: { type: 'user-approval', reason: 'always-ask' },
+        reason: 'always-ask',
+        rememberOptions: ['once', 'chat'],
+        rule: 20,
+      })
+    expect(resolveToolApproval({
+      ...input,
+      asksForEveryWrite: true,
+      chatGrant: grant({ connectorId: descriptor.connectorId }),
+    })).toMatchObject({ status: { type: 'not-applicable' }, rule: 7 })
+  })
+
+  it('does not take a chat grant of a changed tool', () => {
+    expect(resolveToolApproval({
+      descriptor: connectorTool(),
+      state: createApprovalState(),
+      ...always,
+      chatGrant: grant({ definitionHash: OTHER_HASH }),
+      asksForEveryWrite: true,
+    })).toMatchObject({ status: { type: 'user-approval' }, rule: 20 })
+  })
+
+  it('leaves reads and Blocked as they are', () => {
+    expect(resolveToolApproval({
+      descriptor: connectorTool({ access: 'read' }),
+      state: createApprovalState(),
+      ...always,
+      asksForEveryWrite: true,
+    }).status.type).toBe('not-applicable')
+    expect(resolveToolApproval({
+      descriptor: connectorTool(),
+      state: createApprovalState(),
+      permissionMode: 'blocked',
+      chatGrant: grant(),
+      asksForEveryWrite: true,
+    }).status).toMatchObject({ type: 'denied' })
+  })
+})

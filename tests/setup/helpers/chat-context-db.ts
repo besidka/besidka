@@ -99,7 +99,9 @@ export function createChatContextTestDb(): ChatContextTestDb {
   sqlite.exec(`
     CREATE TABLE organizations (
       id integer PRIMARY KEY,
-      suspended_at integer
+      suspended_at integer,
+      feature_rules text,
+      site_feature_rules text
     );
     CREATE TABLE organization_members (
       id integer PRIMARY KEY,
@@ -113,7 +115,17 @@ export function createChatContextTestDb(): ChatContextTestDb {
       updated_at integer NOT NULL,
       user_id integer NOT NULL,
       organization_id integer,
-      name text NOT NULL
+      name text NOT NULL,
+      audience text,
+      everyone_role text
+    );
+
+    CREATE TABLE project_members (
+      id integer PRIMARY KEY,
+      project_id integer NOT NULL,
+      organization_id integer NOT NULL,
+      user_id integer NOT NULL,
+      role text NOT NULL
     );
 
     CREATE TABLE chats (

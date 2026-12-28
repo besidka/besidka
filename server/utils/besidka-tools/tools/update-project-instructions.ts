@@ -18,6 +18,13 @@ const inputSchema = {
     .max(MCP_PROJECT_INSTRUCTIONS_MAX_CHARS)
     .nullable()
     .describe('New instructions, up to 10000 characters. null clears them'),
+  instructionsVersion: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe('instructionsVersion from get_project. Required for a shared '
+      + 'project: the change is refused if somebody saved newer ones'),
 }
 
 type UpdateInstructionsInput = z.infer<z.ZodObject<typeof inputSchema>>
