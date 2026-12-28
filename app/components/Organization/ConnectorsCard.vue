@@ -65,6 +65,7 @@
     <LazyOrganizationConnectorAddDialog
       v-if="isAdding"
       :added-preset-ids="addedPresetIds"
+      :added-hosts="addedHosts"
       :is-busy="editor.isPending.value"
       @picked="add"
       @close="isAdding = false"
@@ -103,13 +104,20 @@ const addedPresetIds = computed<ReadonlySet<string>>(() => {
   }))
 })
 
+const addedHosts = computed<ReadonlySet<string>>(() => {
+  return new Set((data.value?.connectors ?? []).map(({ host }) => host))
+})
+
 function togglePanel(id: string, panel: OrganizationConnectorPanel) {
   const isOpen = openPanel.value?.id === id && openPanel.value.panel === panel
 
   openPanel.value = isOpen ? null : { id, panel }
 }
 
-/** The tools of the new connector open at once, because they are all off. */
+/**
+ * The tools of the new connector open at once, because they are all off. A
+ * service that needs an app of the organization opens its sign-in first.
+ */
 async function add(draft: ConnectorDraft) {
   const added = await props.editor.add('', { ...draft })
 
@@ -118,6 +126,9 @@ async function add(draft: ConnectorDraft) {
   }
 
   isAdding.value = false
-  openPanel.value = { id: added.id, panel: 'tools' }
+  openPanel.value = {
+    id: added.id,
+    panel: isConnectorAppMissing(added) ? 'sign-in' : 'tools',
+  }
 }
 </script>

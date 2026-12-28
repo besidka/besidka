@@ -300,6 +300,56 @@ describe('connector OAuth client', () => {
     })
   })
 
+  describe('answers of Slack and GitHub', () => {
+    const organizationClient: ConnectorClientRegistration = {
+      ...publicClient,
+      registrationKind: 'organization',
+      tokenEndpointAuthMethod: 'client_secret_post',
+      clientSecret: 'secret',
+      organizationAppRevision: 'revision',
+    }
+
+    function refresh(registration: ConnectorClientRegistration) {
+      return refreshAccessToken({ registration, refreshToken: 'refresh' })
+    }
+
+    it.each([
+      'invalid_refresh_token',
+      'bad_refresh_token',
+      'token_revoked',
+      'token_expired',
+    ])('reads %s with status 200 as an ended sign-in', async (error) => {
+      fetchMock.mockResolvedValue(json({ ok: false, error }))
+
+      expect(await refresh(organizationClient))
+        .toEqual({ ok: false, invalidGrant: true })
+    })
+
+    it.each([
+      'invalid_client',
+      'invalid_client_id',
+      'bad_client_secret',
+      'incorrect_client_credentials',
+      'Not Found',
+    ])('reads %s as a refused app', async (error) => {
+      fetchMock.mockResolvedValue(json({ error }))
+
+      expect(await refresh(organizationClient)).toEqual({
+        ok: false, invalidGrant: false, isClientRejected: true,
+      })
+    })
+
+    it('takes the token type "user" only from an app of an organization',
+      async () => {
+        const tokens = { access_token: 'token', token_type: 'user' }
+
+        fetchMock.mockImplementation(async () => json(tokens))
+
+        expect(await refresh(organizationClient)).toMatchObject({ ok: true })
+        expect(await refresh(publicClient)).toMatchObject({ ok: false })
+      })
+  })
+
   describe('revokeToken', () => {
     it('posts the token with its type hint', async () => {
       fetchMock.mockResolvedValue(new Response(null, { status: 200 }))

@@ -1334,13 +1334,13 @@ describe('organization connectors', () => {
         { organizationId: acme, organizationConnectorId: Number(id) },
       )
 
-      await expect(ownerOf(bob)).resolves.toBeUndefined()
+      await expect(ownerOf(bob)).resolves.toEqual({ hasApp: false })
 
       for (const body of [{ isEnabled: false }, { access: 'chosen' }]) {
         await change(id, { isEnabled: true })
         await change(id, body)
         await expect(ownerOf(bob)).rejects.toThrow()
-        await expect(ownerOf(adam)).resolves.toBeUndefined()
+        await expect(ownerOf(adam)).resolves.toEqual({ hasApp: false })
       }
 
       await request(alice, 'block', { body: { address: 'example.com' } })

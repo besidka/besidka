@@ -700,6 +700,22 @@ describe('Profile/Connectors/ConnectDialog', () => {
         await clickTestId('connector-consent-continue')
       }
 
+      it('offers no key when the organization has its own app', async () => {
+        respond({
+          '/api/v1/connectors/connect/discover': {
+            ...registryDiscovery([]),
+            authType: 'oauth',
+            issuerHost: 'auth.exa.ai',
+            usesOrganizationApp: true,
+          },
+        })
+
+        await mountDialog({ draft: REGISTRY_DRAFT })
+        await checkTestId('connector-consent-checkbox')
+
+        expect(findByTestId('connector-connect-use-header')).toBeNull()
+      })
+
       function kindInput(kind: string) {
         return getByTestId(`connector-header-kind-${kind}`) as HTMLInputElement
       }

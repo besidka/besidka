@@ -774,9 +774,10 @@ Add an entry here in the same change that adds a document.
   linked by themselves), account deletion, the rules for connectors (list,
   blocked hosts, chosen people, tools), and how a member signs in to a connector
   of the organization with their own account (who holds the token, when it is
-  revoked and deleted)
+  revoked and deleted), and the organization's own Slack or GitHub app (client
+  ID and secret, where the secret goes, what ends the sign-ins)
 - `docs/organization-connectors-and-projects.md` - Plan (BES-817 to BES-832, only
-  BES-817 and BES-820 are built): connectors that organization admins allow, block and set up once, own
+  BES-817, BES-818, BES-820 to BES-822 and BES-827 are built): connectors that organization admins allow, block and set up once, own
   accounts or one shared service account, requests with a waiting list, Google,
   Slack, GitHub, Atlassian and self-hosted servers in an organization; shared
   projects with roles, files, two kinds of memory, and sharing chats, documents

@@ -56,6 +56,17 @@ export const CONNECTOR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     'This connector uses the account of your organization',
   CONNECTOR_ACCOUNT_REJECTED:
     'The service did not accept the key of your organization',
+  CONNECTOR_ORGANIZATION_APP_NEEDED:
+    'This connector needs an app of your organization',
+  CONNECTOR_ORGANIZATION_APP_ONLY: 'Sign in to this connector instead',
+  CONNECTOR_ORGANIZATION_APP_CHANGED:
+    'Your organization changed how people sign in here',
+  CONNECTOR_ORGANIZATION_APP_OUTDATED:
+    'The service changed its sign-in address',
+  CONNECTOR_ORGANIZATION_APP_REJECTED:
+    'The service did not accept the app of your organization',
+  CONNECTOR_ORGANIZATION_APP_UNSUPPORTED:
+    'This service does not work with an app of your own',
   CONNECTOR_REQUEST_ADDRESS_NEEDED:
     'Type the address that your colleagues can use',
   CONNECTOR_REQUEST_ADDRESS_QUERY:

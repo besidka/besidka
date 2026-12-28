@@ -34,6 +34,27 @@ export interface OrganizationConnectorItem {
   canShareAccount: boolean
   /** Null while each member signs in. Never the key or a part of it. */
   account: OrganizationConnectorAccountState | null
+  /** The app that members sign in through. Null without one. */
+  app: OrganizationConnectorAppItem | null
+}
+
+/** Never the client secret or a part of it. */
+export interface OrganizationConnectorAppItem {
+  clientId: string
+  /** The only host that gets the client secret. */
+  tokenHost: string
+  /** With a space between them. Empty when the sign-in asks for none. */
+  scopes: string
+  /** The service stopped accepting the app. */
+  isRejected: boolean
+}
+
+/** What the form of a new app needs from the service. */
+export interface OrganizationConnectorAppSetup {
+  redirectUrl: string
+  /** Goes back with the save, so the secret goes only where the form says. */
+  tokenEndpoint: string
+  suggestedScopes: string[]
 }
 
 /**

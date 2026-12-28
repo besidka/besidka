@@ -33,7 +33,17 @@ export const CONNECTOR_CREATED_VIA = [
   'mcp',
 ] as const
 
-export const CONNECTOR_REGISTRATION_KINDS = ['cimd', 'dcr'] as const
+/** `organization` is an app that an organization registered (BES-827). */
+export const CONNECTOR_REGISTRATION_KINDS = [
+  'cimd',
+  'dcr',
+  'organization',
+] as const
+
+export type ConnectorTokenEndpointAuthMethod
+  = | 'none'
+    | 'client_secret_post'
+    | 'client_secret_basic'
 
 export const CONNECTOR_TOOL_APPROVALS = [
   'ask',

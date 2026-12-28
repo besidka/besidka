@@ -110,6 +110,7 @@ async function assertCanAsk(
     addressHash: await hashConnectorAddress(organizationId, url),
     organizationConnectorId: null,
     isShared: false,
+    appRevision: null,
   })
 
   if (rules.isManager && refusal !== 'closed') {

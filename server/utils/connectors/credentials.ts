@@ -18,11 +18,20 @@ import { refreshAccessToken } from '~~/server/utils/connectors/oauth-client'
 import {
   compareAndDeleteConnectorCredentials,
   compareAndSetConnectorTokens,
+  getConnector,
+  organizationOf,
   readConnectorCredentials,
   updateConnector,
 } from '~~/server/utils/connectors/store'
-import type { ConnectorCredentials } from '~~/server/utils/connectors/store'
+import type {
+  ConnectorClientRegistration,
+  ConnectorCredentials,
+} from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  settleConnectorApp,
+  withAppSecret,
+} from '~~/server/utils/organizations/connector-app'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -270,6 +279,29 @@ async function readLatestToken(
   )
 }
 
+/** With the secret when it is an app of an organization, null once it left. */
+async function readRefreshRegistration(
+  request: AccessTokenRequest,
+  registration: ConnectorClientRegistration,
+  { db }: ConnectorTokenDependencies,
+): Promise<ConnectorClientRegistration | null> {
+  if (registration.registrationKind !== 'organization') {
+    return registration
+  }
+
+  const connector = await getConnector(
+    db,
+    request.userId,
+    request.connectorId,
+  )
+
+  return await withAppSecret(
+    db,
+    connector ? organizationOf(connector) : null,
+    registration,
+  )
+}
+
 async function performRefresh(
   request: AccessTokenRequest,
   credentials: ConnectorCredentials,
@@ -284,11 +316,24 @@ async function performRefresh(
     return null
   }
 
+  const client = await readRefreshRegistration(
+    request,
+    registration,
+    dependencies,
+  )
+
+  if (!client) {
+    logRefresh(dependencies.logger, request.connectorId, 'app-changed')
+    await markNeedsReauth(request, credentials, dependencies)
+
+    return null
+  }
+
   let result: Awaited<ReturnType<typeof refreshAccessToken>>
 
   try {
     result = await refreshAccessToken({
-      registration,
+      registration: client,
       refreshToken: credentials.refreshToken,
       logger: dependencies.logger,
     })
@@ -303,6 +348,21 @@ async function performRefresh(
   }
 
   if (!result.ok) {
+    if (
+      result.isClientRejected
+      && registration.registrationKind === 'organization'
+    ) {
+      logRefresh(dependencies.logger, request.connectorId, 'app-rejected')
+      await settleConnectorApp(
+        dependencies.db,
+        registration,
+        false,
+        dependencies.logger,
+      )
+
+      throw createConnectorError('CONNECTOR_ORGANIZATION_APP_REJECTED')
+    }
+
     if (!result.invalidGrant) {
       logRefresh(dependencies.logger, request.connectorId, 'failed')
 
@@ -324,6 +384,14 @@ async function performRefresh(
   }
 
   const { tokens } = result
+
+  await settleConnectorApp(
+    dependencies.db,
+    registration,
+    true,
+    dependencies.logger,
+  )
+
   const saved = await compareAndSetConnectorTokens(dependencies.db, {
     userId: request.userId,
     connectorId: request.connectorId,

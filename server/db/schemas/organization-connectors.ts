@@ -73,6 +73,41 @@ export const organizationConnectorAccounts = snakeCase.table(
 )
 
 /**
+ * The app that an organization registered at the service of a connector
+ * (BES-827). Members sign in through it, and only through it. A table of its
+ * own for the same reason as the key above: only
+ * `server/utils/organizations/connector-app.ts` reads the secret.
+ * `tokenEndpoint` is the only address that ever gets the secret. `revision`
+ * is new with every save, and a sign-in names the one it was made with, so
+ * every older sign-in ends. Null `scopes` asks for none. `rejectedAt` is set
+ * when the service stops accepting the app.
+ */
+export const organizationConnectorApps = snakeCase.table(
+  'organization_connector_apps',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    clientId: text().notNull(),
+    clientSecretEncrypted: text().notNull(),
+    issuer: text().notNull(),
+    tokenEndpoint: text().notNull(),
+    tokenEndpointAuthMethod: text({
+      enum: ['client_secret_post', 'client_secret_basic'],
+    }).notNull(),
+    scopes: text(),
+    revision: text().notNull(),
+    rejectedAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_apps_connector')
+      .on(table.connectorId),
+    index('idx_organization_connector_apps_organization')
+      .on(table.organizationId),
+  ],
+)
+
+/**
  * Who had turned a connector off when their connection to it ended, because an
  * owner or admin deleted the key or changed how people sign in (BES-822). The
  * next shared connection of that person starts turned off.
