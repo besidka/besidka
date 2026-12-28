@@ -7,8 +7,7 @@
       <h3 class="text-sm font-bold">Gateway in front of the server</h3>
       <p class="text-xs text-base-content/70">
         {{ hasGateway
-          ? 'Every request to this server has these headers, next to the '
-            + 'sign-in of each person.'
+          ? 'Every request to this server also has these headers.'
           : 'Optional. Add the headers that a gateway of your company, such '
             + 'as Cloudflare Access, needs to let Besidka through.' }}
       </p>

@@ -1336,8 +1336,11 @@ or its sign-in page (checked 2026-12-28).
 headers. The gateway must let the person through by itself, as it does for the
 website of that server.
 
-**A refusal** in a chat turns off nothing. The message says that the gateway
-refused Besidka and to ask an owner or admin, and the member stays signed in.
+**A refusal** in a chat turns off nothing, and the member stays signed in. With
+Always on, the message says that the gateway refused Besidka and to ask an owner
+or admin. In Auto there is no message, as for every connector that fails. When
+the refusal comes while a token is renewed, or for a call from a saved tool list,
+the message is the general one that the connector could not be reached.
 When a refusal comes for a key that a member just typed, Besidka asks once
 more without the key, to blame the right one.
 
@@ -1345,7 +1348,8 @@ more without the key, to blame the right one.
 the list or its host is blocked, the headers stay until the sign-ins of the
 members are revoked, because the revocation needs them.
 `deleteStrandedGateways` deletes them right after, and the hourly sweep does it
-again if the first try was cut short.
+again if the first try was cut short. When the organization is deleted, they go
+once its list is gone.
 
 **Checked live** on 2026-12-28 behind a test gateway with two headers, each with
 a sign-in or key, the list of tools, one read, one change and a disconnect

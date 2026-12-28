@@ -27,6 +27,9 @@ import {
   createConnectorGate,
 } from '~~/server/utils/organizations/connector-rules'
 import {
+  createOrganizationPlugin,
+} from '~~/server/utils/organizations/plugin'
+import {
   listSpaceConnectors,
 } from '~~/server/utils/organizations/shared-connections'
 import {
@@ -132,6 +135,10 @@ interface RequestOptions {
 }
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
+
+vi.mock('~~/server/utils/organizations/logo-objects', () => ({
+  deleteOrganizationLogos: vi.fn(async () => undefined),
+}))
 
 vi.mock('~~/server/utils/request-public-origin', () => ({
   resolveRequestPublicOrigin: () => 'https://besidka.com',
@@ -856,6 +863,25 @@ describe('a gateway in front of a connector of an organization', () => {
     await request(alice, 'block', { body: { address: 'example.com' } })
     expect(await gateways()).toEqual([])
     expect((await save()).status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('leaves with its organization', async () => {
+    await save()
+    await signIn(bob)
+
+    const { options } = createOrganizationPlugin(
+      db() as never,
+      () => 'https://besidka.com',
+      scope => endOrganizationConnections(db(), scope, { set: vi.fn() }),
+    )
+
+    await options.organizationHooks!.beforeDeleteOrganization!({
+      organization: { id: String(acme) },
+    } as never)
+
+    expect(sent.map(({ url }) => url)).toContain(REVOKE_URL)
+    expect(await connectionOf(bob)).toBeNull()
+    expect(await gateways()).toEqual([])
   })
 
   it('is deleted by the next sweep when a revocation was cut short',
