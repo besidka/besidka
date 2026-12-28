@@ -5,7 +5,7 @@ import { DEFAULT_EXA_SEARCH_LEVEL } from '#shared/utils/exa-search-level'
 import {
   resolveExternalSearchRates,
 } from '~~/server/utils/ai/external-search-cost'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   resolveNativeSearchPrice,
 } from '~~/server/utils/research/custom/native-price'
@@ -77,14 +77,25 @@ export function meterSearchTools(
     return [name, {
       ...searchTool,
       execute: async (...parameters: unknown[]) => {
-        const output = await searchTool.execute(...parameters)
-
-        await recordKeyUsage({
+        const search = {
           scope,
           provider: key.provider,
           ownerType: key.owner.type,
           feature: 'web-search',
           model: SEARCH_USAGE_MODEL,
+        } as const
+        let output
+
+        try {
+          output = await searchTool.execute(...parameters)
+        } catch (exception) {
+          await recordKeyError(search, exception)
+
+          throw exception
+        }
+
+        await recordKeyUsage({
+          ...search,
           cost: getSearchPrice(input, output ?? {}),
         })
 

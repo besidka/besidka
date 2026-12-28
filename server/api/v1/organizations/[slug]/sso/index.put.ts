@@ -7,7 +7,7 @@ import {
 } from '#shared/utils/organization-sso'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
-  logOrganizationJoin,
+  logOrganizationJoinChange,
   openDomainChange,
 } from '~~/server/utils/organizations/join-request'
 import {
@@ -38,7 +38,7 @@ export default defineEventHandler(
     )
 
     await saveCompanyProvider(useDb(), organization.id, config)
-    logOrganizationJoin(event, {
+    logOrganizationJoinChange(event, {
       action: 'company-sign-in-save',
       userId,
       organizationId: organization.id,

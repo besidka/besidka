@@ -36,7 +36,7 @@ import {
 } from '~~/server/utils/voice-input/provider-errors'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { listKeyProviders } from '~~/server/utils/keys/resolver'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   createMissingKeyError,
   readKeyOwnerType,
@@ -206,6 +206,12 @@ export async function createSpeech(
     if (!APICallError.isInstance(failure)) {
       speechLog.exception = exceptionSummary(failure)
     }
+
+    await recordKeyError({
+      scope: access.scope,
+      provider: getReadAloudKeyProviderId(model.route),
+      model: model.id,
+    }, failure)
 
     throw createReadAloudProviderError(
       failure,

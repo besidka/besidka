@@ -58,7 +58,7 @@ import {
 } from '~~/server/utils/keys/resolver'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import {
@@ -461,6 +461,14 @@ export default defineEventHandler(async (
 
       throw exception
     }
+
+    await recordKeyError({
+      scope,
+      provider: getVoiceInputRouteKeyProviderId(
+        entry.route,
+      ) as UsableKeyProviderId,
+      model: entry.model.id,
+    }, failure, db)
 
     throw createProviderError(
       failure,

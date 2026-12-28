@@ -12,6 +12,7 @@ import {
   REGISTRY_FETCH_TIMEOUT_MS,
   SAFE_FETCH_CONNECTORS_USER_AGENT,
   SAFE_FETCH_SKILLS_USER_AGENT,
+  SAFE_FETCH_TELEMETRY_USER_AGENT,
 } from '#shared/utils/connectors-policy'
 import { SKILL_MAX_GITHUB_ARCHIVE_BYTES } from '#shared/utils/skills-policy'
 import type { LoggerLike } from '~~/server/utils/files/logger'
@@ -25,6 +26,7 @@ export const SAFE_FETCH_PURPOSES = [
   'favicon',
   'skills-github',
   'skills-url',
+  'telemetry',
 ] as const
 
 export type SafeFetchPurpose = typeof SAFE_FETCH_PURPOSES[number]
@@ -40,6 +42,8 @@ export interface SafeFetchPurposePolicy {
 
 const SKILLS_URL_MAX_BYTES = 256 * 1024
 const SKILLS_GITHUB_TIMEOUT_MS = 30 * 1000
+const TELEMETRY_TIMEOUT_MS = 10 * 1000
+const TELEMETRY_MAX_BYTES = 64 * 1024
 
 export const SAFE_FETCH_PURPOSE_POLICY: Readonly<
   Record<SafeFetchPurpose, SafeFetchPurposePolicy>
@@ -79,6 +83,12 @@ export const SAFE_FETCH_PURPOSE_POLICY: Readonly<
     timeoutMs: SAFE_FETCH_DEFAULT_TIMEOUT_MS,
     maxResponseBytes: SKILLS_URL_MAX_BYTES,
     userAgent: SAFE_FETCH_SKILLS_USER_AGENT,
+  },
+  'telemetry': {
+    redirects: 'none',
+    timeoutMs: TELEMETRY_TIMEOUT_MS,
+    maxResponseBytes: TELEMETRY_MAX_BYTES,
+    userAgent: SAFE_FETCH_TELEMETRY_USER_AGENT,
   },
 }
 

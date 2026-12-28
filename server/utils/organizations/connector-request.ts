@@ -25,6 +25,7 @@ import {
 import {
   pushConnectorAnswer,
 } from '~~/server/utils/organizations/requested-connectors-notify'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 
 /** The connector in the path, or 404 when another organization has it. */
 async function requireListedConnector(
@@ -121,7 +122,10 @@ export async function readConnectorChangeBody<Body>(
   return body.data
 }
 
-/** Ids and counts only. The address of a connector can hold a secret. */
+/**
+ * Ids, counts and the host. The address of a connector can hold a secret. Call
+ * it after the change: the organization's own service gets it too.
+ */
 export function logOrganizationConnectorChange(
   event: RequestEvent,
   change: OrganizationPolicyChange,
@@ -138,6 +142,7 @@ export function logOrganizationConnectorChange(
       },
     },
   })
+  reportAdminChange(event, change, action, details)
 }
 
 /** Puts an address on the list and tells the members who asked for it. */
@@ -173,6 +178,7 @@ export async function addConnectorToList(
   }
 
   logOrganizationConnectorChange(event, change, 'connector-added', {
+    host: target.host,
     ...(target.presetId ? { presetId: target.presetId } : {}),
   })
 }

@@ -12,6 +12,11 @@
     :organization="organization"
   />
   <OrganizationLimitHistoryCard :organization="organization" />
+  <OrganizationTelemetryCard
+    :editor="telemetryEditor"
+    :organization="organization"
+  />
+  <OrganizationTelemetryHistoryCard :editor="telemetryEditor" />
 </template>
 <script setup lang="ts">
 import type { OrganizationDetail } from '#shared/types/organizations.d'
@@ -21,4 +26,5 @@ const props = defineProps<{
 }>()
 
 const editor = useOrganizationUsage(props.organization.slug)
+const telemetryEditor = useOrganizationTelemetry(props.organization.slug)
 </script>

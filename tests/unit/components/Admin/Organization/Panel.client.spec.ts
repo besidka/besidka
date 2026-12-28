@@ -34,6 +34,7 @@ const organization: AdminOrganizationDetail = {
   isSuspended: false,
   suspendedDay: null,
   seats: 10,
+  telemetryHost: null,
   isDefaultSeats: true,
   storage: { usedBytes: 3 * GIGABYTE, totalBytes: 5 * GIGABYTE, items: 2 },
   isDefaultStorage: false,

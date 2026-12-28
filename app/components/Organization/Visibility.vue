@@ -11,6 +11,21 @@
       the cost, the number of requests and tokens, the models and the
       features.
     </p>
+    <p data-testid="organization-visibility-telemetry">
+      <template v-if="telemetryHost">
+        <strong>This organization sends</strong>
+        this usage, the kind of an error and what its members and admins change
+        in the organization, with your email address, to its own monitoring
+        service at <strong class="wrap-anywhere">{{ telemetryHost }}</strong>.
+      </template>
+      <template v-else>
+        <strong>The organization can also send</strong>
+        this usage, the kind of an error and changes in the organization, with
+        your email address, to a monitoring service of its own.
+      </template>
+      What is in your chats never goes there. That service keeps the data under
+      its own rules, also after you leave.
+    </p>
     <p>
       <strong>They do not see</strong>
       what is in your chats, projects and files, also not in the ones you make
@@ -26,3 +41,9 @@
     </p>
   </div>
 </template>
+<script setup lang="ts">
+defineProps<{
+  /** The service that gets the data now, when the page knows it. */
+  telemetryHost?: string | null
+}>()
+</script>

@@ -21,7 +21,7 @@ import {
   readOpenRouterCost,
   readVercelGatewayCost,
 } from '~~/server/utils/gateways/reported-cost'
-import { recordKeyUsage } from '~~/server/utils/keys/usage'
+import { recordKeyError, recordKeyUsage } from '~~/server/utils/keys/usage'
 import {
   getNativeSearchCostUsd,
   resolveNativeSearchPrice,
@@ -284,6 +284,19 @@ async function recordRequest(
   })
 }
 
+async function recordFailure(
+  { feature, key, modelId, scope }: MeterLanguageModelInput,
+  exception: unknown,
+): Promise<void> {
+  await recordKeyError({
+    scope,
+    feature,
+    provider: key.provider,
+    model: modelId,
+    ownerType: key.owner.type,
+  }, exception)
+}
+
 /**
  * Passes every part on and records the request once: before the last part, so
  * that the count is there when the answer is, or when the stream breaks or is
@@ -294,6 +307,7 @@ function meterStream(
   stream: ReadableStream<LanguageModelV4StreamPart>,
   params: LanguageModelV4CallOptions,
   record: (request: FinishedRequest) => Promise<void>,
+  recordError: (exception: unknown) => Promise<void>,
 ): ReadableStream<LanguageModelV4StreamPart> {
   const reader = stream.getReader()
   const toolResults: LanguageModelV4Content[] = []
@@ -342,6 +356,10 @@ function meterStream(
         ) {
           outputCharacters += value.delta.length
         } else if (value.type === 'error') {
+          if (!hasFailed) {
+            await recordError(value.error)
+          }
+
           hasFailed = true
         } else if (value.type === 'tool-result') {
           toolResults.push(value)
@@ -351,6 +369,10 @@ function meterStream(
 
         controller.enqueue(value)
       } catch (exception) {
+        if (!hasFailed) {
+          await recordError(exception)
+        }
+
         await settle()
         controller.error(exception)
       }
@@ -370,12 +392,24 @@ export function meterLanguageModel<Model extends LanguageModel>(
     return model
   }
 
+  async function withFailure<Result>(
+    request: () => PromiseLike<Result>,
+  ): Promise<Result> {
+    try {
+      return await request()
+    } catch (exception) {
+      await recordFailure(input, exception)
+
+      throw exception
+    }
+  }
+
   return wrapLanguageModel({
     model,
     middleware: {
       specificationVersion: 'v4',
       wrapGenerate: async ({ doGenerate, params }) => {
-        const result = await doGenerate()
+        const result = await withFailure(doGenerate)
 
         await recordRequest(input, {
           params,
@@ -392,13 +426,16 @@ export function meterLanguageModel<Model extends LanguageModel>(
         return result
       },
       wrapStream: async ({ doStream, params }) => {
-        const result = await doStream()
+        const result = await withFailure(doStream)
 
         return {
           ...result,
-          stream: meterStream(result.stream, params, (request) => {
-            return recordRequest(input, request)
-          }),
+          stream: meterStream(
+            result.stream,
+            params,
+            request => recordRequest(input, request),
+            exception => recordFailure(input, exception),
+          ),
         }
       },
     },

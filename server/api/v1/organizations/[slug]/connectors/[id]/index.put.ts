@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
       event,
       change,
       body.isEnabled ? 'connector-on' : 'connector-off',
-      { connectorId: connector.id },
+      { connectorId: connector.id, host: connector.host },
     )
 
     return { success: true }
@@ -46,7 +46,7 @@ export default defineEventHandler(async (event) => {
     event,
     change,
     body.access === 'chosen' ? 'access-chosen' : 'access-everyone',
-    { connectorId: connector.id },
+    { connectorId: connector.id, host: connector.host },
   )
 
   return { success: true }

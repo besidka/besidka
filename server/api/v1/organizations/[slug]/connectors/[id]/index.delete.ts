@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
   }, useRequestLogger(event))
   logOrganizationConnectorChange(event, change, 'connector-deleted', {
     connectorId: connector.id,
+    host: connector.host,
   })
 
   return { success: true }

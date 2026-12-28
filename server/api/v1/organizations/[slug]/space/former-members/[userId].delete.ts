@@ -10,6 +10,7 @@ import { getOrganizationRole } from '~~/server/utils/organizations/access'
 import {
   requireOrganizationChange,
 } from '~~/server/utils/organizations/request'
+import { reportAdminChange } from '~~/server/utils/organizations/telemetry/record'
 import { deleteLeftDataBatch } from '~~/server/utils/spaces/left-data'
 
 const paramsSchema = z.object({
@@ -71,6 +72,13 @@ export default defineEventHandler(
         },
       },
     })
+
+    if (!hasMore) {
+      reportAdminChange(event, {
+        organizationId: organization.id,
+        actorUserId: userId,
+      }, 'former-member-data-delete', { memberUserId: owner.userId })
+    }
 
     return { hasMore }
   },
