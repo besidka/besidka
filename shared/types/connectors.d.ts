@@ -35,6 +35,8 @@ export interface ConnectorPageItem {
   authType: ConnectorAuthType | null
   createdVia: ConnectorCreatedVia
   presetId: string | null
+  /** The entry of the organization's list. Null for a personal connector. */
+  organizationConnectorId: string | null
   addedByApp: string | null
   consent: {
     state: ConnectorConsentState
@@ -76,6 +78,12 @@ export interface ConnectorToolsReview {
     enabled: number
     pending: number
     perMessageLimit: number
+  }
+  /** For a connector of an organization, whose review replaces this one. */
+  organization?: {
+    name: string
+    /** Turned off there, or not reviewed yet. */
+    offTools: number
   }
 }
 

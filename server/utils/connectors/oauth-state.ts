@@ -7,7 +7,10 @@ import type {
   ConnectorCreatedVia,
   ConnectorToolMode,
 } from '#shared/utils/connectors-policy'
-import type { ConnectorClientRegistration } from '~~/server/utils/connectors/store'
+import type {
+  ConnectorClientRegistration,
+  OrganizationConnectionOwner,
+} from '~~/server/utils/connectors/store'
 
 const STATE_KEY_PREFIX = 'connectors:oauth:'
 const STATE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/
@@ -27,6 +30,8 @@ export interface ConnectorOAuthDraft {
   toolMode: ConnectorToolMode
   consentIssuerHost: string
   consentVersion: string
+  /** The entry on the list of an organization that the sign-in is for. */
+  organization?: OrganizationConnectionOwner | null
 }
 
 export interface ConnectorOAuthState {

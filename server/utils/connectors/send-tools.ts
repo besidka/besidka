@@ -90,11 +90,11 @@ import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   listConnectorChatSettings,
   readConnectorCredentials,
-  readConnectorToolBaseline,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
 } from '~~/server/utils/connectors/store'
+import { readCurrentToolBaseline } from '~~/server/utils/connectors/organization-baseline'
 import type {
   ConnectorCredentials,
   ConnectorRecord,
@@ -694,6 +694,10 @@ async function syncDriftStatus(
   connector: ConnectorRecord,
   hiddenCount: number,
 ): Promise<void> {
+  if (connector.organizationConnectorId !== null) {
+    return
+  }
+
   try {
     if (hiddenCount > 0 && connector.status !== 'drifted') {
       const text = CONNECTOR_ERRORS.CONNECTOR_TOOLS_DRIFTED
@@ -1293,10 +1297,11 @@ export async function getConnectorTools(
         summary.cacheHits += 1
       }
 
-      const { isBaselined, settings } = await readConnectorToolBaseline(
+      const { isBaselined, settings } = await readCurrentToolBaseline(
         db,
         userId,
-        connector.id,
+        connector,
+        { definitions, hashes },
       )
       let enabledNames: Set<string>
       let hiddenCount = 0
@@ -1462,6 +1467,8 @@ export async function getConnectorTools(
         userId,
         connectorId: call.candidate.connector.id,
         connectorHost: hostOf(call.candidate.connector),
+        organizationConnectorId: call.candidate.connector
+          .organizationConnectorId,
         chatPublicId: input.chatPublicId,
         toolName: call.candidate.definition.name,
         args: call.args,
@@ -2022,6 +2029,7 @@ export async function getConnectorTools(
         connectorId: candidate.connector.id,
         connectorTitle: candidate.connector.title,
         connectorHost: hostOf(candidate.connector),
+        organizationConnectorId: candidate.connector.organizationConnectorId,
         remoteToolName: candidate.definition.name,
         ...(candidate.definition.title
           ? { remoteToolTitle: candidate.definition.title }

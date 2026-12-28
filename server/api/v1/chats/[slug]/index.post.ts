@@ -476,7 +476,7 @@ import {
 } from '~~/server/utils/skills/jev/selection'
 import {
   CONNECTORS_PER_SEND,
-  CONNECTORS_PER_USER,
+  CONNECTORS_PER_SPACE,
   canForwardConnectorImages,
   resolveConnectorToolMode,
   CONNECTOR_SSE_PER_SEND,
@@ -494,6 +494,7 @@ import {
   respondWithBuiltinCommand,
 } from '~~/server/utils/chats/builtin-commands'
 import {
+  CONNECTOR_SIGN_IN_STEPS,
   isToolIndexLoadToolName,
   TOOL_INDEX_CATALOG_STEPS,
   TOOL_INDEX_LOAD_STEPS,
@@ -533,6 +534,10 @@ import {
   persistChatConnectorSelection,
   planSendConnectors,
 } from '~~/server/utils/connectors/chat-selection'
+import {
+  createConnectorSignInTool,
+  listWaitingConnectors,
+} from '~~/server/utils/connectors/sign-in-tool'
 import { createConnectorGate } from '~~/server/utils/organizations/connector-rules'
 import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 import { redactConnectorToolPartsForPersistence } from '~~/server/utils/connectors/persist'
@@ -761,9 +766,9 @@ const chatSendBodySchema = z.object({
   exaSearchLevel: z.enum(EXA_SEARCH_LEVELS)
     .default(DEFAULT_EXA_SEARCH_LEVEL),
   webSearchMode: z.enum(WEB_SEARCH_MODES).default(DEFAULT_WEB_SEARCH_MODE),
-  connectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_USER)
+  connectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_SPACE)
     .optional(),
-  offConnectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_USER)
+  offConnectorIds: z.array(z.string().max(64)).max(CONNECTORS_PER_SPACE)
     .optional(),
   besidkaToolsEnabled: z.boolean().optional(),
   googleServicesOff: z.array(z.enum(GOOGLE_SERVICES))
@@ -3227,6 +3232,7 @@ export default defineEventHandler(async (event) => {
 
   const connectorNotices: string[] = []
   const consentConnectors: ConnectorConsentItem[] = []
+  let connectorSignInTools: ToolSet = {}
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
   let expiredGoogleClients: readonly GoogleClientMode[] = []
   const hashConnectorArgs = createConnectorArgsHasher(
@@ -3303,7 +3309,7 @@ export default defineEventHandler(async (event) => {
     ) {
       const [storedStates, userConnectors] = await Promise.all([
         listChatConnectorStates(db, userId, chat.id),
-        listConnectors(db, userId),
+        listConnectors(db, userId, chat.organizationId),
       ])
       const organizationGate = chat.organizationId === null
         ? undefined
@@ -3388,6 +3394,13 @@ export default defineEventHandler(async (event) => {
             )
           }.`)
         }
+      }
+
+      if (organizationGate && toolCallingAllowed) {
+        connectorSignInTools = createConnectorSignInTool(
+          listWaitingConnectors(organizationGate, userConnectors),
+          aiLogger,
+        )
       }
 
       if (hasConnectors && toolCallingAllowed) {
@@ -3537,6 +3550,13 @@ export default defineEventHandler(async (event) => {
             ...connectorsRun?.indexEntries ?? [],
           ],
         ),
+      }
+    }
+
+    if (Object.keys(connectorSignInTools).length > 0) {
+      parsedTools = {
+        ...parsedTools,
+        tools: { ...parsedTools.tools, ...connectorSignInTools },
       }
     }
 
@@ -3821,6 +3841,9 @@ export default defineEventHandler(async (event) => {
       || hasBesidkaTools
       || isRunCodeRequestOffered
     )
+  const signInSteps = Object.keys(connectorSignInTools).length > 0
+    ? CONNECTOR_SIGN_IN_STEPS
+    : 0
   const toolLoop = resolveToolLoop(parsedTools.tools, {
     ...(areToolRoundsActive
       ? {
@@ -3850,7 +3873,8 @@ export default defineEventHandler(async (event) => {
     toolIndexSteps: toolIndex
       ? TOOL_INDEX_LOAD_STEPS
       + (connectorsRun?.catalog.length ? TOOL_INDEX_CATALOG_STEPS : 0)
-      : 0,
+      + signInSteps
+      : signInSteps,
     guard: untrustedContentGuard,
   })
   const forwardedToolLoopOptions = toolLoop
@@ -6214,7 +6238,7 @@ async function prepareToolRoundContinuation(input: {
       reasoning: reasoning.data,
       exaSearchLevel: normalizeExaSearchLevel(budget.exaSearchLevel),
       webSearchMode: 'always',
-      connectorIds: budget.connectorIds.slice(0, CONNECTORS_PER_USER),
+      connectorIds: budget.connectorIds.slice(0, CONNECTORS_PER_SPACE),
       messages: [{
         id: turn.user.publicId ?? turn.user.id,
         role: 'user',
@@ -6612,6 +6636,7 @@ async function recordPendingToolApprovals(input: {
           userId: input.userId,
           connectorId: connector.id,
           connectorHost: connector.host,
+          organizationConnectorId: connector.organizationConnectorId,
           chatPublicId: input.chatPublicId,
           toolName: connector.remoteToolName,
           args: pending.input,

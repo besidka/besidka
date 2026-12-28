@@ -10,6 +10,7 @@ export function createConnectorItem(
 ): ConnectorPageItem {
   return {
     id: 'conn1',
+    organizationConnectorId: null,
     slug: 'linear',
     title: 'Linear',
     host: 'mcp.linear.app',

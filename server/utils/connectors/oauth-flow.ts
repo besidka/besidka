@@ -47,6 +47,7 @@ import {
   createConnector,
   deleteConnector,
   getConnector,
+  organizationOf,
   readConnectorCredentials,
   readConnectorUrl,
   replaceConnectorCredentials,
@@ -55,9 +56,14 @@ import {
 import type {
   ConnectorClientRegistration,
   ConnectorRecord,
+  OrganizationConnectionOwner,
 } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
+import {
+  assertNewOrganizationSignIn,
+  assertOrganizationSignIn,
+} from '~~/server/utils/organizations/connections'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -247,6 +253,24 @@ export async function startConnectorOAuth(
 }
 
 /**
+ * Whether one more connection fits: the cap for a personal one, the rules of
+ * the organization for a sign-in to its connector.
+ */
+async function assertCanConnect(
+  db: DbClient,
+  userId: number,
+  organization: OrganizationConnectionOwner | null | undefined,
+): Promise<void> {
+  if (organization) {
+    await assertNewOrganizationSignIn(db, userId, organization)
+
+    return
+  }
+
+  await assertConnectorCapacity(db, userId)
+}
+
+/**
  * The OAuth start for a connector that does not exist yet. Nothing goes to
  * D1: the address, title, preset, tool mode and the consent the user ticked
  * wait in the encrypted KV state (ten minutes) and become a connector only
@@ -257,7 +281,7 @@ export async function startConnectorOAuth(
 export async function startConnectorDraftOAuth(
   input: StartConnectorDraftOAuthInput,
 ): Promise<{ authorizationUrl: string }> {
-  await assertConnectorCapacity(input.db, input.userId)
+  await assertCanConnect(input.db, input.userId, input.target.organization)
 
   const discovery = await discoverConnectorAuth(
     input.target.url,
@@ -290,6 +314,7 @@ export async function startConnectorDraftOAuth(
       toolMode: input.toolMode,
       consentIssuerHost: issuerHost,
       consentVersion: input.consent.version,
+      organization: input.target.organization,
     },
     origin: input.origin,
     logger: input.logger,
@@ -433,6 +458,12 @@ async function completeExistingConnector(
 
   assertConnectorConsent(connector, issuerHostOf(state.issuer))
 
+  const organization = organizationOf(connector)
+
+  if (organization) {
+    await assertOrganizationSignIn(input.db, input.userId, organization)
+  }
+
   await revokeSupersededCredentials(input, state, connectorId)
 
   const result = await exchangeAuthorizationCode({
@@ -453,16 +484,26 @@ async function completeExistingConnector(
     result.tokens.scope,
   )
 
-  await replaceConnectorCredentials(input.db, {
-    userId: input.userId,
-    connectorId,
-    issuer: state.issuer,
-    clientRegistration: state.registration,
+  const tokens = {
     accessToken: result.tokens.accessToken,
     refreshToken: result.tokens.refreshToken,
     scope: scopes.grantedScope,
     expiresAt: result.tokens.expiresAt,
-  })
+  }
+
+  try {
+    await replaceConnectorCredentials(input.db, {
+      userId: input.userId,
+      connectorId,
+      issuer: state.issuer,
+      clientRegistration: state.registration,
+      ...tokens,
+    })
+  } catch (exception) {
+    await revokeFreshTokens(input, state, tokens)
+
+    throw exception
+  }
 
   await updateConnector(input.db, input.userId, connectorId, {
     authType: 'oauth',
@@ -519,7 +560,7 @@ async function completeNewConnector(
     throw createConnectorError('CONNECTOR_OAUTH_STATE_INVALID')
   }
 
-  await assertConnectorCapacity(input.db, input.userId)
+  await assertCanConnect(input.db, input.userId, draft.organization)
 
   const result = await exchangeAuthorizationCode({
     registration: state.registration,
@@ -549,6 +590,7 @@ async function completeNewConnector(
   try {
     const connector = await createConnector(input.db, {
       userId: input.userId,
+      organization: draft.organization,
       title: draft.title,
       url: draft.url,
       slugBase: draft.slugBase,

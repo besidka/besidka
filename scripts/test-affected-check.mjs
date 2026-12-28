@@ -1508,7 +1508,11 @@ export function getAffectedTests(changedFiles) {
   const organizationConnectorTests = [
     'tests/integration/api/organization-connectors.spec.ts',
     'tests/integration/api/chats-connector-send.spec.ts',
+    'tests/integration/api/connectors-oauth-flow.spec.ts',
     'tests/unit/db/organization-connectors-migration.spec.ts',
+    'tests/unit/db/organization-connector-sign-in-migration.spec.ts',
+    'tests/unit/server/utils/connectors/organization-baseline.spec.ts',
+    'tests/unit/server/utils/connectors/sign-in-tool.spec.ts',
     'tests/unit/server/utils/connectors/send-tools.spec.ts',
     'tests/unit/server/utils/tool-approval/policy.spec.ts',
     'tests/unit/utils/organization-connectors.spec.ts',
@@ -1521,6 +1525,10 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/ChatInput/ConnectorPicker.client.spec.ts',
     'tests/unit/components/Profile/Connectors/OrganizationNote.spec.ts',
     'tests/unit/components/Profile/Connectors/Row.spec.ts',
+    'tests/unit/components/Profile/Connectors/DetailPanel.spec.ts',
+    'tests/unit/components/Profile/Connectors/ConnectDialog.client.spec.ts',
+    'tests/unit/components/Chat/ConnectorsNotice.spec.ts',
+    'tests/unit/utils/connector-sign-in.spec.ts',
     'tests/unit/utils/organization-connectors.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
@@ -6076,11 +6084,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations))\.ts|shared\/(utils\/(organization-connectors|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_parched_sebastian_shaw\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|connections|policy-request|cleanup|end-work|plugin|join-request)|connectors\/(send-tools|registry-probe|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|route)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/index\.get|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors)\.ts|utils\/(organization-connectors|tool-permissions)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row)|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/organization-connectors\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors)\.ts|utils\/(organization-connectors|connector-sign-in|tool-permissions)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|SignInRow|DetailPanel|ConnectDialog\.client)|Chat\/ConnectorsNotice|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {

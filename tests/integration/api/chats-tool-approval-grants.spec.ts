@@ -223,7 +223,7 @@ describe('chat tool approval grant routes', () => {
     const { addBesidkaChatGrant } = await import(
       '~~/server/utils/besidka-tools/chat-settings'
     )
-    const [connector] = await store.listConnectors(testDb.db, userId)
+    const [connector] = await store.listConnectors(testDb.db, userId, null)
     const exposedName = await buildExposedToolName(
       connector!.slug,
       'update_issue',

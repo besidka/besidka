@@ -35,11 +35,11 @@ import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   deleteConnectorToolSettings,
   readConnectorCredentials,
-  readConnectorToolBaseline,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
 } from '~~/server/utils/connectors/store'
+import { readCurrentToolBaseline } from '~~/server/utils/connectors/organization-baseline'
 import type {
   ConnectorRecord,
   ConnectorToolSettingInput,
@@ -409,10 +409,11 @@ export async function planConnectorToolsReview(input: {
   dependencies?: ConnectorClientDependencies & { deadlineMs?: number }
 }): Promise<ConnectorToolsReviewPlan> {
   const { definitions, hashes } = await loadConnectorToolDefinitions(input)
-  const { isBaselined, settings } = await readConnectorToolBaseline(
+  const { isBaselined, settings } = await readCurrentToolBaseline(
     input.db,
     input.userId,
-    input.connector.id,
+    input.connector,
+    { definitions, hashes },
   )
   const review = await buildConnectorToolsReview({
     definitions,

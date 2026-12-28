@@ -14,7 +14,7 @@ import {
 import { revokeStoredConnectorCredentials } from '~~/server/utils/connectors/revoke'
 import {
   requireConnectorAccess,
-  requireOwnedConnector,
+  requireUsableConnector,
 } from '~~/server/utils/connectors/route'
 import {
   replaceConnectorCredentials,
@@ -42,7 +42,7 @@ const bodySchema = z.object({
  */
 export default defineEventHandler(async (event) => {
   const userId = await requireConnectorAccess(event)
-  const connector = await requireOwnedConnector(event, userId)
+  const connector = await requireUsableConnector(event, userId)
   const body = await readConnectorBody(event, bodySchema)
 
   const hasLegacyField = body.headerName !== undefined

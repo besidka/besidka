@@ -123,4 +123,36 @@ describe('Profile/Connectors/Row', () => {
     expect(refused.get(refusal).text())
       .toBe('Blocked by Acme. It still works in your personal space.')
   })
+
+  describe('a sign-in for an organization', () => {
+    it('has no Remove, no review and no words about the personal space',
+      async () => {
+        const wrapper = await mountRow(createConnectorItem({
+          organizationConnectorId: '5', status: 'needs-auth', enabled: true,
+        }), { refusalText: 'Turned off by Acme' })
+
+        expect(wrapper.find('[data-testid="connector-row-remove"]').exists())
+          .toBe(false)
+        expect(wrapper.find('[data-testid="connector-row-review"]').exists())
+          .toBe(false)
+        expect(wrapper.get('[data-testid="connector-row-connect"]').text())
+          .toBe('Sign in')
+        expect(wrapper.get('[data-testid="connector-row-refusal"]').text())
+          .toBe('Turned off by Acme.')
+      })
+
+    it('needs no review before it can be on', async () => {
+      const wrapper = await mountRow(createConnectorItem({
+        organizationConnectorId: '5',
+        tools: {
+          isBaselined: false, total: 0, enabled: 0, alwaysAllowed: 0,
+        },
+      }))
+
+      expect(wrapper.find('[data-testid="connector-row-review"]').exists())
+        .toBe(false)
+      expect(wrapper.find('[data-testid="connector-row-toggle"]').exists())
+        .toBe(true)
+    })
+  })
 })

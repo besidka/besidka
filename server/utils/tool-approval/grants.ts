@@ -284,9 +284,10 @@ export async function listChatToolApprovalGrants(
   db: DbClient,
   userId: number,
   chatPublicId: string,
+  organizationId: number | null,
 ): Promise<ToolApprovalGrantItem[]> {
   const [connectorItems, besidkaItems] = await Promise.all([
-    listConnectorGrantItems(db, userId, chatPublicId),
+    listConnectorGrantItems(db, userId, chatPublicId, organizationId),
     listBesidkaGrantItems(db, userId, chatPublicId),
   ])
 
@@ -302,6 +303,7 @@ async function listConnectorGrantItems(
   db: DbClient,
   userId: number,
   chatPublicId: string,
+  organizationId: number | null,
 ): Promise<ToolApprovalGrantItem[]> {
   const chatSettings = await listConnectorChatSettings(
     db,
@@ -314,7 +316,7 @@ async function listConnectorGrantItems(
   }
 
   const [connectorRows, toolSettings] = await Promise.all([
-    listConnectors(db, userId),
+    listConnectors(db, userId, organizationId),
     listToolSettingsByConnector(
       db,
       userId,
@@ -432,7 +434,11 @@ export async function revokeAlwaysToolApprovalGrant(
 export async function requireChatToolApprovalAccess(
   event: RequestEvent,
   options: { write: boolean },
-): Promise<{ userId: number, chatPublicId: string }> {
+): Promise<{
+  userId: number
+  chatPublicId: string
+  organizationId: number | null
+}> {
   const params = z.object({
     slug: z.ulid(),
   }).safeParse(getDecodedRouterParams(event))
@@ -461,7 +467,7 @@ export async function requireChatToolApprovalAccess(
 
   const chat = await useDb().query.chats.findFirst({
     where: { slug: params.data.slug, userId, RAW: isInReachableSpace },
-    columns: { id: true },
+    columns: { id: true, organizationId: true },
   })
 
   if (!chat) {
@@ -470,7 +476,11 @@ export async function requireChatToolApprovalAccess(
 
   useRequestLogger(event).set({ userId })
 
-  return { userId, chatPublicId: chat.id }
+  return {
+    userId,
+    chatPublicId: chat.id,
+    organizationId: chat.organizationId,
+  }
 }
 
 function chatNotFoundError() {

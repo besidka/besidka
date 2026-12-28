@@ -201,6 +201,19 @@ export const CONNECTOR_ERRORS = {
     why: 'An account has a limited number of connectors',
     fix: 'Delete a connector you no longer use',
   },
+  CONNECTOR_ORGANIZATION_REFUSED: {
+    message: 'Your organization does not let you use this connector',
+    status: 403,
+    why: 'The connector is not on the list of the organization any more, is '
+      + 'turned off or blocked, or is for other people',
+    fix: 'Ask an owner or admin of the organization',
+  },
+  CONNECTOR_ORGANIZATION_SIGNED_IN: {
+    message: 'You are signed in to this connector already',
+    status: 409,
+    why: 'A member has one sign-in for each connector of the organization',
+    fix: 'Reload the page',
+  },
   CONNECTOR_HEADER_INVALID: {
     message: 'This header cannot be used',
     status: 400,

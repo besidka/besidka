@@ -132,6 +132,9 @@ export function toConnectorPageItem(
     authType: connector.authType,
     createdVia: connector.createdVia,
     presetId: connector.presetId,
+    organizationConnectorId: connector.organizationConnectorId === null
+      ? null
+      : String(connector.organizationConnectorId),
     addedByApp: connector.createdVia === 'mcp'
       ? extras.appName ?? 'an app connected over MCP'
       : null,
@@ -151,16 +154,17 @@ export function toConnectorPageItem(
 }
 
 /**
- * The account's connectors for the Connectors page: the picker summary plus
- * the consent state, the fixed-text note, the app that added a connector
- * over MCP and the reviewed tool counts. Never the URL, credentials or a
- * hash.
+ * The connectors of a person in one space for the Connectors page: the picker
+ * summary plus the consent state, the fixed-text note, the app that added a
+ * connector over MCP and the reviewed tool counts. Never the URL, credentials
+ * or a hash.
  */
 export async function listConnectorPageItems(
   db: DbClient,
   userId: number,
+  organizationId: number | null,
 ): Promise<ConnectorPageItem[]> {
-  const connectors = await listConnectors(db, userId)
+  const connectors = await listConnectors(db, userId, organizationId)
 
   if (connectors.length === 0) {
     return []

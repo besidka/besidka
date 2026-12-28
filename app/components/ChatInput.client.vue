@@ -337,6 +337,7 @@
       :items="composerConnectors.items.value"
       :disabled-items="composerConnectors.disabledItems.value"
       :refused-items="composerConnectors.refusedItems.value"
+      :waiting-items="composerConnectors.waitingItems.value"
       :selected-ids="composerConnectors.selectedIds.value"
       :off-ids="composerConnectors.offIds.value"
       :is-at-limit="composerConnectors.isAtLimit.value"

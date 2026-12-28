@@ -2,7 +2,10 @@ import { parseError } from 'evlog'
 import type { MaybeRefOrGetter } from 'vue'
 import { CONNECTORS_PER_SEND } from '#shared/utils/connectors-policy'
 import type { ConnectorToolMode } from '#shared/utils/connectors-policy'
-import type { OrganizationConnectorNotice } from '#shared/types/organization-connectors.d'
+import type {
+  OrganizationConnectorNotice,
+  OrganizationListedConnector,
+} from '#shared/types/organization-connectors.d'
 import { getConnectorRefusalText } from '#shared/utils/organization-connectors'
 
 export const CONNECTORS_LIBRARY_KEY = 'connectors-library'
@@ -94,15 +97,20 @@ function isConnectedConnector(connector: { status: string }): boolean {
  * Why a connected connector that is off cannot be turned on from the chat
  * picker, mirroring `assertCanEnable` in the connector `PATCH` route: a
  * changed or never reviewed tool list needs the review on the Connectors
- * page, and a consent that is not current needs the Connect dialog. Null
- * means the picker may turn it on.
+ * page, and a consent that is not current needs the Connect dialog. The tools
+ * of a connector of an organization are reviewed there. Null means the picker
+ * may turn it on.
  */
 export function getConnectorEnableBlock(connector: {
   status: string
   consent: { state: string }
   tools: { isBaselined: boolean }
+  organizationConnectorId?: string | null
 }): ConnectorEnableBlock | null {
-  if (connector.status === 'drifted' || !connector.tools.isBaselined) {
+  const isReviewed = connector.status !== 'drifted'
+    && connector.tools.isBaselined
+
+  if (!isReviewed && !connector.organizationConnectorId) {
     return 'review'
   }
 
@@ -276,6 +284,13 @@ export function useComposerConnectors(
         }
       })
       .sort((left, right) => left.title.localeCompare(right.title))
+  })
+
+  const waitingItems = computed<OrganizationListedConnector[]>(() => {
+    return getWaitingConnectors(
+      library.organization.value,
+      library.connectors.value,
+    )
   })
 
   /**
@@ -604,6 +619,7 @@ export function useComposerConnectors(
     items,
     disabledItems,
     refusedItems,
+    waitingItems,
     isVisible,
     isLoaded: library.isLoaded,
     isSelectionKnown,

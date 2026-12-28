@@ -567,6 +567,8 @@ function seedConnector(input: {
     origin,
     transport: 'streamable-http',
     authType: 'header',
+    organizationId: null,
+    organizationConnectorId: null,
     status: 'ready',
     enabled: true,
     createdVia: 'app',
