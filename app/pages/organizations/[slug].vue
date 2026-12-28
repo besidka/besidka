@@ -163,6 +163,13 @@ const tabs = computed(() => {
       isShown: organization.value?.canUse,
     },
     {
+      id: 'connectors',
+      to: `${basePath.value}/connectors`,
+      label: 'Connectors',
+      icon: 'lucide:cable',
+      isShown: organization.value?.canUse,
+    },
+    {
       id: 'usage',
       to: buildOrganizationUsagePath(slug.value),
       label: 'Usage',

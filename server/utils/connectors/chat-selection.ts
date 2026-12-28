@@ -56,11 +56,14 @@ export function toConnectorSummary(connector: ConnectorRecord) {
  * Resolves a requested id list against the user's own connectors. Ids that
  * are not the user's are reported as `unknownIds` and never leak a reason;
  * a connector that is off or not connected is `skipped`; connectors past
- * `CONNECTORS_PER_SEND` are `overCap`, in request order.
+ * `CONNECTORS_PER_SEND` are `overCap`, in request order. A connector that the
+ * organization of the chat refuses (`refusedIds`) keeps its place in the
+ * choice, but a send never uses it, so it does not count for the cap.
  */
 export function resolveConnectorSelection(
   connectors: readonly ConnectorRecord[],
   requestedIds: readonly string[],
+  refusedIds: ReadonlySet<string> = new Set(),
 ): ChatConnectorSelection {
   const connectorsById = new Map(connectors.map((connector) => {
     return [connector.id, connector]
@@ -70,6 +73,7 @@ export function resolveConnectorSelection(
   const overCap: ConnectorRecord[] = []
   const unknownIds: string[] = []
   const seen = new Set<string>()
+  let counted = 0
 
   for (const requestedId of requestedIds) {
     if (seen.has(requestedId)) {
@@ -92,12 +96,19 @@ export function resolveConnectorSelection(
       continue
     }
 
-    if (selected.length >= CONNECTORS_PER_SEND) {
+    if (refusedIds.has(requestedId)) {
+      selected.push(connector)
+
+      continue
+    }
+
+    if (counted >= CONNECTORS_PER_SEND) {
       overCap.push(connector)
 
       continue
     }
 
+    counted += 1
     selected.push(connector)
   }
 
@@ -201,6 +212,7 @@ export async function listSelectableChatConnectorIds(
   db: DbClient,
   userId: number,
   chatPublicId: string,
+  refusedIds?: ReadonlySet<string>,
 ): Promise<{ connectorIds: string[], offConnectorIds: string[] }> {
   const states = await listChatConnectorStates(db, userId, chatPublicId)
 
@@ -212,7 +224,11 @@ export async function listSelectableChatConnectorIds(
   const knownIds = new Set(connectors.map(connector => connector.id))
 
   return {
-    connectorIds: resolveConnectorSelection(connectors, states.onIds)
+    connectorIds: resolveConnectorSelection(
+      connectors,
+      states.onIds,
+      refusedIds,
+    )
       .selected
       .map(connector => connector.id),
     offConnectorIds: states.offIds.filter(id => knownIds.has(id)),

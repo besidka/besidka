@@ -14,6 +14,9 @@ import { requireConnectorAccess } from '~~/server/utils/connectors/route'
 import { listConnectors } from '~~/server/utils/connectors/store'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
+import {
+  listRefusedConnectorIds,
+} from '~~/server/utils/organizations/connector-rules'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 const bodySchema = z.object({
@@ -26,7 +29,8 @@ const bodySchema = z.object({
  * Replaces the set of connectors this chat has switched on and, with
  * `offConnectorIds`, the set it has switched off (docs/connectors.md
  * section 6.1). Every on id must be a connector of the account that is on
- * and connected; at most five can be on at once. Off ids must be the
+ * and connected; at most five can be on at once, without those that the
+ * organization of the chat refuses. Off ids must be the
  * account's connectors; an off always wins over an on.
  */
 export default defineEventHandler(async (event) => {
@@ -60,7 +64,17 @@ export default defineEventHandler(async (event) => {
   await requireFeature(event, 'connectors', chat.organizationId)
 
   const connectors = await listConnectors(db, userId)
-  const selection = resolveConnectorSelection(connectors, body.connectorIds)
+  const refusedIds = await listRefusedConnectorIds(db, {
+    organizationId: chat.organizationId,
+    userId,
+    connectorIds: connectors.map(connector => connector.id),
+    logger: useRequestLogger(event),
+  })
+  const selection = resolveConnectorSelection(
+    connectors,
+    body.connectorIds,
+    refusedIds,
+  )
 
   const knownIds = new Set(connectors.map(connector => connector.id))
   const offIds = body.offConnectorIds
@@ -110,5 +124,10 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  return await listSelectableChatConnectorIds(db, userId, chat.id)
+  return await listSelectableChatConnectorIds(
+    db,
+    userId,
+    chat.id,
+    refusedIds,
+  )
 })

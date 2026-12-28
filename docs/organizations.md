@@ -53,6 +53,11 @@ one is refused.
 | `organization_key_events` | Who changed which key and when, without the key |
 | `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
 | `organization_policy_events` | Who turned which feature on or off, or changed the list of models or a monthly limit (`server/db/schemas/organization-policy.ts`) |
+| `organization_connectors` | The connectors on the list, one row per address, with the encrypted address (`server/db/schemas/organization-connectors.ts`) |
+| `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
+| `organization_connector_people` | Who can use a connector that is for chosen people |
+| `organization_blocked_hosts` | Blocked hosts |
+| `organization_connector_events` | Who changed which connector rule and when |
 | `key_usage_daily` | What requests on the organization's keys have cost, per person, day, feature and model (`server/db/schemas/key-usage.ts`) |
 
 `organizations.allows_member_keys` is the switch for the members' own keys.
@@ -63,7 +68,8 @@ model. `organizations.site_feature_rules` and `organizations.suspended_at` are
 what the site admin set ("Site admin" below). Null means nothing is blocked and
 the organization works. `organizations.member_monthly_limit` and
 `organization_members.has_own_monthly_limit` with `monthly_limit` are the monthly
-limits ("Usage and limits" below).
+limits ("Usage and limits" below). `organizations.connector_rule` is the rule for
+connectors ("Connectors" below). Null means only connectors from the list.
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -92,6 +98,7 @@ who leave at the same moment both pass its count.
 | Rename the organization | Yes | Yes | No |
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
+| Choose the connectors, who can use them and what their tools can do | Yes | Yes | No |
 | See the usage of everybody | Yes | Yes | No, only their own |
 | Set the monthly limits | Yes | Yes, but not the own limit of an owner | No |
 | Invite and remove, change a role | Yes | Yes, but never an owner | No |
@@ -145,6 +152,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>/invitations` | Requests to join, invitations, work email domains and company sign-in. Owners and admins with the feature |
 | `/organizations/<slug>/keys` | The keys, the switch for members' own keys and the history. Owners and admins with the feature |
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
+| `/organizations/<slug>/connectors` | The rule, the list of connectors with people and tools, blocked addresses and the history. Owners and admins with the feature |
 | `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
 | `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
@@ -662,6 +670,85 @@ change.
 `GET .../policy/history`. A change needs a fresh authenticator code and writes
 one row to `organization_policy_events` in the same batch.
 
+## Connectors
+
+Owners and admins decide which connectors work in the space of the organization,
+on `/organizations/<slug>/connectors` (BES-817). The plan for the rest
+(sign-in for members, requests, shared accounts) is in
+`docs/organization-connectors-and-projects.md`.
+
+**A row is a rule for an address, not a connection.** Members use their own
+connection to a listed address. Nothing here holds a token. The personal space
+has no such rules, so a refused connector still works there.
+
+**The rule of the space** (`organizations.connector_rule`):
+
+| Rule | What works |
+|---|---|
+| `listed` (default) | Only connectors on the list |
+| `open` | Everything except blocked hosts. The settings of a listed connector still count |
+
+**How an address is matched** (`connector-address.ts`). The normalized address
+has to be the same. The row holds a hash of it with the id of the organization,
+so the check needs no decryption of the list, and the page shows only the host,
+because an address can hold a secret. A blocked host also blocks its subdomains
+and wins over the list. In an `open` space another address on the host of a listed connector is refused, or a
+small change of the address would be a way around the rules of that connector.
+
+**Who can use it.** Everyone, or chosen members. That counts for owners and
+admins too. A person who leaves loses the choice, and a return does not bring it
+back.
+
+**Tools.** Each tool is allowed, always asks, or is off.
+
+- *Allowed* sets no limit: the settings of the member decide, so a member can
+  only be stricter.
+- *Always ask* is rule 19 of the approval policy. No "Always allow" and no grant
+  for the chat skips it.
+- A tool without a row, or with another definition hash than the reviewed one,
+  is off until an owner or admin reviews it. The page suggests a rule: allowed
+  for a plain read, always ask for the rest. A changed tool keeps a stricter
+  rule from before. A save names the definition that the page showed, so a tool
+  that changed in between stays off.
+- When a message meets such a tool, the row gets `unreviewed_seen_at` and the
+  page shows a badge. The badge goes when nothing waits any more: a save and an
+  open tool list both read the tools from the server again to see that.
+- The page reads the tools through the admin's own connection to that address,
+  or without a sign-in if the server allows it.
+- A server that describes its tools differently to each person never matches the
+  reviewed definition, so its tools stay off for the others.
+
+**The check is on the server, for every call.** `createConnectorGate`
+(`server/utils/organizations/connector-rules.ts`) runs in the route that sends a
+message. Voice calls and background tasks go through the same route. It leaves
+refused connectors and tools out, and `checkCall` reads the rules from D1 again
+right before each call, so a change counts for the next call of an answer that
+is already running. If the rules cannot be read, the call is refused. The space
+is the one of the chat, never the header of the request.
+
+Google tools are not connectors. They keep their switch on the Features page.
+
+**What members see.** A note on the Connectors page with the rule and the listed
+connectors that they can use, the reason next to each refused one, and a group
+"Not allowed here" in the picker. The choice of a chat keeps a refused
+connector, so it works again when the rule changes. It does not count for the
+limit of five, and "Turn all off" does not take it out. The person can turn the
+connector itself off on the Connectors page.
+
+**Changes.** The routes are under `/api/v1/organizations/<slug>/connectors`:
+the list, `rule`, `blocked-hosts`, `history`, and for one connector its switch,
+`people` and `tools`. A change needs a fresh authenticator code and writes one
+row to `organization_connector_events` in the same batch. A change that changes
+nothing writes no row. The history keeps the title of a deleted connector.
+
+**What deletes the rows.** They go with the organization, in the batch that
+deletes it. When an account is deleted, its choices go and the history shows "a
+deleted account". `organization-data-sweep` deletes what is left without an
+organization.
+
+**What admins do not see:** the connections of members, their tokens, and what
+was asked or answered.
+
 ## Usage and limits
 
 Owners and admins see what the keys of the organization cost, on
@@ -812,9 +899,9 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Connectors that admins manage, requests for them, shared projects and sharing
-  inside an organization: planned in
-  `docs/organization-connectors-and-projects.md` (BES-817 to BES-832).
+- Sign-in to connectors of the organization, requests for them, shared projects
+  and sharing inside an organization: planned in
+  `docs/organization-connectors-and-projects.md` (BES-818 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
   must cover the copies of skills in the Anthropic workspace of an organization
   (the privacy policy speaks only of the person's own account), the encrypted
@@ -825,11 +912,12 @@ organization, so the name is gone once the organization is.
   that remember a refusal or a removal, the two emails about requests, the DNS
   question to Cloudflare, company sign-in (the id of the person at the provider,
   what the company can do with it, that a new person gets an account and joins),
-  the logo, what the site admin sees of an organization, its suspension, and the
+  the logo, what the site admin sees of an organization, its suspension, the
   usage that owners and admins see for each member for 13 months, also after the
-  member has left. The privacy policy lists the fields of a voice chat record:
-  add whose key it used, the person's or the organization's
-  (`voice_calls.key_owner_type`).
+  member has left, and the rules for connectors: who was chosen for which
+  connector, and the history of the changes with names. The privacy policy lists
+  the fields of a voice chat record: add whose key it used, the person's or the
+  organization's (`voice_calls.key_owner_type`).
 
 ## Tests
 
@@ -839,6 +927,12 @@ suspension or a blocked feature is in the specs of the area it closes.
 
 `tests/integration/api/organization-usage.spec.ts` covers the counting, who sees
 what, the limits and what deletes the rows.
+
+`tests/integration/api/organization-connectors.spec.ts` covers who can change the
+rules, the connector of another organization, a personal connector that is not on
+the list, and a rule that changes while an answer runs.
+`tests/integration/api/chats-connector-send.spec.ts` and
+`tests/unit/server/utils/connectors/send-tools.spec.ts` cover the message itself.
 
 `tests/integration/api/organizations-area.spec.ts` covers the routes of the
 pages, the logo and the sweep. The pages have unit tests in

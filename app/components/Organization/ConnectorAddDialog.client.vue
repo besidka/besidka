@@ -1,0 +1,377 @@
+<template>
+  <ProfileConnectorsDialog
+    title="Add connector"
+    hook-class="js-organization-connector-add-modal"
+    test-id="organization-connector-add-dialog"
+    :is-busy="isBusy"
+    @close="emit('close')"
+  >
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div
+        class="tabs tabs-box tabs-sm w-full"
+        role="tablist"
+        aria-label="How to add a connector"
+      >
+        <button
+          v-for="option in TABS"
+          :id="`organization-connector-tab-${option.id}`"
+          :key="option.id"
+          type="button"
+          role="tab"
+          class="tab grow min-h-11 sm:min-h-8"
+          :class="{ 'tab-active': tab === option.id }"
+          :aria-selected="tab === option.id"
+          :aria-controls="`organization-connector-panel-${option.id}`"
+          :tabindex="tab === option.id ? 0 : -1"
+          :data-testid="`organization-connector-tab-${option.id}`"
+          @click="tab = option.id"
+          @keydown="onTabKeydown"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <div
+        :id="`organization-connector-panel-${tab}`"
+        role="tabpanel"
+        :aria-labelledby="`organization-connector-tab-${tab}`"
+        class="grid grid-cols-[minmax(0,1fr)] gap-3"
+      >
+        <template v-if="tab === 'directory'">
+          <label class="input w-full">
+            <Icon
+              name="lucide:search"
+              size="16"
+              class="opacity-60"
+              aria-hidden="true"
+            />
+            <input
+              v-model="query"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Search connectors"
+              :maxlength="REGISTRY_SEARCH_QUERY_MAX_LENGTH"
+              placeholder="Search connectors"
+              class="min-w-0 grow"
+              data-testid="organization-connector-search"
+            >
+          </label>
+          <p
+            v-if="searchError"
+            class="text-sm text-error"
+            role="alert"
+            data-testid="organization-connector-search-error"
+          >
+            {{ searchError }}
+          </p>
+          <div
+            v-else-if="isSearching && !results.length"
+            class="grid gap-2"
+            aria-hidden="true"
+          >
+            <div class="skeleton skeleton--default h-12 w-full" />
+            <div class="skeleton skeleton--default h-12 w-full" />
+            <div class="skeleton skeleton--default h-12 w-full" />
+          </div>
+          <p
+            v-else-if="!results.length"
+            class="text-sm text-base-content/70"
+            data-testid="organization-connector-search-empty"
+          >
+            Nothing found. Try another word, or add the server by its address.
+          </p>
+          <ul
+            v-else
+            class="grid divide-y divide-base-300"
+            data-testid="organization-connector-results"
+          >
+            <li
+              v-for="result in results"
+              :key="result.id"
+              class="flex items-center gap-3 py-3"
+            >
+              <ProfileConnectorsAvatar
+                :title="result.title"
+                :registry-id="result.registryId"
+                :preset-id="result.presetId"
+                size="lg"
+              />
+              <span class="grid min-w-0 grow">
+                <span class="font-medium wrap-anywhere">
+                  {{ result.title }}
+                </span>
+                <span class="text-xs wrap-anywhere text-base-content/70">
+                  {{ result.host }}
+                </span>
+              </span>
+              <UiButton
+                :text="isAdded(result) ? 'Added' : 'Add'"
+                size="sm"
+                normal-case
+                class="hitslop shrink-0"
+                :aria-label="`Add ${result.title}`"
+                :disabled="isBusy || isAdded(result)"
+                :data-testid="`organization-connector-pick-${result.id}`"
+                @click="pick(result)"
+              />
+            </li>
+          </ul>
+          <UiButton
+            v-if="nextCursor !== null && results.length"
+            text="Show more"
+            size="sm"
+            mode="default"
+            ghost
+            normal-case
+            class="hitslop justify-self-center"
+            :disabled="isSearching"
+            data-testid="organization-connector-more"
+            @click="search(nextCursor)"
+          />
+          <p class="text-xs text-base-content/70">
+            {{ registryFeature.active
+              ? 'From the Official MCP Registry. Not reviewed by Besidka.'
+              : '' }}
+            {{ CONNECTOR_CATALOG_FOOTER }}
+          </p>
+        </template>
+        <form
+          v-else
+          class="grid gap-3"
+          novalidate
+          data-testid="organization-connector-url-form"
+          @submit.prevent="pickUrl"
+        >
+          <div class="grid gap-1">
+            <label
+              for="organization-connector-url"
+              class="text-sm font-medium"
+            >
+              Server address
+            </label>
+            <input
+              id="organization-connector-url"
+              v-model="url"
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="https://mcp.example.com/mcp"
+              class="input w-full"
+              :class="{ 'input-error': !!urlError }"
+              :aria-invalid="!!urlError"
+              aria-describedby="organization-connector-url-help"
+              data-testid="organization-connector-url"
+            >
+            <p
+              id="organization-connector-url-help"
+              class="text-xs"
+              :class="urlError ? 'text-error' : 'text-base-content/70'"
+              :role="urlError ? 'alert' : undefined"
+            >
+              {{ urlError || 'The https address of a remote MCP server. '
+                + 'Members can use exactly this address.' }}
+            </p>
+          </div>
+          <div class="grid gap-1">
+            <label
+              for="organization-connector-title"
+              class="text-sm font-medium"
+            >
+              Name (optional)
+            </label>
+            <input
+              id="organization-connector-title"
+              v-model="title"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              class="input w-full"
+              data-testid="organization-connector-title"
+            >
+          </div>
+          <button
+            type="submit"
+            class="btn btn-primary min-h-11 sm:min-h-8"
+            :disabled="isBusy || !url.trim()"
+            data-testid="organization-connector-url-submit"
+          >
+            Add connector
+          </button>
+        </form>
+      </div>
+    </div>
+  </ProfileConnectorsDialog>
+</template>
+<script setup lang="ts">
+import { parseError } from 'evlog'
+import type { ConnectorDirectoryItem } from '#shared/types/connectors.d'
+import {
+  REGISTRY_SEARCH_QUERY_MAX_LENGTH,
+  REGISTRY_SEARCH_QUERY_MIN_LENGTH,
+} from '#shared/utils/connectors-policy'
+import {
+  CONNECTOR_CATALOG_FOOTER,
+  CONNECTOR_PRESETS,
+} from '~~/config/connectors-catalog'
+
+type AddTab = 'directory' | 'url'
+
+interface DirectoryResult {
+  id: string
+  title: string
+  host: string
+  presetId: string | null
+  registryId: string | null
+}
+
+const TABS: readonly { id: AddTab, label: string }[] = [
+  { id: 'directory', label: 'Directory' },
+  { id: 'url', label: 'By address' },
+]
+
+const SEARCH_DEBOUNCE_MS = 250
+
+const props = defineProps<{
+  addedPresetIds: ReadonlySet<string>
+  isBusy: boolean
+}>()
+
+const emit = defineEmits<{
+  picked: [draft: ConnectorDraft]
+  close: []
+}>()
+
+const registryFeature = useFeature('connectors.registry')
+const tab = shallowRef<AddTab>('directory')
+const query = shallowRef<string>('')
+const found = shallowRef<DirectoryResult[]>([])
+const nextCursor = shallowRef<number | null>(null)
+const isSearching = shallowRef<boolean>(false)
+const searchError = shallowRef<string>('')
+const url = shallowRef<string>('')
+const title = shallowRef<string>('')
+const urlError = shallowRef<string>('')
+let latestSearch = 0
+
+const term = computed<string>(() => query.value.trim())
+
+/** Without the directory only the built-in presets can be picked. */
+const results = computed<DirectoryResult[]>(() => {
+  if (registryFeature.value.active) {
+    return found.value
+  }
+
+  const words = term.value.toLowerCase()
+
+  return CONNECTOR_PRESETS
+    .filter(preset => preset.title.toLowerCase().includes(words))
+    .map((preset) => {
+      return {
+        id: preset.id,
+        title: preset.title,
+        host: new URL(preset.url).host,
+        presetId: preset.id,
+        registryId: null,
+      }
+    })
+})
+
+function toResult(item: ConnectorDirectoryItem): DirectoryResult {
+  const isPreset = isDirectoryPresetItem(item)
+
+  return {
+    id: item.id,
+    title: item.title,
+    host: item.host,
+    presetId: item.presetId,
+    registryId: isPreset ? null : item.id,
+  }
+}
+
+async function search(cursor: number) {
+  if (!registryFeature.value.active) {
+    return
+  }
+
+  const request = ++latestSearch
+
+  isSearching.value = true
+  searchError.value = ''
+
+  if (cursor === 0) {
+    found.value = []
+  }
+
+  try {
+    const page = await $fetch('/api/v1/connectors/registry', {
+      query: {
+        ...term.value.length >= REGISTRY_SEARCH_QUERY_MIN_LENGTH
+          ? { q: term.value }
+          : { view: 'top' },
+        ...cursor > 0 ? { cursor } : {},
+      },
+    })
+
+    if (request !== latestSearch) {
+      return
+    }
+
+    found.value = [
+      ...found.value,
+      ...(page.items as ConnectorDirectoryItem[]).map(toResult),
+    ]
+    nextCursor.value = page.nextCursor
+  } catch (exception) {
+    if (request === latestSearch) {
+      searchError.value = parseError(exception).message
+        || 'The directory failed to load'
+    }
+  } finally {
+    if (request === latestSearch) {
+      isSearching.value = false
+    }
+  }
+}
+
+function isAdded({ presetId }: DirectoryResult): boolean {
+  return presetId !== null && props.addedPresetIds.has(presetId)
+}
+
+function pick({ presetId, registryId }: DirectoryResult) {
+  emit('picked', presetId ? { presetId } : { registryId: registryId! })
+}
+
+function pickUrl() {
+  const address = url.value.trim()
+
+  urlError.value = address.toLowerCase().startsWith('https://')
+    ? ''
+    : 'Use the server\'s public https address.'
+
+  if (urlError.value) {
+    return
+  }
+
+  emit('picked', {
+    url: address,
+    ...(title.value.trim() ? { title: title.value.trim() } : {}),
+  })
+}
+
+async function onTabKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+    return
+  }
+
+  event.preventDefault()
+  tab.value = tab.value === 'url' ? 'directory' : 'url'
+  await nextTick()
+  document.getElementById(`organization-connector-tab-${tab.value}`)?.focus()
+}
+
+watchDebounced(term, () => search(0), { debounce: SEARCH_DEBOUNCE_MS })
+
+onMounted(() => search(0))
+</script>

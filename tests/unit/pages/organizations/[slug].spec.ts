@@ -78,6 +78,7 @@ describe('organization page', () => {
       'Invitations',
       'Keys',
       'Features',
+      'Connectors',
       'Usage',
       'Settings',
     ])

@@ -310,6 +310,24 @@ describe('useComposerConnectors', () => {
     expect(composable.selectedIds.value).toEqual(['c1', 'c2'])
   })
 
+  it('turns a connector on again that the chat had switched off', async () => {
+    data.value = { connectors: [createConnector()] }
+    mocks.fetch.mockResolvedValueOnce({
+      connectorIds: [], offConnectorIds: ['c1'],
+    }).mockResolvedValueOnce({ connectorIds: ['c1'], offConnectorIds: [] })
+
+    const { composable } = await mountComposable('chat-slug')
+
+    await flushPromises()
+    await composable.toggle('c1')
+
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      '/api/v1/chats/chat-slug/connectors',
+      { method: 'PUT', body: { connectorIds: ['c1'], offConnectorIds: [] } },
+    )
+    expect(composable.selectedIds.value).toEqual(['c1'])
+  })
+
   it('rolls a toggle back and shows the error when saving fails', async () => {
     data.value = { connectors: [createConnector()] }
     mocks.fetch
@@ -966,5 +984,112 @@ describe('connectors that are off in the Connectors page', () => {
     expect(mocks.execute).toHaveBeenCalled()
     expect(composable.selectedIds.value).toEqual([])
     expect(composable.isSaving.value).toBe(false)
+  })
+})
+
+describe('connectors that the organization does not allow', () => {
+  beforeEach(() => {
+    connectorsActive.value = true
+    resetSelection()
+    data.value = {
+      connectors: [
+        createConnector({ id: 'c1' }),
+        createConnector({ id: 'c2', title: 'Linear', enabled: false }),
+        createConnector({ id: 'c3', title: 'GitHub' }),
+      ],
+      organization: {
+        organizationName: 'Acme',
+        rule: 'listed',
+        listed: [],
+        refusals: { c1: 'not-listed', c2: 'blocked' },
+      },
+    }
+  })
+
+  it('are listed apart with the reason', async () => {
+    const { composable } = await mountComposable()
+
+    expect(composable.items.value.map(({ id }) => id)).toEqual(['c3'])
+    expect(composable.disabledItems.value).toEqual([])
+    expect(composable.refusedItems.value).toMatchObject([
+      { id: 'c2', reason: 'Blocked by Acme' },
+      { id: 'c1', reason: 'Not on the list of Acme' },
+    ])
+  })
+
+  it('keep their place in the choice but do not count', async () => {
+    useChatConnectorSelection().selection.value = {
+      chatKey: NEW_CHAT_CONNECTORS_KEY,
+      ids: ['c1', 'c3'],
+      offIds: [],
+      isKnown: true,
+    }
+
+    const { composable } = await mountComposable()
+
+    expect(composable.selectedIds.value).toEqual(['c3'])
+    expect(composable.availableIds.value).toEqual(['c3'])
+    expect(useChatConnectorSelection().selection.value.ids)
+      .toEqual(['c1', 'c3'])
+  })
+
+  it.each([
+    ['toggle', ['c1'], ['c3', 'c1']],
+    ['toggle', ['c1', 'c3'], ['c1']],
+    ['setAll', ['c1'], ['c3', 'c1']],
+    ['clear', ['c1', 'c3'], ['c1']],
+  ] as const)('stay in the chat after %s from %j', async (
+    action,
+    before,
+    after,
+  ) => {
+    mocks.fetch.mockReset()
+    mocks.fetch.mockImplementation(async (_url: string, options?: {
+      body: { connectorIds: string[] }
+    }) => ({ connectorIds: options?.body.connectorIds ?? [...before] }))
+
+    const { composable } = await mountComposable('chat-slug')
+
+    await flushPromises()
+    expect(useChatConnectorSelection().selection.value.ids).toEqual(before)
+
+    if (action === 'toggle') {
+      await composable.toggle('c3')
+    } else if (action === 'setAll') {
+      await composable.setAll(['c3'])
+    } else {
+      await composable.clear()
+    }
+
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      '/api/v1/chats/chat-slug/connectors',
+      {
+        method: 'PUT',
+        body: { connectorIds: after, offConnectorIds: [] },
+      },
+    )
+    expect(useChatConnectorSelection().selection.value.ids).toEqual(after)
+  })
+
+  it('do not take a place from the limit of five', async () => {
+    const allowed = Array.from({ length: 5 }, (_, index) => `m${index}`)
+
+    data.value = {
+      ...data.value as object,
+      connectors: ['c1', ...allowed].map(id => createConnector({ id })),
+    }
+    useChatConnectorSelection().selection.value = {
+      chatKey: NEW_CHAT_CONNECTORS_KEY,
+      ids: ['c1'],
+      offIds: [],
+      isKnown: true,
+    }
+
+    const { composable } = await mountComposable()
+
+    await composable.setAll(allowed)
+
+    expect(useChatConnectorSelection().selection.value.ids)
+      .toEqual([...allowed, 'c1'])
   })
 })
