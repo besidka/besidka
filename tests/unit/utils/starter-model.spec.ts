@@ -71,15 +71,23 @@ describe('pickStarterModelId', () => {
   })
   it('starts on a model that the organization allows', () => {
     const saved = ['google', 'anthropic']
-    const allowed = new Set(['claude-opus-5-6', 'gpt-5.4-mini'])
+    const allow = (allowedModels: string[]) => ({
+      allowedModels: new Set(allowedModels),
+      hiddenProviders: new Set<string>(),
+      highestPrice: null,
+    })
 
-    expect(pickStarterModelId(DEFAULT_MODEL_ID, saved, saved, allowed))
-      .toBe('claude-opus-5-6')
     expect(pickStarterModelId(
       DEFAULT_MODEL_ID,
       saved,
       saved,
-      new Set(['claude-opus-5-6', 'claude-haiku-5-5']),
+      allow(['claude-opus-5-6', 'gpt-5.4-mini']),
+    )).toBe('claude-opus-5-6')
+    expect(pickStarterModelId(
+      DEFAULT_MODEL_ID,
+      saved,
+      saved,
+      allow(['claude-opus-5-6', 'claude-haiku-5-5']),
     )).toBe('claude-haiku-5-5')
   })
 })

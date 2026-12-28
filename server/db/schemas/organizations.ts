@@ -6,6 +6,12 @@ import { FORCED_COLOR_MODES } from '#shared/utils/color-themes'
 import type {
   OrganizationFeatureRules,
 } from '#shared/utils/organization-features'
+import type {
+  OrganizationProviderRules,
+} from '#shared/utils/organization-models'
+import {
+  ORGANIZATION_HIGHEST_PRICES,
+} from '#shared/utils/organization-models'
 import {
   ORGANIZATION_CONNECTOR_RULES,
 } from '#shared/utils/organization-connectors'
@@ -27,7 +33,9 @@ export const ORGANIZATION_INVITATION_STATUSES = [
  * is set by the site admin; null means the default number.
  * `allowsMemberKeys` is unknown to the plugin; null means no (BES-762). So
  * are `featureRules` and `allowedModels` (BES-763): null means no rule and
- * every model. Read them through `server/utils/organizations/policy.ts`.
+ * every model. `providerRules` and `highestModelPrice` are the same kind of
+ * choice (BES-848): null hides no provider and allows any price. Read them
+ * through `server/utils/organizations/policy.ts`.
  * `siteFeatureRules` and `suspendedAt` belong to the site admin (BES-764):
  * null means that nothing is blocked and that the organization is active.
  * `memberMonthlyLimit` is in USD, null for no limit (BES-765). A member with
@@ -54,6 +62,8 @@ export const organizations = snakeCase.table(
     allowsMemberKeys: integer({ mode: 'boolean' }),
     featureRules: text({ mode: 'json' }).$type<OrganizationFeatureRules>(),
     allowedModels: text({ mode: 'json' }).$type<string[]>(),
+    providerRules: text({ mode: 'json' }).$type<OrganizationProviderRules>(),
+    highestModelPrice: text({ enum: ORGANIZATION_HIGHEST_PRICES }),
     siteFeatureRules: text({ mode: 'json' })
       .$type<OrganizationFeatureRules>(),
     suspendedAt: integer({ mode: 'timestamp' }),

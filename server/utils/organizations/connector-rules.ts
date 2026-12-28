@@ -117,6 +117,8 @@ export async function loadOrganizationConnectorRules(
         name: organizations.name,
         featureRules: organizations.featureRules,
         allowedModels: organizations.allowedModels,
+        providerRules: organizations.providerRules,
+        highestModelPrice: organizations.highestModelPrice,
         allowsMemberKeys: organizations.allowsMemberKeys,
         siteFeatureRules: organizations.siteFeatureRules,
         suspendedAt: organizations.suspendedAt,

@@ -4,6 +4,7 @@ import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 import type { Model, SupportedProviderId } from '#shared/types/providers.d'
+import { areModelsLimited } from '#shared/utils/allowed-models'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import { createError } from 'evlog'
 import { providers } from '~~/providers'
@@ -162,7 +163,7 @@ export function resolveCheapestDirectModel(
     }
   }
 
-  return policy?.allowedModels
+  return policy && areModelsLimited(policy)
     ? findCheapestAllowedModel(availableKeys, policy)
     : null
 }

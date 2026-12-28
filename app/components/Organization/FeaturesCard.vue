@@ -37,6 +37,13 @@
         >
           Keys page</NuxtLink>.
       </p>
+      <OrganizationAllSwitches
+        name="organization-features"
+        :disabled="isLocked"
+        :can-turn-off="openKeys.some(isGroupOn)"
+        :can-turn-on="!openKeys.every(isGroupOn)"
+        @switch="switchAll"
+      />
       <ul class="grid divide-y divide-base-300">
         <li
           v-for="row in rows"
@@ -149,6 +156,17 @@ const rows = computed<FeatureRow[]>(() => {
   })
 })
 
+/** What the site admin blocked is not theirs to switch. */
+const openKeys = computed<OrganizationFeatureGroupKey[]>(() => {
+  return ORGANIZATION_FEATURE_GROUP_KEYS.filter((key) => {
+    return !policy.value?.blockedFeatures.includes(key)
+  })
+})
+
+function isGroupOn(key: OrganizationFeatureGroupKey): boolean {
+  return policy.value?.features[key] !== 'off'
+}
+
 const STATE_TEXTS: Record<OrganizationFeatureState, string> = {
   off: 'is off for members',
   allowed: 'is up to each member',
@@ -168,6 +186,35 @@ async function change(
   }
 
   return policy.value?.features[feature] ?? 'allowed'
+}
+
+/** What is on for everyone stays so when the rest is turned on. */
+async function switchAll(isOn: boolean) {
+  const isForEveryone = openKeys.value.some((key) => {
+    return policy.value?.features[key] === 'on'
+  })
+
+  if (!isOn && isForEveryone && !await useConfirm({
+    text: 'Turn all features off?',
+    subtitle: 'What is on for everyone loses that too. When you turn it back '
+      + 'on, each member decides again.',
+    alert: true,
+    actions: ['Turn all off'],
+    labelDecline: 'Cancel',
+  })) {
+    return
+  }
+
+  const isSaved = await props.editor.save('features', {
+    feature: openKeys.value.filter(key => isGroupOn(key) !== isOn),
+    state: isOn ? 'allowed' : 'off',
+  })
+
+  if (isSaved) {
+    useSuccessMessage(isOn
+      ? 'Every feature is up to each member'
+      : 'Every feature is off for members')
+  }
 }
 
 async function onToggle(feature: OrganizationFeatureGroupKey, event: Event) {

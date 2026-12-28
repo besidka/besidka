@@ -14,9 +14,14 @@ export function useStarterModel() {
   const { defaultChatModelId, builtInChatModelId } = useDefaultModels()
   const prefStorage = usePreferenceStorage()
   const standInModel = useStandInModel()
-  const { allowedModels } = useSpacePolicy()
+  const { modelLimits, isModelAllowed } = useSpacePolicy()
   const { savedKeyProviderIds, isPaidByOrganization } = useUserKeys()
   const appliedDefaultId = shallowRef<string | null>(null)
+
+  /** No pick means that the default works here, if it is allowed at all. */
+  function getAllowedDefault(modelId: string): string | null {
+    return isModelAllowed({ modelId }) ? modelId : null
+  }
 
   watch([
     savedKeyProviderIds,
@@ -32,11 +37,15 @@ export function useStarterModel() {
       defaultModelId,
       keyProviderIds,
       keyProviderIds.filter(isPaidByOrganization),
-      allowedModels.value,
+      modelLimits.value,
       builtInChatModelId,
     )
 
-    standInModel.value = allowedModels.value ? starterKey : null
+    if (!modelLimits.value) {
+      standInModel.value = null
+    } else {
+      standInModel.value = starterKey ?? getAllowedDefault(defaultModelId)
+    }
 
     const stored = prefStorage.getItem('model')
 

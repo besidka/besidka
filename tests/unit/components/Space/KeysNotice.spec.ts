@@ -9,6 +9,7 @@ import KeysNotice from '../../../../app/components/Space/KeysNotice.vue'
 const mocks = vi.hoisted(() => ({ switchSpace: vi.fn() }))
 const organization = ref<{ name: string } | null>(null)
 const hasModelKey = ref<boolean>(false)
+const areModelKeysOff = ref<boolean>(false)
 const adder = ref<KeyAdder>('nobody')
 
 mockNuxtImport('useSpace', () => () => ({
@@ -16,9 +17,17 @@ mockNuxtImport('useSpace', () => () => ({
   isSwitching: ref(false),
   switchSpace: mocks.switchSpace,
 }))
-mockNuxtImport('useUserKeys', () => () => ({ hasModelKey }))
+mockNuxtImport('useUserKeys', () => () => ({
+  hasModelKey,
+  areModelKeysOff,
+}))
 mockNuxtImport('useKeyAccess', () => () => ({
   getKeyAdder: () => adder.value,
+  getFeaturesPath: () => {
+    return adder.value === 'organization'
+      ? '/organizations/acme/features'
+      : null
+  },
   getKeysPath: (target: { provider?: string } = {}) => {
     if (adder.value === 'nobody') {
       return null
@@ -39,6 +48,7 @@ describe('space keys notice', () => {
     vi.clearAllMocks()
     organization.value = { name: 'Acme' }
     hasModelKey.value = false
+    areModelKeysOff.value = false
     adder.value = 'nobody'
   })
 
@@ -83,6 +93,37 @@ describe('space keys notice', () => {
     expect(wrapper.text()).toContain(advice)
     expect(wrapper.find('[data-testid="space-keys-notice-add"]')
       .attributes('href')).toBe(path)
+  })
+
+  it.each<[KeyAdder, string, string | undefined]>([
+    [
+      'organization',
+      'Turn one on for all members.',
+      '/organizations/acme/features',
+    ],
+    ['own', 'Ask an owner or admin to turn one on.', undefined],
+    ['nobody', 'Ask an owner or admin to turn one on.', undefined],
+  ])('says that the providers with a key are off: %s', async (
+    keyAdder,
+    advice,
+    path,
+  ) => {
+    areModelKeysOff.value = true
+    adder.value = keyAdder
+
+    const wrapper = await mountSuspended(KeysNotice)
+    const action = wrapper.find('[data-testid="space-keys-notice-add"]')
+
+    expect(wrapper.text())
+      .toContain('Acme turned off every provider that has an API key')
+    expect(wrapper.text()).toContain(advice)
+    expect(wrapper.text()).not.toContain('no API key')
+    expect(action.exists()).toBe(path !== undefined)
+
+    if (path) {
+      expect(action.attributes('href')).toBe(path)
+      expect(action.text()).toBe('Open features')
+    }
   })
 })
 

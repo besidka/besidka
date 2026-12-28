@@ -2,8 +2,41 @@ import { describe, expect, it } from 'vitest'
 import {
   estimateGatewayMessageCost,
   isGatewayModelFree,
+  resolveGatewayLimitTier,
   resolveGatewayPriceTier,
 } from '#shared/utils/gateway-pricing'
+
+describe('resolveGatewayLimitTier', () => {
+  const fable = {
+    id: 'anthropic/claude-fable-5.2',
+    pricing: { input: '0.000008', output: '0.00004' },
+  }
+  const halfPrice = { input: '0.000004', output: '0.00002' }
+
+  it.each(['-batch', ':batch'])(
+    'counts a %s variant with the price of its model',
+    (suffix) => {
+      const batch = { id: `${fable.id}${suffix}`, pricing: halfPrice }
+
+      expect(resolveGatewayPriceTier(batch))
+        .not.toBe(resolveGatewayPriceTier(fable))
+      expect(resolveGatewayLimitTier(batch, [batch, fable])).toBe('$$$+')
+    },
+  )
+
+  it('does not guess the price of a batch variant without its model', () => {
+    const batch = { id: `${fable.id}:batch`, pricing: halfPrice }
+
+    expect(resolveGatewayLimitTier(batch, [batch])).toBeNull()
+    expect(resolveGatewayLimitTier(batch)).toBeNull()
+  })
+
+  it('takes the own price of any other model', () => {
+    expect(resolveGatewayLimitTier(fable)).toBe('$$$+')
+    expect(resolveGatewayLimitTier({ id: 'vendor/batch', pricing: halfPrice }))
+      .toBe(resolveGatewayPriceTier({ pricing: halfPrice }))
+  })
+})
 
 describe('resolveGatewayPriceTier', () => {
   it('returns null when pricing is missing', () => {

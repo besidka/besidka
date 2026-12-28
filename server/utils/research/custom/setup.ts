@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
 import type { ResearchKeyOwners } from '#shared/types/research.d'
 import type { GatewayModel } from '#shared/types/gateways.d'
@@ -134,10 +135,14 @@ async function resolveModel(
 ): Promise<ResolvedModel> {
   const { db, modelId, options, scope } = input
 
-  assertModelAllowed(
-    await loadKeyScopePolicy(db, scope),
+  const policy = await loadKeyScopePolicy(db, scope)
+
+  assertModelAllowed(policy, await withGatewayPrice(
+    policy,
     { gatewayId: options.gateway, modelId },
-  )
+    scope,
+    input.logger,
+  ))
 
   if (options.gateway) {
     const catalogModel = await loadGatewayModel(input)

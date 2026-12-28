@@ -4,6 +4,12 @@
     <h2 class="mt-2">
       Experimental features on your account. They may change or be removed.
     </h2>
+    <div
+      v-if="space"
+      class="mt-3 flex justify-center"
+    >
+      <SpaceBadge />
+    </div>
   </div>
   <div class="grid gap-6">
     <template v-if="status === 'pending' && !data">
@@ -245,6 +251,7 @@ import type { FeatureKeyKind } from '#shared/utils/features/registry'
 import { parseError } from 'evlog'
 import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
 import { GOOGLE_BYO_CLIENT_REMOVING_FLAGS } from '#shared/utils/google-byo'
+import { getOrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import { GOOGLE_KEYS_TAB_PATH } from '#shared/utils/google-connectors'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
 import {
@@ -294,8 +301,19 @@ const savingFlags = shallowRef<string[]>([])
 const experimentsOverride = shallowRef<boolean | null>(null)
 const isSavingExperiments = shallowRef<boolean>(false)
 
+/** The organization of the open space, whose switches count here too. */
+const space = usePageSpace()
+
+/**
+ * Without what the organization turned off. It is still there in the personal
+ * space, where the person can also turn it off for themselves.
+ */
 const featureGroups = computed(() => {
-  return groupLabsFeatures(data.value?.features ?? [])
+  return groupLabsFeatures((data.value?.features ?? []).filter(({ key }) => {
+    const groupKey = getOrganizationFeatureGroupKey(key)
+
+    return !groupKey || !space.value?.offFeatures.includes(groupKey)
+  }))
 })
 
 const isIncludedInExperiments = computed<boolean>(() => {

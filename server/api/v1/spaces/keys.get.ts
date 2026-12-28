@@ -7,6 +7,7 @@ import {
   readOrganizationMemberKeysSetting,
 } from '~~/server/utils/keys/organization-store'
 import { listAvailableKeys, spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { areModelKeysOff } from '~~/server/utils/spaces/keys'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 const RATE_LIMIT_RULE = { window: 60, max: 300 }
@@ -46,10 +47,8 @@ export default defineEventHandler(async (event): Promise<SpaceKeysPayload> => {
   }
 
   const db = useDb()
-  const available = await listAvailableKeys({
-    db,
-    scope: spaceKeyScope(userId, spaceId),
-  })
+  const scope = spaceKeyScope(userId, spaceId)
+  const available = await listAvailableKeys({ db, scope })
 
   return {
     keys: ORGANIZATION_KEY_PROVIDERS.map((provider) => {
@@ -67,5 +66,6 @@ export default defineEventHandler(async (event): Promise<SpaceKeysPayload> => {
       }
     }),
     isMemberKeyAllowed: await readOrganizationMemberKeysSetting(db, spaceId),
+    areModelKeysOff: await areModelKeysOff({ db, scope, available }),
   }
 })

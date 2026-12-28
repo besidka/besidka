@@ -1,4 +1,7 @@
-import type { AllowedModelInput } from '#shared/utils/allowed-models'
+import type {
+  ModelLimits,
+  PricedModelInput,
+} from '#shared/utils/allowed-models'
 import type { RequestEvent } from 'nuxt/server'
 import type {
   OrganizationFeatureGroupKey,
@@ -23,6 +26,10 @@ import {
   isLabsFeatureOfGroup,
   readOrganizationFeatureRules,
 } from '#shared/utils/organization-features'
+import {
+  readHiddenProviders,
+  readHighestPrice,
+} from '#shared/utils/organization-models'
 import { ORGANIZATION_SUSPENDED_CODE } from '#shared/utils/organizations'
 import * as schema from '~~/server/db/schema'
 import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
@@ -36,14 +43,12 @@ import { getScopeSpaceId } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
-export interface OrganizationPolicy {
+export interface OrganizationPolicy extends ModelLimits {
   organizationName: string
   /** What the owners and admins chose. */
   featureRules: OrganizationFeatureRules
   /** What the site admin does not let this organization use (BES-764). */
   blockedFeatures: ReadonlySet<OrganizationFeatureGroupKey>
-  /** Keys from `toAllowedModelKey`. Null means every model. */
-  allowedModels: ReadonlySet<string> | null
   /**
    * False while members may use their own keys. Then nobody but the member
    * decides about a feature that spends money.
@@ -61,6 +66,8 @@ const CLOSED_POLICY: OrganizationPolicy = {
   ),
   blockedFeatures: new Set(),
   allowedModels: new Set(),
+  hiddenProviders: new Set(),
+  highestPrice: null,
   isPaidByOrganization: false,
   isSuspended: false,
 }
@@ -92,6 +99,8 @@ export function toOrganizationPolicy(row: {
   name: string
   featureRules: unknown
   allowedModels: unknown
+  providerRules: unknown
+  highestModelPrice: unknown
   allowsMemberKeys: boolean | null
   siteFeatureRules: unknown
   suspendedAt: Date | null
@@ -100,11 +109,17 @@ export function toOrganizationPolicy(row: {
     return { ...CLOSED_POLICY, organizationName: row.name, isSuspended: true }
   }
 
+  const allowedModels = toAllowedModels(row.allowedModels)
+
   return {
     organizationName: row.name,
     featureRules: readOrganizationFeatureRules(row.featureRules),
     blockedFeatures: toBlockedFeatures(row.siteFeatureRules),
-    allowedModels: toAllowedModels(row.allowedModels),
+    allowedModels,
+    hiddenProviders: readHiddenProviders(row.providerRules),
+    highestPrice: allowedModels
+      ? null
+      : readHighestPrice(row.highestModelPrice),
     isPaidByOrganization: row.allowsMemberKeys !== true,
     isSuspended: false,
   }
@@ -127,6 +142,8 @@ export async function loadOrganizationPolicy(
       name: organizations.name,
       featureRules: organizations.featureRules,
       allowedModels: organizations.allowedModels,
+      providerRules: organizations.providerRules,
+      highestModelPrice: organizations.highestModelPrice,
       allowsMemberKeys: organizations.allowsMemberKeys,
       siteFeatureRules: organizations.siteFeatureRules,
       suspendedAt: organizations.suspendedAt,
@@ -204,11 +221,15 @@ export function isFeatureOnForEveryone(
     && isLabsFeatureOfGroup(groupKey, flag)
 }
 
+/**
+ * A model of a gateway needs its `priceTier` here once the organization has a
+ * highest price. `withGatewayPrice` reads it.
+ */
 export function isModelAllowed(
   policy: OrganizationPolicy | null,
-  model: AllowedModelInput,
+  model: PricedModelInput,
 ): boolean {
-  return isAllowedModel(policy?.allowedModels ?? null, model)
+  return isAllowedModel(policy, model)
 }
 
 export function createOrganizationSuspendedError(organizationName: string) {
@@ -267,7 +288,7 @@ export function assertFeatureGroupAllowed(
  */
 export function assertModelAllowed(
   policy: OrganizationPolicy | null,
-  model: AllowedModelInput,
+  model: PricedModelInput,
 ): void {
   if (!policy || isModelAllowed(policy, model)) {
     return

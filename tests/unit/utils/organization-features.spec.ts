@@ -46,7 +46,14 @@ describe('organization feature groups', () => {
   it.each([
     [null, {}],
     ['off', {}],
-    [{ google: 'off', voice: 'on' }, { google: 'off', voice: 'on' }],
+    [{ google: 'off', skills: 'off' }, { google: 'off', skills: 'off' }],
+    [{ google: 'off', voice: 'on' }, { 'google': 'off', 'voice-chat': 'on' }],
+    [{ voice: 'off' }, {
+      'dictation': 'off', 'voice-chat': 'off', 'read-aloud': 'off',
+    }],
+    [{ 'voice': 'off', 'voice-chat': 'on' }, {
+      'dictation': 'off', 'voice-chat': 'on', 'read-aloud': 'off',
+    }],
     [{ google: 'maybe', gone: 'off', toString: 'off' }, {}],
   ])('reads the saved rules %j', (value, rules) => {
     expect(readOrganizationFeatureRules(value)).toEqual(rules)

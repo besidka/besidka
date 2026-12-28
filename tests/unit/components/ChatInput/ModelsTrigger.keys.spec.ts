@@ -1,9 +1,12 @@
+import type { ClientFeaturesPayload } from '#shared/types/features.d'
 import type { ModelSelection } from '#shared/types/model-selection.d'
+import { useFeatures } from '#imports'
 import { computed, shallowRef } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
+import { useSpaceId } from '../../../../app/composables/space'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -39,6 +42,7 @@ mockNuxtImport('useMediaQuery', () => {
 const isPopoverLayout = shallowRef<boolean>(true)
 
 const keyedProviderIds = shallowRef<string[]>([])
+const areModelKeysOff = shallowRef<boolean>(false)
 
 function createSelectionMock(modelId: string) {
   const selection = shallowRef<ModelSelection>({
@@ -143,6 +147,8 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
 
   beforeEach(() => {
     keyedProviderIds.value = ['google']
+    areModelKeysOff.value = false
+    useSpaceId().value = null
 
     mocks.getModel.mockReturnValue({ provider: { id: 'google' } })
     mocks.getModelName.mockReturnValue('Google model')
@@ -174,6 +180,11 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         return keyedProviderIds.value.includes(providerOrGatewayId)
       },
       hasAnyKey: computed(() => keyedProviderIds.value.length > 0),
+      areModelKeysOff,
+      savedKeyProviderIds: keyedProviderIds,
+      isMemberKeyAllowed: shallowRef(false),
+      getSpaceKeyOwner: () => null,
+      isPaidByOrganization: () => false,
       refresh: mocks.refreshUserKeys,
     })
     mocks.useGatewayCatalog.mockReset()
@@ -333,6 +344,90 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         banner.get('[data-testid="models-picker-key-banner-link"]')
           .attributes('href'),
       ).toBe('/profile/keys')
+    })
+
+    it.each([
+      {
+        role: 'owner',
+        advice: 'Turn one on for all members.',
+        href: '/organizations/acme/features',
+      },
+      {
+        role: 'member',
+        advice: 'Ask an owner or admin to turn one on.',
+        href: undefined,
+      },
+    ])('tells the $role that the providers with a key are off', async ({
+      role,
+      advice,
+      href,
+    }) => {
+      keyedProviderIds.value = []
+      areModelKeysOff.value = true
+      useSpaceId().value = '3'
+      useFeatures().features.value = {
+        spaces: [{
+          id: '3',
+          name: 'Acme',
+          slug: 'acme',
+          role,
+          activeFeatures: {},
+          offFeatures: [],
+          blockedFeatures: [],
+          allowedModels: null,
+          hiddenProviders: ['google', 'openai'],
+          highestPrice: '$',
+        }],
+      } as unknown as ClientFeaturesPayload
+
+      const wrapper = await openPicker()
+      const banner = wrapper.get('[data-testid="models-picker-off-banner"]')
+      const link = banner.find('[data-testid="models-picker-off-banner-link"]')
+
+      expect(banner.text()).toContain('Every provider with a key is off')
+      expect(banner.text()).toContain(advice)
+      expect(link.exists()).toBe(href !== undefined)
+
+      if (href) {
+        expect(link.attributes('href')).toBe(href)
+      }
+
+      expect(wrapper.text()).not.toContain('No API keys yet')
+      expect(wrapper.get('[data-testid="current-model-trigger"]').text())
+        .toBe('No models')
+    })
+
+    it.each([
+      { hiddenProviders: ['google', 'openai'], label: 'Choose a model' },
+      {
+        hiddenProviders: ['google', 'openai', 'openrouter'],
+        label: 'No models',
+      },
+    ])('says "$label" when no provider is left', async ({
+      hiddenProviders,
+      label,
+    }) => {
+      keyedProviderIds.value = ['openrouter']
+      useSpaceId().value = '3'
+      useFeatures().features.value = {
+        spaces: [{
+          id: '3',
+          name: 'Acme',
+          slug: 'acme',
+          role: 'member',
+          activeFeatures: {},
+          offFeatures: [],
+          blockedFeatures: [],
+          allowedModels: null,
+          hiddenProviders,
+          highestPrice: null,
+        }],
+      } as unknown as ClientFeaturesPayload
+
+      const wrapper = await mountPicker()
+
+      expect(wrapper.get('[data-testid="current-model-trigger"]').text())
+        .toBe(label)
     })
 
     it('stays hidden as soon as any key exists', async () => {
@@ -557,6 +652,7 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         hasKey: vi.fn(),
         hasKeyForProvider: () => true,
         hasAnyKey: computed(() => true),
+        areModelKeysOff,
         refresh: mocks.refreshUserKeys,
       })
 

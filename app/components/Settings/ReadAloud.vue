@@ -61,7 +61,7 @@
         Voice of this device (free)
       </option>
       <option
-        v-for="option in READ_ALOUD_MODELS"
+        v-for="option in models"
         :key="option.id"
         :value="option.id"
         :disabled="!hasKey(option) && option.id !== shownModel?.id"
@@ -165,10 +165,19 @@ const { readAloud, setReadAloud } = useUserSetting()
 const { savedKeyProviderIds } = useUserKeys()
 const { describeKeyOwner } = useKeyAccess()
 const { model } = useReadAloud()
+const { isProviderHidden } = useSpacePolicy()
+
+/** Without the providers that the organization of the open space hides. */
+const models = computed<ReadAloudModel[]>(() => {
+  return READ_ALOUD_MODELS.filter(({ route }) => !isProviderHidden(route))
+})
 
 /** Null while the voice of the device reads. */
 const shownModel = computed<ReadAloudModel | null>(() => {
-  return model.value ?? findReadAloudModel(readAloud.value.model ?? '')
+  const saved = findReadAloudModel(readAloud.value.model ?? '')
+
+  return model.value
+    ?? (saved && !isProviderHidden(saved.route) ? saved : null)
 })
 
 const isWithoutKey = computed<boolean>(() => {

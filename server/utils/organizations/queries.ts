@@ -39,6 +39,8 @@ export interface OrganizationMembership {
   role: OrganizationRole
   featureRules: unknown
   allowedModels: unknown
+  providerRules: unknown
+  highestModelPrice: unknown
   allowsMemberKeys: boolean | null
   siteFeatureRules: unknown
   suspendedAt: Date | null
@@ -75,6 +77,8 @@ function selectMemberships(db: DbClient) {
       role: organizationMembers.role,
       featureRules: organizations.featureRules,
       allowedModels: organizations.allowedModels,
+      providerRules: organizations.providerRules,
+      highestModelPrice: organizations.highestModelPrice,
       allowsMemberKeys: organizations.allowsMemberKeys,
       siteFeatureRules: organizations.siteFeatureRules,
       suspendedAt: organizations.suspendedAt,

@@ -6,8 +6,8 @@
     <div class="grid gap-1">
       <h2 class="text-lg font-bold">Models</h2>
       <p class="text-sm text-base-content/70">
-        Which models members can chat with here. The models of voice follow
-        the switch of Voice.
+        Which models members can chat with here. The models of dictation,
+        voice chat and read aloud follow their switches in Features.
       </p>
     </div>
     <div
@@ -38,13 +38,65 @@
           :disabled="isLocked"
         >
       </label>
-      <template v-if="!isEveryModel">
+      <fieldset
+        v-if="isEveryModel"
+        class="grid gap-2"
+        :disabled="isLocked"
+      >
+        <legend
+          id="organization-models-price-title"
+          class="mb-1 font-bold"
+        >
+          Highest price
+        </legend>
+        <p
+          id="organization-models-price-description"
+          class="text-sm text-base-content/70"
+          data-testid="organization-models-price-description"
+        >
+          {{ priceText }}
+        </p>
+        <div
+          role="radiogroup"
+          class="tabs tabs-box tabs-sm w-full"
+          aria-labelledby="organization-models-price-title"
+          aria-describedby="organization-models-price-description"
+        >
+          <label
+            v-for="option in PRICE_OPTIONS"
+            :key="option.label"
+            class="tab grow basis-0 flex-nowrap gap-1 px-1 pointer-coarse:min-h-12"
+          >
+            <input
+              type="radio"
+              name="organization-models-price"
+              :aria-label="option.ariaLabel"
+              :value="option.value ?? 'any'"
+              :checked="highestPrice === option.value"
+              :data-testid="`organization-models-price-${option.testId}`"
+              @change="highestPrice = option.value"
+            >
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+      </fieldset>
+      <template v-else>
         <UiSearchInput
           v-model="search"
           :is-searching="false"
           :show-keyboard-hint="false"
           placeholder="Search models"
           data-testid="organization-models-search"
+        />
+        <OrganizationAllSwitches
+          v-if="!searchTerm"
+          name="organization-models"
+          off-text="Choose none"
+          on-text="Choose all direct models"
+          :disabled="isLocked"
+          :can-turn-off="shownChosen.length > 0"
+          :can-turn-on="directKeys.some(key => !chosen.has(key))"
+          @switch="chooseAll"
         />
         <div class="grid gap-3">
           <OrganizationModelGroup
@@ -107,16 +159,32 @@ import type { GatewayId } from '#shared/types/gateways.d'
 import type { OrganizationDetail } from '#shared/types/organizations.d'
 import type { OrganizationPolicyEditor } from '~/composables/organization-policy'
 import type { OrganizationModelOption } from '~/types/organization-models'
-import { readAllowedModelKey } from '#shared/utils/allowed-models'
+import type { OrganizationHighestPrice } from '#shared/utils/organization-models'
+import { isAllowedModel, readAllowedModelKey } from '#shared/utils/allowed-models'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { ORGANIZATION_ALLOWED_MODELS_LIMIT } from '#shared/utils/organization-features'
-import { enabledGateways } from '#shared/utils/provider-meta'
+import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
 
 interface DirectModelGroup {
   id: string
   label: string
   options: OrganizationModelOption[]
 }
+
+const PRICE_OPTIONS: {
+  value: OrganizationHighestPrice | null
+  label: string
+  ariaLabel: string
+  testId: string
+}[] = [
+  { value: null, label: 'Any', ariaLabel: 'Any price', testId: 'any' },
+  { value: '$$$', label: '$$$', ariaLabel: 'Up to $$$', testId: 'high' },
+  { value: '$$', label: '$$', ariaLabel: 'Up to $$', testId: 'medium' },
+  { value: '$', label: '$', ariaLabel: 'Only $', testId: 'low' },
+]
+
+/** How many models the text names before it only counts them. */
+const NAMED_MODELS = 3
 
 const props = defineProps<{
   editor: OrganizationPolicyEditor
@@ -130,6 +198,7 @@ const { hasKeyForProvider } = useKeyList(
 )
 
 const isEveryModel = shallowRef<boolean>(true)
+const highestPrice = shallowRef<OrganizationHighestPrice | null>(null)
 const chosen = shallowRef<ReadonlySet<string>>(new Set())
 const search = shallowRef<string>('')
 const searchTerm = computed<string>(() => search.value.trim())
@@ -146,15 +215,66 @@ const allDirectGroups: DirectModelGroup[] = providers.map((provider) => {
     label: provider.name,
     options: provider.models
       .filter(model => !isModelLegacy(model))
-      .map(({ id, name }) => ({ key: id, name })),
+      .map(({ id, name, priceTier }) => ({ key: id, name, priceTier })),
   }
+})
+
+const hiddenProviders = computed<ReadonlySet<string>>(() => {
+  return new Set(policy.value?.hiddenProviders)
+})
+
+/** Without the providers that are off, whose models nobody sees. */
+const shownDirectGroups = computed<DirectModelGroup[]>(() => {
+  return allDirectGroups.filter(({ id }) => {
+    return !hiddenProviders.value.has(providerMeta[id]?.keyProviderId ?? id)
+  })
+})
+
+const directKeys = computed<string[]>(() => {
+  return shownDirectGroups.value.flatMap(({ options }) => {
+    return options.map(({ key }) => key)
+  })
 })
 
 /** A search leaves only the providers that have a match. */
 const directGroups = computed<DirectModelGroup[]>(() => {
-  return allDirectGroups.filter(({ options }) => {
+  return shownDirectGroups.value.filter(({ options }) => {
     return filterModelOptions(options, searchTerm.value).length > 0
   })
+})
+
+/** The direct models that stay under this price. */
+function listDirectKeys(price: OrganizationHighestPrice | null): string[] {
+  return directKeys.value.filter((modelId) => {
+    return isAllowedModel({
+      allowedModels: null,
+      hiddenProviders: hiddenProviders.value,
+      highestPrice: price,
+    }, { modelId })
+  })
+}
+
+const priceText = computed<string>(() => {
+  if (!highestPrice.value) {
+    return 'Hide expensive models, also the ones that Besidka adds later. '
+      + 'The signs are the same as in the model picker.'
+  }
+
+  const left = new Set(listDirectKeys(highestPrice.value))
+  const hiddenNames = shownDirectGroups.value.flatMap(({ options }) => {
+    return options.filter(({ key }) => !left.has(key)).map(({ name }) => name)
+  })
+  const names = hiddenNames.length > NAMED_MODELS
+    ? [
+      ...hiddenNames.slice(0, NAMED_MODELS),
+      `${hiddenNames.length - NAMED_MODELS} more`,
+    ]
+    : hiddenNames
+  const list = new Intl.ListFormat('en-US', { type: 'conjunction' })
+    .format(names)
+
+  return `${names.length ? `Hides ${list}. ` : ''}Gateway models `
+    + 'follow the same limit, and one without a known price is hidden too.'
 })
 
 /** A gateway without a key stays while a model of it is chosen. */
@@ -164,33 +284,64 @@ const gateways = computed<{ id: GatewayId, hasKey: boolean }[]>(() => {
   }))
 
   return enabledGateways
+    .filter((id) => {
+      return !hiddenProviders.value.has(providerMeta[id]?.keyProviderId ?? id)
+    })
     .map(id => ({ id, hasKey: hasKeyForProvider(id) }))
     .filter(({ id, hasKey }) => hasKey || chosenGatewayIds.has(id))
 })
 
+/** The choice under a provider that is off stays saved, but does not count. */
+const shownChosen = computed<string[]>(() => {
+  return [...chosen.value].filter((key) => {
+    const { gatewayId, modelId } = readAllowedModelKey(key)
+    const providerId = gatewayId ?? getModel(modelId).provider?.id ?? ''
+
+    return !hiddenProviders.value.has(
+      providerMeta[providerId]?.keyProviderId ?? providerId,
+    )
+  })
+})
+
 /**
- * A new list starts with every model, so nobody loses a model by accident.
+ * A new list starts with every model that members see now, so nobody loses a
+ * model by accident.
  * It watches the content: every change on this page loads the policy again,
  * and the same list must not drop a choice that is not saved yet.
  */
-watch(() => JSON.stringify(policy.value?.allowedModels), () => {
-  const allowedModels = policy.value?.allowedModels
-
-  if (allowedModels === undefined) {
+watch(() => JSON.stringify([
+  policy.value?.allowedModels,
+  policy.value?.highestPrice,
+]), () => {
+  if (!policy.value) {
     return
   }
 
+  const { allowedModels } = policy.value
+
   isEveryModel.value = allowedModels === null
-  chosen.value = new Set(allowedModels ?? allDirectGroups.flatMap(
-    ({ options }) => options.map(({ key }) => key),
-  ))
+  highestPrice.value = policy.value.highestPrice
+  chosen.value = new Set(
+    allowedModels ?? listDirectKeys(policy.value.highestPrice),
+  )
 }, { immediate: true })
+
+/** A new list also follows a price that is picked but not saved. */
+watch(highestPrice, (price) => {
+  if (policy.value && !policy.value.allowedModels) {
+    chosen.value = new Set(listDirectKeys(price))
+  }
+})
 
 const hasChanges = computed<boolean>(() => {
   const saved = policy.value?.allowedModels ?? null
 
+  if (isEveryModel.value && !saved) {
+    return highestPrice.value !== (policy.value?.highestPrice ?? null)
+  }
+
   if (isEveryModel.value || !saved) {
-    return isEveryModel.value !== (saved === null)
+    return true
   }
 
   return saved.length !== chosen.value.size
@@ -198,9 +349,9 @@ const hasChanges = computed<boolean>(() => {
 })
 
 const countText = computed<string>(() => {
-  return chosen.value.size === 1
+  return shownChosen.value.length === 1
     ? '1 model chosen'
-    : `${chosen.value.size} models chosen`
+    : `${shownChosen.value.length} models chosen`
 })
 
 const problem = computed<string | null>(() => {
@@ -208,7 +359,7 @@ const problem = computed<string | null>(() => {
     return null
   }
 
-  if (!chosen.value.size) {
+  if (!shownChosen.value.length) {
     return 'Choose at least one model.'
   }
 
@@ -232,15 +383,22 @@ function choose(keys: string[], isChosen: boolean) {
   chosen.value = next
 }
 
+function chooseAll(isChosen: boolean) {
+  choose(isChosen ? directKeys.value : shownChosen.value, isChosen)
+}
+
 async function save() {
   const isSaved = await props.editor.save('models', {
     allowedModels: isEveryModel.value ? null : [...chosen.value],
+    highestPrice: isEveryModel.value ? highestPrice.value : null,
   })
 
   if (isSaved) {
     useSuccessMessage(policy.value?.allowedModels
       ? 'Members can use the models that you chose'
-      : 'Members can use every model')
+      : policy.value?.highestPrice
+        ? `Members can use every model up to ${policy.value.highestPrice}`
+        : 'Members can use every model')
   }
 }
 </script>

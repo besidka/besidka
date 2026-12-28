@@ -14,19 +14,26 @@ import {
   logOrganizationPolicyChange,
   openOrganizationPolicyChange,
 } from '~~/server/utils/organizations/policy-request'
-import { setOrganizationFeatureState } from '~~/server/utils/organizations/policy-store'
+import { setOrganizationFeatureStates } from '~~/server/utils/organizations/policy-store'
+
+const bodySchema = z.strictObject({
+  feature: z.union([
+    z.enum(ORGANIZATION_FEATURE_GROUP_KEYS).transform(key => [key]),
+    z.array(z.enum(ORGANIZATION_FEATURE_GROUP_KEYS)).min(1)
+      .transform(keys => [...new Set(keys)]),
+  ]),
+  state: z.enum(ORGANIZATION_FEATURE_STATES),
+})
 
 /**
  * Turns one group of features off, back on, or on for everyone. The last one
  * spends money without asking the member, so only a group with a Labs part
- * has it, and only while the organization pays for every request.
+ * has it, and only while the organization pays for every request. A list of
+ * groups changes all of them at once, or none.
  */
 export default defineEventHandler(async (event) => {
   const change = await openOrganizationPolicyChange(event)
-  const body = await readValidatedBody(event, z.strictObject({
-    feature: z.enum(ORGANIZATION_FEATURE_GROUP_KEYS),
-    state: z.enum(ORGANIZATION_FEATURE_STATES),
-  }).safeParse)
+  const body = await readValidatedBody(event, bodySchema.safeParse)
 
   if (body.error) {
     throw createError({
@@ -36,19 +43,27 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const { feature, state } = body.data
+  const { feature: features, state } = body.data
   const db = useDb()
 
   const policy = await loadOrganizationPolicy(db, change.organizationId)
 
-  if (policy?.blockedFeatures.has(feature)) {
-    throw createFeatureGroupOffError(policy, feature)
+  const blockedFeature = features.find((feature) => {
+    return policy?.blockedFeatures.has(feature)
+  })
+
+  if (policy && blockedFeature) {
+    throw createFeatureGroupOffError(policy, blockedFeature)
   }
 
   if (state === 'on') {
-    const { labs, title } = ORGANIZATION_FEATURE_GROUPS[feature]
+    const withoutLabs = features.find((feature) => {
+      return !ORGANIZATION_FEATURE_GROUPS[feature].labs
+    })
 
-    if (!labs) {
+    if (withoutLabs) {
+      const { title } = ORGANIZATION_FEATURE_GROUPS[withoutLabs]
+
       throw createError({
         message: `${title} cannot be turned on for everyone`,
         status: 400,
@@ -66,15 +81,15 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  await setOrganizationFeatureState(db, change, feature, state)
+  await setOrganizationFeatureStates(db, change, features, state)
   logOrganizationPolicyChange(
     event,
     change,
     state === 'off'
       ? 'feature-off'
       : state === 'on' ? 'feature-on' : 'feature-allowed',
-    { feature },
+    { feature: features.join(',') },
   )
 
-  return { feature, state }
+  return { features, state }
 })

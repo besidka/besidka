@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   refreshPolicy: vi.fn(),
   refreshFeatures: vi.fn(),
   success: vi.fn(),
+  confirm: vi.fn(),
   error: vi.fn(),
 }))
 
@@ -33,6 +34,7 @@ mockNuxtImport('$fetch', () => mocks.fetch)
 mockNuxtImport('useLazyFetch', () => mocks.lazyFetch)
 mockNuxtImport('useSuccessMessage', () => mocks.success)
 mockNuxtImport('useErrorMessage', () => mocks.error)
+mockNuxtImport('useConfirm', () => mocks.confirm)
 mockNuxtImport('withAdminStepUp', () => (change: () => unknown) => change())
 mockNuxtImport('useFeatures', () => () => ({
   features: ref(null),
@@ -60,6 +62,8 @@ function buildPolicy(
       return [key, 'allowed']
     })) as OrganizationPolicyPayload['features'],
     allowedModels: null,
+    hiddenProviders: [],
+    highestPrice: null,
     isPaidByOrganization: true,
     blockedFeatures: [],
     ...overrides,
@@ -169,30 +173,161 @@ describe('features of an organization', () => {
 
   it('offers "on for everyone" only for what is in Labs', async () => {
     const wrapper = await mountPage()
-    const voice = byTestId(wrapper, 'organization-feature-everyone-voice')
+    const voice = byTestId(wrapper, 'organization-feature-everyone-voice-chat')
 
     expect(byTestId(wrapper, 'organization-feature-everyone-google').exists())
       .toBe(false)
     await voice.setValue(true)
     expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/features`, {
-      method: 'PUT', body: { feature: 'voice', state: 'on' },
+      method: 'PUT', body: { feature: 'voice-chat', state: 'on' },
     })
   })
 
-  it('locks what the site admin turned off', async () => {
+  it('turns off everything that is still on, also what is for everyone',
+    async () => {
+      policy.value = buildPolicy({
+        features: {
+          ...buildPolicy().features, 'google': 'off', 'voice-chat': 'on',
+        },
+        blockedFeatures: ['memory'],
+      })
+
+      const wrapper = await mountPage()
+
+      mocks.confirm.mockResolvedValueOnce(null)
+      await byTestId(wrapper, 'organization-features-all-off').trigger('click')
+      await flushPromises()
+      expect(mocks.fetch).not.toHaveBeenCalled()
+
+      mocks.confirm.mockResolvedValueOnce({ index: 0 })
+      await byTestId(wrapper, 'organization-features-all-off').trigger('click')
+      await flushPromises()
+      expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
+        `${API_PATH}/features`,
+        {
+          method: 'PUT',
+          body: {
+            feature: ORGANIZATION_FEATURE_GROUP_KEYS.filter((key) => {
+              return key !== 'google' && key !== 'memory'
+            }),
+            state: 'off',
+          },
+        },
+      )
+    })
+
+  it('hides one provider, or all of them', async () => {
+    policy.value = buildPolicy({ hiddenProviders: ['openai'] })
+
+    const wrapper = await mountPage()
+    const openai = byTestId(wrapper, 'organization-provider-toggle-openai')
+    const vercel = byTestId(wrapper, 'organization-provider-toggle-vercel')
+
+    expect((openai.element as HTMLInputElement).checked).toBe(false)
+    await vercel.setValue(false)
+    await flushPromises()
+    expect(mocks.fetch).toHaveBeenLastCalledWith(`${API_PATH}/providers`, {
+      method: 'PUT', body: { providers: ['vercel-gateway'], isShown: false },
+    })
+
+    await byTestId(wrapper, 'organization-providers-all-off').trigger('click')
+    await flushPromises()
+
+    const { providers } = mocks.fetch.mock.lastCall![1].body
+
+    expect(providers).toContain('anthropic')
+    expect(providers).toContain('openrouter')
+    expect(providers).not.toContain('openai')
+    expect(byTestId(wrapper, 'organization-providers-none').exists())
+      .toBe(false)
+  })
+
+  it('saves the highest price and names what it hides', async () => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-models-price-high').setValue(true)
+    expect(byTestId(wrapper, 'organization-models-price-description').text())
+      .toContain('Claude Fable 5.2')
+    await byTestId(wrapper, 'organization-models-save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(`${API_PATH}/models`, {
+      method: 'PUT', body: { allowedModels: null, highestPrice: '$$$' },
+    })
+  })
+
+  it('starts a list with what the members see and can empty it', async () => {
     policy.value = buildPolicy({
-      features: { ...buildPolicy().features, voice: 'on' },
-      blockedFeatures: ['voice'],
+      hiddenProviders: ['openai'], highestPrice: '$$$',
     })
 
     const wrapper = await mountPage()
-    const toggle = byTestId(wrapper, 'organization-feature-toggle-voice')
+
+    await byTestId(wrapper, 'organization-models-every').setValue(false)
+    expect(byTestId(wrapper, 'organization-models-group-openai').exists())
+      .toBe(false)
+    await byTestId(wrapper, 'organization-models-group-toggle-anthropic')
+      .trigger('click')
+    expect((option(wrapper, 'claude-fable-5-2')!
+      .element as HTMLInputElement).checked).toBe(false)
+    expect((option(wrapper, 'claude-haiku-5-5')!
+      .element as HTMLInputElement).checked).toBe(true)
+
+    await byTestId(wrapper, 'organization-models-all-off').trigger('click')
+    await option(wrapper, 'claude-haiku-5-5')!.setValue(true)
+    expect(byTestId(wrapper, 'organization-models-count').text())
+      .toBe('1 model chosen')
+  })
+
+  it('starts a list with the price that is picked but not saved', async () => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-models-price-low').setValue(true)
+    await byTestId(wrapper, 'organization-models-every').setValue(false)
+    await byTestId(wrapper, 'organization-models-group-toggle-anthropic')
+      .trigger('click')
+
+    expect((option(wrapper, 'claude-opus-5-6')!
+      .element as HTMLInputElement).checked).toBe(false)
+    expect((option(wrapper, 'claude-haiku-5-5')!
+      .element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('keeps the chosen models of a hidden provider without a count',
+    async () => {
+      policy.value = buildPolicy({
+        allowedModels: ['claude-haiku-5-5', 'deepseek-flash'],
+        hiddenProviders: ['deepseek'],
+      })
+
+      const wrapper = await mountPage()
+
+      expect(byTestId(wrapper, 'organization-models-count').text())
+        .toBe('1 model chosen')
+      await byTestId(wrapper, 'organization-models-group-toggle-anthropic')
+        .trigger('click')
+      await option(wrapper, 'claude-opus-5-6')!.setValue(true)
+      await byTestId(wrapper, 'organization-models-save').trigger('click')
+      await flushPromises()
+
+      expect(mocks.fetch.mock.lastCall![1].body.allowedModels)
+        .toContain('deepseek-flash')
+    })
+
+  it('locks what the site admin turned off', async () => {
+    policy.value = buildPolicy({
+      features: { ...buildPolicy().features, 'voice-chat': 'on' },
+      blockedFeatures: ['voice-chat'],
+    })
+
+    const wrapper = await mountPage()
+    const toggle = byTestId(wrapper, 'organization-feature-toggle-voice-chat')
 
     expect((toggle.element as HTMLInputElement).checked).toBe(false)
     expect(toggle.attributes('disabled')).toBeDefined()
-    expect(byTestId(wrapper, 'organization-feature-everyone-voice').exists())
+    expect(byTestId(wrapper, 'organization-feature-everyone-voice-chat').exists())
       .toBe(false)
-    expect(byTestId(wrapper, 'organization-feature-blocked-voice').text())
+    expect(byTestId(wrapper, 'organization-feature-blocked-voice-chat').text())
       .toBe('The site admin turned this off for the organization.')
     expect(byTestId(wrapper, 'organization-feature-blocked-google').exists())
       .toBe(false)
@@ -200,7 +335,7 @@ describe('features of an organization', () => {
 
   it('locks it while members can use their own keys', async () => {
     policy.value = buildPolicy({
-      features: { ...buildPolicy().features, voice: 'on' },
+      features: { ...buildPolicy().features, 'voice-chat': 'on' },
       isPaidByOrganization: false,
     })
 
@@ -210,7 +345,7 @@ describe('features of an organization', () => {
       .toBe(true)
     expect(byTestId(wrapper, 'organization-feature-everyone-research')
       .attributes('disabled')).toBeDefined()
-    expect(byTestId(wrapper, 'organization-feature-everyone-voice')
+    expect(byTestId(wrapper, 'organization-feature-everyone-voice-chat')
       .attributes('disabled')).toBeUndefined()
   })
 
@@ -240,7 +375,9 @@ describe('features of an organization', () => {
     await flushPromises()
 
     expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(`${API_PATH}/models`, {
-      method: 'PUT', body: { allowedModels: ['claude-haiku-5-5'] },
+      method: 'PUT', body: {
+        allowedModels: ['claude-haiku-5-5'], highestPrice: null,
+      },
     })
   })
 
@@ -322,7 +459,10 @@ describe('features of an organization', () => {
     expect(call?.[1].headers).toEqual({ 'x-besidka-space': '3' })
     expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/models`, {
       method: 'PUT',
-      body: { allowedModels: ['claude-haiku-5-5', GATEWAY_KEY] },
+      body: {
+        allowedModels: ['claude-haiku-5-5', GATEWAY_KEY],
+        highestPrice: null,
+      },
     })
   })
 
@@ -344,6 +484,22 @@ describe('features of an organization', () => {
     const item = { actorName: 'Ann', createdAt: '2026-12-27T00:00:00.000Z' }
 
     events.value = [
+      {
+        ...item,
+        id: '6',
+        action: 'provider-off',
+        models: null,
+        feature: null,
+        detail: 'vercel-gateway',
+      },
+      {
+        ...item,
+        id: '5',
+        action: 'price-limited',
+        models: null,
+        feature: null,
+        detail: '$$$',
+      },
       { ...item, id: '4', action: 'models-chosen', models: 2, feature: null },
       { ...item, id: '3', action: 'models-all', models: null, feature: null },
       { ...item, id: '2', action: 'feature-on', models: null, feature: 'voice' },
@@ -361,6 +517,8 @@ describe('features of an organization', () => {
       .text()
 
     expect(text).toContain('2 models chosen')
+    expect(text).toContain('Vercel')
+    expect(text).toContain('$$$')
     expect(text).toContain('Every model allowed')
     expect(text).toContain('Voice turned on for everyone')
     expect(text).toContain('Google turned off')

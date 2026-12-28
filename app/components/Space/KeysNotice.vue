@@ -9,14 +9,14 @@
       data-testid="space-keys-notice"
     >
       <span class="min-w-0 wrap-anywhere">
-        {{ organization.name }} has no API key for a model yet, so chats here
-        cannot get an answer. {{ advice }}
+        {{ organization.name }} {{ reason }}, so chats here cannot get an
+        answer. {{ advice }}
       </span>
       <div class="flex flex-wrap items-center gap-3">
         <UiButton
-          v-if="keysPath"
-          :to="keysPath"
-          text="Add a key"
+          v-if="actionPath"
+          :to="actionPath"
+          :text="areModelKeysOff ? 'Open features' : 'Add a key'"
           size="sm"
           mode="default"
           outline
@@ -41,12 +41,26 @@
 </template>
 <script setup lang="ts">
 const { organization, isSwitching, switchSpace } = useSpace()
-const { hasModelKey } = useUserKeys()
-const { getKeyAdder, getKeysPath } = useKeyAccess()
+const { hasModelKey, areModelKeysOff } = useUserKeys()
+const { getKeyAdder, getKeysPath, getFeaturesPath } = useKeyAccess()
 
-const keysPath = computed<string | null>(() => getKeysPath())
+const actionPath = computed<string | null>(() => {
+  return areModelKeysOff.value ? getFeaturesPath() : getKeysPath()
+})
+
+const reason = computed<string>(() => {
+  return areModelKeysOff.value
+    ? 'turned off every provider that has an API key'
+    : 'has no API key for a model yet'
+})
 
 const advice = computed<string>(() => {
+  if (areModelKeysOff.value) {
+    return actionPath.value
+      ? 'Turn one on for all members.'
+      : 'Ask an owner or admin to turn one on.'
+  }
+
   switch (getKeyAdder()) {
     case 'organization':
       return 'Add one for all members.'
