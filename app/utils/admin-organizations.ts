@@ -1,6 +1,6 @@
 import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
 import { formatFileSize } from '#shared/utils/files'
-import { ORGANIZATION_FEATURE_GROUPS } from '#shared/utils/organization-features'
+import { getOrganizationFeatureTitle } from '#shared/utils/organization-features'
 import { ORGANIZATION_STORAGE_DEFAULT_BYTES } from '#shared/utils/organization-storage'
 import { DEFAULT_ORGANIZATION_SEATS } from '#shared/utils/organizations'
 import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
@@ -29,16 +29,16 @@ function describeStorage(value: unknown): string {
 
 function describeFeature(value: unknown): AdminChangeSummary | null {
   const record = readAdminRecord(value)
-  const group = Object.entries(ORGANIZATION_FEATURE_GROUPS).find(([key]) => {
-    return key === record?.feature
-  })?.[1]
+  const title = typeof record?.feature === 'string'
+    ? getOrganizationFeatureTitle(record.feature)
+    : null
 
-  if (!record || !group) {
+  if (!record || !title) {
     return null
   }
 
   return {
-    title: `${group.title} ${record.isAllowed ? 'allowed' : 'blocked'}`,
+    title: `${title} ${record.isAllowed ? 'allowed' : 'blocked'}`,
     details: null,
   }
 }

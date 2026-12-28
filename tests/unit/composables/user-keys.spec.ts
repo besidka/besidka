@@ -407,6 +407,21 @@ describe('useUserKeys', () => {
     expect(state.data.value).not.toBeNull()
   })
 
+  it('tells keys that are off from keys that are missing', () => {
+    spaceId.value = '3'
+
+    const state = useSummary([{ provider: 'openai', hasKey: false }])
+
+    expect(useUserKeys().areModelKeysOff.value).toBe(false)
+
+    state.data.value = { ...state.data.value, areModelKeysOff: true } as never
+
+    const keys = useUserKeys()
+
+    expect(keys.hasModelKey.value).toBe(false)
+    expect(keys.areModelKeysOff.value).toBe(true)
+  })
+
   it('does not count a search key as one that can answer', () => {
     useSummary([
       { provider: 'openai', hasKey: false },

@@ -19,6 +19,7 @@ const askForSearchKeyReason = 'Ask an owner or admin of the organization to '
 
 export function useChatInput() {
   const { selection, userModel } = useUserModel()
+  const { isModelAllowed } = useSpacePolicy()
   const { hasKeyForProvider } = useUserKeys()
   const { getKeysPath } = useKeyAccess()
   const {
@@ -434,6 +435,11 @@ export function useChatInput() {
     return !hasKeyForProvider(ownerId)
   })
 
+  /** The organization does not offer it, and there is no stand-in for it. */
+  const isSelectedModelOff = computed<boolean>(() => {
+    return !isModelAllowed(selection.value)
+  })
+
   /**
    * A gateway selection whose catalog has loaded (`isModelCapabilityResolved`)
    * but no longer lists the persisted `modelId` — removed upstream, or a
@@ -444,6 +450,10 @@ export function useChatInput() {
    */
   const isSelectedModelUnavailable = computed<boolean>(() => {
     const current = selection.value
+
+    if (isSelectedModelOff.value) {
+      return true
+    }
 
     if (current.source !== 'gateway') {
       return false
@@ -475,6 +485,7 @@ export function useChatInput() {
     selectedTransferProviderId,
     selectedModelKeyOwnerLabel,
     isModelCapabilityResolved,
+    isSelectedModelOff,
     isSelectedModelUnavailable,
     selectedModelId,
     selectedModelBillingProviderId,

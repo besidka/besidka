@@ -1,13 +1,47 @@
-import type { KeyScope } from '~~/server/utils/keys/resolver'
+import type { AvailableKey, KeyScope } from '~~/server/utils/keys/resolver'
 import { createError } from 'evlog'
 import {
   ORGANIZATION_HAS_NO_KEYS_CODE,
 } from '#shared/utils/organization-keys'
-import { listAvailableKeys } from '~~/server/utils/keys/resolver'
+import { ORGANIZATION_MODEL_OFF_CODE } from '#shared/utils/organization-features'
+import {
+  listAvailableKeys,
+  withHiddenProviders,
+} from '~~/server/utils/keys/resolver'
 import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
+
+type DbClient = ReturnType<typeof useDb>
 
 /** A search key or a key for checks alone cannot answer a message. */
 const MODEL_KEY_KINDS: readonly string[] = ['model', 'gateway']
+
+function isModelKey(key: AvailableKey): boolean {
+  return MODEL_KEY_KINDS.includes(key.kind)
+}
+
+/**
+ * Whether the organization has keys for a model and turned the provider of
+ * each one off (BES-848). Then another key does not help, and an admin has to
+ * turn a provider on. `available` are the keys that `scope` can use.
+ */
+export async function areModelKeysOff(input: {
+  scope: KeyScope
+  available: AvailableKey[]
+  db?: DbClient
+}): Promise<boolean> {
+  const { available, db, scope } = input
+
+  if (available.some(isModelKey)) {
+    return false
+  }
+
+  const saved = await listAvailableKeys({
+    db,
+    scope: withHiddenProviders(scope),
+  })
+
+  return saved.some(isModelKey)
+}
 
 /**
  * Stops a send in an organization without any key for a model, before a chat
@@ -22,7 +56,7 @@ export async function assertSpaceHasKeys(scope: KeyScope): Promise<void> {
 
   const keys = await listAvailableKeys({ scope })
 
-  const modelKeys = keys.filter(key => MODEL_KEY_KINDS.includes(key.kind))
+  const modelKeys = keys.filter(isModelKey)
 
   if (modelKeys.some(key => key.reachedLimit === undefined)) {
     return
@@ -30,6 +64,17 @@ export async function assertSpaceHasKeys(scope: KeyScope): Promise<void> {
 
   if (modelKeys[0]?.reachedLimit !== undefined) {
     throw createLimitReachedError(modelKeys[0].reachedLimit)
+  }
+
+  if (await areModelKeysOff({ scope, available: keys })) {
+    throw createError({
+      message: 'This organization has no models that you can use',
+      status: 409,
+      code: ORGANIZATION_MODEL_OFF_CODE,
+      why: 'Every provider that has a key here is turned off.',
+      fix: 'Ask an owner or admin of the organization to turn one on, or '
+        + 'switch to your personal space.',
+    })
   }
 
   throw createError({

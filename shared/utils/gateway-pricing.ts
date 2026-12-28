@@ -4,6 +4,9 @@ import { resolvePriceTierFromPerMillion } from '~~/providers/merge'
 
 const TOKENS_PER_MILLION = 1_000_000
 
+/** `anthropic/claude-fable-5.2-batch` and `anthropic/claude-fable-5.2:batch` */
+const BATCH_SUFFIX_PATTERN = /[-:]batch$/
+
 export function parsePerTokenPrice(value: string | undefined): number | null {
   if (!value) {
     return null
@@ -38,6 +41,27 @@ export function resolveGatewayPriceTier(
   return resolvePriceTierFromPerMillion(
     inputPricePerToken * TOKENS_PER_MILLION,
   )
+}
+
+/**
+ * The tier that the highest price of an organization looks at (BES-848). A
+ * batch variant costs about half of its model, but it is the same model, so
+ * it counts with the price of that one. Hiding an expensive model hides both.
+ * Null when that model is not in the list, as for any price that is unknown.
+ */
+export function resolveGatewayLimitTier(
+  model: Pick<GatewayModel, 'id' | 'pricing'>,
+  catalog: readonly Pick<GatewayModel, 'id' | 'pricing'>[] = [],
+): ModelPriceTier | null {
+  const modelId = model.id.replace(BATCH_SUFFIX_PATTERN, '')
+
+  if (modelId === model.id) {
+    return resolveGatewayPriceTier(model)
+  }
+
+  const fullPriceModel = catalog.find(({ id }) => id === modelId)
+
+  return fullPriceModel ? resolveGatewayPriceTier(fullPriceModel) : null
 }
 
 /**

@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
 import { generateText } from 'ai'
 import { createError } from 'evlog'
@@ -153,10 +154,14 @@ export async function resolveKnowledgeReadingTarget(
 ): Promise<KnowledgeReadingTarget> {
   const { keyScope, modelId, gatewayId, legalConsent } = input
 
-  assertModelAllowed(
-    await loadKeyScopePolicy(useDb(), keyScope),
+  const policy = await loadKeyScopePolicy(useDb(), keyScope)
+
+  assertModelAllowed(policy, await withGatewayPrice(
+    policy,
     { gatewayId, modelId },
-  )
+    keyScope,
+    logger,
+  ))
 
   if (!gatewayId) {
     const { model, provider } = getModel(modelId)

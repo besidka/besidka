@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import {
   assertModelAllowed,
   useOrganizationPolicy,
@@ -281,9 +282,11 @@ export default defineEventHandler(async (
   const { keyScope } = access
   const legalConsent = await readLegalConsent(viewerUserId, db)
 
+  const policy = await useOrganizationPolicy(event, access.spaceId)
+
   assertModelAllowed(
-    await useOrganizationPolicy(event, access.spaceId),
-    body.data,
+    policy,
+    await withGatewayPrice(policy, body.data, keyScope, logger),
   )
   assertLegalConsent(legalConsent)
   assertArtifactConsent(legalConsent, 'ai')

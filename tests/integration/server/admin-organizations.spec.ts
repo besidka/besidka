@@ -334,7 +334,7 @@ describe('admin organizations', () => {
         await setOrganizationSeats(context, db(), id, null),
         await restoreOrganization(context, db(), id),
         await setOrganizationFeatureAllowed(
-          context, db(), id, { feature: 'voice', isAllowed: true },
+          context, db(), id, { feature: 'voice-chat', isAllowed: true },
         ),
       ]) {
         expect(result).toEqual({ isChanged: false })
@@ -352,7 +352,7 @@ describe('admin organizations', () => {
         () => suspendOrganization(context, db(), 99),
         () => restoreOrganization(context, db(), 99),
         () => setOrganizationFeatureAllowed(
-          context, db(), 99, { feature: 'voice', isAllowed: false },
+          context, db(), 99, { feature: 'voice-chat', isAllowed: false },
         ),
       ]) {
         await expect(work()).rejects.toMatchObject({ status: 404 })
@@ -379,10 +379,10 @@ describe('admin organizations', () => {
       const context = buildContext()
 
       await db().update(schema.organizations)
-        .set({ featureRules: { voice: 'on', skills: 'off' } })
+        .set({ featureRules: { 'voice-chat': 'on', 'skills': 'off' } })
         .where(eq(schema.organizations.id, id))
       await setOrganizationFeatureAllowed(
-        context, db(), id, { feature: 'voice', isAllowed: false },
+        context, db(), id, { feature: 'voice-chat', isAllowed: false },
       )
       await setOrganizationFeatureAllowed(
         context, db(), id, { feature: 'code-execution', isAllowed: false },
@@ -391,11 +391,11 @@ describe('admin organizations', () => {
       const blocked = await loadOrganizationPolicy(db(), id)
 
       expect([...blocked!.blockedFeatures])
-        .toEqual(['voice', 'code-execution'])
-      expect(blocked!.featureRules).toEqual({ voice: 'on', skills: 'off' })
+        .toEqual(['voice-chat', 'code-execution'])
+      expect(blocked!.featureRules).toEqual({ 'voice-chat': 'on', 'skills': 'off' })
 
       await setOrganizationFeatureAllowed(
-        context, db(), id, { feature: 'voice', isAllowed: true },
+        context, db(), id, { feature: 'voice-chat', isAllowed: true },
       )
 
       expect((await getAdminOrganizationDetail(db(), id))!.blockedFeatures)
@@ -404,18 +404,41 @@ describe('admin organizations', () => {
         return { before, after }
       })).toEqual([
         {
-          before: { feature: 'voice', isAllowed: true },
-          after: { feature: 'voice', isAllowed: false },
+          before: { feature: 'voice-chat', isAllowed: true },
+          after: { feature: 'voice-chat', isAllowed: false },
         },
         {
           before: { feature: 'code-execution', isAllowed: true },
           after: { feature: 'code-execution', isAllowed: false },
         },
         {
-          before: { feature: 'voice', isAllowed: false },
-          after: { feature: 'voice', isAllowed: true },
+          before: { feature: 'voice-chat', isAllowed: false },
+          after: { feature: 'voice-chat', isAllowed: true },
         },
       ])
+    })
+
+    it('opens one part of what it blocked as a whole before', async () => {
+      const id = await insertOrganization('acme')
+      const context = buildContext()
+
+      await db().update(schema.organizations)
+        .set({ siteFeatureRules: { voice: 'off' } as never })
+        .where(eq(schema.organizations.id, id))
+
+      const read = async () => {
+        return (await getAdminOrganizationDetail(db(), id))!.blockedFeatures
+      }
+
+      expect(new Set(await read()))
+        .toEqual(new Set(['dictation', 'voice-chat', 'read-aloud']))
+
+      await setOrganizationFeatureAllowed(
+        context, db(), id, { feature: 'dictation', isAllowed: true },
+      )
+
+      expect(new Set(await read()))
+        .toEqual(new Set(['voice-chat', 'read-aloud']))
     })
 
     it('suspends, ends the voice calls there, and restores', async () => {

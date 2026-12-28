@@ -1,8 +1,11 @@
 import type { GatewayId } from '#shared/types/gateways.d'
 import type { Model } from '#shared/types/providers.d'
 import type { VoiceChatSettings } from '#shared/types/voice-chat.d'
-import type { AllowedModelInput } from '#shared/utils/allowed-models'
-import { isAllowedModel } from '#shared/utils/allowed-models'
+import type {
+  AllowedModelInput,
+  ModelLimits,
+} from '#shared/utils/allowed-models'
+import { isAllowedModel, readAllowedModelKey } from '#shared/utils/allowed-models'
 import type { ReadAloudSettings } from '#shared/types/read-aloud.d'
 import {
   mergeReadAloudSettings,
@@ -51,17 +54,28 @@ mockNuxtImport('useUserKeys', () => mocks.useUserKeys)
 mockNuxtImport('useGatewayCatalog', () => mocks.useGatewayCatalog)
 
 const keyedProviderIds = shallowRef<string[]>([])
-const allowedModels = shallowRef<ReadonlySet<string> | null>(null)
+const modelLimits = shallowRef<ModelLimits | null>(null)
 const isResearchOff = shallowRef<boolean>(false)
 
 mockNuxtImport('useSpacePolicy', () => () => ({
-  space: computed(() => allowedModels.value && { name: 'Acme' }),
-  allowedModels,
+  space: computed(() => modelLimits.value && { name: 'Acme' }),
+  modelLimits,
+  isProviderHidden: (id: string) => {
+    return modelLimits.value?.hiddenProviders.has(id) ?? false
+  },
+  isGatewayAllowed: (gatewayId: string) => {
+    const { allowedModels, hiddenProviders } = modelLimits.value ?? {}
+
+    return !hiddenProviders?.has(gatewayId)
+      && (!allowedModels || [...allowedModels].some((key) => {
+        return readAllowedModelKey(key).gatewayId === gatewayId
+      }))
+  },
   isFeatureGroupOff: (groupKey: string) => {
     return groupKey === 'research' && isResearchOff.value
   },
   isModelAllowed: (model: AllowedModelInput) => {
-    return isAllowedModel(allowedModels.value, model)
+    return isAllowedModel(modelLimits.value, model)
   },
 }))
 
@@ -209,7 +223,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     mocks.googleDataReasonFor.mockReset()
     mocks.googleDataReasonFor.mockReturnValue('')
     keyedProviderIds.value = ['google', 'vercel']
-    allowedModels.value = null
+    modelLimits.value = null
     isResearchOff.value = false
     isVoiceChatOn.value = false
     voiceChat.value = resolveVoiceChatSettings(null)
@@ -273,6 +287,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         return keyedProviderIds.value.includes(providerOrGatewayId)
       },
       hasAnyKey: computed(() => keyedProviderIds.value.length > 0),
+      areModelKeysOff: shallowRef(false),
       savedKeyProviderIds: computed(() => keyedProviderIds.value),
       refresh: mocks.refreshUserKeys,
     })
@@ -338,7 +353,11 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
   })
 
   it('shows only the models that the organization allows', async () => {
-    allowedModels.value = new Set(['google-model'])
+    modelLimits.value = {
+      allowedModels: new Set(['google-model']),
+      hiddenProviders: new Set(),
+      highestPrice: null,
+    }
 
     const wrapper = await mountPanel()
 
@@ -347,8 +366,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
     expect(wrapper.find('button[aria-label="Choose Image model"]').exists())
       .toBe(false)
     expect(wrapper.text()).not.toContain('OpenAI model')
-    expect(wrapper.get('[data-testid="models-picker-allowed-note"]').text())
-      .toBe('Acme chose the models that you can use here.')
+    expect(wrapper.text()).not.toContain('Acme')
 
     wrapper.unmount()
   })

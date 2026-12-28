@@ -4,6 +4,7 @@ import type { ArtifactBridgeModel } from '#shared/utils/artifacts'
 import {
   estimateGatewayMessageCost,
   parsePerTokenPrice,
+  resolveGatewayLimitTier,
 } from '#shared/utils/gateway-pricing'
 import { gatewayIds } from '#shared/utils/gateways'
 import { providerMeta } from '#shared/utils/provider-meta'
@@ -21,6 +22,8 @@ import {
 import type { LegalConsentRecord } from '~~/server/utils/legal/consent'
 import { hasModelTransferConsent } from '~~/server/utils/legal/consent'
 import { isTextGatewayModel } from '~~/server/utils/memory/catalog-usability'
+import { isModelAllowed } from '~~/server/utils/organizations/policy'
+import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 
 const TOKENS_PER_MILLION = 1_000_000
@@ -73,10 +76,12 @@ function pricePerMillion(value: string | undefined): number | null {
  * the gateway catalogs. A model whose maker needs a transfer consent that the
  * viewer has not given is left out, as in the direct list. A gateway whose
  * catalog cannot be read is named in `unavailableGateways`, so the modal can
- * say so instead of claiming that there is no key.
+ * say so instead of claiming that there is no key. `policy` leaves out what
+ * the organization does not allow.
  */
 export async function listArtifactBridgeGatewayModels(
   scope: GatewayBridgeScope,
+  policy: OrganizationPolicy | null,
   logger: BridgeLogger,
 ): Promise<ArtifactBridgeGatewayModels> {
   const models: ArtifactBridgeModel[] = []
@@ -103,6 +108,11 @@ export async function listArtifactBridgeGatewayModels(
         && hasModelTransferConsent(scope.legalConsent, {
           gatewayId,
           modelId: model.id,
+        })
+        && isModelAllowed(policy, {
+          gatewayId,
+          modelId: model.id,
+          priceTier: resolveGatewayLimitTier(model, catalog),
         })
 
       if (!isAllowed) {

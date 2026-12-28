@@ -1,3 +1,4 @@
+import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import type {
   LanguageModel,
@@ -1220,10 +1221,14 @@ export default defineEventHandler(async (event) => {
   let model: Model | undefined
   let requiredTools: ModelTool[] = []
 
-  assertModelAllowed(
-    await useOrganizationPolicy(event, chat.organizationId),
+  const policy = await useOrganizationPolicy(event, chat.organizationId)
+
+  assertModelAllowed(policy, await withGatewayPrice(
+    policy,
     { gatewayId, modelId: userModel },
-  )
+    keyScope,
+    logger,
+  ))
 
   if (gatewayId) {
     assertModelTransferConsent(legalConsent, { gatewayId, modelId: userModel })
