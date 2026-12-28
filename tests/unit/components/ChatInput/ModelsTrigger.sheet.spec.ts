@@ -184,6 +184,7 @@ describe('ChatInput/ModelsTrigger below md', () => {
     mocks.useUserKeys.mockReturnValue({
       hasKeyForProvider: () => true,
       hasAnyKey: shallowRef(true),
+      areModelKeysOff: shallowRef(false),
     })
     mocks.useGatewayCatalog.mockReturnValue({
       models: shallowRef([]),

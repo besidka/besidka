@@ -879,18 +879,23 @@ off, such as `openai` and `vercel-gateway`.
 - It wins over the list of models. The chosen models of a hidden provider stay
   in the list and count again when the provider is back.
 - A hidden provider does not hide its models in a gateway that is on.
+- When every provider that has a key is off, `/api/v1/spaces/keys` answers with
+  `areModelKeysOff`. The app then says that the providers are off, because a new
+  key would not help.
 
 **The highest price** (BES-848). While every model is allowed, an admin can
 hide the ones above `$`, `$$` or `$$$`, the same signs as in the picker
 (`organizations.highest_model_price`). It also counts for models that come
-later, which a list cannot do. With a list of models it does not count, because the list already names
-what is allowed.
+later, which a list cannot do. With a list of models it does not count, because
+the list already names what is allowed.
 
 The price of a gateway's model is only in the list of the gateway. So a route
 that calls a chat model passes the model through `withGatewayPrice`
 (`server/utils/organizations/model-price.ts`) before `assertModelAllowed`. A
 model without a known price is refused, and when the list does not load, the
-answer is a 502.
+answer is a 502. A batch variant (`-batch`, `:batch`) is the same model
+at about half the price, so it counts with the price of that model
+(`resolveGatewayLimitTier`). Hiding an expensive model hides both.
 
 **Models.** The list holds keys from `toAllowedModelKey`
 (`shared/utils/allowed-models.ts`): the id of a direct model, or a gateway with

@@ -1110,6 +1110,41 @@ describe('organization policy', () => {
       expect(JSON.stringify(keys)).not.toContain('anthropic')
     })
 
+    it('tells that the keys for models are there but off', async () => {
+      const { areModelKeysOff } = await import('~~/server/utils/spaces/keys')
+      const { listAvailableKeys, spaceKeyScope } = await import(
+        '~~/server/utils/keys/resolver'
+      )
+      const scope = spaceKeyScope(bob.id, acme)
+      const isOff = async () => {
+        const available = await listAvailableKeys({ scope })
+
+        return await areModelKeysOff({ scope, available })
+      }
+      const addKey = async (provider: string) => {
+        await db().insert(schema.organizationKeys).values({
+          organizationId: acme, provider, apiKey: 'encrypted',
+        } as never)
+      }
+
+      await addKey('exa')
+      await setProviders(alice, ['anthropic'], false)
+
+      expect(await isOff()).toBe(false)
+
+      await addKey('anthropic')
+
+      expect(await isOff()).toBe(true)
+
+      await setProviders(alice, ['deepseek'], true)
+
+      expect(await isOff()).toBe(true)
+
+      await setProviders(alice, ['anthropic'], true)
+
+      expect(await isOff()).toBe(false)
+    })
+
     it.each([
       { providers: [], isShown: false },
       { providers: ['exa'], isShown: false },

@@ -326,6 +326,13 @@ watch(() => JSON.stringify([
   )
 }, { immediate: true })
 
+/** A new list also follows a price that is picked but not saved. */
+watch(highestPrice, (price) => {
+  if (policy.value && !policy.value.allowedModels) {
+    chosen.value = new Set(listDirectKeys(price))
+  }
+})
+
 const hasChanges = computed<boolean>(() => {
   const saved = policy.value?.allowedModels ?? null
 

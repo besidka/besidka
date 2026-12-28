@@ -279,6 +279,7 @@ describe('ChatInput/ModelsTrigger/Panel', () => {
         return keyedProviderIds.value.includes(providerOrGatewayId)
       },
       hasAnyKey: computed(() => keyedProviderIds.value.length > 0),
+      areModelKeysOff: shallowRef(false),
       savedKeyProviderIds: computed(() => keyedProviderIds.value),
       refresh: mocks.refreshUserKeys,
     })

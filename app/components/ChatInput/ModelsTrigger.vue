@@ -16,12 +16,12 @@
       @click="toggle"
     >
       <ProviderIcon
-        v-if="selectedIconProviderId"
+        v-if="selectedIconProviderId && !hasNoModel"
         :provider-id="selectedIconProviderId"
         class="!size-4 text-base-content/40"
       />
       <span class="block truncate text-left min-w-0">
-        {{ selectedModelName }}
+        {{ hasNoModel ? 'No models' : selectedModelName }}
       </span>
       <Icon
         name="lucide:chevron-down"
@@ -151,6 +151,8 @@ const {
   name: selectedModelName,
   iconProviderId: selectedIconProviderId,
 } = useSelectedModelInfo()
+const { modelLimits, isModelAllowed } = useSpacePolicy()
+const { savedKeyProviderIds } = useUserKeys()
 
 const hasOpened = shallowRef<boolean>(false)
 const isOpen = shallowRef<boolean>(false)
@@ -170,6 +172,16 @@ const openPopover = useState<'models' | 'tools' | null>(
   () => null,
 )
 const { isKeyboardOpen } = useVisualViewportInset()
+
+/**
+ * The organization left nothing to choose. Before the keys load it is not
+ * known yet, because the model that stands in for the saved one needs them.
+ */
+const hasNoModel = computed<boolean>(() => {
+  return modelLimits.value !== null
+    && Boolean(savedKeyProviderIds.value)
+    && !isModelAllowed(selection.value)
+})
 
 const selectedModelId = computed<string>(() => {
   return selection.value.modelId

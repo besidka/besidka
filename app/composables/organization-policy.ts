@@ -38,6 +38,7 @@ export function useOrganizationPolicy(slug: string) {
       ...isSaved
         ? [
           refreshFeatures(),
+          refreshSpaceKeys(),
           refreshNuxtData(getOrganizationPolicyHistoryKey(slug)),
         ]
         : [],

@@ -73,10 +73,16 @@ describe('useSpacePolicy', () => {
         { id: 'vendor/pricey', name: 'Pricey', pricing: { input: '0.00001' } },
         { id: 'vendor/cheap', name: 'Cheap', pricing: { input: '0.0000001' } },
         { id: 'vendor/unknown', name: 'Unknown' },
+        {
+          id: 'vendor/pricey:batch',
+          name: 'Pricey (batch)',
+          pricing: { input: '0.0000001' },
+        },
       ],
     } as never
 
     expect(isAllowed('vendor/pricey')).toBe(false)
+    expect(isAllowed('vendor/pricey:batch')).toBe(false)
     expect(isAllowed('vendor/cheap')).toBe(true)
     expect(isAllowed('vendor/unknown')).toBe(false)
     expect(isAllowed('vendor/gone')).toBe(false)

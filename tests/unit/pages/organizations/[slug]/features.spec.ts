@@ -278,6 +278,20 @@ describe('features of an organization', () => {
       .toBe('1 model chosen')
   })
 
+  it('starts a list with the price that is picked but not saved', async () => {
+    const wrapper = await mountPage()
+
+    await byTestId(wrapper, 'organization-models-price-low').setValue(true)
+    await byTestId(wrapper, 'organization-models-every').setValue(false)
+    await byTestId(wrapper, 'organization-models-group-toggle-anthropic')
+      .trigger('click')
+
+    expect((option(wrapper, 'claude-opus-5-6')!
+      .element as HTMLInputElement).checked).toBe(false)
+    expect((option(wrapper, 'claude-haiku-5-5')!
+      .element as HTMLInputElement).checked).toBe(true)
+  })
+
   it('keeps the chosen models of a hidden provider without a count',
     async () => {
       policy.value = buildPolicy({

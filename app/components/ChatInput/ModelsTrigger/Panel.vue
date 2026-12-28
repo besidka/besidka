@@ -578,7 +578,7 @@ import type {
   PickerSection,
   VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
-import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
+import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import type { RecommendedDirectModel } from '#shared/utils/memory-recommended-models'
@@ -744,10 +744,16 @@ const readAloudFeature = useFeature(READ_ALOUD_FEATURE_KEY)
 const { model: usedReadAloudModel } = useReadAloud()
 const voiceLanguageId = useId()
 const voiceLanguageOptions = getVoiceInputLanguageOptions()
-const { hasKeyForProvider, hasAnyKey, savedKeyProviderIds } = useUserKeys()
+const {
+  hasKeyForProvider,
+  hasAnyKey,
+  areModelKeysOff,
+  savedKeyProviderIds,
+} = useUserKeys()
 const {
   organization,
   getKeysPath,
+  getFeaturesPath,
   getPayer,
   describeMissingKey,
   isOwnKeyInOrganization,
@@ -840,6 +846,8 @@ function isGatewayShown(gatewayId: GatewayId): boolean {
     || allowedGatewayIds.value.has(gatewayId)
 }
 
+const gatewayCatalogs = useGatewayCatalogCache()
+
 function isGatewayModelShown(model: GatewayModel): boolean {
   const { filterGatewayModel } = props
   const gatewayId = activeGateway.value?.id
@@ -847,7 +855,10 @@ function isGatewayModelShown(model: GatewayModel): boolean {
   return isModelAllowed({
     gatewayId,
     modelId: model.id,
-    priceTier: resolveGatewayPriceTier(model),
+    priceTier: resolveGatewayLimitTier(
+      model,
+      gatewayId ? gatewayCatalogs.value[gatewayId] : undefined,
+    ),
   })
   && (!filterGatewayModel || filterGatewayModel(model))
 }
@@ -1291,6 +1302,20 @@ const keyBanner = computed<KeyBanner | null>(() => {
     }, gateway.id)
   }
 
+  if (areModelKeysOff.value) {
+    const to = getFeaturesPath()
+
+    return {
+      testId: 'models-picker-off-banner',
+      title: 'Every provider with a key is off',
+      description: to
+        ? 'Turn one on for all members.'
+        : 'Ask an owner or admin to turn one on.',
+      actionLabel: 'Open features',
+      to,
+    }
+  }
+
   const provider = selectedRailProvider.value
 
   if (!hasAnyKey.value) {
@@ -1643,8 +1668,11 @@ const emptyMessage = computed<string>(() => {
   if (modelLimits.value && !allModels.value.length) {
     return gatewayRailItems.value.length
       ? 'The models that you can use here are under a gateway below.'
-      : 'There are no models here yet. Ask an owner or admin of the '
+      : getFeaturesPath()
+        ? 'Members have no models here. Choose them in the features of the '
         + 'organization.'
+        : 'There are no models here yet. Ask an owner or admin of the '
+          + 'organization.'
   }
 
   return `No models match “${searchQuery.value.trim()}”.`

@@ -6,7 +6,7 @@ import type {
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import { createError } from 'evlog'
-import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
+import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { providerMeta } from '#shared/utils/provider-meta'
 import {
   getCachedCloudflareGatewayCatalog,
@@ -76,6 +76,6 @@ export async function withGatewayPrice(
 
   return {
     ...model,
-    priceTier: listed ? resolveGatewayPriceTier(listed) : null,
+    priceTier: listed ? resolveGatewayLimitTier(listed, catalog) : null,
   }
 }

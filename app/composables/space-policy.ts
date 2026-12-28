@@ -5,7 +5,7 @@ import type {
 } from '#shared/utils/allowed-models'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import { isAllowedModel } from '#shared/utils/allowed-models'
-import { resolveGatewayPriceTier } from '#shared/utils/gateway-pricing'
+import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { providerMeta } from '#shared/utils/provider-meta'
 
 /** Pages about the person or about managing an organization. */
@@ -93,7 +93,7 @@ export function useSpacePolicy() {
 
     return isAllowedModel(limits, {
       ...model,
-      priceTier: listed ? resolveGatewayPriceTier(listed) : null,
+      priceTier: listed ? resolveGatewayLimitTier(listed, catalog) : null,
     })
   }
 
