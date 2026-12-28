@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "ec4af9dd-5a9b-41e3-b1e2-721e11190562",
+  "id": "32e79381-9c20-49b2-91df-95bb61090013",
   "prevIds": [
-    "f8b2cd9d-66c4-4b9e-bdf9-ac7c8336cca0"
+    "473b9ada-d788-4655-898c-a23297a95445"
   ],
   "ddl": [
     {
@@ -1936,6 +1936,16 @@
     },
     {
       "table": "organization_connector_requests",
+      "name": "is_from_directory",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_requests",
       "name": "reason",
       "type": "text",
       "notNull": true,
@@ -2567,6 +2577,16 @@
     {
       "table": "user_settings",
       "name": "background_tasks",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_settings",
+      "name": "color_theme",
       "type": "text",
       "notNull": false,
       "autoincrement": false,

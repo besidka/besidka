@@ -9,6 +9,7 @@ CREATE TABLE `organization_connector_requests` (
 	`url_encrypted` text NOT NULL,
 	`address_hash` text NOT NULL,
 	`preset_id` text,
+	`is_from_directory` integer,
 	`reason` text NOT NULL,
 	`status` text NOT NULL,
 	`answer_note` text,
