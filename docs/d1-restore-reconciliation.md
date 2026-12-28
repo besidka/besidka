@@ -74,6 +74,7 @@ command below is for the operator, preview first.
 | Work email domains deleted or lapsed, people declined or removed, "Join at once" turned off in the window (`organization_domains`, `organization_join_requests`) | A deleted domain opens the organization again, and a person who was refused or removed can ask or join again | High (access) | No |
 | Company sign-in deleted or changed, or a person disconnected from it in the window (`sso_providers`, `accounts` with `org-<id>`) | The old identity provider signs people in again | High (access) | No |
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
+| Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -893,6 +894,16 @@ and cost, no audio and no text. After the account and chat replay, run:
   their old values. Replay the changes from Axiom
   (`attributes.organization.action` `feature-off`, `feature-allowed`,
   `feature-on`, `models-chosen` and `models-all`), or ask the owners to check their Features page.
+- `projects.audience`, `projects.everyone_role`, `projects.user_id` and
+  `project_members` return to their old values. Replay the changes from Axiom
+  (`attributes.projectSharing.action` with `projectId`), or make each project
+  whose sharing changed in the window private and tell its owner:
+  `UPDATE projects SET audience = NULL, everyone_role = NULL WHERE id = ?` and
+  `DELETE FROM project_members WHERE project_id = ?`. Then
+  `DELETE FROM project_members WHERE NOT EXISTS (SELECT 1 FROM
+  organization_members WHERE organization_members.organization_id =
+  project_members.organization_id AND organization_members.user_id =
+  project_members.user_id)`, and the same for `project_states`.
 - `organizations.seats`, `site_feature_rules` and `suspended_at` return to their
   old values, so an organization that was suspended in the window works again.
   Replay the changes from Axiom (`attributes.featureAccess.action`

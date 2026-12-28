@@ -41,6 +41,7 @@ mockNuxtImport('useFetch', () => {
 const projectChats = vi.hoisted(() => ({
   pinnedAt: null as string | null,
   archivedAt: null as string | null,
+  extra: {} as Record<string, unknown>,
   pinned: [] as Array<{ id: string, pinnedAt: string | null }>,
   chats: [] as Array<{ id: string, pinnedAt: string | null }>,
 }))
@@ -54,6 +55,7 @@ mockNuxtImport('useProjectChats', () => {
       pinnedAt: projectChats.pinnedAt,
       archivedAt: projectChats.archivedAt,
       instructions: null,
+      ...projectChats.extra,
     }),
     pinned: shallowRef(projectChats.pinned),
     chats: shallowRef(projectChats.chats),
@@ -165,6 +167,7 @@ async function mountPage() {
         ProjectsMemoryCard: MemoryCardStub,
         ProjectsInstructionsCard: true,
         ProjectsKnowledgePanel: true,
+        ProjectsSharingCard: true,
         HistoryChatSections: true,
         HistoryRenameModal: true,
         ProjectsNameModal: true,
@@ -494,4 +497,113 @@ describe('chats/projects/[id] page project actions', () => {
       { method: 'POST', body: { [field]: !storedAt } },
     )
   })
+})
+
+describe('chats/projects/[id] page of a shared project', () => {
+  const details = {
+    id: 'project-1',
+    name: 'Project',
+    instructions: 'First',
+    instructionsVersion: 3,
+    instructionsUpdatedAt: '2026-12-27T10:00:00.000Z',
+    instructionsUpdatedByName: 'Alice',
+  }
+
+  function shareAs(role: string) {
+    projectChats.extra = {
+      organizationId: 1,
+      audience: 'people',
+      role,
+      instructions: 'First',
+      instructionsVersion: 3,
+    }
+  }
+
+  beforeEach(() => {
+    mocks.fetch.mockReset()
+    mocks.fetch.mockResolvedValue(details)
+    memoryCard.value = createCard()
+  })
+
+  afterEach(() => {
+    projectChats.extra = {}
+  })
+
+  it('keeps what belongs to the owner away from other people', async () => {
+    shareAs('use')
+
+    const wrapper = await mountPage()
+    const instructions = wrapper
+      .getComponent({ name: 'ProjectsInstructionsCard' })
+
+    expect(wrapper.find('[data-testid="memory-card-stub"]').exists())
+      .toBe(false)
+    expect(wrapper.find('projects-knowledge-panel-stub').exists()).toBe(false)
+    expect(wrapper.find('projects-sharing-card-stub').exists()).toBe(true)
+    expect(instructions.props()).toMatchObject({
+      isReadOnly: true,
+      updatedByName: 'Alice',
+    })
+    expect(mocks.fetch.mock.calls.some(([url]) => {
+      return String(url).includes('/memory')
+    })).toBe(false)
+  })
+
+  it('shows a newer version instead of overwriting it, then saves over it',
+    async () => {
+      shareAs('edit')
+
+      const wrapper = await mountPage()
+      const card = wrapper.getComponent({ name: 'ProjectsInstructionsCard' })
+      const saves: unknown[] = []
+
+      mocks.fetch.mockImplementation(async (
+        url: string,
+        options?: { body?: unknown },
+      ) => {
+        if (!url.endsWith('/instructions')) {
+          return {
+            ...details,
+            instructions: 'Theirs',
+            instructionsVersion: 4,
+            instructionsUpdatedByName: 'Bob',
+          }
+        }
+
+        saves.push(options?.body)
+
+        if (saves.length > 1) {
+          return { instructions: 'Mine', instructionsVersion: 5 }
+        }
+
+        throw Object.assign(new Error('Changed'), {
+          data: {
+            message: 'Changed',
+            code: 'project-instructions-changed',
+            data: { code: 'project-instructions-changed' },
+          },
+        })
+      })
+
+      card.vm.$emit('update:modelValue', 'Mine')
+      await flushPromises()
+      card.vm.$emit('save')
+      await flushPromises()
+
+      expect(card.props('conflict')).toEqual({
+        instructions: 'Theirs',
+        version: 4,
+        updatedByName: 'Bob',
+      })
+      expect(card.props('modelValue')).toBe('Mine')
+
+      card.vm.$emit('keepMine')
+      await flushPromises()
+
+      expect(saves).toEqual([
+        { instructions: 'Mine', version: 3 },
+        { instructions: 'Mine', version: 4 },
+      ])
+      expect(card.props('conflict')).toBeNull()
+    })
 })

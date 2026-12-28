@@ -8,6 +8,11 @@
       :key="spaceCardKey"
       :organization="organization"
     />
+    <OrganizationOwnerlessProjectsCard
+      v-if="organization.role === 'owner' && organization.canUse"
+      :key="`ownerless-${spaceCardKey}`"
+      :organization="organization"
+    />
   </template>
   <template v-else>
     <ProfileSecuritySectionCard
@@ -36,7 +41,10 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-/** A person who was just removed appears among the former members. */
+/**
+ * A person who was just removed appears among the former members, and their
+ * shared projects need a new owner.
+ */
 const spaceCardKey = shallowRef<number>(0)
 
 function onChanged() {

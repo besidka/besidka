@@ -63,6 +63,8 @@ const organizationPurgeCounts = {
 
 const mocks = vi.hoisted(() => ({
   purgeUserOrganizations: vi.fn(),
+  handOverProjectsOfDeletedUser: vi.fn(),
+  deleteSharesOf: vi.fn(),
   invalidateFileCache: vi.fn(),
   invalidateStorageCache: vi.fn(),
   purgeUserFeatureAccess: vi.fn(),
@@ -108,6 +110,15 @@ vi.mock('~~/server/utils/feedback/cleanup', () => ({
 
 vi.mock('~~/server/utils/organizations/cleanup', () => ({
   purgeUserOrganizations: mocks.purgeUserOrganizations,
+}))
+
+vi.mock('~~/server/utils/projects/share-cleanup', async importActual => ({
+  ...await importActual<object>(),
+  deleteSharesOf: mocks.deleteSharesOf,
+}))
+
+vi.mock('~~/server/utils/projects/ownerless', () => ({
+  handOverProjectsOfDeletedUser: mocks.handOverProjectsOfDeletedUser,
 }))
 
 vi.mock('~~/server/utils/organizations/connector-store', () => ({
@@ -751,6 +762,23 @@ describe('purgeUserData', () => {
     expect(logger.set).toHaveBeenCalledWith(expect.objectContaining({
       accountPurge: { phase: 'organizations-delete', userId: 21 },
     }))
+  })
+
+  it('keeps the account when its shared projects get no new owner', async () => {
+    const db = createDb([])
+    const logger = { set: vi.fn() }
+
+    mocks.handOverProjectsOfDeletedUser
+      .mockRejectedValueOnce(new Error('d1 down'))
+    stubBindings(db, createStorage(), createKv())
+
+    const { purgeUserData } = await importPurgeUserData()
+
+    await expect(purgeUserData({ userId: 22, logger })).rejects.toThrow(
+      'd1 down',
+    )
+    expect(mocks.handOverProjectsOfDeletedUser).toHaveBeenCalledWith(db, 22)
+    expect(db.delete).not.toHaveBeenCalled()
   })
 
   it('purges knowledge objects even when the user has no files', async () => {

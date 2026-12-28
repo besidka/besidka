@@ -25,6 +25,11 @@ import {
   KNOWLEDGE_MEDIA_TURN_TEXT,
 } from '../../../server/utils/chats/model-turns'
 
+vi.mock('~~/server/utils/projects/activity', () => ({
+  refreshProjectActivityAt: vi.fn(),
+  touchProjectActivity: vi.fn(),
+}))
+
 vi.mock('~~/server/utils/legal/consent', () => {
   return import('../../setup/mocks/legal-consent')
 })
@@ -509,6 +514,9 @@ function createDb(input: {
                 memory: null,
                 memoryStatus: 'idle',
                 memoryMigratedAt: null,
+                userId: 1,
+                audience: null,
+                instructionsUpdatedBy: null,
                 useAccountMemory: null,
               }
               : null,

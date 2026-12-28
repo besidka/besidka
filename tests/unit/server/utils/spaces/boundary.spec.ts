@@ -17,7 +17,7 @@ const QUERY_PATTERN = new RegExp([
   + String.raw`|\s+\w*chat\s+on\b|[ \t]*\n)`,
 ].join('|'), 'gi')
 
-const SPACE_PATTERN = /Space|organization|isLeftBy/
+const SPACE_PATTERN = /Space|organization|isLeftBy|OpenProject|isOwnerless/
 /** Reading the column is not a check: `organizationId: true` in a select. */
 const SELECTED_SPACE_PATTERN
   = /\borganizationId:\s*(?:true|(?:\w+\.)+organizationId)\b/g
@@ -40,11 +40,9 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
   = new Map([
     ['server/api/v1/chats/[slug]/share/index.post.ts', [1, LOADED]],
     ['server/api/v1/chats/[slug]/title.patch.ts', [2, LOADED]],
-    ['server/api/v1/chats/new/index.put.ts', [1, LOADED]],
     ['server/api/v1/chats/shares/[slug]/branch.post.ts', [1, SHARE]],
     ['server/api/v1/files/index.get.ts', [5, FILTER]],
     ['server/api/v1/files/projects/index.get.ts', [1, FILTER]],
-    ['server/api/v1/projects/[id]/chats.get.ts', [4, LOADED]],
     ['server/api/v1/shared/[slug]/avatar.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/context.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/index.get.ts', [1, SHARE]],
@@ -64,8 +62,7 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/chats/auto-web-search-feedback-stats.ts', [1, ADMIN]],
     ['server/utils/chats/builtin-commands.ts', [2, LOADED]],
     ['server/utils/chats/context/artifacts.ts', [1, LOADED]],
-    ['server/utils/chats/lifecycle.ts', [1, LOADED]],
-    ['server/utils/chats/persist-user-message.ts', [2, LOADED]],
+    ['server/utils/chats/persist-user-message.ts', [1, LOADED]],
     [
       'server/utils/chats/test/document-scenario.ts',
       [1, 'a scenario of the test provider, in development only'],
@@ -95,18 +92,21 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/memory/instruct-apply.ts', [1, LOADED]],
     ['server/utils/memory/tools/search-chats.ts', [1, FILTER]],
     ['server/utils/profile-avatar/store.ts', [2, ACCOUNT]],
+    ['server/utils/projects/lifecycle.ts', [1, FILTER]],
     ['server/utils/projects/memory-sweep-settle.ts', [1, LOADED]],
     ['server/utils/projects/memory-toggle.ts', [4, LOADED]],
+    ['server/utils/projects/share-cleanup.ts', [1, FILTER]],
+    ['server/utils/projects/sharing.ts', [2, FILTER]],
     ['server/utils/research/custom/finish.ts', [1, LOADED]],
     ['server/utils/research/finalize.ts', [1, LOADED]],
     ['server/utils/search/index-writer.ts', [1, CLEANUP]],
     ['server/utils/search/sweeper.ts', [1, CLEANUP]],
     ['server/utils/spaces/key-scope.ts', [1, LOADED]],
-    ['server/utils/spaces/left-data.ts', [5, FILTER]],
+    ['server/utils/spaces/left-data.ts', [7, FILTER]],
     ['server/utils/spaces/memory.ts', [1, FILTER]],
     ['server/utils/tool-approval/cleanup.ts', [1, CLEANUP]],
     ['server/utils/tool-approval/google.ts', [3, LOADED]],
-    ['server/utils/voice-chat/turns.ts', [2, LOADED]],
+    ['server/utils/voice-chat/turns.ts', [1, LOADED]],
   ])
 
 function listSources(directory: string): string[] {

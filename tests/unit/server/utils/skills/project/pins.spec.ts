@@ -248,7 +248,6 @@ describe('project skill pins', () => {
 
     expect(await deleteProjectSkillsForProject(
       testDb.db,
-      userId,
       projectId,
     )).toBe(1)
     expect((await testDb.db.select().from(schema.projectSkills))

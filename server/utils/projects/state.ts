@@ -1,0 +1,55 @@
+import { and, eq } from 'drizzle-orm'
+import * as schema from '~~/server/db/schema'
+
+/**
+ * The pin and the last activity of a person in a project that somebody else
+ * owns (BES-818). The owner has both on the project itself.
+ */
+
+type DbClient = ReturnType<typeof useDb>
+
+const { projectStates } = schema
+
+export async function findProjectState(
+  db: DbClient,
+  userId: number,
+  projectId: string,
+) {
+  const [state] = await db
+    .select({
+      pinnedAt: projectStates.pinnedAt,
+      activityAt: projectStates.activityAt,
+    })
+    .from(projectStates)
+    .where(and(
+      eq(projectStates.projectId, projectId),
+      eq(projectStates.userId, userId),
+    ))
+    .limit(1)
+
+  return state ?? null
+}
+
+/** The caller has checked that the person can open the project. */
+export async function saveProjectState(
+  db: DbClient,
+  userId: number,
+  project: { id: string, organizationId: number | null },
+  state: { pinnedAt?: Date | null, activityAt?: Date | null },
+): Promise<void> {
+  if (project.organizationId === null) {
+    return
+  }
+
+  await db.insert(projectStates)
+    .values({
+      projectId: project.id,
+      organizationId: project.organizationId,
+      userId,
+      ...state,
+    })
+    .onConflictDoUpdate({
+      target: [projectStates.projectId, projectStates.userId],
+      set: { ...state, updatedAt: new Date() },
+    })
+}

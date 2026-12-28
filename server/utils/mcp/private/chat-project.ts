@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
-import { isInSpace } from '~~/server/utils/spaces/filters'
+import { isOpenProjectInSpace } from '~~/server/utils/projects/access'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
 type DbClient = ReturnType<typeof useDb>
@@ -21,8 +21,9 @@ function createProjectNotFoundError(projectId: string) {
 }
 
 /**
- * Resolves a project id given to a chat tool. A malformed id and another
- * user's project are both the same not-found, so ids cannot be probed.
+ * Resolves a project id given to a chat tool. A malformed id and a project
+ * that the user cannot open are both the same not-found, so ids cannot be
+ * probed.
  */
 export async function resolveMcpChatProject(
   db: DbClient,
@@ -41,8 +42,7 @@ export async function resolveMcpChatProject(
     .from(schema.projects)
     .where(and(
       eq(schema.projects.id, projectId),
-      eq(schema.projects.userId, userId),
-      isInSpace(schema.projects, spaceId),
+      isOpenProjectInSpace(schema.projects, userId, spaceId),
     ))
     .get()
 

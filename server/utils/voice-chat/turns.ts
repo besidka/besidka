@@ -8,6 +8,7 @@ import { createError } from 'evlog'
 import * as schema from '~~/server/db/schema'
 import { isChatGenerating } from '~~/server/utils/chats/generation-in-progress'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { touchProjectActivity } from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { indexMessagesForSearch } from '~~/server/utils/search/index-writer'
 import type { VoiceCallRow } from '~~/server/utils/voice-chat/calls'
@@ -331,10 +332,7 @@ export async function saveVoiceCallTurns(input: {
   })
 
   if (chat.projectId) {
-    await db.update(schema.projects)
-      .set({ activityAt })
-      .where(eq(schema.projects.id, chat.projectId))
-
+    await touchProjectActivity(db, userId, chat.projectId, activityAt)
     await markProjectsMemoryStale([chat.projectId], userId, db)
   }
 

@@ -14,6 +14,7 @@ import type { LoggerLike } from '~~/server/utils/files/logger'
 import { listMyFeatures } from '~~/server/utils/mcp/private/features'
 import { toIsoTimestamp } from '~~/server/utils/mcp/private/text'
 import { toReportLabel } from '~~/server/utils/usage/report-text'
+import { toOpenProjectId } from '~~/server/utils/projects/access'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
@@ -380,7 +381,7 @@ async function loadChat(
     chat: {
       slug: chat.slug,
       url: `${options.siteUrl.replace(/\/+$/, '')}/chats/${chat.slug}`,
-      projectId: chat.projectId,
+      projectId: await toOpenProjectId(db, userId, chat.projectId),
       branchedFromShare: Boolean(chat.branchedFromShareSlug),
       memoryExcluded: chat.memoryExcluded === true,
       createdAt: toIsoTimestamp(chat.createdAt),

@@ -17,6 +17,7 @@ import { eq } from 'drizzle-orm'
 import * as schema from '~~/server/db/schema'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
 import { normalizeChatError } from '~~/server/utils/chats/errors'
+import { touchProjectActivity } from '~~/server/utils/projects/activity'
 import { markProjectsMemoryStale } from '~~/server/utils/projects/memory'
 import { indexMessagesForSearch } from '~~/server/utils/search/index-writer'
 import { isArtifactToolPartType } from '~~/server/utils/artifacts/message-parts'
@@ -192,10 +193,7 @@ export async function persistUserMessage(
     }
 
     if (chat.projectId) {
-      await db.update(schema.projects)
-        .set({ activityAt })
-        .where(eq(schema.projects.id, chat.projectId))
-
+      await touchProjectActivity(db, userId, chat.projectId, activityAt)
       await markProjectsMemoryStale([chat.projectId], userId, db)
     }
   } catch (exception) {

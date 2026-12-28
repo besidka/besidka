@@ -132,4 +132,60 @@ describe('Projects/InstructionsCard', () => {
 
     expect(element.value).toBe('- rule\n- ')
   })
+
+  it('shows the text without a field to a person who cannot edit it',
+    async () => {
+      const wrapper = await mountSuspended(InstructionsCard, {
+        props: {
+          modelValue: 'Be concise.',
+          isLoading: false,
+          isSaving: false,
+          hasInstructions: true,
+          isDirty: false,
+          isReadOnly: true,
+          updatedAt: '2026-12-27T10:00:00.000Z',
+          updatedByName: 'Alice',
+        },
+      })
+
+      expect(wrapper.find('textarea').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="save-project-instructions"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="project-instructions-text"]').text())
+        .toBe('Be concise.')
+      expect(wrapper.get('[data-testid="project-instructions-updated"]').text())
+        .toContain('Last changed by Alice')
+    })
+
+  it('puts the saved version next to the text of the person', async () => {
+    const wrapper = await mountSuspended(InstructionsCard, {
+      props: {
+        modelValue: 'Mine',
+        isLoading: false,
+        isSaving: false,
+        hasInstructions: true,
+        isDirty: true,
+        conflict: {
+          instructions: 'Theirs',
+          version: 4,
+          updatedByName: 'Bob',
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-testid="project-instructions-conflict"]').text())
+      .toContain('Bob changed the instructions')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value)
+      .toBe('Mine')
+    expect(wrapper.find('[data-testid="save-project-instructions"]').exists())
+      .toBe(false)
+
+    await wrapper.get('[data-testid="project-instructions-take-theirs"]')
+      .trigger('click')
+    await wrapper.get('[data-testid="project-instructions-keep-mine"]')
+      .trigger('click')
+
+    expect(wrapper.emitted('takeTheirs')).toHaveLength(1)
+    expect(wrapper.emitted('keepMine')).toHaveLength(1)
+  })
 })

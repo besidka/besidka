@@ -18,13 +18,16 @@ type GetProjectInput = z.infer<z.ZodObject<typeof inputSchema>>
 export const getProjectBesidkaTool = defineBesidkaTool({
   name: 'get_project',
   title: 'Read a project',
-  description: 'Read one of your Besidka projects: name, instructions, '
+  description: 'Read one of your Besidka projects: name, instructions and '
+    + 'their version, '
     + 'pinned and archived state, knowledge mode, project memory state '
     + '(enabled, status, account memory, entry count), knowledge totals '
     + 'against the limits and the knowledge items (id, kind, title, size, '
     + 'status, flagged, pinned). With the skills:read scope it also lists '
     + 'the skills pinned to the project (id, name, level, state). Use '
-    + 'read_project_knowledge_item to read an item. Requires signing in '
+    + 'read_project_knowledge_item to read an item. A project that a '
+    + 'colleague shared with you has only its name, instructions, your role '
+    + 'and state. Requires signing in '
     + '(projects:read).',
   inputSchema,
   annotations: {
@@ -44,6 +47,12 @@ export const getProjectBesidkaTool = defineBesidkaTool({
       context.spaceId,
       input.projectId,
     )
+
+    if (!project.knowledge) {
+      context.log({ project_id: project.id })
+
+      return project
+    }
 
     const skills = await readMcpProjectSkills(
       buildMcpSkillContext(context),

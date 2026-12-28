@@ -47,6 +47,7 @@ import {
 } from '~~/server/utils/mcp/private/chat-share-summary'
 import { resolveMcpChatProject } from '~~/server/utils/mcp/private/chat-project'
 import { toIsoTimestamp, truncateMcpText } from '~~/server/utils/mcp/private/text'
+import { joinsOpenProject } from '~~/server/utils/projects/access'
 import { isInSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
 
@@ -135,7 +136,7 @@ function buildChatListColumns() {
     id: schema.chats.id,
     slug: schema.chats.slug,
     title: schema.chats.title,
-    projectId: schema.chats.projectId,
+    projectId: schema.projects.id,
     projectName: schema.projects.name,
     pinnedAt: schema.chats.pinnedAt,
     shared: buildChatSharedColumn(),
@@ -317,7 +318,7 @@ async function loadChatsById(
       .from(schema.chats)
       .leftJoin(
         schema.projects,
-        eq(schema.projects.id, schema.chats.projectId),
+        joinsOpenProject(userId),
       )
       .where(and(
         eq(schema.chats.userId, userId),
@@ -353,7 +354,7 @@ async function searchMcpChats(
       .from(schema.chats)
       .leftJoin(
         schema.projects,
-        eq(schema.projects.id, schema.chats.projectId),
+        joinsOpenProject(userId),
       )
       .where(and(
         eq(schema.chats.userId, userId),
@@ -441,7 +442,7 @@ export async function listMcpChats(
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.userId, userId),
@@ -641,7 +642,7 @@ export async function getMcpChat(
     id: schema.chats.id,
     slug: schema.chats.slug,
     title: schema.chats.title,
-    projectId: schema.chats.projectId,
+    projectId: schema.projects.id,
     projectName: schema.projects.name,
     pinnedAt: schema.chats.pinnedAt,
     memoryExcluded: schema.chats.memoryExcluded,
@@ -652,7 +653,7 @@ export async function getMcpChat(
     .from(schema.chats)
     .leftJoin(
       schema.projects,
-      eq(schema.projects.id, schema.chats.projectId),
+      joinsOpenProject(userId),
     )
     .where(and(
       eq(schema.chats.slug, input.slug),

@@ -5,7 +5,7 @@
     </template>
     <template #subtitle>
       <div
-        v-if="project?.pinnedAt || project?.archivedAt"
+        v-if="project?.pinnedAt || project?.archivedAt || isShared"
         class="flex justify-center gap-2"
       >
         <span v-if="project?.pinnedAt" class="badge badge-ghost badge-sm">
@@ -13,6 +13,9 @@
         </span>
         <span v-if="project?.archivedAt" class="badge badge-ghost badge-sm">
           Archived
+        </span>
+        <span v-if="isShared" class="badge badge-ghost badge-sm">
+          Shared
         </span>
       </div>
     </template>
@@ -50,32 +53,49 @@
       :is-saving="isSavingProjectInstructions"
       :has-instructions="hasProjectInstructions"
       :is-dirty="isProjectInstructionsDirty"
+      :is-read-only="!canEditProject"
+      :updated-at="isShared ? instructionsUpdatedAt : null"
+      :updated-by-name="instructionsUpdatedByName"
+      :conflict="instructionsConflict"
       @save="saveProjectInstructions"
+      @take-theirs="takeTheirInstructions"
+      @keep-mine="keepMyInstructions"
     />
 
-    <ProjectsSkillsCard
-      v-if="projectId && skillsFeature.active"
-      :project-id="projectId"
+    <ProjectsSharingCard
+      v-if="project?.organizationId"
+      :key="`${project.id}:${project.role}`"
+      :project-id="project.id"
+      :project-name="project.name"
+      @changed="onSharingChanged"
+      @left="onProjectLeft"
     />
 
-    <ProjectsKnowledgePanel
-      v-if="projectId"
-      :project-id="projectId"
-    />
+    <template v-if="isProjectOwner">
+      <ProjectsSkillsCard
+        v-if="projectId && skillsFeature.active"
+        :project-id="projectId"
+      />
 
-    <ProjectsMemoryCard
-      :project-id="projectId"
-      :card="memoryCard ?? null"
-      :is-refreshing="isRefreshingProjectMemory"
-      :is-toggling="isTogglingProjectMemory"
-      :is-saving-account-memory="isSavingAccountMemory"
-      :is-saving-auto-update="isSavingAutoUpdate"
-      @refresh="refreshProjectMemory"
-      @toggle="toggleProjectMemory"
-      @update-account-memory="saveAccountMemory"
-      @update-auto-update="saveAutoUpdate"
-      @changed="onMemoryEntriesChanged"
-    />
+      <ProjectsKnowledgePanel
+        v-if="projectId"
+        :project-id="projectId"
+      />
+
+      <ProjectsMemoryCard
+        :project-id="projectId"
+        :card="memoryCard ?? null"
+        :is-refreshing="isRefreshingProjectMemory"
+        :is-toggling="isTogglingProjectMemory"
+        :is-saving-account-memory="isSavingAccountMemory"
+        :is-saving-auto-update="isSavingAutoUpdate"
+        @refresh="refreshProjectMemory"
+        @toggle="toggleProjectMemory"
+        @update-account-memory="saveAccountMemory"
+        @update-auto-update="saveAutoUpdate"
+        @changed="onMemoryEntriesChanged"
+      />
+    </template>
 
     <HistoryChatSections
       :pinned="pinned"
@@ -128,6 +148,11 @@ import { parseError } from 'evlog'
 import type { Project } from '#shared/types/projects.d'
 import type { HistoryChat } from '#shared/types/history.d'
 import type { ProjectAutoUpdate } from '#shared/utils/project-memory-auto-update'
+import {
+  PROJECT_INSTRUCTIONS_CHANGED_CODE,
+  hasProjectRole,
+} from '#shared/utils/project-sharing'
+import type { ProjectInstructionsConflict } from '~/types/projects.d'
 
 definePageMeta({
   auth: {
@@ -162,15 +187,6 @@ const {
   updateProject,
 } = useProjectChats(projectId)
 
-const {
-  data: memoryCard,
-  refresh: refreshMemoryCard,
-} = await useFetch(() => `/api/v1/projects/${projectId.value}/memory`)
-
-if (import.meta.client && !nuxtApp.isHydrating) {
-  groupedAt.value = new Date().toISOString()
-}
-
 if (import.meta.server && !hasCachedData.value) {
   const requestFetch = useRequestFetch()
   const response = await requestFetch(`/api/v1/projects/${projectId.value}/chats`)
@@ -178,7 +194,42 @@ if (import.meta.server && !hasCachedData.value) {
   prime(response)
 }
 
-const { followSpace } = useSpace()
+const { followSpace, spaceId } = useSpace()
+
+/**
+ * Skills, files and memory belong to the owner. Until the project is loaded,
+ * only one of the personal space is surely the person's own.
+ */
+const isProjectOwner = computed<boolean>(() => {
+  return project.value
+    ? (project.value.role ?? 'owner') === 'owner'
+    : !spaceId.value
+})
+
+const canEditProject = computed<boolean>(() => {
+  return !project.value || hasProjectRole(project.value.role ?? 'owner', 'edit')
+})
+
+const isShared = computed<boolean>(() => Boolean(project.value?.audience))
+
+const {
+  data: memoryCard,
+  refresh: loadMemoryCard,
+} = await useFetch(() => `/api/v1/projects/${projectId.value}/memory`, {
+  immediate: isProjectOwner.value,
+})
+
+async function refreshMemoryCard() {
+  if (isProjectOwner.value) {
+    await loadMemoryCard()
+  }
+}
+
+watch(isProjectOwner, refreshMemoryCard)
+
+if (import.meta.client && !nuxtApp.isHydrating) {
+  groupedAt.value = new Date().toISOString()
+}
 
 if (import.meta.server) {
   await followSpace(project.value?.organizationId)
@@ -213,11 +264,15 @@ interface ProjectPickerInstance {
   close: () => void
 }
 
-interface ProjectDetails {
-  id: string
-  name: string
-  instructions: string | null
-}
+type ProjectDetails = Pick<
+  Project,
+  'id'
+  | 'name'
+  | 'instructions'
+  | 'instructionsVersion'
+  | 'instructionsUpdatedAt'
+  | 'instructionsUpdatedByName'
+>
 
 const renameModalRef = shallowRef<RenameModalInstance | null>(null)
 const projectNameModalRef = shallowRef<ProjectNameModalInstance | null>(null)
@@ -238,6 +293,18 @@ const projectInstructionsDraft = shallowRef<string>(
 )
 const syncedProjectDetailsId = shallowRef<string | null>(
   initialProjectDetails?.id ?? null,
+)
+const instructionsVersion = shallowRef<number | undefined>(
+  initialProjectDetails?.instructionsVersion,
+)
+const instructionsUpdatedAt = shallowRef<string | null>(
+  initialProjectDetails?.instructionsUpdatedAt ?? null,
+)
+const instructionsUpdatedByName = shallowRef<string | null>(
+  initialProjectDetails?.instructionsUpdatedByName ?? null,
+)
+const instructionsConflict = shallowRef<ProjectInstructionsConflict | null>(
+  null,
 )
 let syncProjectDetailsRequestId = 0
 
@@ -296,8 +363,13 @@ async function syncProjectDetails(nextProjectId: string | undefined) {
     }
 
     projectInstructions.value = projectDetails.instructions ?? null
+    instructionsUpdatedAt.value = projectDetails.instructionsUpdatedAt ?? null
+    instructionsUpdatedByName.value
+      = projectDetails.instructionsUpdatedByName ?? null
     if (!shouldPreserveDraft) {
       projectInstructionsDraft.value = projectDetails.instructions ?? ''
+      instructionsVersion.value = projectDetails.instructionsVersion
+      instructionsConflict.value = null
     }
     syncedProjectDetailsId.value = projectDetails.id
   } catch (exception) {
@@ -575,6 +647,72 @@ async function saveAutoUpdate(autoUpdate: ProjectAutoUpdate) {
   }
 }
 
+/** Shows what is saved now next to the text of the person. */
+async function showInstructionsConflict(): Promise<boolean> {
+  try {
+    const details = (
+      await fetchProjectDetails(project.value?.id)
+    ) as ProjectDetails | null
+
+    if (!details) {
+      return false
+    }
+
+    projectInstructions.value = details.instructions ?? null
+    instructionsUpdatedAt.value = details.instructionsUpdatedAt ?? null
+    instructionsUpdatedByName.value = details.instructionsUpdatedByName ?? null
+    instructionsConflict.value = {
+      instructions: details.instructions ?? null,
+      version: details.instructionsVersion ?? 0,
+      updatedByName: details.instructionsUpdatedByName ?? null,
+    }
+
+    return true
+  } catch (exception) {
+    void exception
+
+    return false
+  }
+}
+
+function takeTheirInstructions() {
+  if (!instructionsConflict.value) {
+    return
+  }
+
+  projectInstructionsDraft.value = instructionsConflict.value.instructions ?? ''
+  instructionsVersion.value = instructionsConflict.value.version
+  instructionsConflict.value = null
+}
+
+async function keepMyInstructions() {
+  if (!instructionsConflict.value) {
+    return
+  }
+
+  instructionsVersion.value = instructionsConflict.value.version
+
+  if (!isProjectInstructionsDirty.value) {
+    instructionsConflict.value = null
+
+    return
+  }
+
+  await saveProjectInstructions()
+}
+
+async function onSharingChanged() {
+  await hydrateAndRefresh()
+  await syncProjectDetails(projectId.value)
+}
+
+async function onProjectLeft() {
+  await navigateTo('/chats/projects')
+  nuxtApp.runWithContext(() => {
+    useSuccessMessage('You left the project')
+  })
+}
+
 async function saveProjectInstructions() {
   if (!project.value || !isProjectInstructionsDirty.value) {
     return
@@ -585,13 +723,22 @@ async function saveProjectInstructions() {
   try {
     const instructions = projectInstructionsDraft.value.trim() || null
 
-    await $fetch(`/api/v1/projects/${project.value.id}/instructions`, {
-      method: 'PATCH',
-      body: { instructions },
-    })
+    const saved = await $fetch(
+      `/api/v1/projects/${project.value.id}/instructions`,
+      {
+        method: 'PATCH',
+        body: { instructions, version: instructionsVersion.value },
+      },
+    )
 
     projectInstructions.value = instructions
     projectInstructionsDraft.value = instructions ?? ''
+    instructionsVersion.value = saved?.instructionsVersion
+    instructionsConflict.value = null
+
+    if (isShared.value) {
+      syncProjectDetails(projectId.value)
+    }
 
     nuxtApp.runWithContext(() => {
       useSuccessMessage(
@@ -606,6 +753,13 @@ async function saveProjectInstructions() {
     }
 
     const parsedException = parseError(exception)
+
+    if (
+      parsedException.code === PROJECT_INSTRUCTIONS_CHANGED_CODE
+      && await showInstructionsConflict()
+    ) {
+      return
+    }
 
     nuxtApp.runWithContext(() => {
       useErrorMessage(
