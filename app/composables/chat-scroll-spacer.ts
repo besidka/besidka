@@ -303,6 +303,7 @@ export function useChatScrollSpacer(
     pinnedScrollTarget: number | null,
     revealBehavior: ScrollBehavior = 'smooth',
     shouldKeepView: boolean = false,
+    scrollBehavior: ScrollBehavior = 'instant',
   ) {
     if (chatSdk.messages.length <= 1) {
       return
@@ -425,7 +426,7 @@ export function useChatScrollSpacer(
 
     const scrollTarget = pinnedScrollTarget ?? plainScrollTarget
 
-    container.scrollTo({ top: scrollTarget, behavior: 'instant' })
+    container.scrollTo({ top: scrollTarget, behavior: scrollBehavior })
 
     rememberTurnPlacement('finished', scrollTarget)
     rebroadcastSpacerChange(resultSpacer)
@@ -469,6 +470,57 @@ export function useChatScrollSpacer(
 
     container.scrollTo({ top: scrollTarget, behavior })
     trackPlacedView(scrollTarget)
+  }
+
+  /**
+   * Small talk of a voice chat comes as a finished pair: the user message is
+   * never the last one, so nothing measured or pinned it and the pair stayed
+   * under the screen. It is placed like any finished turn, but smoothly,
+   * because the view was not at this turn before. A question that follows at
+   * once is pinned by its own message.
+   */
+  async function placeVoiceTurn() {
+    releaseContinuationPin()
+    releaseTurnPlacement()
+    hasReaderMovedView = false
+
+    await nextTick()
+
+    const userMessageId = getLastUserMessageElement()?.dataset.messageId
+    const lastElement = messagesDomRefs.value?.at(-1)
+    const assistantMessageId = lastElement?.dataset.messageId
+
+    if (
+      !userMessageId
+      || !assistantMessageId
+      || lastElement?.dataset.role !== 'assistant'
+    ) {
+      return
+    }
+
+    if (assistantDebounceTimer.value) {
+      clearTimeout(assistantDebounceTimer.value)
+    }
+
+    capturedUserMessages.add(userMessageId)
+    capturedAssistantMessages.add(assistantMessageId)
+
+    assistantDebounceTimer.value = setTimeout(() => {
+      const currentElement = messagesDomRefs.value?.at(-1)
+
+      if (
+        ['submitted', 'streaming'].includes(chatSdk.status)
+        || currentElement?.dataset.messageId !== assistantMessageId
+      ) {
+        return
+      }
+
+      userMessageData.value = readMessageData(getLastUserMessageElement())
+      assistantMessageData.value = readMessageData(currentElement)
+      spacerComputedByPush.value = true
+
+      placeFinishedReply(null, 'smooth', false, 'smooth')
+    }, DEFAULT_DELAY_TO_MEASURE_RENDERED_DOM_ELEMENTS)
   }
 
   function getLastUserMessageElement(): HTMLDivElement | null {
@@ -1327,6 +1379,7 @@ export function useChatScrollSpacer(
 
   nuxtApp.hook('chat:regenerate', pushUserMessageToTop)
   nuxtApp.hook('chat:continue', pinUserMessageForContinuation)
+  nuxtApp.hook('chat:voice-turns-shown', placeVoiceTurn)
 
   return {
     spacerHeight: renderedSpacerHeight,

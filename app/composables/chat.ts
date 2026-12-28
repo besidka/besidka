@@ -3004,8 +3004,14 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     })
   })
 
-  /** Small talk that the server saved goes under the last reply. */
+  /**
+   * Small talk that the server saved goes under the last reply. The view
+   * moves to it like to a new message, but not when it had to wait for a
+   * reply: then the reader looks at that reply.
+   */
   async function showVoiceTurns(turns: VoiceCallSavedTurn[]): Promise<void> {
+    const hasToWait = isReplyActive.value
+
     await until(isReplyActive).toBe(false)
 
     for (const turn of turns) {
@@ -3032,6 +3038,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
         ] as unknown as UIMessage[]
       }),
     ]
+
+    if (!hasToWait) {
+      nuxtApp.callHook('chat:voice-turns-shown')
+    }
   }
 
   if (import.meta.client && !isTestChat.value) {

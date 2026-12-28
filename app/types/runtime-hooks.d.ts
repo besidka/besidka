@@ -16,6 +16,7 @@ declare module '#app' {
     'chat:stop': () => void
     'chat:regenerate': () => void
     'chat:continue': () => void
+    'chat:voice-turns-shown': () => void
     'chat:generation-ready-while-hidden': () => void
     'chat:generation-finished': () => void
     'chat:context-changed': () => void

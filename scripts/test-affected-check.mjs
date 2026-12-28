@@ -7860,7 +7860,7 @@ export function getAffectedTests(changedFiles) {
       tests: [...voiceChatClientTests, ...voiceChatScreenTests],
     },
     {
-      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
+      pattern: /^(app\/composables\/(voice-call|chained-voice-chat|wake-lock|chat|chat-scroll-spacer)\.ts|app\/types\/voice-call\.ts|app\/utils\/read-aloud\/(device-voice|request)\.ts|app\/utils\/voice-input\/capture\.ts|app\/components\/ChatInput(\/VoiceCall\/[A-Za-z]+|\.client)\.vue|app\/pages\/chats\/new\.vue|tests\/e2e\/helpers\/voice-call\.ts)$/,
       tests: voiceChatScreenTests,
     },
     {
