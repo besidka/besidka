@@ -960,19 +960,31 @@ organization.
 |---|---|
 | Web search | The search of the provider, Brave and Exa are gone from the message field and from the request. A model that always searches (`isSelfSearchingModel`) is hidden and refused |
 | Image generation | The tool is gone in the same way. A model that only makes images is hidden and refused |
-| High reasoning | Low and Medium stay. A request with High runs on Medium, also in deep research on any model |
+| High reasoning | Low and Medium stay. A request with High runs on Medium, also in deep research on any model. A model that has only High and above is hidden and refused |
 
 - The server leaves a tool out and lowers a level. It does not refuse the
   message, so a message from before the change can be sent again. Only a model
   that can do nothing else is refused, with `organization-feature-off`.
 - The first message of a new chat is saved without them too.
 - Deep research has its own switch and still searches when web search is off.
-- Whether a model of a gateway makes images is only in the list of the gateway,
-  so `withGatewayPrice` reads the list for this switch as well. A model that is
-  not in the list is refused while image generation is off, and one for which
-  the gateway says nothing is allowed.
-- A model that always reasons and has no level to choose thinks as long as it
-  wants. To stop that, leave it out of the list of models.
+- What a model of a gateway does is only in the list of the gateway, so
+  `withGatewayPrice` reads the list while any of the three is off. An id that is
+  not in the list is refused then, with `organization-model-off`. Such an id can
+  add a tool by its name: a preset of OpenRouter, or a suffix that Besidka does
+  not know. The picker never offers one. A model for which the gateway says
+  nothing is allowed.
+- With high reasoning off, no level is not a safe choice: many models then
+  reason on High or above. So the server names a lower effort for them, also in
+  titles through a gateway, memory, answers inside artifacts and the reading of
+  scans (`resolveGatewayEffort`, and `instantiateDirectModel` for a direct
+  model). See "Gateway reasoning" in `docs/providers/gateways.md`.
+- Three things keep their own reasoning. A model that always reasons and has no
+  level to choose thinks as long as it wants, and so do the models behind
+  OpenRouter Fusion. To stop that, leave them out of the list of models. The
+  title of a chat on a direct model is one short answer with a small limit.
+- When image generation is off, the model is told that the organization does not
+  offer it, so it does not send a person to a button that is not there
+  (`buildImageRequestInstruction`).
 - An open page keeps its buttons until it reads the features again. The server
   uses the new rules from the next request.
 

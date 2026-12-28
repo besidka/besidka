@@ -1,5 +1,9 @@
 import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
-import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
+import {
+  assertModelAllowed,
+  loadKeyScopePolicy,
+  loadScopeOffTools,
+} from '~~/server/utils/organizations/policy'
 import { generateText } from 'ai'
 import { createError } from 'evlog'
 import type { RequestEvent } from 'nuxt/server'
@@ -355,6 +359,7 @@ export async function readKnowledgePages(
   outputTokens: number
 }> {
   const { keyScope, target, kind } = input
+  const offTools = await loadScopeOffTools(keyScope)
   let instance: DirectModelInstance
 
   try {
@@ -377,6 +382,9 @@ export async function readKnowledgePages(
       }],
       maxOutputTokens,
       providerOptions: instance.providerOptions,
+      ...(offTools.has('high-reasoning')
+        ? { reasoning: instance.reasoning }
+        : {}),
       abortSignal: AbortSignal.timeout(KNOWLEDGE_READING.requestTimeoutMs),
     })
   }))

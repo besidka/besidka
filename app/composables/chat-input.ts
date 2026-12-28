@@ -10,7 +10,10 @@ import {
 import { providerMeta } from '#shared/utils/provider-meta'
 import type { WebSearchOption } from '~/types/web-search'
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
-import { limitReasoningCapability } from '#shared/utils/tool-switches'
+import {
+  hasEffortBelowHigh,
+  limitReasoningCapability,
+} from '#shared/utils/tool-switches'
 
 const noToolCallReason = 'This model does not support tool calling, so it '
   + 'cannot use an external search provider.'
@@ -334,6 +337,13 @@ export function useChatInput() {
     }
 
     if (gatewayModel.value?.supportsReasoning !== true) {
+      return null
+    }
+
+    if (
+      offTools.value.has('high-reasoning')
+      && !hasEffortBelowHigh(gatewayModel.value.reasoning)
+    ) {
       return null
     }
 

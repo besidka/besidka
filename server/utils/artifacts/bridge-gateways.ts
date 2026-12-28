@@ -113,7 +113,7 @@ export async function listArtifactBridgeGatewayModels(
           gatewayId,
           modelId: model.id,
           priceTier: resolveGatewayLimitTier(model, catalog),
-          supportsImageGeneration: model.supportsImageGeneration,
+          listed: model,
         })
 
       if (!isAllowed) {

@@ -1,5 +1,6 @@
 import type { LanguageModel, UIMessage } from 'ai'
 import { generateText } from 'ai'
+import type { SentReasoningEffort } from '#shared/types/gateways.d'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { resolveServerLogger } from '~~/server/utils/files/logger'
 
@@ -29,7 +30,7 @@ const TRAILING_PUNCTUATION_PATTERN = /[\s.,;:!?…\-–—"'«»„“”‘’]
 const SENTENCE_BREAK_PATTERN = /[.!?…]\s+\p{L}/gu
 const MULTI_SENTENCE_BREAK_COUNT = 2
 
-export type ChatTitleReasoning = 'none' | 'minimal' | 'low'
+export type ChatTitleReasoning = SentReasoningEffort
 export type ChatTitleFallbackReason = 'rejected' | 'empty' | 'error'
 
 const TITLE_INSTRUCTIONS: string[] = [

@@ -5,7 +5,10 @@ import type { ReasoningLevel } from '#shared/types/reasoning.d'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import * as schema from '~~/server/db/schema'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
-import { toReasoningEffort } from '~~/server/utils/providers/reasoning'
+import {
+  NO_OFF_TOOLS,
+  resolveGatewayEffort,
+} from '#shared/utils/tool-switches'
 import {
   findGatewayCatalogModel,
   getCachedGatewayCatalog,
@@ -71,6 +74,7 @@ export async function useVercelGateway(
   const isImageGenerationRequested = requestedTools.includes(
     'image_generation',
   )
+  const offTools = options.offTools ?? NO_OFF_TOOLS
 
   function getInstance(feature?: KeyUsageFeature) {
     return meterLanguageModel(client(model), {
@@ -84,13 +88,12 @@ export async function useVercelGateway(
   }
 
   async function generateChatTitle(message: string) {
-    return catalogModel?.maxOutputTokens === undefined
-      ? await useChatTitle(getInstance('titles'), message)
-      : await useChatTitle(
-        getInstance('titles'),
-        message,
-        catalogModel.maxOutputTokens,
-      )
+    return await useChatTitle(
+      getInstance('titles'),
+      message,
+      catalogModel?.maxOutputTokens,
+      resolveGatewayEffort('off', catalogModel?.reasoning, offTools),
+    )
   }
 
   /**
@@ -155,7 +158,11 @@ export async function useVercelGateway(
      */
     reasoning: isImageGenerationRequested
       ? undefined
-      : toReasoningEffort(requestedReasoning),
+      : resolveGatewayEffort(
+        requestedReasoning,
+        catalogModel?.reasoning,
+        offTools,
+      ),
   }
 }
 

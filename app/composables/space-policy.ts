@@ -96,8 +96,8 @@ export function useSpacePolicy() {
   }
 
   /**
-   * The price of a gateway's model, and whether it makes images, is in the
-   * list of the gateway. Until that list is here neither counts, or a saved
+   * The price of a gateway's model, and what the model does, is in the list
+   * of the gateway. Until that list is here neither counts, or a saved
    * model would change for a moment on every page load.
    */
   function isModelAllowed(model: PricedModelInput): boolean {
@@ -106,7 +106,7 @@ export function useSpacePolicy() {
 
     const needsList = gatewayId
       && model.priceTier === undefined
-      && (limits?.highestPrice || limits?.offTools.has('image-generation'))
+      && (limits?.highestPrice || limits?.offTools.size)
 
     if (!needsList) {
       return isAllowedModel(limits, model)
@@ -123,7 +123,7 @@ export function useSpacePolicy() {
     return isAllowedModel(limits, {
       ...model,
       priceTier: listed ? resolveGatewayLimitTier(listed, catalog) : null,
-      supportsImageGeneration: listed ? listed.supportsImageGeneration : null,
+      listed: listed ?? null,
     })
   }
 

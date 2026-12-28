@@ -69,7 +69,7 @@ avoid an uncached passthrough on every picker open, short enough that adding
 a model to a Workers AI account doesn't stay invisible for long.
 
 The cache entry is versioned (`GATEWAY_CATALOG_SCHEMA_VERSION` in
-`server/utils/gateways/catalog.ts`, currently `'v5'`) and bumped whenever
+`server/utils/gateways/catalog.ts`, currently `'v6'`) and bumped whenever
 `GatewayModel`'s shape changes in a way an old cached entry wouldn't carry —
 this restoration's own round added the required `toolCall` field, which
 older cached entries never wrote at all, so the version was bumped to avoid
@@ -317,6 +317,23 @@ package versions, not assumed from a prior investigation:
   marks capability, so a hybrid model that defaults to non-thinking would
   be mislabeled. This has not been checked against the live catalog. See
   `docs/chat-reasoning.md`.
+
+**The efforts of a model** (BES-856). Without a level, a model uses the default
+of its provider, and for many models that is High or above. That does not
+matter while a person may use High. When an organization turned it off,
+`resolveGatewayEffort` (`shared/utils/tool-switches.ts`) names an effort below
+High, for the chat, its title and every other call through `useGateway`.
+`GatewayModel.reasoning` holds what the lists say:
+
+| Gateway | Efforts | Default |
+|---|---|---|
+| OpenRouter | `reasoning.supported_efforts` | `reasoning.default_effort` |
+| Vercel | `reasoning_options`, the `effort` entry; a `toggle` entry adds `none` | Not in the list, so it counts as High |
+| Cloudflare | None. Besidka cannot send an effort there | Unknown |
+
+A router of OpenRouter (`openrouter/auto`) cannot say how the model that it
+picks reasons, so it counts as one with Low, Medium and High and an unknown
+default.
 
 ## Claude through a gateway keeps a fixed tool list (C-15)
 

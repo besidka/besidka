@@ -24,7 +24,11 @@ import type {
   Provider,
   SupportedProviderId,
 } from '#shared/types/providers.d'
-import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
+import type {
+  GatewayId,
+  GatewayModel,
+  SentReasoningEffort,
+} from '#shared/types/gateways.d'
 import type {
   ImageGenerationAspectRatio,
   ImageGenerationProvider,
@@ -2132,7 +2136,7 @@ export default defineEventHandler(async (event) => {
   const gatewayGoogleSafeguards = googleSendPlan.gatewaySafeguards
   let instance: LanguageModel
   let parsedTools: FormattedTools = {}
-  let reasoningEffort: 'low' | 'medium' | 'high' | undefined
+  let reasoningEffort: SentReasoningEffort | undefined
   let anthropicThinkingBinding: AnthropicThinkingOption | undefined
   const providerOptions: SharedV2ProviderOptions = {}
   let generatedImage: {
@@ -2198,7 +2202,7 @@ export default defineEventHandler(async (event) => {
         requestedTools,
         reasoningLevel,
         logger,
-        { googleDataSafeguards: gatewayGoogleSafeguards },
+        { googleDataSafeguards: gatewayGoogleSafeguards, offTools },
       )
 
       instance = gatewayResult.instance
@@ -3187,11 +3191,13 @@ export default defineEventHandler(async (event) => {
     || (toolApprovalsActive && resumeAnswersRunCodeRequest)
   const imageRequestInstruction = buildImageRequestInstruction({
     isImageGenerationOn: codeExecutionGate.tools.includes('image_generation'),
-    imageGenerationSupport: gatewayId
-      ? 'unknown'
-      : (model?.tools ?? []).includes('image_generation')
-        ? 'yes'
-        : 'no',
+    imageGenerationSupport: offTools.has('image-generation')
+      ? 'off'
+      : gatewayId
+        ? 'unknown'
+        : (model?.tools ?? []).includes('image_generation')
+          ? 'yes'
+          : 'no',
     isRunCodeOn: requestedTools.includes('code_execution'),
     canRequestRunCode: isRunCodeRequestOffered,
     canCreateSvgArtifact: artifactToolsRegistered

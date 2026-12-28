@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  organizationKeyScope,
+  personalKeyScope,
+} from '~~/server/utils/keys/resolver'
 
 async function importGatewaysIndex() {
   return await import('../../../../server/utils/gateways/index')
@@ -164,7 +168,7 @@ describe('useGateway dispatch', () => {
     const { useGateway } = await importGatewaysIndex()
     const result = await useGateway(
       'vercel',
-      '1',
+      personalKeyScope(1),
       'openai/gpt-4o',
       [],
       'off',
@@ -193,7 +197,7 @@ describe('useGateway dispatch', () => {
     const { useGateway } = await importGatewaysIndex()
     const result = await useGateway(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'off',
@@ -222,7 +226,7 @@ describe('useGateway dispatch', () => {
     const { useGateway } = await importGatewaysIndex()
     const result = await useGateway(
       'cloudflare',
-      '1',
+      personalKeyScope(1),
       'llama-3.3-70b',
       [],
       'off',
@@ -257,17 +261,17 @@ describe('useGateway dispatch', () => {
 
     await useGateway(
       'cloudflare',
-      '1',
+      personalKeyScope(1),
       'llama-3.3-70b',
       ['web_search'],
       'high',
     )
 
     expect(cloudflareGatewayMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'llama-3.3-70b',
       undefined,
-      {},
+      { offTools: new Set() },
     )
   })
 
@@ -289,16 +293,55 @@ describe('useGateway dispatch', () => {
 
     const { useGateway } = await importGatewaysIndex()
 
-    await useGateway('vercel', '1', 'openai/gpt-4o', [], 'medium')
+    await useGateway('vercel', personalKeyScope(1), 'openai/gpt-4o', [], 'medium')
 
     expect(vercelGatewayMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'openai/gpt-4o',
       [],
       'medium',
       undefined,
-      {},
+      { offTools: new Set() },
     )
+  })
+
+  it('reads what the organization of the key turned off', async () => {
+    const vercelGatewayMock = vi.fn(async () => ({}))
+    const row = {
+      name: 'Acme',
+      featureRules: { 'high-reasoning': 'off' },
+      allowedModels: null,
+      providerRules: null,
+      highestModelPrice: null,
+      allowsMemberKeys: true,
+      siteFeatureRules: null,
+      suspendedAt: null,
+    }
+    const query = {
+      from: () => query,
+      where: () => query,
+      limit: vi.fn(async () => [row]),
+    }
+
+    vi.stubGlobal('useDb', () => ({ select: () => query }))
+    vi.doMock('../../../../server/utils/gateways/vercel', () => ({
+      useVercelGateway: vercelGatewayMock,
+    }))
+
+    const { useGateway } = await importGatewaysIndex()
+    const scope = organizationKeyScope(1, 7)
+    const send = async (options = {}) => {
+      await useGateway(
+        'vercel', scope, 'openai/gpt-4o', [], 'off', undefined, options,
+      )
+
+      return vercelGatewayMock.mock.calls.at(-1)?.at(-1)
+    }
+
+    expect(await send()).toEqual({ offTools: new Set(['high-reasoning']) })
+    expect(await send({ offTools: new Set() }))
+      .toEqual({ offTools: new Set() })
+    expect(query.limit).toHaveBeenCalledOnce()
   })
 
   it('threads requestedReasoning into the OpenRouter builder', async () => {
@@ -322,7 +365,7 @@ describe('useGateway dispatch', () => {
 
     await useGateway(
       'openrouter',
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'low',
@@ -330,12 +373,12 @@ describe('useGateway dispatch', () => {
     )
 
     expect(openRouterGatewayMock).toHaveBeenCalledWith(
-      '1',
+      personalKeyScope(1),
       'anthropic/claude-opus-5',
       [],
       'low',
       logger,
-      {},
+      { offTools: new Set() },
     )
   })
 })

@@ -889,7 +889,7 @@ function isGatewayModelShown(model: GatewayModel): boolean {
       model,
       gatewayId ? gatewayCatalogs.value[gatewayId] : undefined,
     ),
-    supportsImageGeneration: model.supportsImageGeneration,
+    listed: model,
   })
   && (!filterGatewayModel || filterGatewayModel(model))
 }

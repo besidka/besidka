@@ -207,6 +207,13 @@ export async function loadKeyScopePolicy(
   return await loadOrganizationPolicy(db, getScopeSpaceId(scope))
 }
 
+/** The same from the keys alone. The personal space reads nothing. */
+export async function loadScopeOffTools(scope: KeyScope): Promise<OffTools> {
+  return getScopeSpaceId(scope) === null
+    ? NO_OFF_TOOLS
+    : getOffTools(await loadKeyScopePolicy(useDb(), scope))
+}
+
 /** Off by the choice of the organization, or blocked by the site admin. */
 export function isFeatureGroupOff(
   policy: OrganizationPolicy | null,

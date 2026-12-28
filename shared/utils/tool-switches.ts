@@ -1,3 +1,8 @@
+import type {
+  GatewayReasoning,
+  GatewayReasoningEffort,
+  SentReasoningEffort,
+} from '#shared/types/gateways.d'
 import type { ModelTool } from '#shared/types/providers.d'
 import type {
   ReasoningCapability,
@@ -71,4 +76,71 @@ export function limitReasoningCapability(
   }
 
   return getReasoningCapability({ reasoning: { ...capability, levels } })
+}
+
+/** From the least to the most. */
+export const GATEWAY_REASONING_EFFORTS = [
+  'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max',
+] as const satisfies readonly GatewayReasoningEffort[]
+
+function isBelowHigh(
+  effort: GatewayReasoningEffort,
+): effort is Exclude<SentReasoningEffort, 'high'> {
+  return GATEWAY_REASONING_EFFORTS.indexOf(effort)
+    < GATEWAY_REASONING_EFFORTS.indexOf('high')
+}
+
+/** A model of a gateway that reasons on High or above, whatever it is asked. */
+export function isAlwaysHighReasoning(
+  reasoning: GatewayReasoning | undefined,
+): boolean {
+  return Boolean(reasoning?.efforts.length)
+    && !reasoning!.efforts.some(isBelowHigh)
+}
+
+/** Whether the model has a level to choose while High is off. */
+export function hasEffortBelowHigh(
+  reasoning: GatewayReasoning | undefined,
+): boolean {
+  return !reasoning || reasoning.efforts.some((effort) => {
+    return effort !== 'none' && isBelowHigh(effort)
+  })
+}
+
+/**
+ * The effort to send to a gateway. Without a level the model uses its own
+ * default, and that is often High or above, so with high reasoning off such a
+ * model gets an effort by name. A level that the model does not have becomes
+ * the nearest one below High, because the gateway could round it up.
+ */
+export function resolveGatewayEffort(
+  requestedLevel: ReasoningLevel,
+  reasoning: GatewayReasoning | undefined,
+  offTools: OffTools,
+): SentReasoningEffort | undefined {
+  const level = limitReasoningLevel(requestedLevel, offTools)
+  const requested = level === 'off' ? undefined : level
+
+  if (!offTools.has('high-reasoning') || !reasoning) {
+    return requested
+  }
+
+  const { defaultEffort, efforts } = reasoning
+
+  if (!requested && defaultEffort && isBelowHigh(defaultEffort)) {
+    return undefined
+  }
+
+  if (!requested && efforts.includes('none')) {
+    return 'none'
+  }
+
+  const wanted = GATEWAY_REASONING_EFFORTS.indexOf(requested ?? 'low')
+  const available = GATEWAY_REASONING_EFFORTS
+    .filter(isBelowHigh)
+    .filter(effort => effort !== 'none' && efforts.includes(effort))
+
+  return available.findLast((effort) => {
+    return GATEWAY_REASONING_EFFORTS.indexOf(effort) <= wanted
+  }) ?? available[0] ?? (efforts.includes('none') ? 'none' : requested)
 }

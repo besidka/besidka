@@ -135,9 +135,15 @@ describe('useSpacePolicy', () => {
           id: 'vendor/painter', name: 'Painter', supportsImageGeneration: true,
         },
         { id: 'vendor/writer', name: 'Writer' },
+        {
+          id: 'vendor/thinker',
+          name: 'Thinker',
+          reasoning: { efforts: ['high', 'max'] },
+        },
       ],
     } as never
 
+    expect(isAllowed('vendor/thinker')).toBe(false)
     expect(isAllowed('vendor/painter')).toBe(false)
     expect(isAllowed('vendor/writer')).toBe(true)
     expect(isAllowed('vendor/gone')).toBe(false)

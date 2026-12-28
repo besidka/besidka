@@ -3779,6 +3779,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/utils/research/custom/estimate.spec.ts',
     'tests/unit/utils/research/custom/generate.spec.ts',
     'tests/unit/utils/research/custom/lifecycle.spec.ts',
+    'tests/unit/utils/research/custom/model.spec.ts',
     'tests/unit/utils/research/custom/native-price.spec.ts',
     'tests/unit/utils/research/custom/native-search.spec.ts',
     'tests/unit/utils/research/custom/plan.spec.ts',
@@ -5709,6 +5710,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/components/Chat/Reasoning/StepIcon.spec.ts',
         'tests/unit/utils/reasoning-step-icons.spec.ts',
         'tests/unit/utils/research/custom/lifecycle.spec.ts',
+        'tests/unit/utils/research/custom/model.spec.ts',
       ],
     },
     {

@@ -2,7 +2,10 @@ import type { LanguageModel } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
-import { toReasoningEffort } from '~~/server/utils/providers/reasoning'
+import {
+  NO_OFF_TOOLS,
+  resolveGatewayEffort,
+} from '#shared/utils/tool-switches'
 import {
   findGatewayCatalogModel,
   getCachedGatewayCatalog,
@@ -49,6 +52,23 @@ export async function useOpenRouterGateway(
   )
   const isPromptCachingEnabled = !isImageGenerationRequested
     && model.startsWith(ANTHROPIC_MODEL_ID_PREFIX)
+  const offTools = options.offTools ?? NO_OFF_TOOLS
+  /**
+   * Resolved on every send, like the Vercel and Cloudflare builders, because
+   * `toolCall` gates more than Brave/Exa: it decides whether the cross-chat
+   * `search_chats`/`read_chat` tools are registered. OpenRouter's builder
+   * still caps nothing and prices nothing, so the catalog entry is read only
+   * for `toolCall`, for the efforts of the model and for the project
+   * knowledge budget (`contextLength`, `catalogMaxOutputTokens`). The lookup
+   * is a KV cache hit in the common case and never throws, so a catalog
+   * outage leaves `toolCall` undefined instead of blocking the send.
+   */
+  const catalogModel = await findGatewayCatalogModel(
+    () => getCachedGatewayCatalog('openrouter', { logger }),
+    model,
+    logger,
+  )
+
   /**
    * Never sent alongside image generation. Live incident: Gemini via Vercel
    * AI Gateway with `reasoning: high` narrated its image generation through
@@ -62,21 +82,15 @@ export async function useOpenRouterGateway(
    */
   const reasoningEffort = isImageGenerationRequested
     ? undefined
-    : toReasoningEffort(requestedReasoning)
-  /**
-   * Resolved on every send, like the Vercel and Cloudflare builders, because
-   * `toolCall` gates more than Brave/Exa: it decides whether the cross-chat
-   * `search_chats`/`read_chat` tools are registered. OpenRouter's builder
-   * still caps nothing and prices nothing, so the catalog entry is read only
-   * for `toolCall` and for the project knowledge budget (`contextLength`,
-   * `catalogMaxOutputTokens`). The lookup is a KV cache hit in the common
-   * case and never throws, so a catalog outage leaves `toolCall` undefined
-   * instead of blocking the send.
-   */
-  const catalogModel = await findGatewayCatalogModel(
-    () => getCachedGatewayCatalog('openrouter', { logger }),
-    model,
-    logger,
+    : resolveGatewayEffort(
+      requestedReasoning,
+      catalogModel?.reasoning,
+      offTools,
+    )
+  const titleEffort = resolveGatewayEffort(
+    'off',
+    catalogModel?.reasoning,
+    offTools,
   )
 
   /**
@@ -158,12 +172,14 @@ export async function useOpenRouterGateway(
    * title generation is a separate, second billable request, and carrying
    * any of those settings there would charge an extra per-search fee, extra
    * reasoning tokens, or an unwanted generated image for a title prompt that
-   * never needs any of them.
+   * never needs any of them. Only with high reasoning off can it carry an
+   * effort, so that the default of the model is not High.
    */
   function getTitleInstance() {
     return meter(openrouter.chat(model, {
       usage: { include: true },
       ...zeroDataRetentionSettings,
+      ...(titleEffort ? { reasoning: { effort: titleEffort } } : {}),
     }), 'titles')
   }
 

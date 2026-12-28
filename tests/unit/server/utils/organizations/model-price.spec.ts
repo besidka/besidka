@@ -39,20 +39,21 @@ describe('withGatewayPrice', () => {
   it('does not read the list when nothing depends on it', async () => {
     const model = { gatewayId: 'openrouter', modelId: 'vendor/writer' }
 
-    expect(await read('vendor/writer', ['web-search', 'high-reasoning']))
-      .toEqual(model)
+    expect(await read('vendor/writer', [])).toEqual(model)
     expect(mocks.catalog).not.toHaveBeenCalled()
   })
 
-  it('says whether a model makes images', async () => {
-    const readImages = async (modelId: string) => {
-      return (await read(modelId, ['image-generation']))
-        .supportsImageGeneration
+  it.each([
+    'image-generation', 'web-search', 'high-reasoning',
+  ] as const)('gives the entry of the list while %s is off', async (key) => {
+    const readListed = async (modelId: string) => {
+      return (await read(modelId, [key])).listed
     }
 
-    expect(await readImages('vendor/painter')).toBe(true)
-    expect(await readImages('vendor/writer')).toBeUndefined()
-    expect(await readImages('vendor/gone')).toBeNull()
+    expect(await readListed('vendor/painter'))
+      .toMatchObject({ supportsImageGeneration: true })
+    expect(await readListed('vendor/writer')).toMatchObject({ name: 'Writer' })
+    expect(await readListed('vendor/gone')).toBeNull()
   })
 
   it.each([

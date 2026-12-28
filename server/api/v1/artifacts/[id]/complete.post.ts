@@ -1,6 +1,7 @@
 import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
 import {
   assertModelAllowed,
+  getOffTools,
   useOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
@@ -346,6 +347,9 @@ export default defineEventHandler(async (
       prompt: body.data.prompt,
       maxOutputTokens,
       providerOptions: instance.providerOptions,
+      ...(getOffTools(policy).has('high-reasoning')
+        ? { reasoning: instance.reasoning }
+        : {}),
       abortSignal: AbortSignal.timeout(ARTIFACT_BRIDGE_TIMEOUT_MS),
     })
   } catch (exception) {
