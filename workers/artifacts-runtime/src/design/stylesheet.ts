@@ -36,14 +36,14 @@ export const BESIDKA_COMPONENT_OVERRIDES = `
 
     @variant dark {
       &.btn-neutral {
-        --custom-outline-color: var(--color-neutral-content);
+        --custom-outline-color: var(--color-white);
       }
     }
     &.btn-outline {
       &:not(:hover):not(:focus-visible):not(:active) {
         @variant dark {
           &.btn-neutral {
-            --btn-color: var(--color-neutral-content);
+            --btn-color: var(--color-white);
           }
         }
       }
@@ -52,7 +52,7 @@ export const BESIDKA_COMPONENT_OVERRIDES = `
         &:hover:not(:focus-visible):not(:active) {
           @variant dark {
             &.btn-neutral {
-              --btn-color: var(--color-neutral-content);
+              --btn-color: var(--color-white);
             }
           }
         }

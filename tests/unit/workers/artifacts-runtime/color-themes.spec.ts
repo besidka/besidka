@@ -17,6 +17,7 @@ import {
   extractThemes,
 } from '~~/workers/artifacts-runtime/scripts/theme.mjs'
 import { COLOR_THEME_DECLARATIONS } from '~~/workers/artifacts-runtime/src/color-themes.generated'
+import { BESIDKA_COMPONENT_OVERRIDES } from '~~/workers/artifacts-runtime/src/design/stylesheet'
 
 const palette = readTailwindPalette()
 const themes = extractThemes(readFileSync(MAIN_CSS_PATH, 'utf8'))
@@ -52,6 +53,11 @@ function toRgb(value: string): number[] {
   ])
 }
 
+/** The dark rules of `btn-neutral`: the focus ring, and the outline variant. */
+const darkNeutralColors = [...BESIDKA_COMPONENT_OVERRIDES.matchAll(
+  /--(?:custom-outline|btn)-color: (var\(--color-[a-z-]+\));/g,
+)].map(([, value]) => value!)
+
 describe('artifact colors of a color theme', () => {
   it('match color-themes.css: run pnpm run artifacts:theme', () => {
     expect(readFileSync(COLOR_THEMES_MODULE_PATH, 'utf8')).toBe(
@@ -61,6 +67,10 @@ describe('artifact colors of a color theme', () => {
       .toEqual(COLOR_THEME_ACCENTS.filter(name => name !== 'pink').sort())
     expect(Object.keys(COLOR_THEME_DECLARATIONS.neutral).sort())
       .toEqual(COLOR_THEME_NEUTRALS.filter(name => name !== 'stone').sort())
+  })
+
+  it('finds the dark rules of the neutral button', () => {
+    expect(darkNeutralColors).toHaveLength(3)
   })
 
   for (const { name: mode, declarations } of themes) {
@@ -83,17 +93,40 @@ describe('artifact colors of a color theme', () => {
             toRgb(tokens[`--color-${second}`]!),
           )
 
+          const measureOutline = (value: string) => {
+            const token = /^var\((--color-[a-z-]+)\)$/.exec(value)?.[1]
+
+            return contrast(
+              toRgb(tokens[token ?? ''] ?? value),
+              toRgb(tokens['--color-base-100']!),
+            )
+          }
+          const outlines: Array<[string, string[]]> = [
+            ['primary', [tokens['--color-primary']!]],
+            ['secondary', [tokens['--color-secondary']!]],
+            ['accent', [tokens['--color-accent']!]],
+            ['neutral', theme === 'dark'
+              ? darkNeutralColors
+              : [tokens['--color-neutral']!]],
+          ]
+
+          for (const [color, values] of outlines) {
+            if (values.some(value => !(measureOutline(value) >= 4.5))) {
+              failures.push(`${accent} ${neutral} ${color} outline`)
+            }
+          }
+
           for (const color of ['primary', 'secondary', 'accent', 'neutral']) {
             if (
-              measure(color, `${color}-content`) < 4.5
-              || measure(color, 'base-100') < 3
+              !(measure(color, `${color}-content`) >= 4.5)
+              || !(measure(color, 'base-100') >= 3)
             ) {
               failures.push(`${accent} ${neutral} ${color}`)
             }
           }
 
           for (const surface of ['base-100', 'base-200', 'base-300']) {
-            if (measure(surface, 'base-content') < 4.5) {
+            if (!(measure(surface, 'base-content') >= 4.5)) {
               failures.push(`${accent} ${neutral} ${surface}`)
             }
           }

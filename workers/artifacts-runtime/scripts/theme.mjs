@@ -338,15 +338,26 @@ export function createPalette(mainCss, tailwindColors = readTailwindColors()) {
 
 const COLOR_THEME_BLOCK = /\[data-(accent|neutral)="([a-z]+)"\]\[data-theme="(light|dark)"\] \{([^}]*)\}/g
 
-/** White on shade 500 of these grays is under 4.5:1, shade 950 is not. */
-const GRAYS_WITH_DARK_TEXT = ['olive']
+/**
+ * White on shade 500 of these grays is under 4.5:1. Light mode takes shade 600,
+ * which is too close to the dark page, so dark mode keeps 500 with dark text.
+ */
+const GRAYS_WITH_BRIGHT_SHADE_500 = ['olive']
 
-function convertOverride(value, gray) {
-  if (value === 'var(--color-white)' && GRAYS_WITH_DARK_TEXT.includes(gray)) {
-    return `var(--color-${gray}-950)`
+function convertOverride(value, gray, theme) {
+  const converted = value.replace('--color-stone-', `--color-${gray}-`)
+
+  if (!GRAYS_WITH_BRIGHT_SHADE_500.includes(gray)) {
+    return converted
   }
 
-  return value.replace('--color-stone-', `--color-${gray}-`)
+  if (theme === 'light') {
+    return converted.replace(`-${gray}-500`, `-${gray}-600`)
+  }
+
+  return value === 'var(--color-white)'
+    ? `var(--color-${gray}-950)`
+    : converted
 }
 
 /**
@@ -367,10 +378,9 @@ export function createColorThemes(
     })
     const replaced = kind === 'neutral' ? ARTIFACT_THEME_OVERRIDES[theme] : {}
     const overrides = Object.entries(replaced).map(([token, value]) => {
-      return [
-        token,
-        resolveColor(token, convertOverride(value, name), tailwindColors),
-      ]
+      const converted = convertOverride(value, name, theme)
+
+      return [token, resolveColor(token, converted, tailwindColors)]
     })
 
     colorThemes[kind][name] ??= {}

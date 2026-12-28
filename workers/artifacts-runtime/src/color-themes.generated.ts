@@ -97,7 +97,7 @@ export const COLOR_THEME_DECLARATIONS: Record<
       dark: '--color-base-100: oklch(26.3% 0.024 320.12); --color-base-200: oklch(21.2% 0.019 322.12); --color-base-300: oklch(14.5% 0.008 326); --color-base-content: oklch(96% 0.003 325.6); --color-primary: oklch(96% 0.003 325.6); --color-primary-content: oklch(26.3% 0.024 320.12); --color-secondary: oklch(71.1% 0.019 323.02); --color-secondary-content: oklch(14.5% 0.008 326); --color-accent-content: oklch(14.5% 0.008 326); --color-neutral: oklch(54.2% 0.034 322.5); --color-neutral-content: #fff;',
     },
     olive: {
-      light: '--color-base-200: oklch(96.6% 0.005 106.5); --color-base-300: oklch(93% 0.007 106.5); --color-base-content: oklch(15.3% 0.006 107.1); --color-primary: oklch(28.6% 0.016 107.4); --color-secondary-content: oklch(15.3% 0.006 107.1); --color-neutral: oklch(28.6% 0.016 107.4); --color-secondary: oklch(58% 0.031 107.3);',
+      light: '--color-base-200: oklch(96.6% 0.005 106.5); --color-base-300: oklch(93% 0.007 106.5); --color-base-content: oklch(15.3% 0.006 107.1); --color-primary: oklch(28.6% 0.016 107.4); --color-secondary-content: #fff; --color-neutral: oklch(28.6% 0.016 107.4); --color-secondary: oklch(46.6% 0.025 107.3);',
       dark: '--color-base-100: oklch(28.6% 0.016 107.4); --color-base-200: oklch(22.8% 0.013 107.4); --color-base-300: oklch(15.3% 0.006 107.1); --color-base-content: oklch(96.6% 0.005 106.5); --color-primary: oklch(96.6% 0.005 106.5); --color-primary-content: oklch(28.6% 0.016 107.4); --color-secondary: oklch(73.7% 0.021 106.9); --color-secondary-content: oklch(15.3% 0.006 107.1); --color-accent-content: oklch(15.3% 0.006 107.1); --color-neutral: oklch(58% 0.031 107.3); --color-neutral-content: oklch(15.3% 0.006 107.1);',
     },
     mist: {

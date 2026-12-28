@@ -248,7 +248,7 @@ test.describe('artifact design system', () => {
     expect(await computedStyle(frame, '#outline-secondary', 'color'))
       .toBe(await themeColor(frame, '--color-secondary'))
     expect(await computedStyle(frame, '#outline-neutral', 'color'))
-      .toBe(await themeColor(frame, '--color-neutral-content'))
+      .toBe('rgb(255, 255, 255)')
     const mutedDark = await frame.locator('html').evaluate((root) => {
       const probe = document.createElement('span')
 
@@ -264,6 +264,15 @@ test.describe('artifact design system', () => {
     })
 
     expect(await computedStyle(frame, '#muted', 'color')).toBe(mutedDark)
+
+    await page.evaluate(() => {
+      (window as any).harness.setColors({ accent: 'lime', neutral: 'olive' })
+    })
+    await expect(frame.locator('#outline')).not.toHaveCSS('color', primary)
+    expect(await themeColor(frame, '--color-neutral-content'))
+      .not.toBe('rgb(255, 255, 255)')
+    expect(await computedStyle(frame, '#outline-neutral', 'color'))
+      .toBe('rgb(255, 255, 255)')
   })
 
   test('lets the artifact\'s own CSS win over daisyUI', async ({ page }) => {
