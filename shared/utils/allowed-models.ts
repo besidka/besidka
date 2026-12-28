@@ -102,16 +102,16 @@ export function findOffToolOfModel(
   { offTools }: Pick<ModelLimits, 'offTools'>,
   { gatewayId, modelId, supportsImageGeneration }: PricedModelInput,
 ): ToolSwitchKey | null {
+  if (offTools.has('web-search') && isSelfSearchingModel(modelId)) {
+    return 'web-search'
+  }
+
   const makesImages = gatewayId
     ? supportsImageGeneration === true || supportsImageGeneration === null
     : isImageGenerationModel(getModel(modelId).model)
 
-  if (offTools.has('image-generation') && makesImages) {
-    return 'image-generation'
-  }
-
-  return offTools.has('web-search') && isSelfSearchingModel(modelId)
-    ? 'web-search'
+  return offTools.has('image-generation') && makesImages
+    ? 'image-generation'
     : null
 }
 

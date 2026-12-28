@@ -128,6 +128,13 @@ describe('allowed models', () => {
       gatewayId: 'openrouter', modelId: 'openai/gpt-5.4:online',
     })).toBe(false)
     expect(isAllowedModel(withoutSearch, gatewayModel)).toBe(true)
+    expect(findOffToolOfModel(limit({
+      offTools: new Set(['image-generation', 'web-search']),
+    }), {
+      gatewayId: 'openrouter',
+      modelId: 'openai/gpt-5.4:online',
+      supportsImageGeneration: null,
+    })).toBe('web-search')
   })
 
   it('needs the list of the gateway to know which models make images', () => {
