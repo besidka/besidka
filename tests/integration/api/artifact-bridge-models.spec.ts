@@ -691,7 +691,11 @@ describe('artifact bridge models API', () => {
       await read()
       await read()
 
-      expect(kv.put).not.toHaveBeenCalled()
+      const counters = kv.put.mock.calls.filter(([key]) => {
+        return key.startsWith('artifact-bridge:')
+      })
+
+      expect(counters).toEqual([])
     })
   })
 })

@@ -4,12 +4,13 @@
     :aria-labelledby="headingId"
     data-testid="admin-change-history"
   >
-    <h3
+    <component
+      :is="isCard ? 'h2' : 'h3'"
       :id="headingId"
-      class="font-medium"
+      :class="isCard ? 'text-lg font-bold' : 'font-medium'"
     >
       Admin changes
-    </h3>
+    </component>
     <div
       v-if="status === 'pending' && !data"
       class="grid gap-2"
@@ -76,9 +77,14 @@ import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
 const props = defineProps<{
   /** Lets the panel load the list again after a change. */
   historyKey: string
-  target: { targetUserId: number } | { targetOrganizationId: number }
+  target:
+    | { targetUserId: number }
+    | { targetOrganizationId: number }
+    | { action: string }
   describe: (entry: AdminChangeEntry) => AdminChangeSummary
   emptyText: string
+  /** A card of its own on a page, not a part of a panel with a title. */
+  isCard?: boolean
 }>()
 
 const HISTORY_LIMIT = 10
@@ -90,7 +96,6 @@ const { data, status, error, refresh } = await useLazyFetch(
   {
     key: props.historyKey,
     query: computed(() => props.target),
-    server: false,
   },
 )
 

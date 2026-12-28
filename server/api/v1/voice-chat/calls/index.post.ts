@@ -139,6 +139,8 @@ async function startChainedCall(input: {
   voiceLog: Record<string, unknown>
   legalConsent: Awaited<ReturnType<typeof requireLegalConsent>>
   isNoticeAccepted: boolean
+  dictationModelId?: string
+  readAloudModelId?: string
   chat: ChatForCall | null
   organizationId: SpaceId
   scope: KeyScope
@@ -267,13 +269,15 @@ export default defineEventHandler(async (
       voiceLog,
       legalConsent,
       isNoticeAccepted: settings.noticeAckProviders.includes('chained'),
+      dictationModelId: body.data.transport.dictationModel,
+      readAloudModelId: body.data.transport.readAloudModel,
       chat,
       organizationId,
       scope,
     })
   }
 
-  const model = resolveVoiceChatModel(settings.model, hasKey)
+  const model = resolveVoiceChatModel(settings.model, hasKey, body.data.model)
   const route = model ? getVoiceChatRoute(model) : null
   const key = route
     ? await resolveKey({

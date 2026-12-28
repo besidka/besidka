@@ -727,9 +727,9 @@ Add an entry here in the same change that adds a document.
   a clean install without the files of other hosts, updates, one version for
   everything; docs on Docus and the blog; and the results of two proofs of
   concept (without Cloudflare, and from an npm package in an empty folder)
-- `docs/site-keys-and-default-models.md` - Plan (BES-797 to BES-809, not built):
-  the site admin picks the default model per task and can open chosen models and
-  services to people without their own key; who pays, dates and banner, spending
+- `docs/site-keys-and-default-models.md` - The site admin picks the default model
+  per task (BES-797, BES-798, built), and the plan (BES-799 to BES-809) to open
+  chosen models and services to people without their own key; who pays, dates and banner, spending
   limits, protection from many accounts, why the defaults need no extra request,
   the terms of credit programs and providers
 - `docs/color-themes.md` - Color themes for people and organizations (BES-835 to

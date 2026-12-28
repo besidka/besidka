@@ -26,6 +26,23 @@ describe('pickStarterModelId', () => {
       .toBeNull()
   })
 
+  it('puts the default in the code before the starters (BES-797)', () => {
+    const pick = (keys: string[]) => {
+      return pickStarterModelId(
+        'claude-opus-5-6',
+        keys,
+        [],
+        null,
+        DEFAULT_MODEL_ID,
+      )
+    }
+
+    expect(pick(['google', 'anthropic'])).toBeNull()
+    expect(pick(['google', 'deepseek'])).toBe(DEFAULT_MODEL_ID)
+    expect(pick(['deepseek'])).toBe('deepseek-flash')
+    expect(pick([])).toBeNull()
+  })
+
   it('picks a model for the provider the user has a key for', () => {
     expect(pickStarterModelId(DEFAULT_MODEL_ID, ['anthropic']))
       .toBe('claude-haiku-5-5')

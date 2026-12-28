@@ -19,6 +19,7 @@ import {
   openSpeechAccess,
 } from '~~/server/utils/read-aloud/speech'
 import { readVoiceInputSettings } from '~~/server/utils/voice-input/settings'
+import { loadDefaultModels } from '~~/server/utils/site/default-models'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { listKeyProviders } from '~~/server/utils/keys/resolver'
 
@@ -49,15 +50,18 @@ async function assertDictationReady(
   scope: KeyScope,
   legalConsent: LegalConsent,
   voiceLog: Record<string, unknown>,
+  shownModelId?: string,
 ): Promise<void> {
   const settings = await readVoiceInputSettings(db, scope.userId)
   const keyProviders = await listKeyProviders({ db, scope })
+  const defaultModelId = shownModelId ?? (await loadDefaultModels()).dictation
   const entry = resolveVoiceInputModel(
     providers,
     settings.model,
     (route: VoiceInputRouteId) => {
       return keyProviders.has(getVoiceInputRouteKeyProviderId(route))
     },
+    defaultModelId,
   )
 
   if (!entry) {
@@ -98,12 +102,21 @@ export async function openChainedVoice(input: {
   scope: KeyScope
   /** The user has seen who hears and who speaks in a voice chat. */
   isNoticeAccepted: boolean
+  /** The models that the page shows. They count when the user saved none. */
+  dictationModelId?: string
+  readAloudModelId?: string
   legalConsent: LegalConsent
   voiceLog: Record<string, unknown>
 }): Promise<ChainedVoice> {
   const { db, scope, isNoticeAccepted, legalConsent, voiceLog } = input
 
-  await assertDictationReady(db, scope, legalConsent, voiceLog)
+  await assertDictationReady(
+    db,
+    scope,
+    legalConsent,
+    voiceLog,
+    input.dictationModelId,
+  )
 
   if (!isNoticeAccepted) {
     voiceLog.outcome = 'notice-required'
@@ -111,7 +124,7 @@ export async function openChainedVoice(input: {
     throw createNoticeError()
   }
 
-  if (await isDeviceVoiceUsed(db, scope)) {
+  if (await isDeviceVoiceUsed(db, scope, input.readAloudModelId)) {
     voiceLog.speechModel = DEVICE_VOICE_ID
 
     return { id: DEVICE_VOICE_ID, name: 'Device voice', recipient: null }
@@ -123,6 +136,7 @@ export async function openChainedVoice(input: {
     const { model, settings } = await openSpeechAccess({
       db,
       scope,
+      modelId: input.readAloudModelId,
       legalConsent,
       speechLog,
     })

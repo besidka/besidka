@@ -1492,6 +1492,23 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Admin/Organization/Creation.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
+  const defaultModelsTests = [
+    'tests/unit/utils/default-models.spec.ts',
+    'tests/unit/utils/admin-default-models.spec.ts',
+    'tests/integration/server/default-models.spec.ts',
+    'tests/unit/components/Admin/DefaultModel/Card.spec.ts',
+    'tests/unit/server/api/v1/features/index.get.spec.ts',
+    'tests/unit/composables/starter-model.spec.ts',
+    'tests/unit/utils/starter-model.spec.ts',
+    'tests/unit/utils/voice-input.spec.ts',
+    'tests/unit/utils/voice-chat.spec.ts',
+    'tests/unit/utils/read-aloud.spec.ts',
+    'tests/unit/server/utils/ai/resolve-cheapest-model.spec.ts',
+    'tests/integration/api/artifact-bridge-models.spec.ts',
+    'tests/unit/server/api/voice-input-transcriptions.spec.ts',
+    'tests/unit/server/api/voice-chat-chained.spec.ts',
+    'tests/integration/api/admin-features.spec.ts',
+  ]
   const adminListTests = [
     'tests/unit/utils/admin-list.spec.ts',
     'tests/unit/pages/admin/users/index.spec.ts',
@@ -6071,6 +6088,10 @@ export function getAffectedTests(changedFiles) {
     {
       pattern: /^(server\/(utils\/(admin\/organization(-creation|s|s-queries)|features\/(admin(-queries)?|evaluate)|organizations\/(access|policy(-store)?|queries|storage))|api\/v1\/admin\/(organizations|audit)\/.+|db\/schemas\/(organizations|features))\.ts|shared\/(types\/admin-organizations\.d|utils\/(organizations|organization-features|organization-storage|features\/admin-schemas))\.ts|app\/(components\/Admin\/Organization\/.+\.vue|components\/Organization\/SuspendedBadge\.vue|pages\/admin\/organizations\/.+\.vue|utils\/admin-organizations\.ts|composables\/organizations\.ts)|\.drizzle\/migrations\/[^/]+_aberrant_falcon\/.*)$/,
       tests: adminOrganizationsTests,
+    },
+    {
+      pattern: /^(shared\/utils\/default-models\.ts|server\/(utils\/(site|admin)\/default-models|api\/v1\/admin\/default-models\/.+|db\/schemas\/site-settings)\.ts|app\/(composables\/default-models\.ts|utils\/admin-default-models\.ts|components\/Admin\/DefaultModel\/.+\.vue|pages\/admin\/default-models\.vue)|\.drizzle\/migrations\/[^/]+_site_settings\/.*)$/,
+      tests: defaultModelsTests,
     },
     {
       pattern: /^app\/(composables\/admin-list\.ts|utils\/admin-list\.ts|components\/Admin\/ChangeHistory\.vue)$/,

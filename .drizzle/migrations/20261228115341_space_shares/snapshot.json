@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "6328571c-b84e-464c-a2de-8aa05a8d38b6",
+  "id": "201408b4-dc3f-4c1e-9dbb-1b410f9881f4",
   "prevIds": [
-    "7461635e-24e7-4799-b4c5-948882cacac4"
+    "7bd03cbb-8789-468f-b5c2-98b2dab6932f"
   ],
   "ddl": [
     {
@@ -292,6 +292,10 @@
     },
     {
       "name": "user_roles",
+      "entityType": "tables"
+    },
+    {
+      "name": "site_settings",
       "entityType": "tables"
     },
     {
@@ -8733,6 +8737,46 @@
     {
       "table": "user_roles",
       "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_settings",
+      "name": "key",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_settings",
+      "name": "value",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_settings",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "site_settings",
+      "name": "updated_at",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -17705,6 +17749,15 @@
       "name": "user_roles_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "site_settings",
+      "name": "site_settings_pk",
+      "columns": [
+        "key"
       ],
       "nameExplicit": false,
       "entityType": "pks"

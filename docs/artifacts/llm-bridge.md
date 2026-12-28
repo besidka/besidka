@@ -135,8 +135,9 @@ logged.
 `GET /api/v1/artifacts/<id>/bridge` returns the viewer's direct-provider text
 models (providers with a saved key and, for transfer providers, consent;
 not retired, research or image models), each with its per-million prices,
-the default (`resolveCheapestDirectModel`, the same order and
-`forProjectMemory` models the memory fallback uses), remaining calls and
+the default (`resolveCheapestDirectModel`: the site's model for background work,
+BES-797, then the same order and `forProjectMemory` models the memory fallback
+uses), remaining calls and
 the limits.
 
 `server/utils/ai/resolve-cheapest-model.ts` is the extraction the ticket

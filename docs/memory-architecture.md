@@ -466,7 +466,8 @@ Resolution chain, in `server/utils/memory/resolve-model.ts`
    wins. Profile scope with no source chat skips this step without a record.
    This is the server-side equivalent of the model picker, which lives only in
    browser `localStorage` and is never sent to the server outside a chat send.
-3. **`fallback`** — cheapest-first provider order
+3. **`fallback`** — the model that the site admin set for background work
+   (BES-797), when the user has a key for it, else cheapest-first provider order
    (`MEMORY_MODEL_PROVIDER_ORDER`: openai, anthropic, qwen, deepseek, google,
    moonshotai, xai), the first provider with a saved key and a
    `forProjectMemory` model that passes the same usability filter as the

@@ -2,6 +2,7 @@ import type { ReadAloudModel } from '#shared/types/read-aloud.d'
 import type { VoiceInputTranscriptionResponse } from '#shared/types/voice-input.d'
 import {
   describeReadAloudRecipients,
+  DEVICE_VOICE_ID,
   findReadAloudModel,
   getReadAloudRecipientId,
   READ_ALOUD_FEATURE_KEY,
@@ -261,6 +262,10 @@ export function useChainedVoiceChat() {
 
     return {
       isDeviceVoice: !usedSpeechModel,
+      models: {
+        dictationModel: usedDictationId,
+        readAloudModel: usedSpeechModel?.id ?? DEVICE_VOICE_ID,
+      },
       async transcribe({ wav, sequence }, signal) {
         if (dictationModel.value?.id !== usedDictationId) {
           throw createModelChangedError()
