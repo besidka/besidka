@@ -154,8 +154,13 @@ const canAdd = computed<boolean>(() => {
 
 const hint = computed<string>(() => {
   if (sharedMemory.value?.isOff) {
-    return 'Memory is turned off in this organization. Chats do not use '
-      + 'these entries, and nothing can be added. You can still delete them.'
+    const text = 'Memory is turned off in this organization. Chats do not '
+      + 'use these entries, and nothing can be added.'
+    const canDeleteAny = sharedMemory.value.entries.some((entry) => {
+      return entry.canDelete
+    })
+
+    return canDeleteAny ? `${text} You can still delete them.` : text
   }
 
   return props.isShared

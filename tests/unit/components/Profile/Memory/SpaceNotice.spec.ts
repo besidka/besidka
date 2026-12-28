@@ -7,10 +7,11 @@ import SpaceNotice from '../../../../../app/components/Profile/Memory/SpaceNotic
 const hasSpaces = shallowRef<boolean>(true)
 const isOpen = shallowRef<boolean>(false)
 const organization = shallowRef<{ name: string } | null>(null)
+const isOff = shallowRef<boolean>(false)
 
 mockNuxtImport('useSpace', () => () => ({ hasSpaces }))
 mockNuxtImport('useSpaceModal', () => () => ({ isOpen }))
-mockNuxtImport('useMemorySpace', () => () => ({ organization }))
+mockNuxtImport('useMemorySpace', () => () => ({ organization, isOff }))
 
 enableAutoUnmount(afterEach)
 
@@ -24,6 +25,12 @@ describe('Profile/Memory/SpaceNotice', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toContain('This is your memory in Acme')
     expect(wrapper.text()).toContain('not even the owners and admins')
+    expect(wrapper.text()).toContain('Only your chats there use it')
+
+    isOff.value = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Memory is off there now')
+    expect(wrapper.text()).not.toContain('Only your chats there use it')
 
     await wrapper.get('[data-testid="memory-space-change"]').trigger('click')
     expect(isOpen.value).toBe(true)

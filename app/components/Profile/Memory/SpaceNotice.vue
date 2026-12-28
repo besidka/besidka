@@ -22,15 +22,21 @@
 <script setup lang="ts">
 const { hasSpaces } = useSpace()
 const { isOpen } = useSpaceModal()
-const { organization } = useMemorySpace()
+const { organization, isOff } = useMemorySpace()
 
 const text = computed<string>(() => {
-  return organization.value
-    ? `This is your memory in ${organization.value.name}. Only your chats `
-    + 'there use it. Nobody else can read it, not even the owners '
-    + 'and admins. The settings below work in every space.'
-    : 'This is your personal memory. Your chats in an organization do not '
-      + 'use it: you have a separate memory in each one. The settings below '
-      + 'work in every space.'
+  if (!organization.value) {
+    return 'This is your personal memory. Your chats in an organization do '
+      + 'not use it: you have a separate memory in each one. The settings '
+      + 'below work in every space.'
+  }
+
+  const usage = isOff.value
+    ? 'Memory is off there now, so your chats do not use it.'
+    : 'Only your chats there use it.'
+
+  return `This is your memory in ${organization.value.name}. ${usage} Nobody `
+    + 'else can read it, not even the owners and admins. The settings below '
+    + 'work in every space.'
 })
 </script>

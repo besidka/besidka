@@ -208,11 +208,20 @@ describe('Projects/SharedMemory/Card', () => {
     }), { notes: [note] })
 
     expect(wrapper.get(byId('shared-memory-hint')).text())
-      .toContain('Memory is turned off in this organization')
+      .toMatch(/turned off in this organization.*You can still delete them/)
     expect(wrapper.find(byId('shared-memory-add')).exists()).toBe(false)
     expect(wrapper.find(byId('shared-memory-entry-edit')).exists()).toBe(false)
     expect(wrapper.find(byId('shared-memory-entry-delete')).exists())
       .toBe(true)
+  })
+
+  it('does not promise a delete to a person who cannot delete', async () => {
+    const wrapper = await mountCard(payloadOf({
+      isOff: true, canEdit: false, entries: [entryOf({ canDelete: false })],
+    }))
+
+    expect(wrapper.get(byId('shared-memory-hint')).text())
+      .not.toContain('delete')
   })
 
   it('is not there for a private project, unless something is left in it',
