@@ -41,6 +41,8 @@ export interface OrganizationMembership {
   allowsMemberKeys: boolean | null
   siteFeatureRules: unknown
   suspendedAt: Date | null
+  colorTheme: unknown
+  memberColorsOff: boolean | null
 }
 
 function buildLogoUrl(slug: string, logo: string | null): string | null {
@@ -74,6 +76,8 @@ function selectMemberships(db: DbClient) {
       allowsMemberKeys: organizations.allowsMemberKeys,
       siteFeatureRules: organizations.siteFeatureRules,
       suspendedAt: organizations.suspendedAt,
+      colorTheme: organizations.colorTheme,
+      memberColorsOff: organizations.memberColorsOff,
     })
     .from(organizationMembers)
     .innerJoin(

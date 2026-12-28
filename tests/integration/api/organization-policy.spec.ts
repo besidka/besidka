@@ -56,6 +56,14 @@ const routes = {
   models: () => {
     return import('~~/server/api/v1/organizations/[slug]/policy/models.put')
   },
+  appearance: () => {
+    return import('~~/server/api/v1/organizations/[slug]/appearance/index.put')
+  },
+  appearanceHistory: () => {
+    return import(
+      '~~/server/api/v1/organizations/[slug]/appearance/history.get'
+    )
+  },
   clientFeatures: () => import('~~/server/api/v1/features/index.get'),
   documents: () => import('~~/server/api/v1/documents/index.get'),
   chatConnectors: () => {
@@ -322,6 +330,126 @@ describe('organization policy', () => {
     testDb.close()
     process.env.CI = previousCi
     vi.unstubAllGlobals()
+  })
+
+  describe('the colors of an organization', () => {
+    const FOREST = { accent: 'emerald', neutral: 'zinc' }
+    const BESIDKA = { accent: 'pink', neutral: 'stone' }
+
+    function setColors(person: Person | null, body: unknown) {
+      return request(person, 'appearance', { body })
+    }
+
+    async function getColors(person: Person) {
+      const { payload } = await request(person, 'clientFeatures')
+      const { colorTheme, areMemberColorsAllowed } = payload.spaces
+        .find((space: { slug: string }) => space.slug === 'acme')
+
+      return { colorTheme, areMemberColorsAllowed }
+    }
+
+    beforeEach(async () => {
+      await db().insert(schema.featureGrants).values(
+        [alice, adam, bob, eve].map(({ id }) => {
+          return {
+            userId: id,
+            flag: 'ui.color-themes' as const,
+            effect: 'allow' as const,
+          }
+        }),
+      )
+    })
+
+    it('starts with the Besidka colors and the choice of members', async () => {
+      expect(await getColors(bob)).toEqual({
+        colorTheme: BESIDKA, areMemberColorsAllowed: true,
+      })
+    })
+
+    it('lets an owner and an admin change them, and writes who', async () => {
+      await setColors(alice, { colorTheme: BESIDKA })
+      await setColors(alice, { colorTheme: FOREST })
+      await setColors(adam, { colorTheme: FOREST })
+      await setColors(adam, { areMemberColorsAllowed: true })
+      await setColors(adam, { areMemberColorsAllowed: false })
+
+      expect(await getColors(bob)).toEqual({
+        colorTheme: FOREST, areMemberColorsAllowed: false,
+      })
+
+      await setColors(alice, { areMemberColorsAllowed: true })
+
+      expect((await getColors(bob)).areMemberColorsAllowed).toBe(true)
+      expect((await request(alice, 'appearanceHistory')).payload.events)
+        .toMatchObject([
+          { action: 'member-colors-on', colorTheme: null, actorName: 'alice' },
+          { action: 'member-colors-off', colorTheme: null, actorName: 'adam' },
+          {
+            action: 'color-theme-set',
+            colorTheme: FOREST,
+            actorName: 'alice',
+          },
+        ])
+      expect((await request(alice, 'history')).payload.events).toEqual([])
+    })
+
+    it('leaves the other organization as it is', async () => {
+      await setColors(alice, { colorTheme: FOREST })
+
+      const [row] = await db().select().from(schema.organizations)
+        .where(eq(schema.organizations.id, other))
+
+      expect(row).toMatchObject({ colorTheme: null, memberColorsOff: null })
+    })
+
+    it('refuses a member, a stranger and a visitor', async () => {
+      for (const [person, status] of [
+        [bob, 403], [eve, 404], [null, 401],
+      ] as const) {
+        expect((await setColors(person, { colorTheme: FOREST })).status)
+          .toBe(status)
+        expect((await request(person, 'appearanceHistory')).status)
+          .toBe(status)
+      }
+
+      expect(await events()).toEqual([])
+    })
+
+    it('asks for a fresh authenticator code', async () => {
+      await db().update(schema.sessions)
+        .set({ steppedUpAt: null })
+        .where(eq(schema.sessions.userId, alice.id))
+
+      expect((await setColors(alice, { colorTheme: FOREST })).status).toBe(403)
+      expect(await events()).toEqual([])
+    })
+
+    it.each([
+      {},
+      { colorTheme: { accent: '#f0f', neutral: 'zinc' } },
+      { colorTheme: { accent: 'red', neutral: 'zinc' } },
+      { colorTheme: null },
+      { areMemberColorsAllowed: 'no' },
+      { colorTheme: FOREST, areMemberColorsAllowed: false },
+      { colorTheme: FOREST, extra: true },
+    ])('refuses the input %j', async (body) => {
+      expect((await setColors(alice, body)).status).toBe(400)
+      expect(await events()).toEqual([])
+    })
+
+    it('needs the feature of the color themes', async () => {
+      await setColors(alice, { colorTheme: FOREST })
+      await setColors(alice, { areMemberColorsAllowed: false })
+      await db().delete(schema.featureGrants)
+        .where(eq(schema.featureGrants.flag, 'ui.color-themes'))
+
+      expect((await setColors(alice, { colorTheme: BESIDKA })).status)
+        .toBe(404)
+      expect((await request(alice, 'appearanceHistory')).status).toBe(404)
+      expect(await getColors(bob)).toEqual({
+        colorTheme: BESIDKA, areMemberColorsAllowed: true,
+      })
+    })
   })
 
   describe('who can change it', () => {

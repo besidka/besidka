@@ -33,9 +33,10 @@ function useColorThemeSaves(nuxtApp: object): ColorThemeSaves {
 }
 
 /**
- * The accent and the gray on `<html>` (docs/color-themes.md, section 5). The
- * account holds the choice. Null means that the page has no attributes, so it
- * shows the Besidka theme.
+ * The accent and the gray on `<html>` (docs/color-themes.md, section 5).
+ * `colorTheme` is what the page shows: the person's own colors or the ones of
+ * an organization. Null means that the page has no attributes, so it shows the
+ * Besidka theme. `app/plugins/12.color-theme.ts` keeps it up to date.
  */
 export function useColorTheme() {
   const colorTheme = useState<ColorThemeChoice | null>(
@@ -46,12 +47,26 @@ export function useColorTheme() {
   const { features } = useFeatures()
   const prefStorage = usePreferenceStorage()
 
+  /** What the person has picked. Null while they have picked nothing. */
+  const ownColorTheme = computed<ColorThemeChoice | null>(() => {
+    return features.value?.hasOwnColorTheme
+      ? features.value.colorTheme
+      : null
+  })
+
   /** What the script in the head has set before the first paint. */
   function readPageColorTheme(): ColorThemeChoice | null {
     return parseColorThemeChoice(document.documentElement.dataset)
   }
 
-  /** The copy lets a cached public page start in the right colors. */
+  function showColorTheme(choice: ColorThemeChoice | null): void {
+    colorTheme.value = choice
+  }
+
+  /**
+   * The copy lets a cached public page start in the right colors. It holds
+   * the person's own colors, never the ones of an organization.
+   */
   function rememberColorTheme(choice: ColorThemeChoice | null): void {
     if (!choice || isSameColorTheme(choice, DEFAULT_COLOR_THEME_CHOICE)) {
       prefStorage.removeItem(COLOR_THEME_STORAGE_KEY)
@@ -65,22 +80,25 @@ export function useColorTheme() {
     )
   }
 
-  function applyColorTheme(choice: ColorThemeChoice | null): void {
-    colorTheme.value = choice
-    rememberColorTheme(choice)
-  }
+  /** The page and the copy in the browser follow through the plugin. */
+  function applyOwnColorTheme(choice: ColorThemeChoice | null): void {
+    if (!features.value) {
+      return
+    }
 
-  function applySavedColorTheme(choice: ColorThemeChoice | null): void {
-    applyColorTheme(choice)
-
-    if (features.value) {
-      features.value = { ...features.value, colorTheme: choice }
+    features.value = {
+      ...features.value,
+      colorTheme: choice ?? DEFAULT_COLOR_THEME_CHOICE,
+      hasOwnColorTheme: choice !== null,
     }
   }
 
-  async function saveColorTheme(choice: ColorThemeChoice): Promise<void> {
+  async function saveColorTheme(
+    choice: ColorThemeChoice | null,
+  ): Promise<void> {
     if (
-      !isSameColorTheme(choice, colorTheme.value)
+      !features.value
+      || !isSameColorTheme(choice, ownColorTheme.value)
       || isSameColorTheme(choice, saves.savedChoice)
     ) {
       return
@@ -93,11 +111,14 @@ export function useColorTheme() {
       })
       saves.savedChoice = choice
     } catch (exception) {
-      if (!isSameColorTheme(choice, colorTheme.value)) {
+      if (
+        !features.value
+        || !isSameColorTheme(choice, ownColorTheme.value)
+      ) {
         return
       }
 
-      applySavedColorTheme(saves.savedChoice)
+      applyOwnColorTheme(saves.savedChoice)
 
       const parsedException = parseError(exception)
 
@@ -111,19 +132,21 @@ export function useColorTheme() {
   /**
    * The page changes at once. The saves go one after another, so the account
    * ends with the last choice, and a choice that was replaced while it waited
-   * is not sent.
+   * is not sent. Null goes back to no own colors.
    */
-  async function setColorTheme(choice: ColorThemeChoice): Promise<void> {
-    if (isSameColorTheme(choice, colorTheme.value)) {
+  async function setColorTheme(
+    choice: ColorThemeChoice | null,
+  ): Promise<void> {
+    if (isSameColorTheme(choice, ownColorTheme.value)) {
       return
     }
 
     if (saves.pendingCount === 0) {
-      saves.savedChoice = colorTheme.value
+      saves.savedChoice = ownColorTheme.value
     }
 
     saves.pendingCount += 1
-    applySavedColorTheme(choice)
+    applyOwnColorTheme(choice)
     saves.queue = saves.queue
       .then(() => saveColorTheme(choice))
       .finally(() => {
@@ -135,7 +158,8 @@ export function useColorTheme() {
 
   return {
     colorTheme: readonly(colorTheme),
-    applyColorTheme,
+    ownColorTheme,
+    showColorTheme,
     readPageColorTheme,
     rememberColorTheme,
     setColorTheme,

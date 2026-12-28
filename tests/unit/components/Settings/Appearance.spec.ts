@@ -2,7 +2,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { ColorThemeChoice } from '#shared/utils/color-themes'
+import type { ColorThemeChoice, SpaceColors } from '#shared/utils/color-themes'
 import { COLOR_THEMES } from '#shared/utils/color-themes'
 import Appearance from '~/components/Settings/Appearance.vue'
 
@@ -14,14 +14,18 @@ const mocks = vi.hoisted(() => ({
   setPreference: vi.fn(),
 }))
 const colorTheme = ref<ColorThemeChoice | null>(null)
+const ownColorTheme = ref<ColorThemeChoice | null>(null)
+const pageSpace = ref<SpaceColors & { name: string } | null>(null)
 
 mockNuxtImport('requestPersistence', () => mocks.requestPersistence)
 mockNuxtImport('useThemeToggle', () => () => ({
   currentPreference: ref('dark'),
   setPreference: mocks.setPreference,
 }))
+mockNuxtImport('usePageSpace', () => () => pageSpace)
 mockNuxtImport('useColorTheme', () => () => ({
   colorTheme,
+  ownColorTheme,
   setColorTheme: mocks.setColorTheme,
 }))
 
@@ -33,6 +37,8 @@ describe('Settings Appearance', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     colorTheme.value = null
+    ownColorTheme.value = null
+    pageSpace.value = null
   })
 
   it('offers every ready-made theme and marks the one that is on', async () => {
@@ -75,5 +81,67 @@ describe('Settings Appearance', () => {
     const wrapper = await mountAppearance(false)
 
     expect(wrapper.findAll('input')).toHaveLength(0)
+  })
+
+  describe('while an organization is open', () => {
+    const SKY: ColorThemeChoice = { accent: 'sky', neutral: 'gray' }
+    const FOREST: ColorThemeChoice = { accent: 'emerald', neutral: 'zinc' }
+    const NOTE = '[data-testid="appearance-organization-note"]'
+    const USE_ORGANIZATION = '[data-testid="appearance-use-organization"]'
+
+    it('says that the organization decides, and marks the own theme',
+      async () => {
+        colorTheme.value = FOREST
+        ownColorTheme.value = SKY
+        pageSpace.value = {
+          name: 'Acme', colorTheme: FOREST, areMemberColorsAllowed: false,
+        }
+
+        const wrapper = await mountAppearance()
+
+        expect(wrapper.get(NOTE).text())
+          .toContain('Everybody sees the colors of Acme here.')
+        expect(wrapper.find(USE_ORGANIZATION).exists()).toBe(false)
+        expect(wrapper.find('[data-testid="appearance-theme-sky-selected"]')
+          .exists()).toBe(true)
+      })
+
+    it('says whose colors these are before the first own theme', async () => {
+      colorTheme.value = FOREST
+      pageSpace.value = {
+        name: 'Acme', colorTheme: FOREST, areMemberColorsAllowed: true,
+      }
+
+      const wrapper = await mountAppearance()
+
+      expect(wrapper.get(NOTE).text())
+        .toContain('These are the colors of Acme.')
+      expect(wrapper.find('[data-testid="appearance-theme-forest-selected"]')
+        .exists()).toBe(true)
+    })
+
+    it('can go back to the colors of the organization', async () => {
+      colorTheme.value = SKY
+      ownColorTheme.value = SKY
+      pageSpace.value = {
+        name: 'Acme', colorTheme: FOREST, areMemberColorsAllowed: true,
+      }
+
+      const wrapper = await mountAppearance()
+
+      await wrapper.get(USE_ORGANIZATION).trigger('click')
+
+      expect(mocks.setColorTheme).toHaveBeenCalledWith(null)
+    })
+
+    it('says nothing about an organization without own colors', async () => {
+      pageSpace.value = {
+        name: 'Acme',
+        colorTheme: { accent: 'pink', neutral: 'stone' },
+        areMemberColorsAllowed: true,
+      }
+
+      expect((await mountAppearance()).find(NOTE).exists()).toBe(false)
+    })
   })
 })

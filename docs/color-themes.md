@@ -213,13 +213,17 @@ of the theme, so a ready-made theme and own colors are the same thing.
 ### 5.1 Where the choice is stored
 
 - `user_settings.color_theme` is a nullable JSON column with the two names.
-  `organizations` gets its own column with BES-839. `PATCH
-  /api/v1/profiles/settings` saves it, only for a person who has the feature
-  `ui.color-themes`.
+  `PATCH /api/v1/profiles/settings` saves it, only for a person who has the
+  feature `ui.color-themes`. Null takes the choice back.
+- `organizations.color_theme` is the same for an organization, and
+  `organizations.member_colors_off` is null while members can use their own
+  colors (section 5.5).
 - The choice travels as `colorTheme` in the answer of `GET /api/v1/features`,
   which app pages already load on the server together with the person's
   organizations. A visitor gets `null`. A signed-in person always gets two
   names, the Besidka pair when nothing is saved or the feature is off.
+  `hasOwnColorTheme` tells a saved Besidka theme from no choice at all. Each
+  organization in `spaces` has its `colorTheme` and `areMemberColorsAllowed`.
 - Preferences shows the card "Appearance" with light, dark or system (this
   browser only, as before) and the twelve themes. A click changes the page at
   once. Saves go one after another, so the account ends with the last choice. When
@@ -240,7 +244,8 @@ The colors of a page never change while it loads. `useColorTheme()` and
   first paint, the way light and dark work.
 - The copy is `besidka:color-theme` in localStorage, for example `sky gray`. It
   is written when the account answers and when a person picks a theme, never
-  for the Besidka colors. It is removed on sign-out, and on the next page load
+  for the Besidka colors and never for the colors of an organization. It is
+  removed on sign-out, and on the next page load
   when the session ended in another way (the account answers `null`).
 - When the account answers with other colors than the copy (picked on another
   device), a public page updates only the copy. The page follows with the next
@@ -283,6 +288,37 @@ The colors of a page never change while it loads. `useColorTheme()` and
 For light and dark, a mode that the organization forces wins in its space. The
 person's own choice is kept and comes back in the personal space.
 
+`resolveColorTheme` (`shared/utils/color-themes.ts`) is this order, and
+`usePageSpace()` (`app/composables/page-space.ts`) says which organization a
+page belongs to:
+
+| Page | Colors |
+|---|---|
+| `/organizations/<slug>` | The organization in the address, also while another space is open |
+| Chats, profile, site admin | The open space of the tab. The profile counts too, so the colors do not change on the way from a chat to the settings |
+| Every other page | The person's own |
+
+A person without the feature `ui.color-themes` sees the Besidka colors in an
+organization too.
+
+### 5.5 The colors of an organization
+
+The card "Appearance" on `/organizations/<slug>/settings` has the same picker as
+Preferences and the switch "Members can use their own colors". Owners and admins
+with the feature see it. `PUT /api/v1/organizations/<slug>/appearance` takes one
+change at a time, asks for a fresh authenticator code and writes a row to
+`organization_policy_events`. `GET .../appearance/history` lists the rows.
+
+- A theme that an organization never picked is the Besidka one. With the switch
+  off, everybody then sees the Besidka colors there.
+- An admin who has an own theme keeps seeing it while the switch is on. The card
+  says so.
+- In Preferences a note says whose colors are on the screen. With the switch off
+  a pick is saved, but shows only in the personal space. With it on, "Use the
+  organization's colors" takes the own choice back, which also brings the
+  Besidka colors back to the personal space.
+- A switch of the space changes the colors at once, before the page loads again.
+
 ## 6. Order
 
 | Order | Ticket | What | State |
@@ -291,7 +327,7 @@ person's own choice is kept and comes back in the personal space.
 | 2 | BES-836 | Theme generator, twelve ready-made themes, chart colors, contrast test | Built |
 | 3 | BES-837 | The choice in Preferences, storage, first paint | Built |
 | 4 | BES-838 | Tab icon, status bar, artifacts | Built |
-| 5 | BES-839 | Organization theme, may members use their own colors | |
+| 5 | BES-839 | Organization theme, may members use their own colors | Built |
 | 6 | BES-840 | Only light or only dark, switcher hidden | |
 | 7 | BES-841 | Own colors from the Tailwind palette | |
 

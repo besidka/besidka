@@ -64,77 +64,49 @@
         Saved to your account, so it is the same on all your devices.
       </p>
       <div
-        role="radiogroup"
+        v-if="note"
+        role="status"
+        class="alert alert-info alert-soft"
+        :class="{ 'alert-vertical sm:alert-horizontal': canUseSpaceColors }"
+        data-testid="appearance-organization-note"
+      >
+        <Icon
+          name="lucide:info"
+          size="16"
+          class="shrink-0"
+          aria-hidden="true"
+        />
+        <span class="wrap-anywhere">{{ note }}</span>
+        <UiButton
+          v-if="canUseSpaceColors"
+          text="Use the organization's colors"
+          size="sm"
+          mode="default"
+          outline
+          normal-case
+          class="hitslop"
+          data-testid="appearance-use-organization"
+          @click="setColorTheme(null)"
+        />
+      </div>
+      <SettingsColorThemePicker
+        name="color-theme"
+        :selected="selectedTheme"
+        :is-ready="isReady"
         aria-labelledby="color-theme-title"
         aria-describedby="color-theme-description"
-        class="grid grid-cols-2 gap-2 sm:grid-cols-3"
         data-testid="appearance-themes"
-      >
-        <template v-if="!isReady">
-          <span
-            v-for="theme in COLOR_THEMES"
-            :key="theme.id"
-            class="skeleton skeleton--default h-12 rounded-box"
-          />
-        </template>
-        <template v-else>
-          <label
-            v-for="theme in COLOR_THEMES"
-            :key="theme.id"
-            class="
-              flex h-12 cursor-pointer items-center gap-2 rounded-box border
-              px-2 transition-colors
-              has-focus-visible:outline-2 has-focus-visible:outline-offset-2
-              has-focus-visible:outline-accent
-            "
-            :class="isSelected(theme)
-              ? 'border-accent bg-accent/10'
-              : 'border-base-content/15 hover:bg-base-100/30'"
-          >
-            <input
-              type="radio"
-              name="color-theme"
-              class="sr-only"
-              :value="theme.id"
-              :checked="isSelected(theme)"
-              :data-testid="`appearance-theme-${theme.id}`"
-              @change="onThemeChange(theme)"
-            >
-            <span
-              class="
-                grid size-8 shrink-0 place-items-center rounded-full border
-                border-base-content/20 bg-linear-to-tr from-(--color-page-from)
-                via-(--color-page-via) to-(--color-page-to)
-              "
-              :data-theme="colorMode.value"
-              :data-accent="theme.accent"
-              :data-neutral="theme.neutral"
-              aria-hidden="true"
-            >
-              <span class="size-4 rounded-full bg-accent" />
-            </span>
-            <span class="min-w-0 grow truncate text-sm">{{ theme.name }}</span>
-            <Icon
-              v-if="isSelected(theme)"
-              name="lucide:check"
-              size="16"
-              class="shrink-0"
-              aria-hidden="true"
-              :data-testid="`appearance-theme-${theme.id}-selected`"
-            />
-          </label>
-        </template>
-      </div>
+        @pick="onPick"
+      />
     </fieldset>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ColorTheme } from '#shared/utils/color-themes'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import type { ThemePreference } from '~/types/favicon.d'
 import {
-  COLOR_THEMES,
-  DEFAULT_COLOR_THEME,
+  DEFAULT_COLOR_THEME_CHOICE,
   isSameColorTheme,
 } from '#shared/utils/color-themes'
 
@@ -155,16 +127,56 @@ const MODE_OPTIONS: ModeOption[] = [
   { value: 'system', label: 'System', icon: 'lucide:sun-moon' },
 ]
 
-const colorMode = useColorMode()
 const { currentPreference, setPreference } = useThemeToggle()
-const { colorTheme, setColorTheme } = useColorTheme()
+const { colorTheme, ownColorTheme, setColorTheme } = useColorTheme()
+const pageSpace = usePageSpace()
 
-function isSelected(theme: ColorTheme): boolean {
-  return isSameColorTheme(theme, colorTheme.value ?? DEFAULT_COLOR_THEME)
-}
+/** What the page shows, or a choice that shows only in the personal space. */
+const selectedTheme = computed<ColorThemeChoice>(() => {
+  const choice = pageSpace.value?.areMemberColorsAllowed === false
+    ? ownColorTheme.value
+    : colorTheme.value
 
-async function onThemeChange({ accent, neutral }: ColorTheme): Promise<void> {
+  return choice ?? DEFAULT_COLOR_THEME_CHOICE
+})
+
+const canUseSpaceColors = computed<boolean>(() => {
+  return ownColorTheme.value !== null
+    && pageSpace.value?.areMemberColorsAllowed === true
+    && !isSameColorTheme(
+      pageSpace.value.colorTheme,
+      DEFAULT_COLOR_THEME_CHOICE,
+    )
+})
+
+/** Says whose colors these are while an organization is open. */
+const note = computed<string | null>(() => {
+  if (!pageSpace.value) {
+    return null
+  }
+
+  const { name, areMemberColorsAllowed } = pageSpace.value
+
+  if (!areMemberColorsAllowed) {
+    return `Everybody sees the colors of ${name} here. The theme you pick `
+      + 'shows in your personal space.'
+  }
+
+  if (canUseSpaceColors.value) {
+    return `You see your own colors instead of the ones of ${name}. If you `
+      + 'switch to those, your personal space goes back to the Besidka theme.'
+  }
+
+  return isSameColorTheme(
+    pageSpace.value.colorTheme,
+    DEFAULT_COLOR_THEME_CHOICE,
+  )
+    ? null
+    : `These are the colors of ${name}. Pick a theme to use your own.`
+})
+
+async function onPick(choice: ColorThemeChoice): Promise<void> {
   requestPersistence()
-  await setColorTheme({ accent, neutral })
+  await setColorTheme(choice)
 }
 </script>

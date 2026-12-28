@@ -52,7 +52,7 @@ one is refused.
 | `organization_keys` | One encrypted key per provider (`server/db/schemas/organization-keys.ts`) |
 | `organization_key_events` | Who changed which key and when, without the key |
 | `skill_organization_copies` | The copies of members' skills at Anthropic (`server/db/schemas/skill-organization-copies.ts`) |
-| `organization_policy_events` | Who turned which feature on or off, or changed the list of models or a monthly limit (`server/db/schemas/organization-policy.ts`) |
+| `organization_policy_events` | Who turned which feature on or off, or changed the list of models, a monthly limit or the colors (`server/db/schemas/organization-policy.ts`) |
 | `organization_connectors` | The connectors on the list, one row per address, with the encrypted address (`server/db/schemas/organization-connectors.ts`) |
 | `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
 | `organization_connector_people` | Who can use a connector that is for chosen people |
@@ -76,7 +76,8 @@ limits ("Usage and limits" below). `organizations.connector_rule` is the rule fo
 connectors ("Connectors" below). Null means only connectors from the list.
 `organizations.connector_requests_off` closes requests for connectors, null
 means open, and `connector_requests_emailed_at` is when the last email about
-them went out.
+them went out. `organizations.color_theme` and `organizations.member_colors_off`
+are the colors ([`color-themes.md`](./color-themes.md), section 5.5).
 
 `sessions.active_organization_id` is the organization that the person chose
 last in this session. **It proves nothing.** It can name an organization that
@@ -105,6 +106,7 @@ who leave at the same moment both pass its count.
 | Rename the organization | Yes | Yes | No |
 | Add, replace and delete keys, allow members' own keys | Yes | Yes | No |
 | Turn features on or off, choose the models | Yes | Yes | No |
+| Choose the colors, allow members' own colors | Yes | Yes | No |
 | Choose the connectors, who can use them and what their tools can do | Yes | Yes | No |
 | Ask for a connector and take the request back | No, they add it | No, they add it | Yes, only their own |
 | See and answer requests for connectors, turn requests off | Yes | Yes | No |
@@ -163,7 +165,7 @@ Why there is a guard and not only the plugin:
 | `/organizations/<slug>/features` | The switches for features, the list of models and the history. Owners and admins with the feature |
 | `/organizations/<slug>/connectors` | The rule, the requests of members, the list of connectors with people and tools, blocked addresses and the history. Owners and admins with the feature |
 | `/organizations/<slug>/usage` | What the keys cost, the monthly limits and their history. Owners and admins with the feature |
-| `/organizations/<slug>/settings` | Name, address, logo, hand over, leave, delete |
+| `/organizations/<slug>/settings` | Name, address, logo, colors, hand over, leave, delete |
 | `/organizations/invitations/<id>` | The invited person, before they accept |
 | `/organizations/join` | A person whose work email opens an organization, before they join or ask |
 | `/signin/company` | A guest with a company account. It exists once an organization has a provider or organizations are open to everybody. `/signin` and `/signup` show the button when organizations are open to everybody, or after a company sign-in in this browser |
@@ -1194,7 +1196,8 @@ organization, so the name is gone once the organization is.
   the note of the answer, the 90 days after an answer, the pushes and the daily
   email. For one account for everyone: that an owner or admin agrees for the chats
   of everybody who uses the connector, that a member can only turn it off, and
-  that the key is stored encrypted until it is deleted. The privacy policy lists the fields of a voice chat record: add
+  that the key is stored encrypted until it is deleted. For the colors: that the
+  history keeps who changed them. The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
 

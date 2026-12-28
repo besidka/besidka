@@ -2,7 +2,9 @@ import type {
   OrganizationPolicyEventItem,
   OrganizationPolicyPayload,
 } from '#shared/types/organization-policy.d'
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import type {
+  OrganizationAppearanceAction,
   OrganizationFeatureGroupKey,
   OrganizationFeatureState,
   OrganizationLimitAction,
@@ -43,7 +45,9 @@ const ACTION_BY_STATE: Readonly<
 }
 
 interface OrganizationEvent {
-  action: OrganizationPolicyAction | OrganizationLimitAction
+  action: OrganizationPolicyAction
+    | OrganizationLimitAction
+    | OrganizationAppearanceAction
   feature?: OrganizationFeatureGroupKey
   /** How many models were chosen. */
   models?: number | null
@@ -51,6 +55,7 @@ interface OrganizationEvent {
   memberUserId?: number
   /** The limit in USD. */
   amount?: number | null
+  colorTheme?: ColorThemeChoice
 }
 
 /**
@@ -77,6 +82,9 @@ export function recordOrganizationEvent(
       memberUserId: sql<number | null>`${event.memberUserId ?? null}`
         .as('member_user_id'),
       amount: sql<number | null>`${event.amount ?? null}`.as('amount'),
+      colorTheme: sql<ColorThemeChoice | null>`
+        ${event.colorTheme ? JSON.stringify(event.colorTheme) : null}
+      `.as('color_theme'),
     })
     .from(organizations)
     .where(and(eq(organizations.id, change.organizationId), condition)))

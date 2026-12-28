@@ -1,4 +1,6 @@
+import type { ColorThemeChoice } from '#shared/utils/color-themes'
 import { START_LOCATION } from 'vue-router'
+import { resolveColorTheme } from '#shared/utils/color-themes'
 import { COLOR_THEME_SCRIPT } from '~/utils/color-theme-script'
 
 /**
@@ -10,12 +12,13 @@ import { COLOR_THEME_SCRIPT } from '~/utils/color-theme-script'
  */
 export default defineNuxtPlugin({
   name: 'color-theme',
-  dependsOn: ['features'],
+  dependsOn: ['features', 'space'],
   setup(nuxtApp) {
     const { features } = useFeatures()
+    const pageSpace = usePageSpace()
     const {
       colorTheme,
-      applyColorTheme,
+      showColorTheme,
       readPageColorTheme,
       rememberColorTheme,
     } = useColorTheme()
@@ -27,7 +30,12 @@ export default defineNuxtPlugin({
       },
     })
 
-    const savedColorTheme = computed(() => features.value?.colorTheme)
+    /** Undefined until the features are loaded. */
+    const nextColorTheme = computed<ColorThemeChoice | null | undefined>(() => {
+      return features.value
+        ? resolveColorTheme(features.value, pageSpace.value)
+        : undefined
+    })
 
     if (import.meta.server) {
       useHead({
@@ -37,7 +45,11 @@ export default defineNuxtPlugin({
           tagPriority: 'critical',
         }],
       })
-      applyColorTheme(savedColorTheme.value ?? null)
+
+      /** A chat of another space changes the space while the page is made. */
+      watch(nextColorTheme, (choice) => {
+        showColorTheme(choice ?? null)
+      }, { immediate: true, flush: 'sync' })
 
       return
     }
@@ -46,18 +58,19 @@ export default defineNuxtPlugin({
       || Boolean(nuxtApp.payload.isCached)
 
     if (!colorTheme.value) {
-      applyColorTheme(readPageColorTheme())
+      showColorTheme(readPageColorTheme())
+      rememberColorTheme(colorTheme.value)
     }
 
-    watch(savedColorTheme, (choice) => {
-      if (choice === undefined) {
-        return
-      }
-
-      if (isWaitingForNavigation) {
+    watch(() => features.value?.colorTheme, (choice) => {
+      if (choice !== undefined) {
         rememberColorTheme(choice)
-      } else {
-        applyColorTheme(choice)
+      }
+    }, { immediate: true })
+
+    watch(nextColorTheme, (choice) => {
+      if (choice !== undefined && !isWaitingForNavigation) {
+        showColorTheme(choice)
       }
     }, { immediate: true })
 
@@ -73,16 +86,36 @@ export default defineNuxtPlugin({
 
       isWaitingForNavigation = false
 
-      if (savedColorTheme.value !== undefined) {
-        applyColorTheme(savedColorTheme.value)
+      if (nextColorTheme.value !== undefined) {
+        showColorTheme(nextColorTheme.value)
       }
+    })
+
+    /**
+     * The next page can have other colors: the one of another organization or
+     * a public one. `useHead` waits for the end of the navigation and is then
+     * a frame late, so the new page would show in the old colors first.
+     */
+    nuxtApp.hook('page:finish', () => {
+      const { dataset } = document.documentElement
+
+      if (!colorTheme.value) {
+        delete dataset.accent
+        delete dataset.neutral
+
+        return
+      }
+
+      dataset.accent = colorTheme.value.accent
+      dataset.neutral = colorTheme.value.neutral
     })
 
     const { user } = useAuth()
 
     watch(() => user.value?.id ?? null, (nextUserId, previousUserId) => {
       if (previousUserId && !nextUserId) {
-        applyColorTheme(null)
+        showColorTheme(null)
+        rememberColorTheme(null)
       }
     })
   },

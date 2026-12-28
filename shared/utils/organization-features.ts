@@ -204,6 +204,16 @@ export const ORGANIZATION_LIMIT_ACTIONS = [
 export type OrganizationLimitAction
   = typeof ORGANIZATION_LIMIT_ACTIONS[number]
 
+/** Changes of the colors. They share the record with the policy too. */
+export const ORGANIZATION_APPEARANCE_ACTIONS = [
+  'color-theme-set',
+  'member-colors-on',
+  'member-colors-off',
+] as const
+
+export type OrganizationAppearanceAction
+  = typeof ORGANIZATION_APPEARANCE_ACTIONS[number]
+
 const groupKeyByFlag = new Map<string, OrganizationFeatureGroupKey>(
   ORGANIZATION_FEATURE_GROUP_KEYS.flatMap((groupKey) => {
     return ORGANIZATION_FEATURE_GROUPS[groupKey].flags.map((flag) => {
