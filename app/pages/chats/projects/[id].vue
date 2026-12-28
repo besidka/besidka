@@ -82,21 +82,32 @@
       :project-id="projectId"
     />
 
-    <template v-if="isProjectOwner">
-      <ProjectsMemoryCard
-        :project-id="projectId"
-        :card="memoryCard ?? null"
-        :is-refreshing="isRefreshingProjectMemory"
-        :is-toggling="isTogglingProjectMemory"
-        :is-saving-account-memory="isSavingAccountMemory"
-        :is-saving-auto-update="isSavingAutoUpdate"
-        @refresh="refreshProjectMemory"
-        @toggle="toggleProjectMemory"
-        @update-account-memory="saveAccountMemory"
-        @update-auto-update="saveAutoUpdate"
-        @changed="onMemoryEntriesChanged"
-      />
-    </template>
+    <ProjectsSharedMemoryCard
+      v-if="project?.organizationId"
+      :key="`shared-memory:${project.id}:${project.role}`"
+      ref="sharedMemoryCardRef"
+      :project-id="project.id"
+      :project-name="project.name"
+      :is-shared="isShared"
+      :notes="myNotes"
+    />
+
+    <ProjectsMemoryCard
+      :project-id="projectId"
+      :card="memoryCard ?? null"
+      :is-shared="isShared"
+      :can-add-to-project="canAddToSharedMemory"
+      :is-refreshing="isRefreshingProjectMemory"
+      :is-toggling="isTogglingProjectMemory"
+      :is-saving-account-memory="isSavingAccountMemory"
+      :is-saving-auto-update="isSavingAutoUpdate"
+      @refresh="refreshProjectMemory"
+      @toggle="toggleProjectMemory"
+      @update-account-memory="saveAccountMemory"
+      @update-auto-update="saveAutoUpdate"
+      @changed="onMemoryEntriesChanged"
+      @add-to-project="addNoteToSharedMemory"
+    />
 
     <HistoryChatSections
       :pinned="pinned"
@@ -146,6 +157,7 @@
 
 <script setup lang="ts">
 import { parseError } from 'evlog'
+import type { MemoryEntry } from '#shared/types/memory.d'
 import type { Project } from '#shared/types/projects.d'
 import type { HistoryChat } from '#shared/types/history.d'
 import type { ProjectAutoUpdate } from '#shared/utils/project-memory-auto-update'
@@ -198,8 +210,8 @@ if (import.meta.server && !hasCachedData.value) {
 const { followSpace, spaceId } = useSpace()
 
 /**
- * Skills, files and memory belong to the owner. Until the project is loaded,
- * only one of the personal space is surely the person's own.
+ * Skills belong to the owner. Until the project is loaded, only one of the
+ * personal space is surely the person's own.
  */
 const isProjectOwner = computed<boolean>(() => {
   return project.value
@@ -213,20 +225,39 @@ const canEditProject = computed<boolean>(() => {
 
 const isShared = computed<boolean>(() => Boolean(project.value?.audience))
 
+/** The person's own notes, also in a project of somebody else (BES-824). */
 const {
   data: memoryCard,
-  refresh: loadMemoryCard,
-} = await useFetch(() => `/api/v1/projects/${projectId.value}/memory`, {
-  immediate: isProjectOwner.value,
+  refresh: refreshMemoryCard,
+} = await useFetch(() => `/api/v1/projects/${projectId.value}/memory`)
+
+const { isFeatureGroupOff } = useSpacePolicy()
+const sharedMemoryCardRef = useTemplateRef<{
+  addNote: (note: MemoryEntry) => void
+  openPicker: () => void
+}>('sharedMemoryCardRef')
+
+const myNotes = computed<MemoryEntry[]>(() => {
+  return (memoryCard.value?.groups ?? []).flatMap(group => group.entries)
 })
 
-async function refreshMemoryCard() {
-  if (isProjectOwner.value) {
-    await loadMemoryCard()
-  }
+const canAddToSharedMemory = computed<boolean>(() => {
+  return isShared.value && canEditProject.value && !isFeatureGroupOff('memory')
+})
+
+function addNoteToSharedMemory(note: MemoryEntry) {
+  sharedMemoryCardRef.value?.addNote(note)
 }
 
-watch(isProjectOwner, refreshMemoryCard)
+/**
+ * Sharing never shares the notes, so the person chooses what to add. Only
+ * after the page knows that the project is shared.
+ */
+function offerToShareNotes() {
+  if (myNotes.value.length && canAddToSharedMemory.value) {
+    sharedMemoryCardRef.value?.openPicker()
+  }
+}
 
 if (import.meta.client && !nuxtApp.isHydrating) {
   groupedAt.value = new Date().toISOString()
@@ -702,9 +733,15 @@ async function keepMyInstructions() {
   await saveProjectInstructions()
 }
 
-async function onSharingChanged() {
+async function onSharingChanged(isFirstSharing: boolean = false) {
   await hydrateAndRefresh()
   await syncProjectDetails(projectId.value)
+
+  if (isFirstSharing) {
+    await nextTick()
+    offerToShareNotes()
+  }
+
   await refreshNuxtData(`project-knowledge:${projectId.value}`)
 }
 

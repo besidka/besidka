@@ -30,6 +30,8 @@ import {
   projectMemoryMessageText,
   truncateProjectMemoryText,
 } from '~~/server/utils/projects/memory'
+import type { MemoryPlace } from '~~/server/utils/memory/entries'
+import { memorySpaceWhere } from '~~/server/utils/spaces/memory'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -382,13 +384,17 @@ export async function loadMemoryExtractionWindow(
 
 export async function loadMemoryExtractionIndex(
   userId: number,
-  projectId: string | null,
+  place: MemoryPlace,
   db: DbClient,
 ): Promise<MemoryExtractionIndexEntry[]> {
   const rows = await db.query.memoryEntries.findMany({
-    where: projectId
-      ? { userId, projectId }
-      : { userId, projectId: { isNull: true } },
+    where: place.projectId
+      ? { userId, projectId: place.projectId }
+      : {
+        userId,
+        projectId: { isNull: true },
+        organizationId: memorySpaceWhere(place.spaceId),
+      },
     columns: {
       id: true,
       category: true,

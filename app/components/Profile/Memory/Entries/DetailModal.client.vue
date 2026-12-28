@@ -331,15 +331,29 @@
               @click="saveEntry"
             />
           </template>
-          <UiButton
-            v-else
-            size="sm"
-            icon-name="lucide:pencil"
-            text="Edit"
-            :disabled="isDeleting"
-            data-testid="memory-entry-edit"
-            @click="startEditing"
-          />
+          <template v-else>
+            <UiButton
+              v-if="canAddToProject"
+              mode="neutral"
+              ghost
+              size="sm"
+              normal-case
+              text="Add to project memory"
+              class="hitslop"
+              :disabled="isDeleting"
+              data-testid="memory-entry-add-to-project"
+              @click="addToProject"
+            />
+            <UiButton
+              size="sm"
+              icon-name="lucide:pencil"
+              text="Edit"
+              class="hitslop"
+              :disabled="isDeleting"
+              data-testid="memory-entry-edit"
+              @click="startEditing"
+            />
+          </template>
         </div>
       </div>
       <form
@@ -380,7 +394,13 @@ const props = withDefaults(defineProps<{
   takenSingletonCategories?: MemoryCategory[]
   backLabel?: string
   initialValues?: MemoryEntryInitialValues | null
+  /** The note can become a part of the memory that the project shares. */
+  canAddToProject?: boolean
+  /** A private note in a shared project, next to the memory of everybody. */
+  isNote?: boolean
 }>(), {
+  canAddToProject: false,
+  isNote: false,
   projectId: null,
   initialValues: null,
   takenSingletonCategories: () => [],
@@ -389,6 +409,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   changed: [change: MemoryEntryModalChange]
+  addToProject: [entry: MemoryEntry]
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -553,11 +574,11 @@ const blockedSingletonCategories = computed<MemoryCategory[]>(() => {
 
 const heading = computed<string>(() => {
   if (isCreating.value) {
-    return 'Add memory'
+    return props.isNote ? 'Add note' : 'Add memory'
   }
 
   if (isEditing.value) {
-    return 'Edit memory'
+    return props.isNote ? 'Edit note' : 'Edit memory'
   }
 
   return currentEntry.value?.title ?? 'Memory'
@@ -656,6 +677,15 @@ function startEditing() {
   draftCategory.value = entry.category
   saveError.value = null
   isEditing.value = true
+}
+
+function addToProject() {
+  if (!currentEntry.value) {
+    return
+  }
+
+  open.value = false
+  emit('addToProject', currentEntry.value)
 }
 
 function cancelEditing() {

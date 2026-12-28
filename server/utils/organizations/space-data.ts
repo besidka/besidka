@@ -53,8 +53,15 @@ export async function listFormerMembers(
   db: DbClient,
   organizationId: number,
 ): Promise<OrganizationFormerMember[]> {
-  const { artifacts, chats, files, organizationMembers, projects, users }
-    = schema
+  const {
+    artifacts,
+    chats,
+    files,
+    memoryEntries,
+    organizationMembers,
+    projects,
+    users,
+  } = schema
   const rows = await db.all<
     Omit<OrganizationFormerMember, 'userId'> & { userId: number }
   >(sql`
@@ -64,27 +71,28 @@ export async function listFormerMembers(
       ${users.email} as email,
       sum(left_data.chats) as chats,
       sum(left_data.projects) as projects,
-      sum(left_data.files) as files
+      sum(left_data.files) as files,
+      sum(left_data.memory) as memoryEntries
     from (
       select ${chats.userId} as owner_id,
-        count(*) as chats, 0 as projects, 0 as files
+        count(*) as chats, 0 as projects, 0 as files, 0 as memory
       from ${chats}
       where ${chats.organizationId} = ${organizationId}
       group by ${chats.userId}
       union all
-      select ${projects.userId}, 0, count(*), 0
+      select ${projects.userId}, 0, count(*), 0, 0
       from ${projects}
       where ${projects.organizationId} = ${organizationId}
         and ${isPrivateProject()}
       group by ${projects.userId}
       union all
-      select ${files.userId}, 0, 0, count(*)
+      select ${files.userId}, 0, 0, count(*), 0
       from ${files}
       where ${files.organizationId} = ${organizationId}
         and ${isLibraryFile()}
       group by ${files.userId}
       union all
-      select ${artifacts.userId}, 0, 0, count(*)
+      select ${artifacts.userId}, 0, 0, count(*), 0
       from ${artifacts}
       where ${artifacts.organizationId} = ${organizationId}
         and (
@@ -92,6 +100,13 @@ export async function listFormerMembers(
           or ${artifacts.legalHoldUntil} <= unixepoch()
         )
       group by ${artifacts.userId}
+      union all
+      select ${memoryEntries.userId}, 0, 0, 0, count(*)
+      from ${memoryEntries}
+      left join ${projects} on ${projects.id} = ${memoryEntries.projectId}
+      where ${memoryEntries.organizationId} = ${organizationId}
+        or ${projects.organizationId} = ${organizationId}
+      group by ${memoryEntries.userId}
     ) as left_data
     inner join ${users} on ${users.id} = left_data.owner_id
     where not exists (

@@ -83,3 +83,11 @@ export function isInGivenSpace(
     ? isInReachableSpace(table)
     : isInSpace(table, spaceId)
 }
+
+/**
+ * The person in one space, for a KV key. The personal space keeps the plain
+ * number, so a key from before organizations still counts.
+ */
+export function spaceKeyPart(userId: number, spaceId: SpaceId): string {
+  return spaceId === null ? String(userId) : `${userId}:${spaceId}`
+}

@@ -11,6 +11,8 @@ import {
 } from '#shared/utils/memory-policy'
 import { estimateMemoryTokens } from '#shared/utils/memory-tokens'
 import { toMemoryEntryWire } from '~~/server/utils/memory/entries'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { memorySpaceWhere } from '~~/server/utils/spaces/memory'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -118,17 +120,17 @@ const CORE_BODY_TRIM_PLAN: TrimPlanStep[] = [
   },
 ]
 
-function neutralizeBrackets(value: string): string {
+export function neutralizeBrackets(value: string): string {
   return value
     .replace(OPENING_ANGLE_BRACKETS, '‹')
     .replace(CLOSING_ANGLE_BRACKETS, '›')
 }
 
-function toSingleLine(value: string): string {
+export function toSingleMemoryLine(value: string): string {
   return neutralizeBrackets(value).replace(WHITESPACE_RUN, ' ').trim()
 }
 
-function quoteBody(body: string): string {
+export function quoteMemoryBody(body: string): string {
   return neutralizeBrackets(body.trim())
     .split(LINE_BREAK)
     .map((line) => {
@@ -224,7 +226,7 @@ function isInjectedWithBody(entry: MemoryEntry, state: RenderState): boolean {
 function buildHandle(entry: MemoryEntry, scope: MemoryIndexScope): string {
   const handle = `${entry.category}/${entry.slug}`
 
-  return toSingleLine(scope === 'project' ? `project/${handle}` : handle)
+  return toSingleMemoryLine(scope === 'project' ? `project/${handle}` : handle)
 }
 
 function renderEntryLine(
@@ -233,9 +235,9 @@ function renderEntryLine(
   state: RenderState,
 ): string {
   const handle = buildHandle(entry, scope)
-  const title = toSingleLine(entry.title)
+  const title = toSingleMemoryLine(entry.title)
   const description = truncateDescription(
-    toSingleLine(entry.description),
+    toSingleMemoryLine(entry.description),
     state.descriptionLimit,
   )
 
@@ -258,7 +260,7 @@ function renderSection(
   const bodyBlocks = entries
     .filter(entry => isInjectedWithBody(entry, state))
     .map((entry) => {
-      return `${BODY_HEADINGS[entry.category]}\n${quoteBody(entry.body)}`
+      return `${BODY_HEADINGS[entry.category]}\n${quoteMemoryBody(entry.body)}`
     })
   const lines = entries
     .filter(entry => !isInjectedWithBody(entry, state))
@@ -436,6 +438,8 @@ export async function loadMemoryIndex(input: {
   db: DbClient
   userId: number
   projectId: string | null
+  /** The space of the chat: its account memory is read. */
+  spaceId: SpaceId
   useAccountMemory: boolean | null
   hasMemoryTools: boolean
   budgetTokens?: number
@@ -446,7 +450,11 @@ export async function loadMemoryIndex(input: {
   const [accountRows, projectRows] = await Promise.all([
     includesAccountEntries
       ? input.db.query.memoryEntries.findMany({
-        where: { userId: input.userId, projectId: { isNull: true } },
+        where: {
+          userId: input.userId,
+          projectId: { isNull: true },
+          organizationId: memorySpaceWhere(input.spaceId),
+        },
       })
       : [],
     input.projectId === null

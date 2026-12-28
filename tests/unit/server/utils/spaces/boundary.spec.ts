@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = process.cwd()
 const TABLES = 'chats|projects|files|artifacts|documents|connectors'
+  + '|memoryEntries|memory_entries|memoryBackfillJobs|memory_backfill_jobs'
+  + '|projectMemoryEntries|project_memory_entries'
 const STATEMENT_MAX_CHARACTERS = 1_600
 
 const QUERY_PATTERN = new RegExp([
@@ -17,7 +19,8 @@ const QUERY_PATTERN = new RegExp([
   + String.raw`|\s+\w*chat\s+on\b|[ \t]*\n)`,
 ].join('|'), 'gi')
 
-const SPACE_PATTERN = /Space|organization|isLeftBy|OpenProject|isOwnerless/
+const SPACE_PATTERN
+  = /Space|organization|isLeftBy|OpenProject|isOwnerless|MemoryPlace/
 /** Reading the column is not a check: `organizationId: true` in a select. */
 const SELECTED_SPACE_PATTERN
   = /\borganizationId:\s*(?:true|(?:\w+\.)+organizationId)\b/g
@@ -27,6 +30,8 @@ const CHECKED = 'reads the space and checks the membership right after'
 const FILTER = 'takes a filter from another place that has the space'
 const SHARE = 'reads the chat of a public link that is still active'
 const PROJECT_FILE = 'reads or writes files of a project that the caller opened'
+const OWN_NOTES = 'reads the own notes in a project that the caller opened'
+const SHARED_MEMORY = 'works on the memory of a project that the caller opened'
 const CLEANUP = 'cleans up for its owner or by age, in every space'
 const ACCOUNT = 'belongs to the person, in every space'
 const ADMIN = 'counts or moderates for an administrator, without the text'
@@ -52,9 +57,9 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/api/v1/shared/[slug]/context.get.ts', [1, SHARE]],
     ['server/api/v1/shared/[slug]/index.get.ts', [1, SHARE]],
     ['server/routes/files/[key].get.ts', [1, CHECKED]],
-    ['server/utils/account/purge-user-data.ts', [1, ACCOUNT]],
+    ['server/utils/account/purge-user-data.ts', [3, ACCOUNT]],
     ['server/utils/admin/user-storage-plan.ts', [2, ACCOUNT]],
-    ['server/utils/admin/users-queries.ts', [9, ADMIN]],
+    ['server/utils/admin/users-queries.ts', [10, ADMIN]],
     ['server/utils/analytics/funnel.ts', [1, ADMIN]],
     ['server/utils/artifacts/chat-artifacts.ts', [1, LOADED]],
     ['server/utils/artifacts/context.ts', [2, FILTER]],
@@ -91,31 +96,38 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/knowledge/sweep.ts', [1, CLEANUP]],
     ['server/utils/knowledge/unscreened.ts', [1, CLEANUP]],
     ['server/utils/knowledge/version.ts', [1, LOADED]],
+    ['server/utils/legal/consent.ts', [1, ACCOUNT]],
     ['server/utils/mcp/private/files.ts', [2, FILTER]],
-    ['server/utils/mcp/private/memory.ts', [1, LOADED]],
+    ['server/utils/mcp/private/projects.ts', [1, OWN_NOTES]],
     ['server/utils/mcp/private/research.ts', [1, FILTER]],
     ['server/utils/memory/backfill-queue.ts', [1, FILTER]],
-    ['server/utils/memory/backfill.ts', [2, FILTER]],
-    ['server/utils/memory/entries.ts', [2, LOADED]],
-    ['server/utils/memory/extract-apply.ts', [2, LOADED]],
+    ['server/utils/memory/backfill.ts', [4, LOADED]],
+    ['server/utils/memory/chat-deletion.ts', [3, ACCOUNT]],
+    ['server/utils/memory/entries.ts', [4, LOADED]],
+    ['server/utils/memory/extract-apply.ts', [6, LOADED]],
     ['server/utils/memory/extract-sweep.ts', [1, LOADED]],
     ['server/utils/memory/extract.ts', [2, LOADED]],
+    ['server/utils/memory/index-builder.ts', [1, OWN_NOTES]],
     ['server/utils/memory/instruct-apply.ts', [1, LOADED]],
+    ['server/utils/memory/tools/memory-tools.ts', [1, LOADED]],
     ['server/utils/memory/tools/search-chats.ts', [1, FILTER]],
     ['server/utils/organizations/connections.ts', [2, CLEANUP]],
     ['server/utils/profile-avatar/store.ts', [2, ACCOUNT]],
     ['server/utils/projects/files.ts', [7, PROJECT_FILE]],
     ['server/utils/projects/lifecycle.ts', [2, FILTER]],
-    ['server/utils/projects/memory-sweep-settle.ts', [1, LOADED]],
-    ['server/utils/projects/memory-toggle.ts', [4, LOADED]],
-    ['server/utils/projects/share-cleanup.ts', [1, FILTER]],
+    ['server/utils/projects/memory-entries.ts', [1, OWN_NOTES]],
+    ['server/utils/projects/memory-state.ts', [2, LOADED]],
+    ['server/utils/projects/memory-toggle.ts', [1, OWN_NOTES]],
+    ['server/utils/projects/share-cleanup.ts', [5, CLEANUP]],
+    ['server/utils/projects/shared-memory.ts', [6, SHARED_MEMORY]],
     ['server/utils/projects/sharing.ts', [2, FILTER]],
     ['server/utils/research/custom/finish.ts', [1, LOADED]],
     ['server/utils/research/finalize.ts', [1, LOADED]],
     ['server/utils/search/index-writer.ts', [1, CLEANUP]],
     ['server/utils/search/sweeper.ts', [1, CLEANUP]],
-    ['server/utils/spaces/key-scope.ts', [1, LOADED]],
-    ['server/utils/spaces/left-data.ts', [9, FILTER]],
+    ['server/utils/settings/apply-user-settings.ts', [1, ACCOUNT]],
+    ['server/utils/spaces/key-scope.ts', [2, LOADED]],
+    ['server/utils/spaces/left-data.ts', [10, FILTER]],
     ['server/utils/spaces/memory.ts', [1, FILTER]],
     ['server/utils/tool-approval/cleanup.ts', [1, CLEANUP]],
     ['server/utils/tool-approval/google.ts', [3, LOADED]],

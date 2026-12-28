@@ -68,6 +68,7 @@ describe('memory tools', () => {
     const { tools } = getMemoryTools({
       db: overrides.db ?? testDb.db,
       userId: overrides.userId ?? OWNER,
+      organizationId: null,
       chatId: CHAT_ID,
       projectId: overrides.projectId === undefined
         ? null

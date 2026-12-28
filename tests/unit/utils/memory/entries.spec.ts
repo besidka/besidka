@@ -6,7 +6,7 @@ import {
   encodePublicId,
 } from '~~/server/utils/custom-db-types'
 import {
-  assertOwnedProject,
+  assertMemoryProject,
   buildMemoryExport,
   createMemoryEntry,
   deleteMemoryEntry,
@@ -40,6 +40,7 @@ describe('memory entries service', () => {
     return {
       db: testDb.db,
       userId,
+      spaceId: null,
       logger: { set: loggerSet },
     }
   }
@@ -492,14 +493,14 @@ describe('memory entries service', () => {
         expect(entry.projectId).toBeNull()
       })
 
-      it('assertOwnedProject rejects a foreign project', async () => {
+      it('assertMemoryProject rejects a foreign project', async () => {
         testDb.insertProject({ id: 8, userId: STRANGER })
 
         await expect(
-          assertOwnedProject(testDb.db, OWNER, encodePublicId(8)),
+          assertMemoryProject(testDb.db, OWNER, encodePublicId(8)),
         ).rejects.toMatchObject({ status: 404 })
         await expect(
-          assertOwnedProject(testDb.db, STRANGER, encodePublicId(8)),
+          assertMemoryProject(testDb.db, STRANGER, encodePublicId(8)),
         ).resolves.toBeUndefined()
       })
     })
@@ -555,7 +556,9 @@ describe('memory entries service', () => {
       })
 
       it('works without a logger', async () => {
-        await expect(createMemoryEntry({ db: testDb.db, userId: OWNER }, {
+        const context = { db: testDb.db, userId: OWNER, spaceId: null }
+
+        await expect(createMemoryEntry(context, {
           input: entryInput({ body: CARD_NUMBER }),
           origin: 'user',
           complianceOrigin: 'memory-api',
@@ -713,21 +716,21 @@ describe('memory entries service', () => {
       expect(await findMemoryEntryBySlug({
         db: testDb.db,
         userId: OWNER,
-        projectId: null,
+        place: { projectId: null, spaceId: null },
         category: 'topics',
         slug: 'roadmap',
       })).toEqual(account)
       expect(await findMemoryEntryBySlug({
         db: testDb.db,
         userId: OWNER,
-        projectId: encodePublicId(7),
+        place: { projectId: encodePublicId(7), spaceId: null },
         category: 'topics',
         slug: 'roadmap',
       })).toEqual(project)
       expect(await findMemoryEntryBySlug({
         db: testDb.db,
         userId: STRANGER,
-        projectId: null,
+        place: { projectId: null, spaceId: null },
         category: 'topics',
         slug: 'roadmap',
       })).toBeNull()
@@ -748,7 +751,7 @@ describe('memory entries service', () => {
       const account = await listMemoryEntries({
         db: testDb.db,
         userId: OWNER,
-        scope: { kind: 'account' },
+        scope: { kind: 'account', spaceId: null },
       })
       const project = await listMemoryEntries({
         db: testDb.db,
@@ -758,7 +761,7 @@ describe('memory entries service', () => {
       const all = await listMemoryEntries({
         db: testDb.db,
         userId: OWNER,
-        scope: { kind: 'all' },
+        scope: { kind: 'all', spaceId: null },
       })
 
       expect(account.map(entry => entry.title)).toEqual([
@@ -789,7 +792,7 @@ describe('memory entries service', () => {
       const groups = groupMemoryEntries(await listMemoryEntries({
         db: testDb.db,
         userId: OWNER,
-        scope: { kind: 'account' },
+        scope: { kind: 'account', spaceId: null },
       }))
 
       expect(groups.map(group => group.category)).toEqual([
@@ -1545,7 +1548,7 @@ describe('memory entries service', () => {
       const deleted = await resetMemoryEntries({
         db: testDb.db,
         userId: OWNER,
-        scope: { kind: 'account' },
+        scope: { kind: 'account', spaceId: null },
       })
 
       expect(deleted).toBe(2)
@@ -1568,7 +1571,7 @@ describe('memory entries service', () => {
       const deleted = await resetMemoryEntries({
         db: testDb.db,
         userId: OWNER,
-        scope: { kind: 'all' },
+        scope: { kind: 'all', spaceId: null },
       })
 
       expect(deleted).toBe(4)
@@ -1590,7 +1593,7 @@ describe('memory entries service', () => {
       expect(await resetMemoryEntries({
         db: testDb.db,
         userId: 77,
-        scope: { kind: 'all' },
+        scope: { kind: 'all', spaceId: null },
       })).toBe(0)
     })
   })
@@ -1619,6 +1622,7 @@ describe('memory entries service', () => {
       const exported = await buildMemoryExport({
         db: testDb.db,
         userId: OWNER,
+        spaceId: null,
       })
 
       expect(exported.version).toBe(1)
@@ -1666,6 +1670,7 @@ describe('memory entries service', () => {
         const exported = await buildMemoryExport({
           db: testDb.db,
           userId: OWNER,
+          spaceId: null,
         })
 
         expect(exported.settings).toMatchObject({
@@ -1690,6 +1695,7 @@ describe('memory entries service', () => {
       const exported = await buildMemoryExport({
         db: testDb.db,
         userId: OWNER,
+        spaceId: null,
       })
       const serialized = JSON.stringify(exported)
 
@@ -1707,6 +1713,7 @@ describe('memory entries service', () => {
       const exported = await buildMemoryExport({
         db: testDb.db,
         userId: OWNER,
+        spaceId: null,
       })
 
       expect(Object.keys(exported).sort()).toEqual([

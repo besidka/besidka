@@ -29,6 +29,7 @@ import {
 import {
   backfillAfterCursor,
   backfillEligibleChats,
+  backfillJobInSpace,
   backfillWindowChats,
   resolveBackfillWindow,
 } from '~~/server/utils/memory/backfill-queue'
@@ -38,7 +39,7 @@ import {
   memoryExtractionErrorSummary,
 } from '~~/server/utils/memory/extract-error'
 import { extractChatMemory } from '~~/server/utils/memory/extract'
-import { listKeyProviders, personalKeyScope } from '~~/server/utils/keys/resolver'
+import { listKeyProviders, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import type { UsableKeyProviderId } from '~~/server/utils/keys/resolver'
 import { currentLegalConsentCondition } from '~~/server/utils/legal/consent'
 import { loadApprovedConsentVersion } from '~~/server/utils/legal/consent-version'
@@ -48,12 +49,20 @@ import {
   resolveMemoryModel,
 } from '~~/server/utils/memory/resolve-model'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
+import {
+  isFeatureGroupOff,
+  loadOrganizationPolicy,
+} from '~~/server/utils/organizations/policy'
+import type { SpaceId } from '~~/server/utils/spaces/filters'
+import { isMemberOfSpace } from '~~/server/utils/spaces/membership'
 
 type DbClient = ReturnType<typeof useDb>
 
 type MemoryBackfillJobRow = typeof schema.memoryBackfillJobs.$inferSelect
 
 type JobRef = Pick<MemoryBackfillJobRow, 'id' | 'userId'>
+
+type SpaceJobRef = JobRef & Pick<MemoryBackfillJobRow, 'organizationId'>
 
 interface BackfillLogger {
   set: (fields: Record<string, unknown>) => void
@@ -75,11 +84,14 @@ const TOKENS_PER_MILLION = 1_000_000
 export type MemoryBackfillGateReason
   = 'memory-disabled'
     | 'extraction-disabled'
+    | 'space-closed'
 
 export type MemoryBackfillCooldownAction = 'start' | 'drive'
 
 export interface StartBackfillInput {
   userId: number
+  /** Null reads personal chats, a number the chats in that organization. */
+  spaceId: SpaceId
   db?: DbClient
   logger?: BackfillLogger
   now?: Date
@@ -187,10 +199,35 @@ async function readJob(
   return row ?? null
 }
 
+/** The person is no member any more, or the organization has no memory. */
+async function isSpaceClosed(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+): Promise<boolean> {
+  if (spaceId === null) {
+    return false
+  }
+
+  if (!(await isMemberOfSpace(db, userId, spaceId))) {
+    return true
+  }
+
+  return isFeatureGroupOff(
+    await loadOrganizationPolicy(db, spaceId),
+    'memory',
+  )
+}
+
 async function readBackfillGateReason(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
 ): Promise<MemoryBackfillGateReason | null> {
+  if (await isSpaceClosed(db, userId, spaceId)) {
+    return 'space-closed'
+  }
+
   const settings = await db.query.userSettings.findFirst({
     where: { userId },
     columns: {
@@ -212,9 +249,10 @@ async function readBackfillGateReason(
 
 export async function readBackfillGate(
   userId: number,
+  spaceId: SpaceId,
   db: DbClient = useDb(),
 ): Promise<MemoryBackfillGateReason | null> {
-  return await readBackfillGateReason(db, userId)
+  return await readBackfillGateReason(db, userId, spaceId)
 }
 
 function cooldownKey(userId: number, action: MemoryBackfillCooldownAction) {
@@ -252,7 +290,7 @@ export async function claimBackfillCooldown(input: {
 
 async function finishJob(
   db: DbClient,
-  job: JobRef,
+  job: SpaceJobRef,
   status: 'completed' | 'cancelled' | 'failed',
   failureReason?: MemoryBackfillFailureReason,
 ): Promise<void> {
@@ -263,7 +301,7 @@ async function finishJob(
       ...(failureReason ? { failureReason } : {}),
     })
     .where(ownRunningJob(job.id, job.userId))
-  await invalidateBackfillEstimate(job.userId)
+  await invalidateBackfillEstimate(job.userId, job.organizationId)
 }
 
 function selectionFromJob(
@@ -289,7 +327,7 @@ function selectionFromJob(
     instantiate: () => {
       return instantiateMemoryModel(
         selection,
-        personalKeyScope(job.userId),
+        spaceKeyScope(job.userId, job.organizationId, 'memory'),
         logger,
       )
     },
@@ -310,7 +348,7 @@ async function isStoredModelKeyAvailable(
 
   const keyProviders = await listKeyProviders({
     db,
-    scope: personalKeyScope(job.userId),
+    scope: spaceKeyScope(job.userId, job.organizationId, 'memory'),
     providers: [provider as UsableKeyProviderId],
   })
 
@@ -320,12 +358,13 @@ async function isStoredModelKeyAvailable(
 async function countEligibleChats(
   db: DbClient,
   userId: number,
+  spaceId: SpaceId,
   window: BackfillWindow,
 ): Promise<number> {
   const capped = db
     .select({ id: schema.chats.id })
     .from(schema.chats)
-    .where(backfillWindowChats(userId, window))
+    .where(backfillWindowChats(userId, spaceId, window))
     .limit(MEMORY_LIMITS.backfillMaxChats)
     .as('capped_eligible_chats')
   const [row] = await db
@@ -354,19 +393,31 @@ async function selectNextChats(
     .select({ id: schema.chats.id, activityAt: schema.chats.activityAt })
     .from(schema.chats)
     .where(and(
-      backfillEligibleChats(job.userId, job.createdBefore),
+      backfillEligibleChats(
+        job.userId,
+        job.organizationId,
+        job.createdBefore,
+      ),
       cursor,
     ))
     .orderBy(desc(schema.chats.activityAt), desc(schema.chats.id))
     .limit(limit)
 }
 
-async function pruneFinishedJobs(db: DbClient, userId: number) {
+async function pruneFinishedJobs(
+  db: DbClient,
+  userId: number,
+  spaceId: SpaceId,
+) {
   const jobs = schema.memoryBackfillJobs
   const kept = await db
     .select({ id: jobs.id })
     .from(jobs)
-    .where(and(eq(jobs.userId, userId), ne(jobs.status, 'running')))
+    .where(and(
+      eq(jobs.userId, userId),
+      backfillJobInSpace(spaceId),
+      ne(jobs.status, 'running'),
+    ))
     .orderBy(desc(jobs.createdAt), desc(jobs.id))
     .limit(MEMORY_BACKFILL_LIMITS.keptFinishedJobs)
 
@@ -376,6 +427,7 @@ async function pruneFinishedJobs(db: DbClient, userId: number) {
 
   await db.delete(jobs).where(and(
     eq(jobs.userId, userId),
+    backfillJobInSpace(spaceId),
     ne(jobs.status, 'running'),
     notInArray(jobs.id, kept.map(row => row.id)),
   ))
@@ -404,8 +456,8 @@ export async function startBackfill(
   input: StartBackfillInput,
 ): Promise<MemoryBackfillProgress> {
   const db = input.db ?? useDb()
-  const { userId, logger } = input
-  const gateReason = await readBackfillGateReason(db, userId)
+  const { userId, spaceId, logger } = input
+  const gateReason = await readBackfillGateReason(db, userId, spaceId)
 
   if (gateReason) {
     throw createError({
@@ -418,7 +470,7 @@ export async function startBackfill(
 
   const selection = await resolveMemoryModel({
     userId,
-    organizationId: null,
+    organizationId: spaceId,
     scope: 'profile',
     db,
     logger,
@@ -436,6 +488,7 @@ export async function startBackfill(
   const window = await resolveBackfillWindow(
     db,
     userId,
+    spaceId,
     input.now ?? new Date(),
     { restart: input.restart },
   )
@@ -450,12 +503,13 @@ export async function startBackfill(
   }
 
   const { createdBefore } = window
-  const totalChats = await countEligibleChats(db, userId, window)
+  const totalChats = await countEligibleChats(db, userId, spaceId, window)
   let estimate: MemoryBackfillEstimate | null = null
 
   try {
     estimate = await getBackfillEstimate({
       userId,
+      spaceId,
       selection,
       window,
       db,
@@ -476,6 +530,7 @@ export async function startBackfill(
   try {
     const [row] = await db.insert(schema.memoryBackfillJobs).values({
       userId,
+      organizationId: spaceId,
       status: isEmpty ? 'completed' : 'running',
       finishedAt: isEmpty ? new Date() : null,
       totalChats,
@@ -503,10 +558,10 @@ export async function startBackfill(
         : {}),
     }).returning()
 
-    await invalidateBackfillEstimate(userId)
+    await invalidateBackfillEstimate(userId, spaceId)
 
     try {
-      await pruneFinishedJobs(db, userId)
+      await pruneFinishedJobs(db, userId, spaceId)
     } catch (exception) {
       logger?.set({
         attributes: {
@@ -535,7 +590,7 @@ export async function startBackfill(
       throw createError({
         message: 'A backfill is already running',
         status: 409,
-        why: 'Only one backfill can run per account at a time.',
+        why: 'Only one backfill can run at a time, in any of your spaces.',
         fix: 'Wait for it to finish or cancel it first.',
       })
     }
@@ -544,8 +599,10 @@ export async function startBackfill(
   }
 }
 
+/** The one running job of the user, in the given space when it is named. */
 export async function findRunningBackfill(
   userId: number,
+  spaceId: SpaceId | undefined,
   db: DbClient = useDb(),
 ): Promise<MemoryBackfillJobRow | null> {
   const [row] = await db
@@ -553,6 +610,7 @@ export async function findRunningBackfill(
     .from(schema.memoryBackfillJobs)
     .where(and(
       eq(schema.memoryBackfillJobs.userId, userId),
+      spaceId === undefined ? undefined : backfillJobInSpace(spaceId),
       eq(schema.memoryBackfillJobs.status, 'running'),
     ))
     .limit(1)
@@ -561,15 +619,16 @@ export async function findRunningBackfill(
 }
 
 /**
- * The user's running job, or else their most recent one, so a finished run
- * stays readable. `null` when they never started one.
+ * The user's running job in one space, or else their most recent one there,
+ * so a finished run stays readable. `null` when they never started one.
  */
 export async function getBackfillProgress(input: {
   userId: number
+  spaceId: SpaceId
   db?: DbClient
 }): Promise<MemoryBackfillProgress | null> {
   const db = input.db ?? useDb()
-  const running = await findRunningBackfill(input.userId, db)
+  const running = await findRunningBackfill(input.userId, input.spaceId, db)
 
   if (running) {
     return toProgress(running)
@@ -578,7 +637,10 @@ export async function getBackfillProgress(input: {
   const [latest] = await db
     .select()
     .from(schema.memoryBackfillJobs)
-    .where(eq(schema.memoryBackfillJobs.userId, input.userId))
+    .where(and(
+      eq(schema.memoryBackfillJobs.userId, input.userId),
+      backfillJobInSpace(input.spaceId),
+    ))
     .orderBy(
       desc(schema.memoryBackfillJobs.createdAt),
       desc(schema.memoryBackfillJobs.id),
@@ -589,11 +651,12 @@ export async function getBackfillProgress(input: {
 }
 
 /**
- * Marks the user's running job canceled. Idempotent: with nothing running it
- * changes nothing and returns the latest job as it is.
+ * Marks the user's running job in one space canceled. Idempotent: with nothing
+ * running it changes nothing and returns the latest job as it is.
  */
 export async function cancelBackfill(input: {
   userId: number
+  spaceId: SpaceId
   db?: DbClient
 }): Promise<MemoryBackfillProgress | null> {
   const db = input.db ?? useDb()
@@ -602,30 +665,42 @@ export async function cancelBackfill(input: {
     .set({ status: 'cancelled', finishedAt: new Date() })
     .where(and(
       eq(schema.memoryBackfillJobs.userId, input.userId),
+      backfillJobInSpace(input.spaceId),
       eq(schema.memoryBackfillJobs.status, 'running'),
     ))
 
-  return await getBackfillProgress({ userId: input.userId, db })
+  return await getBackfillProgress({
+    userId: input.userId,
+    spaceId: input.spaceId,
+    db,
+  })
 }
 
 /**
- * Forgets where earlier backfills stopped: cancels a running job and deletes
- * every job of the user, so the next backfill starts a fresh window from the
- * newest chat. Used by a memory reset, which empties what those jobs built.
+ * Forgets where earlier backfills of one space stopped: cancels a running job
+ * and deletes every job of the user there, so the next backfill starts a fresh
+ * window from the newest chat. Used by a memory reset, which empties what those
+ * jobs built.
  */
 export async function clearBackfillWindow(input: {
   userId: number
+  spaceId: SpaceId
   db?: DbClient
 }): Promise<void> {
   const db = input.db ?? useDb()
 
-  await cancelBackfill({ userId: input.userId, db })
+  await cancelBackfill({
+    userId: input.userId,
+    spaceId: input.spaceId,
+    db,
+  })
   await db.delete(schema.memoryBackfillJobs)
     .where(and(
       eq(schema.memoryBackfillJobs.userId, input.userId),
+      backfillJobInSpace(input.spaceId),
       ne(schema.memoryBackfillJobs.status, 'running'),
     ))
-  await invalidateBackfillEstimate(input.userId)
+  await invalidateBackfillEstimate(input.userId, input.spaceId)
 }
 
 interface RecordedChat {
@@ -876,7 +951,11 @@ async function advanceLeasedBackfill(
     }
   }
 
-  const gateReason = await readBackfillGateReason(db, job.userId)
+  const gateReason = await readBackfillGateReason(
+    db,
+    job.userId,
+    job.organizationId,
+  )
 
   if (gateReason) {
     await finishJob(db, job, 'cancelled')

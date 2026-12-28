@@ -17,8 +17,12 @@ import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import * as schema from '~~/server/db/schema'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { decodeKnowledgeEntityId } from '~~/server/utils/knowledge/access'
-import { resolveMcpOwnedProject } from '~~/server/utils/mcp/private/projects'
+import { resolveMcpOpenProject } from '~~/server/utils/mcp/private/projects'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
+import {
+  assertMemoryAllowed,
+  isMemoryEntryInSpace,
+} from '~~/server/utils/spaces/memory'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -63,7 +67,7 @@ function createInvalidMemoryInputError(message: string) {
   return createError({ status: 400, message })
 }
 
-function resolveMcpMemoryScope(input: {
+function resolveMcpMemoryScope(spaceId: SpaceId, input: {
   scope?: McpMemoryScope
   projectId?: string
 }): { scope: McpMemoryScope, filter: MemoryScopeFilter } {
@@ -89,26 +93,18 @@ function resolveMcpMemoryScope(input: {
     )
   }
 
-  return { scope, filter: { kind: scope } }
+  return { scope, filter: { kind: scope, spaceId } }
 }
 
-async function requireMcpMemorySpace(
+/** The notes in a project are the user's own, whoever owns the project. */
+async function requireMcpMemoryProject(
   db: DbClient,
   userId: number,
   spaceId: SpaceId,
   projectId: string | null | undefined,
 ): Promise<void> {
   if (projectId) {
-    await resolveMcpOwnedProject(db, userId, spaceId, projectId)
-
-    return
-  }
-
-  if (spaceId !== null) {
-    throw createInvalidMemoryInputError(
-      'Account memory belongs to the personal space. Use the project scope '
-      + 'with a projectId.',
-    )
+    await resolveMcpOpenProject(db, userId, spaceId, projectId)
   }
 }
 
@@ -130,19 +126,16 @@ async function requireMcpMemoryEntry(
   const [row] = decodedId === null
     ? []
     : await db
-      .select({ organizationId: schema.projects.organizationId })
+      .select({ id: schema.memoryEntries.id })
       .from(schema.memoryEntries)
-      .leftJoin(
-        schema.projects,
-        eq(schema.projects.id, schema.memoryEntries.projectId),
-      )
       .where(and(
         eq(schema.memoryEntries.id, id),
         eq(schema.memoryEntries.userId, userId),
+        isMemoryEntryInSpace(spaceId),
       ))
       .limit(1)
 
-  if (!row || row.organizationId !== spaceId) {
+  if (!row) {
     throw createMemoryNotFoundError(id)
   }
 }
@@ -153,9 +146,9 @@ export async function listMcpMemory(
   spaceId: SpaceId,
   input: { scope?: McpMemoryScope, projectId?: string },
 ) {
-  const { scope, filter } = resolveMcpMemoryScope(input)
+  const { scope, filter } = resolveMcpMemoryScope(spaceId, input)
 
-  await requireMcpMemorySpace(db, userId, spaceId, input.projectId)
+  await requireMcpMemoryProject(db, userId, spaceId, input.projectId)
 
   const entries = await listMemoryEntries({ db, userId, scope: filter })
 
@@ -180,12 +173,14 @@ export async function addMcpMemory(
   logger: LoggerLike,
 ) {
   await enforceMemoryRateLimit('write', userId)
-  await requireMcpMemorySpace(db, userId, spaceId, input.projectId)
+  await requireMcpMemoryProject(db, userId, spaceId, input.projectId)
+  await assertMemoryAllowed(db, spaceId)
 
   const entry = await createMemoryEntry(
     {
       db,
       userId,
+      spaceId,
       logger,
       jev: await resolveMemoryJevChecker({
         db,
@@ -232,11 +227,13 @@ export async function updateMcpMemory(
 
   await enforceMemoryRateLimit('write', userId)
   await requireMcpMemoryEntry(db, userId, spaceId, id)
+  await assertMemoryAllowed(db, spaceId)
 
   const { entry } = await updateMemoryEntry(
     {
       db,
       userId,
+      spaceId,
       logger,
       jev: await resolveMemoryJevChecker({
         db,
@@ -246,6 +243,7 @@ export async function updateMcpMemory(
     },
     {
       id,
+      onlyInSpaceId: spaceId,
       patch: definedPatch,
       origin: 'user',
       complianceOrigin: MCP_MEMORY_COMPLIANCE_ORIGIN,
@@ -264,7 +262,12 @@ export async function deleteMcpMemory(
   await enforceMemoryRateLimit('write', userId)
   await requireMcpMemoryEntry(db, userId, spaceId, input.id)
 
-  const deleted = await deleteMemoryEntry({ db, userId, id: input.id })
+  const deleted = await deleteMemoryEntry({
+    db,
+    userId,
+    spaceId,
+    id: input.id,
+  })
 
   if (!deleted) {
     throw createMemoryNotFoundError(input.id)
@@ -302,20 +305,22 @@ export async function resetMcpMemory(
     )
   }
 
-  const { filter } = resolveMcpMemoryScope({
+  const { filter } = resolveMcpMemoryScope(spaceId, {
     scope: input.scope,
     projectId: input.projectId,
   })
 
   await enforceMemoryRateLimit('write', userId)
-  await requireMcpMemorySpace(db, userId, spaceId, input.projectId)
+  await requireMcpMemoryProject(db, userId, spaceId, input.projectId)
 
   if (input.onlyGenerated) {
-    return { deleted: await deleteExtractedMemoryEntries({ db, userId }) }
+    return {
+      deleted: await deleteExtractedMemoryEntries({ db, userId, spaceId }),
+    }
   }
 
   if (input.scope !== 'project') {
-    await clearBackfillWindow({ userId, db })
+    await clearBackfillWindow({ userId, spaceId, db })
   }
 
   return {

@@ -33,10 +33,15 @@ export async function resolveRequestSpace(
 ): Promise<SpaceId> {
   const value = getRequestHeader(event, SPACE_HEADER)
 
-  if (!value) {
-    return null
-  }
+  return value ? await resolveNamedSpace(event, userId, value) : null
+}
 
+/** The id of an organization from the client, once the person is a member. */
+export async function resolveNamedSpace(
+  event: RequestEvent,
+  userId: number,
+  value: string,
+): Promise<number> {
   if (!ORGANIZATION_ID_PATTERN.test(value)) {
     throw createSpaceUnavailableError()
   }

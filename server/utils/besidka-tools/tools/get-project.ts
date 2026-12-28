@@ -26,8 +26,8 @@ export const getProjectBesidkaTool = defineBesidkaTool({
     + 'status, flagged, pinned). With the skills:read scope it also lists '
     + 'the skills pinned to the project (id, name, level, state). Use '
     + 'read_project_knowledge_item to read an item. A project that a '
-    + 'colleague shared with you comes with your role and without project '
-    + 'memory and skills. Requires signing in '
+    + 'colleague shared with you comes with your role and without its '
+    + 'skills, and the memory is your own notes there. Requires signing in '
     + '(projects:read).',
   inputSchema,
   annotations: {

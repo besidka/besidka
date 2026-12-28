@@ -13,15 +13,13 @@ const mocks = vi.hoisted(() => {
     clearBackfillWindow: vi.fn(),
     resolveMemoryJevChecker: vi.fn(),
     enforceMemoryRateLimit: vi.fn(),
-    resolveMcpOwnedProject: vi.fn(),
-    entryRows: [] as { organizationId: number | null }[],
+    resolveMcpOpenProject: vi.fn(),
+    entryRows: [] as { id: string }[],
     logger: { set: vi.fn() },
     db: {
       select: () => ({
         from: () => ({
-          leftJoin: () => ({
-            where: () => ({ limit: async () => mocks.entryRows }),
-          }),
+          where: () => ({ limit: async () => mocks.entryRows }),
         }),
       }),
     } as unknown as ReturnType<typeof useDb>,
@@ -52,7 +50,7 @@ vi.mock('~~/server/utils/memory/rate-limit', () => {
 })
 
 vi.mock('~~/server/utils/mcp/private/projects', () => {
-  return { resolveMcpOwnedProject: mocks.resolveMcpOwnedProject }
+  return { resolveMcpOpenProject: mocks.resolveMcpOpenProject }
 })
 
 const ENTRY_ID = encodePublicId(1)
@@ -70,6 +68,7 @@ function memoryEntry(overrides: Partial<MemoryEntry> = {}): MemoryEntry {
   return {
     id: ENTRY_ID,
     projectId: null,
+    organizationId: null,
     category: 'preferences',
     slug: 'tea',
     title: 'Tea',
@@ -99,13 +98,13 @@ describe('mcp memory tools', () => {
       mocks.clearBackfillWindow,
       mocks.resolveMemoryJevChecker,
       mocks.enforceMemoryRateLimit,
-      mocks.resolveMcpOwnedProject,
+      mocks.resolveMcpOpenProject,
     ]) {
       mock.mockReset()
     }
 
     mocks.resolveMemoryJevChecker.mockResolvedValue(null)
-    mocks.entryRows = [{ organizationId: null }]
+    mocks.entryRows = [{ id: ENTRY_ID }]
   })
 
   it('creates through the compliance-gated createMemoryEntry', async () => {
@@ -120,7 +119,13 @@ describe('mcp memory tools', () => {
 
     expect(mocks.enforceMemoryRateLimit).toHaveBeenCalledWith('write', 3)
     expect(mocks.createMemoryEntry).toHaveBeenCalledWith(
-      { db: mocks.db, userId: 3, logger: mocks.logger, jev: null },
+      {
+        db: mocks.db,
+        userId: 3,
+        spaceId: null,
+        logger: mocks.logger,
+        jev: null,
+      },
       {
         input: {
           projectId: null,
@@ -167,6 +172,7 @@ describe('mcp memory tools', () => {
       expect.objectContaining({ userId: 3 }),
       {
         id: ENTRY_ID,
+        onlyInSpaceId: null,
         patch: { title: 'Green tea' },
         origin: 'user',
         complianceOrigin: MCP_MEMORY_COMPLIANCE_ORIGIN,
@@ -175,7 +181,7 @@ describe('mcp memory tools', () => {
   })
 
   it('never touches an entry of another space', async () => {
-    mocks.entryRows = [{ organizationId: 5 }]
+    mocks.entryRows = []
 
     await expect(updateMcpMemory(mocks.db, 3, null, {
       id: ENTRY_ID,
@@ -187,18 +193,25 @@ describe('mcp memory tools', () => {
     expect(mocks.deleteMemoryEntry).not.toHaveBeenCalled()
   })
 
-  it('keeps account memory out of an organization', async () => {
-    for (const input of [{}, { scope: 'account' as const }]) {
-      await expect(listMcpMemory(mocks.db, 3, 5, input))
-        .rejects.toMatchObject({ status: 400 })
-    }
+  it('reads and resets only the memory of the space of the chat', async () => {
+    mocks.listMemoryEntries.mockResolvedValue([])
+    mocks.resetMemoryEntries.mockResolvedValue(1)
 
-    await expect(resetMcpMemory(mocks.db, 3, 5, {
-      scope: 'all',
-      confirm: true,
-    })).rejects.toMatchObject({ status: 400 })
-    expect(mocks.listMemoryEntries).not.toHaveBeenCalled()
-    expect(mocks.resetMemoryEntries).not.toHaveBeenCalled()
+    await listMcpMemory(mocks.db, 3, 5, {})
+    await resetMcpMemory(mocks.db, 3, 5, { scope: 'all', confirm: true })
+
+    expect(mocks.listMemoryEntries).toHaveBeenCalledWith({
+      db: mocks.db,
+      userId: 3,
+      scope: { kind: 'account', spaceId: 5 },
+    })
+    expect(mocks.clearBackfillWindow)
+      .toHaveBeenCalledWith({ userId: 3, spaceId: 5, db: mocks.db })
+    expect(mocks.resetMemoryEntries).toHaveBeenCalledWith({
+      db: mocks.db,
+      userId: 3,
+      scope: { kind: 'all', spaceId: 5 },
+    })
   })
 
   it('refuses an empty update without writing', async () => {
@@ -231,7 +244,7 @@ describe('mcp memory tools', () => {
     expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
       db: mocks.db,
       userId: 3,
-      scope: { kind: 'account' },
+      scope: { kind: 'account', spaceId: null },
     })
 
     await listMcpMemory(mocks.db, 3, null, { projectId: 'proj1' })
@@ -252,7 +265,7 @@ describe('mcp memory tools', () => {
       expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
         db: mocks.db,
         userId: 3,
-        scope: { kind: 'all' },
+        scope: { kind: 'all', spaceId: null },
       })
 
       await listMcpMemory(mocks.db, 3, null, { scope: 'account' })
@@ -260,7 +273,7 @@ describe('mcp memory tools', () => {
       expect(mocks.listMemoryEntries).toHaveBeenLastCalledWith({
         db: mocks.db,
         userId: 3,
-        scope: { kind: 'account' },
+        scope: { kind: 'account', spaceId: null },
       })
 
       await expect(listMcpMemory(mocks.db, 3, null, {
@@ -293,11 +306,11 @@ describe('mcp memory tools', () => {
         })).resolves.toEqual({ deleted: 5 })
         expect(mocks.enforceMemoryRateLimit).toHaveBeenCalledWith('write', 3)
         expect(mocks.clearBackfillWindow)
-          .toHaveBeenCalledWith({ userId: 3, db: mocks.db })
+          .toHaveBeenCalledWith({ userId: 3, spaceId: null, db: mocks.db })
         expect(mocks.resetMemoryEntries).toHaveBeenCalledWith({
           db: mocks.db,
           userId: 3,
-          scope: { kind: 'account' },
+          scope: { kind: 'account', spaceId: null },
         })
         expect(mocks.deleteExtractedMemoryEntries).not.toHaveBeenCalled()
       })
@@ -313,7 +326,7 @@ describe('mcp memory tools', () => {
       expect(mocks.resetMemoryEntries).toHaveBeenCalledWith({
         db: mocks.db,
         userId: 3,
-        scope: { kind: 'all' },
+        scope: { kind: 'all', spaceId: null },
       })
     })
 
@@ -343,7 +356,7 @@ describe('mcp memory tools', () => {
         confirm: true,
       })).resolves.toEqual({ deleted: 7 })
       expect(mocks.deleteExtractedMemoryEntries)
-        .toHaveBeenCalledWith({ db: mocks.db, userId: 3 })
+        .toHaveBeenCalledWith({ db: mocks.db, userId: 3, spaceId: null })
       expect(mocks.resetMemoryEntries).not.toHaveBeenCalled()
       expect(mocks.clearBackfillWindow).not.toHaveBeenCalled()
     })

@@ -75,6 +75,7 @@ command below is for the operator, preview first.
 | Company sign-in deleted or changed, or a person disconnected from it in the window (`sso_providers`, `accounts` with `org-<id>`) | The old identity provider signs people in again | High (access) | No |
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
+| Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -911,6 +912,12 @@ and cost, no audio and no text. After the account and chat replay, run:
   organization_members WHERE organization_members.organization_id =
   project_members.organization_id AND organization_members.user_id =
   project_members.user_id)`, and the same for `project_states`.
+- `project_memory_entries` gets back what was deleted in the window. Axiom has
+  the ids (`attributes.sharedMemory.action` with `projectId`), never the text.
+  Delete these rows again. For an account that was deleted in the window, set
+  `added_by` and `updated_by` to 0 again. The memory of a person in an
+  organization (`memory_entries.organization_id`) follows the steps for
+  `memory_entries`.
 - `projects.files_given_at`, `projects.knowledge_storage_user_id`,
   `files.held_by_project_id`, and the `user_id` and `organization_id` of these
   files return to their old values. A project that was shared for the first time

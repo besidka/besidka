@@ -508,6 +508,7 @@ function createDb() {
           findFirst: vi.fn(async () => ({ apiKey: 'encrypted-key' })),
         },
         messages: { findFirst: vi.fn(async () => undefined) },
+        projectStates: { findFirst: vi.fn(async () => undefined) },
       },
       insert: vi.fn(() => ({ values: insertValues })),
       update: vi.fn(() => ({ set: updateSet })),

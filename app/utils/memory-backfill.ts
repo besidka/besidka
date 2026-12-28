@@ -75,6 +75,8 @@ export const memoryBackfillUnavailableCopy: Record<
 > = {
   'memory-disabled': 'Turn on Use memory first.',
   'extraction-disabled': 'Turn on Generate memory from chats first.',
+  'space-closed': 'You cannot open this organization right now, or it turned '
+    + 'memory off.',
   'estimate-failed': 'Couldn\'t estimate the cost. Try again.',
   'estimate-cooldown': 'The cost was estimated moments ago. Try again in '
     + 'half a minute.',

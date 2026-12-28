@@ -48,7 +48,14 @@ export async function runOrganizationDataSweep(
     path: '/internal/jobs/organization-data-sweep',
     requestId: `organization-data-sweep-${input.controller.scheduledTime}`,
   })
-  const deleted = { chats: 0, projects: 0, artifacts: 0, files: 0, keys: 0 }
+  const deleted = {
+    chats: 0,
+    projects: 0,
+    artifacts: 0,
+    files: 0,
+    memoryEntries: 0,
+    keys: 0,
+  }
   const errors: string[] = []
   let batches = 0
   let skillCopies: OrganizationCopySweep | undefined
@@ -142,6 +149,7 @@ export async function runOrganizationDataSweep(
           deleted.projects += batch.projects
           deleted.artifacts += batch.artifacts
           deleted.files += batch.files
+          deleted.memoryEntries += batch.memoryEntries
           hasMore = batch.hasMore
         }
       } catch (exception) {

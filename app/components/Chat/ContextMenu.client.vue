@@ -283,6 +283,16 @@
             {{ isReadingAloud ? 'Stop reading' : 'Read aloud' }}
           </button>
         </li>
+        <li v-if="showAddToProjectMemory">
+          <button
+            type="button"
+            data-testid="message-menu-add-to-project-memory"
+            @click="onAddToProjectMemory"
+          >
+            <Icon name="lucide:book-plus" size="14" />
+            Add to project memory
+          </button>
+        </li>
       </template>
       <li
         v-if="showDelete"
@@ -339,6 +349,7 @@ const props = withDefaults(defineProps<{
   copyText?: string | null
   showReadAloud?: boolean
   isReadingAloud?: boolean
+  showAddToProjectMemory?: boolean
 }>(), {
   info: null,
   pointer: null,
@@ -347,12 +358,14 @@ const props = withDefaults(defineProps<{
   copyText: null,
   showReadAloud: false,
   isReadingAloud: false,
+  showAddToProjectMemory: false,
 })
 
 const emit = defineEmits<{
   branch: [messageId: string]
   delete: [messageId: string]
   readAloud: [messageId: string]
+  addToProjectMemory: []
   close: []
 }>()
 
@@ -758,6 +771,11 @@ function onDelete() {
   if (!props.messageId) return
 
   emit('delete', props.messageId)
+  emit('close')
+}
+
+function onAddToProjectMemory() {
+  emit('addToProjectMemory')
   emit('close')
 }
 

@@ -11,6 +11,22 @@ import { users } from './auth'
 import { publicId } from '../../utils/custom-db-types'
 import { defaultSchema, defaultSchemaWithPublicId } from '../../utils/schema'
 
+function projectMemoryStatus() {
+  return text({
+    enum: [
+      'idle',
+      'stale',
+      'refreshing',
+      'ready',
+      'failed',
+      'unavailable',
+      'disabled',
+    ],
+  })
+    .notNull()
+    .default('idle')
+}
+
 /**
  * `audience` is who else can open a project of an organization (BES-818):
  * null for nobody, `people` for the rows of `project_members`, `organization`
@@ -39,19 +55,7 @@ export const projects = snakeCase.table(
     everyoneRole: text({ enum: PROJECT_SHARE_ROLES }),
     filesGivenAt: integer({ mode: 'timestamp' }),
     memory: text(),
-    memoryStatus: text({
-      enum: [
-        'idle',
-        'stale',
-        'refreshing',
-        'ready',
-        'failed',
-        'unavailable',
-        'disabled',
-      ],
-    })
-      .notNull()
-      .default('idle'),
+    memoryStatus: projectMemoryStatus(),
     memoryUpdatedAt: integer({ mode: 'timestamp' }),
     memoryDirtyAt: integer({ mode: 'timestamp' }),
     memoryProvider: text(),
@@ -111,10 +115,12 @@ export const projectMembers = snakeCase.table(
 )
 
 /**
- * What a person who does not own a shared project sees of their own use of it:
- * their pin and their last activity. So a pin never shows for a colleague and
- * the order of a list never tells when somebody else wrote. The owner keeps
- * both on the project. No foreign key, deleted like `project_members`.
+ * What a person who does not own a shared project has of their own in it:
+ * their pin, their last activity, and the settings and state of their private
+ * notes (BES-824). So a pin never shows for a colleague and the order of a
+ * list never tells when somebody else wrote. The owner keeps all of it in the
+ * columns of the same names of the project. No foreign key, deleted like
+ * `project_members`. The notes themselves are in `memory_entries`.
  */
 export const projectStates = snakeCase.table(
   'project_states',
@@ -125,11 +131,49 @@ export const projectStates = snakeCase.table(
     userId: integer({ mode: 'number' }).notNull(),
     pinnedAt: integer({ mode: 'timestamp' }),
     activityAt: integer({ mode: 'timestamp' }),
+    memoryStatus: projectMemoryStatus(),
+    memoryUpdatedAt: integer({ mode: 'timestamp' }),
+    memoryDirtyAt: integer({ mode: 'timestamp' }),
+    memoryProvider: text(),
+    memoryModel: text(),
+    memoryError: text(),
+    useAccountMemory: integer({ mode: 'boolean' }),
+    memoryAutoUpdate: text({ enum: ['on', 'off'] }),
+    memoryAutoUpdateEnabledAt: integer({ mode: 'timestamp' }),
   },
   table => [
     uniqueIndex('uq_project_states_project_user')
       .on(table.projectId, table.userId),
     index('idx_project_states_user').on(table.userId, table.organizationId),
     index('idx_project_states_organization').on(table.organizationId),
+    index('idx_project_states_auto_update_on')
+      .on(table.userId)
+      .where(sql`memory_auto_update = 'on'`),
+  ],
+)
+
+/**
+ * The shared memory of a project of an organization (BES-824): what people
+ * added to it by hand, for everybody who can open the project. It is a table
+ * of its own, so nothing that writes private memory from chats can reach it.
+ * An entry belongs to the organization and stays when its author leaves.
+ * `addedBy` and `updatedBy` are 0 once that account is deleted. No foreign
+ * key: a deleted project and the sweep of deleted organizations delete the
+ * rows.
+ */
+export const projectMemoryEntries = snakeCase.table(
+  'project_memory_entries',
+  {
+    ...defaultSchemaWithPublicId,
+    projectId: publicId().notNull(),
+    organizationId: integer({ mode: 'number' }).notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    addedBy: integer({ mode: 'number' }).notNull(),
+    updatedBy: integer({ mode: 'number' }).notNull(),
+  },
+  table => [
+    index('idx_project_memory_entries_project').on(table.projectId),
+    index('idx_project_memory_entries_organization').on(table.organizationId),
   ],
 )

@@ -26,6 +26,19 @@
           />
           <span>Memory is off. Entries are kept but not used in chats.</span>
         </div>
+        <div
+          v-if="offText"
+          role="status"
+          class="alert alert-soft alert-warning"
+          data-testid="memory-organization-off-note"
+        >
+          <Icon
+            name="lucide:circle-alert"
+            size="20"
+            class="shrink-0"
+          />
+          <span>{{ offText }}</span>
+        </div>
         <ProfileMemoryEntriesToolbar
           :settings="settings"
           :total="accountTotal"
@@ -41,7 +54,7 @@
           </template>
         </ProfileMemoryEntriesToolbar>
         <ProfileMemoryInstructBox
-          v-if="settings.memoryEnabled"
+          v-if="settings.memoryEnabled && !isOff"
           :model-id="settings.profileMemoryModel"
           @changed="refresh()"
         />
@@ -245,8 +258,14 @@ const emit = defineEmits<{
   aboutMeRemoved: []
 }>()
 
-const description = 'Everything Besidka keeps about you, grouped by '
-  + 'category. Add, edit or delete anything.'
+const { organization, isOff, offText } = useMemorySpace()
+
+const description = computed<string>(() => {
+  const place = organization.value ? ` in ${organization.value.name}` : ''
+
+  return `Everything Besidka keeps about you${place}, grouped by category. `
+    + 'Add, edit or delete anything.'
+})
 
 const legacyAboutMeReasons: Record<AboutMeNotMigratedReason, string> = {
   'too-long': 'It is too long to become a Profile entry (limit 1 KB). '
@@ -422,7 +441,7 @@ const hasAccountProfileEntry = computed<boolean>(() => {
 })
 
 const hasLegacyAboutMe = computed<boolean>(() => {
-  return !!props.settings.aboutMe?.trim()
+  return !organization.value && !!props.settings.aboutMe?.trim()
 })
 
 const legacyAboutMeReason = computed<string>(() => {

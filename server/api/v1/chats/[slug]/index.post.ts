@@ -753,10 +753,11 @@ import {
   assertModelAllowed,
   useOrganizationPolicy,
 } from '~~/server/utils/organizations/policy'
+import { resolveChatMemorySettings } from '~~/server/utils/spaces/memory'
+import { loadProjectMemoryState } from '~~/server/utils/projects/memory-state'
 import {
-  resolveChatAccountMemory,
-  resolveChatMemorySettings,
-} from '~~/server/utils/spaces/memory'
+  loadSharedMemoryForChat,
+} from '~~/server/utils/projects/shared-memory-prompt'
 
 const chatSendBodySchema = z.object({
   model: z.string().nonempty(),
@@ -884,8 +885,16 @@ export default defineEventHandler(async (event) => {
             audience: true,
             filesGivenAt: true,
             memory: true,
+            organizationId: true,
             memoryStatus: true,
             memoryMigratedAt: true,
+            memoryUpdatedAt: true,
+            memoryDirtyAt: true,
+            memoryProvider: true,
+            memoryModel: true,
+            memoryError: true,
+            memoryAutoUpdate: true,
+            memoryAutoUpdateEnabledAt: true,
             useAccountMemory: true,
           },
         },
@@ -930,6 +939,9 @@ export default defineEventHandler(async (event) => {
     chat.project?.filesGivenAt ? chat.project : null
   )
   const { organizationId } = chat
+  const projectMemoryState = chat.project
+    ? await loadProjectMemoryState(db, userId, chat.project)
+    : null
   const keyScope = spaceKeyScope(userId, organizationId, 'chat')
 
   await assertSpaceHasKeys(keyScope)
@@ -1636,16 +1648,31 @@ export default defineEventHandler(async (event) => {
     }),
     newMessage,
   ]
-  const projectSystemPrompt = buildProjectSystemPrompt(chat.project
+  const sharedMemory = await loadSharedMemoryForChat({
+    db,
+    userId,
+    projectId: chat.projectId,
+    policy: await useOrganizationPolicy(event, chat.organizationId),
+    logger,
+  })
+  const projectInstructionsPrompt = buildProjectSystemPrompt(chat.project
     ? {
       name: chat.project.name,
       instructions: chat.project.instructions,
-      memory: ownProject
-        ? await resolveLegacyProjectMemory(ownProject, userId, db, logger)
+      memory: projectMemoryState
+        ? await resolveLegacyProjectMemory(
+          projectMemoryState,
+          userId,
+          db,
+          logger,
+        )
         : null,
-      memoryStatus: chat.project.memoryStatus,
+      memoryStatus: projectMemoryState?.memoryStatus,
     }
     : null)
+  const projectSystemPrompt = [projectInstructionsPrompt, sharedMemory.prompt]
+    .filter(Boolean)
+    .join('\n\n') || null
 
   if (!newMessage.parts || newMessage.parts.length === 0) {
     throw createError({
@@ -2603,17 +2630,11 @@ export default defineEventHandler(async (event) => {
       ? loadWebSearchPrivateReadMode(userId, db)
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   ])
-  const memoryChat = {
-    ...chat,
-    project: ownProject,
-    projectId: ownProjectId,
-  }
   const memorySettings = resolveChatMemorySettings(
     storedMemorySettings,
-    memoryChat,
     await useOrganizationPolicy(event, chat.organizationId),
   )
-  const useAccountMemory = resolveChatAccountMemory(memoryChat)
+  const useAccountMemory = projectMemoryState?.useAccountMemory ?? null
   const toolCallingAllowed = !parsedTools.toolChoice
     && !parsedTools.exclusiveNativeWebSearch
     && !requestedTools.includes('image_generation')
@@ -2634,7 +2655,8 @@ export default defineEventHandler(async (event) => {
       'always',
     ),
     webSearchPrivateReadMode: () => webSearchPrivateReadMode,
-    asksForEveryWrite: holdsWorkOfColleagues(chat.project, userId),
+    asksForEveryWrite: sharedMemory.isByColleagues
+      || holdsWorkOfColleagues(chat.project, userId),
   })
 
   sendHoldsGoogleTaint = () => toolApprovalSend.state.taint.has('google')
@@ -2669,8 +2691,8 @@ export default defineEventHandler(async (event) => {
       userId,
       organizationId: chat.organizationId,
       currentChatId: chat.id,
-      ...(ownProjectId && ownProject?.useAccountMemory === false
-        ? { projectId: ownProjectId }
+      ...(chat.projectId && useAccountMemory === false
+        ? { projectId: chat.projectId }
         : {}),
       budget: chatSearchBudget,
       resolveRerankModel,
@@ -2696,8 +2718,8 @@ export default defineEventHandler(async (event) => {
         organizationId: chat.organizationId,
         keyScope,
         currentChatId: chat.id,
-        ...(ownProjectId && ownProject?.useAccountMemory === false
-          ? { projectId: ownProjectId }
+        ...(chat.projectId && useAccountMemory === false
+          ? { projectId: chat.projectId }
           : {}),
         message: userMessageText,
         earlierMessages: messagesForAI.filter((message) => {
@@ -2713,7 +2735,8 @@ export default defineEventHandler(async (event) => {
         logger: aiLogger,
       })
       : Promise.resolve(null)
-  const projectMemoryDisabled = ownProject?.memoryStatus === 'disabled'
+  const projectMemoryDisabled = projectMemoryState?.memoryStatus
+    === 'disabled'
 
   const storedMemoryModes = chatSearchBudget
     && memoryToolsRegistered
@@ -2735,7 +2758,7 @@ export default defineEventHandler(async (event) => {
       userId,
       organizationId: chat.organizationId,
       chatId: chat.id,
-      projectId: ownProjectId,
+      projectId: chat.projectId,
       projectDisabled: projectMemoryDisabled,
       useAccountMemory,
       sourceMessageId: newMessage.id,
@@ -2764,7 +2787,8 @@ export default defineEventHandler(async (event) => {
   const memoryInstructions = await buildMemoryInstructions({
     db,
     userId,
-    projectId: ownProjectId,
+    spaceId: chat.organizationId,
+    projectId: chat.projectId,
     projectMemoryDisabled,
     useAccountMemory,
     settings: memorySettings,
@@ -3758,7 +3782,8 @@ export default defineEventHandler(async (event) => {
       const resumedMemoryResults = await loadResumedMemoryResults({
         db,
         userId,
-        projectId: ownProjectId,
+        organizationId: chat.organizationId,
+        projectId: chat.projectId,
         projectDisabled: projectMemoryDisabled,
         useAccountMemory,
         isMemoryOn: memoryToolsRegistered,

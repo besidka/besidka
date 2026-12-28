@@ -98,8 +98,27 @@ export async function deleteSharesOf(
   ])
 }
 
-/** Rows whose organization is gone, for the hourly sweep. */
+/**
+ * The shared memory of a deleted project (BES-824). It is not part of a
+ * share: when the sharing stops, the entries stay in the project.
+ */
+export function deleteSharedMemoryOf(db: DbClient, projectId: string) {
+  const { projectMemoryEntries } = schema
+
+  return db.delete(projectMemoryEntries).where(and(
+    eq(projectMemoryEntries.projectId, projectId),
+    sql`not exists (
+      select 1 from ${projects} where ${eq(projects.id, projectId)}
+    )`,
+  ))
+}
+
+/**
+ * Rows whose organization is gone, and shared memory whose project is gone,
+ * for the hourly sweep.
+ */
 export async function deleteOrphanedShares(db: DbClient): Promise<void> {
+  const { projectMemoryEntries } = schema
   const orphans = (table: typeof projectMembers | typeof projectStates) => {
     return notExists(db
       .select({ id: organizations.id })
@@ -110,6 +129,10 @@ export async function deleteOrphanedShares(db: DbClient): Promise<void> {
   await db.batch([
     db.delete(projectMembers).where(orphans(projectMembers)),
     db.delete(projectStates).where(orphans(projectStates)),
+    db.delete(projectMemoryEntries).where(notExists(db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.id, projectMemoryEntries.projectId)))),
   ])
 }
 

@@ -42,15 +42,10 @@ export function chatHasUnextractedActivity() {
 }
 
 /**
- * A chat whose space has memory: every personal chat, and an organization
- * chat inside a project, while its owner is a member. Account memory never
- * reads an organization chat.
+ * A chat whose space is open for its owner: every personal chat, and a chat
+ * in an organization while they are a member. What it teaches stays in that
+ * space (BES-792).
  */
 export function chatIsInMemorySpace() {
-  const chats = schema.chats
-
-  return sql`(
-    ${chats.organizationId} is null
-    or (${chats.projectId} is not null and ${isInReachableSpace(chats)})
-  )`
+  return isInReachableSpace(schema.chats)
 }

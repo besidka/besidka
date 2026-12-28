@@ -15,8 +15,9 @@ export const noopProjectMemoryLogger: ProjectMemoryLogger = {
   set: () => {},
 }
 
-export function projectMemoryRefreshKvKey(projectId: string) {
-  return `project-memory-refreshing:${projectId}`
+/** Everybody in a shared project refreshes their own notes (BES-824). */
+export function projectMemoryRefreshKvKey(projectId: string, userId: number) {
+  return `project-memory-refreshing:${projectId}:${userId}`
 }
 
 /**
@@ -26,10 +27,13 @@ export function projectMemoryRefreshKvKey(projectId: string) {
  */
 export async function isProjectMemoryLeaseHeld(
   projectId: string,
+  userId: number,
   logger: ProjectMemoryLogger = noopProjectMemoryLogger,
 ): Promise<boolean> {
   try {
-    const heldLease = await useKV().get(projectMemoryRefreshKvKey(projectId))
+    const heldLease = await useKV().get(
+      projectMemoryRefreshKvKey(projectId, userId),
+    )
 
     return !!heldLease
   } catch (exception) {
@@ -113,12 +117,16 @@ export async function acquireMemoryLease(
 }
 
 /**
- * Takes the per-project refresh lease through the generic lease, under the
- * project refresh key.
+ * Takes the refresh lease of a person in a project through the generic lease,
+ * under the project refresh key.
  */
 export async function acquireProjectMemoryLease(
   projectId: string,
+  userId: number,
   logger: ProjectMemoryLogger = noopProjectMemoryLogger,
 ): Promise<ProjectMemoryLease | null> {
-  return await acquireMemoryLease(projectMemoryRefreshKvKey(projectId), logger)
+  return await acquireMemoryLease(
+    projectMemoryRefreshKvKey(projectId, userId),
+    logger,
+  )
 }

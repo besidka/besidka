@@ -1,4 +1,4 @@
-import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
+import { assertMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody, setResponseStatus } from 'nuxt/server'
 import type { MemoryEntryResponse } from '#shared/types/memory-api.d'
@@ -8,7 +8,9 @@ import { resolveMemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { resolveProjectKeyScope } from '~~/server/utils/spaces/key-scope'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 export default defineEventHandler(async (event) => {
   const logger = useRequestLogger(event)
@@ -53,20 +55,24 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb()
 
-  await assertProjectMemoryAllowed(db, userId, body.data.projectId)
+  const spaceId = await resolveProjectSpace(
+    db,
+    userId,
+    body.data.projectId,
+    await resolveRequestSpace(event, userId),
+  )
+
+  await assertMemoryAllowed(db, spaceId)
 
   const entry = await createMemoryEntry(
     {
       db,
       userId,
+      spaceId,
       logger,
       jev: await resolveMemoryJevChecker({
         db,
-        scope: await resolveProjectKeyScope(
-          db,
-          userId,
-          body.data.projectId,
-        ),
+        scope: spaceKeyScope(userId, spaceId, 'memory'),
         logger,
       }),
     },

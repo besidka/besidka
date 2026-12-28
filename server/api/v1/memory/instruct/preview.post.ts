@@ -1,4 +1,4 @@
-import { assertProjectMemoryAllowed } from '~~/server/utils/spaces/memory'
+import { assertMemoryAllowed } from '~~/server/utils/spaces/memory'
 import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import type { MemoryInstructPreviewOperation } from '#shared/types/memory-instruct.d'
@@ -6,13 +6,14 @@ import {
   MEMORY_INSTRUCT_LIMITS,
   memoryInstructPreviewBodySchema,
 } from '#shared/utils/memory-instruct'
-import { assertOwnedProject } from '~~/server/utils/memory/entries'
 import { previewMemoryInstruction } from '~~/server/utils/memory/instruct'
 import { resolveMemoryJevChecker } from '~~/server/utils/memory/jev-check'
 import { enforceMemoryRateLimit } from '~~/server/utils/memory/rate-limit'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
-import { resolveProjectKeyScope } from '~~/server/utils/spaces/key-scope'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
+import { resolveProjectSpace } from '~~/server/utils/spaces/key-scope'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 function countOperations(operations: MemoryInstructPreviewOperation[]) {
   const counts = { create: 0, update: 0, delete: 0, rejected: 0 }
@@ -34,8 +35,9 @@ function countOperations(operations: MemoryInstructPreviewOperation[]) {
  * POST /memory/instruct/preview
  *
  * Previews how the user's free-text instruction ("I moved to Kraków, forget
- * the coffee thing") would change one memory scope: the account when
- * `projectId` is absent, else that owned project. It makes one model call on
+ * the coffee thing") would change one memory scope: that of the space
+ * on the screen when `projectId` is absent, else the caller's notes in that
+ * project. It makes one model call on
  * the user's own key (the same model and gateway rules as import) and writes
  * nothing; the operations come back for the user to tick and send to
  * `/memory/instruct/apply`. Memory must be on. The text is never stored,
@@ -83,10 +85,14 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  if (projectId !== null) {
-    await assertOwnedProject(db, userId, projectId)
-    await assertProjectMemoryAllowed(db, userId, projectId)
-  }
+  const spaceId = await resolveProjectSpace(
+    db,
+    userId,
+    projectId,
+    await resolveRequestSpace(event, userId),
+  )
+
+  await assertMemoryAllowed(db, spaceId)
 
   const settings = await db.query.userSettings.findFirst({
     where: { userId },
@@ -108,11 +114,12 @@ export default defineEventHandler(async (event) => {
     db,
     userId,
     projectId,
+    spaceId,
     text: body.data.text,
     logger,
     jev: await resolveMemoryJevChecker({
       db,
-      scope: await resolveProjectKeyScope(db, userId, projectId),
+      scope: spaceKeyScope(userId, spaceId, 'memory'),
       logger,
     }),
   })

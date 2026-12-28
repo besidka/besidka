@@ -119,6 +119,7 @@ export interface OrganizationFormerMember {
   chats: number
   projects: number
   files: number
+  memoryEntries: number
 }
 
 export interface OrganizationSpacePayload {

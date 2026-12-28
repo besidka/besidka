@@ -7,7 +7,8 @@ import {
   projectMemoryRefreshKvKey,
 } from '../../../server/utils/projects/memory-lease'
 
-const KEY = 'project-memory-refreshing:project-1'
+const USER_ID = 7
+const KEY = `project-memory-refreshing:project-1:${USER_ID}`
 const HEARTBEAT_INTERVAL_MS = 30_000
 const EXTRACTION_KEY = 'memory-extraction:chat-1'
 const LEASE_TTL_MS = 120_000
@@ -57,8 +58,12 @@ describe('project memory lease', () => {
     vi.unstubAllGlobals()
   })
 
-  it('builds the lease key from the project id', () => {
-    expect(projectMemoryRefreshKvKey('project-1')).toBe(KEY)
+  it('builds the lease key from the project and the person', () => {
+    expect(projectMemoryRefreshKvKey('project-1', USER_ID)).toBe(KEY)
+  })
+
+  it('does not hold up the refresh of another person', () => {
+    expect(projectMemoryRefreshKvKey('project-1', USER_ID + 1)).not.toBe(KEY)
   })
 
   it('acquires the lease with a 120 second ttl when it is free', async () => {
@@ -66,7 +71,7 @@ describe('project memory lease', () => {
 
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1')
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID)
 
     expect(lease).not.toBeNull()
     expect(kv.get).toHaveBeenCalledWith(KEY)
@@ -81,7 +86,7 @@ describe('project memory lease', () => {
 
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1')
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID)
 
     expect(lease).toBeNull()
     expect(kv.put).not.toHaveBeenCalled()
@@ -95,7 +100,7 @@ describe('project memory lease', () => {
     kv.get.mockRejectedValueOnce(new Error('kv down'))
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1', logger)
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID, logger)
 
     expect(lease).not.toBeNull()
     expect(kv.put).toHaveBeenCalledWith(KEY, '1', { expirationTtl: 120 })
@@ -116,7 +121,7 @@ describe('project memory lease', () => {
 
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1')
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID)
 
     expect(kv.put).toHaveBeenCalledTimes(1)
 
@@ -142,7 +147,7 @@ describe('project memory lease', () => {
 
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1', logger)
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID, logger)
 
     await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS)
     await lease?.release()
@@ -170,7 +175,7 @@ describe('project memory lease', () => {
     kv.delete.mockRejectedValueOnce(new Error('delete failed'))
     vi.stubGlobal('useKV', () => kv)
 
-    const lease = await acquireProjectMemoryLease('project-1', logger)
+    const lease = await acquireProjectMemoryLease('project-1', USER_ID, logger)
 
     await expect(lease?.release()).resolves.toBeUndefined()
     expect(logger.set).toHaveBeenCalledWith({
@@ -189,7 +194,7 @@ describe('project memory lease', () => {
 
       vi.stubGlobal('useKV', () => kv)
 
-      expect(await isProjectMemoryLeaseHeld('project-1')).toBe(true)
+      expect(await isProjectMemoryLeaseHeld('project-1', USER_ID)).toBe(true)
       expect(kv.get).toHaveBeenCalledWith(KEY)
       expect(kv.put).not.toHaveBeenCalled()
     })
@@ -197,7 +202,7 @@ describe('project memory lease', () => {
     it('is false when the lease key is absent', async () => {
       vi.stubGlobal('useKV', () => createKv())
 
-      expect(await isProjectMemoryLeaseHeld('project-1')).toBe(false)
+      expect(await isProjectMemoryLeaseHeld('project-1', USER_ID)).toBe(false)
     })
 
     it('fails open as held and logs when the read throws', async () => {
@@ -207,7 +212,7 @@ describe('project memory lease', () => {
       kv.get.mockRejectedValueOnce(new Error('kv down'))
       vi.stubGlobal('useKV', () => kv)
 
-      expect(await isProjectMemoryLeaseHeld('project-1', logger)).toBe(true)
+      expect(await isProjectMemoryLeaseHeld('project-1', USER_ID, logger)).toBe(true)
       expect(logger.set).toHaveBeenCalledWith({
         attributes: {
           projectMemoryLease: {
@@ -225,7 +230,8 @@ describe('project memory lease', () => {
     })
 
     it('does not collide with the project refresh key', () => {
-      expect(memoryExtractionLeaseKey('x')).not.toBe(projectMemoryRefreshKvKey('x'))
+      expect(memoryExtractionLeaseKey('x'))
+        .not.toBe(projectMemoryRefreshKvKey('x', USER_ID))
     })
   })
 
@@ -393,7 +399,7 @@ describe('project memory lease', () => {
 
       vi.stubGlobal('useKV', () => kv)
 
-      const lease = await acquireProjectMemoryLease('project-1')
+      const lease = await acquireProjectMemoryLease('project-1', USER_ID)
 
       expect(kv.entries.has(KEY)).toBe(true)
       expect(await acquireMemoryLease(KEY)).toBeNull()

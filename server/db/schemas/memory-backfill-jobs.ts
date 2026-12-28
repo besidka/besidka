@@ -33,6 +33,7 @@ export const memoryBackfillJobs = snakeCase.table(
     userId: integer({ mode: 'number' })
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: integer({ mode: 'number' }),
     status: text({ enum: memoryBackfillStatuses }).notNull(),
     finishedAt: integer({ mode: 'timestamp' }),
     totalChats: integer({ mode: 'number' }).notNull(),

@@ -12,8 +12,8 @@ import { isInReachableSpace } from '~~/server/utils/spaces/filters'
  * Who can open a project (BES-818). A project belongs to one person, and an
  * organization's project can be shared with chosen people or with every
  * member. This file is the only place that reads the sharing. A query that is
- * for the owner alone, such as memory, files and skills, keeps the check of
- * `projects.user_id` with `isInReachableSpace`. See "Shared projects" in
+ * for the owner alone, such as skills, keeps the check of `projects.user_id`
+ * with `isInReachableSpace`. See "Shared projects" in
  * `docs/organizations.md`.
  */
 
@@ -27,11 +27,14 @@ interface ProjectTable {
   everyoneRole: AnyColumn
 }
 
+/** A person: their number, or a column of the statement that holds it. */
+type PersonRef = number | AnyColumn
+
 const SHARING_RULE_PATH = '$."project-sharing"'
 
 function isChosenPerson(
   table: ProjectTable,
-  userId: number,
+  userId: PersonRef,
   needed: 'use' | 'edit',
 ): SQL {
   const { projectMembers } = schema
@@ -50,7 +53,7 @@ function isChosenPerson(
  */
 function hasShare(
   table: ProjectTable,
-  userId: number,
+  userId: PersonRef,
   needed: 'use' | 'edit',
 ): SQL {
   const forEveryone = needed === 'edit'
@@ -66,7 +69,7 @@ function hasShare(
  */
 function isSharedProject(
   table: ProjectTable,
-  userId: number,
+  userId: PersonRef,
   needed: 'use' | 'edit',
 ): SQL {
   const { organizationMembers, organizations } = schema
@@ -93,7 +96,7 @@ function isSharedProject(
   )`
 }
 
-function isOwnProject(table: ProjectTable, userId: number): SQL {
+function isOwnProject(table: ProjectTable, userId: PersonRef): SQL {
   return sql`(${table.userId} = ${userId} and ${isInReachableSpace(table)})`
 }
 
@@ -101,11 +104,12 @@ function isOwnProject(table: ProjectTable, userId: number): SQL {
  * The person can open this project with at least this role. It works as `RAW`
  * of a relational query and as the condition of a join too. A chat that shows
  * the name of its project joins with it, because a person can lose a project
- * and keep the chat.
+ * and keep the chat. `userId` can be a column of another table of the
+ * statement, for a job that works for many people.
  */
 export function isOpenProject(
   table: ProjectTable,
-  userId: number,
+  userId: PersonRef,
   needed: ProjectRole = 'use',
 ): SQL {
   return needed === 'owner'

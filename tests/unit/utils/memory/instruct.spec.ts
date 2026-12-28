@@ -114,6 +114,7 @@ describe('memory instruct', () => {
     return await previewMemoryInstruction({
       db: testDb.db as never,
       userId,
+      spaceId: null,
       projectId,
       text,
       logger: { set: loggerSet },
@@ -144,6 +145,7 @@ describe('memory instruct', () => {
     return await applyMemoryInstruction({
       db: testDb.db as never,
       userId,
+      spaceId: null,
       projectId,
       operations,
       logger: { set: loggerSet },

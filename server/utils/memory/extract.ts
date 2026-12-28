@@ -6,7 +6,7 @@ import type {
   ComplianceBlockedCounts,
   MemoryScope,
 } from '#shared/types/memory.d'
-import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, notInArray } from 'drizzle-orm'
 import { Output, generateText } from 'ai'
 import { getModel } from '#shared/utils/model'
 import * as schema from '~~/server/db/schema'
@@ -60,12 +60,13 @@ import {
   getMemoryProviderId,
   truncateProjectMemoryText,
 } from '~~/server/utils/projects/memory'
+import {
+  findProjectMemoryState,
+  updateProjectMemoryState,
+} from '~~/server/utils/projects/memory-state'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
-import {
-  personalKeyScope,
-  spaceKeyScope,
-} from '~~/server/utils/keys/resolver'
+import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -199,12 +200,7 @@ async function memoryExtractionReadProjectOverride(
     return null
   }
 
-  const project = await db.query.projects.findFirst({
-    where: { id: projectId, userId, RAW: isInReachableSpace },
-    columns: { memoryAutoUpdate: true, memoryAutoUpdateEnabledAt: true },
-  })
-
-  return project ?? null
+  return await findProjectMemoryState(db, userId, projectId)
 }
 
 function memoryExtractionProjectAutoUpdate(
@@ -309,25 +305,36 @@ async function memoryExtractionBumpProjectMetadata(
   selection: ResolvedMemoryModel,
   now: Date,
 ) {
-  await db.update(schema.projects)
-    .set({
-      memoryUpdatedAt: now,
-      memoryProvider: getMemoryProviderId(selection),
-      memoryModel: selection.modelId,
-      memoryError: null,
-      memoryStatus: sql`case when ${schema.projects.memoryDirtyAt} is not null then 'stale' else 'ready' end`,
-    })
-    .where(and(
-      eq(schema.projects.id, projectId),
-      eq(schema.projects.userId, userId),
-      isInReachableSpace(schema.projects),
-      notInArray(schema.projects.memoryStatus, ['disabled', 'refreshing']),
-    ))
+  const values = {
+    memoryUpdatedAt: now,
+    memoryProvider: getMemoryProviderId(selection),
+    memoryModel: selection.modelId,
+    memoryError: null,
+  }
+
+  for (const memoryStatus of ['stale', 'ready'] as const) {
+    const isWritten = await updateProjectMemoryState(
+      db,
+      userId,
+      projectId,
+      { ...values, memoryStatus },
+      table => and(
+        notInArray(table.memoryStatus, ['disabled', 'refreshing']),
+        memoryStatus === 'stale'
+          ? isNotNull(table.memoryDirtyAt)
+          : isNull(table.memoryDirtyAt),
+      ),
+    )
+
+    if (isWritten) {
+      return
+    }
+  }
 }
 
 /**
  * Runs one extraction pass for one chat under a KV lease. Everything that
- * decides whether the pass may run (settings, chat owner, project owner,
+ * decides whether the pass may run (settings, chat owner, open project,
  * dirty/idle) is re-read inside the lease, and the settings gate is checked
  * again after the model call. Never throws for a pass failure: the failure
  * counter on the chat is bumped and `failed` is returned. Memory must be on for
@@ -448,10 +455,6 @@ async function extractLeasedChatMemory(
 
   const isProjectChat = !!chat.projectId
 
-  if (chat.organizationId !== null && !isProjectChat) {
-    return memoryExtractionEmptyResult('skipped', 'organization-chat')
-  }
-
   const keyScope = spaceKeyScope(userId, chat.organizationId, 'memory')
   const policy = await loadOrganizationPolicy(db, chat.organizationId)
 
@@ -479,17 +482,7 @@ async function extractLeasedChatMemory(
   }
 
   const project = chat.projectId
-    ? await db.query.projects.findFirst({
-      where: { id: chat.projectId, userId, RAW: isInReachableSpace },
-      columns: {
-        id: true,
-        memory: true,
-        memoryStatus: true,
-        memoryMigratedAt: true,
-        memoryAutoUpdate: true,
-        memoryAutoUpdateEnabledAt: true,
-      },
-    })
+    ? await findProjectMemoryState(db, userId, chat.projectId)
     : null
 
   const gate: MemoryExtractionGate = {
@@ -627,7 +620,11 @@ async function extractLeasedChatMemory(
 
     const scope: MemoryScope = project ? 'project' : 'profile'
     const projectId = project?.id ?? null
-    const entries = await loadMemoryExtractionIndex(userId, projectId, db)
+    const entries = await loadMemoryExtractionIndex(
+      userId,
+      { projectId, spaceId: chat.organizationId },
+      db,
+    )
     const legacyBlob = legacyBlobSource
       ? truncateProjectMemoryText(
         redactNeverStore(legacyBlobSource.trim()).text,
@@ -705,6 +702,7 @@ async function extractLeasedChatMemory(
       db,
       userId,
       projectId,
+      spaceId: chat.organizationId,
       chatId: chat.id,
       entries,
       groundingTexts: extractionWindow.userTexts,
@@ -888,7 +886,12 @@ async function resolveExtractionModel(input: {
     return input.selection
   }
 
-  const cacheKey = `${input.userId}:${input.scope}:${input.projectId ?? ''}`
+  const cacheKey = [
+    input.userId,
+    input.organizationId ?? '',
+    input.scope,
+    input.projectId ?? '',
+  ].join(':')
   const cached = input.resolveCache?.get(cacheKey)
   const resolutionLog: { value: ModelResolutionLog | null } = { value: null }
   const selection = cached ?? await resolveMemoryModel({
@@ -999,14 +1002,7 @@ export async function extractProjectLegacyBlob(
       return memoryExtractionEmptyBlobResult('skipped', 'disabled')
     }
 
-    const project = await db.query.projects.findFirst({
-      where: { id: projectId, userId, RAW: isInReachableSpace },
-      columns: {
-        organizationId: true,
-        memory: true,
-        memoryMigratedAt: true,
-      },
-    })
+    const project = await findProjectMemoryState(db, userId, projectId)
     const blobSource = project?.memory?.trim()
 
     if (!project || project.memoryMigratedAt || !blobSource) {
@@ -1036,7 +1032,11 @@ export async function extractProjectLegacyBlob(
       redacted.text.trim(),
       MEMORY_EXTRACTION_LIMITS.maxLegacyBlobChars,
     )
-    const entries = await loadMemoryExtractionIndex(userId, projectId, db)
+    const entries = await loadMemoryExtractionIndex(
+      userId,
+      { projectId, spaceId: project.organizationId },
+      db,
+    )
     const maxOps = MEMORY_EXTRACTION_LIMITS.maxOpsWithLegacyBlob
 
     result.modelCalled = true
@@ -1075,6 +1075,7 @@ export async function extractProjectLegacyBlob(
       db,
       userId,
       projectId,
+      spaceId: project.organizationId,
       chatId: null,
       entries,
       groundingTexts: [],
@@ -1156,6 +1157,8 @@ async function memoryExtractionMigrateLegacyBlob(
 
 export interface ExtractMemoryFromTextInput {
   userId: number
+  /** Null for the personal memory, else that of the organization. */
+  spaceId: SpaceId
   text: string
   scope: 'profile'
   origin: 'import'
@@ -1278,7 +1281,7 @@ async function extractLeasedMemoryFromText(
   input: ExtractMemoryFromTextInput,
 ): Promise<ExtractMemoryFromTextResult> {
   const db = input.db ?? useDb()
-  const { userId } = input
+  const { userId, spaceId } = input
   const result = memoryExtractionEmptyTextResult('imported')
   const settings = await memoryExtractionReadSettings(db, userId)
 
@@ -1328,7 +1331,7 @@ async function extractLeasedMemoryFromText(
 
   const jev = await resolveMemoryJevChecker({
     db,
-    scope: personalKeyScope(userId),
+    scope: spaceKeyScope(userId, spaceId, 'memory'),
     logger: input.logger,
   })
 
@@ -1351,12 +1354,16 @@ async function extractLeasedMemoryFromText(
         continue
       }
 
-      const entries = await loadMemoryExtractionIndex(userId, null, db)
+      const entries = await loadMemoryExtractionIndex(
+        userId,
+        { projectId: null, spaceId },
+        db,
+      )
 
       selection ??= await resolveExtractionModel({
         db,
         userId,
-        organizationId: null,
+        organizationId: spaceId,
         scope: 'profile',
         projectId: null,
         chatId: null,
@@ -1405,6 +1412,7 @@ async function extractLeasedMemoryFromText(
         db,
         userId,
         projectId: null,
+        spaceId,
         chatId: null,
         entries,
         groundingTexts: [chunk],

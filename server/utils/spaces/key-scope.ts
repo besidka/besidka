@@ -8,7 +8,7 @@ import {
   personalKeyScope,
   spaceKeyScope,
 } from '~~/server/utils/keys/resolver'
-import { isInReachableSpace } from '~~/server/utils/spaces/filters'
+import { isOpenProject } from '~~/server/utils/projects/access'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -22,19 +22,26 @@ function isSafePublicId(id: string): boolean {
   }
 }
 
-/** The space of a project of this person. No project means the personal one. */
+/**
+ * The space of a project that the person can open. No project means the given
+ * space, which the caller has checked.
+ */
 export async function resolveProjectSpace(
   db: DbClient,
   userId: number,
   projectId: string | null | undefined,
+  spaceId: SpaceId,
 ): Promise<SpaceId> {
   if (!projectId) {
-    return null
+    return spaceId
   }
 
   const project = isSafePublicId(projectId)
     ? await db.query.projects.findFirst({
-      where: { id: projectId, userId, RAW: isInReachableSpace },
+      where: {
+        id: projectId,
+        RAW: table => isOpenProject(table, userId),
+      },
       columns: { organizationId: true },
     })
     : undefined
@@ -47,26 +54,9 @@ export async function resolveProjectSpace(
 }
 
 /**
- * The keys for work on a project outside a chat, such as its memory: those
- * of the space that the project belongs to. No project means the person's
- * own keys.
- */
-export async function resolveProjectKeyScope(
-  db: DbClient,
-  userId: number,
-  projectId: string | null | undefined,
-): Promise<KeyScope> {
-  return spaceKeyScope(
-    userId,
-    await resolveProjectSpace(db, userId, projectId),
-    'memory',
-  )
-}
-
-/**
  * The keys for work on a memory entry. An entry of a project follows the
- * project. An unknown entry gets the person's own keys, and the caller
- * answers that it does not exist.
+ * project, another one its own space. An unknown entry gets the person's own
+ * keys, and the caller answers that it does not exist.
  */
 export async function resolveMemoryEntryKeyScope(
   db: DbClient,
@@ -78,9 +68,12 @@ export async function resolveMemoryEntryKeyScope(
   }
 
   const [row] = await db
-    .select({ organizationId: schema.projects.organizationId })
+    .select({
+      projectSpaceId: schema.projects.organizationId,
+      spaceId: schema.memoryEntries.organizationId,
+    })
     .from(schema.memoryEntries)
-    .innerJoin(
+    .leftJoin(
       schema.projects,
       eq(schema.projects.id, schema.memoryEntries.projectId),
     )
@@ -90,5 +83,16 @@ export async function resolveMemoryEntryKeyScope(
     ))
     .limit(1)
 
-  return spaceKeyScope(userId, row?.organizationId ?? null, 'memory')
+  return spaceKeyScope(
+    userId,
+    row?.projectSpaceId ?? row?.spaceId ?? null,
+    'memory',
+  )
+}
+
+/** The space that these keys belong to. */
+export function keyScopeSpaceId(scope: KeyScope): SpaceId {
+  return scope.space.type === 'organization'
+    ? scope.space.organizationId
+    : null
 }

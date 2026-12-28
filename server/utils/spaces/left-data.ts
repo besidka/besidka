@@ -2,7 +2,7 @@ import type { AnyColumn, SQL } from 'drizzle-orm'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { withDerivedKeys } from '#shared/utils/office-files'
 import {
-  and, eq, inArray, isNotNull, isNull, lte, notExists, or,
+  and, eq, exists, inArray, isNotNull, isNull, lte, notExists, or,
 } from 'drizzle-orm'
 import { invalidateStorageCache } from '~~/server/api/v1/storage/index.get'
 import * as schema from '~~/server/db/schema'
@@ -31,6 +31,7 @@ import {
 import { detachChatsFromMemory } from '~~/server/utils/memory/chat-deletion'
 import { deleteUnusedHeldFiles } from '~~/server/utils/projects/files'
 import {
+  deleteSharedMemoryOf,
   deleteSharesOfProject,
   isPrivateProject,
 } from '~~/server/utils/projects/share-cleanup'
@@ -62,6 +63,7 @@ export interface LeftDataBatch {
   projects: number
   artifacts: number
   files: number
+  memoryEntries: number
   hasMore: boolean
 }
 
@@ -214,6 +216,7 @@ async function deleteLeftProjects(
         eq(schema.projects.id, project.id),
       )),
       ...deleteSharesOfProject(db, project.id),
+      deleteSharedMemoryOf(db, project.id),
     ])
 
     if (internalId !== null) {
@@ -292,6 +295,42 @@ async function deleteLeftFiles(
 }
 
 /**
+ * The person's memory in the organization, and their notes in its projects
+ * (BES-792, BES-824). What they added to the shared memory of a project is
+ * the project's and stays. There are never more than a few hundred entries.
+ */
+async function deleteLeftMemory(
+  db: DbClient,
+  owner: LeftDataOwner,
+): Promise<number> {
+  const { memoryBackfillJobs, memoryEntries, projects } = schema
+  const [accountEntries, projectNotes] = await db.batch([
+    db.delete(memoryEntries)
+      .where(isLeftBy(db, memoryEntries, owner))
+      .returning({ id: memoryEntries.id }),
+    db.delete(memoryEntries)
+      .where(and(
+        eq(memoryEntries.userId, owner.userId),
+        exists(db
+          .select({ id: projects.id })
+          .from(projects)
+          .where(and(
+            eq(projects.id, memoryEntries.projectId),
+            isLeftBy(db, {
+              organizationId: projects.organizationId,
+              userId: memoryEntries.userId,
+            }, owner),
+          ))),
+      ))
+      .returning({ id: memoryEntries.id }),
+    db.delete(memoryBackfillJobs)
+      .where(isLeftBy(db, memoryBackfillJobs, owner)),
+  ])
+
+  return accountEntries.length + projectNotes.length
+}
+
+/**
  * Deletes one part of the data that a former member left in an organization.
  * Call it until `hasMore` is false. The normal deletion of a chat or a
  * project works for its owner only, who cannot reach these rows any more.
@@ -309,6 +348,7 @@ export async function deleteLeftDataBatch(
     projects: 0,
     artifacts: 0,
     files: 0,
+    memoryEntries: 0,
     hasMore: true,
   }
 
@@ -319,6 +359,7 @@ export async function deleteLeftDataBatch(
   batch.projects = await deleteLeftProjects(db, owner, logger)
   batch.artifacts = await deleteLeftArtifacts(db, owner, logger)
   batch.files = await deleteLeftFiles(db, owner, logger)
+  batch.memoryEntries = await deleteLeftMemory(db, owner)
   batch.hasMore = batch.projects === PROJECTS_PER_BATCH
     || batch.artifacts === ARTIFACTS_PER_BATCH
     || batch.files === FILES_PER_BATCH
@@ -334,7 +375,9 @@ export async function findDeletedOrganizationsData(
   limit: number,
 ): Promise<LeftDataOwner[]> {
   const now = new Date()
-  const { artifacts, chats, files, organizations, projects } = schema
+  const {
+    artifacts, chats, files, memoryEntries, organizations, projects,
+  } = schema
   const orphans = (table: SpaceTable) => {
     return and(
       isNotNull(table.organizationId),
@@ -364,6 +407,10 @@ export async function findDeletedOrganizationsData(
       organizationId: files.organizationId,
       userId: files.userId,
     }).from(files).where(orphans(files)).limit(limit),
+    db.selectDistinct({
+      organizationId: memoryEntries.organizationId,
+      userId: memoryEntries.userId,
+    }).from(memoryEntries).where(orphans(memoryEntries)).limit(limit),
   ])
   const owners = new Map<string, LeftDataOwner>()
 

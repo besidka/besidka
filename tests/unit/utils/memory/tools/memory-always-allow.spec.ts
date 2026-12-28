@@ -59,6 +59,7 @@ describe('memory tools with Always allow', () => {
     const { tools } = getMemoryTools({
       db: testDb.db,
       userId: OWNER,
+      organizationId: null,
       chatId: encodePublicId(500),
       projectId: null,
       useAccountMemory: null,
