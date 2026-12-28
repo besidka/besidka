@@ -728,7 +728,8 @@ Add an entry here in the same change that adds a document.
   host layers (Cloudflare, Docker on a VPS or Coolify, Vercel, AWS), why SQLite
   and Turso instead of Postgres, features left out of the build, the installer,
   a clean install without the files of other hosts, updates, one version for
-  everything; docs on Docus and the blog; and the results of two proofs of
+  everything; docs on Docus and the blog; the security audit after each stage
+  (pinned skill, scope, where findings go); and the results of two proofs of
   concept (without Cloudflare, and from an npm package in an empty folder)
 - `docs/site-keys-and-default-models.md` - The site admin picks the default model
   per task (BES-797, BES-798, built) and saves provider keys of the site
