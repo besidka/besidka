@@ -1,32 +1,33 @@
 import type { UIMessage } from 'ai'
 import type { MessageUsage } from '#shared/types/message-usage.d'
 import type { ResearchMetadata } from '#shared/types/research.d'
-import { isToolUIPart } from 'ai'
-import { ARTIFACT_ATTACHMENT_PART_TYPE } from '#shared/utils/artifacts'
-import {
-  BUILTIN_COMMAND_PART_TYPE,
-  isBuiltinCommandMessage,
-} from '#shared/utils/builtin-commands'
+import { ARTIFACT_DATA_PART_TYPE } from '#shared/utils/artifacts'
+import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
+import { DOCUMENT_DATA_PART_TYPE } from '#shared/utils/documents'
 import { DRIVE_FILE_PART_TYPE } from '#shared/utils/google-drive'
-import { CONNECTOR_IMAGE_PART_TYPE } from '#shared/utils/connector-image-parts'
-import { CONNECTORS_NOTICE_PART_TYPE } from '#shared/utils/connectors-parts'
-import {
-  TOOL_APPROVAL_DATA_PART_TYPE,
-  TOOL_GRANT_DATA_PART_TYPE,
-  isToolApprovalPart,
-} from '#shared/utils/tool-approval-parts'
-import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
-import { REPLY_STOPPED_PART_TYPE } from '#shared/utils/chat-reply-stopped'
-import { GOOGLE_TOOLS_WITHHELD_PART_TYPE } from '#shared/utils/google-tools-withheld'
-import { OMITTED_CONTEXT_FILES_PART_TYPE } from '#shared/utils/model-context-omissions'
-import { KNOWLEDGE_NOTICE_PART_TYPE } from '#shared/utils/knowledge-notice'
 import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
-import {
-  SKILL_ACTIVATION_PART_TYPE,
-  SKILL_INVOCATION_PART_TYPE,
-} from '#shared/utils/skills/runtime'
+import { isToolApprovalPart } from '#shared/utils/tool-approval-parts'
 
 const RESEARCH_PART_TYPE = 'data-research'
+
+/**
+ * The only parts a visitor of a shared chat gets. A new part type stays
+ * private until it is added here, because most of them tell something about
+ * the owner's account, tools or model (BES-854).
+ */
+const PUBLIC_PART_TYPES: ReadonlySet<string> = new Set([
+  'text',
+  'reasoning',
+  'step-start',
+  'file',
+  'source-url',
+  'source-document',
+  ARTIFACT_DATA_PART_TYPE,
+  DOCUMENT_DATA_PART_TYPE,
+  DRIVE_FILE_PART_TYPE,
+  RESEARCH_PART_TYPE,
+  'data-research-trace',
+])
 
 /**
  * A user message that only attached a skill or ran a built-in command has no
@@ -42,20 +43,27 @@ export function dropEmptyUserMessages<
 }
 
 function isPublicPart(part: UIMessage['parts'][number]): boolean {
-  return !isToolUIPart(part)
-    && part.type !== ARTIFACT_ATTACHMENT_PART_TYPE
-    && part.type !== SKILL_INVOCATION_PART_TYPE
-    && part.type !== SKILL_ACTIVATION_PART_TYPE
-    && part.type !== BUILTIN_COMMAND_PART_TYPE
-    && part.type !== CONNECTORS_NOTICE_PART_TYPE
-    && part.type !== CONNECTOR_IMAGE_PART_TYPE
-    && part.type !== TOOL_APPROVAL_DATA_PART_TYPE
-    && part.type !== TOOL_GRANT_DATA_PART_TYPE
-    && part.type !== TOOL_BUDGET_PART_TYPE
-    && part.type !== REPLY_STOPPED_PART_TYPE
-    && part.type !== GOOGLE_TOOLS_WITHHELD_PART_TYPE
-    && part.type !== OMITTED_CONTEXT_FILES_PART_TYPE
-    && part.type !== KNOWLEDGE_NOTICE_PART_TYPE
+  return PUBLIC_PART_TYPES.has(part.type)
+}
+
+/**
+ * The notes of a provider on a part (ids, signatures, encrypted reasoning,
+ * cited passages) and the provider's own id of a reasoning part name the
+ * provider and help only the owner's next request to it.
+ */
+function withoutProviderDetails(
+  part: UIMessage['parts'][number],
+): UIMessage['parts'][number] {
+  const {
+    providerMetadata: _providerMetadata,
+    id: _providerId,
+    ...publicPart
+  } = part as UIMessage['parts'][number] & {
+    providerMetadata?: unknown
+    id?: string
+  }
+
+  return publicPart as UIMessage['parts'][number]
 }
 
 /** A shared report shows no tokens, searches or spend of its run. */
@@ -106,7 +114,7 @@ function toPublicPart(
   }
 
   if (part.type !== DRIVE_FILE_PART_TYPE) {
-    return part
+    return withoutProviderDetails(part)
   }
 
   const name = (part as { data?: { name?: unknown } }).data?.name
@@ -123,29 +131,23 @@ function toPublicPart(
 }
 
 /**
- * The message parts a public share exposes: everything except tool parts,
- * artifact attachments (an artifact the owner attached from the library
- * is no part of what the chat shows, so sharing the chat never reveals it)
- * the skill invocation and activation parts (a skill is the owner's
- * private text, so its name never reaches a shared chat), the connector
- * notice (it names the owner's connectors), the `data-connector-image`
- * parts (a connector's images stay owner-only, and only `file` parts give a
- * share a file grant), the `data-tool-approval`
- * part of a call that waits for approval and the `data-tool-grant` part of
- * a call that ran under a remembered approval, and the
- * `data-reply-stopped` marker of a reply the owner stopped, and the
- * `data-google-tools-withheld` note (a hint for the owner only). Connector call
- * parts are `dynamic-tool` parts, which `isToolUIPart` covers. A message
- * that held only a pending approval has nothing left to show and is left
- * out. The messages of a built-in command (`/cost`, `/stats`, `/debug` and
- * the report Besidka wrote back) are left out whole: a report describes the
- * owner's account (spend, models, ids), which a share never shows.
+ * The message parts a public share exposes: only the types of
+ * `PUBLIC_PART_TYPES`, without the provider's notes on them. So tool and
+ * connector calls, approvals, skills, connector images, artifacts attached
+ * from the library, notes for the owner and the `custom` parts of a provider
+ * (model, tokens) stay private, whatever the share switches say. The switch
+ * for message details adds the model and the usage next to the parts.
+ * A message that held only a pending approval has nothing left to show and is
+ * left out. The messages of a built-in command (`/cost`, `/stats`, `/debug`
+ * and the report Besidka wrote back) are left out whole: a report describes
+ * the owner's account (spend, models, ids), which a share never shows.
  * A research report keeps its model, size and duration, never what the run
  * used or cost.
  * An answer that Claude cut around its citations is joined first, while the
  * tool parts that keep two texts apart are still there.
- * The shared view and the share personal-data check both read through this,
- * so the check sees exactly what a visitor would.
+ * The shared view, its context panel, a visitor's branch and the share
+ * personal-data check all read through this, so the check sees exactly what a
+ * visitor would. See `docs/chats/shared-chat-parts.md`.
  */
 export function filterPublicParts<
   TMessage extends { parts: UIMessage['parts'] },

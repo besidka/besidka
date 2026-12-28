@@ -82,6 +82,9 @@ Add an entry here in the same change that adds a document.
   (iOS/desktop), delivery troubleshooting
 - `docs/chats/shared-pwa-handoff.md` - Opening shared chats inside the
   installed PWA (push handoff + cold-start tap navigation)
+- `docs/chats/shared-chat-parts.md` - Which message parts a visitor of a
+  shared chat gets: the list of public part types, the provider notes that are
+  taken off, what the switch for message details adds (BES-854)
 - `docs/chats/background-tasks.md` - Tasks with connectors or tools that go on
   after the tab or the app is closed (BES-418, flag
   `tool-approvals.background`): how a reply is handed over, the 18-second
