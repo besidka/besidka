@@ -8,7 +8,12 @@ export const ARTIFACT_KINDS = [
   'markdown',
 ] as const
 
-export const ARTIFACT_CREATED_VIA = ['chat', 'mcp', 'research'] as const
+export const ARTIFACT_CREATED_VIA = [
+  'chat',
+  'mcp',
+  'research',
+  'copy',
+] as const
 
 export const ARTIFACT_VERSION_CREATED_BY = ['model', 'user', 'mcp'] as const
 

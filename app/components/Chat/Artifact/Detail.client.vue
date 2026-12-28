@@ -214,6 +214,19 @@
                     Share link
                   </button>
                 </li>
+                <li v-if="canShareInside">
+                  <button
+                    type="button"
+                    data-testid="artifact-action-share-inside"
+                    @click="onOpenShareInside"
+                  >
+                    <Icon
+                      name="lucide:users"
+                      size="14"
+                    />
+                    Share in {{ organization?.name }}
+                  </button>
+                </li>
                 <li v-if="canOfferStorage">
                   <button
                     type="button"
@@ -497,6 +510,7 @@
           :artifact-id="state.artifactId"
           :version="selectedVersion"
           :source="state.source"
+          :share-slug="state.shareSlug"
           @runtime-message="onRuntimeMessage"
           @storage-change="onStorageChange"
         />
@@ -846,8 +860,8 @@ const canDownloadHtml = computed<boolean>(() => {
 })
 
 const canResetStorage = computed<boolean>(() => {
-  return isOwner.value
-    && !!state.value?.artifactId
+  return !!state.value?.artifactId
+    && hasArtifactViewerFeatures(state.value.source)
     && storageState.value.persistent
     && storageState.value.keys > 0
 })
@@ -887,6 +901,18 @@ const canShare = computed<boolean>(() => {
     && !detail.value?.takenDown
 })
 
+const { organization } = useSpace()
+const { open: openSpaceItemShare } = useSpaceItemShareModal()
+
+const canShareInside = computed<boolean>(() => {
+  return organization.value !== null
+    && isOwner.value
+    && !!state.value?.artifactId
+    && !isStreaming.value
+    && !loadError.value
+    && !detail.value?.takenDown
+})
+
 const canDelete = computed<boolean>(() => {
   return isOwner.value
     && !!state.value?.artifactId
@@ -903,6 +929,10 @@ const canDeleteVersion = computed<boolean>(() => {
 })
 
 const noOriginChatText = computed<string>(() => {
+  if (detail.value?.createdVia === 'copy') {
+    return 'This is a copy of an artifact of a colleague, so it has no chat.'
+  }
+
   return detail.value?.createdVia === 'mcp'
     ? 'A connected app created this artifact, so it has no chat.'
     : 'The chat that created this artifact was deleted.'
@@ -1319,6 +1349,20 @@ function onStorageConsentClosed(isGranted: boolean) {
   isAwaitingFirstSave.value = isGranted
 }
 
+function onOpenShareInside() {
+  closeActionsMenu()
+
+  const artifactId = state.value?.artifactId
+
+  if (artifactId && canShareInside.value) {
+    openSpaceItemShare({
+      kind: 'artifact',
+      id: artifactId,
+      title: displayTitle.value,
+    })
+  }
+}
+
 async function onResetStorage() {
   closeActionsMenu()
 
@@ -1341,7 +1385,13 @@ async function onResetStorage() {
     return
   }
 
-  const reset = resetArtifactStorage(artifactId)
+  const reset = resetArtifactStorage(
+    artifactId,
+    getArtifactViewerQuery(
+      state.value?.source ?? 'owner',
+      state.value?.shareSlug,
+    ),
+  )
 
   frameKey.value += 1
 

@@ -229,6 +229,8 @@ const props = defineProps<{
   artifactId?: string | null
   version?: number | null
   source?: ArtifactPanelSource
+  /** Of the share inside an organization that shows the artifact. */
+  shareSlug?: string
   displayModeOverride?: DisplayMode | null
   telemetryOff?: boolean
 }>()
@@ -406,6 +408,9 @@ const bridge = useArtifactBridge({
   artifactId: () => storageArtifactId,
   title: () => props.title,
   source: () => props.source ?? 'owner',
+  query: () => {
+    return getArtifactViewerQuery(props.source ?? 'owner', props.shareSlug)
+  },
 })
 
 const bridgePending = bridge.pending
@@ -678,6 +683,7 @@ function createStorageHandlers(): HostStorageHandlers | undefined {
 
   const session = createArtifactStorageSession({
     artifactId: storageMode === 'persistent' ? storageArtifactId : null,
+    query: getArtifactViewerQuery(props.source ?? 'owner', props.shareSlug),
     onChange: (state) => {
       if (session === storageSession) {
         emit('storage-change', state)

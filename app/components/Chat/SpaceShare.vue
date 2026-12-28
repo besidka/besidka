@@ -3,42 +3,17 @@
     class="flex-1 min-h-0 overflow-y-auto mt-2.5 py-1.5 -mx-1.5 px-1.5 space-y-4"
     data-testid="space-share"
   >
-    <div
-      v-if="!sharing && status !== 'error'"
-      class="space-y-4"
-      data-testid="space-share-skeleton"
-    >
-      <div class="skeleton skeleton--default h-9 w-full rounded-lg" />
-      <div class="skeleton skeleton--default h-6 w-full rounded-lg" />
-      <div class="skeleton skeleton--default h-16 w-full rounded-box" />
-    </div>
-    <div
-      v-else-if="!sharing"
-      role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 text-sm"
-    >
-      The sharing did not load.
-      <button
-        type="button"
-        class="btn btn-sm hitslop"
-        @click="refresh()"
-      >
-        Try again
-      </button>
-    </div>
+    <SpaceSharingState
+      v-if="!sharing"
+      :has-failed="status === 'error'"
+      @retry="refresh()"
+    />
     <template v-else>
-      <div
+      <SpaceSharingOff
         v-if="sharing.isOff"
-        role="note"
-        class="alert alert-info alert-soft text-sm"
-        data-testid="space-share-off"
-      >
-        <Icon name="lucide:info" size="16" />
-        <span>
-          Sharing is turned off in {{ sharing.organizationName }}. Only you can
-          open this chat until it is on again.
-        </span>
-      </div>
+        :organization-name="sharing.organizationName"
+        noun="chat"
+      />
 
       <div>
         <label class="label mb-1.5" :for="audienceId">
@@ -67,71 +42,17 @@
         </p>
       </div>
 
-      <div
+      <SpaceSharePeople
         v-if="audience === 'people'"
-        class="space-y-3"
-      >
-        <ul
-          v-if="people.length"
-          class="grid gap-2"
-          aria-label="People who can read this chat"
-          data-testid="space-share-people"
-        >
-          <li
-            v-for="person in people"
-            :key="person.id"
-            class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box bg-base-200/60 px-3 py-2"
-            :data-testid="`space-share-person-${person.id}`"
-          >
-            <div class="flex min-w-0 grow basis-40 flex-col">
-              <span class="text-sm font-medium wrap-anywhere">
-                {{ person.name }}
-              </span>
-              <span class="text-xs text-base-content/70">
-                <AdminUserEmail :email="person.email" />
-              </span>
-            </div>
-            <UiCountdownButton
-              text="Remove"
-              :action-text="`Removing ${person.name}`"
-              size="sm"
-              outline
-              class="hitslop pointer-coarse:min-h-12"
-              :disabled="isPending"
-              :data-testid="`space-share-person-remove-${person.id}`"
-              @confirm="onRemovePerson(person)"
-            />
-          </li>
-        </ul>
-        <form
-          class="flex flex-wrap items-center gap-3"
-          data-testid="space-share-add"
-          @submit.prevent="onAddPerson"
-        >
-          <input
-            v-model="email"
-            type="email"
-            class="input input-sm w-full pointer-coarse:min-h-12 sm:w-72"
-            aria-label="Email address of a member"
-            placeholder="Email of a member"
-            autocomplete="off"
-            required
-            :disabled="isPending || sharing.isOff"
-            data-testid="space-share-add-email"
-          >
-          <button
-            type="submit"
-            class="btn btn-primary btn-sm hitslop normal-case pointer-coarse:min-h-12"
-            :disabled="isPending
-              || sharing.isOff
-              || !email.trim()
-              || needsGoogleOptIn"
-            data-testid="space-share-add-submit"
-          >
-            Add person
-          </button>
-        </form>
-      </div>
+        v-model:email="email"
+        :people="people"
+        noun="chat"
+        :is-pending="isPending"
+        :is-add-disabled="sharing.isOff || needsGoogleOptIn"
+        :is-off="sharing.isOff"
+        @add="onAddPerson"
+        @remove="onRemovePerson"
+      />
 
       <div
         v-if="sharing.hasFiles"
@@ -242,41 +163,7 @@
           </button>
         </div>
 
-        <div class="pt-2 space-y-2">
-          <label class="label" :for="linkId">
-            <span class="label-text">Link for these people</span>
-          </label>
-          <div class="join w-full">
-            <input
-              :id="linkId"
-              type="text"
-              readonly
-              class="input input-bordered join-item flex-1"
-              :value="shareUrl"
-              data-testid="space-share-link"
-            >
-            <button
-              type="button"
-              class="btn join-item gap-1.5"
-              data-testid="space-share-copy-link"
-              @click="onCopyLink"
-            >
-              <Icon
-                :name="isCopied ? 'lucide:check' : 'lucide:copy'"
-                size="14"
-              />
-              <span>{{ isCopied ? 'Copied!' : 'Copy' }}</span>
-            </button>
-          </div>
-          <a
-            :href="sharePath"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="link text-sm"
-          >
-            Open shared page
-          </a>
-        </div>
+        <SpaceShareLink :slug="sharing.share.slug" />
       </template>
     </template>
   </div>
@@ -326,12 +213,10 @@ const emit = defineEmits<{
 }>()
 
 const audienceId = useId()
-const linkId = useId()
 const audience = shallowRef<SpaceShareAudience | ''>('')
 const showFiles = shallowRef<boolean>(false)
 const includeGoogleContent = shallowRef<boolean>(false)
 const email = shallowRef<string>('')
-const isCopied = refAutoReset<boolean>(false, 2000)
 const {
   sharing,
   status,
@@ -440,30 +325,11 @@ const stateText = computed<string>(() => {
     : `${newMessagesCount} new messages stay private until you update.`
 })
 
-const sharePath = computed<string>(() => {
-  return getSpaceSharePath(sharing.value?.share?.slug ?? '')
-})
-
-const shareUrl = computed<string>(() => {
-  return import.meta.client
-    ? `${window.location.origin}${sharePath.value}`
-    : sharePath.value
-})
-
 watch(() => sharing.value?.share, (share) => {
   audience.value = share?.audience ?? ''
   showFiles.value = share?.showFiles ?? false
   includeGoogleContent.value = false
 }, { immediate: true })
-
-async function onCopyLink() {
-  try {
-    await navigator.clipboard.writeText(shareUrl.value)
-    isCopied.value = true
-  } catch {
-    useErrorMessage('Failed to copy link')
-  }
-}
 
 async function onSave() {
   if (!canSave.value || audience.value === '') {

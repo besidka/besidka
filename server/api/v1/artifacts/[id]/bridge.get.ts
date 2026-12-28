@@ -20,6 +20,7 @@ import {
   readArtifactBridgeRemaining,
 } from '~~/server/utils/artifacts/bridge'
 import { listArtifactBridgeGatewayModels } from '~~/server/utils/artifacts/bridge-gateways'
+import { getShareSlug } from '~~/server/utils/artifacts/viewer-storage-request'
 import { requireFeature } from '~~/server/utils/features/guards'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import {
@@ -75,6 +76,7 @@ export default defineEventHandler(async (
     db,
     viewerUserId,
     artifactId: params.data.id,
+    shareSlug: getShareSlug(event),
   })
 
   await requireFeature(event, 'artifacts.llm-bridge', access.spaceId)

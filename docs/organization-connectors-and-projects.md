@@ -276,7 +276,7 @@ Private projects and the personal space keep today's rules and code path.
 | 10 | BES-823 | Files that belong to the organization |
 | 11 | BES-824, BES-792 | Shared memory, private memory |
 | 12 | BES-825 | Share a chat (built) |
-| 13 | BES-826 | Share documents and artifacts |
+| 13 | BES-826 | Share documents and artifacts (built) |
 | Stage 3 | BES-830 | Private addresses on a self-hosted install |
 | After 1.0 | BES-831 | Sign-in through the company's single sign-on |
 

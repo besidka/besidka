@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   refresh: vi.fn(),
   openShareModal: vi.fn(),
+  openItemShare: vi.fn(),
 }))
 const view = shallowRef<
   { items: SpaceShareSummary[], hasMore: boolean } | null
 >(null)
 const failure = shallowRef<Error | null>(null)
 const isModalOpen = shallowRef<boolean>(false)
+const isItemShareOpen = shallowRef<boolean>(false)
 const requests: unknown[] = []
 
 mockNuxtImport('$fetch', () => mocks.fetch)
@@ -34,6 +36,9 @@ mockNuxtImport('useLazyFetch', () => {
 mockNuxtImport('useChatShare', () => {
   return () => ({ isModalOpen, openShareModal: mocks.openShareModal })
 })
+mockNuxtImport('useSpaceItemShareModal', () => {
+  return () => ({ isOpen: isItemShareOpen, open: mocks.openItemShare })
+})
 mockNuxtImport('useSpace', () => {
   return () => ({ organization: shallowRef({ id: '1', name: 'Acme' }) })
 })
@@ -46,11 +51,13 @@ function shareOf(
   return {
     slug: 'share-1',
     kind: 'chat',
+    format: null,
     title: 'Launch plan',
     authorName: 'Alice',
     audience: 'organization',
     sharedAt: '2026-12-28T10:00:00.000Z',
     chatSlug: null,
+    itemId: null,
     ...overrides,
   }
 }
@@ -95,6 +102,27 @@ describe('Space/ShareList', () => {
     isModalOpen.value = false
     await flushPromises()
     expect(mocks.refresh).toHaveBeenCalledOnce()
+  })
+
+  it('opens the share window of an own document', async () => {
+    view.value = {
+      items: [shareOf({
+        kind: 'document', format: 'docx', title: 'Offer', itemId: 'doc-1',
+      })],
+      hasMore: false,
+    }
+
+    const wrapper = await mountSuspended(ShareList, {
+      props: { list: 'by-me' },
+    })
+
+    expect(wrapper.get(byId('space-share-row-kind')).text()).toBe('Word')
+    await wrapper.get(byId('space-share-row-manage')).trigger('click')
+
+    expect(mocks.openShareModal).not.toHaveBeenCalled()
+    expect(mocks.openItemShare).toHaveBeenCalledWith({
+      kind: 'document', id: 'doc-1', title: 'Offer',
+    })
   })
 
   it('loads more from the end of the list', async () => {

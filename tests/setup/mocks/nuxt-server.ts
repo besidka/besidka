@@ -56,6 +56,14 @@ export function withGlobalStubOverrides(
         return readSmallEventHeader(args[0], args[1])
       }
 
+      if (
+        name === 'getQuery'
+        && implementation === value
+        && isEventWithoutRequest(args[0])
+      ) {
+        return {}
+      }
+
       return (implementation as Callable)(...args)
     }
   }

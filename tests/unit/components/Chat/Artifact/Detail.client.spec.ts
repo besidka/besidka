@@ -1580,7 +1580,8 @@ describe('ChatArtifactDetail saved progress', () => {
         labelDecline: 'Cancel',
       }))
       expect(resetStorageMock).toHaveBeenCalledTimes(1)
-      expect(resetStorageMock).toHaveBeenCalledWith('Art1Art1Art1Art1')
+      expect(resetStorageMock)
+        .toHaveBeenCalledWith('Art1Art1Art1Art1', undefined)
       expect(frameMounts.count).toBe(2)
       expect(wrapper.find(RESET_ITEM).exists()).toBe(false)
       expect(successMessageMock).toHaveBeenCalledWith('Saved progress reset')

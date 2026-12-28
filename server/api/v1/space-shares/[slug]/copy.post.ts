@@ -2,14 +2,20 @@ import { createError } from 'evlog'
 import { defineEventHandler, readValidatedBody } from 'nuxt/server'
 import { z } from 'zod'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
-import { copySharedChat } from '~~/server/utils/space-shares/reader'
-import { openSpaceShareChange } from '~~/server/utils/space-shares/request'
+import { copySpaceShare } from '~~/server/utils/space-shares/reader'
+import {
+  openSpaceShareChange,
+  requireSpaceItemFeature,
+} from '~~/server/utils/space-shares/request'
 
 const bodySchema = z.object({
   messageId: z.string().min(1).max(64).optional(),
 }).optional()
 
-/** A private chat of the reader that goes on from the shared one. */
+/**
+ * A private chat of the reader that goes on from the shared one, or a private
+ * copy of the shared artifact or document.
+ */
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.safeParse)
 
@@ -23,11 +29,14 @@ export default defineEventHandler(async (event) => {
 
   const { db, userId, slug } = await openSpaceShareChange(event, 'copy')
 
-  return await copySharedChat(
+  return await copySpaceShare(
     db,
     userId,
     slug,
     body.data?.messageId,
     useRequestLogger(event),
+    async (kind, organizationId) => {
+      await requireSpaceItemFeature(event, kind, organizationId)
+    },
   )
 })

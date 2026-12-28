@@ -35,6 +35,7 @@
     <UiConfirmation />
     <UiMessages />
     <LazyChatShareModal />
+    <LazySpaceItemShareModal v-if="spaceItemShareTarget" />
     <LazySearchModal />
     <LazyQuickSettingsModal />
     <LazyFeedbackModal v-if="isFeedbackModalOpen" />
@@ -81,6 +82,7 @@ const hasSidebar = useHasSidebar()
 const { isConsentModalOpen, transferRequest } = useLegalConsent()
 const { isOpen: isFeedbackModalOpen } = useFeedbackModal()
 const { isOpen: isSpaceModalOpen } = useSpaceModal()
+const { target: spaceItemShareTarget } = useSpaceItemShareModal()
 const isAdminStepUpOpen = useAdminStepUpOpen()
 
 useKeyboardInsetRoot()

@@ -10,12 +10,14 @@ import {
 import { ulid } from 'ulid'
 import { persistedMessageRoles } from '#shared/utils/chat-message-role'
 import {
+  SPACE_ITEM_KINDS,
   SPACE_SHARE_AUDIENCES,
   SPACE_SHARE_KINDS,
 } from '#shared/utils/space-sharing'
 import { publicId } from '../../utils/custom-db-types'
 import { defaultSchema, defaultSchemaWithPublicId } from '../../utils/schema'
 import { chats } from './chats'
+import { documents } from './documents'
 import { files } from './files'
 import { projects } from './projects'
 
@@ -26,6 +28,13 @@ import { projects } from './projects'
  * copy that readers see, and null opens nothing. `googleOptInAt` is set when
  * that copy holds Google data, and is when the author confirmed it. No
  * foreign key to the organization, like `project_members`.
+ *
+ * `kind` says which one is shared (BES-826): `chatId`, or `artifactId` with
+ * the `version` that readers see, or `documentId`, which is one revision of
+ * the document `documentRootId`. An artifact and a document have no copy, so
+ * their `snapshotId` only says that the row is complete. The number of a
+ * deleted document can be used again, so its share goes with it by a foreign
+ * key.
  */
 export const spaceShares = snakeCase.table(
   'space_shares',
@@ -44,10 +53,17 @@ export const spaceShares = snakeCase.table(
     snapshotId: text(),
     sharedAt: integer({ mode: 'timestamp' }),
     googleOptInAt: integer({ mode: 'timestamp' }),
+    artifactId: integer({ mode: 'number' }),
+    version: integer({ mode: 'number' }),
+    documentRootId: publicId(),
+    documentId: publicId()
+      .references(() => documents.id, { onDelete: 'cascade' }),
   },
   table => [
     uniqueIndex('uq_space_shares_slug').on(table.slug),
     uniqueIndex('uq_space_shares_chat').on(table.chatId),
+    uniqueIndex('uq_space_shares_artifact').on(table.artifactId),
+    uniqueIndex('uq_space_shares_document').on(table.documentRootId),
     index('idx_space_shares_organization')
       .on(table.organizationId, table.sharedAt),
     index('idx_space_shares_user').on(table.userId, table.organizationId),
@@ -118,5 +134,51 @@ export const spaceShareFiles = snakeCase.table(
     uniqueIndex('uq_space_share_files_file')
       .on(table.shareId, table.snapshotId, table.fileId),
     index('idx_space_share_files_file').on(table.fileId),
+  ],
+)
+
+/**
+ * An artifact or a document that somebody added to a shared project
+ * (BES-826). It is a copy that belongs to the organization: its content is a
+ * file that the project holds (`files.held_by_project_id`), so it stays when
+ * the person who added it leaves. `specFileId` is the source of a document,
+ * for the preview and for private copies. `sourceKey` names the original,
+ * see `isMadeFrom`. It never holds the number of a document, because the next
+ * document gets the number of a deleted one. `sourceArtifactId` closes the
+ * copy when the site takes the original down. `takedownAt` keeps it closed
+ * after the original is deleted. The id is never used twice, because the saved
+ * progress of its readers is kept under it, see `toItemStorageId`.
+ */
+export const projectItems = snakeCase.table(
+  'project_items',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    projectId: publicId()
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    kind: text({ enum: SPACE_ITEM_KINDS }).notNull(),
+    /** `ArtifactKind` or `DocumentFormat`. */
+    format: text().notNull(),
+    title: text().notNull(),
+    revision: integer({ mode: 'number' }).notNull().default(1),
+    fileId: publicId().notNull(),
+    specFileId: publicId(),
+    aiGenerated: integer({ mode: 'boolean' }).notNull().default(false),
+    sourceKey: text().notNull(),
+    sourceArtifactId: integer({ mode: 'number' }),
+    takedownAt: integer({ mode: 'timestamp' }),
+    addedBy: integer({ mode: 'number' }),
+    changedBy: integer({ mode: 'number' }),
+  },
+  table => [
+    index('idx_project_items_project').on(table.projectId, table.updatedAt),
+    index('idx_project_items_file').on(table.fileId),
+    index('idx_project_items_spec_file').on(table.specFileId),
+    index('idx_project_items_source')
+      .on(table.organizationId, table.sourceKey),
+    index('idx_project_items_source_artifact').on(table.sourceArtifactId),
+    index('idx_project_items_added_by').on(table.addedBy),
+    index('idx_project_items_changed_by').on(table.changedBy),
   ],
 )

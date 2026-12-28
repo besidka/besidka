@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, notInArray, or, sql } from 'drizzle-orm'
 import {
   createEmptyDocumentFormatCounts,
   createEmptyDocumentSourceCounts,
@@ -46,7 +46,7 @@ export interface LibraryDocumentsResult {
 function toLibrarySource(
   createdVia: typeof schema.documents.$inferSelect['createdVia'],
 ): DocumentLibrarySource {
-  return createdVia === 'mcp' ? 'mcp' : 'chat'
+  return createdVia === 'mcp' || createdVia === 'copy' ? createdVia : 'chat'
 }
 
 function getSourceCondition(source: DocumentLibrarySource | undefined) {
@@ -54,9 +54,9 @@ function getSourceCondition(source: DocumentLibrarySource | undefined) {
     return undefined
   }
 
-  return source === 'mcp'
-    ? eq(schema.documents.createdVia, 'mcp')
-    : ne(schema.documents.createdVia, 'mcp')
+  return source === 'chat'
+    ? notInArray(schema.documents.createdVia, ['mcp', 'copy'])
+    : eq(schema.documents.createdVia, source)
 }
 
 function fileJoin() {

@@ -10,11 +10,11 @@
       :id="headingId"
       class="text-sm font-semibold"
     >
-      Shared chats
+      Shared with you
     </h2>
     <p class="mt-1 text-sm opacity-70">
-      Chats of this project that other people share with you. You can read them
-      and go on in a copy of your own.
+      Chats, documents and artifacts that people of this project share with
+      you. You can open them and make a copy of your own.
     </p>
     <ul class="list mt-2">
       <SpaceShareRow

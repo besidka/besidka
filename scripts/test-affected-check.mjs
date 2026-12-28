@@ -1716,12 +1716,17 @@ export function getAffectedTests(changedFiles) {
   const spaceShareTests = [
     'tests/integration/api/space-shares.spec.ts',
     'tests/unit/server/utils/foreign-key-violation.spec.ts',
+    'tests/integration/api/shared-space-items.spec.ts',
     'tests/unit/server/utils/spaces/boundary.spec.ts',
   ]
   const spaceShareClientTests = [
     'tests/unit/components/Chat/SpaceShare.spec.ts',
     'tests/unit/components/Chat/ShareModal.client.spec.ts',
     'tests/unit/components/Space/ShareList.spec.ts',
+    'tests/unit/components/Space/ItemShare.spec.ts',
+    'tests/unit/components/Space/ItemAdd.spec.ts',
+    'tests/unit/components/Space/ItemView.spec.ts',
+    'tests/unit/components/Projects/ItemsCard.spec.ts',
     'tests/unit/pages/chats/shared/[share].spec.ts',
     'tests/unit/pages/chats/shared/index.spec.ts',
     'tests/unit/pages/chats/projects/[id].spec.ts',
@@ -6318,11 +6323,11 @@ export function getAffectedTests(changedFiles) {
       tests: projectSharingTests,
     },
     {
-      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/share|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(store|shared-chat))|api\/v1\/(space-shares\/.+|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_shares\/.*)$/,
+      pattern: /^(server\/(utils\/(foreign-key-violation|space-shares\/.+|projects\/(access|files|sharing|share-cleanup)|spaces\/(filters|membership)|chats\/(lifecycle|branch|share-public-parts)|documents\/(share|store|library|revisions)|account\/purge-user-data|knowledge\/linked-files|files\/(file-governance|rewrite-share-file-urls)|google\/data-guard|organizations\/(end-work|policy)|artifacts\/(access|store|shared-chat|viewer-storage.*))|api\/v1\/(space-shares\/.+|space-items\/.+|project-items\/.+|projects\/\[id\]\/items\/.+|artifacts\/\[id\]\/(storage\/.+|bridge\.get|complete\.post)|chats\/\[slug\]\/(space-share\/.+|index\.get))|routes\/files\/\[key\]\.get|plugins\/organization-data-sweep|db\/schemas\/(space-shares|chats))\.ts|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_space_(shares|items)\/.*)$/,
       tests: spaceShareTests,
     },
     {
-      pattern: /^(app\/(components\/(Chat\/(SpaceShare|ShareModal\.client|SharedMessages)|Space\/Share(List|Row)|Projects\/SharedChatsCard|History\/BoxTabs)\.vue|composables\/(space-shares|space|chat-share|shared-artifacts|artifacts)\.ts|pages\/chats\/(shared\/.+|projects\/\[id\])\.vue)|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts))$/,
+      pattern: /^(app\/(components\/(Chat\/(SpaceShare|ShareModal\.client|SharedMessages|Document\/Content)|Space\/(Share|Sharing|Item|NotShared).*|Projects\/(SharedChatsCard|ItemsCard)|History\/BoxTabs)\.vue|composables\/(space-shares|space-items|space|chat-share|shared-artifacts|artifacts)\.ts|utils\/space-items\.ts|pages\/chats\/(shared\/.+|projects\/(\[id\]|items\/.+))\.vue)|shared\/(utils\/space-sharing\.ts|types\/space-sharing\.d\.ts))$/,
       tests: spaceShareClientTests,
     },
     {

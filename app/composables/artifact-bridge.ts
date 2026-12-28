@@ -13,6 +13,7 @@ import {
 import type { GatewayId } from '#shared/types/gateways.d'
 import { parseError } from 'evlog'
 import type { ArtifactPanelSource } from '~/composables/artifacts'
+import { hasArtifactViewerFeatures } from '~/composables/artifacts'
 
 export interface ArtifactBridgeModeInput {
   loggedIn: boolean
@@ -51,6 +52,8 @@ interface ArtifactBridgeOptions {
   artifactId: () => string | null | undefined
   title: () => string
   source: () => ArtifactPanelSource
+  /** From `getArtifactViewerQuery()`. */
+  query?: () => { share: string } | undefined
 }
 
 interface PendingHandle {
@@ -61,8 +64,9 @@ interface PendingHandle {
 /**
  * `complete()` is offered only to a signed-in viewer with their own
  * `artifacts.llm-bridge` flag (and its Labs opt-in), for a saved artifact
- * opened from their own chat. Shared artifacts are view only (BES-506), so
- * shared chats and public links get no bridge.
+ * that is their own or that they opened inside an organization (BES-826).
+ * Public artifacts are view only (BES-506), so public chats and links get no
+ * bridge.
  */
 export function resolveArtifactBridgeEnabled(
   input: ArtifactBridgeModeInput,
@@ -71,7 +75,7 @@ export function resolveArtifactBridgeEnabled(
     return false
   }
 
-  return input.source === 'owner'
+  return hasArtifactViewerFeatures(input.source)
 }
 
 function readStatus(exception: unknown): number {
@@ -167,10 +171,13 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
     params: CompleteParams,
     choice: ArtifactBridgeModelChoice,
   ): Promise<ArtifactBridgeCompletion> {
+    const query = options.query?.()
+
     return await $fetch(
       `/api/v1/artifacts/${encodeURIComponent(artifactId)}/complete`,
       {
         method: 'POST',
+        ...(query ? { query } : {}),
         body: {
           prompt: params.prompt,
           ...(params.system ? { system: params.system } : {}),
@@ -185,9 +192,11 @@ export function useArtifactBridge(options: ArtifactBridgeOptions) {
 
   async function loadInfo(artifactId: string) {
     try {
-      const info = await $fetch(
-        `/api/v1/artifacts/${encodeURIComponent(artifactId)}/bridge`,
-      ) as ArtifactBridgeInfo
+      const path = `/api/v1/artifacts/${encodeURIComponent(artifactId)}/bridge`
+      const query = options.query?.()
+      const info = await (query
+        ? $fetch(path, { query })
+        : $fetch(path)) as ArtifactBridgeInfo
 
       patchPending({ info, isLoadingInfo: false })
     } catch (exception) {

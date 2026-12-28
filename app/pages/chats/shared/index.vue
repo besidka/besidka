@@ -245,8 +245,7 @@ const activeTab = computed<SharedHistoryTab>(() => {
 
 const subtitle = computed<string>(() => {
   if (organization.value) {
-    return `Chats shared inside ${organization.value.name}, and your public `
-      + 'links'
+    return `Shared inside ${organization.value.name}, and your public links`
   }
 
   return hasArtifactsTab.value

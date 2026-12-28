@@ -15,6 +15,7 @@ import {
   isArtifactStorageKey,
 } from '#shared/utils/artifacts'
 import type { ArtifactPanelSource } from '~/composables/artifacts'
+import { hasArtifactViewerFeatures } from '~/composables/artifacts'
 
 export interface ArtifactStorageState extends ArtifactStorageTotals {
   persistent: boolean
@@ -38,6 +39,8 @@ export interface ArtifactStorageModeInput {
 export interface ArtifactStorageSessionInput {
   /** Without an id the session is a draft until `persist()` names one. */
   artifactId: string | null
+  /** From `getArtifactViewerQuery()`. */
+  query?: { share: string }
   onChange?: (state: ArtifactStorageState) => void
   /**
    * The server already had saved progress for a draft, so the draft was
@@ -57,6 +60,7 @@ type StorageRequest = <Result>(
   options?: {
     method?: 'GET' | 'PUT' | 'DELETE'
     body?: Record<string, unknown>
+    query?: { share: string }
   },
 ) => Promise<Result>
 
@@ -65,8 +69,8 @@ const writeChains = new Map<string, Promise<unknown>>()
 /**
  * Whether the viewer could keep saved progress for this artifact, once they
  * consent: signed in, with their own `artifacts.storage` flag, for a saved
- * artifact opened from their own chat. Shared chats and public link viewers
- * never can (BES-506).
+ * artifact that is their own or that they opened inside an organization
+ * (BES-826). Public chats and public link viewers never can (BES-506).
  */
 export function canArtifactStoreProgress(
   input: Omit<ArtifactStorageModeInput, 'consented'>,
@@ -74,7 +78,7 @@ export function canArtifactStoreProgress(
   return input.loggedIn
     && input.featureActive
     && !!input.artifactId
-    && input.source === 'owner'
+    && hasArtifactViewerFeatures(input.source)
 }
 
 /**
@@ -91,7 +95,9 @@ export function resolveArtifactStorageMode(
     return 'persistent'
   }
 
-  return input.loggedIn && input.featureActive && input.source === 'owner'
+  return input.loggedIn
+    && input.featureActive
+    && hasArtifactViewerFeatures(input.source)
     ? 'draft'
     : 'memory'
 }
@@ -207,9 +213,9 @@ function storagePath(artifactId: string, key?: string): string {
   return key === undefined ? base : `${base}/${encodeURIComponent(key)}`
 }
 
-function createRequest(): StorageRequest {
+function createRequest(query?: { share: string }): StorageRequest {
   return (path, options = {}) => {
-    return $fetch(path, options) as never
+    return $fetch(path, query ? { ...options, query } : options) as never
   }
 }
 
@@ -233,7 +239,7 @@ function createRequest(): StorageRequest {
 export function createArtifactStorageSession(
   input: ArtifactStorageSessionInput,
 ): ArtifactStorageSession {
-  const request = createRequest()
+  const request = createRequest(input.query)
   const values = new Map<string, JsonValue>()
   const sentDraft = new Map<string, string>()
   const totals: ArtifactStorageTotals = { keys: 0, bytes: 0 }
@@ -423,8 +429,9 @@ export function createArtifactStorageSession(
  */
 export async function resetArtifactStorage(
   artifactId: string,
+  query?: { share: string },
 ): Promise<void> {
-  const request = createRequest()
+  const request = createRequest(query)
 
   await enqueueWrite(artifactId, async () => {
     await request(storagePath(artifactId), { method: 'DELETE' })

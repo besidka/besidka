@@ -29,6 +29,9 @@ import {
   handOverProjectsOfDeletedUser,
 } from '~~/server/utils/projects/ownerless'
 import { cancelResearchRuns } from '~~/server/utils/research/cancel'
+import {
+  forgetPersonInProjectItems,
+} from '~~/server/utils/space-shares/cleanup'
 import { invalidateUsageStatsCache } from '~~/server/utils/usage/usage-stats'
 
 const r2BatchDeleteLimit = 1000
@@ -177,6 +180,7 @@ export async function purgeUserData(
     await endOrganizationAccess(db, { userId }, logger)
     organizationPurge = await purgeUserOrganizations(db, userId)
     await handOverProjectsOfDeletedUser(db, userId)
+    await forgetPersonInProjectItems(db, userId)
   } catch (exception) {
     logger.set({
       accountPurge: {

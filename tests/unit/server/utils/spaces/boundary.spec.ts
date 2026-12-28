@@ -32,6 +32,8 @@ const SHARE = 'reads the chat of a public link that is still active'
 const PROJECT_FILE = 'reads or writes files of a project that the caller opened'
 const OWN_NOTES = 'reads the own notes in a project that the caller opened'
 const SHARED_MEMORY = 'works on the memory of a project that the caller opened'
+const OPEN_SHARE = 'reads what a share shows that the caller found open'
+const PROJECT_ITEM = 'works on items of a project that the caller opened'
 const CLEANUP = 'cleans up for its owner or by age, in every space'
 const ACCOUNT = 'belongs to the person, in every space'
 const ADMIN = 'counts or moderates for an administrator, without the text'
@@ -126,6 +128,13 @@ const EXCEPTIONS: ReadonlyMap<string, [count: number, reason: string]>
     ['server/utils/search/index-writer.ts', [1, CLEANUP]],
     ['server/utils/search/sweeper.ts', [1, CLEANUP]],
     ['server/utils/settings/apply-user-settings.ts', [1, ACCOUNT]],
+    ['server/utils/space-shares/cleanup.ts', [2, CLEANUP]],
+    ['server/utils/space-shares/item-copies.ts', [1, LOADED]],
+    ['server/utils/space-shares/items.ts', [1, LOADED]],
+    ['server/utils/space-shares/project-items.ts', [6, PROJECT_ITEM]],
+    ['server/utils/space-shares/reader.ts', [2, OPEN_SHARE]],
+    ['server/utils/space-shares/shared-items.ts', [2, OPEN_SHARE]],
+    ['server/utils/space-shares/takedown.ts', [1, CLEANUP]],
     ['server/utils/spaces/key-scope.ts', [2, LOADED]],
     ['server/utils/spaces/left-data.ts', [10, FILTER]],
     ['server/utils/spaces/memory.ts', [1, FILTER]],
