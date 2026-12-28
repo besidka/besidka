@@ -13,7 +13,7 @@
       @submit.prevent="send"
     >
       <p
-        v-if="ask"
+        v-if="ask && !isAddressNeeded"
         class="text-sm wrap-anywhere"
       >
         <span class="font-medium">{{ ask.title }}</span>
@@ -31,6 +31,7 @@
           </label>
           <input
             id="connector-ask-url"
+            ref="urlInputRef"
             v-model="url"
             type="url"
             inputmode="url"
@@ -90,14 +91,14 @@
       </div>
       <p class="text-xs wrap-anywhere text-base-content/70">
         The owners and admins of {{ organizationName }} see your name, your
-        email address, the server and this text. If they approve, everybody
-        there uses the same address, so do not ask for one with a personal key
-        in it.
+        email address, the whole address of the server and this text. If they
+        approve, everybody there uses the same address, so do not ask for one
+        with a personal key in it.
       </p>
       <button
         type="submit"
         class="btn btn-primary min-h-11 sm:min-h-8"
-        :disabled="isSending || !reason.trim() || (!ask && !url.trim())"
+        :disabled="isSending || !reason.trim() || (isTyped && !url.trim())"
         data-testid="connector-ask-submit"
       >
         Send request
@@ -107,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import { parseError } from 'evlog'
 import { CONNECTOR_TITLE_MAX_LENGTH } from '#shared/utils/connectors-policy'
 import { CONNECTOR_REQUEST_REASON_MAX_LENGTH } from '#shared/utils/organization-connectors'
 
@@ -126,9 +128,14 @@ const title = shallowRef<string>('')
 const reason = shallowRef<string>('')
 const urlError = shallowRef<string>('')
 const isSending = shallowRef<boolean>(false)
+/** The saved address of one's own connection can have a key in it. */
+const isAddressNeeded = shallowRef<boolean>(false)
+const urlInputRef = useTemplateRef<HTMLInputElement>('urlInputRef')
+
+const isTyped = computed<boolean>(() => !props.ask || isAddressNeeded.value)
 
 function readTarget(): Record<string, string> | null {
-  if (props.ask) {
+  if (props.ask && !isAddressNeeded.value) {
     return props.ask.target
   }
 
@@ -146,6 +153,23 @@ function readTarget(): Record<string, string> | null {
     url: address,
     ...(title.value.trim() ? { title: title.value.trim() } : {}),
   }
+}
+
+async function showFailure(exception: unknown) {
+  const { code, message } = parseError(exception)
+
+  if (code === 'CONNECTOR_REQUEST_ADDRESS_NEEDED') {
+    isAddressNeeded.value = true
+    title.value = props.ask?.title ?? ''
+  } else if (code !== 'CONNECTOR_REQUEST_ADDRESS_QUERY') {
+    reportConnectorError(exception, 'The request was not sent')
+
+    return
+  }
+
+  urlError.value = message
+  await nextTick()
+  urlInputRef.value?.focus()
 }
 
 async function send() {
@@ -169,7 +193,7 @@ async function send() {
     )
     emit('sent')
   } catch (exception) {
-    reportConnectorError(exception, 'The request was not sent')
+    await showFailure(exception)
   } finally {
     isSending.value = false
   }

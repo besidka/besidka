@@ -10,11 +10,23 @@
         class="mt-1 self-start"
       />
       <div class="grid min-w-0 grow gap-1">
-        <span class="min-w-0 font-bold wrap-anywhere">
-          {{ request.title }}
+        <span class="flex flex-wrap items-center gap-2">
+          <span class="min-w-0 font-bold wrap-anywhere">
+            {{ request.title }}
+          </span>
+          <span
+            v-if="!request.isFromDirectory"
+            class="badge badge-soft badge-warning badge-sm"
+            :data-testid="`organization-connector-request-typed-${request.id}`"
+          >
+            Not in the directory
+          </span>
         </span>
-        <span class="text-sm wrap-anywhere text-base-content/70">
-          {{ request.host }}
+        <span
+          class="text-sm wrap-anywhere text-base-content/70"
+          :data-testid="`organization-connector-request-address-${request.id}`"
+        >
+          {{ request.address }}
         </span>
         <ul
           class="mt-1 grid gap-3"

@@ -422,7 +422,9 @@ describe('connectors of an organization', () => {
       id: '9',
       title: 'Tracker',
       host: 'mcp.tracker.example',
+      address: 'https://mcp.tracker.example/mcp',
       presetId: null,
+      isFromDirectory: true,
       people: ['bob', 'carol', 'dave', 'erin'].map((name, index) => ({
         id: String(index + 1),
         name,
@@ -450,6 +452,32 @@ describe('connectors of an organization', () => {
 
       expect(row.text()).toContain('Reason of erin')
     })
+
+    it.each([true, false])(
+      'shows the whole address and if it is of the directory: %s',
+      async (isFromDirectory) => {
+        payload.value!.requests = [{ ...REQUEST, isFromDirectory }]
+
+        const wrapper = await mountPage()
+        const isTyped = !isFromDirectory
+
+        expect(byTestId(wrapper, 'organization-connector-request-address-9')
+          .text()).toBe(REQUEST.address)
+        expect(byTestId(wrapper, 'organization-connector-request-typed-9')
+          .exists()).toBe(isTyped)
+
+        await openDialog(
+          wrapper,
+          'organization-connector-request-approve-9',
+          'organization-connector-approve-form',
+        )
+
+        expect(byTestId(wrapper, 'organization-connector-approve-address')
+          .text()).toBe(REQUEST.address)
+        expect(byTestId(wrapper, 'organization-connector-approve-typed')
+          .exists()).toBe(isTyped)
+      },
+    )
 
     it('approves with the name filled in and opens the tools', async () => {
       mocks.refresh.mockImplementation(async () => {

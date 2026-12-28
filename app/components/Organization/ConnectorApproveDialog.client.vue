@@ -13,13 +13,30 @@
       @submit.prevent="emit('save', { title: title.trim() })"
     >
       <div class="grid gap-1 text-sm">
-        <span class="font-medium">Server</span>
+        <span class="font-medium">Server address</span>
         <span
           class="font-mono text-xs wrap-anywhere text-base-content/70"
-          data-testid="organization-connector-approve-host"
+          data-testid="organization-connector-approve-address"
         >
-          {{ request.host }}
+          {{ request.address }}
         </span>
+      </div>
+      <div
+        v-if="!request.isFromDirectory"
+        role="note"
+        class="alert alert-soft alert-warning !items-start"
+        data-testid="organization-connector-approve-typed"
+      >
+        <Icon
+          name="lucide:shield-alert"
+          size="20"
+          class="mt-0.5 shrink-0"
+        />
+        <p class="min-w-0 text-sm">
+          A member typed this address and the name. It is not in the
+          directory. Check that you know the server and the whole address:
+          what people send to the connector goes there.
+        </p>
       </div>
       <div class="grid gap-1">
         <label

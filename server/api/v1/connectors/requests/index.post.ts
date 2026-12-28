@@ -13,6 +13,7 @@ import {
   getConnectorRefusalText,
 } from '#shared/utils/organization-connectors'
 import * as schema from '~~/server/db/schema'
+import { findDirectoryAddress } from '~~/server/utils/connectors/add'
 import { readConnectorBody } from '~~/server/utils/connectors/body'
 import {
   connectorTargetShape,
@@ -20,10 +21,7 @@ import {
 } from '~~/server/utils/connectors/connect-target'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import { requireConnectorAccess } from '~~/server/utils/connectors/route'
-import {
-  getConnector,
-  readConnectorAddress,
-} from '~~/server/utils/connectors/store'
+import { readConnectorAddress } from '~~/server/utils/connectors/store'
 import { enforceKeysRateLimit } from '~~/server/utils/keys-rate-limit'
 import { requireLegalConsent } from '~~/server/utils/legal/consent'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
@@ -51,10 +49,20 @@ const ASK_RATE_LIMIT = { window: 3600, max: 20 }
 const bodySchema = z.object({
   ...connectorTargetShape,
   connectorId: z.string().regex(/^[A-Za-z0-9]{1,64}$/).optional(),
-  reason: z.string().trim().min(1).max(CONNECTOR_REQUEST_REASON_MAX_LENGTH),
+  reason: z.string().max(CONNECTOR_REQUEST_REASON_MAX_LENGTH)
+    .transform((reason) => {
+      return sanitizeConnectorText(reason, CONNECTOR_REQUEST_REASON_MAX_LENGTH)
+    })
+    .refine(reason => reason.length > 0),
 })
 
-/** The address of a connection of one's own, or what the person picked. */
+/**
+ * The address of a connection of one's own, or what the person picked. An
+ * approval gives it to the whole organization, so owners and admins read all
+ * of it first. For that reason an address outside the directory has no query,
+ * and one of a personal connection has to be typed: the person does not see
+ * what is saved in it.
+ */
 async function resolveRequestedAddress(
   event: RequestEvent,
   userId: number,
@@ -62,24 +70,34 @@ async function resolveRequestedAddress(
 ): Promise<RequestedAddress> {
   const db = useDb()
 
-  if (!connectorId) {
-    return await resolveConnectTarget(event, db, target)
+  if (connectorId) {
+    const own = await readConnectorAddress(db, userId, connectorId, null)
+
+    if (!own) {
+      throw createConnectorError('CONNECTOR_NOT_FOUND')
+    }
+
+    const known = await findDirectoryAddress(db, own.url)
+
+    if (!known) {
+      throw createConnectorError('CONNECTOR_REQUEST_ADDRESS_NEEDED')
+    }
+
+    return { ...known, isFromDirectory: true }
   }
 
-  const [address, connector] = await Promise.all([
-    readConnectorAddress(db, userId, connectorId, null),
-    getConnector(db, userId, connectorId, null),
-  ])
+  const { url, title } = await resolveConnectTarget(event, db, target)
+  const known = await findDirectoryAddress(db, url)
 
-  if (!address || !connector) {
-    throw createConnectorError('CONNECTOR_NOT_FOUND')
+  if (known) {
+    return { ...known, isFromDirectory: true }
   }
 
-  return {
-    url: address.url,
-    title: connector.title,
-    presetId: connector.presetId,
+  if (new URL(url).search) {
+    throw createConnectorError('CONNECTOR_REQUEST_ADDRESS_QUERY')
   }
+
+  return { url, title, presetId: null, isFromDirectory: false }
 }
 
 async function assertCanAsk(
@@ -150,18 +168,12 @@ export default defineEventHandler(async (event) => {
     ASK_RATE_LIMIT,
   )
 
-  const cleanReason = sanitizeConnectorText(
+  const result = await askForConnector(
+    db,
+    { organizationId, userId },
+    address,
     reason,
-    CONNECTOR_REQUEST_REASON_MAX_LENGTH,
   )
-  const result = cleanReason
-    ? await askForConnector(
-      db,
-      { organizationId, userId },
-      address,
-      cleanReason,
-    )
-    : 'refused'
 
   if (result === 'full') {
     throw createError({
