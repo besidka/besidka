@@ -30,12 +30,30 @@ export function isConnectorConnected(
 }
 
 /**
+ * The consent for the one account of an organization is given by its owners
+ * and admins, so a member can only wait for it (BES-822).
+ */
+export function isWaitingForAdmin(
+  connector: Pick<ConnectorPageItem, 'authType' | 'consent'>,
+): boolean {
+  return connector.authType === 'shared'
+    && connector.consent.state !== 'current'
+}
+
+/**
  * The status badge of a connector: whether it is connected, needs a review
  * or a sign-in, or failed. "Off" is the enable switch, not a status.
  */
 export function getConnectorStatusLabel(
-  connector: Pick<ConnectorPageItem, 'status' | 'consent' | 'lastConnectedAt'>,
+  connector: Pick<
+    ConnectorPageItem,
+    'status' | 'consent' | 'lastConnectedAt' | 'authType'
+  >,
 ): ConnectorStatusLabel {
+  if (isWaitingForAdmin(connector)) {
+    return { label: 'Waits for an admin', tone: 'warning' }
+  }
+
   if (!isConnectorConnected(connector)) {
     return { label: 'Not connected', tone: 'warning' }
   }

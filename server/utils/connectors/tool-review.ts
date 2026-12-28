@@ -27,6 +27,8 @@ import type {
 } from '~~/server/utils/connectors/mcp-client'
 import { isAlwaysGrantActive } from '~~/server/utils/connectors/page'
 import {
+  createMissingCredentialsError,
+  isAccountRejected,
   listRemoteDefinitions,
   resolveAuth,
   untilDeadline,
@@ -34,7 +36,6 @@ import {
 import {
   CONNECTOR_BASELINE_MARKER_SETTING,
   deleteConnectorToolSettings,
-  readConnectorCredentials,
   readConnectorUrl,
   updateConnector,
   upsertConnectorToolSettings,
@@ -64,6 +65,10 @@ import type {
 import type { ToolPermissionMode } from '#shared/utils/tool-approval-policy'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import {
+  readRequestCredentials,
+  settleSharedConnection,
+} from '~~/server/utils/organizations/connector-account'
 import {
   connectorDestructiveHint,
   hasAlwaysAskToolName,
@@ -115,7 +120,8 @@ export async function loadConnectorToolDefinitions(input: {
   dependencies?: ConnectorClientDependencies & { deadlineMs?: number }
 }): Promise<ConnectorToolDefinitions> {
   const { db, kv, userId, connector, logger } = input
-  const credentials = await readConnectorCredentials(db, userId, connector.id)
+  const credentials = await readRequestCredentials(db, userId, connector)
+  const secrets = new Set<string>()
 
   if (connector.authType === 'oauth' && credentials?.issuer) {
     assertConnectorConsent(connector, issuerHostOf(credentials.issuer))
@@ -136,7 +142,7 @@ export async function loadConnectorToolDefinitions(input: {
   const resolver = resolveAuth({
     connector,
     credentials,
-    secrets: new Set<string>(),
+    secrets,
     db,
     kv,
     userId,
@@ -145,7 +151,7 @@ export async function loadConnectorToolDefinitions(input: {
   })
 
   if (!resolver) {
-    throw createConnectorError('CONNECTOR_REAUTH_REQUIRED')
+    throw createMissingCredentialsError(connector)
   }
 
   const url = await readConnectorUrl(db, userId, connector.id)
@@ -172,10 +178,11 @@ export async function loadConnectorToolDefinitions(input: {
   try {
     const client = await untilDeadline(handle.getClient(), deadline.signal)
     const listed = await untilDeadline(
-      listRemoteDefinitions(client, deadline.signal),
+      listRemoteDefinitions(client, deadline.signal, secrets),
       deadline.signal,
     )
 
+    await settleSharedConnection(db, connector, credentials, true, logger)
     await recordDeclaredConnectorIcons(kv, connector.id, client.serverInfo)
     await writeCachedToolDefinitions(
       kv,
@@ -190,6 +197,12 @@ export async function loadConnectorToolDefinitions(input: {
       hashes: await hashToolDefinitions(listed.definitions),
     }
   } catch (exception) {
+    if (isAccountRejected(connector, exception)) {
+      await settleSharedConnection(db, connector, credentials, false, logger)
+
+      throw createConnectorError('CONNECTOR_ACCOUNT_REJECTED')
+    }
+
     const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
 
     if (code !== 'CONNECTOR_UNREACHABLE') {

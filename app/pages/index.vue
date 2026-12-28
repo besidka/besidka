@@ -105,14 +105,14 @@ useSeoMeta({
   robots: 'index, follow',
 })
 
+if (import.meta.server) {
+  useHead({
+    meta: [{ name: 'theme-color', content: themeColor }],
+  })
+}
+
 useHead({
   titleTemplate: null,
-  meta: [
-    {
-      name: 'theme-color',
-      content: themeColor.light,
-    },
-  ],
   script: [
     {
       type: 'application/ld+json',

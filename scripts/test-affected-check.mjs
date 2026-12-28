@@ -246,6 +246,8 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/workers/artifacts-runtime/diagram-parity.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit-menu.spec.ts',
     'tests/unit/workers/artifacts-runtime/kit-theme.spec.ts',
+    'tests/unit/workers/artifacts-runtime/color-themes.spec.ts',
+    'tests/unit/workers/artifacts-runtime/color-themes-document.spec.ts',
     'tests/unit/workers/artifacts-runtime/mermaid-view.spec.ts',
     'tests/unit/workers/artifacts-runtime/render.spec.ts',
     'tests/unit/workers/artifacts-runtime/bridge.spec.ts',
@@ -1511,11 +1513,13 @@ export function getAffectedTests(changedFiles) {
   const organizationConnectorTests = [
     'tests/integration/api/organization-connectors.spec.ts',
     'tests/integration/api/organization-connector-requests.spec.ts',
+    'tests/integration/api/organization-connector-accounts.spec.ts',
     'tests/integration/api/chats-connector-send.spec.ts',
     'tests/integration/api/connectors-oauth-flow.spec.ts',
     'tests/unit/db/organization-connectors-migration.spec.ts',
     'tests/unit/db/organization-connector-sign-in-migration.spec.ts',
     'tests/unit/db/organization-connector-requests-migration.spec.ts',
+    'tests/unit/db/organization-connector-accounts-migration.spec.ts',
     'tests/unit/server/utils/connectors/organization-baseline.spec.ts',
     'tests/unit/server/utils/connectors/sign-in-tool.spec.ts',
     'tests/unit/server/utils/connectors/send-tools.spec.ts',
@@ -1538,6 +1542,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/components/Profile/Connectors/DetailPanel.spec.ts',
     'tests/unit/components/Profile/Connectors/ConnectDialog.client.spec.ts',
     'tests/unit/components/Chat/ConnectorsNotice.spec.ts',
+    'tests/unit/components/Chat/Reasoning/ApprovalStep.spec.ts',
     'tests/unit/utils/connector-sign-in.spec.ts',
     'tests/unit/utils/organization-connectors.spec.ts',
     'tests/unit/scripts/small-button-hitslop.spec.ts',
@@ -4379,7 +4384,7 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/ConnectDialog\.client\.vue))$/,
+      pattern: /^(app\/components\/ui\/Form\/PasteButton\.vue|app\/components\/Profile\/(Keys\/(ProviderKeyCard|CloudflareGateway)\.vue|Connectors\/(ConnectDialog\.client|HeaderFields)\.vue))$/,
       tests: [
         'tests/unit/components/ui/Form/PasteButton.spec.ts',
         'tests/unit/components/Profile/Keys/ProviderKeyCard.spec.ts',
@@ -6096,11 +6101,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationUsageTests,
     },
     {
-      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|requested-connectors(-notify)?|connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|route)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.get|requests\/.+|registry\/.+)|chats\/\[slug\]\/index\.post)|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom)\/.*)$/,
+      pattern: /^(server\/(utils\/(organizations\/(connector-[a-z]+|requested-connectors(-notify)?|connections|shared-connections|policy-request|cleanup|end-work|plugin|join-request|join-emails)|connectors\/(send-tools|registry-probe|registry-search|tool-review|store|connect-target|organization-baseline|sign-in-tool|oauth-flow|route|page|delete|credentials|tool-definitions|errors)|tool-approval\/(policy|send))|api\/v1\/(organizations\/\[slug\]\/connectors\/.+|connectors\/(index\.get|\[id\]\/.+|oauth\/start\.post|requests\/.+|registry\/.+)|chats\/\[slug\]\/(index\.post|connectors\/index\.(get|put)))|plugins\/organization-data-sweep|db\/schemas\/(organization-connectors|organizations|connectors))\.ts|shared\/(utils\/(organization-connectors|connector-sign-in|organization-domains|tool-approval-policy)\.ts|types\/organization-connectors\.d\.ts)|\.drizzle\/migrations\/[^/]+_(parched_sebastian_shaw|dazzling_wither|lean_doctor_doom|motionless_cassandra_nova)\/.*)$/,
       tests: organizationConnectorTests,
     },
     {
-      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-sign-in|tool-permissions)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|ConnectDialog\.client)|Chat\/ConnectorsNotice|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
+      pattern: /^(app\/(composables\/(organization-connectors|composer-connectors|connectors|connector-requests|connector-directory)\.ts|utils\/(organization-connectors|connector-sign-in|connector-header-auth|tool-permissions|tool-approval-step)\.ts|pages\/(organizations\/\[slug\](\/connectors)?|chats\/connectors\/index)\.vue|components\/(Organization\/(Connector[A-Za-z]+|BlockedHostsCard)(\.client)?|Profile\/Connectors\/(OrganizationNote|Row|RequestRow|RequestsSection|AskDialog\.client|Directory[A-Za-z]*(\.client)?|SignInRow|DetailPanel|HeaderFields|ConnectDialog\.client)|Chat\/(ConnectorsNotice|Reasoning\/Approval(Step|Details))|ChatInput\/ConnectorPicker\.client|ui\/ToolPermissions)\.vue)|shared\/(utils\/(organization-connectors|connector-sign-in)\.ts|types\/organization-connectors\.d\.ts))$/,
       tests: organizationConnectorPageTests,
     },
     {
@@ -6112,7 +6117,7 @@ export function getAffectedTests(changedFiles) {
       tests: spaceTests,
     },
     {
-      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work|storage)|knowledge\/.+|files\/(chat-deletion-cleanup|file-governance)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|routes\/files\/\[key\]\.get|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/(projects|files))\.ts|shared\/(utils\/(project-sharing|organization-storage)\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_(glorious_red_skull|flawless_anthem)\/.*)$/,
+      pattern: /^(server\/(utils\/(projects\/.+|chats\/(lifecycle|branch|persist-user-message)|spaces\/(left-data|space-data)|organizations\/(cleanup|end-work|storage)|knowledge\/.+|files\/(chat-deletion-cleanup|file-governance)|account\/purge-user-data|mcp\/private\/(projects|chat-project))|routes\/files\/\[key\]\.get|api\/v1\/(projects\/.+|organizations\/\[slug\]\/projects\/.+|chats\/(new\/index\.put|\[slug\]\/(index\.(get|post)|project\.patch)))|plugins\/organization-data-sweep|db\/schemas\/(projects|files))\.ts|shared\/(utils\/(project-sharing|organization-storage)\.ts|types\/(project-sharing|projects)\.d\.ts)|tests\/setup\/helpers\/memory-extraction-db\.ts|\.drizzle\/migrations\/[^/]+_(glorious_red_skull|red_spyke)\/.*)$/,
       tests: projectSharingTests,
     },
     {
@@ -6799,9 +6804,10 @@ export function getAffectedTests(changedFiles) {
       tests: artifactsRuntimeTests,
     },
     {
-      pattern: /^app\/assets\/css\/main\.css$/,
+      pattern: /^app\/assets\/css\/(main|color-themes)\.css$/,
       tests: [
         'tests/unit/workers/artifacts-runtime/design.spec.ts',
+        'tests/unit/workers/artifacts-runtime/color-themes.spec.ts',
         'tests/unit/workers/artifacts-runtime/kit-theme.spec.ts',
       ],
     },
@@ -7508,11 +7514,15 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/scripts/color-themes.spec.ts'],
     },
     {
-      pattern: /^(shared\/utils\/color-themes\.ts|app\/composables\/(color-theme|theme-toggle|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/plugins\/12\.color-theme\.ts|app\/components\/Settings\/Appearance\.vue|app\/pages\/profile\/preferences\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
+      pattern: /^(shared\/utils\/color-themes\.ts|app\/composables\/(color-theme|theme-toggle|ios-browser-bar|ios-in-app-browser|auth)\.ts|app\/utils\/color-theme-script\.ts|app\/composables\/favicon\.ts|app\/plugins\/(12\.color-theme|13\.browser-theme\.client)\.ts|public\/favicon-dark\.svg|app\/components\/Settings\/Appearance\.vue|app\/pages\/profile\/preferences\.vue|server\/api\/v1\/features\/index\.get\.ts)$/,
       tests: [
         'tests/unit/composables/color-theme.spec.ts',
         'tests/unit/utils/color-theme-script.spec.ts',
         'tests/unit/plugins/12.color-theme.spec.ts',
+        'tests/unit/plugins/13.browser-theme.client.spec.ts',
+        'tests/unit/composables/favicon.spec.ts',
+        'tests/unit/composables/ios-browser-bar.spec.ts',
+        'tests/unit/composables/theme-toggle.spec.ts',
         'tests/unit/components/Settings/Appearance.spec.ts',
         'tests/unit/pages/profile/preferences.spec.ts',
         'tests/unit/server/api/v1/features/index.get.spec.ts',

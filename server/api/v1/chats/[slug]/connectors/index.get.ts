@@ -4,12 +4,12 @@ import { defineEventHandler } from 'nuxt/server'
 import { z } from 'zod'
 import { listSelectableChatConnectorIds } from '~~/server/utils/connectors/chat-selection'
 import { requireConnectorAccess } from '~~/server/utils/connectors/route'
-import { listConnectors } from '~~/server/utils/connectors/store'
 import { getDecodedRouterParams } from '~~/server/utils/http/get-decoded-router-params'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import {
   listRefusedConnectorIds,
 } from '~~/server/utils/organizations/connector-rules'
+import { listSpaceConnectors } from '~~/server/utils/organizations/shared-connections'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 
 /**
@@ -50,12 +50,16 @@ export default defineEventHandler(async (event) => {
 
   await requireFeature(event, 'connectors', chat.organizationId)
 
-  const connectors = await listConnectors(db, userId, chat.organizationId)
+  const logger = useRequestLogger(event)
+  const connectors = await listSpaceConnectors(db, {
+    organizationId: chat.organizationId,
+    userId,
+  }, logger)
   const refusedIds = await listRefusedConnectorIds(db, {
     organizationId: chat.organizationId,
     userId,
     connectorIds: connectors.map(({ id }) => id),
-    logger: useRequestLogger(event),
+    logger,
   })
 
   return await listSelectableChatConnectorIds(

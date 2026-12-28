@@ -58,6 +58,7 @@ export interface ApprovalStepModel {
   preview: string
   link?: string
   driveNames?: DriveNames
+  usesOrganizationAccount?: boolean
   input: unknown
   partState: string
   approved: boolean | null
@@ -243,6 +244,9 @@ export function getApprovalStepModel(
     preview: typeof data?.preview === 'string' ? data.preview : '',
     ...(link ? { link } : {}),
     ...(driveNames ? { driveNames } : {}),
+    ...(connector && data?.usesOrganizationAccount === true
+      ? { usesOrganizationAccount: true }
+      : {}),
     input: part.input,
     partState: part.state,
     approved: typeof approval?.approved === 'boolean'

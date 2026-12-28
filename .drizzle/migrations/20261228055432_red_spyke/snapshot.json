@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "4fe14989-0027-427c-bee9-a43f450d392e",
+  "id": "52ca7464-c00b-4ed5-a1c4-41bb05538e58",
   "prevIds": [
-    "32e79381-9c20-49b2-91df-95bb61090013"
+    "d162ec51-3b51-4591-a712-5285758778cf"
   ],
   "ddl": [
     {
@@ -67,7 +67,15 @@
       "entityType": "tables"
     },
     {
+      "name": "organization_connector_accounts",
+      "entityType": "tables"
+    },
+    {
       "name": "organization_connector_events",
+      "entityType": "tables"
+    },
+    {
+      "name": "organization_connector_opt_outs",
       "entityType": "tables"
     },
     {
@@ -1705,6 +1713,106 @@
       "entityType": "columns"
     },
     {
+      "table": "organization_connector_accounts",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "connector_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "header_name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "header_value_encrypted",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "consent_version",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "consented_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "rejected_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "organization_connector_events",
       "name": "id",
       "type": "integer",
@@ -1789,6 +1897,56 @@
       "name": "member_user_id",
       "type": "integer",
       "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "connector_id",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "user_id",
+      "type": "integer",
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -11951,6 +12109,34 @@
       "entityType": "indexes"
     },
     {
+      "table": "organization_connector_accounts",
+      "name": "uq_organization_connector_accounts_connector",
+      "columns": [
+        {
+          "value": "connector_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_connector_accounts",
+      "name": "idx_organization_connector_accounts_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "organization_connector_events",
       "name": "idx_organization_connector_events_organization",
       "columns": [
@@ -11988,6 +12174,56 @@
       "columns": [
         {
           "value": "member_user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "uq_organization_connector_opt_outs_connector_user",
+      "columns": [
+        {
+          "value": "connector_id",
+          "isExpression": false
+        },
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "idx_organization_connector_opt_outs_organization_user",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        },
+        {
+          "value": "user_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "idx_organization_connector_opt_outs_user",
+      "columns": [
+        {
+          "value": "user_id",
           "isExpression": false
         }
       ],
@@ -15657,8 +15893,26 @@
       "entityType": "pks"
     },
     {
+      "table": "organization_connector_accounts",
+      "name": "organization_connector_accounts_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "organization_connector_events",
       "name": "organization_connector_events_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "organization_connector_opt_outs",
+      "name": "organization_connector_opt_outs_pk",
       "columns": [
         "id"
       ],

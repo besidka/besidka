@@ -30,7 +30,21 @@ export interface OrganizationConnectorItem {
   connectedMembers: number
   /** How many calls ran in the last 30 days. Never which. */
   recentCalls: number
+  /** One key for everybody is possible: never for Google and Slack. */
+  canShareAccount: boolean
+  /** Null while each member signs in. Never the key or a part of it. */
+  account: OrganizationConnectorAccountState | null
 }
+
+/**
+ * - `ready`: the members can use it.
+ * - `rejected`: the service stopped accepting the key.
+ * - `consent-outdated`: an owner or admin must agree to the current text.
+ */
+export type OrganizationConnectorAccountState
+  = | 'ready'
+    | 'rejected'
+    | 'consent-outdated'
 
 export interface OrganizationBlockedHostItem {
   id: string
@@ -136,6 +150,8 @@ export interface OrganizationListedConnector {
   presetId: string | null
   /** The connection of the member. Null before they sign in. */
   connectionId: string | null
+  /** Everybody uses the key of the organization, nobody signs in. */
+  isShared: boolean
 }
 
 /** What a member sees about the rules of the space. */

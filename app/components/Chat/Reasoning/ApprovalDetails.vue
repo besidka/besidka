@@ -13,6 +13,13 @@
       >
         {{ summaryLine }}
       </p>
+      <p
+        v-if="usesOrganizationAccount"
+        class="break-words text-base-content/80"
+        data-testid="approval-details-account"
+      >
+        {{ ORGANIZATION_ACCOUNT_TEXT }}
+      </p>
       <p class="break-words text-base-content/70">
         {{ reasonText }}
       </p>
@@ -126,6 +133,7 @@ import { readDocsApprovalView } from '#shared/utils/google-docs-edit'
 import type { GoogleDocsApprovalView } from '#shared/utils/google-docs-edit'
 import { readSheetsApprovalView } from '#shared/utils/google-sheets-edit'
 import type { GoogleSheetsApprovalView } from '#shared/utils/google-sheets-edit'
+import { ORGANIZATION_ACCOUNT_TEXT } from '#shared/utils/organization-connectors'
 import { readApprovalDriveNames } from '#shared/utils/tool-approval-parts'
 import type { DriveNames } from '#shared/utils/tool-approval-parts'
 import { getApprovalPreviewLabel } from '~/utils/tool-approval-step'
@@ -139,6 +147,7 @@ const props = defineProps<{
   isShortened: boolean
   preview?: string
   driveNames?: DriveNames
+  usesOrganizationAccount?: boolean
 }>()
 
 const driveChange = computed<DriveWriteApprovalView | null>(() => {

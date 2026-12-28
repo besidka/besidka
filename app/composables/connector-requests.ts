@@ -75,7 +75,7 @@ export function getDirectoryAction(
     return id === state.organizationConnectorId
   })
 
-  return listed?.connectionId ? 'added' : 'sign-in'
+  return listed?.isShared || listed?.connectionId ? 'added' : 'sign-in'
 }
 
 /** Nobody can sign in to such a server, so a request would not help. */

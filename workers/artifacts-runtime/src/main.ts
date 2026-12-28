@@ -10,6 +10,7 @@ import type {
 } from '@besidka/artifacts-protocol'
 import {
   changeTheme,
+  changeThemeColors,
   installDocumentHooks,
   renderArtifact,
   renderPartial,
@@ -105,6 +106,10 @@ async function boot() {
         if (params.theme) {
           changeTheme(params.theme)
         }
+
+        if (params.colors !== undefined) {
+          changeThemeColors(params.colors)
+        }
       },
     },
   })
@@ -134,6 +139,7 @@ async function boot() {
     }
 
     changeTheme(hostContext.theme)
+    changeThemeColors(hostContext.colors ?? null)
     installBesidkaApi(createBesidkaApi(connection, hostContext.capabilities))
     startSizeReporting((height) => {
       connection.notify(METHODS.sizeChanged, { height })

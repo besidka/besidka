@@ -191,6 +191,7 @@ import type {
   OpenLinkParams,
   RenderedParams,
   Theme,
+  ThemeColors,
   ToolResultContent,
   UnexpectedNavigationDetails,
 } from '@besidka/artifacts-protocol'
@@ -299,6 +300,11 @@ let bridgeEnabled = false
 
 const theme = computed<Theme>(() => {
   return colorMode.value === 'dark' ? 'dark' : 'light'
+})
+
+const { colorTheme } = useColorTheme()
+const colors = computed<ThemeColors | null>(() => {
+  return colorTheme.value && { ...colorTheme.value }
 })
 
 const displayMode = computed<DisplayMode>(() => {
@@ -475,6 +481,7 @@ function sendResult(result: ToolResultContent) {
 function getHostContext(): HostContext {
   return {
     theme: theme.value,
+    colors: colors.value,
     displayMode: displayMode.value,
     locale: navigator.language || 'en',
     capabilities: {
@@ -917,6 +924,10 @@ watch(isAwaitingRender, (isAwaiting) => {
 
 watch(theme, (value) => {
   connection?.setHostContext({ theme: value })
+})
+
+watch(colors, (value) => {
+  connection?.setHostContext({ colors: value })
 })
 
 watch(displayMode, (value) => {

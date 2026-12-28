@@ -56,6 +56,8 @@ one is refused.
 | `organization_connectors` | The connectors on the list, one row per address, with the encrypted address (`server/db/schemas/organization-connectors.ts`) |
 | `organization_connector_tools` | The rule for each reviewed tool and the hash of the definition that was reviewed |
 | `organization_connector_people` | Who can use a connector that is for chosen people |
+| `organization_connector_accounts` | The one key that everybody uses for a connector, encrypted, with the consent of the admin who saved it |
+| `organization_connector_opt_outs` | Who had turned a connector off when their connection to it ended |
 | `organization_blocked_hosts` | Blocked hosts |
 | `organization_connector_events` | Who changed which connector rule and when |
 | `organization_connector_requests` | One row per person and address: what a member asks for, why, and the answer. The address is encrypted |
@@ -836,8 +838,8 @@ one row to `organization_policy_events` in the same batch.
 
 Owners and admins decide which connectors work in the space of the organization,
 on `/organizations/<slug>/connectors` (BES-817). Each member signs in to a
-listed connector once, with their own account (BES-820), and asks for one that
-is missing (BES-821). The plan for shared accounts is in `docs/organization-connectors-and-projects.md`.
+listed connector once, with their own account (BES-820), or everybody uses one
+account (BES-822). A member asks for a connector that is missing (BES-821).
 
 **A row is a rule for an address, not a connection.** It holds no token. The
 personal space has no such rules, so a refused connector still works there.
@@ -925,8 +927,8 @@ back.
 - When a message meets such a tool, the row gets `unreviewed_seen_at` and the
   page shows a badge. The badge goes when nothing waits any more: a save and an
   open tool list both read the tools from the server again to see that.
-- The page reads the tools through the admin's own sign-in for this
-  organization, or without one if the server allows it.
+- The page reads the tools with the key that everybody uses, through the admin's
+  own sign-in for this organization, or without one if the server allows it.
 - A server that describes its tools differently to each person never matches the
   reviewed definition, so its tools stay off for the others.
 
@@ -946,6 +948,68 @@ connectors that they can use, the reason next to each refused one, and a group
 connector, so it works again when the rule changes. It does not count for the
 limit of five, and "Turn all off" does not take it out. The person can turn the
 connector itself off on the Connectors page.
+
+### One account for everyone
+
+An owner or admin can add one key for a connector, and everybody with access
+uses it with no sign-in
+(`server/utils/organizations/connector-account.ts`).
+
+**Where it is offered.** "Sign-in" on the row of the connector, next to "Tools"
+and "People". Never for Google and Slack hosts (`needsOwnSignIn`), because one
+account would open the mail, files or messages of a person to the others, and
+not for a preset without a key. Besidka cannot see that another host passes
+requests on to Google or Slack.
+
+**Before the key is saved** the page says that everybody with access sees
+everything this account can see, and that the service shows its name as the
+author. "Who can use it" stands next to it.
+
+**What the save does.** The service has to list its tools with the key first.
+Then one batch saves the key and sets every tool that is allowed and is not a
+plain read to "always ask". That happens for the first key only: a rule that
+somebody chose after it stays when the key is replaced. The sign-ins that
+members have end, and a deleted key ends the shared connections in the same way.
+
+**The key is write-only.** It is encrypted in `organization_connector_accounts`,
+one row per connector.
+
+- No route returns it. The page gets one of three states: `ready`, `rejected`,
+  `consent-outdated`.
+- `readRequestCredentials` is the only way to it, for code that contacts the
+  service. Everything that shows or ends a sign-in uses
+  `readConnectorCredentials`, which never has it.
+- An error of the service is logged by its code only.
+- It is taken out of the tools and the results of the service (`[redacted]`)
+  before any text is cut, because the rest of a cut key is not found any more.
+  `listHeaderSecrets` has the forms that count: as written, without its scheme
+  or its name (`token=<key>`), and as an address or JSON writes it. Another
+  form, such as base64, is not found. A key under 8 characters is refused,
+  because it cannot be taken out.
+- It goes with the connector, a blocked host and the organization.
+
+**The connection of a member** is a row of `connectors` with `auth_type`
+`shared` and no credentials. `listSpaceConnectors`
+(`server/utils/organizations/shared-connections.ts`) writes it the first time
+the member opens a list of connectors or sends a message, so they have their own
+switch, mode and tool settings. Who had turned the connector off when their
+connection ended is in `organization_connector_opt_outs`, so the next shared one
+starts turned off. The gate is the same as for a sign-in, and
+`checkCall` reads the rules before each call. A sign-in of one's own to such a
+connector is refused (`shared-account`), and so is a change of the consent.
+
+**The consent** is given by the owner or admin who saves the key, for the chats
+of everybody who uses the connector there. A member sees that, and can turn the
+connector off for themselves. After a change of `CONNECTOR_CONSENT_VERSION`
+nothing is sent until an owner or admin saves a key again.
+
+**A key that stops working.** A 401 of the service marks it as `rejected`, and
+the page shows "Key not accepted". Nobody is asked to sign in. The next list of
+tools that works takes the mark away. A service that answers without checking the
+key looks fine until somebody uses it.
+
+**What members see.** "Uses the account of your organization" on the connector
+and on the card that asks before a call.
 
 ### Requests
 
@@ -1015,7 +1079,7 @@ deleted from the list.
 
 **Changes.** The routes are under `/api/v1/organizations/<slug>/connectors`:
 the list, `rule`, `requests`, `blocked-hosts`, `history`, and for one connector its switch,
-`people` and `tools`. A change needs a fresh authenticator code and writes one
+`people`, `tools` and `account`. A change needs a fresh authenticator code and writes one
 row to `organization_connector_events` in the same batch. A change that changes
 nothing writes no row. The history keeps the title of a deleted connector.
 
@@ -1182,7 +1246,7 @@ organization, so the name is gone once the organization is.
 
 ## Open
 
-- Shared accounts and keys for connectors, and sharing
+- An own app for Slack and GitHub, and sharing
   memory, chats, documents and artifacts inside an organization: planned in
   `docs/organization-connectors-and-projects.md` (BES-819 to BES-832).
 - Legal texts, before anyone except the site admin gets the flag: BES-769. They
@@ -1209,7 +1273,9 @@ organization, so the name is gone once the organization is.
   call stays. For requests for connectors: owners and admins see the name, the
   email address and the reason, the address of the server is stored encrypted,
   the note of the answer, the 90 days after an answer, the pushes and the daily
-  email. The privacy policy lists the fields of a voice chat record: add
+  email. For one account for everyone: that an owner or admin agrees for the chats
+  of everybody who uses the connector, that a member can only turn it off, and
+  that the key is stored encrypted until it is deleted. The privacy policy lists the fields of a voice chat record: add
   whose key it used, the person's or the organization's
   (`voice_calls.key_owner_type`).
 
@@ -1227,6 +1293,8 @@ rules, the connector of another organization, a personal connection to a listed
 address, a rule that changes while an answer runs, who can sign in, and what ends
 a sign-in. `tests/integration/api/connectors-oauth-flow.spec.ts` signs a member in
 through a test server and takes the access away in the middle of it.
+`tests/integration/api/organization-connector-accounts.spec.ts` covers one
+account for everyone: no sign-in, a refusal for others, and no key in an answer.
 `tests/integration/api/organization-connector-requests.spec.ts` goes the whole
 way with two members and one admin and tries to read or answer the request of
 somebody else.

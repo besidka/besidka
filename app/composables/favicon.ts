@@ -1,16 +1,61 @@
-import type { FaviconTheme, AvailableFavicons } from '~/types/favicon.d'
+import type { FaviconTheme } from '~/types/favicon.d'
 
-const availableFavicons: AvailableFavicons = {
+const FAVICONS: Record<FaviconTheme, string> = {
   light: '/favicon.svg',
   dark: '/favicon-dark.svg',
 }
 
-export const useThemeFavicon = () => {
-  const activeFavicon = useFavicon(availableFavicons.light)
+/** The body of the logo in favicon-dark.svg, its only color but white. */
+const FAVICON_BODY_COLOR = '#f8a6d3'
 
-  return {
-    setFavicon: (theme: FaviconTheme) => {
-      activeFavicon.value = availableFavicons[theme]
-    },
+let faviconSource: Promise<string> | null = null
+
+async function loadFaviconSource(): Promise<string> {
+  try {
+    faviconSource ??= $fetch<string>(FAVICONS.dark, { responseType: 'text' })
+
+    return await faviconSource
+  } catch (exception) {
+    faviconSource = null
+
+    throw exception
   }
+}
+
+/**
+ * The tab icon. Without an accent it is one of the two files. An accent of a
+ * color theme paints the body of the logo, and a failed load keeps the file.
+ */
+export const useThemeFavicon = () => {
+  const favicon = shallowRef<string>(FAVICONS.light)
+  let lastRequest = 0
+
+  async function setFavicon(theme: FaviconTheme, accentColor?: string) {
+    const request = lastRequest + 1
+
+    lastRequest = request
+
+    if (!accentColor) {
+      favicon.value = FAVICONS[theme]
+
+      return
+    }
+
+    let href: string
+
+    try {
+      const source = await loadFaviconSource()
+      const image = source.replaceAll(FAVICON_BODY_COLOR, accentColor)
+
+      href = `data:image/svg+xml,${encodeURIComponent(image)}`
+    } catch {
+      href = FAVICONS[theme]
+    }
+
+    if (request === lastRequest) {
+      favicon.value = href
+    }
+  }
+
+  return { favicon, setFavicon }
 }

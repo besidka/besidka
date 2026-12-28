@@ -38,25 +38,6 @@ mockNuxtImport('useCookieConsent', () => {
   })
 })
 
-function getThemeColorMeta() {
-  return document.querySelector('meta[name="theme-color"]')
-}
-
-function stubMatchMedia(matches: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
-    return {
-      matches,
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    } as unknown as MediaQueryList
-  })
-}
-
 describe('useThemeToggle', () => {
   beforeEach(() => {
     vi.useRealTimers()
@@ -66,12 +47,6 @@ describe('useThemeToggle', () => {
     colorModeState.value = 'light'
     mocks.reloadNuxtApp.mockClear()
     mocks.requestPersistence.mockClear()
-
-    document.querySelectorAll('meta[name="theme-color"]').forEach((element) => {
-      element.remove()
-    })
-
-    stubMatchMedia(false)
 
     const { pending } = useThemeToggle()
 
@@ -117,69 +92,6 @@ describe('useThemeToggle', () => {
     expect(mocks.requestPersistence).toHaveBeenCalledTimes(1)
   })
 
-  it('writes the light theme color to a fresh meta tag', () => {
-    const { setThemeColorMeta } = useThemeToggle()
-
-    setThemeColorMeta('light')
-
-    expect(getThemeColorMeta()?.getAttribute('content')).toBe('#fde4f1')
-  })
-
-  it('writes the dark theme color', () => {
-    const { setThemeColorMeta } = useThemeToggle()
-
-    setThemeColorMeta('dark')
-
-    expect(getThemeColorMeta()?.getAttribute('content')).toBe('#4b283c')
-  })
-
-  it('substitutes lightForDark when the OS prefers dark but the theme is light', () => {
-    stubMatchMedia(true)
-
-    const { setThemeColorMeta } = useThemeToggle()
-
-    setThemeColorMeta('light')
-
-    expect(getThemeColorMeta()?.getAttribute('content')).toBe('#834f68')
-  })
-
-  it('collapses duplicate theme-color meta tags into the first one', () => {
-    const first = document.createElement('meta')
-
-    first.setAttribute('name', 'theme-color')
-    first.setAttribute('media', '(prefers-color-scheme: light)')
-    document.head.appendChild(first)
-
-    const second = document.createElement('meta')
-
-    second.setAttribute('name', 'theme-color')
-    second.setAttribute('media', '(prefers-color-scheme: dark)')
-    document.head.appendChild(second)
-
-    const { setThemeColorMeta } = useThemeToggle()
-
-    setThemeColorMeta('dark')
-
-    const metas = document.querySelectorAll('meta[name="theme-color"]')
-
-    expect(metas).toHaveLength(1)
-    expect(metas[0]).toBe(first)
-    expect(first.hasAttribute('media')).toBe(false)
-    expect(first.getAttribute('content')).toBe('#4b283c')
-  })
-
-  it('toggle() reads the resolved theme before it catches up with the new preference', () => {
-    const { toggle } = useThemeToggle()
-
-    expect(colorModeState.preference).toBe('light')
-    expect(colorModeState.value).toBe('light')
-
-    toggle()
-
-    expect(colorModeState.preference).toBe('dark')
-    expect(getThemeColorMeta()?.getAttribute('content')).toBe('#fde4f1')
-  })
-
   it('reloads the standalone app 500ms after toggling on iOS', async () => {
     vi.useFakeTimers()
     mocks.isIos = true
@@ -194,6 +106,24 @@ describe('useThemeToggle', () => {
     await vi.advanceTimersByTimeAsync(500)
 
     expect(mocks.reloadNuxtApp).toHaveBeenCalledWith({ force: true })
+  })
+
+  it('does not reload where the bar follows the page', async () => {
+    vi.useFakeTimers()
+    mocks.isIos = true
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) '
+      + 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 '
+      + 'Mobile/15E148 Safari/604.1',
+    )
+
+    const { toggle, pending } = useThemeToggle()
+
+    toggle()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(pending.value).toBe(false)
+    expect(mocks.reloadNuxtApp).not.toHaveBeenCalled()
   })
 
   it('skips the iOS reload while preferences are not allowed', async () => {

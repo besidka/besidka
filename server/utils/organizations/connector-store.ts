@@ -1,4 +1,5 @@
 import type {
+  OrganizationConnectorAccountState,
   OrganizationConnectorEventItem,
   OrganizationConnectorPersonItem,
   OrganizationConnectorsPayload,
@@ -35,7 +36,10 @@ import {
   ORGANIZATION_CONNECTOR_CALLS_DAYS,
   ORGANIZATION_CONNECTOR_EVENTS_LIMIT,
   isHostUnder,
+  needsOwnSignIn,
 } from '#shared/utils/organization-connectors'
+import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
+import { findConnectorPreset } from '~~/config/connectors-catalog'
 import * as schema from '~~/server/db/schema'
 import {
   hashConnectorAddress,
@@ -67,7 +71,9 @@ const RECENT_CALLS_MS = ORGANIZATION_CONNECTOR_CALLS_DAYS * DAY_MS
 const {
   connectorToolCalls,
   organizationBlockedHosts,
+  organizationConnectorAccounts,
   organizationConnectorEvents,
+  organizationConnectorOptOuts,
   organizationConnectorPeople,
   organizationConnectorRequests,
   organizationConnectorTools,
@@ -79,6 +85,8 @@ const {
 
 const ORGANIZATION_TABLES = [
   organizationConnectors,
+  organizationConnectorAccounts,
+  organizationConnectorOptOuts,
   organizationConnectorPeople,
   organizationConnectorTools,
   organizationBlockedHosts,
@@ -134,6 +142,7 @@ export async function readOrganizationConnectors(
     tools,
     members,
     calls,
+    accounts,
   ] = await db
     .batch([
       db
@@ -206,6 +215,17 @@ export async function readOrganizationConnectors(
           notInArray(connectorToolCalls.outcome, ['denied', 'pending']),
         ))
         .groupBy(connectorToolCalls.organizationConnectorId),
+      db
+        .select({
+          connectorId: organizationConnectorAccounts.connectorId,
+          consentVersion: organizationConnectorAccounts.consentVersion,
+          rejectedAt: organizationConnectorAccounts.rejectedAt,
+        })
+        .from(organizationConnectorAccounts)
+        .where(eq(
+          organizationConnectorAccounts.organizationId,
+          organizationId,
+        )),
     ])
   const totalOf = (
     totals: readonly { connectorId: number | null, total: number }[],
@@ -242,11 +262,44 @@ export async function readOrganizationConnectors(
           off: countTools('off'),
         },
         hasNewTools: row.unreviewedSeenAt !== null,
+        canShareAccount: canShareAccount(row),
+        account: toAccountState(accounts.find(({ connectorId }) => {
+          return connectorId === row.id
+        })),
       }
     }),
     blockedHosts: blocked.map(({ id, host }) => ({ id: String(id), host })),
     areRequestsOn: !organizationRows[0]?.areRequestsOff,
   }
+}
+
+function toAccountState(
+  account: { consentVersion: string, rejectedAt: Date | null } | undefined,
+): OrganizationConnectorAccountState | null {
+  if (!account) {
+    return null
+  }
+
+  if (account.consentVersion !== CONNECTOR_CONSENT_VERSION) {
+    return 'consent-outdated'
+  }
+
+  return account.rejectedAt ? 'rejected' : 'ready'
+}
+
+/**
+ * Whether an owner or admin can save one key for everybody (BES-822). Never
+ * for Google and Slack, and not for a known service that takes no key.
+ */
+export function canShareAccount(
+  connector: Pick<OrganizationConnectorRow, 'host' | 'presetId'>,
+): boolean {
+  const preset = connector.presetId
+    ? findConnectorPreset(connector.presetId)
+    : undefined
+
+  return !needsOwnSignIn(connector.host)
+    && (!preset || preset.auth.includes('header'))
 }
 
 export async function findOrganizationConnector(
@@ -292,7 +345,10 @@ export interface AddConnectorResult {
 }
 
 /** True when the list of blocked hosts covers this host. */
-export function isHostBlocked(organizationId: number, host: string): SQL {
+export function isHostBlocked(
+  organizationId: number,
+  host: string | SQL,
+): SQL {
   return sql`exists (
     select 1 from organization_blocked_hosts b
     where b.organization_id = ${organizationId}
@@ -461,8 +517,12 @@ export async function deleteOrganizationConnector(
     ),
     db.delete(organizationConnectorPeople)
       .where(eq(organizationConnectorPeople.connectorId, connector.id)),
+    db.delete(organizationConnectorOptOuts)
+      .where(eq(organizationConnectorOptOuts.connectorId, connector.id)),
     db.delete(organizationConnectorTools)
       .where(eq(organizationConnectorTools.connectorId, connector.id)),
+    db.delete(organizationConnectorAccounts)
+      .where(eq(organizationConnectorAccounts.connectorId, connector.id)),
     db.delete(organizationConnectorRequests).where(and(
       eq(
         organizationConnectorRequests.organizationId,
@@ -702,8 +762,18 @@ export async function blockOrganizationHost(
   change: OrganizationPolicyChange,
   host: string,
 ): Promise<BlockHostResult> {
-  const { record, block, declineRequests } = buildHostBlock(db, change, host)
-  const [, added, declined] = await db.batch([record, block, declineRequests])
+  const {
+    record,
+    block,
+    declineRequests,
+    deleteAccounts,
+  } = buildHostBlock(db, change, host)
+  const [, added, declined] = await db.batch([
+    record,
+    block,
+    declineRequests,
+    deleteAccounts,
+  ])
 
   return {
     isBlocked: added.length > 0,
@@ -713,7 +783,8 @@ export async function blockOrganizationHost(
 
 /**
  * The statements of one block, for a batch in this order. Nobody can approve
- * a request for a blocked host, so the open ones are declined with it.
+ * a request for a blocked host, so the open ones are declined with it. The
+ * keys that everybody used on that host are deleted.
  */
 export function buildHostBlock(
   db: DbClient,
@@ -730,6 +801,7 @@ export function buildHostBlock(
     where b.organization_id = ${organizationId}
   ) < ${MAX_ORGANIZATION_BLOCKED_HOSTS}`)
   const requestHost = organizationConnectorRequests.host
+  const listedHost = organizationConnectors.host
 
   return {
     record: recordConnectorEvent(
@@ -760,6 +832,20 @@ export function buildHostBlock(
         isHostBlocked(organizationId, host),
       ))
       .returning({ userId: organizationConnectorRequests.userId }),
+    deleteAccounts: db.delete(organizationConnectorAccounts).where(and(
+      eq(organizationConnectorAccounts.organizationId, organizationId),
+      isHostBlocked(organizationId, host),
+      inArray(organizationConnectorAccounts.connectorId, db
+        .select({ id: organizationConnectors.id })
+        .from(organizationConnectors)
+        .where(and(
+          eq(organizationConnectors.organizationId, organizationId),
+          sql`(
+            ${listedHost} = ${host}
+            or substr(${listedHost}, -length(${host}) - 1) = '.' || ${host}
+          )`,
+        ))),
+    )),
   }
 }
 
@@ -873,6 +959,12 @@ export async function removePersonFromConnectors(
         ? undefined
         : eq(organizationConnectorPeople.organizationId, organizationId),
     )),
+    db.delete(organizationConnectorOptOuts).where(and(
+      eq(organizationConnectorOptOuts.userId, userId),
+      organizationId === undefined
+        ? undefined
+        : eq(organizationConnectorOptOuts.organizationId, organizationId),
+    )),
     db.delete(organizationConnectorRequests).where(and(
       eq(organizationConnectorRequests.userId, userId),
       organizationId === undefined
@@ -890,6 +982,8 @@ export async function forgetPersonInConnectors(
   await db.batch([
     db.delete(organizationConnectorPeople)
       .where(eq(organizationConnectorPeople.userId, userId)),
+    db.delete(organizationConnectorOptOuts)
+      .where(eq(organizationConnectorOptOuts.userId, userId)),
     db.delete(organizationConnectorRequests)
       .where(eq(organizationConnectorRequests.userId, userId)),
     db

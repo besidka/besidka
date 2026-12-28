@@ -14,6 +14,7 @@ import type {
   LogMessageParams,
   RenderedParams,
   Theme,
+  ThemeColors,
 } from '@besidka/artifacts-protocol'
 
 type ClipboardMode = 'write' | 'deny' | 'fallback' | 'absent'
@@ -22,6 +23,7 @@ interface MountOptions {
   storage?: boolean
   complete?: boolean
   theme?: Theme
+  colors?: ThemeColors
   clipboard?: ClipboardMode
   viewer?: boolean
 }
@@ -184,6 +186,7 @@ function createHarness() {
       getHostContext: () => {
         return {
           theme,
+          colors: options.colors,
           displayMode: 'panel',
           locale: 'en',
           capabilities: {
@@ -316,6 +319,9 @@ function createHarness() {
     setTheme(nextTheme: Theme) {
       theme = nextTheme
       connection?.setHostContext({ theme: nextTheme })
+    },
+    setColors(colors: ThemeColors | null) {
+      connection?.setHostContext({ colors })
     },
     forgeConnectFromSibling() {
       const sibling = document.createElement('iframe')

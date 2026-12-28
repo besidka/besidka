@@ -95,6 +95,21 @@ function diagramSvg(frame: FrameLocator) {
     .first()
 }
 
+async function readToken(block: Locator, token: string) {
+  return block.evaluate((element, name) => {
+    const probe = document.createElement('span')
+
+    probe.style.color = `var(${name})`
+    element.append(probe)
+
+    const color = getComputedStyle(probe).color
+
+    probe.remove()
+
+    return color
+  }, token)
+}
+
 test.describe('artifact code and Mermaid blocks', () => {
   test('upgrades fenced code and Mermaid in a markdown artifact', async ({ page }) => {
     await mount(page)
@@ -210,6 +225,37 @@ export default function App() {
     expect(await firstCode.getByTestId('besidka-code').evaluate((block) => {
       return getComputedStyle(block).borderColor
     })).not.toBe(lightBackground)
+  })
+
+  test('draws code and diagram blocks in the color theme of the host', async ({ page }) => {
+    await mount(page)
+    await render(page, { kind: 'markdown', content: MARKDOWN_DOCUMENT })
+
+    const frame = artifactFrame(page)
+    const code = frame.locator('besidka-code').first()
+      .getByTestId('besidka-code')
+    const diagram = frame.locator('besidka-mermaid')
+      .getByTestId('besidka-mermaid-diagram')
+    const readAccents = async () => {
+      return [
+        await readToken(code, '--color-accent'),
+        await readToken(diagram, '--color-chart-1'),
+      ]
+    }
+
+    await expect(diagram).toHaveAttribute('data-theme', 'light')
+
+    const besidkaAccents = await readAccents()
+
+    await page.evaluate(() => {
+      (window as any).harness.setColors({ accent: 'lime', neutral: 'olive' })
+    })
+    await expect.poll(readAccents).not.toEqual(besidkaAccents)
+
+    const [codeAccent, diagramAccent] = await readAccents()
+
+    expect(codeAccent).not.toBe(besidkaAccents[0])
+    expect(diagramAccent).toBe(codeAccent)
   })
 
   test('moves focus into a diagram menu opened with the mouse', async ({ page }) => {

@@ -251,10 +251,25 @@ export async function requireUsableConnector(
   const organization = organizationOf(connector)
 
   if (organization) {
-    await assertOrganizationSignIn(useDb(), userId, organization)
+    await assertOrganizationSignIn(
+      useDb(),
+      userId,
+      organization,
+      connector.authType === 'shared',
+    )
   }
 
   return connector
+}
+
+/**
+ * For the routes that change a sign-in or its consent. A connection that uses
+ * the account of the organization has none of its own (BES-822).
+ */
+export function assertOwnSignIn(connector: ConnectorRecord): void {
+  if (connector.authType === 'shared') {
+    throw createConnectorError('CONNECTOR_ORGANIZATION_ACCOUNT')
+  }
 }
 
 /**

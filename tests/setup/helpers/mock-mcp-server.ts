@@ -24,7 +24,12 @@ export interface MockMcpServerOptions {
   respond?: (
     name: string,
     args: Record<string, unknown>,
-  ) => { text?: string, isError?: boolean, content?: unknown[] }
+  ) => {
+    text?: string
+    isError?: boolean
+    content?: unknown[]
+    structuredContent?: unknown
+  }
   status?: number
 }
 
@@ -144,6 +149,9 @@ export function createMockMcpServer(
         id: body.id,
         result: {
           content: answer.content ?? [{ type: 'text', text: answer.text ?? '' }],
+          ...(answer.structuredContent === undefined
+            ? {}
+            : { structuredContent: answer.structuredContent }),
           ...(answer.isError ? { isError: true } : {}),
         },
       })

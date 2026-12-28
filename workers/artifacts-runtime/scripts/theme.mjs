@@ -24,6 +24,16 @@ export const PALETTE_MODULE_PATH = path.join(
   'src/palette.generated.ts',
 )
 
+export const COLOR_THEMES_CSS_PATH = path.resolve(
+  workerDirectory,
+  '../../app/assets/css/color-themes.css',
+)
+
+export const COLOR_THEMES_MODULE_PATH = path.join(
+  workerDirectory,
+  'src/color-themes.generated.ts',
+)
+
 export const THEME_NAMES = ['light', 'dark']
 
 export const PALETTE_TOKEN_NAMES = [
@@ -39,16 +49,9 @@ export const PALETTE_TOKEN_NAMES = [
   '--radius-box',
 ]
 
-export const DARK_DIAGRAM_SERIES_COLORS = [
-  '--color-pink-300',
-  '--color-sky-400',
-  '--color-emerald-300',
-  '--color-amber-300',
-  '--color-red-400',
-  '--color-stone-100',
-  '--color-violet-400',
-  '--color-lime-400',
-]
+export const CHART_TOKEN_NAMES = Array.from({ length: 8 }, (_, index) => {
+  return `--color-chart-${index + 1}`
+})
 
 export const THEME_SETTINGS = ['name', 'default', 'prefersdark', 'color-scheme']
 
@@ -291,54 +294,139 @@ function resolveColor(token, value, tailwindColors) {
     throw new Error(`The main.css theme has no ${token}`)
   }
 
-  const reference = value.match(/^var\((--color-[a-z0-9-]+)\)$/)
-
-  if (!reference) {
-    if (value.includes('var(')) {
-      throw new Error(`${token} is ${value}: the palette only resolves a plain var(--color-*) reference`)
+  return value.replace(/var\((--color-[a-z0-9-]+)\)/g, (reference, name) => {
+    if (PALETTE_TOKEN_NAMES.includes(name)) {
+      return reference
     }
 
-    return value
-  }
+    const resolved = tailwindColors.get(name)
 
-  const resolved = tailwindColors.get(reference[1])
+    if (!resolved) {
+      throw new Error(`Tailwind has no color ${name}, referenced by ${token}`)
+    }
 
-  if (!resolved) {
-    throw new Error(`Tailwind has no color ${reference[1]}, referenced by ${token}`)
-  }
-
-  return resolveColor(token, resolved, tailwindColors)
+    return resolveColor(token, resolved, tailwindColors)
+  })
 }
 
 /**
  * The colors the block chrome and the shell need, resolved to the values
  * Tailwind gives the main.css theme tokens, so a Markdown, SVG or Mermaid
  * artifact (no Tailwind, no daisyUI) draws with the chat's stone palette
- * and an HTML artifact redeclares the values it already has. Dark also
- * carries the colors the chat's diagram series switch to.
+ * and an HTML artifact redeclares the values it already has. The chart
+ * series that follow another token of the palette keep the reference.
  */
 export function createPalette(mainCss, tailwindColors = readTailwindColors()) {
   const palette = {}
 
-  for (const theme of extractThemes(mainCss)) {
-    const declared = new Map(theme.declarations)
-    const entries = PALETTE_TOKEN_NAMES.map((token) => {
-      return [token, resolveColor(token, declared.get(token), tailwindColors)]
-    })
+  for (const body of readThemeBlocks(mainCss)) {
+    const declared = parseDeclarations(body)
+    const name = declared.get('name')?.replace(/^"|"$/g, '')
 
-    if (theme.name === 'dark') {
-      for (const token of DARK_DIAGRAM_SERIES_COLORS) {
-        entries.push([
-          token,
-          resolveColor(token, `var(${token})`, tailwindColors),
-        ])
-      }
+    if (!THEME_NAMES.includes(name)) {
+      continue
     }
 
-    palette[theme.name] = entries
+    palette[name] = [...PALETTE_TOKEN_NAMES, ...CHART_TOKEN_NAMES]
+      .map((token) => {
+        return [token, resolveColor(token, declared.get(token), tailwindColors)]
+      })
   }
 
   return palette
+}
+
+const COLOR_THEME_BLOCK = /\[data-(accent|neutral)="([a-z]+)"\]\[data-theme="(light|dark)"\] \{([^}]*)\}/g
+
+/**
+ * White on shade 500 of these grays is under 4.5:1. Light mode takes shade 600,
+ * which is too close to the dark page, so dark mode keeps 500 with dark text.
+ */
+const GRAYS_WITH_BRIGHT_SHADE_500 = ['olive']
+
+function convertOverride(value, gray, theme) {
+  const converted = value.replace('--color-stone-', `--color-${gray}-`)
+
+  if (!GRAYS_WITH_BRIGHT_SHADE_500.includes(gray)) {
+    return converted
+  }
+
+  if (theme === 'light') {
+    return converted.replace(`-${gray}-500`, `-${gray}-600`)
+  }
+
+  return value === 'var(--color-white)'
+    ? `var(--color-${gray}-950)`
+    : converted
+}
+
+/**
+ * The accents and the grays of color-themes.css, only with the tokens that an
+ * artifact has. The overrides above are written for stone, so each gray gets
+ * them again with its own shades.
+ */
+export function createColorThemes(
+  colorThemesCss,
+  tailwindColors = readTailwindColors(),
+) {
+  const colorThemes = { accent: {}, neutral: {} }
+
+  for (const [, kind, name, theme, body] of colorThemesCss
+    .matchAll(COLOR_THEME_BLOCK)) {
+    const kept = [...parseDeclarations(body)].filter(([token]) => {
+      return DAISYUI_TOKENS.includes(token) || CHART_TOKEN_NAMES.includes(token)
+    })
+    const replaced = kind === 'neutral' ? ARTIFACT_THEME_OVERRIDES[theme] : {}
+    const overrides = Object.entries(replaced).map(([token, value]) => {
+      const converted = convertOverride(value, name, theme)
+
+      return [token, resolveColor(token, converted, tailwindColors)]
+    })
+
+    colorThemes[kind][name] ??= {}
+    colorThemes[kind][name][theme]
+      = Object.fromEntries([...kept, ...overrides])
+  }
+
+  return colorThemes
+}
+
+export function createColorThemesModule(colorThemesCss, tailwindColors) {
+  const colorThemes = createColorThemes(colorThemesCss, tailwindColors)
+  const kinds = Object.entries(colorThemes).map(([kind, names]) => {
+    const lines = Object.entries(names).flatMap(([name, themes]) => {
+      return [
+        `    ${name}: {`,
+        ...THEME_NAMES.map((theme) => {
+          const css = Object.entries(themes[theme]).map(([token, value]) => {
+            return `${token}: ${value};`
+          }).join(' ')
+
+          return `      ${theme}: '${css}',`
+        }),
+        '    },',
+      ]
+    })
+
+    return [`  ${kind}: {`, ...lines, '  },'].join('\n')
+  })
+
+  return [
+    '/**',
+    ' * Generated by workers/artifacts-runtime/scripts/theme.mjs from',
+    ' * app/assets/css/color-themes.css. Do not edit; run',
+    ' * `pnpm run artifacts:theme`.',
+    ' */',
+    'import type { Theme, ThemeColors } from \'@besidka/artifacts-protocol\'',
+    '',
+    'export const COLOR_THEME_DECLARATIONS: Record<',
+    '  keyof ThemeColors,',
+    '  Record<string, Record<Theme, string>>',
+    '> = {',
+    kinds.join('\n'),
+    '}',
+    '',
+  ].join('\n')
 }
 
 export function createPaletteModule(mainCss, tailwindColors) {
@@ -371,8 +459,13 @@ function main() {
 
   writeFileSync(THEME_MODULE_PATH, createThemeModule(mainCss))
   writeFileSync(PALETTE_MODULE_PATH, createPaletteModule(mainCss))
+  writeFileSync(
+    COLOR_THEMES_MODULE_PATH,
+    createColorThemesModule(readFileSync(COLOR_THEMES_CSS_PATH, 'utf8')),
+  )
   console.log(`Wrote ${path.relative(process.cwd(), THEME_MODULE_PATH)}`)
   console.log(`Wrote ${path.relative(process.cwd(), PALETTE_MODULE_PATH)}`)
+  console.log(`Wrote ${path.relative(process.cwd(), COLOR_THEMES_MODULE_PATH)}`)
 }
 
 const isEntryPoint = process.argv[1]

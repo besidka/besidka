@@ -293,9 +293,10 @@ The anti-nag rules and the legal items they satisfy:
 Hook sites (each calls `requestPersistence()` right after a user-initiated
 change):
 
-- `useThemeToggle` (`theme-toggle.ts`): theme change. On iOS standalone the
-  toggle reloads the app 500 ms later so the status bar picks up the new
-  `theme-color` meta (WebKit reads it only at load); that reload is skipped
+- `useThemeToggle` (`theme-toggle.ts`): theme change. On iOS before version 26
+  the toggle reloads the app 500 ms later so the status bar picks up the new
+  `theme-color` meta (WebKit reads it only at load, newer versions need no
+  reload, see `docs/color-themes.md`, section 5.3); that reload is skipped
   while `preferences` is not allowed, because the theme key was never
   persisted and the reload would revert the theme and drop the "Remember?"
   prompt. The consent check runs inside the toggle, not at composable setup.

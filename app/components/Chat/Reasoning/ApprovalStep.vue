@@ -53,6 +53,13 @@
       >
         {{ summaryLine }}
       </p>
+      <p
+        v-if="model.usesOrganizationAccount"
+        class="mt-0.5 min-w-0 break-words text-xs text-base-content/80"
+        data-testid="reasoning-approval-step-account"
+      >
+        {{ ORGANIZATION_ACCOUNT_TEXT }}
+      </p>
       <a
         v-if="model.link"
         :href="model.link"
@@ -293,6 +300,7 @@ import {
   getDocumentPermissionName,
 } from '#shared/utils/document-tool-permissions'
 import { MEMORY_TOOL_ALWAYS_ALLOW_WARNING } from '#shared/utils/memory-tool-permissions'
+import { ORGANIZATION_ACCOUNT_TEXT } from '#shared/utils/organization-connectors'
 import { isWebSearchTool } from '#shared/utils/message-metadata'
 import { WEB_SEARCH_PRIVATE_READ_ALWAYS_ALLOW_WARNING } from '#shared/utils/web-search-permission'
 
@@ -566,6 +574,7 @@ function openDetails() {
       isShortened: isShortened.value,
       preview: props.model.preview,
       driveNames: props.model.driveNames,
+      usesOrganizationAccount: props.model.usesOrganizationAccount,
     },
   })
 }

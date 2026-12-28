@@ -1,17 +1,30 @@
 import type { OrganizationConnectorToolItem } from '#shared/types/organization-connectors.d'
 import type { ConnectorToolsReview } from '#shared/types/connectors.d'
+import type { ConnectorHeaderCredential } from '#shared/utils/connectors-auth'
 import type { ConnectorRecord } from '~~/server/utils/connectors/store'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { ConnectorToolDefinitions } from '~~/server/utils/connectors/tool-review'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SavedAccount } from '~~/server/utils/organizations/connector-account'
 import type {
   OrganizationConnectorRow,
   OrganizationToolRow,
 } from '~~/server/utils/organizations/connector-store'
 import { createError } from 'evlog'
-import { connectorErrorCodeOf } from '~~/server/utils/connectors/errors'
-import { probeConnectorServer } from '~~/server/utils/connectors/oauth-metadata'
-import { listToolsAnonymously } from '~~/server/utils/connectors/registry-probe'
+import { classifyConnectorCallError } from '~~/server/utils/connectors/call-errors'
+import {
+  connectorErrorCodeOf,
+  createConnectorError,
+  isConnectorErrorCode,
+} from '~~/server/utils/connectors/errors'
+import {
+  probeConnectorServer,
+  verifyConnectorCredentialHeader,
+} from '~~/server/utils/connectors/oauth-metadata'
+import {
+  listToolsAnonymously,
+  listToolsWithHeader,
+} from '~~/server/utils/connectors/registry-probe'
 import {
   findOrganizationConnection,
   organizationOf,
@@ -30,18 +43,24 @@ import {
   createConnectorGate,
 } from '~~/server/utils/organizations/connector-rules'
 import {
+  readSavedAccount,
+  settleAccount,
+} from '~~/server/utils/organizations/connector-account'
+import {
   clearUnreviewedTools,
   listOrganizationConnectorTools,
 } from '~~/server/utils/organizations/connector-store'
 
 /**
  * The tools of a listed connector for the review of an owner or admin
- * (BES-817). The organization has no connection of its own yet, so the list
- * comes from the sign-in of the person who reviews, or from the server itself
- * when it needs no sign-in.
+ * (BES-817). The list comes with the key that everybody uses (BES-822), else
+ * from the sign-in of the person who reviews, or from the server itself when
+ * it needs no sign-in.
  */
 
 type DbClient = ReturnType<typeof useDb>
+
+const HTTP_UNAUTHORIZED = 401
 
 function createConnectionMissingError(title: string) {
   return createError({
@@ -51,6 +70,61 @@ function createConnectionMissingError(title: string) {
     why: 'The server lists its tools only after a sign-in.',
     fix: 'Sign in to it with your own account, and come back.',
   })
+}
+
+/**
+ * The tools that the service lists for this key, saved or not. The answer of
+ * the service is only logged by its code, because it could repeat the key.
+ */
+export async function listAccountTools(
+  connector: OrganizationConnectorRow,
+  header: ConnectorHeaderCredential,
+  logger: LoggerLike,
+): Promise<ConnectorToolDefinition[]> {
+  const url = await useDecryptText(connector.urlEncrypted)
+
+  try {
+    await verifyConnectorCredentialHeader(url, header, logger)
+
+    return await listToolsWithHeader(url, header, logger)
+  } catch (exception) {
+    const isRejected = classifyConnectorCallError(exception).httpStatus
+      === HTTP_UNAUTHORIZED
+    const code = isRejected
+      ? 'CONNECTOR_CREDENTIALS_REJECTED'
+      : connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+
+    logger.set({ attributes: { organizationConnectorAccount: { code } } })
+
+    throw createConnectorError(isConnectorErrorCode(code)
+      ? code
+      : 'CONNECTOR_UNREACHABLE')
+  }
+}
+
+async function loadAccountToolDefinitions(
+  { db, connector, logger }: OrganizationToolsInput,
+  { header, generation }: SavedAccount,
+): Promise<ConnectorToolDefinitions> {
+  const account = { connectorId: connector.id, generation }
+
+  try {
+    const definitions = await listAccountTools(connector, header, logger)
+
+    await settleAccount(db, account, true, logger)
+
+    return { definitions, hashes: await hashToolDefinitions(definitions) }
+  } catch (exception) {
+    const code = connectorErrorCodeOf(exception, 'CONNECTOR_UNREACHABLE')
+
+    if (code !== 'CONNECTOR_CREDENTIALS_REJECTED') {
+      throw exception
+    }
+
+    await settleAccount(db, account, false, logger)
+
+    throw createConnectorError('CONNECTOR_ACCOUNT_REJECTED')
+  }
 }
 
 /** The sign-in of this person to the listed connector, when it works. */
@@ -78,6 +152,12 @@ async function loadOrganizationToolDefinitions(
   input: OrganizationToolsInput,
 ): Promise<ConnectorToolDefinitions> {
   const { db, userId, connector, logger } = input
+  const account = await readSavedAccount(db, connector)
+
+  if (account) {
+    return await loadAccountToolDefinitions(input, account)
+  }
+
   const own = await findOwnConnection(db, userId, connector)
 
   if (own) {

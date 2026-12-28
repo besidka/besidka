@@ -10,16 +10,18 @@ const RETURN_PATH_PATTERN
 
 /**
  * The connectors that an organization set up for this person and that wait
- * for a sign-in: a first one, or a new one because the old one ended.
+ * for a sign-in: a first one, or a new one because the old one ended. One that
+ * uses the account of the organization never waits.
  */
 export function getWaitingConnectors(
   notice: OrganizationConnectorNotice | null,
   connectors: readonly Pick<ConnectorPageItem, 'id' | 'status'>[],
 ): OrganizationListedConnector[] {
-  return (notice?.listed ?? []).filter(({ connectionId }) => {
+  return (notice?.listed ?? []).filter(({ connectionId, isShared }) => {
     const connection = connectors.find(({ id }) => id === connectionId)
 
-    return !connection || connection.status === 'needs-auth'
+    return !isShared
+      && (!connection || connection.status === 'needs-auth')
   })
 }
 

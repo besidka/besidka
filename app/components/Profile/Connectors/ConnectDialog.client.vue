@@ -179,113 +179,14 @@
         <p class="text-sm">
           {{ headerIntro }}
         </p>
-        <section
-          class="grid gap-2"
-          aria-labelledby="connector-header-kind-heading"
-          data-testid="connector-header-kind"
-        >
-          <h3
-            id="connector-header-kind-heading"
-            class="text-sm font-medium"
-          >
-            How to send it
-          </h3>
-          <div
-            class="join w-full"
-            role="radiogroup"
-            aria-labelledby="connector-header-kind-heading"
-          >
-            <input
-              v-for="kind in CONNECTOR_HEADER_AUTH_KINDS"
-              :key="kind"
-              v-model="headerAuthKind"
-              type="radio"
-              name="connector-header-kind"
-              class="join-item btn btn-sm min-h-11 flex-1 sm:min-h-8"
-              :class="{
-                [SELECTED_MODE_CLASS]: headerAuthKind === kind,
-              }"
-              :value="kind"
-              :aria-label="HEADER_AUTH_KIND_LABELS[kind]"
-              :disabled="isBusy"
-              :data-testid="`connector-header-kind-${kind}`"
-            >
-          </div>
-        </section>
-        <div
-          v-if="headerAuthKind === 'header'"
-          class="grid gap-1"
-        >
-          <label
-            for="connector-header-name"
-            class="text-sm font-medium"
-          >
-            Header name
-          </label>
-          <input
-            id="connector-header-name"
-            v-model="headerName"
-            type="text"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            maxlength="64"
-            class="input w-full"
-            :disabled="isBusy"
-            data-testid="connector-header-name"
-          >
-        </div>
-        <div class="grid gap-1">
-          <label
-            for="connector-header-value"
-            class="text-sm font-medium"
-          >
-            {{ headerAuthKind === 'bearer' ? 'API key or token' : 'Value' }}
-          </label>
-          <label class="input w-full">
-            <input
-              id="connector-header-value"
-              v-model="headerValue"
-              type="password"
-              autocomplete="off"
-              class="grow"
-              :placeholder="headerValuePlaceholder"
-              :aria-invalid="!!headerError"
-              :aria-describedby="headerError
-                ? 'connector-header-error'
-                : 'connector-header-help'"
-              :disabled="isBusy"
-              data-testid="connector-header-value"
-            >
-            <UiFormPasteButton
-              :disabled="isBusy"
-              data-testid="connector-header-paste"
-              @paste="pasteHeaderValue"
-            />
-          </label>
-          <p
-            v-if="headerError"
-            id="connector-header-error"
-            class="text-sm text-error"
-            role="alert"
-            data-testid="connector-header-error"
-          >
-            {{ headerError }}
-          </p>
-          <template v-else>
-            <p
-              id="connector-header-help"
-              class="text-xs text-base-content/70"
-              data-testid="connector-header-hint"
-            >
-              {{ headerHint }}
-            </p>
-            <p class="text-xs text-base-content/70">
-              Stored encrypted and sent only to {{ discovery.host }}. Besidka
-              never shows it again.
-            </p>
-          </template>
-        </div>
+        <ProfileConnectorsHeaderFields
+          v-model:kind="headerAuthKind"
+          v-model:name="headerName"
+          v-model:value="headerValue"
+          v-model:error="headerError"
+          :host="discovery.host"
+          :is-disabled="isBusy"
+        />
       </form>
 
       <button
@@ -348,7 +249,7 @@
         type="submit"
         form="connector-connect-header-form"
         class="btn btn-primary min-h-11 sm:min-h-8"
-        :disabled="isBusy || !isHeaderFormComplete"
+        :disabled="isBusy || !isHeaderAuthComplete(headerDraft)"
         data-testid="connector-header-save"
       >
         Save and connect
@@ -368,7 +269,6 @@ import {
 } from '#shared/utils/connectors-policy'
 import {
   CONNECTOR_BEARER_HEADER_NAME,
-  CONNECTOR_HEADER_AUTH_KINDS,
   resolveHeaderAuthDefault,
 } from '#shared/utils/connectors-auth'
 import type {
@@ -383,17 +283,6 @@ import { findConnectorPreset } from '~~/config/connectors-catalog'
 
 const SELECTED_MODE_CLASS = 'btn-soft btn-soft-selected font-semibold '
   + '[--btn-color:var(--color-base-content)]'
-
-const HEADER_AUTH_KIND_LABELS: Record<ConnectorHeaderAuthKind, string> = {
-  bearer: 'API key or token',
-  header: 'Custom header',
-}
-
-const BEARER_HINT = 'Besidka sends it as Authorization: Bearer followed by '
-  + 'your key. A leading "Bearer " in what you paste is removed.'
-
-const CUSTOM_HEADER_HINT = 'Sent exactly as typed. For Authorization, '
-  + 'include the scheme, for example Bearer <token>.'
 
 type ConnectStep = 'discovering' | 'consent' | 'auth' | 'failed'
 
@@ -498,26 +387,12 @@ const dialogTitle = computed<string>(() => {
     : `Connect ${current.title}`
 })
 
-const isHeaderFormComplete = computed<boolean>(() => {
-  if (headerAuthKind.value === 'bearer') {
-    return !!headerValue.value.trim()
+const headerDraft = computed<ConnectorHeaderDraft>(() => {
+  return {
+    kind: headerAuthKind.value,
+    name: headerName.value,
+    value: headerValue.value,
   }
-
-  return !!headerName.value.trim() && !!headerValue.value
-})
-
-const headerHint = computed<string>(() => {
-  return headerAuthKind.value === 'bearer' ? BEARER_HINT : CUSTOM_HEADER_HINT
-})
-
-const headerValuePlaceholder = computed<string>(() => {
-  if (headerAuthKind.value === 'bearer') {
-    return 'Paste the key'
-  }
-
-  return headerName.value.trim().toLowerCase() === 'authorization'
-    ? 'Bearer your-token'
-    : ''
 })
 
 const headerIntro = computed<string>(() => {
@@ -594,28 +469,6 @@ function applyHeaderAuthDefault() {
   headerName.value = fallback.name
   headerValue.value = ''
 }
-
-function pasteHeaderValue(text: string) {
-  headerValue.value = text
-  headerError.value = ''
-}
-
-function headerAuthInput(): ConnectorHeaderAuthInput {
-  if (headerAuthKind.value === 'bearer') {
-    return { kind: 'bearer', token: headerValue.value }
-  }
-
-  return {
-    kind: 'header',
-    name: headerName.value.trim(),
-    value: headerValue.value,
-  }
-}
-
-watch(headerAuthKind, () => {
-  headerValue.value = ''
-  headerError.value = ''
-})
 
 function useTokenInstead() {
   authKind.value = 'header'
@@ -849,7 +702,10 @@ async function saveHeader() {
 
   try {
     if (props.draft && discovery.value) {
-      await createConnector(discovery.value, headerAuthInput())
+      await createConnector(
+        discovery.value,
+        toHeaderAuthInput(headerDraft.value),
+      )
       headerValue.value = ''
 
       return
@@ -857,7 +713,7 @@ async function saveHeader() {
 
     await $fetch(`/api/v1/connectors/${props.connectorId}/credentials`, {
       method: 'POST',
-      body: { auth: headerAuthInput() },
+      body: { auth: toHeaderAuthInput(headerDraft.value) },
     })
     headerValue.value = ''
     await finish(props.connectorId!)
