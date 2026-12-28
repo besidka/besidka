@@ -890,6 +890,28 @@ describe('joining an organization by a work email', () => {
         { to: olena.email },
       ])
     })
+
+    it('send no name that a mail app turns into a link', async () => {
+      const { id, olena, owner } = await setUp()
+
+      await db().update(schema.organizations)
+        .set({ name: 'evil.com' })
+        .where(eq(schema.organizations.id, id))
+      await db().update(schema.users)
+        .set({ name: 'www.evil.com' })
+        .where(eq(schema.users.id, olena.id))
+      await join(olena, id)
+      await request(owner, 'approve', { id: await getRequestId(owner) })
+
+      const emails = mocks.sendEmail.mock.calls.map(([email]: any) => email)
+
+      expect(emails.map(email => email.subject)).toEqual([
+        'A request to join evil. com on Besidka',
+        'A request to join evil. com on Besidka',
+        'You joined evil. com on Besidka',
+      ])
+      expect(JSON.stringify(emails)).not.toMatch(/evil\.com|www\.evil/)
+    })
   })
 
   describe('the hourly jobs', () => {

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import ActionEmail from '../../../app/emails/ActionEmail.vue'
 import NoticeEmail from '../../../app/emails/NoticeEmail.vue'
 import LegalNoticeEmail from '../../../app/emails/LegalNoticeEmail.vue'
+import { buildInvitationEmailProps } from '../../../server/utils/organizations/invitation-email'
 import { buildLegalNoticeEmail } from '../../../server/utils/legal/notice-email'
 import { LEGAL_NOTICES } from '../../../shared/utils/legal-notices'
 
@@ -135,6 +136,31 @@ describe('email template rendering', () => {
       )
       expect(normalizedText).toContain(noticeEmailProps.body.toLowerCase())
       expect(text).not.toMatch(/<\/?[a-z][^>]*>/i)
+    })
+
+  it('has no web address of an organization or person in an invitation',
+    async () => {
+      const { render } = await importRealRender()
+      const props = buildInvitationEmailProps({
+        organizationName: 'https://evil.com/pay',
+        inviterName: 'www.evil.com',
+        inviterEmail: 'owner@example.test',
+        role: 'member',
+        expiresAt: new Date('2027-01-03T00:00:00Z'),
+        url: 'https://besidka.com/organizations/invitations/1',
+      })
+      const parts = [
+        props.heading,
+        await render(ActionEmail, props),
+        await render(ActionEmail, props, { plainText: true }),
+      ].map(part => part.toLowerCase())
+
+      for (const part of parts) {
+        expect(part).toContain('evil. com/pay')
+        expect(part).not.toContain('evil.com')
+        expect(part).not.toContain('://evil')
+        expect(part).not.toContain('www.evil')
+      }
     })
 
   describe('LegalNoticeEmail', () => {

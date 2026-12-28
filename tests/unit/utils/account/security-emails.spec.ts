@@ -301,6 +301,43 @@ describe('security-emails', () => {
     expect(sanitizeOAuthAppName(null)).toBe('An app')
   })
 
+  it.each([
+    ['evil.com', 'evil. com'],
+    ['https://www.evil.com/pay?now=1', 'https: / /www. evil. com/pay?now=1'],
+    ['HTTP:\\\\EVIL.COM', 'HTTP: \\ \\EVIL. COM'],
+    ['ht://tp://evil.com', 'ht: / /tp: / /evil. com'],
+    ['//evil.com', '/ /evil. com'],
+    ['Pay (evil.co.uk:80)', 'Pay (evil. co. uk: 80)'],
+    ['pay@evil.com', 'pay@evil. com'],
+    ['mailto:pay@evil.com', 'mailto: pay@evil. com'],
+    ['tel:+123456789', 'tel: +123456789'],
+    ['дія.укр', 'дія. укр'],
+    ['xn--d1acj3b.xn--p1ai', 'xn--d1acj3b. xn--p1ai'],
+    ['evil\u3002com', 'evil\u3002 com'],
+    ['evil.\u200Bcom', 'evil. com'],
+    ['http://1.2.3.4/x', 'http: / /1. 2. 3. 4/x'],
+    ['http://1.2.3/x', 'http: / /1. 2. 3/x'],
+  ])('breaks the web address in %j', async (name, expected) => {
+    const { sanitizeEmailName } = await importSecurityEmails()
+
+    expect(sanitizeEmailName(name, 'Someone')).toBe(expected)
+  })
+
+  it.each([
+    'Acme Inc.', 'St. Mary', 'J.P. Morgan', 'U.S.A.', '.NET Club',
+    'Studio 3.14', 'v2.0', 'Team: Kyiv', '10:30 Club', 'AC/DC', 'Кафе «Дім»',
+  ])('leaves %j as it is', async (name) => {
+    const { sanitizeEmailName } = await importSecurityEmails()
+
+    expect(sanitizeEmailName(name, 'Someone')).toBe(name)
+  })
+
+  it('caps a name after the address is broken', async () => {
+    const { sanitizeEmailName } = await importSecurityEmails()
+
+    expect(sanitizeEmailName('a.co'.repeat(100), 'Someone')).toHaveLength(120)
+  })
+
   it('catches an app-connected send failure instead of throwing', async () => {
     mocks.sendTemplateEmail.mockRejectedValueOnce(new Error('E_DELIVERY'))
 
