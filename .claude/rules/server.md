@@ -121,6 +121,11 @@ once `projects.files_given_at` is set: `files.user_id` then does not say who can
 read one, `held_by_project_id` does. See "Shared projects" and "Files of a
 shared project" in `docs/organizations.md`.
 
+A chat can be shared inside an organization as a copy. Whoever opens a share asks
+`isOpenSpaceShare` or `findOpenSpaceShare` from
+`server/utils/space-shares/access.ts`, and never reads the chat for a reader.
+See "Shared chats" in `docs/organizations.md`.
+
 Memory entries belong to one person in one place: a space or a project. Every
 statement on `memory_entries` needs a filter from
 `server/utils/spaces/memory.ts`. The memory that a project shares is another

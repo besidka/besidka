@@ -5,16 +5,28 @@ import type {
   SharedArtifactSummary,
 } from '#shared/utils/artifacts'
 
-export type SharedHistoryTab = 'chats' | 'artifacts'
+/** The first two only in an organization, the others are public links. */
+export const SHARED_HISTORY_TABS = [
+  'with-me',
+  'by-me',
+  'chats',
+  'artifacts',
+] as const
+
+export type SharedHistoryTab = typeof SHARED_HISTORY_TABS[number]
 
 export const SHARED_ARTIFACTS_PAGE_SIZE = 20
 export const SHARED_ARTIFACTS_SKELETON_ROWS = 4
 export const SHARED_HISTORY_PATH = '/chats/shared'
 
-export function parseSharedHistoryTab(value: unknown): SharedHistoryTab {
+/** The first shown tab, if the address names none of them. */
+export function parseSharedHistoryTab(
+  value: unknown,
+  shown: readonly SharedHistoryTab[],
+): SharedHistoryTab {
   const text = Array.isArray(value) ? value[0] : value
 
-  return text === 'artifacts' ? 'artifacts' : 'chats'
+  return shown.find(tab => tab === text) ?? shown[0] ?? 'chats'
 }
 
 export function formatActiveLinkCount(count: number): string {

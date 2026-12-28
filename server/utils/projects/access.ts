@@ -64,34 +64,43 @@ function hasShare(
 }
 
 /**
- * Shared with this person, who is a member of the organization now, and
- * neither the organization nor the site admin turned sharing off.
+ * The person is a member of the organization now, and neither the
+ * organization nor the site admin turned sharing off. Shared chats ask it
+ * too, see `server/utils/space-shares/access.ts`.
  */
+export function isMemberWithSharing(
+  organizationId: AnyColumn,
+  userId: PersonRef,
+): SQL {
+  const { organizationMembers, organizations } = schema
+
+  return sql`exists (
+    select 1 from ${organizationMembers}
+    inner join ${organizations}
+      on ${organizations.id} = ${organizationMembers.organizationId}
+      and ${organizations.suspendedAt} is null
+      and coalesce(
+        json_extract(${organizations.featureRules}, ${SHARING_RULE_PATH}),
+        'on'
+      ) <> 'off'
+      and coalesce(
+        json_extract(${organizations.siteFeatureRules}, ${SHARING_RULE_PATH}),
+        'on'
+      ) <> 'off'
+    where ${organizationMembers.organizationId} = ${organizationId}
+      and ${organizationMembers.userId} = ${userId}
+  )`
+}
+
+/** Shared with this person, and sharing is on. */
 function isSharedProject(
   table: ProjectTable,
   userId: PersonRef,
   needed: 'use' | 'edit',
 ): SQL {
-  const { organizationMembers, organizations } = schema
-
   return sql`(
     ${table.audience} is not null
-    and exists (
-      select 1 from ${organizationMembers}
-      inner join ${organizations}
-        on ${organizations.id} = ${organizationMembers.organizationId}
-        and ${organizations.suspendedAt} is null
-        and coalesce(
-          json_extract(${organizations.featureRules}, ${SHARING_RULE_PATH}),
-          'on'
-        ) <> 'off'
-        and coalesce(
-          json_extract(${organizations.siteFeatureRules}, ${SHARING_RULE_PATH}),
-          'on'
-        ) <> 'off'
-      where ${organizationMembers.organizationId} = ${table.organizationId}
-        and ${organizationMembers.userId} = ${userId}
-    )
+    and ${isMemberWithSharing(table.organizationId, userId)}
     and ${hasShare(table, userId, needed)}
   )`
 }

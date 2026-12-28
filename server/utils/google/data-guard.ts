@@ -306,13 +306,19 @@ export function createReadAloudRecipientError(
  * the share request, naming the Google content (pre-check row 2, APIs Terms
  * §5(c)).
  */
-export function createGoogleDataShareOptInError() {
+export function createGoogleDataShareOptInError(
+  readers: 'link' | 'colleagues' = 'link',
+) {
   return createError({
     message: 'Confirm sharing the Google content in this chat.',
     status: 409,
     code: GOOGLE_DATA_SHARE_OPT_IN_CODE,
     why: 'This chat holds content from Google Drive, Calendar or Gmail. '
-      + 'Replies that repeat it would be visible to anyone with the link.',
+      + `Replies that repeat it would be visible to ${
+        readers === 'link'
+          ? 'anyone with the link'
+          : 'the colleagues you share it with'
+      }.`,
     fix: 'Tick "Share the Google content in this chat" and share again.',
     data: { reason: GOOGLE_DATA_SHARE_OPT_IN_CODE },
   })

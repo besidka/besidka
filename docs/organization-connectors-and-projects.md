@@ -218,6 +218,8 @@ would show colleagues what somebody wrote in a private chat. So there are two.
 
 ### 2.4 Sharing chats, documents and artifacts
 
+Chats are built (BES-825), see "Shared chats" in `docs/organizations.md`.
+
 Everything is private until its author shares it. The choices are the same for
 all three: only me, people of this project, chosen people, everyone in the
 organization. It is not the public link: only signed-in members can open it.
@@ -270,7 +272,7 @@ Private projects and the personal space keep today's rules and code path.
 | 9 | BES-818 | Shared projects: people, roles, instructions |
 | 10 | BES-823 | Files that belong to the organization |
 | 11 | BES-824, BES-792 | Shared memory, private memory |
-| 12 | BES-825 | Share a chat |
+| 12 | BES-825 | Share a chat (built) |
 | 13 | BES-826 | Share documents and artifacts |
 | Stage 3 | BES-830 | Private addresses on a self-hosted install |
 | After 1.0 | BES-831 | Sign-in through the company's single sign-on |

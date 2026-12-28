@@ -8,7 +8,12 @@ import type {
 } from '#shared/utils/artifacts'
 import { ARTIFACT_VERSION_DELETED_CODE } from '#shared/utils/artifacts'
 
-export type ArtifactPanelSource = 'owner' | 'shared' | 'public-share'
+/** `space-share`: a chat that a colleague shares inside an organization. */
+export type ArtifactPanelSource
+  = | 'owner'
+    | 'shared'
+    | 'public-share'
+    | 'space-share'
 
 export type ArtifactStreamStatus = 'streaming' | 'done' | 'failed'
 
@@ -160,6 +165,13 @@ export function getArtifactVersionUrl(
     const shareSlug = encodeURIComponent(request.shareSlug ?? '')
 
     return `/api/v1/shared/${shareSlug}/artifacts/${artifactId}`
+      + `/versions/${version}`
+  }
+
+  if (request.source === 'space-share') {
+    const shareSlug = encodeURIComponent(request.shareSlug ?? '')
+
+    return `/api/v1/space-shares/${shareSlug}/artifacts/${artifactId}`
       + `/versions/${version}`
   }
 

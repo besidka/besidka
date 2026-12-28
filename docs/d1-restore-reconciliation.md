@@ -76,6 +76,7 @@ command below is for the operator, preview first.
 | Features or models of an organization turned off in the window (`organizations.feature_rules`, `organizations.allowed_models`) | Members can use them again | Medium (access and cost) | No |
 | Sharing of a project stopped, or a person removed from it or lowered to "Can use" in the window (`projects.audience`, `project_members`) | They can open the project again and read its instructions, also newer ones | High (access) | No |
 | Entries deleted from the memory of a shared project in the window (`project_memory_entries`) | Everybody in the project reads them again, and chats use them | Medium (privacy) | No |
+| Sharing of a chat inside an organization stopped or made narrower, a person removed from it, or a shared message deleted in the window (`space_shares`, `space_share_people`, `space_share_messages`) | They can read the shared copy again, as it was at B | High (privacy) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
