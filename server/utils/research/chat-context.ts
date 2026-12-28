@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import { createError } from 'evlog'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { resolveSendGoogleContent } from '~~/server/utils/google/data-guard'
 import { getUserMessageText } from '~~/server/utils/research/job-claim'
 import {
@@ -37,7 +38,7 @@ const ROLE_LABELS: Record<string, string> = {
  * the chat may close the block that it stands in.
  */
 function cleanMessageText(parts: UIMessage['parts']): string {
-  return getUserMessageText(parts)
+  return getUserMessageText(joinSplitAnswerText(parts))
     .replace(/\]\([^)\s]*\)/g, ']')
     .replace(/<\s*\/?\s*(?:chat|request)\b[^>]*>/gi, ' ')
     .trim()

@@ -28,6 +28,7 @@ import { hashRegistryName } from '~~/server/utils/connectors/registry-sync'
 import { listRemoteDefinitions } from '~~/server/utils/connectors/send-tools'
 import type { ConnectorToolDefinition } from '~~/server/utils/connectors/tool-definitions'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { ConnectorGateway } from '~~/server/utils/organizations/connector-gateway'
 
 const PROBE_KEY_PREFIX = 'connectors:registry:probe:'
 const PROBE_LOCK_KEY_PREFIX = 'connectors:registry:probe-lock:'
@@ -197,8 +198,9 @@ function staticProbe(entry: DirectoryEntry): ConnectorDirectoryProbe | null {
 export async function listToolsAnonymously(
   url: string,
   logger?: LoggerLike,
+  gateway?: ConnectorGateway | null,
 ): Promise<ConnectorToolDefinition[]> {
-  return await listToolsWithHeader(url, null, logger)
+  return await listToolsWithHeader(url, null, logger, gateway)
 }
 
 /** Without a connection in D1: for a key that is not saved yet, or none. */
@@ -206,8 +208,12 @@ export async function listToolsWithHeader(
   url: string,
   header: ConnectorHeaderCredential | null,
   logger?: LoggerLike,
+  gateway?: ConnectorGateway | null,
 ): Promise<ConnectorToolDefinition[]> {
-  const secrets = header ? listHeaderSecrets(header.value) : []
+  const secrets = [
+    ...header ? listHeaderSecrets(header.value) : [],
+    ...gateway?.secrets ?? [],
+  ]
   const handle = createConnectorClientHandle({
     connectorId: 'registry-probe',
     slug: 'probe',
@@ -218,6 +224,7 @@ export async function listToolsWithHeader(
       secrets,
     }),
     limiter: createConcurrencyLimiter(1),
+    gateway,
     logger,
   })
 

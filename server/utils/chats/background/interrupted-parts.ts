@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import { isToolUIPart } from 'ai'
+import { mergeCutAnswerText } from '#shared/utils/split-answer-text'
 import { TOOL_BUDGET_PART_TYPE } from '#shared/utils/tool-rounds'
 import type { ToolBudgetPartData } from '#shared/utils/tool-rounds'
 import { hasMeaningfulAssistantParts } from '~~/server/utils/chats/persist-user-message'
@@ -62,9 +63,8 @@ export function settleInterruptedParts(
     return part.type === 'step-start'
   })
   const stepStart = Math.max(lastStepStart, 0)
-  const cutStep = added.slice(stepStart).flatMap((part) => {
-    return settleToolPart(part) ?? []
-  })
+  const openStep = mergeCutAnswerText(added.slice(stepStart))
+  const cutStep = openStep.flatMap(part => settleToolPart(part) ?? [])
   const hasToolCall = cutStep.some(part => isToolUIPart(part))
   const keptStep = hasToolCall
     ? cutStep.map((part) => {

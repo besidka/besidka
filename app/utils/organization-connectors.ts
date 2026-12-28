@@ -21,6 +21,11 @@ const EVENT_TEXTS: Record<OrganizationConnectorAction, EventText> = {
   'app-saved': ({ subject }) => `${subject}: your own app added`,
   'app-replaced': ({ subject }) => `${subject}: your own app replaced`,
   'app-deleted': ({ subject }) => `${subject}: your own app deleted`,
+  'gateway-saved': ({ subject }) => `${subject}: gateway headers added`,
+  'gateway-replaced': ({ subject }) => {
+    return `${subject}: gateway headers replaced`
+  },
+  'gateway-deleted': ({ subject }) => `${subject}: gateway headers deleted`,
   'access-everyone': ({ subject }) => `${subject}: for everyone`,
   'access-chosen': ({ subject }) => `${subject}: for chosen people`,
   'person-added': ({ subject, member }) => `${subject}: ${member} added`,

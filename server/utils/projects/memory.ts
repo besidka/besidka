@@ -1,5 +1,6 @@
 import type { UIMessage } from 'ai'
 import type { ProjectMemoryStatus } from '#shared/types/projects.d'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import { ne } from 'drizzle-orm'
 import { keyProviderIdForGateway } from '~~/server/utils/gateways/index'
 import type { ResolvedMemoryModel } from '~~/server/utils/memory/resolve-model'
@@ -86,7 +87,7 @@ export function projectMemoryMessageText(parts: UIMessage['parts']) {
 
   const values: string[] = []
 
-  for (const part of parts) {
+  for (const part of joinSplitAnswerText(parts)) {
     if (part.type !== 'text' || !part.text?.trim()) {
       continue
     }

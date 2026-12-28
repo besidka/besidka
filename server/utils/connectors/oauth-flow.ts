@@ -62,11 +62,15 @@ import type {
   OrganizationConnectionOwner,
 } from '~~/server/utils/connectors/store'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import type { SafeFetchGateway } from '~~/server/utils/net/safe-fetch'
 import { parseSafeOutboundUrl } from '~~/server/utils/net/safe-url'
 import {
   assertNewOrganizationSignIn,
   assertOrganizationSignIn,
 } from '~~/server/utils/organizations/connections'
+import {
+  readConnectorGateway,
+} from '~~/server/utils/organizations/connector-gateway'
 import {
   resolveOrganizationAppClient,
   settleConnectorApp,
@@ -132,6 +136,7 @@ interface AuthorizationStartInput {
   draft?: ConnectorOAuthDraft
   /** Set for a sign-in to a connector on the list of an organization. */
   organization: OrganizationConnectionOwner | null
+  gateway: SafeFetchGateway | null
   origin: string
   logger?: LoggerLike
 }
@@ -219,6 +224,7 @@ async function resolveClientRegistration(
     metadata: oauth.metadata,
     clientMetadata: buildConnectorClientMetadata(input.origin),
     resource: oauth.resource,
+    gateway: input.gateway,
     logger: input.logger,
   })
 }
@@ -277,7 +283,13 @@ async function beginAuthorization(
 export async function startConnectorOAuth(
   input: StartConnectorOAuthInput,
 ): Promise<{ authorizationUrl: string }> {
-  const discovery = await discoverConnectorAuth(input.serverUrl, input.logger)
+  const organization = organizationOf(input.connector)
+  const gateway = await readConnectorGateway(input.db, organization)
+  const discovery = await discoverConnectorAuth(
+    input.serverUrl,
+    input.logger,
+    { gateway },
+  )
 
   if (discovery.authType !== 'oauth') {
     throw createConnectorError('CONNECTOR_OAUTH_UNSUPPORTED')
@@ -292,7 +304,8 @@ export async function startConnectorOAuth(
     kv: input.kv,
     userId: input.userId,
     connectorId: input.connector.id,
-    organization: organizationOf(input.connector),
+    organization,
+    gateway,
     origin: input.origin,
     logger: input.logger,
   }, oauth)
@@ -339,10 +352,14 @@ export async function startConnectorDraftOAuth(
 ): Promise<{ authorizationUrl: string }> {
   await assertCanConnect(input.db, input.userId, input.target.organization)
 
+  const gateway = await readConnectorGateway(
+    input.db,
+    input.target.organization,
+  )
   const discovery = await discoverConnectorAuth(
     input.target.url,
     input.logger,
-    { allowOAuth: input.target.allowOAuth },
+    { allowOAuth: input.target.allowOAuth, gateway },
   )
 
   if (discovery.authType !== 'oauth') {
@@ -373,6 +390,7 @@ export async function startConnectorDraftOAuth(
       organization: input.target.organization,
     },
     organization: input.target.organization,
+    gateway,
     origin: input.origin,
     logger: input.logger,
   }, oauth)
@@ -399,6 +417,7 @@ async function revokeSupersededCredentials(
   input: CompleteConnectorOAuthInput,
   state: ConnectorOAuthState,
   connectorId: string,
+  organization: OrganizationConnectionOwner | null,
 ): Promise<void> {
   const stored = await readConnectorCredentials(
     input.db,
@@ -414,7 +433,10 @@ async function revokeSupersededCredentials(
     return
   }
 
-  await revokeConnectorCredentials(stored, { logger: input.logger })
+  await revokeConnectorCredentials(stored, {
+    gateway: await readConnectorGateway(input.db, organization),
+    logger: input.logger,
+  })
 }
 
 /**
@@ -524,7 +546,7 @@ async function completeExistingConnector(
     assertSameApp(state, connector.organizationAppRevision)
   }
 
-  await revokeSupersededCredentials(input, state, connectorId)
+  await revokeSupersededCredentials(input, state, connectorId, organization)
 
   const received = await exchangeCode(input, state, organization, code)
   const scopes = compareGrantedScope(state.requestedScope, received.scope)
@@ -540,7 +562,7 @@ async function completeExistingConnector(
       ...tokens,
     })
   } catch (exception) {
-    await revokeFreshTokens(input, state, tokens)
+    await revokeFreshTokens(input, state, organization, tokens)
 
     throw exception
   }
@@ -594,6 +616,7 @@ async function exchangeCode(
     codeVerifier: state.codeVerifier,
     redirectUri: state.redirectUri,
     resource: state.resource,
+    gateway: await readConnectorGateway(input.db, organization),
     logger: input.logger,
   })
 
@@ -618,6 +641,7 @@ async function exchangeCode(
 async function revokeFreshTokens(
   input: CompleteConnectorOAuthInput,
   state: ConnectorOAuthState,
+  organization: OrganizationConnectionOwner | null | undefined,
   tokens: {
     accessToken: string
     refreshToken: string | null
@@ -637,7 +661,10 @@ async function revokeFreshTokens(
     expiresAt: tokens.expiresAt,
     updatedAt: new Date(),
     generation: '',
-  }, { logger: input.logger })
+  }, {
+    gateway: await readConnectorGateway(input.db, organization),
+    logger: input.logger,
+  })
 }
 
 async function completeNewConnector(
@@ -710,7 +737,12 @@ async function completeNewConnector(
         isRowDeleted = true
       }
     } finally {
-      const revocation = await revokeFreshTokens(input, state, tokens)
+      const revocation = await revokeFreshTokens(
+        input,
+        state,
+        draft.organization,
+        tokens,
+      )
 
       logStep(input.logger, {
         step: 'oauth-create-failed',

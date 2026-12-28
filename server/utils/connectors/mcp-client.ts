@@ -12,8 +12,10 @@ import type { ConnectorTransport } from '#shared/utils/connectors-policy'
 import { createConnectorError } from '~~/server/utils/connectors/errors'
 import type { LoggerLike } from '~~/server/utils/files/logger'
 import { createSafeFetch } from '~~/server/utils/net/safe-fetch'
+import type { SafeFetchGateway } from '~~/server/utils/net/safe-fetch'
 
 const HTTP_UNAUTHORIZED = 401
+const HTTP_FORBIDDEN = 403
 const HTTP_METHOD_NOT_ALLOWED = 405
 const CLIENT_NAME = 'besidka'
 const CLIENT_VERSION = '1.0.0'
@@ -274,6 +276,46 @@ export function closeAfterJsonRpcResponse(
 }
 
 /**
+ * Whether an answer looks like one of the gateway and not of the server, which
+ * names a `Bearer` challenge when it wants a sign-in. A 401 without one can be
+ * of a server that takes keys only, so it counts when it is a page for people:
+ * Cloudflare Access answers a wrong or expired service token with that.
+ */
+export function isGatewayRefusal(
+  { status, headers }: Pick<Response, 'status' | 'headers'>,
+): boolean {
+  if (/\bbearer\b/i.test(headers.get('www-authenticate') ?? '')) {
+    return false
+  }
+
+  return status === HTTP_FORBIDDEN || (
+    status === HTTP_UNAUTHORIZED
+    && /^text\/html\b/i.test(headers.get('content-type') ?? '')
+  )
+}
+
+function withGatewayRefusals(
+  fetchServer: typeof fetch,
+  gateway: SafeFetchGateway | null,
+): typeof fetch {
+  if (!gateway) {
+    return fetchServer
+  }
+
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const response = await fetchServer(input, init)
+
+    if (isGatewayRefusal(response)) {
+      await response.body?.cancel().catch(() => undefined)
+
+      throw createConnectorError('CONNECTOR_GATEWAY_REFUSED')
+    }
+
+    return response
+  }) as typeof fetch
+}
+
+/**
  * The `fetch` of one connector's MCP transport. Every request goes through
  * `safeFetch` with purpose `mcp` (https only, no private names, same-origin
  * redirects, size and time caps, no cookies). A streamable-HTTP server may
@@ -288,7 +330,8 @@ export function closeAfterJsonRpcResponse(
  * request, and every request of a send without images, keeps the 1 MiB
  * `mcp` default. The body is counted as it streams and cut at the cap. An
  * SSE answer to a POST ends right after the JSON-RPC response to it
- * (`closeAfterJsonRpcResponse`).
+ * (`closeAfterJsonRpcResponse`). A refusal of the `gateway` in front of the
+ * server is reported as one (`isGatewayRefusal`).
  */
 export function createConnectorTransportFetch(
   transport: ConnectorTransport,
@@ -296,6 +339,7 @@ export function createConnectorTransportFetch(
   logger?: LoggerLike,
   logsHost: boolean = true,
   largeCallResponses: boolean = false,
+  gateway: SafeFetchGateway | null = null,
 ): typeof fetch {
   const netLogger = scopeNetLogger(logger, logsHost)
 
@@ -304,12 +348,14 @@ export function createConnectorTransportFetch(
       timeoutMs: CONNECTOR_SSE_SESSION_TIMEOUT_MS,
       maxResponseBytes: CONNECTOR_SSE_SESSION_MAX_BYTES,
       ...(netLogger ? { logger: netLogger } : {}),
+      ...(gateway ? { gateway } : {}),
     })
   }
 
-  const safeFetch = netLogger
-    ? createFetch('mcp', { logger: netLogger })
-    : createFetch('mcp')
+  const safeFetch = withGatewayRefusals(createFetch('mcp', {
+    ...(netLogger ? { logger: netLogger } : {}),
+    ...(gateway ? { gateway } : {}),
+  }), gateway)
 
   return ((input: string | URL | Request, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -397,7 +443,8 @@ async function closeClientQuietly(client: ConnectorClient): Promise<void> {
  * came from the KV cache never connects until a tool is called), at most
  * three connects run at once across the handles that share a limiter, and a
  * connect that takes longer than ten seconds fails with a fixed code. The
- * headers come from this connector's own credentials only. After a 401 on
+ * headers come from this connector's own credentials only, and `gateway`
+ * holds the ones for a gateway in front of the server. After a 401 on
  * connect, an OAuth connector retries once with a refreshed token.
  */
 export function createConnectorClientHandle(input: {
@@ -410,6 +457,7 @@ export function createConnectorClientHandle(input: {
   logger?: LoggerLike
   logsHost?: boolean
   largeCallResponses?: boolean
+  gateway?: SafeFetchGateway | null
   dependencies?: ConnectorClientDependencies
 }): ConnectorClientHandle {
   const createClient = input.dependencies?.createClient ?? createMCPClient
@@ -419,6 +467,7 @@ export function createConnectorClientHandle(input: {
     input.logger,
     input.logsHost,
     input.largeCallResponses,
+    input.gateway,
   )
   let clientPromise: Promise<ConnectorClient> | null = null
   let isClosed = false

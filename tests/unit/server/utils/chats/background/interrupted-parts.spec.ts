@@ -69,6 +69,21 @@ describe('settleInterruptedParts', () => {
     ])
   })
 
+  it('keeps a cut phrase of a step with a call inside its line', () => {
+    const call = toolPart('output-available', { output: 'ok' })
+
+    expect(settle([
+      { type: 'step-start' },
+      call,
+      { type: 'text', text: '- **Taste.** It has ', state: 'done' },
+      { type: 'text', text: 'a more dir', state: 'streaming' },
+    ])).toEqual([
+      { type: 'step-start' },
+      call,
+      { type: 'text', text: '- **Taste.** It has a more dir', state: 'done' },
+    ])
+  })
+
   it('keeps a call that waits for approval as it is', () => {
     const waiting = toolPart('approval-requested', { approval: { id: 'a-1' } })
 

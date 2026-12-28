@@ -21,7 +21,7 @@ import {
  * `server/utils/organizations/connector-address.ts`. `unreviewedSeenAt` is
  * set when a message met a tool that nobody reviewed. No foreign key and no
  * cascade, like the other tables of an organization: the deletion of the
- * organization deletes the rows of all eight tables.
+ * organization deletes the rows of all its tables.
  */
 export const organizationConnectors = snakeCase.table(
   'organization_connectors',
@@ -103,6 +103,33 @@ export const organizationConnectorApps = snakeCase.table(
     uniqueIndex('uq_organization_connector_apps_connector')
       .on(table.connectorId),
     index('idx_organization_connector_apps_organization')
+      .on(table.organizationId),
+  ],
+)
+
+/**
+ * The headers that a gateway in front of a connector asks for (BES-829), such
+ * as a service token of Cloudflare Access. A table of its own for the same
+ * reason as the key above: only
+ * `server/utils/organizations/connector-gateway.ts` reads the values.
+ * `origin` is the only place that gets them. The row outlives its connector
+ * until the sign-ins of the members are revoked, because the gateway stands in
+ * front of that request too.
+ */
+export const organizationConnectorGateways = snakeCase.table(
+  'organization_connector_gateways',
+  {
+    ...defaultSchema,
+    organizationId: integer({ mode: 'number' }).notNull(),
+    connectorId: integer({ mode: 'number' }).notNull(),
+    origin: text().notNull(),
+    headerNames: text({ mode: 'json' }).$type<string[]>().notNull(),
+    headersEncrypted: text().notNull(),
+  },
+  table => [
+    uniqueIndex('uq_organization_connector_gateways_connector')
+      .on(table.connectorId),
+    index('idx_organization_connector_gateways_organization')
       .on(table.organizationId),
   ],
 )

@@ -97,7 +97,7 @@ export async function deleteConnectorsWithRevocation(
   }, CONNECTOR_REVOKE_DEADLINE_MS)
 
   try {
-    await revokeCredentialsBatch(credentials, {
+    await revokeCredentialsBatch(db, credentials, {
       signal: revocationDeadline.signal,
     })
   } finally {

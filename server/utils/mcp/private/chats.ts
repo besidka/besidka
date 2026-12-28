@@ -16,6 +16,7 @@ import {
 } from '#shared/utils/search'
 import { isBuiltinCommandMessage } from '#shared/utils/builtin-commands'
 import { isPersistedMessageRole } from '#shared/utils/chat-message-role'
+import { joinSplitAnswerText } from '#shared/utils/split-answer-text'
 import type { MessageUsage } from '#shared/types/message-usage.d'
 import * as schema from '~~/server/db/schema'
 import { buildChatSharedColumn } from '~~/server/utils/chats/share'
@@ -475,7 +476,7 @@ export function extractMessageText(parts: unknown): string {
     return ''
   }
 
-  return parts
+  return joinSplitAnswerText<StoredMessagePart>(parts)
     .filter((part: StoredMessagePart) => {
       return part?.type === 'text' && typeof part.text === 'string'
     })
