@@ -17,6 +17,20 @@ export const COLOR_THEME_NEUTRALS = [
 export type ColorThemeAccent = typeof COLOR_THEME_ACCENTS[number]
 export type ColorThemeNeutral = typeof COLOR_THEME_NEUTRALS[number]
 
+/**
+ * The accents a person can pick on their own. The two grays are accents only
+ * of the ready-made themes Graphite and Slate.
+ */
+export const OWN_COLOR_ACCENTS = COLOR_THEME_ACCENTS.filter((accent) => {
+  return !isListed(COLOR_THEME_NEUTRALS, accent)
+})
+
+export function getColorLabel(
+  name: ColorThemeAccent | ColorThemeNeutral,
+): string {
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
 export interface ColorTheme {
   id: string
   name: string
@@ -100,11 +114,14 @@ export function resolveColorTheme(
   return isOwnShown ? person.colorTheme : space.colorTheme
 }
 
-/** The name of a ready-made theme, or null for another pair of colors. */
-export function getColorThemeName(choice: ColorThemeChoice): string | null {
-  return COLOR_THEMES.find((theme) => {
+/** The name of a ready-made theme, or the names of the two colors. */
+export function getColorThemeName(choice: ColorThemeChoice): string {
+  const theme = COLOR_THEMES.find((theme) => {
     return isSameColorTheme(theme, choice)
-  })?.name ?? null
+  })
+
+  return theme?.name
+    ?? `${getColorLabel(choice.accent)}, ${getColorLabel(choice.neutral)}`
 }
 
 export const COLOR_THEMES = [

@@ -43,9 +43,9 @@ import {
 } from '#shared/utils/office-files'
 import type { OfficeFormat } from '#shared/utils/office-files'
 import * as schema from '~~/server/db/schema'
+import { requirePersonalGoogleSpace } from '~~/server/utils/google/route'
 import { decodePublicId } from '~~/server/utils/custom-db-types'
 import { exceptionSummary } from '~~/server/utils/evlog-attributes'
-import { requireFeature } from '~~/server/utils/features/guards'
 import {
   getEffectiveUserFilePolicy,
   getUserStorageUsageBytes,
@@ -1354,8 +1354,9 @@ async function refreshOne(
  * place: a changed original becomes a new copy and the selected one stays
  * with the messages that used it (`newer_copy` when a copy of the current
  * version already exists). A file that is not the user's own Google copy
- * fails before any Google call. A copy in an organization that turned Google
- * off refuses the whole request, whatever space the request names.
+ * fails before any Google call. A copy in an organization refuses the whole
+ * request, whatever space the request names, because personal Google never
+ * works there.
  */
 export async function refreshDriveCopies(
   input: DriveRefreshInput,
@@ -1366,7 +1367,7 @@ export async function refreshDriveCopies(
   }))
 
   for (const spaceId of spaceIds) {
-    await requireFeature(input.event, 'google.drive', spaceId)
+    await requirePersonalGoogleSpace(input.event, spaceId)
   }
 
   const results: DriveRefreshItemResult[] = []

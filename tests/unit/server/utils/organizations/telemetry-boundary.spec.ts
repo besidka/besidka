@@ -16,6 +16,8 @@ const ROUTES_WITHOUT_REPORT: ReadonlyMap<string, string> = new Map([
   ],
   ['[slug]/connectors/[id]/app/discover.post.ts', 'only asks the service'],
   ['[slug]/connectors/[id]/tools/list.post.ts', 'only asks the service'],
+  ['[slug]/google/connection/index.delete.ts', 'a person and their account'],
+  ['[slug]/google/connection/index.post.ts', 'a person and their account'],
   ['[slug]/keys/check/index.post.ts', 'only asks the provider'],
   ['[slug]/telemetry/check.post.ts', 'only sends a test record'],
   ['join/index.delete.ts', 'a person who is no member yet'],

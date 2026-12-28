@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, shallowRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExtraFileSourceTab } from '../../../app/types/file-manager'
 import {
@@ -12,9 +12,11 @@ import {
 } from '../../../app/utils/file-manager-sources'
 
 const mocks = vi.hoisted(() => ({
-  isDriveActive: { value: true },
   useFeature: vi.fn(),
 }))
+
+const isDriveActive = shallowRef<boolean>(true)
+const spaceId = shallowRef<string | null>(null)
 
 vi.mock('../../../app/composables/features', () => ({
   useFeature: (key: string) => {
@@ -22,17 +24,22 @@ vi.mock('../../../app/composables/features', () => ({
 
     return {
       get value() {
-        return { enabled: true, active: mocks.isDriveActive.value }
+        return { enabled: true, active: isDriveActive.value }
       },
     }
   },
+}))
+
+vi.mock('../../../app/composables/space', () => ({
+  useSpaceId: () => spaceId,
 }))
 
 const FakeSource = defineComponent({ name: 'FakeSource', render: () => null })
 
 beforeEach(() => {
   mocks.useFeature.mockClear()
-  mocks.isDriveActive.value = true
+  isDriveActive.value = true
+  spaceId.value = null
 })
 
 function createExtraTab(
@@ -75,12 +82,12 @@ describe('utils/file-manager-sources', () => {
   it('shows the Google Drive tab only while the feature is active', () => {
     const tabs = getFileManagerExtraSourceTabs()
 
-    mocks.isDriveActive.value = false
+    isDriveActive.value = false
 
     expect(resolveFileManagerSourceTabs({ extraTabs: tabs })
       .map(tab => tab.id)).toEqual(['upload', 'assistant', 'project'])
 
-    mocks.isDriveActive.value = true
+    isDriveActive.value = true
 
     expect(resolveFileManagerSourceTabs({ extraTabs: tabs })
       .map(tab => tab.id)).toEqual([
@@ -89,6 +96,15 @@ describe('utils/file-manager-sources', () => {
       'project',
       'google-drive',
     ])
+  })
+
+  it('has no Google Drive tab in the space of an organization', () => {
+    const tabs = getFileManagerExtraSourceTabs()
+
+    spaceId.value = 'org-1'
+
+    expect(resolveFileManagerSourceTabs({ extraTabs: tabs })
+      .map(tab => tab.id)).toEqual(['upload', 'assistant', 'project'])
   })
 
   it('keeps the generated tab for every model', () => {

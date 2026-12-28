@@ -514,6 +514,10 @@ function resolveGoogleApproval(
   permissionMode: ToolPermissionMode,
   asksForEveryWrite: boolean,
 ): ToolApprovalDecision {
+  if (descriptor.asksEveryTime === true) {
+    return ask(19, 'organization', ORGANIZATION_ASK_REMEMBER_OPTIONS)
+  }
+
   const mustAsk = asksForEveryWrite && !isGoogleRead(descriptor)
 
   if (
@@ -766,7 +770,8 @@ function resolveNativeApproval(
  *
  * 19. A connector tool that the organization of the chat set to Always ask
  *    (`asksEveryTime`, BES-817) asks `organization` with `once` only, after
- *    rule 13 and before rules 6 and 7: no grant of the member lifts it.
+ *    rule 13 and before rules 6 and 7: no grant of the member lifts it. A
+ *    Google tool with that rule (BES-828) asks the same way, first in rule 11.
  *
  * Chats in a shared project (BES-818):
  *

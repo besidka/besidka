@@ -32,7 +32,10 @@ export const GOOGLE_TOOLS_VOICE_REFUSED_INSTRUCTION = 'The user has Google '
   + 'needs them, say so and suggest asking in writing after the voice chat; '
   + 'do not suggest connecting a service.'
 
-const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
+/** Whose connection ended: a personal one, or the one of the organization. */
+export type GoogleExpiredClient = GoogleClientMode | 'organization'
+
+const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleExpiredClient, string> = {
   besidka: 'The user\'s Google Drive connection in Besidka has expired, so '
     + 'the tools that read a picked Drive file and save a file to Drive are '
     + 'not available now.',
@@ -40,6 +43,9 @@ const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
     + 'expired, so the tools that search Drive, create a file or a folder in '
     + 'Drive and move files there, and any Gmail and Calendar tools, are '
     + 'not available now.',
+  organization: 'The Google connection that the user made for the '
+    + 'organization of this chat has expired, so the Google Drive, Gmail and '
+    + 'Calendar tools are not available now.',
 }
 
 /**
@@ -49,13 +55,17 @@ const GOOGLE_EXPIRED_CLIENT_TEXT: Record<GoogleClientMode, string> = {
  * with no account or connection data.
  */
 export function buildGoogleReconnectInstruction(
-  expiredClients: readonly GoogleClientMode[],
+  expiredClients: readonly GoogleExpiredClient[],
 ): string {
+  const rowName = expiredClients.includes('organization')
+    ? 'Google'
+    : 'Google Drive'
+
   return [
     ...expiredClients.map(client => GOOGLE_EXPIRED_CLIENT_TEXT[client]),
     'If the request needs one of these tools, say first that the connection '
     + 'has expired and that the user can reconnect it in Besidka on the '
-    + 'Connectors page, under Google Drive. Do not make a file in another '
+    + `Connectors page, under ${rowName}. Do not make a file in another `
     + 'place instead unless the user agrees.',
   ].join(' ')
 }

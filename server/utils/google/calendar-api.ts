@@ -58,13 +58,13 @@ export type CalendarFailureCode
 export const CALENDAR_FAILURE_TEXT: Readonly<
   Record<CalendarFailureCode, string>
 > = {
-  reauthorize: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
+  reauthorize: 'Google no longer accepts this connection. Connect Google '
+    + 'again on the Connectors page of Besidka.',
   api_disabled: 'The Google Calendar API is not turned on in the Google '
-    + 'Cloud project of your own Google client. Turn it on there and try '
-    + 'again.',
-  no_access: 'Google Calendar refused the request. Reconnect your own Google '
-    + 'client in your Besidka settings and allow the Google Calendar access '
+    + 'Cloud project of this Google client. Its owner can turn it on '
+    + 'there.',
+  no_access: 'Google Calendar refused the request. Connect Google again on '
+    + 'the Connectors page of Besidka and allow the Google Calendar access '
     + 'this tool needs.',
   not_found: 'Google Calendar has nothing for that request.',
   rate_limited: 'Google Calendar asked Besidka to slow down. Try again in a '

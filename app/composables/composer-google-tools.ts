@@ -176,15 +176,23 @@ export function buildComposerGoogleRows(input: {
 }
 
 /**
- * Whether per-chat Google switches can exist at all: tool approvals and the
- * `google.drive` flag active, the same gate as the switch routes.
+ * Whether per-chat Google switches can exist at all, by the same gate as the
+ * switch routes: tool approvals active, and in the personal space the
+ * `google.drive` flag. In an organization its own Google decides, which the
+ * connection status tells.
  */
 export function useGoogleToolsAvailability() {
   const toolApprovalsFeature = useFeature('tool-approvals')
   const driveFeature = useFeature('google.drive')
+  const spaceId = useSpaceId()
+  const { isFeatureGroupOff } = useSpacePolicy()
 
   return computed<boolean>(() => {
-    return toolApprovalsFeature.value.active && driveFeature.value.active
+    const isGoogleActive = spaceId.value
+      ? !isFeatureGroupOff('google')
+      : driveFeature.value.active
+
+    return toolApprovalsFeature.value.active && isGoogleActive
   })
 }
 
@@ -265,6 +273,7 @@ export function useComposerGoogleTools(
   },
 ) {
   const isAvailable = useGoogleToolsAvailability()
+  const spaceId = useSpaceId()
   const { selection } = useGoogleToolsSelection()
   const { selection: modelSelection } = useUserModel()
   const { isChatHoldingGoogleData } = useChatGoogleData()
@@ -346,6 +355,7 @@ export function useComposerGoogleTools(
         driveFeature: driveFeature.value,
         isGmailActive: gmailFeature.value.active,
         isCalendarActive: calendarFeature.value.active,
+        isOrganizationSpace: !!spaceId.value,
       }),
       servicesOff: servicesOff.value,
       reason: unavailableReason.value,

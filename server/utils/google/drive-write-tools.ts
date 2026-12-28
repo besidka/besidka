@@ -55,6 +55,7 @@ import type {
   DriveNameKind,
   DriveNames,
 } from '#shared/utils/tool-approval-parts'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 import { quoteText } from '~~/server/utils/besidka-tools/summary'
 import { frameUntrustedResult } from '~~/server/utils/connectors/tool-definitions'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
@@ -109,7 +110,7 @@ import {
   googleToolModelOutput,
   hashGoogleTool,
 } from '~~/server/utils/google/tool-output'
-import { getGoogleAccessToken } from '~~/server/utils/google/tokens'
+import { getGoogleToolAccessToken } from '~~/server/utils/google/tool-connection'
 import type {
   GoogleToolOutput,
   GoogleToolReference,
@@ -143,21 +144,6 @@ const FAILURE_STATUS: Readonly<Record<DriveWriteFailureCode, number>> = {
   conflict: 409,
   failed: 502,
 }
-
-const TOKEN_FAILURE_TEXT = {
-  not_connected: 'Your own Google client is not connected. Connect it in '
-    + 'your Besidka settings.',
-  needs_reauth: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
-  missing_scope: 'Your own Google client was connected without the Change '
-    + 'files access this tool needs. Add it in your Besidka settings.',
-} as const
-
-const UNAVAILABLE_TEXT = 'Your own Google client is not available for this '
-  + 'account.'
-
-const UNREACHABLE_TEXT = 'Besidka could not get a Google access token. Try '
-  + 'again in a moment.'
 
 const UNKNOWN_FOLDER_TEXT = 'That folder id was not returned by '
   + `${GOOGLE_DRIVE_LIST_FOLDER_TOOL_NAME} or `
@@ -495,6 +481,8 @@ export interface GoogleDriveWriteToolsInput {
   logger: LoggerLike
   fetchImpl?: DriveWriteContext['fetchImpl']
   expectedGoogleSubject?: string
+  /** Whose connection the tools use. The own client's by default. */
+  connectionMode?: GoogleConnectionMode
 }
 
 function toolFailure(message: string, status: number) {
@@ -733,7 +721,7 @@ function summarizeFolderName(item: KnownGoogleItem | undefined): string | null {
 export async function buildGoogleDriveWriteTools(
   input: GoogleDriveWriteToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger, index } = input
+  const { kv, userId, logger, index } = input
   const guard = input.guard ?? createGoogleSendGuard({
     priorCalls: input.priorCalls ?? 0,
     logger,
@@ -773,35 +761,18 @@ export async function buildGoogleDriveWriteTools(
     ),
   }
 
-  async function readContext(): Promise<DriveWriteContext> {
-    let result: Awaited<ReturnType<typeof getGoogleAccessToken>>
+  async function readContext(toolName: string): Promise<DriveWriteContext> {
+    const token = await getGoogleToolAccessToken(input, {
+      toolName,
+      requiredScopes: GOOGLE_DRIVE_WRITE_TOOL_SCOPES,
+    })
 
-    try {
-      result = await getGoogleAccessToken(
-        {
-          userId,
-          clientMode: 'byo',
-          requiredScopes: GOOGLE_DRIVE_WRITE_TOOL_SCOPES,
-          ...(input.expectedGoogleSubject
-            ? { expectedGoogleSubject: input.expectedGoogleSubject }
-            : {}),
-        },
-        { db, kv, logger },
-      )
-    } catch (exception) {
-      const status = (exception as { status?: unknown }).status
-
-      throw status === 404
-        ? toolFailure(UNAVAILABLE_TEXT, 404)
-        : toolFailure(UNREACHABLE_TEXT, 502)
-    }
-
-    if (result.status !== 'ok') {
-      throw toolFailure(TOKEN_FAILURE_TEXT[result.status], 409)
+    if (!token.ok) {
+      throw toolFailure(token.message, token.status)
     }
 
     return {
-      accessToken: result.accessToken,
+      accessToken: token.accessToken,
       ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     }
   }
@@ -1452,7 +1423,7 @@ export async function buildGoogleDriveWriteTools(
         throw toolFailure(UNKNOWN_LIST_FOLDER_TEXT, 400)
       }
 
-      const context = await readContext()
+      const context = await readContext(GOOGLE_DRIVE_LIST_FOLDER_TOOL_NAME)
       let header: ListedFolderHeader | null = null
       let listed: Awaited<ReturnType<typeof listDriveFolderChildren>>
 
@@ -1567,7 +1538,7 @@ export async function buildGoogleDriveWriteTools(
       }
 
       const parentId = parentFolderId
-      const context = await readContext()
+      const context = await readContext(GOOGLE_DRIVE_CREATE_FOLDER_TOOL_NAME)
       const root = createRootResolver(context)
       const digest = await buildDriveCreateDigest(userId, executionId)
       const folderId = await readCreateId(digest, context)
@@ -1692,7 +1663,7 @@ export async function buildGoogleDriveWriteTools(
 
       const spec = GOOGLE_DRIVE_FILE_KIND_SPECS[kind]
       const isConverted = isDriveConvertedKind(kind)
-      const context = await readContext()
+      const context = await readContext(GOOGLE_DRIVE_CREATE_FILE_TOOL_NAME)
       const root = createRootResolver(context)
       const digest = await buildDriveCreateDigest(userId, executionId)
       const plannedFileId = isConverted
@@ -1890,7 +1861,7 @@ export async function buildGoogleDriveWriteTools(
         throw toolFailure(UNKNOWN_ITEM_TEXT, 400)
       }
 
-      const context = await readContext()
+      const context = await readContext(GOOGLE_DRIVE_RENAME_TOOL_NAME)
       const root = createRootResolver(context)
       const item = await assertChangeableItem(
         itemId,
@@ -1999,7 +1970,7 @@ export async function buildGoogleDriveWriteTools(
         throw toolFailure(UNKNOWN_MOVE_FOLDER_TEXT, 400)
       }
 
-      const context = await readContext()
+      const context = await readContext(GOOGLE_DRIVE_MOVE_TOOL_NAME)
       const root = createRootResolver(context)
       const item = await assertChangeableItem(itemId, 'move', context, root)
       const toId = isDriveRootAlias(toFolderId)

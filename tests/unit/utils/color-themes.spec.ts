@@ -34,8 +34,9 @@ describe('which color theme wins', () => {
     )).toBeNull()
   })
 
-  it('names only ready-made themes', () => {
+  it('names a ready-made theme, or the two colors of another pair', () => {
     expect(getColorThemeName(FOREST)).toBe('Forest')
-    expect(getColorThemeName({ accent: 'teal', neutral: 'zinc' })).toBeNull()
+    expect(getColorThemeName({ accent: 'teal', neutral: 'zinc' }))
+      .toBe('Teal, Zinc')
   })
 })

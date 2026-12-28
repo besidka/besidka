@@ -1043,7 +1043,10 @@ describe('chats connectors page', () => {
       await gmailRow.get('[data-testid="google-entry-row-open"]')
         .trigger('click')
 
-      expect(mocks.googlePanelOpen).toHaveBeenCalledWith('google-gmail')
+      expect(mocks.googlePanelOpen).toHaveBeenCalledWith(
+        'google-gmail',
+        expect.any(String),
+      )
 
       await gmailRow.get('[data-testid="google-entry-row-action"]')
         .trigger('click')
@@ -1157,7 +1160,10 @@ describe('chats connectors page', () => {
           .toHaveBeenCalledWith('byo', 'connected')
         expect(mocks.refreshGoogle).toHaveBeenCalled()
         expect(mocks.googlePanelOpen).toHaveBeenCalledWith('google-drive')
-        expect(mocks.googlePanelOpen).not.toHaveBeenCalledWith('google-gmail')
+        expect(mocks.googlePanelOpen).not.toHaveBeenCalledWith(
+          'google-gmail',
+          expect.any(String),
+        )
       })
 
     it('opens the Gmail panel for an own-client result without a panel',

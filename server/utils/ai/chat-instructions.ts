@@ -1,6 +1,5 @@
 import type { ModelTool } from '#shared/types/providers.d'
 import type { GatewayId } from '#shared/types/gateways.d'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
 import {
   buildGoogleReconnectInstruction,
   GOOGLE_TOOLS_MODEL_REFUSED_INSTRUCTION,
@@ -29,7 +28,7 @@ export interface ChatInstructionsInput {
   skillsInstructionBlock?: string | null
   connectorsInstructionBlock?: string | null
   googleToolsWithheldReason?: GoogleToolsWithheldReason | null
-  expiredGoogleClients?: readonly GoogleClientMode[]
+  expiredGoogleClients?: readonly GoogleExpiredClient[]
   toolIndexBlock?: string | null
   codeExecutionInputNames?: string[]
   canSaveRunCodeFiles?: boolean

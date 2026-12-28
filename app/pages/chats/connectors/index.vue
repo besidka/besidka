@@ -48,9 +48,10 @@
     <ProfileConnectorsOrganizationNote
       v-if="organization && !isOffInSpace"
       :notice="organization"
+      :has-google="canUseOrganizationGoogle"
     />
     <section
-      v-if="organization && hasOrganizationRows"
+      v-if="organizationName && hasOrganizationRows"
       class="grid gap-1"
       aria-labelledby="connectors-organization-heading"
       data-testid="connectors-organization"
@@ -59,9 +60,18 @@
         id="connectors-organization-heading"
         class="px-1 text-sm font-medium wrap-anywhere"
       >
-        From {{ organization.organizationName }}
+        From {{ organizationName }}
       </h3>
       <ul class="list">
+        <ProfileConnectorsGoogleRow
+          v-for="entry in organizationGoogleEntries"
+          :key="entry.id"
+          :entry="entry"
+          :is-busy="isGoogleBusy"
+          :is-selected="selectedGoogleId === entry.id"
+          @open="openGoogleEntry"
+          @action="runGoogleAction"
+        />
         <ProfileConnectorsSignInRow
           v-for="listed in signInRows"
           :key="listed.id"
@@ -131,7 +141,7 @@
     <ul
       v-if="
         isBesidkaRowVisible
-          || googleEntries.length
+          || ownGoogleEntries.length
           || isGoogleLoadFailed
           || (hasLoaded && ownConnectors.length)
       "
@@ -147,7 +157,7 @@
         @toggle="toggleBesidka"
       />
       <li
-        v-if="googleEntries.length || isGoogleLoadFailed"
+        v-if="ownGoogleEntries.length || isGoogleLoadFailed"
         data-testid="connectors-google-group"
       >
         <h3
@@ -185,13 +195,13 @@
             </button>
           </li>
           <ProfileConnectorsGoogleRow
-            v-for="entry in googleEntries"
+            v-for="entry in ownGoogleEntries"
             :key="entry.id"
             :entry="entry"
             :is-busy="isGoogleBusy"
             :is-selected="selectedGoogleId === entry.id"
             :redirect-uri="googleConnectionStatus?.byo?.redirectUri ?? null"
-            @open="googlePanel.open"
+            @open="openGoogleEntry"
             @action="runGoogleAction"
           />
         </ul>
@@ -340,7 +350,8 @@ import {
   isGoogleEntryId,
 } from '#shared/utils/google-connectors'
 import type { GoogleEntryId } from '#shared/utils/google-connectors'
-import type { GoogleClientMode } from '#shared/utils/google-scopes'
+import type { GoogleClientKind } from '#shared/utils/organization-google'
+import { GOOGLE_ORGANIZATION_RESULT_QUERY_KEY } from '#shared/utils/organization-google'
 import type { GoogleConnectResult } from '#shared/utils/google-connections'
 import type { GoogleEntry } from '~/utils/google-entries'
 import BesidkaToolPermissions from '~/components/Profile/BesidkaTools/Permissions.vue'
@@ -379,6 +390,7 @@ const HANDLED_QUERY_KEYS = new Set([
   'space',
   GOOGLE_CONNECT_RESULT_QUERY_KEY,
   GOOGLE_BYO_RESULT_QUERY_KEY,
+  GOOGLE_ORGANIZATION_RESULT_QUERY_KEY,
 ])
 
 const GOOGLE_RESULT_QUERY_KEYS = [
@@ -387,10 +399,11 @@ const GOOGLE_RESULT_QUERY_KEYS = [
 ]
 
 const GOOGLE_RESULT_FALLBACK_PANELS: Readonly<
-  Record<GoogleClientMode, GoogleEntryId>
+  Record<GoogleClientKind, GoogleEntryId | null>
 > = {
   besidka: 'google-drive',
   byo: 'google-gmail',
+  organization: null,
 }
 
 const GOOGLE_LOAD_FAILED_MESSAGE = 'Google services could not be loaded'
@@ -465,6 +478,31 @@ const ownConnectors = computed<ConnectorPageItem[]>(() => {
   })
 })
 
+/** Google of the organization stands with its other connectors. */
+const ownGoogleEntries = computed<GoogleEntry[]>(() => {
+  return googleEntries.value.filter((entry) => {
+    return entry.clientMode !== 'organization'
+  })
+})
+
+const organizationGoogleEntries = computed<GoogleEntry[]>(() => {
+  return googleEntries.value.filter((entry) => {
+    return entry.clientMode === 'organization'
+  })
+})
+
+const canUseOrganizationGoogle = computed<boolean>(() => {
+  return !!googleConnectionStatus.value?.organization?.canUse
+    && organizationGoogleEntries.value.length > 0
+})
+
+/** Google can be on where connectors are off, so it names the space itself. */
+const organizationName = computed<string | null>(() => {
+  return organization.value?.organizationName
+    ?? googleConnectionStatus.value?.organization?.organizationName
+    ?? null
+})
+
 const organizationConnectors = computed<ConnectorPageItem[]>(() => {
   return connectors.value.filter((connector) => {
     return connector.organizationConnectorId !== null
@@ -479,7 +517,8 @@ const signInRows = computed<OrganizationListedConnector[]>(() => {
 })
 
 const hasOrganizationRows = computed<boolean>(() => {
-  return signInRows.value.length > 0
+  return organizationGoogleEntries.value.length > 0
+    || signInRows.value.length > 0
     || organizationConnectors.value.length > 0
 })
 
@@ -607,6 +646,12 @@ function openBesidkaPermissions() {
     title: BESIDKA_TOOL_PERMISSIONS_TITLE,
     component: BesidkaToolPermissions,
   })
+}
+
+function openGoogleEntry(entryId: GoogleEntryId) {
+  const entry = googleEntries.value.find(({ id }) => id === entryId)
+
+  googlePanel.open(entryId, entry?.title)
 }
 
 async function runGoogleAction(entry: GoogleEntry) {
@@ -774,13 +819,14 @@ function openRequestedSignIn(organizationConnectorId: string) {
 
 function readGoogleResults(
   query: Record<string, unknown>,
-): Array<{ clientMode: GoogleClientMode, result: GoogleConnectResult }> {
+): Array<{ clientMode: GoogleClientKind, result: GoogleConnectResult }> {
   const found: Array<{
-    clientMode: GoogleClientMode
+    clientMode: GoogleClientKind
     result: GoogleConnectResult
   }> = []
   const besidkaResult = query[GOOGLE_CONNECT_RESULT_QUERY_KEY]
   const byoResult = query[GOOGLE_BYO_RESULT_QUERY_KEY]
+  const organizationResult = query[GOOGLE_ORGANIZATION_RESULT_QUERY_KEY]
 
   if (isGoogleConnectResult(besidkaResult)) {
     found.push({ clientMode: 'besidka', result: besidkaResult })
@@ -788,6 +834,10 @@ function readGoogleResults(
 
   if (isGoogleConnectResult(byoResult)) {
     found.push({ clientMode: 'byo', result: byoResult })
+  }
+
+  if (isGoogleConnectResult(organizationResult)) {
+    found.push({ clientMode: 'organization', result: organizationResult })
   }
 
   return found
@@ -817,8 +867,23 @@ async function handleGoogleRouteQuery(
   }
 }
 
+/** Google of an organization works where its connectors are off. */
+async function handleGoogleQueryOnly() {
+  const entryId = route.query[GOOGLE_ENTRY_PANEL_QUERY_KEY]
+
+  await handleGoogleRouteQuery(
+    readGoogleResults(route.query),
+    isGoogleEntryId(entryId) ? entryId : null,
+  )
+  await router.replace({ path: route.path })
+}
+
 async function handleRouteQuery() {
   if (!connectorsFeature.value.active) {
+    if (isOffInSpace.value) {
+      await handleGoogleQueryOnly()
+    }
+
     return
   }
 

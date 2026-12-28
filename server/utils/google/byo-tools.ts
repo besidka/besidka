@@ -48,6 +48,7 @@ import {
 import { readGmailDraftApprovalView } from '#shared/utils/google-gmail-draft-view'
 import { hasScopes } from '#shared/utils/google-scopes'
 import { MAIL_DISPLAY_NAME_MAX_LENGTH } from '#shared/utils/mail-address'
+import type { GoogleConnectionMode } from '#shared/utils/organization-google'
 import { quoteText } from '~~/server/utils/besidka-tools/summary'
 import { frameUntrustedResult } from '~~/server/utils/connectors/tool-definitions'
 import { withFollowUpTurn } from '~~/server/utils/ai/tool-loop'
@@ -111,7 +112,7 @@ import {
   googleToolModelOutput,
   hashGoogleTool,
 } from '~~/server/utils/google/tool-output'
-import { getGoogleAccessToken } from '~~/server/utils/google/tokens'
+import { getGoogleToolAccessToken } from '~~/server/utils/google/tool-connection'
 import type {
   GoogleToolOutput,
   GoogleToolReference,
@@ -167,21 +168,6 @@ const FAILURE_STATUS: Readonly<Record<GmailFailureCode, number>> = {
   bad_request: 400,
   failed: 502,
 }
-
-const TOKEN_FAILURE_TEXT = {
-  not_connected: 'Your own Google client is not connected. Connect it in '
-    + 'your Besidka settings.',
-  needs_reauth: 'Google no longer accepts the connection to your own Google '
-    + 'client. Reconnect it in your Besidka settings.',
-  missing_scope: 'Your own Google client was connected without the access '
-    + 'this tool needs. Add it in your Besidka settings.',
-} as const
-
-const UNAVAILABLE_TEXT = 'Your own Google client is not available for this '
-  + 'account.'
-
-const UNREACHABLE_TEXT = 'Besidka could not get a Google access token. Try '
-  + 'again in a moment.'
 
 const UNKNOWN_THREAD_TEXT = 'That thread_id was not returned by '
   + `${GOOGLE_GMAIL_SEARCH_TOOL_NAME} in this chat. Search first with `
@@ -371,6 +357,8 @@ export interface GoogleByoToolsInput {
   logger: LoggerLike
   fetchImpl?: GmailRequestContext['fetchImpl']
   expectedGoogleSubject?: string
+  /** Whose connection the tools use. The own client's by default. */
+  connectionMode?: GoogleConnectionMode
 }
 
 function toolFailure(message: string, status: number) {
@@ -925,7 +913,7 @@ function asRawText(value: unknown, key: string): string | null {
 export async function buildGoogleByoTools(
   input: GoogleByoToolsInput,
 ): Promise<GoogleSendTools> {
-  const { db, kv, userId, logger } = input
+  const { logger } = input
   const guard = input.guard ?? createGoogleSendGuard({
     priorCalls: input.priorCalls ?? 0,
     logger,
@@ -967,40 +955,24 @@ export async function buildGoogleByoTools(
   }
 
   async function readContext(
+    toolName: string,
     requiredScopes: readonly string[],
     isGmailTool: boolean,
   ): Promise<GmailRequestContext> {
-    let result: Awaited<ReturnType<typeof getGoogleAccessToken>>
+    const token = await getGoogleToolAccessToken(input, {
+      toolName,
+      requiredScopes,
+      ...(isGmailTool
+        ? { requiredFeatureFlags: [GOOGLE_GMAIL_FEATURE_FLAG] }
+        : {}),
+    })
 
-    try {
-      result = await getGoogleAccessToken(
-        {
-          userId,
-          clientMode: 'byo',
-          requiredScopes,
-          ...(isGmailTool
-            ? { requiredFeatureFlags: [GOOGLE_GMAIL_FEATURE_FLAG] }
-            : {}),
-          ...(input.expectedGoogleSubject
-            ? { expectedGoogleSubject: input.expectedGoogleSubject }
-            : {}),
-        },
-        { db, kv, logger },
-      )
-    } catch (exception) {
-      const status = (exception as { status?: unknown }).status
-
-      throw status === 404
-        ? toolFailure(UNAVAILABLE_TEXT, 404)
-        : toolFailure(UNREACHABLE_TEXT, 502)
-    }
-
-    if (result.status !== 'ok') {
-      throw toolFailure(TOKEN_FAILURE_TEXT[result.status], 409)
+    if (!token.ok) {
+      throw toolFailure(token.message, token.status)
     }
 
     return {
-      accessToken: result.accessToken,
+      accessToken: token.accessToken,
       ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     }
   }
@@ -1147,6 +1119,7 @@ export async function buildGoogleByoTools(
       consumeCall()
 
       const context = await readContext(
+        GOOGLE_GMAIL_SEARCH_TOOL_NAME,
         GOOGLE_BYO_TOOL_SCOPES[GOOGLE_GMAIL_SEARCH_TOOL_NAME]!,
         true,
       )
@@ -1258,6 +1231,7 @@ export async function buildGoogleByoTools(
       )
 
       const context = await readContext(
+        GOOGLE_GMAIL_READ_THREAD_TOOL_NAME,
         GOOGLE_BYO_TOOL_SCOPES[GOOGLE_GMAIL_READ_THREAD_TOOL_NAME]!,
         true,
       )
@@ -1310,7 +1284,11 @@ export async function buildGoogleByoTools(
           ...GOOGLE_BYO_TOOL_SCOPES[GOOGLE_GMAIL_READ_THREAD_TOOL_NAME]!,
         ]
         : GOOGLE_BYO_TOOL_SCOPES[GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME]!
-      const context = await readContext(requiredScopes, true)
+      const context = await readContext(
+        GOOGLE_GMAIL_CREATE_DRAFT_TOOL_NAME,
+        requiredScopes,
+        true,
+      )
       let replyIds: ReturnType<typeof collectReplyIds> = null
 
       if (replyThreadId !== undefined) {
@@ -1400,6 +1378,7 @@ export async function buildGoogleByoTools(
       consumeCall()
 
       const context = await readContext(
+        GOOGLE_DRIVE_SEARCH_TOOL_NAME,
         GOOGLE_BYO_TOOL_SCOPES[GOOGLE_DRIVE_SEARCH_TOOL_NAME]!,
         false,
       )
@@ -1457,6 +1436,7 @@ export async function buildGoogleByoTools(
       )
 
       const context = await readContext(
+        GOOGLE_DRIVE_READ_FOUND_TOOL_NAME,
         GOOGLE_BYO_TOOL_SCOPES[GOOGLE_DRIVE_READ_FOUND_TOOL_NAME]!,
         false,
       )

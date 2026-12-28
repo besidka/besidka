@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2fbb61f7-68ce-4fc3-8eff-3f0ed1e3ac36",
+  "id": "7461635e-24e7-4799-b4c5-948882cacac4",
   "prevIds": [
     "dc0cc0b1-12f5-41d8-b3da-9ff4473b39ff"
   ],
@@ -99,11 +99,7 @@
       "entityType": "tables"
     },
     {
-      "name": "organization_telemetry",
-      "entityType": "tables"
-    },
-    {
-      "name": "organization_telemetry_events",
+      "name": "organization_google_clients",
       "entityType": "tables"
     },
     {
@@ -2539,7 +2535,7 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
+      "table": "organization_google_clients",
       "name": "id",
       "type": "integer",
       "notNull": false,
@@ -2549,7 +2545,7 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
+      "table": "organization_google_clients",
       "name": "created_at",
       "type": "integer",
       "notNull": true,
@@ -2559,7 +2555,7 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
+      "table": "organization_google_clients",
       "name": "updated_at",
       "type": "integer",
       "notNull": true,
@@ -2569,7 +2565,7 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
+      "table": "organization_google_clients",
       "name": "organization_id",
       "type": "integer",
       "notNull": true,
@@ -2579,8 +2575,8 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
-      "name": "endpoint",
+      "table": "organization_google_clients",
+      "name": "client_id",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -2589,8 +2585,8 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
-      "name": "headers_encrypted",
+      "table": "organization_google_clients",
+      "name": "client_secret_encrypted",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -2599,88 +2595,8 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry",
-      "name": "failures",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry",
-      "name": "last_delivered_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry",
-      "name": "last_error",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry",
-      "name": "last_error_at",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry",
-      "name": "next_attempt_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry",
-      "name": "lease_until",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "id",
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "created_at",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "event_id",
+      "table": "organization_google_clients",
+      "name": "revision",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -2689,8 +2605,8 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry_events",
-      "name": "organization_id",
+      "table": "organization_google_clients",
+      "name": "is_drive_on",
       "type": "integer",
       "notNull": true,
       "autoincrement": false,
@@ -2699,28 +2615,28 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry_events",
-      "name": "user_id",
+      "table": "organization_google_clients",
+      "name": "is_gmail_on",
       "type": "integer",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry_events",
-      "name": "member_user_id",
+      "table": "organization_google_clients",
+      "name": "is_calendar_on",
       "type": "integer",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry_events",
-      "name": "kind",
+      "table": "organization_google_clients",
+      "name": "tool_rules",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -2729,10 +2645,10 @@
       "entityType": "columns"
     },
     {
-      "table": "organization_telemetry_events",
-      "name": "data",
-      "type": "text",
-      "notNull": true,
+      "table": "organization_google_clients",
+      "name": "rejected_at",
+      "type": "integer",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -11399,6 +11315,26 @@
       "entityType": "columns"
     },
     {
+      "table": "google_connections",
+      "name": "organization_id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "google_connections",
+      "name": "organization_client_revision",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "auto_web_search_feedback",
       "name": "id",
       "type": "integer",
@@ -13025,8 +12961,8 @@
       "entityType": "indexes"
     },
     {
-      "table": "organization_telemetry",
-      "name": "uq_organization_telemetry_organization",
+      "table": "organization_google_clients",
+      "name": "uq_organization_google_clients_organization",
       "columns": [
         {
           "value": "organization_id",
@@ -13034,66 +12970,6 @@
         }
       ],
       "isUnique": true,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "idx_organization_telemetry_events_organization",
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false
-        },
-        {
-          "value": "id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "idx_organization_telemetry_events_created",
-      "columns": [
-        {
-          "value": "created_at",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "idx_organization_telemetry_events_user",
-      "columns": [
-        {
-          "value": "user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "entityType": "indexes"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "idx_organization_telemetry_events_member",
-      "columns": [
-        {
-          "value": "member_user_id",
-          "isExpression": false
-        }
-      ],
-      "isUnique": false,
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
@@ -15547,6 +15423,20 @@
       "entityType": "indexes"
     },
     {
+      "table": "google_connections",
+      "name": "idx_google_connections_organization",
+      "columns": [
+        {
+          "value": "organization_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "auto_web_search_feedback",
       "name": "uq_auto_web_search_feedback_user_message",
       "columns": [
@@ -16749,17 +16639,8 @@
       "entityType": "pks"
     },
     {
-      "table": "organization_telemetry",
-      "name": "organization_telemetry_pk",
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "organization_telemetry_events",
-      "name": "organization_telemetry_events_pk",
+      "table": "organization_google_clients",
+      "name": "organization_google_clients_pk",
       "columns": [
         "id"
       ],

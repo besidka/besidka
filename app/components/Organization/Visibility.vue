@@ -11,6 +11,11 @@
       the cost, the number of requests and tokens, the models and the
       features.
     </p>
+    <p>
+      <strong>They do not see</strong>
+      what is in your chats, projects and files, also not in the ones you make
+      in the organization, and nothing of your personal space or your API keys.
+    </p>
     <p data-testid="organization-visibility-telemetry">
       <template v-if="telemetryHost">
         <strong>This organization sends</strong>
@@ -25,11 +30,6 @@
       </template>
       What is in your chats never goes there. That service keeps the data under
       its own rules, also after you leave.
-    </p>
-    <p>
-      <strong>They do not see</strong>
-      what is in your chats, projects and files, also not in the ones you make
-      in the organization, and nothing of your personal space or your API keys.
     </p>
     <p>
       <strong>If you leave,</strong>

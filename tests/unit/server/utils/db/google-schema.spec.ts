@@ -49,6 +49,7 @@ describe('google schema', () => {
     expect(indexes).toEqual([
       { name: 'uq_google_connections_user_mode', unique: true },
       { name: 'idx_google_connections_user', unique: false },
+      { name: 'idx_google_connections_organization', unique: false },
     ])
   })
 

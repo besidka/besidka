@@ -227,10 +227,10 @@ of the theme, so a ready-made theme and own colors are the same thing.
   organization in `spaces` has its `colorTheme`, `areMemberColorsAllowed` and
   `colorMode`.
 - Preferences shows the card "Appearance" with light, dark or system (this
-  browser only, as before) and the twelve themes. A click changes the page at
-  once. Saves go one after another, so the account ends with the last choice. When
-  saving fails, the page goes back to the last saved colors with an error
-  message.
+  browser only, as before), the twelve themes and own colors (section 5.7). A
+  click changes the page at once. Saves go one after another, so the account
+  ends with the last choice. When saving fails, the page goes back to the last
+  saved colors with an error message.
 
 ### 5.2 No flash of the wrong color
 
@@ -352,6 +352,21 @@ everybody, on the pages of the table in section 5.4.
 - `tests/e2e/settings/organization-color-mode.spec.ts` opens each of these
   places on a dark system and checks every painted frame.
 
+### 5.7 Own colors
+
+"Your own colors" is under the ready-made themes, in Preferences and in the card
+of an organization (`app/components/Settings/OwnColorsPicker.vue`). It has 15
+colors and 9 grays, each with its name and in the shade that the mode uses.
+
+- A pick changes one name and keeps the other, and is saved like a theme. When
+  the pair is a ready-made theme, that theme is marked too: they are the same
+  thing.
+- `neutral` and `slate` are accents only of Graphite and Slate, so they are not
+  among the 15. A person with one of those themes who picks a gray keeps the
+  gray accent.
+- The history of an organization names such a pair by its two colors.
+- Every pair is in the generated CSS and in the contrast test.
+
 ## 6. Order
 
 | Order | Ticket | What | State |
@@ -362,7 +377,7 @@ everybody, on the pages of the table in section 5.4.
 | 4 | BES-838 | Tab icon, status bar, artifacts | Built |
 | 5 | BES-839 | Organization theme, may members use their own colors | Built |
 | 6 | BES-840 | Only light or only dark, switcher hidden | Built |
-| 7 | BES-841 | Own colors from the Tailwind palette | |
+| 7 | BES-841 | Own colors from the Tailwind palette | Built |
 
 Steps 1 to 4 started on 2026-12-27, before the stages in front of them. The
 stage must be done before the split into layers, so the layers split finished

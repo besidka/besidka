@@ -590,6 +590,7 @@ describe('the Google tool gate (tool approvals required)', () => {
       toolApprovalsActive: true,
       googleDriveActive: true,
       userId: 1,
+      organizationId: null,
       chatPublicId: 'chat-1',
       gatewayId: undefined,
       holdsGoogleData: false,

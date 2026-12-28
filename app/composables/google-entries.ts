@@ -30,6 +30,7 @@ export function useGoogleEntries() {
   const driveFeature = useFeature('google.drive')
   const gmailFeature = useFeature('google.gmail')
   const calendarFeature = useFeature('google.calendar')
+  const spaceId = useSpaceId()
 
   const isCalendarActive = computed<boolean>(() => {
     return calendarFeature.value.active
@@ -41,6 +42,7 @@ export function useGoogleEntries() {
       driveFeature: driveFeature.value,
       isGmailActive: gmailFeature.value.active,
       isCalendarActive: isCalendarActive.value,
+      isOrganizationSpace: !!spaceId.value,
     })
   })
 
@@ -54,10 +56,13 @@ export function useGoogleEntries() {
 export function useGoogleEntryPanel() {
   const sidePanel = useSidePanel()
 
-  function open(entryId: GoogleEntryId) {
+  function open(
+    entryId: GoogleEntryId,
+    title = GOOGLE_ENTRY_DEFINITIONS[entryId].title,
+  ) {
     sidePanel.open({
       viewKey: `${GOOGLE_ENTRY_VIEW_KEY_PREFIX}${entryId}`,
-      title: GOOGLE_ENTRY_DEFINITIONS[entryId].title,
+      title,
       mode: 'detail',
       component: LazyProfileConnectorsGoogleDetailPanel,
       props: { entryId },
@@ -96,13 +101,18 @@ function buildDisconnectSubtitle(
  * Connect, add access and disconnect for the Google entries, on the routes
  * the API Keys cards use. A connect returns to the Connectors page on the
  * entry's own panel. One busy flag covers every entry, because the own
- * client's three services share one grant.
+ * client's three services share one grant, and so do an organization's.
  */
 export function useGoogleEntryActions() {
   const { data, refresh, isCalendarActive } = useGoogleEntries()
   const isBusy = useState<boolean>('google-entry:busy', () => false)
   const announcement = useState<string>('google-entry:announcement', () => '')
   const recentSignIn = useRecentSignIn()
+  const { organization } = useSpace()
+
+  function getOrganizationConnectionPath(): `/api/${string}` {
+    return `/api/v1/organizations/${organization.value?.slug}/google/connection`
+  }
 
   async function startAuthorization(
     entry: GoogleEntry,
@@ -134,6 +144,20 @@ export function useGoogleEntryActions() {
   }
 
   async function connect(entry: GoogleEntry) {
+    if (entry.clientMode === 'organization') {
+      await startAuthorization(entry, () => {
+        return $fetch<{ authorizationUrl: string }>(
+          getOrganizationConnectionPath(),
+          {
+            method: 'POST',
+            body: { returnTo: buildGoogleEntryPath(entry.id) },
+          },
+        )
+      }, 'Google could not be connected')
+
+      return
+    }
+
     if (entry.clientMode === 'besidka') {
       await startAuthorization(entry, () => {
         return $fetch('/api/v1/google/oauth/start', {
@@ -197,6 +221,10 @@ export function useGoogleEntryActions() {
   }
 
   async function disconnect(entry: GoogleEntry): Promise<boolean> {
+    if (entry.clientMode === 'organization') {
+      return await disconnectOrganization()
+    }
+
     const isOwnClient = entry.clientMode === 'byo'
     const confirmation = await useConfirm({
       text: isOwnClient
@@ -239,6 +267,50 @@ export function useGoogleEntryActions() {
       }
 
       reportRevoke(result.revoked)
+
+      return true
+    } catch (exception) {
+      const parsedException = parseError(exception)
+
+      useErrorMessage(
+        parsedException.message || 'Google could not be disconnected',
+        parsedException.why,
+      )
+
+      return false
+    } finally {
+      isBusy.value = false
+    }
+  }
+
+  async function disconnectOrganization(): Promise<boolean> {
+    const name = data.value?.organization?.organizationName
+    const confirmation = await useConfirm({
+      text: `Disconnect Google in ${name}?`,
+      subtitle: 'This ends the one connection that every Google service '
+        + `of ${name} uses. Besidka removes its access at Google and deletes `
+        + 'the stored tokens. Your personal Google connection stays.',
+      alert: true,
+      actions: ['Disconnect'],
+      labelDecline: 'Cancel',
+    })
+
+    if (!confirmation) {
+      return false
+    }
+
+    isBusy.value = true
+
+    try {
+      const { revoked } = await $fetch<{ revoked: boolean }>(
+        getOrganizationConnectionPath(),
+        { method: 'DELETE' },
+      )
+
+      await refresh()
+      useSuccessMessage('Google disconnected')
+      announcement.value = `Google disconnected in ${name}.`
+      reportRevoke(revoked)
 
       return true
     } catch (exception) {

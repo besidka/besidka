@@ -19,8 +19,10 @@ import {
   toGoogleConnectionSummary,
 } from '~~/server/utils/google/store'
 import type { GoogleConnectionRecord } from '~~/server/utils/google/store'
+import { readMemberOrganizationGoogle } from '~~/server/utils/organizations/google-status'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { resolveRequestPublicOrigin } from '~~/server/utils/request-public-origin'
+import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 
 type DbClient = ReturnType<typeof useDb>
 
@@ -100,6 +102,9 @@ async function readByoStatus(
  * Needs only a session, so a connected user always sees a connection. A
  * `revoked` row (a disconnect whose cleanup is still running) reads as not
  * connected. Never returns a token or a client secret.
+ *
+ * In the space of an organization it tells only about the connection that the
+ * person made for that organization, never about the personal ones.
  */
 export default defineEventHandler(async (
   event,
@@ -110,6 +115,25 @@ export default defineEventHandler(async (
     feature: false,
   })
   const db = useDb()
+  const organizationId = await resolveRequestSpace(event, userId)
+
+  if (organizationId !== null) {
+    event.res.headers.set('cache-control', 'private, no-store')
+
+    return {
+      connection: null,
+      canConnect: false,
+      dedicatedClient: false,
+      byo: null,
+      organization: await readMemberOrganizationGoogle({
+        db,
+        userId,
+        organizationId,
+        logger: useRequestLogger(event),
+      }),
+    }
+  }
+
   const record = await readGoogleConnection(db, userId, 'besidka')
   const canConnect = await isGoogleFeatureActive(event)
   const byo = await readByoStatus(event, db, userId)
@@ -121,5 +145,6 @@ export default defineEventHandler(async (
     canConnect,
     dedicatedClient: isDedicatedGoogleClientConfigured(),
     byo,
+    organization: null,
   }
 })

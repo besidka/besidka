@@ -393,6 +393,7 @@ describe('Google own client kill switch', () => {
         )
         const built = await buildGoogleSendToolCandidates({
           userId,
+          organizationId: null,
           chatPublicId: 'chat-1',
           priorCalls: 0,
           driveActive: false,

@@ -129,6 +129,9 @@ describe('admin path query stripping', () => {
       .toBe('/api/v1/google/oauth/callback')
     expect(toLoggedPath('/api/v1/google/byo/callback?code=a&state=b'))
       .toBe('/api/v1/google/byo/callback')
+    expect(toLoggedPath(
+      '/api/v1/google/organization/callback?code=a&state=b',
+    )).toBe('/api/v1/google/organization/callback')
   })
 
   it('drops the picked file ids from the redirect Picker callback', () => {

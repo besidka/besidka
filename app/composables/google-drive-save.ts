@@ -22,17 +22,17 @@ export interface DriveSaveOptions {
 /**
  * The "Save to Google Drive" action of a file card: whether it is offered
  * at all and the save itself. It is offered only while `google.drive` is
- * active and the user holds an active Drive connection. The connection is
- * read once per session into shared state, only once the flag is active
- * (also when the flag turns active after the card mounted), never once per
- * card. `convert` saves a DOCX, XLSX or PPTX as a Google Doc, Sheet or
- * Slides file; a file keeps one Drive copy either way. A saved file is
- * remembered by its storage key for the session;
- * after a reload the first click on a file that was saved before answers
- * with its existing Drive link and creates nothing.
+ * active in the personal space and the user holds an active Drive
+ * connection. The connection is read once per session into shared state,
+ * only once the flag is active (also when the flag turns active after the
+ * card mounted), never once per card. `convert` saves a DOCX, XLSX or PPTX as
+ * a Google Doc, Sheet or Slides file; a file keeps one Drive copy either way.
+ * A saved file is remembered by its storage key for the session; after a
+ * reload the first click on a file that was saved before answers with its
+ * existing Drive link and creates nothing.
  */
 export function useGoogleDriveSave() {
-  const googleDriveFeature = useFeature('google.drive')
+  const isGoogleDriveActive = usePersonalGoogleDrive()
   const connection = useState<GoogleConnectionSummary | null>(
     'google-drive-save-connection',
     () => null,
@@ -68,7 +68,7 @@ export function useGoogleDriveSave() {
   }
 
   watch(
-    () => googleDriveFeature.value.active,
+    isGoogleDriveActive,
     async (isActive) => {
       if (isActive) {
         await loadConnection()
@@ -78,7 +78,7 @@ export function useGoogleDriveSave() {
   )
 
   const isAvailable = computed<boolean>(() => {
-    return googleDriveFeature.value.active
+    return isGoogleDriveActive.value
       && connection.value?.status === 'active'
       && connection.value.capabilities.includes('drive-picked')
   })

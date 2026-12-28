@@ -830,7 +830,7 @@ const {
   removeAllFiles,
 } = useChatFiles(files, canAttachMediaType, resolveDelivery)
 
-const googleDriveFeature = useFeature('google.drive')
+const isGoogleDriveActive = usePersonalGoogleDrive()
 const { user: sessionUser } = useAuth()
 const drivePickContext: GoogleDrivePickContext = {
   isReplyStreaming: () => {
@@ -1551,7 +1551,7 @@ const commands = useComposerCommands({
 })
 
 const googleLinkRanges = computed<ComposerMirrorRange[]>(() => {
-  if (!googleDriveFeature.value.active || isResearchMode.value) {
+  if (!isGoogleDriveActive.value || isResearchMode.value) {
     return []
   }
 
@@ -1615,7 +1615,7 @@ const toolsState = computed<ChatInputToolsState>(() => {
         : [],
     },
     googleDrive: {
-      visible: googleDriveFeature.value.active && !isResearchMode.value,
+      visible: isGoogleDriveActive.value && !isResearchMode.value,
       importing: driveImportingCount.value,
       checking: isCheckingGoogleConnection.value,
     },
