@@ -1748,9 +1748,10 @@ and neither is anything in the personal space.
   canceled (`server/utils/research/usage.ts`). **A new feature that spends
   on a key needs one of the two and a feature label in its `spaceKeyScope()`.**
 - The cost is what a gateway reports, or the tokens with the price of the
-  catalog. Without a price the request counts in `unpriced_requests`, and the
-  page says that the cost leaves it out. It never shows it as free. A cost that
-  is partly a guess counts in `estimated_requests`.
+  catalog, also the higher one of a long prompt (BES-802). Without a price the
+  request counts in `unpriced_requests`, and the page says that the cost leaves
+  it out. It never shows it as free. A cost that is partly a guess counts in
+  `estimated_requests`.
 - Deleting a chat or an account first cancels its running research and hangs up
   its open voice calls (`cancelResearchRuns`, `deleteVoiceCallsForChats`). Else
   they go on at the provider and nobody can count them.

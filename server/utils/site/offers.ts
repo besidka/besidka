@@ -2,6 +2,7 @@ import type {
   SiteOffer,
   SiteOfferDates,
   SiteOfferItem,
+  SiteOfferLimits,
 } from '#shared/types/site-offers.d'
 import type { FreeAccessService } from '#shared/utils/free-access'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
@@ -9,6 +10,7 @@ import type { FeatureAdminContext } from '~~/server/utils/features/admin'
 import type { OfferTools } from '#shared/utils/site-offer-tools'
 import type { SQL } from 'drizzle-orm'
 import { asc, eq, sql } from 'drizzle-orm'
+import { formatOfferAmount } from '#shared/utils/free-access-limits'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
 import {
   OFFER_TOOL_KEYS,
@@ -22,6 +24,12 @@ import {
   throwAdminError,
 } from '~~/server/utils/features/admin'
 import { listSiteKeys } from '~~/server/utils/keys/site-store'
+import {
+  deleteSpendingOfOffer,
+  haveLimitsChanged,
+  readTotalSpent,
+  restartLimitAlerts,
+} from '~~/server/utils/site/offer-spending'
 import { refreshSiteSnapshot } from '~~/server/utils/site/snapshot'
 
 /**
@@ -31,11 +39,11 @@ import { refreshSiteSnapshot } from '~~/server/utils/site/snapshot'
  * change goes into one batch with its audit row.
  */
 
-const AUDIT_ACTION = 'site-offer.set'
+export const SITE_OFFER_AUDIT_ACTION = 'site-offer.set'
 
 type DbClient = FeatureAdminContext['db']
 
-export interface SiteOfferInput extends SiteOfferDates {
+export interface SiteOfferInput extends SiteOfferDates, SiteOfferLimits {
   items: SiteOfferItem[]
   tools: OfferTools
 }
@@ -57,6 +65,9 @@ export async function listSiteOffers(
       startsOn: siteOffers.startsOn,
       endsOn: siteOffers.endsOn,
       tools: siteOffers.tools,
+      personDailyLimit: siteOffers.personDailyLimit,
+      siteDailyLimit: siteOffers.siteDailyLimit,
+      totalLimit: siteOffers.totalLimit,
       service: siteOfferItems.service,
       model: siteOfferItems.model,
     })
@@ -141,7 +152,9 @@ function insertItems(
       .orderBy(sql`item.key`))
 }
 
-function toAuditOffer({ id, items, tools, ...offer }: Partial<SiteOffer>) {
+export function toAuditOffer(
+  { id, items, tools, ...offer }: Partial<SiteOffer>,
+) {
   return {
     ...(id === undefined ? {} : { id }),
     ...offer,
@@ -158,7 +171,7 @@ async function finishChange(
   await refreshSiteSnapshot(context)
 
   logFeatureAccess(context, {
-    action: AUDIT_ACTION,
+    action: SITE_OFFER_AUDIT_ACTION,
     flag: null,
     targetUserId: null,
     effect: null,
@@ -194,7 +207,7 @@ export async function createSiteOffer(
     insertItems(context, newestId, items),
     db.insert(featureAuditLog).values({
       ...buildAuditValues(context, {
-        action: AUDIT_ACTION,
+        action: SITE_OFFER_AUDIT_ACTION,
         flag: null,
         targetUserId: null,
         before: null,
@@ -233,12 +246,15 @@ export async function updateSiteOffer(
     db.delete(siteOfferItems).where(eq(siteOfferItems.offerId, offerId)),
     insertItems(context, offerId, items),
     buildAuditInsert(context, {
-      action: AUDIT_ACTION,
+      action: SITE_OFFER_AUDIT_ACTION,
       flag: null,
       targetUserId: null,
       before: toAuditOffer(saved),
       after: { change: 'changed', ...toAuditOffer(next) },
     }),
+    ...(haveLimitsChanged(saved, next)
+      ? [restartLimitAlerts(db, offerId)]
+      : []),
   ])
 
   await finishChange(context, 'changed', next)
@@ -248,8 +264,10 @@ export async function updateSiteOffer(
 
 async function assertCanOpen(
   db: DbClient,
-  { endsOn, items, provider }: SiteOffer,
+  offer: SiteOffer,
 ): Promise<void> {
+  const { endsOn, id, items, provider, totalLimit } = offer
+
   if (endsOn !== null && endsOn < utcDateToday()) {
     throwAdminError(
       409,
@@ -265,6 +283,28 @@ async function assertCanOpen(
       'This offer has no models',
       'Nothing would be free.',
       'Choose at least one model and save it.',
+    )
+  }
+
+  if (
+    offer.personDailyLimit === null
+    || offer.siteDailyLimit === null
+    || totalLimit === null
+  ) {
+    throwAdminError(
+      409,
+      'This offer has no spending limits',
+      'Nothing would stop its cost.',
+      'Set the three limits and save them, then open the offer.',
+    )
+  }
+
+  if (await readTotalSpent(db, id) >= totalLimit) {
+    throwAdminError(
+      409,
+      'The total of this offer is spent',
+      `It has cost ${formatOfferAmount(totalLimit)}, all that it may.`,
+      'Raise the total and save it, then open the offer.',
     )
   }
 
@@ -306,7 +346,7 @@ export async function setSiteOfferState(
       .set({ isOpen, updatedAt: context.now ?? new Date() })
       .where(eq(siteOffers.id, offerId)),
     buildAuditInsert(context, {
-      action: AUDIT_ACTION,
+      action: SITE_OFFER_AUDIT_ACTION,
       flag: null,
       targetUserId: null,
       before: toAuditOffer(saved),
@@ -329,8 +369,9 @@ export async function deleteSiteOffer(
   await db.batch([
     db.delete(siteOfferItems).where(eq(siteOfferItems.offerId, offerId)),
     db.delete(siteOffers).where(eq(siteOffers.id, offerId)),
+    ...deleteSpendingOfOffer(db, offerId),
     buildAuditInsert(context, {
-      action: AUDIT_ACTION,
+      action: SITE_OFFER_AUDIT_ACTION,
       flag: null,
       targetUserId: null,
       before: toAuditOffer(saved),

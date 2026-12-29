@@ -7,6 +7,7 @@ import { providerMeta } from '#shared/utils/provider-meta'
 
 export type ChatErrorActionKind
   = 'check-key'
+    | 'add-key'
     | 'switch-model'
     | 'choose-model'
     | 'review-consent'
@@ -57,8 +58,9 @@ export function resolveChatErrorProvider(
  * model other than the default offers the default, which has the largest free
  * limits, unless the built-in search was on, which needs a paid key on the
  * default too; a model the account cannot use, or another quota error, opens
- * the model picker, and so does every refusal of a key of the site; a
- * connector that waits for consent leads to its panel.
+ * the model picker, and so does every refusal of a key of the site, unless a
+ * limit of free access stopped a person who can add a key; a connector that
+ * waits for consent leads to its panel.
  */
 export function resolveChatErrorAction(
   error: ChatErrorPayload,
@@ -72,6 +74,14 @@ export function resolveChatErrorAction(
       kind: 'review-consent',
       label: CONNECTOR_CONSENT_ACTION_LABEL,
       href: buildConnectorConsentPath(error.connectorIds ?? []),
+    }
+  }
+
+  if (error.isOwnKeyOffered && meta) {
+    return {
+      kind: 'add-key',
+      label: 'Add your own key',
+      href: `/profile/keys?provider=${meta.keyProviderId}`,
     }
   }
 

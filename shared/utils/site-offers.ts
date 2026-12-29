@@ -12,6 +12,12 @@ import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import { toAllowedModelKey } from '#shared/utils/allowed-models'
 import { isUsableTextModel } from '#shared/utils/default-models'
 import {
+  getHighestGatewayRates,
+  getHighestModelRates,
+  getOrdinaryMessageHold,
+  MIN_OFFER_LIMIT,
+} from '#shared/utils/free-access-limits'
+import {
   parsePerTokenPrice,
   resolveGatewayPriceTier,
 } from '#shared/utils/gateway-pricing'
@@ -73,10 +79,22 @@ function hasOnlyHighReasoning(model: Model): boolean {
     && capability.levels.every(level => level === 'high')
 }
 
+/**
+ * Nobody knows what one message to these can cost. The multi-agent model of
+ * xAI and Fugu of Sakana bill the tokens of every agent. Sakana and Juice take
+ * no limit on the answer at OpenRouter, although Vercel lists one for them.
+ */
+const UNLIMITED_MODEL_PATTERN = /multi-agent|^(?:sakana|juice)\//
+
 function toOfferableModel(model: Model): OfferableModel | null {
   const { price } = model
+  const messageHold = getOrdinaryMessageHold((inputTokens) => {
+    return getHighestModelRates(price, inputTokens)
+  })
 
   return isUsableTextModel(model)
+    && !UNLIMITED_MODEL_PATTERN.test(model.id)
+    && messageHold !== null
     && KNOWN_PRICE_PATTERN.test(price.input)
     && KNOWN_PRICE_PATTERN.test(price.output)
     ? {
@@ -85,6 +103,7 @@ function toOfferableModel(model: Model): OfferableModel | null {
       inputPrice: price.input,
       outputPrice: price.output,
       priceTier: model.priceTier,
+      messageHold,
       isAlwaysHighReasoning: hasOnlyHighReasoning(model),
     }
     : null
@@ -99,21 +118,23 @@ function formatGatewayPrice(perToken: number): string {
 
 /**
  * Whether the tokens of text are all that a request of this model costs. A
- * model that makes sound or video, searches the web by itself, or takes a
- * charge for each request costs more than the page shows.
+ * model that makes sound or video, searches the web by itself, takes a charge
+ * for each request or writes without a limit costs more than the page shows.
  */
 function costsOnlyTextTokens(model: GatewayModel): boolean {
   const output = model.modalities?.output ?? []
 
   return output.length > 0
     && output.every(modality => modality === 'text')
+    && model.hasAnswerLimit === true
     && !model.supportsImageGeneration
     && !model.pricing?.request
+    && !UNLIMITED_MODEL_PATTERN.test(model.id)
     && !isSelfSearchingModel(model.id)
 }
 
 /**
- * A model without a known price is left out, because no limit in USD would
+ * A model without one known price is left out, because no limit in USD would
  * hold for it.
  */
 export function toOfferableGatewayModel(
@@ -122,16 +143,41 @@ export function toOfferableGatewayModel(
   const input = parsePerTokenPrice(model.pricing?.input)
   const output = parsePerTokenPrice(model.pricing?.output)
 
-  return costsOnlyTextTokens(model) && input !== null && output !== null
+  const messageHold = getOrdinaryMessageHold((inputTokens) => {
+    return getHighestGatewayRates(model.pricing, inputTokens)
+  })
+
+  return costsOnlyTextTokens(model)
+    && input !== null
+    && output !== null
+    && messageHold !== null
     ? {
       id: model.id,
       name: model.name,
       inputPrice: formatGatewayPrice(input),
       outputPrice: formatGatewayPrice(output),
       priceTier: resolveGatewayPriceTier(model),
+      messageHold,
       isAlwaysHighReasoning: isAlwaysHighReasoning(model.reasoning),
     }
     : null
+}
+
+/**
+ * The most that one ordinary message to any of these models holds back. Every
+ * limit of an offer has to be at least this, or it refuses all messages.
+ */
+export function getLowestOfferLimit(
+  models: readonly Pick<OfferableModel, 'messageHold'>[],
+): number {
+  const highestHold = Math.max(
+    0,
+    ...models.map(({ messageHold }) => messageHold),
+  )
+
+  const cents = Math.ceil(Number((highestHold * 100).toFixed(6)))
+
+  return Math.max(MIN_OFFER_LIMIT, cents / 100)
 }
 
 /** The models of the catalog that a key of this provider can open. */

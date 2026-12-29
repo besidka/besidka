@@ -12,6 +12,14 @@ const SITE_STORE_FILE = 'server/utils/keys/site-store.ts'
 const FREE_ACCESS_FILE = 'server/utils/site/free-access.ts'
 const OFFER_STORE_FILE = 'server/utils/site/offers.ts'
 
+/** They count what an offer has cost and stop it, and never open one. */
+const OFFER_SPENDING_FILES = [
+  'server/utils/site/offer-spending.ts',
+  'server/utils/site/offer-stop.ts',
+  'server/utils/site/owner-emails.ts',
+  'server/utils/site/spending.ts',
+]
+
 const SCHEMA_FILES = new Set([
   'server/db/schemas/keys.ts',
   'server/db/schemas/organization-keys.ts',
@@ -222,7 +230,9 @@ describe('Keys table boundary', () => {
       })
       .map(({ path }) => path)
 
-    expect(files.sort()).toEqual([OFFER_STORE_FILE, RESOLVER_FILE].sort())
+    expect(files.sort()).toEqual([
+      OFFER_STORE_FILE, RESOLVER_FILE, ...OFFER_SPENDING_FILES,
+    ].sort())
   })
 
   it('names the model of each request of a provider and a gateway', () => {

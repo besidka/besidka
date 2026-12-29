@@ -384,12 +384,33 @@ function toSnapshotEntry(model) {
       ...(typeof model.cost.cache_write === 'number'
         ? { cacheWrite: model.cost.cache_write }
         : {}),
+      ...toLongPromptCosts(model.cost.tiers),
     },
   }
 
-  if (Array.isArray(model.cost.tiers) && model.cost.tiers.length > 0) {
-    entry.tieredPricing = true
-  }
-
   return entry
+}
+
+/** The higher prices of a long prompt, from the shortest one up. */
+function toLongPromptCosts(tiers) {
+  const longPrompt = (Array.isArray(tiers) ? tiers : [])
+    .filter((tier) => {
+      return tier.tier?.type === 'context'
+        && typeof tier.tier.size === 'number'
+        && typeof tier.input === 'number'
+        && typeof tier.output === 'number'
+    })
+    .map((tier) => {
+      return {
+        from: tier.tier.size,
+        input: tier.input,
+        output: tier.output,
+        ...(typeof tier.cache_write === 'number'
+          ? { cacheWrite: tier.cache_write }
+          : {}),
+      }
+    })
+    .sort((first, second) => first.from - second.from)
+
+  return longPrompt.length > 0 ? { longPrompt } : {}
 }

@@ -1525,6 +1525,18 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/admin/site-keys.spec.ts',
   ]
   const siteOffersTests = [
+    'tests/integration/server/site-spending.spec.ts',
+    'tests/integration/server/site-spending-sweep-plugin.spec.ts',
+    'tests/integration/server/site-key-resolver.spec.ts',
+    'tests/unit/server/utils/site/request-hold.spec.ts',
+    'tests/unit/server/utils/site/started-request.spec.ts',
+    'tests/unit/server/utils/site/billing-error.spec.ts',
+    'tests/unit/server/utils/site/free-send.spec.ts',
+    'tests/unit/server/utils/keys/model-meter.spec.ts',
+    'tests/unit/server/utils/keys/boundary.spec.ts',
+    'tests/unit/utils/free-access-limits.spec.ts',
+    'tests/unit/utils/chats/errors.spec.ts',
+    'tests/unit/utils/chat-error-action.spec.ts',
     'tests/unit/utils/site-offer-tools.spec.ts',
     'tests/unit/composables/free-model-tools.spec.ts',
     'tests/unit/server/utils/site/free-access-tools.spec.ts',
@@ -6205,7 +6217,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminOrganizationsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(site-offers|site-offer-tools|organization-features)\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|free-models|snapshot|default-models)|keys\/(resolver|site-store))|api\/v1\/(admin\/free-access\/.+|features\/index\.get)|db\/schemas\/site-offers)\.ts|app\/(composables\/(free-access|free-model-tools|starter-model)\.ts|utils\/(admin-site-offers|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Space\/KeysNotice|ChatInput\/ModelsTrigger\/Panel)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
+      pattern: /^(shared\/(utils\/(site-offers|site-offer-tools|free-access-limits|organization-features)\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|offer-spending|offer-stop|free-models|free-send|snapshot|default-models|spending|started-request|request-hold|limit-errors|billing-error|owner-emails)|keys\/(resolver|site-store|usage|model-meter)|chats\/errors)|plugins\/site-spending-sweep|api\/v1\/(admin\/free-access\/.+|features\/index\.get)|db\/schemas\/site-offers)\.ts|app\/(composables\/(free-access|free-model-tools|starter-model)\.ts|utils\/(admin-site-offers|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Space\/KeysNotice|ChatInput\/ModelsTrigger\/Panel)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
       tests: siteOffersTests,
     },
     {
@@ -6213,7 +6225,7 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(free-access|site-keys|site-offer-tools|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|refused-tools|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offer(s|_tools)\/.*)$/,
+      pattern: /^(shared\/(utils\/(free-access|site-keys|site-offer-tools|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|refused-tools|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offer(s|_tools|_limits)\/.*)$/,
       tests: freeAccessTests,
     },
     {

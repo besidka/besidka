@@ -762,6 +762,11 @@ import {
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
 import {
+  countFreeTextTokens,
+  countFreeTurnTokens,
+  toFreeSendModel,
+} from '~~/server/utils/site/free-send'
+import {
   assertGoogleDataOnSiteKey,
   assertPartsOnSiteKey,
   withoutOffOfferFeatures,
@@ -3067,7 +3072,8 @@ export default defineEventHandler(async (event) => {
       : null,
   ].filter(Boolean).join('\n\n') || null
 
-  const knowledgeSendModel: KnowledgeSendModel = gatewayId
+  const isFreeSend = keyOwner === 'site'
+  const fullSendModel: KnowledgeSendModel = gatewayId
     ? {
       providerId: telemetryProviderId,
       modelId,
@@ -3090,6 +3096,9 @@ export default defineEventHandler(async (event) => {
       maxOutputTokens: model?.maxOutputTokens,
       inputModalities: model ? getModelInputModalities(model) : null,
     }
+  const knowledgeSendModel = isFreeSend
+    ? toFreeSendModel(fullSendModel)
+    : fullSendModel
   const chatInstructions = buildChatInstructions({
     projectSystemPrompt,
     requestedTools,
@@ -3139,6 +3148,7 @@ export default defineEventHandler(async (event) => {
     ),
     resumedParts: resume?.assistant.parts ?? null,
     fileSizesByStorageKey,
+    isFreeSend,
     logger: aiLogger,
   })
   const omittedContextFiles = [
@@ -7239,7 +7249,8 @@ function estimateTurnTokens(
  * The history this send gives the model: the oldest turns are left out when
  * the chat, the instructions, the tools and the room for project knowledge do
  * not fit the context window together (BES-221). It is an estimate with the
- * token factors of the knowledge budget.
+ * token factors of the knowledge budget. On a key of the site it counts the
+ * same way as the limit of a free request (BES-802).
  */
 function fitSendHistory(input: {
   messagesForAI: UIMessage[]
@@ -7250,12 +7261,20 @@ function fitSendHistory(input: {
   knowledgeReserveTokens: number
   resumedParts: UIMessage['parts'] | null
   fileSizesByStorageKey: ReadonlyMap<string, number>
+  isFreeSend: boolean
   logger: LoggerLike
 }): HistoryBudgetResult {
   const { contextWindow } = input.model
   const family = resolveKnowledgeTokenFamily(input.model)
+
+  function countTokens(text: string): number {
+    return input.isFreeSend
+      ? countFreeTextTokens(text)
+      : estimateTextTokens(text, family)
+  }
+
   const resumedTokens = input.resumedParts
-    ? estimateTextTokens(JSON.stringify(input.resumedParts), family)
+    ? countTokens(JSON.stringify(input.resumedParts))
     : 0
   const result = fitHistoryToContextWindow({
     messages: input.messagesForAI,
@@ -7263,13 +7282,15 @@ function fitSendHistory(input: {
     reservedOutputTokens: computeReservedOutputTokens(
       input.model.maxOutputTokens,
     ),
-    otherTokens: estimateTextTokens(input.chatInstructions ?? '', family)
-      + estimateTextTokens(input.artifactContextBlock ?? '', family)
+    otherTokens: countTokens(input.chatInstructions ?? '')
+      + countTokens(input.artifactContextBlock ?? '')
       + KNOWLEDGE_BUDGET.toolGroupTokens * input.toolGroupCount
       + input.knowledgeReserveTokens,
     extraTokens: resumedTokens,
     estimateTokens: (turn) => {
-      return estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
+      return input.isFreeSend
+        ? countFreeTurnTokens(turn, input.model)
+        : estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
     },
   })
   const { omittedMessages, omittedTokens } = result

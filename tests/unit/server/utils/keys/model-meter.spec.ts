@@ -200,6 +200,24 @@ describe('meterLanguageModel', () => {
     )
   })
 
+  it('counts the higher price of a long prompt', async () => {
+    async function getCost(input: number): Promise<number> {
+      recordKeyUsage.mockReset()
+      await readAll(await stream([{
+        ...finish,
+        usage: {
+          inputTokens: { total: input, noCache: input },
+          outputTokens: { total: 1000, text: 1000 },
+        },
+      } as LanguageModelV4StreamPart]))
+
+      return recordKeyUsage.mock.calls[0]![0].cost
+    }
+
+    expect(await getCost(90_000)).toBeCloseTo(0.009 + 0.0005, 9)
+    expect(await getCost(100_000)).toBeCloseTo(0.05 + 0.0025, 9)
+  })
+
   it('keeps a request with an unknown price', async () => {
     await readAll(await stream([finish], {
       gatewayId: 'cloudflare', modelId: 'unknown/model',

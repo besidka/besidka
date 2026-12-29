@@ -48,7 +48,7 @@ export interface KeyUsage {
   ownerType?: KeyOwnerType
 }
 
-const { keyUsageDaily, organizations } = schema
+const { keyUsageDaily, organizations, siteUsageReservations } = schema
 
 /** The numbers that two rows of the same day and model add up. */
 const SUMMED_COLUMNS = {
@@ -73,6 +73,27 @@ const DAY_KEY = [
   keyUsageDaily.provider,
   keyUsageDaily.model,
 ]
+
+type KeyUsageRows = Parameters<
+  ReturnType<DbClient['insert']>['select']
+>[0]
+
+/** Adds rows of a `select` to the days that they belong to. */
+export function buildKeyUsageUpsert(
+  db: DbClient,
+  rows: KeyUsageRows,
+  updatedAt?: Date,
+) {
+  return db
+    .insert(keyUsageDaily)
+    .select(rows as Parameters<
+      ReturnType<typeof db.insert<typeof keyUsageDaily>>['select']
+    >[0])
+    .onConflictDoUpdate({
+      target: DAY_KEY,
+      set: { ...SUMMED_COLUMNS, ...(updatedAt ? { updatedAt } : {}) },
+    })
+}
 
 function toCount(value: number | undefined): number {
   return value !== undefined && Number.isFinite(value) && value > 0
@@ -255,9 +276,9 @@ export async function anonymizeKeyUsage(
   }
 
   await db.batch([
-    db
-      .insert(keyUsageDaily)
-      .select(db
+    buildKeyUsageUpsert(
+      db,
+      db
         .select({
           id: sql<number>`null`.as('id'),
           createdAt: keyUsageDaily.createdAt,
@@ -277,8 +298,12 @@ export async function anonymizeKeyUsage(
           unpricedRequests: keyUsageDaily.unpricedRequests,
         })
         .from(keyUsageDaily)
-        .where(eq(keyUsageDaily.userId, userId)))
-      .onConflictDoUpdate({ target: DAY_KEY, set: SUMMED_COLUMNS }),
+        .where(eq(keyUsageDaily.userId, userId)),
+    ),
     db.delete(keyUsageDaily).where(eq(keyUsageDaily.userId, userId)),
+    db
+      .update(siteUsageReservations)
+      .set({ userId: DELETED_ACCOUNT_USER_ID })
+      .where(eq(siteUsageReservations.userId, userId)),
   ])
 }

@@ -24,6 +24,7 @@ import {
   selectReachedLimit,
 } from '~~/server/utils/keys/usage-limit'
 import { assertToolsOnSiteKey } from '~~/server/utils/site/free-access-tools'
+import { hasLimits } from '~~/server/utils/site/offer-spending'
 
 /**
  * The only place that decides which saved key a request uses, and the only
@@ -384,6 +385,7 @@ function isOpenOffer(now: Date = new Date()) {
 
   return and(
     eq(siteOffers.isOpen, true),
+    hasLimits(),
     or(isNull(siteOffers.startsOn), lte(siteOffers.startsOn, today)),
     or(isNull(siteOffers.endsOn), gte(siteOffers.endsOn, today)),
   )
@@ -484,6 +486,7 @@ export async function listOpenOfferEntries(
     .innerJoin(siteKeys, eq(siteKeys.provider, siteOffers.provider))
     .where(and(
       eq(siteOffers.isOpen, true),
+      hasLimits(),
       or(isNull(siteOffers.endsOn), gte(siteOffers.endsOn, toUsageDay(now))),
       isPayingSiteKey(),
     ))

@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
 
   const saved = await requireSiteOffer(context.db, offerId)
 
-  await assertOfferableModels(saved.provider, body.data.items, context.logger)
+  await assertOfferableModels(saved.provider, body.data, context.logger)
 
   return await updateSiteOffer(context, saved, body.data)
 })

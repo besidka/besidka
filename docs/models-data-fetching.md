@@ -228,7 +228,12 @@ the real catalog — keep that test passing before committing a refreshed
 snapshot.
 
 A `from $x` prefix marks context-tiered pricing (models.dev `cost.tiers`),
-where the figure is the cheapest tier rather than the only one.
+where the figure is the cheapest tier rather than the only one. The tiers of a
+long prompt are in `cost.longPrompt` of the snapshot and become
+`price.longPrompt`: from how many input tokens, and how many times more input and
+output cost. The counter of an organization and of free access uses them
+(`getLongPromptFactors()` in `server/utils/keys/model-meter.ts`). The cost that a
+chat shows to a person does not yet.
 
 ## Why a curated id can never pull in a junk model
 

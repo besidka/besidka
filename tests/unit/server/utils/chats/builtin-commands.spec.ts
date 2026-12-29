@@ -63,6 +63,9 @@ vi.mock('~~/server/db/schema', () => {
     organizations: {},
     organizationMembers: {},
     keyUsageDaily: {},
+    siteOffers: {},
+    siteOfferSpending: {},
+    siteUsageReservations: {},
   }
 })
 

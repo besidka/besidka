@@ -32,6 +32,15 @@ export interface ModelPrice {
   display?: string
   cacheRead?: number
   cacheWrite?: number
+  /** A longer prompt has a higher price, for all of its tokens. */
+  longPrompt?: ModelLongPromptPrice[]
+}
+
+export interface ModelLongPromptPrice {
+  /** The number of tokens in the prompt that this price starts from. */
+  from: number
+  inputFactor: number
+  outputFactor: number
 }
 
 export interface ModelPriceChange {

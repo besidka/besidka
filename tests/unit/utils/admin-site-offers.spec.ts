@@ -41,6 +41,9 @@ describe('listModelsFreeElsewhere', () => {
     endsOn: null,
     items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
     tools: {},
+    personDailyLimit: 0.05,
+    siteDailyLimit: 2,
+    totalLimit: 20,
   }
 
   it.each<[string, Partial<SiteOffer>, string[]]>([
@@ -80,6 +83,29 @@ describe('describeSiteOfferChange', () => {
     expect(describeSiteOfferChange(toEntry({
       provider: 'openrouter', change: 'changed', models: ['some/model'], tools,
     })).details).toBe(details)
+  })
+
+  it('names the limits', () => {
+    expect(describeSiteOfferChange(toEntry({
+      provider: 'openrouter',
+      change: 'changed',
+      models: ['some/model'],
+      personDailyLimit: 0.05,
+      siteDailyLimit: 2,
+      totalLimit: 20,
+    })).details).toBe(
+      'some/model, up to $0.05 a day per person, $2.00 a day and $20.00 in '
+      + 'total',
+    )
+  })
+
+  it.each([
+    ['total-limit', 'the total was spent'],
+    ['billing', 'a billing problem at the provider'],
+  ])('says why Besidka stopped an offer: %s', (reason, text) => {
+    expect(describeSiteOfferChange(toEntry({
+      provider: 'anthropic', change: 'stopped', models: [], reason,
+    })).title).toBe(`Anthropic: Stopped by itself: ${text}`)
   })
 
   it('counts the models of a long list', () => {

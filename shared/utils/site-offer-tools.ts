@@ -40,7 +40,8 @@ const OFFER_SWITCHES: Readonly<
   'web-search': {
     isOnAtFirst: false,
     label: 'the web search of the model',
-    lockedReason: NEEDS_LIMITS,
+    lockedReason: 'The model decides how often it searches, so nobody knows '
+      + 'the highest price of an answer.',
   },
   'research': {
     isOnAtFirst: false,

@@ -1,7 +1,9 @@
 import type { LanguageModel } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
+import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import { parsePerTokenPrice } from '#shared/utils/gateway-pricing'
 import { withOffOfferReasoning } from '#shared/utils/site-offer-tools'
 import {
   NO_OFF_TOOLS,
@@ -20,6 +22,27 @@ import { resolveKey } from '~~/server/utils/keys/resolver'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
 
 const ANTHROPIC_MODEL_ID_PREFIX = 'anthropic/'
+
+const TOKENS_PER_MILLION = 1_000_000
+
+/**
+ * OpenRouter can send a request to a provider that costs more than the price
+ * of its list. On a key of the site it must not, or the spending limits would
+ * reserve too little (BES-802). In USD for a million tokens.
+ */
+export function getOpenRouterMaxPrice(
+  pricing: GatewayModel['pricing'],
+): { prompt: number, completion: number } | null {
+  const prompt = parsePerTokenPrice(pricing?.input)
+  const completion = parsePerTokenPrice(pricing?.output)
+
+  return prompt === null || completion === null
+    ? null
+    : {
+      prompt: Number((prompt * TOKENS_PER_MILLION).toFixed(6)),
+      completion: Number((completion * TOKENS_PER_MILLION).toFixed(6)),
+    }
+}
 
 export async function useOpenRouterGateway(
   scope: KeyScope,
@@ -142,8 +165,15 @@ export async function useOpenRouterGateway(
    * rendering path this app already uses for attachments and direct-provider
    * generated images.
    */
-  const zeroDataRetentionSettings = options.googleDataSafeguards
-    ? { provider: { zdr: true } }
+  const maxPrice = key.owner.type === 'site'
+    ? getOpenRouterMaxPrice(catalogModel?.pricing)
+    : null
+  const routing = {
+    ...(options.googleDataSafeguards ? { zdr: true } : {}),
+    ...(maxPrice ? { max_price: maxPrice } : {}),
+  }
+  const routingSettings = Object.keys(routing).length
+    ? { provider: routing }
     : {}
 
   function meter<Model extends LanguageModel>(
@@ -163,7 +193,7 @@ export async function useOpenRouterGateway(
   function getInstance() {
     return meter(openrouter.chat(model, {
       usage: { include: true },
-      ...zeroDataRetentionSettings,
+      ...routingSettings,
       ...(isWebSearchRequested ? { plugins: [{ id: 'web' }] } : {}),
       ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
       ...(isImageGenerationRequested
@@ -184,7 +214,7 @@ export async function useOpenRouterGateway(
   function getTitleInstance() {
     return meter(openrouter.chat(model, {
       usage: { include: true },
-      ...zeroDataRetentionSettings,
+      ...routingSettings,
       ...(titleEffort ? { reasoning: { effort: titleEffort } } : {}),
     }), 'titles')
   }

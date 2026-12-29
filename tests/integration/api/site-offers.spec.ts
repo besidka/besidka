@@ -24,6 +24,7 @@ const SONNET = 'claude-sonnet-5-6'
 const SECRET = 'sk-site-secret-1234'
 const NOW = new Date('2027-01-10T12:00:00Z')
 const TOOLS = readOfferTools(null)
+const LIMITS = { personDailyLimit: 0.5, siteDailyLimit: 2, totalLimit: 20 }
 
 const mocks = vi.hoisted(() => ({
   gatewayCatalog: vi.fn(async (): Promise<unknown[]> => []),
@@ -158,6 +159,7 @@ describe('offers of free models', () => {
         endsOn: null,
         items: toItems(models),
         tools: TOOLS,
+        ...LIMITS,
         ...input,
       },
     })
@@ -325,6 +327,82 @@ describe('offers of free models', () => {
     expect((await setOpen(payload.offer.id, true)).status).toBe(409)
   })
 
+  it('does not open an offer without limits or with a spent total',
+    async () => {
+      const { payload } = await createOffer()
+      const { id } = payload.offer
+
+      await db().update(schema.siteOffers).set({ totalLimit: null })
+
+      expect(await setOpen(id, true)).toMatchObject({
+        status: 409, payload: { message: 'This offer has no spending limits' },
+      })
+
+      await db().update(schema.siteOffers).set({ totalLimit: 20 })
+      await db().insert(schema.siteOfferSpending)
+        .values({ offerId: id, period: 'total', cost: 20 })
+
+      expect(await setOpen(id, true)).toMatchObject({
+        status: 409, payload: { message: 'The total of this offer is spent' },
+      })
+
+      await db().update(schema.siteOffers).set({ totalLimit: 21 })
+
+      expect((await setOpen(id, true)).status).toBe(200)
+    })
+
+  it('warns the owner again only after a change of the limits', async () => {
+    const id = await openOffer()
+
+    await db().insert(schema.siteOfferSpending).values({
+      offerId: id, period: 'total', cost: 17, alertedAt: NOW,
+    })
+
+    const save = async (input: Record<string, unknown>) => {
+      await request(admin, 'update', {
+        params: { id: String(id) },
+        body: {
+          startsOn: null,
+          endsOn: null,
+          items: toItems([HAIKU]),
+          tools: TOOLS,
+          ...LIMITS,
+          ...input,
+        },
+      })
+
+      const [row] = await db().select().from(schema.siteOfferSpending)
+
+      return row!.alertedAt
+    }
+
+    expect(await save({ endsOn: '2027-02-01' })).toEqual(NOW)
+    expect(await save({ totalLimit: 40 })).toBeNull()
+  })
+
+  it('deletes the spending of an offer with it, but not the usage of people',
+    async () => {
+      const id = await openOffer()
+
+      await db().insert(schema.siteOfferSpending)
+        .values({ offerId: id, period: 'total', cost: 1 })
+      await db().insert(schema.siteUsageReservations).values({
+        offerId: id,
+        userId: person,
+        day: '2027-01-10',
+        feature: 'chat',
+        provider: 'anthropic',
+        model: HAIKU,
+        cost: 0.01,
+        expiresAt: NOW,
+      })
+      await request(admin, 'delete', { params: { id: String(id) } })
+
+      expect(await db().select().from(schema.siteOfferSpending)).toEqual([])
+      expect(await db().select().from(schema.siteUsageReservations))
+        .toEqual([])
+    })
+
   it('needs the paid tier of a Gemini key', async () => {
     await saveKey('google')
 
@@ -362,6 +440,7 @@ describe('offers of free models', () => {
         endsOn: null,
         items: toItems([HAIKU, SONNET]),
         tools: TOOLS,
+        ...LIMITS,
       },
     })
 
@@ -399,6 +478,7 @@ describe('offers of free models', () => {
         endsOn: null,
         items: toItems([HAIKU]),
         tools: { ...TOOLS, connectors: true, skills: false },
+        ...LIMITS,
       },
     })
 
@@ -434,6 +514,7 @@ describe('offers of free models', () => {
         endsOn: null,
         items: toItems([SONNET]),
         tools: TOOLS,
+        ...LIMITS,
       },
     })
 
@@ -447,6 +528,7 @@ describe('offers of free models', () => {
         endsOn: null,
         items: toItems([SONNET]),
         tools: TOOLS,
+        ...LIMITS,
         isOpen: true,
       },
     })).status).toBe(400)
@@ -473,6 +555,12 @@ describe('offers of free models', () => {
     ['a tool that has its own price', [HAIKU], {
       tools: { ...TOOLS, 'web-search': true },
     }],
+    ['no total', [HAIKU], { totalLimit: null }],
+    ['a limit that no message fits in', [HAIKU], { personDailyLimit: 0.01 }],
+    ['a limit too low for one of the models', [HAIKU, SONNET], {
+      personDailyLimit: 0.05,
+    }],
+    ['a limit above the highest one', [HAIKU], { totalLimit: 10_001 }],
     ['Run code', [HAIKU], { tools: { ...TOOLS, 'code-execution': true } }],
   ])('refuses %s', async (_name, models, input) => {
     expect((await createOffer(models, input)).status).toBe(400)
@@ -486,6 +574,7 @@ describe('offers of free models', () => {
         name: 'Claude Haiku',
         pricing: { input: '0.000001', output: '0.000005' },
         modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
@@ -493,6 +582,7 @@ describe('offers of free models', () => {
         name: 'Lyria 4',
         pricing: { input: '0', output: '0', request: '0.1' },
         modalities: { input: ['text'], output: ['text', 'audio'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
@@ -500,15 +590,27 @@ describe('offers of free models', () => {
         name: 'Sonar Pro',
         pricing: { input: '0.000003', output: '0.000015' },
         modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
         id: 'openrouter/auto',
         name: 'Auto Router',
         pricing: { input: '-1', output: '-1' },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       { id: 'vendor/secret', name: 'No price', toolCall: true },
+      {
+        id: 'vendor/several-prices',
+        name: 'Several prices',
+        pricing: {
+          input: '0.000001', output: '0.000005', variesByProvider: true,
+        },
+        modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
+        toolCall: true,
+      },
     ])
     await saveKey('openrouter')
 
@@ -522,6 +624,7 @@ describe('offers of free models', () => {
       inputPrice: '$1.00',
       outputPrice: '$5.00',
       priceTier: expect.any(String),
+      messageHold: 0.14,
       isAlwaysHighReasoning: false,
     }])
 
@@ -530,6 +633,7 @@ describe('offers of free models', () => {
       'perplexity/sonar-pro',
       'openrouter/auto',
       'vendor/secret',
+      'vendor/several-prices',
     ]) {
       expect((await createOffer([model], { provider: 'openrouter' })).status)
         .toBe(400)
@@ -585,6 +689,8 @@ describe('offers of free models', () => {
         endsOn: '2027-01-31',
         items: toItems([SONNET]),
         tools: { ...TOOLS, 'skills': false, 'high-reasoning': true },
+        ...LIMITS,
+        totalLimit: 30,
       },
     })
     await setOpen(id, false)
@@ -601,12 +707,14 @@ describe('offers of free models', () => {
           isOpen: false,
           models: [HAIKU],
           tools: ['artifacts', 'documents', 'skills', 'memory'],
+          ...LIMITS,
         },
         { change: 'opened', id, isOpen: true, models: [HAIKU] },
         {
           change: 'changed',
           id,
           endsOn: '2027-01-31',
+          totalLimit: 30,
           models: [SONNET],
           tools: ['artifacts', 'documents', 'high-reasoning', 'memory'],
         },

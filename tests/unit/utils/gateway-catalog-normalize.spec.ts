@@ -155,6 +155,7 @@ describe('fetchVercelGatewayCatalog', () => {
         maxOutputTokens: 16384,
         pricing: { input: '0.0000025', output: '0.00001' },
         modalities: { input: ['text', 'image', 'pdf'], output: ['text'] },
+        hasAnswerLimit: true,
         supportsTools: true,
         supportsReasoning: true,
         supportsWebSearch: 'native',
@@ -279,6 +280,7 @@ describe('fetchVercelGatewayCatalog', () => {
         maxOutputTokens: undefined,
         pricing: undefined,
         modalities: undefined,
+        hasAnswerLimit: false,
         supportsTools: undefined,
         supportsReasoning: undefined,
         supportsWebSearch: 'universal',
@@ -393,6 +395,79 @@ describe('the efforts of a gateway model', () => {
   })
 })
 
+describe('the highest prices of a gateway', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.unstubAllGlobals()
+  })
+
+  it('reads the steps of Vercel, with the write of a cache', async () => {
+    mockFetchOnce({
+      data: [
+        {
+          id: 'a/steps',
+          name: 'Steps',
+          type: 'language',
+          pricing: {
+            input: '0.000001',
+            output: '0.000004',
+            input_cache_write: '0.00000125',
+            input_tiers: [
+              { cost: '0.000001', min: 0 }, { cost: '0.000002', min: 200001 },
+            ],
+            output_tiers: [{ cost: '0.000006', min: 200001 }],
+          },
+        },
+        {
+          id: 'a/varies',
+          name: 'Varies',
+          type: 'language',
+          pricing: {
+            input: '0.000001', output: '0.000004', varies_by_provider: true,
+          },
+        },
+      ],
+    })
+
+    const { fetchVercelGatewayCatalog } = await getFetchers()
+    const [steps, varies] = await fetchVercelGatewayCatalog()
+
+    expect(steps!.pricing!.highest).toEqual([
+      { from: 0, input: 0.00000125, output: 0.000004 },
+      { from: 200001, input: 0.000002, output: 0.000006 },
+    ])
+    expect(varies!.pricing).toEqual({
+      input: '0.000001', output: '0.000004', variesByProvider: true,
+    })
+  })
+
+  it('reads the overrides of OpenRouter', async () => {
+    mockFetchOnce({
+      data: [{
+        id: 'a/overrides',
+        name: 'Overrides',
+        pricing: {
+          prompt: '0.000001',
+          completion: '0.000004',
+          overrides: [{
+            min_prompt_tokens: 128000,
+            prompt: '0.000002',
+            completion: '0.000008',
+          }],
+        },
+      }],
+    })
+
+    const { fetchOpenRouterCatalog } = await getFetchers()
+    const [model] = await fetchOpenRouterCatalog()
+
+    expect(model!.pricing!.highest).toEqual([
+      { from: 0, input: 0.000001, output: 0.000004 },
+      { from: 128000, input: 0.000002, output: 0.000008 },
+    ])
+  })
+})
+
 describe('fetchOpenRouterCatalog', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -424,6 +499,7 @@ describe('fetchOpenRouterCatalog', () => {
           },
           supported_parameters: [
             'frequency_penalty',
+            'max_tokens',
             'tool_choice',
             'tools',
             'top_p',
@@ -449,6 +525,7 @@ describe('fetchOpenRouterCatalog', () => {
           input: ['text', 'image', 'file'],
           output: ['text'],
         },
+        hasAnswerLimit: true,
         supportsTools: true,
         supportsReasoning: true,
         reasoning: { efforts: ['low', 'medium', 'high'] },
@@ -631,6 +708,7 @@ describe('fetchOpenRouterCatalog', () => {
           maxOutputTokens: undefined,
           pricing: undefined,
           modalities: undefined,
+          hasAnswerLimit: false,
           supportsTools: undefined,
           supportsReasoning: undefined,
           supportsWebSearch: 'universal',
@@ -710,6 +788,7 @@ describe('fetchCloudflareGatewayCatalog', () => {
           maxOutputTokens: 4096,
           pricing: { input: '0.0000002', output: '0.0000009' },
           modalities: { input: ['text'], output: ['text'] },
+          hasAnswerLimit: true,
           supportsTools: true,
           supportsReasoning: undefined,
           supportsWebSearch: undefined,
@@ -842,6 +921,7 @@ describe('fetchCloudflareGatewayCatalog', () => {
           maxOutputTokens: undefined,
           pricing: undefined,
           modalities: undefined,
+          hasAnswerLimit: true,
           supportsTools: undefined,
           supportsReasoning: undefined,
           supportsWebSearch: undefined,
@@ -1513,7 +1593,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
       const apiKeyHash = await sha256Hex('token-1')
 
       await cache.setItem(
-        `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
+        `gateway-catalog:v8:cloudflare:account-1:${apiKeyHash}`,
         {
           models: staleModels,
           cachedAt: Date.now() - (60 * 60 * 1000),
@@ -1556,7 +1636,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
     const apiKeyHash = await sha256Hex('token-1')
 
     await cache.setItem(
-      `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
+      `gateway-catalog:v8:cloudflare:account-1:${apiKeyHash}`,
       {
         models: staleModels,
         cachedAt: Date.now() - (60 * 60 * 1000),
@@ -1596,7 +1676,7 @@ describe('getCachedCloudflareGatewayCatalog', () => {
       const apiKeyHash = await sha256Hex('token-1')
 
       await cache.setItem(
-        `gateway-catalog:v6:cloudflare:account-1:${apiKeyHash}`,
+        `gateway-catalog:v8:cloudflare:account-1:${apiKeyHash}`,
         {
           models: staleModels,
           cachedAt: Date.now() - (60 * 60 * 1000),

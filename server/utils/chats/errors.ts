@@ -23,6 +23,7 @@ import { ResearchAdapterError } from '~~/server/utils/research/adapter-error'
 import type { KeyOwnerType } from '~~/server/utils/keys/owner-copy'
 import { ORGANIZATION_LIMIT_REACHED_CODE } from '#shared/utils/organization-usage'
 import { isLimitReachedError } from '~~/server/utils/keys/usage-limit'
+import { isFreeAccessError } from '~~/server/utils/site/limit-errors'
 import { removeKeyFragments } from '~~/server/utils/keys/key-fragments'
 import {
   ASK_KEY_MANAGER_TO_CHECK,
@@ -60,6 +61,9 @@ const chatErrorCodes: ChatErrorCode[] = [
   'generation-time-limit',
   'connector-consent-required',
   'organization-limit-reached',
+  'free-access-limit',
+  'free-access-too-long',
+  'free-access-busy',
   'unknown',
 ]
 
@@ -154,6 +158,9 @@ const SITE_KEY_OPEN_CODES: ReadonlySet<ChatErrorCode> = new Set([
   'generation-time-limit',
   'connector-consent-required',
   'organization-limit-reached',
+  'free-access-limit',
+  'free-access-too-long',
+  'free-access-busy',
 ])
 
 const SITE_PROVIDER_UNAVAILABLE_COPY = {
@@ -285,6 +292,22 @@ export function normalizeChatError(
       fix: input.error.fix,
       status: input.error.status,
       requestId: input.event ? getRequestId(input.event) : undefined,
+    }
+  }
+
+  const refusal = unwrapRetryError(input.error)
+
+  if (isFreeAccessError(refusal)) {
+    return {
+      code: refusal.code,
+      message: refusal.message,
+      why: refusal.why,
+      fix: refusal.fix,
+      status: refusal.status,
+      requestId: input.event ? getRequestId(input.event) : undefined,
+      providerId: input.providerId,
+      keyOwner: 'site',
+      isOwnKeyOffered: refusal.isOwnKeyOffered,
     }
   }
 
@@ -650,7 +673,7 @@ export function normalizeToolExecutionError(input: {
 }): ChatErrorPayload | undefined {
   const { error } = input
 
-  if (!isBesidkaToolError(error)) {
+  if (!isBesidkaToolError(error) || isFreeAccessError(error)) {
     return undefined
   }
 
