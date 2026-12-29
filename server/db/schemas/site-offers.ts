@@ -80,12 +80,13 @@ export const siteOfferSpending = snakeCase.table(
 
 /**
  * What the people behind one IP address, or with one mailbox, used of an offer
- * today (BES-803). `mark` is a keyed hash that changes every day, so nobody can
- * read the address in it or follow it to another day, and no row names a
- * person. It has no foreign key on purpose: an account that is deleted and
- * created again on the same day must meet its row again. The hourly sweep
- * deletes the rows of the days before. Only `server/utils/site/spending.ts`
- * writes it.
+ * today (BES-803), and which models a limit refused to a person today (BES-804,
+ * `cost` is then what the request needed). `mark` is a keyed hash that changes
+ * every day, so nobody can read the address in it or follow it to another day,
+ * and no row names a person. It has no foreign key on purpose: an account that
+ * is deleted and created again on the same day must meet its row again. The
+ * hourly sweep deletes the rows of the days before. Only
+ * `server/utils/site/spending.ts` writes it.
  */
 export const siteUsageMarks = snakeCase.table(
   'site_usage_marks',

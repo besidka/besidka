@@ -5,8 +5,13 @@
     :status="status"
     :group="group"
     :open="open"
+    :has-free-models="freeModels.some(({ isUsedUp }) => !isUsedUp)"
     @expanded-change="onExpandedChange"
   >
+    <ProfileKeysFreeModels
+      :models="freeModels"
+      :status="status"
+    />
     <UiForm
       ref="form"
       class="!p-0"
@@ -175,6 +180,7 @@ function onExpandedChange(
 
 const meta = providerMeta.cloudflare!
 const place = useKeyPlace()
+const freeModels = useKeyFreeModels('cloudflare')
 const deletingText
   = `Deleting ${place.ownerText} ${meta.label} credentials`
 const keyRoute = `${place.apiPath}/cloudflare-gateway` as const

@@ -31,6 +31,17 @@
         <span class="max-xs:sr-only">Key saved</span>
       </span>
       <span
+        v-else-if="status === 'missing' && hasFreeModels"
+        class="badge badge-soft badge-success badge-sm gap-1"
+        data-testid="key-status-free"
+      >
+        <Icon
+          name="lucide:banknote-x"
+          size="12"
+        />
+        <span class="max-xs:sr-only">Free models</span>
+      </span>
+      <span
         v-else-if="status === 'missing'"
         class="badge badge-soft badge-warning badge-sm gap-1"
         data-testid="key-status-missing"
@@ -63,6 +74,8 @@ const props = withDefaults(defineProps<{
   status: UserKeyStatus
   group?: string
   open?: boolean
+  /** Some of its models work without a key. */
+  hasFreeModels?: boolean
 }>(), {
   group: undefined,
   open: false,

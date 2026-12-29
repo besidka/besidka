@@ -2,6 +2,7 @@ import type { RequestEvent } from 'nuxt/server'
 import { useRuntimeConfig } from '#app/nuxt'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  createRefusalMarks,
   createSiteMarkReader,
   normalizeMailbox,
 } from '~~/server/utils/site/usage-marks'
@@ -79,5 +80,24 @@ describe('createSiteMarkReader', () => {
   ])('%s', async (_name, first, second, isSame) => {
     expect((await read(first)).network === (await read(second)).network)
       .toBe(isSame)
+  })
+})
+
+describe('createRefusalMarks', () => {
+  it('names a model of one person on one day', async () => {
+    setEncryptionKey('made-up')
+
+    const [haiku, sonnet] = await createRefusalMarks(DAY, 1, [
+      'claude-haiku-5-5', 'claude-sonnet-5-6',
+    ])
+    const [again] = await createRefusalMarks(DAY, 1, ['claude-haiku-5-5'])
+    const [another] = await createRefusalMarks(DAY, 2, ['claude-haiku-5-5'])
+    const [tomorrow] = await createRefusalMarks('2027-01-11', 1, [
+      'claude-haiku-5-5',
+    ])
+
+    expect(haiku).toMatch(/^[0-9a-f]{64}$/)
+    expect(again).toBe(haiku)
+    expect(new Set([haiku, sonnet, another, tomorrow]).size).toBe(4)
   })
 })

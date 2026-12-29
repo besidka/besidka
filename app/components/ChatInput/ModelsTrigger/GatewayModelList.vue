@@ -90,6 +90,7 @@
                 :is-detail-open="detailModelId === model.id"
                 :is-recommended="isRecommendedModel(model)"
                 :google-data-reason="googleDataReasonFor(model.id)"
+                :free-use="getModelFreeUse(model)"
                 @select="emit('select', model.id)"
                 @toggle-favorite="emit('toggleFavorite', model.id)"
                 @toggle-detail="emit('toggleDetail', model.id)"
@@ -102,7 +103,7 @@
                 <ChatInputModelsTriggerGatewayModelDetail
                   :model="model"
                   :gateway-label="gatewayLabel"
-                  :payer="getPayer(gatewayId)"
+                  :payer="getModelPayer(model)"
                   @close="emit('closeDetail')"
                 />
               </li>
@@ -140,6 +141,7 @@
 <script setup lang="ts">
 import { parseError } from 'evlog'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
+import type { FreeUse } from '~/types/free-models'
 import type {
   GatewayCapabilityFilter,
   GatewayPickerSection,
@@ -191,13 +193,27 @@ const emit = defineEmits<{
 }>()
 
 const { getPayer } = useKeyAccess()
+const { getFreeUse } = useFreeAccess()
+const { hasKeyForProvider } = useUserKeys()
+
+function getModelFreeUse({ id: modelId }: GatewayModel): FreeUse | null {
+  return getFreeUse({ gatewayId: props.gatewayId, modelId })
+}
+
+function getModelPayer(model: GatewayModel): string | null {
+  const freeUse = getModelFreeUse(model)
+
+  return freeUse ? describeFreePayer(freeUse) : getPayer(props.gatewayId)
+}
 
 const {
   models: catalogModels,
   pending,
   error,
   refresh,
-} = useGatewayCatalog(toRef(props, 'gatewayId'))
+} = useGatewayCatalog(toRef(props, 'gatewayId'), {
+  isFullListNeeded: () => hasKeyForProvider(props.gatewayId),
+})
 
 const models = computed<GatewayModel[]>(() => {
   return props.isWebSearchOff
@@ -249,7 +265,11 @@ const groupableModels = computed<GatewayModel[]>(() => {
       return false
     }
 
-    if (props.isFreeOnly && !isGatewayModelFree(model)) {
+    if (
+      props.isFreeOnly
+      && !isGatewayModelFree(model)
+      && !getModelFreeUse(model)
+    ) {
       return false
     }
 

@@ -158,6 +158,9 @@ describe('gateway models API', () => {
     vi.doMock('~~/server/utils/gateways/cloudflare', () => ({
       getCloudflareGatewayCredentials: vi.fn(async () => undefined),
     }))
+    vi.doMock('~~/server/utils/site/free-gateway-models', () => ({
+      listFreeCloudflareModels: vi.fn(async () => []),
+    }))
 
     const handler = await getHandler()
 
@@ -221,6 +224,7 @@ describe('gateway models API', () => {
 
       expect(response).toEqual({
         gateway: 'cloudflare',
+        isFreeOnly: false,
         models: [{
           id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
           name: 'Llama 3.3 70B Instruct FP8 Fast',
@@ -363,6 +367,7 @@ describe('gateway models API', () => {
 
     expect(response).toEqual({
       gateway: 'vercel',
+      isFreeOnly: false,
       models: [
         {
           id: 'openai/gpt-4o',
@@ -433,7 +438,9 @@ describe('gateway models API', () => {
         params: { gateway: 'vercel' },
       } as never)
 
-      expect(response).toEqual({ gateway: 'vercel', models: staleModels })
+      expect(response).toEqual({
+        gateway: 'vercel', models: staleModels, isFreeOnly: false,
+      })
       expect(mocks.loggerSet).toHaveBeenCalledWith(
         expect.objectContaining({
           gatewayCatalogFetch: {

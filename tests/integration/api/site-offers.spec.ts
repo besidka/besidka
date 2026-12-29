@@ -1,6 +1,7 @@
 import type {
   MemoryExtractionTestDb,
 } from '../../setup/helpers/memory-extraction-db'
+import { useRuntimeConfig } from '#app/nuxt'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
@@ -59,6 +60,9 @@ const routes = {
     return import('~~/server/api/v1/admin/site-keys/[provider]/index.delete')
   },
   features: () => import('~~/server/api/v1/features/index.get'),
+  gatewayModels: () => {
+    return import('~~/server/api/v1/gateways/[gateway]/models.get')
+  },
 }
 
 interface RequestOptions {
@@ -211,6 +215,7 @@ describe('offers of free models', () => {
     mocks.gatewayCatalog.mockResolvedValue([])
     mocks.cloudflareCatalog.mockResolvedValue([])
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { providers } }))
+    Object.assign(useRuntimeConfig(), { encryptionKey: 'made-up' })
     vi.stubGlobal('useDb', () => testDb.db)
     vi.stubGlobal('useKV', () => ({
       get: async (key: string) => kvValues.get(key) ?? null,
@@ -276,7 +281,7 @@ describe('offers of free models', () => {
 
     kvValues = shownBefore
 
-    expect(await shownFreeModels()).toEqual({ chat: [HAIKU] })
+    expect(await shownFreeModels()).toEqual({})
     expect(await whoPays(HAIKU)).toBeNull()
   })
 
@@ -318,6 +323,28 @@ describe('offers of free models', () => {
       '2027-01-14T23:59:59Z': ['site', { chat: [HAIKU] }],
       '2027-01-15T00:00:00Z': [null, {}],
     })
+  })
+
+  it('says until when a model is free and that its limit is used up', async () => {
+    const id = await openOffer([HAIKU, SONNET], { endsOn: '2027-01-14' })
+
+    await db().insert(schema.siteOfferSpending).values({
+      offerId: id, period: '2027-01-10', cost: LIMITS.siteDailyLimit,
+    })
+
+    const { payload } = await request(admin, 'features')
+
+    expect(payload).toMatchObject({
+      freeModels: {},
+      usedUpFreeModels: { chat: [HAIKU, SONNET] },
+      freeModelEndDates: {
+        chat: { [HAIKU]: '2027-01-14', [SONNET]: '2027-01-14' },
+      },
+    })
+
+    vi.setSystemTime(new Date('2027-01-11T00:00:00Z'))
+
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU, SONNET] })
   })
 
   it('does not open an offer that has ended or has no paying key', async () => {
@@ -715,6 +742,53 @@ describe('offers of free models', () => {
       expect.objectContaining({ accountId: 'account-1', apiKey: SECRET }),
       expect.anything(),
     )
+  })
+
+  it('lists only the free Cloudflare models without an own key', async () => {
+    const models = ['@cf/free/model', '@cf/other/model'].map((id) => {
+      return {
+        id,
+        name: id,
+        pricing: { input: '0.0000002', output: '0.0000009' },
+        modalities: { input: ['text'], output: ['text'] },
+        contextLength: 24_000,
+        maxOutputTokens: 4_096,
+        hasAnswerLimit: true,
+      }
+    })
+
+    function requestModels(userId: number) {
+      return request(userId, 'gatewayModels', {
+        params: { gateway: 'cloudflare' },
+      })
+    }
+
+    mocks.cloudflareCatalog.mockResolvedValue(models)
+    await request(admin, 'saveKey', {
+      params: { provider: 'cloudflare-gateway' },
+      body: { accountId: 'account-1', gatewayId: 'main', apiKey: SECRET },
+    })
+    expect((await requestModels(admin)).status).toBe(401)
+
+    const id = await openOffer(['@cf/free/model'], {
+      provider: 'cloudflare-gateway',
+    })
+
+    expect(await requestModels(admin)).toEqual({
+      status: 200,
+      payload: { gateway: 'cloudflare', models: [models[0]], isFreeOnly: true },
+    })
+    expect((await requestModels(person)).status).toBe(401)
+
+    mocks.cloudflareCatalog.mockRejectedValue(new Error('account-1 is down'))
+
+    const failure = await requestModels(admin)
+
+    expect(failure.status).toBe(502)
+    expect(JSON.stringify(failure.payload)).not.toContain('account-1')
+
+    await setOpen(id, false)
+    expect((await requestModels(admin)).status).toBe(401)
   })
 
   it('says so when a gateway does not answer', async () => {

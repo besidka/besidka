@@ -14,6 +14,13 @@ import {
   isCustomResearchModel,
 } from '#shared/utils/research-custom'
 
+/** Also in the list of providers while the site pays for a model there. */
+export const freeCategoryOption: ModelCategoryOption = {
+  value: 'free',
+  label: 'Free',
+  icon: 'lucide:banknote-x',
+}
+
 export const modelCategoryOptions: ModelCategoryOption[] = [
   { value: 'chat', label: 'Chat', icon: 'lucide:message-square' },
   { value: 'research', label: 'Deep research', icon: 'lucide:telescope' },
@@ -30,7 +37,7 @@ export const modelCategoryOptions: ModelCategoryOption[] = [
  * objective property every catalog does report — price.
  */
 export const gatewayModelCategoryOptions: ModelCategoryOption[] = [
-  { value: 'free', label: 'Free', icon: 'lucide:banknote-x' },
+  freeCategoryOption,
 ]
 
 export const gatewayCapabilityFilterOptions: GatewayCapabilityFilterOption[] = [

@@ -6,6 +6,7 @@
     <ChatInputModelsTriggerKeyPrompt
       v-if="keyBanner"
       compact
+      :is-free="keyBanner.isFree"
       :layout="layout"
       :test-id="keyBanner.testId"
       :title="keyBanner.title"
@@ -250,6 +251,7 @@
         :is-favorites-only="isFavoritesOnly"
         :has-favorites="hasFavorites"
         :keyless-provider-ids="keylessProviderIds"
+        :free-model-counts="isVoiceMode ? undefined : freeModelCounts"
         @toggle-provider="toggleProvider"
         @toggle-favorites="toggleFavoritesOnly"
       />
@@ -390,6 +392,7 @@
                     :is-key-missing="isModelKeyMissing(entry)"
                     :is-own-key="!isCatalogOnly
                       && isOwnKeyInOrganization(entry.providerId)"
+                    :free-use="getModelFreeUse(entry)"
                     :is-selected="
                       selectedProviderModelId === entry.model.id
                     "
@@ -425,9 +428,7 @@
                       :model="entry.model"
                       :provider-name="entry.providerName"
                       :is-key-missing="isModelKeyMissing(entry)"
-                      :payer="isCatalogOnly
-                        ? null
-                        : getPayer(entry.providerId)"
+                      :payer="getModelPayer(entry)"
                       @close="closeDetail"
                     />
                   </li>
@@ -562,9 +563,15 @@ import {
 } from '#shared/utils/voice-chat-chained'
 import { VOICE_CHAT_MODELS } from '#shared/utils/voice-chat-models'
 import type { SegmentedOption } from '~/types/chat-input-tools'
+import type { FreeUse } from '~/types/free-models'
 import { getVoiceInputLanguageOptions } from '~/utils/voice-input/languages'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
-import type { Model, ModelTool, Providers } from '#shared/types/providers.d'
+import type {
+  Model,
+  ModelTool,
+  Provider,
+  Providers,
+} from '#shared/types/providers.d'
 import type {
   GatewayCapabilityFilter,
   GatewayCapabilityFilterOption,
@@ -577,7 +584,10 @@ import type {
   PickerSection,
   VoiceGatewaySearchMatch,
 } from '~/types/models-picker'
-import type { ModelLimits } from '#shared/utils/allowed-models'
+import type {
+  AllowedModelInput,
+  ModelLimits,
+} from '#shared/utils/allowed-models'
 import { resolveGatewayLimitTier } from '#shared/utils/gateway-pricing'
 import { isGatewayToolAllowed } from '#shared/utils/gateway-capabilities'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
@@ -606,6 +616,8 @@ const GATEWAY_CAPABILITY_FILTER_TOOLS: Partial<
 }
 
 interface KeyBanner {
+  /** Free models work without the key. */
+  isFree?: boolean
   testId: string
   title: string
   description: string
@@ -762,7 +774,12 @@ const {
   areModelKeysOff,
   savedKeyProviderIds,
 } = useUserKeys()
-const { isFreeChatModel } = useFreeAccess()
+const {
+  shownFreeModels,
+  isFreeUseOver,
+  isFreeChatModel,
+  getFreeUse,
+} = useFreeAccess()
 const {
   organization,
   getKeysPath,
@@ -875,9 +892,17 @@ function isGatewayShown(gatewayId: GatewayId): boolean {
 
 const gatewayCatalogs = useGatewayCatalogCache()
 
+/** Without a key of the gateway only the free models can be picked. */
 function isGatewayModelShown(model: GatewayModel): boolean {
   const { filterGatewayModel } = props
   const gatewayId = activeGateway.value?.id
+
+  if (
+    activeGateway.value?.hasKey === false
+    && !isFreeChatModel({ gatewayId, modelId: model.id })
+  ) {
+    return false
+  }
 
   return isModelAllowed({
     gatewayId,
@@ -906,9 +931,55 @@ const gatewayRailItems = computed(() => {
       id: gatewayId,
       label: providerMeta[gatewayId]?.label ?? gatewayId,
       hasKey: hasKeyForProvider(gatewayId),
+      hasFreeModels: listShownFreeModels(gatewayId).length > 0,
+      isFreeUseOver: isEveryModelUsedUp(gatewayId),
     }
   })
 })
+
+/** What the site pays for with its key of this provider or gateway. */
+function listShownFreeModels(payerId: string): AllowedModelInput[] {
+  return props.isCatalogOnly
+    ? []
+    : shownFreeModels.value.filter((model) => {
+      return getModelPayerId(model) === payerId
+    })
+}
+
+function isEveryModelUsedUp(payerId: string): boolean {
+  return listShownFreeModels(payerId).every((model) => {
+    return getFreeUse(model)?.isUsedUp
+  })
+}
+
+/** Without the models whose limit of today is reached. */
+const freeModelCounts = computed<Record<string, number>>(() => {
+  return Object.fromEntries(providers.map(({ id }) => {
+    const freeModels = listShownFreeModels(id).filter((model) => {
+      return !getFreeUse(model)?.isUsedUp
+    })
+
+    return [id, freeModels.length]
+  }))
+})
+
+const hasDirectFreeModel = computed<boolean>(() => {
+  return providers.some(({ id }) => listShownFreeModels(id).length > 0)
+})
+
+function getModelFreeUse({ model }: PickerModel): FreeUse | null {
+  return props.isCatalogOnly ? null : getFreeUse({ modelId: model.id })
+}
+
+function getModelPayer(entry: PickerModel): string | null {
+  const freeUse = getModelFreeUse(entry)
+
+  if (freeUse) {
+    return describeFreePayer(freeUse)
+  }
+
+  return props.isCatalogOnly ? null : getPayer(entry.providerId)
+}
 
 const keylessProviderIds = computed<string[]>(() => {
   if (props.isCatalogOnly) {
@@ -1275,8 +1346,12 @@ function onVoiceLanguageChange(event: Event) {
   setVoiceInput({ language: value || null })
 }
 
+/** Nothing to show in it: no key, and no free models either. */
 const isActiveGatewayKeyless = computed<boolean>(() => {
-  return activeGateway.value?.hasKey === false
+  const gateway = activeGateway.value
+
+  return gateway?.hasKey === false
+    && (isVoiceMode.value || !gateway.hasFreeModels)
 })
 
 const activeGatewayPrompt = computed(() => {
@@ -1312,6 +1387,10 @@ function buildKeyBanner(
   }
 }
 
+function getShortProviderLabel({ id, name }: Provider): string {
+  return providerMeta[id]?.shortLabel ?? providerMeta[id]?.label ?? name
+}
+
 const selectedRailProvider = computed(() => {
   if (!isRailFilterApplied.value || !activeProviderId.value) {
     return null
@@ -1322,6 +1401,26 @@ const selectedRailProvider = computed(() => {
   }) ?? null
 })
 
+/** Free models work already, so the key is only for the rest. */
+function buildFreeBanner(
+  title: string,
+  providerId: string | null,
+  isUsedUp: boolean,
+): KeyBanner {
+  const to = getKeysPath({ provider: providerId })
+
+  return {
+    isFree: !isUsedUp,
+    testId: 'models-picker-free-banner',
+    title: isUsedUp ? 'Free use is over for today' : title,
+    description: isUsedUp
+      ? `Free again at 00:00 UTC.${to ? ' Add a key to go on.' : ''}`
+      : `Besidka pays.${to ? ' Add a key for the rest.' : ''}`,
+    actionLabel: 'Add key',
+    to,
+  }
+}
+
 const keyBanner = computed<KeyBanner | null>(() => {
   if (props.isCatalogOnly) {
     return null
@@ -1330,8 +1429,16 @@ const keyBanner = computed<KeyBanner | null>(() => {
   const gateway = activeGateway.value
 
   if (gateway) {
-    if (!isActiveGatewayKeyless.value) {
+    if (gateway.hasKey !== false) {
       return null
+    }
+
+    if (!isActiveGatewayKeyless.value) {
+      return buildFreeBanner(
+        'These models are free',
+        gateway.id,
+        isEveryModelUsedUp(gateway.id),
+      )
     }
 
     return buildKeyBanner({
@@ -1342,7 +1449,7 @@ const keyBanner = computed<KeyBanner | null>(() => {
     }, gateway.id)
   }
 
-  if (areModelKeysOff.value) {
+  if (areModelKeysOff.value && !shownFreeModels.value.length) {
     const to = getFeaturesPath()
 
     return {
@@ -1358,7 +1465,27 @@ const keyBanner = computed<KeyBanner | null>(() => {
 
   const provider = selectedRailProvider.value
 
-  if (!hasAnyKey.value) {
+  if (provider && listShownFreeModels(provider.id).length) {
+    return buildFreeBanner(
+      `Free ${getShortProviderLabel(provider)} models`,
+      provider.id,
+      isEveryModelUsedUp(provider.id),
+    )
+  }
+
+  if (
+    !provider
+    && shownFreeModels.value.length
+    && (!hasAnyKey.value || areModelKeysOff.value)
+  ) {
+    return buildFreeBanner(
+      'Free models are ready',
+      null,
+      isFreeUseOver.value,
+    )
+  }
+
+  if (!hasAnyKey.value && !shownFreeModels.value.length) {
     return buildKeyBanner({
       testId: 'models-picker-key-banner',
       title: 'No API keys yet',
@@ -1373,9 +1500,7 @@ const keyBanner = computed<KeyBanner | null>(() => {
     return null
   }
 
-  const label = providerMeta[provider.id]?.shortLabel
-    ?? providerMeta[provider.id]?.label
-    ?? provider.name
+  const label = getShortProviderLabel(provider)
 
   return buildKeyBanner({
     testId: 'models-picker-provider-key-banner',
@@ -1523,7 +1648,9 @@ const customResearchFeature = useFeature('research.custom')
 const filterCategoryOptions = computed<ModelCategoryOption[]>(() => {
   const options = activeGateway.value
     ? gatewayModelCategoryOptions
-    : modelCategoryOptions
+    : hasDirectFreeModel.value
+      ? [freeCategoryOption, ...modelCategoryOptions]
+      : modelCategoryOptions
 
   return options.filter(({ value }) => {
     return value !== 'image-generation'
@@ -1584,7 +1711,22 @@ const isGatewayProviderRailVisible = computed<boolean>(() => {
   return activeGatewayProviderGroups.value.length > 1 || hasFavorites.value
 })
 
-function matchesActiveFilters({ model, providerId }: PickerModel): boolean {
+function matchesActiveCategory(entry: PickerModel): boolean {
+  if (activeCategory.value === null) {
+    return true
+  }
+
+  return isFreeOnly.value
+    ? getModelFreeUse(entry) !== null
+    : matchesModelCategory(
+      entry.model,
+      activeCategory.value,
+      customResearchFeature.value.active,
+    )
+}
+
+function matchesActiveFilters(entry: PickerModel): boolean {
+  const { model, providerId } = entry
   const matchesSearch = !isSearching.value
     || model.name.toLowerCase().includes(searchTerm.value)
 
@@ -1592,14 +1734,7 @@ function matchesActiveFilters({ model, providerId }: PickerModel): boolean {
     return false
   }
 
-  if (
-    activeCategory.value !== null
-    && !matchesModelCategory(
-      model,
-      activeCategory.value,
-      customResearchFeature.value.active,
-    )
-  ) {
+  if (!matchesActiveCategory(entry)) {
     return false
   }
 
@@ -2045,7 +2180,11 @@ function selectModel(modelId: string) {
 function selectGatewayModel(modelId: string) {
   const gateway = activeGateway.value
 
-  if (!gateway || gateway.hasKey === false) {
+  if (
+    !gateway
+    || (gateway.hasKey === false
+      && !isFreeChatModel({ gatewayId: gateway.id, modelId }))
+  ) {
     return
   }
 

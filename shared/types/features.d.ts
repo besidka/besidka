@@ -1,6 +1,7 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { DefaultModels } from '#shared/utils/default-models'
 import type {
+  FreeModelEndDates,
   FreeModelOffTools,
   FreeModels,
 } from '#shared/utils/site-offers'
@@ -58,6 +59,10 @@ export interface ClientFeaturesPayload extends PersonColors {
   defaultModels: DefaultModels
   /** What this person can use today without a key of their own. */
   freeModels: FreeModels
+  /** Free too, but a limit of today is used up. They come back at 00:00 UTC. */
+  usedUpFreeModels: FreeModels
+  /** The last free day of the models in both lists above. */
+  freeModelEndDates: FreeModelEndDates
   /** The switches that are off for each free chat model. */
   freeModelOffTools: FreeModelOffTools
 }

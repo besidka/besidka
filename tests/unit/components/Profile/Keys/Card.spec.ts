@@ -136,4 +136,19 @@ describe('Profile/Keys/Card', () => {
 
     expect(wrapper.find('details').attributes('name')).toBeUndefined()
   })
+
+  it('says that some models are free only while there is no key', async () => {
+    const wrapper = await mountCard({ hasFreeModels: true })
+
+    expect(wrapper.get('[data-testid="key-status-free"]').text())
+      .toBe('Free models')
+    expect(wrapper.find('[data-testid="key-status-missing"]').exists())
+      .toBe(false)
+
+    await wrapper.setProps({ status: 'saved' })
+
+    expect(wrapper.find('[data-testid="key-status-free"]').exists())
+      .toBe(false)
+    expect(wrapper.find('[data-testid="key-status-saved"]').exists()).toBe(true)
+  })
 })

@@ -79,8 +79,9 @@ export function parseCloudflareCredentials(
  */
 export async function getCloudflareGatewayCredentials(
   scope: KeyScope,
+  modelId?: string,
 ): Promise<CloudflareGatewayCredentials | undefined> {
-  return (await resolveCloudflareGatewayKey(scope))?.credentials
+  return (await resolveCloudflareGatewayKey(scope, modelId))?.credentials
 }
 
 /** The credentials together with whose they are. */

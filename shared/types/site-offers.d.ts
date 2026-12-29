@@ -50,6 +50,7 @@ export interface SiteOffer
 /** An item with what decides on which days and for whom it counts. */
 export interface SiteOfferEntry
   extends SiteOfferItem, SiteOfferDates, SiteOfferAudience {
+  offerId: number
   provider: SiteKeyProviderId
   /** What does not work in a chat with this model. */
   offTools: OrganizationFeatureGroupKey[]

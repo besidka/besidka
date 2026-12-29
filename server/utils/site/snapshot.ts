@@ -18,7 +18,7 @@ import { listOpenOfferEntries } from '~~/server/utils/keys/resolver'
  * the site pays for a request is read from D1 each time.
  */
 
-export const SITE_SNAPSHOT_CACHE_KEY = 'site:snapshot:v3'
+export const SITE_SNAPSHOT_CACHE_KEY = 'site:snapshot:v4'
 export const SITE_SNAPSHOT_CACHE_TTL_SECONDS = 300
 
 export interface SiteSnapshot {

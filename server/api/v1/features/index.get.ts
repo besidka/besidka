@@ -145,7 +145,7 @@ export default defineEventHandler(async (event) => {
     ...personColors,
     activeSpaceId: spaces.find(space => space.id === savedSpaceId)?.id ?? null,
     defaultModels: toUsableDefaultModels(providers, snapshot.defaultModels),
-    ...await listFreeModelsForPerson(context, snapshot.offers),
+    ...await listFreeModelsForPerson(event, context, snapshot.offers),
   }
 
   return payload

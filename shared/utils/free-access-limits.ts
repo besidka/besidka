@@ -20,8 +20,15 @@ export const MAX_OFFER_LIMIT = 10_000
 
 export const MAX_ACCOUNT_AGE_DAYS = 365
 
-/** Whom a daily limit follows without the account, see `site_usage_marks`. */
-export const SITE_USAGE_MARK_KINDS = ['network', 'mailbox'] as const
+/**
+ * What a row of `site_usage_marks` is about: whom a daily limit follows without
+ * the account, or a model that a limit refused to one person today (BES-804).
+ */
+export const SITE_USAGE_MARK_KINDS = [
+  'network',
+  'mailbox',
+  'refusal',
+] as const
 
 export type SiteUsageMarkKind = typeof SITE_USAGE_MARK_KINDS[number]
 

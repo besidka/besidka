@@ -5,19 +5,27 @@ import type {
 } from '../../../shared/utils/allowed-models'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { getModel } from '../../../shared/utils/model'
 import { isAllowedModel } from '../../../shared/utils/allowed-models'
 import { useStandInModel, useUserModel } from '../../../app/composables/model'
-import { useStarterModel } from '../../../app/composables/starter-model'
+import {
+  useStarterModel,
+  useStarterModelReadiness,
+} from '../../../app/composables/starter-model'
 import { useFeatures } from '../../../app/composables/features'
 import { isStarterSelection } from '../../../app/utils/starter-model'
 
 const savedKeyProviderIds = ref<string[] | null>(null)
 const modelLimits = shallowRef<ModelLimits | null>(null)
 
+const keysError = shallowRef<Error | null>(null)
+
 mockNuxtImport('useUserKeys', () => () => ({
   savedKeyProviderIds,
+  error: keysError,
+  hasModelKey: computed(() => savedKeyProviderIds.value?.length !== 0),
+  hasKeyForProvider: (id: string) => savedKeyProviderIds.value?.includes(id),
   isPaidByOrganization: () => false,
 }))
 mockNuxtImport('useSpacePolicy', () => () => ({
@@ -119,6 +127,58 @@ describe('useStarterModel', () => {
 
     userModel.value = 'gemini-3.5-flash-lite'
     expect(await openSpace([])).toBe('gemini-3.5-flash-lite')
+    features.value = null
+  })
+
+  it('stays on a used up free model only without any key', async () => {
+    const { features } = useFeatures()
+
+    features.value = {
+      defaultModels: {},
+      freeModels: {},
+      usedUpFreeModels: { chat: ['claude-haiku-5-5'] },
+    } as unknown as ClientFeaturesPayload
+
+    expect(await openSpace([])).toBe('claude-haiku-5-5')
+    expect(await openSpace(['deepseek'])).toBe('deepseek-flash')
+
+    features.value = {
+      ...features.value,
+      freeModels: { chat: ['claude-sonnet-5-6'] },
+    } as unknown as ClientFeaturesPayload
+
+    expect(await openSpace([])).toBe('claude-sonnet-5-6')
+    features.value = null
+  })
+
+  it('is ready once the keys and the features are known', async () => {
+    const { features } = useFeatures()
+    const { isReady, waitUntilReady } = useStarterModelReadiness()
+
+    useState('starter-model:ready-space').value = null
+    savedKeyProviderIds.value = null
+    useStarterModel()
+    await nextTick()
+    expect(isReady.value).toBe(false)
+
+    savedKeyProviderIds.value = []
+    await nextTick()
+    expect(isReady.value).toBe(false)
+
+    features.value = { defaultModels: {} } as ClientFeaturesPayload
+    await waitUntilReady()
+    expect(isReady.value).toBe(true)
+
+    useSpaceId().value = 'acme'
+    expect(isReady.value).toBe(false)
+
+    savedKeyProviderIds.value = null
+    keysError.value = new Error('down')
+    await nextTick()
+    expect(isReady.value).toBe(true)
+
+    keysError.value = null
+    useSpaceId().value = null
     features.value = null
   })
 

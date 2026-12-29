@@ -17,7 +17,7 @@
       <component
         :is="isBlocked ? 'div' : 'button'"
         :type="isBlocked ? undefined : 'button'"
-        :aria-label="isBlocked ? undefined : `Choose ${model.name}`"
+        :aria-label="isBlocked ? undefined : selectLabel"
         class="grow min-w-0 flex flex-wrap xs:flex-nowrap items-center gap-x-2 gap-y-1 py-1 text-left"
         :class="[
           isBlocked ? 'opacity-50' : 'cursor-pointer',
@@ -57,8 +57,12 @@
           />
           Not for Google data
         </span>
+        <ChatInputModelsTriggerFreeBadge
+          v-if="freeUse"
+          :use="freeUse"
+        />
         <span
-          v-if="isFree"
+          v-else-if="isFree"
           data-testid="gateway-model-free"
           class="badge badge-xs badge-soft badge-success shrink-0 gap-1 font-semibold max-xs:ml-5"
         >
@@ -224,6 +228,7 @@
 <script setup lang="ts">
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ModelPriceTier } from '#shared/types/providers.d'
+import type { FreeUse } from '~/types/free-models'
 import { WEB_SEARCH_TOOLTIP } from '#shared/utils/gateway-capabilities'
 import { isCustomResearchGatewayModel } from '#shared/utils/research-custom'
 import { getGatewayModelProviderPrefix } from '#shared/utils/gateway-model-id'
@@ -240,6 +245,8 @@ const props = defineProps<{
   isDetailOpen: boolean
   isRecommended?: boolean
   googleDataReason?: string
+  /** Set while the site pays, so no key is needed. */
+  freeUse?: FreeUse | null
 }>()
 
 const emit = defineEmits<{
@@ -252,6 +259,12 @@ const { isDesktop } = useDevice()
 
 const isBlocked = computed<boolean>(() => {
   return !!props.googleDataReason
+})
+
+const selectLabel = computed<string>(() => {
+  return props.freeUse
+    ? `Choose ${props.model.name}, ${describeFreeChoice(props.freeUse)}`
+    : `Choose ${props.model.name}`
 })
 
 function onSelect() {
@@ -279,7 +292,7 @@ const priceTier = computed<ModelPriceTier | null>(() => {
 })
 
 const hasPriceBadge = computed<boolean>(() => {
-  return isFree.value || !!priceTier.value
+  return !!props.freeUse || isFree.value || !!priceTier.value
 })
 
 const priceTip = computed<string | undefined>(() => {

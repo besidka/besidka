@@ -3,6 +3,7 @@ import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 interface GatewayModelsResponse {
   gateway: GatewayId
   models: GatewayModel[]
+  isFreeOnly?: boolean
 }
 
 /**
@@ -15,6 +16,26 @@ export function useGatewayCatalogCache() {
     'gateway-catalog-cache',
     () => ({}),
   )
+}
+
+/**
+ * The gateways whose list in the cache has only what the site pays for: without
+ * a key Cloudflare lists nothing else (BES-804).
+ */
+function useFreeOnlyCatalogs() {
+  return useState<GatewayId[]>('gateway-catalog-free-only', () => [])
+}
+
+function saveCatalog(
+  { gateway, isFreeOnly, models }: GatewayModelsResponse,
+  catalogs: ReturnType<typeof useGatewayCatalogCache>,
+  freeOnlyCatalogs: ReturnType<typeof useFreeOnlyCatalogs>,
+): void {
+  catalogs.value[gateway] = markRaw(models)
+  freeOnlyCatalogs.value = [
+    ...freeOnlyCatalogs.value.filter(gatewayId => gatewayId !== gateway),
+    ...(isFreeOnly ? [gateway] : []),
+  ]
 }
 
 const gatewayCatalogHydrations = new Map<GatewayId, Promise<void>>()
@@ -44,6 +65,7 @@ export function hydrateGatewayCatalog(gatewayId: GatewayId): Promise<void> {
   }
 
   const gatewayCatalogCache = useGatewayCatalogCache()
+  const freeOnlyCatalogs = useFreeOnlyCatalogs()
 
   if (gatewayCatalogCache.value[gatewayId]) {
     return Promise.resolve()
@@ -61,7 +83,7 @@ export function hydrateGatewayCatalog(gatewayId: GatewayId): Promise<void> {
         `/api/v1/gateways/${gatewayId}/models`,
       )
 
-      gatewayCatalogCache.value[response.gateway] = markRaw(response.models)
+      saveCatalog(response, gatewayCatalogCache, freeOnlyCatalogs)
     } catch {
       return
     } finally {
@@ -82,8 +104,13 @@ export function hydrateGatewayCatalog(gatewayId: GatewayId): Promise<void> {
  */
 export function useGatewayCatalog(
   gatewayId: Ref<GatewayId> | GatewayId,
+  { isFullListNeeded = () => false }: {
+    /** With a key now, a list that was loaded without one is not enough. */
+    isFullListNeeded?: () => boolean
+  } = {},
 ) {
   const gatewayCatalogCache = useGatewayCatalogCache()
+  const freeOnlyCatalogs = useFreeOnlyCatalogs()
 
   const { data, pending, error, refresh } = useLazyFetch<
     GatewayModelsResponse
@@ -93,10 +120,13 @@ export function useGatewayCatalog(
       key: () => `gateway-catalog-${toValue(gatewayId)}`,
       getCachedData: () => {
         const currentGatewayId = toValue(gatewayId)
-        const cachedModels = gatewayCatalogCache.value[currentGatewayId]
+        const isFreeOnly = freeOnlyCatalogs.value.includes(currentGatewayId)
+        const cachedModels = isFreeOnly && isFullListNeeded()
+          ? undefined
+          : gatewayCatalogCache.value[currentGatewayId]
 
         return cachedModels
-          ? { gateway: currentGatewayId, models: cachedModels }
+          ? { gateway: currentGatewayId, models: cachedModels, isFreeOnly }
           : undefined
       },
     },
@@ -107,7 +137,7 @@ export function useGatewayCatalog(
       return
     }
 
-    gatewayCatalogCache.value[value.gateway] = markRaw(value.models)
+    saveCatalog(value, gatewayCatalogCache, freeOnlyCatalogs)
   })
 
   const models = computed(() => data.value?.models ?? [])

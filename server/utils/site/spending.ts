@@ -2,7 +2,10 @@ import type { SQL } from 'drizzle-orm'
 import type { SiteUsageMarkKind } from '#shared/utils/free-access-limits'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
-import type { SiteUsageMarks } from '~~/server/utils/site/usage-marks'
+import type {
+  ReadSiteMarks,
+  SiteUsageMarks,
+} from '~~/server/utils/site/usage-marks'
 import {
   and, eq, gte, inArray, isNotNull, isNull, lt, sql,
 } from 'drizzle-orm'
@@ -27,6 +30,7 @@ import {
 } from '~~/server/utils/site/offer-spending'
 import { stopSiteOffers } from '~~/server/utils/site/offer-stop'
 import { sendLimitAlert } from '~~/server/utils/site/owner-emails'
+import { createRefusalMarks } from '~~/server/utils/site/usage-marks'
 
 /**
  * The spending limits of free offers (BES-802). A request first reserves the
@@ -230,6 +234,39 @@ function buildSpendingRead(
     .where(eq(siteOffers.id, offerId))
 }
 
+type SpendingRow = Awaited<ReturnType<typeof buildSpendingRead>>[number]
+
+function toOfferSpending(row: SpendingRow): OfferSpending {
+  return {
+    isOpen: row.isOpen,
+    person: {
+      limit: row.personDailyLimit,
+      spent: row.personSpent,
+      reserved: row.personReserved,
+    },
+    mailbox: {
+      limit: row.personDailyLimit,
+      spent: row.mailboxSpent,
+      reserved: row.mailboxReserved,
+    },
+    network: {
+      limit: row.networkDailyLimit,
+      spent: row.networkSpent,
+      reserved: row.networkReserved,
+    },
+    day: {
+      limit: row.siteDailyLimit,
+      spent: row.daySpent,
+      reserved: row.dayReserved,
+    },
+    total: {
+      limit: row.totalLimit,
+      spent: row.totalSpent,
+      reserved: row.totalReserved,
+    },
+  }
+}
+
 export type Refusal
   = 'ended'
     | 'total'
@@ -239,6 +276,14 @@ export type Refusal
     | 'network'
     | 'too-long'
     | 'busy'
+
+/** Not even a request that costs `minimumCost` fits into the rest. */
+function isUsedUp(
+  { limit, spent }: Pick<Limit, 'limit' | 'spent'>,
+  minimumCost: number,
+): boolean {
+  return minimumCost > (limit ?? 0) - spent + ROUNDING && spent > 0
+}
 
 function findRefusal(
   { limit, reserved, spent }: Limit,
@@ -250,7 +295,7 @@ function findRefusal(
     return null
   }
 
-  if (minimumCost > available && spent > 0) {
+  if (isUsedUp({ limit, spent }, minimumCost)) {
     return 'used-up'
   }
 
@@ -316,6 +361,123 @@ async function createRefusalError(
   }
 }
 
+/** The ones that end at 00:00 UTC. */
+const DAILY_REFUSALS: readonly Refusal[] = [
+  'day', 'person', 'mailbox', 'network',
+]
+
+/**
+ * How long the instructions and tools of a person are is known only when a
+ * request is sent, so the page cannot find out by itself that a limit is used
+ * up for them. This row tells it for the rest of the day (BES-804). Without it
+ * the page only shows the model as free for longer, so it never throws.
+ */
+async function rememberRefusal(
+  db: DbClient,
+  { minimumCost, model, offerId, scope }: ReservationInput,
+  day: string,
+): Promise<void> {
+  try {
+    const [mark] = await createRefusalMarks(day, scope.userId, [model])
+
+    await db
+      .insert(siteUsageMarks)
+      .values({
+        offerId, day, kind: 'refusal', mark: mark!, cost: minimumCost,
+      })
+      .onConflictDoUpdate({
+        target: [
+          siteUsageMarks.offerId,
+          siteUsageMarks.day,
+          siteUsageMarks.kind,
+          siteUsageMarks.mark,
+        ],
+        set: { cost: sql`excluded.cost`, updatedAt: new Date() },
+      })
+  } catch (exception) {
+    log.error({
+      action: 'site-refusal-not-saved',
+      attributes: { siteSpending: { offerId, ...exceptionSummary(exception) } },
+    })
+  }
+}
+
+export interface OfferedModel {
+  offerId: number
+  model: string
+  /** In USD, what every request to it costs at least, or 0 if unknown. */
+  lowestCost: number
+}
+
+/** `ended` also when the offer was stopped after the page read its models. */
+export type OfferedModelState = 'open' | 'used-up' | 'ended'
+
+/**
+ * What a limit would say about each model for this person right now, in the
+ * order of `models` (BES-804). A running request does not count: it gives back
+ * most of what it holds.
+ */
+export async function readOfferedModelStates(
+  db: DbClient,
+  { readSiteMarks, userId }: {
+    userId: number
+    readSiteMarks: ReadSiteMarks
+  },
+  models: readonly OfferedModel[],
+  now: Date = new Date(),
+): Promise<OfferedModelState[]> {
+  const day = toUsageDay(now)
+  const spender: Spender = { userId, marks: await readSiteMarks(day) }
+  const offerIds = [...new Set(models.map(({ offerId }) => offerId))]
+  const refusalMarks = await createRefusalMarks(
+    day,
+    userId,
+    models.map(({ model }) => model),
+  )
+  const [refusals, ...spendingRows] = await db.batch([
+    db
+      .select({
+        offerId: siteUsageMarks.offerId,
+        mark: siteUsageMarks.mark,
+        cost: siteUsageMarks.cost,
+      })
+      .from(siteUsageMarks)
+      .where(and(
+        eq(siteUsageMarks.day, day),
+        eq(siteUsageMarks.kind, 'refusal'),
+        sql`${siteUsageMarks.mark} in (
+          select value from json_each(${JSON.stringify(refusalMarks)})
+        )`,
+      )),
+    ...offerIds.map(offerId => buildSpendingRead(db, offerId, spender, day)),
+  ])
+
+  return models.map(({ lowestCost, offerId }, index) => {
+    const [row] = spendingRows[offerIds.indexOf(offerId)] ?? []
+    const refused = refusals.find((refusal) => {
+      return refusal.offerId === offerId
+        && refusal.mark === refusalMarks[index]
+    })
+    const minimumCost = Math.max(lowestCost, refused?.cost ?? 0)
+
+    if (!row?.isOpen) {
+      return 'ended'
+    }
+
+    const { day: today, mailbox, network, person, total } = toOfferSpending(row)
+
+    if (isUsedUp(total, minimumCost)) {
+      return 'ended'
+    }
+
+    return [today, person, mailbox, network].some((limit) => {
+      return isUsedUp(limit, minimumCost)
+    })
+      ? 'used-up'
+      : 'open'
+  })
+}
+
 /**
  * Holds the money for one request and answers with the id of the reservation.
  * It throws when a limit refuses it, and also when D1 does not answer or the
@@ -345,34 +507,11 @@ export async function reserveSpending(
     return reservationId
   }
 
-  const refusal = explainRefusal(row && {
-    isOpen: row.isOpen,
-    person: {
-      limit: row.personDailyLimit,
-      spent: row.personSpent,
-      reserved: row.personReserved,
-    },
-    mailbox: {
-      limit: row.personDailyLimit,
-      spent: row.mailboxSpent,
-      reserved: row.mailboxReserved,
-    },
-    network: {
-      limit: row.networkDailyLimit,
-      spent: row.networkSpent,
-      reserved: row.networkReserved,
-    },
-    day: {
-      limit: row.siteDailyLimit,
-      spent: row.daySpent,
-      reserved: row.dayReserved,
-    },
-    total: {
-      limit: row.totalLimit,
-      spent: row.totalSpent,
-      reserved: row.totalReserved,
-    },
-  }, input)
+  const refusal = explainRefusal(row && toOfferSpending(row), input)
+
+  if (DAILY_REFUSALS.includes(refusal)) {
+    await rememberRefusal(db, input, day)
+  }
 
   throw await createRefusalError(db, refusal, input)
 }

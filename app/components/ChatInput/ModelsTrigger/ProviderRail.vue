@@ -57,7 +57,18 @@
           class="!size-4"
         />
         <span
-          v-if="isKeyless(provider.id)"
+          v-if="getFreeCount(provider)"
+          :data-testid="`models-picker-rail-${provider.id}-free`"
+          class="tabular-nums pointer-events-none"
+          :class="isSheet
+            ? 'text-xs font-semibold text-success'
+            : [POPOVER_COUNT_CLASS, 'badge-success']
+          "
+        >
+          {{ formatRailCount(getFreeCount(provider)) }}
+        </span>
+        <span
+          v-else-if="isKeyless(provider.id)"
           :data-testid="`models-picker-rail-${provider.id}-keyless`"
           class="rounded-full bg-accent pointer-events-none"
           :class="isSheet
@@ -92,11 +103,14 @@ const props = withDefaults(
     isFavoritesOnly: boolean
     hasFavorites: boolean
     keylessProviderIds?: string[]
+    /** The free models of the providers without a key. */
+    freeModelCounts?: Record<string, number>
     layout?: PickerLayout
     modelCounts?: Record<string, number>
   }>(),
   {
     keylessProviderIds: () => [],
+    freeModelCounts: () => ({}),
     layout: 'popover',
     modelCounts: undefined,
   },
@@ -121,6 +135,10 @@ const buttonClass = computed<string>(() => {
     : 'btn btn-ghost btn-circle [--size:1.8rem]'
 })
 
+function getFreeCount({ id }: Provider): number {
+  return props.freeModelCounts[id] ?? 0
+}
+
 function isKeyless(providerId: string): boolean {
   return props.keylessProviderIds.includes(providerId)
 }
@@ -137,7 +155,17 @@ function getModelCount(provider: Provider): number {
   return countSelectableModels(provider.models)
 }
 
+function formatFreeCount(count: number): string {
+  return `${count} free ${count === 1 ? 'model' : 'models'}`
+}
+
 function getProviderTip(provider: Provider): string {
+  const freeCount = getFreeCount(provider)
+
+  if (freeCount) {
+    return `${provider.name} — ${formatFreeCount(freeCount)}`
+  }
+
   if (isKeyless(provider.id)) {
     return `${provider.name} — API key required`
   }
@@ -152,6 +180,12 @@ function getProviderTip(provider: Provider): string {
 }
 
 function getProviderLabel(provider: Provider): string {
+  const freeCount = getFreeCount(provider)
+
+  if (freeCount) {
+    return `Show ${provider.name} models only — ${formatFreeCount(freeCount)}`
+  }
+
   if (isKeyless(provider.id)) {
     return `Show ${provider.name} models only — API key required`
   }
