@@ -1,3 +1,4 @@
+import { readAllowedModelKey } from '#shared/utils/allowed-models'
 import { parseModelSelection } from '#shared/utils/model-selection'
 
 const READY_TIMEOUT_MS = 5_000
@@ -31,7 +32,18 @@ export function useStarterModelReadiness() {
     })
   }
 
-  return { isReady, markReady, waitUntilReady }
+  return { currentSpace, isReady, markReady, waitUntilReady }
+}
+
+/**
+ * The free model that this page preselected, as a key of
+ * `shared/utils/allowed-models.ts`. It lives until the next page load.
+ */
+export function useFreeStarterPick() {
+  return useState<{ space: string, modelKey: string } | null>(
+    'starter-model:free-pick',
+    () => null,
+  )
 }
 
 /**
@@ -44,6 +56,11 @@ export function useStarterModelReadiness() {
  * may be for another space (BES-795). When the organization does not allow the
  * choice of the person, the pick only stands in for it here and the choice
  * stays saved.
+ *
+ * A free model that the page started on stays when it stops being free: its
+ * limit is reached, or its offer ends. Another pick could send the next message
+ * on the person's own key or to another provider, so only the person or the
+ * next page load changes the model (BES-804).
  */
 export function useStarterModel() {
   const { defaultChatModelId, builtInChatModelId } = useDefaultModels()
@@ -57,13 +74,33 @@ export function useStarterModel() {
     error: keysError,
   } = useUserKeys()
   const { features } = useFeatures()
-  const { freeChatModelKeys, usedUpChatModelKeys } = useFreeAccess()
-  const { markReady } = useStarterModelReadiness()
+  const {
+    freeChatModelKeys,
+    usedUpChatModelKeys,
+    getFreeUse,
+  } = useFreeAccess()
+  const { currentSpace, markReady } = useStarterModelReadiness()
+  const freePick = useFreeStarterPick()
   const appliedChoice = shallowRef<string | null>(null)
 
   /** No pick means that the default works here, if it is allowed at all. */
   function getAllowedDefault(modelId: string): string | null {
     return isModelAllowed({ modelId }) ? modelId : null
+  }
+
+  /** The free pick of this page that is not free any more, if it has one. */
+  function getKeptPick(): string | null {
+    const pick = freePick.value
+
+    if (
+      pick?.space !== currentSpace.value
+      || freeChatModelKeys.value.includes(pick.modelKey)
+      || !isModelAllowed(readAllowedModelKey(pick.modelKey))
+    ) {
+      return null
+    }
+
+    return pick.modelKey
   }
 
   /**
@@ -89,7 +126,8 @@ export function useStarterModel() {
 
     appliedChoice.value = choice
 
-    const starterKey = pickStarterModelId(
+    const keptPick = getKeptPick()
+    const pickedKey = keptPick ?? pickStarterModelId(
       defaultModelId,
       keyProviderIds,
       keyProviderIds.filter(isPaidByOrganization),
@@ -97,6 +135,12 @@ export function useStarterModel() {
       builtInChatModelId,
       freeModelKeys,
     )
+    const starterKey = pickedKey === defaultModelId ? null : pickedKey
+    const modelKey = pickedKey ?? defaultModelId
+
+    freePick.value = keptPick || getFreeUse(readAllowedModelKey(modelKey))
+      ? { space: currentSpace.value, modelKey }
+      : null
 
     if (!modelLimits.value) {
       standInModel.value = null

@@ -1,9 +1,11 @@
 <template>
   <span
-    v-tooltip="tip"
+    v-tooltip:bottom="tip"
     data-testid="model-free-use"
     class="badge badge-xs badge-soft shrink-0 gap-1 font-semibold max-xs:ml-5"
     :class="use.isUsedUp ? 'badge-warning' : 'badge-success'"
+    data-tooltip-soft
+    :data-tooltip-tone="use.isUsedUp ? 'warning' : 'success'"
   >
     <Icon
       name="lucide:banknote-x"

@@ -301,7 +301,9 @@ answer before every other default:
 - "Make first" on the card sets the order. With several offers, the older offer
   comes first.
 - When the offer ends or stops, or the person adds a key, the next page load
-  picks again by section 2.
+  picks again by section 2. Until then the open page keeps the model, also after
+  a refused message (`useFreeStarterPick()`): another pick could send the next
+  message on the person's own key or to another provider.
 - A gateway model is never a default. The person selects it in the list of its
   gateway (section 3e).
 - Without any key a free model stays selected after its limit of today, because
