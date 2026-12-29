@@ -102,13 +102,13 @@ export async function useMoonshotAi(
    * kimi-k2.6 is curated with a toggle and gets its `thinking` param set
    * explicitly here: Moonshot's API rejects a request that sends `thinking`
    * together with `reasoning_effort`, which the installed provider would
-   * otherwise derive from the top-level `reasoning` option. kimi-k3 is
-   * curated with levels low/high and cannot be disabled; it is driven by the
-   * top-level `reasoning` option, which the installed provider maps to
-   * `reasoning_effort` for that model only (Moonshot accepts low/high/max
-   * with max as its default; Besidka caps at high) and never sends
-   * `thinking` for it. The kimi-k2.7-code variants always reason and accept
-   * no effort field, so they send neither.
+   * otherwise derive from the top-level `reasoning` option. The K3 models
+   * (kimi-k3, kimi-k3.1-pro, kimi-k3.2-flash) are curated with levels low/high
+   * and cannot be disabled; they are driven by the top-level `reasoning`
+   * option, which the installed provider sends as `reasoning_effort`
+   * (Moonshot's default is max; Besidka caps at high). They never get
+   * `thinking`, which they do not support. The kimi-k2.7-code variants always
+   * reason and accept no effort field, so they send neither.
    */
   function getProviderOptions(): SharedV2ProviderOptions {
     if (!isToggleCapability) {

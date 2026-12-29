@@ -78,6 +78,7 @@ const cannotDisableDefaults: Record<string, 'low' | 'medium' | 'high'> = {
   'claude-opus-5-6': 'medium',
   'claude-sonnet-5-6': 'medium',
   'claude-opus-5-5': 'medium',
+  'kimi-k3.2-flash': 'high',
   'kimi-k3.1-pro': 'high',
   'kimi-k3': 'high',
 }

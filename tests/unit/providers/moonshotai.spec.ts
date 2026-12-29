@@ -3,6 +3,7 @@ import moonshotai from '../../../providers/moonshotai'
 import snapshot from '../../../providers/data/models-dev-snapshot.json'
 
 const expectedModelIds = [
+  'kimi-k3.2-flash',
   'kimi-k3.1-pro',
   'kimi-k3',
   'kimi-k2.6',
@@ -24,20 +25,31 @@ describe('curated moonshotai provider', () => {
     expect(ids).not.toContain('kimi-k2.5')
   })
 
-  it('lists the cheapest active model, kimi-k3.1-pro, first', () => {
-    expect(moonshotai.models[0]?.id).toBe('kimi-k3.1-pro')
+  it('lists the active models from the cheapest, kimi-k3.2-flash, to the '
+    + 'most expensive', () => {
+    const activeIds = moonshotai.models
+      .filter(model => model.status !== 'deprecated')
+      .map(model => model.id)
+
+    expect(activeIds).toEqual(['kimi-k3.2-flash', 'kimi-k3.1-pro', 'kimi-k3'])
+    expect(moonshotai.models[0]?.id).toBe('kimi-k3.2-flash')
 
     const snapshotByModelId = snapshot as Record<
       string,
       { cost?: { input: number, output: number } }
     >
-    const kimiK31ProCost = snapshotByModelId['kimi-k3.1-pro']?.cost
-    const kimiK3Cost = snapshotByModelId['kimi-k3']?.cost
+    const costs = activeIds.map(id => snapshotByModelId[id]?.cost)
 
-    expect(kimiK31ProCost).toBeDefined()
-    expect(kimiK3Cost).toBeDefined()
-    expect(kimiK31ProCost!.input).toBeLessThan(kimiK3Cost!.input)
-    expect(kimiK31ProCost!.output).toBeLessThan(kimiK3Cost!.output)
+    for (const [index, cost] of costs.entries()) {
+      expect(cost).toBeDefined()
+
+      if (index === 0) {
+        continue
+      }
+
+      expect(costs[index - 1]!.input).toBeLessThan(cost!.input)
+      expect(costs[index - 1]!.output).toBeLessThan(cost!.output)
+    }
   })
 
   it('marks the K2 models closed to new Kimi accounts as legacy', () => {
@@ -71,7 +83,7 @@ describe('curated moonshotai provider', () => {
       .filter(model => model.forProjectMemory)
       .map(model => model.id)
 
-    expect(projectMemoryIds).toEqual(['kimi-k3.1-pro'])
+    expect(projectMemoryIds).toEqual(['kimi-k3.2-flash'])
   })
 
   it('exposes the web_search tool for every curated model', () => {
@@ -106,18 +118,16 @@ describe('curated moonshotai provider', () => {
     expect(k3?.reasoningAlwaysOn).toBeUndefined()
   })
 
-  it('curates kimi-k3.1-pro like kimi-k3: low/high effort levels that '
-    + 'cannot be disabled', () => {
-    const k31Pro = moonshotai.models.find((model) => {
-      return model.id === 'kimi-k3.1-pro'
-    })
+  it.each(['kimi-k3.2-flash', 'kimi-k3.1-pro'])('curates %s like kimi-k3: '
+    + 'low/high effort levels that cannot be disabled', (modelId) => {
+    const curated = moonshotai.models.find(model => model.id === modelId)
 
-    expect(k31Pro?.reasoning).toEqual({
+    expect(curated?.reasoning).toEqual({
       mode: 'levels',
       levels: ['low', 'high'],
       cannotDisable: true,
     })
-    expect(k31Pro?.reasoningAlwaysOn).toBeUndefined()
+    expect(curated?.reasoningAlwaysOn).toBeUndefined()
   })
 
   it('curates kimi-k2.7-code as always-on reasoning without a toggle', () => {

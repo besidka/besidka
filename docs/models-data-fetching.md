@@ -57,11 +57,11 @@ cheapest suitable curated one without a `retiredAt`:
 `gemini-3.5-flash-lite` (Google),
 `gpt-6-luna` (OpenAI), `claude-haiku-5-5` (Anthropic),
 `grok-4.20-0309-non-reasoning` (xAI), `deepseek-flash` (DeepSeek),
-`kimi-k3.1-pro` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
-asserts its single flagged id. The Moonshot flag moved from `kimi-k3`
-($3 / $15) to `kimi-k3.1-pro` ($2 / $10) on 2026-12-15 (BES-621): it is
-cheaper, Moonshot names it the migration target for the K2 series, and it
-needs the same $1 top-up as `kimi-k3`. The Google flag moved from
+`kimi-k3.2-flash` (Moonshot AI) and `qwen3.8-flash` (Qwen). Each provider spec
+asserts its single flagged id. The Moonshot flag moved from `kimi-k3.1-pro`
+($2 / $10) to `kimi-k3.2-flash` ($0.30 / $1.20) on 2026-12-29 (BES-867): it
+costs about seven times less and needs the same $1 top-up. The Google flag
+moved from
 `gemini-3.1-flash-lite` ($0.25 / $1.50) to `gemini-3.5-flash-lite` ($0.30 /
 $2.50) on 2026-12-24 (BES-683), because Google shuts the older one down on
 2027-05-07 and a user with only a Google key would lose project memory.
@@ -1628,6 +1628,31 @@ Every value below was read on platform.claude.com on 2026-12-24:
   `ANTHROPIC_PRESERVED_THINKING_MODEL_IDS`. The detector does not add them.
 - **Opus 5.5 and Sonnet 5.5 stay active.** Anthropic does not deprecate them.
   The starter and project memory model of the provider stays Claude Haiku 5.5.
+
+## 2026-12-29 catalog review (BES-867)
+
+The drift check listed three new models. Its draft of `kimi-k3.2-flash` failed
+the test that pins the first Moonshot model, so the model was curated by hand.
+Every value below was read on platform.kimi.ai and aistudio.google.com on
+2026-12-29:
+
+| Model | $ / 1M (input / output) | Curation |
+|---|---|---|
+| `kimi-k3.2-flash` | 0.30 / 1.20 (cache hit 0.006), one price for the whole 1M window | levels low/high, `cannotDisable`, default High; web search; first in the list, starter and `forProjectMemory` model of the provider |
+
+- **It took the default roles of `kimi-k3.1-pro`.** Every other provider starts
+  a new user on its small model, and Flash is the first small Kimi model.
+  K3.1 Pro and K3 stay active: Moonshot says that Flash "complements rather
+  than replaces K3.1 Pro".
+- **No Medium level yet.** See `docs/providers/moonshotai.md`, "Kimi K3.2
+  Flash".
+- **`mindlab/macaron-v1.1-venti-ultra` and `-max` stay out**, like the other
+  Macaron ids: third-party models that Alibaba hosts.
+- **`gemini-4-carbon` and `gemini-4-argon`** have a maximum output of 65,536
+  tokens in the refreshed snapshot (32,768 before). Google's model pages say
+  the same.
+- **Kimi K2.6, K2.7 Code and K2.7 Code HighSpeed** needed no change: legacy
+  since 2026-12-18 with `retiredAt: '2026-12-31'`.
 
 ## Ids deliberately not auto-added (owner review needed)
 

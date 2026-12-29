@@ -68,6 +68,8 @@
       "mindlab/macaron-v1.1-venti": "Third-party model hosted by Alibaba Cloud",
       "mindlab/macaron-v1.1-coding-venti": "Third-party model hosted by Alibaba Cloud",
       "mindlab/macaron-v1.1-venti-pro": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1.1-venti-ultra": "Third-party model hosted by Alibaba Cloud",
+      "mindlab/macaron-v1.1-venti-max": "Third-party model hosted by Alibaba Cloud",
       "glm-5.3-prime": "Third-party model hosted by Alibaba Cloud",
       "ZHIPU/GLM-5.3": "Third-party model hosted by Alibaba Cloud",
       "deepseek-v4-flash-0731": "Third-party model hosted by Alibaba Cloud",

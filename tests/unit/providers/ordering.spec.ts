@@ -161,8 +161,9 @@ describe('curated provider ordering', () => {
   })
 
   // moonshotai, deepseek and qwen are deliberately excluded from this
-  // block. Moonshot lists its cheapest active model first (kimi-k3.1-pro,
-  // then kimi-k3) and keeps the legacy K2 models last; "first-listed is the
+  // block. Moonshot lists its active models from the cheapest
+  // (kimi-k3.2-flash) up and keeps the legacy K2 models last; "first-listed
+  // is the
   // default" is a product decision that moonshotai.spec.ts tests, and
   // "newest-first" is only an ergonomic convention that can collide with
   // it whenever a newer model costs more. More broadly, the generic
