@@ -1286,6 +1286,7 @@ describe('chats new page with a real ChatInput and a gateway image-only '
       isPaidByOrganization: () => false,
       savedKeyProviderIds: computed(() => ['brave', 'exa', 'vercel']),
       hasAnyKey: computed(() => true),
+      hasModelKey: computed(() => true),
       refresh: vi.fn(),
     })
 

@@ -17,6 +17,17 @@ import { NO_OFF_TOOLS, readOffTools } from '#shared/utils/tool-switches'
 /** Pages about the person or about managing an organization. */
 const PERSONAL_PATH_PATTERN = /^\/(profile|organizations)(\/|$)/
 
+export function readModelLimits(space: ClientSpace): ModelLimits {
+  const { allowedModels, hiddenProviders, highestPrice, offFeatures } = space
+
+  return {
+    allowedModels: allowedModels ? new Set(allowedModels) : null,
+    hiddenProviders: new Set(hiddenProviders),
+    highestPrice,
+    offTools: readOffTools(groupKey => offFeatures.includes(groupKey)),
+  }
+}
+
 /**
  * What the organization of the open space allows (BES-763). It is null in
  * the personal space and on the pages of the profile, where a person manages
@@ -44,23 +55,12 @@ export function useSpacePolicy() {
 
   /** Web search, image generation and High reasoning (BES-856). */
   const offTools = computed<OffTools>(() => {
-    return space.value ? readOffTools(isFeatureGroupOff) : NO_OFF_TOOLS
+    return modelLimits.value?.offTools ?? NO_OFF_TOOLS
   })
 
   /** Null in the personal space, which allows every model. */
   const modelLimits = computed<ModelLimits | null>(() => {
-    if (!space.value) {
-      return null
-    }
-
-    const { allowedModels, hiddenProviders, highestPrice } = space.value
-
-    return {
-      allowedModels: allowedModels ? new Set(allowedModels) : null,
-      hiddenProviders: new Set(hiddenProviders),
-      highestPrice,
-      offTools: offTools.value,
-    }
+    return space.value ? readModelLimits(space.value) : null
   })
 
   function isFeatureGroupOff(groupKey: OrganizationFeatureGroupKey): boolean {

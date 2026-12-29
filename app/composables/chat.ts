@@ -72,6 +72,7 @@ import {
   DOCUMENT_DATA_PART_TYPE,
   isDocumentToolPartType,
 } from '#shared/utils/documents'
+import { FREE_ACCESS_LIMIT_CODE } from '#shared/utils/free-access-limits'
 import { isToolApprovalPart } from '#shared/utils/tool-approval-parts'
 import { isArtifactToolPartType } from '~/utils/artifact-parts'
 import {
@@ -1163,6 +1164,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   // settles back to a terminal value between each poll, which would
   // otherwise make the UI flash back to "nothing happening" every cycle.
   const isAwaitingGeneration = shallowRef<boolean>(false)
+  const starterModel = useStarterModelReadiness()
+  const { refreshFeatures } = useFeatures()
+  let isWaitingForStarterModel = false
+  let isUnmounted = false
   const waitingForPreviousReplySince = shallowRef<number>(0)
   const isContinuationRequest = shallowRef<boolean>(false)
   let pendingStopRequest: Promise<void> | null = null
@@ -1560,6 +1565,10 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
 
       pendingError.value = parsedError
       handleConsentError(error)
+
+      if (parsedError.code === FREE_ACCESS_LIMIT_CODE) {
+        refreshFeatures()
+      }
 
       if (
         parsedError.requestId
@@ -1981,7 +1990,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       return
     }
 
-    if (isStopped.value) {
+    if (isStopped.value || isWaitingForStarterModel) {
       return
     }
 
@@ -2009,6 +2018,30 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
     }
   }
 
+  /**
+   * In a browser that opens the site first, the model is known only after the
+   * list of keys. Sent before that, the question went to a default model that
+   * nothing pays for (BES-804). A stop, a cancel and another message end the
+   * wait, and so does leaving the chat.
+   */
+  async function regenerateWithStarterModel(): Promise<void> {
+    if (!starterModel.isReady.value) {
+      isWaitingForStarterModel = true
+      await starterModel.waitUntilReady()
+      isWaitingForStarterModel = false
+
+      if (
+        isUnmounted
+        || !isAwaitingGeneration.value
+        || shouldBlockGenerationRecovery.value
+      ) {
+        return
+      }
+    }
+
+    chatSdk.regenerate()
+  }
+
   onMounted(() => {
     backgroundRun.start()
 
@@ -2025,7 +2058,7 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
       currentTurnStartedAt.value = Date.now()
       reasoningSegmentTracker.reset()
       wakeLock.acquire()
-      chatSdk.regenerate()
+      regenerateWithStarterModel()
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
@@ -2033,6 +2066,8 @@ export function useChat(chat: MaybeRefOrGetter<Chat>) {
   })
 
   onUnmounted(() => {
+    isUnmounted = true
+
     if (!isAnswerPending.value) {
       rememberReadChat(chat.slug)
     }

@@ -53,6 +53,10 @@ export type SiteOfferState
 /** The free models of each service, as keys from `toAllowedModelKey`. */
 export type FreeModels = Partial<Record<FreeAccessService, string[]>>
 
+/** The last day in UTC of each free model that has one, by the same keys. */
+export type FreeModelEndDates
+  = Partial<Record<FreeAccessService, Record<string, string>>>
+
 /** What does not work in a chat with a free model, by the same keys. */
 export type FreeModelOffTools = Record<string, OrganizationFeatureGroupKey[]>
 
@@ -233,64 +237,73 @@ function isUsableEntry({ model, provider }: SiteOfferEntry): boolean {
     && catalogProvider?.id === resolveProviderMetaByKeyProviderId(provider)?.id
 }
 
-interface FreeEntry extends SiteOfferEntry {
+export interface FreeEntry extends SiteOfferEntry {
+  /** From `toAllowedModelKey`. */
   key: string
 }
 
 /**
  * What is free today, in the order of the admin. A model that has retired is
- * left out, so it is never offered to anybody after its last day.
+ * left out, so it is never offered to anybody after its last day. With several
+ * offers for one model the older one counts, as for its key.
  */
-function listFreeEntries(
+export function listFreeEntries(
   entries: readonly SiteOfferEntry[],
   today: string,
 ): FreeEntry[] {
-  return entries
-    .filter((entry) => {
-      return (OPEN_OFFER_SERVICES as readonly string[]).includes(entry.service)
-        && isInDates(entry, today)
-        && isUsableEntry(entry)
+  const freeEntries = new Map<string, FreeEntry>()
+
+  for (const entry of entries) {
+    const isOpenService = (OPEN_OFFER_SERVICES as readonly string[])
+      .includes(entry.service)
+
+    if (!isOpenService || !isInDates(entry, today) || !isUsableEntry(entry)) {
+      continue
+    }
+
+    const key = toAllowedModelKey({
+      gatewayId: getKeyGatewayId(entry.provider),
+      modelId: entry.model,
     })
-    .map((entry) => {
-      return {
-        ...entry,
-        key: toAllowedModelKey({
-          gatewayId: getKeyGatewayId(entry.provider),
-          modelId: entry.model,
-        }),
-      }
-    })
+    const place = `${entry.service} ${key}`
+
+    if (!freeEntries.has(place)) {
+      freeEntries.set(place, { ...entry, key })
+    }
+  }
+
+  return [...freeEntries.values()]
 }
 
-export function listFreeModels(
-  entries: readonly SiteOfferEntry[],
-  today: string,
-): FreeModels {
+export function toFreeModels(entries: readonly FreeEntry[]): FreeModels {
   const freeModels: FreeModels = {}
 
-  for (const { key, service } of listFreeEntries(entries, today)) {
-    const keys = freeModels[service] ?? []
-
-    if (!keys.includes(key)) {
-      freeModels[service] = [...keys, key]
-    }
+  for (const { key, service } of entries) {
+    freeModels[service] = [...freeModels[service] ?? [], key]
   }
 
   return freeModels
 }
 
-/** With several offers for one model the older one counts, as for its key. */
-export function listFreeModelOffTools(
-  entries: readonly SiteOfferEntry[],
-  today: string,
+export function toFreeModelOffTools(
+  entries: readonly FreeEntry[],
 ): FreeModelOffTools {
-  const offToolsByModel: FreeModelOffTools = {}
+  return Object.fromEntries(entries
+    .filter(({ service }) => service === 'chat')
+    .map(({ key, offTools }) => [key, offTools]))
+}
 
-  for (const { key, offTools, service } of listFreeEntries(entries, today)) {
-    if (service === 'chat') {
-      offToolsByModel[key] ??= offTools
+/** Without the models that are free with no last day. */
+export function toFreeModelEndDates(
+  entries: readonly FreeEntry[],
+): FreeModelEndDates {
+  const endDates: FreeModelEndDates = {}
+
+  for (const { endsOn, key, service } of entries) {
+    if (endsOn !== null) {
+      endDates[service] = { ...endDates[service], [key]: endsOn }
     }
   }
 
-  return offToolsByModel
+  return endDates
 }

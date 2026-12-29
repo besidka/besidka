@@ -20,7 +20,10 @@ const UNKNOWN_NETWORK = 'unknown'
 /** Gmail delivers `a.b@` and `ab@` to the same person. */
 const GMAIL_DOMAINS = ['gmail.com', 'googlemail.com']
 
-export type SiteUsageMarks = Record<SiteUsageMarkKind, string>
+export type SiteUsageMarks = Record<
+  Exclude<SiteUsageMarkKind, 'refusal'>,
+  string
+>
 
 /** `day` is in UTC, such as `2027-01-31`. */
 export type ReadSiteMarks = (day: string) => Promise<SiteUsageMarks>
@@ -72,4 +75,20 @@ export function createSiteMarkReader(
       mailbox: await hash('mailbox', day, mailbox),
     }
   }
+}
+
+/**
+ * The names of the rows that tell which models a limit refused to a person
+ * today (BES-804), in the order of `models`. They hold no id of the person.
+ */
+export async function createRefusalMarks(
+  day: string,
+  userId: number,
+  models: readonly string[],
+): Promise<string[]> {
+  const hash = await createKeyedHash(MARK_HKDF_INFO)
+
+  return await Promise.all(models.map((model) => {
+    return hash('refusal', day, userId, model)
+  }))
 }

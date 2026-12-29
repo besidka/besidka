@@ -110,7 +110,7 @@ retirement date, shows a warning on its card.
 (`defaultModels`) and the free models (`freeModels`) travel in that answer, so
 the browser sends nothing new.
 
-On the server both come from one KV snapshot, `site:snapshot:v3`
+On the server both come from one KV snapshot, `site:snapshot:v4`
 (`server/utils/site/snapshot.ts`), that is written again on each change of a
 default model, an offer or a key of the site, the pattern of
 `features:config:v1`, with the same 5 minute fallback. The snapshot keeps the
@@ -152,10 +152,11 @@ site pays, the opt-in text says what the limit is instead.
 
 ### What people see
 
-- **Model picker:** the "Free" badge and filter that gateway models already
-  have, with the end date and the payer in the tooltip.
-- **Keys page:** the provider's card lists what works without a key and until
-  when. After the person adds a key, the card says that this key now pays.
+- **Model picker (built, section 3e):** the "Free" badge and filter that gateway
+  models already have, with the end date and the payer in the tooltip.
+- **Keys page (built, section 3e):** the provider's card lists what works without
+  a key and until when. After the person adds a key, the card says that this key
+  now pays.
 - **Banner:** the look and place of `app/components/Legal/ChangeNotice.client.vue`.
   "Claude Haiku 5.5 is free here from Jan 5 to Jan 31, 2027. No key needed.
   Enjoy!" Without an end date: "... is free here right now." The "Try it" button
@@ -300,9 +301,14 @@ answer before every other default:
 - "Make first" on the card sets the order. With several offers, the older offer
   comes first.
 - When the offer ends or stops, or the person adds a key, the next page load
-  picks again by section 2.
-- A gateway model is never a default. The picker does not open the list of a
-  gateway for a person without its key before BES-804.
+  picks again by section 2. Until then the open page keeps the model, also after
+  a refused message (`useFreeStarterPick()`): another pick could send the next
+  message on the person's own key or to another provider.
+- A gateway model is never a default. The person selects it in the list of its
+  gateway (section 3e).
+- Without any key a free model stays selected after its limit of today, because
+  every other default needs a key as well. Another free model, or a model with a
+  key, goes first.
 - `useFreeAccess()` (`app/composables/free-access.ts`) tells the page which models
   are free. It only shapes the page: the server decides about each request.
 - Only chats follow this rule. Dictation, voice chat and read aloud follow with
@@ -387,6 +393,51 @@ So the switch stays closed for all of them, and the page says why. To open it:
 count its price, say in the legal texts that files stay in the account
 of the site (BES-809), and leave Google out until its documentation says that one
 request cannot reach the files of another.
+
+## 3e. Marks in the picker and on the keys page (built)
+
+`GET /api/v1/features` has three lists for the page
+(`server/utils/site/free-models.ts`): `freeModels` (free right now),
+`usedUpFreeModels` (a limit of today is reached) and `freeModelEndDates`.
+`useFreeAccess()` reads them with the keys and the rules of the open space, so
+a mark is there only while the site would really pay:
+
+| The person | Picker | Card on the keys page |
+|---|---|---|
+| Has no key for the provider | "Free" on the model | "Free models", the list with end dates |
+| Reached a limit of today | "Used up today" | "Used up today" in the list |
+| Has an own key, or one of the organization | No mark | "Your key pays now", or "The organization's key pays now" |
+| Is in an organization without free access | No mark | Nothing on the organization's page |
+
+- **Reached limit:** the shortest message of a person depends on their
+  instructions and tools, which only the request knows. So the server compares the
+  rest of each limit with the lowest price of any request to the model, and
+  `rememberRefusal()` (`server/utils/site/spending.ts`) saves each refusal by a
+  limit of the day in `site_usage_marks` (kind `refusal`). The rest of the day the
+  model is marked as used up while that request would still not fit. Running
+  requests do not count.
+- The marks change with the next page load, and at once after a refused message.
+  A person who turns tools off after a refusal can keep the mark until 00:00 UTC,
+  although a shorter request would fit. The model can still be selected and
+  sent.
+- If D1 does not answer, the model stays marked as free and the send decides.
+- **Gateways without a key:** the picker opens the list of a gateway that has free
+  models and shows only those. Cloudflare lists models only for an account, so
+  `listFreeCloudflareModels()` (`server/utils/site/free-gateway-models.ts`) asks
+  with the key of the site and sends only the free ones to the page.
+- **Dictation, voice chat and web search:** no service but chat is open
+  (`OPEN_OFFER_SERVICES`), so their settings have no mark. BES-806 adds it with the
+  service. The lists already have a place for each service.
+
+### The first message waits for the model
+
+A chat whose question has no answer sends it by itself when the page opens. In a
+new browser that happened before the list of keys had loaded, so the question
+could go to the old default, for which the person has no key. The same was true
+without free access, for a person whose only key is for another provider. Now
+`useChat()` waits for `useStarterModelReadiness()`
+(`app/composables/starter-model.ts`), at most 5 seconds. A chat that opens
+after the keys are known does not wait at all.
 
 ## 4. Spending limits (built)
 
@@ -572,7 +623,8 @@ does not help. `listFreeModelsForPerson()` hides the models by the same rules.
 **mark**: an HMAC-SHA-256 with a key derived from `NUXT_ENCRYPTION_KEY`. The day
 is a part of it, so nobody can follow a mark to another day, and without the key
 nobody can find an address by trying all of them. The address itself is saved
-nowhere, and no log gets a mark.
+nowhere, and no log gets a mark. A third mark is made of the day, the person and a
+model: it only says that a limit refused a request today (section 3e).
 
 `site_usage_marks` holds what each mark used of an offer today, without a user
 id. A running reservation holds its two marks as well. The check is a part of the
@@ -644,7 +696,7 @@ Additive migrations only.
 | `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
 | `key_usage_daily`, `site_usage_reservations` (built) | Per offer, day and person: settled cost (`payer_type` `offer`) and reserved cost |
 | `site_offer_spending` (built) | Settled cost of an offer per day and in total, without people, and when the 80% email went out |
-| `site_usage_marks` (built) | Settled cost of an offer today per network and mailbox, as keyed hashes without people (section 5) |
+| `site_usage_marks` (built) | Settled cost of an offer today per network and mailbox, and the refusals of today, as keyed hashes without people (sections 3e and 5) |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
 The plan had the tables `site_setting_events` and `site_key_events` for the
@@ -722,7 +774,8 @@ the same job. The defaults page is useful for every install.
 | Tools per offer (built) | BES-863 |
 | Spending limits (built) | BES-802 |
 | Protection against misuse (built) | BES-803 |
-| Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
+| Marks in the picker and on the keys page (built) | BES-804 |
+| Banner, other services, usage page | BES-805 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |
 
 Free access sits behind an admin-only flag. Opening it to users is the owner's

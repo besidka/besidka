@@ -7,8 +7,11 @@ import {
   getLowestOfferLimit,
   getSiteOfferState,
   isChatKeyProvider,
-  listFreeModels,
+  listFreeEntries,
   listOfferableDirectModels,
+  toFreeModelEndDates,
+  toFreeModelOffTools,
+  toFreeModels,
   toOfferableGatewayModel,
 } from '#shared/utils/site-offers'
 
@@ -16,6 +19,7 @@ const TODAY = '2027-01-15'
 
 function toEntry(entry: Partial<SiteOfferEntry> = {}): SiteOfferEntry {
   return {
+    offerId: 1,
     provider: 'anthropic',
     service: 'chat',
     model: 'claude-haiku-5-5',
@@ -128,14 +132,14 @@ describe('getSiteOfferState', () => {
   })
 })
 
-describe('listFreeModels', () => {
+describe('listFreeEntries', () => {
   it('keeps the order and names a gateway model by its gateway', () => {
-    expect(listFreeModels([
+    expect(toFreeModels(listFreeEntries([
       toEntry({ model: 'claude-sonnet-5-6' }),
       toEntry(),
       toEntry({ provider: 'openrouter', model: 'anthropic/claude-haiku-5.5' }),
       toEntry(),
-    ], TODAY)).toEqual({
+    ], TODAY))).toEqual({
       chat: [
         'claude-sonnet-5-6',
         'claude-haiku-5-5',
@@ -156,7 +160,21 @@ describe('listFreeModels', () => {
     }],
     ['is for a service that is not open yet', { service: 'read-aloud' }],
   ])('leaves out an entry that %s', (_name, entry) => {
-    expect(listFreeModels([toEntry(entry)], TODAY)).toEqual({})
+    expect(listFreeEntries([toEntry(entry)], TODAY)).toEqual([])
+  })
+
+  it('takes the end date and the tools of the oldest offer', () => {
+    const entries = listFreeEntries([
+      toEntry({ endsOn: '2027-01-31' }),
+      toEntry({ offerId: 2, endsOn: '2027-02-28', offTools: ['web-search'] }),
+      toEntry({ offerId: 2, model: 'claude-sonnet-5-6' }),
+    ], TODAY)
+
+    expect(entries.map(({ offerId }) => offerId)).toEqual([1, 2])
+    expect(toFreeModelEndDates(entries)).toEqual({
+      chat: { 'claude-haiku-5-5': '2027-01-31' },
+    })
+    expect(toFreeModelOffTools(entries)).toEqual({})
   })
 })
 

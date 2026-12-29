@@ -2,19 +2,27 @@
   <div
     v-if="compact"
     :data-testid="testId"
-    class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b border-warning/30 bg-warning/10"
-    :class="layout === 'popover'
-      ? 'rounded-t-2xl pointer-coarse:min-h-14'
-      : 'min-h-14'
-    "
+    class="shrink-0 flex items-center gap-2 px-2.5 py-2 border-b"
+    :class="[
+      isFree
+        ? 'border-success/30 bg-success/10'
+        : 'border-warning/30 bg-warning/10',
+      layout === 'popover'
+        ? 'rounded-t-2xl pointer-coarse:min-h-14'
+        : 'min-h-14',
+    ]"
   >
     <Icon
-      name="lucide:key-round"
+      :name="isFree ? 'lucide:banknote-x' : 'lucide:key-round'"
       size="14"
-      class="shrink-0 text-warning"
+      class="shrink-0"
+      :class="isFree ? 'text-success' : 'text-warning'"
     />
     <span class="grow min-w-0 text-xs">
-      <span class="block truncate font-semibold text-warning">
+      <span
+        class="block truncate font-semibold"
+        :class="isFree ? 'text-success' : 'text-warning'"
+      >
         {{ title }}
       </span>
       <span class="block truncate opacity-70">
@@ -25,7 +33,8 @@
       v-if="to"
       :to="to"
       :data-testid="`${testId}-link`"
-      class="btn btn-warning btn-xs hitslop pointer-fine:before:h-full shrink-0 gap-1 rounded-full"
+      class="btn btn-xs hitslop pointer-fine:before:h-full shrink-0 gap-1 rounded-full"
+      :class="isFree ? 'btn-success' : 'btn-warning'"
       @click="emit('navigate')"
     >
       {{ actionLabel }}
@@ -72,6 +81,8 @@ withDefaults(
     description: string
     actionLabel?: string
     compact?: boolean
+    /** Says that free models work without a key. Only for `compact`. */
+    isFree?: boolean
     /** Null when the person cannot add the key. */
     to?: string | null
     testId?: string

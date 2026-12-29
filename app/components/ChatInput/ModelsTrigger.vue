@@ -154,6 +154,7 @@ const {
 } = useSelectedModelInfo()
 const { modelLimits, isGatewayAllowed, isModelAllowed } = useSpacePolicy()
 const { savedKeyProviderIds, hasKeyForProvider } = useUserKeys()
+const { shownFreeModels } = useFreeAccess()
 
 const hasOpened = shallowRef<boolean>(false)
 const isOpen = shallowRef<boolean>(false)
@@ -184,10 +185,17 @@ const hasNoModel = computed<boolean>(() => {
     && !isModelAllowed(selection.value)
 })
 
+function hasFreeModels(gatewayId: GatewayId): boolean {
+  return shownFreeModels.value.some((model) => {
+    return model.gatewayId === gatewayId
+  })
+}
+
 /** A gateway is never a default, so its models wait for a choice. */
 const emptyLabel = computed<string>(() => {
   const hasGateway = enabledGateways.some((gatewayId) => {
-    return hasKeyForProvider(gatewayId) && isGatewayAllowed(gatewayId)
+    return isGatewayAllowed(gatewayId)
+      && (hasKeyForProvider(gatewayId) || hasFreeModels(gatewayId))
   })
 
   return hasGateway ? 'Choose a model' : 'No models'

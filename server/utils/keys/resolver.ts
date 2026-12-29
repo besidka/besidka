@@ -501,6 +501,7 @@ export async function listOpenOfferEntries(
 
   const rows = await db
     .select({
+      offerId: siteOfferItems.offerId,
       provider: siteOffers.provider,
       startsOn: siteOffers.startsOn,
       endsOn: siteOffers.endsOn,

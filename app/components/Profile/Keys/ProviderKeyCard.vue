@@ -5,6 +5,7 @@
     :status="status"
     :group="group"
     :open="open"
+    :has-free-models="freeModels.some(({ isUsedUp }) => !isUsedUp)"
     @expanded-change="onExpandedChange"
   >
     <div
@@ -21,6 +22,10 @@
       />
       <span>{{ googleDataNote }}</span>
     </div>
+    <ProfileKeysFreeModels
+      :models="freeModels"
+      :status="status"
+    />
     <UiForm
       ref="form"
       class="!p-0"
@@ -183,6 +188,7 @@ const meta = computed<ProviderMeta>(() => {
 })
 
 const place = useKeyPlace()
+const freeModels = useKeyFreeModels(props.providerId)
 
 const isGoogleAvailable = useGoogleToolsAvailability()
 

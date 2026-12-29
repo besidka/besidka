@@ -163,6 +163,17 @@ function getHighestRates(
     : null
 }
 
+/**
+ * What even the shortest request to a model holds back, or 0 when its price is
+ * in the list of a gateway. Less than any real request: a limit below it is
+ * used up for sure.
+ */
+export function getLowestHold(model: HeldModel): number {
+  const rates = getHighestRates(model, PROVIDER_TOKENS)
+
+  return rates ? getHighestCost(rates, PROVIDER_TOKENS) : 0
+}
+
 function hasReasoning(
   { providerOptions, reasoning }: LanguageModelV4CallOptions,
 ): boolean {

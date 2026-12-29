@@ -128,25 +128,22 @@ async function mountChatWithWrapper() {
   return { chat: chat!, wrapper }
 }
 
+const mountedChats: Array<{ unmount: () => void }> = []
+
+/** Without the wrapper nobody unmounts it, and it still listens to a focus. */
 async function mountChat() {
-  let chat: ReturnType<typeof useChat> | null = null
+  const { chat, wrapper } = await mountChatWithWrapper()
 
-  const host = defineComponent({
-    setup() {
-      chat = useChat({
-        id: 'chat-1',
-        slug: 'slug-1',
-        messages: answeredTurn,
-      } as never)
+  mountedChats.push(wrapper)
 
-      return () => h('div')
-    },
-  })
-
-  await mountSuspended(host)
-
-  return chat!
+  return chat
 }
+
+afterEach(() => {
+  for (const wrapper of mountedChats.splice(0)) {
+    wrapper.unmount()
+  }
+})
 
 function failWithLoadError() {
   sdk.options!.onError(new TypeError('Load failed'))
@@ -493,4 +490,81 @@ describe('chat client error helpers', () => {
         message: 'POST /api/v1/chats/client-errors failed',
       }, limiter)).toBe(false)
     })
+})
+
+describe('useChat with a question that has no answer yet', () => {
+  const readySpace = () => useState<string | null>('starter-model:ready-space')
+
+  async function mountUnanswered() {
+    let chat: ReturnType<typeof useChat> | null = null
+
+    const wrapper = await mountSuspended(defineComponent({
+      setup() {
+        chat = useChat({
+          id: 'chat-1', slug: 'slug-1', messages: userTurn,
+        } as never)
+
+        return () => h('div')
+      },
+    }))
+
+    return { chat: chat!, wrapper }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    sdk.regenerate.mockReset()
+    readySpace().value = null
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    readySpace().value = null
+  })
+
+  it('sends at once when the model is known', async () => {
+    readySpace().value = 'personal'
+
+    const { wrapper } = await mountUnanswered()
+
+    expect(sdk.regenerate).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('waits for the model, and a focus does not send earlier', async () => {
+    const { chat, wrapper } = await mountUnanswered()
+
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(sdk.regenerate).not.toHaveBeenCalled()
+    expect(chat.isLoading.value).toBe(true)
+
+    readySpace().value = 'personal'
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sdk.regenerate).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('sends anyway when the keys do not load', async () => {
+    const { wrapper } = await mountUnanswered()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(sdk.regenerate).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('does not send after a stop or after leaving the chat', async () => {
+    const stopped = await mountUnanswered()
+
+    stopped.chat.stop()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(sdk.regenerate).not.toHaveBeenCalled()
+    stopped.wrapper.unmount()
+
+    const left = await mountUnanswered()
+
+    left.wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(sdk.regenerate).not.toHaveBeenCalled()
+  })
 })

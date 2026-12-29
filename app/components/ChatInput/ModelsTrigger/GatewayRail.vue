@@ -79,7 +79,18 @@
           {{ gateway.label }}
         </span>
         <Icon
-          v-if="gateway.hasKey === false"
+          v-if="gateway.hasFreeModels"
+          :data-testid="`models-picker-gateway-${gateway.id}-free`"
+          name="lucide:banknote-x"
+          size="11"
+          class="shrink-0"
+          :class="activeGatewayId === gateway.id
+            ? 'text-current'
+            : gateway.isFreeUseOver ? 'text-warning' : 'text-success'
+          "
+        />
+        <Icon
+          v-else-if="gateway.hasKey === false"
           :data-testid="`models-picker-gateway-${gateway.id}-keyless`"
           name="lucide:key-round"
           size="11"
@@ -107,6 +118,10 @@ interface GatewayRailItem {
   id: GatewayId
   label: string
   hasKey?: boolean
+  /** Without a key, but the site pays for some of its models. */
+  hasFreeModels?: boolean
+  /** The limit of today is reached for all of them. */
+  isFreeUseOver?: boolean
 }
 
 const props = withDefaults(defineProps<{
@@ -131,11 +146,13 @@ const scroller = useTemplateRef<HTMLDivElement>('scroller')
 const { fadeStyle: scrollerFadeStyle } = useScrollEdgeFade(scroller, 'x')
 
 function isDimmed(gateway: GatewayRailItem): boolean {
-  return gateway.hasKey === false && props.activeGatewayId !== gateway.id
+  return gateway.hasKey === false
+    && !gateway.hasFreeModels
+    && props.activeGatewayId !== gateway.id
 }
 
 function getGatewayLabel(gateway: GatewayRailItem): string {
-  if (gateway.hasKey === false) {
+  if (gateway.hasKey === false && !gateway.hasFreeModels) {
     return `Browse ${gateway.label} models — API key required`
   }
 
@@ -143,6 +160,8 @@ function getGatewayLabel(gateway: GatewayRailItem): string {
     return `Leave ${gateway.label} and show provider models`
   }
 
-  return `Browse ${gateway.label} models`
+  return gateway.hasFreeModels
+    ? `Browse the free ${gateway.label} models`
+    : `Browse ${gateway.label} models`
 }
 </script>

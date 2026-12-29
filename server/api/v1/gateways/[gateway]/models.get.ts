@@ -12,6 +12,7 @@ import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { spaceKeyScope, withoutKeyLimit } from '~~/server/utils/keys/resolver'
 import { resolveRequestSpace } from '~~/server/utils/spaces/request'
 import { createMissingKeyError } from '~~/server/utils/keys/owner-copy'
+import { listFreeCloudflareModels } from '~~/server/utils/site/free-gateway-models'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -38,15 +39,23 @@ export default defineEventHandler(async (event) => {
 
   if (params.data.gateway === 'cloudflare') {
     const userId = parseInt(session.user.id)
-    const scope = spaceKeyScope(
+    const scope = withoutKeyLimit(spaceKeyScope(
       userId,
       await resolveRequestSpace(event, userId),
-    )
-    const credentials = await getCloudflareGatewayCredentials(
-      withoutKeyLimit(scope),
-    )
+    ))
+    const credentials = await getCloudflareGatewayCredentials(scope)
 
     if (!credentials) {
+      const freeModels = await listFreeCloudflareModels(event, scope, logger)
+
+      if (freeModels.length) {
+        return {
+          gateway: 'cloudflare' as const,
+          models: freeModels,
+          isFreeOnly: true,
+        }
+      }
+
       throw createMissingKeyError(scope, 'Cloudflare AI Gateway', {
         message: 'Cloudflare AI Gateway credentials not found',
         status: 401,
@@ -62,6 +71,7 @@ export default defineEventHandler(async (event) => {
     return {
       gateway: 'cloudflare' as const,
       models,
+      isFreeOnly: false,
     }
   }
 
@@ -72,5 +82,7 @@ export default defineEventHandler(async (event) => {
   return {
     gateway: params.data.gateway,
     models,
+    /** The list has only what the site pays for, not the whole catalog. */
+    isFreeOnly: false,
   }
 })

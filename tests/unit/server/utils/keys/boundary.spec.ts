@@ -204,6 +204,7 @@ describe('Keys table boundary', () => {
       'server/api/v1/chats/[slug]/index.post.ts',
       'server/api/v1/chats/[slug]/title.patch.ts',
       'server/api/v1/chats/new/index.put.ts',
+      'server/utils/site/free-gateway-models.ts',
     ])
   })
 

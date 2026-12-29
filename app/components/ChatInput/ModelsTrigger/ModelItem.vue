@@ -93,8 +93,12 @@
           />
           Your key
         </span>
+        <ChatInputModelsTriggerFreeBadge
+          v-if="freeUse"
+          :use="freeUse"
+        />
         <span
-          v-if="model.priceTier"
+          v-else-if="model.priceTier"
           data-testid="model-price-tier"
           class="badge badge-xs badge-soft shrink-0 font-semibold tooltip tooltip-soft tooltip-bottom"
           :class="[
@@ -116,7 +120,7 @@
           data-testid="model-recommended"
           class="badge badge-xs badge-soft badge-success shrink-0 font-semibold"
           :class="{
-            'max-xs:ml-5': !isKeyMissing && !isOwnKey && !model.priceTier
+            'max-xs:ml-5': !isKeyMissing && !isOwnKey && !hasPriceBadge
           }"
         >
           Recommended
@@ -126,8 +130,8 @@
           data-testid="model-capabilities"
           class="shrink-0 flex gap-1 items-center xs:ml-auto"
           :class="{
-            'max-xs:ml-5': !model.priceTier && !isRecommended,
-            'max-xs:-ml-1': !!model.priceTier || !!isRecommended
+            'max-xs:ml-5': !hasPriceBadge && !isRecommended,
+            'max-xs:-ml-1': hasPriceBadge || !!isRecommended
           }"
         >
           <span
@@ -255,6 +259,7 @@
 <script setup lang="ts">
 import type { Model } from '#shared/types/providers.d'
 import type { ReasoningControlState } from '#shared/types/reasoning.d'
+import type { FreeUse } from '~/types/free-models'
 import {
   getReasoningBadgeLabel,
   getReasoningControlState,
@@ -272,6 +277,8 @@ const props = defineProps<{
   isKeyMissing?: boolean
   /** The person pays for this model in an organization. */
   isOwnKey?: boolean
+  /** Set while the site pays, so no key is needed. */
+  freeUse?: FreeUse | null
   providerName?: string
   isRecommended?: boolean
   googleDataReason?: string
@@ -297,6 +304,10 @@ const priceTip = computed<string | undefined>(() => {
 
 const isDisabled = computed<boolean>(() => {
   return !!props.isLegacy || !!props.isKeyMissing || !!props.googleDataReason
+})
+
+const hasPriceBadge = computed<boolean>(() => {
+  return !!props.freeUse || !!props.model.priceTier
 })
 
 const keyMissingLabel = computed<string>(() => {
@@ -325,6 +336,10 @@ const hasCapabilities = computed<boolean>(() => {
 })
 
 const selectLabel = computed<string>(() => {
+  if (props.freeUse) {
+    return `Choose ${props.model.name}, ${describeFreeChoice(props.freeUse)}`
+  }
+
   return props.isOwnKey
     ? `Choose ${props.model.name}, on your own key`
     : `Choose ${props.model.name}`

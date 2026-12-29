@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import ModelsTrigger from '../../../../app/components/ChatInput/ModelsTrigger.vue'
 import { useSpaceId } from '../../../../app/composables/space'
+import { toAllowedModelKey } from '../../../../shared/utils/allowed-models'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -684,6 +685,120 @@ describe('ChatInput/ModelsTrigger no-key gating', () => {
         .toBe(false)
       expect(wrapper.find('button[aria-label="Choose OpenAI model"]').exists())
         .toBe(true)
+    })
+  })
+
+  describe('free models of the site', () => {
+    const gatewayKey = toAllowedModelKey({
+      gatewayId: 'openrouter', modelId: 'acme/free',
+    })
+
+    function setFreeModels(lists: Partial<ClientFeaturesPayload>) {
+      useFeatures().features.value = lists as ClientFeaturesPayload
+    }
+
+    beforeEach(() => {
+      keyedProviderIds.value = []
+      mocks.getModel.mockImplementation((modelId: string) => ({
+        provider: { id: modelId.split('-')[0] },
+      }))
+    })
+
+    afterEach(() => {
+      useFeatures().features.value = null
+    })
+
+    it('marks them, says who pays and does not ask for a key', async () => {
+      setFreeModels({
+        freeModels: { chat: ['openai-model'] },
+        freeModelEndDates: { chat: { 'openai-model': '2099-01-31' } },
+      })
+
+      const wrapper = await openPicker()
+      const mark = wrapper
+        .get('#model-option-openai-model [data-testid="model-free-use"]')
+      const banner = wrapper.get('[data-testid="models-picker-free-banner"]')
+
+      expect(mark.get('.sr-only').text())
+        .toBe('Besidka pays for it until January 31, 2099')
+      expect(wrapper.find('button[aria-label="Choose OpenAI model, free"]')
+        .exists()).toBe(true)
+      expect(wrapper.find('#model-option-google-model '
+        + '[data-testid="model-free-use"]').exists()).toBe(false)
+      expect(banner.text()).toContain('Free models are ready')
+      expect(wrapper.find('[data-testid="models-picker-key-banner"]').exists())
+        .toBe(false)
+      expect(wrapper.get('[data-testid="models-picker-rail-openai-free"]')
+        .text()).toBe('1')
+    })
+
+    it('loses the mark once an own key pays', async () => {
+      setFreeModels({ freeModels: { chat: ['openai-model'] } })
+      keyedProviderIds.value = ['openai']
+
+      const wrapper = await openPicker()
+
+      expect(wrapper.find('[data-testid="model-free-use"]').exists())
+        .toBe(false)
+      expect(wrapper.find('[data-testid="models-picker-free-banner"]').exists())
+        .toBe(false)
+    })
+
+    it('says that the limit of today is used up', async () => {
+      setFreeModels({
+        freeModels: {}, usedUpFreeModels: { chat: ['openai-model'] },
+      })
+
+      const wrapper = await openPicker()
+
+      expect(wrapper.get('[data-testid="model-free-use"]').text())
+        .toContain('Used up today')
+      expect(wrapper.get('[data-testid="models-picker-free-banner"]').text())
+        .toContain('Free use is over for today')
+      expect(wrapper.find('[data-testid="models-picker-rail-openai-free"]')
+        .exists()).toBe(false)
+    })
+
+    it('shows only the free models of a gateway without a key', async () => {
+      const selectionMock = createSelectionMock('openai-model')
+
+      setFreeModels({ freeModels: { chat: [gatewayKey] } })
+      mocks.useUserModel.mockReturnValue(selectionMock)
+      mocks.useGatewayCatalog.mockReturnValue({
+        models: shallowRef(['acme/free', 'acme/paid'].map((id) => {
+          return {
+            id,
+            name: id,
+            pricing: { input: '0.000001', output: '0.000002' },
+            modalities: { input: ['text'], output: ['text'] },
+            supportedParameters: [],
+          }
+        })),
+        pending: shallowRef(false),
+        error: shallowRef(null),
+        refresh: mocks.refreshGatewayCatalog,
+      })
+
+      const wrapper = await openPicker()
+
+      expect(wrapper.find('[data-testid="models-picker-gateway-openrouter-free"]')
+        .exists()).toBe(true)
+
+      await wrapper.get('[data-testid="models-picker-gateway-openrouter"]')
+        .trigger('click')
+      await flushPromises()
+
+      expect(wrapper.get('[data-testid="models-picker-free-banner"]').text())
+        .toContain('These models are free')
+      expect(wrapper.find('button[aria-label="Choose acme/paid"]').exists())
+        .toBe(false)
+
+      await wrapper.get('button[aria-label="Choose acme/free, free"]')
+        .trigger('click')
+
+      expect(selectionMock.selection.value).toEqual({
+        source: 'gateway', gatewayId: 'openrouter', modelId: 'acme/free',
+      })
     })
   })
 })

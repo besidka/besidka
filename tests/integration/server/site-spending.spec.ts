@@ -12,6 +12,7 @@ import { stopSiteOffers } from '~~/server/utils/site/offer-stop'
 import {
   bookExpiredReservations,
   deleteOldUsageMarks,
+  readOfferedModelStates,
   releaseReservation,
   reserveSpending,
   settleReservation,
@@ -125,6 +126,7 @@ describe('the spending limits of free offers', () => {
     kvPut = vi.fn()
     testDb = createMemoryExtractionTestDb()
     vi.stubGlobal('useKV', () => ({ get: async () => null, put: kvPut }))
+    Object.assign(useRuntimeConfig(), { encryptionKey: 'made-up' })
     Object.assign(useRuntimeConfig().public, {
       baseUrl: 'https://besidka.com', supportEmail: 'owner@example.com',
     })
@@ -521,5 +523,81 @@ describe('the spending limits of free offers', () => {
       .toEqual([first, second])
     expect(sentSubjects())
       .toEqual(['Free access on Anthropic has stopped: a billing problem'])
+  })
+
+  describe('what the page shows', () => {
+    function readStates(
+      offerId: number,
+      { userId = 1, lowestCost = 0.005, now = NOW }: {
+        userId?: number
+        lowestCost?: number
+        now?: Date
+      } = {},
+    ) {
+      return readOfferedModelStates(db(), {
+        userId,
+        readSiteMarks: async day => ({
+          network: `${day} network of ${userId}`,
+          mailbox: `${day} mailbox of ${userId}`,
+        }),
+      }, ['claude-haiku-5-5', 'claude-sonnet-5-6'].map((model) => {
+        return { offerId, model, lowestCost }
+      }), now)
+    }
+
+    it('is free until the limit of the person, and again tomorrow', async () => {
+      const offerId = await createOffer({ siteDailyLimit: 1, totalLimit: 1 })
+
+      expect(await readStates(offerId)).toEqual(['open', 'open'])
+
+      await spend(offerId, 0.05)
+
+      expect(await readStates(offerId)).toEqual(['used-up', 'used-up'])
+      expect(await readStates(offerId, { userId: 2 }))
+        .toEqual(['open', 'open'])
+      expect(await readStates(offerId, { now: TOMORROW }))
+        .toEqual(['open', 'open'])
+    })
+
+    it('remembers a refusal that the page cannot foresee', async () => {
+      const offerId = await createOffer({ siteDailyLimit: 1, totalLimit: 1 })
+
+      await spend(offerId, 0.04)
+      expect(await readStates(offerId)).toEqual(['open', 'open'])
+
+      await expect(reserve(offerId, { minimumCost: 0.02 })).rejects
+        .toMatchObject({ status: 429 })
+
+      expect(await readStates(offerId)).toEqual(['used-up', 'open'])
+      expect(await readStates(offerId, { userId: 2 }))
+        .toEqual(['open', 'open'])
+      expect(await readStates(offerId, { now: TOMORROW }))
+        .toEqual(['open', 'open'])
+
+      await db().update(schema.siteOffers).set({ personDailyLimit: 0.5 })
+      expect(await readStates(offerId)).toEqual(['open', 'open'])
+    })
+
+    it('does not count what a running request holds', async () => {
+      const offerId = await createOffer()
+
+      await reserve(offerId, { cost: 0.05 })
+
+      expect(await readStates(offerId)).toEqual(['open', 'open'])
+    })
+
+    it('is over with the offer and with its total limit', async () => {
+      const offerId = await createOffer({
+        personDailyLimit: 1, siteDailyLimit: 1, totalLimit: 0.1,
+      })
+
+      await spend(offerId, 0.1, { userId: 2 })
+      expect(await readStates(offerId)).toEqual(['ended', 'ended'])
+
+      const closedId = await createOffer({ isOpen: false })
+
+      expect(await readStates(closedId)).toEqual(['ended', 'ended'])
+      expect(await readStates(closedId + 1)).toEqual(['ended', 'ended'])
+    })
   })
 })
