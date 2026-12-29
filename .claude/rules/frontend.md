@@ -70,11 +70,12 @@ person's own keys. A hint about a missing key gets its words and its link from
   (`app/components/Search/Modal.client.vue`), with the same icon and label as
   the tab, and its id added to `tests/unit/components/Search/Modal.spec.ts`;
 - nothing in the sidebar user dropdown (`app/components/Sidebar/AuthCta.vue`)
-  by default. That dropdown holds only the most important pages (Security and
-  API Keys); add to it only when the owner asks. On chat pages, where slot 5
-  of the pill is the Chat context button instead of "⋯", Pin sidebar and
-  Cookie settings are reached through the search popup's Interface group
-  (`docs/chats/context-panel.md`).
+  by default. That dropdown holds only the most important pages (Preferences,
+  Security, API Keys, and the organization for its owner); add to it only when
+  the owner asks, and measure the row again (`.sidebar-clip` in `main.css`). On
+  chat pages, where slot 5 of the pill is the Chat context button instead of
+  "⋯", Pin sidebar and Cookie settings are reached through the search popup's
+  Interface group (`docs/chats/context-panel.md`).
 
 The profile tabs show every label only from `lg`. Below that, only the active
 tab shows its label and the rest show icons. On a phone the row scrolls.

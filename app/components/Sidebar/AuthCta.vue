@@ -26,6 +26,15 @@
       tips-position="bottom"
     />
     <UiButton
+      to="/profile/preferences"
+      :disabled="$route.path === '/profile/preferences'"
+      ghost
+      icon-name="lucide:sliders-horizontal"
+      :icon-only="true"
+      title="Preferences"
+      circle
+    />
+    <UiButton
       to="/profile/security"
       :disabled="$route.path === '/profile/security'"
       ghost
@@ -42,6 +51,17 @@
       :icon-only="true"
       title="API keys"
       circle
+    />
+    <UiButton
+      v-if="ownedOrganizations.length"
+      :to="organizationLink.to"
+      :disabled="$route.path === organizationLink.to"
+      ghost
+      icon-name="lucide:building-2"
+      :icon-only="true"
+      :title="organizationLink.title"
+      circle
+      data-testid="sidebar-organization"
     />
     <LazySidebarPushToggle />
   </LazySidebarSubmenu>
@@ -66,8 +86,32 @@
   </template>
 </template>
 <script setup lang="ts">
+import type { OrganizationSummary } from '#shared/types/organizations.d'
+
 const $auth = useAuth()
 const { loggedIn } = $auth
+const { spaces, organization: currentOrganization } = useSpace()
+
+const ownedOrganizations = computed<OrganizationSummary[]>(() => {
+  return spaces.value.filter(({ role }) => role === 'owner')
+})
+
+/**
+ * The organization of the open space, or the only one the person owns. With
+ * several and none of them open, the list lets the person pick.
+ */
+const organizationLink = computed<{ to: string, title: string }>(() => {
+  const owned = ownedOrganizations.value
+  const target = owned.find(({ id }) => id === currentOrganization.value?.id)
+    ?? (owned.length === 1 ? owned[0] : undefined)
+
+  return target
+    ? {
+      to: `/organizations/${target.slug}`,
+      title: `Organization: ${target.name}`,
+    }
+    : { to: '/profile/organizations', title: 'Organizations' }
+})
 
 const pending = shallowRef<boolean>(false)
 async function signOut() {
