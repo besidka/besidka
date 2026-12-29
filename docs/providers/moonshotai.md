@@ -6,13 +6,13 @@ patterns this file builds on.
 
 ## Curated models
 
-Moonshot AI (5 models): `kimi-k3.1-pro` (default/first-listed), `kimi-k3`,
-and the legacy `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`. The `moonshot-v1-*` classic
+Moonshot AI (6 models): `kimi-k3.2-flash` (default/first-listed),
+`kimi-k3.1-pro`, `kimi-k3`, and the legacy `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`. The `moonshot-v1-*` classic
 line is deliberately not curated — Moonshot is sunsetting it. `kimi-k2.5`
 (originally the product owner's explicit pick) was removed after real users
 hit "Not found the model kimi-k2.5 or Permission denied" in the live app —
-Moonshot has an active sunset notice for it on their platform. **Only
-`kimi-k3` gets a level control**; the rest are split by what Moonshot
+Moonshot has an active sunset notice for it on their platform. **Only the
+K3 models get a level control**; the rest are split by what Moonshot
 documents. `kimi-k2.7-code` and `kimi-k2.7-code-highspeed` are
 curated with `reasoningAlwaysOn: true`, not a toggle: models.dev reports an
 empty `reasoning_options: []` for both, and Moonshot's docs give them no
@@ -27,7 +27,7 @@ curated with `reasoning: { mode: 'toggle' }`. **`kimi-k3` is curated with
 (see "Kimi K3 reasoning levels" below). Both new
 code-focused models are ordinary singleton families
 (`kimi-k{v}-code`, `kimi-k{v}-code-highspeed`) and don't interact with the
-ordering question below. All four declare `tools: ['web_search']` — see
+ordering question below. All of them declare `tools: ['web_search']` — see
 "Web search" below.
 
 - **Legacy since 2026-12-18: `kimi-k2.6`, `kimi-k2.7-code` and
@@ -38,14 +38,14 @@ ordering question below. All four declare `tools: ['web_search']` — see
   as `status: 'deprecated'` with `retiredAt: '2026-12-31'` (a third-party
   date; Moonshot names no day), so they sit in the legacy picker section
   and a new send asks for another model. No `replacedBy`: Moonshot does
-  not route them to a newer model, and `kimi-k3.1-pro` costs about twice
-  as much.
-- **Ordering: `kimi-k3.1-pro` is first.** This app's convention is
-  "first-listed is the provider default", a *product* decision. Until
-  2026-12-18 the cheaper `kimi-k2.6` ($0.95/$4.00) stayed first ahead of the
-  newer `kimi-k3` ($3.00/$15.00); now that K2.6 is closed to new accounts,
-  the default is `kimi-k3.1-pro` ($2.00/$10.00), newer and cheaper than
-  `kimi-k3`. Main's generic `parseModelFamily` is still not trusted here:
+  not route them to a newer model. A saved K2 choice moves to the starter
+  model, `kimi-k3.2-flash`, which costs less than K2.6 did.
+- **Ordering: `kimi-k3.2-flash` is first.** This app's convention is
+  "first-listed is the provider default", a *product* decision, and the
+  active Kimi models go from the cheapest up: `kimi-k3.2-flash`
+  ($0.30/$1.20), `kimi-k3.1-pro` ($2.00/$10.00), `kimi-k3` ($3.00/$15.00).
+  `kimi-k3.1-pro` was first from 2026-12-18 to 2026-12-29, and `kimi-k2.6`
+  before that. Main's generic `parseModelFamily` is still not trusted here:
   `tests/unit/providers/ordering.spec.ts`'s newest-first invariant is
   scoped to `anthropic`, `google`, `openai` and `xai` only —
   `moonshotai`, `deepseek` and `qwen` are deliberately excluded. The
@@ -66,19 +66,44 @@ gets `providerOptions.moonshotai.thinking` set directly and no top-level
 top-level `reasoning` option and never receives `thinking`. The two
 `kimi-k2.7-code` variants send neither field.
 
-**`kimi-k3.1-pro` (added 2026-12-15, BES-621)** is curated second, after
-`kimi-k2.6` and before `kimi-k3`, with the same shape as `kimi-k3`:
+**`kimi-k3.1-pro` (added 2026-12-15, BES-621)** has the same shape as `kimi-k3`:
 `reasoning: { mode: 'levels', levels: ['low', 'high'], cannotDisable: true }`
 and `tools: ['web_search']`. Its quickstart says it "always has thinking mode
 enabled" with `reasoning_effort` `low`/`high`/`max` (default `max`), and the
 installed `@ai-sdk/moonshotai` lists it with the same `effort` reasoning row
 as `kimi-k3`, so no wiring changes. Price $2 / $10 per 1M tokens (cache hit
-$0.20), cheaper than `kimi-k3` ($3 / $15), so it took over
-`forProjectMemory` and the Moonshot starter model from `kimi-k3`. Moonshot
+$0.20), cheaper than `kimi-k3` ($3 / $15). It was the `forProjectMemory` and
+starter model until `kimi-k3.2-flash` took both roles. Moonshot
 names it the migration target for the K2 series that retires at the end of
 December 2026. Its quickstart also says Formula web search "is being
 updated and is not recommended for production workflows in the near term";
 Besidka uses the same Formula tool for every Kimi model.
+
+## Kimi K3.2 Flash
+
+Added 2026-12-29 (BES-867). Kimi's first Flash model, released 2026-12-22:
+$0.30 / $1.20 per 1M tokens, cache hit $0.006, cache write (5 minutes) at the
+input price, one price for the whole 1M-token window
+(https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart). It takes text,
+images and video, and needs the same $1 top-up as the other Kimi models. It is
+the first-listed, starter and `forProjectMemory` model of the provider.
+
+- **The installed SDK does not list it.** `@ai-sdk/moonshotai` 3.0.111 knows
+  `kimi-k3`, `kimi-k3.1-pro` and `kimi-k3.1-pro-highspeed`, and treats any other
+  id as a model with unknown reasoning. For such an id `low` and `high` still go
+  out as `reasoning_effort`, but `none` would go out as
+  `thinking: { type: 'disabled' }`, a field that Moonshot does not support for
+  K3 models. Besidka never sends `none` here: `cannotDisable` turns `off` into
+  High. `tests/unit/utils/providers/moonshotai.spec.ts` checks the request body.
+- **No Medium level.** Moonshot accepts `low`, `medium`, `high`, `xhigh` and
+  `max` for this model, but the SDK sends `medium` as `low` and its
+  `reasoningEffort` option accepts only `low`, `high` and `max`. Add `medium` to
+  `levels` when the SDK can send it.
+- **Default High.** Moonshot's default is `max`, and it recommends `high` for
+  everyday work because the model tends to overthink at `max`.
+- **Web search** uses the same Formula tool as the other Kimi models. The
+  quickstart has the same warning as the one of K3.1 Pro: web search "is being
+  updated and is not recommended for production workflows in the near term".
 
 ## Kimi K3 reasoning levels
 
@@ -101,7 +126,8 @@ the time. Moonshot's own docs (verified 2026-10-15): `reasoning_effort` takes
   is High.
 - **Wire format.** `useMoonshotAi()` passes the level through the top-level
   `reasoning` option. `@ai-sdk/moonshotai@3.0.67` maps it to
-  `reasoning_effort` for `kimi-k3` only, with `medium` mapped to `high`. A
+  `reasoning_effort` for `kimi-k3` only. Besidka rounds `medium` up to `high`
+  before the SDK sees it. A
   Besidka High therefore sends `high`, not Moonshot's own default `max`, so
   K3 answers at a lower effort than the provider default.
 - **Not changed.** `kimi-k2.6` stays a toggle (its `thinking` is a plain

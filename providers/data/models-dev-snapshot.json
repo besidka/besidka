@@ -432,7 +432,7 @@
     "toolCall": true,
     "limit": {
       "context": 1048576,
-      "output": 32768
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -541,7 +541,7 @@
     "toolCall": true,
     "limit": {
       "context": 1048576,
-      "output": 32768
+      "output": 65536
     },
     "modalities": {
       "input": [
@@ -1709,6 +1709,32 @@
       "input": 0.66,
       "output": 1.98,
       "cacheRead": 0.022
+    }
+  },
+  "kimi-k3.2-flash": {
+    "name": "Kimi K3.2 Flash",
+    "description": "Smaller, faster multimodal Kimi model with a 1M-token context window and always-on reasoning for everyday coding, research, and agentic tasks",
+    "releaseDate": "2026-12-22",
+    "toolCall": true,
+    "limit": {
+      "context": 1048576,
+      "output": 1048576
+    },
+    "modalities": {
+      "input": [
+        "text",
+        "image",
+        "video"
+      ],
+      "output": [
+        "text"
+      ]
+    },
+    "cost": {
+      "input": 0.3,
+      "output": 1.2,
+      "cacheRead": 0.006,
+      "cacheWrite": 0.3
     }
   },
   "kimi-k3.1-pro": {

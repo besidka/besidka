@@ -1,6 +1,8 @@
 import type { Model, Provider } from '#shared/types/providers.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { generateText } from 'ai'
 import { personalKeyScope } from '~~/server/utils/keys/resolver'
+import moonshotai from '../../../../providers/moonshotai'
 
 const mocks = vi.hoisted(() => ({
   getModel: vi.fn(),
@@ -152,6 +154,71 @@ describe('useMoonshotAi reasoning wiring for kimi-k3', () => {
       expect(result.providerOptions).toEqual({})
       expect(result.reasoning).toBe('high')
     })
+})
+
+describe('useMoonshotAi request for kimi-k3.2-flash', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.clearAllMocks()
+    stubKeyLookup()
+  })
+
+  /**
+   * The installed `@ai-sdk/moonshotai` does not list this model, so these
+   * tests read the body that really goes out: `reasoning_effort` with a
+   * curated level, and no `thinking`, which Moonshot does not support here.
+   */
+  it.each([
+    ['low', 'low'],
+    ['medium', 'high'],
+    ['high', 'high'],
+    ['off', 'high'],
+  ] as const)('sends the %s request as effort %s without thinking', async (
+    requested,
+    expected,
+  ) => {
+    const curated = moonshotai.models.find((model) => {
+      return model.id === 'kimi-k3.2-flash'
+    })!
+
+    stubModel(createModel({ id: curated.id, reasoning: curated.reasoning }))
+
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
+      return Response.json({
+        id: 'completion-1',
+        choices: [{
+          index: 0,
+          message: { role: 'assistant', content: 'Hi' },
+          finish_reason: 'stop',
+        }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      })
+    })
+
+    vi.stubGlobal('fetch', fetchMock)
+
+    const useMoonshotAi = await importUseMoonshotAi()
+    const { instance, reasoning, providerOptions } = await useMoonshotAi(
+      personalKeyScope(1),
+      curated.id,
+      [],
+      requested,
+    )
+
+    await generateText({
+      model: instance,
+      prompt: 'Hello',
+      reasoning,
+      providerOptions: { moonshotai: providerOptions },
+    })
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body))
+
+    expect(body.model).toBe('kimi-k3.2-flash')
+    expect(body.reasoning_effort).toBe(expected)
+    expect(body).not.toHaveProperty('thinking')
+    expect(body).not.toHaveProperty('temperature')
+  })
 })
 
 describe('useMoonshotAi reasoning wiring for kimi-k2.7-code and '
