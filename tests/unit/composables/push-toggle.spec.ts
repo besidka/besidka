@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   isStateKnown: true,
   permission: 'default' as NotificationPermission,
   isSubscribed: false,
+  pushServiceNote: '',
   disable: vi.fn(async () => undefined),
   requestEnable: vi.fn(async () => undefined),
 }))
@@ -33,6 +34,11 @@ mockNuxtImport('usePushNotifications', () => {
         return mocks.isSubscribed
       },
     },
+    pushServiceNote: {
+      get value() {
+        return mocks.pushServiceNote
+      },
+    },
   })
 })
 
@@ -49,6 +55,7 @@ describe('usePushToggle', () => {
     mocks.isStateKnown = true
     mocks.permission = 'default'
     mocks.isSubscribed = false
+    mocks.pushServiceNote = ''
     mocks.disable.mockReset()
     mocks.disable.mockResolvedValue(undefined)
     mocks.requestEnable.mockReset()
@@ -91,6 +98,18 @@ describe('usePushToggle', () => {
     mocks.permission = 'denied'
 
     expect(usePushToggle().isBlocked.value).toBe(true)
+  })
+
+  it('passes on the push service note only while push is off', () => {
+    mocks.permission = 'granted'
+    mocks.pushServiceNote = 'Brave blocks push notifications.'
+
+    expect(usePushToggle().pushServiceNote.value)
+      .toBe('Brave blocks push notifications.')
+
+    mocks.isSubscribed = true
+
+    expect(usePushToggle().pushServiceNote.value).toBe('')
   })
 
   it('requests enabling through the disclosed prompt when off', async () => {

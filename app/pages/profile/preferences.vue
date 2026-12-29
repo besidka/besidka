@@ -402,6 +402,7 @@ const {
   isStateKnown: isPushStateKnown,
   isEnabled: isPushEnabled,
   isBlocked: isPushBlocked,
+  pushServiceNote,
   pending: isPushPending,
   toggle: togglePush,
 } = usePushToggle()
@@ -441,7 +442,7 @@ const pushStatusNote = computed<string>(() => {
       + 'to turn them on.'
   }
 
-  return ''
+  return pushServiceNote.value
 })
 
 const prefStorage = usePreferenceStorage()
