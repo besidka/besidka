@@ -1,13 +1,20 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePushToggle } from '../../../app/composables/push-toggle'
+import type { PushFailure } from '../../../app/composables/push-notifications'
+
+const braveFailure: PushFailure = {
+  title: 'Brave may be blocking push notifications',
+  description: 'Open the settings.',
+  settingsAddress: 'brave://settings/privacy',
+}
 
 const mocks = vi.hoisted(() => ({
   isSupported: true,
   isStateKnown: true,
   permission: 'default' as NotificationPermission,
   isSubscribed: false,
-  pushServiceNote: '',
+  pushServiceFailure: null as PushFailure | null,
   disable: vi.fn(async () => undefined),
   requestEnable: vi.fn(async () => undefined),
 }))
@@ -34,9 +41,9 @@ mockNuxtImport('usePushNotifications', () => {
         return mocks.isSubscribed
       },
     },
-    pushServiceNote: {
+    pushServiceFailure: {
       get value() {
-        return mocks.pushServiceNote
+        return mocks.pushServiceFailure
       },
     },
   })
@@ -55,7 +62,7 @@ describe('usePushToggle', () => {
     mocks.isStateKnown = true
     mocks.permission = 'default'
     mocks.isSubscribed = false
-    mocks.pushServiceNote = ''
+    mocks.pushServiceFailure = null
     mocks.disable.mockReset()
     mocks.disable.mockResolvedValue(undefined)
     mocks.requestEnable.mockReset()
@@ -100,16 +107,16 @@ describe('usePushToggle', () => {
     expect(usePushToggle().isBlocked.value).toBe(true)
   })
 
-  it('passes on the push service note only while push is off', () => {
+  it('passes on the push service failure only while push is off', () => {
     mocks.permission = 'granted'
-    mocks.pushServiceNote = 'Brave blocks push notifications.'
+    mocks.pushServiceFailure = braveFailure
 
-    expect(usePushToggle().pushServiceNote.value)
-      .toBe('Brave blocks push notifications.')
+    expect(usePushToggle().pushServiceFailure.value)
+      .toEqual(braveFailure)
 
     mocks.isSubscribed = true
 
-    expect(usePushToggle().pushServiceNote.value).toBe('')
+    expect(usePushToggle().pushServiceFailure.value).toBeNull()
   })
 
   it('requests enabling through the disclosed prompt when off', async () => {

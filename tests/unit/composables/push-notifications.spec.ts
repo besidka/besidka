@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { usePushNotifications } from '../../../app/composables/push-notifications'
+import type { PushFailure } from '../../../app/composables/push-notifications'
 import * as messagesComposable from '../../../app/composables/messages'
 
 const mocks = vi.hoisted(() => ({
@@ -58,10 +59,10 @@ describe('usePushNotifications', () => {
       () => false,
     ).value = false
 
-    useState<string>(
-      'push-notifications:push-service-note',
-      () => '',
-    ).value = ''
+    useState<PushFailure | null>(
+      'push-notifications:push-service-failure',
+      () => null,
+    ).value = null
 
     requestPermissionMock = vi.fn(async () => 'granted')
     getSubscriptionMock = vi.fn(async () => null)
@@ -202,8 +203,8 @@ describe('usePushNotifications', () => {
         'Your browser couldn\'t reach its push service',
         expect.stringContaining('firewall'),
       )
-      expect(composable.pushServiceNote.value)
-        .toContain('Your browser couldn\'t reach its push service. ')
+      expect(composable.pushServiceFailure.value?.title)
+        .toBe('Your browser couldn\'t reach its push service')
       expect(composable.isSubscribed.value).toBe(false)
       expect(mocks.fetch).not.toHaveBeenCalled()
     })
@@ -217,11 +218,17 @@ describe('usePushNotifications', () => {
       await composable.subscribe()
 
       expect(useErrorMessage).toHaveBeenCalledWith(
-        'Brave blocks push notifications',
+        'Brave may be blocking push notifications',
         expect.stringContaining('brave://settings/privacy'),
+        undefined,
+        { value: 'brave://settings/privacy', text: 'Copy settings address' },
       )
-      expect(composable.pushServiceNote.value)
-        .toContain('Use Google services for push messaging')
+      expect(composable.pushServiceFailure.value).toMatchObject({
+        description: expect.stringContaining(
+          'Use Google services for push messaging',
+        ),
+        settingsAddress: 'brave://settings/privacy',
+      })
     })
 
     it('falls back to the general advice when the Brave check fails',
@@ -242,21 +249,21 @@ describe('usePushNotifications', () => {
         )
       })
 
-    it('shows no message on a silent attempt but keeps the note', async () => {
+    it('shows no message on a silent attempt but keeps the advice', async () => {
       const useErrorMessage = vi.spyOn(messagesComposable, 'useErrorMessage')
       const composable = usePushNotifications()
 
       expect(await composable.subscribe({ silent: true })).toBe(false)
       expect(useErrorMessage).not.toHaveBeenCalled()
-      expect(composable.pushServiceNote.value).not.toBe('')
+      expect(composable.pushServiceFailure.value).not.toBeNull()
     })
 
-    it('clears the note once a later attempt works', async () => {
+    it('clears the advice once a later attempt works', async () => {
       const composable = usePushNotifications()
 
       await composable.subscribe()
 
-      expect(composable.pushServiceNote.value).not.toBe('')
+      expect(composable.pushServiceFailure.value).not.toBeNull()
 
       subscribeMock.mockResolvedValue({
         endpoint: 'https://push.example.com/sub-1',
@@ -264,18 +271,18 @@ describe('usePushNotifications', () => {
       })
 
       expect(await composable.subscribe()).toBe(true)
-      expect(composable.pushServiceNote.value).toBe('')
+      expect(composable.pushServiceFailure.value).toBeNull()
     })
   })
 
-  it('keeps the note empty when only the upload fails', async () => {
+  it('keeps no advice when only the upload fails', async () => {
     mocks.fetch.mockRejectedValueOnce(new Error('401 Unauthorized'))
 
     const composable = usePushNotifications()
 
     await composable.subscribe()
 
-    expect(composable.pushServiceNote.value).toBe('')
+    expect(composable.pushServiceFailure.value).toBeNull()
   })
 
   it('reuses an existing subscription instead of subscribing again', async () => {

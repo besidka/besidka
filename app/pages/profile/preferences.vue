@@ -72,6 +72,13 @@
         >
           {{ pushStatusNote }}
         </p>
+        <UiCopyButton
+          v-if="pushSettingsAddress"
+          class="justify-self-start"
+          :value="pushSettingsAddress"
+          text="Copy settings address"
+          data-testid="preferences-push-copy-address"
+        />
       </div>
     </ProfileSecuritySectionCard>
     <ProfileSecuritySectionCard heading="Reasoning">
@@ -402,7 +409,7 @@ const {
   isStateKnown: isPushStateKnown,
   isEnabled: isPushEnabled,
   isBlocked: isPushBlocked,
-  pushServiceNote,
+  pushServiceFailure,
   pending: isPushPending,
   toggle: togglePush,
 } = usePushToggle()
@@ -442,7 +449,21 @@ const pushStatusNote = computed<string>(() => {
       + 'to turn them on.'
   }
 
-  return pushServiceNote.value
+  if (!pushServiceFailure.value) {
+    return ''
+  }
+
+  const { title, description } = pushServiceFailure.value
+
+  return `${title}. ${description}`
+})
+
+const pushSettingsAddress = computed<string>(() => {
+  if (!isPushReady.value || isPushBlocked.value) {
+    return ''
+  }
+
+  return pushServiceFailure.value?.settingsAddress ?? ''
 })
 
 const prefStorage = usePreferenceStorage()
