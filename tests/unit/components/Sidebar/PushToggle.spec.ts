@@ -79,10 +79,8 @@ describe('Sidebar/PushToggle', () => {
     const wrapper = await mountPushToggle()
     const button = wrapper.get('[aria-label="Checking notification status"]')
 
-    expect(button.classes()).toContain('btn-disabled')
-    expect(button.classes()).toContain('btn-ghost')
-    expect(button.classes()).not.toContain('btn-active')
-    expect(button.classes()).not.toContain('btn-accent')
+    expect(button.attributes('aria-disabled')).toBe('true')
+    expect(button.classes()).not.toContain('text-accent-text')
     expect(wrapper.get('.iconify').classes())
       .toContain('i-lucide:bell')
     expect(wrapper.get('.iconify').classes())
@@ -101,9 +99,8 @@ describe('Sidebar/PushToggle', () => {
     const wrapper = await mountPushToggle()
     const button = wrapper.get('button')
 
-    expect(button.classes()).toContain('btn-active')
-    expect(button.classes()).toContain('btn-accent')
-    expect(button.classes()).not.toContain('btn-ghost')
+    expect(button.text()).toBe('Push')
+    expect(button.classes()).toContain('text-accent-text')
     expect(button.attributes('aria-label'))
       .toBe('Disable push notifications')
     expect(wrapper.get('.iconify').classes())
@@ -114,9 +111,7 @@ describe('Sidebar/PushToggle', () => {
     const wrapper = await mountPushToggle()
     const button = wrapper.get('button')
 
-    expect(button.classes()).not.toContain('btn-active')
-    expect(button.classes()).toContain('btn-ghost')
-    expect(button.classes()).not.toContain('btn-accent')
+    expect(button.classes()).not.toContain('text-accent-text')
     expect(button.attributes('aria-label'))
       .toBe('Enable push notifications')
     expect(wrapper.get('.iconify').classes())
@@ -128,9 +123,15 @@ describe('Sidebar/PushToggle', () => {
 
     const wrapper = await mountPushToggle()
 
-    expect(wrapper.find('button').exists()).toBe(false)
-    expect(wrapper.get('[aria-label]').attributes('aria-label'))
+    const button = wrapper.get('button')
+
+    expect(button.attributes('aria-label'))
       .toBe('Notifications blocked in browser settings')
+    expect(button.attributes('aria-disabled')).toBe('true')
+
+    await button.trigger('click')
+
+    expect(mocks.requestEnable).not.toHaveBeenCalled()
   })
 
   it('calls disable (not requestEnable) when clicked while enabled', async () => {

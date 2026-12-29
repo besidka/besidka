@@ -407,6 +407,8 @@ must fit this without bloating it.
     a count badge, which opens the Context panel; branch, share and memory
     exclusion move into that panel's header. On shared chat pages it opens a
     read-only Context panel. Everywhere else it stays ⋯ More.
+  - Changed on 2026-12-29 (BES-869): the Chat button takes the place of Home,
+    and ⋯ is on every page. See `docs/ui/sidebar-and-search.md`.
   - On chat pages, pin sidebar and cookie settings move into the User menu.
     This is an owner-directed exception to the "Security and API Keys only"
     rule for that dropdown.

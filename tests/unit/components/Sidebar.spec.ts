@@ -29,7 +29,9 @@ function mountSidebar() {
     global: {
       stubs: {
         SidebarAuthCta: true,
+        SidebarNewChat: true,
         LazySidebarNewChat: true,
+        SidebarDevelopment: true,
         LazySidebarDevelopment: true,
         SidebarChatContextButton: true,
       },
@@ -154,7 +156,7 @@ describe('Sidebar.client', () => {
   })
 })
 
-describe('Sidebar.client slot 5', () => {
+describe('Sidebar.client order of the buttons', () => {
   beforeEach(() => {
     loggedIn.value = true
     isChatPage.value = false
@@ -166,55 +168,63 @@ describe('Sidebar.client slot 5', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the more menu outside chat pages', async () => {
+  function getOrder(wrapper: Awaited<ReturnType<typeof mountSidebar>>) {
+    const pill = wrapper.get('.sidebar-clip > div').element
+
+    return Array.from(pill.children).map((child) => {
+      if (child.innerHTML.includes('i-lucide:home')) {
+        return 'Home'
+      }
+
+      const label = child.getAttribute('aria-label')
+        ?? child.querySelector('[aria-label]')?.getAttribute('aria-label')
+
+      return label ?? child.tagName.toLowerCase()
+    })
+  }
+
+  it('keeps two buttons on each side of the logo', async () => {
     const wrapper = await mountSidebar()
 
-    expect(wrapper.find('[data-testid="sidebar-more-features"]').exists())
-      .toBe(true)
-    expect(wrapper.find('sidebar-chat-context-button-stub').exists())
-      .toBe(false)
+    expect(getOrder(wrapper)).toEqual([
+      'Home',
+      'sidebar-auth-cta-stub',
+      'sidebar-new-chat-stub',
+      'Search',
+      'sidebar-development-stub',
+    ])
   })
 
-  it('swaps the more menu for the chat context button on chat pages',
-    async () => {
-      isChatPage.value = true
-
-      const wrapper = await mountSidebar()
-
-      expect(wrapper.find('sidebar-chat-context-button-stub').exists())
-        .toBe(true)
-      expect(wrapper.find('[data-testid="sidebar-more-features"]').exists())
-        .toBe(false)
-    })
-
-  it('follows navigation between a chat page and another page', async () => {
+  it('swaps only Home for the Chat button in an open chat', async () => {
     const wrapper = await mountSidebar()
 
     isChatPage.value = true
     await nextTick()
 
-    expect(wrapper.find('sidebar-chat-context-button-stub').exists())
-      .toBe(true)
+    expect(getOrder(wrapper)).toEqual([
+      'sidebar-chat-context-button-stub',
+      'sidebar-auth-cta-stub',
+      'sidebar-new-chat-stub',
+      'Search',
+      'sidebar-development-stub',
+    ])
 
     isChatPage.value = false
     await nextTick()
 
-    expect(wrapper.find('[data-testid="sidebar-more-features"]').exists())
-      .toBe(true)
-    expect(wrapper.find('sidebar-chat-context-button-stub').exists())
-      .toBe(false)
+    expect(getOrder(wrapper)[0]).toBe('Home')
   })
 
-  it('keeps search and home beside either slot 5', async () => {
+  it('keeps Home for a signed-out visitor of a shared chat', async () => {
+    loggedIn.value = false
     isChatPage.value = true
 
     const wrapper = await mountSidebar()
 
-    expect(wrapper.find('[data-testid="sidebar-search-trigger"]').exists())
-      .toBe(true)
-    expect(wrapper.findAll('.iconify').flatMap((icon) => {
-      return icon.classes()
-    })).toContain('i-lucide:home')
+    expect(getOrder(wrapper)).toEqual([
+      'Home',
+      'sidebar-auth-cta-stub',
+    ])
   })
 })
 

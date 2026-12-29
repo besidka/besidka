@@ -153,7 +153,7 @@ resolves a disagreement between tickets and is listed in section 13.
     2026-11-08).** Anthropic `mcp_servers` is not built in v1. OpenAI
     `type: "mcp"` ships only behind `connectors.native`, per-connector opt-in,
     and only after the C-11 spike proves audit parity (section 12).
-14. **No new nav pill slots.** History tab, Search popup row, "+" menu section,
+14. **No new nav pill slots.** History tab, row in the ⋯ card, "+" menu section,
     context panel "Used" section.
 15. **No logos or third-party images (pre-check).** Presets, cards and registry
     rows show text and a generated initial avatar. No favicons, no registry

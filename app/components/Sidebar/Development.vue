@@ -12,77 +12,77 @@
         data-testid="sidebar-more-features"
       />
     </template>
-    <UiButton
-      v-if="showPinToggle"
-      ghost
-      circle
-      :icon-only="true"
-      :icon-name="sidebarPinned ? 'lucide:pin-off' : 'lucide:pin'"
-      :title="sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'"
-      tooltip-position="bottom"
-      @click="setSidebarPinned(!sidebarPinned)"
+    <SidebarMenuItem
+      v-for="page in pages"
+      :key="page.id"
+      :to="page.to"
+      :label="page.label"
+      :icon="page.icon"
+      :data-testid="`sidebar-${page.id}`"
     />
-    <UiButton
-      v-if="isChatLayout"
-      ghost
-      icon-name="lucide:cookie"
-      :icon-only="true"
-      title="Cookie settings"
-      circle
-      tooltip-position="bottom"
-      data-testid="cookies-trigger-menu"
-      @click="openCookieSettings"
-    />
-    <UiButton
-      v-if="canSendFeedback"
-      ghost
-      icon-name="lucide:message-square-heart"
-      :icon-only="true"
-      title="Send feedback"
-      circle
-      tooltip-position="bottom"
-      data-testid="sidebar-feedback"
-      @click="openFeedback"
-    />
+    <template #footer>
+      <SidebarMenuItem
+        v-if="isChatPage"
+        compact
+        to="/"
+        label="Home"
+        icon="lucide:home"
+        data-testid="sidebar-home"
+      />
+      <SidebarMenuItem
+        v-if="showPinToggle"
+        compact
+        keep-open
+        :label="sidebarPinned ? 'Unpin' : 'Pin'"
+        :icon="sidebarPinned ? 'lucide:pin-off' : 'lucide:pin'"
+        :hint="sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'"
+        data-testid="sidebar-pin"
+        @click="setSidebarPinned(!sidebarPinned)"
+      />
+      <SidebarMenuItem
+        compact
+        label="Cookie settings"
+        icon="lucide:cookie"
+        data-testid="cookies-trigger-menu"
+        @click="ui.expand()"
+      />
+      <SidebarMenuItem
+        v-if="canSendFeedback"
+        compact
+        label="Feedback"
+        icon="lucide:message-square-heart"
+        data-testid="sidebar-feedback"
+        @click="openFeedback"
+      />
+    </template>
   </LazySidebarSubmenu>
 </template>
 
 <script setup lang="ts">
-const layout = useLayout()
+import type { AppPage } from '~/composables/app-pages'
+
 const ui = useCookieConsentUi()
 const { sidebarPinned, setSidebarPinned } = useUserSetting()
 const { showPinToggle } = useSidebarPinToggle()
 const { loggedIn } = useAuth()
+const { isChatPage } = useChatRoute()
+const { libraryPages, adminPages } = useAppPages()
 const feedbackFeature = useFeature('feedback')
 const feedbackModal = useFeedbackModal()
+
+const pages = computed<AppPage[]>(() => {
+  return [...libraryPages.value, ...adminPages.value.slice(0, 1)]
+})
 
 const canSendFeedback = computed<boolean>(() => {
   return loggedIn.value && feedbackFeature.value.enabled
 })
-
-const isChatLayout = computed<boolean>(() => {
-  return layout.value === 'chat'
-})
-
-function openCookieSettings(event: MouseEvent): void {
-  closeMenu(event)
-  ui.expand()
-}
-
-function closeMenu(event: MouseEvent): void {
-  const details = (event.target as HTMLElement | null)?.closest('details')
-
-  if (details) {
-    details.open = false
-  }
-}
 
 async function openFeedback(event: MouseEvent): Promise<void> {
   const trigger = (event.target as HTMLElement | null)
     ?.closest('details')
     ?.querySelector<HTMLElement>(':scope > summary')
 
-  closeMenu(event)
   await feedbackModal.open({ channel: 'sidebar', returnFocusTo: trigger })
 }
 </script>

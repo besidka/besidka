@@ -66,16 +66,16 @@ person's own keys. A hint about a missing key gets its words and its link from
 **Profile pages navigation**: every new top-level page under
 `app/pages/profile/` gets three entries:
 - a tab in the `tabs` array of `app/layouts/profile.vue`;
-- a quick-access row in the Settings group of the search popup
-  (`app/components/Search/Modal.client.vue`), with the same icon and label as
-  the tab, and its id added to `tests/unit/components/Search/Modal.spec.ts`;
-- nothing in the sidebar user dropdown (`app/components/Sidebar/AuthCta.vue`)
-  by default. That dropdown holds only the most important pages (Preferences,
-  Security, API Keys, and the organization for its owner); add to it only when
-  the owner asks, and measure the row again (`.sidebar-clip` in `main.css`). On
-  chat pages, where slot 5 of the pill is the Chat context button instead of
-  "⋯", Pin sidebar and Cookie settings are reached through the search popup's
-  Interface group (`docs/chats/context-panel.md`).
+- an entry in `settingsPages` of `useAppPages()`
+  (`app/composables/app-pages.ts`), with the same icon and label as the tab.
+  The user menu then shows it and the search popup finds it;
+- its row in the expected lists of `tests/unit/components/Sidebar/AuthCta.spec.ts`
+  and `tests/unit/components/Search/Modal.spec.ts`.
+
+The sidebar is always symmetric (owner rule): the logo in the center and one or
+two buttons on each side, ⋯ last. A new place goes into one of the two cards,
+never into the pill. The empty search popup lists recent chats only. See
+`docs/ui/sidebar-and-search.md`.
 
 The profile tabs show every label only from `lg`. Below that, only the active
 tab shows its label and the rest show icons. On a phone the row scrolls.

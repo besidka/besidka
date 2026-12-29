@@ -145,14 +145,9 @@ top-level paths count against the Axiom 256-field cap
 
 ### Settings-menu toggle
 
-A bell button in the user settings dropdown (`Sidebar/PushToggle.client.vue`)
-gives a second, manual entry point alongside the banner. The dropdown reads
-sign out, theme, Security, API keys, then the bell: the profile shortcuts keep
-the order of the `/profile` tabs (Security, API Keys, Memory, Preferences), so
-the menu and the tabs never disagree, and sign out stays at the far edge.
-Preferences and Memory are deliberately not in the dropdown (too many icons);
-they stay reachable from the profile tabs and the search popup's settings
-group.
+"Push" in the last line of the user menu (`Sidebar/PushToggle.client.vue`)
+gives a second, manual entry point alongside the banner
+(`docs/ui/sidebar-and-search.md`).
 
 The same control also lives in the Notifications card at the top of
 `/profile/preferences`, rendered as a toggle with an explanation of what is

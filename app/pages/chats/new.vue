@@ -2,7 +2,7 @@
   <ChatContainer>
     <div
       v-if="hasSpaces"
-      class="flex justify-center"
+      class="flex min-w-0 justify-center"
     >
       <SpaceBadge />
     </div>

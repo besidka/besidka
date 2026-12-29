@@ -120,7 +120,7 @@ test.describe('quick search pin toggle', () => {
     const modal = await openSearchModal(page)
     const rows = getRows(modal)
 
-    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(2)).toContainText(token)
 
     const urlBeforeClick = page.url()
     const firstRow = rows.first()
@@ -200,7 +200,7 @@ test.describe('quick search pin toggle', () => {
     const list = modal.getByTestId('search-modal-results')
     const modalBox = modal.locator('.modal-box')
 
-    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(2)).toContainText(token)
 
     const recentOverflow = await list.evaluate((element) => {
       return {
@@ -305,7 +305,7 @@ test.describe('quick search pin toggle', () => {
     const rows = getRows(modal)
     const input = getSearchInput(modal)
 
-    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(2)).toContainText(token)
     await expect(input).toBeFocused()
 
     await clickPinToggle(rows.first())

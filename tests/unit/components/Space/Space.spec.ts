@@ -40,7 +40,7 @@ describe('space components', () => {
   })
 
   it.each([
-    ['sidebar button', SidebarSpace, 'sidebar-space'],
+    ['user menu', SidebarSpace, 'sidebar-space'],
     ['badge', SpaceBadge, 'space-badge'],
   ])('opens the list of spaces from the %s', async (_name, component, id) => {
     const wrapper = await mountSuspended(component)

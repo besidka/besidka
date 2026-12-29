@@ -3,31 +3,22 @@
 The chat context panel shows what a chat produced and used, like the right
 rail in Claude and ChatGPT but without a sticky header: the reading area stays
 untouched. It opens in the shared side panel (`docs/ui/side-panel.md`) in
-`context` mode, from the contextual fifth slot of the nav pill. Owner
+`context` mode, from the first button of the sidebar in an open chat. Owner
 decisions of 2026-11-07 (Linear BES-272, P0-13).
 
-## Nav pill: slot 5 is contextual
+## The Chat button takes the place of Home
 
-The pill keeps five symmetric slots: Home · User menu · New chat · Search ·
-slot 5.
-
-| Page | Slot 5 |
-| --- | --- |
-| Owned chat (`/chats/<slug>`, not `/chats/new`, not the dev-only `/chats/test`) | **Chat** (`lucide:panel-right`), badge = number of outputs, opens the Context panel |
-| Shared chat (`/shared/<slug>`, signed in) | **Chat**, read-only Context panel, Branch only when the share allows it |
-| Everything else | **⋯ More** (pin sidebar on desktop, cookie settings in the chat layout, Send feedback last when the `feedback` flag is on) |
+On an owned chat (`/chats/<slug>`, not `/chats/new`, not the dev-only
+`/chats/test`) and on a shared chat (`/shared/<slug>`, signed in) the first
+button of the sidebar is **Chat** instead of Home. Its badge is the number of
+outputs. Home moves to the ⋯ card, which is on every page, so Pin sidebar and
+Cookie settings are always there too (BES-869). See
+`docs/ui/sidebar-and-search.md`. On a shared chat the panel is read-only and
+shows Branch only when the share allows it.
 
 - `useChatRoute()` (`app/composables/chat-route.ts`) is the one definition of
-  "owned chat page" and "shared chat page" for the pill, the ⋯ More menu, the
-  User menu and the panel.
-- The mobile bottom bar is the same component, so it shows the same five
-  slots.
-- On chat pages ⋯ More is not rendered (`Sidebar.client.vue` shows the Chat
-  button in its place), so **Pin sidebar** (desktop, no reduced motion,
-  `useSidebarPinToggle()`) and **Cookie settings** are reached through the
-  search popup's Interface group. The User menu (`Sidebar/AuthCta.vue`)
-  holds only Preferences, Security, API keys and, for owners, the
-  organization as page links. On other pages they also stay in ⋯ More.
+  "owned chat page" and "shared chat page" for the pill, the ⋯ card and the
+  panel.
 - An owned chat's panel header ends with **Send feedback** after Copy debug
   info, when the `feedback` flag is on. It opens the feedback dialog with
   the `chat-panel` channel (`docs/feedback.md`). The header row uses
@@ -41,8 +32,8 @@ slot 5.
   2026-11-20: the owner did not want it, and on phones it covered the
   composer's tools button. Pair the action with `get_debug_info`
   (`docs/besidka-tools.md`, "Debug info").
-- Branch, Share and Don't-use-for-memory left ⋯ More; they live in the panel
-  header now.
+- Branch, Share and Don't-use-for-memory live in the panel header, not in the
+  ⋯ card.
 
 ## Panel content
 

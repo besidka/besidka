@@ -8,7 +8,7 @@ A connector links a remote MCP server to your chats. The model can then use that
 
 **Use it**
 
-1. Open **Connectors** from the search popup or the tabs on your history pages.
+1. Open the menu with three dots (⋯) and choose **Connectors**. It is also a tab on your history pages.
 2. Press **Browse connectors** (or open **Discover**) to search the directory, or press **Add by URL** and enter the server's https address.
 3. Read the consent and press **Agree and continue**. Then press **Sign in**, or paste a key and press **Save and connect**.
 4. Review the tools and press **Turn on these tools**.

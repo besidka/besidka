@@ -10,14 +10,12 @@ open").
 | Place | Channel | How |
 | --- | --- | --- |
 | Help page, `#feedback` section before "More help", with a "Feedback" link in "On this page" | `help` | the form inline (`<FeedbackForm variant="page">`) |
-| Sidebar "⋯" More menu, last item | `sidebar` | the dialog |
-| Search popup, Interface group, just before Cookie settings | `search` | the dialog |
+| Sidebar "⋯" card, last item | `sidebar` | the dialog |
+| Search popup, found by its name | `search` | the dialog |
 | Chat context panel header, after Copy debug info (owned chats) | `chat-panel` | the dialog |
 
-On chat pages slot 5 of the nav pill is the Chat button, so "⋯" is not
-there; the search row and the panel action cover those pages. Every entry is
-shown only to a signed-in user with the `feedback` flag. On `/help` the
-dialog openers scroll to the inline form instead, so two copies of the form
+Every entry is shown only to a signed-in user with the `feedback` flag. On
+`/help` the dialog openers scroll to the inline form instead, so two copies of the form
 never show at once (`focusHelpFeedbackForm()` in
 `app/composables/feedback-modal.ts`).
 

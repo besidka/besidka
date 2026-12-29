@@ -1,16 +1,9 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SidebarAuthCta from '../../../../app/components/Sidebar/AuthCta.vue'
-
-const CHAT_SLUG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
-
-const mocks = vi.hoisted(() => ({
-  routePath: '/chats/new',
-  routeParams: {} as Record<string, string>,
-}))
 
 mockNuxtImport('useAuth', () => {
   return () => ({
@@ -23,11 +16,12 @@ const spaces = ref<OrganizationSummary[]>([])
 const organization = ref<OrganizationSummary | null>(null)
 
 mockNuxtImport('useSpace', () => {
-  return () => ({ spaces, organization })
-})
-
-mockNuxtImport('useRoute', () => {
-  return () => ({ path: mocks.routePath, params: mocks.routeParams })
+  return () => ({
+    spaces,
+    organization,
+    hasSpaces: computed(() => spaces.value.length > 0),
+    spaceName: computed(() => organization.value?.name ?? 'Personal'),
+  })
 })
 
 mockNuxtImport('usePushToggle', () => {
@@ -55,27 +49,32 @@ function buildSpace(
   }
 }
 
-function setRoute(path: string, params: Record<string, string> = {}) {
-  mocks.routePath = path
-  mocks.routeParams = params
+const submenuStub = {
+  template: `<div>
+    <slot name="trigger" /><slot /><slot name="footer" />
+  </div>`,
 }
 
 async function mountCta() {
   return await mountSuspended(SidebarAuthCta, {
     global: {
       stubs: {
-        LazySidebarSubmenu: {
-          template: '<div><slot name="trigger" /><slot /></div>',
-        },
+        LazySidebarSubmenu: submenuStub,
+        SidebarSubmenu: submenuStub,
         SidebarThemeSwitcher: true,
       },
     },
   })
 }
 
+function getRows(wrapper: Awaited<ReturnType<typeof mountCta>>) {
+  return wrapper.findAll('a[to], button:not(summary)').map((row) => {
+    return [row.text(), row.attributes('to') ?? null]
+  })
+}
+
 describe('sidebar auth cta', () => {
   beforeEach(() => {
-    setRoute('/chats/new')
     spaces.value = []
     organization.value = null
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
@@ -92,81 +91,58 @@ describe('sidebar auth cta', () => {
     })
   })
 
-  it('puts preferences right after the theme switcher in the user menu',
-    async () => {
-      const wrapper = await mountCta()
-
-      await flushPromises()
-
-      const actions = Array.from(
-        wrapper.element.querySelectorAll(
-          'button[aria-label], sidebar-theme-switcher-stub, a[to]',
-        ),
-      ).map((element) => {
-        return element.getAttribute('to')
-          ?? element.getAttribute('aria-label')
-          ?? element.tagName.toLowerCase()
-      })
-
-      expect(actions).toEqual([
-        'Sign out',
-        'sidebar-theme-switcher-stub',
-        '/profile/preferences',
-        '/profile/security',
-        '/profile/keys',
-        'Enable push notifications',
-      ])
-    })
-
-  it('links the profile shortcuts to preferences, security and API keys', async () => {
-    const wrapper = await mountCta()
-    const preferences = wrapper.find('a[to="/profile/preferences"]')
-    const security = wrapper.find('a[to="/profile/security"]')
-    const keys = wrapper.find('a[to="/profile/keys"]')
-
-    expect(preferences.attributes('aria-label')).toBe('Preferences')
-    expect(preferences.find('.iconify').classes())
-      .toContain('i-lucide:sliders-horizontal')
-    expect(security.attributes('aria-label')).toBe('Security')
-    expect(security.find('.iconify').classes())
-      .toContain('i-lucide:shield-check')
-    expect(keys.attributes('aria-label')).toBe('API keys')
-    expect(keys.find('.iconify').classes())
-      .toContain('i-lucide:key-round')
-  })
-
-  it('shows the organization right before push notifications', async () => {
-    spaces.value = [buildSpace('1')]
-
+  it('names every page of the profile, then the switches', async () => {
     const wrapper = await mountCta()
 
     await flushPromises()
 
-    const labels = Array.from(
-      wrapper.element.querySelectorAll('[aria-label]'),
-    ).map(element => element.getAttribute('aria-label'))
-
-    expect(labels.slice(-3)).toEqual([
-      'API keys',
-      'Organization: Team 1',
-      'Enable push notifications',
+    expect(getRows(wrapper)).toEqual([
+      ['Preferences', '/profile/preferences'],
+      ['Security', '/profile/security'],
+      ['API keys', '/profile/keys'],
+      ['Memory', '/profile/memory'],
+      ['Storage', '/profile/storage'],
+      ['Connected apps', '/profile/connected-apps'],
+      ['Labs', '/profile/labs'],
+      ['Push', null],
+      ['Sign out', null],
     ])
-    expect(
-      wrapper.get('[data-testid="sidebar-organization"]').attributes('to'),
-    ).toBe('/organizations/team-1')
+    expect(wrapper.find('sidebar-theme-switcher-stub').exists()).toBe(true)
   })
 
-  it('hides the organization from people who own none', async () => {
-    spaces.value = [buildSpace('1', 'admin'), buildSpace('2', 'member')]
+  it.each(['owner', 'admin'] as const)(
+    'shows the space first and the organization before Labs to an %s',
+    async (role) => {
+      spaces.value = [buildSpace('1', role)]
+
+      const wrapper = await mountCta()
+
+      await flushPromises()
+
+      const rows = getRows(wrapper)
+
+      expect(rows[0]).toEqual(['SpacePersonal', null])
+      expect(rows.slice(6, 9)).toEqual([
+        ['Connected apps', '/profile/connected-apps'],
+        ['Organization', '/organizations/team-1'],
+        ['Labs', '/profile/labs'],
+      ])
+    },
+  )
+
+  it('shows a plain member the space but no organization', async () => {
+    spaces.value = [buildSpace('1', 'member')]
     organization.value = spaces.value[0]!
 
     const wrapper = await mountCta()
 
+    expect(wrapper.get('[data-testid="sidebar-space"]').text())
+      .toContain('Team 1')
     expect(wrapper.find('[data-testid="sidebar-organization"]').exists())
       .toBe(false)
   })
 
-  it('opens the only owned organization from a space of another one',
+  it('opens the only managed organization from a space of another one',
     async () => {
       spaces.value = [buildSpace('1', 'member'), buildSpace('2')]
       organization.value = spaces.value[0]!
@@ -178,15 +154,15 @@ describe('sidebar auth cta', () => {
       ).toBe('/organizations/team-2')
     })
 
-  it('with several owned organizations opens the current one or the list',
+  it('with several managed organizations opens the current one or the list',
     async () => {
-      spaces.value = [buildSpace('1'), buildSpace('2')]
+      spaces.value = [buildSpace('1'), buildSpace('2', 'admin')]
 
       const wrapper = await mountCta()
       const link = wrapper.get('[data-testid="sidebar-organization"]')
 
       expect(link.attributes('to')).toBe('/profile/organizations')
-      expect(link.attributes('aria-label')).toBe('Organizations')
+      expect(link.text()).toBe('Organizations')
 
       organization.value = spaces.value[1]!
       await flushPromises()
@@ -194,35 +170,6 @@ describe('sidebar auth cta', () => {
       const current = wrapper.get('[data-testid="sidebar-organization"]')
 
       expect(current.attributes('to')).toBe('/organizations/team-2')
-      expect(current.attributes('aria-label')).toBe('Organization: Team 2')
-    })
-
-  it('keeps pin sidebar and cookie settings out of the user menu everywhere',
-    async () => {
-      const paths = [
-        `/chats/${CHAT_SLUG}`,
-        '/shared/share-slug',
-        '/chats/new',
-        '/profile/keys',
-        '/chats/history',
-      ]
-
-      for (const path of paths) {
-        setRoute(path, { slug: CHAT_SLUG })
-
-        const wrapper = await mountCta()
-
-        await flushPromises()
-
-        const labels = Array.from(
-          wrapper.element.querySelectorAll('[aria-label]'),
-        ).map((element) => {
-          return element.getAttribute('aria-label')
-        })
-
-        expect(labels, path).not.toContain('Pin sidebar')
-        expect(labels, path).not.toContain('Unpin sidebar')
-        expect(labels, path).not.toContain('Cookie settings')
-      }
+      expect(current.text()).toBe('Organization')
     })
 })

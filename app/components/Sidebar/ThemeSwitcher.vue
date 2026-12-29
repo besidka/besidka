@@ -3,7 +3,19 @@
     <template #fallback>
       <SidebarSkeleton :size="size" />
     </template>
+    <SidebarMenuItem
+      v-if="menuItem"
+      compact
+      keep-open
+      :label="preferenceLabel"
+      :icon="preferenceIcon"
+      :aria-label="`${preferenceLabel} theme. ${label}`"
+      :hint="label"
+      data-testid="theme-switcher"
+      @click="toggle"
+    />
     <UiButton
+      v-else
       data-testid="theme-switcher"
       ghost
       :mode="mode"
@@ -69,6 +81,8 @@ interface Props {
   size?: 'xs' | 'sm' | 'md' | 'lg'
   showLabel?: boolean
   mode?: ButtonProps['mode']
+  /** An item of the user menu instead of a button. */
+  menuItem?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
@@ -76,6 +90,7 @@ withDefaults(defineProps<Props>(), {
   tipsPosition: 'bottom',
   showLabel: false,
   mode: 'primary',
+  menuItem: false,
 })
 
 const {
@@ -91,6 +106,14 @@ const label = computed<string>(() => {
     case 'dark': return 'Switch to system theme'
     case 'system': return 'Switch to light theme'
     default: return 'Switch theme'
+  }
+})
+
+const preferenceIcon = computed<string>(() => {
+  switch (currentPreference.value) {
+    case 'light': return 'lucide:sun'
+    case 'dark': return 'lucide:moon'
+    default: return 'lucide:sun-moon'
   }
 })
 

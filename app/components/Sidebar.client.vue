@@ -17,20 +17,21 @@
         visible && !isKeyboardVisible && hasSafeAreaBottom,
       'sidebar-hoverable': isDesktop && !sidebarPinned && !isModalOpen
         && !isDockedOnSeam,
-      'sidebar-hoverable--spaces': loggedIn && hasSpaces,
     }"
   >
     <div class="sidebar-clip">
       <UiBubble
         class="
-          grid gap-2
+          relative grid gap-2
           max-sm:grid-flow-col max-sm:auto-cols-fr max-sm:place-items-center
           !p-2 max-sm:!pb-[calc(var(--spacing)_*_6_+_var(--sab))]
           max-sm:!rounded-none sm:!rounded-full
         "
         :class="{ 'ring-1 ring-base-300': isDockedOnSeam }"
       >
+        <SidebarChatContextButton v-if="loggedIn && isChatPage" />
         <UiButton
+          v-else
           to="/"
           ghost
           :disabled="isHomePage"
@@ -44,7 +45,6 @@
         <SidebarAuthCta />
         <template v-if="loggedIn">
           <LazySidebarNewChat />
-          <LazySidebarSpace v-if="hasSpaces" />
           <UiButton
             data-testid="sidebar-search-trigger"
             ghost
@@ -56,8 +56,7 @@
             :class="{ 'btn-active': isModalOpen }"
             @click="openSearchModal"
           />
-          <SidebarChatContextButton v-if="isChatPage" />
-          <LazySidebarDevelopment v-else />
+          <LazySidebarDevelopment />
         </template>
       </UiBubble>
     </div>
@@ -74,7 +73,6 @@ const { hasSafeAreaBottom } = useDeviceSafeArea()
 const { sidebarPinned } = useUserSetting()
 const { isModalOpen, openSearchModal } = useSearchModal()
 const { isChatPage } = useChatRoute()
-const { hasSpaces } = useSpace()
 const {
   isVisible: isSidePanelVisible,
   isFullWidth: isSidePanelFullWidth,
