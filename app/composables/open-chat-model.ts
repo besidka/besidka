@@ -55,8 +55,8 @@ export function useOpenChatModelState() {
  * Opens a chat with the model that wrote its last reply. The global `model`
  * preference is one value for every chat, so without this a chat reopens
  * with whatever was picked last anywhere, or with the default model
- * (BES-636). The preference itself is not written. A model whose provider or
- * gateway has no saved key is left out, because it could not send.
+ * (BES-636). The preference itself is not written. A model that has no saved
+ * key and that the site does not pay for is left out: it could not send.
  */
 export function useOpenChatModel(
   chatSlug: string,
@@ -64,6 +64,7 @@ export function useOpenChatModel(
 ) {
   const { openChat } = useOpenChatModelState()
   const { hasKeyForProvider, savedKeyProviderIds } = useUserKeys()
+  const { freeChatModelKeys, isFreeChatModel } = useFreeAccess()
   const lastReplySelection = getLastReplyModelSelection(messages)
 
   function hasKeyForSelection(selection: ModelSelection): boolean {
@@ -71,10 +72,11 @@ export function useOpenChatModel(
       ? selection.gatewayId
       : getModel(selection.modelId).provider?.id
 
-    return !!ownerId && hasKeyForProvider(ownerId)
+    return !!ownerId
+      && (hasKeyForProvider(ownerId) || isFreeChatModel(selection))
   }
 
-  watch(savedKeyProviderIds, () => {
+  watch([savedKeyProviderIds, freeChatModelKeys], () => {
     openChat.value = {
       chatSlug,
       selection: lastReplySelection && hasKeyForSelection(lastReplySelection)

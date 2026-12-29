@@ -25,6 +25,7 @@ export function useChatInput() {
   const { selection, userModel } = useUserModel()
   const { isModelAllowed, offTools } = useSpacePolicy()
   const { hasKeyForProvider } = useUserKeys()
+  const { isFreeChatModel } = useFreeAccess()
   const { getKeysPath } = useKeyAccess()
   const {
     isImageInputSupported,
@@ -457,7 +458,7 @@ export function useChatInput() {
       return false
     }
 
-    return !hasKeyForProvider(ownerId)
+    return !hasKeyForProvider(ownerId) && !isFreeChatModel(selection.value)
   })
 
   /** The organization does not offer it, and there is no stand-in for it. */

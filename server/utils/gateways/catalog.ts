@@ -80,6 +80,7 @@ interface VercelGatewayModelsResponse {
 interface OpenRouterPricing {
   prompt?: string
   completion?: string
+  request?: string
 }
 
 interface OpenRouterArchitecture {
@@ -303,7 +304,13 @@ function normalizeOpenRouterModel(model: OpenRouterRawModel): GatewayModel {
     contextLength: model.context_length,
     maxOutputTokens: model.top_provider?.max_completion_tokens ?? undefined,
     pricing: model.pricing?.prompt && model.pricing?.completion
-      ? { input: model.pricing.prompt, output: model.pricing.completion }
+      ? {
+        input: model.pricing.prompt,
+        output: model.pricing.completion,
+        ...(Number(model.pricing.request ?? 0) !== 0 && {
+          request: model.pricing.request,
+        }),
+      }
       : undefined,
     modalities: model.architecture
       ? {

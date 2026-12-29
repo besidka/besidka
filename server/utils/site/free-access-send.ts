@@ -1,6 +1,7 @@
 import type { Tools } from '#shared/types/chats.d'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
 import { eq } from 'drizzle-orm'
+import { OWN_KEY_TOOL_LABELS } from '#shared/utils/free-access'
 import * as schema from '~~/server/db/schema'
 import {
   assertToolsOnSiteKey,
@@ -43,4 +44,23 @@ export async function refuseToolsOnSiteKey(input: {
 
     throw exception
   }
+}
+
+/**
+ * The tools of the first answer in a chat. The saved message decides, so a
+ * retry runs as the first try did. But a refusal takes a tool off the saved
+ * message, and a person who then adds an own key and still asks for that tool
+ * must get it, not an answer without it (BES-801).
+ */
+export function resolveFirstMessageTools(
+  scope: Pick<KeyScope, 'siteService'>,
+  savedTools: Tools,
+  requestedTools: Tools,
+): Tools {
+  const isRefusedToolAsked = scope.siteService !== undefined
+    && requestedTools.some((tool) => {
+      return OWN_KEY_TOOL_LABELS[tool] && !savedTools.includes(tool)
+    })
+
+  return isRefusedToolAsked ? requestedTools : savedTools
 }

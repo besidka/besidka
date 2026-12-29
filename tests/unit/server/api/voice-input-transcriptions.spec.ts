@@ -430,7 +430,10 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
   it('uses the default of the site with nothing saved (BES-797)', async () => {
     mocks.keyProviders = ['openai', 'google', 'xai']
     vi.stubGlobal('useKV', () => ({
-      get: async () => '{"dictation":"grok-voice-transcribe-2.0"}',
+      get: async () => {
+        return '{"defaultModels":{"dictation":"grok-voice-transcribe-2.0"},'
+          + '"offers":[]}'
+      },
     }))
 
     const { usage } = await callRoute(createEvent())
@@ -441,7 +444,10 @@ describe('POST /api/v1/voice-input/transcriptions', () => {
   it('uses the model that the page shows with nothing saved', async () => {
     mocks.keyProviders = ['openai', 'google', 'xai']
     vi.stubGlobal('useKV', () => ({
-      get: async () => '{"dictation":"grok-voice-transcribe-2.0"}',
+      get: async () => {
+        return '{"defaultModels":{"dictation":"grok-voice-transcribe-2.0"},'
+          + '"offers":[]}'
+      },
     }))
 
     const { usage } = await callRoute(createEvent({

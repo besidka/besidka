@@ -556,6 +556,25 @@ describe('fetchOpenRouterCatalog', () => {
     expect(models[0]?.pricing).toEqual({ input: '0', output: '0' })
   })
 
+  it('keeps a charge for each request, and leaves out a zero one', async () => {
+    const pricing = { prompt: '0', completion: '0' }
+
+    mockFetchOnce({
+      data: [
+        { id: 'a/paid', name: 'A', pricing: { ...pricing, request: '0.1' } },
+        { id: 'a/free', name: 'B', pricing: { ...pricing, request: '0' } },
+      ],
+    })
+
+    const { fetchOpenRouterCatalog } = await getFetchers()
+
+    expect((await fetchOpenRouterCatalog()).map(model => model.pricing))
+      .toEqual([
+        { input: '0', output: '0', request: '0.1' },
+        { input: '0', output: '0' },
+      ])
+  })
+
   it('falls back to undefined maxOutputTokens when top_provider caps it null',
     async () => {
       mockFetchOnce({

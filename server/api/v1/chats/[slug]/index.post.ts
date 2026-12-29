@@ -756,7 +756,10 @@ import {
 } from '~~/server/utils/keys/owner-copy'
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
-import { refuseToolsOnSiteKey } from '~~/server/utils/site/free-access-send'
+import {
+  refuseToolsOnSiteKey,
+  resolveFirstMessageTools,
+} from '~~/server/utils/site/free-access-send'
 import { assertSpaceHasKeys } from '~~/server/utils/spaces/keys'
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import type { SpaceId } from '~~/server/utils/spaces/filters'
@@ -1184,7 +1187,11 @@ export default defineEventHandler(async (event) => {
     ? chat.messages[0]
     : undefined
   const defaultTools = firstUserMessage
-    ? withoutOffTools(firstUserMessage.tools || [], offTools)
+    ? resolveFirstMessageTools(
+      modelKeyScope,
+      withoutOffTools(firstUserMessage.tools || [], offTools),
+      sendBody.tools,
+    )
     : sendBody.tools
   const persistedSentMessage = firstUserMessage
     ?? chat.messages.find((message) => {

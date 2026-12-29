@@ -75,6 +75,10 @@ function keyProviderIdOf(providerId: string | undefined): string | undefined {
  * one of the site admin: it goes before the starters, so another default of the
  * site takes nothing from a person who has no key for it.
  *
+ * A model that the site pays for comes before everything (BES-801), while the
+ * person has no key of its provider here: the default if it is one of
+ * `freeModelKeys`, else the first of them.
+ *
  * The answer is a key of `shared/utils/allowed-models.ts`: a direct model is
  * its id. It is a model of a gateway only when the admins allowed no direct
  * one that has a key.
@@ -85,7 +89,18 @@ export function pickStarterModelId(
   organizationKeyProviderIds: readonly string[] = [],
   limits: ModelLimits | null = null,
   builtInModelId: string = defaultModelId,
+  freeModelKeys: readonly string[] = [],
 ): string | null {
+  const freeModelIds = listFreeStarterIds(
+    freeModelKeys,
+    savedKeyProviderIds,
+    limits,
+  )
+
+  if (freeModelIds.length) {
+    return freeModelIds.includes(defaultModelId) ? null : freeModelIds[0]!
+  }
+
   const starters = STARTER_MODELS.filter(({ providerId, modelId }) => {
     return getStarterModelId(providerId) !== null
       && isAllowedModel(limits, { modelId })
@@ -117,6 +132,26 @@ export function pickStarterModelId(
 
   return starters.find(({ providerId }) => hasKey(providerId))?.modelId
     ?? findAllowedModelKey(limits, hasKey)
+}
+
+/**
+ * Without the models of gateways, which are never a default. An own key and a
+ * key of the organization both win over the key of the site.
+ */
+function listFreeStarterIds(
+  freeModelKeys: readonly string[],
+  savedKeyProviderIds: readonly string[],
+  limits: ModelLimits | null,
+): string[] {
+  return freeModelKeys.filter((key) => {
+    const { gatewayId, modelId } = readAllowedModelKey(key)
+    const keyProviderId = keyProviderIdOf(getModel(modelId).provider?.id)
+
+    return !gatewayId
+      && keyProviderId !== undefined
+      && !savedKeyProviderIds.includes(keyProviderId)
+      && isAllowedModel(limits, { modelId })
+  })
 }
 
 /** The chat models of the catalog, the cheapest ones first. */

@@ -2,8 +2,14 @@
   <div class="grid gap-6">
     <p class="text-sm text-base-content/70">
       Provider keys that the site pays for. A key alone opens nothing: no
-      request of a person uses it until you pick what is free, and that page is
-      not built yet. Keys are encrypted and never shown again, not even to you.
+      request of a person uses it until you pick what is free on the
+      <NuxtLink
+        to="/admin/free-access"
+        class="link"
+      >Free access</NuxtLink>
+      page. An offer that is still open there works again as soon as you save a
+      key for its provider. Keys are encrypted and never shown again, not even
+      to you.
     </p>
     <div
       role="note"

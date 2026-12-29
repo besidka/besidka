@@ -433,6 +433,21 @@ describe('a chat on a key of the site', () => {
       expect(mocks.streamTextOptions).toHaveLength(1)
     })
 
+    it('gives the refused tool back once the person has an own key',
+      async () => {
+        const saved = useSavedMessage()
+
+        await expect(send({ tools: ['web_search'] })).rejects
+          .toMatchObject(refusal)
+        saved.tools = []
+        mocks.owner = 'user'
+        await send({ tools: ['web_search'] })
+
+        expect(useBuilder.mock.calls.at(-1))
+          .toContainEqual(expect.arrayContaining(['web_search']))
+        expect(mocks.streamTextOptions).toHaveLength(1)
+      })
+
     it('keeps its tools on an own key', async () => {
       const saved = useSavedMessage()
 

@@ -4,6 +4,11 @@ import { FEATURE_ROLES } from '#shared/utils/features/registry'
 import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
 import { MAX_ORGANIZATION_STORAGE_GIGABYTES } from '#shared/utils/organization-storage'
 import { MAX_ORGANIZATION_SEATS } from '#shared/utils/organizations'
+import { SITE_KEY_PROVIDERS } from '#shared/utils/site-keys'
+import {
+  OPEN_OFFER_SERVICES,
+  SITE_OFFER_MODELS_LIMIT,
+} from '#shared/utils/site-offers'
 
 export const FEATURE_BASIS_POINTS_TOTAL = 10_000
 export const FEATURE_GRANT_REASON_MAX_LENGTH = 200
@@ -109,6 +114,42 @@ export const adminOrganizationSeatsSchema = z.strictObject({
 /** Null goes back to the default in the code. */
 export const adminDefaultModelSchema = z.strictObject({
   modelId: z.string().trim().min(1).max(100).nullable(),
+})
+
+const siteOfferFields = {
+  startsOn: z.iso.date().nullable(),
+  endsOn: z.iso.date().nullable(),
+  items: z
+    .array(z.strictObject({
+      service: z.enum(OPEN_OFFER_SERVICES),
+      model: z.string().trim().min(1).max(200),
+    }))
+    .min(1)
+    .max(SITE_OFFER_MODELS_LIMIT)
+    .refine((items) => {
+      return new Set(items.map(({ model }) => model)).size === items.length
+    }, 'A model repeats.'),
+}
+
+function isEndAfterStart(
+  { endsOn, startsOn }: { endsOn: string | null, startsOn: string | null },
+): boolean {
+  return !startsOn || !endsOn || startsOn <= endsOn
+}
+
+const END_BEFORE_START = 'The last day is before the first one.'
+
+/** The models and the days of an offer. Opening it is another request. */
+export const adminSiteOfferSchema = z
+  .strictObject(siteOfferFields)
+  .refine(isEndAfterStart, END_BEFORE_START)
+
+export const adminNewSiteOfferSchema = z
+  .strictObject({ provider: z.enum(SITE_KEY_PROVIDERS), ...siteOfferFields })
+  .refine(isEndAfterStart, END_BEFORE_START)
+
+export const adminSiteOfferStateSchema = z.strictObject({
+  isOpen: z.boolean(),
 })
 
 /** Null goes back to the default storage. */

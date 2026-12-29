@@ -1,6 +1,7 @@
 import type { Tools } from '#shared/types/chats.d'
 import type { FreeAccessService } from '#shared/utils/free-access'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
+import type { SiteOfferEntry } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import {
   and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql,
@@ -445,6 +446,35 @@ async function findSiteKey(
       isPaidTierConfirmed: Boolean(row.paidTierConfirmedAt),
     }
     : null
+}
+
+/**
+ * What the open offers name, today and later, in the order of the admin. Only
+ * for showing people what is free: `findSiteKey` decides about each request.
+ */
+export async function listOpenOfferEntries(
+  db: Pick<DbClient, 'select'>,
+  now: Date = new Date(),
+): Promise<SiteOfferEntry[]> {
+  const { siteKeys, siteOfferItems, siteOffers } = schema
+
+  return await db
+    .select({
+      provider: siteOffers.provider,
+      startsOn: siteOffers.startsOn,
+      endsOn: siteOffers.endsOn,
+      service: siteOfferItems.service,
+      model: siteOfferItems.model,
+    })
+    .from(siteOfferItems)
+    .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
+    .innerJoin(siteKeys, eq(siteKeys.provider, siteOffers.provider))
+    .where(and(
+      eq(siteOffers.isOpen, true),
+      or(isNull(siteOffers.endsOn), gte(siteOffers.endsOn, toUsageDay(now))),
+      isPayingSiteKey(),
+    ))
+    .orderBy(siteOfferItems.offerId, siteOfferItems.id)
 }
 
 /**

@@ -1,0 +1,564 @@
+import type {
+  MemoryExtractionTestDb,
+} from '../../setup/helpers/memory-extraction-db'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
+import { providers } from '~~/providers'
+import * as schema from '~~/server/db/schema'
+import { assertNotCrossSiteRequest } from '~~/server/utils/cross-site-guard'
+import {
+  findKeyOwnerType,
+  personalKeyScope,
+} from '~~/server/utils/keys/resolver'
+import {
+  createMemoryExtractionTestDb,
+  seedUser,
+} from '../../setup/helpers/memory-extraction-db'
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000
+const HAIKU = 'claude-haiku-5-5'
+const SONNET = 'claude-sonnet-5-6'
+const SECRET = 'sk-site-secret-1234'
+const NOW = new Date('2027-01-10T12:00:00Z')
+
+const mocks = vi.hoisted(() => ({
+  gatewayCatalog: vi.fn(async (): Promise<unknown[]> => []),
+  cloudflareCatalog: vi.fn(async (): Promise<unknown[]> => []),
+}))
+
+vi.mock('~~/server/utils/gateways/catalog', async importOriginal => ({
+  ...await importOriginal<object>(),
+  getCachedGatewayCatalog: mocks.gatewayCatalog,
+  getCachedCloudflareGatewayCatalog: mocks.cloudflareCatalog,
+}))
+
+const routes = {
+  list: () => import('~~/server/api/v1/admin/free-access/index.get'),
+  create: () => import('~~/server/api/v1/admin/free-access/index.post'),
+  update: () => import('~~/server/api/v1/admin/free-access/[id]/index.put'),
+  delete: () => import('~~/server/api/v1/admin/free-access/[id]/index.delete'),
+  state: () => import('~~/server/api/v1/admin/free-access/[id]/state.put'),
+  models: () => {
+    return import('~~/server/api/v1/admin/free-access/models/[provider].get')
+  },
+  saveKey: () => {
+    return import('~~/server/api/v1/admin/site-keys/[provider]/index.post')
+  },
+  deleteKey: () => {
+    return import('~~/server/api/v1/admin/site-keys/[provider]/index.delete')
+  },
+  features: () => import('~~/server/api/v1/features/index.get'),
+}
+
+interface RequestOptions {
+  params?: Record<string, string>
+  body?: unknown
+}
+
+describe('offers of free models', () => {
+  let testDb: MemoryExtractionTestDb
+  let previousCi: string | undefined
+  let kvValues: Map<string, string>
+  let viewer: number | null
+  let admin: number
+  let person: number
+
+  function db() {
+    return testDb.db
+  }
+
+  async function createPerson(
+    { isAdmin = false, isSteppedUp = true } = {},
+  ): Promise<number> {
+    const id = await seedUser(db())
+
+    await db().update(schema.users)
+      .set({ email: `person-${id}@example.com`, twoFactorEnabled: true })
+      .where(eq(schema.users.id, id))
+    await db().insert(schema.sessions).values({
+      userId: id,
+      token: `token-${id}`,
+      expiresAt: new Date(NOW.getTime() + 365 * DAY_IN_MS),
+      steppedUpAt: isSteppedUp ? new Date() : null,
+    })
+
+    if (isAdmin) {
+      await db().insert(schema.userRoles).values({ userId: id, role: 'admin' })
+    }
+
+    return id
+  }
+
+  async function request(
+    userId: number | null,
+    route: keyof typeof routes,
+    { body: value, params = {} }: RequestOptions = {},
+  ): Promise<{ status: number, payload: any }> {
+    viewer = userId
+
+    const url = new URL('https://besidka.com/')
+    const headers = new Headers({ 'content-type': 'application/json' })
+    const body = value === undefined ? undefined : JSON.stringify(value)
+    const method = body ? 'POST' : 'GET'
+    const event = {
+      method,
+      context: { params, log: { set: () => undefined } },
+      path: '/',
+      url,
+      headers,
+      req: new Request(url, { method, headers, body }),
+      res: { headers: new Headers() },
+      node: {
+        req: { headers: Object.fromEntries(headers), method },
+        res: {},
+      },
+    }
+
+    vi.stubGlobal('useEvent', () => event)
+
+    const handler = (await routes[route]()).default as unknown as (
+      input: unknown,
+    ) => Promise<unknown>
+
+    try {
+      return { status: 200, payload: await handler(event) }
+    } catch (exception) {
+      const failure = exception as { status?: number }
+
+      if (!failure.status) {
+        throw exception
+      }
+
+      return { status: failure.status, payload: failure }
+    }
+  }
+
+  async function saveKey(provider = 'anthropic') {
+    await request(admin, 'saveKey', {
+      params: { provider }, body: { apiKey: SECRET },
+    })
+  }
+
+  function toItems(models: string[]) {
+    return models.map(model => ({ service: 'chat', model }))
+  }
+
+  async function createOffer(
+    models: string[] = [HAIKU],
+    input: Record<string, unknown> = {},
+  ) {
+    return await request(admin, 'create', {
+      body: {
+        provider: 'anthropic',
+        startsOn: null,
+        endsOn: null,
+        items: toItems(models),
+        ...input,
+      },
+    })
+  }
+
+  async function setOpen(id: number, isOpen: boolean) {
+    return await request(admin, 'state', {
+      params: { id: String(id) }, body: { isOpen },
+    })
+  }
+
+  async function openOffer(...input: Parameters<typeof createOffer>) {
+    const { payload } = await createOffer(...input)
+
+    await setOpen(payload.offer.id, true)
+
+    return payload.offer.id as number
+  }
+
+  async function shownFreeModels(userId: number | null = admin) {
+    return (await request(userId, 'features')).payload.freeModels
+  }
+
+  async function whoPays(modelId: string, provider = 'anthropic') {
+    return await findKeyOwnerType({
+      scope: { ...personalKeyScope(person), siteService: 'chat' },
+      provider: provider as 'anthropic',
+      modelId,
+    })
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    previousCi = process.env.CI
+    process.env.CI = ''
+    testDb = createMemoryExtractionTestDb()
+    kvValues = new Map()
+    mocks.gatewayCatalog.mockResolvedValue([])
+    mocks.cloudflareCatalog.mockResolvedValue([])
+    vi.stubGlobal('useRuntimeConfig', () => ({ public: { providers } }))
+    vi.stubGlobal('useDb', () => testDb.db)
+    vi.stubGlobal('useKV', () => ({
+      get: async (key: string) => kvValues.get(key) ?? null,
+      put: async (key: string, value: string) => {
+        kvValues.set(key, value)
+      },
+      delete: async (key: string) => {
+        kvValues.delete(key)
+      },
+    }))
+    vi.stubGlobal('useAnalytics', () => undefined)
+    vi.stubGlobal('assertNotCrossSiteRequest', assertNotCrossSiteRequest)
+    vi.stubGlobal('enforceKeysRateLimit', async () => undefined)
+    vi.stubGlobal('useEncryptText', async (value: string) => btoa(value))
+    vi.stubGlobal('useDecryptText', async (value: string) => atob(value))
+    vi.stubGlobal('useUserSession', async () => {
+      return viewer === null
+        ? null
+        : {
+          user: { id: String(viewer) },
+          session: { token: `token-${viewer}`, activeOrganizationId: null },
+        }
+    })
+    vi.stubGlobal('useUnauthorizedError', () => {
+      throw Object.assign(new Error('Unauthorized'), { status: 401 })
+    })
+
+    admin = await createPerson({ isAdmin: true })
+    person = await createPerson()
+    await saveKey()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    testDb.close()
+    process.env.CI = previousCi
+    vi.unstubAllGlobals()
+  })
+
+  it('opens only what an admin chose, and only after the switch', async () => {
+    const { payload } = await createOffer()
+
+    expect(payload.offer).toMatchObject({
+      provider: 'anthropic', isOpen: false, items: toItems([HAIKU]),
+    })
+    expect(await whoPays(HAIKU)).toBeNull()
+    expect(await shownFreeModels()).toEqual({})
+
+    await setOpen(payload.offer.id, true)
+
+    expect(await whoPays(HAIKU)).toBe('site')
+    expect(await whoPays(SONNET)).toBeNull()
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU] })
+  })
+
+  it('stops at once, also while the page still shows the offer', async () => {
+    const id = await openOffer()
+    const shownBefore = new Map(kvValues)
+
+    await setOpen(id, false)
+
+    expect(await shownFreeModels()).toEqual({})
+
+    kvValues = shownBefore
+
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU] })
+    expect(await whoPays(HAIKU)).toBeNull()
+  })
+
+  it('stops and deletes also while the feature is off', async () => {
+    const id = await openOffer()
+
+    await db().insert(schema.featureFlagRules).values({
+      flag: 'free-access', enabled: false, rolloutBps: 0, salt: 'salt',
+    })
+    kvValues.clear()
+
+    expect((await createOffer()).status).toBe(409)
+    expect((await setOpen(id, false)).status).toBe(200)
+    expect((await setOpen(id, true)).status).toBe(409)
+    expect((await request(admin, 'delete', { params: { id: String(id) } }))
+      .status).toBe(200)
+    expect(await db().select().from(schema.siteOffers)).toEqual([])
+    expect(await db().select().from(schema.siteOfferItems)).toEqual([])
+  })
+
+  it('opens and closes by itself on its days in UTC', async () => {
+    await openOffer([HAIKU], { startsOn: '2027-01-12', endsOn: '2027-01-14' })
+
+    const days: Record<string, unknown[]> = {}
+
+    for (const time of [
+      '2027-01-11T23:59:59Z',
+      '2027-01-12T00:00:00Z',
+      '2027-01-14T23:59:59Z',
+      '2027-01-15T00:00:00Z',
+    ]) {
+      vi.setSystemTime(new Date(time))
+      days[time] = [await whoPays(HAIKU), await shownFreeModels()]
+    }
+
+    expect(days).toEqual({
+      '2027-01-11T23:59:59Z': [null, {}],
+      '2027-01-12T00:00:00Z': ['site', { chat: [HAIKU] }],
+      '2027-01-14T23:59:59Z': ['site', { chat: [HAIKU] }],
+      '2027-01-15T00:00:00Z': [null, {}],
+    })
+  })
+
+  it('does not open an offer that has ended or has no paying key', async () => {
+    const ended = await createOffer([HAIKU], { endsOn: '2027-01-09' })
+    const { payload } = await createOffer()
+
+    expect(await setOpen(ended.payload.offer.id, true)).toMatchObject({
+      status: 409, payload: { message: 'This offer has ended' },
+    })
+
+    await request(admin, 'deleteKey', { params: { provider: 'anthropic' } })
+
+    expect((await setOpen(payload.offer.id, true)).status).toBe(409)
+  })
+
+  it('needs the paid tier of a Gemini key', async () => {
+    await saveKey('google')
+
+    const { payload } = await createOffer(
+      ['gemini-3.5-flash-lite'],
+      { provider: 'google' },
+    )
+
+    expect((await setOpen(payload.offer.id, true)).status).toBe(409)
+    expect((await request(admin, 'list')).payload.payingProviders)
+      .toEqual(['anthropic'])
+  })
+
+  it('shows nothing free once the key of the site is deleted', async () => {
+    await openOffer()
+    await request(admin, 'deleteKey', { params: { provider: 'anthropic' } })
+
+    expect(await shownFreeModels()).toEqual({})
+    expect(await whoPays(HAIKU)).toBeNull()
+
+    await saveKey()
+
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU] })
+  })
+
+  it('keeps the order of the admin', async () => {
+    const id = await openOffer([SONNET, HAIKU])
+
+    expect(await shownFreeModels()).toEqual({ chat: [SONNET, HAIKU] })
+
+    await request(admin, 'update', {
+      params: { id: String(id) },
+      body: { startsOn: null, endsOn: null, items: toItems([HAIKU, SONNET]) },
+    })
+
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU, SONNET] })
+  })
+
+  it('never opens a stopped offer when an old page saves it', async () => {
+    const id = await openOffer()
+
+    await setOpen(id, false)
+    await request(admin, 'update', {
+      params: { id: String(id) },
+      body: { startsOn: null, endsOn: null, items: toItems([SONNET]) },
+    })
+
+    expect((await request(admin, 'list')).payload.offers).toEqual([
+      expect.objectContaining({ id, isOpen: false, items: toItems([SONNET]) }),
+    ])
+    expect((await request(admin, 'update', {
+      params: { id: String(id) },
+      body: {
+        startsOn: null, endsOn: null, items: toItems([SONNET]), isOpen: true,
+      },
+    })).status).toBe(400)
+  })
+
+  it.each([
+    ['a model of another provider', ['gpt-5.4-mini'], {}],
+    ['an unknown model', ['claude-of-tomorrow'], {}],
+    ['no model', [], {}],
+    ['a model twice', [HAIKU, HAIKU], {}],
+    ['a last day before the first one', [HAIKU], {
+      startsOn: '2027-01-12', endsOn: '2027-01-11',
+    }],
+    ['a day that does not exist', [HAIKU], { startsOn: '2027-02-30' }],
+    ['a service that is not ready', [], {
+      items: [{ service: 'images', model: HAIKU }],
+    }],
+    ['a search key', [''], { provider: 'brave' }],
+  ])('refuses %s', async (_name, models, input) => {
+    expect((await createOffer(models, input)).status).toBe(400)
+    expect(await db().select().from(schema.siteOffers)).toEqual([])
+  })
+
+  it('takes a gateway model only with a known price', async () => {
+    mocks.gatewayCatalog.mockResolvedValue([
+      {
+        id: 'anthropic/claude-haiku',
+        name: 'Claude Haiku',
+        pricing: { input: '0.000001', output: '0.000005' },
+        modalities: { input: ['text'], output: ['text'] },
+        toolCall: true,
+      },
+      {
+        id: 'google/lyria-4',
+        name: 'Lyria 4',
+        pricing: { input: '0', output: '0', request: '0.1' },
+        modalities: { input: ['text'], output: ['text', 'audio'] },
+        toolCall: true,
+      },
+      {
+        id: 'perplexity/sonar-pro',
+        name: 'Sonar Pro',
+        pricing: { input: '0.000003', output: '0.000015' },
+        modalities: { input: ['text'], output: ['text'] },
+        toolCall: true,
+      },
+      {
+        id: 'openrouter/auto',
+        name: 'Auto Router',
+        pricing: { input: '-1', output: '-1' },
+        toolCall: true,
+      },
+      { id: 'vendor/secret', name: 'No price', toolCall: true },
+    ])
+    await saveKey('openrouter')
+
+    const { payload } = await request(admin, 'models', {
+      params: { provider: 'openrouter' },
+    })
+
+    expect(payload.models).toEqual([{
+      id: 'anthropic/claude-haiku',
+      name: 'Claude Haiku',
+      inputPrice: '$1.00',
+      outputPrice: '$5.00',
+      priceTier: expect.any(String),
+    }])
+
+    for (const model of [
+      'google/lyria-4',
+      'perplexity/sonar-pro',
+      'openrouter/auto',
+      'vendor/secret',
+    ]) {
+      expect((await createOffer([model], { provider: 'openrouter' })).status)
+        .toBe(400)
+    }
+
+    await openOffer(['anthropic/claude-haiku'], { provider: 'openrouter' })
+
+    expect(await whoPays('anthropic/claude-haiku', 'openrouter')).toBe('site')
+    expect(await whoPays(HAIKU)).toBeNull()
+    expect(await shownFreeModels()).toEqual({
+      chat: [JSON.stringify({
+        source: 'gateway',
+        gatewayId: 'openrouter',
+        modelId: 'anthropic/claude-haiku',
+      })],
+    })
+  })
+
+  it('lists the Cloudflare models of the site account', async () => {
+    expect((await request(admin, 'models', {
+      params: { provider: 'cloudflare-gateway' },
+    })).status).toBe(409)
+
+    await request(admin, 'saveKey', {
+      params: { provider: 'cloudflare-gateway' },
+      body: { accountId: 'account-1', gatewayId: 'main', apiKey: SECRET },
+    })
+    await request(admin, 'models', {
+      params: { provider: 'cloudflare-gateway' },
+    })
+
+    expect(mocks.cloudflareCatalog).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'account-1', apiKey: SECRET }),
+      expect.anything(),
+    )
+  })
+
+  it('says so when a gateway does not answer', async () => {
+    mocks.gatewayCatalog.mockRejectedValue(new Error('down'))
+
+    expect((await request(admin, 'models', {
+      params: { provider: 'vercel-gateway' },
+    })).status).toBe(502)
+  })
+
+  it('records each change with what was free before and after', async () => {
+    const id = await openOffer()
+
+    await request(admin, 'update', {
+      params: { id: String(id) },
+      body: { startsOn: null, endsOn: '2027-01-31', items: toItems([SONNET]) },
+    })
+    await setOpen(id, false)
+    await request(admin, 'delete', { params: { id: String(id) } })
+
+    const rows = await db().select().from(schema.featureAuditLog)
+      .where(eq(schema.featureAuditLog.action, 'site-offer.set'))
+
+    expect(rows.map(({ actorUserId, after }) => ({ actorUserId, ...after })))
+      .toMatchObject([
+        { change: 'created', id, isOpen: false, models: [HAIKU] },
+        { change: 'opened', id, isOpen: true, models: [HAIKU] },
+        { change: 'changed', id, endsOn: '2027-01-31', models: [SONNET] },
+        { change: 'stopped', id, isOpen: false, models: [SONNET] },
+        { change: 'deleted', id, provider: 'anthropic' },
+      ].map(change => ({ actorUserId: admin, ...change })))
+    expect(JSON.stringify(rows)).not.toContain(SECRET)
+  })
+
+  it('answers nobody but an admin with a fresh code', async () => {
+    const lateAdmin = await createPerson({ isAdmin: true, isSteppedUp: false })
+    const id = await openOffer()
+
+    for (const route of ['list', 'create', 'update', 'delete', 'state',
+      'models'] as const) {
+      expect((await request(person, route, {
+        params: { id: String(id), provider: 'openrouter' },
+        ...(['list', 'models'].includes(route) ? {} : { body: {} }),
+      })).status, route).toBe(404)
+    }
+
+    expect(await request(lateAdmin, 'state', {
+      params: { id: String(id) }, body: { isOpen: false },
+    })).toMatchObject({
+      status: 403, payload: { code: ADMIN_STEP_UP_REQUIRED },
+    })
+    expect(await whoPays(HAIKU)).toBe('site')
+  })
+
+  it('shows nothing to people without the feature', async () => {
+    await openOffer()
+
+    expect(await shownFreeModels(person)).toEqual({})
+    expect(await shownFreeModels(null)).toEqual({})
+  })
+
+  it('tells a page which organizations let the site pay', async () => {
+    for (const allowsSiteKeys of [true, false, null]) {
+      const [organization] = await db().insert(schema.organizations)
+        .values({
+          name: `Acme ${allowsSiteKeys}`,
+          slug: `acme-${allowsSiteKeys}`,
+          allowsSiteKeys,
+        })
+        .returning()
+
+      await db().insert(schema.organizationMembers).values({
+        organizationId: organization!.id, userId: admin, role: 'owner',
+      })
+    }
+
+    const { spaces } = (await request(admin, 'features')).payload as {
+      spaces: { name: string, allowsFreeModels: boolean }[]
+    }
+
+    expect(Object.fromEntries(spaces.map((space) => {
+      return [space.name, space.allowsFreeModels]
+    }))).toEqual({ 'Acme true': true, 'Acme false': false, 'Acme null': false })
+  })
+})

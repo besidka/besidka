@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({ switchSpace: vi.fn() }))
 const organization = ref<{ name: string } | null>(null)
 const hasModelKey = ref<boolean>(false)
 const areModelKeysOff = ref<boolean>(false)
+const hasFreeChatModel = ref<boolean>(false)
 const adder = ref<KeyAdder>('nobody')
 
 mockNuxtImport('useSpace', () => () => ({
@@ -21,6 +22,7 @@ mockNuxtImport('useUserKeys', () => () => ({
   hasModelKey,
   areModelKeysOff,
 }))
+mockNuxtImport('useFreeAccess', () => () => ({ hasFreeChatModel }))
 mockNuxtImport('useKeyAccess', () => () => ({
   getKeyAdder: () => adder.value,
   getFeaturesPath: () => {
@@ -49,6 +51,7 @@ describe('space keys notice', () => {
     organization.value = { name: 'Acme' }
     hasModelKey.value = false
     areModelKeysOff.value = false
+    hasFreeChatModel.value = false
     adder.value = 'nobody'
   })
 
@@ -58,6 +61,9 @@ describe('space keys notice', () => {
     }],
     ['with a key for a model', () => {
       hasModelKey.value = true
+    }],
+    ['with a model that the site pays for', () => {
+      hasFreeChatModel.value = true
     }],
   ])('stays hidden %s', async (_name, prepare) => {
     prepare()

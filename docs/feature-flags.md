@@ -438,6 +438,7 @@ As built:
   | `organizations/**` | The organizations of the site and who can create one (BES-764, `docs/organizations.md`, "Site admin"), audit actions `organization-seats.set`, `organization-storage.set`, `organization-feature.set`, `organization.suspend` and `organization.restore` |
   | `GET default-models`, `PUT default-models/[task]` | The model that the site uses for a person who picked none (BES-797, `docs/site-keys-and-default-models.md`), audit action `default-model.set` |
   | `GET site-keys`, `POST site-keys/[provider]`, `DELETE site-keys/[provider]`, `GET site-keys/[provider]` (Cloudflare only), `POST site-keys/google/paid-tier`, `POST site-keys/check` | The keys of the site (BES-799, `docs/site-keys-and-default-models.md`). No answer has a key, audit action `site-key.set` |
+  | `GET free-access`, `POST free-access`, `PUT free-access/[id]`, `DELETE free-access/[id]`, `PUT free-access/[id]/state`, `GET free-access/models/[provider]` | What is free on the keys of the site, with dates (BES-801, `docs/site-keys-and-default-models.md`, section 3c), audit action `site-offer.set` |
   | `GET audit?cursor=&action=&flag=&targetUserId=&targetOrganizationId=` | Audit rows newest first, 50 per page, with actor and target emails and the name of the organization |
 
 - **Writers** in `server/utils/features/admin.ts`: `setFeatureRule`,
