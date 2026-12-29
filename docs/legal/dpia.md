@@ -1471,7 +1471,7 @@ BES-299, 2026-11-29).
   whole file goes to the provider's sandbox.
 - **(b) Two modes.**
   1. *Besidka's client* (project `chernenko-chat`, published, brand
-     verification pending): identity scopes and `drive.file` only, plus the
+     verified 2026-12-23): identity scopes and `drive.file` only, plus the
      Drive Picker in the browser. The Picker gets a short-lived access token
      (never the refresh token), refused for any grant wider than identity
      and `drive.file`. A picked file (at most 5 a pick, 20 MiB each) becomes
