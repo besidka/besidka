@@ -1,6 +1,28 @@
 <template>
   <div class="js-tools-content flex flex-col gap-0.5">
     <div
+      v-if="freeModelNote"
+      class="flex items-start gap-2.5 px-2 py-1.5"
+      data-testid="tools-free-model-note"
+    >
+      <Icon
+        name="lucide:gift"
+        size="16"
+        class="mt-0.5 shrink-0 text-accent"
+      />
+      <span class="flex min-w-0 flex-col text-sm">
+        <span class="leading-tight">Free model</span>
+        <span class="text-xs leading-tight text-base-content/60">
+          {{ freeModelNote }}
+        </span>
+      </span>
+    </div>
+    <div
+      v-if="freeModelNote"
+      class="h-px mx-2 my-1 bg-base-content/10"
+      data-testid="tools-menu-divider"
+    />
+    <div
       v-if="state.isDeepResearchModel && state.research"
       class="flex items-center gap-2.5 px-2 py-1.5"
       data-testid="tools-deep-research-note"
@@ -261,6 +283,24 @@ const emit = defineEmits<{
 }>()
 
 provideRevealGuardRoot()
+
+const { getKeyAdder } = useKeyAccess()
+
+const freeModelNote = computed<string | null>(() => {
+  const missing = props.state.missingWithFreeModel ?? []
+
+  if (missing.length === 0) {
+    return null
+  }
+
+  const list = new Intl.ListFormat('en-US', { type: 'conjunction' })
+    .format(missing)
+  const advice = getKeyAdder(props.state.webSearch.billingProviderId) === 'own'
+    ? 'Add your own key for this provider to use them.'
+    : 'Choose another model to use them.'
+
+  return `It works without ${list}. ${advice}`
+})
 
 const memoryNoteId = useId()
 const isMemoryNoteOpen = shallowRef<boolean>(false)

@@ -18,12 +18,16 @@ import {
 const noToolCallReason = 'This model does not support tool calling, so it '
   + 'cannot use an external search provider.'
 
+const freeModelSearchReason = 'The built-in search does not work with this '
+  + 'free model.'
+
 const askForSearchKeyReason = 'Ask an owner or admin of the organization to '
   + 'add a key for this search.'
 
 export function useChatInput() {
   const { selection, userModel } = useUserModel()
-  const { isModelAllowed, offTools } = useSpacePolicy()
+  const { isModelAllowed } = useSpacePolicy()
+  const { offTools, isOffWithFreeModel } = useFreeModelTools()
   const { hasKeyForProvider } = useUserKeys()
   const { isFreeChatModel } = useFreeAccess()
   const { getKeysPath } = useKeyAccess()
@@ -139,7 +143,7 @@ export function useChatInput() {
    * vision does.
    */
   const isWebSearchSupported = computed<boolean>(() => {
-    if (offTools.value.has('web-search')) {
+    if (offTools.value.has('web-search') || isOffWithFreeModel('web-search')) {
       return false
     }
 
@@ -179,7 +183,9 @@ export function useChatInput() {
         enabled: isWebSearchSupported.value,
         disabledReason: isWebSearchSupported.value
           ? undefined
-          : 'This model has no built-in web search.',
+          : isOffWithFreeModel('web-search')
+            ? freeModelSearchReason
+            : 'This model has no built-in web search.',
       },
     ]
 
@@ -263,7 +269,10 @@ export function useChatInput() {
   const isImageGenerationSupported = computed<boolean>(() => {
     const current = selection.value
 
-    if (offTools.value.has('image-generation')) {
+    if (
+      offTools.value.has('image-generation')
+      || isOffWithFreeModel('image-generation')
+    ) {
       return false
     }
 
@@ -283,7 +292,10 @@ export function useChatInput() {
    * curated model lists it in `tools`, and no gateway model ever does.
    */
   const isCodeExecutionSupported = computed<boolean>(() => {
-    if (selection.value.source === 'gateway') {
+    if (
+      selection.value.source === 'gateway'
+      || isOffWithFreeModel('code-execution')
+    ) {
       return false
     }
 

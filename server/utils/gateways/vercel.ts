@@ -2,6 +2,7 @@ import { createGateway, type GatewayProvider } from '@ai-sdk/gateway'
 import { eq } from 'drizzle-orm'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import { withOffOfferReasoning } from '#shared/utils/site-offer-tools'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import * as schema from '~~/server/db/schema'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
@@ -76,7 +77,10 @@ export async function useVercelGateway(
   const isImageGenerationRequested = requestedTools.includes(
     'image_generation',
   )
-  const offTools = options.offTools ?? NO_OFF_TOOLS
+  const offTools = withOffOfferReasoning(
+    options.offTools ?? NO_OFF_TOOLS,
+    key.offOfferTools,
+  )
 
   function getInstance(feature?: KeyUsageFeature) {
     return meterLanguageModel(client(model), {

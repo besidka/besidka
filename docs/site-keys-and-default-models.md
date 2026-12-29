@@ -3,8 +3,9 @@
 A stage of `docs/stable-version-plan.md`, after organizations and before the
 split into layers. The owner asked for it on 2026-12-27. The default models
 (BES-797, BES-798, section 2), the page for the site's keys (BES-799,
-section 3a), the choice of the payer (BES-800, sections 1 and 3b) and the offers
-with dates (BES-801, section 3c) are built.
+section 3a), the choice of the payer (BES-800, sections 1 and 3b), the offers
+with dates (BES-801, section 3c) and the tools of an offer (BES-863, section 3d)
+are built.
 The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
@@ -108,7 +109,7 @@ retirement date, shows a warning on its card.
 (`defaultModels`) and the free models (`freeModels`) travel in that answer, so
 the browser sends nothing new.
 
-On the server both come from one KV snapshot, `site:snapshot:v1`
+On the server both come from one KV snapshot, `site:snapshot:v2`
 (`server/utils/site/snapshot.ts`), that is written again on each change of a
 default model, an offer or a key of the site, the pattern of
 `features:config:v1`, with the same 5 minute fallback. The snapshot keeps the
@@ -142,7 +143,8 @@ An offer belongs to one provider key and has:
 | Images | Off, can be turned on | One image costs as much as many answers |
 | Voice chat | Off, can be turned on | The server cannot end a call on xAI, Google and Vercel, so the full 30 minutes are reserved before it starts |
 | Custom deep research | Off, can be turned on | One run can use the daily limit of many people. Needs BES-793 |
-| Code execution, skill scripts, provider file uploads, memory import | Own key only | People's files must not land in the site's provider account |
+| Code execution | Off, cannot be turned on yet (section 3d) | People's files would land in the site's provider account |
+| Skill scripts, provider file uploads, memory import | Own key only | The same |
 
 Labs features need an opt-in because they spend the person's money. When the
 site pays, the opt-in text says what the limit is instead.
@@ -218,7 +220,8 @@ What else follows from it:
   with Brave or Exa, artifact AI, connectors, skill scripts and research keep the
   first scope, so they need an own key as before. BES-806 opens more services:
   the resolver knows them already.
-- **Tools of the provider are refused, not dropped.** Web search of the model,
+- **Tools of the provider are refused, not dropped**, unless the offer pays for
+  them (section 3d). Web search of the model,
   images and Run code have their own price, or would keep a person's files in the
   account of the site. The chat answers 400 `free-access-tool-off` before it
   sends anything, and `resolveKey()` checks it again. The assistant does not
@@ -247,9 +250,9 @@ What else follows from it:
 - **The switch of an organization** is the card "Free access" on its Keys page.
   An owner or admin sees it only while the flag is on for them. Changes go to
   `organization_key_events` as `site-keys-allowed` and `site-keys-blocked`.
-- **A chat that holds Google data** may use a model of the site by the same rules
-  as an own key. That data then goes through the account of the site: say so in
-  the legal texts (BES-809).
+- **A chat that holds Google data** may use a model of the site only while Google
+  is on in the offer (section 3d), and then by the same rules as an own key. That
+  data goes through the account of the site: say so in the legal texts (BES-809).
 - **Not counted yet.** BES-802 records the use and adds the limits. Do not open an
   offer to people before it.
 
@@ -279,7 +282,8 @@ provider and names its models one by one.
 - **A retired model** is not free from its last day on, and the card warns about
   it.
 - **History:** each change is a row in `feature_audit_log` with the action
-  `site-offer.set`, the provider, the models and the dates.
+  `site-offer.set`, the provider, the models, the dates and the tools that are
+  on.
 
 ### A free model becomes the default
 
@@ -303,6 +307,77 @@ answer before every other default:
   are free. It only shapes the page: the server decides about each request.
 - Only chats follow this rule. Dictation, voice chat and read aloud follow with
   BES-806.
+
+## 3d. Tools of an offer (built)
+
+Each offer has a switch for everything that a chat can do besides plain text
+(BES-863). `shared/utils/site-offer-tools.ts` holds the list. The keys and names
+are those of `ORGANIZATION_FEATURE_GROUPS`, so `/admin/free-access` and the page
+of an organization call one thing the same, and a new group does not compile
+until somebody decides about it here.
+
+| Switch | At first | What off does |
+|---|---|---|
+| Artifacts, Documents, Skills, Project memory | On | Not in the chat. A skill or an artifact that is attached to the message is refused |
+| Connectors, Besidka tools, Background tasks | Off | Not in the chat |
+| Google | Off | No Google tools, and a chat that holds Google data is refused: the data would go through the account of the site. Its title is made without a model |
+| High reasoning | Off | High runs on Medium. A model that only has High keeps it, and the card warns about it |
+| Web search of the provider, Image generation, Deep research | Off, locked | Refused. Each has its own price, which BES-802 has to count first |
+| Run code | Off, locked | Refused. See below |
+
+Dictation, voice chat, read aloud and shared projects have no switch here: they
+are no part of a chat on a key of the site. Deep research and image generation
+keep one switch for the tool in a chat and the service of BES-806. The scripts of
+a skill and memory import always need an own key. Brave and Exa run on the own key
+of the person, so no switch touches them.
+
+**One rule for a tool that is off**, for an offer and for an organization
+("Tools of a chat" in [`organizations.md`](organizations.md)):
+
+- What a person asks for in the message (web search, images, Run code, an
+  attached skill or artifact) is **refused with the reason** before anything is
+  sent, never left out in silence. The refusal also takes the tool off the saved
+  first message of a new chat (`server/utils/chats/refused-tools.ts`), so the next
+  send without it goes through.
+- What Besidka adds by itself (connectors, Google, documents, artifacts, skills,
+  memory, Besidka tools, background tasks, a web search that Auto chose earlier)
+  is left out. The "+" menu names it before the send ("It works without ..."), and
+  a reply says so when connectors are on in the chat.
+- A reasoning level that is not allowed becomes the highest allowed one.
+- An answer to an approval asks for nothing new, so a tool that was turned off
+  meanwhile is left out there. A background task that has started finishes.
+
+How it works:
+
+- **The strictest answer wins:** the feature flag, then the organization, then the
+  offer. An own key and a key of an organization are never touched.
+- **The server reads the switches from D1 with the key**, in the same query
+  (`findSiteKey`). `findKeyPayer()` gives them to the chat, and `resolveKey()`
+  checks the tools of the provider again with the row that it reads itself. When
+  the same model is in two open offers, the older offer counts, also for the page.
+- **The page** gets `freeModelOffTools` with the features, only for a person who
+  has free access, and `useFreeModelTools()`
+  (`app/composables/free-model-tools.ts`) applies it to the picked model.
+- **An offer keeps every switch** in `site_offers.tools`. An empty value (an offer
+  from before) and a missing key read as the start value, and a locked tool reads
+  as off whatever is saved (`readOfferTools`).
+
+### Run code on a key of the site
+
+Read on 2026-12-29. Besidka starts a new sandbox for each message, never tells a
+browser its id, and deletes what the provider lets it delete ("What Besidka
+deletes at the provider" in [`chats/code-execution.md`](chats/code-execution.md)).
+
+| Provider | Apart from other people | What stays |
+|---|---|---|
+| [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool) | Yes: each container is isolated from the others. The key of the workspace can open every container | Container data up to 30 days, with no way to delete it earlier. Besidka deletes the files of the Files API |
+| [OpenAI](https://developers.openai.com/api/docs/guides/tools-code-interpreter) | Yes: a container is its own virtual machine. The key of the project can list and open them | Nothing after the reply: Besidka deletes the container and the uploads. After a crash, 20 minutes |
+| [Google](https://aistudio.google.com/docs/code-execution) | The documentation does not say | No files. Prompts with inline files may stay [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) for abuse checks |
+
+So the switch stays closed for all of them, and the page says why. To open it:
+count its price (BES-802), say in the legal texts that files stay in the account
+of the site (BES-809), and leave Google out until its documentation says that one
+request cannot reach the files of another.
 
 ## 4. Spending limits
 
@@ -360,7 +435,7 @@ Additive migrations only.
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
 | `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier and the `version` it belongs to |
-| `site_offers`, `site_offer_items` (built) | Provider, dates and whether it is open; each service with its model. Limits and the banner come with BES-802 and BES-805 |
+| `site_offers`, `site_offer_items` (built) | Provider, dates, tools and whether it is open; each service with its model. Limits and the banner come with BES-802 and BES-805 |
 | `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
 | `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
@@ -429,7 +504,7 @@ the same job. The defaults page is useful for every install.
 | Site keys (built) | BES-799 |
 | Resolver (built) | BES-800 |
 | Offers with dates (built) | BES-801 |
-| Tools per offer | BES-863 |
+| Tools per offer (built) | BES-863 |
 | Limits and protection | BES-802, BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |

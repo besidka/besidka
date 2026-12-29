@@ -5,9 +5,11 @@ import { ARTIFACT_WRITES_PER_TURN } from '~~/server/utils/ai/artifact-tools'
  * turns it on. Gateway sends read `unknown`: the catalog decides per model,
  * so the text names Create image without saying this model has it. `off` is
  * for an organization that turned image generation off: Create image is not
- * there, and no other model has it either (BES-856).
+ * there, and no other model has it either (BES-856). `not-paid` is for a
+ * model on a key of the site that does not pay for images (BES-863).
  */
-export type ImageGenerationSupport = 'yes' | 'no' | 'unknown' | 'off'
+export type ImageGenerationSupport
+  = 'yes' | 'no' | 'unknown' | 'off' | 'not-paid'
 
 export interface ImageRequestInstructionInput {
   isImageGenerationOn: boolean
@@ -19,6 +21,10 @@ export interface ImageRequestInstructionInput {
 
 export const IMAGE_REQUEST_NO_CLAIM_TEXT = 'Never say an image was made or '
   + 'saved unless a tool made it in this reply.'
+
+/** What a person must hear even when nothing here can draw. */
+const SUPPORT_WITH_ADVICE: readonly ImageGenerationSupport[]
+  = ['yes', 'off', 'not-paid']
 
 function buildRunCodeImageText(isRunCodeOn: boolean): string {
   const firstStep = isRunCodeOn
@@ -32,17 +38,20 @@ function buildRunCodeImageText(isRunCodeOn: boolean): string {
 }
 
 const PHOTO_TEXT: Record<ImageGenerationSupport, string> = {
-  yes: 'You cannot make photos or painted illustrations without Create'
+  'yes': 'You cannot make photos or painted illustrations without Create'
     + ' image: tell the user in one sentence to turn on Create image in'
     + ' the + menu.',
-  no: 'You cannot make photos or painted illustrations with this model:'
+  'no': 'You cannot make photos or painted illustrations with this model:'
     + ' say so in one sentence and suggest a model with Create image.',
-  unknown: 'You cannot make photos or painted illustrations without Create'
+  'unknown': 'You cannot make photos or painted illustrations without Create'
     + ' image: say so in one sentence and that Create image in the + menu'
     + ' makes them on models that have it.',
-  off: 'You cannot make photos or painted illustrations: say in one sentence'
+  'off': 'You cannot make photos or painted illustrations: say in one sentence'
     + ' that image generation is turned off in this organization. Do not'
     + ' suggest a button, a setting or another model for them.',
+  'not-paid': 'You cannot make photos or painted illustrations: say in one'
+    + ' sentence that image generation does not work with this free model. Do'
+    + ' not suggest a button or a setting for them.',
 }
 
 const RUN_CODE_NO_PHOTO_TEXT = 'Run code cannot make photos or painted'
@@ -80,8 +89,7 @@ export function buildImageRequestInstruction(
     || (
       !canUseRunCode
       && !input.canCreateSvgArtifact
-      && input.imageGenerationSupport !== 'yes'
-      && input.imageGenerationSupport !== 'off'
+      && !SUPPORT_WITH_ADVICE.includes(input.imageGenerationSupport)
     )
   ) {
     return null
@@ -102,8 +110,8 @@ export function buildImageRequestInstruction(
   } else if (canUseRunCode) {
     lines.push(
       buildRunCodeImageText(input.isRunCodeOn),
-      input.imageGenerationSupport === 'off'
-        ? PHOTO_TEXT.off
+      ['off', 'not-paid'].includes(input.imageGenerationSupport)
+        ? PHOTO_TEXT[input.imageGenerationSupport]
         : RUN_CODE_NO_PHOTO_TEXT,
     )
   } else {

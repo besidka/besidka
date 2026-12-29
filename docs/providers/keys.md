@@ -62,7 +62,7 @@ back to the keys of another space. See "Spaces" in
 | `readApiKeyToEndWork()` | A provider must stop work of a person who lost access. Only the two callers in `boundary.spec.ts` |
 | `readOrganizationKeyToEndWork()` | The same for the key of an organization, to delete the copies of skills it made at Anthropic. Only `server/utils/skills/organization-copies.ts` |
 | `readSiteKeyForAdmin()` | The admin page for the keys of the site checks a saved key, or shows the Account ID of Cloudflare. Only its two routes in `boundary.spec.ts` |
-| `findKeyOwnerType()` | The words of a message depend on who pays for this model |
+| `findKeyPayer()` | The words of a message, or what works in a chat, depend on who pays for this model |
 | `hasSiteKeyInSpace()` | Whether a chat can start in an organization that has no key |
 | `isGeminiKeyPaidTier()` | The Google data guard asks about the Gemini key |
 | `resolveGoogleOAuthClient()` | Only `server/utils/google/byo-client.ts` |

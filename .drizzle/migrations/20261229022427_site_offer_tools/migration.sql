@@ -1,0 +1,1 @@
+ALTER TABLE `site_offers` ADD `tools` text;

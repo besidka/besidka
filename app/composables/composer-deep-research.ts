@@ -27,7 +27,7 @@ export function useComposerDeepResearch() {
   const feature = useFeature('research.custom')
   const { selection, gatewayModel } = useSelectedModelInfo()
   const { hasKeyForProvider } = useUserKeys()
-  const { offTools } = useSpacePolicy()
+  const { offTools, isOffWithFreeModel } = useFreeModelTools()
   const { holdsGoogleData } = useGoogleDataRecipientReason()
 
   const isModelSupported = computed<boolean>(() => {
@@ -44,7 +44,9 @@ export function useComposerDeepResearch() {
   })
 
   const isOffered = computed<boolean>(() => {
-    return feature.value.active && isModelSupported.value
+    return feature.value.active
+      && isModelSupported.value
+      && !isOffWithFreeModel('research')
   })
 
   /** The model's provider searches itself, so no search key is needed. */

@@ -44,6 +44,7 @@ describe('listOfferableDirectModels', () => {
       inputPrice: 'from $0.10',
       outputPrice: 'from $0.50',
       priceTier: expect.any(String),
+      isAlwaysHighReasoning: false,
     })
     expect(models.map(({ id }) => id)).toContain('claude-sonnet-5-6')
   })

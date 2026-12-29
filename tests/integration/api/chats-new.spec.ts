@@ -223,7 +223,7 @@ describe('new chat API', () => {
     expect(mocks.startResearchJobForChat).not.toHaveBeenCalled()
   })
 
-  it('saves the first message without what the organization turned off',
+  it('saves nothing with a tool that the organization turned off',
     async () => {
       const handler = await getNewChatHandler()
       const insertedValues: Record<string, unknown>[] = []
@@ -249,9 +249,15 @@ describe('new chat API', () => {
       vi.stubGlobal('useDb', () => ({ insert }))
       await handler({ body } as any)
       mocks.policy.mockResolvedValue({
+        organizationName: 'Acme',
+        featureRules: { 'web-search': 'off', 'high-reasoning': 'off' },
+        blockedFeatures: new Set(),
         offTools: new Set(['web-search', 'high-reasoning']),
       })
-      await handler({ body } as any)
+      await expect(handler({ body } as any)).rejects.toMatchObject({
+        statusCode: 403, message: 'Acme turned off web search',
+      })
+      await handler({ body: { ...body, tools: [] } } as any)
 
       expect(insertedValues.filter(({ role }) => role === 'user'))
         .toMatchObject([

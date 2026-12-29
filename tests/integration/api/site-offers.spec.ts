@@ -3,12 +3,14 @@ import type {
 } from '../../setup/helpers/memory-extraction-db'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import { ADMIN_STEP_UP_REQUIRED } from '#shared/utils/admin-step-up'
+import { readOfferTools } from '#shared/utils/site-offer-tools'
 import { providers } from '~~/providers'
 import * as schema from '~~/server/db/schema'
 import { assertNotCrossSiteRequest } from '~~/server/utils/cross-site-guard'
 import {
-  findKeyOwnerType,
+  findKeyPayer,
   personalKeyScope,
 } from '~~/server/utils/keys/resolver'
 import {
@@ -21,6 +23,7 @@ const HAIKU = 'claude-haiku-5-5'
 const SONNET = 'claude-sonnet-5-6'
 const SECRET = 'sk-site-secret-1234'
 const NOW = new Date('2027-01-10T12:00:00Z')
+const TOOLS = readOfferTools(null)
 
 const mocks = vi.hoisted(() => ({
   gatewayCatalog: vi.fn(async (): Promise<unknown[]> => []),
@@ -154,6 +157,7 @@ describe('offers of free models', () => {
         startsOn: null,
         endsOn: null,
         items: toItems(models),
+        tools: TOOLS,
         ...input,
       },
     })
@@ -178,7 +182,12 @@ describe('offers of free models', () => {
   }
 
   async function whoPays(modelId: string, provider = 'anthropic') {
-    return await findKeyOwnerType({
+    return await findPayer(modelId, provider)
+      .then(payer => payer?.type ?? null)
+  }
+
+  async function findPayer(modelId = HAIKU, provider = 'anthropic') {
+    return await findKeyPayer({
       scope: { ...personalKeyScope(person), siteService: 'chat' },
       provider: provider as 'anthropic',
       modelId,
@@ -348,11 +357,71 @@ describe('offers of free models', () => {
 
     await request(admin, 'update', {
       params: { id: String(id) },
-      body: { startsOn: null, endsOn: null, items: toItems([HAIKU, SONNET]) },
+      body: {
+        startsOn: null,
+        endsOn: null,
+        items: toItems([HAIKU, SONNET]),
+        tools: TOOLS,
+      },
     })
 
     expect(await shownFreeModels()).toEqual({ chat: [HAIKU, SONNET] })
   })
+
+  it('switches a tool of one offer for the server and the page', async () => {
+    const readOff = async () => {
+      const { payload } = await request(admin, 'features')
+      const payer = await findPayer()
+
+      expect([...payer!.offOfferTools].sort())
+        .toEqual([...payload.freeModelOffTools[HAIKU]].sort())
+
+      return payload.freeModelOffTools as Record<
+        string,
+        OrganizationFeatureGroupKey[]
+      >
+    }
+    const id = await openOffer()
+
+    await openOffer([SONNET])
+
+    const before = await readOff()
+
+    expect(before[HAIKU]).toEqual(expect.arrayContaining([
+      'connectors', 'google', 'high-reasoning', 'web-search', 'code-execution',
+    ]))
+    expect(before[HAIKU]).not.toContain('skills')
+
+    await request(admin, 'update', {
+      params: { id: String(id) },
+      body: {
+        startsOn: null,
+        endsOn: null,
+        items: toItems([HAIKU]),
+        tools: { ...TOOLS, connectors: true, skills: false },
+      },
+    })
+
+    const after = await readOff()
+
+    expect(after[HAIKU]).toContain('skills')
+    expect(after[HAIKU]).not.toContain('connectors')
+    expect(after[SONNET]).toEqual(before[SONNET])
+  })
+
+  it('reads an offer from before the switches, and a locked one, as off',
+    async () => {
+      const id = await openOffer()
+
+      for (const tools of [null, { 'web-search': true }]) {
+        await db().update(schema.siteOffers).set({ tools })
+          .where(eq(schema.siteOffers.id, id))
+
+        expect((await request(admin, 'list')).payload.offers[0].tools)
+          .toEqual(TOOLS)
+        expect((await findPayer())!.offOfferTools.has('web-search')).toBe(true)
+      }
+    })
 
   it('never opens a stopped offer when an old page saves it', async () => {
     const id = await openOffer()
@@ -360,7 +429,12 @@ describe('offers of free models', () => {
     await setOpen(id, false)
     await request(admin, 'update', {
       params: { id: String(id) },
-      body: { startsOn: null, endsOn: null, items: toItems([SONNET]) },
+      body: {
+        startsOn: null,
+        endsOn: null,
+        items: toItems([SONNET]),
+        tools: TOOLS,
+      },
     })
 
     expect((await request(admin, 'list')).payload.offers).toEqual([
@@ -369,7 +443,11 @@ describe('offers of free models', () => {
     expect((await request(admin, 'update', {
       params: { id: String(id) },
       body: {
-        startsOn: null, endsOn: null, items: toItems([SONNET]), isOpen: true,
+        startsOn: null,
+        endsOn: null,
+        items: toItems([SONNET]),
+        tools: TOOLS,
+        isOpen: true,
       },
     })).status).toBe(400)
   })
@@ -387,6 +465,15 @@ describe('offers of free models', () => {
       items: [{ service: 'images', model: HAIKU }],
     }],
     ['a search key', [''], { provider: 'brave' }],
+    ['no switches', [HAIKU], { tools: undefined }],
+    ['a list without a switch', [HAIKU], { tools: { connectors: true } }],
+    ['a switch that is no part of an offer', [HAIKU], {
+      tools: { ...TOOLS, 'voice-chat': true },
+    }],
+    ['a tool that has its own price', [HAIKU], {
+      tools: { ...TOOLS, 'web-search': true },
+    }],
+    ['Run code', [HAIKU], { tools: { ...TOOLS, 'code-execution': true } }],
   ])('refuses %s', async (_name, models, input) => {
     expect((await createOffer(models, input)).status).toBe(400)
     expect(await db().select().from(schema.siteOffers)).toEqual([])
@@ -435,6 +522,7 @@ describe('offers of free models', () => {
       inputPrice: '$1.00',
       outputPrice: '$5.00',
       priceTier: expect.any(String),
+      isAlwaysHighReasoning: false,
     }])
 
     for (const model of [
@@ -492,7 +580,12 @@ describe('offers of free models', () => {
 
     await request(admin, 'update', {
       params: { id: String(id) },
-      body: { startsOn: null, endsOn: '2027-01-31', items: toItems([SONNET]) },
+      body: {
+        startsOn: null,
+        endsOn: '2027-01-31',
+        items: toItems([SONNET]),
+        tools: { ...TOOLS, 'skills': false, 'high-reasoning': true },
+      },
     })
     await setOpen(id, false)
     await request(admin, 'delete', { params: { id: String(id) } })
@@ -502,9 +595,21 @@ describe('offers of free models', () => {
 
     expect(rows.map(({ actorUserId, after }) => ({ actorUserId, ...after })))
       .toMatchObject([
-        { change: 'created', id, isOpen: false, models: [HAIKU] },
+        {
+          change: 'created',
+          id,
+          isOpen: false,
+          models: [HAIKU],
+          tools: ['artifacts', 'documents', 'skills', 'memory'],
+        },
         { change: 'opened', id, isOpen: true, models: [HAIKU] },
-        { change: 'changed', id, endsOn: '2027-01-31', models: [SONNET] },
+        {
+          change: 'changed',
+          id,
+          endsOn: '2027-01-31',
+          models: [SONNET],
+          tools: ['artifacts', 'documents', 'high-reasoning', 'memory'],
+        },
         { change: 'stopped', id, isOpen: false, models: [SONNET] },
         { change: 'deleted', id, provider: 'anthropic' },
       ].map(change => ({ actorUserId: admin, ...change })))

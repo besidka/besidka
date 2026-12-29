@@ -5,6 +5,7 @@ import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
 import { getModel } from '#shared/utils/model'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
+import { OFFER_TOOL_KEYS, getOfferToolLabel } from '#shared/utils/site-offer-tools'
 import { getSiteOfferState } from '#shared/utils/site-offers'
 import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
 import { formatRetirementDate } from '~/utils/retirement-notice'
@@ -95,6 +96,19 @@ function describeModels(value: unknown): string {
     : names.join(', ')
 }
 
+/** A change from before the switches has no list of them. */
+function describeTools(value: unknown): string {
+  if (!Array.isArray(value)) {
+    return ''
+  }
+
+  const names = OFFER_TOOL_KEYS
+    .filter(key => value.includes(key))
+    .map(getOfferToolLabel)
+
+  return names.length ? `with ${names.join(', ')}` : 'with no tools'
+}
+
 export function describeSiteOfferChange(
   entry: AdminChangeEntry,
 ): AdminChangeSummary {
@@ -113,6 +127,8 @@ export function describeSiteOfferChange(
 
   return {
     title: `${getSiteKeyLabel(after.provider)}: ${changeText}`,
-    details: [models, dates].filter(Boolean).join(', ') || null,
+    details: [models, dates, describeTools(after.tools)]
+      .filter(Boolean)
+      .join(', ') || null,
   }
 }

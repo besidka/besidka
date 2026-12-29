@@ -1037,6 +1037,47 @@ describe('useChatInput web search billing provider', () => {
   })
 })
 
+describe('useChatInput with a free model', () => {
+  afterEach(() => {
+    useFeatures().features.value = { spaces: [] } as never
+  })
+
+  it('offers only what its offer has on', async () => {
+    const wrapper = await mountSuspended(createHost())
+    const read = (id: string) => {
+      return wrapper.get(`[data-testid="${id}"]`).text()
+    }
+
+    keyedProviderIds.value = ['exa']
+    useFeatures().features.value = {
+      freeModels: { chat: ['gpt-5.4'] },
+      freeModelOffTools: {
+        'gpt-5.4': ['web-search', 'image-generation', 'high-reasoning'],
+      },
+      spaces: [],
+    } as unknown as ClientFeaturesPayload
+    useUserModel().userModel.value = 'gpt-5.4'
+    await wrapper.vm.$nextTick()
+
+    const [builtIn, , exa] = JSON.parse(read('web-search-options'))
+
+    expect(builtIn).toMatchObject({
+      enabled: false,
+      disabledReason: 'The built-in search does not work with this free model.',
+    })
+    expect(exa).toMatchObject({ value: 'web_search_exa', enabled: true })
+    expect(read('is-image-generation-supported')).toBe('false')
+    expect(read('reasoning-menu-levels')).not.toContain('high')
+
+    keyedProviderIds.value = ['openai']
+    await wrapper.vm.$nextTick()
+
+    expect(JSON.parse(read('web-search-options'))[0].enabled).toBe(true)
+    expect(read('is-image-generation-supported')).toBe('true')
+    expect(read('reasoning-menu-levels')).toContain('high')
+  })
+})
+
 describe('useChatInput with tools that the organization turned off', () => {
   afterEach(() => {
     useSpaceId().value = null

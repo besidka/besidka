@@ -26,8 +26,8 @@
           :to="`/admin/features/${FREE_ACCESS_FEATURE_KEY}`"
           class="link"
         >Free access</NuxtLink>.
-        Only chats can be free for now, and the tools of a provider, such as its
-        web search, stay off.
+        Only chats can be free for now. Each offer has switches for what works
+        in them.
       </p>
     </div>
     <div

@@ -6,9 +6,14 @@ import type {
 import type { FreeAccessService } from '#shared/utils/free-access'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import type { FeatureAdminContext } from '~~/server/utils/features/admin'
+import type { OfferTools } from '#shared/utils/site-offer-tools'
 import type { SQL } from 'drizzle-orm'
 import { asc, eq, sql } from 'drizzle-orm'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
+import {
+  OFFER_TOOL_KEYS,
+  readOfferTools,
+} from '#shared/utils/site-offer-tools'
 import * as schema from '~~/server/db/schema'
 import {
   buildAuditInsert,
@@ -32,6 +37,7 @@ type DbClient = FeatureAdminContext['db']
 
 export interface SiteOfferInput extends SiteOfferDates {
   items: SiteOfferItem[]
+  tools: OfferTools
 }
 
 export type SiteOfferChange
@@ -50,6 +56,7 @@ export async function listSiteOffers(
       isOpen: siteOffers.isOpen,
       startsOn: siteOffers.startsOn,
       endsOn: siteOffers.endsOn,
+      tools: siteOffers.tools,
       service: siteOfferItems.service,
       model: siteOfferItems.model,
     })
@@ -60,7 +67,11 @@ export async function listSiteOffers(
   const offers = new Map<number, SiteOffer>()
 
   for (const { model, service, ...row } of rows) {
-    const offer = offers.get(row.id) ?? { ...row, items: [] }
+    const offer = offers.get(row.id) ?? {
+      ...row,
+      tools: readOfferTools(row.tools),
+      items: [],
+    }
 
     if (service !== null && model !== null) {
       offer.items.push({ service, model })
@@ -130,11 +141,12 @@ function insertItems(
       .orderBy(sql`item.key`))
 }
 
-function toAuditOffer({ id, items, ...offer }: Partial<SiteOffer>) {
+function toAuditOffer({ id, items, tools, ...offer }: Partial<SiteOffer>) {
   return {
     ...(id === undefined ? {} : { id }),
     ...offer,
     models: items?.map(({ model }) => model),
+    tools: tools && OFFER_TOOL_KEYS.filter(key => tools[key] === true),
   }
 }
 
@@ -158,13 +170,13 @@ async function finishChange(
 /** Saved closed: an admin looks at it once more before it costs money. */
 export async function createSiteOffer(
   context: FeatureAdminContext,
-  { items, provider, ...dates }: SiteOfferInput & {
+  { items, provider, ...settings }: SiteOfferInput & {
     provider: SiteKeyProviderId
   },
 ): Promise<SiteOffer> {
   const { db } = context
   const now = context.now ?? new Date()
-  const offer = { provider, isOpen: false, ...dates, items }
+  const offer = { provider, isOpen: false, ...settings, items }
   const newestId = sql<number>`(select max(id) from ${siteOffers})`
   const after = { change: 'created', ...toAuditOffer(offer) }
 
@@ -174,7 +186,7 @@ export async function createSiteOffer(
       .values({
         provider,
         isOpen: false,
-        ...dates,
+        ...settings,
         createdAt: now,
         updatedAt: now,
       })
@@ -202,11 +214,11 @@ export async function createSiteOffer(
 export async function updateSiteOffer(
   context: FeatureAdminContext,
   saved: SiteOffer,
-  { items, ...dates }: SiteOfferInput,
+  { items, ...settings }: SiteOfferInput,
 ): Promise<{ isChanged: boolean }> {
   const { db } = context
   const offerId = saved.id
-  const next: SiteOffer = { ...saved, ...dates, items }
+  const next: SiteOffer = { ...saved, ...settings, items }
 
   if (JSON.stringify(toAuditOffer(saved))
     === JSON.stringify(toAuditOffer(next))) {
@@ -216,7 +228,7 @@ export async function updateSiteOffer(
   await db.batch([
     db
       .update(siteOffers)
-      .set({ ...dates, updatedAt: context.now ?? new Date() })
+      .set({ ...settings, updatedAt: context.now ?? new Date() })
       .where(eq(siteOffers.id, offerId)),
     db.delete(siteOfferItems).where(eq(siteOfferItems.offerId, offerId)),
     insertItems(context, offerId, items),

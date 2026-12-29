@@ -6,6 +6,10 @@ import { MAX_ORGANIZATION_STORAGE_GIGABYTES } from '#shared/utils/organization-s
 import { MAX_ORGANIZATION_SEATS } from '#shared/utils/organizations'
 import { SITE_KEY_PROVIDERS } from '#shared/utils/site-keys'
 import {
+  OFFER_TOOL_KEYS,
+  isOfferToolLocked,
+} from '#shared/utils/site-offer-tools'
+import {
   OPEN_OFFER_SERVICES,
   SITE_OFFER_MODELS_LIMIT,
 } from '#shared/utils/site-offers'
@@ -129,6 +133,11 @@ const siteOfferFields = {
     .refine((items) => {
       return new Set(items.map(({ model }) => model)).size === items.length
     }, 'A model repeats.'),
+  tools: z
+    .record(z.enum(OFFER_TOOL_KEYS), z.boolean())
+    .refine((tools) => {
+      return !OFFER_TOOL_KEYS.some(key => tools[key] && isOfferToolLocked(key))
+    }, 'This tool cannot be turned on yet.'),
 }
 
 function isEndAfterStart(
@@ -139,7 +148,7 @@ function isEndAfterStart(
 
 const END_BEFORE_START = 'The last day is before the first one.'
 
-/** The models and the days of an offer. Opening it is another request. */
+/** What an offer has, except its state: opening it is another request. */
 export const adminSiteOfferSchema = z
   .strictObject(siteOfferFields)
   .refine(isEndAfterStart, END_BEFORE_START)

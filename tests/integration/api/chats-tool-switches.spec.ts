@@ -168,16 +168,21 @@ function createMessage(text: string) {
   }
 }
 
-function createDb(keysFindFirst = vi.fn(async () => null)) {
+function createDb(
+  keysFindFirst = vi.fn(async () => null),
+  savedMessage?: Record<string, unknown>,
+) {
   const insertValues = vi.fn()
   const insertGet = vi.fn(async () => ({
     id: 'message-db-id',
     publicId: 'db-generated-public-id',
   }))
   const updateWhere = vi.fn(async () => undefined)
-  const updateSet = vi.fn(() => ({
-    where: updateWhere,
-  }))
+  const updateSet = vi.fn((values: Record<string, unknown>) => {
+    Object.assign(savedMessage ?? {}, values)
+
+    return { where: updateWhere }
+  })
   const insertCall = vi.fn(() => ({
     values: insertValues,
   }))
@@ -218,7 +223,7 @@ function createDb(keysFindFirst = vi.fn(async () => null)) {
             organizationId: null,
             projectId: null,
             project: null,
-            messages: [],
+            messages: savedMessage ? [savedMessage] : [],
           })),
         },
         keys: {
@@ -325,6 +330,7 @@ describe('chats in an organization that turned tools off', () => {
     featureRules: Record<string, 'off'>,
     body: Record<string, unknown> = {},
     siteFeatureRules: Record<string, 'off'> | null = null,
+    savedMessage?: Record<string, unknown>,
   ) {
     const { toOrganizationPolicy } = await import(
       '../../../server/utils/organizations/policy'
@@ -332,6 +338,7 @@ describe('chats in an organization that turned tools off', () => {
     const handler = await getHandler()
     const { db, insertValues } = createDb(
       vi.fn(async () => ({ apiKey: 'encrypted-key' })) as never,
+      savedMessage,
     )
 
     mocks.policy.mockResolvedValue(toOrganizationPolicy({
@@ -383,20 +390,44 @@ describe('chats in an organization that turned tools off', () => {
 
   it.each([
     [['web_search']], [['web_search_brave']], [['web_search_exa']],
-  ])('sends the message without %j', async (tools) => {
-    expect(await send({ 'web-search': 'off' }, { tools })).toMatchObject({
-      tools: [],
-      reasoning: 'high',
-      saved: { tools: [] },
-    })
+  ])('refuses %j before anything is sent', async (tools) => {
+    await expect(send({ 'web-search': 'off' }, { tools })).rejects
+      .toMatchObject({
+        status: 403,
+        code: 'organization-feature-off',
+        message: 'Acme turned off web search',
+      })
+    expect(useOpenAI).not.toHaveBeenCalled()
   })
 
-  it('sends the message without image generation', async () => {
+  it('refuses image generation', async () => {
     const tools = ['image_generation']
 
     expect(await send({ 'web-search': 'off' }, { tools }))
       .toMatchObject({ tools })
-    expect(await send({ 'image-generation': 'off' }, { tools }))
+    await expect(send({ 'image-generation': 'off' }, { tools })).rejects
+      .toMatchObject({ status: 403, code: 'organization-feature-off' })
+  })
+
+  it('refuses a saved first message once, then sends it', async () => {
+    const saved = {
+      id: 'db-user-1',
+      publicId: 'message-1',
+      role: 'user',
+      parts: [{ type: 'text', text: 'Search the web' }],
+      tools: ['web_search', 'code_execution'],
+      reasoning: 'off',
+      createdAt: new Date('2026-12-28T10:00:00Z'),
+    }
+    const rules = { 'web-search': 'off' } as const
+
+    await expect(send(rules, { tools: [] }, null, saved)).rejects
+      .toMatchObject({ status: 403, code: 'organization-feature-off' })
+    expect(saved.tools).toEqual(['code_execution'])
+
+    saved.tools = []
+
+    expect(await send(rules, { tools: [] }, null, saved))
       .toMatchObject({ tools: [] })
   })
 
@@ -413,9 +444,13 @@ describe('chats in an organization that turned tools off', () => {
   })
 
   it('follows what the site admin blocked', async () => {
-    expect(await send({}, {}, {
+    const siteRules = {
       'web-search': 'off', 'high-reasoning': 'off',
-    })).toMatchObject({ tools: [], reasoning: 'medium' })
+    } as const
+
+    await expect(send({}, {}, siteRules)).rejects.toMatchObject({ status: 403 })
+    expect(await send({}, { tools: [] }, siteRules))
+      .toMatchObject({ tools: [], reasoning: 'medium' })
   })
 
   it('does not send a person to a hidden Create image', async () => {

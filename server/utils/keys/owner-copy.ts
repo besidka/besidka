@@ -7,7 +7,7 @@ import { createError } from 'evlog'
 import { ORGANIZATION_KEY_MISSING_CODE } from '#shared/utils/organization-keys'
 import { removeKeyFragments } from '~~/server/utils/keys/key-fragments'
 import {
-  findKeyOwnerType,
+  findKeyPayer,
   listAvailableKeys,
 } from '~~/server/utils/keys/resolver'
 
@@ -131,7 +131,9 @@ async function readKeyOwnerTypeWithSite(
   const fallback = scope.space.type === 'personal' ? 'user' : 'organization'
 
   try {
-    return await findKeyOwnerType({ scope, provider, modelId }) ?? fallback
+    const payer = await findKeyPayer({ scope, provider, modelId })
+
+    return payer?.type ?? fallback
   } catch {
     return fallback
   }

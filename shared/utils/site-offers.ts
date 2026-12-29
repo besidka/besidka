@@ -7,6 +7,7 @@ import type {
   SiteOfferEntry,
 } from '#shared/types/site-offers.d'
 import type { FreeAccessService } from '#shared/utils/free-access'
+import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import { toAllowedModelKey } from '#shared/utils/allowed-models'
 import { isUsableTextModel } from '#shared/utils/default-models'
@@ -21,6 +22,8 @@ import {
   resolveProviderMetaByKeyProviderId,
 } from '#shared/utils/provider-meta'
 import { getProviders } from '#shared/utils/providers'
+import { getReasoningCapability } from '#shared/utils/reasoning'
+import { isAlwaysHighReasoning } from '#shared/utils/tool-switches'
 
 /**
  * What a site admin can open for people on a key of the site, and when it
@@ -44,6 +47,9 @@ export type SiteOfferState
 /** The free models of each service, as keys from `toAllowedModelKey`. */
 export type FreeModels = Partial<Record<FreeAccessService, string[]>>
 
+/** What does not work in a chat with a free model, by the same keys. */
+export type FreeModelOffTools = Record<string, OrganizationFeatureGroupKey[]>
+
 /** Whether the key of a provider answers a chat, unlike a key for a search. */
 export function isChatKeyProvider(keyProviderId: SiteKeyProviderId): boolean {
   const kind = resolveProviderMetaByKeyProviderId(keyProviderId)?.kind
@@ -59,6 +65,14 @@ export function getKeyGatewayId(
   return enabledGateways.find(gatewayId => gatewayId === meta?.id) ?? null
 }
 
+function hasOnlyHighReasoning(model: Model): boolean {
+  const capability = getReasoningCapability(model)
+
+  return capability?.mode === 'levels'
+    && capability.cannotDisable === true
+    && capability.levels.every(level => level === 'high')
+}
+
 function toOfferableModel(model: Model): OfferableModel | null {
   const { price } = model
 
@@ -71,6 +85,7 @@ function toOfferableModel(model: Model): OfferableModel | null {
       inputPrice: price.input,
       outputPrice: price.output,
       priceTier: model.priceTier,
+      isAlwaysHighReasoning: hasOnlyHighReasoning(model),
     }
     : null
 }
@@ -114,6 +129,7 @@ export function toOfferableGatewayModel(
       inputPrice: formatGatewayPrice(input),
       outputPrice: formatGatewayPrice(output),
       priceTier: resolveGatewayPriceTier(model),
+      isAlwaysHighReasoning: isAlwaysHighReasoning(model.reasoning),
     }
     : null
 }
@@ -171,35 +187,64 @@ function isUsableEntry({ model, provider }: SiteOfferEntry): boolean {
     && catalogProvider?.id === resolveProviderMetaByKeyProviderId(provider)?.id
 }
 
+interface FreeEntry extends SiteOfferEntry {
+  key: string
+}
+
 /**
  * What is free today, in the order of the admin. A model that has retired is
  * left out, so it is never offered to anybody after its last day.
  */
+function listFreeEntries(
+  entries: readonly SiteOfferEntry[],
+  today: string,
+): FreeEntry[] {
+  return entries
+    .filter((entry) => {
+      return (OPEN_OFFER_SERVICES as readonly string[]).includes(entry.service)
+        && isInDates(entry, today)
+        && isUsableEntry(entry)
+    })
+    .map((entry) => {
+      return {
+        ...entry,
+        key: toAllowedModelKey({
+          gatewayId: getKeyGatewayId(entry.provider),
+          modelId: entry.model,
+        }),
+      }
+    })
+}
+
 export function listFreeModels(
   entries: readonly SiteOfferEntry[],
   today: string,
 ): FreeModels {
   const freeModels: FreeModels = {}
 
-  for (const entry of entries) {
-    if (
-      !(OPEN_OFFER_SERVICES as readonly string[]).includes(entry.service)
-      || !isInDates(entry, today)
-      || !isUsableEntry(entry)
-    ) {
-      continue
-    }
-
-    const key = toAllowedModelKey({
-      gatewayId: getKeyGatewayId(entry.provider),
-      modelId: entry.model,
-    })
-    const keys = freeModels[entry.service] ?? []
+  for (const { key, service } of listFreeEntries(entries, today)) {
+    const keys = freeModels[service] ?? []
 
     if (!keys.includes(key)) {
-      freeModels[entry.service] = [...keys, key]
+      freeModels[service] = [...keys, key]
     }
   }
 
   return freeModels
+}
+
+/** With several offers for one model the older one counts, as for its key. */
+export function listFreeModelOffTools(
+  entries: readonly SiteOfferEntry[],
+  today: string,
+): FreeModelOffTools {
+  const offToolsByModel: FreeModelOffTools = {}
+
+  for (const { key, offTools, service } of listFreeEntries(entries, today)) {
+    if (service === 'chat') {
+      offToolsByModel[key] ??= offTools
+    }
+  }
+
+  return offToolsByModel
 }

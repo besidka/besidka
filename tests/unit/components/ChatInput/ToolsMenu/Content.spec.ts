@@ -158,6 +158,31 @@ function layout(wrapper: ContentWrapper): string[] {
   return fullLayout(wrapper)
 }
 
+describe('ChatInput/ToolsMenu/Content free model', () => {
+  it('names what does not work at the top', async () => {
+    const wrapper = await mountContent({
+      ...createState(),
+      missingWithFreeModel: ['connectors', 'Google', 'high reasoning'],
+    })
+    const note = wrapper.get('[data-testid="tools-free-model-note"]')
+
+    expect(wrapper.element.children[0]).toBe(note.element)
+    expect(note.text()).toContain(
+      'It works without connectors, Google, and high reasoning. Add your own '
+      + 'key for this provider to use them.',
+    )
+  })
+
+  it('says nothing when nothing is missing', async () => {
+    const wrapper = await mountContent({
+      ...createState(), missingWithFreeModel: [],
+    })
+
+    expect(wrapper.find('[data-testid="tools-free-model-note"]').exists())
+      .toBe(false)
+  })
+})
+
 describe('ChatInput/ToolsMenu/Content skills', () => {
   it('adds one Add skill row to the Add section only when the user has an enabled skill', async () => {
     const hidden = await mountContent(createState())

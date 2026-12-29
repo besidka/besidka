@@ -151,6 +151,49 @@
             </template>
           </OrganizationModelGroup>
         </div>
+        <div class="grid gap-3">
+          <div class="grid gap-1">
+            <h3 class="text-sm font-medium">What works in these chats</h3>
+            <p class="text-xs text-base-content/70">
+              People see what is off before they send a message. With a key of
+              their own everything works as always.
+            </p>
+          </div>
+          <ul class="grid divide-y divide-base-300">
+            <li
+              v-for="tool in OFFER_TOOL_SWITCHES"
+              :key="tool.key"
+              class="grid gap-3 py-4 first:pt-0 last:pb-0"
+              :data-testid="`admin-site-offer-tool-${tool.key}`"
+            >
+              <label
+                class="flex items-start justify-between gap-4 pointer-coarse:min-h-12"
+                :class="{ 'cursor-pointer': !tool.lockedReason }"
+              >
+                <span class="grid gap-1">
+                  <span class="font-bold">{{ tool.title }}</span>
+                  <span class="text-sm text-base-content/70">
+                    {{ tool.description }}
+                  </span>
+                  <span
+                    v-if="tool.lockedReason"
+                    class="text-sm font-medium"
+                    :data-testid="`admin-site-offer-tool-locked-${tool.key}`"
+                  >
+                    Not available yet. {{ tool.lockedReason }}
+                  </span>
+                </span>
+                <input
+                  v-model="tools[tool.key]"
+                  type="checkbox"
+                  class="toggle mt-1 shrink-0"
+                  :disabled="isPending || Boolean(tool.lockedReason)"
+                  :data-testid="`admin-site-offer-tool-toggle-${tool.key}`"
+                >
+              </label>
+            </li>
+          </ul>
+        </div>
         <div class="grid gap-2">
           <div class="grid gap-3 md:grid-cols-2">
             <label class="grid gap-1">
@@ -252,11 +295,17 @@ import type {
   SiteOffer,
 } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
+import type { OfferTools } from '#shared/utils/site-offer-tools'
 import type { SiteOfferState } from '#shared/utils/site-offers'
 import type { OrganizationModelOption } from '~/types/organization-models'
 import { parseError } from 'evlog'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
+import {
+  listOffOfferTools,
+  listOfferToolSwitches,
+  readOfferTools,
+} from '#shared/utils/site-offer-tools'
 import {
   getKeyGatewayId,
   getSiteOfferState,
@@ -288,6 +337,8 @@ const emit = defineEmits<{
 /** A longer list gets a search field. */
 const SEARCH_FROM_MODELS = 15
 
+const OFFER_TOOL_SWITCHES = listOfferToolSwitches()
+
 const headingId = useId()
 const datesHintId = useId()
 const { isPending, run } = useOrganizationChange()
@@ -296,6 +347,7 @@ const chosenProvider = shallowRef<SiteKeyProviderId | null>(null)
 const chosen = shallowRef<readonly string[]>([])
 const startsOn = shallowRef<string>('')
 const endsOn = shallowRef<string>('')
+const tools = ref<OfferTools>(readOfferTools(null))
 const search = shallowRef<string>('')
 const isListOpen = shallowRef<boolean>(false)
 const catalog = shallowRef<OfferableModel[] | null>(null)
@@ -400,8 +452,13 @@ function getWarning(modelId: string): string | null {
     return `${getRetireNotice(model)} From that day it is not free.`
   }
 
-  return props.freeElsewhere?.includes(modelId)
-    ? 'Another open offer makes it free too. Stop both to close it.'
+  if (props.freeElsewhere?.includes(modelId)) {
+    return 'Another open offer makes it free too. Stop both to close it.'
+  }
+
+  return modelsById.value.get(modelId)?.isAlwaysHighReasoning
+    && !tools.value['high-reasoning']
+    ? 'It always reasons on High, so it does that here too.'
     : null
 }
 
@@ -430,6 +487,7 @@ watch(() => JSON.stringify(props.offer), () => {
   chosen.value = props.offer.items.map(({ model }) => model)
   startsOn.value = props.offer.startsOn ?? ''
   endsOn.value = props.offer.endsOn ?? ''
+  tools.value = { ...props.offer.tools }
 }, { immediate: true })
 
 const hasChanges = computed<boolean>(() => {
@@ -437,10 +495,12 @@ const hasChanges = computed<boolean>(() => {
     return chosen.value.length > 0
   }
 
-  const { items, ...dates } = props.offer
+  const { items, tools: savedTools, ...dates } = props.offer
 
   return startsOn.value !== (dates.startsOn ?? '')
     || endsOn.value !== (dates.endsOn ?? '')
+    || listOffOfferTools(tools.value).join()
+    !== listOffOfferTools(savedTools).join()
     || chosen.value.join('\n') !== items.map(({ model }) => model).join('\n')
 })
 
@@ -531,6 +591,7 @@ async function save() {
     startsOn: startsOn.value || null,
     endsOn: endsOn.value || null,
     items: chosen.value.map(model => ({ service: 'chat' as const, model })),
+    tools: tools.value,
   }
 
   await change(() => {

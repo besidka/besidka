@@ -8,16 +8,14 @@ import type { FileUIPart, TextUIPart } from 'ai'
 import { isDataArtifactAttachmentPart } from '#shared/utils/artifacts'
 import { isDataSkillInvocationPart } from '#shared/utils/skills/runtime'
 import { isDataBuiltinCommandPart } from '#shared/utils/builtin-commands'
-import {
-  limitReasoningLevel,
-  withoutOffTools,
-} from '#shared/utils/tool-switches'
+import { limitReasoningLevel } from '#shared/utils/tool-switches'
 import { ulid } from 'ulid'
 import * as schema from '~~/server/db/schema'
 import {
   chatToolsSchema,
   userMessagePartsSchema,
 } from '~~/server/utils/chats/request-schema'
+import { assertToolsAllowed } from '~~/server/utils/chats/refused-tools'
 import { insertMessageWithPublicId } from '~~/server/utils/chats/insert-message'
 import { resolveArtifactAttachmentParts } from '~~/server/utils/artifacts/attachments'
 import { resolveSendGoogleContent } from '~~/server/utils/google/data-guard'
@@ -112,9 +110,9 @@ export default defineEventHandler(async (event) => {
     logger,
   ))
 
-  const offTools = getOffTools(
-    await useOrganizationPolicy(event, organizationId),
-  )
+  const policy = await useOrganizationPolicy(event, organizationId)
+
+  assertToolsAllowed(policy, body.data.tools)
 
   logger.set({
     userId,
@@ -265,8 +263,11 @@ export default defineEventHandler(async (event) => {
       chatId: chat.id,
       role: 'user',
       parts: parts as (TextUIPart | FileUIPart)[],
-      tools: withoutOffTools(body.data.tools, offTools),
-      reasoning: limitReasoningLevel(body.data.reasoning, offTools),
+      tools: body.data.tools,
+      reasoning: limitReasoningLevel(
+        body.data.reasoning,
+        getOffTools(policy),
+      ),
       voiceInput: normalizeMessageVoiceInput(providers, body.data.voiceInput),
     },
     publicId: userMessagePublicId,
