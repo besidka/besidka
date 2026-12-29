@@ -550,10 +550,12 @@ an own key and a key of an organization are never touched.
 - **An optional account age** (`site_offers.minimum_account_age_days`, 1 to 365
   days). It is empty at first, so a new person can try the app at once.
 - **A switch for one account:** "Free access" in the user panel of
-  `/admin/users`. Off saves a `deny` grant for the flag `free-access`, which wins
-  over every role and rollout, and on takes that grant back. So it needs no table
-  of its own, is in the audit log, and counts from the next request on. A reply
-  that has started finishes. The person sees no free models and is not told why.
+  `/admin/users`. Off saves a `deny` grant for the flag `free-access`, which
+  wins over every role and rollout, and on takes that grant back. So it needs
+  no table of its own, is in the audit log, and counts from the next request
+  on. A reply that has started finishes. The person sees no free models and is
+  not told why. An account has one grant for each flag, so off replaces an
+  "allow" grant and on does not bring it back.
 
 The resolver checks the email and the age in D1 with each request
 (`isOpenForPerson` in `server/utils/keys/resolver.ts`), so an old page or session
