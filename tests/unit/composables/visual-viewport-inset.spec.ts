@@ -216,6 +216,51 @@ describe('useVisualViewportInset', () => {
     },
   )
 
+  it('reports the window scroll of iOS until the window is back, also '
+    + 'after the field lost focus', () => {
+    const viewport = installViewport(436, 376)
+
+    mockWindowMetrics(436, 376)
+
+    const textarea = focusTextarea()
+    const { scope, inset } = createInset()
+
+    stopScope = () => scope.stop()
+
+    expect(inset.windowScroll.value).toBe(376)
+
+    textarea.blur()
+    settle()
+
+    expect(inset.windowScroll.value).toBe(376)
+
+    mockWindowMetrics(812, 0)
+    viewport.height = 812
+    viewport.offsetTop = 0
+    window.dispatchEvent(new Event('scroll'))
+    nextFrame()
+
+    expect(inset.windowScroll.value).toBe(0)
+  })
+
+  it('reports no window scroll for overscroll or a pinch-zoomed page', () => {
+    const viewport = installViewport(436, 0)
+
+    mockWindowMetrics(812, -20)
+
+    const { scope, inset } = createInset()
+
+    stopScope = () => scope.stop()
+
+    expect(inset.windowScroll.value).toBe(0)
+
+    mockWindowMetrics(812, 200)
+    viewport.scale = 2
+    inset.update()
+
+    expect(inset.windowScroll.value).toBe(0)
+  })
+
   it('never adds height for a scrolled window without a visual pan', () => {
     mockWindowMetrics(714, 300)
 

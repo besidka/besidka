@@ -20,11 +20,13 @@ const KEYBOARD_INSET = 300
 const WHEEL_AFTER_MOMENTUM_MS = 300
 
 const keyboardInset = shallowRef<number>(0)
+const windowScroll = shallowRef<number>(0)
 
 mockNuxtImport('useVisualViewportInset', () => {
   return () => ({
     bottomInset: keyboardInset,
     viewportHeight: shallowRef<number>(800),
+    windowScroll,
     isKeyboardOpen: computed<boolean>(() => keyboardInset.value >= 120),
     update: vi.fn(),
   })
@@ -163,39 +165,331 @@ describe('useChatScrollSpacer chat-input:height', () => {
 
     expect(spacerHeightsAtScroll).toEqual([`${GROWN_INPUT_HEIGHT}px`])
   })
+})
 
-  it('grows a pinned spacer by the keyboard inset without refitting it',
+const CONTAINER_HEIGHT = 700
+const COMPOSER_HEIGHT = 200
+const SHORT_TURN_SPACER = 600
+const LONG_TURN_SPACER = COMPOSER_HEIGHT
+const CONTENT_HEIGHT = 1000
+
+/**
+ * A scroll container that behaves like the one of WebKit: its height and its
+ * page follow the rendered spacer and the hidden top, a scroll stops at the end
+ * of the page, and a page that gets shorter does not pull `scrollTop` back.
+ * `pinnedSpacer` sets how much free space the pinned turn leaves.
+ */
+async function mountKeyboardHarness(pinnedSpacer: number) {
+  const chatSdk = {
+    status: 'ready',
+    messages: [{ id: 'message-1', role: 'user', parts: [] }],
+  } as unknown as ChatSdk
+  let container: HTMLElement | null = null
+  let scrollTop = 0
+  let spacerHeight = 0
+  let reserve: (() => Promise<void>) | undefined
+
+  function getPageEnd() {
+    return CONTENT_HEIGHT + spacerHeight - CONTAINER_HEIGHT
+      + windowScroll.value
+  }
+
+  function scrollTo(top: number) {
+    scrollTop = Math.min(Math.max(top, 0), getPageEnd())
+  }
+
+  const Harness = defineComponent({
+    setup() {
+      const scrollContainerRef = ref<HTMLElement | null>(null)
+      const messagesEndRef = ref<HTMLElement | null>(null)
+      const anchorOffsetTop = CONTENT_HEIGHT + pinnedSpacer
+        - CONTAINER_HEIGHT + 12
+      const spacer = useChatScrollSpacer({
+        scrollContainerRef,
+        messagesDomRefs: shallowRef<HTMLDivElement[] | null>([]),
+        messagesEndRef,
+        chatSdk,
+      })
+
+      reserve = () => spacer.reservePinnedSpace('instant')
+
+      function setContainer(element: Element | null) {
+        if (!(element instanceof HTMLElement) || container === element) {
+          return
+        }
+
+        Object.defineProperties(element, {
+          clientHeight: {
+            get: () => CONTAINER_HEIGHT - windowScroll.value,
+          },
+          scrollHeight: { get: () => CONTENT_HEIGHT + spacerHeight },
+          scrollTop: { get: () => scrollTop },
+        })
+        element.scrollTo = ((options: ScrollToOptions) => {
+          scrollTo(options.top ?? 0)
+        }) as HTMLElement['scrollTo']
+        element.scrollBy = ((options: ScrollToOptions) => {
+          scrollTo(scrollTop + (options.top ?? 0))
+        }) as HTMLElement['scrollBy']
+        container = element
+        scrollContainerRef.value = element
+      }
+
+      function setEnd(element: Element | null) {
+        if (!(element instanceof HTMLElement)) {
+          return
+        }
+
+        defineBox(element, { offsetTop: CONTENT_HEIGHT })
+        element.scrollIntoView = () => scrollTo(getPageEnd())
+        messagesEndRef.value = element
+      }
+
+      function setAnchor(element: Element | null) {
+        if (element instanceof HTMLElement) {
+          defineBox(element, { offsetTop: anchorOffsetTop })
+        }
+      }
+
+      function setSpacer(element: Element | null) {
+        if (element instanceof HTMLElement) {
+          spacerHeight = Number.parseFloat(element.style.height)
+        }
+      }
+
+      return () => h('div', { ref: setContainer }, [
+        h('div', { ref: setAnchor, class: 'js-research-turn-anchor' }),
+        h('div', { ref: setEnd }),
+        h('div', {
+          ref: setSpacer,
+          style: { height: `${spacer.spacerHeight.value}px` },
+        }),
+      ])
+    },
+  })
+
+  await mountSuspended(Harness)
+  await useNuxtApp().callHook('chat-input:height', COMPOSER_HEIGHT)
+  await reserve?.()
+  await nextTick()
+
+  return {
+    getScrollTop: () => scrollTop,
+    getSpaceAboveComposer: () => {
+      return CONTAINER_HEIGHT - windowScroll.value - keyboardInset.value
+        - COMPOSER_HEIGHT - (CONTENT_HEIGHT - scrollTop)
+    },
+    getDistanceFromEnd: () => getPageEnd() - scrollTop,
+    scrollTo,
+  }
+}
+
+describe.each([
+  {
+    name: 'the keyboard covers the page',
+    open: (height: number = KEYBOARD_INSET) => {
+      keyboardInset.value = height
+    },
+  },
+  {
+    name: 'iOS scrolls the window',
+    open: (height: number = KEYBOARD_INSET) => {
+      windowScroll.value = height
+    },
+  },
+])('useChatScrollSpacer when $name', ({ open }) => {
+  async function settle() {
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
+  }
+
+  async function close() {
+    keyboardInset.value = 0
+    windowScroll.value = 0
+    await settle()
+  }
+
+  beforeEach(() => {
+    keyboardInset.value = 0
+    windowScroll.value = 0
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    keyboardInset.value = 0
+    windowScroll.value = 0
+    vi.useRealTimers()
+  })
+
+  it('keeps a short last turn where it is (BES-855)', async () => {
+    const view = await mountKeyboardHarness(SHORT_TURN_SPACER)
+    const scrollTop = view.getScrollTop()
+
+    open()
+    await settle()
+
+    expect(view.getScrollTop()).toBe(scrollTop)
+    expect(view.getSpaceAboveComposer()).toBeGreaterThanOrEqual(0)
+    expect(view.getDistanceFromEnd()).toBe(0)
+
+    await close()
+
+    expect(view.getScrollTop()).toBe(scrollTop)
+    expect(view.getDistanceFromEnd()).toBe(0)
+  })
+
+  it('keeps the end of a long turn above the composer', async () => {
+    const view = await mountKeyboardHarness(LONG_TURN_SPACER)
+    const scrollTop = view.getScrollTop()
+    const space = view.getSpaceAboveComposer()
+
+    open()
+    await settle()
+
+    expect(view.getScrollTop()).toBe(scrollTop + KEYBOARD_INSET)
+    expect(view.getSpaceAboveComposer()).toBe(space)
+    expect(view.getDistanceFromEnd()).toBe(0)
+
+    await close()
+
+    expect(view.getScrollTop()).toBe(scrollTop)
+  })
+
+  it('scrolls only what the composer would cover', async () => {
+    const view = await mountKeyboardHarness(COMPOSER_HEIGHT + 100)
+    const scrollTop = view.getScrollTop()
+
+    open()
+    await settle()
+
+    expect(view.getScrollTop()).toBe(scrollTop + KEYBOARD_INSET - 88)
+    expect(view.getSpaceAboveComposer()).toBe(12)
+    expect(view.getDistanceFromEnd()).toBe(0)
+  })
+
+  it('returns a reader in the middle of the chat to the same place',
     async () => {
-      const {
-        Harness,
-        spacerHeightsAtScroll,
-        scrollByOffsets,
-        spacer,
-      } = createSpacerHarness('assistant')
+      const view = await mountKeyboardHarness(LONG_TURN_SPACER)
 
-      await mountSuspended(Harness)
+      view.scrollTo(50)
+      open()
+      await settle()
 
-      await useNuxtApp().callHook('chat-input:height', GROWN_INPUT_HEIGHT)
-      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
-      await spacer.reservePinnedSpace?.('instant')
+      expect(view.getScrollTop()).toBe(50 + KEYBOARD_INSET)
 
-      const pinnedHeight = spacer.element?.style.height
-      const scrollsBeforeKeyboard = spacerHeightsAtScroll.length
+      await close()
 
-      keyboardInset.value = KEYBOARD_INSET
-      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
-
-      expect(spacer.element?.style.height)
-        .toBe(`${Number.parseInt(pinnedHeight ?? '0') + KEYBOARD_INSET}px`)
-      expect(scrollByOffsets).toEqual([KEYBOARD_INSET])
-      expect(spacerHeightsAtScroll).toHaveLength(scrollsBeforeKeyboard)
-
-      keyboardInset.value = 0
-      await vi.advanceTimersByTimeAsync(INPUT_HEIGHT_DEBOUNCE_MS)
-
-      expect(spacer.element?.style.height).toBe(pinnedHeight)
-      expect(scrollByOffsets).toEqual([KEYBOARD_INSET])
+      expect(view.getScrollTop()).toBe(50)
     })
+
+  it('leaves a reader who scrolled with the keyboard open', async () => {
+    const view = await mountKeyboardHarness(LONG_TURN_SPACER)
+
+    view.scrollTo(50)
+    open()
+    await settle()
+    view.scrollTo(120)
+    await close()
+
+    expect(view.getScrollTop()).toBe(120)
+  })
+
+  it('does not take a reader back when the keyboard grows after a scroll',
+    async () => {
+      const view = await mountKeyboardHarness(LONG_TURN_SPACER)
+
+      open()
+      await settle()
+      view.scrollTo(120)
+      open(KEYBOARD_INSET + 40)
+      await settle()
+
+      expect(view.getScrollTop()).toBe(160)
+
+      await close()
+
+      expect(view.getScrollTop()).toBe(120)
+    })
+
+  it.each([
+    { name: 'long', spacer: LONG_TURN_SPACER },
+    { name: 'medium', spacer: COMPOSER_HEIGHT + 100 },
+    { name: 'short', spacer: SHORT_TURN_SPACER },
+  ])('follows a keyboard that grows and gets shorter under a $name turn',
+    async ({ spacer }) => {
+      const view = await mountKeyboardHarness(spacer)
+      const closedScrollTop = view.getScrollTop()
+
+      open()
+      await settle()
+
+      const openScrollTop = view.getScrollTop()
+
+      open(KEYBOARD_INSET + 40)
+      await settle()
+
+      expect(view.getDistanceFromEnd()).toBe(0)
+      expect(view.getSpaceAboveComposer()).toBeGreaterThanOrEqual(0)
+
+      open()
+      await settle()
+
+      expect(view.getScrollTop()).toBe(openScrollTop)
+      expect(view.getDistanceFromEnd()).toBe(0)
+
+      await close()
+
+      expect(view.getScrollTop()).toBe(closedScrollTop)
+      expect(view.getDistanceFromEnd()).toBe(0)
+    })
+
+  it('goes on to the end after a tap on the collapsed composer',
+    async () => {
+      const view = await mountKeyboardHarness(LONG_TURN_SPACER)
+
+      view.scrollTo(50)
+      await useNuxtApp().callHook('chat:scroll-to-bottom')
+      view.scrollTo(80)
+      open()
+      await settle()
+
+      expect(view.getDistanceFromEnd()).toBe(0)
+
+      await close()
+
+      expect(view.getDistanceFromEnd()).toBe(0)
+    })
+
+  it('follows the end when a draft grows the composer', async () => {
+    const view = await mountKeyboardHarness(
+      COMPOSER_HEIGHT + KEYBOARD_INSET + 12,
+    )
+
+    open()
+    await settle()
+
+    const scrollTop = view.getScrollTop()
+
+    await useNuxtApp().callHook(
+      'chat-input:height',
+      COMPOSER_HEIGHT + 40,
+      { isDraftTyped: true },
+    )
+    await settle()
+
+    expect(view.getScrollTop()).toBe(scrollTop + 40)
+    expect(view.getDistanceFromEnd()).toBe(0)
+
+    await useNuxtApp().callHook(
+      'chat-input:height',
+      COMPOSER_HEIGHT,
+      { isDraftTyped: true },
+    )
+    await settle()
+
+    expect(view.getScrollTop()).toBe(scrollTop)
+    expect(view.getDistanceFromEnd()).toBe(0)
+  })
 })
 
 function defineBox(
