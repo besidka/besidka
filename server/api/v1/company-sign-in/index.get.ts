@@ -1,7 +1,14 @@
 import type { CompanySignInPayload } from '#shared/types/organization-sso.d'
 import { defineEventHandler } from 'nuxt/server'
 import { readEmailDomain } from '#shared/utils/organization-domains'
-import { loadOrganizationAccess } from '~~/server/utils/organizations/access'
+import {
+  getOrganizationRole,
+  loadOrganizationAccess,
+} from '~~/server/utils/organizations/access'
+import {
+  findOpenInvitation,
+  isWayBackClosed,
+} from '~~/server/utils/organizations/join'
 import {
   canNewPersonUseOrganizations,
 } from '~~/server/utils/organizations/new-person'
@@ -11,6 +18,23 @@ import {
 } from '~~/server/utils/organizations/sso-store'
 
 type Company = CompanySignInPayload['company']
+
+/**
+ * The same answer that `joinBySignIn` gives after the connection, except for
+ * a free seat, so that the page can say it before.
+ */
+async function willJoinBySignIn(
+  userId: number,
+  email: string,
+  organizationId: number,
+): Promise<boolean> {
+  const db = useDb()
+  const address = email.toLowerCase()
+
+  return await getOrganizationRole(db, userId, organizationId) === null
+    && await findOpenInvitation(db, organizationId, address) === null
+    && !await isWayBackClosed(db, organizationId, userId)
+}
 
 /** The company that this person may connect, by their confirmed address. */
 async function findCompanyOf(userId: number): Promise<Company> {
@@ -23,12 +47,19 @@ async function findCompanyOf(userId: number): Promise<Company> {
     ? await findCompanyProviderByDomain(db, domain)
     : null
 
-  return provider
-    ? {
-      providerId: provider.providerId,
-      organizationName: provider.organizationName,
-    }
-    : null
+  if (!provider || !verifiedEmail) {
+    return null
+  }
+
+  return {
+    providerId: provider.providerId,
+    organizationName: provider.organizationName,
+    willJoin: await willJoinBySignIn(
+      userId,
+      verifiedEmail,
+      provider.organizationId,
+    ),
+  }
 }
 
 /**

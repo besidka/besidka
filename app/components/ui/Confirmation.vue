@@ -24,6 +24,18 @@
       >
         Be careful, this action cannot be undone.
       </div>
+      <p
+        v-if="confirmation?.note"
+        data-testid="confirmation-note"
+        class="pt-4 text-sm text-base-content/70"
+      >
+        {{ confirmation.note.text }}
+        <NuxtLink
+          :to="confirmation.note.to"
+          target="_blank"
+          class="link"
+        >{{ confirmation.note.linkText }}</NuxtLink>.
+      </p>
       <div class="modal-action">
         <button
           type="button"

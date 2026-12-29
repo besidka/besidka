@@ -2,7 +2,7 @@
 title: "Terms of Use"
 description: "The rules for using the hosted Besidka service — what you can expect from me, what I expect from you, how to report content, and where you stand legally."
 updatedAt: 2026-11-20
-summary: "Besidka is a free AI chat app run by one person in Poland. You bring your own AI provider API key, or your own AI gateway account, and optionally your own Brave or Exa search key and your own TypeSafe AI key for optional checks, and you pay each of those companies directly — you never pay me. You must be at least 18. You are talking to an AI system, so its answers can be wrong or invented and are never professional advice. You keep your content; I only use it to run the service for you. You may connect an AI app of your choice to your account, and what it does with your data is between you and that app. You may also add a connector, a remote server whose tools your chats can use. You answer for the account you give it, what it does in a service after you approve a call is your action, and I do not check or control any server. You may connect Google Drive, Gmail and Google Calendar; Google's terms apply to that use, a Google client of your own is your responsibility, Besidka never sends an email, invites anyone or deletes or shares anything in Google, and what an approved call creates there is your action. Share links make a chat readable by anyone who has the link, every extra on a new share starts off, and you should only publish content you have the right to publish. Artifact links make an AI-generated artifact openable by anyone who has the link; such pages are never indexed and say they are AI-generated and not reviewed by me, and an artifact must not phish, ask visitors for passwords, payment details, who they are or how to contact them, redirect them, try to spend their keys, target children or serve as website hosting. Anyone can report illegal content to me by email, or with the report form on an artifact, and a person will look at it; rights holders can send a copyright notice to the same address, and the same address takes removal orders for terrorist content. I limit my liability only as far as the law allows, and never for intentional harm, gross negligence, or death or personal injury."
+summary: "Besidka is a free AI chat app run by one person in Poland. You bring your own AI provider API key, or your own AI gateway account, and optionally your own Brave or Exa search key and your own TypeSafe AI key for optional checks, and you pay each of those companies directly — you never pay me. You must be at least 18. You are talking to an AI system, so its answers can be wrong or invented and are never professional advice. You keep your content; I only use it to run the service for you. People can also share a space in an organization. The organization then brings the keys and pays its providers, decides who is a member and what is allowed, and is responsible for the data of its people, which I process for it under the data processing terms below. What you put into a shared project belongs to the organization and stays when you leave. You may connect an AI app of your choice to your account, and what it does with your data is between you and that app. You may also add a connector, a remote server whose tools your chats can use. You answer for the account you give it, what it does in a service after you approve a call is your action, and I do not check or control any server. You may connect Google Drive, Gmail and Google Calendar; Google's terms apply to that use, a Google client of your own is your responsibility, Besidka never sends an email, invites anyone or deletes or shares anything in Google, and what an approved call creates there is your action. Share links make a chat readable by anyone who has the link, every extra on a new share starts off, and you should only publish content you have the right to publish. Artifact links make an AI-generated artifact openable by anyone who has the link; such pages are never indexed and say they are AI-generated and not reviewed by me, and an artifact must not phish, ask visitors for passwords, payment details, who they are or how to contact them, redirect them, try to spend their keys, target children or serve as website hosting. Anyone can report illegal content to me by email, or with the report form on an artifact, and a person will look at it; rights holders can send a copyright notice to the same address, and the same address takes removal orders for terrorist content. I limit my liability only as far as the law allows, and never for intentional harm, gross negligence, or death or personal injury."
 ---
 
 ## Who I am
@@ -15,7 +15,7 @@ The hosted Besidka service at **besidka.com** is provided by **Serhii Chernenko*
 
 That one address handles everything except help with the app itself, which has its own address (see [Contact](#contact)) — general questions, privacy requests, reports of illegal content, and inquiries from authorities. It is read by a person, not a bot, and it is the fastest way to reach me.
 
-In these terms, "I" and "me" mean the person above, and "you" means the person using the service.
+In these terms, "I" and "me" mean the person above, and "you" means the person using the service. If you act for an [organization](#organizations), "you" also means that organization.
 
 ## What these terms cover
 
@@ -24,6 +24,8 @@ These terms are an agreement between you and me about the **hosted service at be
 They do not cover copies of Besidka that other people run. If you run your own copy, you set your own terms, you are the data controller for it, and under the EU AI Act you are the provider or deployer of that system. I have no access to and no responsibility for it.
 
 By creating an account or using the service you accept these terms, and the app asks you to confirm that in a box before you send a message. If you do not accept them, please do not use the service.
+
+Whoever creates an [organization](#organizations) also accepts these terms for it, including the [data processing terms](#data-processing-for-an-organization).
 
 ## The service
 
@@ -37,13 +39,15 @@ Instead, you may route a chat through your own account with an AI gateway (curre
 
 **The optional checks are not an AI model either.** You may add your own API key from **TypeSafe AI**, and Besidka then asks TypeSafe AI's Jev model short yes/no questions for the checks you leave on, such as whether a message needs a web search or whether a memory entry holds sensitive information. Jev adds no chat model and never answers your messages. A slow or failed check never blocks you, and Besidka works fully without the key. What each check sends is listed in the [Privacy Policy](/privacy-policy#typesafe-ai-checks).
 
+In an [organization](#organizations), the keys are usually those of the organization, and your prompts are sent with them.
+
 Each AI provider, AI gateway, search provider and TypeSafe AI is a separate company, with its own terms and its own bill.
 
 ## There is no payment
 
 The hosted service is **free**. There is no subscription, no paid tier, no advertising, no donations and no payment processor. You never pay me anything and I never ask for card details.
 
-You pay your **AI provider** directly for the model usage under your own account with them. If you route a chat through an **AI gateway**, you pay that gateway directly under your own account with it. If you use a **search provider**, you pay that search provider directly under your own account with it, and that is a separate bill from your model usage. If you add a TypeSafe AI key, each check is billed by TypeSafe AI to your own account, again separately. Their pricing, invoices and limits are between you and them. I do not resell, mark up or take a share of any of it, and I am not a party to those contracts.
+You pay your **AI provider** directly for the model usage under your own account with them. If you route a chat through an **AI gateway**, you pay that gateway directly under your own account with it. If you use a **search provider**, you pay that search provider directly under your own account with it, and that is a separate bill from your model usage. If you add a TypeSafe AI key, each check is billed by TypeSafe AI to your own account, again separately. Their pricing, invoices and limits are between you and them. I do not resell, mark up or take a share of any of it, and I am not a party to those contracts. An [organization](#organizations) pays its providers in the same way, for everybody who uses its keys, and pays me nothing.
 
 Because you never pay me for anything, there is nothing to refund and no right of withdrawal from a purchase arises.
 
@@ -54,9 +58,9 @@ The absence of any revenue is not an accident, and it is part of what these term
 
 ## Who may use it
 
-You must be at least **18 years old**. Besidka only works if you bring your own AI provider API key, and the providers set their own minimum age for an API account — Google AI Studio requires you to be 18 or over. You cannot use Besidka without such an account, so 18 is the minimum here too.
+You must be at least **18 years old**. Besidka only works with an AI provider API key, your own or the one of an [organization](#organizations) you are in, and the providers set their own minimum age for an API account — Google AI Studio requires you to be 18 or over. You cannot use Besidka without a key from such an account, so 18 is the minimum here too, also for the people of an organization.
 
-I ask you to confirm you are 18 or over when you sign up: in the box you tick when you sign up with email, and by continuing when you sign up or sign in with Google or GitHub. I ask again in the app before your first message. I do not ask for your date of birth. If you are under 18, do not create an account. If you find out that someone under 18 has one, tell me at **:privacy-email-link{}** and I will delete it.
+I ask you to confirm you are 18 or over when you sign up: in the box you tick when you sign up with email, and by continuing when you sign up or sign in with Google, GitHub or the account of your company. I ask again in the app before your first message. I do not ask for your date of birth. If you are under 18, do not create an account. If you find out that someone under 18 has one, tell me at **:privacy-email-link{}** and I will delete it.
 
 ## Your account
 
@@ -65,11 +69,13 @@ I ask you to confirm you are 18 or over when you sign up: in the box you tick wh
 - One person per account. Do not share an account.
 - Tell me at **:privacy-email-link{}** if you think someone else has access to your account.
 
-You can delete your account at any time from your settings. That deletes your account and its data — see the [Privacy Policy](/privacy-policy) for exactly what happens, including the 30-day backup window.
+You can delete your account at any time from your settings. That deletes your account and its data — see the [Privacy Policy](/privacy-policy) for exactly what happens, including the 30-day backup window. If you are the only owner of an [organization](#organizations) that has other members, first make somebody else an owner or delete the organization. What belongs to an organization stays there.
 
 ## You need your own API key
 
 This section applies to every key you enter: an AI provider key, an AI gateway key or credential, a search provider key, and a TypeSafe AI key. It applies in the same way to the sign-in details you give a connector (a token, or a key or header you paste), which the [Connectors](#connectors) section covers, and to the client id and secret of your own Google client, which the [Google Drive, Gmail and Calendar](#google-drive-gmail-and-calendar) section covers.
+
+It also applies to the keys an [organization](#organizations) adds. There, "you" and "your account" mean the organization: it needs the right to the key and it pays for what its members use. If the organization has no key for a provider and lets members use their own, a request on your own key is billed to you.
 
 - You must have the right to use the API key you enter, and you must comply with the terms and usage policies of whoever issued it — your AI provider, AI gateway, search provider or TypeSafe AI. Breaking them is between you and them, but it can also mean Besidka stops working for you.
 - Your key is stored encrypted (see the [Privacy Policy](/privacy-policy)), but you should still treat entering a key anywhere as a decision with risk. Use a key scoped and limited to what you need, and rotate it if you have any doubt.
@@ -162,7 +168,7 @@ You can connect your Google account so that you can attach files from Google Dri
 
 - **Google's terms apply to your use of Google.** Your Google account, and everything Besidka does in it on your behalf, is also governed by your terms with Google. Breaking them is between you and Google, but it can also mean Besidka stops working for you.
 - **Your own Google client is your responsibility.** If you connect through your own client, the Google Cloud project, its sign-in client, its consent screen and its compliance with Google's API terms and policies are yours, not mine. Name the consent screen so that it shows that the client is yours and is used for Besidka, for example "Anna's client for Besidka" with your own name, and never so that it looks as if Google or I made it. Keep the client secret safe, grant only the access you need, and rotate or delete the secret if you have any doubt.
-- **A license to use besidka.com in your own client.** For your own client only, I give you an explicit license to use the besidka.com domain in it: as its authorized redirect URI (the address Besidka shows you), as an authorized JavaScript origin if your setup needs one, as an authorized domain of your Google Cloud project, as the home page on its consent screen, and with links to the [Privacy Policy](/privacy-policy) and these terms as its privacy policy and terms of service. You do not need to verify besidka.com in Google Search Console for this, unless you submit your app for Google's verification. This license is only for using your own client with Besidka, it implies no endorsement of or affiliation with you or your project, and I may withdraw it at any time, for example by switching the own-client way of connecting off.
+- **A license to use besidka.com in your own client.** For your own client only, or the client an [organization](#organizations) registered for its members, I give you an explicit license to use the besidka.com domain in it: as its authorized redirect URI (the address Besidka shows you), as an authorized JavaScript origin if your setup needs one, as an authorized domain of your Google Cloud project, as the home page on its consent screen, and with links to the [Privacy Policy](/privacy-policy) and these terms as its privacy policy and terms of service. You do not need to verify besidka.com in Google Search Console for this, unless you submit your app for Google's verification. This license is only for using your own client with Besidka, it implies no endorsement of or affiliation with you or your project, and I may withdraw it at any time, for example by switching the own-client way of connecting off.
 - **What Besidka does and never does in Google.** Besidka creates Gmail drafts but never sends an email; you send a draft yourself. It creates calendar events without guests, so no one is invited. It never deletes, trashes, copies or shares anything in your Google Drive, and it renames and moves only items you own that are not shared.
 - **What a call creates in Google is your action.** When a Google tool call you approved, or set to Always allow, creates a draft, an event, a file or a folder, or renames or moves an item, that is your action, in your own Google account, provided Besidka carried out what the approval card or the tool setting described. Check the card before you allow a call. A tool set to Always allow runs without asking, also after the model read mail or files that other people wrote, so allow only what you are comfortable with. I cannot undo what was done in Google.
 - **Not a backup.** Besidka does not back up your chats or files to Google Drive. Saving to Drive is one file at a time, when you ask for it.
@@ -181,12 +187,99 @@ A skill is a set of instructions, with optional files and scripts, that the AI m
 - **Skills are private.** I do not publish, share or list your skills, and there is no marketplace.
 - **I may disable a skill** that breaks the law or these terms, or puts the service or other people at risk. I tell you why with a [statement of reasons](#statement-of-reasons). Anyone can report a skill they believe is illegal, as described under [Reporting illegal content](#reporting-illegal-content).
 
+## Organizations
+
+An organization is a space that several people use together, for example the people of a company. At first, only accounts I choose can create one or join one. What it means for your data is in the [Privacy Policy](/privacy-policy#organizations).
+
+### Who speaks for an organization
+
+- **Owners** can do everything in it: hand it over, delete it, and choose other owners and admins. **Admins** manage its members, keys, connectors and rules, except what only an owner may change. **Members** use it.
+- By creating an organization you confirm that you may act for the company or group behind it, and you accept these terms for it. The same goes for everybody who becomes an owner later. If there is no company or other legal person behind it, its owners are the organization together.
+- What an owner or admin sets or approves there is the decision of the organization. I follow it, and I do not settle disputes inside an organization.
+- Using Besidka inside your own company is not reselling it, so [What you may not do](#what-you-may-not-do) allows it.
+
+### Who pays
+
+- The organization pays its AI providers, AI gateways, search providers and connectors directly, under its own accounts, for everything its members do with its keys and shared accounts. It never pays me.
+- A monthly limit for a member is counted from my estimates, and it is checked before a request starts. A request that already runs can end above it, and requests sent at the same moment do not count each other, so the cost can go well over a small limit. The bill of the provider is what counts, so the organization should set a spending limit there too.
+- If the organization lets members use their own keys, each member pays for those requests.
+
+### What belongs to whom
+
+- **Your work stays yours to open.** Your chats, projects, files, documents, artifacts and memory in an organization are private to you until you share them. Owners and admins cannot open them in Besidka.
+- **Shared projects belong to the organization.** By adding a file, a note, a document, an artifact, an instruction or a memory entry to a shared project, or by sharing a project that has them, you give it to the organization for its use, also after you leave or delete your account. Your copyright and your contract with your employer stay as they are.
+- **Copies stay.** A colleague can make a private copy of what you showed them. The copy is theirs, and it does not close when you stop sharing.
+- Between you and the organization, its own rules and your contract with it say who owns the work.
+
+### Joining and leaving
+
+- You join only by your own action: you accept an invitation, ask to join with your work email, or sign in with your company account or connect it. Before that, Besidka shows what the organization will see.
+- You can leave at any time, unless you are its only owner. An owner or admin can remove you.
+- When you leave or are removed, you can no longer open what you have there. It stays stored and comes back if you join again, unless an owner deletes it. So save what you need, and may take with you, before you leave.
+
+### What owners and admins promise
+
+If you are an owner or admin, you make sure for the organization that:
+
+- **People know.** Its members, and other people whose data it brings in, are told what the organization does with their data, as the law requires.
+- **It may give the access it gives.** The keys, shared accounts, apps, servers and gateways are its own to use, and the services allow it. With one account for everyone, all who use the connector see what that account sees, so give it no more access than they all may have.
+- **Watching people is lawful.** Usage figures and records sent to a monitoring service show how each person works. Use them only as employment and data protection law allows, and tell people first where the law asks for it.
+- **Company sign-in is safe.** Whoever manages the identity provider can sign in as the people who use it, also to their personal space in Besidka. You do not use that to open anybody's personal space.
+- **Domains, names and logos are its own.** It adds only domains it controls, and a name and logo it may use.
+- **Two-factor codes, invitations and roles are handled with care,** and people who left are removed.
+
+### Ending an organization
+
+- An owner can delete the organization at any time. Everything in it closes at once and is then deleted. I cannot restore it.
+- I may block a feature for an organization, lower its limits, or suspend it, if it breaks the law or these terms, or puts the service or other people at risk. I tell its owners why with a [statement of reasons](#statement-of-reasons). A suspension deletes nothing, and people can still leave.
+- If I stop offering organizations, I give notice and time to get the data out, as under [Availability and changes to the service](#availability-and-changes-to-the-service).
+
+### Data processing for an organization
+
+This part is the contract between the organization, as controller, and me, as processor, that GDPR Art. 28(3) asks for. It applies from the moment the organization is created until all of its data is deleted. If it conflicts with another part of these terms, this part goes first.
+
+**1. What I process.**
+
+- **Subject and purpose:** running Besidka for the organization: storing, showing, sharing and deleting its content, sending requests to the services it chose, and managing its members, limits and settings.
+- **Nature:** storage, transmission, display, counting, deletion.
+- **Data:** names, email addresses, roles, ids at its identity provider, invitations and requests, usage figures, histories of changes, sign-in details for connectors and Google, and whatever people write, say, upload or bring in through connectors, which can include special categories of data (GDPR Art. 9).
+- **People:** members, former members, invited people, people who ask to join, and anybody named in the content.
+- **Duration:** while the organization exists, and until deletion ends as described in point 9.
+
+For the account, sign-in, consents, security, logs, abuse limits and reports of each person I am the controller myself, as the [Privacy Policy](/privacy-policy#organizations) says.
+
+**2. Instructions.** I process this data only on the documented instructions of the organization, including with regard to transfers of personal data to a third country or an international organization. These are these terms, the settings its owners and admins choose, and what its members do in the app. I also process it where EU or member state law requires it, and then I tell the organization first, unless that law forbids it. The organization does not instruct me to show the private content of a member to its owners, admins or anybody else, and Besidka has no function for that. I tell the organization at once if I think an instruction breaks data protection law, and I may wait with it until this is settled.
+
+**3. Confidentiality.** Only I have access to the systems. If that ever changes, whoever gets access is bound to secrecy first. I do not read the content of an organization, except where it asks me to, where a report or an authority requires it, or where I must to fix a security problem.
+
+**4. Security.** I take the measures that GDPR Art. 32 requires, among them encrypted traffic, encrypted keys and secrets, a check of membership and role on every request, two-factor authentication for owners and admins, and logs without content. The [Privacy Policy](/privacy-policy#security) lists them. I may change them if the protection does not get weaker.
+
+**5. Other processors.** The organization agrees that I use:
+
+- **Cloudflare**, in the EU and the US, for hosting, database, files, email and delivery;
+- **Axiom**, in the US, for operational logs. I am the controller of these logs, and I name it here because they can hold the numbers of an organization and its members.
+
+I have a data processing contract with each of them that asks for the same protection, and I answer for what they do as for my own work. I tell the owners by email or in the app at least 30 days before I add or replace one. If the organization objects for a good reason and I cannot avoid the change, it can delete the organization before the change starts.
+
+**6. Services the organization chooses.** AI providers, AI gateways, search providers, TypeSafe AI, connectors, Google, the identity provider and the monitoring service get data because the organization, or a member with its permission, chose them and holds an account there. They are not my processors. The organization makes its own agreements with them.
+
+**7. Other countries.** Cloudflare is certified under the EU-US Data Privacy Framework, and my contract with Axiom has the Standard Contractual Clauses. For the services in point 6, the organization makes sure that the transfer is lawful. If the organization itself is in a country outside the EEA without an adequacy decision, and the GDPR requires a safeguard for what I send back to it, Module Four of the Standard Contractual Clauses (Decision (EU) 2021/914) applies between us, with Polish law and Polish courts and with the list above as the description of the transfer.
+
+**8. Help.** As far as I can, I help the organization answer people who use their rights, and with its duties under GDPR Arts. 32 to 36, such as an impact assessment. Members can see, change and delete most of their content themselves. The organization instructs me to answer a member directly when they ask for a copy or the deletion of their own private content. Other requests I pass on to the organization. If I learn of a personal data breach that affects its data, I tell its owners by email without undue delay, with what I know about what happened, whose data it concerns, the likely results and what I am doing.
+
+**9. The end.** An owner decides when the data is deleted, by deleting parts of it or the whole organization. If the organization wants a copy of its own data first, such as its members, usage, histories and shared projects, an owner asks me before deleting it, and each member can save their own content. After the organization is deleted, an hourly job deletes the rest of its data. Copies stay up to 30 days in [backups](/privacy-policy#backups), and an encrypted Anthropic key up to a week if it is still needed to delete copies of skills. What EU or member state law, or an order of an authority, requires me to keep, I keep only for that.
+
+**10. Proof and audits.** I give the organization the information it needs to show that these duties are met. It can check them, itself or through an auditor who is bound to secrecy, normally by written questions first, after notice of 30 days and at most once a year, or sooner after a breach or when an authority asks for it. An audit must not give access to the data of other people.
+
+**11. Liability.** The [Liability](#liability) section applies between the organization and me. It does not limit what a person can claim under GDPR Art. 82, or a duty that the GDPR puts on either of us.
+
 ## Sensitive information
 
 You may share sensitive information about yourself in Besidka, such as details of your health or your beliefs, if you want the assistant's help with it. Before you do, know what happens to it:
 
 - It is stored with the rest of the chat and sent to the AI provider, AI gateway or search provider you chose, and to TypeSafe AI if you added a key and left a check on, under your own account with them. On a free Google Gemini key outside the EEA, Switzerland and the UK, Google may keep it and let human reviewers read it, and Exa states it uses the search queries it receives to train its models. I cannot undo that.
 - I store and send it only with your explicit consent, which I ask for in the app, separately from these terms. The [Privacy Policy](/privacy-policy#sensitive-information-in-your-chats) explains it, including how to withdraw it. If you do not give that consent, or you withdraw it, you can still read, export and delete your data, but you cannot send new messages or add new content.
+- In an [organization](#organizations), the organization needs its own lawful basis for the sensitive information of its people and of others. My request for your consent stays as it is.
 - A connector server is not one of these providers. Each connector has its own consent, on its connect screen, for the sensitive information you send it and get back from it.
 - Please take particular care with other people's sensitive information, and with anything about criminal offenses; see [Other people's data](#other-peoples-data).
 
@@ -194,7 +287,7 @@ I do not read your chats. What the app does with chat content beyond storing and
 
 ## Other people's data
 
-If you put someone else's personal data into a chat, you are responsible for having a lawful reason to do that. The same goes for what a connector brings into your chat from a service you connected, such as the people named in your notes or tickets, and for what your model sends to the connector, and for what you bring in from Google, such as the people who write to you, the guests of your events and the people named in your documents, and for what you create in Google with it. If you then publish that chat with a share link, you are responsible for that publication too — see below. Memory never keeps sensitive information about anyone, you or other people; see the [Privacy Policy](/privacy-policy#memory).
+If you put someone else's personal data into a chat, you are responsible for having a lawful reason to do that. In an [organization](#organizations), the organization is responsible for it, and you follow its rules. The same goes for what a connector brings into your chat from a service you connected, such as the people named in your notes or tickets, and for what your model sends to the connector, and for what you bring in from Google, such as the people who write to you, the guests of your events and the people named in your documents, and for what you create in Google with it. If you then publish that chat with a share link, you are responsible for that publication too — see below. Memory never keeps sensitive information about anyone, you or other people; see the [Privacy Policy](/privacy-policy#memory).
 
 The same goes for voice input: record only your own message. If other people can be heard, you are responsible for having a lawful reason to send their voices and words to your provider. Do not use voice input to record a conversation you are not part of or to record people secretly; in Poland that can be a crime (Criminal Code, art. 267 § 3), and elsewhere other rules may apply.
 
@@ -213,9 +306,9 @@ To run the service, I need a **narrow, limited permission** from you. You grant 
 1. store your content and serve it back to you;
 2. transmit your content to the AI provider you chose, or through the AI gateway you chose, using your key, so it can answer, including your memory, project knowledge, skills and excerpts of your earlier chats; copy the files of a skill to your own Anthropic account when you allow its scripts; transmit the recordings you make with voice input to the speech-to-text service of your AI provider, using your key, and put the text it returns into your message box; transmit the text of a reply you have read aloud to the provider or gateway of the voice you picked, using your key, and play the sound it returns; in a voice chat without a live voice model, do both with what you say and with the answers; transmit chat text to the model you chose for memory, using your key, when memory is written from your chats as described in the [Privacy Policy](/privacy-policy#memory); and transmit the search queries your model writes from it to the search provider you turned on, using your key; transmit the text the TypeSafe AI checks you left on need to TypeSafe AI, using your key, as described in the [Privacy Policy](/privacy-policy#typesafe-ai-checks);
 3. keep the memory entries and project knowledge you create or allow, and use them as context for your own later chats; and
-4. render your content on a share page or an artifact link **that you yourself created**, and in a chat you shared, for as long as that share or link is active, and run the artifacts in it in a sealed frame for the people who open it.
+4. render your content on a share page or an artifact link **that you yourself created**, and in a chat you shared, also to the colleagues you share with in an [organization](#organizations), for as long as that share or link is active, and run the artifacts in it in a sealed frame for the people who open it.
 
-That is the whole license. It is not perpetual, not transferable and not for any other purpose. It ends for any given content when you delete that content or your account. I do not use your content to train models, to advertise, or to build any other product.
+That is the whole license. It is not perpetual, not transferable and not for any other purpose. It ends for any given content when you delete that content or your account. For content that belongs to an [organization](#organizations), the organization gives me this permission for its members, and it ends when the content or the organization is deleted. Where these four points speak of your key, that is the key of the organization there. I do not use your content to train models, to advertise, or to build any other product.
 
 The rights of an AI provider, an AI gateway, a search provider or TypeSafe AI over what you send it come from **your** agreement with that company, not from this license.
 
@@ -293,7 +386,7 @@ Please do not send reports you know to be false. Reports that are manifestly unf
 
 ### Statement of reasons
 
-If I remove or disable your content, restrict its visibility, suspend a share link or an artifact link, take down an artifact, stop you from publishing artifacts, or suspend or terminate your account, I will send you a **statement of reasons**. It will say what I did and to which content, why I did it — the legal ground or the rule in these terms I relied on — the facts I relied on, whether automated means were used, and how you can challenge the decision, including in court.
+If I remove or disable your content, restrict its visibility, suspend a share link or an artifact link, take down an artifact, stop you from publishing artifacts, suspend an organization or block a feature for it, or suspend or terminate your account, I will send you a **statement of reasons**. For an organization, it goes to its owners. It will say what I did and to which content, why I did it — the legal ground or the rule in these terms I relied on — the facts I relied on, whether automated means were used, and how you can challenge the decision, including in court.
 
 I will not send it where the law forbids it, or where I have no way to contact you.
 
@@ -343,7 +436,7 @@ Besidka has a few automatic checks on content. None of them is moderation: none 
 - **Skill checks.** When you add or review a skill, Besidka points at passages worth a second look and refuses a license that forbids copying. They report nothing and only inform your choice.
 - **Artifact safety checks.** Before you publish an artifact, Besidka looks for emails, phone numbers and similar identifiers and warns you; it never blocks you. When an artifact tries to navigate its frame to another address, Besidka blocks it, closes the frame for the person viewing it and shows an error. It records only that this happened, by the artifact's id, and it does not take the artifact down.
 
-Moderation is therefore **reactive**. I act on reports, on notices from authorities, and on things I notice while running the service. When I act, I may remove or disable specific content, revoke a share link, take down an artifact and its links, disable a skill, restrict a feature for an account, or suspend or terminate an account for serious or repeated breaches of these terms. I aim to act proportionately, and I send a statement of reasons as described above.
+Moderation is therefore **reactive**. I act on reports, on notices from authorities, and on things I notice while running the service. When I act, I may remove or disable specific content, revoke a share link, take down an artifact and its links, disable a skill, restrict a feature for an account or an organization, suspend an organization, or suspend or terminate an account for serious or repeated breaches of these terms. I aim to act proportionately, and I send a statement of reasons as described above.
 
 ## Availability and changes to the service
 
@@ -401,8 +494,11 @@ Subject to the above, and to the extent the law allows, I am not liable for:
 - loss or corruption of data, beyond restoring from my routine backups;
 - decisions you take, or content you publish, based on AI output;
 - what your AI provider or AI gateway does with your prompts, what your search provider does with your search queries, what TypeSafe AI does with the text its checks receive, what a connector server does with the data it receives or what a call you approved does in a connected service or in your Google account, or what any of them charges your account;
+- what an [organization](#organizations), its owners, admins or members do with the access they have, or what its identity provider, its own servers or its monitoring service do;
 - unavailability of the service or of a third party it depends on; or
 - consequences of a share link you created, once the content has been public.
+
+Nothing here limits what a person can claim under GDPR Art. 82, from me or from an organization.
 
 **Nothing in these terms limits or excludes any right or remedy that cannot lawfully be limited or excluded.** If a court finds any limitation here unenforceable, it is reduced to what is enforceable and the rest stands.
 

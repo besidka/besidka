@@ -812,6 +812,11 @@ true solely for Cloudflare-as-host and Axiom. This is the same test applied
 across all three "new recipient" categories in `privacy-policy.md`, not a
 per-category judgment call.
 
+**In an organization Besidka itself is the processor** and the organization is
+the controller ("2026-12-29 Organizations" below). The providers and services
+that the organization chooses are its recipients under its own accounts, not
+sub-processors of Besidka. Cloudflare is the sub-processor.
+
 TypeSafe AI is the one recipient whose own paperwork says something different,
 so the wording is fixed here and must be the same in the Privacy Policy,
 `docs/legal/dpia.md` (section 3.7a) and `docs/legal/art30-record.md` (row 11a,
@@ -1933,6 +1938,70 @@ standing approval of legal changes of 2026-12-24.
   so a change by an admin does not move a recording that is under way.
 - **Classification.** Minor: same recipients, purpose, basis and retention, and a
   saved choice never changes. No notice, no consent version bump.
+
+## 2026-12-29 Organizations (BES-769): decisions
+
+Engineer-drafted, not lawyer-reviewed. The wording rests on the owner's
+standing approval of legal changes of 2026-12-24.
+
+- **Roles.** The organization is the controller of what is in its space. Besidka
+  is its processor (Art. 28), and stays the controller for accounts, sign-in,
+  consents, security, logs, abuse limits, reports and the admin area. Members
+  cannot decide alone what happens in a space of a company, so the older model
+  (Besidka as the only controller) does not fit there.
+- **The Art. 28 contract is a section of the Terms** ("Data processing for an
+  organization"), not a separate page or a file to sign. Art. 28(9) allows an
+  electronic form. The page that creates an organization says above the button
+  that the person accepts it for the organization. The proof is the
+  organization row and the owner's membership with their times, so no column
+  was added. If the text changes in a way that matters, that is a legal notice
+  as for the rest of the Terms.
+- **Private content of members.** The contract says that the organization gives
+  no instruction to show it to owners or admins, and that a member who asks for
+  a copy or the deletion of their own private content is answered directly.
+  This keeps the rule of the product: an admin never sees the text of a chat.
+- **Sub-processors: Cloudflare, and Axiom named beside it.** AI providers,
+  gateways, search providers, TypeSafe AI, connectors, Google, the identity
+  provider and the monitoring service are chosen by the organization, which
+  holds the account there. They are not processors of Besidka, as in the
+  section "Independent controller vs. processor classification". A new
+  sub-processor needs 30 days of notice to the owners.
+- **`CURRENT_CONSENT_VERSION` is unchanged.** In an organization the
+  organization needs its own basis under Art. 6 and Art. 9. An employee can
+  rarely give free consent to an employer, so the texts do not present the
+  consent in the app as the basis of the organization. The consent gate and the
+  transfer consents still run for each person, as a safeguard and for the
+  personal space. An owner who saves one account for everyone gives an
+  instruction for the organization, not a consent for the members.
+- **One section with a rule, and short pointers.** The Privacy Policy has a
+  section "Organizations" that goes first for data in an organization. Other
+  sections got a pointer only where their sentence would be wrong there ("your
+  own key", "only you").
+- **Joining is always said before.** Connecting a company account in Profile,
+  Security also makes the person a member, so its dialog says that and what
+  owners and admins see (review of this change). The Terms promise it for every
+  way to join.
+- **Saved progress of a colleague's artifact** stays while its author shares
+  that artifact or any chat in the organization, because a shared chat can show
+  the artifact. The policy says this wider period, which is what the sweep does.
+- **Fixed in passing.** The voice chat record names whose key it used, and the
+  email list names the four emails about organizations.
+- **Classification (WP260).** Material once users can open organizations. No
+  user except the site admin can now, so the text ships without a
+  `LEGAL_NOTICES` entry, as for "Read aloud". **The change that opens the
+  `organizations` flag must add the notice** (banner and change history), and
+  must check these two sentences: "At first, only accounts I choose can create
+  an organization or join one" in the Privacy Policy and its twin in the Terms.
+- **Draft of that notice.** Title: "Organizations". Text: "People can now use
+  Besidka together in an organization. It brings its own keys, and it is
+  responsible for the data in its space. Its owners and admins see your name,
+  email address, role and how much you use its keys, never your private chats.
+  The Terms now have the rules for organizations and the data processing terms.
+  Nothing changes for your personal space."
+- **Not covered.** Keys that the site pays for (BES-809) are a separate change
+  with its own legal text.
+- **Records.** Art. 30 rows 37 to 39 and section 5a, DPIA section 3.24 and risks
+  138 to 143, breach runbook section 5.3.
 
 ## Not legal advice
 

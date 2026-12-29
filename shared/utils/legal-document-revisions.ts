@@ -11,10 +11,23 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'a16baf1e164a1d618e5fe3afd0d5de4b90177155702495ff3f4030bbabb7ed81',
+    hash: 'e7b755d95909c9e1c06cea5d4bcc363bbed854fa63f6edb8e392236c195336e7',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'DEFAULT MODELS OF THE SITE (BES-797, 2026-12-28): Voice input, '
+    note: 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '
+      + '(who is responsible, whose keys, what owners and admins see, '
+      + 'joining, sharing, connectors and Google, the monitoring service, '
+      + 'leaving and deleting, retention, rights) that goes first for data in '
+      + 'an organization, with pointers from the other sections, recipient, '
+      + 'basis, retention and logging rows, four emails in the email list and '
+      + 'whose key a voice chat used. Besidka is the processor there. '
+      + 'MATERIAL once people can use organizations, and NOT described by the '
+      + 'notice id on this record: only the site admin can use them now, so '
+      + 'the change that opens the flag must add the notice (docs/legal.md, '
+      + '2026-12-29). No LEGAL_NOTICES entry or consent version bump. Covered '
+      + 'by the standing approval of the owner of 2026-12-24. The text below '
+      + 'describes earlier changes. '
+      + 'DEFAULT MODELS OF THE SITE (BES-797, 2026-12-28): Voice input, '
       + 'Voice chats, Read aloud and the memory recipients say which model '
       + 'is used when the user picked none: the default that the site sets, '
       + 'when the user has a key of its provider, before the order that was '
@@ -430,10 +443,20 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: 'a9c93990a0fb2d3f20dad416d0942308e7620a5b37f49bdcf94b394ff13093db',
+    hash: '7ac9cb1da6eaf312438c3e0fb94005e0d554dc8a4cf47c8356b1bc983d749b5f',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
+    note: 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '
+      + '(who speaks for one, who pays, what belongs to whom, joining and '
+      + 'leaving, duties of owners and admins, ending) with the data '
+      + 'processing contract of GDPR Art. 28, and pointers from the other '
+      + 'sections. MATERIAL once people can use organizations, and NOT '
+      + 'described by the notice id on this record: the change that opens the '
+      + 'flag must add the notice (docs/legal.md, 2026-12-29). No '
+      + 'LEGAL_NOTICES entry or consent version bump. Covered by the standing '
+      + 'approval of the owner of 2026-12-24. The text below describes '
+      + 'earlier changes. '
+      + 'READ ALOUD OPENS TO USERS (BES-704, 2026-12-26): the text is '
       + 'unchanged; the notice 2026-12-read-aloud announces the bullets on '
       + 'read aloud and on voice chats without a live voice model below. The '
       + 'earlier notice on this record was 2026-12-artifact-progress-ai. '

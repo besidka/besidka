@@ -403,7 +403,7 @@ anybody is created, linked or signed in, and reads everything again:
 | Has no account | Gets one and is a member at once, if a seat is free and the `organizations` flag is open to everybody |
 | Has an open invitation | Lands on the invitation and accepts it there |
 | Has an account with this address | Is refused, and told to sign in as usual and connect the company account in Profile, Security |
-| Is signed in and connects | The link is saved if the address is the same and confirmed, and the person joins |
+| Is signed in and connects | The link is saved if the address is the same and confirmed, and the person joins. The dialog in Profile, Security says so before (`willJoin` of `GET /api/v1/company-sign-in`), with what owners and admins see. With an open invitation the person does not join here, and accepts the invitation |
 | Was connected before | Is signed in while they are a member or have an open invitation |
 | Was removed or declined | Comes back only by an invitation |
 
@@ -1973,60 +1973,13 @@ organization, so the name is gone once the organization is.
 
 - A chat of a project does not see the artifacts and documents that were added to
   the project.
-- Legal texts, before anyone except the site admin gets the flag: BES-769. They
-  must cover the copies of skills in the Anthropic workspace of an organization
-  (the privacy policy speaks only of the person's own account), the encrypted
-  Anthropic key that can stay for a week after an organization is deleted
-  ("Keys" above), the invitation email to people without an account, which is
-  not in `shared/utils/account-emails.ts` yet, the 30 days that invitations
-  stay, the email domains and the requests to join with their 30 days, the rows
-  that remember a refusal or a removal, the two emails about requests, the DNS
-  question to Cloudflare, company sign-in (the id of the person at the provider,
-  what the company can do with it, that a new person gets an account and joins),
-  the logo, what the site admin sees of an organization, its suspension, the
-  usage that owners and admins see for each member for 13 months, also after the
-  member has left, the rules for connectors: who was chosen for which connector,
-  and the history of the changes with names, and shared projects: who reads the
-  instructions, that people with "Can edit" see names and addresses, that the
-  project goes to somebody else when its owner leaves or deletes the account, and
-  that instructions and files stay after the person who added them has left or
-  has deleted the account. For the
-  sign-ins of members to connectors: the token and the consent that belong to one
-  person in one organization, that owners and admins see two numbers and nothing
-  else, when a token is revoked and deleted, and the 90 days that the record of a
-  call stays. For requests for connectors: owners and admins see the name, the
-  email address and the reason, the address of the server is stored encrypted,
-  the note of the answer, the 90 days after an answer, the pushes and the daily
-  email. For one account for everyone: that an owner or admin agrees for the chats
-  of everybody who uses the connector, that a member can only turn it off, and
-  that the key is stored encrypted until it is deleted. For the organization's own
-  app: its client ID and encrypted secret are stored until it is deleted, the
-  company that registered it can see and end the sign-ins of its people at the
-  service, and a token can stay valid at the service after Besidka deleted it.
-  For a gateway: its headers are stored encrypted until they, the connector or
-  the organization are deleted, and go only to the address of that connector.
-  For the colors: that the history keeps who changed them. For the telemetry:
-  the fields in "Telemetry" above, one record for each request with its exact
-  time and not the monthly totals, that the organization decides where they go
-  and answers for that service, that they stay there under its rules after a
-  person leaves or deletes the account, the day in the queue, and that the key
-  is stored encrypted until it is deleted.
-  For Google: the client ID and encrypted secret of the organization, the
-  Google account and tokens that belong to one person in one organization, that
-  owners and admins see only a number, that the company can see and end the
-  access of its people in its Google Workspace, that the chats with Google
-  content are the organization's like its other chats, and when a token is
-  revoked and deleted.
-  For shared chats: who reads the copy, that an update is needed for new
-  messages, that Google content in replies is shown after a confirmation, that
-  private copies of readers stay when the author stops or leaves, and when the
-  copy is deleted. For shared documents and artifacts: the same, that a copy in
-  a project belongs to the organization and stays after its author has left, and
-  that the progress a reader saves in an artifact of a colleague is kept while it
-  is shared and for 30 days after the last save.
-  The privacy policy lists the fields of a voice chat record: add
-  whose key it used, the person's or the organization's
-  (`voice_calls.key_owner_type`).
+- The legal texts are written (BES-769): "Organizations" in the Privacy Policy
+  and in the Terms, which also hold the data processing contract. **The change
+  that opens the `organizations` flag to other people must add the legal notice**
+  that is drafted in `docs/legal.md` ("2026-12-29 Organizations"), and check the
+  sentences that say who can use organizations at first. A change of what is
+  stored, shown to owners and admins, or sent out for an organization changes
+  these texts too.
 
 ## Tests
 

@@ -29,4 +29,28 @@ describe('what an organization sees', () => {
     expect(text).toContain('your email address, the exact time')
     expect(text).toContain('What is in your chats never goes there.')
   })
+
+  it('says that a shared project keeps what a person put there', async () => {
+    const wrapper = await mountSuspended(Visibility)
+    const text = wrapper
+      .get('[data-testid="organization-visibility-shared"]')
+      .text()
+      .replace(/\s+/g, ' ')
+
+    expect(text).toContain('belongs to the organization')
+    expect(text).toContain('stays when you leave or delete your account')
+  })
+
+  it('links to the legal texts for organizations', async () => {
+    const wrapper = await mountSuspended(Visibility)
+    const links = wrapper
+      .get('[data-testid="organization-visibility-legal"]')
+      .findAll('a')
+      .map(link => link.attributes('href'))
+
+    expect(links).toEqual([
+      '/privacy-policy#organizations',
+      '/terms-of-use#organizations',
+    ])
+  })
 })

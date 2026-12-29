@@ -240,6 +240,24 @@ watch(noticeElement, (element) => {
   }
 })
 
+/** What connecting means for a person who is not in the organization yet. */
+const joinNote = computed(() => {
+  if (!company.value?.willJoin) {
+    return undefined
+  }
+
+  return {
+    text: `This also makes you a member of ${company.value.organizationName} `
+      + 'at once. Its owners and admins then see your name, your email '
+      + 'address, your role and what you use on its keys, and it can send a '
+      + 'record of those requests to a monitoring service of its own. They do '
+      + 'not see what is in your chats, projects and files, unless you share it '
+      + 'with them. Read more in the',
+    linkText: 'Privacy Policy',
+    to: '/privacy-policy#organizations',
+  }
+})
+
 async function connectCompany() {
   const result = await useConfirm({
     text: `Connect your ${company.value?.organizationName} account?`,
@@ -247,6 +265,7 @@ async function connectCompany() {
       + 'your company could also use it to sign in as you, and so reach your '
       + 'personal space. This way to sign in does not ask for your Besidka '
       + 'two-factor code.',
+    note: joinNote.value,
     actions: ['Connect'],
     labelDecline: 'Cancel',
   })

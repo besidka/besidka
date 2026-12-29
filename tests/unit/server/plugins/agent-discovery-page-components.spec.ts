@@ -60,7 +60,7 @@ describe('agent-discovery-page-components nitro plugin', () => {
     ])
   })
 
-  it('renders the account email list as six numbered items', async () => {
+  it('renders the account email list as seven numbered items', async () => {
     const hook = await registerDocumentHook()
     const page = { body: { value: [['account-email-list', {}]] } }
 
@@ -70,7 +70,7 @@ describe('agent-discovery-page-components nitro plugin', () => {
     const items = paragraph[2].split('\n')
 
     expect(paragraph[0]).toBe('p')
-    expect(items).toHaveLength(6)
+    expect(items).toHaveLength(7)
     expect(items[0]).toMatch(/^1\. \*\*Address and password:\*\* /)
     expect(items[1]).toMatch(/^2\. \*\*Account deletion:\*\* /)
     expect(items[2]).toMatch(/^3\. \*\*Security notices\*\*, /)
@@ -78,6 +78,7 @@ describe('agent-discovery-page-components nitro plugin', () => {
     expect(items[4])
       .toMatch(/^5\. \*\*Reports about shared content:\*\* /)
     expect(items[5]).toMatch(/^6\. \*\*Feedback:\*\* /)
+    expect(items[6]).toMatch(/^7\. \*\*Organizations:\*\* /)
     expect(JSON.stringify(page.body.value)).not.toContain('account-email-list')
   })
 

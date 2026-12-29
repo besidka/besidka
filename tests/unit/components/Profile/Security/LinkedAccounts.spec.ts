@@ -11,7 +11,11 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   confirm: vi.fn(async () => ({ label: 'Disconnect', index: 0 })),
   startCompanySignIn: vi.fn(),
-  company: null as null | { providerId: string, organizationName: string },
+  company: null as null | {
+    providerId: string
+    organizationName: string
+    willJoin: boolean
+  },
 }))
 
 mockNuxtImport('startCompanySignIn', () => mocks.startCompanySignIn)
@@ -266,7 +270,9 @@ describe('Profile/Security/LinkedAccounts', () => {
     })
 
     it('is connected after the person has read what it allows', async () => {
-      mocks.company = { providerId: 'org-1', organizationName: 'Acme' }
+      mocks.company = {
+        providerId: 'org-1', organizationName: 'Acme', willJoin: false,
+      }
       mocks.confirm.mockResolvedValue({ label: 'Connect', index: 0 })
 
       const wrapper = await mountSuspended(LinkedAccounts)
@@ -279,9 +285,32 @@ describe('Profile/Security/LinkedAccounts', () => {
 
       expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
         subtitle: expect.stringContaining('sign in as you'),
+        note: undefined,
       }))
       expect(mocks.startCompanySignIn).toHaveBeenCalledWith({})
       expect(mocks.linkSocial).not.toHaveBeenCalled()
+    })
+
+    it('says before connecting that the person becomes a member', async () => {
+      mocks.company = {
+        providerId: 'org-1', organizationName: 'Acme', willJoin: true,
+      }
+      mocks.confirm.mockResolvedValue(null)
+
+      const wrapper = await mountSuspended(LinkedAccounts)
+
+      await flushPromises()
+      await wrapper.findAll('[aria-label="Connect"]').at(-1)!
+        .trigger('click')
+      await flushPromises()
+
+      expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+        note: expect.objectContaining({
+          text: expect.stringContaining('makes you a member of Acme at once'),
+          to: '/privacy-policy#organizations',
+        }),
+      }))
+      expect(mocks.startCompanySignIn).not.toHaveBeenCalled()
     })
 
     it('is disconnected like any other, also without an offer', async () => {

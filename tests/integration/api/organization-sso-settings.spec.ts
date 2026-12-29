@@ -437,8 +437,27 @@ describe('the settings of company sign-in', () => {
       await addDomain('acme.example')
 
       expect((await request(owner, 'offer')).payload.company).toEqual({
-        providerId: `org-${organizationId}`, organizationName: 'Acme',
+        providerId: `org-${organizationId}`,
+        organizationName: 'Acme',
+        willJoin: false,
       })
+
+      const colleague = await createPerson('new@acme.example')
+
+      expect((await request(colleague, 'offer')).payload.company)
+        .toMatchObject({ organizationName: 'Acme', willJoin: true })
+
+      await db().insert(schema.organizationInvitations).values({
+        organizationId,
+        email: colleague.email,
+        role: 'member',
+        status: 'pending',
+        inviterId: owner.id,
+        expiresAt: new Date(Date.now() + DAY_IN_MS),
+      })
+
+      expect((await request(colleague, 'offer')).payload.company)
+        .toMatchObject({ willJoin: false })
       expect((await request(stranger, 'offer')).payload.company).toBeNull()
       expect((await request(outsider, 'offer')).payload.company).toBeNull()
     })
