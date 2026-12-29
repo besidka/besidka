@@ -11,15 +11,17 @@ person choose other colors, and lets an organization set its own.
 
 ## 1. Decisions
 
-- **Ready-made themes first, own colors second.** There are twelve ready-made
-  themes with today's look among them (section 4). The owner asked for at least
-  ten on 2026-12-27.
-- **Own colors come only from the Tailwind palette:** 15 accent colors and 9
-  grays. There is no field for a hex value.
+- **Ready-made themes first, own colors second.** There are fourteen
+  ready-made themes with today's look among them (section 4). The owner asked for
+  at least ten on 2026-12-27.
+- **Own colors come only from the Tailwind palette:** all 17 accent colors and
+  9 grays. There is no field for a hex value.
 - **A person picks a color, not a shade.** Besidka picks the shade for each
   role, so text and buttons stay readable in light and dark.
-- **Red and rose are not accents.** They would look like the delete button and
-  the error color. Status colors never change with the theme.
+- **Red and rose are accents too (BES-872).** They were left out at first,
+  because they look like the delete button and the error color. On 2026-12-29 the
+  owner decided that people choose for themselves. In light mode both take a
+  darker shade than the error color. Status colors never change with the theme.
 - **Today's look stays the default** and does not change by a pixel.
 - **The account holds the choice.** The browser keeps only a copy for the first
   paint of public pages.
@@ -121,6 +123,8 @@ has the answer.
 | Forest | `emerald` | `zinc` | Green |
 | Meadow | `lime` | `olive` | Yellow-green |
 | Honey | `amber` | `stone` | Brown in light mode, gold in dark mode |
+| Orange | `orange` | `neutral` | Red-brown in light mode, orange in dark mode |
+| Rose | `rose` | `taupe` | Dark red-pink in light mode, soft pink in dark mode |
 | Graphite | `neutral` | `neutral` | No color at all |
 | Slate | `slate` | `slate` | Cool blue-gray |
 
@@ -131,8 +135,7 @@ organizations that want a calm screen, and need no extra mechanism.
 
 | Color | Why | In own colors |
 |---|---|---|
-| Red, rose | Too close to the red of the delete button | No |
-| Orange | The shade that is readable in light mode is close to that red. One shade darker, it is the brown of Honey | Yes, with the darker shade |
+| Red | The closest to the delete button, and in dark mode hard to tell from Rose | Yes, with the darker shade |
 | Yellow | In light mode the same brown as Honey | Yes |
 | Green, teal | Hard to tell from Forest | Yes |
 | Violet | Hard to tell from Grape | Yes |
@@ -141,7 +144,10 @@ organizations that want a calm screen, and need no extra mechanism.
 
 - **Accent:** shade 700 in light mode and 300 in dark mode, the shades of
   today's pink. Amber, yellow, lime and green need 800 in light mode to be
-  readable, and orange because 700 looks like the delete button.
+  readable. Orange, red and rose need it because their 700 looks like the delete
+  button (`red-700`): the distance must be at least 7, today's pink has 8.9, and
+  with 800 they reach 7.1, 7.3 and 7.4. In dark mode the error color is
+  `red-200`, and all three are about as far from it as pink.
 - **Page:** the hue of the accent with the lightness and strength of today's
   pink. In dark mode the page is then darkened until text on the cards is
   readable, by 0.03 to 0.06 of the OKLCH lightness.
@@ -149,10 +155,11 @@ organizations that want a calm screen, and need no extra mechanism.
   dark mode, and all blue and purple accents turned into nearly the same pale
   color.
 
-Every theme was put on a production build and measured in a browser: the color
-of each visible text against the pixels behind it, with the glass and the blur.
-Home, sign-in, chat, new chat, API keys and Preferences at 1440 px, home, chat
-and API keys at 390 px, light and dark, 362 texts for each theme.
+The first twelve themes were put on a production build and measured in a
+browser: the color of each visible text against the pixels behind it, with the
+glass and the blur. Home, sign-in, chat, new chat, API keys and Preferences at
+1440 px, home, chat and API keys at 390 px, light and dark, 362 texts for each
+theme.
 
 | Check | Result |
 |---|---|
@@ -163,12 +170,16 @@ The last two are small faults of today's look, fixed in BES-836: a form label
 keeps its full text color in dark mode, and the text of a soft amber badge is a
 little darker in light mode.
 
+Orange, Rose and own colors with red (BES-872) were looked at on a production
+build only in Preferences, at 1440 and 390 px, light and dark. The contrast test
+covers them like every other accent.
+
 ### 4.3 Charts
 
 The first chart series is the accent. Any other series that is too close to it,
 or to a series before it, moves to another Tailwind color, most often pink. The
 limit is about what the pink charts reach, for normal vision and for the two
-common kinds of red-green color blindness (a simulation). All 17 accents stay
+common kinds of red-green color blindness (a simulation). All 19 accents stay
 within that limit in both modes, for all eight series. A theme moves only the
 series that it must, and the status colors never move.
 
@@ -199,7 +210,7 @@ when it must follow the accent or the gray.
 
 A theme is two names, an accent and a gray. A script writes one static CSS file
 from the Tailwind palette (section 4.4), and two attributes choose the block. With
-the charts and all own colors it is 29 KB in the built CSS, 3.4 KB of it after
+the charts and all own colors it is 31 KB in the built CSS, 3.7 KB of it after
 Brotli:
 
 ```html
@@ -227,7 +238,7 @@ of the theme, so a ready-made theme and own colors are the same thing.
   organization in `spaces` has its `colorTheme`, `areMemberColorsAllowed` and
   `colorMode`.
 - Preferences shows the card "Appearance" with light, dark or system (this
-  browser only, as before), the twelve themes and own colors (section 5.7). A
+  browser only, as before), the ready-made themes and own colors (section 5.7). A
   click changes the page at once. Saves go one after another, so the account
   ends with the last choice. When saving fails, the page goes back to the last
   saved colors with an error message.
@@ -355,14 +366,14 @@ everybody, on the pages of the table in section 5.4.
 ### 5.7 Own colors
 
 "Your own colors" is under the ready-made themes, in Preferences and in the card
-of an organization (`app/components/Settings/OwnColorsPicker.vue`). It has 15
+of an organization (`app/components/Settings/OwnColorsPicker.vue`). It has 17
 colors and 9 grays, each with its name and in the shade that the mode uses.
 
 - A pick changes one name and keeps the other, and is saved like a theme. When
   the pair is a ready-made theme, that theme is marked too: they are the same
   thing.
 - `neutral` and `slate` are accents only of Graphite and Slate, so they are not
-  among the 15. A person with one of those themes who picks a gray keeps the
+  among the 17. A person with one of those themes who picks a gray keeps the
   gray accent.
 - The history of an organization names such a pair by its two colors.
 - Every pair is in the generated CSS and in the contrast test.
@@ -376,8 +387,8 @@ holds counts only, no user or organization id.
 
 | Field | Value |
 |---|---|
-| `attributes.colorThemeStats.themes` | JSON string: `[{"theme":"Sky","kind":"ready","users":2,"organizations":1}, ...]`, the most used first. All twelve ready-made themes, also with zero. A pair of own colors has the kind `own` and is there only while somebody uses it |
-| `attributes.colorThemeStats.usersWithoutTheme` | Accounts that never picked a theme and see the Besidka one |
+| `attributes.colorThemeStats.themes` | JSON string: `[{"theme":"Sky","kind":"ready","users":2,"organizations":1}, ...]`, the most used first. All ready-made themes, also with zero. A pair of own colors has the kind `own` and is there only while somebody uses it |
+| `attributes.colorThemeStats.usersWithoutTheme` | Accounts without a saved theme: never picked, or taken back |
 | `attributes.colorThemeStats.organizationsWithoutTheme` | The same for organizations |
 
 The row "Besidka" counts only those who picked it. The numbers are saved
@@ -416,6 +427,7 @@ A failed run logs `attributes.colorThemeStats.error` with status 500 on the path
 | 6 | BES-840 | Only light or only dark, switcher hidden | Built |
 | 7 | BES-841 | Own colors from the Tailwind palette | Built |
 | 8 | BES-871 | How many people and organizations use each theme, in Axiom | Built |
+| 9 | BES-872 | Red and rose in own colors, the themes Orange and Rose | Built |
 
 Steps 1 to 4 started on 2026-12-27, before the stages in front of them. The
 stage must be done before the split into layers, so the layers split finished

@@ -475,6 +475,74 @@
   --color-chart-4: oklch(71.8% 0.202 349.761);
   --color-chart-5: oklch(82.7% 0.119 306.383);
 }
+[data-accent="red"][data-theme="light"] {
+  --color-accent: oklch(44.4% 0.177 26.899);
+  --color-accent-bg: oklch(70.4% 0.191 22.216);
+  --color-accent-text: oklch(39.6% 0.141 25.723);
+  --color-glow-inner: oklch(88.5% 0.062 18.334);
+  --color-glow-middle: oklch(70.4% 0.191 22.216);
+  --color-glow-outer: oklch(63.7% 0.237 25.331);
+  --color-table-head: oklch(93.6% 0.032 17.717);
+  --color-page: #ffe5e5;
+  --color-page-dimmed: #884f51;
+  --color-page-from: #ffe1e1;
+  --color-page-via: #ffeaea;
+  --color-page-to: #ffd0d0;
+  --color-table-stripe: color-mix(in oklab, oklch(93.6% 0.032 17.717) 30%, transparent);
+  --color-chart-4: oklch(59.1% 0.293 322.896);
+  --color-chart-5: oklch(43.2% 0.232 292.759);
+}
+[data-accent="red"][data-theme="dark"] {
+  --color-accent: oklch(80.8% 0.114 19.571);
+  --color-accent-bg: oklch(25.8% 0.092 26.042);
+  --color-accent-text: oklch(88.5% 0.062 18.334);
+  --color-glow-inner: oklch(88.5% 0.062 18.334);
+  --color-glow-middle: oklch(70.4% 0.191 22.216);
+  --color-glow-outer: oklch(63.7% 0.237 25.331);
+  --color-table-head: oklch(25.8% 0.092 26.042);
+  --color-page: #451f1c;
+  --color-page-from: #2b201f;
+  --color-page-via: #4b201d;
+  --color-page-to: #36201d;
+  --color-table-stripe: color-mix(in oklab, oklch(93.6% 0.032 17.717) 5%, transparent);
+  --color-chart-3: oklch(70.2% 0.183 293.541);
+  --color-chart-5: oklch(85.5% 0.138 181.071);
+  --color-chart-7: oklch(71.8% 0.202 349.761);
+}
+[data-accent="rose"][data-theme="light"] {
+  --color-accent: oklch(45.5% 0.188 13.697);
+  --color-accent-bg: oklch(71.2% 0.194 13.428);
+  --color-accent-text: oklch(41% 0.159 10.272);
+  --color-glow-inner: oklch(89.2% 0.058 10.001);
+  --color-glow-middle: oklch(71.2% 0.194 13.428);
+  --color-glow-outer: oklch(64.5% 0.246 16.439);
+  --color-table-head: oklch(94.1% 0.03 12.58);
+  --color-page: #ffe5e8;
+  --color-page-dimmed: #874f58;
+  --color-page-from: #ffe1e5;
+  --color-page-via: #ffeaec;
+  --color-page-to: #ffcfd6;
+  --color-table-stripe: color-mix(in oklab, oklch(94.1% 0.03 12.58) 30%, transparent);
+  --color-chart-4: oklch(59.1% 0.293 322.896);
+  --color-chart-5: oklch(43.2% 0.232 292.759);
+}
+[data-accent="rose"][data-theme="dark"] {
+  --color-accent: oklch(81% 0.117 11.638);
+  --color-accent-bg: oklch(27.1% 0.105 12.094);
+  --color-accent-text: oklch(89.2% 0.058 10.001);
+  --color-glow-inner: oklch(89.2% 0.058 10.001);
+  --color-glow-middle: oklch(71.2% 0.194 13.428);
+  --color-glow-outer: oklch(64.5% 0.246 16.439);
+  --color-table-head: oklch(27.1% 0.105 12.094);
+  --color-page: #441e25;
+  --color-page-from: #2b2021;
+  --color-page-via: #4a1f27;
+  --color-page-to: #361f22;
+  --color-table-stripe: color-mix(in oklab, oklch(94.1% 0.03 12.58) 5%, transparent);
+  --color-chart-3: oklch(79.2% 0.209 151.711);
+  --color-chart-5: oklch(75% 0.183 55.934);
+  --color-chart-8: oklch(71.8% 0.202 349.761);
+}
 [data-accent="neutral"][data-theme="light"] {
   --color-accent: oklch(37.1% 0 none);
   --color-accent-bg: oklch(70.8% 0 none);

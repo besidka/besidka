@@ -94,7 +94,7 @@ describe('countColorThemes', () => {
   })
 
   it('counts an unknown color as no theme', async () => {
-    seed({ users: 1, userThemes: ['{"accent":"rose","neutral":"gray"}'] })
+    seed({ users: 1, userThemes: ['{"accent":"crimson","neutral":"gray"}'] })
 
     const result = await count()
 

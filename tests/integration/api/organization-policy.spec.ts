@@ -476,7 +476,7 @@ describe('organization policy', () => {
     it.each([
       {},
       { colorTheme: { accent: '#f0f', neutral: 'zinc' } },
-      { colorTheme: { accent: 'red', neutral: 'zinc' } },
+      { colorTheme: { accent: 'crimson', neutral: 'zinc' } },
       { colorTheme: null },
       { areMemberColorsAllowed: 'no' },
       { colorMode: 'system' },

@@ -169,22 +169,22 @@ describe('color themes', () => {
   })
 
   it('adds only a few kilobytes to the CSS', () => {
-    expect(gzipSync(generatedCss).length).toBeLessThan(4.75 * 1024)
+    expect(gzipSync(generatedCss).length).toBeLessThan(5 * 1024)
   })
 
   it('is imported by main.css', () => {
     expect(mainCss).toContain('@import "./color-themes.css";')
   })
 
-  it('has twelve ready-made themes with Besidka first', () => {
+  it('has fourteen ready-made themes with Besidka first', () => {
     const pairs = COLOR_THEMES.map(({ accent, neutral }) => {
       return `${accent} ${neutral}`
     })
 
-    expect(COLOR_THEMES).toHaveLength(12)
+    expect(COLOR_THEMES).toHaveLength(14)
     expect(COLOR_THEMES[0]).toBe(DEFAULT_COLOR_THEME)
-    expect(new Set(pairs).size).toBe(12)
-    expect(new Set(COLOR_THEMES.map(({ id }) => id)).size).toBe(12)
+    expect(new Set(pairs).size).toBe(14)
+    expect(new Set(COLOR_THEMES.map(({ id }) => id)).size).toBe(14)
 
     for (const { accent, neutral } of COLOR_THEMES) {
       expect(COLOR_THEME_ACCENTS).toContain(accent)
@@ -193,8 +193,9 @@ describe('color themes', () => {
   })
 
   it('offers no accent that looks like the delete button', () => {
-    expect(COLOR_THEME_ACCENTS).not.toContain('red')
-    expect(COLOR_THEME_ACCENTS).not.toContain('rose')
+    expect(COLOR_THEME_ACCENTS).toEqual(
+      expect.arrayContaining(['orange', 'red', 'rose']),
+    )
 
     const tooClose = COLOR_THEME_ACCENTS.filter((accent) => {
       const tokens = readTokens(accent, DEFAULT_COLOR_THEME.neutral, 'light')

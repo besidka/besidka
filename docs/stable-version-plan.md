@@ -134,7 +134,7 @@ Low priority, but before 1.0. The themes for people started on 2026-12-27, in
 parallel with stage 1, because they depend on nothing. The full plan is in
 `docs/color-themes.md`.
 
-- **For people:** twelve ready-made themes first, then own colors from the
+- **For people:** fourteen ready-made themes first, then own colors from the
   Tailwind palette only. Besidka picks the shades, so text stays readable.
 - **For organizations:** a default theme, a switch for members' own colors, and
   only light or only dark with the switcher hidden everywhere.
