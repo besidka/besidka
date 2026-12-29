@@ -50,7 +50,9 @@ describe('tools of an offer', () => {
       const { description, key, lockedReason, title } = row
 
       expect(description).not.toMatch(/\bmembers?\b|organization/)
-      expect(title).toBe(ORGANIZATION_FEATURE_GROUPS[key].title)
+      expect(title).toBe(
+        key === 'memory' ? 'Memory' : ORGANIZATION_FEATURE_GROUPS[key].title,
+      )
       expect(Boolean(lockedReason)).toBe(isOfferToolLocked(key))
     }
   })

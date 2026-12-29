@@ -56,7 +56,7 @@ const OFFER_SWITCHES: Readonly<
   'dictation': null,
   'voice-chat': null,
   'read-aloud': null,
-  'memory': { isOnAtFirst: true, label: 'project memory' },
+  'memory': { isOnAtFirst: true, label: 'memory' },
   'code-execution': {
     isOnAtFirst: false,
     label: 'Run code',
@@ -66,6 +66,11 @@ const OFFER_SWITCHES: Readonly<
   'background-tasks': { isOnAtFirst: false, label: 'background tasks' },
   'besidka-tools': { isOnAtFirst: false, label: 'Besidka tools' },
   'project-sharing': null,
+}
+
+/** Here it also covers the memory about a person, not only of a project. */
+const OFFER_TITLES: Partial<Record<OrganizationFeatureGroupKey, string>> = {
+  memory: 'Memory',
 }
 
 /** What differs from the words on the page of an organization. */
@@ -80,6 +85,8 @@ const OFFER_DESCRIPTIONS: Partial<
   'web-search': 'The search of the provider. Brave and Exa work with the own '
     + 'key of a person.',
   'image-generation': 'Images that a model draws in a chat.',
+  'memory': 'What Besidka remembers about a person and from the chats of a '
+    + 'project.',
   'background-tasks': 'Long tasks that go on after a person closes the chat.',
   'besidka-tools': 'Tools that let a model use the Besidka data of a person.',
 }
@@ -114,7 +121,7 @@ export function listOfferToolSwitches(): OfferToolSwitch[] {
 
     return {
       key,
-      title,
+      title: OFFER_TITLES[key] ?? title,
       description: OFFER_DESCRIPTIONS[key] ?? description,
       lockedReason: OFFER_SWITCHES[key]?.lockedReason ?? null,
     }
