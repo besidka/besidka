@@ -240,13 +240,11 @@ This part is the contract between the organization, as controller, and me, as pr
 
 **1. What I process.**
 
-| | |
-| --- | --- |
-| Subject and purpose | Running Besidka for the organization: storing, showing, sharing and deleting its content, sending requests to the services it chose, and managing its members, limits and settings |
-| Nature | Storage, transmission, display, counting, deletion |
-| Data | Names, email addresses, roles, ids at its identity provider, invitations and requests, usage figures, histories of changes, sign-in details for connectors and Google, and whatever people write, say, upload or bring in through connectors, which can include special categories of data (GDPR Art. 9) |
-| People | Members, former members, invited people, people who ask to join, and anybody named in the content |
-| Duration | While the organization exists, and until deletion ends as described in point 9 |
+- **Subject and purpose:** running Besidka for the organization: storing, showing, sharing and deleting its content, sending requests to the services it chose, and managing its members, limits and settings.
+- **Nature:** storage, transmission, display, counting, deletion.
+- **Data:** names, email addresses, roles, ids at its identity provider, invitations and requests, usage figures, histories of changes, sign-in details for connectors and Google, and whatever people write, say, upload or bring in through connectors, which can include special categories of data (GDPR Art. 9).
+- **People:** members, former members, invited people, people who ask to join, and anybody named in the content.
+- **Duration:** while the organization exists, and until deletion ends as described in point 9.
 
 For the account, sign-in, consents, security, logs, abuse limits and reports of each person I am the controller myself, as the [Privacy Policy](/privacy-policy#organizations) says.
 
@@ -265,7 +263,7 @@ I have a data processing contract with each of them that asks for the same prote
 
 **6. Services the organization chooses.** AI providers, AI gateways, search providers, TypeSafe AI, connectors, Google, the identity provider and the monitoring service get data because the organization, or a member with its permission, chose them and holds an account there. They are not my processors. The organization makes its own agreements with them.
 
-**7. Other countries.** Cloudflare is certified under the EU-US Data Privacy Framework, and my contract with Axiom has the Standard Contractual Clauses. For the services in point 6, the organization makes sure that the transfer is lawful. If the organization itself is in a country outside the EEA without an adequacy decision, and the GDPR requires a safeguard for what I send back to it, Module Four of the Standard Contractual Clauses (Decision (EU) 2021/914) applies between us, with Polish law and Polish courts and with the table above as the description of the transfer.
+**7. Other countries.** Cloudflare is certified under the EU-US Data Privacy Framework, and my contract with Axiom has the Standard Contractual Clauses. For the services in point 6, the organization makes sure that the transfer is lawful. If the organization itself is in a country outside the EEA without an adequacy decision, and the GDPR requires a safeguard for what I send back to it, Module Four of the Standard Contractual Clauses (Decision (EU) 2021/914) applies between us, with Polish law and Polish courts and with the list above as the description of the transfer.
 
 **8. Help.** As far as I can, I help the organization answer people who use their rights, and with its duties under GDPR Arts. 32 to 36, such as an impact assessment. Members can see, change and delete most of their content themselves. The organization instructs me to answer a member directly when they ask for a copy or the deletion of their own private content. Other requests I pass on to the organization. If I learn of a personal data breach that affects its data, I tell its owners by email without undue delay, with what I know about what happened, whose data it concerns, the likely results and what I am doing.
 
