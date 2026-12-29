@@ -139,7 +139,11 @@ More rules for the message list:
 - Turns are always placed for the full height (`getContainerHeight()`), so a
   turn sent while the keyboard is closing ends in the right place.
 - A reader who did not scroll gets the view from before the keyboard when it
-  closes.
+  closes, and goes back by the same amount when it only gets shorter (from
+  emoji to letters). A scroll of the reader ends this: the next change of the
+  keyboard starts from the place the reader chose. The page gets shorter at that moment, and WebKit does not pull
+  `scrollTop` back to the new end as Chromium does (measured on iOS 26.5: the
+  chat stayed 310 px past its end), so the watcher moves it there.
 - A tap on the collapsed composer starts a scroll to the end. If the keyboard
   opens during that scroll, it goes on to the new end.
 - A draft that grows the composer past the free space moves the end of the

@@ -1400,28 +1400,61 @@ export function useChatScrollSpacer(
 
     container.scrollBy({ top: lift, behavior: 'instant' })
     viewBeforeKeyboard = {
-      scrollTop: viewBeforeKeyboard?.scrollTop ?? scrollTop,
+      scrollTop: isViewLiftedByKeyboard(viewBeforeKeyboard, scrollTop, pageEnd)
+        ? viewBeforeKeyboard.scrollTop
+        : scrollTop,
       liftedScrollTop: scrollTop + lift,
     }
   }
 
-  /** A reader who did not scroll gets the view from before the keyboard. */
-  function restoreViewAfterKeyboard() {
+  /** False as soon as the reader scrolled after the keyboard moved the view. */
+  function isViewLiftedByKeyboard(
+    view: ViewBeforeKeyboard | null,
+    scrollTop: number,
+    pageEnd: number,
+  ): view is ViewBeforeKeyboard {
+    return !!view
+      && Math.abs(scrollTop - Math.min(view.liftedScrollTop, pageEnd))
+      <= CONTINUATION_PIN_MOVE_THRESHOLD
+  }
+
+  /**
+   * The keyboard gives `shrinkage` of the chat back, because it closed or got
+   * shorter. A reader who did not scroll goes back by the same amount, never
+   * further than the view from before the keyboard. The page gets shorter too,
+   * and WebKit does not pull `scrollTop` back to its new end, so a view past
+   * the end is moved there.
+   */
+  function followClosingKeyboard(shrinkage: number) {
     const container = scrollContainerRef.value
     const view = viewBeforeKeyboard
 
     viewBeforeKeyboard = null
 
-    if (!container || !view) {
+    if (!container) {
       return
     }
 
     const pageEnd = container.scrollHeight - container.clientHeight
-    const expectedScrollTop = Math.min(view.liftedScrollTop, pageEnd)
-    const movedBy = Math.abs(container.scrollTop - expectedScrollTop)
+    let scrollTarget = Math.min(container.scrollTop, pageEnd)
 
-    if (movedBy <= CONTINUATION_PIN_MOVE_THRESHOLD) {
-      container.scrollTo({ top: view.scrollTop, behavior: 'instant' })
+    if (isViewLiftedByKeyboard(view, scrollTarget, pageEnd)) {
+      scrollTarget = Math.min(
+        Math.max(view.liftedScrollTop - shrinkage, view.scrollTop),
+        pageEnd,
+      )
+      viewBeforeKeyboard = {
+        scrollTop: view.scrollTop,
+        liftedScrollTop: scrollTarget,
+      }
+    }
+
+    if (container.scrollTop !== scrollTarget) {
+      container.scrollTo({ top: scrollTarget, behavior: 'instant' })
+    }
+
+    if (!keyboardCoveredHeight.value) {
+      viewBeforeKeyboard = null
     }
   }
 
@@ -1442,8 +1475,8 @@ export function useChatScrollSpacer(
     ([inset, covered], [previousInset, previousCovered]) => {
       if (covered > previousCovered) {
         followOpeningKeyboard(covered - previousCovered)
-      } else if (!covered) {
-        restoreViewAfterKeyboard()
+      } else {
+        followClosingKeyboard(previousCovered - covered)
       }
 
       rebroadcastSpacerChange(renderedSpacerHeight.value)
@@ -1459,6 +1492,7 @@ export function useChatScrollSpacer(
    * A draft that grows the composer while the keyboard is open can use up the
    * free space under a short turn, which moves the end of the page. A view at
    * the end follows it, or the composer would collapse under the typed text.
+   * When the draft gets shorter, a view past the new end moves back to it.
    */
   watch(
     [keyboardCoveredHeight, keyboardLift, inputHeight],
@@ -1473,15 +1507,17 @@ export function useChatScrollSpacer(
         !container
         || covered !== previousCovered
         || height === previousHeight
-        || growth <= 0
+        || !growth
       ) {
         return
       }
 
       const pageEnd = container.scrollHeight - container.clientHeight
-      const distanceBefore = pageEnd - growth - container.scrollTop
+      const previousPageEnd = pageEnd - growth
+      const wasAtEnd = container.scrollTop
+        >= previousPageEnd - CONTINUATION_PIN_MOVE_THRESHOLD
 
-      if (distanceBefore <= CONTINUATION_PIN_MOVE_THRESHOLD) {
+      if (wasAtEnd) {
         container.scrollTo({ top: pageEnd, behavior: 'instant' })
       }
 
