@@ -151,7 +151,7 @@
             </template>
           </OrganizationModelGroup>
         </div>
-        <div class="grid gap-3">
+        <div class="grid gap-4">
           <div class="grid gap-1">
             <h3 class="text-sm font-medium">What works in these chats</h3>
             <p class="text-xs text-base-content/70">
@@ -171,13 +171,13 @@
                 :class="{ 'cursor-pointer': !tool.lockedReason }"
               >
                 <span class="grid gap-1">
-                  <span class="font-bold">{{ tool.title }}</span>
-                  <span class="text-sm text-base-content/70">
+                  <span class="text-sm">{{ tool.title }}</span>
+                  <span class="text-xs text-base-content/70">
                     {{ tool.description }}
                   </span>
                   <span
                     v-if="tool.lockedReason"
-                    class="text-sm font-medium"
+                    class="text-xs font-medium"
                     :data-testid="`admin-site-offer-tool-locked-${tool.key}`"
                   >
                     Not available yet. {{ tool.lockedReason }}

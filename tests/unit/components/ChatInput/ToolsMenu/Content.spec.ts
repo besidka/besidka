@@ -159,14 +159,17 @@ function layout(wrapper: ContentWrapper): string[] {
 }
 
 describe('ChatInput/ToolsMenu/Content free model', () => {
-  it('names what does not work at the top', async () => {
+  it('names what does not work right above the Add section, in view on a phone', async () => {
     const wrapper = await mountContent({
       ...createState(),
       missingWithFreeModel: ['connectors', 'Google', 'high reasoning'],
     })
     const note = wrapper.get('[data-testid="tools-free-model-note"]')
 
-    expect(wrapper.element.children[0]).toBe(note.element)
+    const rows = [...wrapper.element.children]
+
+    expect(rows.at(-3)).toBe(note.element)
+    expect(rows.at(-1)?.textContent).toContain('Attach files')
     expect(note.text()).toContain(
       'It works without connectors, Google, and high reasoning. Add your own '
       + 'key for this provider to use them.',
