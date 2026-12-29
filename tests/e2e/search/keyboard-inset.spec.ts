@@ -10,6 +10,7 @@ const CHAT_TEXTAREA = 'textarea[placeholder="Type your message here..."]'
 
 interface FakeVisualViewportWindow {
   __setKeyboardHeight: (height: number) => void
+  __setWindowScroll: (height: number) => void
 }
 
 interface BoxMetrics {
@@ -27,7 +28,18 @@ test.describe.configure({ timeout: 45_000 })
 async function installFakeVisualViewport(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const events = new EventTarget()
+    const fullHeight = window.innerHeight
     let keyboardHeight = 0
+    let windowScroll = 0
+
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      get: () => fullHeight - windowScroll,
+    })
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => windowScroll,
+    })
 
     const fakeViewport = {
       get height() {
@@ -36,7 +48,9 @@ async function installFakeVisualViewport(page: Page): Promise<void> {
       get width() {
         return window.innerWidth
       },
-      offsetTop: 0,
+      get offsetTop() {
+        return windowScroll
+      },
       offsetLeft: 0,
       pageTop: 0,
       pageLeft: 0,
@@ -56,6 +70,41 @@ async function installFakeVisualViewport(page: Page): Promise<void> {
     fakeWindow.__setKeyboardHeight = (height: number) => {
       keyboardHeight = height
       events.dispatchEvent(new Event('resize'))
+    }
+
+    fakeWindow.__setWindowScroll = (height: number) => {
+      windowScroll = height
+      events.dispatchEvent(new Event('resize'))
+    }
+  })
+}
+
+/**
+ * The second way iOS makes room for the keyboard: it scrolls the window and
+ * shrinks the layout viewport. Only the reported values are faked, so the part
+ * of the page above `height` counts as hidden above the screen.
+ */
+async function setWindowScroll(page: Page, height: number): Promise<void> {
+  await page.evaluate((windowScroll) => {
+    const fakeWindow = window as unknown as FakeVisualViewportWindow
+
+    fakeWindow.__setWindowScroll(windowScroll)
+  }, height)
+}
+
+async function getLastTurn(page: Page): Promise<{
+  top: number
+  bottom: number
+}> {
+  return page.evaluate(() => {
+    const user = [...document.querySelectorAll('[data-role="user"]')].at(-1)
+    const reply = [
+      ...document.querySelectorAll('[data-role="assistant"]'),
+    ].at(-1)
+
+    return {
+      top: user?.getBoundingClientRect().top ?? Number.NaN,
+      bottom: reply?.getBoundingClientRect().bottom ?? Number.NaN,
     }
   })
 }
@@ -223,6 +272,67 @@ test.describe('search modal above the keyboard on a phone', () => {
     expect(restingBottom).toBeGreaterThan(
       PHONE_VIEWPORT.height - KEYBOARD_HEIGHT + 50,
     )
+  })
+})
+
+test.describe('last turn of a chat above the keyboard on a phone', () => {
+  test.use({ viewport: PHONE_VIEWPORT })
+
+  test.beforeEach(async ({ page }) => {
+    await installFakeVisualViewport(page)
+    await page.goto('/chats/test?scenario=short&messages=2')
+    await waitForHydration(page)
+    await expect(page.locator('[data-role="assistant"]')).toBeVisible()
+    await expect.poll(async () => (await getLastTurn(page)).top, {
+      timeout: 10_000,
+    }).toBeLessThan(120)
+    await page.locator(CHAT_TEXTAREA).focus()
+  })
+
+  test('stays in place when the keyboard covers the page', async ({
+    page,
+  }) => {
+    const before = await getLastTurn(page)
+
+    await setKeyboardHeight(page, KEYBOARD_HEIGHT)
+    await expectKeyboardOpen(page)
+    await expect.poll(() => getComposerBottom(page), { timeout: 5_000 })
+      .toBeLessThanOrEqual(
+        PHONE_VIEWPORT.height - KEYBOARD_HEIGHT + GEOMETRY_TOLERANCE,
+      )
+
+    const opened = await getLastTurn(page)
+
+    expect(Math.abs(opened.top - before.top))
+      .toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+
+    await setKeyboardHeight(page, 0)
+    await expectKeyboardClosed(page)
+
+    const closed = await getLastTurn(page)
+
+    expect(Math.abs(closed.top - before.top))
+      .toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+  })
+
+  test('stays on the screen when iOS scrolls the window', async ({
+    page,
+  }) => {
+    const before = await getLastTurn(page)
+
+    await setWindowScroll(page, KEYBOARD_HEIGHT)
+    await expect.poll(async () => {
+      const { top } = await getLastTurn(page)
+
+      return Math.abs(top - KEYBOARD_HEIGHT - before.top)
+    }, { timeout: 5_000 }).toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
+
+    await setWindowScroll(page, 0)
+    await expect.poll(async () => {
+      const { top } = await getLastTurn(page)
+
+      return Math.abs(top - before.top)
+    }, { timeout: 5_000 }).toBeLessThanOrEqual(GEOMETRY_TOLERANCE)
   })
 })
 

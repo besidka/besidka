@@ -5529,6 +5529,7 @@ export function getAffectedTests(changedFiles) {
       tests: [
         ...SPACER_SUITES,
         'tests/e2e/chat/chat-input-collapse-on-attach.spec.ts',
+        'tests/e2e/search/keyboard-inset.spec.ts',
       ],
     },
     {

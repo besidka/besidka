@@ -28,6 +28,14 @@ type PlacedView = {
   clientHeight: number
 }
 
+/**
+ * Where the view was before the keyboard opened, and where the app moved it.
+ */
+type ViewBeforeKeyboard = {
+  scrollTop: number
+  liftedScrollTop: number
+}
+
 export interface ChatScrollSpacerOptions {
   scrollContainerRef: Ref<HTMLElement | null>
   messagesDomRefs: Readonly<ShallowRef<HTMLDivElement[] | null>>
@@ -42,6 +50,7 @@ const MESSAGE_3_LINES_HEIGHT: number = 100
 const CONTINUATION_WHEEL_MOMENTUM_MS: number = 250
 const CONTINUATION_PIN_MOVE_THRESHOLD: number = 2
 const CONTINUATION_PIN_SETTLED_DISTANCE: number = 24
+const SCROLL_TO_BOTTOM_DURATION_MS: number = 1000
 const SCROLL_KEYS: ReadonlySet<string> = new Set([
   'PageUp',
   'PageDown',
@@ -79,7 +88,11 @@ export function useChatScrollSpacer(
 
   const nuxtApp = useNuxtApp()
   const { safeAreaTop, safeAreaBottom } = useDeviceSafeArea()
-  const { bottomInset, isKeyboardOpen } = useVisualViewportInset()
+  const {
+    bottomInset,
+    windowScroll,
+    isKeyboardOpen,
+  } = useVisualViewportInset()
 
   const userMessageData = shallowRef<MessageData | null>(null)
   const assistantMessageData = shallowRef<MessageData | null>(null)
@@ -91,8 +104,26 @@ export function useChatScrollSpacer(
     return isKeyboardOpen.value ? bottomInset.value : 0
   })
 
+  const keyboardCoveredHeight = computed<number>(() => {
+    return keyboardInset.value + windowScroll.value
+  })
+
+  /**
+   * How much further the page must scroll while the keyboard is open. The end
+   * of a long turn moves up with the composer. A short turn has free space
+   * above the composer, and the keyboard uses that space first, so the turn
+   * does not move above the screen.
+   */
+  const keyboardLift = computed<number>(() => {
+    const covered = keyboardCoveredHeight.value
+    const freeSpace = spacerHeight.value - inputHeight.value
+      - INITIAL_SPACER_PADDING
+
+    return Math.min(Math.max(covered - freeSpace, 0), covered)
+  })
+
   const renderedSpacerHeight = computed<number>(() => {
-    return spacerHeight.value + keyboardInset.value
+    return spacerHeight.value + keyboardLift.value - windowScroll.value
   })
 
   const waitingForDimensions = shallowRef<boolean>(false)
@@ -113,6 +144,8 @@ export function useChatScrollSpacer(
   let turnPlacement: TurnPlacement | null = null
   let turnPlacedAt: number = 0
   let placedView: PlacedView | null = null
+  let viewBeforeKeyboard: ViewBeforeKeyboard | null = null
+  let scrolledToBottomAt: number | null = null
   const route = useRoute('chats-slug')
   const messagesContentElement = computed<HTMLElement | null>(() => {
     return messagesEndRef.value?.parentElement ?? null
@@ -226,6 +259,15 @@ export function useChatScrollSpacer(
   })
   onUpdated(captureMessageDimensions)
 
+  /**
+   * The container is shorter while iOS keeps the window scrolled for the
+   * keyboard. Turns are always placed for the full height, so the place stays
+   * right when the keyboard closes.
+   */
+  function getContainerHeight(container: HTMLElement): number {
+    return container.clientHeight + windowScroll.value
+  }
+
   function rebroadcastSpacerChange(height: number) {
     nuxtApp.callHook('chat-spacer:changed', height)
 
@@ -324,7 +366,7 @@ export function useChatScrollSpacer(
       return
     }
 
-    const containerHeight = container.clientHeight
+    const containerHeight = getContainerHeight(container)
     const scrollableSpace = containerHeight - inputHeight.value
     const userMessageHeight = userMessage.height
     const assistantMessageHeight = assistantMessage.height
@@ -682,7 +724,7 @@ export function useChatScrollSpacer(
     container: HTMLElement,
     contentEnd: number,
   ): number {
-    return scrollTarget - contentEnd + container.clientHeight
+    return scrollTarget - contentEnd + getContainerHeight(container)
   }
 
   function getSpacerHeightForScrollTarget(
@@ -1081,7 +1123,7 @@ export function useChatScrollSpacer(
     messagesEnd: HTMLElement,
   ): number {
     const spacer = userMessage.offsetTop - messagesEnd.offsetTop
-      + container.clientHeight - INITIAL_SPACER_PADDING
+      + getContainerHeight(container) - INITIAL_SPACER_PADDING
 
     if (userMessage.height <= MESSAGE_3_LINES_HEIGHT) {
       return spacer
@@ -1193,7 +1235,7 @@ export function useChatScrollSpacer(
       spacerHeight.value = inputHeight.value + INITIAL_SPACER_PADDING
     } else {
       const pinSpacer = anchorTop - messagesEnd.offsetTop
-        + container.clientHeight - INITIAL_SPACER_PADDING
+        + getContainerHeight(container) - INITIAL_SPACER_PADDING
 
       spacerHeight.value = Math.max(
         pinSpacer,
@@ -1218,7 +1260,8 @@ export function useChatScrollSpacer(
       return true
     }
 
-    const scrollableSpace: number = container.clientHeight - inputHeight.value
+    const scrollableSpace: number = getContainerHeight(container)
+      - inputHeight.value
     const lastPairHeight: number = userMessage.height
       + assistantMessage.height
       + MESSAGES_GRID_CONTAINER_GAP_BETWEEN_MESSAGES
@@ -1246,6 +1289,8 @@ export function useChatScrollSpacer(
     releaseContinuationPin()
     releaseTurnPlacement()
     hasReaderMovedView = false
+    viewBeforeKeyboard = null
+    scrolledToBottomAt = null
     spacerComputedByPush.value = false
     waitingForDimensions.value = true
   })
@@ -1253,6 +1298,8 @@ export function useChatScrollSpacer(
   nuxtApp.hook('chat:scroll-to-bottom', async () => {
     releaseContinuationPin()
     handOverToReader()
+    viewBeforeKeyboard = null
+    scrolledToBottomAt = performance.now()
 
     if (shouldResetSpacerOnScrollToBottom()) {
       await resetSpacer()
@@ -1315,25 +1362,133 @@ export function useChatScrollSpacer(
   }
 
   /**
-   * While the keyboard covers the page the composer is lifted by its inset,
-   * so the rendered spacer grows by the same amount in every spacer mode
-   * (fitted to the input or pinned by a push) and the view is scrolled by
-   * the growth to keep the same messages above the composer.
+   * Keeps the messages above the composer when the keyboard takes `growth`
+   * more of the chat. Only what the composer would cover is scrolled, so a
+   * short last turn stays where it is. A tap on the collapsed composer has
+   * just started a scroll to the end, and that scroll goes on to the new end.
    */
-  watch(keyboardInset, (inset, previousInset) => {
+  function followOpeningKeyboard(growth: number) {
+    const container = scrollContainerRef.value
+
+    if (!container) {
+      return
+    }
+
+    const pageEnd = container.scrollHeight - container.clientHeight
+
+    if (
+      scrolledToBottomAt !== null
+      && performance.now() - scrolledToBottomAt < SCROLL_TO_BOTTOM_DURATION_MS
+    ) {
+      container.scrollTo({ top: pageEnd, behavior: 'smooth' })
+
+      return
+    }
+
+    const freeSpace = Math.max(
+      renderedSpacerHeight.value - inputHeight.value - keyboardInset.value
+      - INITIAL_SPACER_PADDING,
+      0,
+    )
+    const scrollTop = container.scrollTop
+    const covered = pageEnd - scrollTop - freeSpace
+    const lift = Math.min(Math.max(covered, 0), growth)
+
+    if (!lift) {
+      return
+    }
+
+    container.scrollBy({ top: lift, behavior: 'instant' })
+    viewBeforeKeyboard = {
+      scrollTop: viewBeforeKeyboard?.scrollTop ?? scrollTop,
+      liftedScrollTop: scrollTop + lift,
+    }
+  }
+
+  /** A reader who did not scroll gets the view from before the keyboard. */
+  function restoreViewAfterKeyboard() {
+    const container = scrollContainerRef.value
+    const view = viewBeforeKeyboard
+
+    viewBeforeKeyboard = null
+
+    if (!container || !view) {
+      return
+    }
+
+    const pageEnd = container.scrollHeight - container.clientHeight
+    const expectedScrollTop = Math.min(view.liftedScrollTop, pageEnd)
+    const movedBy = Math.abs(container.scrollTop - expectedScrollTop)
+
+    if (movedBy <= CONTINUATION_PIN_MOVE_THRESHOLD) {
+      container.scrollTo({ top: view.scrollTop, behavior: 'instant' })
+    }
+  }
+
+  watch(isKeyboardOpen, () => {
     if (reportedInputHeight.value) {
       inputHeight.value = getInputClearance(reportedInputHeight.value)
     }
+  }, { flush: 'sync' })
 
-    const growth = inset - previousInset
+  /**
+   * iOS makes room for the keyboard in two ways: it covers the page, and the
+   * composer is lifted by the inset, or it scrolls the window, and the page
+   * hides the same amount of the chat above the screen. Both together are the
+   * height the chat loses.
+   */
+  watch(
+    [keyboardInset, keyboardCoveredHeight],
+    ([inset, covered], [previousInset, previousCovered]) => {
+      if (covered > previousCovered) {
+        followOpeningKeyboard(covered - previousCovered)
+      } else if (!covered) {
+        restoreViewAfterKeyboard()
+      }
 
-    if (growth > 0) {
-      scrollContainerRef.value?.scrollBy({ top: growth, behavior: 'instant' })
-    }
+      rebroadcastSpacerChange(renderedSpacerHeight.value)
 
-    rebroadcastSpacerChange(renderedSpacerHeight.value)
-    scheduleFitSpacerToInputHeight()
-  }, { flush: 'post' })
+      if (inset !== previousInset) {
+        scheduleFitSpacerToInputHeight()
+      }
+    },
+    { flush: 'post' },
+  )
+
+  /**
+   * A draft that grows the composer while the keyboard is open can use up the
+   * free space under a short turn, which moves the end of the page. A view at
+   * the end follows it, or the composer would collapse under the typed text.
+   */
+  watch(
+    [keyboardCoveredHeight, keyboardLift, inputHeight],
+    (
+      [covered, lift, height],
+      [previousCovered, previousLift, previousHeight],
+    ) => {
+      const container = scrollContainerRef.value
+      const growth = lift - previousLift
+
+      if (
+        !container
+        || covered !== previousCovered
+        || height === previousHeight
+        || growth <= 0
+      ) {
+        return
+      }
+
+      const pageEnd = container.scrollHeight - container.clientHeight
+      const distanceBefore = pageEnd - growth - container.scrollTop
+
+      if (distanceBefore <= CONTINUATION_PIN_MOVE_THRESHOLD) {
+        container.scrollTo({ top: pageEnd, behavior: 'instant' })
+      }
+
+      rebroadcastSpacerChange(renderedSpacerHeight.value)
+    },
+    { flush: 'post' },
+  )
 
   /**
    * The closed composer hangs its safe-area padding below the screen edge,
@@ -1383,6 +1538,7 @@ export function useChatScrollSpacer(
 
   return {
     spacerHeight: renderedSpacerHeight,
+    hiddenTopHeight: windowScroll,
     pushUserMessageToTop,
     waitingForDimensions,
     reservePinnedSpace,

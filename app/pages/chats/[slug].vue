@@ -11,6 +11,7 @@
       mask-linear-to-base-100
     "
     :class="{ 'pt-[var(--sat)]': !isLegalNoticeVisible }"
+    :style="{ marginTop: `${hiddenTopHeight}px` }"
   >
     <ChatContainer class="!gap-0">
       <SpaceKeysNotice class="mb-3" />
@@ -870,6 +871,7 @@ onMounted(() => {
 
 const {
   spacerHeight,
+  hiddenTopHeight,
   waitingForDimensions,
   reservePinnedSpace,
 } = useChatScrollSpacer({
