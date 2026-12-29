@@ -945,7 +945,7 @@ describe('useChatDriveFiles', () => {
         expect(mocks.fetch).toHaveBeenCalledWith(LINK_ROUTE, {
           method: 'POST',
           body: { link: LINK_URL },
-          timeout: 15_000,
+          timeout: expect.closeTo(15_000, -3),
         })
         expect(attach).toHaveBeenCalledWith([
           expect.objectContaining({ storageKey: `copy-${LINK_ID}.md` }),

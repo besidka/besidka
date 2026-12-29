@@ -26,8 +26,8 @@ slot 5.
   button in its place), so **Pin sidebar** (desktop, no reduced motion,
   `useSidebarPinToggle()`) and **Cookie settings** are reached through the
   search popup's Interface group. The User menu (`Sidebar/AuthCta.vue`)
-  holds only Security and API keys. On other pages they also stay in ⋯
-  More.
+  holds only Preferences, Security, API keys and, for owners, the
+  organization as page links. On other pages they also stay in ⋯ More.
 - An owned chat's panel header ends with **Send feedback** after Copy debug
   info, when the `feedback` flag is on. It opens the feedback dialog with
   the `chat-panel` channel (`docs/feedback.md`). The header row uses

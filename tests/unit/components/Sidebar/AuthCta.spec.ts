@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
+import type { OrganizationSummary } from '#shared/types/organizations.d'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SidebarAuthCta from '../../../../app/components/Sidebar/AuthCta.vue'
 
@@ -18,6 +19,13 @@ mockNuxtImport('useAuth', () => {
   })
 })
 
+const spaces = ref<OrganizationSummary[]>([])
+const organization = ref<OrganizationSummary | null>(null)
+
+mockNuxtImport('useSpace', () => {
+  return () => ({ spaces, organization })
+})
+
 mockNuxtImport('useRoute', () => {
   return () => ({ path: mocks.routePath, params: mocks.routeParams })
 })
@@ -32,6 +40,20 @@ mockNuxtImport('usePushToggle', () => {
     toggle: vi.fn(),
   })
 })
+
+function buildSpace(
+  id: string,
+  role: OrganizationSummary['role'] = 'owner',
+): OrganizationSummary {
+  return {
+    id,
+    name: `Team ${id}`,
+    slug: `team-${id}`,
+    logoUrl: null,
+    role,
+    isSuspended: false,
+  }
+}
 
 function setRoute(path: string, params: Record<string, string> = {}) {
   mocks.routePath = path
@@ -54,6 +76,8 @@ async function mountCta() {
 describe('sidebar auth cta', () => {
   beforeEach(() => {
     setRoute('/chats/new')
+    spaces.value = []
+    organization.value = null
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
       return {
         matches: false,
@@ -68,7 +92,7 @@ describe('sidebar auth cta', () => {
     })
   })
 
-  it('orders the user menu like the profile tabs with sign out at the edge',
+  it('puts preferences right after the theme switcher in the user menu',
     async () => {
       const wrapper = await mountCta()
 
@@ -87,17 +111,22 @@ describe('sidebar auth cta', () => {
       expect(actions).toEqual([
         'Sign out',
         'sidebar-theme-switcher-stub',
+        '/profile/preferences',
         '/profile/security',
         '/profile/keys',
         'Enable push notifications',
       ])
     })
 
-  it('links the profile shortcuts to security and API keys', async () => {
+  it('links the profile shortcuts to preferences, security and API keys', async () => {
     const wrapper = await mountCta()
+    const preferences = wrapper.find('a[to="/profile/preferences"]')
     const security = wrapper.find('a[to="/profile/security"]')
     const keys = wrapper.find('a[to="/profile/keys"]')
 
+    expect(preferences.attributes('aria-label')).toBe('Preferences')
+    expect(preferences.find('.iconify').classes())
+      .toContain('i-lucide:sliders-horizontal')
     expect(security.attributes('aria-label')).toBe('Security')
     expect(security.find('.iconify').classes())
       .toContain('i-lucide:shield-check')
@@ -106,12 +135,67 @@ describe('sidebar auth cta', () => {
       .toContain('i-lucide:key-round')
   })
 
-  it('does not link the user menu to the preferences page', async () => {
+  it('shows the organization right before push notifications', async () => {
+    spaces.value = [buildSpace('1')]
+
     const wrapper = await mountCta()
 
-    expect(wrapper.find('a[to="/profile/preferences"]').exists()).toBe(false)
-    expect(wrapper.find('[aria-label="Preferences"]').exists()).toBe(false)
+    await flushPromises()
+
+    const labels = Array.from(
+      wrapper.element.querySelectorAll('[aria-label]'),
+    ).map(element => element.getAttribute('aria-label'))
+
+    expect(labels.slice(-3)).toEqual([
+      'API keys',
+      'Organization: Team 1',
+      'Enable push notifications',
+    ])
+    expect(
+      wrapper.get('[data-testid="sidebar-organization"]').attributes('to'),
+    ).toBe('/organizations/team-1')
   })
+
+  it('hides the organization from people who own none', async () => {
+    spaces.value = [buildSpace('1', 'admin'), buildSpace('2', 'member')]
+    organization.value = spaces.value[0]!
+
+    const wrapper = await mountCta()
+
+    expect(wrapper.find('[data-testid="sidebar-organization"]').exists())
+      .toBe(false)
+  })
+
+  it('opens the only owned organization from a space of another one',
+    async () => {
+      spaces.value = [buildSpace('1', 'member'), buildSpace('2')]
+      organization.value = spaces.value[0]!
+
+      const wrapper = await mountCta()
+
+      expect(
+        wrapper.get('[data-testid="sidebar-organization"]').attributes('to'),
+      ).toBe('/organizations/team-2')
+    })
+
+  it('with several owned organizations opens the current one or the list',
+    async () => {
+      spaces.value = [buildSpace('1'), buildSpace('2')]
+
+      const wrapper = await mountCta()
+      const link = wrapper.get('[data-testid="sidebar-organization"]')
+
+      expect(link.attributes('to')).toBe('/profile/organizations')
+      expect(link.attributes('aria-label')).toBe('Organizations')
+
+      organization.value = spaces.value[1]!
+      await flushPromises()
+
+      const current = wrapper.get('[data-testid="sidebar-organization"]')
+
+      expect(current.attributes('to')).toBe('/organizations/team-2')
+      expect(current.attributes('aria-label')).toBe('Organization: Team 2')
+    })
 
   it('keeps pin sidebar and cookie settings out of the user menu everywhere',
     async () => {
