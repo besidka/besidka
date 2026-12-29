@@ -50,7 +50,7 @@ events in `app/composables/chat-scroll-spacer.ts` today:
 | The messages container resizes after a turn was placed, until the reader moves the view | `onMessagesResize()` then `followPushedUserMessage()`, `followFinishedReply()` or `scrollToContentBottom()` | Places the turn again from the real heights. See [A placement follows late heights](#a-placement-follows-late-heights) |
 | Composer height report (`chat-input:height`) | `scheduleFitSpacerToInputHeight()` then `fitSpacerToInputHeight()`; `growSpacerToClearInput()` | Updates `inputHeight`. Fits the spacer while no push has run and no user message exists. After a push it only grows a spacer that is smaller than the composer. With a draft typed it only updates `inputHeight` |
 | Scroll button, focus or typing in the composer (`chat:scroll-to-bottom`) | the hook handler, `resetSpacer()` for a tall last pair | Scrolls to the end |
-| The keyboard inset changes | the `keyboardInset` watcher | Scrolls by the growth and re-fits |
+| The keyboard opens or closes | the `keyboardCoveredHeight` watcher | Scrolls only what the composer would cover, restores the view on close, re-fits when the inset changed |
 | A research turn or a pending image skeleton starts | `reservePinnedSpace()`, called from `app/pages/chats/[slug].vue` | Reserves the pinned space |
 
 `chat:submit` only resets flags. The `status` and `slug` watchers only clear
@@ -218,7 +218,7 @@ listed after the table.
 | Files, Drive files (`Chat/DriveFiles.vue`), omitted-context note, connectors notice, Google tools withheld note (`Chat/GoogleToolsWithheld.vue`, a collapsed `details` above the answer, present from the first render of the message and never removed; a user toggle is left alone, like the other `details`), URL sources, auto web search chip, tool rounds, reply stopped | In the message, mostly at the end of a turn | The final adjust at `ready` (they appear before or with it) |
 | Composer attachments row: file chips, upload skeleton, Drive import note, link skeleton, pasted-text chips, setting tiles (`SettingTile.vue`, 150 ms height transition) | In the composer root, counted on purpose | `chat-input:height` from the `useElementSize` watcher (every change; with a draft typed only the first one also scrolls, the later ones carry `isDraftTyped` and only refresh `inputHeight`), from the tiles watcher (tiles appearing or leaving, draft typed), from `chat:attach-file`, with `chat:scroll-to-bottom` on attach. A composer that grows past the spacer after a push grows it (`growSpacerToClearInput()`) |
 | Composer overlays: scroll button, command picker, approval chip, connector suggestion, voice notices | `chat-input-overlays`, `absolute bottom-full` | Not measured by design; they never change the reported height. `composer-overlays-spacer.spec.ts` |
-| Keyboard | Visual viewport | The `keyboardInset` watcher |
+| Keyboard | Visual viewport and window scroll | The `keyboardCoveredHeight` watcher |
 | "+" tools menu, model picker, file manager modal, connector picker (its Google rows too: they appear after the connection status loads and change only the dialog's own height) | Popover, sheet or dialog above the page | Out of flow; they do not change message or composer height |
 
 ### Left alone on purpose

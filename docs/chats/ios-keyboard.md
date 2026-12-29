@@ -56,10 +56,10 @@ a scrolled window with an `offsetTop` of 0 never adds height. A negative
   the composer, the scroll spacer, the dialog owner (`useKeyboardInsetRoot`)
   and, for the safe-area padding only, the model picker sheet and the text
   file editor sheet. The public API is `bottomInset`, `viewportHeight`,
-  `isKeyboardOpen` and `update`.
+  `windowScroll`, `isKeyboardOpen` and `update`.
 - Readings are batched to one per animation frame. Listeners:
-  `visualViewport` `resize` and `scroll`, `window` `resize`, and `document`
-  `focusin` and `focusout`.
+  `visualViewport` `resize` and `scroll`, `window` `resize` and `scroll`, and
+  `document` `focusin` and `focusout`.
 - After every resize or focus change it reads again at 50, 150, 300, 500 and
   800 ms. This catches a keyboard that finishes opening without another event,
   and the WebKit bug below where `offsetTop` is stale inside the handler.
@@ -101,14 +101,65 @@ composer is collapsed, so desktop behavior and the sidebar
 
 ### Message list
 
-`app/composables/chat-scroll-spacer.ts` renders its spacer as the computed
-spacer plus the keyboard inset while the keyboard is open, in every spacer
-mode (fitted to the composer, or pinned by a push or `reservePinnedSpace`), so
-the last message can scroll above the raised composer. When the inset grows,
-the scroll container is scrolled by the growth so the same messages stay above
-the composer and the collapse-on-scroll state does not flip. The input
-clearance is `height - sab` while closed and `height` while open (the open
-composer has no safe-area padding). In the fitted mode an inset change also
+The keyboard takes height from the chat in two ways, and
+`app/composables/chat-scroll-spacer.ts` handles both (BES-855):
+
+- **The keyboard covers the page.** The composer is lifted by `bottomInset`.
+- **iOS scrolls the window** and shrinks the layout viewport (see "Two
+  standalone states"; Safari does the same on iOS 26.5). The inset is 0, the
+  composer already sits on the keyboard, and the top of the page is
+  `windowScroll` px above the screen. The scroll container gets that value as
+  its top margin (`hiddenTopHeight`), so it fills exactly the part of the page
+  that is on the screen. `windowScroll` does not depend on focus, because the
+  page is still moved while the keyboard closes.
+
+Both together are the covered height. The free space between a short last turn
+and the composer is used first, and only the rest (`keyboardLift`) is added to
+the spacer and scrolled:
+
+```
+keyboardLift = clamp(covered - (spacer - inputHeight - 12), 0, covered)
+renderedSpacer = spacer + keyboardLift - windowScroll
+```
+
+A short last turn therefore stays where it is, and the end of a long one stays
+above the composer. The view is still at the end of the page in both cases, so
+the collapse-on-scroll state does not flip. Until BES-855 the whole inset was
+scrolled, and the window scroll was not handled at all, so a short last turn
+went above the screen. Measured in the iOS 26.5 Simulator after a real tap on
+the composer, with the last user message 12 px under the top edge:
+
+| Mode | `innerHeight` | `visualViewport.height` | `offsetTop`, `scrollY` | Message top before the fix |
+| --- | --- | --- | --- | --- |
+| Safari | 714 to 404 | 404 | 310 | -298 |
+| Standalone | 812 to 436 | 436 | 376 | -364 |
+
+More rules for the message list:
+
+- Turns are always placed for the full height (`getContainerHeight()`), so a
+  turn sent while the keyboard is closing ends in the right place.
+- A reader who did not scroll gets the view from before the keyboard when it
+  closes, and goes back by the same amount when it only gets shorter (from
+  emoji to letters). A scroll of the reader ends this: the next change of the
+  keyboard starts from the place the reader chose.
+- The page gets shorter when the keyboard closes, and WebKit does not pull
+  `scrollTop` back to the new end as Chromium does (measured on iOS 26.5: the
+  chat stayed 310 px past its end), so the watcher moves it there.
+- Known limit: after the reader scrolled up, a change from letters to emoji
+  moved the text by 112 px in the Simulator, while the keyboard grew by 56 px.
+  The cause is not known.
+- A tap on the collapsed composer starts a scroll to the end. If the keyboard
+  opens during that scroll, it goes on to the new end.
+- A draft that grows the composer past the free space moves the end of the
+  page, and a view at the end follows it.
+
+Do not scroll the window back with `window.scrollTo(0, 0)`. Measured on iOS
+26.5: iOS then changes to the other state (`innerHeight` 812 again), sometimes
+with no event, so the composer stays behind the keyboard, and in that test the
+keys no longer reached the field.
+
+The input clearance is `height - sab` while closed and `height` while open (the
+open composer has no safe-area padding). In the fitted mode an inset change also
 refits through the same debounced path as `chat-input:height`, and the
 composer reports its height again when `isKeyboardOpen` flips, because the
 padding change resizes it even while a draft is typed. With an inset of 0

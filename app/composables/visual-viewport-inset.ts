@@ -57,6 +57,18 @@ function getCoveredHeight(viewport: VisualViewport): number {
 }
 
 /**
+ * How far iOS scrolled the window to make room for the keyboard. The app never
+ * scrolls the window itself, so this is the part of the page above the screen.
+ */
+function getWindowScroll(viewport: VisualViewport): number {
+  if (viewport.scale > 1 + PINCH_ZOOM_SCALE_EPSILON) {
+    return 0
+  }
+
+  return Math.max(0, Math.round(window.scrollY))
+}
+
+/**
  * Tracks how much of the layout viewport the on-screen keyboard covers, as
  * one shared instance for every consumer. Fixed elements stay pinned to the
  * layout viewport, so anything that must sit above the keyboard is lifted by
@@ -66,11 +78,14 @@ function getCoveredHeight(viewport: VisualViewport): number {
  * reported as covered unless a text field has focus (iOS 26 can leave stale
  * visual viewport values after the keyboard closes) or while the page is
  * pinch-zoomed. Small differences such as a toolbar collapse stay below the
- * keyboard threshold. See docs/chats/ios-keyboard.md.
+ * keyboard threshold. `windowScroll` is the part of the page that iOS moved
+ * above the screen; it does not depend on focus, because the page is still
+ * there while the keyboard closes. See docs/chats/ios-keyboard.md.
  */
 function useVisualViewportInsetState() {
   const bottomInset = shallowRef<number>(0)
   const viewportHeight = shallowRef<number>(0)
+  const windowScroll = shallowRef<number>(0)
 
   const isKeyboardOpen = computed<boolean>(() => {
     return bottomInset.value >= KEYBOARD_MIN_HEIGHT_PX
@@ -89,6 +104,7 @@ function useVisualViewportInsetState() {
     if (!viewport) {
       bottomInset.value = 0
       viewportHeight.value = window.innerHeight
+      windowScroll.value = 0
 
       return
     }
@@ -101,6 +117,7 @@ function useVisualViewportInsetState() {
       ? 0
       : Math.max(0, Math.round(coveredHeight))
     viewportHeight.value = Math.round(viewport.height)
+    windowScroll.value = getWindowScroll(viewport)
   }
 
   function cancelFrame() {
@@ -149,6 +166,9 @@ function useVisualViewportInsetState() {
   useEventListener(getWindow, 'resize', scheduleSettledUpdates, {
     passive: true,
   })
+  useEventListener(getWindow, 'scroll', scheduleUpdate, {
+    passive: true,
+  })
   useEventListener(getDocument, 'focusin', scheduleSettledUpdates)
   useEventListener(getDocument, 'focusout', scheduleSettledUpdates)
 
@@ -162,6 +182,7 @@ function useVisualViewportInsetState() {
   return {
     bottomInset,
     viewportHeight,
+    windowScroll,
     isKeyboardOpen,
     update,
   }
