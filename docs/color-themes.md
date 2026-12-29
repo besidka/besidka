@@ -367,6 +367,43 @@ colors and 9 grays, each with its name and in the shade that the mode uses.
 - The history of an organization names such a pair by its two colors.
 - Every pair is in the generated CSS and in the contrast test.
 
+### 5.8 Which themes people use
+
+The hourly cron plugin `server/plugins/color-theme-stats.ts` counts the saved
+choices in D1 (`server/utils/analytics/color-theme-stats.ts`) and ships one wide
+event to Axiom, like the saved keys by provider (`docs/analytics-utm.md`). It
+holds counts only, no user or organization id.
+
+| Field | Value |
+|---|---|
+| `attributes.colorThemeStats.themes` | JSON string: `[{"theme":"Sky","kind":"ready","users":2,"organizations":1}, ...]`, the most used first. All twelve ready-made themes, also with zero. A pair of own colors has the kind `own` and is there only while somebody uses it |
+| `attributes.colorThemeStats.usersWithoutTheme` | Accounts that never picked a theme and see the Besidka one |
+| `attributes.colorThemeStats.organizationsWithoutTheme` | The same for organizations |
+
+The row "Besidka" counts only those who picked it. The numbers are saved
+choices, not what is on the screen: an organization can switch the colors of its
+members off (section 5.5). Light or dark is not counted, because the account
+does not store it.
+
+The Axiom dashboard "Besidka" has two charts: the table "Color themes: people
+and organizations (now)" and the pie "Color themes: share of people (now)". Both
+read the newest snapshot of the last 3 hours, so they go empty when the job
+stops:
+
+```kusto
+['besidka-prod']
+| where _time > ago(3h) and isnotempty(tostring(attributes.colorThemeStats.themes))
+| top 1 by _time desc
+| extend rows = parse_json(tostring(attributes.colorThemeStats.themes))
+| mv-expand rows
+| extend theme = tostring(rows.theme), kind = tostring(rows.kind)
+| summarize people = sum(toint(rows.users)), organizations = sum(toint(rows.organizations)) by theme, kind
+| order by people desc, organizations desc, theme asc
+```
+
+A failed run logs `attributes.colorThemeStats.error` with status 500 on the path
+`/internal/jobs/color-theme-stats`.
+
 ## 6. Order
 
 | Order | Ticket | What | State |
@@ -378,6 +415,7 @@ colors and 9 grays, each with its name and in the shade that the mode uses.
 | 5 | BES-839 | Organization theme, may members use their own colors | Built |
 | 6 | BES-840 | Only light or only dark, switcher hidden | Built |
 | 7 | BES-841 | Own colors from the Tailwind palette | Built |
+| 8 | BES-871 | How many people and organizations use each theme, in Axiom | Built |
 
 Steps 1 to 4 started on 2026-12-27, before the stages in front of them. The
 stage must be done before the split into layers, so the layers split finished

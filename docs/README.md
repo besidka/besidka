@@ -749,7 +749,7 @@ Add an entry here in the same change that adds a document.
   twelve ready-made themes and the colors left out, every place that had a
   hardcoded color, the test of runtime colors on a production build, contrast,
   chart colors, first paint without a flash, only light or only dark in an
-  organization
+  organization, the hourly Axiom count of the themes in use
 - `docs/agentic-capabilities-roadmap.md` - The Agentic capabilities program
   (Linear P-BES-3), the repo source of truth that the Linear roadmap document
   mirrors: phases 0 to 7 with a status table every merged ticket updates

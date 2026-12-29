@@ -5364,6 +5364,14 @@ export function getAffectedTests(changedFiles) {
       tests: messageSearchTests,
     },
     {
+      pattern: /^(server\/(plugins|utils\/analytics)\/color-theme-stats|shared\/utils\/color-themes)\.ts$/,
+      tests: [
+        'tests/unit/server/plugins/color-theme-stats.spec.ts',
+        'tests/unit/server/utils/analytics/color-theme-stats.spec.ts',
+        'tests/unit/server/plugins/startup-imports.spec.ts',
+      ],
+    },
+    {
       pattern: /^server\/(plugins|utils\/analytics)\/key-provider-stats\.ts$/,
       tests: [
         'tests/unit/server/plugins/key-provider-stats.spec.ts',
