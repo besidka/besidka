@@ -127,6 +127,7 @@ export async function assertOfferableModels(
   }))
   const isTooLow = [
     limits.personDailyLimit,
+    limits.networkDailyLimit,
     limits.siteDailyLimit,
     limits.totalLimit,
   ].some(limit => limit === null || limit < lowestLimit)

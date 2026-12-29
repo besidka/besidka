@@ -17,7 +17,7 @@ import { getModel } from '#shared/utils/model'
 import { withActivePrice } from '#shared/utils/model-lifecycle'
 import {
   createFreeAccessFileError,
-  createFreeAccessPriceError,
+  createFreeAccessUnknownError,
   createFreeAccessTooLongError,
 } from '~~/server/utils/site/limit-errors'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
@@ -320,7 +320,7 @@ export function holdRequest(
   const minimumRates = getHighestRates(model, lowestInputTokens)
 
   if (!rates || !minimumRates) {
-    throw createFreeAccessPriceError()
+    throw createFreeAccessUnknownError()
   }
 
   const { outputTokens, params: limitedParams } = limitOutput(

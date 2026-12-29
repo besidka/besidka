@@ -80,6 +80,18 @@ export function createPersonLimitError(scope: KeyScope, now = new Date()) {
   })
 }
 
+/** For all accounts behind one IP address together (BES-803). */
+export function createNetworkLimitError(scope: KeyScope, now = new Date()) {
+  return createFreeAccessError(scope, {
+    code: FREE_ACCESS_LIMIT_CODE,
+    message: 'The free messages of your network are used up for today',
+    status: 429,
+    why: 'Everybody on the same internet connection shares them. New ones '
+      + `come at 00:00 UTC, ${describeReset(now)}.`,
+    fix: GO_ON_FIX,
+  })
+}
+
 export function createSiteDayLimitError(scope: KeyScope, now = new Date()) {
   return createFreeAccessError(scope, {
     code: FREE_ACCESS_LIMIT_CODE,
@@ -143,8 +155,8 @@ export function createFreeAccessFileError(scope: KeyScope) {
   })
 }
 
-/** The price is not known right now, so no limit would hold. */
-export function createFreeAccessPriceError() {
+/** The price or the network is not known right now, so no limit would hold. */
+export function createFreeAccessUnknownError() {
   return createError({ ...SITE_KEY_ERROR_COPY, status: 503 })
 }
 

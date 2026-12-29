@@ -33,7 +33,10 @@ page past the end moves to the last page.
 The search box writes `q` to the URL after 300 ms and resets the page. It
 matches the email address or the name anywhere (`LIKE %q%`, with `%`, `_`
 and `\` escaped, so they match themselves), or the exact account number
-when `q` is all digits. SQLite `LIKE` ignores case only for ASCII letters.
+when `q` is all digits. A name that a provider gives for a person in a report
+about a key of the site (`user_` and 40 characters) finds its account, see "A
+name for the provider" in
+[`site-keys-and-default-models.md`](site-keys-and-default-models.md). SQLite `LIKE` ignores case only for ASCII letters.
 The total is a live `COUNT(*)` over the same filter; there is no count
 cache yet (see Revisit).
 
@@ -80,7 +83,8 @@ Sections, top to bottom:
 - **History**: the last 10 audit rows about the account
   (`/api/v1/admin/audit?targetUserId=`), in words (`describeAdminUserChange`
   in `app/utils/admin-users.ts`: "Storage plan set" with the plan in one
-  line, "Legal notice emails turned off", "Role tester removed") with the
+  line, "Legal notice emails turned off", "Free access turned off", "Role
+  tester removed") with the
   time in UTC. An action it does not know shows its name and its JSON
   snapshot; the Audit tab keeps the raw snapshots.
 

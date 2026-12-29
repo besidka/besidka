@@ -9,12 +9,21 @@ import { parsePerTokenPrice } from '#shared/utils/gateway-pricing'
 
 const TOKENS_PER_MILLION = 1_000_000
 
-/** In USD. The page starts a new offer with these two. */
+/** In USD. The page starts a new offer with these three. */
 export const DEFAULT_PERSON_DAILY_LIMIT = 0.05
+/** Ten people: a family, a small office or a café share one IP address. */
+export const DEFAULT_NETWORK_DAILY_LIMIT = 0.5
 export const DEFAULT_SITE_DAILY_LIMIT = 2
 
 export const MIN_OFFER_LIMIT = 0.01
 export const MAX_OFFER_LIMIT = 10_000
+
+export const MAX_ACCOUNT_AGE_DAYS = 365
+
+/** Whom a daily limit follows without the account, see `site_usage_marks`. */
+export const SITE_USAGE_MARK_KINDS = ['network', 'mailbox'] as const
+
+export type SiteUsageMarkKind = typeof SITE_USAGE_MARK_KINDS[number]
 
 /** The owner gets an email when this part of a limit is spent. */
 export const LIMIT_ALERT_SHARE = 0.8

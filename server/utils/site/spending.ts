@@ -1,7 +1,11 @@
 import type { SQL } from 'drizzle-orm'
+import type { SiteUsageMarkKind } from '#shared/utils/free-access-limits'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
+import type { SiteUsageMarks } from '~~/server/utils/site/usage-marks'
+import {
+  and, eq, gte, inArray, isNotNull, isNull, lt, sql,
+} from 'drizzle-orm'
 import { log } from 'evlog'
 import { LIMIT_ALERT_SHARE } from '#shared/utils/free-access-limits'
 import { toUsageDay } from '#shared/utils/key-usage'
@@ -12,6 +16,8 @@ import {
   createFreeAccessBusyError,
   createFreeAccessEndedError,
   createFreeAccessTooLongError,
+  createFreeAccessUnknownError,
+  createNetworkLimitError,
   createPersonLimitError,
   createSiteDayLimitError,
 } from '~~/server/utils/site/limit-errors'
@@ -40,7 +46,9 @@ const RESERVATION_SECONDS = 60 * 60
 /** Sums of small numbers are never exact. */
 const ROUNDING = 1e-9
 
-const { siteOffers, siteOfferSpending, siteUsageReservations } = schema
+const {
+  siteOffers, siteOfferSpending, siteUsageMarks, siteUsageReservations,
+} = schema
 
 export interface ReservationInput {
   scope: KeyScope
@@ -72,6 +80,9 @@ interface Limit {
 export interface OfferSpending {
   isOpen: boolean
   person: Limit
+  /** The same limit for all accounts with one mailbox (BES-803). */
+  mailbox: Limit
+  network: Limit
   day: Limit
   total: Limit
 }
@@ -99,6 +110,19 @@ function selectPersonSpent(
   )`.mapWith(Number)
 }
 
+function selectMarkSpent(
+  offerId: number,
+  day: string,
+  kind: SiteUsageMarkKind,
+  mark: string,
+): SQL<number> {
+  return sql<number>`coalesce((
+    select cost from site_usage_marks
+    where offer_id = ${offerId} and day = ${day}
+      and kind = ${kind} and mark = ${mark}
+  ), 0)`.mapWith(Number)
+}
+
 function selectReserved(offerId: number, filter: SQL = sql`1`): SQL<number> {
   return sql<number>`(
     select coalesce(sum(cost), 0) from site_usage_reservations
@@ -106,12 +130,31 @@ function selectReserved(offerId: number, filter: SQL = sql`1`): SQL<number> {
   )`.mapWith(Number)
 }
 
-function selectLimits(offerId: number, userId: number, day: string) {
+interface Spender {
+  userId: number
+  marks: SiteUsageMarks
+}
+
+function selectLimits(
+  offerId: number,
+  { marks, userId }: Spender,
+  day: string,
+) {
   return {
     personSpent: selectPersonSpent(offerId, userId, day),
     personReserved: selectReserved(
       offerId,
       sql`user_id = ${userId} and day = ${day}`,
+    ),
+    mailboxSpent: selectMarkSpent(offerId, day, 'mailbox', marks.mailbox),
+    mailboxReserved: selectReserved(
+      offerId,
+      sql`mailbox_mark = ${marks.mailbox} and day = ${day}`,
+    ),
+    networkSpent: selectMarkSpent(offerId, day, 'network', marks.network),
+    networkReserved: selectReserved(
+      offerId,
+      sql`network_mark = ${marks.network} and day = ${day}`,
     ),
     daySpent: selectSpent(offerId, day),
     dayReserved: selectReserved(offerId, sql`day = ${day}`),
@@ -124,25 +167,31 @@ function selectLimits(offerId: number, userId: number, day: string) {
 function buildReservation(
   db: DbClient,
   input: ReservationInput,
+  spender: Spender,
   day: string,
   now: Date,
 ) {
-  const { cost, feature, model, offerId, provider, scope } = input
-  const { userId } = scope
+  const { cost, feature, model, offerId, provider } = input
+  const { marks, userId } = spender
   const createdAt = toSeconds(now)
-  const spending = selectLimits(offerId, userId, day)
+  const spending = selectLimits(offerId, spender, day)
 
   return db.all<{ id: number }>(sql`
     insert into site_usage_reservations (
       created_at, updated_at, offer_id, user_id, day, feature, provider,
-      model, cost, expires_at
+      model, cost, expires_at, network_mark, mailbox_mark
     )
     select ${createdAt}, ${createdAt}, id, ${userId}, ${day}, ${feature},
-      ${provider}, ${model}, ${cost}, ${createdAt + RESERVATION_SECONDS}
+      ${provider}, ${model}, ${cost}, ${createdAt + RESERVATION_SECONDS},
+      ${marks.network}, ${marks.mailbox}
     from site_offers
     where id = ${offerId} and is_open = 1
       and ${spending.personSpent} + ${spending.personReserved} + ${cost}
         <= person_daily_limit + ${ROUNDING}
+      and ${spending.mailboxSpent} + ${spending.mailboxReserved} + ${cost}
+        <= person_daily_limit + ${ROUNDING}
+      and ${spending.networkSpent} + ${spending.networkReserved} + ${cost}
+        <= network_daily_limit + ${ROUNDING}
       and ${spending.daySpent} + ${spending.dayReserved} + ${cost}
         <= site_daily_limit + ${ROUNDING}
       and ${spending.totalSpent} + ${spending.totalReserved} + ${cost}
@@ -154,19 +203,24 @@ function buildReservation(
 function buildSpendingRead(
   db: DbClient,
   offerId: number,
-  userId: number,
+  spender: Spender,
   day: string,
 ) {
-  const spending = selectLimits(offerId, userId, day)
+  const spending = selectLimits(offerId, spender, day)
 
   return db
     .select({
       isOpen: siteOffers.isOpen,
       personDailyLimit: siteOffers.personDailyLimit,
+      networkDailyLimit: siteOffers.networkDailyLimit,
       siteDailyLimit: siteOffers.siteDailyLimit,
       totalLimit: siteOffers.totalLimit,
       personSpent: spending.personSpent.as('person_spent'),
       personReserved: spending.personReserved.as('person_reserved'),
+      mailboxSpent: spending.mailboxSpent.as('mailbox_spent'),
+      mailboxReserved: spending.mailboxReserved.as('mailbox_reserved'),
+      networkSpent: spending.networkSpent.as('network_spent'),
+      networkReserved: spending.networkReserved.as('network_reserved'),
       daySpent: spending.daySpent.as('day_spent'),
       dayReserved: spending.dayReserved.as('day_reserved'),
       totalSpent: spending.totalSpent.as('total_spent'),
@@ -181,6 +235,8 @@ export type Refusal
     | 'total'
     | 'day'
     | 'person'
+    | 'mailbox'
+    | 'network'
     | 'too-long'
     | 'busy'
 
@@ -214,7 +270,7 @@ export function explainRefusal(
     return 'ended'
   }
 
-  const names = ['total', 'day', 'person'] as const
+  const names = ['total', 'day', 'person', 'mailbox', 'network'] as const
 
   if (names.some(name => spending[name].limit === null)) {
     return 'ended'
@@ -249,7 +305,10 @@ async function createRefusalError(
     case 'day':
       return createSiteDayLimitError(scope)
     case 'person':
+    case 'mailbox':
       return createPersonLimitError(scope)
+    case 'network':
+      return createNetworkLimitError(scope)
     case 'too-long':
       return createFreeAccessTooLongError(scope)
     case 'busy':
@@ -259,8 +318,9 @@ async function createRefusalError(
 
 /**
  * Holds the money for one request and answers with the id of the reservation.
- * It throws when a limit refuses it, and also when D1 does not answer: without
- * the check nothing runs on a key of the site.
+ * It throws when a limit refuses it, and also when D1 does not answer or the
+ * scope cannot tell the network: without the check nothing runs on a key of the
+ * site.
  */
 export async function reserveSpending(
   db: DbClient,
@@ -268,9 +328,16 @@ export async function reserveSpending(
   now: Date = new Date(),
 ): Promise<number> {
   const day = toUsageDay(now)
+  const { readSiteMarks, userId } = input.scope
+
+  if (!readSiteMarks) {
+    throw createFreeAccessUnknownError()
+  }
+
+  const spender: Spender = { userId, marks: await readSiteMarks(day) }
   const [reservations, [row]] = await db.batch([
-    buildReservation(db, input, day, now),
-    buildSpendingRead(db, input.offerId, input.scope.userId, day),
+    buildReservation(db, input, spender, day, now),
+    buildSpendingRead(db, input.offerId, spender, day),
   ])
   const reservationId = reservations[0]?.id
 
@@ -284,6 +351,16 @@ export async function reserveSpending(
       limit: row.personDailyLimit,
       spent: row.personSpent,
       reserved: row.personReserved,
+    },
+    mailbox: {
+      limit: row.personDailyLimit,
+      spent: row.mailboxSpent,
+      reserved: row.mailboxReserved,
+    },
+    network: {
+      limit: row.networkDailyLimit,
+      spent: row.networkSpent,
+      reserved: row.networkReserved,
     },
     day: {
       limit: row.siteDailyLimit,
@@ -357,6 +434,54 @@ function buildBooking(
       })
   }
 
+  /** Never for a day that has ended: nothing reads such a mark any more. */
+  function addToMark(
+    kind: SiteUsageMarkKind,
+    mark: typeof siteUsageReservations.networkMark
+      | typeof siteUsageReservations.mailboxMark,
+  ) {
+    return db
+      .insert(siteUsageMarks)
+      .select(db
+        .select({
+          id: sql<number>`null`.as('id'),
+          createdAt: createdAt.as('created_at'),
+          updatedAt: createdAt.as('updated_at'),
+          offerId: siteUsageReservations.offerId,
+          day: siteUsageReservations.day,
+          kind: sql<SiteUsageMarkKind>`${kind}`.as('kind'),
+          mark: sql<string>`${mark}`.as('mark'),
+          cost: total.as('cost'),
+        })
+        .from(siteUsageReservations)
+        .innerJoin(
+          siteOffers,
+          eq(siteOffers.id, siteUsageReservations.offerId),
+        )
+        .where(and(
+          filter,
+          isNotNull(mark),
+          gte(siteUsageReservations.day, toUsageDay(now)),
+        ))
+        .groupBy(
+          siteUsageReservations.offerId,
+          siteUsageReservations.day,
+          mark,
+        ))
+      .onConflictDoUpdate({
+        target: [
+          siteUsageMarks.offerId,
+          siteUsageMarks.day,
+          siteUsageMarks.kind,
+          siteUsageMarks.mark,
+        ],
+        set: {
+          cost: sql`${siteUsageMarks.cost} + excluded.cost`,
+          updatedAt: now,
+        },
+      })
+  }
+
   return [
     buildKeyUsageUpsert(db, db
       .select({
@@ -393,6 +518,8 @@ function buildBooking(
       ), now),
     addToPeriod(sql<string>`${siteUsageReservations.day}`),
     addToPeriod(sql<string>`${TOTAL_PERIOD}`),
+    addToMark('network', siteUsageReservations.networkMark),
+    addToMark('mailbox', siteUsageReservations.mailboxMark),
     db.delete(siteUsageReservations).where(filter),
   ] as const
 }
@@ -450,7 +577,7 @@ export async function settleReservation(
       buildAlertClaim(db, [reservation.offerId], now),
     ])
 
-    await sendLimitAlerts(db, results[4])
+    await sendLimitAlerts(db, results[6])
   } catch (exception) {
     log.error({
       action: 'site-spending-not-settled',
@@ -508,7 +635,20 @@ export async function bookExpiredReservations(
     buildAlertClaim(db, expired.map(({ offerId }) => offerId), now),
   ])
 
-  await sendLimitAlerts(db, results[4])
+  await sendLimitAlerts(db, results[6])
 
   return expired.reduce((sum, { count }) => sum + count, 0)
+}
+
+/**
+ * Deletes what the limits of a network and a mailbox needed on the days before,
+ * so that a hash of an address never stays longer than its day.
+ */
+export async function deleteOldUsageMarks(
+  db: DbClient,
+  now: Date = new Date(),
+): Promise<void> {
+  await db
+    .delete(siteUsageMarks)
+    .where(lt(siteUsageMarks.day, toUsageDay(now)))
 }

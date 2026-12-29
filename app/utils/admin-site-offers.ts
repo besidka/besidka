@@ -117,9 +117,14 @@ function describeTools(value: unknown): string {
   return names.length ? `with ${names.join(', ')}` : 'with no tools'
 }
 
-/** A change from before BES-802 has no limits. */
+/**
+ * A change from before BES-802 has no limits, and one from before BES-803 has
+ * none for a network.
+ */
 function describeLimits(after: Record<string, unknown>): string {
-  const { personDailyLimit, siteDailyLimit, totalLimit } = after
+  const {
+    networkDailyLimit, personDailyLimit, siteDailyLimit, totalLimit,
+  } = after
 
   if (
     typeof personDailyLimit !== 'number'
@@ -129,9 +134,22 @@ function describeLimits(after: Record<string, unknown>): string {
     return ''
   }
 
+  const network = typeof networkDailyLimit === 'number'
+    ? `${formatOfferAmount(networkDailyLimit)} a day per network, `
+    : ''
+
   return `up to ${formatOfferAmount(personDailyLimit)} a day per person, `
+    + network
     + `${formatOfferAmount(siteDailyLimit)} a day and `
     + `${formatOfferAmount(totalLimit)} in total`
+}
+
+function describeAudience(
+  { minimumAccountAgeDays: days }: Record<string, unknown>,
+): string {
+  return typeof days === 'number'
+    ? `for accounts from ${days} ${days === 1 ? 'day' : 'days'} old`
+    : ''
 }
 
 function isStopReason(value: unknown): value is OfferStopReason {
@@ -163,6 +181,7 @@ export function describeSiteOfferChange(
       dates,
       describeTools(after.tools),
       describeLimits(after),
+      describeAudience(after),
     ]
       .filter(Boolean)
       .join(', ') || null,

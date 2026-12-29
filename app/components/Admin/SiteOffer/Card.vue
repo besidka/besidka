@@ -198,13 +198,15 @@
           <div class="grid gap-1">
             <h3 class="text-sm font-medium">Spending limits</h3>
             <p class="text-xs text-base-content/70">
-              In USD. A day starts at 00:00 UTC. At the first two limits people
-              wait for the next day. When a message does not fit into the last
-              one, the offer stops for all its models.
+              In USD. A day starts at 00:00 UTC. At the first three limits
+              people wait for the next day. When a message does not fit into
+              the last one, the offer stops for all its models. A network is
+              one internet connection, such as a home, an office or a school,
+              with all its accounts.
             </p>
           </div>
           <div class="grid gap-2">
-            <div class="grid gap-3 md:grid-cols-3">
+            <div class="grid gap-3 md:grid-cols-2">
               <label
                 v-for="limit in LIMIT_FIELDS"
                 :key="limit.key"
@@ -232,6 +234,43 @@
               data-testid="admin-site-offer-limits-hint"
             >
               {{ limitsHint }}
+            </p>
+          </div>
+        </div>
+        <div class="grid gap-3">
+          <div class="grid gap-1">
+            <h3 class="text-sm font-medium">Who can use it</h3>
+            <p class="text-xs text-base-content/70">
+              Only accounts with a verified email. An offer can also ask for an
+              older account, so a new one made only for free messages does not
+              get them.
+            </p>
+          </div>
+          <div class="grid gap-2">
+            <div class="grid gap-3 md:grid-cols-2">
+              <label class="grid gap-1">
+                <span class="text-sm font-medium">Account age in days</span>
+                <input
+                  v-model="accountAge"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  :max="MAX_ACCOUNT_AGE_DAYS"
+                  step="1"
+                  class="input w-full"
+                  :class="{ 'input-error': isAccountAgeWrong }"
+                  :aria-invalid="isAccountAgeWrong"
+                  :aria-describedby="accountAgeHintId"
+                  :disabled="isPending"
+                  data-testid="admin-site-offer-account-age"
+                >
+              </label>
+            </div>
+            <p
+              :id="accountAgeHintId"
+              class="text-xs text-base-content/70"
+            >
+              Leave it empty to let new people in at once.
             </p>
           </div>
         </div>
@@ -342,9 +381,11 @@ import type { SiteOfferState } from '#shared/utils/site-offers'
 import type { OrganizationModelOption } from '~/types/organization-models'
 import { parseError } from 'evlog'
 import {
+  DEFAULT_NETWORK_DAILY_LIMIT,
   DEFAULT_PERSON_DAILY_LIMIT,
   DEFAULT_SITE_DAILY_LIMIT,
   formatOfferAmount,
+  MAX_ACCOUNT_AGE_DAYS,
   MAX_OFFER_LIMIT,
 } from '#shared/utils/free-access-limits'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
@@ -392,12 +433,14 @@ type LimitKey = keyof SiteOfferLimits
 
 const LIMIT_FIELDS: readonly { key: LimitKey, label: string }[] = [
   { key: 'personDailyLimit', label: 'One person a day' },
+  { key: 'networkDailyLimit', label: 'One network a day' },
   { key: 'siteDailyLimit', label: 'Everybody a day' },
   { key: 'totalLimit', label: 'In total' },
 ]
 
 const headingId = useId()
 const limitsHintId = useId()
+const accountAgeHintId = useId()
 const datesHintId = useId()
 const { isPending, run } = useOrganizationChange()
 
@@ -409,9 +452,11 @@ const tools = ref<OfferTools>(readOfferTools(null))
 /** An empty number field gives an empty string. */
 const limits = ref<Record<LimitKey, number | string>>({
   personDailyLimit: DEFAULT_PERSON_DAILY_LIMIT,
+  networkDailyLimit: DEFAULT_NETWORK_DAILY_LIMIT,
   siteDailyLimit: DEFAULT_SITE_DAILY_LIMIT,
   totalLimit: '',
 })
+const accountAge = shallowRef<number | string>('')
 const search = shallowRef<string>('')
 const isListOpen = shallowRef<boolean>(false)
 const catalog = shallowRef<OfferableModel[] | null>(null)
@@ -554,9 +599,11 @@ watch(() => JSON.stringify(props.offer), () => {
   tools.value = { ...props.offer.tools }
   limits.value = {
     personDailyLimit: props.offer.personDailyLimit ?? '',
+    networkDailyLimit: props.offer.networkDailyLimit ?? '',
     siteDailyLimit: props.offer.siteDailyLimit ?? '',
     totalLimit: props.offer.totalLimit ?? '',
   }
+  accountAge.value = props.offer.minimumAccountAgeDays ?? ''
 }, { immediate: true })
 
 const lowestLimit = computed<number>(() => {
@@ -591,8 +638,15 @@ const limitsProblem = computed<string | null>(() => {
   }
 
   return LIMIT_FIELDS.some(({ key }) => isLimitMissing(key))
-    ? 'Set all three spending limits.'
+    ? 'Set all four spending limits.'
     : null
+})
+
+const isAccountAgeWrong = computed<boolean>(() => {
+  const age = accountAge.value
+
+  return typeof age === 'number'
+    && (!Number.isInteger(age) || age < 1 || age > MAX_ACCOUNT_AGE_DAYS)
 })
 
 const hasChanges = computed<boolean>(() => {
@@ -607,6 +661,7 @@ const hasChanges = computed<boolean>(() => {
     || listOffOfferTools(tools.value).join()
     !== listOffOfferTools(savedTools).join()
     || chosen.value.join('\n') !== items.map(({ model }) => model).join('\n')
+    || accountAge.value !== (dates.minimumAccountAgeDays ?? '')
     || LIMIT_FIELDS.some(({ key }) => {
       return limits.value[key] !== (props.offer![key] ?? '')
     })
@@ -623,6 +678,11 @@ const problem = computed<string | null>(() => {
 
   if (startsOn.value && endsOn.value && endsOn.value < startsOn.value) {
     return 'The last day is before the first one.'
+  }
+
+  if (isAccountAgeWrong.value) {
+    return `Set the account age from 1 to ${MAX_ACCOUNT_AGE_DAYS} whole days, `
+      + 'or leave it empty.'
   }
 
   return chosen.value.length ? limitsProblem.value : null
@@ -703,6 +763,7 @@ async function save() {
     items: chosen.value.map(model => ({ service: 'chat' as const, model })),
     tools: tools.value,
     ...limits.value,
+    minimumAccountAgeDays: accountAge.value || null,
   }
 
   await change(() => {

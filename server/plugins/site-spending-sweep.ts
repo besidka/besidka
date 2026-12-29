@@ -2,7 +2,10 @@ import type { shipWideEventToAxiom } from '~~/server/utils/evlog-drains'
 import { createRequestLogger } from 'evlog'
 import { exceptionMessage } from '~~/server/utils/evlog-attributes'
 import { emitScheduledJobEvent } from '~~/server/utils/scheduled-job-logger'
-import { bookExpiredReservations } from '~~/server/utils/site/spending'
+import {
+  bookExpiredReservations,
+  deleteOldUsageMarks,
+} from '~~/server/utils/site/spending'
 
 const SITE_SPENDING_SWEEP_CRON = '0 * * * *'
 
@@ -29,9 +32,12 @@ export default defineNitroPlugin((nitroApp) => {
 })
 
 /**
- * Ends the reservations of free requests that nobody ended, for example after
- * a crash (BES-802). It has no feature flag on purpose: an amount that stays
- * reserved would hold back a part of the limits for everybody.
+ * Deletes the hashes of networks and mailboxes of the days before (BES-803),
+ * and ends the reservations of free requests that nobody ended, for example
+ * after a crash (BES-802). It has no feature flag on purpose: an amount that
+ * stays reserved would hold back a part of the limits for everybody, and a
+ * hash must not outlive its day. The hashes go first, so a booking that fails
+ * does not keep them.
  */
 export async function runSiteSpendingSweep(
   input: RunSiteSpendingSweepInput,
@@ -44,10 +50,12 @@ export async function runSiteSpendingSweep(
   let status = 200
 
   try {
-    const booked = await bookExpiredReservations(
-      input.db ?? useDb(),
-      new Date(input.controller.scheduledTime),
-    )
+    const db = input.db ?? useDb()
+    const now = new Date(input.controller.scheduledTime)
+
+    await deleteOldUsageMarks(db, now)
+
+    const booked = await bookExpiredReservations(db, now)
 
     logger.set({
       attributes: {

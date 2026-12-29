@@ -24,7 +24,13 @@ const SONNET = 'claude-sonnet-5-6'
 const SECRET = 'sk-site-secret-1234'
 const NOW = new Date('2027-01-10T12:00:00Z')
 const TOOLS = readOfferTools(null)
-const LIMITS = { personDailyLimit: 0.5, siteDailyLimit: 2, totalLimit: 20 }
+const LIMITS = {
+  personDailyLimit: 0.5,
+  networkDailyLimit: 1,
+  siteDailyLimit: 2,
+  totalLimit: 20,
+  minimumAccountAgeDays: null,
+}
 
 const mocks = vi.hoisted(() => ({
   gatewayCatalog: vi.fn(async (): Promise<unknown[]> => []),
@@ -332,13 +338,17 @@ describe('offers of free models', () => {
       const { payload } = await createOffer()
       const { id } = payload.offer
 
-      await db().update(schema.siteOffers).set({ totalLimit: null })
+      for (const limit of ['totalLimit', 'networkDailyLimit'] as const) {
+        await db().update(schema.siteOffers).set({ [limit]: null })
 
-      expect(await setOpen(id, true)).toMatchObject({
-        status: 409, payload: { message: 'This offer has no spending limits' },
-      })
+        expect(await setOpen(id, true)).toMatchObject({
+          status: 409,
+          payload: { message: 'This offer has no spending limits' },
+        })
 
-      await db().update(schema.siteOffers).set({ totalLimit: 20 })
+        await db().update(schema.siteOffers).set({ [limit]: 20 })
+      }
+
       await db().insert(schema.siteOfferSpending)
         .values({ offerId: id, period: 'total', cost: 20 })
 
@@ -396,12 +406,41 @@ describe('offers of free models', () => {
         cost: 0.01,
         expiresAt: NOW,
       })
+      await db().insert(schema.siteUsageMarks).values({
+        offerId: id, day: '2027-01-10', kind: 'network', mark: 'ab', cost: 1,
+      })
       await request(admin, 'delete', { params: { id: String(id) } })
 
       expect(await db().select().from(schema.siteOfferSpending)).toEqual([])
       expect(await db().select().from(schema.siteUsageReservations))
         .toEqual([])
+      expect(await db().select().from(schema.siteUsageMarks)).toEqual([])
     })
+
+  it('shows an offer for older accounts only to them', async () => {
+    await openOffer([HAIKU], { minimumAccountAgeDays: 7 })
+    await openOffer([SONNET])
+
+    expect(await shownFreeModels()).toEqual({ chat: [SONNET] })
+
+    await db().update(schema.users)
+      .set({ createdAt: new Date(NOW.getTime() - 7 * DAY_IN_MS) })
+
+    expect(await shownFreeModels()).toEqual({ chat: [HAIKU, SONNET] })
+  })
+
+  it('shows nothing free for an email that is not verified', async () => {
+    await openOffer()
+    await db().insert(schema.featureGrants)
+      .values({ userId: person, flag: 'free-access', effect: 'allow' })
+
+    expect(await shownFreeModels(person)).toEqual({ chat: [HAIKU] })
+
+    await db().update(schema.users).set({ emailVerified: false })
+      .where(eq(schema.users.id, person))
+
+    expect(await shownFreeModels(person)).toEqual({})
+  })
 
   it('needs the paid tier of a Gemini key', async () => {
     await saveKey('google')
@@ -556,6 +595,13 @@ describe('offers of free models', () => {
       tools: { ...TOOLS, 'web-search': true },
     }],
     ['no total', [HAIKU], { totalLimit: null }],
+    ['no limit for a network', [HAIKU], { networkDailyLimit: undefined }],
+    ['a network limit that no message fits in', [HAIKU], {
+      networkDailyLimit: 0.01,
+    }],
+    ['an account age of zero', [HAIKU], { minimumAccountAgeDays: 0 }],
+    ['half a day', [HAIKU], { minimumAccountAgeDays: 0.5 }],
+    ['an account age above a year', [HAIKU], { minimumAccountAgeDays: 366 }],
     ['a limit that no message fits in', [HAIKU], { personDailyLimit: 0.01 }],
     ['a limit too low for one of the models', [HAIKU, SONNET], {
       personDailyLimit: 0.05,

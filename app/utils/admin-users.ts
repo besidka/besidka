@@ -1,5 +1,6 @@
 import type { StoragePlan } from '#shared/utils/storage-plan'
 import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
+import { FREE_ACCESS_FEATURE_KEY } from '#shared/utils/site-keys'
 import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
 
 const MEBIBYTE = 1024 * 1024
@@ -155,6 +156,26 @@ function readRole(value: unknown): string | null {
   return typeof role === 'string' ? role : null
 }
 
+/** The switch "Free access" of the user panel saves a deny grant. */
+function describeGrantChange(
+  { action, after, before, flag }: AdminChangeEntry,
+): AdminChangeSummary {
+  const isSet = action === 'grant.set'
+  const isDenied = readAdminRecord(isSet ? after : before)?.effect === 'deny'
+
+  if (flag === FREE_ACCESS_FEATURE_KEY && isDenied) {
+    return {
+      title: isSet ? 'Free access turned off' : 'Free access turned on',
+      details: null,
+    }
+  }
+
+  return {
+    title: isSet ? 'Feature access set' : 'Feature access removed',
+    details: flag,
+  }
+}
+
 export function describeAdminUserChange(
   entry: AdminChangeEntry,
 ): AdminChangeSummary {
@@ -188,9 +209,8 @@ export function describeAdminUserChange(
       }
     }
     case 'grant.set':
-      return { title: 'Feature access set', details: entry.flag }
     case 'grant.revoke':
-      return { title: 'Feature access removed', details: entry.flag }
+      return describeGrantChange(entry)
     default:
       return describeUnknownAdminChange(entry)
   }

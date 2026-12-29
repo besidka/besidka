@@ -2,6 +2,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import { useRuntimeConfig } from '#app/nuxt'
 import { APICallError } from '@ai-sdk/provider'
 import { convertArrayToReadableStream, MockLanguageModelV4 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,7 +110,7 @@ describe('a request on a key of the site', () => {
     vi.resetAllMocks()
     mocks.reserve.mockResolvedValue(RESERVATION.id)
     vi.stubGlobal('useDb', () => ({}))
-    vi.stubGlobal('useRuntimeConfig', () => ({ public: {} }))
+    Object.assign(useRuntimeConfig(), { encryptionKey: 'made-up' })
   })
 
   it('reserves first, limits the answer and books the real cost', async () => {
@@ -123,6 +124,9 @@ describe('a request on a key of the site', () => {
       model: 'claude-haiku-5-5',
     })
     expect(model.doStreamCalls[0]!.maxOutputTokens).toBe(16_000)
+    expect(model.doStreamCalls[0]!.providerOptions).toMatchObject({
+      anthropic: { metadata: { userId: expect.stringMatching(/^user_\w{40}$/) } },
+    })
 
     const { cost, isEstimated } = getSettled()
 

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { FeatureRole } from '#shared/utils/features/registry'
 import { FEATURE_ROLES } from '#shared/utils/features/registry'
 import {
+  MAX_ACCOUNT_AGE_DAYS,
   MAX_OFFER_LIMIT,
   MIN_OFFER_LIMIT,
 } from '#shared/utils/free-access-limits'
@@ -128,8 +129,15 @@ const offerLimit = z.number().min(MIN_OFFER_LIMIT).max(MAX_OFFER_LIMIT)
 
 const siteOfferFields = {
   personDailyLimit: offerLimit,
+  networkDailyLimit: offerLimit,
   siteDailyLimit: offerLimit,
   totalLimit: offerLimit,
+  minimumAccountAgeDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_ACCOUNT_AGE_DAYS)
+    .nullable(),
   startsOn: z.iso.date().nullable(),
   endsOn: z.iso.date().nullable(),
   items: z

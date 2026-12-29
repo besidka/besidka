@@ -1,5 +1,6 @@
 import type {
   SiteOffer,
+  SiteOfferAudience,
   SiteOfferDates,
   SiteOfferItem,
   SiteOfferLimits,
@@ -43,7 +44,8 @@ export const SITE_OFFER_AUDIT_ACTION = 'site-offer.set'
 
 type DbClient = FeatureAdminContext['db']
 
-export interface SiteOfferInput extends SiteOfferDates, SiteOfferLimits {
+export interface SiteOfferInput
+  extends SiteOfferDates, SiteOfferLimits, SiteOfferAudience {
   items: SiteOfferItem[]
   tools: OfferTools
 }
@@ -66,8 +68,10 @@ export async function listSiteOffers(
       endsOn: siteOffers.endsOn,
       tools: siteOffers.tools,
       personDailyLimit: siteOffers.personDailyLimit,
+      networkDailyLimit: siteOffers.networkDailyLimit,
       siteDailyLimit: siteOffers.siteDailyLimit,
       totalLimit: siteOffers.totalLimit,
+      minimumAccountAgeDays: siteOffers.minimumAccountAgeDays,
       service: siteOfferItems.service,
       model: siteOfferItems.model,
     })
@@ -288,6 +292,7 @@ async function assertCanOpen(
 
   if (
     offer.personDailyLimit === null
+    || offer.networkDailyLimit === null
     || offer.siteDailyLimit === null
     || totalLimit === null
   ) {
@@ -295,7 +300,7 @@ async function assertCanOpen(
       409,
       'This offer has no spending limits',
       'Nothing would stop its cost.',
-      'Set the three limits and save them, then open the offer.',
+      'Set the four limits and save them, then open the offer.',
     )
   }
 

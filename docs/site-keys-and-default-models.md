@@ -5,7 +5,8 @@ split into layers. The owner asked for it on 2026-12-27. The default models
 (BES-797, BES-798, section 2), the page for the site's keys (BES-799,
 section 3a), the choice of the payer (BES-800, sections 1 and 3b), the offers
 with dates (BES-801, section 3c), the tools of an offer (BES-863, section 3d) and
-the spending limits (BES-802, section 4) are built.
+the spending limits (BES-802, section 4) and the protection against misuse
+(BES-803, section 5) are built.
 The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
@@ -109,7 +110,7 @@ retirement date, shows a warning on its card.
 (`defaultModels`) and the free models (`freeModels`) travel in that answer, so
 the browser sends nothing new.
 
-On the server both come from one KV snapshot, `site:snapshot:v2`
+On the server both come from one KV snapshot, `site:snapshot:v3`
 (`server/utils/site/snapshot.ts`), that is written again on each change of a
 default model, an offer or a key of the site, the pattern of
 `features:config:v1`, with the same 5 minute fallback. The snapshot keeps the
@@ -221,17 +222,17 @@ What else follows from it:
   first scope, so they need an own key as before. BES-806 opens more services:
   the resolver knows them already.
 - **Tools of the provider are refused, not dropped**, unless the offer pays for
-  them (section 3d). Web search of the model,
-  images and Run code have their own price, or would keep a person's files in the
-  account of the site. The chat answers 400 `free-access-tool-off` before it
-  sends anything, and `resolveKey()` checks it again. The assistant does not
-  offer Run code there. A new chat saves its first message with the tools before
-  any key is known, and a retry takes the saved ones, so the refusal also takes
-  these tools off that message (`server/utils/site/free-access-send.ts`).
-  Otherwise the chat could never go on. A send that still asks for the tool is
-  refused again. When the person adds an own key meanwhile, a retry that asks for
-  the tool gets it back (`resolveFirstMessageTools`). In an organization the text does not offer an own key, because
-  its rules may forbid one.
+  them (section 3d). Web search of the model, images and Run code have their own
+  price, or would keep a person's files in the account of the site. The chat
+  answers 400 `free-access-tool-off` before it sends anything, and `resolveKey()`
+  checks it again. The assistant does not offer Run code there. A new chat saves
+  its first message with the tools before any key is known, and a retry takes the
+  saved ones, so the refusal also takes these tools off that message
+  (`server/utils/site/free-access-send.ts`). Otherwise the chat could never go
+  on. A send that still asks for the tool is refused again. When the person adds
+  an own key meanwhile, a retry that asks for the tool gets it back
+  (`resolveFirstMessageTools`). In an organization the text does not offer an own
+  key, because its rules may forbid one.
 - **An error never names the account of the site.** `SITE_KEY_ERROR_COPY` in
   `server/utils/keys/owner-copy.ts` replaces every error of the provider,
   because many problems of an account arrive as a plain 400. A short list in
@@ -392,6 +393,7 @@ request cannot reach the files of another.
 | Limit per offer | Starts at | With Claude Haiku 5.5 |
 |---|---|---|
 | A person per day | $0.05 | About 70 messages |
+| A network per day (section 5) | $0.50 | About 700 messages |
 | The site per day | $2 | About 2,800 messages, at most $62 a month |
 | The whole offer | Required, no default | For example the size of the credits |
 
@@ -431,7 +433,8 @@ people together would go past a limit that is checked against an average.
 - **Refused before the send:** 100,000 tokens of input or more, where the price
   of Claude Haiku 5.5 goes up five times, and a PDF, a sound or a video, because
   nothing in the file says how many tokens it has. Through a gateway also a moving
-  WebP, which some models read as a video. A PDF of a project goes as text. A long chat leaves out its oldest messages to stay below the limit
+  WebP, which some models read as a video. A PDF of a project goes as text. A
+  long chat leaves out its oldest messages to stay below the limit
   (`server/utils/site/free-send.ts`).
 
 A model whose highest price nobody knows cannot be in an offer:
@@ -460,13 +463,14 @@ limit is.
 offer.
 
 1. **Reserve.** One `INSERT ... SELECT ... WHERE` adds the reservation only when
-   the spent amount, all open reservations and this request fit into all three
+   the spent amount, all open reservations and this request fit into all four
    limits. SQLite runs it alone, so two requests cannot both take the last cent.
    A counter in KV would let them. If D1 does not answer, nothing is sent.
 2. **Settle.** After the request one D1 `batch`
    ([one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch))
    adds the real cost to `key_usage_daily`, to the day and the total of the offer
-   in `site_offer_spending`, and deletes the reservation. Without the row of the
+   in `site_offer_spending`, to the marks of today (section 5), and deletes the
+   reservation. Without the row of the
    reservation it adds nothing, so nothing counts twice.
 3. **When the request breaks:**
 
@@ -489,6 +493,7 @@ offer.
 | What happens | The person sees | The owner gets |
 |---|---|---|
 | Personal daily limit reached | When it resets, "Add your own key" | Nothing |
+| Network daily limit reached | The same, and that everybody on the connection shares it | Nothing |
 | Site daily limit reached | The same | An email at 80% |
 | Total reached | The model is no longer free, "Add your own key" | An email at 80%, and one when the offer stops |
 | The provider answers with a billing error | Free access is not available now | All open offers of the provider stop, an email |
@@ -507,11 +512,13 @@ offer.
 - `isBillingError()` (`server/utils/site/billing-error.ts`) knows 402, the
   codes of the providers and the start of their messages. It reads nothing else of
   the answer, because an error can repeat the words of a person: OpenRouter puts
-  them into `metadata.flagged_input`. Too many requests, the free quota of Google
-  or the `openrouter_in_flight_budget` of OpenRouter do not stop an offer.
+  them into `metadata.flagged_input`. A spent limit of the key, of a guardrail or
+  of the workspace at OpenRouter counts, although it is a 403. Too many
+  requests, the free quota of Google or the `openrouter_in_flight_budget` of
+  OpenRouter do not stop an offer.
 - Emails go to `supportEmail`. A change of a limit starts the 80% emails again,
   and one that did not go out is tried again with the next request.
-- An offer without all three limits pays for nothing.
+- An offer without all four limits pays for nothing.
 
 Known gaps:
 
@@ -530,20 +537,88 @@ Known gaps:
 The last safeguard is outside Besidka: a separate provider key or project with a
 spending limit at the provider, where the provider has one.
 
-## 5. Many accounts and misuse
+## 5. Many accounts and misuse (built)
 
 A second account cannot be fully prevented, so the site's daily limit bounds the
-loss. In addition:
+loss. BES-803 makes many accounts slow and lets the owner stop one person. All of
+it runs only while the flag `free-access` is on for a person and the site pays:
+an own key and a key of an organization are never touched.
 
-- a verified email is required. Sign-up already has a captcha;
-- a daily limit per network, on a keyed hash of the IP address that is deleted
-  after a day;
-- an account deleted and created again on the same day gets no new limit;
-- the admin can take free access away from one account;
-- an optional minimum account age, off at first, so that a new person can try the
-  app at once;
-- a pseudonymous user id goes to providers that accept one, so that one person's
-  misuse does not cost the key for everyone.
+### Who can use an offer
+
+- **Only an account with a verified email.** Sign-up already has a captcha.
+- **An optional account age** (`site_offers.minimum_account_age_days`, 1 to 365
+  days). It is empty at first, so a new person can try the app at once.
+- **A switch for one account:** "Free access" in the user panel of
+  `/admin/users`. Off saves a `deny` grant for the flag `free-access`, which wins
+  over every role and rollout, and on takes that grant back. So it needs no table
+  of its own, is in the audit log, and counts from the next request on. A reply
+  that has started finishes. The person sees no free models and is not told why.
+
+The resolver checks the email and the age in D1 with each request
+(`isOpenForPerson` in `server/utils/keys/resolver.ts`), so an old page or session
+does not help. `listFreeModelsForPerson()` hides the models by the same rules.
+
+### Limits that do not follow the account
+
+| Limit | Follows | Why |
+|---|---|---|
+| A person per day | The account, and the mailbox | An account that is deleted and created again on the same day finds what it used. `me+1@` and `me+2@` are one mailbox, and so are `a.b@gmail.com` and `ab@gmail.com` |
+| A network per day | The IP address, for IPv6 its /64 | Many accounts from one connection share $0.50 at first, the use of ten people |
+
+`server/utils/site/usage-marks.ts` turns the address and the mailbox into a
+**mark**: an HMAC-SHA-256 with a key derived from `NUXT_ENCRYPTION_KEY`. The day
+is a part of it, so nobody can follow a mark to another day, and without the key
+nobody can find an address by trying all of them. The address itself is saved
+nowhere, and no log gets a mark.
+
+`site_usage_marks` holds what each mark used of an offer today, without a user
+id. A running reservation holds its two marks as well. The check is a part of the
+same `INSERT` as the other limits (section 4). Without an address from Cloudflare
+the request counts for one shared network, and without the encryption key nothing
+runs.
+
+**How long a mark stays:** the hourly job deletes the marks of the days before,
+so they go at 00:00 UTC. A request that runs over midnight takes its marks along
+when it ends, at most an hour later. Deleting an account does not delete its mark
+of today, or the limit would start again. The backups of D1 (Time Travel) keep a
+deleted row for up to 30 days, as for every table.
+
+### A name for the provider
+
+A provider that sees misuse can stop the whole key. So a request on a key of the
+site carries a name for its person, `user_` and 40 characters, from
+`server/utils/site/provider-user-id.ts`. It is an HMAC of the user id with another
+derived key. It holds no email or name, stays the same for one person, and is
+different at each provider.
+
+| Provider | Field |
+|---|---|
+| [OpenAI](https://developers.openai.com/api/docs/guides/safety-best-practices), xAI, Moonshot | `safety_identifier` |
+| Anthropic | `metadata.user_id` |
+| DeepSeek | `user_id`, which also keeps the cache of one person apart from others |
+| [OpenRouter](https://openrouter.ai/docs/guides/administration/user-tracking) | `user`. It goes on only as a hash, to providers that ask for one |
+| Vercel AI Gateway | `safetyIdentifier`. The field `user` is for reports and has a price |
+| [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/observability/custom-metadata/) | The header `cf-aig-metadata`, for the log of the site's own gateway |
+| Google, Qwen | Nothing: their API documents no field |
+
+**When a provider reports a person:** put the name into the search of
+`/admin/users`. The server makes the names of all accounts until one is the same,
+so it finds only an account that still exists. Then turn "Free access" off there.
+Replacing `NUXT_ENCRYPTION_KEY` changes all names.
+
+### Known gaps
+
+- Another mailbox on another network is another person. The site's daily limit
+  bounds this.
+- People behind one address share the limit of a network: an office, a school, a
+  VPN, or a mobile provider that puts many customers behind one address. The text
+  says so, and an admin can raise the limit.
+- A provider that gives a home more than one IPv6 /64 gives it more than one
+  network. A wider block would put strangers together.
+- The switch belongs to the account. A person who deletes it and signs up again
+  has free access again, with what is left of today.
+- A mailbox can have other names that only its provider knows, such as an alias.
 
 ## 6. Data model
 
@@ -553,10 +628,11 @@ Additive migrations only.
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
 | `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier and the `version` it belongs to |
-| `site_offers`, `site_offer_items` (built) | Provider, dates, tools, the three limits and whether it is open; each service with its model. The banner comes with BES-805 |
+| `site_offers`, `site_offer_items` (built) | Provider, dates, tools, the four limits, the account age and whether it is open; each service with its model. The banner comes with BES-805 |
 | `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
 | `key_usage_daily`, `site_usage_reservations` (built) | Per offer, day and person: settled cost (`payer_type` `offer`) and reserved cost |
 | `site_offer_spending` (built) | Settled cost of an offer per day and in total, without people, and when the 80% email went out |
+| `site_usage_marks` (built) | Settled cost of an offer today per network and mailbox, as keyed hashes without people (section 5) |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
 The plan had the tables `site_setting_events` and `site_key_events` for the
@@ -603,6 +679,13 @@ that is not true, so the texts change before opening (BES-809):
 - the request goes through the site's provider account;
 - the site sees each person's spending, not the text of chats;
 - access is limited, temporary and can stop at any time;
+- for the daily limits Besidka keeps a keyed hash of the IP address and of the
+  email until the day (UTC) ends, also when the account is deleted on that day.
+  Backups of the database keep it for up to 30 days more (section 5);
+- the provider gets a pseudonymous id of the person with each request, a
+  different one at each provider (section 5);
+- an admin can take free access away from an account that misuses it, and the
+  person can ask why;
 - nothing is asked in return: no payment, ads or trade
   (`docs/legal/monetization-readiness.md`);
 - `docs/legal/art30-record.md` and `docs/legal/dpia.md` name the providers as
@@ -625,7 +708,7 @@ the same job. The defaults page is useful for every install.
 | Offers with dates (built) | BES-801 |
 | Tools per offer (built) | BES-863 |
 | Spending limits (built) | BES-802 |
-| Protection against misuse | BES-803 |
+| Protection against misuse (built) | BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |
 

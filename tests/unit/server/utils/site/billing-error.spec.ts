@@ -120,6 +120,10 @@ it('never reads the words of a person that OpenRouter repeats', async () => {
 
 it.each([
   ['openrouter_key_limit', 403, true],
+  ['openrouter_guardrail_budget', 403, true],
+  ['openrouter_workspace_budget', 403, true],
+  ['openrouter_guardrail_budget', 500, false],
+  ['openrouter_byok_limit', 403, false],
   ['openrouter_in_flight_budget', 402, false],
   [undefined, 402, true],
   [undefined, 403, false],
