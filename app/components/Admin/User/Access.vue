@@ -198,7 +198,7 @@ async function toggleFreeAccess(event: Event) {
         })
     })
     useSuccessMessage(block
-      ? 'Free access is on for this account'
+      ? 'Free access is no longer blocked for this account'
       : 'Free access is off for this account')
     emit('changed')
   } catch (exception) {

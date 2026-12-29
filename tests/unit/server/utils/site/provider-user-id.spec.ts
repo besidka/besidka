@@ -90,6 +90,14 @@ describe('the name of a person at a provider', () => {
     expect(sent.headers.get('x-kept')).toBe('yes')
   })
 
+  it('keeps the text out of an account that names the person', async () => {
+    const { headers } = await readSent('cloudflare-gateway')
+    const { body } = await readSent('xai')
+
+    expect(headers.get('cf-aig-collect-log-payload')).toBe('false')
+    expect(body.store).toBe(false)
+  })
+
   it('keeps the other options of the request', async () => {
     expect((await withProviderUserId('openai', 7, PARAMS)).providerOptions)
       .toEqual({

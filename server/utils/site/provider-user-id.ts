@@ -8,8 +8,9 @@ import { createKeyedHash } from '~~/server/utils/site/keyed-hash'
  * The name of a person at a provider that gets a request on a key of the site
  * (BES-803). With it the provider can stop one person who misuses the key and
  * not the key itself, and an admin can find the account. It says nothing about
- * the person, and each provider gets another one, so two of them cannot
- * compare. Requests on the key of a person or an organization never carry it.
+ * the person, and each key of the site has another one. A gateway can pass its
+ * one on to several providers. Requests on the key of a person or an
+ * organization never carry it.
  */
 
 const USER_ID_HKDF_INFO = 'besidka:provider-user-id:v1'
@@ -29,7 +30,11 @@ type CallAdditions = Pick<
 
 /**
  * How each provider takes it. Google and Qwen document no field for it. The
- * gateway of Cloudflare keeps it in its own log and does not pass it on.
+ * site must not get the text of a chat next to the id, so two of them come
+ * with a switch. xAI keeps a request for 30 days unless `store` is off
+ * (`limitOpenAIInput` does the same for OpenAI). The gateway of Cloudflare
+ * keeps the id in the log of the site's account, with the text unless a header
+ * says no.
  */
 const ADDITIONS_BY_PROVIDER: Partial<
   Record<SiteKeyProviderId, (id: string) => CallAdditions>
@@ -38,7 +43,9 @@ const ADDITIONS_BY_PROVIDER: Partial<
   'anthropic': id => ({
     providerOptions: { anthropic: { metadata: { userId: id } } },
   }),
-  'xai': id => ({ providerOptions: { xai: { safetyIdentifier: id } } }),
+  'xai': id => ({
+    providerOptions: { xai: { safetyIdentifier: id, store: false } },
+  }),
   'deepseek': id => ({ providerOptions: { deepseek: { userId: id } } }),
   'moonshotai': id => ({
     providerOptions: { moonshotai: { safetyIdentifier: id } },
@@ -48,7 +55,10 @@ const ADDITIONS_BY_PROVIDER: Partial<
     providerOptions: { gateway: { safetyIdentifier: id } },
   }),
   'cloudflare-gateway': id => ({
-    headers: { 'cf-aig-metadata': JSON.stringify({ user_id: id }) },
+    headers: {
+      'cf-aig-metadata': JSON.stringify({ user_id: id }),
+      'cf-aig-collect-log-payload': 'false',
+    },
   }),
 }
 

@@ -591,8 +591,17 @@ deleted row for up to 30 days, as for every table.
 A provider that sees misuse can stop the whole key. So a request on a key of the
 site carries a name for its person, `user_` and 40 characters, from
 `server/utils/site/provider-user-id.ts`. It is an HMAC of the user id with another
-derived key. It holds no email or name, stays the same for one person, and is
-different at each provider.
+derived key. It holds no email or name and stays the same for one person. Each
+key of the site has another one, so two direct providers cannot compare. A
+gateway has one for all its models, and Vercel AI Gateway passes it on to the
+providers that [take one](https://vercel.com/docs/ai-gateway/security-and-compliance/safety-identifiers).
+
+The site must never get the text of a chat next to this name. So a free request
+to OpenAI (section 4) and to
+[xAI](https://docs.x.ai/developers/rest-api-reference/inference/responses) goes
+with `store: false`, and one through Cloudflare AI Gateway without its text in
+the log. Do not turn on the logging of prompts at OpenRouter, at Vercel or in the
+console of a provider for an account whose key is a key of the site.
 
 | Provider | Field |
 |---|---|
@@ -601,7 +610,7 @@ different at each provider.
 | DeepSeek | `user_id`, which also keeps the cache of one person apart from others |
 | [OpenRouter](https://openrouter.ai/docs/guides/administration/user-tracking) | `user`. It goes on only as a hash, to providers that ask for one |
 | Vercel AI Gateway | `safetyIdentifier`. The field `user` is for reports and has a price |
-| [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/observability/custom-metadata/) | The header `cf-aig-metadata`, for the log of the site's own gateway |
+| [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/observability/custom-metadata/) | The header `cf-aig-metadata`, for the log of the site's own gateway, always with `cf-aig-collect-log-payload: false` |
 | Google, Qwen | Nothing: their API documents no field |
 
 **When a provider reports a person:** put the name into the search of
@@ -617,7 +626,8 @@ Replacing `NUXT_ENCRYPTION_KEY` changes all names.
   VPN, or a mobile provider that puts many customers behind one address. The text
   says so, and an admin can raise the limit.
 - A provider that gives a home more than one IPv6 /64 gives it more than one
-  network. A wider block would put strangers together.
+  network, and so does a home with both IPv4 and IPv6. A wider block would put
+  strangers together.
 - The switch belongs to the account. A person who deletes it and signs up again
   has free access again, with what is left of today.
 - A mailbox can have other names that only its provider knows, such as an alias.
@@ -684,8 +694,9 @@ that is not true, so the texts change before opening (BES-809):
 - for the daily limits Besidka keeps a keyed hash of the IP address and of the
   email until the day (UTC) ends, also when the account is deleted on that day.
   Backups of the database keep it for up to 30 days more (section 5);
-- the provider gets a pseudonymous id of the person with each request, a
-  different one at each provider (section 5);
+- the provider gets a pseudonymous id of the person with each request. Direct
+  providers get different ones, a gateway can pass its one on to several
+  providers (section 5);
 - an admin can take free access away from an account that misuses it, and the
   person can ask why;
 - nothing is asked in return: no payment, ads or trade
