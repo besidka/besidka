@@ -11,59 +11,27 @@
         tag="summary"
       />
     </template>
-    <UiButton
-      ghost
-      mode="error"
-      icon-name="lucide:log-out"
-      :icon-only="true"
-      title="Sign out"
-      circle
-      :disabled="pending"
-      @click="signOut"
+    <SidebarSpace v-if="hasSpaces" />
+    <SidebarMenuItem
+      v-for="page in pages"
+      :key="page.id"
+      :to="page.to"
+      :label="page.label"
+      :icon="page.icon"
+      :data-testid="`sidebar-${page.id}`"
     />
-    <SidebarThemeSwitcher
-      :tips="true"
-      tips-position="bottom"
-    />
-    <UiButton
-      to="/profile/preferences"
-      :disabled="$route.path === '/profile/preferences'"
-      ghost
-      icon-name="lucide:sliders-horizontal"
-      :icon-only="true"
-      title="Preferences"
-      circle
-    />
-    <UiButton
-      to="/profile/security"
-      :disabled="$route.path === '/profile/security'"
-      ghost
-      icon-name="lucide:shield-check"
-      :icon-only="true"
-      title="Security"
-      circle
-    />
-    <UiButton
-      to="/profile/keys"
-      :disabled="$route.path === '/profile/keys'"
-      ghost
-      icon-name="lucide:key-round"
-      :icon-only="true"
-      title="API keys"
-      circle
-    />
-    <UiButton
-      v-if="ownedOrganizations.length"
-      :to="organizationLink.to"
-      :disabled="$route.path === organizationLink.to"
-      ghost
-      icon-name="lucide:building-2"
-      :icon-only="true"
-      :title="organizationLink.title"
-      circle
-      data-testid="sidebar-organization"
-    />
-    <LazySidebarPushToggle />
+    <template #footer>
+      <SidebarThemeSwitcher menu-item />
+      <LazySidebarPushToggle />
+      <SidebarMenuItem
+        compact
+        danger
+        label="Sign out"
+        icon="lucide:log-out"
+        :disabled="pending"
+        @click="signOut"
+      />
+    </template>
   </LazySidebarSubmenu>
   <template v-else>
     <UiButton
@@ -86,31 +54,24 @@
   </template>
 </template>
 <script setup lang="ts">
-import type { OrganizationSummary } from '#shared/types/organizations.d'
+import type { AppPage } from '~/composables/app-pages'
 
 const $auth = useAuth()
 const { loggedIn } = $auth
-const { spaces, organization: currentOrganization } = useSpace()
+const { hasSpaces } = useSpace()
+const { settingsPages, managedOrganizationPage } = useAppPages()
 
-const ownedOrganizations = computed<OrganizationSummary[]>(() => {
-  return spaces.value.filter(({ role }) => role === 'owner')
-})
+/** The organization stands before Labs, as in the tabs of the profile. */
+const pages = computed<AppPage[]>(() => {
+  const organizationPage = managedOrganizationPage.value
 
-/**
- * The organization of the open space, or the only one the person owns. With
- * several and none of them open, the list lets the person pick.
- */
-const organizationLink = computed<{ to: string, title: string }>(() => {
-  const owned = ownedOrganizations.value
-  const target = owned.find(({ id }) => id === currentOrganization.value?.id)
-    ?? (owned.length === 1 ? owned[0] : undefined)
+  if (!organizationPage) {
+    return settingsPages
+  }
 
-  return target
-    ? {
-      to: `/organizations/${target.slug}`,
-      title: `Organization: ${target.name}`,
-    }
-    : { to: '/profile/organizations', title: 'Organizations' }
+  return settingsPages.flatMap((page) => {
+    return page.id === 'labs' ? [organizationPage, page] : [page]
+  })
 })
 
 const pending = shallowRef<boolean>(false)

@@ -405,8 +405,8 @@ the reason the opt-in is out of v1 (section 7).
   - A branch of an excluded chat is created excluded. A new chat can be
     created excluded from the new-chat input (next to the project picker on
     desktop, a row in the overflow menu on mobile).
-  - UI: a toggle in the history row actions menu and in the chat page's "More
-    features" sidebar menu; a "Not used for memory" indicator on the history
+  - UI: a toggle in the history row actions menu and in the header of the chat
+    context panel; a "Not used for memory" indicator on the history
     row and at the top of the chat. A deliberate `memory_write` inside an
     excluded chat still records that chat in `sourceChatIds` (the user asked
     for it explicitly); the flag stops learning, not explicit saves.

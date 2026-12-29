@@ -319,9 +319,8 @@ next to the search modal.
 
 - **Entry points.** A **Settings** button (`lucide:sliders-horizontal`,
   `chat-input-tools-quick-settings`) in the title row of the sheet and of the
-  popover, so it adds no height, and a "Quick settings" row in the search
-  modal's Interface group (signed in only; the Settings group stays exactly
-  the `/profile` pages).
+  popover, so it adds no height, and "Quick settings" in the search
+  popup, found by its name (signed in only).
 - **Opening.** The menu closes first, then one `requestAnimationFrame`
   later the modal calls `showModal()`, so the two dialogs never animate at
   once. `open({ returnFocusTo })` takes the element that gets focus back on

@@ -144,8 +144,8 @@ because those images are in no file list. The rest: a skeleton after 300 ms,
 an error state with
 Retry and an empty state. Labels, icons and links live in
 `app/utils/storage-categories.ts`. The page has a tab in
-`app/layouts/profile.vue` and the `search-option-storage` row in the Search
-modal; it is deliberately not in the sidebar user dropdown.
+`app/layouts/profile.vue` and is in `useAppPages()`, so the user
+menu shows it and the search popup finds it.
 
 Below the categories, "Plan and limits"
 (`app/components/Profile/Storage/PolicySection.vue`, BES-525) shows what the

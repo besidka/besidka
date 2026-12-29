@@ -8,7 +8,7 @@ A skill is a set of instructions that teaches the model a task your way. The mod
 
 **Use it**
 
-1. Open **Skills** from the search popup or the tabs on your history pages.
+1. Open the menu with three dots (⋯) and choose **Skills**. It is also a tab on your history pages.
 2. Press **New**, then choose **New skill**, **From a template**, **Upload .zip or .skill**, **Paste SKILL.md** or **From GitHub**.
 3. Describe when to use the skill. Add a **Command (optional)**, such as `review`, to run it with `/review`.
 4. Pick its mode: **Off**, **Auto** or **Only when I ask**.

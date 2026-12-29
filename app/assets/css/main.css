@@ -1362,15 +1362,11 @@ html body[data-studio-active][data-expand-sidebar]::before {
  * visibly grows the circle into the pill and the collapse shrinks it back
  * — a smoothly interpolated mirror on the same duration as the slide.
  *
- * The revealed radius must reach the farthest submenu icon, not just the
- * pill — the submenus open wider than it, and every icon added pushes that
- * corner ~3.5rem further out. The widest today, the User menu of an
- * organization owner, needs 27.7rem, so 32rem carries about one icon of
- * headroom. Adding more means re-measuring.
- *
- * The space button makes six icons, so no icon is in the middle.
- * .sidebar-hoverable--spaces moves the peek up by half a step, to the third
- * icon as without it, and makes the hover zone one icon taller.
+ * The revealed radius must reach the farthest corner of the two cards of the
+ * sidebar (Sidebar/Submenu.client.vue), not just the pill. A card is 27rem
+ * wide with its gap, so with half the pill it ends 29.1rem to the left, and
+ * 38rem reaches its corner while the card is up to 48rem high. A wider or a
+ * higher card means re-measuring.
  * ─────────────────────────────────────────────────────────────────── */
 .sidebar-clip {
   display: contents;
@@ -1388,24 +1384,16 @@ html body[data-studio-active][data-expand-sidebar]::before {
     transform: translateY(-50%);
   }
 
-  .sidebar-hoverable--spaces::before {
-    height: 21.5rem;
-  }
-
   .sidebar-hoverable .sidebar-clip {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 4.25rem;
-    clip-path: circle(2rem at 50% var(--sidebar-peek-y, 50%));
+    clip-path: circle(2rem at 50% 50%);
     transform: translateX(2.25rem);
     transition:
       transform 0.5s ease-in-out,
       clip-path 0.5s ease-in-out;
-  }
-
-  .sidebar-hoverable--spaces .sidebar-clip {
-    --sidebar-peek-y: calc(50% - 1.75rem);
   }
 
   .sidebar-hoverable .sidebar-clip > * {
@@ -1414,7 +1402,7 @@ html body[data-studio-active][data-expand-sidebar]::before {
 
   .sidebar-hoverable:hover .sidebar-clip,
   .sidebar-hoverable:focus-within .sidebar-clip {
-    clip-path: circle(32rem at 50% var(--sidebar-peek-y, 50%));
+    clip-path: circle(38rem at 50% 50%);
     transform: translateX(0);
   }
 }

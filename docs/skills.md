@@ -159,7 +159,7 @@ the old wording is in the git history.
     because skills are user content (unlike connectors, see
     `docs/connectors.md` section 2, item 11). `skills:share` is reserved in the
     docs only and is not registered by S-6 (section 11).
-13. **No new nav pill slots.** History tab, Search popup row, "+" menu row,
+13. **No new nav pill slots.** History tab, row in the ⋯ card, "+" menu row,
     context panel "Used" section. Commands live in the same tab; there is no
     separate tab.
 14. **A command is a skill (this doc).** One entity, one manager, one set of

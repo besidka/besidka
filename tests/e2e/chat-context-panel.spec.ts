@@ -148,7 +148,7 @@ async function openContextPanel(page: Page): Promise<void> {
 }
 
 test.describe('chat context panel', () => {
-  test('slot 5 is the Chat button with an outputs badge, not ⋯ More',
+  test('the Chat button with an outputs badge takes the place of Home',
     async ({ page }) => {
       await openChatWithContext(page)
       await revealSidebar(page)
@@ -157,7 +157,9 @@ test.describe('chat context panel', () => {
         timeout: 15_000,
       })
       await expect(page.locator(CONTEXT_BADGE)).toHaveText('2')
-      await expect(page.locator(MORE_TRIGGER)).toHaveCount(0)
+      await expect(page.locator(SIDEBAR)
+        .getByRole('link', { name: 'Go to home page' })).toHaveCount(0)
+      await expect(page.locator(MORE_TRIGGER)).toBeVisible()
     })
 
   test('opens from the Chat button and lists the non-empty sections',
@@ -270,7 +272,7 @@ test.describe('chat context panel', () => {
       await expect(page.locator(SIDE_PANEL)).toBeHidden()
     })
 
-  test('keeps ⋯ More on pages that are not chats', async ({ page }) => {
+  test('has no Chat button on pages that are not chats', async ({ page }) => {
     await page.goto('/profile/keys')
     await waitForHydration(page)
     await revealSidebar(page)

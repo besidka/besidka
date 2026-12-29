@@ -57,6 +57,13 @@ async function openSpace(page: Page, organizationId: string | null) {
   expect(response.status()).toBe(200)
 }
 
+/** The card of the person renders its rows when it opens for the first time. */
+async function openUserCard(page: Page): Promise<void> {
+  await page.getByTestId('sidebar').hover()
+  await page.locator('summary[aria-label="User Menu"]').hover()
+  await expect(page.getByTestId('sidebar-preferences')).toBeVisible()
+}
+
 /** Every mode that a painted frame of the page had. */
 async function recordModes(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -110,15 +117,19 @@ test('a space with only the light mode has no switcher and no dark frame',
 
     await page.goto('/profile/preferences')
     await waitForHydration(page)
+    await openUserCard(page)
+    await expect(page.locator(THEME_SWITCHER)).toHaveCount(0)
     await expect(page.getByTestId('appearance-mode-note'))
       .toContainText('Light Labs is always light.')
     await expect(page.locator('input[name="appearance-mode"]')).toHaveCount(0)
 
     await expect(async () => {
       await page.keyboard.press('ControlOrMeta+k')
-      await expect(page.locator('#search-option-quick-settings'))
+      await expect(page.getByTestId('search-modal').locator('input'))
         .toBeVisible({ timeout: 1000 })
     }).toPass()
+    await page.getByTestId('search-modal').locator('input').fill('theme')
+    await expect(page.locator('#search-option-find-in-chats')).toBeVisible()
     await expect(page.locator('#search-option-theme')).toHaveCount(0)
 
     await page.goto('/')
@@ -130,8 +141,8 @@ test('a space with only the light mode has no switcher and no dark frame',
     await page.goto('/chats/new')
     await waitForHydration(page)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    /** In the menu of the person, which is closed. */
-    await expect(page.locator(THEME_SWITCHER)).not.toHaveCount(0)
+    await openUserCard(page)
+    await expect(page.locator(THEME_SWITCHER)).toBeVisible()
   })
 
 test('the page that is left keeps its mode until the next one shows',

@@ -5398,6 +5398,22 @@ export function getAffectedTests(changedFiles) {
       tests: ['tests/unit/components/Sidebar.spec.ts'],
     },
     {
+      pattern: /^app\/(components\/(Sidebar\.client|Sidebar\/.+|Search\/Modal\.client)\.vue|composables\/(app-pages|search-commands)\.ts)$/,
+      tests: [
+        'tests/unit/components/Sidebar.spec.ts',
+        'tests/unit/components/Sidebar/AuthCta.spec.ts',
+        'tests/unit/components/Sidebar/Development.spec.ts',
+        'tests/unit/components/Sidebar/MenuItem.spec.ts',
+        'tests/unit/components/Sidebar/PushToggle.spec.ts',
+        'tests/unit/components/Sidebar/Submenu.spec.ts',
+        'tests/unit/components/Space/Space.spec.ts',
+        'tests/unit/components/Search/Modal.spec.ts',
+        'tests/unit/composables/search-commands.spec.ts',
+        'tests/e2e/sidebar-menus.spec.ts',
+        'tests/e2e/settings/organization-color-mode.spec.ts',
+      ],
+    },
+    {
       pattern:
         /^(app\/components\/ui\/SidePanel[A-Za-z]*(\.client)?\.vue|app\/components\/ui\/SidePanel\/.*\.vue|app\/composables\/side-panel\.ts|app\/assets\/css\/main\.css|app\/utils\/(scroll-anchor|side-panel-demo)\.ts|app\/components\/(Sidebar|ChatInput)\.client\.vue|app\/app\.vue)$/,
       tests: sidePanelTests,

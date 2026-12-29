@@ -1,13 +1,13 @@
 <template>
-  <UiButton
+  <SidebarMenuItem
     v-if="isSupported"
-    :ghost="!isActive"
-    :mode="isActive ? 'accent' : 'primary'"
-    :icon-only="true"
-    circle
-    :class="{ 'btn-active': isActive }"
-    :icon-name="iconName"
-    :title="title"
+    compact
+    keep-open
+    label="Push"
+    :icon="iconName"
+    :class="{ 'text-accent-text': isActive }"
+    :aria-label="title"
+    :hint="title"
     :disabled="!isStateKnown || pending || isBlocked"
     @click="toggle"
   />

@@ -346,7 +346,7 @@ everybody, on the pages of the table in section 5.4.
   `useHead` alone would be a frame behind.
 - `canChangeMode` of `useThemeToggle()` answers whether the mode can change.
   `SidebarThemeSwitcher` hides itself with it, which covers the sidebar, the
-  profile, admin and organization layouts and the error page. The row in the
+  profile, admin and organization layouts and the error page. The action in the
   search popup and the choice in Preferences ask the same. Preferences says why
   in its place. A new control for the mode must ask it too.
 - `tests/e2e/settings/organization-color-mode.spec.ts` opens each of these

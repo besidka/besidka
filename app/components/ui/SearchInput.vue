@@ -32,7 +32,7 @@
     <button
       v-else-if="modelValue && !isSearching"
       type="button"
-      class="btn btn-ghost btn-circle btn-xs"
+      class="btn btn-ghost btn-circle btn-xs hitslop"
       aria-label="Clear search"
       @click="clearSearch"
     >

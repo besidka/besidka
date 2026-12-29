@@ -26,7 +26,7 @@ Add an entry here in the same change that adds a document.
   files), the usage stats without the user's run limit, the legal notice
   email switch, and what to revisit
 - `docs/feedback.md` - Feedback and star ratings (BES-603): the four
-  entry points (Help page form, the sidebar "⋯" item, the search row, the
+  entry points (Help page form, the sidebar "⋯" card, the search popup, the
   chat context panel action) and the one shared draft, the owner's rules
   (`validateFeedbackInput`: 1 or 2 stars need a message, screenshots only
   with a message, stars alone send no email and close at once), the atomic
@@ -149,10 +149,9 @@ Add an entry here in the same change that adds a document.
   model is in it, how a reply is cut into parts, the speech route and its check
   order, OpenAI over a Realtime socket, playback and its iOS unlock, cost on
   the message, and what is not built
-- `docs/chats/context-panel.md` - The chat context panel: the contextual
-  fifth pill slot (Chat button with an outputs badge on owned and shared chat
-  pages, ⋯ More elsewhere), Pin sidebar and Cookie settings reached through
-  the search popup on chat pages, Branch, Share, memory exclusion and Send
+- `docs/chats/context-panel.md` - The chat context panel: the Chat button that
+  takes the place of Home on owned and shared chat pages, with an outputs
+  badge, Branch, Share, memory exclusion and Send
   feedback in the panel header, the Outputs, Inputs and Used sections, the
   `GET /api/v1/chats/[slug]/context` and shared aggregates, the section
   registry later features add to, and the `get_chat` context summary
@@ -198,6 +197,10 @@ Add an entry here in the same change that adds a document.
   Vue drops it, the `v-early-input` directive that keeps it in `UiFormInput`,
   `UiFormCheckbox` and `UiFormOtp`, and why an early two-factor code waits for
   the button
+- `docs/ui/sidebar-and-search.md` - The sidebar, its two cards (user menu and
+  ⋯) and the search popup: why the sidebar is always symmetric, what stands
+  where, how a page or an action is found by name, where to add a new page
+  (BES-869)
 - `docs/ui/side-panel.md` - The shared right side panel (`UiSidePanel`,
   `useSidePanel()`): one surface for every "view a result" screen, docked at
   lg with the nav pill on the seam, overlay at md, full-screen bottom sheet
