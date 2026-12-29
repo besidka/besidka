@@ -2,6 +2,7 @@ import type { Tools } from '#shared/types/chats.d'
 import type { FreeAccessService } from '#shared/utils/free-access'
 import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { SiteOfferEntry } from '#shared/types/site-offers.d'
+import type { OffOfferTools } from '#shared/utils/site-offer-tools'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import {
   and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql,
@@ -12,6 +13,11 @@ import { GOOGLE_BYO_KEY_PROVIDER } from '#shared/utils/google-byo'
 import { toUsageDay } from '#shared/utils/key-usage'
 import { readHiddenProviders } from '#shared/utils/organization-models'
 import { isSiteKeyProvider } from '#shared/utils/site-keys'
+import {
+  NO_OFF_OFFER_TOOLS,
+  listOffOfferTools,
+  readOfferTools,
+} from '#shared/utils/site-offer-tools'
 import * as schema from '~~/server/db/schema'
 import {
   createLimitReachedError,
@@ -93,6 +99,8 @@ export interface ResolvedKey {
   provider: UsableKeyProviderId
   kind: KeyKind
   owner: KeyOwner
+  /** What the site does not pay for. Only its keys have it. */
+  offOfferTools?: OffOfferTools
   decrypt: () => Promise<string>
 }
 
@@ -230,6 +238,8 @@ interface SavedKey {
   isPaidTierConfirmed: boolean
   /** The monthly limit in USD that this member has reached. */
   reachedLimit?: number
+  /** Only for a key of the site. */
+  offOfferTools?: OffOfferTools
 }
 
 interface SavedKeyWithValue extends SavedKey {
@@ -424,6 +434,7 @@ async function findSiteKey(
       apiKey: siteKeys.apiKey,
       paidTierConfirmedAt: siteKeys.paidTierConfirmedAt,
       offerId: siteOfferItems.offerId,
+      tools: siteOffers.tools,
     })
     .from(siteOfferItems)
     .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
@@ -444,6 +455,7 @@ async function findSiteKey(
       apiKey: row.apiKey,
       owner: { type: 'site', id: row.offerId },
       isPaidTierConfirmed: Boolean(row.paidTierConfirmedAt),
+      offOfferTools: new Set(listOffOfferTools(readOfferTools(row.tools))),
     }
     : null
 }
@@ -458,13 +470,14 @@ export async function listOpenOfferEntries(
 ): Promise<SiteOfferEntry[]> {
   const { siteKeys, siteOfferItems, siteOffers } = schema
 
-  return await db
+  const rows = await db
     .select({
       provider: siteOffers.provider,
       startsOn: siteOffers.startsOn,
       endsOn: siteOffers.endsOn,
       service: siteOfferItems.service,
       model: siteOfferItems.model,
+      tools: siteOffers.tools,
     })
     .from(siteOfferItems)
     .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
@@ -475,6 +488,10 @@ export async function listOpenOfferEntries(
       isPayingSiteKey(),
     ))
     .orderBy(siteOfferItems.offerId, siteOfferItems.id)
+
+  return rows.map(({ tools, ...entry }) => {
+    return { ...entry, offTools: listOffOfferTools(readOfferTools(tools)) }
+  })
 }
 
 /**
@@ -659,7 +676,7 @@ export async function resolveKey(
   }
 
   if (key.owner.type === 'site') {
-    assertToolsOnSiteKey(scope, tools)
+    assertToolsOnSiteKey(scope, tools, key.offOfferTools)
   }
 
   if (key.reachedLimit !== undefined) {
@@ -672,21 +689,34 @@ export async function resolveKey(
     provider,
     kind: KEY_KINDS[provider],
     owner: key.owner,
+    ...(key.offOfferTools ? { offOfferTools: key.offOfferTools } : {}),
     decrypt: () => useDecryptText(encrypted),
   }
 }
 
+export interface KeyPayer {
+  type: KeyOwner['type']
+  /** What does not work, because the site pays and turned it off. */
+  offOfferTools: OffOfferTools
+}
+
 /**
- * Who pays for this request, or `null` without a key. It reads no key value
+ * Who pays for this request, or `null` without a key. It gives no key value
  * and does not throw at a monthly limit, so it suits a message or a check.
  */
-export async function findKeyOwnerType(
+export async function findKeyPayer(
   input: Pick<ResolveKeyInput, 'scope' | 'provider' | 'modelId' | 'db'>,
-): Promise<KeyOwner['type'] | null> {
+): Promise<KeyPayer | null> {
   const { db = useDb(), modelId, provider, scope } = input
+  const key = isUsableProvider(provider)
+    ? await findKey(db, scope, provider, modelId)
+    : null
 
-  return isUsableProvider(provider)
-    ? (await findKey(db, scope, provider, modelId))?.owner.type ?? null
+  return key
+    ? {
+      type: key.owner.type,
+      offOfferTools: key.offOfferTools ?? NO_OFF_OFFER_TOOLS,
+    }
     : null
 }
 

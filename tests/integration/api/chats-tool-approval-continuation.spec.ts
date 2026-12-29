@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentPermissions } from '#shared/utils/document-tool-permissions'
+import { listOffBesidkaTools } from '~~/server/utils/besidka-tools/organization-gate'
 import { encodePublicId } from '~~/server/utils/custom-db-types'
 import { HANDOVER_DEADLINE_MS } from '~~/server/utils/chats/background/handover'
 import { TOOL_APPROVAL_DENIAL_TEXT } from '~~/server/utils/tool-approval/denial-texts'
@@ -97,6 +98,7 @@ const mocks = vi.hoisted(() => ({
   stopMarkerSet: false,
   updates: [] as Array<Record<string, any>>,
   besidkaModes: new Map<string, string>(),
+  siteOffTools: null as null | string[],
   listMcpProjects: null as null | ((...args: unknown[]) => unknown),
   grantCalls: [] as Array<unknown[]>,
   scriptsRun: null as null | Record<string, any>,
@@ -200,6 +202,19 @@ vi.mock('~~/server/utils/skills/send-container-options', async (
   }
 })
 
+vi.mock('~~/server/utils/site/free-access', () => ({
+  withSiteKeys: vi.fn(async (_event, scope, service) => {
+    return mocks.siteOffTools ? { ...scope, siteService: service } : scope
+  }),
+}))
+
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  findKeyPayer: vi.fn(async () => ({
+    type: 'site', offOfferTools: new Set(mocks.siteOffTools),
+  })),
+}))
+
 vi.mock('~~/server/utils/besidka-tools/permissions', async (importOriginal) => {
   const actual = await importOriginal<
     typeof import('~~/server/utils/besidka-tools/permissions')
@@ -210,11 +225,18 @@ vi.mock('~~/server/utils/besidka-tools/permissions', async (importOriginal) => {
     resolveBesidkaPermissionModes: async (
       _userId: number,
       toolNames: readonly string[],
+      _db: unknown,
+      policy: null,
+      offOfferTools: Parameters<typeof listOffBesidkaTools>[1],
     ) => {
+      const offTools = listOffBesidkaTools(policy, offOfferTools)
+
       return new Map(toolNames.map((toolName) => {
         const name = actual.toBesidkaRegistryName(toolName)
 
-        return [toolName, mocks.besidkaModes.get(name) ?? 'blocked']
+        return [toolName, offTools.includes(name)
+          ? 'blocked'
+          : mocks.besidkaModes.get(name) ?? 'blocked']
       }))
     },
   }
@@ -1197,6 +1219,7 @@ describe('tool approval continuation', () => {
     mocks.expiredClaimIds = []
     mocks.stopMarkerSet = false
     mocks.besidkaModes = new Map()
+    mocks.siteOffTools = null
     mocks.grantCalls = []
     mocks.scriptsRun = null
     mocks.keptFiles = []
@@ -3688,6 +3711,26 @@ describe('tool approval continuation', () => {
         })
         expect(writtenChunks().some(chunk => chunk.type === 'error'))
           .toBe(false)
+      })
+
+    it('denies an approved Besidka call whose switch the site turned off',
+      async () => {
+        mocks.besidkaModes = new Map([['list_skills', 'ask']])
+
+        const paused = await pauseTurn({
+          servers: [linear],
+          steps: [toolCallChunks('call-b', 'besidka__list_skills', {})],
+        })
+        const [approvalId] = paused.approvalIds
+
+        mocks.siteOffTools = ['skills']
+
+        const { doStream } = await answer(paused, [
+          { approvalId, approved: true },
+        ])
+
+        expect(lastToolMessage(doStream).content[0].output)
+          .toMatchObject({ type: 'execution-denied' })
       })
   })
 

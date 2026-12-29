@@ -1502,6 +1502,9 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/scripts/small-button-hitslop.spec.ts',
   ]
   const freeAccessTests = [
+    'tests/unit/server/utils/site/free-access-tools.spec.ts',
+    'tests/integration/api/chats-tool-switches.spec.ts',
+    'tests/integration/api/chats-new.spec.ts',
     'tests/integration/server/site-key-resolver.spec.ts',
     'tests/integration/api/chats-site-key.spec.ts',
     'tests/unit/db/site-offers-migration.spec.ts',
@@ -1522,6 +1525,10 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/pages/admin/site-keys.spec.ts',
   ]
   const siteOffersTests = [
+    'tests/unit/utils/site-offer-tools.spec.ts',
+    'tests/unit/composables/free-model-tools.spec.ts',
+    'tests/unit/server/utils/site/free-access-tools.spec.ts',
+    'tests/unit/db/site-offers-migration.spec.ts',
     'tests/integration/api/site-offers.spec.ts',
     'tests/integration/api/chats-site-key.spec.ts',
     'tests/integration/server/default-models.spec.ts',
@@ -6198,7 +6205,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminOrganizationsTests,
     },
     {
-      pattern: /^(shared\/(utils\/site-offers\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|free-models|snapshot|default-models)|keys\/(resolver|site-store))|api\/v1\/(admin\/free-access\/.+|features\/index\.get)|db\/schemas\/site-offers)\.ts|app\/(composables\/(free-access|starter-model)\.ts|utils\/(admin-site-offers|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Space\/KeysNotice|ChatInput\/ModelsTrigger\/Panel)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
+      pattern: /^(shared\/(utils\/(site-offers|site-offer-tools|organization-features)\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|free-models|snapshot|default-models)|keys\/(resolver|site-store))|api\/v1\/(admin\/free-access\/.+|features\/index\.get)|db\/schemas\/site-offers)\.ts|app\/(composables\/(free-access|free-model-tools|starter-model)\.ts|utils\/(admin-site-offers|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Space\/KeysNotice|ChatInput\/ModelsTrigger\/Panel)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
       tests: siteOffersTests,
     },
     {
@@ -6206,7 +6213,7 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(free-access|site-keys|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offers\/.*)$/,
+      pattern: /^(shared\/(utils\/(free-access|site-keys|site-offer-tools|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|refused-tools|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_offer(s|_tools)\/.*)$/,
       tests: freeAccessTests,
     },
     {
@@ -6314,11 +6321,11 @@ export function getAffectedTests(changedFiles) {
       tests: organizationPolicyTests,
     },
     {
-      pattern: /^(server\/(api\/v1\/chats\/(new\/index\.put|\[slug\]\/index\.post)|utils\/(providers\/reasoning|research\/custom\/setup))|app\/(composables\/composer-deep-research|components\/ChatInput\.client)|shared\/utils\/(tool-switches|allowed-models|research-custom))\.(ts|vue)$/,
+      pattern: /^(server\/(api\/v1\/chats\/(new\/index\.put|\[slug\]\/index\.post)|utils\/(providers\/reasoning|research\/custom\/setup))|app\/(composables\/(composer-deep-research|free-model-tools)|components\/ChatInput\.client)|shared\/utils\/(tool-switches|allowed-models|research-custom))\.(ts|vue)$/,
       tests: toolSwitchTests,
     },
     {
-      pattern: /^(app\/(composables\/(space-policy|starter-model|model|chat-model-notice|open-chat-model|chat-input)\.ts|pages\/profile\/labs\.vue|components\/(Space\/FeatureOff|ChatInput\/ModelNotice|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models|tool-switches)\.ts)$/,
+      pattern: /^(app\/(composables\/(space-policy|starter-model|model|chat-model-notice|open-chat-model|chat-input|free-model-tools)\.ts|pages\/profile\/labs\.vue|components\/(Space\/FeatureOff|ChatInput\/ModelNotice|ChatInput\/ModelsTrigger\/Panel|Projects\/MemoryCard)\.vue)|shared\/utils\/(organization-features|organization-models|allowed-models|tool-switches)\.ts)$/,
       tests: spacePolicyClientTests,
     },
     {

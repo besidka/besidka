@@ -7,6 +7,7 @@ vi.mock('~~/server/utils/legal/consent', () => {
 
 const mocks = vi.hoisted(() => ({
   generateChatTitle: vi.fn(async () => 'Generated title'),
+  findModelPayer: vi.fn(async (): Promise<unknown> => null),
   loggerSet: vi.fn(),
   findSkillTitleSource: vi.fn(
     async (): Promise<{
@@ -14,6 +15,10 @@ const mocks = vi.hoisted(() => ({
       builtinTitle: string | null
     } | null> => null,
   ),
+}))
+
+vi.mock('~~/server/utils/site/free-access-send', () => ({
+  findModelPayer: mocks.findModelPayer,
 }))
 
 vi.mock('~~/server/utils/skills/runtime/invocation', () => ({
@@ -248,6 +253,27 @@ describe('chat title API', () => {
         { model: 'gpt-5.4-mini' },
       )).toBe('Generated title')
       expect(mocks.generateChatTitle).toHaveBeenCalledWith(description)
+    })
+
+    it('follows the Google switch of a free model', async () => {
+      mocks.findSkillTitleSource.mockResolvedValue(skill)
+
+      for (const [offTool, title] of [
+        ['google', 'Build the monthly hours sheet from a worklog'],
+        ['connectors', 'Generated title'],
+      ]) {
+        mocks.findModelPayer.mockResolvedValueOnce({
+          type: 'site', offOfferTools: new Set([offTool]),
+        })
+
+        expect(await titleOf(
+          [skillPart],
+          { googleDataAt: new Date() },
+          { model: 'gpt-5.4-mini' },
+        )).toBe(title)
+      }
+
+      expect(mocks.generateChatTitle).toHaveBeenCalledOnce()
     })
 
     it('uses the title of a built-in skill without a model', async () => {

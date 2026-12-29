@@ -126,6 +126,17 @@ describe('buildImageRequestInstruction', () => {
     expect(text).not.toContain('suggest a model')
   })
 
+  it('says that a free model does not make images', () => {
+    for (const canCreateSvgArtifact of [true, false]) {
+      const text = buildImageRequestInstruction({
+        ...baseInput, canCreateSvgArtifact, imageGenerationSupport: 'not-paid',
+      })
+
+      expect(text).toContain('does not work with this free model')
+      expect(text).not.toContain('Create image')
+    }
+  })
+
   it('states the artifact write limit from the code', () => {
     expect(buildImageRequestInstruction(baseInput))
       .toContain(`At most ${ARTIFACT_WRITES_PER_TURN} artifacts`)

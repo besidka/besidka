@@ -1,6 +1,7 @@
 import type { SiteOffer } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import type { VueWrapper } from '@vue/test-utils'
+import { readOfferTools } from '#shared/utils/site-offer-tools'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,8 @@ mockNuxtImport('useSuccessMessage', () => mocks.success)
 mockNuxtImport('useErrorMessage', () => mocks.error)
 mockNuxtImport('withAdminStepUp', () => mocks.stepUp)
 
+const TOOLS = readOfferTools(null)
+
 const OFFER: SiteOffer = {
   id: 7,
   provider: 'anthropic',
@@ -28,6 +31,7 @@ const OFFER: SiteOffer = {
     { service: 'chat', model: 'claude-haiku-5-5' },
     { service: 'chat', model: 'claude-sonnet-5-6' },
   ],
+  tools: TOOLS,
 }
 
 async function mountCard(
@@ -111,8 +115,51 @@ describe('AdminSiteOfferCard', () => {
           { service: 'chat', model: 'claude-sonnet-5-6' },
           { service: 'chat', model: 'claude-haiku-5-5' },
         ],
+        tools: TOOLS,
       },
     })
+  })
+
+  it('saves a switch before the offer can open', async () => {
+    const wrapper = await mountCard({})
+    const connectors = find(wrapper, 'tool-toggle-connectors')
+
+    expect((connectors.element as HTMLInputElement).checked).toBe(false)
+
+    await connectors.setValue(true)
+
+    expect(isDisabled(wrapper, 'open')).toBe(true)
+
+    await find(wrapper, 'save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/admin/free-access/7',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          tools: { ...TOOLS, connectors: true },
+        }),
+      }),
+    )
+
+    await connectors.setValue(false)
+
+    expect(isDisabled(wrapper, 'save')).toBe(true)
+  })
+
+  it('says why a tool cannot be turned on yet', async () => {
+    const wrapper = await mountCard({})
+
+    for (const [tool, reason] of [
+      ['web-search', 'spending limits'],
+      ['code-execution', 'provider account of this site'],
+    ]) {
+      expect(find(wrapper, `tool-toggle-${tool}`).attributes())
+        .toHaveProperty('disabled')
+      expect(find(wrapper, `tool-locked-${tool}`).text()).toContain(reason)
+    }
+
+    expect(find(wrapper, 'tool-locked-connectors').exists()).toBe(false)
   })
 
   it('refuses a last day before the first one', async () => {
@@ -175,6 +222,7 @@ describe('AdminSiteOfferCard', () => {
         startsOn: null,
         endsOn: null,
         items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
+        tools: TOOLS,
       },
     })
   })
@@ -191,6 +239,32 @@ describe('AdminSiteOfferCard', () => {
 
     expect(rows[0]).not.toContain('Another open offer')
     expect(rows[1]).toContain('Another open offer makes it free too')
+  })
+
+  it('warns about a model that always reasons on High', async () => {
+    mocks.fetch.mockResolvedValue({
+      models: [{
+        id: 'deep/thinker',
+        name: 'Thinker',
+        inputPrice: '$1.00',
+        outputPrice: '$2.00',
+        priceTier: '$',
+        isAlwaysHighReasoning: true,
+      }],
+    })
+
+    const wrapper = await mountCard({
+      provider: 'openrouter',
+      items: [{ service: 'chat', model: 'deep/thinker' }],
+    })
+
+    await flushPromises()
+
+    expect(find(wrapper, 'chosen').text()).toContain('always reasons on High')
+
+    await find(wrapper, 'tool-toggle-high-reasoning').setValue(true)
+
+    expect(find(wrapper, 'chosen').text()).not.toContain('always reasons')
   })
 
   it('loads the models of a gateway through the key of the site', async () => {

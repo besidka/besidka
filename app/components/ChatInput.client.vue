@@ -348,7 +348,9 @@
       :is-at-limit="composerConnectors.isAtLimit.value"
       :is-saving="composerConnectors.isSaving.value"
       :besidka="besidkaPickerRow"
-      :google-rows="composerGoogleTools.rows.value"
+      :google-rows="isOffWithFreeModel('google')
+        ? []
+        : composerGoogleTools.rows.value"
       :google-saving-services="composerGoogleTools.savingServices.value"
       :google-choice-state="composerGoogleTools.choiceState.value"
       :google-announcement="composerGoogleTools.announcement.value"
@@ -536,11 +538,16 @@ const attachedArtifacts = defineModel<AttachedArtifact[]>('attachedArtifacts', {
   default: () => [],
 })
 
-const { space, isFeatureGroupOff, offTools } = useSpacePolicy()
+const { space, isFeatureGroupOff } = useSpacePolicy()
+const {
+  missingToolLabels,
+  offTools,
+  isOffWithFreeModel,
+} = useFreeModelTools()
 
 /** The switch of the message has nothing to decide then. */
-const isMemoryOffInSpace = computed<boolean>(() => {
-  return isFeatureGroupOff('memory')
+const isMemoryOff = computed<boolean>(() => {
+  return isFeatureGroupOff('memory') || isOffWithFreeModel('memory')
 })
 
 function setMemoryUsage(isUsed: boolean) {
@@ -846,7 +853,10 @@ const {
   removeAllFiles,
 } = useChatFiles(files, canAttachMediaType, resolveDelivery)
 
-const isGoogleDriveActive = usePersonalGoogleDrive()
+const isPersonalGoogleDriveActive = usePersonalGoogleDrive()
+const isGoogleDriveActive = computed<boolean>(() => {
+  return isPersonalGoogleDriveActive.value && !isOffWithFreeModel('google')
+})
 const { user: sessionUser } = useAuth()
 const drivePickContext: GoogleDrivePickContext = {
   isReplyStreaming: () => {
@@ -1468,15 +1478,22 @@ const commandPicker = useTemplateRef<{
 }>('commandPicker')
 
 const isArtifactAttachEnabled = computed<boolean>(() => {
-  return artifactsFeature.value.active && !isResearchMode.value
+  return artifactsFeature.value.active
+    && !isResearchMode.value
+    && !isOffWithFreeModel('artifacts')
 })
 
 const isSkillAttachEnabled = computed<boolean>(() => {
-  return composerSkills.isVisible.value && !isResearchMode.value
+  return composerSkills.isVisible.value
+    && !isResearchMode.value
+    && !isOffWithFreeModel('skills')
 })
 
 const besidkaPickerRow = computed(() => {
-  if (!composerBesidkaTools.isAvailable.value) {
+  if (
+    !composerBesidkaTools.isAvailable.value
+    || isOffWithFreeModel('besidka-tools')
+  ) {
     return null
   }
 
@@ -1492,6 +1509,7 @@ const dismissedConnectorIds = shallowRef<ReadonlySet<string>>(new Set())
 
 const isConnectorsEnabled = computed<boolean>(() => {
   return composerConnectors.isVisible.value
+    && !isOffWithFreeModel('connectors')
     && isToolCallingSupported.value
     && !isResearchMode.value
     && !isImageGenerationEnabled.value
@@ -1589,6 +1607,7 @@ const mirrorRanges = computed<ComposerMirrorRange[]>(() => {
 const toolsState = computed<ChatInputToolsState>(() => {
   return {
     isNewChat: route.path === '/chats/new',
+    missingWithFreeModel: missingToolLabels.value,
     webSearch: {
       visible: isWebSearchSectionVisible.value,
       selected: selectedWebSearchProvider.value,
@@ -1653,7 +1672,7 @@ const toolsState = computed<ChatInputToolsState>(() => {
       context: props.projectContext ?? null,
     },
     memory: {
-      excluded: isMemoryOffInSpace.value ? null : memoryExcluded.value,
+      excluded: isMemoryOff.value ? null : memoryExcluded.value,
     },
     customResearch: {
       visible: deepResearch.isOffered.value,

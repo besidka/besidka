@@ -4,16 +4,26 @@ import { expect, it } from 'vitest'
 
 const MIGRATIONS_PATH = join(process.cwd(), '.drizzle/migrations')
 
-it('only adds tables, indexes and nullable columns', () => {
+function readStatements(suffix: string): string[] {
   const folder = readdirSync(MIGRATIONS_PATH).find((name) => {
-    return name.endsWith('_site_offers')
+    return name.endsWith(suffix)
   })!
-  const statements = readFileSync(
+
+  return readFileSync(
     join(MIGRATIONS_PATH, folder, 'migration.sql'),
     'utf-8',
   )
     .split('--> statement-breakpoint')
     .map(statement => statement.trim())
+}
+
+it('adds the switches of an offer as one nullable column', () => {
+  expect(readStatements('_site_offer_tools'))
+    .toEqual(['ALTER TABLE `site_offers` ADD `tools` text;'])
+})
+
+it('only adds tables, indexes and nullable columns', () => {
+  const statements = readStatements('_site_offers')
 
   expect(statements).toHaveLength(6)
 

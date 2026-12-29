@@ -39,6 +39,7 @@ import {
 import { isInReachableSpace } from '~~/server/utils/spaces/filters'
 import { spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
+import { findModelPayer } from '~~/server/utils/site/free-access-send'
 
 export default defineEventHandler(async (event) => {
   const params = z.object({
@@ -161,6 +162,17 @@ export default defineEventHandler(async (event) => {
     : getModel(body.data.model)
   const titleProviderId = titleProvider?.id
 
+  async function isGoogleOff(): Promise<boolean> {
+    const payer = await findModelPayer({
+      db,
+      scope: keyScope,
+      gatewayId,
+      modelId: body.data!.model,
+    })
+
+    return payer?.offOfferTools.has('google') === true
+  }
+
   try {
     assertLegalConsent(legalConsent)
 
@@ -188,7 +200,7 @@ export default defineEventHandler(async (event) => {
       title = CHAT_TITLE_DEFAULT
     } else if (
       holdsGoogleData
-      && (gatewayId || !await mayRunWithGoogleData({
+      && (gatewayId || await isGoogleOff() || !await mayRunWithGoogleData({
         holdsGoogleData,
         db,
         scope: keyScope,

@@ -40,6 +40,7 @@ describe('listModelsFreeElsewhere', () => {
     startsOn: null,
     endsOn: null,
     items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
+    tools: {},
   }
 
   it.each<[string, Partial<SiteOffer>, string[]]>([
@@ -69,6 +70,16 @@ describe('describeSiteOfferChange', () => {
       title: 'Anthropic: Offer opened',
       details: expect.stringMatching(/Haiku.*, some\/model, until .*31/),
     })
+  })
+
+  it.each([
+    [['connectors', 'skills', 'gone'], 'some/model, with connectors, skills'],
+    [[], 'some/model, with no tools'],
+    [undefined, 'some/model'],
+  ])('names the tools %j', (tools, details) => {
+    expect(describeSiteOfferChange(toEntry({
+      provider: 'openrouter', change: 'changed', models: ['some/model'], tools,
+    })).details).toBe(details)
   })
 
   it('counts the models of a long list', () => {

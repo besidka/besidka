@@ -80,6 +80,11 @@ import {
   limitReasoningLevel,
   withoutOffTools,
 } from '#shared/utils/tool-switches'
+import {
+  NO_OFF_OFFER_TOOLS,
+  withOffOfferReasoning,
+} from '#shared/utils/site-offer-tools'
+import { refuseOffTools } from '~~/server/utils/chats/refused-tools'
 import { resolveReasoningLevelForModel } from '~~/server/utils/providers/reasoning'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import { BACKGROUND_TASKS_FEATURE_KEY } from '#shared/utils/background-tasks'
@@ -757,6 +762,13 @@ import {
 import { resolveKey, spaceKeyScope } from '~~/server/utils/keys/resolver'
 import { withSiteKeys } from '~~/server/utils/site/free-access'
 import {
+  assertGoogleDataOnSiteKey,
+  assertPartsOnSiteKey,
+  withoutOffOfferFeatures,
+  withoutOffOfferTools,
+} from '~~/server/utils/site/free-access-tools'
+import {
+  findModelPayer,
   refuseToolsOnSiteKey,
   resolveFirstMessageTools,
 } from '~~/server/utils/site/free-access-send'
@@ -1038,14 +1050,38 @@ export default defineEventHandler(async (event) => {
   }
 
   const policy = await useOrganizationPolicy(event, chat.organizationId)
-  const offTools = getOffTools(policy)
+  const keyPayer = await findModelPayer({
+    db,
+    scope: modelKeyScope,
+    gatewayId: sendBody.gateway,
+    modelId: sendBody.model,
+  })
+  const offOfferTools = keyPayer?.offOfferTools ?? NO_OFF_OFFER_TOOLS
+  const spaceOffTools = getOffTools(policy)
+  const offTools = withOffOfferReasoning(spaceOffTools, offOfferTools)
+  const isResume = resume !== null
+  const firstUserMessage = chat.messages.length === 1
+    && chat.messages[0]?.role === 'user'
+    ? chat.messages[0]
+    : undefined
 
-  sendBody = {
-    ...sendBody,
-    tools: withoutOffTools(sendBody.tools, offTools),
+  if (isResume) {
+    sendBody = {
+      ...sendBody,
+      tools: withoutOffOfferTools(
+        withoutOffTools(sendBody.tools, spaceOffTools),
+        offOfferTools,
+      ),
+    }
+  } else {
+    await refuseOffTools({
+      db,
+      policy,
+      tools: sendBody.tools,
+      firstUserMessage,
+    })
   }
 
-  const isResume = resume !== null
   const holdsGoogleToolContent = chatHoldsGoogleToolContent([
     ...chat.messages,
     ...(resume ? [{ parts: resume.assistant.parts }] : []),
@@ -1114,6 +1150,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  if (!isResume) {
+    assertPartsOnSiteKey(modelKeyScope, newMessage.parts, offOfferTools)
+  }
+
   newMessage.parts = await resolveArtifactAttachmentParts({
     event,
     db,
@@ -1174,6 +1214,10 @@ export default defineEventHandler(async (event) => {
     newMessageParts: newMessage.parts,
   })
 
+  if (holdsGoogleData || sendGoogleContent.holdsGoogleContent) {
+    assertGoogleDataOnSiteKey(modelKeyScope, offOfferTools)
+  }
+
   if (sendGoogleContent.holdsGoogleContent) {
     if (!holdsGoogleData || sendGoogleContent.newMessage) {
       await flagChatGoogleData(db, chat.id, sendGoogleContent.newMessage)
@@ -1182,14 +1226,10 @@ export default defineEventHandler(async (event) => {
     holdsGoogleData = true
   }
 
-  const firstUserMessage = chat.messages.length === 1
-    && chat.messages[0]?.role === 'user'
-    ? chat.messages[0]
-    : undefined
   const defaultTools = firstUserMessage
     ? resolveFirstMessageTools(
       modelKeyScope,
-      withoutOffTools(firstUserMessage.tools || [], offTools),
+      firstUserMessage.tools || [],
       sendBody.tools,
     )
     : sendBody.tools
@@ -1214,7 +1254,10 @@ export default defineEventHandler(async (event) => {
     : false
   const reusablePersistedTools = persistedSentMessage
     && (!firstUserMessage || isFirstMessageDecided)
-    ? withoutOffTools(persistedSentMessage.tools || [], offTools)
+    ? withoutOffOfferTools(
+      withoutOffTools(persistedSentMessage.tools || [], spaceOffTools),
+      offOfferTools,
+    )
     : null
   const candidateTools = withoutWebSearchForGoogleData(
     collectAutoWebSearchCandidateTools({
@@ -1325,7 +1368,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const sentModelId = model ? getControllerModelId(model) : userModel
-  const keyOwner = await readKeyOwnerType(
+  const keyOwner = keyPayer?.type ?? await readKeyOwnerType(
     modelKeyScope,
     (gatewayId
       ? keyProviderIdForGateway(gatewayId)
@@ -1337,6 +1380,7 @@ export default defineEventHandler(async (event) => {
     await refuseToolsOnSiteKey({
       db,
       scope: modelKeyScope,
+      offOfferTools,
       tools: [...candidateTools, ...requiredTools],
       requestedTools: withoutWebSearchForGoogleData(
         sendBody.tools,
@@ -1399,7 +1443,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const skillSelectionPlan = holdsGoogleData
+  const skillSelectionPlan = holdsGoogleData || offOfferTools.has('skills')
     ? null
     : await prepareSkillSelection({
       event,
@@ -1705,10 +1749,11 @@ export default defineEventHandler(async (event) => {
     }),
     newMessage,
   ]
+  const isMemoryOffInOffer = offOfferTools.has('memory')
   const sharedMemory = await loadSharedMemoryForChat({
     db,
     userId,
-    projectId: chat.projectId,
+    projectId: isMemoryOffInOffer ? null : chat.projectId,
     policy: await useOrganizationPolicy(event, chat.organizationId),
     logger,
   })
@@ -1716,7 +1761,7 @@ export default defineEventHandler(async (event) => {
     ? {
       name: chat.project.name,
       instructions: chat.project.instructions,
-      memory: projectMemoryState
+      memory: projectMemoryState && !isMemoryOffInOffer
         ? await resolveLegacyProjectMemory(
           projectMemoryState,
           userId,
@@ -2095,7 +2140,7 @@ export default defineEventHandler(async (event) => {
     ...gatewayTelemetryAttributes,
   })
 
-  const sendFeatures = await resolveSendFeatures(
+  const spaceFeatures = await resolveSendFeatures(
     event,
     [
       'artifacts',
@@ -2120,6 +2165,7 @@ export default defineEventHandler(async (event) => {
     chat.organizationId,
     aiLogger,
   )
+  const sendFeatures = withoutOffOfferFeatures(spaceFeatures, offOfferTools)
   const toolApprovalsActive = sendFeatures.isFeatureActive('tool-approvals')
   const requestedGoogleServicesOff = !isResume
     && sendBody.googleServicesOff !== undefined
@@ -2142,7 +2188,7 @@ export default defineEventHandler(async (event) => {
     ...(requestedGoogleServicesOff
       ? { servicesOff: requestedGoogleServicesOff }
       : {}),
-    toolApprovalsActive,
+    toolApprovalsActive: toolApprovalsActive && !offOfferTools.has('google'),
     googleDriveActive: sendFeatures.isFeatureActive('google.drive'),
     googleByoActive: sendFeatures.isFeatureActive('google.byo'),
     googleGmailActive: sendFeatures.isFeatureActive('google.gmail'),
@@ -2684,7 +2730,9 @@ export default defineEventHandler(async (event) => {
       : WEB_SEARCH_PRIVATE_READ_DEFAULT_MODE,
   ])
   const memorySettings = resolveChatMemorySettings(
-    storedMemorySettings,
+    isMemoryOffInOffer
+      ? { ...storedMemorySettings, memoryEnabled: false }
+      : storedMemorySettings,
     await useOrganizationPolicy(event, chat.organizationId),
   )
   const useAccountMemory = projectMemoryState?.useAccountMemory ?? null
@@ -2992,7 +3040,8 @@ export default defineEventHandler(async (event) => {
     userId,
     chatPublicId: chat.id,
     candidateSkillIds: skillsSend.scriptCandidateSkillIds,
-    isFeatureActive: sendFeatures.isFeatureActive('skills.scripts'),
+    isFeatureActive: keyOwner !== 'site'
+      && sendFeatures.isFeatureActive('skills.scripts'),
     isApprovalsActive: toolApprovalsActive,
     isToolCallingAllowed: toolCallingAllowed,
     isDirectAnthropic: !gatewayId && provider?.id === 'anthropic',
@@ -3223,11 +3272,13 @@ export default defineEventHandler(async (event) => {
     isImageGenerationOn: codeExecutionGate.tools.includes('image_generation'),
     imageGenerationSupport: offTools.has('image-generation')
       ? 'off'
-      : gatewayId
-        ? 'unknown'
-        : (model?.tools ?? []).includes('image_generation')
-          ? 'yes'
-          : 'no',
+      : offOfferTools.has('image-generation')
+        ? 'not-paid'
+        : gatewayId
+          ? 'unknown'
+          : (model?.tools ?? []).includes('image_generation')
+            ? 'yes'
+            : 'no',
     isRunCodeOn: requestedTools.includes('code_execution'),
     canRequestRunCode: isRunCodeRequestOffered,
     canCreateSvgArtifact: artifactToolsRegistered
@@ -3319,7 +3370,12 @@ export default defineEventHandler(async (event) => {
     },
   })
 
-  const connectorNotices: string[] = []
+  const connectorNotices: string[] = offOfferTools.has('connectors')
+    && spaceFeatures.isFeatureActive('connectors')
+    && !isResume
+    && sendBody.connectorIds?.length
+    ? ['Connectors do not work with this free model.']
+    : []
   const consentConnectors: ConnectorConsentItem[] = []
   let connectorSignInTools: ToolSet = {}
   let googleToolsWithheldReason: GoogleToolsWithheldReason | null = null
@@ -3365,6 +3421,7 @@ export default defineEventHandler(async (event) => {
           event,
           chat.organizationId,
         ),
+        offOfferTools,
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
         siteUrl: resolveRequestPublicOrigin(event),
@@ -3803,6 +3860,7 @@ export default defineEventHandler(async (event) => {
             besidkaToolNames,
             db,
             await useOrganizationPolicy(event, chat.organizationId),
+            offOfferTools,
           )
         : undefined
 
@@ -4096,7 +4154,10 @@ export default defineEventHandler(async (event) => {
   const generationRunId = body.data.runId ?? createGenerationRunId()
   const generationAbort = new AbortController()
   const handover = areToolRoundsActive
-    && (isBackgroundActive || backgroundRound)
+    && (
+      backgroundRound
+      || (isBackgroundActive && !offOfferTools.has('background-tasks'))
+    )
     ? createChatHandover({
       db,
       background: backgroundRound,
@@ -5944,6 +6005,7 @@ async function prepareBesidkaChatTools(input: {
   userId: number
   spaceId: SpaceId
   organizationPolicy: OrganizationPolicy | null
+  offOfferTools: OffOfferTools
   chatPublicId: string
   chatSlug: string
   siteUrl: string
@@ -5974,6 +6036,7 @@ async function prepareBesidkaChatTools(input: {
       listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
       db,
       input.organizationPolicy,
+      input.offOfferTools,
     ),
   ])
   let isEnabled = settings.enabled

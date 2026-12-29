@@ -14,7 +14,7 @@ import { assertSpaceHasKeys } from '../../../../../server/utils/spaces/keys'
 
 const mocks = vi.hoisted(() => ({
   listAvailableKeys: vi.fn(),
-  findKeyOwnerType: vi.fn(),
+  findKeyPayer: vi.fn(),
   hasSiteKeyInSpace: vi.fn(async () => false),
 }))
 
@@ -166,11 +166,11 @@ describe('the owner when the site may pay', () => {
   const siteScope: KeyScope = { ...personal, siteService: 'chat' }
 
   it('asks for the model of the request', async () => {
-    mocks.findKeyOwnerType.mockResolvedValue('site')
+    mocks.findKeyPayer.mockResolvedValue({ type: 'site' })
 
     expect(await readKeyOwnerType(siteScope, 'openai', 'gpt-5.4-mini'))
       .toBe('site')
-    expect(mocks.findKeyOwnerType).toHaveBeenCalledWith({
+    expect(mocks.findKeyPayer).toHaveBeenCalledWith({
       scope: siteScope, provider: 'openai', modelId: 'gpt-5.4-mini',
     })
   })
@@ -179,7 +179,7 @@ describe('the owner when the site may pay', () => {
     ['no key', null],
     ['a failed read', new Error('offline')],
   ])('falls back to the space after %s', async (_name, result) => {
-    mocks.findKeyOwnerType.mockImplementation(async () => {
+    mocks.findKeyPayer.mockImplementation(async () => {
       if (result) {
         throw result
       }

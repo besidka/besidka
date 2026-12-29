@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import { listOffOfferTools, readOfferTools } from '#shared/utils/site-offer-tools'
 import { keyProviderIdForGateway } from '../../../server/utils/gateways/index'
 
 vi.mock('~~/server/utils/legal/consent', () => {
@@ -8,7 +10,11 @@ vi.mock('~~/server/utils/legal/consent', () => {
 const mocks = vi.hoisted(() => ({
   isFeatureOn: true,
   owner: 'site' as 'site' | 'user',
-  findKeyOwnerType: vi.fn(async () => mocks.owner),
+  offOfferTools: [] as string[],
+  findKeyPayer: vi.fn(async () => ({
+    type: mocks.owner,
+    offOfferTools: new Set(mocks.owner === 'site' ? mocks.offOfferTools : []),
+  })),
   streamTextOptions: [] as Array<Record<string, any>>,
   toUIMessageStreamOptions: [] as Array<Record<string, any>>,
 }))
@@ -24,7 +30,7 @@ vi.mock('~~/server/utils/keys/resolver', async (importOriginal) => {
     ...await importOriginal<
       typeof import('~~/server/utils/keys/resolver')
     >(),
-    findKeyOwnerType: mocks.findKeyOwnerType,
+    findKeyPayer: mocks.findKeyPayer,
   }
 })
 
@@ -244,6 +250,7 @@ describe('a chat on a key of the site', () => {
     mocks.toUIMessageStreamOptions.length = 0
     mocks.isFeatureOn = true
     mocks.owner = 'site'
+    mocks.offOfferTools = listOffOfferTools(readOfferTools(null))
 
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
     vi.stubGlobal('getRequestURL', () => {
@@ -308,6 +315,20 @@ describe('a chat on a key of the site', () => {
     })))
   })
 
+  function stubReasoningModel() {
+    vi.stubGlobal('useChatProvider', vi.fn(() => ({
+      provider: { id: 'anthropic' },
+      model: {
+        id: 'claude-haiku-4-5',
+        name: 'Claude Haiku 4.5',
+        tools: [],
+        toolCall: true,
+        reasoning: { mode: 'levels', levels: ['low', 'medium', 'high'] },
+        modalities: { input: ['text'], output: ['text'] },
+      },
+    })))
+  }
+
   async function send(body: Record<string, unknown> = {}) {
     const handler = await getHandler()
     const response = await handler({
@@ -331,7 +352,7 @@ describe('a chat on a key of the site', () => {
     expect(useBuilder.mock.calls[0]).toContainEqual({
       userId: 1, space: { type: 'personal' }, siteService: 'chat',
     })
-    expect(mocks.findKeyOwnerType).toHaveBeenCalledWith(
+    expect(mocks.findKeyPayer).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: 'anthropic', modelId: 'claude-haiku-4-5',
       }),
@@ -344,7 +365,7 @@ describe('a chat on a key of the site', () => {
     expect(useBuilder.mock.calls[0]).toContainEqual(
       expect.objectContaining({ siteService: 'chat' }),
     )
-    expect(mocks.findKeyOwnerType).toHaveBeenCalledWith(
+    expect(mocks.findKeyPayer).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: 'openrouter', modelId: 'anthropic/claude-haiku-4.5',
       }),
@@ -361,6 +382,80 @@ describe('a chat on a key of the site', () => {
       expect(mocks.streamTextOptions).toEqual([])
     },
   )
+
+  it('sends a tool that the offer pays for', async () => {
+    mocks.offOfferTools = []
+    await send({ tools: ['web_search'] })
+
+    expect(useBuilder.mock.calls[0])
+      .toContainEqual(expect.arrayContaining(['web_search']))
+    expect(mocks.streamTextOptions).toHaveLength(1)
+  })
+
+  it('reasons on High only when the offer pays for it', async () => {
+    stubReasoningModel()
+    await send({ reasoning: 'high' })
+    mocks.offOfferTools = []
+    await send({ reasoning: 'high' })
+    mocks.owner = 'user'
+    await send({ reasoning: 'high' })
+
+    expect(useBuilder.mock.calls.map((call: unknown[]) => call[3]))
+      .toEqual(['medium', 'high', 'high'])
+  })
+
+  const attachments = {
+    skills: {
+      type: 'data-skill-invocation',
+      data: { skillId: 'skill-1', name: 'style', version: 1 },
+    },
+    artifacts: {
+      type: 'data-artifact-attachment',
+      data: { artifactId: 'a-1', version: 1, kind: 'html', title: 'Page' },
+    },
+  }
+
+  it.each(['skills', 'artifacts'] as const)(
+    'refuses what a person attached while %s are off',
+    async (key: OrganizationFeatureGroupKey & keyof typeof attachments) => {
+      const message = createNewUserMessage('Hello')
+
+      mocks.offOfferTools = [key]
+
+      await expect(send({
+        messages: [{
+          ...message, parts: [...message.parts, attachments[key]],
+        }],
+      })).rejects.toMatchObject({
+        status: 400,
+        code: 'free-access-tool-off',
+        why: expect.stringContaining(key),
+      })
+      expect(useBuilder).not.toHaveBeenCalled()
+    },
+  )
+
+  it('takes no chat with Google data while Google is off', async () => {
+    const { db, insertValues } = createDb([])
+
+    db.query.chats.findFirst.mockImplementation(async () => ({
+      id: 'chat-1',
+      organizationId: null,
+      projectId: null,
+      project: null,
+      messages: [],
+      googleDataAt: new Date(),
+    }) as never)
+    vi.stubGlobal('useDb', () => db)
+
+    await expect(send()).rejects.toMatchObject({
+      status: 400,
+      code: 'free-access-tool-off',
+      message: 'A free model cannot be used in a chat with Google data',
+    })
+    expect(insertValues).not.toHaveBeenCalled()
+    expect(useBuilder).not.toHaveBeenCalled()
+  })
 
   describe('a new chat whose first message was saved with a tool', () => {
     const firstMessage = {
@@ -476,6 +571,6 @@ describe('a chat on a key of the site', () => {
     expect(useBuilder.mock.calls[0]).toContainEqual({
       userId: 1, space: { type: 'personal' },
     })
-    expect(mocks.findKeyOwnerType).not.toHaveBeenCalled()
+    expect(mocks.findKeyPayer).not.toHaveBeenCalled()
   })
 })

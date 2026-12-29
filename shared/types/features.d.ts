@@ -1,6 +1,9 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { DefaultModels } from '#shared/utils/default-models'
-import type { FreeModels } from '#shared/utils/site-offers'
+import type {
+  FreeModelOffTools,
+  FreeModels,
+} from '#shared/utils/site-offers'
 import type { PersonColors, SpaceColors } from '#shared/utils/color-themes'
 import type { ModelPriceTier } from '#shared/types/providers.d'
 import type { OrganizationSummary } from '#shared/types/organizations.d'
@@ -55,6 +58,8 @@ export interface ClientFeaturesPayload extends PersonColors {
   defaultModels: DefaultModels
   /** What this person can use today without a key of their own. */
   freeModels: FreeModels
+  /** The switches that are off for each free chat model. */
+  freeModelOffTools: FreeModelOffTools
 }
 
 export interface LabsFeature {

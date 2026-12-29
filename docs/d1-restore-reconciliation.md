@@ -790,7 +790,7 @@ Replay is runbook step 4, with the feature access lines.
 `feature_audit_log`, so the replay source is the Axiom ledger: every change logs
 `attributes.featureAccess` with `action: 'default-model.set'` and `defaultModel`
 (the task, the model before and after). Set the newest value of each task again
-on the page. Then delete the KV key `site:snapshot:v1`, or wait 5 minutes for it
+on the page. Then delete the KV key `site:snapshot:v2`, or wait 5 minutes for it
 to expire.
 
 ## Keys of the site
@@ -805,9 +805,9 @@ saves it again. A key that was replaced because it leaked must also be revoked
 at the provider.
 
 `site_offers` and `site_offer_items` say what people may use on these keys
-(BES-800, BES-801). An offer that was stopped in the window comes back open, so
+(BES-800, BES-801), also which tools work there (BES-863). An offer that was stopped in the window comes back open, so
 close every offer first with `UPDATE site_offers SET is_open = 0` and delete the
-KV key `site:snapshot:v1`. Then open the right ones again at
+KV key `site:snapshot:v2`. Then open the right ones again at
 `/admin/free-access`. The Axiom ledger has every change as
 `attributes.featureAccess` with `action: 'site-offer.set'` and `siteOffer`.
 

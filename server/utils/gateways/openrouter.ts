@@ -2,6 +2,7 @@ import type { LanguageModel } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import { withOffOfferReasoning } from '#shared/utils/site-offer-tools'
 import {
   NO_OFF_TOOLS,
   resolveGatewayEffort,
@@ -54,7 +55,10 @@ export async function useOpenRouterGateway(
   )
   const isPromptCachingEnabled = !isImageGenerationRequested
     && model.startsWith(ANTHROPIC_MODEL_ID_PREFIX)
-  const offTools = options.offTools ?? NO_OFF_TOOLS
+  const offTools = withOffOfferReasoning(
+    options.offTools ?? NO_OFF_TOOLS,
+    key.offOfferTools,
+  )
   /**
    * Resolved on every send, like the Vercel and Cloudflare builders, because
    * `toolCall` gates more than Brave/Exa: it decides whether the cross-chat

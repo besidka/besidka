@@ -1055,10 +1055,18 @@ organization.
 | Image generation | The tool is gone in the same way. A model that only makes images is hidden and refused |
 | High reasoning | Low and Medium stay. A request with High runs on Medium, also in deep research on any model. A model that has only High and above is hidden and refused |
 
-- The server leaves a tool out and lowers a level. It does not refuse the
-  message, so a message from before the change can be sent again. Only a model
-  that can do nothing else is refused, with `organization-feature-off`.
-- The first message of a new chat is saved without them too.
+- The server refuses a message that asks for a tool that is off, with
+  `organization-feature-off` and before it saves or sends anything. It never
+  leaves the tool out in silence (BES-863), the same rule as for a key of the site
+  ("Tools of an offer" in
+  [`site-keys-and-default-models.md`](site-keys-and-default-models.md)). A new
+  chat is not saved with such a tool either. When the organization turns a tool
+  off after that, the refusal also takes it off the saved message
+  (`server/utils/chats/refused-tools.ts`), so the next send without it goes
+  through.
+- An answer to an approval asks for nothing new, so the tool is left out there.
+- A level is lowered, not refused. A model that can do nothing else than what is
+  off is refused.
 - Deep research has its own switch and still searches when web search is off.
 - What a model of a gateway does is only in the list of the gateway, so
   `withGatewayPrice` reads the list while any of the three is off. An id that is

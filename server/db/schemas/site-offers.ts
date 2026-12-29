@@ -1,3 +1,4 @@
+import type { OfferTools } from '#shared/utils/site-offer-tools'
 import {
   index, integer, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
@@ -9,7 +10,9 @@ import { defaultSchema } from '../../utils/schema'
  * What people may use on a key of the site (BES-800). `startsOn` and `endsOn`
  * are whole days in UTC, such as `2027-01-31`, both included; null means no
  * limit on that side. An offer that is not open gives nothing, whatever its
- * dates are. No foreign keys: the code that deletes an offer deletes its items.
+ * dates are. `tools` is null until an admin saves the switches (BES-863), and
+ * `readOfferTools` is the only way to read it. No foreign keys: the code that
+ * deletes an offer deletes its items.
  */
 export const siteOffers = snakeCase.table(
   'site_offers',
@@ -19,6 +22,7 @@ export const siteOffers = snakeCase.table(
     isOpen: integer({ mode: 'boolean' }).notNull(),
     startsOn: text(),
     endsOn: text(),
+    tools: text({ mode: 'json' }).$type<OfferTools>(),
   },
   table => [
     index('idx_site_offers_provider').on(table.provider),

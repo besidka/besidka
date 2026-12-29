@@ -81,6 +81,8 @@ export type ReasoningMode = 'configurable' | 'always-on' | 'none'
 
 export interface ChatInputToolsState {
   isNewChat: boolean
+  /** What the site does not pay for with this free model (BES-863). */
+  missingWithFreeModel?: string[]
   webSearch: {
     visible: boolean
     selected: WebSearchSelection
