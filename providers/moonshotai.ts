@@ -5,6 +5,21 @@ export default {
   name: 'Moonshot AI',
   models: [
     {
+      id: 'kimi-k3.2-flash',
+      tools: ['web_search'],
+      // Moonshot also accepts `medium`, but @ai-sdk/moonshotai 3.0.111 sends
+      // it as `low`, so it is not offered. See docs/providers/moonshotai.md.
+      reasoning: {
+        mode: 'levels',
+        levels: ['low', 'high'],
+        cannotDisable: true,
+      },
+      price: {
+        tokens: 1_000_000,
+      },
+      forProjectMemory: true,
+    },
+    {
       id: 'kimi-k3.1-pro',
       tools: ['web_search'],
       reasoning: {
@@ -15,7 +30,6 @@ export default {
       price: {
         tokens: 1_000_000,
       },
-      forProjectMemory: true,
     },
     {
       id: 'kimi-k3',

@@ -141,7 +141,7 @@ describe('useUserModel', () => {
   })
 
   it.each([
-    ['kimi-k2.6', 'kimi-k3.1-pro'],
+    ['kimi-k2.6', 'kimi-k3.2-flash'],
     ['gpt-4.1-nano', 'gpt-5.6-luna'],
     ['o4-mini-deep-research', 'gpt-5.6-luna'],
   ])('moves a stored deprecated model without a replacement to the starter '
