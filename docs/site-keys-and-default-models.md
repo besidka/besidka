@@ -318,7 +318,7 @@ until somebody decides about it here.
 
 | Switch | At first | What off does |
 |---|---|---|
-| Artifacts, Documents, Skills, Project memory | On | Not in the chat. A skill or an artifact that is attached to the message is refused |
+| Artifacts, Documents, Skills, Memory (about a person and of a project) | On | Not in the chat. A skill or an artifact that is attached to the message is refused |
 | Connectors, Besidka tools, Background tasks | Off | Not in the chat |
 | Google | Off | No Google tools, and a chat that holds Google data is refused: the data would go through the account of the site. Its title is made without a model |
 | High reasoning | Off | High runs on Medium. A model that only has High keeps it, and the card warns about it |
