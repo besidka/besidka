@@ -25,10 +25,6 @@ note (section 21). Still open:
   Worker secret, no KMS (section 9.3).
 - The public Privacy Policy and Terms text (G-10); legal notices stay the
   owner's decision.
-- Brand verification of the consent screen is pending at Google; until it
-  passes, the screen shows the domain instead of the app name (section 4.5).
-  The consent screen itself is published and the dedicated Drive client
-  exists (sections 4.5 and 9.12).
 - DECIDED (owner, 2026-11-28): the attribution sentence that Google's Drive
   branding page asks for when the Drive logo is used ("Google Drive is a
   trademark of Google Inc. Use of this trademark is subject to Google
@@ -118,7 +114,7 @@ in the agentic program starts until Phase 3b is finished.
 | | Besidka's client (`besidka`) | Bring your own client (`byo`) |
 |---|---|---|
 | Who | Every user the flag reaches | Every user who has `google.byo` (a grant, a role or a rollout), a verified email and the Labs opt-in; the flags stay `internal` and off by default (BES-478) |
-| OAuth client | The Google Cloud project `chernenko-chat` | A project the user creates and publishes "In production" |
+| OAuth client | The Google Cloud project `chernenko-chat` in production, `besidka-preview-sign-in` on previews and localhost (section 4.6) | A project the user creates and publishes "In production" |
 | Scopes | `drive.file` and identity, never a Calendar scope | `drive.readonly`, `gmail.readonly`, `gmail.compose`, `calendar.events.owned`, `calendar.events.freebusy`, identity |
 | Picker | Yes: the Picker needs the API key and project number of the project that owns the client | No |
 | Restricted scopes | Never | Yes, on the user's own project |
@@ -181,7 +177,9 @@ NOT VERIFIED one behind a clear failure path.
 
 ## 4. Google Cloud console configuration
 
-Project: `chernenko-chat`. Nothing below is done by an agent. No client id,
+Projects: `chernenko-chat` for `https://besidka.com` and
+`besidka-preview-sign-in` for previews and local development (section 4.6).
+No client id,
 client secret or API key is written in this repository; the Picker API key and
 project number are public values the owner sends and an agent then commits as
 public variables.
@@ -198,11 +196,11 @@ because on a preview the base URL points at the long-lived preview, which runs
 |---|---|
 | Local development | `http://localhost:3000/api/v1/google/oauth/callback` |
 | Long-lived preview | `https://preview-besidka.chernenko.workers.dev/api/v1/google/oauth/callback` |
-| Pull-request preview | `https://pr-<n>-besidka.chernenko.workers.dev/api/v1/google/oauth/callback`, added once the parent PR number `n` exists |
+| Pull-request preview | Not registered. Connect Drive on the long-lived preview: every preview shares its D1 database, so the connection works on `pr-<n>` hosts too |
 | Production | `https://besidka.com/api/v1/google/oauth/callback` |
 
 JavaScript origins are added only if question 2 above says the Picker needs
-Google Identity Services. After the merge the `pr-<n>` URI is removed.
+Google Identity Services.
 
 The redirect Picker (section 12.18) returns to the same
 `/api/v1/google/oauth/callback`, so it needs no new redirect URI.
@@ -211,15 +209,15 @@ These URIs go on the client Drive actually uses: the dedicated Drive client
 (`NUXT_GOOGLE_DRIVE_CLIENT_ID`, `NUXT_GOOGLE_DRIVE_CLIENT_SECRET`) when it is
 set, otherwise the sign-in client (`NUXT_GOOGLE_CLIENT_ID`), which then keeps
 its existing `/api/auth/callback/google` URIs too. The dedicated client is
-required before `google.drive` leaves `internal` (section 9.12). Put it in
-the same project `chernenko-chat`, so the Picker key and project number stay
-valid, and give it only the Drive redirect URIs above.
+required before `google.drive` leaves `internal` (section 9.12). It lives in
+`chernenko-chat` with only the production redirect URI. The Picker key, the
+project number and the client must always come from the same project.
 
 ### 4.2 Picker API key
 
 | Setting | Preview key | Production key |
 |---|---|---|
-| Referrers | `https://*-besidka.chernenko.workers.dev/*`, `localhost:3000`, `https://docs.google.com/*` | `https://besidka.com/*`, `https://docs.google.com/*` (created 2026-11-28) |
+| Referrers | `https://*.chernenko.workers.dev/*` (the console rejects `*-besidka`), `http://localhost:3000/*`, `https://docs.google.com/*` | `https://besidka.com/*`, `https://docs.google.com/*` (created 2026-11-28) |
 | API restriction | Google Picker API only | Google Picker API only |
 
 The Picker also needs the project number as its app id (question 1). Both
@@ -236,7 +234,7 @@ adds no Google frame source.
 | Step | Needed for | State |
 |---|---|---|
 | Add `drive.file`, `openid`, `userinfo.email` and `userinfo.profile` under Data access and confirm `drive.file` is non-sensitive | Connections child | Done 2026-11-28: exactly these four, all non-sensitive (section 4.5) |
-| Brand verification with Search Console proof of the authorized domain | Leaving test users with `drive.file` | Submitted 2026-11-28 with a logo, pending at Google; the domain is already verified in Search Console (section 4.5) |
+| Brand verification with Search Console proof of the authorized domain | Leaving test users with `drive.file` | Approved 2026-12-23 (section 4.5) |
 | Calendar scope verification (now `calendar.events.owned` and `calendar.events.freebusy`; the tier of each is shown only in the console): Limited Use statement live, demo video in English with a test account, consent screen app name and client id visible | Calendar for the public (Calendar runs on each user's own client only, so it needs no verification by Besidka; each user's own project carries its own consent screen) | After the legal child is live |
 | Check the Calendar scope table for a narrower scope | Calendar child | Done in section 15.2 (the two narrow scopes replace `calendar.events`); the console tier is still to be read |
 
@@ -259,16 +257,23 @@ or Drive name is written here.
   `drive.file`, all non-sensitive, so there is no data-access verification.
   Branding links are fixed to `https://besidka.com`, `/privacy-policy` and
   `/terms-of-use`.
-- **Brand verification is pending.** A logo is uploaded, which is what
-  triggers it. Until Google verifies the brand, the consent screen shows the
-  domain instead of the app name. The domain is already verified in Search
-  Console, so submitting needed no new proof.
+- **Brand verification is approved (2026-12-23).** The consent screen shows
+  the name "Besidka" and the logo. The automatic check first refused it with
+  "Your home page is behind a login page", which was wrong, and an appeal
+  (Branding, "View issues", "I believe the issues found are incorrect") was
+  approved the same day. The appeal asks to confirm that the app meets every
+  requirement, and each authorized domain must be verified in Search Console,
+  so the preview and local clients moved to their own project first (section
+  4.6). `besidka.com` is the only authorized domain. Any change to the
+  consent screen, a new scope included, needs a new verification request. Do
+  not add a `workers.dev` address to a client of this project: the console
+  adds its domain to the authorized domains by itself.
 - **Dedicated Drive client "Besidka Drive".** Authorized JavaScript origin
   only `https://besidka.com`, redirect only
   `https://besidka.com/api/v1/google/oauth/callback`. Previews and local
-  development keep using their sign-in clients, because `resolveGoogleClient`
-  falls back to the sign-in client while the Drive values are unset (section
-  9.12). Its "Use this client for an AI-powered agent" box is NOT ticked:
+  development use their one client for sign-in and Drive (section 4.6),
+  because `resolveGoogleClient` falls back to the sign-in client while the
+  Drive values are unset (section 9.12). Its "Use this client for an AI-powered agent" box is NOT ticked:
   Google's tooltip ties it to clients that use Google MCP tools, while
   Besidka calls Drive over REST and also serves the Picker, a standard user
   feature. The owner's own client has the box ticked (row 14 of the pre-check).
@@ -282,9 +287,32 @@ or Drive name is written here.
 - **Owner's own client.** Got the production and the long-lived preview
   redirect URIs `/api/v1/google/byo/callback` (section 6, step 4).
 
-Still to do after Google verifies the brand: check that the consent screen
-shows the app name, and that the Picker and a Drive connect work on
+Still to do: check that the Picker and a Drive connect work on
 `https://besidka.com` with a non-owner test account.
+
+### 4.6 Preview and local setup (2026-12-23)
+
+Google asks for test clients in a project of their own, so previews and local
+development left `chernenko-chat` and use the project
+`besidka-preview-sign-in`. It has no billing account.
+
+- **Consent screen.** App name "Besidka preview", External, "In production",
+  the same four scopes as production. It is not brand verified, so Google
+  shows `chernenko.workers.dev` instead of the name.
+- **Client "Preview and local".** One client for Google sign-in and Drive.
+  Hosts: the long-lived preview and `http://localhost:3000`, each with
+  `/api/auth/callback/google` and `/api/v1/google/oauth/callback`. Sign-in on
+  a `pr-<n>` host returns through the long-lived preview.
+- **APIs.** Drive, Picker, Docs, Sheets and Slides.
+- **Values.** `NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET`,
+  `NUXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER` and
+  `NUXT_PUBLIC_GOOGLE_PICKER_API_KEY`, all from this project, in `.dev.vars`,
+  `.dev.vars.preview` and the previews base config. A Picker key of another
+  project makes the Picker answer "The API developer key is invalid".
+
+Google revokes access per project and Google account. With separate projects,
+a disconnect on a preview no longer ends the production connection of the
+same Google account.
 
 ## 5. The data rule
 
@@ -1247,8 +1275,8 @@ warn about the sign-in consent. **The dedicated client is required before
 `google.drive` leaves `internal`.** It now exists for production (2026-11-28,
 "Besidka Drive", section 4.5): only the production origin and redirect, with
 its secrets set on the production Worker. Previews and local development
-leave the Drive values unset and keep using their sign-in clients through the
-fallback. Switching clients makes stored
+leave the Drive values unset and use their own sign-in client (section 4.6)
+through the fallback. Switching clients makes stored
 connections unusable (their refresh tokens belong to the old client): the
 next refresh answers `invalid_grant` or `invalid_client`; wipe the tokens and
 have users reconnect when switching.

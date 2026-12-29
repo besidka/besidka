@@ -908,8 +908,8 @@ Add an entry here in the same change that adds a document.
   two client modes (Besidka's client with `drive.file` and the Picker, the
   owner-only bring-your-own client), the G-1 Picker and token question table
   with empty answers, the Google Cloud console configuration for project
-  `chernenko-chat` (redirect URI forms for localhost, the long-lived preview,
-  `pr-<n>` and production; Picker key referrers), the data rule (allow-list,
+  `chernenko-chat` and the preview project `besidka-preview-sign-in`
+  (redirect URI forms; Picker key referrers), the data rule (allow-list,
   references-only persistence, deletion within 24 hours when access ends),
   approvals in section 5.2 (the `google` tool family, the `google` taint and
   the sticky `chats.google_data_at` flag, the Google egress grant for

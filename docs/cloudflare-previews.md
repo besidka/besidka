@@ -647,9 +647,8 @@ These cannot be automated from the repo.
    callback):
    - GitHub OAuth app "Besidka (preview)" (org `besidka`):
      `/api/auth/callback/github`
-   - Google OAuth client "Preview" (project `chernenko-chat`):
-     `/api/auth/callback/google`; the stale `files-besidka-preview` entries
-     were left in place
+   - Google OAuth client: replaced on 2026-12-23 by "Preview and local" in
+     the project `besidka-preview-sign-in` (`docs/google.md`, section 4.6)
    - GitHub OAuth app "Besidka Nuxt Studio (Preview)" (personal account):
      `/__nuxt_studio/auth/github`
 2. Done 2026-10-12. Preview secrets set via the base-config runbook above.
