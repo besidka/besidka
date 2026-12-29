@@ -56,10 +56,10 @@ a scrolled window with an `offsetTop` of 0 never adds height. A negative
   the composer, the scroll spacer, the dialog owner (`useKeyboardInsetRoot`)
   and, for the safe-area padding only, the model picker sheet and the text
   file editor sheet. The public API is `bottomInset`, `viewportHeight`,
-  `isKeyboardOpen` and `update`.
+  `windowScroll`, `isKeyboardOpen` and `update`.
 - Readings are batched to one per animation frame. Listeners:
-  `visualViewport` `resize` and `scroll`, `window` `resize`, and `document`
-  `focusin` and `focusout`.
+  `visualViewport` `resize` and `scroll`, `window` `resize` and `scroll`, and
+  `document` `focusin` and `focusout`.
 - After every resize or focus change it reads again at 50, 150, 300, 500 and
   800 ms. This catches a keyboard that finishes opening without another event,
   and the WebKit bug below where `offsetTop` is stale inside the handler.
@@ -141,9 +141,13 @@ More rules for the message list:
 - A reader who did not scroll gets the view from before the keyboard when it
   closes, and goes back by the same amount when it only gets shorter (from
   emoji to letters). A scroll of the reader ends this: the next change of the
-  keyboard starts from the place the reader chose. The page gets shorter at that moment, and WebKit does not pull
+  keyboard starts from the place the reader chose.
+- The page gets shorter when the keyboard closes, and WebKit does not pull
   `scrollTop` back to the new end as Chromium does (measured on iOS 26.5: the
   chat stayed 310 px past its end), so the watcher moves it there.
+- Known limit: after the reader scrolled up, a change from letters to emoji
+  moved the text by 112 px in the Simulator, while the keyboard grew by 56 px.
+  The cause is not known.
 - A tap on the collapsed composer starts a scroll to the end. If the keyboard
   opens during that scroll, it goes on to the new end.
 - A draft that grows the composer past the free space moves the end of the
