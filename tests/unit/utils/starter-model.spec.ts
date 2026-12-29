@@ -76,6 +76,7 @@ describe('pickStarterModelId', () => {
       allowedModels: new Set(allowedModels),
       hiddenProviders: new Set<string>(),
       highestPrice: null,
+      offTools: new Set(),
     })
 
     expect(pickStarterModelId(
@@ -113,6 +114,7 @@ describe('pickStarterModelId with free models (BES-801)', () => {
           allowedModels: new Set(options.allowedModels),
           hiddenProviders: new Set<string>(),
           highestPrice: null,
+          offTools: new Set(),
         }
         : null,
       DEFAULT_MODEL_ID,

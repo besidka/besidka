@@ -27,6 +27,7 @@ export function useComposerDeepResearch() {
   const feature = useFeature('research.custom')
   const { selection, gatewayModel } = useSelectedModelInfo()
   const { hasKeyForProvider } = useUserKeys()
+  const { offTools } = useSpacePolicy()
   const { holdsGoogleData } = useGoogleDataRecipientReason()
 
   const isModelSupported = computed<boolean>(() => {
@@ -113,7 +114,7 @@ export function useComposerDeepResearch() {
       return resolveResearchReasoning(requested, {
         gatewayId: current.gatewayId,
         supportsReasoning: gatewayModel.value?.supportsReasoning,
-      })
+      }, offTools.value)
     }
 
     const { model, provider } = getModel(current.modelId)
@@ -121,7 +122,7 @@ export function useComposerDeepResearch() {
     return resolveResearchReasoning(requested, {
       providerId: provider?.id,
       model,
-    })
+    }, offTools.value)
   }
 
   function set(value: boolean) {

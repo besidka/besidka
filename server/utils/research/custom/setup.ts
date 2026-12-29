@@ -1,5 +1,9 @@
 import { withGatewayPrice } from '~~/server/utils/organizations/model-price'
-import { assertModelAllowed, loadKeyScopePolicy } from '~~/server/utils/organizations/policy'
+import {
+  assertModelAllowed,
+  getOffTools,
+  loadKeyScopePolicy,
+} from '~~/server/utils/organizations/policy'
 import type { ResearchKeyOwners } from '#shared/types/research.d'
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
@@ -165,7 +169,7 @@ async function resolveModel(
       reasoning: resolveResearchReasoning(options.reasoning, {
         gatewayId: options.gateway,
         supportsReasoning: catalogModel.supportsReasoning,
-      }),
+      }, getOffTools(policy)),
     }
   }
 
@@ -180,7 +184,7 @@ async function resolveModel(
     reasoning: resolveResearchReasoning(options.reasoning, {
       providerId: provider.id,
       model,
-    }),
+    }, getOffTools(policy)),
   }
 }
 

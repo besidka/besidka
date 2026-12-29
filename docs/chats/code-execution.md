@@ -135,6 +135,9 @@ to go on each send, after the cached prefix:
    possible. Gateway sends name Create image without saying the model has
    it, because the gateway catalog decides per model.
 
+When an organization turned image generation off, the model says in one sentence
+that photos are not available there, and names no button and no other model.
+
 An explicit request for SVG, vector art or an editable icon or logo stays an
 SVG artifact (owner choice, 2026-12-10). The `request_run_code` description
 and the Run code instruction say the same, so a model reads the rule

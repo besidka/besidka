@@ -3,9 +3,11 @@ import { ARTIFACT_WRITES_PER_TURN } from '~~/server/utils/ai/artifact-tools'
 /**
  * Whether the send's model can make images with Create image when the user
  * turns it on. Gateway sends read `unknown`: the catalog decides per model,
- * so the text names Create image without saying this model has it.
+ * so the text names Create image without saying this model has it. `off` is
+ * for an organization that turned image generation off: Create image is not
+ * there, and no other model has it either (BES-856).
  */
-export type ImageGenerationSupport = 'yes' | 'no' | 'unknown'
+export type ImageGenerationSupport = 'yes' | 'no' | 'unknown' | 'off'
 
 export interface ImageRequestInstructionInput {
   isImageGenerationOn: boolean
@@ -38,7 +40,14 @@ const PHOTO_TEXT: Record<ImageGenerationSupport, string> = {
   unknown: 'You cannot make photos or painted illustrations without Create'
     + ' image: say so in one sentence and that Create image in the + menu'
     + ' makes them on models that have it.',
+  off: 'You cannot make photos or painted illustrations: say in one sentence'
+    + ' that image generation is turned off in this organization. Do not'
+    + ' suggest a button, a setting or another model for them.',
 }
+
+const RUN_CODE_NO_PHOTO_TEXT = 'Run code cannot make photos or painted'
+  + ' illustrations: for those, say so in one sentence and suggest a model'
+  + ' with Create image.'
 
 function buildNoRunCodeImageText(input: ImageRequestInstructionInput): string {
   const svgText = input.canCreateSvgArtifact
@@ -72,6 +81,7 @@ export function buildImageRequestInstruction(
       !canUseRunCode
       && !input.canCreateSvgArtifact
       && input.imageGenerationSupport !== 'yes'
+      && input.imageGenerationSupport !== 'off'
     )
   ) {
     return null
@@ -92,8 +102,9 @@ export function buildImageRequestInstruction(
   } else if (canUseRunCode) {
     lines.push(
       buildRunCodeImageText(input.isRunCodeOn),
-      'Run code cannot make photos or painted illustrations: for those,',
-      'say so in one sentence and suggest a model with Create image.',
+      input.imageGenerationSupport === 'off'
+        ? PHOTO_TEXT.off
+        : RUN_CODE_NO_PHOTO_TEXT,
     )
   } else {
     lines.push(buildNoRunCodeImageText(input))

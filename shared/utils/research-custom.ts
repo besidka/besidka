@@ -9,6 +9,7 @@ import type {
   ResearchSearchProvider,
   ResearchSettings,
 } from '#shared/types/research-custom.d'
+import type { OffTools } from '#shared/utils/tool-switches'
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import {
   getGatewayReasoningControlState,
@@ -16,6 +17,11 @@ import {
   resolveSupportedReasoningLevel,
 } from '#shared/utils/reasoning'
 import { isDeepResearchModel } from '#shared/utils/research'
+import {
+  NO_OFF_TOOLS,
+  limitReasoningCapability,
+  limitReasoningLevel,
+} from '#shared/utils/tool-switches'
 
 const MINUTE_MS = 60_000
 
@@ -220,10 +226,13 @@ export function resolveResearchReasoning(
       providerId: string | null | undefined
       model: Pick<Model, 'reasoning'> | null | undefined
     },
+  offTools: OffTools = NO_OFF_TOOLS,
 ): ReasoningLevel | null {
   if (!requested) {
     return null
   }
+
+  const limited = limitReasoningLevel(requested, offTools)
 
   if (target.gatewayId) {
     const state = getGatewayReasoningControlState(
@@ -231,18 +240,21 @@ export function resolveResearchReasoning(
       target.supportsReasoning,
     )
 
-    return state === 'configurable' ? requested : null
+    return state === 'configurable' ? limited : null
   }
 
-  const capability = getReasoningCapability(target.model)
+  const capability = limitReasoningCapability(
+    getReasoningCapability(target.model),
+    offTools,
+  )
 
   if (!capability) {
     return null
   }
 
-  const level = requested === 'off' && target.providerId === 'openai'
+  const level = limited === 'off' && target.providerId === 'openai'
     ? 'low'
-    : requested
+    : limited
 
   return resolveSupportedReasoningLevel(level, capability)
 }

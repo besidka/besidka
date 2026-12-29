@@ -164,12 +164,15 @@ const props = withDefaults(defineProps<{
   detailModelId: string | null
   listboxId: string
   filterModel?: (model: GatewayModel) => boolean
+  /** The organization turned it off, so no model shows it as a feature. */
+  isWebSearchOff?: boolean
   recommendedDirectModels?: RecommendedDirectModel[]
   recommendedOnly?: boolean
   isHighlightVisible?: boolean
   googleDataReasonFor?: (modelId: string) => string
 }>(), {
   filterModel: undefined,
+  isWebSearchOff: false,
   recommendedDirectModels: () => [],
   recommendedOnly: false,
   isHighlightVisible: true,
@@ -189,9 +192,20 @@ const emit = defineEmits<{
 
 const { getPayer } = useKeyAccess()
 
-const { models, pending, error, refresh } = useGatewayCatalog(
-  toRef(props, 'gatewayId'),
-)
+const {
+  models: catalogModels,
+  pending,
+  error,
+  refresh,
+} = useGatewayCatalog(toRef(props, 'gatewayId'))
+
+const models = computed<GatewayModel[]>(() => {
+  return props.isWebSearchOff
+    ? catalogModels.value.map((model) => {
+      return { ...model, supportsWebSearch: undefined }
+    })
+    : catalogModels.value
+})
 
 const highlightedModelId = shallowRef<string | null>(null)
 const root = useTemplateRef<HTMLDivElement>('root')

@@ -107,6 +107,49 @@ describe('useSpacePolicy', () => {
     useGatewayCatalogCache().value = {}
   })
 
+  it('hides the models that do only what is off', () => {
+    const gatewayId = 'openrouter' as const
+
+    useFeatures().features.value = {
+      spaces: [{
+        ...space,
+        offFeatures: ['image-generation', 'high-reasoning'],
+        allowedModels: null,
+      }],
+    } as unknown as ClientFeaturesPayload
+
+    const policy = useSpacePolicy()
+    const isAllowed = (modelId: string) => {
+      return policy.isModelAllowed({ gatewayId, modelId })
+    }
+
+    expect([...policy.offTools.value])
+      .toEqual(['image-generation', 'high-reasoning'])
+    expect(policy.isModelAllowed({ modelId: 'gpt-image-2' })).toBe(false)
+    expect(policy.isModelAllowed({ modelId: 'claude-haiku-5-5' })).toBe(true)
+    expect(isAllowed('vendor/painter')).toBe(true)
+
+    useGatewayCatalogCache().value = {
+      openrouter: [
+        {
+          id: 'vendor/painter', name: 'Painter', supportsImageGeneration: true,
+        },
+        { id: 'vendor/writer', name: 'Writer' },
+        {
+          id: 'vendor/thinker',
+          name: 'Thinker',
+          reasoning: { efforts: ['high', 'max'] },
+        },
+      ],
+    } as never
+
+    expect(isAllowed('vendor/thinker')).toBe(false)
+    expect(isAllowed('vendor/painter')).toBe(false)
+    expect(isAllowed('vendor/writer')).toBe(true)
+    expect(isAllowed('vendor/gone')).toBe(false)
+    useGatewayCatalogCache().value = {}
+  })
+
   it.each([
     ['the personal space', null, '/chats/new'],
     ['the profile', '3', '/profile/connectors'],
@@ -119,6 +162,7 @@ describe('useSpacePolicy', () => {
 
     expect(policy.space.value).toBeNull()
     expect(policy.modelLimits.value).toBeNull()
+    expect(policy.offTools.value.size).toBe(0)
     expect(policy.isFeatureGroupOff('google')).toBe(false)
     expect(policy.isModelAllowed({ modelId: 'claude-opus-5-6' })).toBe(true)
   })

@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInputMediaTypePredicate } from '#shared/utils/input-media-types'
 import { MAX_USER_MESSAGE_TEXT_LENGTH } from '#shared/utils/chat-message-limits'
+import { readOffTools } from '#shared/utils/tool-switches'
 import ChatInput from '../../../app/components/ChatInput.client.vue'
 import CommandMirror from '../../../app/components/ChatInput/CommandMirror.vue'
 import type { ResearchSettings } from '#shared/types/research-custom.d'
@@ -126,6 +127,9 @@ const offFeatureGroups = shallowRef<string[]>([])
 mockNuxtImport('useSpacePolicy', () => () => ({
   space: shallowRef(null),
   modelLimits: shallowRef(null),
+  offTools: computed(() => {
+    return readOffTools(key => offFeatureGroups.value.includes(key))
+  }),
   isProviderHidden: () => false,
   isModelAllowed: () => true,
   isFeatureGroupOff: (groupKey: string) => {
@@ -2677,6 +2681,20 @@ describe('ChatInput.client', () => {
       await openToolsPanel(wrapper)
 
       expect(hasTestId(wrapper, 'web-search-option-off')).toBe(false)
+    })
+
+    it('hides the section when the organization turned it off', async () => {
+      useWebSearchSelection()
+      offFeatureGroups.value = ['web-search']
+
+      const wrapper = await mountChatInput()
+
+      await openToolsPanel(wrapper)
+      expect(hasTestId(wrapper, 'web-search-option-off')).toBe(false)
+
+      offFeatureGroups.value = []
+      await flushPromises()
+      expect(hasTestId(wrapper, 'web-search-option-off')).toBe(true)
     })
 
     it('lists Off, native search, Brave and Exa in that order', async () => {

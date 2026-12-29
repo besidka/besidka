@@ -48,7 +48,10 @@ describe('useChatModelNotice', () => {
     space.value = { name: 'Acme' }
     savedKeyProviderIds.value = ['anthropic']
     modelLimits.value = {
-      allowedModels: null, hiddenProviders: new Set(), highestPrice: '$$$',
+      allowedModels: null,
+      hiddenProviders: new Set(),
+      highestPrice: '$$$',
+      offTools: new Set(),
     }
   })
 

@@ -37,6 +37,7 @@ async function openSpace(
     allowedModels: null,
     hiddenProviders: new Set(),
     highestPrice: null,
+    offTools: new Set(),
     ...limits,
   }
   useStarterModel()

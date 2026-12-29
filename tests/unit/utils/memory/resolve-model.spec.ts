@@ -1467,7 +1467,7 @@ describe('resolveMemoryModel', () => {
         gatewayId: null,
         modelId: 'm',
         modelName: 'm',
-      }, 1)).rejects.toThrow('Unsupported memory provider')
+      }, personalKeyScope(1))).rejects.toThrow('Unsupported memory provider')
     })
   })
   describe('transfer consent', () => {

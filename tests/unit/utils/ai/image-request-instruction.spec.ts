@@ -111,6 +111,21 @@ describe('buildImageRequestInstruction', () => {
     })).toBeNull()
   })
 
+  it.each([
+    ['Run code on', { isRunCodeOn: true }],
+    ['Run code on request', { canRequestRunCode: true }],
+    ['SVG artifacts', {}],
+    ['no tool at all', { canCreateSvgArtifact: false }],
+  ])('offers no control and no model when it is off, with %s', (_name, on) => {
+    const text = buildImageRequestInstruction({
+      ...baseInput, ...on, imageGenerationSupport: 'off',
+    })
+
+    expect(text).toContain('turned off in this organization')
+    expect(text).not.toContain('Create image')
+    expect(text).not.toContain('suggest a model')
+  })
+
   it('states the artifact write limit from the code', () => {
     expect(buildImageRequestInstruction(baseInput))
       .toContain(`At most ${ARTIFACT_WRITES_PER_TURN} artifacts`)

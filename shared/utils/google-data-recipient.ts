@@ -37,8 +37,11 @@ export const GOOGLE_DATA_SELF_SEARCH_REASON = 'This model searches the web '
  * a search backend. The catalogs carry no flag for this (`supportsWebSearch`
  * only says a search tool can be switched on, and a flagged chat removes
  * those tools), so the documented id patterns are the check:
- * - a trailing `:online`, OpenRouter's shortcut that adds its web plugin to
- *   any model (`openai/gpt-5:online`);
+ * - `:online` as a suffix, OpenRouter's shortcut that adds its web plugin to
+ *   any model. It counts next to other suffixes too (`openai/gpt-5:online`,
+ *   `openai/gpt-5:online:nitro`);
+ * - `openrouter/fusion` and `openrouter/fusion-flash`, routers whose models
+ *   search and read pages by themselves (https://openrouter.ai/docs/guides/routing/routers/fusion-router);
  * - `-search-preview` and `-search-api` in an id, OpenAI's search models
  *   (`gpt-4o-search-preview`, `openai/gpt-4o-mini-search-preview`);
  * - `sonar` as a word of the id, Perplexity's search models (`sonar`,
@@ -47,7 +50,8 @@ export const GOOGLE_DATA_SELF_SEARCH_REASON = 'This model searches the web '
  * A self-searching model under another name is not covered.
  */
 const SELF_SEARCHING_MODEL_PATTERNS: readonly RegExp[] = [
-  /:online$/i,
+  /:online(?::|$)/i,
+  /^openrouter\/fusion(?:[-:]|$)/i,
   /-search-(?:preview|api)(?:-|$)/i,
   /(?:^|[/:._-])sonar(?:$|[:._-])/i,
 ]

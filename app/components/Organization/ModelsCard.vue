@@ -164,6 +164,7 @@ import { isAllowedModel, readAllowedModelKey } from '#shared/utils/allowed-model
 import { isModelLegacy } from '#shared/utils/model-lifecycle'
 import { ORGANIZATION_ALLOWED_MODELS_LIMIT } from '#shared/utils/organization-features'
 import { enabledGateways, providerMeta } from '#shared/utils/provider-meta'
+import { NO_OFF_TOOLS } from '#shared/utils/tool-switches'
 
 interface DirectModelGroup {
   id: string
@@ -250,6 +251,7 @@ function listDirectKeys(price: OrganizationHighestPrice | null): string[] {
       allowedModels: null,
       hiddenProviders: hiddenProviders.value,
       highestPrice: price,
+      offTools: NO_OFF_TOOLS,
     }, { modelId })
   })
 }

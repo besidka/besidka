@@ -10,6 +10,10 @@ import {
 import { providerMeta } from '#shared/utils/provider-meta'
 import type { WebSearchOption } from '~/types/web-search'
 import { resolveTransferConsentProviderId } from '#shared/utils/legal-consent'
+import {
+  hasEffortBelowHigh,
+  limitReasoningCapability,
+} from '#shared/utils/tool-switches'
 
 const noToolCallReason = 'This model does not support tool calling, so it '
   + 'cannot use an external search provider.'
@@ -19,7 +23,7 @@ const askForSearchKeyReason = 'Ask an owner or admin of the organization to '
 
 export function useChatInput() {
   const { selection, userModel } = useUserModel()
-  const { isModelAllowed } = useSpacePolicy()
+  const { isModelAllowed, offTools } = useSpacePolicy()
   const { hasKeyForProvider } = useUserKeys()
   const { isFreeChatModel } = useFreeAccess()
   const { getKeysPath } = useKeyAccess()
@@ -135,6 +139,10 @@ export function useChatInput() {
    * vision does.
    */
   const isWebSearchSupported = computed<boolean>(() => {
+    if (offTools.value.has('web-search')) {
+      return false
+    }
+
     if (selection.value.source === 'gateway') {
       return gatewayModel.value?.supportsWebSearch !== undefined
     }
@@ -158,7 +166,12 @@ export function useChatInput() {
     return selectedModel.value?.toolCall === true
   })
 
+  /** Empty when the organization turned web search off. */
   const webSearchProviderOptions = computed<WebSearchOption[]>(() => {
+    if (offTools.value.has('web-search')) {
+      return []
+    }
+
     const options: WebSearchOption[] = [
       {
         value: 'web_search',
@@ -250,6 +263,10 @@ export function useChatInput() {
   const isImageGenerationSupported = computed<boolean>(() => {
     const current = selection.value
 
+    if (offTools.value.has('image-generation')) {
+      return false
+    }
+
     if (current.source === 'gateway') {
       return gatewayModel.value?.supportsImageGeneration === true
         && isGatewayToolAllowed(current.gatewayId, 'image_generation')
@@ -324,6 +341,13 @@ export function useChatInput() {
       return null
     }
 
+    if (
+      offTools.value.has('high-reasoning')
+      && !hasEffortBelowHigh(gatewayModel.value.reasoning)
+    ) {
+      return null
+    }
+
     return {
       mode: 'levels',
       levels: reasoningEnabledLevels,
@@ -331,11 +355,12 @@ export function useChatInput() {
   })
 
   const reasoningCapability = computed<ReasoningCapability | null>(() => {
-    if (selection.value.source === 'gateway') {
-      return gatewayReasoningCapability.value
-    }
-
-    return getReasoningCapability(selectedModel.value)
+    return limitReasoningCapability(
+      selection.value.source === 'gateway'
+        ? gatewayReasoningCapability.value
+        : getReasoningCapability(selectedModel.value),
+      offTools.value,
+    )
   })
 
   const isReasoningSupported = computed<boolean>(() => {

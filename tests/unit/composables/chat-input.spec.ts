@@ -1,8 +1,10 @@
+import type { ClientFeaturesPayload } from '#shared/types/features.d'
 import type { GatewayModel } from '#shared/types/gateways.d'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, shallowRef } from 'vue'
 import { providerMeta } from '#shared/utils/provider-meta'
+import { useFeatures } from '#imports'
 import { useChatInput } from '../../../app/composables/chat-input'
 import { defaultModel, providers } from '../../../providers'
 
@@ -1032,5 +1034,54 @@ describe('useChatInput web search billing provider', () => {
       wrapper.get('[data-testid="selected-model-billing-provider-id"]')
         .text(),
     ).toBe('openrouter')
+  })
+})
+
+describe('useChatInput with tools that the organization turned off', () => {
+  afterEach(() => {
+    useSpaceId().value = null
+    useFeatures().features.value = { spaces: [] } as never
+  })
+
+  it('offers none of them and no High level', async () => {
+    const wrapper = await mountSuspended(createHost())
+    const read = () => {
+      return [
+        'is-web-search-supported',
+        'web-search-options',
+        'is-image-generation-supported',
+        'reasoning-menu-levels',
+      ].map(id => wrapper.get(`[data-testid="${id}"]`).text())
+    }
+
+    useUserModel().userModel.value = 'gpt-5.4'
+    await wrapper.vm.$nextTick()
+
+    const [search, options, images, levels] = read()
+
+    expect([search, images]).toEqual(['true', 'true'])
+    expect(options).toContain('web_search_exa')
+    expect(levels).toContain('high')
+
+    useFeatures().features.value = {
+      spaces: [{
+        id: '3',
+        name: 'Acme',
+        slug: 'acme',
+        role: 'member',
+        activeFeatures: {},
+        offFeatures: ['web-search', 'image-generation', 'high-reasoning'],
+        blockedFeatures: [],
+        allowedModels: null,
+        hiddenProviders: [],
+        highestPrice: null,
+      }],
+    } as unknown as ClientFeaturesPayload
+    useSpaceId().value = '3'
+    await wrapper.vm.$nextTick()
+
+    expect(read()).toEqual([
+      'false', '[]', 'false', levels!.replace(',high', ''),
+    ])
   })
 })

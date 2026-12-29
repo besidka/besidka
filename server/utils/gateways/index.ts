@@ -1,9 +1,14 @@
 import type { SharedV2ProviderOptions } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 import type { GatewayProvider } from '@ai-sdk/gateway'
-import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
+import type {
+  GatewayId,
+  GatewayModel,
+  SentReasoningEffort,
+} from '#shared/types/gateways.d'
 import type { ModelTool } from '#shared/types/providers.d'
 import type { ReasoningLevel } from '#shared/types/reasoning.d'
+import type { OffTools } from '#shared/utils/tool-switches'
 import type { FormattedTools } from '~~/server/types/tools.d'
 import { providerMeta } from '#shared/utils/provider-meta'
 import { useVercelGateway } from './vercel'
@@ -11,6 +16,7 @@ import { useOpenRouterGateway } from './openrouter'
 import { useCloudflareGateway } from './cloudflare'
 import { readMetadataRecord } from './reported-cost'
 import type { KeyScope } from '~~/server/utils/keys/resolver'
+import { loadScopeOffTools } from '~~/server/utils/organizations/policy'
 
 export { readOpenRouterCost, readVercelGatewayCost } from './reported-cost'
 
@@ -24,6 +30,11 @@ export type ChatGatewayId = GatewayId
  */
 export interface GatewayCallOptions {
   googleDataSafeguards?: boolean
+  /**
+   * What the payer of the key turned off. Read from the organization of the
+   * key when the caller does not have it.
+   */
+  offTools?: OffTools
 }
 
 export interface GatewayChatResult {
@@ -86,8 +97,9 @@ export interface GatewayChatResult {
    */
   toolCall?: boolean
   /**
-   * Mirrors the direct-provider builders' `reasoning` field
-   * (`toReasoningEffort()`'s output): the value the call site assigns to
+   * Mirrors the direct-provider builders' `reasoning` field. With high
+   * reasoning off it can also be `none` or `minimal` (see
+   * `resolveGatewayEffort`). The value the call site assigns to
    * `streamText`'s top-level `reasoning` option. Only ever set by the
    * OpenRouter and Vercel builders — Cloudflare has no functional reasoning
    * mechanism wired (see `isGatewayReasoningSupported` in
@@ -95,7 +107,7 @@ export interface GatewayChatResult {
    * this field and `reasoningEffort` stays `undefined` at the call site,
    * same as before this field existed.
    */
-  reasoning?: 'low' | 'medium' | 'high'
+  reasoning?: SentReasoningEffort
   /**
    * The routed model's catalog `supportsReasoning` flag, only ever set by the
    * Cloudflare builder: Cloudflare cannot forward an effort request, so a
@@ -126,8 +138,13 @@ export async function useGateway(
   requestedTools: ModelTool[],
   requestedReasoning: ReasoningLevel,
   logger?: { set: (fields: Record<string, unknown>) => void },
-  options: GatewayCallOptions = {},
+  callOptions: GatewayCallOptions = {},
 ): Promise<GatewayChatResult> {
+  const options = {
+    ...callOptions,
+    offTools: callOptions.offTools ?? await loadScopeOffTools(scope),
+  }
+
   switch (gatewayId) {
     case 'vercel':
       return await useVercelGateway(

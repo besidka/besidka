@@ -418,7 +418,7 @@ describe('gateway models API', () => {
         name: 'GPT-4o (stale)',
       }]
 
-      await cache.setItem('gateway-catalog:v5:vercel', {
+      await cache.setItem('gateway-catalog:v6:vercel', {
         models: staleModels,
         cachedAt: Date.now() - (2 * 60 * 60 * 1000),
       })
