@@ -76,7 +76,7 @@ What the pages render, checked on 2026-11-29:
 | Legal pages, `/byok`, `/memory` | `legal` and `guides` collections, `privacyEmail` from public runtime config | Static |
 | `::account-email-list` | build-time registry | Static |
 | `::legal-change-history` | the current time | Fixed, see below |
-| Legal notice banner (`LegalChangeNotice`) | session, settings | Only in the chat layout, client-only, not on these pages |
+| Banners above the chats (`LegalChangeNotice`, `FreeModelsBanner`) | session, settings, features | Only in the chat layout, client-only, not on these pages |
 | Cookie consent UI | `useCookie` reads the consent cookie during SSR, but a cached render gets no `Cookie` header, so it renders the default state and the browser corrects it after mount | Same as `/` |
 | `app/app.vue` | `useRequestURL().origin` only when `NUXT_PUBLIC_BASE_URL` is empty (never in production), `route.path` | Static |
 

@@ -307,6 +307,37 @@
             Whole days in UTC, both included. Leave a day empty for no limit.
           </p>
         </div>
+        <div class="grid gap-4">
+          <div class="grid gap-1">
+            <h3 class="text-sm font-medium">Banner</h3>
+            <p class="text-xs text-base-content/70">
+              It announces the offer above the chats while the offer is open.
+              People with a key that pays do not see it. A person who closes it
+              never sees it again for this offer, also after you change the
+              offer.
+            </p>
+          </div>
+          <label
+            class="flex cursor-pointer items-start justify-between gap-4 pointer-coarse:min-h-12"
+          >
+            <span class="grid gap-1">
+              <span class="text-sm">Show the banner</span>
+              <span
+                class="text-xs text-base-content/70"
+                data-testid="admin-site-offer-banner-text"
+              >
+                {{ bannerText }}
+              </span>
+            </span>
+            <input
+              v-model="showsBanner"
+              type="checkbox"
+              class="toggle mt-1 shrink-0"
+              :disabled="isPending"
+              data-testid="admin-site-offer-banner"
+            >
+          </label>
+        </div>
         <div class="grid gap-3">
           <p
             v-if="hint"
@@ -457,6 +488,7 @@ const limits = ref<Record<LimitKey, number | string>>({
   totalLimit: '',
 })
 const accountAge = shallowRef<number | string>('')
+const showsBanner = shallowRef<boolean>(true)
 const search = shallowRef<string>('')
 const isListOpen = shallowRef<boolean>(false)
 const catalog = shallowRef<OfferableModel[] | null>(null)
@@ -604,7 +636,23 @@ watch(() => JSON.stringify(props.offer), () => {
     totalLimit: props.offer.totalLimit ?? '',
   }
   accountAge.value = props.offer.minimumAccountAgeDays ?? ''
+  showsBanner.value = props.offer.showsBanner
 }, { immediate: true })
+
+/** Gateway models show their id, as in the banner itself. */
+const bannerText = computed<string>(() => {
+  if (!chosen.value.length) {
+    return 'Choose the models first, the banner names them.'
+  }
+
+  return describeFreeBanner({
+    names: chosen.value.map((id) => {
+      return isGateway.value ? id : getModel(id).modelName
+    }),
+    startsOn: startsOn.value || null,
+    endsOn: endsOn.value || null,
+  })
+})
 
 const lowestLimit = computed<number>(() => {
   return getLowestOfferLimit(chosen.value.flatMap((id) => {
@@ -662,6 +710,7 @@ const hasChanges = computed<boolean>(() => {
     !== listOffOfferTools(savedTools).join()
     || chosen.value.join('\n') !== items.map(({ model }) => model).join('\n')
     || accountAge.value !== (dates.minimumAccountAgeDays ?? '')
+    || showsBanner.value !== dates.showsBanner
     || LIMIT_FIELDS.some(({ key }) => {
       return limits.value[key] !== (props.offer![key] ?? '')
     })
@@ -764,6 +813,7 @@ async function save() {
     tools: tools.value,
     ...limits.value,
     minimumAccountAgeDays: accountAge.value || null,
+    showsBanner: showsBanner.value,
   }
 
   await change(() => {

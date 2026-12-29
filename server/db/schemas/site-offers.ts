@@ -13,10 +13,11 @@ import { defaultSchema } from '../../utils/schema'
  * are whole days in UTC, such as `2027-01-31`, both included; null means no
  * limit on that side. An offer that is not open gives nothing, whatever its
  * dates are. `tools` is null until an admin saves the switches (BES-863), and
- * `readOfferTools` is the only way to read it. The limits are in USD
- * (BES-802, BES-803); an offer without all four pays for nothing. An account
- * younger than `minimumAccountAgeDays` gets nothing, and null lets a new one in
- * at once. No foreign keys: the code that deletes an offer deletes its items
+ * `readOfferTools` is the only way to read it. The limits are in USD (BES-802,
+ * BES-803); an offer without all four pays for nothing. An account younger
+ * than `minimumAccountAgeDays` gets nothing, and null lets a new one in at
+ * once. `showsBanner` (BES-805) announces the offer above the chats, and null
+ * means no. No foreign keys: the code that deletes an offer deletes its items
  * and its spending.
  */
 export const siteOffers = snakeCase.table(
@@ -33,6 +34,7 @@ export const siteOffers = snakeCase.table(
     totalLimit: real(),
     networkDailyLimit: real(),
     minimumAccountAgeDays: integer({ mode: 'number' }),
+    showsBanner: integer({ mode: 'boolean' }),
   },
   table => [
     index('idx_site_offers_provider').on(table.provider),

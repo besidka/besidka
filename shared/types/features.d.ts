@@ -1,6 +1,7 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
 import type { DefaultModels } from '#shared/utils/default-models'
 import type {
+  FreeModelBanner,
   FreeModelEndDates,
   FreeModelOffTools,
   FreeModels,
@@ -65,6 +66,8 @@ export interface ClientFeaturesPayload extends PersonColors {
   freeModelEndDates: FreeModelEndDates
   /** The switches that are off for each free chat model. */
   freeModelOffTools: FreeModelOffTools
+  /** The offers to announce above the chats, the oldest first (BES-805). */
+  freeModelBanners: FreeModelBanner[]
 }
 
 export interface LabsFeature {

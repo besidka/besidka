@@ -1,5 +1,6 @@
 import type { AllowedModelInput } from '#shared/utils/allowed-models'
 import type { ClientFeaturesPayload } from '#shared/types/features.d'
+import type { SiteOfferDates } from '#shared/types/site-offers.d'
 import type { FreeUse } from '~/types/free-models'
 import {
   readAllowedModelKey,
@@ -12,7 +13,7 @@ import { formatRetirementDate } from '~/utils/retirement-notice'
 /** Only the lists of free models of the answer about features. */
 export type FreeModelLists = Pick<
   ClientFeaturesPayload,
-  'freeModelEndDates' | 'freeModels' | 'usedUpFreeModels'
+  'freeModelBanners' | 'freeModelEndDates' | 'freeModels' | 'usedUpFreeModels'
 >
 
 /** The exact model: the site does not pay for the one that replaces it. */
@@ -43,6 +44,13 @@ export function readFreeUse(
   return { isUsedUp, endsOn: lists.freeModelEndDates?.chat?.[key] ?? null }
 }
 
+/** A gateway model shows its id, as on the keys page. */
+export function getFreeModelName(key: string): string {
+  const { gatewayId, modelId } = readAllowedModelKey(key)
+
+  return gatewayId ? modelId : getModel(modelId).modelName
+}
+
 export interface FreeModelOfProvider extends FreeUse {
   key: string
   name: string
@@ -69,11 +77,51 @@ export function listFreeModelsOfProvider(
     return {
       ...use,
       key,
-      name: model.gatewayId
-        ? model.modelId
-        : getModel(model.modelId).modelName,
+      name: getFreeModelName(key),
     }
   })
+}
+
+function formatBannerDay(isoDay: string, hasYear: boolean): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: hasYear ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  }).format(new Date(isoDay))
+}
+
+function describeBannerDays({ endsOn, startsOn }: SiteOfferDates): string {
+  if (!endsOn) {
+    return 'right now'
+  }
+
+  const lastDay = formatBannerDay(endsOn, true)
+
+  if (!startsOn) {
+    return `until ${lastDay}`
+  }
+
+  if (startsOn === endsOn) {
+    return `on ${lastDay}`
+  }
+
+  const isSameYear = startsOn.slice(0, 4) === endsOn.slice(0, 4)
+
+  return `from ${formatBannerDay(startsOn, !isSameYear)} to ${lastDay}`
+}
+
+/** One offer in one sentence, for the banner and its preview in the admin. */
+export function describeFreeBanner(
+  { names, ...dates }: SiteOfferDates & { names: readonly string[] },
+): string {
+  const [first, second] = names
+  const models = names.length > 2
+    ? `${first} and ${names.length - 1} more models`
+    : [first, second].filter(Boolean).join(' and ')
+
+  return `${models} ${names.length > 1 ? 'are' : 'is'} free here `
+    + `${describeBannerDays(dates)}. No key needed. Enjoy!`
 }
 
 function isLastDay({ endsOn }: FreeUse): boolean {

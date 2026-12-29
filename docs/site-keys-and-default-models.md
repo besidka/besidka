@@ -6,8 +6,8 @@ split into layers. The owner asked for it on 2026-12-27. The default models
 section 3a), the choice of the payer (BES-800, sections 1 and 3b), the offers
 with dates (BES-801, section 3c), the tools of an offer (BES-863, section 3d) and
 the spending limits (BES-802, section 4) and the protection against misuse
-(BES-803, section 5) are built.
-The rest is a plan. The tickets are
+(BES-803, section 5) are built, and so are the marks (BES-804, section 3e) and
+the banner (BES-805, section 3f). The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
 
@@ -157,12 +157,8 @@ site pays, the opt-in text says what the limit is instead.
 - **Keys page (built, section 3e):** the provider's card lists what works without
   a key and until when. After the person adds a key, the card says that this key
   now pays.
-- **Banner:** the look and place of `app/components/Legal/ChangeNotice.client.vue`.
-  "Claude Haiku 5.5 is free here from Jan 5 to Jan 31, 2027. No key needed.
-  Enjoy!" Without an end date: "... is free here right now." The "Try it" button
-  selects the model. Dismissal is saved per account. One banner at a time, the
-  legal notice first. Not shown to a person whose own or organization key pays
-  for that provider.
+- **Banner (built, section 3f):** one sentence above the chats with the model and
+  the days of the offer.
 
 ## 3a. Site keys (built)
 
@@ -439,6 +435,35 @@ without free access, for a person whose only key is for another provider. Now
 (`app/composables/starter-model.ts`), at most 5 seconds. A chat that opens
 after the keys are known does not wait at all.
 
+## 3f. Banner (built)
+
+"Claude Haiku 5.5 is free here from Jan 5 to Jan 31, 2027. No key needed.
+Enjoy!" (BES-805). Without a last day: "... is free here right now." Two models
+are both named, more are counted.
+
+- **Each offer has a switch** (`site_offers.shows_banner`), on for a new offer. The
+  card in the admin area shows the text before it is saved.
+- **The server decides who sees it.** `GET /api/v1/features` lists the open offers
+  with a banner in `freeModelBanners`, made from the same rows as the marks of
+  section 3e. So the banner, the marks and the payer agree on the first and the
+  last day (UTC). A model whose limit of today is reached is not in the list, and
+  an offer whose total is spent is not either.
+- **The page hides it** (`useFreeModelsBanner()`) while the keys, the settings or
+  the model of the chat are not known yet, when an own or an organization's key
+  pays for the provider, and when the organization does not allow free access or
+  the model.
+- **"Try it"** selects the first model of the banner and closes it. Nothing else
+  changes the model. The button is not there while the chat already uses a model
+  of the offer, which is usual for a person without a key.
+- **One banner at a time** (`UiNoticeBanner`, shared with the legal notice). The
+  legal notice goes first. After a banner is closed, the next one waits for the
+  next page load.
+- **A closed banner stays closed on every device.** The id of the offer goes to
+  `user_settings.dismissed_offer_ids` through `PATCH /api/v1/profiles/settings`
+  (`dismissOfferIds`, only for people with the feature). A changed offer does not
+  show again, a new one does. Ids of deleted offers leave the list with the next
+  one that is added.
+
 ## 4. Spending limits (built)
 
 | Limit per offer | Starts at | With Claude Haiku 5.5 |
@@ -692,12 +717,12 @@ Additive migrations only.
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
 | `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier and the `version` it belongs to |
-| `site_offers`, `site_offer_items` (built) | Provider, dates, tools, the four limits, the account age and whether it is open; each service with its model. The banner comes with BES-805 |
+| `site_offers`, `site_offer_items` (built) | Provider, dates, tools, the four limits, the account age, whether it is open and whether it has a banner; each service with its model |
 | `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
 | `key_usage_daily`, `site_usage_reservations` (built) | Per offer, day and person: settled cost (`payer_type` `offer`) and reserved cost |
 | `site_offer_spending` (built) | Settled cost of an offer per day and in total, without people, and when the 80% email went out |
 | `site_usage_marks` (built) | Settled cost of an offer today per network and mailbox, and the refusals of today, as keyed hashes without people (sections 3e and 5) |
-| `user_settings.dismissed_offer_ids` | Dismissed banners |
+| `user_settings.dismissed_offer_ids` (built) | The ids of the offers whose banner the person closed |
 
 The plan had the tables `site_setting_events` and `site_key_events` for the
 changes. They go to `feature_audit_log` instead, with the actions
@@ -751,6 +776,9 @@ that is not true, so the texts change before opening (BES-809):
   providers (section 5);
 - an admin can take free access away from an account that misuses it, and the
   person can ask why;
+- the settings of the account keep which banners about free models the person
+  closed, as ids of offers only (section 3f): the list of settings in the Privacy
+  Policy and row 1 of the Article 30 record;
 - nothing is asked in return: no payment, ads or trade
   (`docs/legal/monetization-readiness.md`);
 - `docs/legal/art30-record.md` and `docs/legal/dpia.md` name the providers as
@@ -775,7 +803,8 @@ the same job. The defaults page is useful for every install.
 | Spending limits (built) | BES-802 |
 | Protection against misuse (built) | BES-803 |
 | Marks in the picker and on the keys page (built) | BES-804 |
-| Banner, other services, usage page | BES-805 to BES-807 |
+| Banner (built) | BES-805 |
+| Other services, usage page | BES-806, BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |
 
 Free access sits behind an admin-only flag. Opening it to users is the owner's

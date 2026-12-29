@@ -45,8 +45,8 @@ Cause:
   name the chunk), raises the resource timing buffer to 1000 entries so a
   late chunk in a long session still has its entry, and refetches only once
   per page.
-- Toasts (`app/components/ui/Messages.vue`) start below the legal notice
-  banner (`useLegalNoticeHeight()`) with an 8 px gap at every width, so they
+- Toasts (`app/components/ui/Messages.vue`) start below the notice
+  banner (`useNoticeBannerHeight()`) with an 8 px gap at every width, so they
   never cover or touch it. Without the banner they keep their old place.
 
 ## The build asset archive (BES-606)

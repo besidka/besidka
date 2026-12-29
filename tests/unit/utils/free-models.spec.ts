@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toAllowedModelKey } from '#shared/utils/allowed-models'
 import {
+  describeFreeBanner,
   describeFreePayer,
   describeFreeTime,
   describeFreeUse,
@@ -24,6 +25,18 @@ describe('free models of the page', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it.each([
+    [['A'], '2027-01-05', '2027-01-31', 'A is free here from Jan 5 to Jan 31, 2027'],
+    [['A'], '2026-12-29', '2027-01-31', 'A is free here from Dec 29, 2026 to Jan 31, 2027'],
+    [['A', 'B'], null, '2027-01-31', 'A and B are free here until Jan 31, 2027'],
+    [['A'], '2027-01-05', '2027-01-05', 'A is free here on Jan 5, 2027'],
+    [['A'], '2027-01-05', null, 'A is free here right now'],
+    [['A', 'B', 'C'], null, null, 'A and 2 more models are free here right now'],
+  ])('writes the banner of %j from %s to %s', (names, startsOn, endsOn, text) => {
+    expect(describeFreeBanner({ names, startsOn, endsOn }))
+      .toBe(`${text}. No key needed. Enjoy!`)
   })
 
   it('reads the exact model', () => {

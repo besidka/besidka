@@ -509,6 +509,7 @@ export async function listOpenOfferEntries(
       model: siteOfferItems.model,
       tools: siteOffers.tools,
       minimumAccountAgeDays: siteOffers.minimumAccountAgeDays,
+      showsBanner: siteOffers.showsBanner,
     })
     .from(siteOfferItems)
     .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
@@ -521,8 +522,12 @@ export async function listOpenOfferEntries(
     ))
     .orderBy(siteOfferItems.offerId, siteOfferItems.id)
 
-  return rows.map(({ tools, ...entry }) => {
-    return { ...entry, offTools: listOffOfferTools(readOfferTools(tools)) }
+  return rows.map(({ showsBanner, tools, ...entry }) => {
+    return {
+      ...entry,
+      showsBanner: showsBanner === true,
+      offTools: listOffOfferTools(readOfferTools(tools)),
+    }
   })
 }
 

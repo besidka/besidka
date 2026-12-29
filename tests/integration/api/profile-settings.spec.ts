@@ -78,6 +78,7 @@ const imageUploadDefaults = {
 }
 
 const memoryDefaults = {
+  dismissedOfferIds: [],
   ...imageUploadDefaults,
   memoryEnabled: true,
   memoryExtractionEnabled: false,

@@ -46,6 +46,7 @@ type DbClient = FeatureAdminContext['db']
 
 export interface SiteOfferInput
   extends SiteOfferDates, SiteOfferLimits, SiteOfferAudience {
+  showsBanner: boolean
   items: SiteOfferItem[]
   tools: OfferTools
 }
@@ -72,6 +73,7 @@ export async function listSiteOffers(
       siteDailyLimit: siteOffers.siteDailyLimit,
       totalLimit: siteOffers.totalLimit,
       minimumAccountAgeDays: siteOffers.minimumAccountAgeDays,
+      showsBanner: siteOffers.showsBanner,
       service: siteOfferItems.service,
       model: siteOfferItems.model,
     })
@@ -84,6 +86,7 @@ export async function listSiteOffers(
   for (const { model, service, ...row } of rows) {
     const offer = offers.get(row.id) ?? {
       ...row,
+      showsBanner: row.showsBanner === true,
       tools: readOfferTools(row.tools),
       items: [],
     }

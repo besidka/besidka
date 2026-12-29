@@ -138,6 +138,7 @@ const siteOfferFields = {
     .min(1)
     .max(MAX_ACCOUNT_AGE_DAYS)
     .nullable(),
+  showsBanner: z.boolean(),
   startsOn: z.iso.date().nullable(),
   endsOn: z.iso.date().nullable(),
   items: z

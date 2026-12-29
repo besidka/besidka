@@ -123,6 +123,10 @@ export function useUserSetting() {
     'user-settings:dismissed-legal-notice-ids',
     () => null,
   )
+  const serverDismissedOfferIds = useState<number[] | null>(
+    'user-settings:dismissed-offer-ids',
+    () => null,
+  )
   const serverVoiceInput = useState<VoiceInputSettings | null>(
     'user-settings:voice-input',
     () => null,
@@ -300,6 +304,10 @@ export function useUserSetting() {
     }
 
     return serverDismissedLegalNoticeIds.value ?? []
+  })
+
+  const dismissedOfferIds = computed<number[]>(() => {
+    return isSettingsLoaded.value ? serverDismissedOfferIds.value ?? [] : []
   })
 
   const defaultReasoningLevel = computed<ReasoningLevel | null>(() => {
@@ -569,6 +577,7 @@ export function useUserSetting() {
       fallbackFavoriteGatewayModels.value = nextFavoriteGatewayModels
       serverDismissedLegalNoticeIds.value
         = response.dismissedLegalNoticeIds ?? []
+      serverDismissedOfferIds.value = response.dismissedOfferIds ?? []
 
       if (legacyDefaultReasoningLevel !== null) {
         await migrateLegacyDefaultReasoningLevel(
@@ -603,6 +612,7 @@ export function useUserSetting() {
       serverFavoriteModels.value = null
       serverFavoriteGatewayModels.value = null
       serverDismissedLegalNoticeIds.value = null
+      serverDismissedOfferIds.value = null
 
       const parsedException = parseError(exception)
 
@@ -1405,6 +1415,28 @@ export function useUserSetting() {
     }
   }
 
+  /** The banner stays closed on this page also when the save fails. */
+  async function dismissOffer(offerId: number) {
+    const currentUserId = activeUserId.value
+
+    if (!currentUserId || dismissedOfferIds.value.includes(offerId)) {
+      return
+    }
+
+    try {
+      const response = await $fetch('/api/v1/profiles/settings', {
+        method: 'PATCH',
+        body: { dismissOfferIds: [offerId] },
+      })
+
+      if (activeUserId.value === currentUserId) {
+        serverDismissedOfferIds.value = response.dismissedOfferIds ?? [offerId]
+      }
+    } catch {
+      return
+    }
+  }
+
   function clearUserContext() {
     activeUserId.value = null
     loadedUserId.value = null
@@ -1425,6 +1457,7 @@ export function useUserSetting() {
     serverFavoriteModels.value = null
     serverFavoriteGatewayModels.value = null
     serverDismissedLegalNoticeIds.value = null
+    serverDismissedOfferIds.value = null
     settingsError.value = null
     isLoadingSettings.value = false
     isSavingSettings.value = false
@@ -1473,6 +1506,8 @@ export function useUserSetting() {
     toggleFavoriteVoiceModel,
     dismissedLegalNoticeIds,
     dismissLegalNotice,
+    dismissedOfferIds,
+    dismissOffer,
     clearUserContext,
   }
 }

@@ -1007,6 +1007,25 @@ describe('useUserSetting', () => {
     expect(getFavoriteGatewayModels('vercel')).toEqual([])
   })
 
+  it('keeps the closed banners of free offers on the account', async () => {
+    fetchMock.mockResolvedValue({ dismissedOfferIds: [3] })
+
+    const { dismissOffer, dismissedOfferIds, syncForUser } = useUserSetting()
+
+    await syncForUser('user-1')
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue({ dismissedOfferIds: [3, 7] })
+
+    await dismissOffer(3)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await dismissOffer(7)
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/profiles/settings', {
+      method: 'PATCH', body: { dismissOfferIds: [7] },
+    })
+    expect(dismissedOfferIds.value).toEqual([3, 7])
+  })
+
   describe('dismissed legal notices', () => {
     const NOTICE_ID = '2026-11-legal-notices'
 

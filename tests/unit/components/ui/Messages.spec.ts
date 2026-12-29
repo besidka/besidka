@@ -24,7 +24,7 @@ describe('ui/Messages', () => {
       topDialog,
       refresh: mocks.refresh,
     })
-    useState<number>('legal-notice:height').value = 0
+    useState<number>('notice-banner:height').value = 0
     useMessages().value = [{
       id: 1,
       title: 'Plan.docx is ready',
@@ -112,7 +112,7 @@ describe('ui/Messages', () => {
   })
 
   it('starts below the legal notice banner so it never covers it', async () => {
-    useState<number>('legal-notice:height').value = 56
+    useState<number>('notice-banner:height').value = 56
 
     const wrapper = await mountMessages()
     const container = wrapper.get('.js-messages')
@@ -122,7 +122,7 @@ describe('ui/Messages', () => {
   })
 
   it('sits at the top when no banner shows', async () => {
-    useState<number>('legal-notice:height').value = 0
+    useState<number>('notice-banner:height').value = 0
 
     const wrapper = await mountMessages()
 
@@ -136,7 +136,7 @@ describe('ui/Messages', () => {
     dialog.className = 'test-dialog'
     document.body.appendChild(dialog)
     topDialog.value = dialog
-    useState<number>('legal-notice:height').value = 56
+    useState<number>('notice-banner:height').value = 56
 
     const wrapper = await mountMessages()
 

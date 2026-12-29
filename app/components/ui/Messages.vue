@@ -37,16 +37,16 @@
 <script setup lang="ts">
 const messages = useMessages()
 const { topDialog, refresh: refreshTopDialog } = useTopModalDialog()
-const legalNoticeHeight = useLegalNoticeHeight()
+const noticeHeight = useNoticeBannerHeight()
 
 const BANNER_GAP_PX = 8
 
 const topOffset = computed<number>(() => {
-  if (topDialog.value || !legalNoticeHeight.value) {
+  if (topDialog.value || !noticeHeight.value) {
     return 0
   }
 
-  return legalNoticeHeight.value + BANNER_GAP_PX
+  return noticeHeight.value + BANNER_GAP_PX
 })
 
 watch(() => messages.value.length, refreshTopDialog)

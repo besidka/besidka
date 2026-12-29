@@ -3,8 +3,8 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  useLegalNoticeVisibility,
-} from '../../../../app/composables/legal-notice-banner'
+  useNoticeBannerVisibility,
+} from '../../../../app/composables/notice-banner'
 import ChangeNotice from '../../../../app/components/Legal/ChangeNotice.client.vue'
 import type { LegalNotice } from '#shared/utils/legal-notices'
 import { withRouteDefaults } from '../../../setup/helpers/mock-route'
@@ -32,7 +32,7 @@ const USER_ID = 42
 const PUBLISHED_AT = '2026-10-31T06:00:00Z'
 const ACTIVE_UNTIL = '2026-12-18T00:00:00Z'
 const BANNER = '[data-testid="legal-change-notice"]'
-const DISMISS = '[data-testid="legal-change-notice-dismiss"]'
+const DISMISS = '[data-testid="notice-banner-dismiss"]'
 
 const loggedIn = ref<boolean>(true)
 const user = ref<{ id: number } | null>({ id: USER_ID })
@@ -79,8 +79,9 @@ describe('Legal change notice', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     setNow('2026-11-05T12:00:00Z')
     clearNuxtState('legal-notice:dismissed-session')
-    clearNuxtState('legal-notice:is-visible')
-    clearNuxtState('legal-notice:height')
+    clearNuxtState('notice-banner:is-visible')
+    clearNuxtState('notice-banner:height')
+    clearNuxtState('notice-banner:is-closed')
     dismissLegalNotice.mockReset()
     fetchMock.mockReset()
     isSettingsLoaded.value = true
@@ -159,7 +160,7 @@ describe('Legal change notice', () => {
   })
 
   it('clears its height for the toasts once dismissed', async () => {
-    const height = useState<number>('legal-notice:height')
+    const height = useState<number>('notice-banner:height')
     const wrapper = await mountNotice()
 
     height.value = 56
@@ -283,7 +284,7 @@ describe('Legal change notice', () => {
   })
 
   it('flags the banner as visible and clears it on dismiss', async () => {
-    const isVisible = useLegalNoticeVisibility()
+    const isVisible = useNoticeBannerVisibility()
     const wrapper = await mountNotice()
 
     expect(isVisible.value).toBe(true)
@@ -295,7 +296,7 @@ describe('Legal change notice', () => {
   })
 
   it('clears the visible flag when unmounted', async () => {
-    const isVisible = useLegalNoticeVisibility()
+    const isVisible = useNoticeBannerVisibility()
     const wrapper = await mountNotice()
 
     expect(isVisible.value).toBe(true)

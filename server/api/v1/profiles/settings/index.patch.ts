@@ -2,9 +2,11 @@ import { createError } from 'evlog'
 import type { GatewayId } from '#shared/types/gateways.d'
 import { COLOR_THEMES_FEATURE_KEY } from '#shared/utils/color-themes'
 import { jevRoleSettingsPatchSchema } from '#shared/utils/jev-schemas'
+import { FREE_ACCESS_FEATURE_KEY } from '#shared/utils/site-keys'
 import {
   defaultReasoningLevelSchema,
   dismissLegalNoticeIdsSchema,
+  dismissOfferIdsSchema,
   imageUploadFormatSchema,
   imageUploadMaxWidthSchema,
   imageUploadQualitySchema,
@@ -31,6 +33,7 @@ import { enforceGatewayModelsRateLimit } from '~~/server/utils/gateways/catalog-
 import { assertMemoryModelChoice } from '~~/server/utils/memory/validate-model-choice'
 import { useRequestLogger } from '~~/server/utils/logging/request-logger'
 import { buildReadAloudSettingsUpdate } from '~~/server/utils/read-aloud/settings'
+import { addDismissedOfferIds } from '~~/server/utils/site/dismissed-offers'
 import { buildVoiceChatSettingsUpdate } from '~~/server/utils/voice-chat/settings'
 import { buildVoiceInputSettingsUpdate } from '~~/server/utils/voice-input/settings'
 import {
@@ -79,6 +82,7 @@ export default defineEventHandler(async (event) => {
     favoriteGatewayModels: favoriteGatewayModelsSchema.optional(),
     typesafeRoles: jevRoleSettingsPatchSchema.nullable().optional(),
     dismissLegalNoticeIds: dismissLegalNoticeIdsSchema.optional(),
+    dismissOfferIds: dismissOfferIdsSchema.optional(),
     voiceInput: voiceInputSettingsPatchSchema.optional(),
     voiceChat: voiceChatSettingsPatchSchema.optional(),
     readAloud: readAloudSettingsPatchSchema.optional(),
@@ -174,6 +178,15 @@ export default defineEventHandler(async (event) => {
     fieldUpdates.dismissedLegalNoticeIds = mergeDismissedLegalNoticeIds(
       await readDismissedLegalNoticeIds(db, userId),
       body.data.dismissLegalNoticeIds,
+    )
+  }
+
+  if (body.data.dismissOfferIds !== undefined) {
+    await requireFeature(event, FREE_ACCESS_FEATURE_KEY, null)
+    fieldUpdates.dismissedOfferIds = await addDismissedOfferIds(
+      db,
+      userId,
+      body.data.dismissOfferIds,
     )
   }
 

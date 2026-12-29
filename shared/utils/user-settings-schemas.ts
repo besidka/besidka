@@ -58,6 +58,11 @@ export const colorThemeSchema = z.object({
   neutral: z.enum(COLOR_THEME_NEUTRALS),
 })
 
+export const dismissOfferIdsSchema = z
+  .array(z.number().int().positive())
+  .min(1)
+  .max(20)
+
 export const LEGAL_NOTICE_ID_MAX_CHARS = 100
 export const LEGAL_NOTICE_IDS_MAX_COUNT = 20
 

@@ -12,6 +12,9 @@ const SITE_STORE_FILE = 'server/utils/keys/site-store.ts'
 const FREE_ACCESS_FILE = 'server/utils/site/free-access.ts'
 const OFFER_STORE_FILE = 'server/utils/site/offers.ts'
 
+/** Reads only the ids, to keep the list of closed banners short. */
+const OFFER_BANNER_FILE = 'server/utils/site/dismissed-offers.ts'
+
 /** They count what an offer has cost and stop it, and never open one. */
 const OFFER_SPENDING_FILES = [
   'server/utils/site/offer-spending.ts',
@@ -232,7 +235,10 @@ describe('Keys table boundary', () => {
       .map(({ path }) => path)
 
     expect(files.sort()).toEqual([
-      OFFER_STORE_FILE, RESOLVER_FILE, ...OFFER_SPENDING_FILES,
+      OFFER_STORE_FILE,
+      OFFER_BANNER_FILE,
+      RESOLVER_FILE,
+      ...OFFER_SPENDING_FILES,
     ].sort())
   })
 

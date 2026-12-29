@@ -48,6 +48,7 @@ export interface UserSettingsFieldUpdates {
   research?: ResearchSettings
   backgroundTasks?: BackgroundTaskSettings
   colorTheme?: ColorThemeChoice | null
+  dismissedOfferIds?: number[]
 }
 
 export function toPublicSettingsFields(

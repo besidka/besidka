@@ -1,6 +1,7 @@
 <template>
   <div class="contents">
     <LazyLegalChangeNotice />
+    <LazyFreeModelsBanner />
     <NuxtPage/>
     <LazyChatSkillPreview
       v-if="previewSkillId"

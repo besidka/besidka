@@ -10,7 +10,7 @@
       mask-linear-1 mask-linear-from-base-100
       mask-linear-to-base-100
     "
-    :class="{ 'pt-[var(--sat)]': !isLegalNoticeVisible }"
+    :class="{ 'pt-[var(--sat)]': !isNoticeBannerVisible }"
     :style="{ marginTop: `${hiddenTopHeight}px` }"
   >
     <ChatContainer class="!gap-0">
@@ -693,7 +693,7 @@ const {
 const hideMessages = shallowRef<boolean>(true)
 
 const scrollContainerRef = ref<HTMLDivElement | null>(null)
-const isLegalNoticeVisible = useLegalNoticeVisibility()
+const isNoticeBannerVisible = useNoticeBannerVisibility()
 const messagesEndRef = ref<HTMLDivElement | null>(null)
 
 const nuxtApp = useNuxtApp()

@@ -1,6 +1,7 @@
 import type { FreeUse } from '~/types/free-models'
 import type { FreeModelLists } from '~/utils/free-models'
 import type { AllowedModelInput } from '#shared/utils/allowed-models'
+import type { FreeModelBanner } from '#shared/utils/site-offers'
 import { readAllowedModelKey } from '#shared/utils/allowed-models'
 
 /**
@@ -35,6 +36,10 @@ export function useFreeAccess() {
 
   const usedUpChatModelKeys = computed<string[]>(() => {
     return lists.value?.usedUpFreeModels?.chat ?? []
+  })
+
+  const freeModelBanners = computed<FreeModelBanner[]>(() => {
+    return lists.value?.freeModelBanners ?? []
   })
 
   /** Also while the limit of today is reached: it needs no key tomorrow. */
@@ -77,6 +82,7 @@ export function useFreeAccess() {
   return {
     freeChatModelKeys,
     usedUpChatModelKeys,
+    freeModelBanners,
     shownFreeModels,
     hasFreeChatModel,
     isFreeUseOver,

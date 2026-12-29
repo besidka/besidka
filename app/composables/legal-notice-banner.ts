@@ -60,18 +60,6 @@ export function removeLegacyLegalNoticeDismissals(): void {
   }
 }
 
-export function useLegalNoticeVisibility() {
-  return useState<boolean>('legal-notice:is-visible', () => false)
-}
-
-/**
- * Height in pixels of the legal notice banner while it shows, 0 otherwise.
- * Toasts start below it, so they never cover its text (BES-624).
- */
-export function useLegalNoticeHeight() {
-  return useState<number>('legal-notice:height', () => 0)
-}
-
 export function useLegalNoticeBanner() {
   const { loggedIn, user } = useAuth()
   const {
@@ -83,6 +71,7 @@ export function useLegalNoticeBanner() {
     'legal-notice:dismissed-session',
     () => [],
   )
+  const isBannerClosed = useNoticeBannerClosed()
   const now = shallowRef<Date>(new Date())
 
   const notice = computed<LegalNotice | null>(() => {
@@ -127,6 +116,7 @@ export function useLegalNoticeBanner() {
 
     const noticeId = notice.value.id
 
+    isBannerClosed.value = true
     dismissedThisSession.value = [
       ...dismissedThisSession.value,
       getSessionDismissalKey(user.value.id, noticeId),

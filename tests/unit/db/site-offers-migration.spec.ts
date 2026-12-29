@@ -26,6 +26,7 @@ it.each([
   ['_site_offers', 6],
   ['_site_offer_limits', 9],
   ['_site_usage_marks', 7],
+  ['_free_models_banner', 2],
 ])('only adds tables, indexes and nullable columns: %s', (suffix, count) => {
   const statements = readStatements(suffix)
 

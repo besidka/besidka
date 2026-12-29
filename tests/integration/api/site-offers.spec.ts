@@ -31,6 +31,7 @@ const LIMITS = {
   siteDailyLimit: 2,
   totalLimit: 20,
   minimumAccountAgeDays: null,
+  showsBanner: false,
 }
 
 const mocks = vi.hoisted(() => ({
@@ -63,6 +64,7 @@ const routes = {
   gatewayModels: () => {
     return import('~~/server/api/v1/gateways/[gateway]/models.get')
   },
+  settings: () => import('~~/server/api/v1/profiles/settings/index.patch'),
 }
 
 interface RequestOptions {
@@ -345,6 +347,69 @@ describe('offers of free models', () => {
     vi.setSystemTime(new Date('2027-01-11T00:00:00Z'))
 
     expect(await shownFreeModels()).toEqual({ chat: [HAIKU, SONNET] })
+  })
+
+  it('announces an open offer on its days, without a used up model',
+    async () => {
+      const banners = async (userId = admin) => {
+        return (await request(userId, 'features')).payload.freeModelBanners
+      }
+      const id = await openOffer([SONNET], {
+        showsBanner: true, startsOn: '2027-01-10', endsOn: '2027-01-11',
+      })
+
+      await openOffer([HAIKU])
+
+      const banner = {
+        offerId: id,
+        startsOn: '2027-01-10',
+        endsOn: '2027-01-11',
+        modelKeys: [SONNET],
+      }
+
+      expect(await banners()).toEqual([banner])
+      expect(await banners(person)).toEqual([])
+
+      await db().insert(schema.siteOfferSpending).values({
+        offerId: id, period: '2027-01-10', cost: LIMITS.siteDailyLimit,
+      })
+
+      expect(await banners()).toEqual([])
+
+      vi.setSystemTime(new Date('2027-01-11T23:59:59Z'))
+      expect(await banners()).toEqual([banner])
+
+      await db().insert(schema.siteOfferSpending).values({
+        offerId: id, period: 'total', cost: LIMITS.totalLimit,
+      })
+      expect(await banners()).toEqual([])
+      await db().delete(schema.siteOfferSpending)
+
+      vi.setSystemTime(new Date('2027-01-12T00:00:00Z'))
+      expect(await banners()).toEqual([])
+    })
+
+  it('remembers a closed banner on the account, by the offer', async () => {
+    const first = await openOffer([HAIKU], { showsBanner: true })
+    const second = await openOffer([SONNET], { showsBanner: true })
+    const dismiss = async (userId: number, id: number) => {
+      return await request(userId, 'settings', {
+        body: { dismissOfferIds: [id] },
+      })
+    }
+
+    await dismiss(admin, second)
+
+    expect((await dismiss(admin, first)).payload)
+      .toEqual({ dismissedOfferIds: [first, second] })
+    expect((await dismiss(admin, 999)).payload)
+      .toEqual({ dismissedOfferIds: [first, second] })
+    expect((await dismiss(person, first)).status).toBe(404)
+
+    await request(admin, 'delete', { params: { id: String(first) } })
+
+    expect((await dismiss(admin, second)).payload)
+      .toEqual({ dismissedOfferIds: [second] })
   })
 
   it('does not open an offer that has ended or has no paying key', async () => {

@@ -1555,6 +1555,7 @@ export function getAffectedTests(changedFiles) {
     'tests/unit/server/api/v1/features/index.get.spec.ts',
     'tests/unit/composables/chat.recovery.spec.ts',
     'tests/unit/composables/free-access.spec.ts',
+    'tests/unit/components/FreeModels/Banner.spec.ts',
     'tests/unit/composables/key-free-models.spec.ts',
     'tests/unit/composables/starter-model.spec.ts',
     'tests/unit/utils/free-models.spec.ts',
@@ -4728,9 +4729,10 @@ export function getAffectedTests(changedFiles) {
       ],
     },
     {
-      pattern: /^(app\/components\/Legal\/ChangeNotice\.client\.vue|app\/composables\/legal-notice-banner\.ts|app\/plugins\/legal-notice-legacy-cleanup\.client\.ts|app\/layouts\/chat\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/utils\/(legal-notices|legal-change-history)\.ts)$/,
+      pattern: /^(app\/components\/(Legal\/ChangeNotice|FreeModels\/Banner|ui\/NoticeBanner)\.client\.vue|app\/composables\/(legal-notice|free-models|notice)-banner\.ts|app\/plugins\/legal-notice-legacy-cleanup\.client\.ts|app\/layouts\/chat\.vue|app\/pages\/chats\/\[slug\]\.vue|shared\/utils\/(legal-notices|legal-change-history)\.ts)$/,
       tests: [
         'tests/unit/components/Legal/ChangeNotice.spec.ts',
+        'tests/unit/components/FreeModels/Banner.spec.ts',
         'tests/unit/composables/legal-notice-banner.spec.ts',
         'tests/unit/plugins/legal-notice-legacy-cleanup.client.spec.ts',
         'tests/unit/layouts/chat.spec.ts',
@@ -6243,7 +6245,7 @@ export function getAffectedTests(changedFiles) {
       tests: adminOrganizationsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(site-offers|site-offer-tools|free-access-limits|organization-features)\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|offer-spending|offer-stop|free-models|free-gateway-models|free-send|snapshot|default-models|spending|started-request|request-hold|limit-errors|billing-error|owner-emails|usage-marks|provider-user-id|keyed-hash)|hkdf|consents-rate-limit|keys\/(resolver|site-store|usage|model-meter)|chats\/errors)|plugins\/site-spending-sweep|api\/v1\/(admin\/free-access\/.+|features\/index\.get|gateways\/\[gateway\]\/models\.get)|db\/schemas\/site-offers)\.ts|shared\/types\/features\.d\.ts|app\/(composables\/(chat|free-access|free-model-tools|gateway-catalog|key-free-models|space-policy|starter-model)\.ts|types\/free-models\.d\.ts|utils\/(admin-site-offers|free-models|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Profile\/Keys\/(Card|CloudflareGateway|FreeModels|ProviderKeyCard)|Space\/KeysNotice|ChatInput\/ModelsTrigger(\/.+)?)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
+      pattern: /^(shared\/(utils\/(site-offers|site-offer-tools|free-access-limits|organization-features)\.ts|types\/site-offers\.d\.ts)|server\/(utils\/(site\/(offers|offer-models|offer-spending|offer-stop|free-models|free-gateway-models|free-send|snapshot|default-models|spending|started-request|request-hold|limit-errors|billing-error|owner-emails|usage-marks|provider-user-id|keyed-hash|dismissed-offers)|hkdf|consents-rate-limit|keys\/(resolver|site-store|usage|model-meter)|chats\/errors)|plugins\/site-spending-sweep|api\/v1\/(admin\/free-access\/.+|features\/index\.get|gateways\/\[gateway\]\/models\.get|profiles\/settings\/index\.patch)|db\/schemas\/site-offers)\.ts|shared\/types\/features\.d\.ts|app\/(composables\/(chat|free-access|free-model-tools|gateway-catalog|key-free-models|space-policy|starter-model)\.ts|types\/free-models\.d\.ts|utils\/(admin-site-offers|free-models|starter-model)\.ts|components\/(Admin\/SiteOffer\/.+|Profile\/Keys\/(Card|CloudflareGateway|FreeModels|ProviderKeyCard)|Space\/KeysNotice|ChatInput\/ModelsTrigger(\/.+)?)\.vue|layouts\/admin\.vue|pages\/admin\/free-access\.vue))$/,
       tests: siteOffersTests,
     },
     {
@@ -6251,7 +6253,7 @@ export function getAffectedTests(changedFiles) {
       tests: defaultModelsTests,
     },
     {
-      pattern: /^(shared\/(utils\/(free-access|site-keys|site-offer-tools|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|refused-tools|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_site_(offer(s|_tools|_limits)|usage_marks)\/.*)$/,
+      pattern: /^(shared\/(utils\/(free-access|site-keys|site-offer-tools|key-usage)\.ts|types\/chat-errors\.d\.ts)|server\/(utils\/(site\/free-access(-tools|-send)?|keys\/(resolver|owner-copy|key-fragments|organization-store)|spaces\/keys|chats\/(errors|refused-tools|stream-error-telemetry)|evlog-attributes|google\/data-guard|features\/send-features|providers\/.+|gateways\/(openrouter|vercel|cloudflare))|api\/v1\/chats\/(new\/index\.put|\[slug\]\/(index\.post|title\.patch))|db\/schemas\/(site-offers|site-keys|organizations))\.ts|app\/utils\/chat-error-action\.ts|\.drizzle\/migrations\/[^/]+_(site_(offer(s|_tools|_limits)|usage_marks)|free_models_banner)\/.*)$/,
       tests: freeAccessTests,
     },
     {

@@ -46,6 +46,7 @@ describe('listModelsFreeElsewhere', () => {
     siteDailyLimit: 2,
     totalLimit: 20,
     minimumAccountAgeDays: null,
+    showsBanner: false,
   }
 
   it.each<[string, Partial<SiteOffer>, string[]]>([
@@ -111,9 +112,11 @@ describe('describeSiteOfferChange', () => {
       siteDailyLimit: 2,
       totalLimit: 20,
       minimumAccountAgeDays: 7,
+      showsBanner: true,
     })).details).toBe(
       'some/model, up to $0.05 a day per person, $0.50 a day per network, '
-      + '$2.00 a day and $20.00 in total, for accounts from 7 days old',
+      + '$2.00 a day and $20.00 in total, for accounts from 7 days old, '
+      + 'banner on',
     )
   })
 

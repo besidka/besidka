@@ -76,6 +76,7 @@ export const userSettings = snakeCase.table(
     backgroundTasks: text({ mode: 'json' })
       .$type<Partial<BackgroundTaskSettings>>(),
     colorTheme: text({ mode: 'json' }).$type<ColorThemeChoice>(),
+    dismissedOfferIds: text({ mode: 'json' }).$type<number[]>(),
   },
   table => [
     uniqueIndex('uq_user_settings_user').on(table.userId),

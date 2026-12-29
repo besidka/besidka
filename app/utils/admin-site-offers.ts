@@ -152,6 +152,15 @@ function describeAudience(
     : ''
 }
 
+/** A change from before BES-805 has no banner. */
+function describeBanner({ showsBanner }: Record<string, unknown>): string {
+  if (typeof showsBanner !== 'boolean') {
+    return ''
+  }
+
+  return showsBanner ? 'banner on' : 'banner off'
+}
+
 function isStopReason(value: unknown): value is OfferStopReason {
   return typeof value === 'string' && Object.hasOwn(STOP_REASON_TEXTS, value)
 }
@@ -182,6 +191,7 @@ export function describeSiteOfferChange(
       describeTools(after.tools),
       describeLimits(after),
       describeAudience(after),
+      describeBanner(after),
     ]
       .filter(Boolean)
       .join(', ') || null,

@@ -31,11 +31,14 @@ describe('chat layout', () => {
     expect(maybeShowProactivelyMock).toHaveBeenCalledTimes(1)
   })
 
-  it('mounts the legal change notice above the page', async () => {
+  it.each([
+    'LegalChangeNotice',
+    'FreeModelsBanner',
+  ])('mounts %s above the page', async (name) => {
     const stubs = {
       NuxtPage: true,
-      LegalChangeNotice: {
-        template: '<div data-testid="legal-change-notice-stub"/>',
+      [name]: {
+        template: '<div data-testid="banner-stub"/>',
       },
     }
 
@@ -43,8 +46,6 @@ describe('chat layout', () => {
 
     await flushPromises()
 
-    expect(
-      wrapper.find('[data-testid="legal-change-notice-stub"]').exists(),
-    ).toBe(true)
+    expect(wrapper.find('[data-testid="banner-stub"]').exists()).toBe(true)
   })
 })

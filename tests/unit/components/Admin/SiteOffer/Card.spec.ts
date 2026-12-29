@@ -40,6 +40,7 @@ const OFFER: SiteOffer = {
     { service: 'chat', model: 'claude-sonnet-5-6' },
   ],
   tools: TOOLS,
+  showsBanner: true,
   ...LIMITS,
 }
 
@@ -126,8 +127,31 @@ describe('AdminSiteOfferCard', () => {
         ],
         tools: TOOLS,
         ...LIMITS,
+        showsBanner: true,
       },
     })
+  })
+
+  it('saves the banner and shows its text', async () => {
+    const wrapper = await mountCard({
+      startsOn: '2099-01-05', endsOn: '2099-01-31', showsBanner: false,
+    })
+
+    expect(find(wrapper, 'banner-text').text()).toBe(
+      'Claude Haiku 5.5 and Claude Sonnet 5.6 are free here from Jan 5 to '
+      + 'Jan 31, 2099. No key needed. Enjoy!',
+    )
+
+    await find(wrapper, 'banner').setValue(true)
+    await find(wrapper, 'save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/admin/free-access/7',
+      expect.objectContaining({
+        body: expect.objectContaining({ showsBanner: true }),
+      }),
+    )
   })
 
   it('saves a switch before the offer can open', async () => {
@@ -288,6 +312,7 @@ describe('AdminSiteOfferCard', () => {
         siteDailyLimit: 2,
         totalLimit: 10,
         minimumAccountAgeDays: null,
+        showsBanner: true,
       },
     })
   })

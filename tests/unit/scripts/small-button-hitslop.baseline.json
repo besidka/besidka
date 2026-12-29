@@ -53,7 +53,6 @@
   "app/components/History/ChatSections.vue": 3,
   "app/components/History/FilterButtons.vue": 1,
   "app/components/LandingHeader.vue": 4,
-  "app/components/Legal/ChangeNotice.client.vue": 1,
   "app/components/Legal/ConsentModal.client.vue": 4,
   "app/components/Legal/TransferConsentModal.client.vue": 2,
   "app/components/NotificationPrompt.client.vue": 2,

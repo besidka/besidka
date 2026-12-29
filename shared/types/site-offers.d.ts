@@ -41,6 +41,8 @@ export interface SiteOffer
   provider: SiteKeyProviderId
   /** False until an admin opens it, and after a stop. */
   isOpen: boolean
+  /** Announces the offer above the chats while it is open (BES-805). */
+  showsBanner: boolean
   /** In the order of the admin: the first one becomes the default. */
   items: SiteOfferItem[]
   /** Every switch, also the ones that nobody changed. */
@@ -52,6 +54,8 @@ export interface SiteOfferEntry
   extends SiteOfferItem, SiteOfferDates, SiteOfferAudience {
   offerId: number
   provider: SiteKeyProviderId
+  /** An answer that KV kept from before BES-805 has none. */
+  showsBanner?: boolean
   /** What does not work in a chat with this model. */
   offTools: OrganizationFeatureGroupKey[]
 }

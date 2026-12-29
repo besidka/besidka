@@ -1,6 +1,6 @@
 import type { SiteOfferEntry } from '#shared/types/site-offers.d'
 import type { ClientFeaturesPayload } from '#shared/types/features.d'
-import type { FreeEntry, FreeModels } from '#shared/utils/site-offers'
+import type { FreeEntry } from '#shared/utils/site-offers'
 import type { RequestEvent } from 'nuxt/server'
 import type { FeatureRequestContext } from '~~/server/utils/features/context'
 import type { OfferedModelState } from '~~/server/utils/site/spending'
@@ -10,6 +10,7 @@ import { FREE_ACCESS_FEATURE_KEY } from '#shared/utils/site-keys'
 import {
   getKeyGatewayId,
   listFreeEntries,
+  toFreeModelBanners,
   toFreeModelEndDates,
   toFreeModelOffTools,
   toFreeModels,
@@ -27,7 +28,11 @@ import { createSiteMarkReader } from '~~/server/utils/site/usage-marks'
 
 type FreeModelsOfPerson = Pick<
   ClientFeaturesPayload,
-  'freeModelEndDates' | 'freeModelOffTools' | 'freeModels' | 'usedUpFreeModels'
+  | 'freeModelBanners'
+  | 'freeModelEndDates'
+  | 'freeModelOffTools'
+  | 'freeModels'
+  | 'usedUpFreeModels'
 >
 
 const NOTHING_FREE: FreeModelsOfPerson = {
@@ -35,6 +40,7 @@ const NOTHING_FREE: FreeModelsOfPerson = {
   usedUpFreeModels: {},
   freeModelEndDates: {},
   freeModelOffTools: {},
+  freeModelBanners: [],
 }
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
@@ -95,10 +101,10 @@ async function readStates(
 
 /**
  * The models that this person can use today without a key of their own, until
- * when, and what does not work with each of them. Empty for a visitor, for an
- * email that is not verified and while the feature is off for the person. It
- * only shapes the page: `withSiteKeys`, the resolver and the limits decide
- * about each request.
+ * when, what does not work with each of them, and what a banner announces.
+ * Empty for a visitor, for an email that is not verified and while the feature
+ * is off for the person. It only shapes the page: `withSiteKeys`, the resolver
+ * and the limits decide about each request.
  */
 export async function listFreeModelsForPerson(
   event: RequestEvent,
@@ -138,16 +144,17 @@ export async function listFreeModelsForPerson(
   )
   const shown = entries.filter((_entry, index) => states[index] !== 'ended')
 
-  function listByState(state: OfferedModelState): FreeModels {
-    return toFreeModels(entries.filter((_entry, index) => {
-      return states[index] === state
-    }))
+  function listByState(state: OfferedModelState): FreeEntry[] {
+    return entries.filter((_entry, index) => states[index] === state)
   }
 
+  const open = listByState('open')
+
   return {
-    freeModels: listByState('open'),
-    usedUpFreeModels: listByState('used-up'),
+    freeModels: toFreeModels(open),
+    usedUpFreeModels: toFreeModels(listByState('used-up')),
     freeModelEndDates: toFreeModelEndDates(shown),
     freeModelOffTools: toFreeModelOffTools(shown),
+    freeModelBanners: toFreeModelBanners(open),
   }
 }

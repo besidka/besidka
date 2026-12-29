@@ -60,6 +60,13 @@ export type FreeModelEndDates
 /** What does not work in a chat with a free model, by the same keys. */
 export type FreeModelOffTools = Record<string, OrganizationFeatureGroupKey[]>
 
+/** What the banner about one offer says, only with models that work now. */
+export interface FreeModelBanner extends SiteOfferDates {
+  offerId: number
+  /** From `toAllowedModelKey`, in the order of the admin. */
+  modelKeys: string[]
+}
+
 /** Whether the key of a provider answers a chat, unlike a key for a search. */
 export function isChatKeyProvider(keyProviderId: SiteKeyProviderId): boolean {
   const kind = resolveProviderMetaByKeyProviderId(keyProviderId)?.kind
@@ -306,4 +313,27 @@ export function toFreeModelEndDates(
   }
 
   return endDates
+}
+
+/** Only chat models, because the button of the banner selects one. */
+export function toFreeModelBanners(
+  entries: readonly FreeEntry[],
+): FreeModelBanner[] {
+  const banners = new Map<number, FreeModelBanner>()
+
+  for (const entry of entries) {
+    const { endsOn, key, offerId, service, showsBanner, startsOn } = entry
+
+    if (!showsBanner || service !== 'chat') {
+      continue
+    }
+
+    const banner = banners.get(offerId)
+      ?? { offerId, startsOn, endsOn, modelKeys: [] }
+
+    banner.modelKeys.push(key)
+    banners.set(offerId, banner)
+  }
+
+  return [...banners.values()]
 }
