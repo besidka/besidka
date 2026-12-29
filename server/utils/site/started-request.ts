@@ -11,6 +11,7 @@ import {
 } from '~~/server/utils/organizations/telemetry/record'
 import { isBillingError } from '~~/server/utils/site/billing-error'
 import { stopSiteOffers } from '~~/server/utils/site/offer-stop'
+import { withProviderUserId } from '~~/server/utils/site/provider-user-id'
 import { holdRequest } from '~~/server/utils/site/request-hold'
 import {
   releaseReservation,
@@ -46,6 +47,11 @@ export async function startSiteRequest(
     { modelId, provider: key.provider, gatewayId, pricing },
     params,
   )
+  const heldParams = await withProviderUserId(
+    key.provider,
+    scope.userId,
+    hold.params,
+  )
   const reservationId = await reserveSpending(db, {
     scope,
     offerId,
@@ -77,7 +83,7 @@ export async function startSiteRequest(
   }
 
   return {
-    params: hold.params,
+    params: heldParams,
     async finish(request) {
       const priced = price(request)
 

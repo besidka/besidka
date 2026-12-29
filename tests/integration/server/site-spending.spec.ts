@@ -11,6 +11,7 @@ import {
 import { stopSiteOffers } from '~~/server/utils/site/offer-stop'
 import {
   bookExpiredReservations,
+  deleteOldUsageMarks,
   releaseReservation,
   reserveSpending,
   settleReservation,
@@ -35,6 +36,12 @@ const NOW = new Date('2027-01-10T12:00:00Z')
 const TOMORROW = new Date('2027-01-11T00:00:00Z')
 const HOUR_IN_MS = 60 * 60 * 1000
 
+interface SpenderInput {
+  userId?: number
+  network?: string
+  mailbox?: string
+}
+
 describe('the spending limits of free offers', () => {
   let testDb: MemoryExtractionTestDb
   let kvPut: ReturnType<typeof vi.fn>
@@ -50,6 +57,7 @@ describe('the spending limits of free offers', () => {
       provider: 'anthropic',
       isOpen: true,
       personDailyLimit: 0.05,
+      networkDailyLimit: 1,
       siteDailyLimit: 0.1,
       totalLimit: 0.2,
       ...values,
@@ -60,13 +68,18 @@ describe('the spending limits of free offers', () => {
 
   function reserve(
     offerId: number,
-    input: Partial<ReservationInput> & { userId?: number } = {},
+    { userId = 1, network, mailbox, scope, ...rest }: SpenderInput
+      & Partial<ReservationInput> = {},
     now = NOW,
   ): Promise<number> {
-    const { userId = 1, ...rest } = input
-
     return reserveSpending(db(), {
-      scope: personalKeyScope(userId),
+      scope: {
+        ...scope ?? personalKeyScope(userId),
+        readSiteMarks: async day => ({
+          network: `${day} ${network ?? `network of ${userId}`}`,
+          mailbox: `${day} ${mailbox ?? `mailbox of ${userId}`}`,
+        }),
+      },
       offerId,
       feature: 'chat',
       provider: 'anthropic',
@@ -80,9 +93,9 @@ describe('the spending limits of free offers', () => {
   async function spend(
     offerId: number,
     cost: number,
-    { now = NOW, userId = 1 } = {},
+    { now = NOW, ...spender }: SpenderInput & { now?: Date } = {},
   ): Promise<void> {
-    const id = await reserve(offerId, { userId, cost }, now)
+    const id = await reserve(offerId, { ...spender, cost }, now)
 
     await settleReservation(db(), { id, offerId }, {
       cost, inputTokens: 100, outputTokens: 10, isEstimated: false,
@@ -336,9 +349,117 @@ describe('the spending limits of free offers', () => {
     ])
   })
 
-  it('pays for nothing without all three limits or when closed', async () => {
+  it('stops a whole network, however many accounts it has', async () => {
+    const offerId = await createOffer({
+      networkDailyLimit: 0.05, siteDailyLimit: 1, totalLimit: 1,
+    })
+    const cafe = { network: 'cafe' }
+
+    await spend(offerId, 0.024, { ...cafe, userId: 1 })
+    await spend(offerId, 0.024, { ...cafe, userId: 2 })
+
+    await expect(reserve(offerId, { ...cafe, userId: 3 }))
+      .rejects.toMatchObject({
+        code: 'free-access-limit',
+        status: 429,
+        message: 'The free messages of your network are used up for today',
+        why: expect.stringContaining('00:00 UTC, in about 12 hours'),
+      })
+    await expect(reserve(offerId, { userId: 3 })).resolves.toBeTypeOf('number')
+    await expect(reserve(offerId, { ...cafe, userId: 3 }, TOMORROW))
+      .resolves.toBeTypeOf('number')
+  })
+
+  it('never lets accounts of a network past its limit together', async () => {
+    const offerId = await createOffer({
+      networkDailyLimit: 0.1, siteDailyLimit: 9, totalLimit: 9,
+    })
+    const results = await Promise.allSettled(
+      Array.from({ length: 50 }, (_item, index) => {
+        return reserve(offerId, {
+          userId: index + 1, network: 'cafe', cost: 0.01,
+        })
+      }),
+    )
+
+    expect(results.filter(({ status }) => status === 'fulfilled'))
+      .toHaveLength(10)
+  })
+
+  it('gives no new limit to an account that was deleted and made again',
+    async () => {
+      const offerId = await createOffer()
+      const person = { mailbox: 'same', network: 'home' }
+
+      await spend(offerId, 0.03, { ...person, userId: 1 })
+
+      const running = await reserve(offerId, { ...person, cost: 0.018 })
+
+      await anonymizeKeyUsage(db(), 1)
+      await expect(reserve(offerId, { ...person, userId: 2 }))
+        .rejects.toMatchObject({ code: 'free-access-busy' })
+
+      await settleReservation(db(), { id: running, offerId }, {
+        cost: 0.018, inputTokens: 1, outputTokens: 1, isEstimated: false,
+      }, NOW)
+      await expect(reserve(offerId, {
+        ...person, network: 'other', userId: 2,
+      })).rejects.toMatchObject({
+        message: 'You have used your free messages for today',
+      })
+      await expect(reserve(offerId, { userId: 2 }))
+        .resolves.toBeTypeOf('number')
+    })
+
+  it('keeps no mark longer than its day', async () => {
+    const offerId = await createOffer()
+
+    await spend(offerId, 0.01)
+
+    const late = await reserve(offerId)
+
+    expect(await db().select().from(schema.siteUsageMarks)).toEqual([
+      expect.objectContaining({
+        kind: 'network', mark: '2027-01-10 network of 1', cost: 0.01,
+      }),
+      expect.objectContaining({
+        kind: 'mailbox', mark: '2027-01-10 mailbox of 1', cost: 0.01,
+      }),
+    ])
+
+    await deleteOldUsageMarks(db(), NOW)
+    expect(await db().select().from(schema.siteUsageMarks)).toHaveLength(2)
+
+    await deleteOldUsageMarks(db(), TOMORROW)
+    await settleReservation(db(), { id: late, offerId }, {
+      cost: 0.02, inputTokens: 1, outputTokens: 1, isEstimated: false,
+    }, TOMORROW)
+
+    expect(await db().select().from(schema.siteUsageMarks)).toEqual([])
+    expect(await readReservations()).toEqual([])
+    expect(await readSpending(offerId))
+      .toEqual({ '2027-01-10': 0.03, 'total': 0.03 })
+  })
+
+  it('pays for nothing without a way to know the network', async () => {
+    const offerId = await createOffer()
+
+    await expect(reserveSpending(db(), {
+      scope: personalKeyScope(1),
+      offerId,
+      feature: 'chat',
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      cost: 0.02,
+      minimumCost: 0.005,
+    }, NOW)).rejects.toMatchObject({ status: 503 })
+    expect(await readReservations()).toEqual([])
+  })
+
+  it('pays for nothing without all four limits or when closed', async () => {
     for (const values of [
       { personDailyLimit: null },
+      { networkDailyLimit: null },
       { siteDailyLimit: null },
       { totalLimit: null },
       { isOpen: false },

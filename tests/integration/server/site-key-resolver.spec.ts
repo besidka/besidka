@@ -1,3 +1,5 @@
+import { useRuntimeConfig } from '#app/nuxt'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FreeAccessService } from '#shared/utils/free-access'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
@@ -39,6 +41,8 @@ interface OfferOptions {
   startsOn?: string | null
   endsOn?: string | null
   totalLimit?: number | null
+  networkDailyLimit?: number | null
+  minimumAccountAgeDays?: number
   items?: Array<{ service: FreeAccessService, model: string }>
 }
 
@@ -93,6 +97,10 @@ describe('the site as the last payer', () => {
       startsOn: options.startsOn ?? null,
       endsOn: options.endsOn ?? null,
       personDailyLimit: 0.05,
+      networkDailyLimit: options.networkDailyLimit === undefined
+        ? 0.5
+        : options.networkDailyLimit,
+      minimumAccountAgeDays: options.minimumAccountAgeDays,
       siteDailyLimit: 2,
       totalLimit: options.totalLimit === undefined ? 20 : options.totalLimit,
     }).returning()
@@ -286,12 +294,53 @@ describe('the site as the last payer', () => {
     expect(await read(siteScope())).toBeNull()
   })
 
-  it('pays nothing for an open offer without all limits', async () => {
-    await saveSiteKey()
-    await createOffer({ totalLimit: null })
+  it.each([{ totalLimit: null }, { networkDailyLimit: null }])(
+    'pays nothing for an open offer without all limits: %j',
+    async (limits) => {
+      await saveSiteKey()
+      await createOffer(limits)
 
-    expect(await read(siteScope())).toBeNull()
+      expect(await read(siteScope())).toBeNull()
+    },
+  )
+
+  it('pays only for an account with a verified email', async () => {
+    await saveSiteKey()
+    await createOffer()
+
+    const spaceId = await createOrganization()
+
+    await db().update(schema.users).set({ emailVerified: false })
+      .where(eq(schema.users.id, userId))
+
+    for (const organizationId of [null, spaceId]) {
+      expect(await read(siteScope(organizationId))).toBeNull()
+    }
+
+    expect(await hasSiteKeyInSpace({ scope: siteScope(spaceId) })).toBe(false)
   })
+
+  it.each([
+    ['new', 0, null],
+    ['a minute too young', 3 * DAY_IN_MS - 60_000, null],
+    ['old enough', 3 * DAY_IN_MS + 60_000, 'site-anthropic'],
+  ] as const)(
+    'asks for an older account when the offer does: %s',
+    async (_name, age, expected) => {
+      await saveSiteKey()
+      await createOffer({ minimumAccountAgeDays: 3 })
+
+      const spaceId = await createOrganization()
+
+      await db().update(schema.users)
+        .set({ createdAt: new Date(Date.now() - age) })
+        .where(eq(schema.users.id, userId))
+
+      expect(await read(siteScope())).toBe(expected)
+      expect(await hasSiteKeyInSpace({ scope: siteScope(spaceId) }))
+        .toBe(expected !== null)
+    },
+  )
 
   it('uses a Gemini key only after its paid plan is confirmed', async () => {
     const input = {
@@ -465,8 +514,17 @@ describe('the site as the last payer', () => {
         return { user: { id: String(userId) } }
       })
 
+      Object.assign(useRuntimeConfig(), { encryptionKey: 'made-up' })
+
       return withSiteKeys(
-        { context: { log: logger } } as unknown as SiteKeysEvent,
+        {
+          context: { log: logger },
+          req: new Request('https://besidka.com', {
+            headers: { 'cf-connecting-ip': '192.0.2.1' },
+          }),
+          headers: new Headers({ 'cf-connecting-ip': '192.0.2.1' }),
+          node: { req: { headers: { 'cf-connecting-ip': '192.0.2.1' } } },
+        } as unknown as SiteKeysEvent,
         spaceKeyScope(userId, organizationId, 'chat'),
         'chat',
         logger,
@@ -484,8 +542,41 @@ describe('the site as the last payer', () => {
         userId, flag: FREE_ACCESS_FEATURE_KEY, effect: 'allow',
       })
 
-      expect(await openScope()).toMatchObject({ siteService: 'chat' })
+      const scope = await openScope()
+
+      expect(scope).toMatchObject({ siteService: 'chat' })
+      expect(await scope.readSiteMarks!('2027-01-10')).toEqual({
+        network: expect.stringMatching(/^[0-9a-f]{64}$/),
+        mailbox: expect.stringMatching(/^[0-9a-f]{64}$/),
+      })
+      expect(JSON.stringify(scope)).not.toMatch(/192\.0\.2\.1|example/)
     })
+
+    it('stays closed for an email that is not verified', async () => {
+      await db().insert(schema.featureGrants).values({
+        userId, flag: FREE_ACCESS_FEATURE_KEY, effect: 'allow',
+      })
+      await db().update(schema.users).set({ emailVerified: false })
+
+      expect(await openScope()).not.toHaveProperty('siteService')
+    })
+
+    it('stays closed for an account that an admin turned it off for',
+      async () => {
+        await db().insert(schema.featureFlagRules).values({
+          flag: FREE_ACCESS_FEATURE_KEY,
+          enabled: true,
+          rolloutBps: 10_000,
+          salt: 'salt',
+        })
+        await db().insert(schema.userRoles).values({ userId, role: 'admin' })
+        expect(await openScope()).toHaveProperty('siteService')
+
+        await db().insert(schema.featureGrants).values({
+          userId, flag: FREE_ACCESS_FEATURE_KEY, effect: 'deny',
+        })
+        expect(await openScope()).not.toHaveProperty('siteService')
+      })
 
     it('stays closed when the flag cannot be read', async () => {
       vi.stubGlobal('useDb', () => {

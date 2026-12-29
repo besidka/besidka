@@ -25,6 +25,7 @@ it('adds the switches of an offer as one nullable column', () => {
 it.each([
   ['_site_offers', 6],
   ['_site_offer_limits', 9],
+  ['_site_usage_marks', 7],
 ])('only adds tables, indexes and nullable columns: %s', (suffix, count) => {
   const statements = readStatements(suffix)
 
@@ -32,7 +33,7 @@ it.each([
 
   for (const statement of statements) {
     expect(statement).toMatch(
-      /^(?:CREATE TABLE `site_(?:offers|offer_items|offer_spending|usage_reservations)` \(|CREATE (?:UNIQUE )?INDEX |ALTER TABLE `\w+` ADD `\w+` (?:text|integer|real);$)/,
+      /^(?:CREATE TABLE `site_(?:offers|offer_items|offer_spending|usage_reservations|usage_marks)` \(|CREATE (?:UNIQUE )?INDEX |ALTER TABLE `\w+` ADD `\w+` (?:text|integer|real);$)/,
     )
     expect(statement).not.toMatch(/REFERENCES|DROP|__new_/i)
   }

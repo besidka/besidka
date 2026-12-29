@@ -17,17 +17,26 @@ export interface SiteOfferDates {
   endsOn: string | null
 }
 
-/** In USD. Null only in an offer from before BES-802. */
+/** In USD. Null only in an offer from before BES-802 or BES-803. */
 export interface SiteOfferLimits {
   /** For one person in one day in UTC. */
   personDailyLimit: number | null
+  /** For everybody behind one IP address in one day in UTC. */
+  networkDailyLimit: number | null
   /** For everybody together in one day in UTC. */
   siteDailyLimit: number | null
   /** For the whole time of the offer. */
   totalLimit: number | null
 }
 
-export interface SiteOffer extends SiteOfferDates, SiteOfferLimits {
+/** Who can use an offer, next to a verified email that every one needs. */
+export interface SiteOfferAudience {
+  /** Null lets a new account in at once. */
+  minimumAccountAgeDays: number | null
+}
+
+export interface SiteOffer
+  extends SiteOfferDates, SiteOfferLimits, SiteOfferAudience {
   id: number
   provider: SiteKeyProviderId
   /** False until an admin opens it, and after a stop. */
@@ -38,8 +47,9 @@ export interface SiteOffer extends SiteOfferDates, SiteOfferLimits {
   tools: OfferTools
 }
 
-/** An item with what decides on which days it counts. */
-export interface SiteOfferEntry extends SiteOfferItem, SiteOfferDates {
+/** An item with what decides on which days and for whom it counts. */
+export interface SiteOfferEntry
+  extends SiteOfferItem, SiteOfferDates, SiteOfferAudience {
   provider: SiteKeyProviderId
   /** What does not work in a chat with this model. */
   offTools: OrganizationFeatureGroupKey[]

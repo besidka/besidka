@@ -81,6 +81,8 @@ command below is for the operator, preview first.
 | Artifacts and documents deleted from a shared project in the window (`project_items`) | They come back to the list, but their files in R2 are gone, so they do not open | Low | No |
 | Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
 | Keys of the site deleted or replaced in the window (`site_keys`) | A deleted key is back, a replaced key has its old value | High (cost) | No |
+| Free access taken away from an account in the window (a `deny` grant in `feature_grants`) | The account uses the key of the site again | High (misuse) | No |
+| Hashes of addresses for the daily limits (`site_usage_marks`) | Old ones come back until the next hourly job. Those of the window are gone, so people get a part of today's limits again | Low | Yes, within an hour |
 | Offers of the site closed or changed in the window (`site_offers`, `site_offer_items`), and free access turned off by an organization (`organizations.allows_site_keys`) | People use the key of the site again for what was closed. The chats of that organization go through the account of the site again | High (cost and access) | No |
 | Free requests of the window (`site_offer_spending`, `site_usage_reservations`, and `key_usage_daily` with `payer_type` `offer`) | Their cost is gone from the limits, so people can spend the same money again | High (cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
@@ -791,7 +793,7 @@ Replay is runbook step 4, with the feature access lines.
 `feature_audit_log`, so the replay source is the Axiom ledger: every change logs
 `attributes.featureAccess` with `action: 'default-model.set'` and `defaultModel`
 (the task, the model before and after). Set the newest value of each task again
-on the page. Then delete the KV key `site:snapshot:v2`, or wait 5 minutes for it
+on the page. Then delete the KV key `site:snapshot:v3`, or wait 5 minutes for it
 to expire.
 
 ## Keys of the site
@@ -806,10 +808,10 @@ saves it again. A key that was replaced because it leaked must also be revoked
 at the provider.
 
 `site_offers` and `site_offer_items` say what people may use on these keys
-(BES-800, BES-801), also which tools work there (BES-863). An offer that was stopped in the window comes back open, so
-close every offer first with `UPDATE site_offers SET is_open = 0` and delete the
-KV key `site:snapshot:v2`. Then open the right ones again at
-`/admin/free-access`. The Axiom ledger has every change as
+(BES-800, BES-801), also which tools work there (BES-863). An offer that was
+stopped in the window comes back open, so close every offer first with `UPDATE
+site_offers SET is_open = 0` and delete the KV key `site:snapshot:v3`. Then open
+the right ones again at `/admin/free-access`. The Axiom ledger has every change as
 `attributes.featureAccess` with `action: 'site-offer.set'` and `siteOffer`.
 
 `site_offer_spending` holds what each offer has cost, and its limits use it
@@ -818,6 +820,18 @@ would spend that money again. Before you open an offer, compare its total with
 the billing page of the provider, and lower the total limit on the page by the
 difference. Reservations in `site_usage_reservations` need nothing: the hourly
 job books the ones that nobody ended.
+
+`site_usage_marks` holds keyed hashes of IP addresses and email addresses for the
+daily limits (BES-803). They must not outlive their day, and a restore brings old
+ones back. The hourly job deletes them at its next run, so check after an hour
+that `SELECT COUNT(*) FROM site_usage_marks WHERE day < date('now')` is 0. The
+marks of today that the restore lost only give people a part of today's limits
+again.
+
+An admin takes free access away from one account with a `deny` grant for the flag
+`free-access` in `feature_grants`. One that was set in the window is gone, so the
+account can use the free models again. Set it again from the Axiom ledger, with
+the other grants.
 
 ## Search index
 

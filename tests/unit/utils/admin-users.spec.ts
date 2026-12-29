@@ -119,6 +119,24 @@ describe('admin users utils', () => {
       after: null,
     }).title).toBe('Role tester removed')
     expect(describeAdminUserChange({
+      action: 'grant.set',
+      flag: 'free-access',
+      before: null,
+      after: { userId: 15, effect: 'deny' },
+    })).toEqual({ title: 'Free access turned off', details: null })
+    expect(describeAdminUserChange({
+      action: 'grant.revoke',
+      flag: 'free-access',
+      before: { userId: 15, effect: 'deny' },
+      after: null,
+    })).toEqual({ title: 'Free access turned on', details: null })
+    expect(describeAdminUserChange({
+      action: 'grant.set',
+      flag: 'free-access',
+      before: null,
+      after: { userId: 15, effect: 'allow' },
+    })).toEqual({ title: 'Feature access set', details: 'free-access' })
+    expect(describeAdminUserChange({
       action: 'feedback.close',
       flag: null,
       before: { status: 'open' },

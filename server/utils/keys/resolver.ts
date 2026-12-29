@@ -4,6 +4,7 @@ import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { SiteOfferEntry } from '#shared/types/site-offers.d'
 import type { OffOfferTools } from '#shared/utils/site-offer-tools'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
+import type { ReadSiteMarks } from '~~/server/utils/site/usage-marks'
 import {
   and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql,
 } from 'drizzle-orm'
@@ -80,6 +81,8 @@ export interface KeyScope {
    * `withSiteKeys` sets it (BES-800).
    */
   siteService?: FreeAccessService
+  /** Set together with `siteService`, for the daily limits (BES-803). */
+  readSiteMarks?: ReadSiteMarks
 }
 
 /**
@@ -117,6 +120,8 @@ export interface ResolveKeyInput {
   tools?: Readonly<Tools>
   db?: DbClient
 }
+
+const SECONDS_PER_DAY = 24 * 60 * 60
 
 const KEY_KINDS: Record<UsableKeyProviderId, KeyKind> = {
   'openai': 'model',
@@ -168,7 +173,7 @@ export function withKeyFeature(
   feature: KeyUsageFeature,
 ): KeyScope {
   const ownScope = scope.siteService
-    ? { ...scope, siteService: undefined }
+    ? { ...scope, siteService: undefined, readSiteMarks: undefined }
     : scope
 
   return scope.space.type === 'organization'
@@ -392,6 +397,27 @@ function isOpenOffer(now: Date = new Date()) {
 }
 
 /**
+ * The site pays only for an account with a verified email, and an offer can
+ * ask for an account that is some days old (BES-803). Read from D1 with every
+ * request, never from the session.
+ */
+function isOpenForPerson(userId: number, now: Date = new Date()) {
+  const { siteOffers, users } = schema
+  const createdBefore = sql`${Math.floor(now.getTime() / 1000)}
+    - ${siteOffers.minimumAccountAgeDays} * ${SECONDS_PER_DAY}`
+
+  return sql`exists (
+    select 1 from ${users}
+    where ${users.id} = ${userId}
+      and ${users.emailVerified} = 1
+      and (
+        ${siteOffers.minimumAccountAgeDays} is null
+        or ${users.createdAt} <= ${createdBefore}
+      )
+  )`
+}
+
+/**
  * Google allows only the paid tier for people in some countries, and the site
  * does not know where a person is, so an unconfirmed Gemini key pays for
  * nobody.
@@ -446,6 +472,7 @@ async function findSiteKey(
       eq(siteOfferItems.service, siteService),
       eq(siteOfferItems.model, isSearch ? NO_OFFER_MODEL : modelId!),
       isOpenOffer(),
+      isOpenForPerson(scope.userId),
       isPayingSiteKey(),
     ))
     .orderBy(siteOfferItems.offerId)
@@ -480,6 +507,7 @@ export async function listOpenOfferEntries(
       service: siteOfferItems.service,
       model: siteOfferItems.model,
       tools: siteOffers.tools,
+      minimumAccountAgeDays: siteOffers.minimumAccountAgeDays,
     })
     .from(siteOfferItems)
     .innerJoin(siteOffers, eq(siteOffers.id, siteOfferItems.offerId))
@@ -533,6 +561,7 @@ export async function hasSiteKeyInSpace(input: {
     .where(and(
       eq(siteOfferItems.service, siteService),
       isOpenOffer(),
+      isOpenForPerson(scope.userId),
       isPayingSiteKey(),
     ))
 

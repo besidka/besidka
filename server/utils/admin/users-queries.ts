@@ -14,6 +14,10 @@ import { containsText } from '~~/server/utils/db/like'
 import { isPersonalKnowledgeItemSql } from '~~/server/utils/knowledge/quota'
 import { readRolesByUser } from '~~/server/utils/features/admin-queries'
 import { isEnvAdminEmail } from '~~/server/utils/features/evaluate'
+import {
+  findUserByProviderUserId,
+  isProviderUserId,
+} from '~~/server/utils/site/provider-user-id'
 import { getUserStorageBreakdown } from '~~/server/utils/storage/usage'
 
 type AdminUsersDatabase = ReturnType<typeof useDb>
@@ -37,11 +41,32 @@ function toUnixSeconds(date: Date | null | undefined): number | null {
   return date ? Math.floor(date.getTime() / MILLISECONDS_PER_SECOND) : null
 }
 
-function buildUserFilter(query: string | undefined) {
+/**
+ * An id that a provider names in a report about a key of the site finds its
+ * account (BES-803). A deleted account cannot be found.
+ */
+async function buildProviderUserFilter(db: AdminUsersDatabase, value: string) {
+  const users = await db.select({ id: schema.users.id }).from(schema.users)
+  const userId = await findUserByProviderUserId(
+    value,
+    users.map(({ id }) => id),
+  )
+
+  return userId === null ? sql`0` : eq(schema.users.id, userId)
+}
+
+async function buildUserFilter(
+  db: AdminUsersDatabase,
+  query: string | undefined,
+) {
   const text = query?.trim()
 
   if (!text) {
     return undefined
+  }
+
+  if (isProviderUserId(text)) {
+    return await buildProviderUserFilter(db, text)
   }
 
   const conditions = [
@@ -70,7 +95,7 @@ export async function listAdminUsers(
   input: { page: number, query?: string },
   config: Pick<FeatureEvaluationConfig, 'adminEmails'>,
 ): Promise<AdminUserList> {
-  const filter = buildUserFilter(input.query)
+  const filter = await buildUserFilter(db, input.query)
   const offset = (input.page - 1) * ADMIN_USERS_PAGE_SIZE
   const [rows, totals] = await db.batch([
     db

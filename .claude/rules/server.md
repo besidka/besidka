@@ -102,9 +102,11 @@ for one service and the exact model that the request sends. Give its scope to th
 service alone: memory, uploads and Run code never run in the account of the site.
 A request on such a key leaves only after `startSiteRequest()` reserved the most
 that it can cost, so never call a provider with it past the meter. A service
-without a known highest price stays closed.
-See "The site as the last payer" and "Spending limits" in
-`docs/site-keys-and-default-models.md`.
+without a known highest price stays closed. The scope reads the network and the
+mailbox of the person as hashes of one day (`readSiteMarks`): never log or save
+the address itself.
+See "The site as the last payer", "Spending limits" and "Many accounts and
+misuse" in `docs/site-keys-and-default-models.md`.
 
 A feature that spends on a key names itself in `spaceKeyScope(..., feature)`
 and is counted, or an organization cannot see what it paid for and the monthly

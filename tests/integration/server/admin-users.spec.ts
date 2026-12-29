@@ -1,3 +1,4 @@
+import { useRuntimeConfig } from '#app/nuxt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import type { FeatureAdminContext } from '~~/server/utils/features/admin'
@@ -11,6 +12,7 @@ import {
   extendUserFileExpiry,
   setUserStoragePlan,
 } from '~~/server/utils/admin/user-storage-plan'
+import { withProviderUserId } from '~~/server/utils/site/provider-user-id'
 import {
   createMemoryExtractionTestDb,
   seedChat,
@@ -132,6 +134,29 @@ describe('admin users', () => {
   })
 
   describe('list', () => {
+    it('finds an account by the name that a provider has for it', async () => {
+      Object.assign(useRuntimeConfig(), { encryptionKey: 'made-up' })
+
+      const userId = await insertUser({ email: 'one@example.test' })
+
+      await insertUser({ email: 'two@example.test' })
+
+      const { providerOptions } = await withProviderUserId(
+        'openai',
+        userId,
+        { prompt: [] },
+      )
+      const name = String(providerOptions!.openai!.safetyIdentifier)
+
+      const read = async (query: string) => {
+        return (await listAdminUsers(testDb.db, { page: 1, query }, CONFIG))
+          .users.map(({ id }) => id)
+      }
+
+      expect(await read(` ${name} `)).toEqual([userId])
+      expect(await read(`user_${'0'.repeat(40)}`)).toEqual([])
+    })
+
     it('pages accounts newest first with a live total', async () => {
       const ids: number[] = []
 

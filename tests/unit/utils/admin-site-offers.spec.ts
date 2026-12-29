@@ -42,8 +42,10 @@ describe('listModelsFreeElsewhere', () => {
     items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
     tools: {},
     personDailyLimit: 0.05,
+    networkDailyLimit: 0.5,
     siteDailyLimit: 2,
     totalLimit: 20,
+    minimumAccountAgeDays: null,
   }
 
   it.each<[string, Partial<SiteOffer>, string[]]>([
@@ -96,6 +98,22 @@ describe('describeSiteOfferChange', () => {
     })).details).toBe(
       'some/model, up to $0.05 a day per person, $2.00 a day and $20.00 in '
       + 'total',
+    )
+  })
+
+  it('names the limit of a network and the age of an account', () => {
+    expect(describeSiteOfferChange(toEntry({
+      provider: 'openrouter',
+      change: 'changed',
+      models: ['some/model'],
+      personDailyLimit: 0.05,
+      networkDailyLimit: 0.5,
+      siteDailyLimit: 2,
+      totalLimit: 20,
+      minimumAccountAgeDays: 7,
+    })).details).toBe(
+      'some/model, up to $0.05 a day per person, $0.50 a day per network, '
+      + '$2.00 a day and $20.00 in total, for accounts from 7 days old',
     )
   })
 

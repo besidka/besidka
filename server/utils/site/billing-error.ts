@@ -46,8 +46,12 @@ const BILLING_MESSAGE_PATTERN = new RegExp(`^(?:${[
   'access denied, please make sure your account is in good standing',
 ].join('|')})`, 'i')
 
-/** The key has reached the limit that its owner set at OpenRouter. */
-const SPENT_KEY_SOURCE = 'openrouter_key_limit'
+/** A limit that the owner set at OpenRouter for the key or its workspace. */
+const SPENT_BUDGET_SOURCES = [
+  'openrouter_key_limit',
+  'openrouter_guardrail_budget',
+  'openrouter_workspace_budget',
+]
 
 /** Too much runs at the same moment. This 402 passes by itself. */
 const IN_FLIGHT_SOURCE = 'openrouter_in_flight_budget'
@@ -100,7 +104,7 @@ function isBillingResponse(status: number, responseBody: unknown): boolean {
   }
 
   return BILLING_STATUSES.includes(status) && (
-    limitSource === SPENT_KEY_SOURCE
+    SPENT_BUDGET_SOURCES.some(source => source === limitSource)
     || codes.some((code) => {
       return typeof code === 'string'
         && BILLING_CODES.includes(code.toLowerCase())

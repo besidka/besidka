@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const bookExpiredReservations = vi.hoisted(() => vi.fn())
+const { bookExpiredReservations, deleteOldUsageMarks } = vi.hoisted(() => ({
+  bookExpiredReservations: vi.fn(),
+  deleteOldUsageMarks: vi.fn(),
+}))
 
-vi.mock('~~/server/utils/site/spending', () => ({ bookExpiredReservations }))
+vi.mock('~~/server/utils/site/spending', () => ({
+  bookExpiredReservations, deleteOldUsageMarks,
+}))
 
 const SCHEDULED_TIME = Date.UTC(2027, 0, 10, 12)
 const HOURLY_CRON = '0 * * * *'
@@ -28,6 +33,7 @@ async function run() {
 describe('site spending sweep plugin', () => {
   beforeEach(() => {
     bookExpiredReservations.mockReset()
+    deleteOldUsageMarks.mockReset()
     vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
   })
 
@@ -49,10 +55,13 @@ describe('site spending sweep plugin', () => {
     expect(emit).toHaveBeenCalledWith({ status: 200 })
   })
 
-  it('emits 500 when the database fails', async () => {
+  it('emits 500 when the database fails, after the marks went', async () => {
     bookExpiredReservations.mockRejectedValue(new Error('d1 down'))
 
     const { emit, set } = await run()
+
+    expect(deleteOldUsageMarks)
+      .toHaveBeenCalledExactlyOnceWith(db, new Date(SCHEDULED_TIME))
 
     expect(set).toHaveBeenCalledWith({
       attributes: { siteSpendingSweep: { error: 'd1 down' } },

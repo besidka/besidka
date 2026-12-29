@@ -21,7 +21,13 @@ mockNuxtImport('withAdminStepUp', () => mocks.stepUp)
 
 const TOOLS = readOfferTools(null)
 
-const LIMITS = { personDailyLimit: 0.4, siteDailyLimit: 2, totalLimit: 20 }
+const LIMITS = {
+  personDailyLimit: 0.4,
+  networkDailyLimit: 1,
+  siteDailyLimit: 2,
+  totalLimit: 20,
+  minimumAccountAgeDays: null,
+}
 
 const OFFER: SiteOffer = {
   id: 7,
@@ -186,6 +192,32 @@ describe('AdminSiteOfferCard', () => {
     expect(isDisabled(wrapper, 'open')).toBe(true)
   })
 
+  it('asks for an older account only when the field has a number', async () => {
+    const wrapper = await mountCard({ minimumAccountAgeDays: 7 })
+    const age = find(wrapper, 'account-age')
+
+    expect((age.element as HTMLInputElement).value).toBe('7')
+
+    for (const wrong of ['0', '1.5', '366']) {
+      await age.setValue(wrong)
+
+      expect(age.attributes('aria-invalid')).toBe('true')
+      expect(find(wrapper, 'hint').text()).toContain('from 1 to 365')
+      expect(isDisabled(wrapper, 'save')).toBe(true)
+    }
+
+    await age.setValue('')
+    await find(wrapper, 'save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/admin/free-access/7',
+      expect.objectContaining({
+        body: expect.objectContaining({ minimumAccountAgeDays: null }),
+      }),
+    )
+  })
+
   it('refuses a last day before the first one', async () => {
     const wrapper = await mountCard({})
 
@@ -236,7 +268,7 @@ describe('AdminSiteOfferCard', () => {
       .find(label => label.text().includes('Haiku 5.5'))
 
     await row!.find('input').setValue(true)
-    expect(find(wrapper, 'hint').text()).toContain('all three spending limits')
+    expect(find(wrapper, 'hint').text()).toContain('all four spending limits')
     expect(isDisabled(wrapper, 'save')).toBe(true)
 
     await find(wrapper, 'limit-totalLimit').setValue('10')
@@ -252,8 +284,10 @@ describe('AdminSiteOfferCard', () => {
         items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
         tools: TOOLS,
         personDailyLimit: 0.05,
+        networkDailyLimit: 0.5,
         siteDailyLimit: 2,
         totalLimit: 10,
+        minimumAccountAgeDays: null,
       },
     })
   })

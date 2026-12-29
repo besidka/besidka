@@ -9,12 +9,15 @@ type DbClient = Pick<ReturnType<typeof useDb>, 'delete' | 'select' | 'update'>
 /** The period of the row that counts since the offer was made. */
 export const TOTAL_PERIOD = 'total'
 
-const { siteOffers, siteOfferSpending, siteUsageReservations } = schema
+const {
+  siteOffers, siteOfferSpending, siteUsageMarks, siteUsageReservations,
+} = schema
 
 /** An offer from before the limits pays for nothing. */
 export function hasLimits() {
   return and(
     isNotNull(siteOffers.personDailyLimit),
+    isNotNull(siteOffers.networkDailyLimit),
     isNotNull(siteOffers.siteDailyLimit),
     isNotNull(siteOffers.totalLimit),
   )
@@ -29,6 +32,9 @@ export function deleteSpendingOfOffer(db: DbClient, offerId: number) {
     db
       .delete(siteUsageReservations)
       .where(eq(siteUsageReservations.offerId, offerId)),
+    db
+      .delete(siteUsageMarks)
+      .where(eq(siteUsageMarks.offerId, offerId)),
   ] as const
 }
 
