@@ -72,6 +72,20 @@ test.describe('sidebar cards with a mouse', () => {
     await expect(getCard(more)).toBeHidden()
   })
 
+  test('a click on the button keeps the card open', async ({ page }) => {
+    await page.goto('/chats/new')
+    await waitForHydration(page)
+    await page.getByTestId('sidebar').hover()
+
+    const { user } = getTriggers(page)
+
+    await user.hover()
+    await expect(getCard(user)).toBeVisible()
+    await user.click()
+    await page.waitForTimeout(300)
+    await expect(getCard(user)).toBeVisible()
+  })
+
   test('a slanted move from the button reaches the first row',
     async ({ page }) => {
       await page.goto('/chats/new')
@@ -148,6 +162,27 @@ for (const viewport of PHONES) {
       })
   })
 }
+
+test.describe('sidebar cards on a tablet with a desktop browser', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
+
+  test('open and close on a tap', async ({ page }) => {
+    await page.goto('/chats/new')
+    await waitForHydration(page)
+
+    const { user, more } = getTriggers(page)
+
+    await more.tap()
+    await page.waitForTimeout(400)
+    await expect(getCard(more)).toBeVisible()
+    await user.tap()
+    await page.waitForTimeout(400)
+    await expect(getCard(user)).toBeVisible()
+    await expect(getCard(more)).toBeHidden()
+    await user.tap()
+    await expect(getCard(user)).toBeHidden()
+  })
+})
 
 test.describe('search popup', () => {
   test.use({ viewport: DESKTOP })

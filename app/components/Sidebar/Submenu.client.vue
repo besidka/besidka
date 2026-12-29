@@ -4,6 +4,9 @@
     name="sidebar-menu"
     class="group dropdown !static sm:-mx-2 sm:px-2"
     @toggle="onToggle"
+    @pointerenter="onPointerEnter"
+    @pointerleave="onPointerLeave"
+    @click="onMenuClick"
   >
     <slot name="trigger" />
     <div
@@ -35,8 +38,11 @@ const { isDesktop } = useDevice()
 
 const menu = useTemplateRef<HTMLDetailsElement>('menu')
 const content = useTemplateRef<HTMLElement>('content')
-const isHovered = useElementHover(menu, { delayLeave: HOVER_CLOSE_DELAY_MS })
+const isHovered = shallowRef<boolean>(false)
 const hasOpened = shallowRef<boolean>(false)
+const { start: startLeaving, stop: stopLeaving } = useTimeoutFn(() => {
+  isHovered.value = false
+}, HOVER_CLOSE_DELAY_MS, { immediate: false })
 
 useDropdownKeyboard(menu)
 
@@ -49,6 +55,36 @@ function closeMenu() {
 function onToggle() {
   if (menu.value?.open) {
     hasOpened.value = true
+  }
+}
+
+/**
+ * Only a mouse hovers. A tap sends a hover too, just before its click, so on a
+ * touch screen with a desktop browser the click would close the card again.
+ */
+function onPointerEnter(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') {
+    return
+  }
+
+  stopLeaving()
+  isHovered.value = true
+}
+
+function onPointerLeave() {
+  if (isHovered.value) {
+    startLeaving()
+  }
+}
+
+/** A mouse click on the button keeps the card that the pointer opened. */
+function onMenuClick(event: MouseEvent) {
+  const isTrigger = event.target instanceof Element
+    && event.target.closest('summary') !== null
+
+  if (isTrigger && isDesktop && isHovered.value && menu.value?.open
+    && event.detail > 0) {
+    event.preventDefault()
   }
 }
 

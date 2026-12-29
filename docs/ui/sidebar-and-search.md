@@ -43,6 +43,9 @@ phone. The rows are drawn after the first opening.
   and leaves it open.
 - The card closes 200 ms after the mouse leaves it (`HOVER_CLOSE_DELAY_MS`), so
   the mouse can cross the pill on a slant to reach the card.
+- Only a mouse opens a card by hover, and a mouse click on the button keeps it
+  open. A tap opens and closes it, also on a tablet with a desktop browser: a
+  tap sends a hover just before its click, so hover must ignore touch there.
 - The desktop pill hides behind a `clip-path` circle. The circle must reach the
   far corner of a card: see `.sidebar-clip` in `main.css` before you make a
   card wider or much higher.
