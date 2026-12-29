@@ -112,6 +112,63 @@ function isApplicationServerKeyStale(
   return configuredKey.some((byte, index) => byte !== currentKey[index])
 }
 
+interface PushFailure {
+  title: string
+  description?: string
+}
+
+/**
+ * `pushManager.subscribe()` rejects with an AbortError when the browser cannot
+ * register with its own push service (FCM in Chromium). Its message,
+ * "Registration failed - push service error", does not tell the user what to
+ * do. A failed upload to our API is a FetchError, never an AbortError.
+ */
+function isPushServiceError(exception: unknown): boolean {
+  return exception instanceof DOMException && exception.name === 'AbortError'
+}
+
+async function isBraveBrowser(): Promise<boolean> {
+  const { brave } = navigator as Navigator & {
+    brave?: { isBrave?: () => Promise<boolean> }
+  }
+
+  try {
+    return await brave?.isBrave?.() === true
+  } catch (exception) {
+    void exception
+
+    return false
+  }
+}
+
+async function describeSubscribeFailure(
+  exception: unknown,
+): Promise<PushFailure> {
+  if (!isPushServiceError(exception)) {
+    const parsedException = parseError(exception)
+
+    return {
+      title: parsedException.message || 'Failed to enable push notifications',
+      description: parsedException.why,
+    }
+  }
+
+  if (await isBraveBrowser()) {
+    return {
+      title: 'Brave blocks push notifications',
+      description: 'Open brave://settings/privacy, turn on "Use Google '
+        + 'services for push messaging", restart Brave and try again.',
+    }
+  }
+
+  return {
+    title: 'Your browser couldn\'t reach its push service',
+    description: 'A VPN, a firewall, an ad blocker or a privacy setting of '
+      + 'the browser may block it. Check them, restart the browser and try '
+      + 'again.',
+  }
+}
+
 export function usePushNotifications() {
   const { public: { vapidPublicKey } } = useRuntimeConfig()
   const { loggedIn } = useAuth()
@@ -131,6 +188,11 @@ export function usePushNotifications() {
   const isStateKnown = useState<boolean>(
     'push-notifications:is-state-known',
     () => false,
+  )
+
+  const pushServiceNote = useState<string>(
+    'push-notifications:push-service-note',
+    () => '',
   )
 
   const isSupported = computed<boolean>(() => {
@@ -222,10 +284,15 @@ export function usePushNotifications() {
   // this is also the project's compliance-required moment to have already
   // shown contextual disclosure before this runs (see the calling banner
   // component, not this composable).
-  async function subscribe(): Promise<boolean> {
+  // `silent` is for an attempt the user did not start: it shows no message.
+  async function subscribe(
+    options: { silent?: boolean } = {},
+  ): Promise<boolean> {
     if (!isSupported.value) {
       return false
     }
+
+    pushServiceNote.value = ''
 
     const result = await Notification.requestPermission()
 
@@ -264,12 +331,15 @@ export function usePushNotifications() {
 
       return true
     } catch (exception) {
-      const parsedException = parseError(exception)
+      const failure = await describeSubscribeFailure(exception)
 
-      useErrorMessage(
-        parsedException.message || 'Failed to enable push notifications',
-        parsedException.why,
-      )
+      if (isPushServiceError(exception)) {
+        pushServiceNote.value = `${failure.title}. ${failure.description}`
+      }
+
+      if (!options.silent) {
+        useErrorMessage(failure.title, failure.description)
+      }
 
       return false
     }
@@ -343,6 +413,7 @@ export function usePushNotifications() {
     isStateKnown,
     permission,
     isSubscribed,
+    pushServiceNote,
     refreshState,
     subscribe,
     unsubscribe,

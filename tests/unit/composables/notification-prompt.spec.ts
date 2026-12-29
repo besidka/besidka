@@ -296,6 +296,7 @@ describe('useNotificationPrompt', () => {
 
       expect(mocks.refreshState).toHaveBeenCalledTimes(1)
       expect(mocks.subscribe).toHaveBeenCalledTimes(1)
+      expect(mocks.subscribe).toHaveBeenCalledWith({ silent: true })
       expect(prompt.isVisible.value).toBe(false)
     })
 

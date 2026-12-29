@@ -21,6 +21,10 @@ export function usePushToggle() {
     return pushNotifications.permission.value === 'denied'
   })
 
+  const pushServiceNote = computed<string>(() => {
+    return isEnabled.value ? '' : pushNotifications.pushServiceNote.value
+  })
+
   async function toggle() {
     if (pending.value) {
       return
@@ -44,6 +48,7 @@ export function usePushToggle() {
     isStateKnown,
     isEnabled,
     isBlocked,
+    pushServiceNote,
     pending,
     toggle,
   }

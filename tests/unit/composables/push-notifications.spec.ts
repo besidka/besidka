@@ -58,6 +58,11 @@ describe('usePushNotifications', () => {
       () => false,
     ).value = false
 
+    useState<string>(
+      'push-notifications:push-service-note',
+      () => '',
+    ).value = ''
+
     requestPermissionMock = vi.fn(async () => 'granted')
     getSubscriptionMock = vi.fn(async () => null)
     subscribeMock = vi.fn(async () => ({
@@ -161,6 +166,116 @@ describe('usePushNotifications', () => {
       '401 Unauthorized',
       undefined,
     )
+  })
+
+  describe('when the browser cannot reach its push service', () => {
+    function rejectWithPushServiceError() {
+      subscribeMock.mockRejectedValue(new DOMException(
+        'Registration failed - push service error',
+        'AbortError',
+      ))
+    }
+
+    function setBrave(isBrave: (() => Promise<boolean>) | undefined) {
+      Object.defineProperty(navigator, 'brave', {
+        configurable: true,
+        value: isBrave ? { isBrave } : undefined,
+      })
+    }
+
+    beforeEach(() => {
+      rejectWithPushServiceError()
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'brave')
+    })
+
+    it('explains what to check instead of the raw browser error', async () => {
+      const useErrorMessage = vi.spyOn(messagesComposable, 'useErrorMessage')
+      const composable = usePushNotifications()
+
+      expect(await composable.subscribe()).toBe(false)
+
+      expect(useErrorMessage).toHaveBeenCalledTimes(1)
+      expect(useErrorMessage).toHaveBeenCalledWith(
+        'Your browser couldn\'t reach its push service',
+        expect.stringContaining('firewall'),
+      )
+      expect(composable.pushServiceNote.value)
+        .toContain('Your browser couldn\'t reach its push service. ')
+      expect(composable.isSubscribed.value).toBe(false)
+      expect(mocks.fetch).not.toHaveBeenCalled()
+    })
+
+    it('names the Brave setting that blocks push', async () => {
+      setBrave(async () => true)
+
+      const useErrorMessage = vi.spyOn(messagesComposable, 'useErrorMessage')
+      const composable = usePushNotifications()
+
+      await composable.subscribe()
+
+      expect(useErrorMessage).toHaveBeenCalledWith(
+        'Brave blocks push notifications',
+        expect.stringContaining('brave://settings/privacy'),
+      )
+      expect(composable.pushServiceNote.value)
+        .toContain('Use Google services for push messaging')
+    })
+
+    it('falls back to the general advice when the Brave check fails',
+      async () => {
+        setBrave(async () => {
+          throw new Error('Not available')
+        })
+
+        const useErrorMessage = vi.spyOn(
+          messagesComposable,
+          'useErrorMessage',
+        )
+
+        expect(await usePushNotifications().subscribe()).toBe(false)
+        expect(useErrorMessage).toHaveBeenCalledWith(
+          'Your browser couldn\'t reach its push service',
+          expect.any(String),
+        )
+      })
+
+    it('shows no message on a silent attempt but keeps the note', async () => {
+      const useErrorMessage = vi.spyOn(messagesComposable, 'useErrorMessage')
+      const composable = usePushNotifications()
+
+      expect(await composable.subscribe({ silent: true })).toBe(false)
+      expect(useErrorMessage).not.toHaveBeenCalled()
+      expect(composable.pushServiceNote.value).not.toBe('')
+    })
+
+    it('clears the note once a later attempt works', async () => {
+      const composable = usePushNotifications()
+
+      await composable.subscribe()
+
+      expect(composable.pushServiceNote.value).not.toBe('')
+
+      subscribeMock.mockResolvedValue({
+        endpoint: 'https://push.example.com/sub-1',
+        getKey: () => new TextEncoder().encode('key-bytes').buffer,
+      })
+
+      expect(await composable.subscribe()).toBe(true)
+      expect(composable.pushServiceNote.value).toBe('')
+    })
+  })
+
+  it('keeps the note empty when only the upload fails', async () => {
+    mocks.fetch.mockRejectedValueOnce(new Error('401 Unauthorized'))
+
+    const composable = usePushNotifications()
+
+    await composable.subscribe()
+
+    expect(composable.pushServiceNote.value).toBe('')
   })
 
   it('reuses an existing subscription instead of subscribing again', async () => {

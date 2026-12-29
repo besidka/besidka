@@ -380,6 +380,18 @@ served from its cache).
   every layer looks healthy and FCM accepts sends (201), but the SW `push`
   event never fires. Fix: fully quit Chrome (⌘Q) and restart. Check
   `chrome://gcm-internals` → Connection State.
+- **"Registration failed - push service error"**: `pushManager.subscribe()`
+  rejects with an `AbortError` when the browser cannot register with its own
+  push service. Nothing reaches our server, so the logs show no `subscribe`
+  request. A common cause is Brave, which ships with "Use Google services for
+  push messaging" (`brave://settings/privacy`) off and sends the user agent of
+  Chrome. A VPN, a firewall or a DNS filter that blocks FCM gives the same
+  error. `subscribe()` replaces the raw text with advice, names the Brave
+  setting when `navigator.brave.isBrave()` says so, and keeps the advice as a
+  note under the toggle in `/profile/preferences`, because the toast closes
+  after ten seconds. We cannot change the setting for the user. The silent
+  reconcile (see "Subscription lifecycle") passes `{ silent: true }`, so such a
+  browser gets no error toast on each visit.
 - **Safari vs. macOS Dock web app**: these are separate data stores —
   separate SW registration, notification permission, push subscription and
   silent-push counter. Add to Dock copies only cookies (the session), not

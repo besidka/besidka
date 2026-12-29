@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   isPushStateKnown: true,
   pushPermission: 'default' as NotificationPermission,
   isPushSubscribed: false,
+  pushServiceNote: '',
   disablePush: vi.fn(async () => undefined),
   requestEnablePush: vi.fn(async () => undefined),
 }))
@@ -55,6 +56,11 @@ mockNuxtImport('usePushNotifications', () => {
     isSubscribed: {
       get value() {
         return mocks.isPushSubscribed
+      },
+    },
+    pushServiceNote: {
+      get value() {
+        return mocks.pushServiceNote
       },
     },
   })
@@ -128,6 +134,7 @@ describe('profile preferences page', () => {
     mocks.isPushStateKnown = true
     mocks.pushPermission = 'default'
     mocks.isPushSubscribed = false
+    mocks.pushServiceNote = ''
     showPinToggle.value = true
     isVoiceInputActive.value = false
     isColorThemeActive.value = false
@@ -643,6 +650,19 @@ describe('profile preferences page', () => {
         expect(pushInput(wrapper).disabled).toBe(true)
         expect(wrapper.get(pushStatus).text())
           .toContain('doesn\'t support push notifications')
+      })
+
+    it('explains a failed push service and lets the user try again',
+      async () => {
+        mocks.pushPermission = 'granted'
+        mocks.pushServiceNote = 'Brave blocks push notifications.'
+        await loadSettings()
+
+        const wrapper = await mountPage()
+
+        expect(wrapper.get(pushStatus).text())
+          .toBe('Brave blocks push notifications.')
+        expect(pushInput(wrapper).disabled).toBe(false)
       })
 
     it('does not wait for user settings to render the toggle', async () => {

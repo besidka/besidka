@@ -83,7 +83,7 @@ export function useNotificationPrompt() {
         return
       }
 
-      await pushNotifications.subscribe()
+      await pushNotifications.subscribe({ silent: true })
     } catch (exception) {
       void exception
     }
