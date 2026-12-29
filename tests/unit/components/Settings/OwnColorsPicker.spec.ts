@@ -34,13 +34,13 @@ describe('the picker of own colors', () => {
     })).toEqual(['own-description', 'own-description'])
   })
 
-  it('offers 15 colors and 9 grays by name, without red and rose', async () => {
+  it('offers the 17 colors and 9 grays of Tailwind by name', async () => {
     const wrapper = await mountPicker()
     const accents = getValues(wrapper, 'input[name="own-accent"]')
 
-    expect(accents).toHaveLength(15)
-    expect(accents).not.toContain('red')
-    expect(accents).not.toContain('rose')
+    expect(accents).toHaveLength(17)
+    expect(accents).toContain('red')
+    expect(accents).toContain('rose')
     expect(accents).not.toContain('slate')
     expect(getValues(wrapper, 'input[name="own-neutral"]')).toHaveLength(9)
     expect(wrapper.get('label:has([value="fuchsia"])').text())
@@ -87,6 +87,6 @@ describe('the picker of own colors', () => {
     const wrapper = await mountPicker(FOREST, false)
 
     expect(wrapper.findAll('input')).toHaveLength(0)
-    expect(wrapper.findAll('.skeleton')).toHaveLength(24)
+    expect(wrapper.findAll('.skeleton')).toHaveLength(26)
   })
 })

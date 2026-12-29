@@ -17,7 +17,7 @@ export interface ColorThemeCount {
 
 export interface ColorThemeStats {
   themes: ColorThemeCount[]
-  /** Accounts that never picked a theme, so they see the Besidka one. */
+  /** Accounts without a saved theme, never picked or taken back. */
   usersWithoutTheme: number
   organizationsWithoutTheme: number
 }

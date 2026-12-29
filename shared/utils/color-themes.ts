@@ -1,11 +1,13 @@
 /**
  * The names behind the color themes (docs/color-themes.md). The values are in
  * `app/assets/css/color-themes.css`, which `pnpm run themes` writes from these
- * lists. Red and rose are missing on purpose: they look like the delete button.
+ * lists. Every color of Tailwind is here. Red, rose and orange take a darker
+ * shade in light mode, because 700 looks like the delete button.
  */
 export const COLOR_THEME_ACCENTS = [
   'pink', 'fuchsia', 'purple', 'violet', 'indigo', 'blue', 'sky', 'cyan',
   'teal', 'emerald', 'green', 'lime', 'yellow', 'amber', 'orange',
+  'red', 'rose',
   'neutral', 'slate',
 ] as const
 
@@ -135,6 +137,8 @@ export const COLOR_THEMES = [
   { id: 'forest', name: 'Forest', accent: 'emerald', neutral: 'zinc' },
   { id: 'meadow', name: 'Meadow', accent: 'lime', neutral: 'olive' },
   { id: 'honey', name: 'Honey', accent: 'amber', neutral: 'stone' },
+  { id: 'orange', name: 'Orange', accent: 'orange', neutral: 'neutral' },
+  { id: 'rose', name: 'Rose', accent: 'rose', neutral: 'taupe' },
   { id: 'graphite', name: 'Graphite', accent: 'neutral', neutral: 'neutral' },
   { id: 'slate', name: 'Slate', accent: 'slate', neutral: 'slate' },
 ] as const satisfies ColorTheme[]

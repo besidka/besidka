@@ -66,6 +66,14 @@ export const COLOR_THEME_DECLARATIONS: Record<
       light: '--color-accent: oklch(47% 0.157 37.304); --color-chart-4: oklch(59.1% 0.293 322.896); --color-chart-5: oklch(43.2% 0.232 292.759);',
       dark: '--color-accent: oklch(83.7% 0.128 66.29); --color-chart-4: oklch(71.8% 0.202 349.761); --color-chart-5: oklch(82.7% 0.119 306.383);',
     },
+    red: {
+      light: '--color-accent: oklch(44.4% 0.177 26.899); --color-chart-4: oklch(59.1% 0.293 322.896); --color-chart-5: oklch(43.2% 0.232 292.759);',
+      dark: '--color-accent: oklch(80.8% 0.114 19.571); --color-chart-3: oklch(70.2% 0.183 293.541); --color-chart-5: oklch(85.5% 0.138 181.071); --color-chart-7: oklch(71.8% 0.202 349.761);',
+    },
+    rose: {
+      light: '--color-accent: oklch(45.5% 0.188 13.697); --color-chart-4: oklch(59.1% 0.293 322.896); --color-chart-5: oklch(43.2% 0.232 292.759);',
+      dark: '--color-accent: oklch(81% 0.117 11.638); --color-chart-3: oklch(79.2% 0.209 151.711); --color-chart-5: oklch(75% 0.183 55.934); --color-chart-8: oklch(71.8% 0.202 349.761);',
+    },
     neutral: {
       light: '--color-accent: oklch(37.1% 0 none);',
       dark: '--color-accent: oklch(87% 0 none); --color-chart-3: oklch(71.8% 0.202 349.761); --color-chart-4: oklch(75% 0.183 55.934); --color-chart-5: oklch(76.5% 0.177 163.223); --color-chart-6: oklch(87.9% 0.169 91.605);',

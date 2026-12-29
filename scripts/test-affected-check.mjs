@@ -7844,6 +7844,7 @@ export function getAffectedTests(changedFiles) {
         'tests/unit/pages/profile/preferences.spec.ts',
         'tests/unit/server/api/v1/features/index.get.spec.ts',
         'tests/integration/api/profile-settings.spec.ts',
+        'tests/integration/api/organization-policy.spec.ts',
         'tests/e2e/settings/theme.spec.ts',
         'tests/e2e/settings/organization-color-mode.spec.ts',
       ],

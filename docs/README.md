@@ -746,7 +746,7 @@ Add an entry here in the same change that adds a document.
   the terms of credit programs and providers
 - `docs/color-themes.md` - Color themes for people and organizations (BES-835 to
   BES-841, in progress): the color tokens and the test against fixed colors, the
-  twelve ready-made themes and the colors left out, every place that had a
+  fourteen ready-made themes and the colors left out, every place that had a
   hardcoded color, the test of runtime colors on a production build, contrast,
   chart colors, first paint without a flash, only light or only dark in an
   organization, the hourly Axiom count of the themes in use

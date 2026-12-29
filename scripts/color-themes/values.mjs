@@ -238,7 +238,10 @@ function isReadable(rgb, mode) {
   })
 }
 
-/** Orange 700 looks like the delete button, so orange takes the next shade. */
+/**
+ * Orange, red and rose 700 look like the delete button, so these accents take
+ * the next shade.
+ */
 function isLikeError(accent, mode, shade) {
   const [accentColor, errorColor] = [`${accent}-${shade}`, 'red-700']
     .map(name => perceive(shadeRgb(name)))
