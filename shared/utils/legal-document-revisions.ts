@@ -11,7 +11,7 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: '73150242a2566f56c4376462880668b9e92baa740b29dc7923f220bb9b4e93b0',
+    hash: 'e7b755d95909c9e1c06cea5d4bcc363bbed854fa63f6edb8e392236c195336e7',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
     note: 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '
@@ -443,7 +443,7 @@ export const LEGAL_DOCUMENT_REVISIONS = {
       + ' GOOGLE EDITS AND SKILL SCRIPTS OPEN TO USERS (BES-739, 2026-12-25): one new sentence in the skill scripts paragraph: when the user replaces the Anthropic key with a key of another workspace, the copies are deleted with the old key first, and Besidka tells the user when that fails. The notice 2026-12-google-edits-skill-scripts names the Google Docs and Sheets edits (BES-538, BES-651), their Always allow on the user\'s own client, the skill scripts (BES-285) and the skill change in a chat with Google data (BES-652), so the two sentences above that say they are not described by a notice refer to the earlier one. The previous notice on this record was 2026-12-voice-chats. No consent version bump.',
   },
   'terms-of-use': {
-    hash: '069b812fa9f1b70d51963f9675b2676564ee82a68987c6042c28fdc25cb603d8',
+    hash: '7ac9cb1da6eaf312438c3e0fb94005e0d554dc8a4cf47c8356b1bc983d749b5f',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
     note: 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '

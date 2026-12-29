@@ -213,7 +213,7 @@ An organization is a space that several people use together, for example the peo
 
 ### Joining and leaving
 
-- You join only by your own action: you accept an invitation, ask to join with your work email, or sign in with your company account. Before that, the page shows what the organization will see.
+- You join only by your own action: you accept an invitation, ask to join with your work email, or sign in with your company account or connect it. Before that, Besidka shows what the organization will see.
 - You can leave at any time, unless you are its only owner. An owner or admin can remove you.
 - When you leave or are removed, you can no longer open what you have there. It stays stored and comes back if you join again, unless an owner deletes it. So save what you need, and may take with you, before you leave.
 
@@ -248,7 +248,7 @@ This part is the contract between the organization, as controller, and me, as pr
 
 For the account, sign-in, consents, security, logs, abuse limits and reports of each person I am the controller myself, as the [Privacy Policy](/privacy-policy#organizations) says.
 
-**2. Instructions.** I process this data only on the documented instructions of the organization. These are these terms, the settings its owners and admins choose, and what its members do in the app. I also process it where EU or member state law requires it, and then I tell the organization first, unless that law forbids it. The organization does not instruct me to show the private content of a member to its owners, admins or anybody else, and Besidka has no function for that. I tell the organization at once if I think an instruction breaks data protection law, and I may wait with it until this is settled.
+**2. Instructions.** I process this data only on the documented instructions of the organization, including with regard to transfers of personal data to a third country or an international organization. These are these terms, the settings its owners and admins choose, and what its members do in the app. I also process it where EU or member state law requires it, and then I tell the organization first, unless that law forbids it. The organization does not instruct me to show the private content of a member to its owners, admins or anybody else, and Besidka has no function for that. I tell the organization at once if I think an instruction breaks data protection law, and I may wait with it until this is settled.
 
 **3. Confidentiality.** Only I have access to the systems. If that ever changes, whoever gets access is bound to secrecy first. I do not read the content of an organization, except where it asks me to, where a report or an authority requires it, or where I must to fix a security problem.
 

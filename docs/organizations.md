@@ -403,7 +403,7 @@ anybody is created, linked or signed in, and reads everything again:
 | Has no account | Gets one and is a member at once, if a seat is free and the `organizations` flag is open to everybody |
 | Has an open invitation | Lands on the invitation and accepts it there |
 | Has an account with this address | Is refused, and told to sign in as usual and connect the company account in Profile, Security |
-| Is signed in and connects | The link is saved if the address is the same and confirmed, and the person joins |
+| Is signed in and connects | The link is saved if the address is the same and confirmed, and the person joins. The dialog in Profile, Security says so before (`willJoin` of `GET /api/v1/company-sign-in`), with what owners and admins see. With an open invitation the person does not join here, and accepts the invitation |
 | Was connected before | Is signed in while they are a member or have an open invitation |
 | Was removed or declined | Comes back only by an invitation |
 

@@ -1977,6 +1977,13 @@ standing approval of legal changes of 2026-12-24.
   section "Organizations" that goes first for data in an organization. Other
   sections got a pointer only where their sentence would be wrong there ("your
   own key", "only you").
+- **Joining is always said before.** Connecting a company account in Profile,
+  Security also makes the person a member, so its dialog says that and what
+  owners and admins see (review of this change). The Terms promise it for every
+  way to join.
+- **Saved progress of a colleague's artifact** stays while its author shares
+  that artifact or any chat in the organization, because a shared chat can show
+  the artifact. The policy says this wider period, which is what the sweep does.
 - **Fixed in passing.** The voice chat record names whose key it used, and the
   email list names the four emails about organizations.
 - **Classification (WP260).** Material once users can open organizations. No

@@ -52,6 +52,20 @@ describe('Confirmation.vue', () => {
     expect(wrapper.html()).not.toContain('Be careful')
   })
 
+  it('renders a note with a link that keeps the dialog open', async () => {
+    useConfirmation().value = makeOptions({
+      note: { text: 'Read more in the', linkText: 'Policy', to: '/policy' },
+    })
+
+    const wrapper = await mountSuspended(ConfirmationComponent)
+    const note = wrapper.find('[data-testid="confirmation-note"]')
+    const link = note.find('a')
+
+    expect(note.text()).toBe('Read more in the Policy.')
+    expect(link.text()).toBe('Policy')
+    expect(link.attributes('target')).toBe('_blank')
+  })
+
   it('renders generic alert text when alert is true and no subtitle', async () => {
     useConfirmation().value = makeOptions({ alert: true })
 

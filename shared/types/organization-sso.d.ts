@@ -21,5 +21,10 @@ export interface CompanySignInPayload {
    */
   isAvailable: boolean
   /** The company of the signed-in person, by their confirmed address. */
-  company: { providerId: string, organizationName: string } | null
+  company: {
+    providerId: string
+    organizationName: string
+    /** Connecting the account also makes the person a member. */
+    willJoin: boolean
+  } | null
 }
