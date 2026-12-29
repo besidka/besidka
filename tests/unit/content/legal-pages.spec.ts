@@ -29,8 +29,13 @@ const ANCHORS_LINKED_FROM_THE_APP: Record<string, string[]> = {
     'memory',
     'getting-a-copy-of-your-data',
     'change-history',
+    'organizations',
   ],
-  'terms-of-use': ['change-history'],
+  'terms-of-use': [
+    'change-history',
+    'organizations',
+    'data-processing-for-an-organization',
+  ],
   'cookie-policy': ['change-history'],
 }
 

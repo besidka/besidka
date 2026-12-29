@@ -547,6 +547,23 @@ mailer to keep compliant. Send the notice by hand:
   `shared/utils/account-emails.ts`, or `tests/unit/content/account-email-list.spec.ts`
   fails. Decide the wording and the registry category first.
 
+### 5.3 Tell organizations (Art. 33(2))
+
+For what is in the space of an organization, Besidka is the processor and the
+organization is the controller (Art. 30 record, section 5a). Then:
+
+1. Find out which organizations are affected. `/admin/organizations` lists each
+   one with its owners and their email addresses.
+2. Email the owners **without undue delay** after you become aware. Do not wait
+   for the end of the investigation: their own 72 hours start with your notice.
+3. Say what happened, whose data and which kinds it concerns, about how many
+   people, the likely results, what you are doing, and whom to ask. Send the
+   rest later when you know it.
+4. The organization decides whether to notify its authority and its people. You
+   still notify UODO and users for the data where you are the controller, such
+   as accounts and sign-in.
+5. Write the time of each notice in the record.
+
 ## 6. Processor notices (Art. 33(2))
 
 A processor must tell you without undue delay after it becomes aware of a

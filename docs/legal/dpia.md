@@ -169,6 +169,8 @@ removed.
 
 - **Controller.** One person. No employees, no DPO, no EU representative, no
   joint controller. No revenue and no advertising.
+- **Processor for organizations.** For what is in the space of an organization,
+  the organization is the controller and Besidka its processor (section 3.24).
 - **Data subjects.** Users (adults, 18+). Third parties named in chats, files
   and project knowledge.
 - **Model.** Bring your own key. The user supplies a key for an AI provider, an
@@ -1798,6 +1800,33 @@ no gateway, DeepSeek or Qwen without a choice; the device voice as a choice
 that sends nothing; ownership of the chat checked; logs with counts only.
 Detail: `docs/chats/read-aloud.md`.
 
+### 3.24 Organizations -- built behind `organizations` (`internal`, site admin only)
+
+(a) **Purpose.** Several people use Besidka in one space, usually the people of
+a company, on the keys of the organization. (b) **Roles.** The organization is
+the controller of what is in its space and Besidka its processor (Terms, "Data
+processing for an organization"). Besidka stays the controller for accounts,
+sign-in, consents, security, logs and the admin area. The organization decides
+whether it needs a DPIA of its own; this one describes the product for it. (c)
+**Data subjects.** Members, who are often employees, so the balance of power is
+uneven. Also invited people and the people named in the content. (d) **What
+owners and admins see.** Name, email address, role, join date, totals, and the
+use of the organization's keys for each person and month for 13 months. Never a
+chat, a title or a file name, unless it is shared with them. (e) **Sharing.**
+Off until a person shares. Readers of a chat get a stored copy without tool
+results. What goes into a shared project belongs to the organization and stays
+after the person has left or deleted the account; a confirmation says so before
+a project with files is shared. (f) **Recipients.** The providers, search
+services, connectors, Google client, identity provider and monitoring service
+that the organization chose, under its accounts. (g) **Art. 9.** The consent in
+the app still runs for each person, but an employee can rarely refuse an
+employer freely, so the organization needs its own basis and the texts say so.
+(h) **Rights.** A member who asks for a copy or the deletion of their own private
+content is answered directly, on a standing instruction of the organization.
+Everything else goes to the organization. (i) **End.** A person who leaves loses
+access at once. A deleted organization is closed at once and emptied by an
+hourly job. Detail: `docs/organizations.md`.
+
 ## 4. Necessity and proportionality
 
 **Purposes and bases.**
@@ -2083,6 +2112,12 @@ code) or `planned` (named in the legal-changes plan, not shipped).
 | 135 | A task spends more on the user's key than they expect after they left (BES-418) | Medium | Low | A cost limit for each task ($2 at the start), at most 10 rounds, 3 rounds without a known price, 3 tasks at a time, a push at the end; the limit is checked between steps, and the text of the setting says that the cost can be a little higher | built | Low |
 | 136 | The internal step route is called by someone else, runs for the wrong user, or a D1 restore revives a run (BES-418) | Low | High | Random token per run, only its hash stored; the user comes from the stored row; the route checks the state and claims each round once; the same 404 for every refusal; the restore runbook ends active runs; a sweep settles lost runs after 20 minutes | built | Low |
 | 137 | Read aloud gives the provider of the voice the text of a reply that another provider wrote, which the user may not expect (BES-704) | Low | Medium | The first-use notice names the recipient and the server refuses a request without it; only the reply the user chose, no other message, file, tool result or memory; the Google data recipient check; a free voice of the device that sends nothing | built | Low |
+| 138 | An employer watches how each person works through the usage figures or the monitoring export (BES-765, BES-849) | Medium | Medium | Months and totals in the app, no text, title or time of day; the export names each request with its time, and the page of the organization names its host to every member; both are told before a person joins; the Terms bind owners and admins to employment and data protection law | built | Medium (the organization decides how it uses them) |
+| 139 | A person expects private chats to be readable by nobody, and an owner or admin reads them | Low | High | No route returns them; the membership and the author are part of each query; an owner can delete what a former member left but never open it; the contract excludes such an instruction | built | Low |
+| 140 | Whoever runs the identity provider of a company signs in as a member and reaches the personal space (BES-767) | Low | High | An existing account is never linked by itself; the person connects it signed in; the pages and the Privacy Policy warn first; the link ends when the person leaves; the Terms forbid the use | built | Medium |
+| 141 | A person cannot take back a file, note or memory entry that they put into a shared project (BES-818, 823, 824) | Medium | Medium | A confirmation before a project with files is shared; the join pages, the Privacy Policy and the Terms say that it stays; the name goes with the account; people with "Can edit" can delete it | built | Low to medium |
+| 142 | One account for everyone shows members more than they may see in a service, or a member's chats feed it without their consent (BES-822) | Medium | Medium | An owner or admin agrees for the organization after a text that asks them to tell people; the connector shows whose account it uses; each member can turn it off; the Terms ask for no more access than everybody may have | built | Medium |
+| 143 | The organization does not inform its members or has no basis for its processing | Medium | Medium | The join pages list what it sees and link to the Privacy Policy; the Terms make informing people a duty of owners and admins; the processor tells the organization when an instruction breaks the law | built | Medium (not in Besidka's hands) |
 
 ## 6. Residual risks
 

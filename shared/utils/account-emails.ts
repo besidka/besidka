@@ -5,6 +5,7 @@ export type AccountEmailCategory
     | 'legal-notice'
     | 'content-report'
     | 'feedback'
+    | 'organization'
 
 export interface AccountEmail {
   id: string
@@ -57,6 +58,11 @@ const CATEGORY_PRESENTATION: Record<
   },
   'feedback': {
     label: 'Feedback:',
+    lead: '',
+    conjunction: 'and',
+  },
+  'organization': {
+    label: 'Organizations:',
     lead: '',
     conjunction: 'and',
   },
@@ -171,6 +177,27 @@ export const ACCOUNT_EMAILS = [
     id: 'feedback-reply',
     category: 'feedback',
     policyText: 'my reply to your feedback, if I write one',
+  },
+  {
+    id: 'organization-invitation',
+    category: 'organization',
+    policyText: 'an invitation to join one (also when you have no account)',
+  },
+  {
+    id: 'organization-join-approved',
+    category: 'organization',
+    policyText: 'a message when your request to join was approved',
+  },
+  {
+    id: 'organization-join-request',
+    category: 'organization',
+    policyText: 'a message to owners and admins when somebody asks to join',
+  },
+  {
+    id: 'organization-connector-requests',
+    category: 'organization',
+    policyText: 'at most one message a day to owners and admins when members '
+      + 'ask for connectors',
   },
 ] as const satisfies readonly AccountEmail[]
 

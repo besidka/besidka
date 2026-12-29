@@ -10,6 +10,9 @@ import type { AccountEmailId } from '#shared/utils/account-emails'
 import * as securityEmails from '~~/server/utils/account/security-emails'
 import * as legalNoticeSender from '~~/server/utils/legal/notice-sender'
 import * as feedbackEmails from '~~/server/utils/feedback/emails'
+import * as invitationEmail from '~~/server/utils/organizations/invitation-email'
+import * as joinEmails from '~~/server/utils/organizations/join-emails'
+import * as connectorRequestEmails from '~~/server/utils/organizations/requested-connectors-notify'
 
 const SECURITY_NOTICE_ID_BY_SENDER: Record<string, AccountEmailId> = {
   sendPasswordChangedEmail: 'password-changed',
@@ -31,6 +34,13 @@ const LEGAL_NOTICE_ID_BY_SENDER: Record<string, AccountEmailId> = {
 const FEEDBACK_ID_BY_BUILDER: Record<string, AccountEmailId> = {
   buildFeedbackReceiptEmail: 'feedback-receipt',
   buildFeedbackReplyEmail: 'feedback-reply',
+}
+
+const ORGANIZATION_ID_BY_SENDER: Record<string, AccountEmailId> = {
+  deliverInvitationEmail: 'organization-invitation',
+  sendJoinRequestEmail: 'organization-join-request',
+  sendJoinApprovedEmail: 'organization-join-approved',
+  sendConnectorRequestEmails: 'organization-connector-requests',
 }
 
 const FEEDBACK_OWNER_ONLY_BUILDERS = ['buildFeedbackOwnerEmail']
@@ -127,6 +137,25 @@ describe('account email registry stays in step with the senders', () => {
     )
   })
 
+  it('maps every organization email to a registry entry', () => {
+    const senders = [
+      ...Object.keys(invitationEmail),
+      ...Object.keys(joinEmails),
+      ...Object.keys(connectorRequestEmails),
+    ]
+      .filter((name) => {
+        return /^(send\w+Emails?|deliverInvitationEmail)$/.test(name)
+      })
+      .sort()
+
+    expect(senders, NEW_EMAIL_HINT).toEqual(
+      Object.keys(ORGANIZATION_ID_BY_SENDER).sort(),
+    )
+    expect(listIdsOfCategory('organization'), NEW_EMAIL_HINT).toEqual(
+      Object.values(ORGANIZATION_ID_BY_SENDER).sort(),
+    )
+  })
+
   it('uses unique ids', () => {
     const ids = ACCOUNT_EMAILS.map((email) => {
       return email.id
@@ -137,7 +166,7 @@ describe('account email registry stays in step with the senders', () => {
 })
 
 describe('buildAccountEmailListItems', () => {
-  it('produces exactly the six items the policy publishes', () => {
+  it('produces exactly the seven items the policy publishes', () => {
     expect(buildAccountEmailListItems().map((item) => {
       return item.text
     })).toEqual([
@@ -166,6 +195,11 @@ describe('buildAccountEmailListItems', () => {
       'Feedback: a receipt with the text of each feedback you send (also '
       + 'when a connected app or a chat sends it for you) and my reply to '
       + 'your feedback, if I write one.',
+      'Organizations: an invitation to join one (also when you have no '
+      + 'account), a message when your request to join was approved, a '
+      + 'message to owners and admins when somebody asks to join and at most '
+      + 'one message a day to owners and admins when members ask for '
+      + 'connectors.',
     ])
   })
 
@@ -198,6 +232,7 @@ describe('buildAccountEmailListItems', () => {
         /^5\. \*\*Reports about shared content:\*\* a receipt /,
       ),
       expect.stringMatching(/^6\. \*\*Feedback:\*\* a receipt with /),
+      expect.stringMatching(/^7\. \*\*Organizations:\*\* an invitation /),
     ])
   })
 })

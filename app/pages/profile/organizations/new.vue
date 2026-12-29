@@ -26,7 +26,23 @@
           v-model:slug="slug"
           :disabled="isPending"
         />
-        <div class="flex flex-col sm:items-center">
+        <div class="flex flex-col gap-3 sm:items-center">
+          <p
+            class="px-3 text-xs text-center opacity-80"
+            data-testid="organization-create-terms"
+          >
+            By creating the organization, you confirm that you may act for it
+            and accept the
+            <NuxtLink
+              to="/terms-of-use#organizations"
+              class="underline hover:no-underline"
+            >Terms of Use</NuxtLink>
+            for it, with the
+            <NuxtLink
+              to="/terms-of-use#data-processing-for-an-organization"
+              class="underline hover:no-underline"
+            >data processing terms</NuxtLink>.
+          </p>
           <UiButton
             type="submit"
             :text="isPending ? 'Creating...' : 'Create organization'"
