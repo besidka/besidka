@@ -229,6 +229,7 @@ describe('gateway models API', () => {
           maxOutputTokens: 4096,
           pricing: { input: '0.0000002', output: '0.0000009' },
           modalities: { input: ['text'], output: ['text'] },
+          hasAnswerLimit: true,
           supportsTools: true,
           supportsWebSearch: undefined,
           supportsImageGeneration: false,
@@ -371,6 +372,7 @@ describe('gateway models API', () => {
           maxOutputTokens: 16384,
           pricing: { input: '0.0000025', output: '0.00001' },
           modalities: { input: ['text'], output: ['text'] },
+          hasAnswerLimit: false,
           supportsTools: true,
           supportsWebSearch: 'universal',
           supportsImageGeneration: false,
@@ -418,7 +420,7 @@ describe('gateway models API', () => {
         name: 'GPT-4o (stale)',
       }]
 
-      await cache.setItem('gateway-catalog:v7:vercel', {
+      await cache.setItem('gateway-catalog:v8:vercel', {
         models: staleModels,
         cachedAt: Date.now() - (2 * 60 * 60 * 1000),
       })

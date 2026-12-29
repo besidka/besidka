@@ -1,8 +1,8 @@
 import type { UIMessage } from 'ai'
 import type { KnowledgeSendModel } from '~~/server/utils/knowledge/context'
 import {
-  FREE_IMAGE_TOKENS,
   FREE_INPUT_TOKENS,
+  getHighestImageTokens,
 } from '#shared/utils/free-access-limits'
 
 /**
@@ -26,10 +26,15 @@ export function countFreeTextTokens(text: string): number {
 }
 
 /** The parts as they go to the model, with their JSON around the text. */
-export function countFreeTurnTokens(messages: UIMessage[]): number {
+export function countFreeTurnTokens(
+  messages: UIMessage[],
+  model: Pick<KnowledgeSendModel, 'gateway' | 'modelId' | 'providerId'>,
+): number {
+  const imageTokens = toTokens(getHighestImageTokens(model))
+
   return messages.flatMap(({ parts }) => parts).reduce((total, part) => {
     return total + (part.type === 'file' && part.mediaType.startsWith('image')
-      ? toTokens(FREE_IMAGE_TOKENS)
+      ? imageTokens
       : countFreeTextTokens(JSON.stringify(part)))
   }, 0)
 }

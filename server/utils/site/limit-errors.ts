@@ -134,8 +134,8 @@ export function createFreeAccessFileError(scope: KeyScope) {
     code: FREE_ACCESS_TOO_LONG_CODE,
     message: 'A free model reads only text and images',
     status: 415,
-    why: 'This chat has a PDF, a sound or a video, and nobody can tell what it '
-      + 'costs before it is read.',
+    why: 'This chat has a PDF, a sound, a video or a moving image, and nobody '
+      + 'can tell what it costs before it is read.',
     fix: {
       ownKey: 'Send the text of the file, or add your own key.',
       organization: 'Send the text of the file, or choose another model.',

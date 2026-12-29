@@ -4,6 +4,10 @@
  * because every next request would fail too. A limit of requests per minute
  * or per day passes by itself, and a refused key is another problem, so none
  * of them counts.
+ *
+ * An error can repeat the words of a person or the name of a tool. So only the
+ * code of the provider and the start of its message count, never the rest of
+ * the body, or one person could stop an offer for everybody.
  */
 
 const PAYMENT_REQUIRED = 402
@@ -11,36 +15,99 @@ const PAYMENT_REQUIRED = 402
 /** The statuses that these providers use for it when it is not a 402. */
 const BILLING_STATUSES = [400, 403, 429]
 
-const BILLING_PATTERN = new RegExp([
-  // Anthropic
-  'credit balance is too low',
-  'reached your specified api usage limits',
+const BILLING_CODES = [
   // OpenAI
   'insufficient_quota',
-  'exceeded your current quota, please check your plan and billing details\\. '
-  + 'for more information on this error, read the docs: '
-  + 'https://platform\\.openai\\.com',
   'billing_hard_limit_reached',
-  // Google
-  'exceeded its (?:monthly )?spending cap',
-  'prepayment credits are depleted',
-  // xAI
-  'used all available credits',
-  'reached its monthly spending limit',
-  // DeepSeek and Moonshot
-  'insufficient balance',
+  // Moonshot
   'exceeded_current_quota_error',
   // Qwen
   'arrearage',
-  'overdue[- ]payment',
-].join('|'), 'i')
+]
+
+/** No quote may stand before the words, because it can hold a foreign text. */
+const BILLING_MESSAGE_PATTERN = new RegExp(`^(?:${[
+  // Anthropic
+  'your credit balance is too low',
+  'you have reached your specified api usage limits',
+  // OpenAI
+  'you exceeded your current quota, please check your plan and billing '
+  + 'details\\. for more information on this error, read the docs: '
+  + 'https://platform\\.openai\\.com',
+  // Google
+  'your [^\'"`]{0,100}exceeded its (?:monthly )?spending cap',
+  'your prepayment credits are depleted',
+  // xAI
+  'your [^\'"`]{0,100}(?:used all available credits'
+  + '|reached its monthly spending limit)',
+  // DeepSeek
+  'insufficient balance',
+  // Qwen
+  'access denied, please make sure your account is in good standing',
+].join('|')})`, 'i')
+
+/** The key has reached the limit that its owner set at OpenRouter. */
+const SPENT_KEY_SOURCE = 'openrouter_key_limit'
+
+/** Too much runs at the same moment. This 402 passes by itself. */
+const IN_FLIGHT_SOURCE = 'openrouter_in_flight_budget'
 
 const MAX_CAUSES = 4
+
+interface ProviderError {
+  codes: unknown[]
+  message: unknown
+  limitSource: unknown
+}
 
 function readField(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null
     ? (value as Record<string, unknown>)[key]
     : undefined
+}
+
+function parseBody(body: unknown): unknown {
+  try {
+    const parsed: unknown = JSON.parse(String(body))
+
+    return Array.isArray(parsed) ? parsed[0] : parsed
+  } catch {
+    return undefined
+  }
+}
+
+/** The error is an object at most providers and only its text at xAI. */
+function readProviderError(responseBody: unknown): ProviderError {
+  const body = parseBody(responseBody)
+  const error = readField(body, 'error') ?? body
+
+  return {
+    codes: [
+      readField(body, 'code'),
+      readField(error, 'code'),
+      readField(error, 'type'),
+    ],
+    message: typeof error === 'string' ? error : readField(error, 'message'),
+    limitSource: readField(readField(error, 'metadata'), 'limit_source'),
+  }
+}
+
+function isBillingResponse(status: number, responseBody: unknown): boolean {
+  const { codes, limitSource, message } = readProviderError(responseBody)
+
+  if (status === PAYMENT_REQUIRED) {
+    return limitSource !== IN_FLIGHT_SOURCE
+  }
+
+  return BILLING_STATUSES.includes(status) && (
+    limitSource === SPENT_KEY_SOURCE
+    || codes.some((code) => {
+      return typeof code === 'string'
+        && BILLING_CODES.includes(code.toLowerCase())
+    })
+    || (typeof message === 'string'
+      && BILLING_MESSAGE_PATTERN.test(message.trim()))
+  )
 }
 
 export function isBillingError(exception: unknown): boolean {
@@ -49,17 +116,11 @@ export function isBillingError(exception: unknown): boolean {
   for (let depth = 0; depth < MAX_CAUSES && current; depth += 1) {
     const status = readField(current, 'statusCode')
 
-    if (status === PAYMENT_REQUIRED) {
+    if (
+      typeof status === 'number'
+      && isBillingResponse(status, readField(current, 'responseBody'))
+    ) {
       return true
-    }
-
-    if (typeof status === 'number' && BILLING_STATUSES.includes(status)) {
-      const message = readField(current, 'message')
-      const body = readField(current, 'responseBody')
-
-      if (BILLING_PATTERN.test(`${message ?? ''}\n${body ?? ''}`)) {
-        return true
-      }
     }
 
     current = readField(current, 'lastError') ?? readField(current, 'cause')

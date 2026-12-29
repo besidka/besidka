@@ -80,11 +80,11 @@ function hasOnlyHighReasoning(model: Model): boolean {
 }
 
 /**
- * The multi-agent model of xAI bills the tokens of every agent. Its docs do
- * not say that the limit on the answer covers them, so nobody knows what one
- * message can cost.
+ * Nobody knows what one message to these can cost. The multi-agent model of
+ * xAI and Fugu of Sakana bill the tokens of every agent. Sakana and Juice take
+ * no limit on the answer at OpenRouter, although Vercel lists one for them.
  */
-const UNLIMITED_MODEL_PATTERN = /multi-agent/
+const UNLIMITED_MODEL_PATTERN = /multi-agent|^(?:sakana|juice)\//
 
 function toOfferableModel(model: Model): OfferableModel | null {
   const { price } = model
@@ -118,14 +118,15 @@ function formatGatewayPrice(perToken: number): string {
 
 /**
  * Whether the tokens of text are all that a request of this model costs. A
- * model that makes sound or video, searches the web by itself, or takes a
- * charge for each request costs more than the page shows.
+ * model that makes sound or video, searches the web by itself, takes a charge
+ * for each request or writes without a limit costs more than the page shows.
  */
 function costsOnlyTextTokens(model: GatewayModel): boolean {
   const output = model.modalities?.output ?? []
 
   return output.length > 0
     && output.every(modality => modality === 'text')
+    && model.hasAnswerLimit === true
     && !model.supportsImageGeneration
     && !model.pricing?.request
     && !UNLIMITED_MODEL_PATTERN.test(model.id)

@@ -29,8 +29,23 @@ export const FREE_INPUT_TOKENS = 100_000
 /** The answer of one request to a model, with its reasoning. */
 export const FREE_OUTPUT_TOKENS = 16_000
 
-/** More than any provider counts for one image in its best quality. */
-export const FREE_IMAGE_TOKENS = 12_000
+/**
+ * The most tokens of one image, from the docs of the providers (2026-12-29).
+ * Anthropic counts up to 4,784, Google 2,240, Qwen 2,562 with its own limit on
+ * the size, and OpenAI 9,954 in the detail that `limitImageDetail()` asks for.
+ */
+const DOCUMENTED_IMAGE_TOKENS = 12_000
+const DOCUMENTED_IMAGE_PROVIDERS = ['anthropic', 'google', 'openai', 'qwen']
+
+/**
+ * OpenAI in full detail: 30,000 patches of 1.2 tokens. A gateway can drop the
+ * detail, and xAI names no limit, so an image there counts as much as this.
+ */
+const HIGHEST_IMAGE_TOKENS = 36_000
+
+/** A base of 2,833 and 5,667 for each of up to 8 tiles. */
+const TILE_IMAGE_TOKENS = 48_169
+const TILE_IMAGE_MODEL_PATTERN = /gpt-4o-mini/
 
 /**
  * The instructions, the tools and a short chat of an ordinary message, and the
@@ -45,6 +60,22 @@ export type OfferStopReason = 'total-limit' | 'billing'
 export const FREE_ACCESS_LIMIT_CODE = 'free-access-limit'
 export const FREE_ACCESS_TOO_LONG_CODE = 'free-access-too-long'
 export const FREE_ACCESS_BUSY_CODE = 'free-access-busy'
+
+export function getHighestImageTokens(
+  { gateway, modelId, providerId }: {
+    modelId: string
+    providerId: string
+    gateway: boolean
+  },
+): number {
+  if (TILE_IMAGE_MODEL_PATTERN.test(modelId)) {
+    return TILE_IMAGE_TOKENS
+  }
+
+  return !gateway && DOCUMENTED_IMAGE_PROVIDERS.includes(providerId)
+    ? DOCUMENTED_IMAGE_TOKENS
+    : HIGHEST_IMAGE_TOKENS
+}
 
 /** In USD, of one token. */
 export interface HighestRates {

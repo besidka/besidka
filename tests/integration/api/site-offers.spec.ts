@@ -574,6 +574,7 @@ describe('offers of free models', () => {
         name: 'Claude Haiku',
         pricing: { input: '0.000001', output: '0.000005' },
         modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
@@ -581,6 +582,7 @@ describe('offers of free models', () => {
         name: 'Lyria 4',
         pricing: { input: '0', output: '0', request: '0.1' },
         modalities: { input: ['text'], output: ['text', 'audio'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
@@ -588,12 +590,14 @@ describe('offers of free models', () => {
         name: 'Sonar Pro',
         pricing: { input: '0.000003', output: '0.000015' },
         modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       {
         id: 'openrouter/auto',
         name: 'Auto Router',
         pricing: { input: '-1', output: '-1' },
+        hasAnswerLimit: true,
         toolCall: true,
       },
       { id: 'vendor/secret', name: 'No price', toolCall: true },
@@ -604,6 +608,7 @@ describe('offers of free models', () => {
           input: '0.000001', output: '0.000005', variesByProvider: true,
         },
         modalities: { input: ['text'], output: ['text'] },
+        hasAnswerLimit: true,
         toolCall: true,
       },
     ])

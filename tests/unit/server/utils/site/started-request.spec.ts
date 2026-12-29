@@ -58,7 +58,11 @@ const text: LanguageModelV4StreamPart = {
 
 function createProviderError(statusCode: number, message = 'no') {
   return new APICallError({
-    message, statusCode, url: 'https://example.com', requestBodyValues: {},
+    message,
+    statusCode,
+    responseBody: JSON.stringify({ error: { message } }),
+    url: 'https://example.com',
+    requestBodyValues: {},
   })
 }
 

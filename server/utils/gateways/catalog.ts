@@ -30,11 +30,12 @@ const GATEWAY_CATALOG_CACHE_TTL_MS = 60 * 60 * 1000
  * see `isOpenRouterMetaRouterModelId`; `v5` reads Cloudflare's flat
  * `max_output_length`, which a `v4` entry stored as a missing
  * `maxOutputTokens`; `v6` adds `reasoning`; `v7` adds `pricing.highest` and
- * `pricing.variesByProvider`) — a KV entry written under the old
- * schema would otherwise keep serving stale-shaped data for up to
+ * `pricing.variesByProvider`; `v8` adds `hasAnswerLimit`) — a KV entry
+ * written under the old schema would otherwise keep serving stale-shaped data
+ * for up to
  * `GATEWAY_CATALOG_CACHE_TTL_MS` after deploy.
  */
-const GATEWAY_CATALOG_SCHEMA_VERSION = 'v7'
+const GATEWAY_CATALOG_SCHEMA_VERSION = 'v8'
 /**
  * Cloudflare's catalog is a per-account resource (it requires the caller's
  * own account id + token), not a shared public one like Vercel's or
@@ -351,6 +352,7 @@ function normalizeVercelGatewayModel(
     maxOutputTokens: model.max_tokens,
     pricing: readVercelPricing(model.pricing),
     modalities: model.modalities,
+    hasAnswerLimit: hasAnswerLimit(model.supported_parameters),
     supportsTools: model.supported_parameters?.includes('tools'),
     supportsReasoning: model.tags?.includes('reasoning'),
     reasoning: readVercelReasoning(model),
@@ -375,6 +377,16 @@ function normalizeVercelGatewayModel(
      */
     toolCall: Boolean(model.tags?.includes('tool-use')),
   }
+}
+
+/**
+ * The two names of the limit on an answer. OpenRouter turns one into the other
+ * for the models of OpenAI.
+ */
+function hasAnswerLimit(parameters: string[] | undefined): boolean {
+  return ['max_tokens', 'max_completion_tokens'].some((name) => {
+    return parameters?.includes(name)
+  })
 }
 
 export async function fetchOpenRouterCatalog(): Promise<GatewayModel[]> {
@@ -433,6 +445,7 @@ function normalizeOpenRouterModel(model: OpenRouterRawModel): GatewayModel {
         output: model.architecture.output_modalities ?? [],
       }
       : undefined,
+    hasAnswerLimit: hasAnswerLimit(model.supported_parameters),
     supportsTools: model.supported_parameters?.includes('tools'),
     supportsReasoning: model.supported_parameters?.includes('reasoning'),
     reasoning: readOpenRouterReasoning(model),
@@ -769,6 +782,8 @@ function normalizeCloudflareGatewayModel(
         output: outputModalityTypes || [],
       }
       : undefined,
+    /** Every text model of Workers AI takes `max_tokens`. */
+    hasAnswerLimit: true,
     supportsTools: readCloudflareSupportsTools(model.output_modalities),
     supportsWebSearch: resolveGatewayWebSearchSupport({
       gatewayId: 'cloudflare',

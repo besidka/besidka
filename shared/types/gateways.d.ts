@@ -56,6 +56,11 @@ export interface GatewayModel {
     variesByProvider?: true
   }
   modalities?: { input: string[], output: string[] }
+  /**
+   * Whether a request can limit the length of the answer. A gateway ignores
+   * the limit without a word when the model does not take one.
+   */
+  hasAnswerLimit?: boolean
   supportsTools?: boolean
   /**
    * Advisory, best-effort signals read from each gateway's uncurated raw

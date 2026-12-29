@@ -412,7 +412,16 @@ people together would go past a limit that is checked against an average.
 
 - **Input:** one token for each byte of the prompt, the tools and the shape of
   the answer, plus 1,000 for what the provider adds. No tokenizer makes more
-  tokens than bytes. An image counts as 12,000 tokens.
+  tokens than bytes.
+- **Images** (`getHighestImageTokens()`): 12,000 tokens at Anthropic, Google,
+  OpenAI and Qwen, whose docs name a lower maximum. OpenAI would take up to 36,000
+  for a large image, so a free request asks it for `imageDetail: 'high'`, which
+  ends below 10,000. A gateway can drop that wish and xAI names no maximum, so an
+  image there counts as 36,000. GPT-4o mini counts 48,169 everywhere. So a free
+  message through a gateway has room for one image, seldom for two.
+- **Steps at OpenAI:** a free request goes with `store: false`. Otherwise OpenAI
+  keeps the reasoning of each step and gets it back by an id of a few bytes, which
+  hides its tokens. It also keeps no messages in the account of the site.
 - **Answer:** at most 16,000 tokens, with the reasoning. The request that leaves
   carries this limit. The older Claude models and Qwen take a number of tokens
   for the reasoning apart from the answer, so there each one gets half.
@@ -421,21 +430,29 @@ people together would go past a limit that is checked against an average.
   several providers (`longPrompt` in the catalog, `pricing.highest` of a gateway).
 - **Refused before the send:** 100,000 tokens of input or more, where the price
   of Claude Haiku 5.5 goes up five times, and a PDF, a sound or a video, because
-  nothing in the file says how many tokens it has. A PDF of a project goes as
-  text. A long chat leaves out its oldest messages to stay below the limit
+  nothing in the file says how many tokens it has. Through a gateway also a moving
+  WebP, which some models read as a video. A PDF of a project goes as text. A long chat leaves out its oldest messages to stay below the limit
   (`server/utils/site/free-send.ts`).
 
-A model whose highest price nobody knows cannot be in an offer: a gateway model
-whose price depends on the provider behind it (`varies_by_provider` at Vercel),
-and the multi-agent model of xAI. OpenRouter gets `max_price`, so it never picks
+A model whose highest price nobody knows cannot be in an offer:
+
+- a gateway model whose price depends on the provider behind it
+  (`varies_by_provider` at Vercel);
+- a gateway model that lists no limit on the answer (`hasAnswerLimit`), because
+  OpenRouter ignores a parameter that the model does not support;
+- the multi-agent model of xAI, and every model of Sakana and Juice. Vercel lists
+  a limit for these two, OpenRouter does not.
+
+OpenRouter gets `max_price`, so it never picks
 a provider that costs more than its list.
 
 An ordinary message holds back about $0.016 on Claude Haiku 5.5 and GPT-6 Luna,
 $0.31 on Claude Sonnet 5.6 and $1.24 on Claude Fable 5.2, and usually costs far
 less in the end. With all tools of Besidka on, an empty chat is already about
-40,000 tokens by this count, so `ORDINARY_INPUT_TOKENS` is 60,000. **No limit can be lower than that**, or the offer would refuse
-every message, so the start value of $0.05 for a person fits only the cheap
-models. The card says what the lowest limit is.
+40,000 tokens by this count, so `ORDINARY_INPUT_TOKENS` is 60,000. **No limit can
+be lower than that**, or the offer would refuse every message, so the start value
+of $0.05 for a person fits only the cheap models. The card says what the lowest
+limit is.
 
 ### How it counts
 
@@ -484,11 +501,14 @@ offer.
 - In an organization no text offers an own key, because its rules may forbid one.
 - The model never changes by itself.
 - The total stops the offer (`server/utils/site/offer-stop.ts`) at the first
-  request for which nothing is left. The change is in `feature_audit_log` with
+  request for which nothing is left, also when a cheaper model of the offer would
+  still fit. The change is in `feature_audit_log` with
   the actor `system`. To open it again, an admin raises the total first.
-- `isBillingError()` (`server/utils/site/billing-error.ts`) knows 402 and the
-  words of each provider. Too many requests or the free quota of Google do not
-  stop an offer.
+- `isBillingError()` (`server/utils/site/billing-error.ts`) knows 402, the
+  codes of the providers and the start of their messages. It reads nothing else of
+  the answer, because an error can repeat the words of a person: OpenRouter puts
+  them into `metadata.flagged_input`. Too many requests, the free quota of Google
+  or the `openrouter_in_flight_budget` of OpenRouter do not stop an offer.
 - Emails go to `supportEmail`. A change of a limit starts the 80% emails again,
   and one that did not go out is tried again with the next request.
 - An offer without all three limits pays for nothing.
@@ -497,6 +517,8 @@ Known gaps:
 
 - Qwen through a gateway may reason longer than the limit on the answer. The real
   cost still counts, so one request can go past a limit by that much.
+- For a limit on the answer Besidka trusts the list of the gateway. If a model
+  ignores it, the real cost still counts.
 - A team at Vercel that pins its requests to a region pays the regional price of
   a model, mostly 10% more, which the reservation does not know. The real cost
   counts here too.

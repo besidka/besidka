@@ -1,6 +1,7 @@
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import type { HeldModel } from '~~/server/utils/site/request-hold'
-import { describe, expect, it } from 'vitest'
+import { createOpenAI } from '@ai-sdk/openai'
+import { describe, expect, it, vi } from 'vitest'
 import { personalKeyScope } from '~~/server/utils/keys/resolver'
 import { holdRequest } from '~~/server/utils/site/request-hold'
 
@@ -30,12 +31,32 @@ function hold(
   })
 }
 
-function file(mediaType: string): Content {
-  return [{
-    type: 'file',
-    mediaType,
-    data: { type: 'data', data: new Uint8Array(50_000) },
-  }]
+function file(
+  mediaType: string,
+  data: Uint8Array | string = new Uint8Array(50_000),
+): Content {
+  return [{ type: 'file', mediaType, data: { type: 'data', data } }]
+}
+
+function createWebP(flags: number): Uint8Array {
+  const image = new Uint8Array(50)
+
+  image.set(new TextEncoder().encode('RIFF....WEBPVP8X....'))
+  image[20] = flags
+
+  return image
+}
+
+async function readOpenAIBody(params: LanguageModelV4CallOptions) {
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    return Response.json({ sent: init?.body }, { status: 400 })
+  })
+  const model = createOpenAI({ apiKey: 'made-up', fetch })
+    .responses('gpt-5.6-luna')
+
+  await expect(model.doGenerate(params)).rejects.toThrow()
+
+  return JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))
 }
 
 describe('holdRequest', () => {
@@ -62,6 +83,96 @@ describe('holdRequest', () => {
     const difference = hold(file('image/png')).cost - hold('Hi').cost
 
     expect(difference).toBeCloseTo(12_000 * 0.125e-6, 5)
+  })
+
+  it.each([
+    ['gpt-5.6-luna', 'openai', undefined, 12_000],
+    ['gpt-4o-mini', 'openai', undefined, 48_169],
+    ['openai/gpt-4o-mini', 'openrouter', 'openrouter', 48_169],
+    ['openai/gpt-6.3-astra', 'openrouter', 'openrouter', 36_000],
+    ['grok-4.3', 'xai', undefined, 36_000],
+  ] as const)(
+    'counts the most that an image takes on %s (%s)',
+    (modelId, provider, gatewayId, tokens) => {
+      const pricing = { input: '0.000001', output: '0.000001' }
+      const model = { modelId, provider, gatewayId, pricing }
+      const input = (content: string | Content) => {
+        const { cost, getUnreportedCost } = hold(content, {}, model)
+
+        return { cost, input: getUnreportedCost(0, 0) }
+      }
+      const price = (hold('x'.repeat(10_000), {}, model).cost
+        - hold('Hi', {}, model).cost) / 9998
+
+      expect((input(file('image/png')).input - input('Hi').input) / price)
+        .toBeCloseTo(tokens, -3)
+    },
+  )
+
+  it('sends no image to OpenAI in full, and stores nothing there', async () => {
+    const image = file('image/png')[0] as Extract<
+      Content[number],
+      { type: 'file' }
+    >
+    const low = { ...image, providerOptions: { openai: { imageDetail: 'low' } } }
+    const { params } = holdRequest(
+      personalKeyScope(1),
+      { modelId: 'gpt-5.6-luna', provider: 'openai' },
+      {
+        prompt: [
+          { role: 'user', content: [{ type: 'text', text: 'Hi' }, image, low] },
+          {
+            role: 'assistant',
+            content: [{
+              type: 'tool-call', toolCallId: 'a', toolName: 'view', input: {},
+            }],
+          },
+          {
+            role: 'tool',
+            content: [{
+              type: 'tool-result',
+              toolCallId: 'a',
+              toolName: 'view',
+              output: { type: 'content', value: [image] },
+            }],
+          },
+        ],
+        providerOptions: { openai: { reasoningEffort: 'low' } },
+      },
+    )
+    const body = await readOpenAIBody(params)
+    const details = JSON.stringify(body.input).match(/"detail":"\w+"/g)
+
+    expect(details).toEqual([
+      '"detail":"high"', '"detail":"low"', '"detail":"high"',
+    ])
+    expect(body).toMatchObject({
+      store: false,
+      include: ['reasoning.encrypted_content'],
+      reasoning: { effort: 'low' },
+      max_output_tokens: 16_000,
+    })
+    expect(hold(file('image/png')).params.providerOptions).toBeUndefined()
+  })
+
+  it('refuses a moving image only where it can become a video', () => {
+    const still = createWebP(0)
+    const moving = createWebP(2)
+    const gateway: HeldModel = {
+      modelId: 'vendor/model',
+      provider: 'openrouter',
+      gatewayId: 'openrouter',
+      pricing: { input: '0.000001', output: '0.000001' },
+    }
+    const base64 = btoa(String.fromCharCode(...moving))
+
+    expect(() => hold(file('image/webp', still), {}, gateway)).not.toThrow()
+    expect(() => hold(file('image/webp', moving))).not.toThrow()
+
+    for (const data of [moving, base64]) {
+      expect(() => hold(file('image/webp', data), {}, gateway))
+        .toThrow(expect.objectContaining({ status: 415 }))
+    }
   })
 
   it.each(['application/pdf', 'audio/mpeg', 'video/mp4'])(

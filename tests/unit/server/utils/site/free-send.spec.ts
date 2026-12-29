@@ -42,7 +42,9 @@ describe('a long chat on a free model', () => {
       ],
     }] as UIMessage[]
 
-    expect(countFreeTurnTokens(turn)).toBeGreaterThan(1000 + 3000)
-    expect(countFreeTurnTokens(turn)).toBeLessThan(1000 + 3000 + 50)
+    expect(countFreeTurnTokens(turn, MODEL)).toBeGreaterThan(1000 + 3000)
+    expect(countFreeTurnTokens(turn, MODEL)).toBeLessThan(1000 + 3000 + 50)
+    expect(countFreeTurnTokens(turn, { ...MODEL, gateway: true }))
+      .toBeGreaterThan(1000 + 9000)
   })
 })

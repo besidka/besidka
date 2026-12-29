@@ -1,15 +1,16 @@
 import type {
   LanguageModelV4CallOptions,
+  LanguageModelV4Message,
   SharedV4ProviderOptions,
 } from '@ai-sdk/provider'
 import type { GatewayId, GatewayModel } from '#shared/types/gateways.d'
 import type { HighestRates } from '#shared/utils/free-access-limits'
 import {
-  FREE_IMAGE_TOKENS,
   FREE_INPUT_TOKENS,
   FREE_OUTPUT_TOKENS,
   getHighestCost,
   getHighestGatewayRates,
+  getHighestImageTokens,
   getHighestModelRates,
 } from '#shared/utils/free-access-limits'
 import { getModel } from '#shared/utils/model'
@@ -60,7 +61,8 @@ export interface RequestHold {
 interface FileLike {
   type: 'file'
   mediaType: string
-  data: { type: string, text?: string }
+  data: { type: string, text?: string, data?: unknown }
+  providerOptions?: SharedV4ProviderOptions
 }
 
 function isFile(value: unknown): value is FileLike {
@@ -72,18 +74,38 @@ function isFile(value: unknown): value is FileLike {
     && 'data' in value
 }
 
+function isImage(value: unknown): value is FileLike {
+  return isFile(value) && value.mediaType.startsWith('image')
+}
+
+/**
+ * A gateway can send a moving WebP to a model that reads it as a video, whose
+ * tokens have no end. The second bit of the 21st byte tells that it moves.
+ */
+function isMovingImage({ data: { data } }: FileLike): boolean {
+  const start = typeof data === 'string'
+    ? atob(data.slice(0, 28))
+    : data instanceof Uint8Array
+      ? String.fromCharCode(...data.subarray(0, 21))
+      : ''
+
+  return start.slice(8, 16) === 'WEBPVP8X'
+    && (start.charCodeAt(20) & 2) !== 0
+}
+
 function countBytes(text: string): number {
   return new TextEncoder().encode(text).byteLength
 }
 
 /**
  * No tokenizer makes more tokens than there are bytes of text, so the bytes
- * are the only count that holds for every provider and every text. The size
- * of an image in tokens has a known end. Nothing in a PDF, a sound or a video
- * tells how many tokens it has, so these need a key of the person.
+ * are the only count that holds for every provider and every text. An image
+ * has a highest number of tokens at each provider. Nothing in a PDF, a sound
+ * or a video tells how many tokens it has, so these need a key of the person.
  */
 function countHighestInputTokens(
   scope: KeyScope,
+  { gatewayId, modelId, provider }: HeldModel,
   { prompt, responseFormat, tools }: LanguageModelV4CallOptions,
 ): number {
   let images = 0
@@ -97,7 +119,7 @@ function countHighestInputTokens(
       return value.data.text
     }
 
-    if (!value.mediaType.startsWith('image')) {
+    if (!isImage(value) || (gatewayId && isMovingImage(value))) {
       throw createFreeAccessFileError(scope)
     }
 
@@ -108,15 +130,20 @@ function countHighestInputTokens(
 
   const text = JSON.stringify({ prompt, responseFormat, tools }, withoutFiles)
 
-  return PROVIDER_TOKENS + countBytes(text) + images * FREE_IMAGE_TOKENS
+  const imageTokens = getHighestImageTokens({
+    modelId, providerId: provider, gateway: gatewayId !== undefined,
+  })
+
+  return PROVIDER_TOKENS + countBytes(text) + images * imageTokens
 }
 
 /** The shortest message with the same instructions and tools. */
 function countLowestInputTokens(
   scope: KeyScope,
+  model: HeldModel,
   { prompt, ...params }: LanguageModelV4CallOptions,
 ): number {
-  return countHighestInputTokens(scope, {
+  return countHighestInputTokens(scope, model, {
     ...params, prompt: prompt.filter(({ role }) => role === 'system'),
   })
 }
@@ -205,26 +232,101 @@ function limitOutput(
   }
 }
 
+function withLowerDetail<Part>(part: Part): Part {
+  if (
+    !isImage(part)
+    || part.providerOptions?.openai?.imageDetail === 'low'
+  ) {
+    return part
+  }
+
+  const { providerOptions } = part
+
+  return {
+    ...part,
+    providerOptions: {
+      ...providerOptions,
+      openai: { ...providerOptions?.openai, imageDetail: 'high' },
+    },
+  }
+}
+
+/** Without it a large image goes to OpenAI in full, for 12 times the tokens. */
+function limitImageDetail(
+  message: LanguageModelV4Message,
+): LanguageModelV4Message {
+  if (message.role === 'user') {
+    return { ...message, content: message.content.map(withLowerDetail) }
+  }
+
+  if (message.role !== 'tool') {
+    return message
+  }
+
+  return {
+    ...message,
+    content: message.content.map((part) => {
+      return part.type === 'tool-result' && part.output.type === 'content'
+        ? {
+          ...part,
+          output: {
+            ...part.output,
+            value: part.output.value.map(withLowerDetail),
+          },
+        }
+        : part
+    }),
+  }
+}
+
+/**
+ * OpenAI keeps the steps of an answer and takes them back by their id, which
+ * hides their tokens from the count above. With `store` off each step goes in
+ * full, and nothing of the person stays in the account of the site.
+ */
+function limitOpenAIInput(
+  { gatewayId, provider }: HeldModel,
+  params: LanguageModelV4CallOptions,
+): LanguageModelV4CallOptions {
+  if (gatewayId ? gatewayId !== 'vercel' : provider !== 'openai') {
+    return params
+  }
+
+  const { prompt, providerOptions } = params
+
+  return {
+    ...params,
+    prompt: prompt.map(limitImageDetail),
+    providerOptions: {
+      ...providerOptions,
+      openai: { ...providerOptions?.openai, store: false },
+    },
+  }
+}
+
 export function holdRequest(
   scope: KeyScope,
   model: HeldModel,
   params: LanguageModelV4CallOptions,
 ): RequestHold {
-  const inputTokens = countHighestInputTokens(scope, params)
+  const inputTokens = countHighestInputTokens(scope, model, params)
 
   if (inputTokens >= FREE_INPUT_TOKENS) {
     throw createFreeAccessTooLongError(scope)
   }
 
   const rates = getHighestRates(model, inputTokens)
-  const lowestInputTokens = countLowestInputTokens(scope, params)
+  const lowestInputTokens = countLowestInputTokens(scope, model, params)
   const minimumRates = getHighestRates(model, lowestInputTokens)
 
   if (!rates || !minimumRates) {
     throw createFreeAccessPriceError()
   }
 
-  const { outputTokens, params: limitedParams } = limitOutput(model, params)
+  const { outputTokens, params: limitedParams } = limitOutput(
+    model,
+    limitOpenAIInput(model, params),
+  )
 
   return {
     params: limitedParams,

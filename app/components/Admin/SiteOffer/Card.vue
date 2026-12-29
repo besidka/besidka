@@ -199,7 +199,8 @@
             <h3 class="text-sm font-medium">Spending limits</h3>
             <p class="text-xs text-base-content/70">
               In USD. A day starts at 00:00 UTC. At the first two limits people
-              wait for the next day, at the last one the offer stops by itself.
+              wait for the next day. When a message does not fit into the last
+              one, the offer stops for all its models.
             </p>
           </div>
           <div class="grid gap-2">

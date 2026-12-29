@@ -31,6 +31,7 @@ function toGatewayModel(model: Partial<GatewayModel>): GatewayModel {
     name: 'GPT-5.4 mini',
     pricing: { input: '0.00000075', output: '0.0000045' },
     modalities: { input: ['text', 'image'], output: ['text'] },
+    hasAnswerLimit: true,
     ...model,
   } as GatewayModel
 }
@@ -85,6 +86,9 @@ describe('toOfferableGatewayModel', () => {
     ['with a charge for each request', {
       pricing: { input: '0', output: '0', request: '0.1' },
     }],
+    ['that takes no limit on the answer', { hasAnswerLimit: false }],
+    ['from a list without that limit', { hasAnswerLimit: undefined }],
+    ['of several agents', { id: 'sakana/fugu-ultra' }],
     ['that searches by itself', { id: 'perplexity/sonar-pro' }],
     ['with a search in its id', { id: 'openai/gpt-5.4-mini:online' }],
   ])('refuses a model %s', (_name, model) => {

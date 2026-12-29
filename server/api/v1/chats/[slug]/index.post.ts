@@ -7289,7 +7289,7 @@ function fitSendHistory(input: {
     extraTokens: resumedTokens,
     estimateTokens: (turn) => {
       return input.isFreeSend
-        ? countFreeTurnTokens(turn)
+        ? countFreeTurnTokens(turn, input.model)
         : estimateTurnTokens(turn, family, input.fileSizesByStorageKey)
     },
   })
