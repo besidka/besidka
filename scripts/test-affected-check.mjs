@@ -5083,8 +5083,12 @@ export function getAffectedTests(changedFiles) {
     },
     {
       pattern:
-        /^app\/(composables\/top-modal-dialog\.ts|composables\/messages\.ts|types\/message\.d\.ts|components\/ui\/Messages?\.vue)$/,
+        /^app\/(composables\/top-modal-dialog\.ts|composables\/messages\.ts|types\/message\.d\.ts|components\/ui\/(Messages?|CopyButton)\.vue)$/,
       tests: topModalDialogTests,
+    },
+    {
+      pattern: /^app\/components\/ui\/CopyButton\.vue$/,
+      tests: ['tests/unit/pages/profile/preferences.spec.ts'],
     },
     {
       pattern: /^app\/composables\/message-copy\.ts$/,

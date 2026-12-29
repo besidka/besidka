@@ -12,7 +12,7 @@
           class="shrink-0"
         />
         <div
-          v-if="message.link"
+          v-if="hasAction"
           class="flex min-w-0 flex-col items-start gap-2 wrap-anywhere"
         >
           <div class="flex min-w-0 flex-col gap-0.5">
@@ -22,7 +22,13 @@
               class="text-xs opacity-80"
             >{{ message.description }}</span>
           </div>
+          <UiCopyButton
+            v-if="message.copy"
+            :value="message.copy.value"
+            :text="message.copy.text"
+          />
           <UiButton
+            v-if="message.link"
             mode="accent"
             size="xs"
             class="hitslop"
@@ -82,8 +88,12 @@ const {
   autoRemoveTimeout,
 } = useAppConfig().messages
 
+const hasAction = computed<boolean>(() => {
+  return !!props.message.link || !!props.message.copy
+})
+
 const isAutoRemoved = computed<boolean>(() => {
-  return autoRemove && !props.message.link
+  return autoRemove && !hasAction.value
 })
 
 const progress = shallowRef<number>(100)

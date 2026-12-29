@@ -4,6 +4,13 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUserSetting } from '../../../../app/composables/user-setting'
 import PreferencesPage from '../../../../app/pages/profile/preferences.vue'
+import type { PushFailure } from '../../../../app/composables/push-notifications'
+
+const braveFailure: PushFailure = {
+  title: 'Brave may be blocking push notifications',
+  description: 'Open the settings.',
+  settingsAddress: 'brave://settings/privacy',
+}
 
 const mocks = vi.hoisted(() => ({
   errorMessage: vi.fn(),
@@ -12,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   isPushStateKnown: true,
   pushPermission: 'default' as NotificationPermission,
   isPushSubscribed: false,
-  pushServiceNote: '',
+  pushServiceFailure: null as PushFailure | null,
   disablePush: vi.fn(async () => undefined),
   requestEnablePush: vi.fn(async () => undefined),
 }))
@@ -58,9 +65,9 @@ mockNuxtImport('usePushNotifications', () => {
         return mocks.isPushSubscribed
       },
     },
-    pushServiceNote: {
+    pushServiceFailure: {
       get value() {
-        return mocks.pushServiceNote
+        return mocks.pushServiceFailure
       },
     },
   })
@@ -134,7 +141,7 @@ describe('profile preferences page', () => {
     mocks.isPushStateKnown = true
     mocks.pushPermission = 'default'
     mocks.isPushSubscribed = false
-    mocks.pushServiceNote = ''
+    mocks.pushServiceFailure = null
     showPinToggle.value = true
     isVoiceInputActive.value = false
     isColorThemeActive.value = false
@@ -655,14 +662,47 @@ describe('profile preferences page', () => {
     it('explains a failed push service and lets the user try again',
       async () => {
         mocks.pushPermission = 'granted'
-        mocks.pushServiceNote = 'Brave blocks push notifications.'
+        mocks.pushServiceFailure = braveFailure
         await loadSettings()
 
         const wrapper = await mountPage()
 
         expect(wrapper.get(pushStatus).text())
-          .toBe('Brave blocks push notifications.')
+          .toBe('Brave may be blocking push notifications. '
+            + 'Open the settings.')
         expect(pushInput(wrapper).disabled).toBe(false)
+        expect(wrapper.findComponent({ name: 'UiCopyButton' })
+          .props('value')).toBe('brave://settings/privacy')
+      })
+
+    it('offers no address to copy without a known browser setting',
+      async () => {
+        mocks.pushPermission = 'granted'
+        mocks.pushServiceFailure = {
+          title: 'Your browser couldn\'t reach its push service',
+          description: 'Check your VPN.',
+        }
+        await loadSettings()
+
+        const wrapper = await mountPage()
+
+        expect(wrapper.get(pushStatus).text()).toContain('Check your VPN.')
+        expect(wrapper.findComponent({ name: 'UiCopyButton' }).exists())
+          .toBe(false)
+      })
+
+    it('offers no address to copy while notifications are blocked',
+      async () => {
+        mocks.pushPermission = 'denied'
+        mocks.pushServiceFailure = braveFailure
+        await loadSettings()
+
+        const wrapper = await mountPage()
+
+        expect(wrapper.get(pushStatus).text())
+          .toContain('Blocked in browser settings')
+        expect(wrapper.findComponent({ name: 'UiCopyButton' }).exists())
+          .toBe(false)
       })
 
     it('does not wait for user settings to render the toggle', async () => {

@@ -1,5 +1,6 @@
 import type {
   Message,
+  MessageCopy,
   MessageLink,
   MessageWithId,
   MessageType,
@@ -26,11 +27,13 @@ export const useErrorMessage = (
   title: string = '',
   description?: string,
   link?: MessageLink,
+  copy?: MessageCopy,
 ) => {
   addMessage({
     title: title || 'Something went wrong',
     description,
     ...(link ? { link } : {}),
+    ...(copy ? { copy } : {}),
     type: 'error' as MessageType,
   })
 }

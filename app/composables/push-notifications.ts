@@ -112,9 +112,13 @@ function isApplicationServerKeyStale(
   return configuredKey.some((byte, index) => byte !== currentKey[index])
 }
 
-interface PushFailure {
+const BRAVE_PRIVACY_SETTINGS = 'brave://settings/privacy'
+
+export interface PushFailure {
   title: string
   description?: string
+  /** A page may not open such an address, so the user gets it to copy. */
+  settingsAddress?: string
 }
 
 /**
@@ -155,9 +159,11 @@ async function describeSubscribeFailure(
 
   if (await isBraveBrowser()) {
     return {
-      title: 'Brave blocks push notifications',
-      description: 'Open brave://settings/privacy, turn on "Use Google '
-        + 'services for push messaging", restart Brave and try again.',
+      title: 'Brave may be blocking push notifications',
+      description: `Open ${BRAVE_PRIVACY_SETTINGS} in a new tab, turn on "Use `
+        + 'Google services for push messaging" and restart Brave. Already on? '
+        + 'Check your VPN or firewall.',
+      settingsAddress: BRAVE_PRIVACY_SETTINGS,
     }
   }
 
@@ -167,6 +173,19 @@ async function describeSubscribeFailure(
       + 'the browser may block it. Check them, restart the browser and try '
       + 'again.',
   }
+}
+
+function showSubscribeFailure(failure: PushFailure): void {
+  if (!failure.settingsAddress) {
+    useErrorMessage(failure.title, failure.description)
+
+    return
+  }
+
+  useErrorMessage(failure.title, failure.description, undefined, {
+    value: failure.settingsAddress,
+    text: 'Copy settings address',
+  })
 }
 
 export function usePushNotifications() {
@@ -190,9 +209,9 @@ export function usePushNotifications() {
     () => false,
   )
 
-  const pushServiceNote = useState<string>(
-    'push-notifications:push-service-note',
-    () => '',
+  const pushServiceFailure = useState<PushFailure | null>(
+    'push-notifications:push-service-failure',
+    () => null,
   )
 
   const isSupported = computed<boolean>(() => {
@@ -292,7 +311,7 @@ export function usePushNotifications() {
       return false
     }
 
-    pushServiceNote.value = ''
+    pushServiceFailure.value = null
 
     const result = await Notification.requestPermission()
 
@@ -334,11 +353,11 @@ export function usePushNotifications() {
       const failure = await describeSubscribeFailure(exception)
 
       if (isPushServiceError(exception)) {
-        pushServiceNote.value = `${failure.title}. ${failure.description}`
+        pushServiceFailure.value = failure
       }
 
       if (!options.silent) {
-        useErrorMessage(failure.title, failure.description)
+        showSubscribeFailure(failure)
       }
 
       return false
@@ -413,7 +432,7 @@ export function usePushNotifications() {
     isStateKnown,
     permission,
     isSubscribed,
-    pushServiceNote,
+    pushServiceFailure,
     refreshState,
     subscribe,
     unsubscribe,

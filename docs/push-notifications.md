@@ -386,12 +386,15 @@ served from its cache).
   request. A common cause is Brave, which ships with "Use Google services for
   push messaging" (`brave://settings/privacy`) off and sends the user agent of
   Chrome. A VPN, a firewall or a DNS filter that blocks FCM gives the same
-  error. `subscribe()` replaces the raw text with advice, names the Brave
-  setting when `navigator.brave.isBrave()` says so, and keeps the advice as a
-  note under the toggle in `/profile/preferences`, because the toast closes
-  after ten seconds. We cannot change the setting for the user. The silent
-  reconcile (see "Subscription lifecycle") passes `{ silent: true }`, so such a
-  browser gets no error toast on each visit.
+  error. `subscribe()` replaces the raw text with advice and, when
+  `navigator.brave.isBrave()` says so, names the Brave setting. The advice also
+  stays under the toggle in `/profile/preferences`. A browser does not let a
+  page open `brave://` or `chrome://` ("Not allowed to load local resource"),
+  so both places offer **Copy settings address** instead of a link, and that
+  toast stays until it is closed. We cannot change the setting for the user,
+  and with the setting on a VPN or a firewall can still be the cause. The
+  silent reconcile (see "Subscription lifecycle") passes `{ silent: true }`, so
+  such a browser gets no error toast on each visit.
 - **Safari vs. macOS Dock web app**: these are separate data stores —
   separate SW registration, notification permission, push subscription and
   silent-push counter. Add to Dock copies only cookies (the session), not

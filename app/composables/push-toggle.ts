@@ -1,3 +1,5 @@
+import type { PushFailure } from '~/composables/push-notifications'
+
 export function usePushToggle() {
   const pushNotifications = usePushNotifications()
   const notificationPrompt = useNotificationPrompt()
@@ -21,8 +23,8 @@ export function usePushToggle() {
     return pushNotifications.permission.value === 'denied'
   })
 
-  const pushServiceNote = computed<string>(() => {
-    return isEnabled.value ? '' : pushNotifications.pushServiceNote.value
+  const pushServiceFailure = computed<PushFailure | null>(() => {
+    return isEnabled.value ? null : pushNotifications.pushServiceFailure.value
   })
 
   async function toggle() {
@@ -48,7 +50,7 @@ export function usePushToggle() {
     isStateKnown,
     isEnabled,
     isBlocked,
-    pushServiceNote,
+    pushServiceFailure,
     pending,
     toggle,
   }

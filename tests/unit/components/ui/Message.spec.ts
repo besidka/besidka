@@ -1,9 +1,27 @@
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Message from '../../../../app/components/ui/Message.vue'
 import { useMessages } from '../../../../app/composables/messages'
 import type { MessageWithId } from '../../../../app/types/message.d'
+
+const mocks = vi.hoisted(() => ({
+  copy: vi.fn(),
+}))
+
+mockNuxtImport('useClipboard', () => {
+  return () => {
+    const copied = shallowRef<boolean>(false)
+
+    return {
+      copied,
+      copy: async (value: string) => {
+        mocks.copy(value)
+        copied.value = true
+      },
+    }
+  }
+})
 
 enableAutoUnmount(afterEach)
 
@@ -15,10 +33,18 @@ const linked: MessageWithId = {
   link: { to: '/chats/report', text: 'Open chat' },
 }
 
+const copyable: MessageWithId = {
+  id: 3,
+  title: 'Brave may be blocking push notifications',
+  description: 'Open the settings.',
+  type: 'error',
+  copy: { value: 'brave://settings/privacy', text: 'Copy settings address' },
+}
+
 describe('ui/Message', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    useMessages().value = [linked, plain]
+    useMessages().value = [linked, copyable, plain]
   })
 
   afterEach(() => {
@@ -60,7 +86,24 @@ describe('ui/Message', () => {
     await wrapper.get('button').trigger('click')
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(useMessages().value).toEqual([plain])
+    expect(useMessages().value).toEqual([copyable, plain])
+  })
+
+  it('copies a value and stays until it is closed', async () => {
+    const wrapper = await mountMessage(copyable)
+    const button = wrapper.getComponent({ name: 'UiCopyButton' })
+
+    expect(button.text()).toBe('Copy settings address')
+
+    await button.get('button').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mocks.copy).toHaveBeenCalledWith('brave://settings/privacy')
+    expect(button.text()).toBe('Copied')
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(useMessages().value).toContainEqual(copyable)
   })
 
   it('leaves the focus where it is when the message has a link', async () => {
@@ -76,6 +119,6 @@ describe('ui/Message', () => {
 
     await vi.advanceTimersByTimeAsync(11_000)
 
-    expect(useMessages().value).toEqual([linked])
+    expect(useMessages().value).toEqual([linked, copyable])
   })
 })
