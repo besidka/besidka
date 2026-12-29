@@ -7,16 +7,8 @@
   >
     <template #icon>
       <SpaceMark
-        v-if="organization?.logoUrl"
-        :logo-url="organization.logoUrl"
-        :is-personal="false"
-      />
-      <Icon
-        v-else
-        name="lucide:layers"
-        size="20"
-        class="shrink-0"
-        aria-hidden="true"
+        :logo-url="organization?.logoUrl ?? null"
+        :is-personal="!organization"
       />
     </template>
     <span class="flex min-w-0 grow flex-col">

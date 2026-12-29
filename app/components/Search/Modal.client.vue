@@ -16,7 +16,7 @@
           <UiSearchInput
             ref="searchInputRef"
             v-model="query"
-            class="input-sm"
+            class="input-sm pointer-coarse:h-12"
             :is-searching="isSearching"
             :show-keyboard-hint="false"
             placeholder="Search chats and pages..."
@@ -97,7 +97,7 @@
                 role="option"
                 :aria-selected="item.index === activeIndex"
                 data-testid="search-command-row"
-                class="flex items-center gap-2.5 rounded-box px-3 py-2 cursor-pointer transition-colors"
+                class="flex items-center gap-2.5 rounded-box px-3 py-2 pointer-coarse:min-h-12 cursor-pointer transition-colors"
                 :class="item.index === activeIndex
                   ? 'bg-base-content/10'
                   : 'hover:bg-base-content/5'"

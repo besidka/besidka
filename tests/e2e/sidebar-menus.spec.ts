@@ -160,6 +160,27 @@ for (const viewport of PHONES) {
         await page.getByTestId('sidebar-home').tap()
         await page.waitForURL(/\/$/)
       })
+
+    test('has search rows and a search field of 48 px', async ({ page }) => {
+      await page.goto('/chats/new')
+      await waitForHydration(page)
+      await page.getByTestId('sidebar-search-trigger').tap()
+
+      const modal = page.getByTestId('search-modal')
+
+      await modal.locator('input').fill('chat')
+      await expect(modal.locator('#search-option-new-chat')).toBeVisible()
+
+      const heights = await modal
+        .locator('[data-testid="search-command-row"], label.input')
+        .evaluateAll((elements) => {
+          return elements.map((element) => {
+            return element.getBoundingClientRect().height
+          })
+        })
+
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(48 - EDGE)
+    })
   })
 }
 

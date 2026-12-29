@@ -55,6 +55,8 @@ phone. The rows are drawn after the first opening.
 `Search/Modal.client.vue`, opened by the Search button or ⌘K.
 
 - With an empty field it shows the five most recent chats and no pages.
+- The rows and the search field are 48 px high on a touch screen
+  (`docs/ui/touch-targets.md`).
 - From two letters on it shows **Pages**, **Actions**, **Chats** and
   `Find "x" in all chats`. Pages and actions appear at once, the chats come
   from the server after them, and a row the person already chose with the arrow
