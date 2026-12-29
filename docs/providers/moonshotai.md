@@ -81,7 +81,8 @@ Besidka uses the same Formula tool for every Kimi model.
 
 ## Kimi K3.2 Flash
 
-Added 2026-12-29 (BES-867). Kimi's first Flash model, released 2026-12-22:
+Added 2026-12-29 (BES-867). Kimi's first Flash model, released in December
+2026 (models.dev says 2026-12-22, Moonshot's news post is dated 2026-12-25):
 $0.30 / $1.20 per 1M tokens, cache hit $0.006, cache write (5 minutes) at the
 input price, one price for the whole 1M-token window
 (https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart). It takes text,
