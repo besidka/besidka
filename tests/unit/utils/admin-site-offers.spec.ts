@@ -1,8 +1,10 @@
+import type { SiteOffer } from '#shared/types/site-offers.d'
 import type { AdminChangeEntry } from '../../../app/utils/admin-list'
 import { describe, expect, it } from 'vitest'
 import {
   describeSiteOfferChange,
   describeSiteOfferState,
+  listModelsFreeElsewhere,
 } from '../../../app/utils/admin-site-offers'
 
 function toEntry(after: unknown): AdminChangeEntry {
@@ -27,6 +29,31 @@ describe('describeSiteOfferState', () => {
 
   it('says why an opened offer without a key is not free', () => {
     expect(describeSiteOfferState('no-key', noDates)).toContain('no key')
+  })
+})
+
+describe('listModelsFreeElsewhere', () => {
+  const offer: SiteOffer = {
+    id: 1,
+    provider: 'anthropic',
+    isOpen: true,
+    startsOn: null,
+    endsOn: null,
+    items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
+  }
+
+  it.each<[string, Partial<SiteOffer>, string[]]>([
+    ['an open one', {}, ['claude-haiku-5-5']],
+    ['a closed one', { isOpen: false }, []],
+    ['one that has ended', { endsOn: '2020-01-01' }, []],
+    ['one of another provider', { provider: 'openai' }, []],
+    ['the offer itself', { id: 1 }, []],
+  ])('looks at the other offers: %s', (_name, other, models) => {
+    expect(listModelsFreeElsewhere(
+      offer,
+      [offer, { ...offer, id: 2, ...other }],
+      ['anthropic', 'openai'],
+    )).toEqual(models)
   })
 })
 

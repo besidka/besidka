@@ -398,6 +398,21 @@ describe('offers of free models', () => {
         id: 'anthropic/claude-haiku',
         name: 'Claude Haiku',
         pricing: { input: '0.000001', output: '0.000005' },
+        modalities: { input: ['text'], output: ['text'] },
+        toolCall: true,
+      },
+      {
+        id: 'google/lyria-4',
+        name: 'Lyria 4',
+        pricing: { input: '0', output: '0', request: '0.1' },
+        modalities: { input: ['text'], output: ['text', 'audio'] },
+        toolCall: true,
+      },
+      {
+        id: 'perplexity/sonar-pro',
+        name: 'Sonar Pro',
+        pricing: { input: '0.000003', output: '0.000015' },
+        modalities: { input: ['text'], output: ['text'] },
         toolCall: true,
       },
       {
@@ -422,7 +437,12 @@ describe('offers of free models', () => {
       priceTier: expect.any(String),
     }])
 
-    for (const model of ['openrouter/auto', 'vendor/secret']) {
+    for (const model of [
+      'google/lyria-4',
+      'perplexity/sonar-pro',
+      'openrouter/auto',
+      'vendor/secret',
+    ]) {
       expect((await createOffer([model], { provider: 'openrouter' })).status)
         .toBe(400)
     }

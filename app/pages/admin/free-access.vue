@@ -60,6 +60,11 @@
         :key="offer.id"
         :offer="offer"
         :paying-providers="data.payingProviders"
+        :free-elsewhere="listModelsFreeElsewhere(
+          offer,
+          data.offers,
+          data.payingProviders,
+        )"
         @changed="onChanged"
       />
       <AdminSiteOfferCard

@@ -14,6 +14,7 @@ import {
   parsePerTokenPrice,
   resolveGatewayPriceTier,
 } from '#shared/utils/gateway-pricing'
+import { isSelfSearchingModel } from '#shared/utils/google-data-recipient'
 import { getModel } from '#shared/utils/model'
 import {
   enabledGateways,
@@ -82,6 +83,21 @@ function formatGatewayPrice(perToken: number): string {
 }
 
 /**
+ * Whether the tokens of text are all that a request of this model costs. A
+ * model that makes sound or video, searches the web by itself, or takes a
+ * charge for each request costs more than the page shows.
+ */
+function costsOnlyTextTokens(model: GatewayModel): boolean {
+  const output = model.modalities?.output ?? []
+
+  return output.length > 0
+    && output.every(modality => modality === 'text')
+    && !model.supportsImageGeneration
+    && !model.pricing?.request
+    && !isSelfSearchingModel(model.id)
+}
+
+/**
  * A model without a known price is left out, because no limit in USD would
  * hold for it.
  */
@@ -90,10 +106,8 @@ export function toOfferableGatewayModel(
 ): OfferableModel | null {
   const input = parsePerTokenPrice(model.pricing?.input)
   const output = parsePerTokenPrice(model.pricing?.output)
-  const isTextModel = !model.supportsImageGeneration
-    && (model.modalities?.output.includes('text') ?? true)
 
-  return isTextModel && input !== null && output !== null
+  return costsOnlyTextTokens(model) && input !== null && output !== null
     ? {
       id: model.id,
       name: model.name,
@@ -147,7 +161,7 @@ export function getSiteOfferState(
 
 function isUsableEntry({ model, provider }: SiteOfferEntry): boolean {
   if (getKeyGatewayId(provider)) {
-    return true
+    return !isSelfSearchingModel(model)
   }
 
   const { model: catalogModel, provider: catalogProvider } = getModel(model)

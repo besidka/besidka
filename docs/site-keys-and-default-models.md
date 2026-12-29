@@ -261,6 +261,9 @@ provider and names its models one by one.
 - **Only the models on the list are free.** The page never adds a new model of a
   provider. A model without a known price cannot be added, because no limit in
   USD would hold for it. A price that starts at a tier (`from $0.10`) is known.
+  A gateway model must also cost nothing but its text tokens: one that makes
+  sound or video, takes a charge for each request (`pricing.request`) or searches
+  the web by itself (`isSelfSearchingModel`) is left out.
   A direct model and the same model of a gateway are two entries. The list of a
   gateway loads with the key of the site.
 - **Dates** are whole days in UTC, both included, and each one is optional. The

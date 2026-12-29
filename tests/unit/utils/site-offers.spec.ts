@@ -29,6 +29,7 @@ function toGatewayModel(model: Partial<GatewayModel>): GatewayModel {
     id: 'openai/gpt-5.4-mini',
     name: 'GPT-5.4 mini',
     pricing: { input: '0.00000075', output: '0.0000045' },
+    modalities: { input: ['text', 'image'], output: ['text'] },
     ...model,
   } as GatewayModel
 }
@@ -69,6 +70,20 @@ describe('toOfferableGatewayModel', () => {
     ['without a price', { pricing: undefined }],
     ['without a price of the output', { pricing: { input: '0.1' } }],
     ['that makes images', { supportsImageGeneration: true }],
+    ['that makes sound', {
+      id: 'openai/gpt-audio',
+      modalities: { input: ['text'], output: ['text', 'audio'] },
+    }],
+    ['that makes video', {
+      id: 'google/gemini-omni',
+      modalities: { input: ['text'], output: ['text', 'video'] },
+    }],
+    ['with an unknown output', { modalities: undefined }],
+    ['with a charge for each request', {
+      pricing: { input: '0', output: '0', request: '0.1' },
+    }],
+    ['that searches by itself', { id: 'perplexity/sonar-pro' }],
+    ['with a search in its id', { id: 'openai/gpt-5.4-mini:online' }],
   ])('refuses a model %s', (_name, model) => {
     expect(toOfferableGatewayModel(toGatewayModel(model))).toBeNull()
   })
@@ -129,6 +144,9 @@ describe('listFreeModels', () => {
     ['ended yesterday', { endsOn: '2027-01-14' }],
     ['is not in the catalog', { model: 'claude-1' }],
     ['belongs to another provider', { model: 'gpt-5.4-mini' }],
+    ['searches the web by itself', {
+      provider: 'openrouter', model: 'perplexity/sonar',
+    }],
     ['is for a service that is not open yet', { service: 'read-aloud' }],
   ])('leaves out an entry that %s', (_name, entry) => {
     expect(listFreeModels([toEntry(entry)], TODAY)).toEqual({})

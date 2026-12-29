@@ -105,7 +105,7 @@
                 mode="default"
                 ghost
                 normal-case
-                class="hitslop shrink-0 pointer-coarse:min-h-12"
+                class="hitslop shrink-0 whitespace-nowrap pointer-coarse:min-h-12"
                 :aria-label="`Make ${model.name} the first one`"
                 :disabled="isPending"
                 @click="makeFirst(model.id)"
@@ -277,6 +277,8 @@ const props = defineProps<{
   offer: SiteOffer | null
   /** The providers whose key on this site can pay. */
   payingProviders: SiteKeyProviderId[]
+  /** Models of this provider that another offer opens today. */
+  freeElsewhere?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -394,8 +396,12 @@ function getWarning(modelId: string): string | null {
 
   const model = isGateway.value ? null : getModel(modelId).model
 
-  return model?.retiredAt
-    ? `${getRetireNotice(model)} From that day it is not free.`
+  if (model?.retiredAt) {
+    return `${getRetireNotice(model)} From that day it is not free.`
+  }
+
+  return props.freeElsewhere?.includes(modelId)
+    ? 'Another open offer makes it free too. Stop both to close it.'
     : null
 }
 

@@ -41,7 +41,12 @@ export interface GatewayModel {
    * gateway's raw API — unlike `Model.price` in `providers.d`, which is
    * per-million-token. Do not divide/multiply the two the same way.
    */
-  pricing?: { input: string, output: string }
+  pricing?: {
+    input: string
+    output: string
+    /** A charge for each request on top. Only OpenRouter names one. */
+    request?: string
+  }
   modalities?: { input: string[], output: string[] }
   supportsTools?: boolean
   /**

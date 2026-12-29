@@ -179,6 +179,20 @@ describe('AdminSiteOfferCard', () => {
     })
   })
 
+  it('says when another open offer keeps a model free', async () => {
+    const wrapper = await mountSuspended(Card, {
+      props: {
+        offer: { ...OFFER, isOpen: true },
+        payingProviders: ['anthropic'],
+        freeElsewhere: ['claude-sonnet-5-6'],
+      },
+    })
+    const rows = find(wrapper, 'chosen').findAll('li').map(row => row.text())
+
+    expect(rows[0]).not.toContain('Another open offer')
+    expect(rows[1]).toContain('Another open offer makes it free too')
+  })
+
   it('loads the models of a gateway through the key of the site', async () => {
     mocks.fetch.mockResolvedValue({
       models: [{

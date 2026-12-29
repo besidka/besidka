@@ -7,7 +7,9 @@
         to="/admin/free-access"
         class="link"
       >Free access</NuxtLink>
-      page. Keys are encrypted and never shown again, not even to you.
+      page. An offer that is still open there works again as soon as you save a
+      key for its provider. Keys are encrypted and never shown again, not even
+      to you.
     </p>
     <div
       role="note"

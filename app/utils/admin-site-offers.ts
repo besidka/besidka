@@ -1,8 +1,11 @@
-import type { SiteOfferDates } from '#shared/types/site-offers.d'
+import type { SiteOffer, SiteOfferDates } from '#shared/types/site-offers.d'
+import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import type { SiteOfferState } from '#shared/utils/site-offers'
 import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
 import { getModel } from '#shared/utils/model'
+import { utcDateToday } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
+import { getSiteOfferState } from '#shared/utils/site-offers'
 import { describeUnknownAdminChange, readAdminRecord } from '~/utils/admin-list'
 import { formatRetirementDate } from '~/utils/retirement-notice'
 
@@ -40,6 +43,21 @@ function describeDates({ endsOn, startsOn }: SiteOfferDates): string {
   const until = endsOn ? `until ${formatRetirementDate(endsOn)}` : ''
 
   return [from, until].filter(Boolean).join(' ')
+}
+
+/** A stop of `offer` does not close these: another offer has them open. */
+export function listModelsFreeElsewhere(
+  offer: SiteOffer,
+  offers: readonly SiteOffer[],
+  payingProviders: readonly SiteKeyProviderId[],
+): string[] {
+  const hasPayingKey = payingProviders.includes(offer.provider)
+
+  return offers.filter((other) => {
+    return other.id !== offer.id
+      && other.provider === offer.provider
+      && getSiteOfferState(other, hasPayingKey, utcDateToday()) === 'open'
+  }).flatMap(({ items }) => items.map(({ model }) => model))
 }
 
 /** One sentence under the name of the provider. The days are in UTC. */
