@@ -95,6 +95,6 @@ export function describeSiteOfferChange(
 
   return {
     title: `${getSiteKeyLabel(after.provider)}: ${changeText}`,
-    details: [models, dates].filter(Boolean).join('. ') || null,
+    details: [models, dates].filter(Boolean).join(', ') || null,
   }
 }

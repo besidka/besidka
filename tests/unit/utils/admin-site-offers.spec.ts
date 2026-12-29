@@ -40,7 +40,7 @@ describe('describeSiteOfferChange', () => {
       endsOn: '2027-01-31',
     }))).toEqual({
       title: 'Anthropic: Offer opened',
-      details: expect.stringMatching(/Haiku.*, some\/model\. until .*31/),
+      details: expect.stringMatching(/Haiku.*, some\/model, until .*31/),
     })
   })
 

@@ -73,7 +73,7 @@
             <li
               v-for="(model, index) in chosenModels"
               :key="model.id"
-              class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 pointer-coarse:min-h-12"
+              class="flex items-center justify-between gap-3 py-2 pointer-coarse:min-h-12"
             >
               <span class="grid min-w-0 gap-0.5">
                 <span class="text-sm font-medium wrap-anywhere">
@@ -234,7 +234,7 @@
                 :action-text="`Deleting the offer of ${providerLabel}`"
                 size="sm"
                 outline
-                class="hitslop ml-auto pointer-coarse:min-h-12"
+                class="hitslop pointer-coarse:min-h-12"
                 :disabled="isPending"
                 data-testid="admin-site-offer-delete"
                 @confirm="deleteOffer"
