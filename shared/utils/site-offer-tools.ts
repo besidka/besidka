@@ -68,9 +68,13 @@ const OFFER_SWITCHES: Readonly<
   'project-sharing': null,
 }
 
-/** Here it also covers the memory about a person, not only of a project. */
+/**
+ * Memory here also covers what is known about a person, not only a project, and
+ * a chat calls the tool Run code.
+ */
 const OFFER_TITLES: Partial<Record<OrganizationFeatureGroupKey, string>> = {
-  memory: 'Memory',
+  'memory': 'Memory',
+  'code-execution': 'Run code',
 }
 
 /** What differs from the words on the page of an organization. */

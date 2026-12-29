@@ -1,4 +1,5 @@
-import { listBesidkaToolsOffByOrganization } from '~~/server/utils/besidka-tools/organization-gate'
+import { listOffBesidkaTools } from '~~/server/utils/besidka-tools/organization-gate'
+import type { OffOfferTools } from '#shared/utils/site-offer-tools'
 import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import { eq } from 'drizzle-orm'
 import { createError } from 'evlog'
@@ -182,18 +183,19 @@ export function pickBesidkaPermissionMode(
 /**
  * The effective mode of each named tool, keyed by the name as given (the
  * chat name `besidka__<name>` stays as is), from one read of the user's rows.
- * A tool of a feature that the organization of the chat turned off reads as
- * Blocked, whatever the member chose.
+ * A tool of a feature that the organization of the chat, or the offer that pays
+ * for it, turned off reads as Blocked, whatever the person chose.
  */
 export async function resolveBesidkaPermissionModes(
   userId: number,
   toolNames: readonly string[],
   db: DbClient,
   policy: OrganizationPolicy | null,
+  offOfferTools: OffOfferTools,
 ): Promise<Map<string, ToolPermissionMode>> {
   const stored = new Map(await loadBesidkaToolPermissionModes(userId, db))
 
-  for (const toolName of listBesidkaToolsOffByOrganization(policy)) {
+  for (const toolName of listOffBesidkaTools(policy, offOfferTools)) {
     stored.set(toolName, 'blocked')
   }
 

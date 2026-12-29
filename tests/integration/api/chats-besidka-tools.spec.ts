@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import { simulateReadableStream } from 'ai'
 import { CONNECTOR_CONSENT_VERSION } from '#shared/utils/connectors-policy'
 import { TOOL_APPROVAL_DATA_PART_TYPE } from '#shared/utils/tool-approval-parts'
+import { listOffBesidkaTools } from '../../../server/utils/besidka-tools/organization-gate'
 import {
   keyProviderIdForGateway,
   readOpenRouterCost,
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   holdsSkillText: false,
   toolCall: true,
   besidkaModes: new Map<string, string>(),
+  siteOffTools: null as null | string[],
   besidkaSettings: null as null | {
     enabled: boolean
     alwaysAllowTools: Record<string, string>
@@ -191,6 +193,19 @@ vi.mock('~~/server/utils/besidka-tools/chat-settings', () => ({
   addBesidkaChatGrant: async () => undefined,
 }))
 
+vi.mock('~~/server/utils/site/free-access', () => ({
+  withSiteKeys: vi.fn(async (_event, scope, service) => {
+    return mocks.siteOffTools ? { ...scope, siteService: service } : scope
+  }),
+}))
+
+vi.mock('~~/server/utils/keys/resolver', async importOriginal => ({
+  ...await importOriginal<typeof import('~~/server/utils/keys/resolver')>(),
+  findKeyPayer: vi.fn(async () => ({
+    type: 'site', offOfferTools: new Set(mocks.siteOffTools),
+  })),
+}))
+
 vi.mock('~~/server/utils/besidka-tools/permissions', async (importOriginal) => {
   const actual = await importOriginal<
     typeof import('~~/server/utils/besidka-tools/permissions')
@@ -201,9 +216,16 @@ vi.mock('~~/server/utils/besidka-tools/permissions', async (importOriginal) => {
     resolveBesidkaPermissionModes: async (
       _userId: number,
       toolNames: readonly string[],
+      _db: unknown,
+      policy: null,
+      offOfferTools: Parameters<typeof listOffBesidkaTools>[1],
     ) => {
+      const offTools = listOffBesidkaTools(policy, offOfferTools)
+
       return new Map(toolNames.map((toolName) => {
-        return [toolName, mocks.besidkaModes.get(toolName) ?? 'ask']
+        return [toolName, offTools.includes(toolName)
+          ? 'blocked'
+          : mocks.besidkaModes.get(toolName) ?? 'ask']
       }))
     },
   }
@@ -503,6 +525,7 @@ describe('Besidka tools in the chat send', () => {
     mocks.flags = new Set(['tool-approvals', 'besidka-tools'])
     mocks.toolCall = true
     mocks.besidkaModes = new Map()
+    mocks.siteOffTools = null
     mocks.besidkaSettings = null
     mocks.besidkaSettingWrites = []
     mocks.listMcpProjects = vi.fn(async () => ({
@@ -674,6 +697,34 @@ describe('Besidka tools in the chat send', () => {
     const noTools = await runSend({ steps: finalAnswer })
 
     expect(firstCallToolNames(noTools.doStream)).toEqual([])
+  })
+
+  it('offers no tool of a switch that is off on a key of the site', async () => {
+    setModes({}, 'ask')
+
+    const own = await runSend({ steps: finalAnswer })
+
+    mocks.siteOffTools = ['skills', 'artifacts', 'google']
+
+    const site = await runSend({ steps: finalAnswer })
+    const [ownNames, siteNames] = [own, site].map(({ doStream }) => {
+      const system = JSON.stringify(doStream.mock.calls[0]?.[0]?.prompt)
+
+      return new Set([
+        ...firstCallToolNames(doStream),
+        ...system.match(/besidka__\w+/g) ?? [],
+      ])
+    })
+
+    const off = [
+      'list_skills', 'get_skill', 'create_skill', 'update_skill',
+      'rename_skill', 'import_skill', 'list_artifacts', 'get_artifact',
+      'share_artifact', 'list_google_connections',
+    ].map(name => `besidka__${name}`)
+
+    expect(off.filter(name => !ownNames?.has(name))).toEqual([])
+    expect(off.filter(name => siteNames?.has(name))).toEqual([])
+    expect(siteNames).toContain('besidka__list_projects')
   })
 
   it('stores the choice a new chat\'s first send carries', async () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_OFF_OFFER_TOOLS } from '#shared/utils/site-offer-tools'
 import * as schema from '~~/server/db/schema'
 import {
   createMemoryExtractionTestDb,
@@ -230,6 +231,8 @@ describe('Besidka tool permissions', () => {
         userId,
         ['besidka__list_files', 'get_project'],
         testDb.db,
+        null,
+        NO_OFF_OFFER_TOOLS,
       )).toEqual(new Map([
         ['besidka__list_files', 'blocked'],
         ['get_project', 'ask'],
@@ -285,6 +288,8 @@ describe('Besidka tool permissions', () => {
       userId,
       ['besidka__create_file', 'besidka__list_files', 'besidka__nope'],
       testDb.db,
+      null,
+      NO_OFF_OFFER_TOOLS,
     )
 
     expect(select).toHaveBeenCalledTimes(1)
@@ -330,6 +335,8 @@ describe('Besidka tool permissions', () => {
         userId,
         ['besidka__send_feedback', 'list_files'],
         testDb.db,
+        null,
+        NO_OFF_OFFER_TOOLS,
       )).toEqual(new Map([
         ['besidka__send_feedback', 'blocked'],
         ['list_files', 'ask'],

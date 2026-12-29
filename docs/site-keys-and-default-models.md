@@ -312,7 +312,8 @@ answer before every other default:
 
 Each offer has a switch for everything that a chat can do besides plain text
 (BES-863). `shared/utils/site-offer-tools.ts` holds the list. The keys and names
-are those of `ORGANIZATION_FEATURE_GROUPS`, so `/admin/free-access` and the page
+are those of `ORGANIZATION_FEATURE_GROUPS` (only Memory and Run code have an own
+name here), so `/admin/free-access` and the page
 of an organization call one thing the same, and a new group does not compile
 until somebody decides about it here.
 
@@ -342,10 +343,18 @@ of the person, so no switch touches them.
 - What Besidka adds by itself (connectors, Google, documents, artifacts, skills,
   memory, Besidka tools, background tasks, a web search that Auto chose earlier)
   is left out. The "+" menu names it before the send ("It works without ..."), and
-  a reply says so when connectors are on in the chat.
+  a reply says so when connectors are on in the chat. Besidka tools that do the
+  work of an off switch go with it, such as `list_skills` and `import_skill`
+  (`server/utils/besidka-tools/organization-gate.ts`).
 - A reasoning level that is not allowed becomes the highest allowed one.
 - An answer to an approval asks for nothing new, so a tool that was turned off
-  meanwhile is left out there. A background task that has started finishes.
+  meanwhile is left out there. A background task that has started finishes. Only
+  Google data is stricter: while Google is off, the answer is refused too, because
+  the data in the chat would go to the provider.
+- The refusal of a skill or an artifact does not take it off the message, so
+  Regenerate is refused again. A new message without it goes through.
+- Search in the own earlier chats (`search_chats`, `read_chat`) has no switch and
+  always works.
 
 How it works:
 

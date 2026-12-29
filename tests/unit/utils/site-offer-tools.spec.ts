@@ -48,10 +48,13 @@ describe('tools of an offer', () => {
   it('names a switch as the page of an organization does', () => {
     for (const row of listOfferToolSwitches()) {
       const { description, key, lockedReason, title } = row
+      const ownTitles: Partial<Record<typeof key, string>> = {
+        'memory': 'Memory', 'code-execution': 'Run code',
+      }
 
       expect(description).not.toMatch(/\bmembers?\b|organization/)
       expect(title).toBe(
-        key === 'memory' ? 'Memory' : ORGANIZATION_FEATURE_GROUPS[key].title,
+        ownTitles[key] ?? ORGANIZATION_FEATURE_GROUPS[key].title,
       )
       expect(Boolean(lockedReason)).toBe(isOfferToolLocked(key))
     }

@@ -3421,6 +3421,7 @@ export default defineEventHandler(async (event) => {
           event,
           chat.organizationId,
         ),
+        offOfferTools,
         chatPublicId: chat.id,
         chatSlug: params.data.slug,
         siteUrl: resolveRequestPublicOrigin(event),
@@ -3859,6 +3860,7 @@ export default defineEventHandler(async (event) => {
             besidkaToolNames,
             db,
             await useOrganizationPolicy(event, chat.organizationId),
+            offOfferTools,
           )
         : undefined
 
@@ -6003,6 +6005,7 @@ async function prepareBesidkaChatTools(input: {
   userId: number
   spaceId: SpaceId
   organizationPolicy: OrganizationPolicy | null
+  offOfferTools: OffOfferTools
   chatPublicId: string
   chatSlug: string
   siteUrl: string
@@ -6033,6 +6036,7 @@ async function prepareBesidkaChatTools(input: {
       listChatExposedBesidkaTools().map(besidkaTool => besidkaTool.name),
       db,
       input.organizationPolicy,
+      input.offOfferTools,
     ),
   ])
   let isEnabled = settings.enabled

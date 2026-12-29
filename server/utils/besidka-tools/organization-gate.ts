@@ -1,12 +1,14 @@
 import type { OrganizationFeatureGroupKey } from '#shared/utils/organization-features'
+import type { OffOfferTools } from '#shared/utils/site-offer-tools'
 import type { McpPrivateToolName } from '~~/server/utils/mcp/tool-scopes'
 import type { OrganizationPolicy } from '~~/server/utils/organizations/policy'
 import { isFeatureGroupOff } from '~~/server/utils/organizations/policy'
 
 /**
- * The Besidka tools that do the work of a feature that an organization can
- * turn off (BES-763). A tool that only deletes, disconnects, cancels or stops
- * sharing is left out, because a member can always take their things away.
+ * The Besidka tools that do the work of a feature that an organization
+ * (BES-763) or an offer on a key of the site (BES-863) can turn off. A tool
+ * that only deletes, disconnects, cancels or stops sharing is left out, because
+ * a person can always take their things away.
  */
 export const BESIDKA_TOOL_FEATURE_GROUPS: Partial<
   Record<McpPrivateToolName, OrganizationFeatureGroupKey>
@@ -36,11 +38,14 @@ export const BESIDKA_TOOL_FEATURE_GROUPS: Partial<
   update_memory: 'memory',
 }
 
-/** The registry names that a chat of this organization must not offer. */
-export function listBesidkaToolsOffByOrganization(
+/** The registry names that a chat of this space and payer must not offer. */
+export function listOffBesidkaTools(
   policy: OrganizationPolicy | null,
+  offOfferTools: OffOfferTools,
 ): string[] {
   return Object.entries(BESIDKA_TOOL_FEATURE_GROUPS)
-    .filter(([, groupKey]) => isFeatureGroupOff(policy, groupKey))
+    .filter(([, groupKey]) => {
+      return isFeatureGroupOff(policy, groupKey) || offOfferTools.has(groupKey)
+    })
     .map(([toolName]) => toolName)
 }
