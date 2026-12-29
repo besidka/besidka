@@ -468,8 +468,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/nunito':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@iconify-json/bxl':
         specifier: ^1.2.4
         version: 1.2.4
@@ -645,8 +645,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/artifacts-protocol
       '@fontsource/nunito':
-        specifier: 5.3.1
-        version: 5.3.1
+        specifier: 6.0.1
+        version: 6.0.1
       daisyui:
         specifier: 5.8.3
         version: 5.8.3
@@ -2087,8 +2087,8 @@ packages:
   '@fontsource/atkinson-hyperlegible-mono@5.3.1':
     resolution: {integrity: sha512-S+hQ0n4YYYihRpgrsIVri3syqkSVAnVEzJ1rSDoJ+rvjyL1JnRq3/105/h3qkqtCcLNcxY9cgX2txM8e+mt44g==}
 
-  '@fontsource/nunito@5.3.1':
-    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+  '@fontsource/nunito@6.0.1':
+    resolution: {integrity: sha512-5D4RC7q7+OjaExrKQX+QHCONxd/clJL95Cn24QywTG/QoR2AHO47dMFqRVSjPOt2O0qvCxM/kByemwqiKgyJpg==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -12903,7 +12903,7 @@ snapshots:
 
   '@fontsource/atkinson-hyperlegible-mono@5.3.1': {}
 
-  '@fontsource/nunito@5.3.1': {}
+  '@fontsource/nunito@6.0.1': {}
 
   '@hexagon/base64@1.1.28': {}
 

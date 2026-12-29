@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@besidka/artifacts-protocol": "workspace:*",
-    "@fontsource/nunito": "5.3.1",
+    "@fontsource/nunito": "6.0.1",
     "daisyui": "5.8.3",
     "dompurify": "3.5.2",
     "es-module-lexer": "3.0.6",
