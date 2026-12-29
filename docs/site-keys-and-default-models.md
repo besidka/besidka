@@ -4,8 +4,8 @@ A stage of `docs/stable-version-plan.md`, after organizations and before the
 split into layers. The owner asked for it on 2026-12-27. The default models
 (BES-797, BES-798, section 2), the page for the site's keys (BES-799,
 section 3a), the choice of the payer (BES-800, sections 1 and 3b), the offers
-with dates (BES-801, section 3c) and the tools of an offer (BES-863, section 3d)
-are built.
+with dates (BES-801, section 3c), the tools of an offer (BES-863, section 3d) and
+the spending limits (BES-802, section 4) are built.
 The rest is a plan. The tickets are
 BES-797 to BES-809 in the Linear project "First stable version" (P-BES-5),
 milestone "2. Site keys and default models".
@@ -253,8 +253,7 @@ What else follows from it:
 - **A chat that holds Google data** may use a model of the site only while Google
   is on in the offer (section 3d), and then by the same rules as an own key. That
   data goes through the account of the site: say so in the legal texts (BES-809).
-- **Not counted yet.** BES-802 records the use and adds the limits. Do not open an
-  offer to people before it.
+- **Every request is counted and limited** before it leaves (section 4).
 
 ## 3c. Offers with dates (built)
 
@@ -323,7 +322,7 @@ until somebody decides about it here.
 | Connectors, Besidka tools, Background tasks | Off | Not in the chat |
 | Google | Off | No Google tools, and a chat that holds Google data is refused: the data would go through the account of the site. Its title is made without a model |
 | High reasoning | Off | High runs on Medium. A model that only has High keeps it, and the card warns about it |
-| Web search of the provider, Image generation, Deep research | Off, locked | Refused. Each has its own price, which BES-802 has to count first |
+| Web search of the provider, Image generation, Deep research | Off, locked | Refused. Nobody knows how often the model searches, and BES-806 has to reserve the price of the other two (section 4) |
 | Run code | Off, locked | Refused. See below |
 
 Dictation, voice chat, read aloud and shared projects have no switch here: they
@@ -384,11 +383,11 @@ deletes at the provider" in [`chats/code-execution.md`](chats/code-execution.md)
 | [Google](https://aistudio.google.com/docs/code-execution) | The documentation does not say | No files. Prompts with inline files may stay [55 days](https://ai.google.dev/gemini-api/docs/usage-policies) for abuse checks |
 
 So the switch stays closed for all of them, and the page says why. To open it:
-count its price (BES-802), say in the legal texts that files stay in the account
+count its price, say in the legal texts that files stay in the account
 of the site (BES-809), and leave Google out until its documentation says that one
 request cannot reach the files of another.
 
-## 4. Spending limits
+## 4. Spending limits (built)
 
 | Limit per offer | Starts at | With Claude Haiku 5.5 |
 |---|---|---|
@@ -399,24 +398,134 @@ request cannot reach the files of another.
 The estimate: $0.10 per million input tokens and $0.50 per million output tokens
 (`providers/data/models-dev-snapshot.json`), 4,000 tokens in and 600 out, so
 $0.0007 per message. A long chat costs much more, so a free model also gets a cap
-on input length and output tokens.
+on input length and output tokens, and `/admin/free-access` accepts no limit
+below the most that one message can cost.
 
-How it counts:
+### What one request can cost
 
-- Before each model step the server reserves the highest possible cost. After the
-  step it settles with the real cost from `server/utils/usage/chat-cost.ts`.
-- The check and the reservation are one D1 `batch`, which runs as
-  [one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch):
-  a guarded insert of the reservation, then counter updates that depend on it. A
-  counter in KV lets parallel requests through.
-- An hourly job releases reservations that were never settled.
+Every request to a model on a key of the site goes through
+`startSiteRequest()` (`server/utils/site/started-request.ts`), called by the
+meter in `server/utils/keys/model-meter.ts`. So each step of an answer and each
+title counts on its own. `holdRequest()` (`server/utils/site/request-hold.ts`)
+finds the most that the request can cost. It is never an average, because 100
+people together would go past a limit that is checked against an average.
+
+- **Input:** one token for each byte of the prompt, the tools and the shape of
+  the answer, plus 1,000 for what the provider adds. No tokenizer makes more
+  tokens than bytes.
+- **Images** (`getHighestImageTokens()`): 12,000 tokens at Anthropic, Google,
+  OpenAI and Qwen, whose docs name a lower maximum. OpenAI would take up to 36,000
+  for a large image, so a free request asks it for `imageDetail: 'high'`, which
+  ends below 10,000. A gateway can drop that wish and xAI names no maximum, so an
+  image there counts as 36,000. GPT-4o mini counts 48,169 everywhere. So a free
+  message through a gateway has room for one image, seldom for two.
+- **Steps at OpenAI:** a free request goes with `store: false`. Otherwise OpenAI
+  keeps the reasoning of each step and gets it back by an id of a few bytes, which
+  hides its tokens. It also keeps no messages in the account of the site.
+- **Answer:** at most 16,000 tokens, with the reasoning. The request that leaves
+  carries this limit. The older Claude models and Qwen take a number of tokens
+  for the reasoning apart from the answer, so there each one gets half.
+- **Price:** the highest one that can apply: writing to the cache, a long prompt,
+  the most expensive hour. The price goes up with the length of the prompt at
+  several providers (`longPrompt` in the catalog, `pricing.highest` of a gateway).
+- **Refused before the send:** 100,000 tokens of input or more, where the price
+  of Claude Haiku 5.5 goes up five times, and a PDF, a sound or a video, because
+  nothing in the file says how many tokens it has. Through a gateway also a moving
+  WebP, which some models read as a video. A PDF of a project goes as text. A long chat leaves out its oldest messages to stay below the limit
+  (`server/utils/site/free-send.ts`).
+
+A model whose highest price nobody knows cannot be in an offer:
+
+- a gateway model whose price depends on the provider behind it
+  (`varies_by_provider` at Vercel);
+- a gateway model that lists no limit on the answer (`hasAnswerLimit`), because
+  OpenRouter ignores a parameter that the model does not support;
+- the multi-agent model of xAI, and every model of Sakana and Juice. Vercel lists
+  a limit for these two, OpenRouter does not.
+
+OpenRouter gets `max_price`, so it never picks
+a provider that costs more than its list.
+
+An ordinary message holds back about $0.016 on Claude Haiku 5.5 and GPT-6 Luna,
+$0.31 on Claude Sonnet 5.6 and $1.24 on Claude Fable 5.2, and usually costs far
+less in the end. With all tools of Besidka on, an empty chat is already about
+40,000 tokens by this count, so `ORDINARY_INPUT_TOKENS` is 60,000. **No limit can
+be lower than that**, or the offer would refuse every message, so the start value
+of $0.05 for a person fits only the cheap models. The card says what the lowest
+limit is.
+
+### How it counts
+
+`server/utils/site/spending.ts` is the only file that writes the money of an
+offer.
+
+1. **Reserve.** One `INSERT ... SELECT ... WHERE` adds the reservation only when
+   the spent amount, all open reservations and this request fit into all three
+   limits. SQLite runs it alone, so two requests cannot both take the last cent.
+   A counter in KV would let them. If D1 does not answer, nothing is sent.
+2. **Settle.** After the request one D1 `batch`
+   ([one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch))
+   adds the real cost to `key_usage_daily`, to the day and the total of the offer
+   in `site_offer_spending`, and deletes the reservation. Without the row of the
+   reservation it adds nothing, so nothing counts twice.
+3. **When the request breaks:**
+
+| What happened | What counts |
+|---|---|
+| The provider refused it | Nothing |
+| The person stopped it, or the connection broke | The whole input and the text so far, at least 1,000 tokens for each second. Marked as an estimate |
+| The provider named no number of tokens | The same |
+| The Worker stopped before it could settle | The whole reservation, after an hour. Marked as an estimate |
+
+The hourly job `server/plugins/site-spending-sweep.ts` does the last one. It books
+the money instead of giving it back, because the provider may have billed it.
+
+A request counts for the day (UTC) on which it started. A person's spent amount
+is the sum of their rows in `key_usage_daily`, so one person has one limit per
+offer.
+
+### What happens at a limit
 
 | What happens | The person sees | The owner gets |
 |---|---|---|
 | Personal daily limit reached | When it resets, "Add your own key" | Nothing |
-| Site daily limit reached | The same | An email at 80% and at 100% |
-| Total reached or end date passed | The offer is over, no badge or banner | An email |
-| The provider answers with a billing error | Free access is not available now | The offer stops, an email |
+| Site daily limit reached | The same | An email at 80% |
+| Total reached | The model is no longer free, "Add your own key" | An email at 80%, and one when the offer stops |
+| The provider answers with a billing error | Free access is not available now | All open offers of the provider stop, an email |
+| Other free requests hold the rest | Try again in a minute | Nothing |
+| The message does not fit into what is left, but a shorter one does | The message is too long for a free model | Nothing |
+
+- A limit is reached when the shortest message with the same instructions and
+  tools does not fit any more, so the last part of each limit, less than one
+  message, is never spent.
+- In an organization no text offers an own key, because its rules may forbid one.
+- The model never changes by itself.
+- The total stops the offer (`server/utils/site/offer-stop.ts`) at the first
+  request for which nothing is left, also when a cheaper model of the offer would
+  still fit. The change is in `feature_audit_log` with
+  the actor `system`. To open it again, an admin raises the total first.
+- `isBillingError()` (`server/utils/site/billing-error.ts`) knows 402, the
+  codes of the providers and the start of their messages. It reads nothing else of
+  the answer, because an error can repeat the words of a person: OpenRouter puts
+  them into `metadata.flagged_input`. Too many requests, the free quota of Google
+  or the `openrouter_in_flight_budget` of OpenRouter do not stop an offer.
+- Emails go to `supportEmail`. A change of a limit starts the 80% emails again,
+  and one that did not go out is tried again with the next request.
+- An offer without all three limits pays for nothing.
+
+Known gaps:
+
+- Qwen through a gateway may reason longer than the limit on the answer. The real
+  cost still counts, so one request can go past a limit by that much.
+- For a limit on the answer Besidka trusts the list of the gateway. If a model
+  ignores it, the real cost still counts.
+- A team at Vercel that pins its requests to a region pays the regional price of
+  a model, mostly 10% more, which the reservation does not know. The real cost
+  counts here too.
+- Web search of the provider, image generation and deep research stay locked
+  (section 3d). The model decides how often it searches, so a search has no
+  highest price. Images and deep research share their switch with the services
+  of BES-806, which has to reserve their price first.
 
 The last safeguard is outside Besidka: a separate provider key or project with a
 spending limit at the provider, where the provider has one.
@@ -444,9 +553,10 @@ Additive migrations only.
 |---|---|
 | `site_settings` (built) | One row per setting. A default model has the key `default-model.<task>` and the model id as JSON. No row means the default in the code |
 | `site_keys` (built) | One encrypted key per provider, modeled on `organization_keys`, with the confirmation of the paid Gemini tier and the `version` it belongs to |
-| `site_offers`, `site_offer_items` (built) | Provider, dates, tools and whether it is open; each service with its model. Limits and the banner come with BES-802 and BES-805 |
+| `site_offers`, `site_offer_items` (built) | Provider, dates, tools, the three limits and whether it is open; each service with its model. The banner comes with BES-805 |
 | `organizations.allows_site_keys` (built) | The switch of an organization. Null means no |
-| `key_usage_daily`, `site_usage_reservations` | Per offer, day and person: settled cost (built in BES-765, `payer_type` `offer`) and reserved cost |
+| `key_usage_daily`, `site_usage_reservations` (built) | Per offer, day and person: settled cost (`payer_type` `offer`) and reserved cost |
+| `site_offer_spending` (built) | Settled cost of an offer per day and in total, without people, and when the 80% email went out |
 | `user_settings.dismissed_offer_ids` | Dismissed banners |
 
 The plan had the tables `site_setting_events` and `site_key_events` for the
@@ -514,7 +624,8 @@ the same job. The defaults page is useful for every install.
 | Resolver (built) | BES-800 |
 | Offers with dates (built) | BES-801 |
 | Tools per offer (built) | BES-863 |
-| Limits and protection | BES-802, BES-803 |
+| Spending limits (built) | BES-802 |
+| Protection against misuse | BES-803 |
 | Picker, keys page, banner, other services, usage page | BES-804 to BES-807 |
 | Provider terms, legal texts and guides | BES-808, BES-809 |
 

@@ -4,8 +4,20 @@ import {
   createMissingKeyError,
   SITE_KEY_ERROR_COPY,
 } from '~~/server/utils/keys/owner-copy'
-import { organizationKeyScope } from '~~/server/utils/keys/resolver'
+import {
+  organizationKeyScope,
+  personalKeyScope,
+  spaceKeyScope,
+} from '~~/server/utils/keys/resolver'
 import { createLimitReachedError } from '~~/server/utils/keys/usage-limit'
+import {
+  createFreeAccessBusyError,
+  createFreeAccessEndedError,
+  createFreeAccessFileError,
+  createFreeAccessTooLongError,
+  createPersonLimitError,
+  createSiteDayLimitError,
+} from '~~/server/utils/site/limit-errors'
 import {
   buildSearchProviderNetworkError,
   buildSearchProviderStatusError,
@@ -16,6 +28,7 @@ import {
 import {
   InvalidToolInputError,
   NoSuchToolError,
+  RetryError,
   ToolChoiceViolationError,
 } from 'ai'
 import {
@@ -183,6 +196,55 @@ describe('normalizeChatError on a key of the site', () => {
 
     expect(chatError.message).toBe('This tool needs your own key')
     expect(chatError.keyOwner).toBeUndefined()
+  })
+})
+
+describe('normalizeChatError at a limit of free access', () => {
+  const now = new Date('2027-01-10T18:30:00Z')
+  const organizationScope = spaceKeyScope(1, 3, 'chat')
+
+  function normalize(error: unknown) {
+    return normalizeChatError({
+      error, providerId: 'anthropic', keyOwner: 'site',
+    })
+  }
+
+  it('says when free messages come back and offers an own key', () => {
+    expect(normalize(createPersonLimitError(personalKeyScope(1), now)))
+      .toMatchObject({
+        code: 'free-access-limit',
+        message: 'You have used your free messages for today',
+        why: 'You get new ones at 00:00 UTC, in about 5 hours.',
+        fix: 'Add your own key to go on now, or choose another model.',
+        status: 429,
+        providerId: 'anthropic',
+        keyOwner: 'site',
+        isOwnKeyOffered: true,
+      })
+  })
+
+  it('names no own key in an organization', () => {
+    for (const createError of [
+      createPersonLimitError,
+      createSiteDayLimitError,
+      createFreeAccessEndedError,
+      createFreeAccessBusyError,
+      createFreeAccessTooLongError,
+      createFreeAccessFileError,
+    ]) {
+      const payload = normalize(createError(organizationScope))
+
+      expect(payload.isOwnKeyOffered).toBe(false)
+      expect(payload.fix).not.toContain('key')
+    }
+  })
+
+  it('finds the limit behind the retries of the SDK', () => {
+    expect(normalize(new RetryError({
+      message: 'Failed after 1 attempt',
+      reason: 'errorNotRetryable',
+      errors: [createFreeAccessBusyError(personalKeyScope(1))],
+    })).code).toBe('free-access-busy')
   })
 })
 
@@ -720,6 +782,12 @@ describe('normalizeToolExecutionError', () => {
     })).toBeUndefined()
     expect(normalizeToolExecutionError({
       error: Object.assign(new Error('Forbidden'), { statusCode: 403 }),
+    })).toBeUndefined()
+  })
+
+  it('leaves a limit of free access to the error of the chat', () => {
+    expect(normalizeToolExecutionError({
+      error: createPersonLimitError(personalKeyScope(1)),
     })).toBeUndefined()
   })
 

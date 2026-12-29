@@ -17,7 +17,17 @@ export interface SiteOfferDates {
   endsOn: string | null
 }
 
-export interface SiteOffer extends SiteOfferDates {
+/** In USD. Null only in an offer from before BES-802. */
+export interface SiteOfferLimits {
+  /** For one person in one day in UTC. */
+  personDailyLimit: number | null
+  /** For everybody together in one day in UTC. */
+  siteDailyLimit: number | null
+  /** For the whole time of the offer. */
+  totalLimit: number | null
+}
+
+export interface SiteOffer extends SiteOfferDates, SiteOfferLimits {
   id: number
   provider: SiteKeyProviderId
   /** False until an admin opens it, and after a stop. */
@@ -43,6 +53,11 @@ export interface OfferableModel {
   inputPrice: string
   outputPrice: string
   priceTier: ModelPriceTier | null
+  /**
+   * In USD, what an ordinary message holds back until its real cost is known.
+   * A limit for a person below it would refuse every message.
+   */
+  messageHold: number
   /** It has no level below High, so the switch cannot lower it. */
   isAlwaysHighReasoning?: boolean
 }

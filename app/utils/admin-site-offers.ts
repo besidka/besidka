@@ -1,7 +1,9 @@
 import type { SiteOffer, SiteOfferDates } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
+import type { OfferStopReason } from '#shared/utils/free-access-limits'
 import type { SiteOfferState } from '#shared/utils/site-offers'
 import type { AdminChangeEntry, AdminChangeSummary } from '~/utils/admin-list'
+import { formatOfferAmount } from '#shared/utils/free-access-limits'
 import { getModel } from '#shared/utils/model'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
@@ -32,6 +34,12 @@ const CHANGE_TEXTS: Record<string, string> = {
   opened: 'Offer opened',
   stopped: 'Offer stopped',
   deleted: 'Offer deleted',
+}
+
+/** Why Besidka stopped an offer without an admin. */
+const STOP_REASON_TEXTS: Record<OfferStopReason, string> = {
+  'total-limit': 'Stopped by itself: the total was spent',
+  'billing': 'Stopped by itself: a billing problem at the provider',
 }
 
 export function getSiteKeyLabel(keyProviderId: string): string {
@@ -109,11 +117,34 @@ function describeTools(value: unknown): string {
   return names.length ? `with ${names.join(', ')}` : 'with no tools'
 }
 
+/** A change from before BES-802 has no limits. */
+function describeLimits(after: Record<string, unknown>): string {
+  const { personDailyLimit, siteDailyLimit, totalLimit } = after
+
+  if (
+    typeof personDailyLimit !== 'number'
+    || typeof siteDailyLimit !== 'number'
+    || typeof totalLimit !== 'number'
+  ) {
+    return ''
+  }
+
+  return `up to ${formatOfferAmount(personDailyLimit)} a day per person, `
+    + `${formatOfferAmount(siteDailyLimit)} a day and `
+    + `${formatOfferAmount(totalLimit)} in total`
+}
+
+function isStopReason(value: unknown): value is OfferStopReason {
+  return typeof value === 'string' && Object.hasOwn(STOP_REASON_TEXTS, value)
+}
+
 export function describeSiteOfferChange(
   entry: AdminChangeEntry,
 ): AdminChangeSummary {
   const after = readAdminRecord(entry.after)
-  const changeText = CHANGE_TEXTS[String(after?.change)]
+  const changeText = isStopReason(after?.reason)
+    ? STOP_REASON_TEXTS[after.reason]
+    : CHANGE_TEXTS[String(after?.change)]
 
   if (!after || !changeText || typeof after.provider !== 'string') {
     return describeUnknownAdminChange(entry)
@@ -127,7 +158,12 @@ export function describeSiteOfferChange(
 
   return {
     title: `${getSiteKeyLabel(after.provider)}: ${changeText}`,
-    details: [models, dates, describeTools(after.tools)]
+    details: [
+      models,
+      dates,
+      describeTools(after.tools),
+      describeLimits(after),
+    ]
       .filter(Boolean)
       .join(', ') || null,
   }

@@ -11,6 +11,7 @@ import type { KeyUsageFeature } from '#shared/utils/key-usage'
 import type { KeyScope, ResolvedKey } from '~~/server/utils/keys/resolver'
 import { wrapLanguageModel } from 'ai'
 import { estimateGatewayMessageCost } from '#shared/utils/gateway-pricing'
+import { getModel } from '#shared/utils/model'
 import { buildMessageUsage } from '~~/server/utils/ai/message-usage'
 import { withOmittedCacheWrites } from '~~/server/utils/ai/prompt-cache-control'
 import {
@@ -26,11 +27,13 @@ import {
   getNativeSearchCostUsd,
   resolveNativeSearchPrice,
 } from '~~/server/utils/research/custom/native-price'
+import { startSiteRequest } from '~~/server/utils/site/started-request'
 
 /**
  * Counts every request of a language model on the key of an organization
- * (BES-765). Each builder of a provider or a gateway wraps its model here, so
- * a new feature that uses a builder is counted without any code of its own.
+ * (BES-765) or of the site, where it also keeps the limits (BES-802). Each
+ * builder of a provider or a gateway wraps its model here, so a new feature
+ * that uses a builder is counted without any code of its own.
  */
 
 /** Close enough for a request that ended without a count of the provider. */
@@ -50,7 +53,7 @@ export interface MeterLanguageModelInput {
   feature?: KeyUsageFeature
 }
 
-interface FinishedRequest {
+export interface FinishedRequest {
   params: LanguageModelV4CallOptions
   usage: LanguageModelV4Usage | undefined
   providerMetadata: SharedV4ProviderMetadata | undefined
@@ -59,11 +62,22 @@ interface FinishedRequest {
   outputCharacters: number
 }
 
-interface PricedRequest {
+export interface PricedRequest {
   cost: number | null
   isEstimated: boolean
   inputTokens: number
   outputTokens: number
+}
+
+/** A request that may leave now. Exactly one of `finish` and `drop` ends it. */
+export interface StartedRequest {
+  /** What the model gets: a key of the site limits the answer. */
+  params: LanguageModelV4CallOptions
+  finish: (request: FinishedRequest) => Promise<void>
+  /** Each error once, also one after a part of the answer. */
+  fail: (exception: unknown) => Promise<void>
+  /** An error came in place of an answer. */
+  drop: (exception: unknown) => Promise<void>
 }
 
 function readLength(value: unknown): number {
@@ -228,9 +242,26 @@ function priceGatewayRequest(
   }
 }
 
+/** Many models cost more from a number of tokens in the prompt. */
+function getLongPromptFactors(
+  modelId: string,
+  inputTokens: number,
+): { input: number, output: number } {
+  const { model } = getModel(modelId)
+  const steps = (model?.price.longPrompt ?? []).filter(({ from }) => {
+    return from <= inputTokens
+  })
+
+  return {
+    input: Math.max(1, ...steps.map(step => step.inputFactor)),
+    output: Math.max(1, ...steps.map(step => step.outputFactor)),
+  }
+}
+
 /**
  * The price of one request, with the same prices and rules as the cost under
- * a message. A gateway already has its own web search in its cost.
+ * a message, and the higher price of a long prompt on top. A gateway already
+ * has its own web search in its cost.
  */
 function priceRequest(
   input: MeterLanguageModelInput,
@@ -245,9 +276,11 @@ function priceRequest(
     ? withOmittedCacheWrites(rawUsage, input.modelId)
     : rawUsage
   const priced = buildMessageUsage(usage, input.modelId, input.key.provider)
+  const factors = getLongPromptFactors(input.modelId, usage.inputTokens ?? 0)
   const tokenCost = priced?.inputCost === undefined
     ? null
-    : priced.inputCost + (priced.outputCost ?? 0)
+    : priced.inputCost * factors.input
+      + (priced.outputCost ?? 0) * factors.output
 
   return {
     cost: tokenCost === null
@@ -259,23 +292,25 @@ function priceRequest(
   }
 }
 
+function tryPriceRequest(
+  input: MeterLanguageModelInput,
+  request: FinishedRequest,
+): PricedRequest {
+  try {
+    return priceRequest(input, request)
+  } catch {
+    return { cost: null, isEstimated: true, inputTokens: 0, outputTokens: 0 }
+  }
+}
+
 async function recordRequest(
   input: MeterLanguageModelInput,
   request: FinishedRequest,
 ): Promise<void> {
   const { feature, key, modelId, scope } = input
-  let priced: PricedRequest
-
-  try {
-    priced = priceRequest(input, request)
-  } catch {
-    priced = {
-      cost: null, isEstimated: true, inputTokens: 0, outputTokens: 0,
-    }
-  }
 
   await recordKeyUsage({
-    ...priced,
+    ...tryPriceRequest(input, request),
     scope,
     feature,
     provider: key.provider,
@@ -297,23 +332,50 @@ async function recordFailure(
   }, exception)
 }
 
+async function startRequest(
+  input: MeterLanguageModelInput,
+  params: LanguageModelV4CallOptions,
+): Promise<StartedRequest> {
+  if (input.key.owner.type === 'site') {
+    return await startSiteRequest(input, params, (request) => {
+      return tryPriceRequest(input, request)
+    })
+  }
+
+  return {
+    params,
+    finish: request => recordRequest(input, request),
+    fail: exception => recordFailure(input, exception),
+    drop: async () => {},
+  }
+}
+
 /**
  * Passes every part on and records the request once: before the last part, so
  * that the count is there when the answer is, or when the stream breaks or is
  * canceled, because a provider also bills an answer that nobody waited for.
- * An error in place of an answer costs nothing.
  */
 function meterStream(
   stream: ReadableStream<LanguageModelV4StreamPart>,
-  params: LanguageModelV4CallOptions,
-  record: (request: FinishedRequest) => Promise<void>,
-  recordError: (exception: unknown) => Promise<void>,
+  { drop, fail, finish: record, params }: StartedRequest,
 ): ReadableStream<LanguageModelV4StreamPart> {
   const reader = stream.getReader()
   const toolResults: LanguageModelV4Content[] = []
   let outputCharacters = 0
   let isRecorded = false
   let hasFailed = false
+  let failure: unknown
+
+  async function recordFirstError(exception: unknown): Promise<void> {
+    if (hasFailed) {
+      return
+    }
+
+    hasFailed = true
+    failure = exception
+
+    await fail(exception)
+  }
 
   async function settle(
     finish?: Extract<LanguageModelV4StreamPart, { type: 'finish' }>,
@@ -325,6 +387,8 @@ function meterStream(
     isRecorded = true
 
     if (hasFailed && outputCharacters === 0 && !isReported(finish?.usage)) {
+      await drop(failure)
+
       return
     }
 
@@ -356,11 +420,7 @@ function meterStream(
         ) {
           outputCharacters += value.delta.length
         } else if (value.type === 'error') {
-          if (!hasFailed) {
-            await recordError(value.error)
-          }
-
-          hasFailed = true
+          await recordFirstError(value.error)
         } else if (value.type === 'tool-result') {
           toolResults.push(value)
         } else if (value.type === 'finish') {
@@ -369,10 +429,7 @@ function meterStream(
 
         controller.enqueue(value)
       } catch (exception) {
-        if (!hasFailed) {
-          await recordError(exception)
-        }
-
+        await recordFirstError(exception)
         await settle()
         controller.error(exception)
       }
@@ -388,17 +445,19 @@ export function meterLanguageModel<Model extends LanguageModel>(
   model: Model,
   input: MeterLanguageModelInput,
 ): Model {
-  if (typeof model === 'string' || input.key.owner.type !== 'organization') {
+  if (typeof model === 'string' || input.key.owner.type === 'user') {
     return model
   }
 
   async function withFailure<Result>(
+    { drop, fail }: StartedRequest,
     request: () => PromiseLike<Result>,
   ): Promise<Result> {
     try {
       return await request()
     } catch (exception) {
-      await recordFailure(input, exception)
+      await fail(exception)
+      await drop(exception)
 
       throw exception
     }
@@ -408,11 +467,14 @@ export function meterLanguageModel<Model extends LanguageModel>(
     model,
     middleware: {
       specificationVersion: 'v4',
-      wrapGenerate: async ({ doGenerate, params }) => {
-        const result = await withFailure(doGenerate)
+      wrapGenerate: async ({ model: wrappedModel, params }) => {
+        const started = await startRequest(input, params)
+        const result = await withFailure(started, () => {
+          return wrappedModel.doGenerate(started.params)
+        })
 
-        await recordRequest(input, {
-          params,
+        await started.finish({
+          params: started.params,
           usage: result.usage,
           providerMetadata: result.providerMetadata,
           toolResults: result.content.filter((part) => {
@@ -425,18 +487,13 @@ export function meterLanguageModel<Model extends LanguageModel>(
 
         return result
       },
-      wrapStream: async ({ doStream, params }) => {
-        const result = await withFailure(doStream)
+      wrapStream: async ({ model: wrappedModel, params }) => {
+        const started = await startRequest(input, params)
+        const result = await withFailure(started, () => {
+          return wrappedModel.doStream(started.params)
+        })
 
-        return {
-          ...result,
-          stream: meterStream(
-            result.stream,
-            params,
-            request => recordRequest(input, request),
-            exception => recordFailure(input, exception),
-          ),
-        }
+        return { ...result, stream: meterStream(result.stream, started) }
       },
     },
   }) as unknown as Model

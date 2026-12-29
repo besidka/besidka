@@ -98,6 +98,24 @@ describe('Chat/ErrorCard action', () => {
       .toBe('Check Anthropic key')
   })
 
+  it('offers an own key at a limit of free access', async () => {
+    const wrapper = await mountSuspended(ErrorCard, {
+      props: {
+        actionable: true,
+        error: {
+          code: 'free-access-limit',
+          message: 'You have used your free messages for today',
+          providerId: 'anthropic',
+          keyOwner: 'site',
+          isOwnKeyOffered: true,
+        },
+      },
+    })
+
+    expect(wrapper.get('[data-testid="chat-error-action"]').text())
+      .toBe('Add your own key')
+  })
+
   it('never offers the default of the site, which may have no key', async () => {
     const { features } = useFeatures()
 

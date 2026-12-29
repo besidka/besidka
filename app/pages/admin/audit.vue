@@ -182,6 +182,10 @@ watch(flagFilter, () => {
 })
 
 function describeActor(entry: AdminAuditRow): string {
+  if (entry.actorKind === 'system') {
+    return 'Besidka itself'
+  }
+
   const who = entry.actorEmail
     ?? (entry.actorUserId ? `account #${entry.actorUserId}` : 'a deleted account')
 

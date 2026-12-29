@@ -43,6 +43,23 @@ describe('resolveChatErrorAction', () => {
       })
     })
 
+  it('offers an own key at a limit of free access', () => {
+    const refusal = {
+      ...error('free-access-limit', 'google'), keyOwner: 'site' as const,
+    }
+
+    expect(resolveChatErrorAction({
+      ...refusal, isOwnKeyOffered: true,
+    }, context)).toEqual({
+      kind: 'add-key',
+      label: 'Add your own key',
+      href: '/profile/keys?provider=google',
+    })
+    expect(resolveChatErrorAction({
+      ...refusal, isOwnKeyOffered: false,
+    }, context)?.kind).toBe('choose-model')
+  })
+
   it('leads a consent refusal to the panel of its connector', () => {
     expect(resolveChatErrorAction({
       ...error('connector-consent-required'),

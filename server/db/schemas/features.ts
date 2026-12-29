@@ -14,6 +14,7 @@ export const FEATURE_AUDIT_ACTOR_KINDS = [
   'mcp',
   'env',
   'schedule',
+  'system',
 ] as const
 export const FEATURE_SCHEDULE_STATUSES = [
   'pending',

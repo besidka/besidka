@@ -617,3 +617,13 @@ describe('useOpenRouterGateway', () => {
     })
   })
 })
+
+it('never pays more than the price of the list on a key of the site', async () => {
+  const { getOpenRouterMaxPrice } = await import(
+    '../../../../server/utils/gateways/openrouter'
+  )
+
+  expect(getOpenRouterMaxPrice({ input: '0.0000001', output: '0.0000025' }))
+    .toEqual({ prompt: 0.1, completion: 2.5 })
+  expect(getOpenRouterMaxPrice(undefined)).toBeNull()
+})

@@ -281,11 +281,17 @@ describe('mergeModelMetadata', () => {
   it('marks context-tiered pricing so the number reads as a floor', () => {
     const model = mergeModelMetadata(chatModel, {
       ...snapshotEntry,
-      tieredPricing: true,
+      cost: {
+        ...snapshotEntry.cost,
+        longPrompt: [{ from: 200_000, input: 2.5, output: 15 }],
+      },
     })
 
     expect(model.price.input).toBe('from $1.25')
     expect(model.price.output).toBe('from $10.00')
+    expect(model.price.longPrompt).toEqual([
+      { from: 200_000, inputFactor: 2, outputFactor: 1.5 },
+    ])
   })
 
   it('falls back to a fully curated model without a snapshot entry', () => {
@@ -965,8 +971,10 @@ describe('merged catalog', () => {
           continue
         }
 
+        const { longPrompt: _longPrompt, ...baseCost } = cost
+
         expect(costMap[model.id]).toEqual({
-          ...cost,
+          ...baseCost,
           ...pinnedCosts[model.id],
           ...activeCostChanges[model.id],
         })
@@ -1162,7 +1170,9 @@ describe('pinned costs', () => {
           return candidate.id === curatedModel.id
         })
 
-        const tiered = refreshedSnapshot[curatedModel.id]?.tieredPricing
+        const tiered = Boolean(
+          refreshedSnapshot[curatedModel.id]?.cost.longPrompt,
+        )
 
         expect(model?.price.input).toBe(
           formatPrice(curatedModel.pinnedCost.input, tiered),
