@@ -1365,7 +1365,7 @@ html body[data-studio-active][data-expand-sidebar]::before {
  * The revealed radius must reach the farthest submenu icon, not just the
  * pill — the submenus open wider than it, and every icon added pushes that
  * corner ~3.5rem further out. The widest today, the User menu of an
- * organization owner, needs 27.2rem, so 32rem carries about one icon of
+ * organization owner, needs 27.7rem, so 32rem carries about one icon of
  * headroom. Adding more means re-measuring.
  *
  * The space button makes six icons, so no icon is in the middle.
