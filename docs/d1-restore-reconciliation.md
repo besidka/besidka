@@ -82,6 +82,7 @@ command below is for the operator, preview first.
 | Default models changed in the window (`site_settings`) | Return as they were at B: people who picked no model get the older default | Low | No |
 | Keys of the site deleted or replaced in the window (`site_keys`) | A deleted key is back, a replaced key has its old value | High (cost) | No |
 | Offers of the site closed or changed in the window (`site_offers`, `site_offer_items`), and free access turned off by an organization (`organizations.allows_site_keys`) | People use the key of the site again for what was closed. The chats of that organization go through the account of the site again | High (cost and access) | No |
+| Free requests of the window (`site_offer_spending`, `site_usage_reservations`, and `key_usage_daily` with `payer_type` `offer`) | Their cost is gone from the limits, so people can spend the same money again | High (cost) | No |
 | `d1_migrations` | Rolled back, so the next deploy re-applies migrations | **Blocking** | No |
 
 ## Sessions: why a restore revives revoked sessions
@@ -810,6 +811,13 @@ close every offer first with `UPDATE site_offers SET is_open = 0` and delete the
 KV key `site:snapshot:v2`. Then open the right ones again at
 `/admin/free-access`. The Axiom ledger has every change as
 `attributes.featureAccess` with `action: 'site-offer.set'` and `siteOffer`.
+
+`site_offer_spending` holds what each offer has cost, and its limits use it
+(BES-802). After a restore it lacks the requests of the window, so the offer
+would spend that money again. Before you open an offer, compare its total with
+the billing page of the provider, and lower the total limit on the page by the
+difference. Reservations in `site_usage_reservations` need nothing: the hourly
+job books the ones that nobody ended.
 
 ## Search index
 

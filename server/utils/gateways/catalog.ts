@@ -29,11 +29,12 @@ const GATEWAY_CATALOG_CACHE_TTL_MS = 60 * 60 * 1000
  * `openrouter/auto`, which a `v3` cache entry may have written as `true` —
  * see `isOpenRouterMetaRouterModelId`; `v5` reads Cloudflare's flat
  * `max_output_length`, which a `v4` entry stored as a missing
- * `maxOutputTokens`; `v6` adds `reasoning`) — a KV entry written under the old
+ * `maxOutputTokens`; `v6` adds `reasoning`; `v7` adds `pricing.highest` and
+ * `pricing.variesByProvider`) — a KV entry written under the old
  * schema would otherwise keep serving stale-shaped data for up to
  * `GATEWAY_CATALOG_CACHE_TTL_MS` after deploy.
  */
-const GATEWAY_CATALOG_SCHEMA_VERSION = 'v6'
+const GATEWAY_CATALOG_SCHEMA_VERSION = 'v7'
 /**
  * Cloudflare's catalog is a per-account resource (it requires the caller's
  * own account id + token), not a shared public one like Vercel's or
@@ -44,9 +45,19 @@ const GATEWAY_CATALOG_SCHEMA_VERSION = 'v6'
  */
 const CLOUDFLARE_GATEWAY_CATALOG_CACHE_TTL_MS = 15 * 60 * 1000
 
+interface VercelGatewayPriceStep {
+  cost?: string
+  min?: number
+}
+
 interface VercelGatewayPricing {
   input?: string
   output?: string
+  input_cache_write?: string
+  input_tiers?: VercelGatewayPriceStep[]
+  output_tiers?: VercelGatewayPriceStep[]
+  input_cache_write_tiers?: VercelGatewayPriceStep[]
+  varies_by_provider?: boolean
 }
 
 interface VercelGatewayModalities {
@@ -77,10 +88,23 @@ interface VercelGatewayModelsResponse {
   data: VercelGatewayRawModel[]
 }
 
-interface OpenRouterPricing {
+interface OpenRouterTokenPrices {
   prompt?: string
   completion?: string
+  image_token?: string
+  input_cache_write?: string
+  input_cache_write_1h?: string
+  internal_reasoning?: string
+}
+
+/** Another price for a long prompt, or for some hours of the day. */
+interface OpenRouterPriceOverride extends OpenRouterTokenPrices {
+  min_prompt_tokens?: number
+}
+
+interface OpenRouterPricing extends OpenRouterTokenPrices {
   request?: string
+  overrides?: OpenRouterPriceOverride[]
 }
 
 interface OpenRouterArchitecture {
@@ -139,6 +163,98 @@ export async function fetchVercelGatewayCatalog(): Promise<GatewayModel[]> {
   return payload.data
     .filter(model => model.type === 'language')
     .map(normalizeVercelGatewayModel)
+}
+
+type HighestPrice = NonNullable<
+  NonNullable<GatewayModel['pricing']>['highest']
+>[number]
+
+function getHighestPrice(prices: (string | undefined)[]): number {
+  return Math.max(0, ...prices.map(price => Number(price ?? 0) || 0))
+}
+
+/** Nothing when no step costs more than the plain price of a token. */
+function toHighestPrices(
+  steps: HighestPrice[],
+  plain: { input?: string, output?: string },
+): { highest?: HighestPrice[] } {
+  const isHigher = steps.some((step) => {
+    return step.input > getHighestPrice([plain.input])
+      || step.output > getHighestPrice([plain.output])
+  })
+
+  return isHigher
+    ? { highest: steps.sort((first, second) => first.from - second.from) }
+    : {}
+}
+
+function readVercelPricing(
+  pricing: VercelGatewayPricing | undefined,
+): GatewayModel['pricing'] {
+  if (!pricing?.input || !pricing.output) {
+    return undefined
+  }
+
+  const inputSteps = [
+    { cost: pricing.input },
+    { cost: pricing.input_cache_write },
+    ...(pricing.input_tiers ?? []),
+    ...(pricing.input_cache_write_tiers ?? []),
+  ]
+  const outputSteps = [
+    { cost: pricing.output },
+    ...(pricing.output_tiers ?? []),
+  ]
+  const starts = new Set([...inputSteps, ...outputSteps].map((step) => {
+    return 'min' in step ? step.min ?? 0 : 0
+  }))
+
+  function getPriceFrom(steps: VercelGatewayPriceStep[], from: number) {
+    return getHighestPrice(steps
+      .filter(step => (step.min ?? 0) <= from)
+      .map(step => step.cost))
+  }
+
+  const highest = [...starts].map((from) => {
+    return {
+      from,
+      input: getPriceFrom(inputSteps, from),
+      output: getPriceFrom(outputSteps, from),
+    }
+  })
+
+  return {
+    input: pricing.input,
+    output: pricing.output,
+    ...toHighestPrices(highest, pricing),
+    ...(pricing.varies_by_provider ? { variesByProvider: true } : {}),
+  }
+}
+
+function readOpenRouterHighestPrices(
+  pricing: OpenRouterPricing,
+): { highest?: HighestPrice[] } {
+  const steps = [pricing, ...(pricing.overrides ?? [])]
+    .map((prices: OpenRouterPriceOverride) => {
+      return {
+        from: prices.min_prompt_tokens ?? 0,
+        input: getHighestPrice([
+          prices.prompt,
+          prices.image_token,
+          prices.input_cache_write,
+          prices.input_cache_write_1h,
+        ]),
+        output: getHighestPrice([
+          prices.completion,
+          prices.internal_reasoning,
+        ]),
+      }
+    })
+
+  return toHighestPrices(steps, {
+    input: pricing.prompt,
+    output: pricing.completion,
+  })
 }
 
 function isReasoningEffort(value: unknown): value is GatewayReasoningEffort {
@@ -233,9 +349,7 @@ function normalizeVercelGatewayModel(
     description: model.description,
     contextLength: model.context_window,
     maxOutputTokens: model.max_tokens,
-    pricing: model.pricing?.input && model.pricing?.output
-      ? { input: model.pricing.input, output: model.pricing.output }
-      : undefined,
+    pricing: readVercelPricing(model.pricing),
     modalities: model.modalities,
     supportsTools: model.supported_parameters?.includes('tools'),
     supportsReasoning: model.tags?.includes('reasoning'),
@@ -310,6 +424,7 @@ function normalizeOpenRouterModel(model: OpenRouterRawModel): GatewayModel {
         ...(Number(model.pricing.request ?? 0) !== 0 && {
           request: model.pricing.request,
         }),
+        ...readOpenRouterHighestPrices(model.pricing),
       }
       : undefined,
     modalities: model.architecture

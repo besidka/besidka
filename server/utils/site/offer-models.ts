@@ -1,12 +1,15 @@
 import type { GatewayModel } from '#shared/types/gateways.d'
 import type {
   OfferableModel,
-  SiteOfferItem,
+  SiteOffer,
+  SiteOfferLimits,
 } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import type { LoggerLike } from '~~/server/utils/files/logger'
+import { formatOfferAmount } from '#shared/utils/free-access-limits'
 import {
   getKeyGatewayId,
+  getLowestOfferLimit,
   isChatKeyProvider,
   listOfferableDirectModels,
   toOfferableGatewayModel,
@@ -94,7 +97,7 @@ export async function listOfferableModels(
 /** The list on the page may be old, so the server checks each model again. */
 export async function assertOfferableModels(
   provider: SiteKeyProviderId,
-  items: readonly SiteOfferItem[],
+  { items, ...limits }: Pick<SiteOffer, 'items'> & SiteOfferLimits,
   logger: LoggerLike,
 ): Promise<void> {
   if (!isChatKeyProvider(provider)) {
@@ -105,8 +108,8 @@ export async function assertOfferableModels(
     )
   }
 
-  const known = new Set((await listOfferableModels(provider, logger))
-    .map(({ id }) => id))
+  const models = await listOfferableModels(provider, logger)
+  const known = new Map(models.map(model => [model.id, model]))
   const unknown = items.find(({ model }) => !known.has(model))
 
   if (unknown) {
@@ -116,6 +119,26 @@ export async function assertOfferableModels(
       `${unknown.model} is not a chat model of this provider with a known `
       + 'price, or it has retired.',
       'Take it out of the offer and save again.',
+    )
+  }
+
+  const lowestLimit = getLowestOfferLimit(items.flatMap(({ model }) => {
+    return known.get(model) ?? []
+  }))
+  const isTooLow = [
+    limits.personDailyLimit,
+    limits.siteDailyLimit,
+    limits.totalLimit,
+  ].some(limit => limit === null || limit < lowestLimit)
+
+  if (isTooLow) {
+    throwAdminError(
+      400,
+      'A limit is too low for these models',
+      `One message can hold back ${formatOfferAmount(lowestLimit)} until its `
+      + 'real cost is known, so a lower limit refuses every message.',
+      `Set each limit to ${formatOfferAmount(lowestLimit)} or more, or take `
+      + 'out the most expensive model.',
     )
   }
 }

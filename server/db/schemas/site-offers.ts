@@ -1,8 +1,9 @@
 import type { OfferTools } from '#shared/utils/site-offer-tools'
 import {
-  index, integer, snakeCase, text, uniqueIndex,
+  index, integer, real, snakeCase, text, uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { FREE_ACCESS_SERVICES } from '#shared/utils/free-access'
+import { KEY_USAGE_FEATURES } from '#shared/utils/key-usage'
 import { SITE_KEY_PROVIDERS } from '#shared/utils/site-keys'
 import { defaultSchema } from '../../utils/schema'
 
@@ -11,8 +12,9 @@ import { defaultSchema } from '../../utils/schema'
  * are whole days in UTC, such as `2027-01-31`, both included; null means no
  * limit on that side. An offer that is not open gives nothing, whatever its
  * dates are. `tools` is null until an admin saves the switches (BES-863), and
- * `readOfferTools` is the only way to read it. No foreign keys: the code that
- * deletes an offer deletes its items.
+ * `readOfferTools` is the only way to read it. The limits are in USD
+ * (BES-802); an offer without all three pays for nothing. No foreign keys: the
+ * code that deletes an offer deletes its items and its spending.
  */
 export const siteOffers = snakeCase.table(
   'site_offers',
@@ -23,6 +25,9 @@ export const siteOffers = snakeCase.table(
     startsOn: text(),
     endsOn: text(),
     tools: text({ mode: 'json' }).$type<OfferTools>(),
+    personDailyLimit: real(),
+    siteDailyLimit: real(),
+    totalLimit: real(),
   },
   table => [
     index('idx_site_offers_provider').on(table.provider),
@@ -44,5 +49,51 @@ export const siteOfferItems = snakeCase.table(
   table => [
     uniqueIndex('uq_site_offer_items_offer_service_model')
       .on(table.offerId, table.service, table.model),
+  ],
+)
+
+/**
+ * What an offer has cost: one row for each day in UTC, and one with the period
+ * `total` (BES-802). It holds no person, so deleting an account changes
+ * nothing here. `alertedAt` is when the owner got the email about 80%. Only
+ * `server/utils/site/spending.ts` writes it.
+ */
+export const siteOfferSpending = snakeCase.table(
+  'site_offer_spending',
+  {
+    ...defaultSchema,
+    offerId: integer({ mode: 'number' }).notNull(),
+    period: text().notNull(),
+    cost: real().notNull(),
+    alertedAt: integer({ mode: 'timestamp' }),
+  },
+  table => [
+    uniqueIndex('uq_site_offer_spending_offer_period')
+      .on(table.offerId, table.period),
+  ],
+)
+
+/**
+ * The most that a running request on a key of the site can cost (BES-802). The
+ * row goes away when the request ends and its real cost is known. An hourly
+ * job books the ones that nobody ended, for example after a crash.
+ */
+export const siteUsageReservations = snakeCase.table(
+  'site_usage_reservations',
+  {
+    ...defaultSchema,
+    offerId: integer({ mode: 'number' }).notNull(),
+    userId: integer({ mode: 'number' }).notNull(),
+    day: text().notNull(),
+    feature: text({ enum: KEY_USAGE_FEATURES }).notNull(),
+    provider: text().notNull(),
+    model: text().notNull(),
+    cost: real().notNull(),
+    expiresAt: integer({ mode: 'timestamp' }).notNull(),
+  },
+  table => [
+    index('idx_site_usage_reservations_offer').on(table.offerId),
+    index('idx_site_usage_reservations_user').on(table.userId),
+    index('idx_site_usage_reservations_expires').on(table.expiresAt),
   ],
 )

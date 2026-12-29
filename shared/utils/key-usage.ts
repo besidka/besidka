@@ -37,10 +37,7 @@ export const KEY_USAGE_FEATURE_LABELS: Readonly<
   'other': 'Other',
 }
 
-/**
- * Who paid: an organization with its own keys. BES-802 adds the keys of the
- * site as `offer`.
- */
+/** Who paid: an organization, or the site for one of its free offers. */
 export const KEY_USAGE_PAYERS = ['organization', 'offer'] as const
 
 export type KeyUsagePayerType = typeof KEY_USAGE_PAYERS[number]

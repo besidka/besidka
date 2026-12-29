@@ -38,6 +38,7 @@ interface OfferOptions {
   isOpen?: boolean
   startsOn?: string | null
   endsOn?: string | null
+  totalLimit?: number | null
   items?: Array<{ service: FreeAccessService, model: string }>
 }
 
@@ -91,6 +92,9 @@ describe('the site as the last payer', () => {
       isOpen: options.isOpen ?? true,
       startsOn: options.startsOn ?? null,
       endsOn: options.endsOn ?? null,
+      personDailyLimit: 0.05,
+      siteDailyLimit: 2,
+      totalLimit: options.totalLimit === undefined ? 20 : options.totalLimit,
     }).returning()
 
     for (const item of options.items ?? [{ service: 'chat', model: MODEL }]) {
@@ -278,6 +282,13 @@ describe('the site as the last payer', () => {
 
     await createOffer()
     await db().delete(siteKeys)
+
+    expect(await read(siteScope())).toBeNull()
+  })
+
+  it('pays nothing for an open offer without all limits', async () => {
+    await saveSiteKey()
+    await createOffer({ totalLimit: null })
 
     expect(await read(siteScope())).toBeNull()
   })

@@ -29,6 +29,9 @@ export type ChatErrorCode
     | 'generation-time-limit'
     | 'connector-consent-required'
     | 'organization-limit-reached'
+    | 'free-access-limit'
+    | 'free-access-too-long'
+    | 'free-access-busy'
     | 'unknown'
 
 export type ChatToolCallErrorKind
@@ -57,4 +60,6 @@ export interface ChatErrorPayload {
    * reads the card may not be able to change it.
    */
   keyOwner?: 'organization' | 'site'
+  /** Free access ended for now, and here an own key goes on (BES-802). */
+  isOwnKeyOffered?: boolean
 }

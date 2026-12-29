@@ -46,6 +46,14 @@ export interface GatewayModel {
     output: string
     /** A charge for each request on top. Only OpenRouter names one. */
     request?: string
+    /**
+     * The most that a token costs in a prompt from this number of tokens on:
+     * with cache writes, reasoning and the higher price of a long prompt or a
+     * busy hour. Only where that is more than `input` and `output`.
+     */
+    highest?: { from: number, input: number, output: number }[]
+    /** Each provider behind the gateway has its own price. */
+    variesByProvider?: true
   }
   modalities?: { input: string[], output: string[] }
   supportsTools?: boolean

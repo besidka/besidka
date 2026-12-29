@@ -3,6 +3,8 @@ import type { ModelResearchConfig } from '../shared/types/research.d'
 import type {
   Model,
   ModelImageGenerationCapability,
+  ModelLongPromptPrice,
+  ModelPrice,
   ModelPriceChange,
   ModelPriceTier,
   ModelTool,
@@ -139,8 +141,14 @@ export interface ModelSnapshotEntry {
     output: number
     cacheRead?: number
     cacheWrite?: number
+    /** What a prompt from this number of tokens on costs, by rising length. */
+    longPrompt?: {
+      from: number
+      input: number
+      output: number
+      cacheWrite?: number
+    }[]
   }
-  tieredPricing?: boolean
 }
 
 export type ModelSnapshot = Record<string, ModelSnapshotEntry>
@@ -276,8 +284,8 @@ function resolvePriceChanges(
       from,
       price: mergedPrice(
         curated.price,
-        formatPrice(cost.input, pricedSnapshot.tieredPricing),
-        formatPrice(cost.output, pricedSnapshot.tieredPricing),
+        formatPrice(cost.input, Boolean(cost.longPrompt)),
+        formatPrice(cost.output, Boolean(cost.longPrompt)),
         cost,
       ),
       priceTier: resolvePriceTier(curated, { ...pricedSnapshot, cost }),
@@ -315,20 +323,46 @@ function mergedPrice(
   curated: CuratedModelPrice,
   input: string,
   output: string,
-  cache: { cacheRead?: number, cacheWrite?: number } = {},
-) {
+  cost: Partial<ModelSnapshotEntry['cost']> = {},
+): ModelPrice {
   return {
     tokens: curated.tokens,
     input,
     output,
     ...(curated.display ? { display: curated.display } : {}),
-    ...(cache.cacheRead === undefined
+    ...(cost.cacheRead === undefined
       ? {}
-      : { cacheRead: cache.cacheRead }),
-    ...(cache.cacheWrite === undefined
+      : { cacheRead: cost.cacheRead }),
+    ...(cost.cacheWrite === undefined
       ? {}
-      : { cacheWrite: cache.cacheWrite }),
+      : { cacheWrite: cost.cacheWrite }),
+    ...(cost.longPrompt
+      ? { longPrompt: toLongPromptFactors(cost) }
+      : {}),
   }
+}
+
+function getFactor(price: number | undefined, base: number | undefined) {
+  return price && base ? price / base : 1
+}
+
+/**
+ * As factors of the price of a short prompt, so that a price that Besidka
+ * pins or a dated change keeps its higher step.
+ */
+function toLongPromptFactors(
+  cost: Partial<ModelSnapshotEntry['cost']>,
+): ModelLongPromptPrice[] {
+  return (cost.longPrompt ?? []).map((step) => {
+    return {
+      from: step.from,
+      inputFactor: Math.max(
+        getFactor(step.input, cost.input),
+        getFactor(step.cacheWrite, cost.cacheWrite),
+      ),
+      outputFactor: getFactor(step.output, cost.output),
+    }
+  })
 }
 
 function resolveMergedStatus(
@@ -467,10 +501,10 @@ export function mergeModelMetadata(
       curated.price,
       keepCuratedPrice
         ? curated.price.input ?? ''
-        : formatPrice(cost.input, snapshot.tieredPricing),
+        : formatPrice(cost.input, Boolean(cost.longPrompt)),
       keepCuratedPrice
         ? curated.price.output ?? ''
-        : formatPrice(cost.output, snapshot.tieredPricing),
+        : formatPrice(cost.output, Boolean(cost.longPrompt)),
       keepCuratedPrice ? {} : cost,
     ),
     priceTier: resolvePriceTier(curated, pricedSnapshot),

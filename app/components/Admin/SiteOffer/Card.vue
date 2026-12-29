@@ -194,6 +194,46 @@
             </li>
           </ul>
         </div>
+        <div class="grid gap-3">
+          <div class="grid gap-1">
+            <h3 class="text-sm font-medium">Spending limits</h3>
+            <p class="text-xs text-base-content/70">
+              In USD. A day starts at 00:00 UTC. At the first two limits people
+              wait for the next day, at the last one the offer stops by itself.
+            </p>
+          </div>
+          <div class="grid gap-2">
+            <div class="grid gap-3 md:grid-cols-3">
+              <label
+                v-for="limit in LIMIT_FIELDS"
+                :key="limit.key"
+                class="grid gap-1"
+              >
+                <span class="text-sm font-medium">{{ limit.label }}</span>
+                <input
+                  v-model="limits[limit.key]"
+                  type="number"
+                  inputmode="decimal"
+                  :min="lowestLimit"
+                  step="0.01"
+                  class="input w-full"
+                  :class="{ 'input-error': isLimitWrong(limit.key) }"
+                  :aria-invalid="isLimitWrong(limit.key)"
+                  :aria-describedby="limitsHintId"
+                  :disabled="isPending"
+                  :data-testid="`admin-site-offer-limit-${limit.key}`"
+                >
+              </label>
+            </div>
+            <p
+              :id="limitsHintId"
+              class="text-xs text-base-content/70"
+              data-testid="admin-site-offer-limits-hint"
+            >
+              {{ limitsHint }}
+            </p>
+          </div>
+        </div>
         <div class="grid gap-2">
           <div class="grid gap-3 md:grid-cols-2">
             <label class="grid gap-1">
@@ -293,12 +333,19 @@
 import type {
   OfferableModel,
   SiteOffer,
+  SiteOfferLimits,
 } from '#shared/types/site-offers.d'
 import type { SiteKeyProviderId } from '#shared/utils/site-keys'
 import type { OfferTools } from '#shared/utils/site-offer-tools'
 import type { SiteOfferState } from '#shared/utils/site-offers'
 import type { OrganizationModelOption } from '~/types/organization-models'
 import { parseError } from 'evlog'
+import {
+  DEFAULT_PERSON_DAILY_LIMIT,
+  DEFAULT_SITE_DAILY_LIMIT,
+  formatOfferAmount,
+  MAX_OFFER_LIMIT,
+} from '#shared/utils/free-access-limits'
 import { utcDateToday } from '#shared/utils/model-lifecycle'
 import { resolveProviderMetaByKeyProviderId } from '#shared/utils/provider-meta'
 import {
@@ -308,6 +355,7 @@ import {
 } from '#shared/utils/site-offer-tools'
 import {
   getKeyGatewayId,
+  getLowestOfferLimit,
   getSiteOfferState,
   isChatKeyProvider,
   listOfferableDirectModels,
@@ -339,7 +387,16 @@ const SEARCH_FROM_MODELS = 15
 
 const OFFER_TOOL_SWITCHES = listOfferToolSwitches()
 
+type LimitKey = keyof SiteOfferLimits
+
+const LIMIT_FIELDS: readonly { key: LimitKey, label: string }[] = [
+  { key: 'personDailyLimit', label: 'One person a day' },
+  { key: 'siteDailyLimit', label: 'Everybody a day' },
+  { key: 'totalLimit', label: 'In total' },
+]
+
 const headingId = useId()
+const limitsHintId = useId()
 const datesHintId = useId()
 const { isPending, run } = useOrganizationChange()
 
@@ -348,6 +405,12 @@ const chosen = shallowRef<readonly string[]>([])
 const startsOn = shallowRef<string>('')
 const endsOn = shallowRef<string>('')
 const tools = ref<OfferTools>(readOfferTools(null))
+/** An empty number field gives an empty string. */
+const limits = ref<Record<LimitKey, number | string>>({
+  personDailyLimit: DEFAULT_PERSON_DAILY_LIMIT,
+  siteDailyLimit: DEFAULT_SITE_DAILY_LIMIT,
+  totalLimit: '',
+})
 const search = shallowRef<string>('')
 const isListOpen = shallowRef<boolean>(false)
 const catalog = shallowRef<OfferableModel[] | null>(null)
@@ -488,7 +551,48 @@ watch(() => JSON.stringify(props.offer), () => {
   startsOn.value = props.offer.startsOn ?? ''
   endsOn.value = props.offer.endsOn ?? ''
   tools.value = { ...props.offer.tools }
+  limits.value = {
+    personDailyLimit: props.offer.personDailyLimit ?? '',
+    siteDailyLimit: props.offer.siteDailyLimit ?? '',
+    totalLimit: props.offer.totalLimit ?? '',
+  }
 }, { immediate: true })
+
+const lowestLimit = computed<number>(() => {
+  return getLowestOfferLimit(chosen.value.flatMap((id) => {
+    return modelsById.value.get(id) ?? []
+  }))
+})
+
+const limitsHint = computed<string>(() => {
+  return chosen.value.length
+    ? `One message holds back up to ${formatOfferAmount(lowestLimit.value)} `
+    + 'until its real cost is known, usually much less. No limit can be lower.'
+    : 'Choose the models first, their prices decide the lowest limit.'
+})
+
+function isLimitMissing(key: LimitKey): boolean {
+  return typeof limits.value[key] !== 'number'
+}
+
+function isLimitWrong(key: LimitKey): boolean {
+  const limit = limits.value[key]
+
+  return typeof limit === 'number'
+    && chosen.value.length > 0
+    && (limit < lowestLimit.value || limit > MAX_OFFER_LIMIT)
+}
+
+const limitsProblem = computed<string | null>(() => {
+  if (LIMIT_FIELDS.some(({ key }) => isLimitWrong(key))) {
+    return `Set each limit from ${formatOfferAmount(lowestLimit.value)} to `
+      + `${formatOfferAmount(MAX_OFFER_LIMIT)}.`
+  }
+
+  return LIMIT_FIELDS.some(({ key }) => isLimitMissing(key))
+    ? 'Set all three spending limits.'
+    : null
+})
 
 const hasChanges = computed<boolean>(() => {
   if (!props.offer) {
@@ -502,6 +606,9 @@ const hasChanges = computed<boolean>(() => {
     || listOffOfferTools(tools.value).join()
     !== listOffOfferTools(savedTools).join()
     || chosen.value.join('\n') !== items.map(({ model }) => model).join('\n')
+    || LIMIT_FIELDS.some(({ key }) => {
+      return limits.value[key] !== (props.offer![key] ?? '')
+    })
 })
 
 const problem = computed<string | null>(() => {
@@ -513,9 +620,11 @@ const problem = computed<string | null>(() => {
     return `Choose ${SITE_OFFER_MODELS_LIMIT} models or fewer.`
   }
 
-  return startsOn.value && endsOn.value && endsOn.value < startsOn.value
-    ? 'The last day is before the first one.'
-    : null
+  if (startsOn.value && endsOn.value && endsOn.value < startsOn.value) {
+    return 'The last day is before the first one.'
+  }
+
+  return chosen.value.length ? limitsProblem.value : null
 })
 
 const hint = computed<string | null>(() => {
@@ -592,6 +701,7 @@ async function save() {
     endsOn: endsOn.value || null,
     items: chosen.value.map(model => ({ service: 'chat' as const, model })),
     tools: tools.value,
+    ...limits.value,
   }
 
   await change(() => {

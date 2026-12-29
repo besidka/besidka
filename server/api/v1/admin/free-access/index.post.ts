@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   await assertFreeAccessOn(event)
   await assertOfferableModels(
     body.data.provider,
-    body.data.items,
+    body.data,
     context.logger,
   )
 

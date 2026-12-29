@@ -21,6 +21,8 @@ mockNuxtImport('withAdminStepUp', () => mocks.stepUp)
 
 const TOOLS = readOfferTools(null)
 
+const LIMITS = { personDailyLimit: 0.4, siteDailyLimit: 2, totalLimit: 20 }
+
 const OFFER: SiteOffer = {
   id: 7,
   provider: 'anthropic',
@@ -32,6 +34,7 @@ const OFFER: SiteOffer = {
     { service: 'chat', model: 'claude-sonnet-5-6' },
   ],
   tools: TOOLS,
+  ...LIMITS,
 }
 
 async function mountCard(
@@ -116,6 +119,7 @@ describe('AdminSiteOfferCard', () => {
           { service: 'chat', model: 'claude-haiku-5-5' },
         ],
         tools: TOOLS,
+        ...LIMITS,
       },
     })
   })
@@ -151,7 +155,8 @@ describe('AdminSiteOfferCard', () => {
     const wrapper = await mountCard({})
 
     for (const [tool, reason] of [
-      ['web-search', 'spending limits'],
+      ['web-search', 'highest price'],
+      ['image-generation', 'spending limits'],
       ['code-execution', 'provider account of this site'],
     ]) {
       expect(find(wrapper, `tool-toggle-${tool}`).attributes())
@@ -160,6 +165,25 @@ describe('AdminSiteOfferCard', () => {
     }
 
     expect(find(wrapper, 'tool-locked-connectors').exists()).toBe(false)
+  })
+
+  it('takes no limit below the price of one message', async () => {
+    const wrapper = await mountCard({})
+    const person = find(wrapper, 'limit-personDailyLimit')
+
+    expect(find(wrapper, 'limits-hint').text()).toContain('up to $0.31')
+    expect(person.attributes('aria-invalid')).toBe('false')
+
+    await person.setValue('0.30')
+
+    expect(person.attributes('aria-invalid')).toBe('true')
+    expect(find(wrapper, 'hint').text()).toContain('from $0.31 to $10,000.00')
+    expect(isDisabled(wrapper, 'save')).toBe(true)
+
+    await person.setValue('0.31')
+
+    expect(isDisabled(wrapper, 'save')).toBe(false)
+    expect(isDisabled(wrapper, 'open')).toBe(true)
   })
 
   it('refuses a last day before the first one', async () => {
@@ -212,6 +236,10 @@ describe('AdminSiteOfferCard', () => {
       .find(label => label.text().includes('Haiku 5.5'))
 
     await row!.find('input').setValue(true)
+    expect(find(wrapper, 'hint').text()).toContain('all three spending limits')
+    expect(isDisabled(wrapper, 'save')).toBe(true)
+
+    await find(wrapper, 'limit-totalLimit').setValue('10')
     await find(wrapper, 'save').trigger('click')
     await flushPromises()
 
@@ -223,6 +251,9 @@ describe('AdminSiteOfferCard', () => {
         endsOn: null,
         items: [{ service: 'chat', model: 'claude-haiku-5-5' }],
         tools: TOOLS,
+        personDailyLimit: 0.05,
+        siteDailyLimit: 2,
+        totalLimit: 10,
       },
     })
   })

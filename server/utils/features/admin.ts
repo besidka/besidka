@@ -28,7 +28,8 @@ type FeatureAdminDatabase = Pick<
 
 export interface FeatureAdminActor {
   userId: number | null
-  kind: 'ui' | 'mcp' | 'schedule'
+  /** `system` is Besidka itself, such as a limit that was reached. */
+  kind: 'ui' | 'mcp' | 'schedule' | 'system'
   clientId?: string | null
   scheduleId?: number
 }

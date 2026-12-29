@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import type { FeatureRole } from '#shared/utils/features/registry'
 import { FEATURE_ROLES } from '#shared/utils/features/registry'
+import {
+  MAX_OFFER_LIMIT,
+  MIN_OFFER_LIMIT,
+} from '#shared/utils/free-access-limits'
 import { ORGANIZATION_FEATURE_GROUP_KEYS } from '#shared/utils/organization-features'
 import { MAX_ORGANIZATION_STORAGE_GIGABYTES } from '#shared/utils/organization-storage'
 import { MAX_ORGANIZATION_SEATS } from '#shared/utils/organizations'
@@ -120,7 +124,12 @@ export const adminDefaultModelSchema = z.strictObject({
   modelId: z.string().trim().min(1).max(100).nullable(),
 })
 
+const offerLimit = z.number().min(MIN_OFFER_LIMIT).max(MAX_OFFER_LIMIT)
+
 const siteOfferFields = {
+  personDailyLimit: offerLimit,
+  siteDailyLimit: offerLimit,
+  totalLimit: offerLimit,
   startsOn: z.iso.date().nullable(),
   endsOn: z.iso.date().nullable(),
   items: z

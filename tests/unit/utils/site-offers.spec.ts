@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { toAllowedModelKey } from '#shared/utils/allowed-models'
 import {
   getKeyGatewayId,
+  getLowestOfferLimit,
   getSiteOfferState,
   isChatKeyProvider,
   listFreeModels,
@@ -44,6 +45,7 @@ describe('listOfferableDirectModels', () => {
       inputPrice: 'from $0.10',
       outputPrice: 'from $0.50',
       priceTier: expect.any(String),
+      messageHold: expect.closeTo(0.0155, 6),
       isAlwaysHighReasoning: false,
     })
     expect(models.map(({ id }) => id)).toContain('claude-sonnet-5-6')
@@ -152,4 +154,28 @@ describe('listFreeModels', () => {
   ])('leaves out an entry that %s', (_name, entry) => {
     expect(listFreeModels([toEntry(entry)], TODAY)).toEqual({})
   })
+})
+
+describe('a model whose highest price nobody knows', () => {
+  it('is not offered', () => {
+    const pricing = { input: '0.000001', output: '0.000002' }
+
+    expect(toOfferableGatewayModel(toGatewayModel({ pricing }))).not.toBeNull()
+    expect(toOfferableGatewayModel(toGatewayModel({
+      pricing: { ...pricing, variesByProvider: true },
+    }))).toBeNull()
+    expect(toOfferableGatewayModel(toGatewayModel({
+      id: 'xai/grok-4.20-multi-agent', pricing,
+    }))).toBeNull()
+    expect(listOfferableDirectModels('xai').map(({ id }) => id))
+      .not.toContain('grok-4.20-multi-agent-0309')
+  })
+})
+
+it('sets the lowest limit by the most expensive message', () => {
+  expect(getLowestOfferLimit([])).toBe(0.01)
+  expect(getLowestOfferLimit([{ messageHold: 0.001 }])).toBe(0.01)
+  expect(getLowestOfferLimit([{ messageHold: 0.07 }])).toBe(0.07)
+  expect(getLowestOfferLimit([{ messageHold: 0.013 }, { messageHold: 0.251 }]))
+    .toBe(0.26)
 })
