@@ -174,9 +174,10 @@ async function waitForDebouncedSearch() {
   await nextTick()
 }
 
+/** Long enough on a busy machine, shorter than the collapse of the skeleton. */
 async function waitForRecentChatsFetch() {
   await new Promise((resolve) => {
-    setTimeout(resolve, 0)
+    setTimeout(resolve, 25)
   })
   await nextTick()
 }
@@ -1164,13 +1165,14 @@ describe('Search/Modal.client', () => {
       await waitForRecentChatsFetch()
 
       history.resolve(createHistoryResponse())
-      await waitForRecentChatsFetch()
 
-      const collapsing = wrapper.find('[data-testid="search-recent-skeleton"]')
+      await vi.waitFor(() => {
+        const { classList } = wrapper
+          .get('[data-testid="search-recent-skeleton"]').element
 
-      expect(collapsing.exists()).toBe(true)
-      expect(collapsing.classes()).toContain('grid-rows-[0fr]')
-      expect(collapsing.classes()).toContain('opacity-0')
+        expect([...classList])
+          .toEqual(expect.arrayContaining(['grid-rows-[0fr]', 'opacity-0']))
+      }, { interval: 5 })
 
       await waitForCollapse()
 
