@@ -1024,8 +1024,11 @@ are groups of their own.
 | On for everyone | The Labs part is on for all members |
 
 Dictation, voice chat and read aloud are three groups since BES-848. A rule
-under the former key `voice` still counts: "off" is all three off, and "on" is
-voice chat on for everyone. `readOrganizationFeatureRules` expands it on every
+under the former key `voice` still counts: "off" is all three off. Its "on" was
+voice chat on for everyone. Voice chat needs no Labs opt-in since 2027-01-02, so
+it has no "On for everyone" any more, and a saved "on" reads as "Allowed". A
+member who turned voice chat off in Labs keeps it off.
+`readOrganizationFeatureRules` expands it on every
 read, and the first change of a switch saves the three keys instead
 (`selectFeatureRules` in `server/utils/organizations/feature-rules.ts`). A
 voice chat without a live voice model also needs the switches of dictation and

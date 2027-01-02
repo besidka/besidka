@@ -519,18 +519,18 @@ describe('organization policy', () => {
 
     it('lets an owner and an admin change it, and writes who', async () => {
       await setFeature(alice, 'google', 'off')
-      await setFeature(adam, 'voice-chat', 'on')
+      await setFeature(adam, 'research', 'on')
       await setFeature(adam, 'google', 'allowed')
       await setModels(alice, ['claude-haiku-5-5', GATEWAY_KEY])
 
       expect((await request(alice, 'policy')).payload).toMatchObject({
-        features: { 'google': 'allowed', 'voice-chat': 'on' },
+        features: { google: 'allowed', research: 'on' },
         allowedModels: ['claude-haiku-5-5', GATEWAY_KEY],
       })
       expect((await request(alice, 'history')).payload.events).toMatchObject([
         { action: 'models-chosen', models: 2, actorName: 'alice' },
         { action: 'feature-allowed', feature: 'google', actorName: 'adam' },
-        { action: 'feature-on', feature: 'voice-chat', actorName: 'adam' },
+        { action: 'feature-on', feature: 'research', actorName: 'adam' },
         { action: 'feature-off', feature: 'google', actorName: 'alice' },
       ])
     })
@@ -590,14 +590,14 @@ describe('organization policy', () => {
     })
 
     it('has "on for everyone" only while the organization pays', async () => {
-      await setFeature(alice, 'voice-chat', 'on')
+      await setFeature(alice, 'research', 'on')
       await db().update(schema.organizations)
         .set({ allowsMemberKeys: true })
         .where(eq(schema.organizations.id, acme))
 
       expect((await setFeature(alice, 'research', 'on')).status).toBe(409)
 
-      const result = await evaluateFor(adam, 'voice-chat', acme)
+      const result = await evaluateFor(adam, 'research.custom', acme)
 
       expect(result.active).toBe(false)
     })
@@ -664,41 +664,41 @@ describe('organization policy', () => {
     })
 
     it('refuses what the site admin blocked, whatever is saved', async () => {
-      await setFeature(alice, 'voice-chat', 'on')
+      await setFeature(alice, 'research', 'on')
       await setFeature(alice, 'documents', 'off')
       await db().update(schema.organizations)
-        .set({ siteFeatureRules: { 'voice-chat': 'off' } })
+        .set({ siteFeatureRules: { research: 'off' } })
         .where(eq(schema.organizations.id, acme))
       viewer = bob
 
       const refused = await settle(() => {
-        return requireFeature(createEvent(), 'voice-chat', acme)
+        return requireFeature(createEvent(), 'research.custom', acme)
       })
 
       expect(refused.status).toBe(403)
       expect(refused.payload).toMatchObject({
         code: ORGANIZATION_FEATURE_OFF_CODE,
-        message: 'Acme cannot use voice chat',
+        message: 'Acme cannot use deep research',
       })
-      expect((await evaluateFor(bob, 'voice-chat', other)).active).toBe(true)
+      expect((await evaluateFor(bob, 'research.custom', other)).active).toBe(true)
       expect((await request(alice, 'policy')).payload).toMatchObject({
-        blockedFeatures: ['voice-chat'],
-        features: { 'voice-chat': 'on', 'documents': 'off' },
+        blockedFeatures: ['research'],
+        features: { research: 'on', documents: 'off' },
       })
 
       for (const state of ['on', 'allowed', 'off']) {
-        expect((await setFeature(alice, 'voice-chat', state)).status).toBe(403)
+        expect((await setFeature(alice, 'research', state)).status).toBe(403)
       }
 
       expect((await request(bob, 'clientFeatures')).payload.spaces[0])
         .toMatchObject({
-          offFeatures: ['documents', 'voice-chat'],
-          blockedFeatures: ['voice-chat'],
+          offFeatures: ['documents', 'research'],
+          blockedFeatures: ['research'],
         })
 
       await db().update(schema.organizations).set({ siteFeatureRules: null })
 
-      expect((await evaluateFor(adam, 'voice-chat', acme)).active).toBe(true)
+      expect((await evaluateFor(adam, 'research.custom', acme)).active).toBe(true)
     })
 
     it('allows nothing in a suspended organization', async () => {
@@ -728,7 +728,7 @@ describe('organization policy', () => {
         })
       }
 
-      expect((await setFeature(alice, 'voice-chat', 'off')).status).toBe(403)
+      expect((await setFeature(alice, 'research', 'off')).status).toBe(403)
       expect((await setModels(alice, null)).status).toBe(403)
     })
 
@@ -736,14 +736,14 @@ describe('organization policy', () => {
       await db().update(schema.featureGrants)
         .set({ effect: 'deny' })
         .where(eq(schema.featureGrants.userId, bob.id))
-      await setFeature(alice, 'voice-chat', 'on')
+      await setFeature(alice, 'research', 'on')
       viewer = bob
 
       const result = await settle(() => {
-        return requireFeature(createEvent(), 'voice-chat', acme)
+        return requireFeature(createEvent(), 'research.custom', acme)
       })
 
-      expect((await evaluateFor(bob, 'voice-chat', acme)).active).toBe(false)
+      expect((await evaluateFor(bob, 'research.custom', acme)).active).toBe(false)
       expect(result.status).toBe(404)
     })
 
@@ -1042,15 +1042,16 @@ describe('organization policy', () => {
       })
     })
 
-    it('keeps voice chat on for everyone', async () => {
+    it('reads "on" as allowed, which voice chat now is', async () => {
       await save('on')
 
       expect((await request(alice, 'policy')).payload.features).toMatchObject({
         'dictation': 'allowed',
-        'voice-chat': 'on',
+        'voice-chat': 'allowed',
         'read-aloud': 'allowed',
       })
       expect((await evaluateFor(adam, 'voice-chat', acme)).active).toBe(true)
+      expect((await setFeature(alice, 'voice-chat', 'on')).status).toBe(400)
     })
 
     it('changes one of them and leaves the others', async () => {
@@ -1302,7 +1303,7 @@ describe('organization policy', () => {
 
   it('tells the app what the space allows', async () => {
     await setFeature(alice, 'connectors', 'off')
-    await setFeature(alice, 'voice-chat', 'on')
+    await setFeature(alice, 'research', 'on')
     await setModels(alice, ['claude-haiku-5-5'])
 
     const { payload } = await request(bob, 'clientFeatures')
@@ -1321,6 +1322,6 @@ describe('organization policy', () => {
 
     const adamSpaces = (await request(adam, 'clientFeatures')).payload.spaces
 
-    expect(adamSpaces[0].activeFeatures['voice-chat']).toBe(true)
+    expect(adamSpaces[0].activeFeatures['research.custom']).toBe(true)
   })
 })

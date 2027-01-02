@@ -5,9 +5,12 @@ BES-16). It is not dictation: `docs/chats/voice-input.md` covers speech that
 becomes text in the composer.
 
 **State:** the server part, the browser part, the settings, the cost and the
-public legal texts are built. The `voice-chat` flag is `releasedFeature`:
-every account can use it after a Labs opt-in, because it spends the user's
-key. The notice `2026-12-voice-chats` went out with the change that opened it.
+public legal texts are built. The `voice-chat` flag is `releasedFeature` and on
+for every account without a Labs opt-in (owner decision, 2027-01-02), like
+dictation and read aloud. It spends the user's key, but only after a press of
+the start button and, before the first call with a provider, an accepted notice
+that the start route checks. Users turn it off in Labs. The notice
+`2026-12-voice-chats` went out with the change that opened it.
 
 ## How it works
 

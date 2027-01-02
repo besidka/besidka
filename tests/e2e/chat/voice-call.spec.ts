@@ -103,13 +103,7 @@ async function openVoiceMember(
   requests: VoiceCallRequest[]
   sent: Record<string, any>[]
 }> {
-  const page = await openGrantedMember(browser, 'e2e-voice', ['voice-chat'])
-  const optIn = await page.request.post(
-    '/api/v1/profiles/features/voice-chat/opt-in',
-    { data: { optedIn: true } },
-  )
-
-  expect(optIn.status()).toBe(200)
+  const page = await openGrantedMember(browser, 'e2e-voice', [])
 
   await page.route('**/api/v1/profiles/keys', async (route) => {
     await route.fulfill({

@@ -2086,3 +2086,30 @@ China and Singapore. See `docs/legal-memory-sensitive-data.md`.
 - **The page texts did not change.** They already describe both.
   `CURRENT_CONSENT_VERSION` is unchanged and no email is approved.
 - **Records.** Art. 30 rows 4b and 4c, DPIA 3.23.
+
+## 2027-01-02 Voice chats without a Labs opt-in (BES-702): decisions
+
+Engineer-drafted, not lawyer-reviewed. The owner asked for this change on
+2027-01-02 and approved the change of the Privacy Policy and the merge without
+reading the wording.
+
+- **What changes.** The `voice-chat` flag is declared `spend: 'none'` and
+  `optIn: 'none'`, like `voice-input` and `read-aloud`. The start button shows
+  for every account. Who had turned voice chat off in Labs keeps it off.
+- **Why.** A voice chat starts only when the user presses its button, and needs
+  a saved key.
+- **The first-use notice stays.** Before the first voice chat with a provider it
+  says where the voice goes, and the start route refuses a call without it. The
+  button alone does not tell the user that, nor that the microphone stays open.
+- **Policy text.** "How a feature reaches your account" said that a feature on
+  the user's keys never switches on by itself. It now names voice input, voice
+  chats and read aloud as the exceptions. Voice input and read aloud were missing
+  there since they opened. "Voice chats" and the summary no longer say that
+  voice chats are off until the user turns them on.
+- **Minor (WP260), a close call.** No item of the materiality checklist applies:
+  same purpose, basis, recipients, countries, retention and rights, and nothing
+  is sent without the same press and notice. But the text takes back a promise about the Labs
+  switch, so the owner may still want to announce it.
+- **No notice was added.** The owner gave no approval for a `LEGAL_NOTICES`
+  entry. `CURRENT_CONSENT_VERSION` is unchanged and no email is approved.
+- **Records.** Art. 30 row 4b, DPIA 3.21.

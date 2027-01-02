@@ -130,10 +130,6 @@ export const ORGANIZATION_FEATURE_GROUPS: Readonly<
       + 'live voice model it also needs Dictation and Read aloud.',
     noun: 'voice chat',
     flags: ['voice-chat'],
-    labs: {
-      title: 'Voice chat',
-      flags: ['voice-chat'],
-    },
   },
   'read-aloud': {
     title: 'Read aloud',
@@ -317,7 +313,8 @@ export function isLabsFeatureOfGroup(
 
 /**
  * Dictation, voice chat and read aloud were one group until BES-848. A rule
- * that was saved for it counts for all three, until each has its own.
+ * that was saved for it counts for all three, until each has its own. Its
+ * "on" turned on voice chat, which needs no switch of a member any more.
  */
 export const LEGACY_VOICE_GROUP_KEY = 'voice'
 
@@ -325,7 +322,7 @@ export const LEGACY_VOICE_RULES: Readonly<
   Record<OrganizationFeatureRule, OrganizationFeatureRules>
 > = {
   off: { 'dictation': 'off', 'voice-chat': 'off', 'read-aloud': 'off' },
-  on: { 'voice-chat': 'on' },
+  on: {},
 }
 
 /** For the record of changes, which still names the former voice group. */
@@ -345,7 +342,10 @@ function isOrganizationFeatureRule(
   return ORGANIZATION_FEATURE_RULES.some(rule => rule === value)
 }
 
-/** Drops what an older or newer version of the app may have written. */
+/**
+ * Drops what an older or newer version of the app may have written, also an
+ * "on" of a group that has no Labs part any more.
+ */
 export function readOrganizationFeatureRules(
   value: unknown,
 ): OrganizationFeatureRules {
@@ -359,11 +359,16 @@ export function readOrganizationFeatureRules(
     return isOrganizationFeatureGroupKey(key)
       && isOrganizationFeatureRule(rule)
   })
-
-  return {
+  const rules: OrganizationFeatureRules = {
     ...(isOrganizationFeatureRule(voiceRule)
       ? LEGACY_VOICE_RULES[voiceRule]
       : {}),
     ...Object.fromEntries(ownRules),
   }
+
+  return Object.fromEntries(Object.entries(rules).filter(([key, rule]) => {
+    return rule !== 'on'
+      || (isOrganizationFeatureGroupKey(key)
+        && Boolean(ORGANIZATION_FEATURE_GROUPS[key].labs))
+  }))
 }

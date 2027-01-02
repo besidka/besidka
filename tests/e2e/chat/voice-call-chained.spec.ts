@@ -6,7 +6,6 @@ import { expect, test } from '@playwright/test'
 import { openGrantedMember } from '../helpers/skills'
 import { CALL_ID } from '../helpers/voice-call'
 
-const FLAGS = ['voice-chat', 'voice-input', 'read-aloud']
 const QUESTION = 'What is new in the app today?'
 const SAMPLE_RATE = 16_000
 
@@ -154,13 +153,7 @@ async function mockServices(page: Page) {
 }
 
 test('a voice chat runs on dictation and read aloud', async ({ browser }) => {
-  const page = await openGrantedMember(browser, 'e2e-chained', FLAGS)
-
-  for (const flag of FLAGS) {
-    await page.request.post(`/api/v1/profiles/features/${flag}/opt-in`, {
-      data: { optedIn: true },
-    })
-  }
+  const page = await openGrantedMember(browser, 'e2e-chained', [])
 
   const saved = await page.request.patch('/api/v1/profiles/settings', {
     data: {

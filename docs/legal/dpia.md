@@ -1707,7 +1707,7 @@ without a lawful reason. (g) **Google data.** The start is refused in a chat
 that holds it. (h) **Measures.** `docs/custom-research.md`,
 `docs/research-orchestrator.md`, `docs/legal/prechecks/research.md`.
 
-### 3.21 Voice chat (two-way) -- flag `voice-chat`, off until the user turns it on in Labs
+### 3.21 Voice chat (two-way) -- flag `voice-chat`, on for every account, starts only on a press
 
 (a) **Purpose.** Let the user talk with the chat model out loud, at the user's
 request each time. (b) **Flow.** After a first-use notice the server creates a
@@ -1735,7 +1735,11 @@ text made from that data, which the Privacy Policy names. (e) **Art. 9.**
 Not biometric processing: no voiceprint, speaker identification, diarization or
 inference. The presentation of the voice (female or male) is a choice about
 the voice, not data about the user. Special categories the user says are
-covered by the chat consent. (f) **Measures.** One call per user, a visible
+covered by the chat consent. (f) **Measures.** The button starts a call and nothing else
+does; before the first call with a provider the user confirms the first-use
+notice, which the server checks; the browser asks for the microphone; a Labs
+switch turns the feature off (since 2027-01-02 it is on without a Labs opt-in,
+which was a second confirmation before that notice). One call per user, a visible
 state, mute, an end after silence, after 30 minutes, on leaving the chat and
 after 30 s in the background; `store: false` where the provider has it (not xAI,
 which keeps API data for 30 days); the key never reaches the browser; no approval by voice; logs with counts only. Detail:
