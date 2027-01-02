@@ -379,10 +379,10 @@ describe('admin organizations', () => {
       const context = buildContext()
 
       await db().update(schema.organizations)
-        .set({ featureRules: { 'voice-chat': 'on', 'skills': 'off' } })
+        .set({ featureRules: { research: 'on', skills: 'off' } })
         .where(eq(schema.organizations.id, id))
       await setOrganizationFeatureAllowed(
-        context, db(), id, { feature: 'voice-chat', isAllowed: false },
+        context, db(), id, { feature: 'research', isAllowed: false },
       )
       await setOrganizationFeatureAllowed(
         context, db(), id, { feature: 'code-execution', isAllowed: false },
@@ -391,11 +391,11 @@ describe('admin organizations', () => {
       const blocked = await loadOrganizationPolicy(db(), id)
 
       expect([...blocked!.blockedFeatures])
-        .toEqual(['voice-chat', 'code-execution'])
-      expect(blocked!.featureRules).toEqual({ 'voice-chat': 'on', 'skills': 'off' })
+        .toEqual(['research', 'code-execution'])
+      expect(blocked!.featureRules).toEqual({ research: 'on', skills: 'off' })
 
       await setOrganizationFeatureAllowed(
-        context, db(), id, { feature: 'voice-chat', isAllowed: true },
+        context, db(), id, { feature: 'research', isAllowed: true },
       )
 
       expect((await getAdminOrganizationDetail(db(), id))!.blockedFeatures)
@@ -404,16 +404,16 @@ describe('admin organizations', () => {
         return { before, after }
       })).toEqual([
         {
-          before: { feature: 'voice-chat', isAllowed: true },
-          after: { feature: 'voice-chat', isAllowed: false },
+          before: { feature: 'research', isAllowed: true },
+          after: { feature: 'research', isAllowed: false },
         },
         {
           before: { feature: 'code-execution', isAllowed: true },
           after: { feature: 'code-execution', isAllowed: false },
         },
         {
-          before: { feature: 'voice-chat', isAllowed: false },
-          after: { feature: 'voice-chat', isAllowed: true },
+          before: { feature: 'research', isAllowed: false },
+          after: { feature: 'research', isAllowed: true },
         },
       ])
     })

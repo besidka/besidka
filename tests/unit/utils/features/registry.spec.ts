@@ -161,6 +161,13 @@ describe('feature registry', () => {
     }
   })
 
+  it('asks for no opt-in where each use starts with a press', () => {
+    for (const key of ['voice-input', 'voice-chat', 'read-aloud'] as const) {
+      expect(FEATURE_REGISTRY[key].spend, key).toBe('none')
+      expect(FEATURE_REGISTRY[key].optIn, key).toBe('none')
+    }
+  })
+
   it('keeps public artifact links internal', () => {
     expect(FEATURE_REGISTRY['artifacts.share'].stage).toBe('internal')
     expect(FEATURE_REGISTRY['artifacts.share'].default).toBe(false)

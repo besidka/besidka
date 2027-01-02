@@ -2,7 +2,7 @@
 title: Using Labs
 order: 13
 description: Labs is where you turn optional features on or off and see which ones use your own API keys.
-updatedAt: '2026-12-26'
+updatedAt: '2027-01-02'
 ---
 Labs is a page of switches for features on your account. It is not a paid plan, and its features may change or be removed.
 
@@ -15,9 +15,9 @@ Labs is a page of switches for features on your account. It is not a paid plan, 
 
 **Good to know**
 
-- Among the switches that start off are **Code execution**, **Code execution with files**, **Deep research on any model**, **Skill scripts**, **Artifacts that call a model**, **Google Drive**, **Your own Google client**, **Gmail**, **Google Calendar** and **Voice chat**.
-- The **Code execution**, **Deep research**, **Skill scripts**, **Artifacts that call a model** and **Voice chat** switches show "Uses your API keys". Your providers bill that use.
-- **Artifacts**, **Documents**, **Connectors**, **Skills** and **Read aloud** are on for everyone. You can still switch them off.
+- Among the switches that start off are **Code execution**, **Code execution with files**, **Deep research on any model**, **Skill scripts**, **Artifacts that call a model**, **Google Drive**, **Your own Google client**, **Gmail** and **Google Calendar**.
+- The **Code execution**, **Deep research**, **Skill scripts** and **Artifacts that call a model** switches show "Uses your API keys". Your providers bill that use.
+- **Artifacts**, **Documents**, **Connectors**, **Skills**, **Voice input**, **Voice chat** and **Read aloud** are on for everyone. You can still switch them off.
 - If you saved a Google client, turning off **Your own Google client** or **Google Drive** asks you to confirm and deletes it.
 - **Include my account in gradual rollouts and experiments** lets you opt out at any time.
 - You can switch any feature off whenever you like.

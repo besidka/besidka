@@ -368,6 +368,12 @@ const featureList = [
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),
+  /**
+   * A voice chat spends the user's own key, but only after an explicit press
+   * of its button and, before the first one with a provider, an accepted
+   * notice that the start route checks. So it needs no Labs opt-in either
+   * (owner decision, 2027-01-02).
+   */
   releasedFeature({
     key: 'voice-chat',
     title: 'Voice chat',
@@ -375,7 +381,8 @@ const featureList = [
       + 'your own OpenAI, Google, xAI or Vercel AI Gateway key, and that '
       + 'provider bills it. Without one, your dictation model listens and '
       + 'your read aloud voice speaks.',
-    spend: 'foreground',
+    spend: 'none',
+    optIn: 'none',
     requires: { bindings: [], keyKinds: ['provider'] },
     available: true,
   }),

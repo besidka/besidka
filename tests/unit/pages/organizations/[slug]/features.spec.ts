@@ -173,13 +173,15 @@ describe('features of an organization', () => {
 
   it('offers "on for everyone" only for what is in Labs', async () => {
     const wrapper = await mountPage()
-    const voice = byTestId(wrapper, 'organization-feature-everyone-voice-chat')
+    const research = byTestId(wrapper, 'organization-feature-everyone-research')
 
     expect(byTestId(wrapper, 'organization-feature-everyone-google').exists())
       .toBe(false)
-    await voice.setValue(true)
+    expect(byTestId(wrapper, 'organization-feature-everyone-voice-chat')
+      .exists()).toBe(false)
+    await research.setValue(true)
     expect(mocks.fetch).toHaveBeenCalledWith(`${API_PATH}/features`, {
-      method: 'PUT', body: { feature: 'voice-chat', state: 'on' },
+      method: 'PUT', body: { feature: 'research', state: 'on' },
     })
   })
 
@@ -187,7 +189,7 @@ describe('features of an organization', () => {
     async () => {
       policy.value = buildPolicy({
         features: {
-          ...buildPolicy().features, 'google': 'off', 'voice-chat': 'on',
+          ...buildPolicy().features, google: 'off', research: 'on',
         },
         blockedFeatures: ['memory'],
       })
@@ -316,18 +318,18 @@ describe('features of an organization', () => {
 
   it('locks what the site admin turned off', async () => {
     policy.value = buildPolicy({
-      features: { ...buildPolicy().features, 'voice-chat': 'on' },
-      blockedFeatures: ['voice-chat'],
+      features: { ...buildPolicy().features, research: 'on' },
+      blockedFeatures: ['research'],
     })
 
     const wrapper = await mountPage()
-    const toggle = byTestId(wrapper, 'organization-feature-toggle-voice-chat')
+    const toggle = byTestId(wrapper, 'organization-feature-toggle-research')
 
     expect((toggle.element as HTMLInputElement).checked).toBe(false)
     expect(toggle.attributes('disabled')).toBeDefined()
-    expect(byTestId(wrapper, 'organization-feature-everyone-voice-chat').exists())
+    expect(byTestId(wrapper, 'organization-feature-everyone-research').exists())
       .toBe(false)
-    expect(byTestId(wrapper, 'organization-feature-blocked-voice-chat').text())
+    expect(byTestId(wrapper, 'organization-feature-blocked-research').text())
       .toBe('The site admin turned this off for the organization.')
     expect(byTestId(wrapper, 'organization-feature-blocked-google').exists())
       .toBe(false)
@@ -335,7 +337,7 @@ describe('features of an organization', () => {
 
   it('locks it while members can use their own keys', async () => {
     policy.value = buildPolicy({
-      features: { ...buildPolicy().features, 'voice-chat': 'on' },
+      features: { ...buildPolicy().features, research: 'on' },
       isPaidByOrganization: false,
     })
 
@@ -343,9 +345,9 @@ describe('features of an organization', () => {
 
     expect(byTestId(wrapper, 'organization-features-own-keys').exists())
       .toBe(true)
-    expect(byTestId(wrapper, 'organization-feature-everyone-research')
+    expect(byTestId(wrapper, 'organization-feature-everyone-code-execution')
       .attributes('disabled')).toBeDefined()
-    expect(byTestId(wrapper, 'organization-feature-everyone-voice-chat')
+    expect(byTestId(wrapper, 'organization-feature-everyone-research')
       .attributes('disabled')).toBeUndefined()
   })
 

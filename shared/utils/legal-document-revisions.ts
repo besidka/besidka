@@ -11,10 +11,21 @@ export interface LegalDocumentRevision {
 
 export const LEGAL_DOCUMENT_REVISIONS = {
   'privacy-policy': {
-    hash: 'e7b755d95909c9e1c06cea5d4bcc363bbed854fa63f6edb8e392236c195336e7',
+    hash: 'c1e65aec9d8c0c55d43c94c0a08c3f7f731db622aedcfa13937b2aeab3ed34ef',
     classification: 'material',
     noticeId: '2026-12-read-aloud',
-    note: 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '
+    note: 'VOICE CHATS WITHOUT A LABS OPT-IN (BES-702, 2027-01-02): Voice '
+      + 'chats and the summary no longer say that they are off until the user '
+      + 'turns them on in Labs, and How a feature reaches your account names '
+      + 'voice input, voice chats and read aloud as the features on the '
+      + 'user\'s keys that need no Labs switch. Judged MINOR, a close call: '
+      + 'same purpose, basis, recipients, countries and retention, a voice '
+      + 'chat still starts only on a press after the first-use notice, and '
+      + 'Labs can turn it off. No LEGAL_NOTICES entry or consent version '
+      + 'bump. The owner approved the change and the merge on 2027-01-02 '
+      + 'without reading the wording, and approved no notice. '
+      + 'The text below describes earlier changes. '
+      + 'ORGANIZATIONS (BES-769, 2026-12-29): a new section Organizations '
       + '(who is responsible, whose keys, what owners and admins see, '
       + 'joining, sharing, connectors and Google, the monitoring service, '
       + 'leaving and deleting, retention, rights) that goes first for data in '

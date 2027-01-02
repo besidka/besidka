@@ -50,6 +50,11 @@ Better Auth (`server/utils/auth.ts`) runs without its admin plugin.
   (`docs/mcp-server.md`, "What MCP does not do", item 6).
 - **Anything that spends the user's keys needs an explicit opt-in, default
   OFF.** In the registry, `spend !== 'none'` implies `optIn: 'required'`.
+  Three features are declared `spend: 'none'` although they use a key, because
+  each use starts with the user's own press and the first one with a provider
+  needs an accepted notice: `voice-input` (BES-23 D13), `read-aloud` (BES-704)
+  and `voice-chat` (owner decision, 2027-01-02). Do not add a fourth without
+  the owner, and never one that spends in the background.
 - **Flag keys are dotted namespaces:** `artifacts.*`, `documents.*`,
   `code-execution.*`, `research.*`, `connectors.*`, `google.*`, `skills.*`,
   `ui.*`. A child flag (`artifacts.react`) is on only when its parent
